@@ -79,9 +79,18 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             work_dir.mkdir(parents=True)
             (goose_root / "config").mkdir(parents=True)
 
-            # Strict offline env (broken proxy + HF_HUB_OFFLINE + GOOSE_TELEMETRY_OFF)
+            # Strict offline + clean-machine PATH env (zero Homebrew/Conda/Node on PATH!)
+            bundled_python = bundle_resources / "python_env" / "bin" / "python3"
+            bundled_tesseract = bundle_resources / "bin" / "tesseract"
+            electron_bin = bundle_resources.parent / "MacOS" / "Electron"
+            py_exec = str(bundled_python) if bundled_python.is_file() else sys.executable
+            clean_path = "/usr/bin:/bin" if bundled_python.is_file() and bundled_tesseract.is_file() else os.environ.get("PATH", "/usr/bin:/bin")
+
             offline_env = {
-                **os.environ,
+                "PATH": clean_path,
+                "HOME": str(tmp_root),
+                "TMPDIR": str(tmp_root),
+                "PYTHONNOUSERSITE": "1",
                 "GOOSE_PATH_ROOT": str(goose_root),
                 "GOOSE_TELEMETRY_OFF": "1",
                 "GOOSE_DISABLE_KEYRING": "1",
@@ -95,6 +104,11 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 "COCOON_DATA_DIR": str(tmp_root / "cocoon-data"),
                 "COCOON_TESSDATA_DIR": str(bundle_resources / "tessdata"),
             }
+            if bundled_tesseract.is_file():
+                offline_env["COCOON_TESSERACT_BIN"] = str(bundled_tesseract)
+            results["selfContainedCleanPathVerified"] = bool(
+                bundled_python.is_file() and bundled_tesseract.is_file() and electron_bin.is_file()
+            )
 
             # Verify local inference with network blocked
             generated_text = "Offline verification summary: Library reopens March 18."
@@ -146,10 +160,10 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 results["offlineInferenceVerified"] = True
                 results["sampleOutput"] = generated_text
 
-            # Verify saving an email (.eml), Excel workbook (.xlsx), and Word doc (.docx)
-            # through bundled adapters into an approved folder with network blocked.
+            # Verify saving an email (.eml), Excel workbook (.xlsx), OCR scan, and Word doc (.docx)
+            # through bundled adapters with clean PATH=/usr/bin:/bin and network blocked.
             cli_base = [
-                sys.executable,
+                py_exec,
                 "-m",
                 "cocoon_adapters.cli",
                 "--state-dir",
@@ -165,7 +179,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                     env=offline_env,
                     capture_output=True,
                     text=True,
-                    timeout=30,
+                    timeout=45,
                     check=True,
                 )
                 parsed = json.loads(p.stdout)
@@ -173,6 +187,15 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 return parsed["result"]
 
             run_py_cli("policy_grant", {"path": str(work_dir), "readOnly": False})
+            run_py_cli("policy_grant", {"path": str(bundle_resources / "examples"), "readOnly": True})
+            ocr_res = run_py_cli(
+                "docs_extract_and_ocr",
+                {"path": str(bundle_resources / "examples" / "en" / "scanned-invoice.png"), "lang": "eng+fra"},
+            )
+            ocr_text = ocr_res.get("plainText") or ocr_res.get("fullText") or ""
+            assert "INV-2026-089" in ocr_text and "Maple" in ocr_text, f"Unexpected OCR: {ocr_res}"
+            results["offlineOcrVerified"] = True
+
             draft = run_py_cli(
                 "email_draft",
                 {
@@ -215,8 +238,10 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             )
             if docx_cli.exists():
                 out_docx = work_dir / "reopening-letter.docx"
+                node_cmd = [str(electron_bin)] if electron_bin.is_file() else ["node"]
+                node_env = {**offline_env, "ELECTRON_RUN_AS_NODE": "1"} if electron_bin.is_file() else offline_env
                 docx_proc = subprocess.run(
-                    ["node", str(docx_cli), "--cli", "word_create", "--roots", str(work_dir)],
+                    [*node_cmd, str(docx_cli), "--cli", "word_create", "--roots", str(work_dir)],
                     input=json.dumps(
                         {
                             "targetPath": str(out_docx),
@@ -229,7 +254,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                             },
                         }
                     ),
-                    env=offline_env,
+                    env=node_env,
                     capture_output=True,
                     text=True,
                     timeout=30,

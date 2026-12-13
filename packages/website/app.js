@@ -267,9 +267,9 @@
           "macos-arm64": {
             filename: "Cocoon-small-macos-arm64.dmg",
             downloadUrl: "./releases/0.1.0/Cocoon-small-macos-arm64.dmg",
-            downloadBytes: 1484134841,
-            installedBytes: 1753321472,
-            sha256: "a52843b6a1544a688bd9cc3ade3afd316a6365ed9f1dc4efc8b9ca16e3685f28",
+            downloadBytes: 1592349641,
+            installedBytes: 1956716544,
+            sha256: "2793213acf8e0707f04d192e660360258a445aa89146e190cba25f2514d9862b",
             signingStatus: "unsigned_adhoc",
           },
           "windows-x64": {
@@ -296,9 +296,9 @@
           "macos-arm64": {
             filename: "Cocoon-medium-macos-arm64.dmg",
             downloadUrl: "./releases/0.1.0/Cocoon-medium-macos-arm64.dmg",
-            downloadBytes: 2933482964,
-            installedBytes: 3213422592,
-            sha256: "81549609cef11ebe61c8d44ccac721fdca8e3f272d0c27f7867d1accbe3cf879",
+            downloadBytes: 3035857627,
+            installedBytes: 3416817664,
+            sha256: "904885d2da532afd14a8de71717aeb6f3f42fd5e0f54e1de1db712537b388f26",
             signingStatus: "unsigned_adhoc",
           },
           "windows-x64": {
@@ -325,9 +325,9 @@
           "macos-arm64": {
             filename: "Cocoon-large-macos-arm64.dmg",
             downloadUrl: "./releases/0.1.0/Cocoon-large-macos-arm64.dmg",
-            downloadBytes: 5860750720,
-            installedBytes: 6153007104,
-            sha256: "588238654537b319dfea5ea4e91c0748833cad1da79c688cd1386229198e4ea5",
+            downloadBytes: 5943202850,
+            installedBytes: 6356402176,
+            sha256: "861d2124931980c0c316dc34e5c459b82d57e30566a1f1d17f126fb3df8398dd",
             signingStatus: "unsigned_adhoc",
           },
           "windows-x64": {

@@ -45,15 +45,26 @@ def stage_bundle(
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Stage released Goose v1.63.0 binary
+    # 1. Stage released Goose v1.63.0 binary + self-contained macOS Python/Tesseract when present
     bin_dir = out_dir / "bin"
     bin_dir.mkdir()
+    self_contained_python = False
+    self_contained_tesseract = False
     if platform == "macos-arm64":
         goose_src = data_root / "runtime" / "darwin-arm64" / "goose"
         if not goose_src.exists():
             raise FileNotFoundError(f"Missing macOS Goose binary: {goose_src}")
         shutil.copy2(goose_src, bin_dir / "goose")
         (bin_dir / "goose").chmod(0o755)
+        sc_root = data_root / "runtime" / "macos-arm64-selfcontained"
+        if (sc_root / "bin" / "tesseract").is_file() and (sc_root / "lib").is_dir():
+            shutil.copy2(sc_root / "bin" / "tesseract", bin_dir / "tesseract")
+            (bin_dir / "tesseract").chmod(0o755)
+            shutil.copytree(sc_root / "lib", out_dir / "lib")
+            self_contained_tesseract = True
+        if (sc_root / "python_env" / "bin" / "python3").is_file():
+            shutil.copytree(sc_root / "python_env", out_dir / "python_env", symlinks=True)
+            self_contained_python = True
     elif platform == "windows-x64":
         win_zip = data_root / "runtime" / "goose-v1.63.0-win32-x64.zip"
         if not win_zip.exists():
@@ -146,6 +157,8 @@ def stage_bundle(
         "modelSha256": model_entry["sha256"],
         "modelStaged": model_staged,
         "gooseVersion": manifest["foundation"]["version"],
+        "selfContainedPython": self_contained_python,
+        "selfContainedTesseract": self_contained_tesseract,
         "signed": False,
         "installedSizeBytes": dir_size_bytes(out_dir),
     }

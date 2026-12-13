@@ -11,7 +11,7 @@
     "@cocoon/shared": "0.1.0",
     "@usejunior/docx-compare": "0.27.0",
     "@usejunior/docx-core": "0.27.0",
-    "@xmldom/xmldom": "0.8.10",
+    "@xmldom/xmldom": "0.9.12",
     "jszip": "3.10.1"
   },
   "devDependencies": {

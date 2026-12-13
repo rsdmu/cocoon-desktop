@@ -20,6 +20,8 @@ export interface RuntimePaths {
   tessdataDir: string;
   modelsDir: string;
   binDir: string;
+  pythonBin: string;
+  tesseractBin: string | null;
   docxCliPath: string;
   inferenceEntryPath: string;
   pythonPath: string;
@@ -62,9 +64,46 @@ export function resolveRuntimePaths(dataDir: string, resourcesPath?: string): Ru
         : path.join(workspaceRoot, "packaging", "models");
   const binDir = isPackaged
     ? path.join(cocoonRoot, "bin")
-    : fs.existsSync(path.resolve(workspaceRoot, "..", "data", "runtime", `${process.platform}-${process.arch}`))
-      ? path.resolve(workspaceRoot, "..", "data", "runtime", `${process.platform}-${process.arch}`)
-      : path.join(workspaceRoot, "packaging", "bin");
+    : resourcesPath && fs.existsSync(path.join(resourcesPath, "bin"))
+      ? path.join(resourcesPath, "bin")
+      : fs.existsSync(
+            path.resolve(
+              workspaceRoot,
+              "..",
+              "data",
+              "runtime",
+              `${process.platform}-${process.arch}`,
+            ),
+          )
+        ? path.resolve(
+            workspaceRoot,
+            "..",
+            "data",
+            "runtime",
+            `${process.platform}-${process.arch}`,
+          )
+        : path.join(workspaceRoot, "packaging", "bin");
+
+  const isWin = process.platform === "win32";
+  const packagedPythonRel = isWin
+    ? path.join("python_env", "python.exe")
+    : path.join("python_env", "bin", "python3");
+  const packagedPythonCandidates = [
+    ...(resourcesPath ? [path.join(resourcesPath, packagedPythonRel)] : []),
+    path.join(cocoonRoot, packagedPythonRel),
+  ];
+  const detectedBundledPython = packagedPythonCandidates.find((cand) =>
+    fs.existsSync(cand),
+  );
+  const pythonBin = detectedBundledPython ?? (isWin ? "python" : "python3");
+
+  const tesseractExeName = isWin ? "tesseract.exe" : "tesseract";
+  const packagedTesseractCandidates = [
+    ...(resourcesPath ? [path.join(resourcesPath, "bin", tesseractExeName)] : []),
+    path.join(binDir, tesseractExeName),
+  ];
+  const tesseractBin =
+    packagedTesseractCandidates.find((cand) => fs.existsSync(cand)) ?? null;
   const packagedDocxCli = path.join(
     cocoonRoot,
     "app",
@@ -124,6 +163,8 @@ export function resolveRuntimePaths(dataDir: string, resourcesPath?: string): Ru
     tessdataDir,
     modelsDir,
     binDir,
+    pythonBin,
+    tesseractBin,
     docxCliPath,
     inferenceEntryPath,
     pythonPath,
@@ -231,9 +272,41 @@ export class AdapterBridge {
     command: string,
     payload: Record<string, unknown>,
   ): Promise<SubprocessOutput> {
+    const envPythonOverride = process.env.COCOON_PYTHON_BIN?.trim();
     const pythonCmd =
-      process.env.COCOON_PYTHON_BIN ??
+      envPythonOverride ||
+      this.paths.pythonBin ||
       (process.platform === "win32" ? "python" : "python3");
+
+    const existingPathEntries = (process.env.PATH ?? "")
+      .split(path.delimiter)
+      .filter(Boolean);
+    const prependedDirs = [
+      this.paths.binDir,
+      ...(path.isAbsolute(pythonCmd) ? [path.dirname(pythonCmd)] : []),
+    ].filter(Boolean);
+    const childPath = Array.from(
+      new Set([...prependedDirs, ...existingPathEntries]),
+    ).join(path.delimiter);
+
+    const extraEnv: Record<string, string> = {
+      PYTHONPATH: this.paths.pythonPath,
+      COCOON_DATA_DIR: this.paths.dataDir,
+      COCOON_TESSDATA_DIR: this.paths.tessdataDir,
+      PYTHONUTF8: "1",
+      PATH: childPath,
+    };
+
+    const envTesseractOverride = process.env.COCOON_TESSERACT_BIN?.trim();
+    if (envTesseractOverride) {
+      extraEnv.COCOON_TESSERACT_BIN = envTesseractOverride;
+    } else if (this.paths.tesseractBin && fs.existsSync(this.paths.tesseractBin)) {
+      extraEnv.COCOON_TESSERACT_BIN = this.paths.tesseractBin;
+    }
+
+    if (!envPythonOverride && path.isAbsolute(this.paths.pythonBin)) {
+      extraEnv.PYTHONNOUSERSITE = "1";
+    }
 
     const args = [
       "-m",
@@ -250,12 +323,7 @@ export class AdapterBridge {
       requestId,
       pythonCmd,
       args,
-      {
-        PYTHONPATH: this.paths.pythonPath,
-        COCOON_DATA_DIR: this.paths.dataDir,
-        COCOON_TESSDATA_DIR: this.paths.tessdataDir,
-        PYTHONUTF8: "1",
-      },
+      extraEnv,
       JSON.stringify(payload),
     );
     if (out.json && out.json.ok === false) {
@@ -410,7 +478,7 @@ export class AdapterBridge {
       totalRamGb,
       cpuCores: os.cpus().length,
       runtimeEngine: "Goose + llama.cpp (local)",
-      runtimeVersion: "Goose v1.63.0 / llama.cpp",
+      runtimeVersion: "v1.63.0",
       modelFilename: spec.modelFilename,
       modelLicense: spec.modelLicense,
       modelLoaded,

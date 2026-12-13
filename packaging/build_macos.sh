@@ -55,6 +55,8 @@ mkdir -p "$APP_RES"
 cp "$REPO_ROOT/packages/desktop/package.json" "$APP_RES/package.json"
 cp -R "$STAGE_DIR/app/packages/desktop/dist" "$APP_RES/dist"
 cp -R "$STAGE_DIR/bin" "$RESOURCES/bin"
+if [[ -d "$STAGE_DIR/lib" ]]; then cp -R "$STAGE_DIR/lib" "$RESOURCES/lib"; fi
+if [[ -d "$STAGE_DIR/python_env" ]]; then cp -R "$STAGE_DIR/python_env" "$RESOURCES/python_env"; fi
 cp -R "$STAGE_DIR/models" "$RESOURCES/models"
 cp -R "$STAGE_DIR/tessdata" "$RESOURCES/tessdata"
 cp -R "$STAGE_DIR/python_runtime" "$RESOURCES/python_runtime"

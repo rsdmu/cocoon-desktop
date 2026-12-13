@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import shutil
 import subprocess
 import tempfile
@@ -59,6 +60,23 @@ def _validate_tessdata_langs(tessdata_dir: Path, lang: str) -> list[str]:
     return langs
 
 
+def resolve_tesseract_bin() -> str:
+    """Prefer explicit or bundled Cocoon tesseract binary before system PATH."""
+    env_bin = os.environ.get("COCOON_TESSERACT_BIN")
+    if env_bin and Path(env_bin).is_file():
+        return str(Path(env_bin).resolve())
+    here = Path(__file__).resolve()
+    if len(here.parents) > 2:
+        exe_name = "tesseract.exe" if os.name == "nt" else "tesseract"
+        bundled = here.parents[2] / "bin" / exe_name
+        if bundled.is_file():
+            return str(bundled)
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    raise OcrExecutionError("Tesseract binary was not found (checked COCOON_TESSERACT_BIN, bundled bin/, and PATH).")
+
+
 def run_tesseract_ocr(
     image_path: Path,
     *,
@@ -67,9 +85,7 @@ def run_tesseract_ocr(
     timeout_seconds: float = 45.0,
 ) -> str:
     """Run offline Tesseract OCR (`--oem 1`) against one image using bundled `tessdata_fast`."""
-    tesseract_bin = shutil.which("tesseract")
-    if not tesseract_bin:
-        raise OcrExecutionError("Tesseract binary was not found on PATH.")
+    tesseract_bin = resolve_tesseract_bin()
     resolved_tessdata = resolve_tessdata_dir(tessdata_dir)
     _validate_tessdata_langs(resolved_tessdata, lang)
 
