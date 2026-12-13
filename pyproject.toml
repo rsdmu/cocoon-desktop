@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cocoon-runtime"
+version = "0.1.0"
+description = "Cocoon local policy engine and typed document, OCR, search, email, and connector adapters"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "cryptography>=41.0.0",
+    "openpyxl>=3.1.5",
+    "pillow>=11.0.0",
+    "pypdf>=5.0.0",
+    "PyMuPDF>=1.24.0",
+    "python-docx>=1.1.2",
+    "python-pptx>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+embeddings = [
+    "onnxruntime>=1.20.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [
+    "packages/policy",
+    "packages/adapters/office_python",
+]
+testpaths = ["tests"]
+addopts = "-q"

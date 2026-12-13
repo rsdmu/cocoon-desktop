@@ -1,0 +1,137 @@
+Cocoon
+Copyright 2026 Cocoon Contributors
+
+Licensed under the Apache License, Version 2.0 (the 'License');
+you may not use this file except in compliance with the License.
+See LICENSE for the full text of the Apache License 2.0.
+
+========================================================================
+FOUNDATION RUNTIME & LOCAL INFERENCE
+========================================================================
+- Goose v1.63.0 (Apache-2.0)
+  Copyright AAIF / Block, Inc. and Goose contributors
+  Source: https://github.com/aaif-goose/goose
+  Local inference: oi-kit-local-inference (llama-cpp-2 =0.1.146)
+
+========================================================================
+BUNDLED LOCAL MODELS (SMALL / MEDIUM / LARGE TIERS)
+========================================================================
+- Tier 'small' (8 GB RAM target): Qwen3.5-2B-Q4_K_M.gguf
+  Repository: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF @ f6d5376be1edb4d416d56da11e5397a961aca8ae
+  Base model: Qwen/Qwen3.5-2B | License: Apache-2.0
+  Size: 1280835840 bytes | SHA-256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+
+- Tier 'medium' (16 GB RAM target): Qwen3.5-4B-Q4_K_M.gguf
+  Repository: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF @ e87f176479d0855a907a41277aca2f8ee7a09523
+  Base model: Qwen/Qwen3.5-4B | License: Apache-2.0
+  Size: 2740937888 bytes | SHA-256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+
+- Tier 'large' (32 GB RAM target): Qwen3.5-9B-Q4_K_M.gguf
+  Repository: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF @ 3885219b6810b007914f3a7950a8d1b469d598a5
+  Base model: Qwen/Qwen3.5-9B | License: Apache-2.0
+  Size: 5680522464 bytes | SHA-256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+
+========================================================================
+UPSTREAM OPEN-SOURCE COMPONENTS & PROVENANCE
+========================================================================
+- goose (aaif-goose/goose @ 1.63.0) — Apache-2.0
+  Copyright AAIF / Block, Inc.
+  Role: Core agent runtime, ACP server, and built-in llama.cpp local inference
+  Integration: foundation_binary_and_adapter
+
+- llama.cpp (ggml-org/llama.cpp @ 1.1.1-dev (via Goose llama-cpp-2 =0.1.146)) — MIT
+  Copyright (c) 2023-2026 The ggml authors
+  Role: CPU-capable and GPU-optional GGUF inference engine embedded in Goose
+  Integration: embedded_via_goose
+
+- safe-docx (@usejunior/docx-core & @usejunior/docx-compare @ 0.27.0) — Apache-2.0
+  Copyright 2026 OM Innovation AI Inc. (UseJunior)
+  Role: OOXML Word reading, tracked-change editing, and document comparison
+  Integration: explicit_adapter_packages/adapters/docx
+
+- excel-mcp-server (excel-mcp-server @ 2.5.3) — MIT
+  Copyright (c) 2025-2026 Haris Musa
+  Role: Zero-Excel workbook editing and 479-function local formula calculation engine
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/excel_adapter.py
+
+- python-pptx (python-pptx @ 1.0.2) — MIT
+  Copyright (c) 2013 Steve Canny
+  Role: Template-based PowerPoint creation, editing, tables, pictures, and editable charts
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/pptx_adapter.py
+
+- tesseract (tesseract-ocr/tesseract @ 5.5.4 / 5.5.5) — Apache-2.0
+  Copyright 2006 Google Inc. and Tesseract contributors (uses Leptonica BSD-2-Clause)
+  Role: Offline local optical character recognition for scanned PDFs and images
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/docs_ocr.py
+
+- tessdata_fast (tesseract-ocr/tessdata_fast @ 2024-08-01 snapshot (eng.traineddata, fra.traineddata)) — Apache-2.0
+  Tesseract OCR / Google
+  Role: Fast 8-bit integer LSTM OCR language assets for English and French
+  Integration: bundled_assets_packages/desktop/assets/tessdata
+
+- pdf.js (pdfjs-dist @ 6.5.438) — Apache-2.0
+  Copyright 2012 Mozilla Foundation
+  Role: Reference PDF parsing and rendering architecture (paired with PyMuPDF/pypdf locally)
+  Integration: reference_and_optional_viewer
+
+- docling (docling-slim @ 2.158.0) — MIT
+  Copyright The Docling Contributors
+  Role: Optional rich layout ingestion hook (excluded heavy PyTorch weights from default bundle)
+  Integration: optional_adapter_hook
+
+- fastembed (fastembed @ 0.9.1) — Apache-2.0
+  Copyright 2024-2026 Qdrant Solutions GmbH
+  Role: Optional offline ONNX semantic embeddings (strict permissive-model allowlist)
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/local_search.py
+
+- google_workspace_mcp (workspace-mcp @ 2.10.1) — MIT
+  Copyright (c) 2025 Taylor Wilsdon
+  Role: Optional Google Workspace connector wrapped with read-only default and approval gates
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py
+
+- ms-365-mcp-server (@softeria/ms-365-mcp-server @ 0.0.0-development (upstream snapshot)) — MIT
+  Copyright (c) 2025 Softeria
+  Role: Optional Microsoft 365 Graph connector wrapped with read-only default and approval gates
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py
+
+- playwright-mcp (@playwright/mcp @ 0.0.87) — Apache-2.0
+  Copyright Microsoft Corporation
+  Role: Optional hardened browser automation connector (--isolated --headless --no-webmcp)
+  Integration: explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py
+
+- typescript-sdk (@modelcontextprotocol/sdk @ 2.5.0) — Apache-2.0 / MIT
+  Model Context Protocol / Anthropic, PBC
+  Role: MCP wire protocol reference for typed stdio JSON-RPC tool servers
+  Integration: protocol_reference
+
+- syft (github.com/anchore/syft @ schema 16.1.13) — Apache-2.0
+  Copyright Anchore, Inc.
+  Role: Release SBOM generation pipeline target (CycloneDX 1.5 JSON emitted by packaging/)
+  Integration: packaging_sbom_workflow
+
+- osv-scanner (github.com/google/osv-scanner/v2 @ 2.7.1) — Apache-2.0
+  Copyright Google LLC
+  Role: Release dependency & SBOM vulnerability/license audit pipeline target
+  Integration: packaging_audit_workflow
+
+- mlx (mlx @ upstream reference) — MIT
+  Copyright (c) 2023 Apple Inc.
+  Role: Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp via Goose)
+  Integration: reference_only
+
+- mlx-vlm (mlx-vlm @ upstream reference) — MIT
+  Copyright (c) 2025 Prince Canuma
+  Role: Reference vision-language backend (deferred pending unified cross-platform qualification)
+  Integration: reference_only
+
+- whisper.cpp (ggml-org/whisper.cpp @ upstream reference) — MIT
+  Copyright (c) 2023-2026 The ggml authors
+  Role: Reference offline voice transcription engine (deferred beyond v0.1 core tasks)
+  Integration: reference_only
+
+========================================================================
+EXCLUDED / UNRESOLVED ALTERNATIVES (NOT SHIPPED BY DEFAULT)
+========================================================================
+- LookAtMyQuant custom GGUF builds [excluded_from_defaults]: Custom community quantizations require independent reproducibility, provenance, and quality audit before inclusion as default bundled assets.
+- Inkling model / component [excluded_from_defaults]: Licence terms remain unresolved; excluded from Apache-2.0 / permissive default offline bundles.
+- FastEmbed Jina (CC-BY-NC-4.0) & Gemma models [blocked_by_allowlist]: Non-commercial or restrictive license terms incompatible with Cocoon universal open-source distribution.

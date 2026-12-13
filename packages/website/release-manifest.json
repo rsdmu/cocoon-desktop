@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "product": "Cocoon",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "releaseDate": "2026-12-13",
+  "allFeaturesIncludedInAllTiers": true,
+  "platforms": {
+    "macos-arm64": {
+      "labelEn": "Mac (Apple Silicon, macOS 14+)",
+      "labelFr": "Mac (Apple Silicon, macOS 14+)",
+      "minimumOsEn": "macOS 14 Sonoma or newer on Apple Silicon (M1, M2, M3, M4)",
+      "minimumOsFr": "macOS 14 Sonoma ou plus récent sur Apple Silicon (M1, M2, M3, M4)",
+      "verifyCommand": "shasum -a 256 <filename>"
+    },
+    "windows-x64": {
+      "labelEn": "Windows (64-bit x64, Windows 11)",
+      "labelFr": "Windows (64 bits x64, Windows 11)",
+      "minimumOsEn": "Windows 11 64-bit (x64 AVX2) — per-user installer (native build pending Windows host)",
+      "minimumOsFr": "Windows 11 64 bits (x64 AVX2) — installateur par utilisateur (compilation native en attente d'hôte Windows)",
+      "verifyCommand": "Get-FileHash <filename> -Algorithm SHA256"
+    }
+  },
+  "tiers": [
+    {
+      "id": "small",
+      "nameEn": "Small",
+      "nameFr": "Petit",
+      "targetRamGb": 8,
+      "cpuOnlyCapable": true,
+      "summaryEn": "Fast everyday drafting, summaries, and office documents on 8 GB laptops.",
+      "summaryFr": "Rédaction rapide, résumés et documents bureautiques sur ordinateurs 8 Go.",
+      "testedHardwareEn": "Measured on Apple Silicon M2 Max (CPU-only peak ~2.8 GiB RSS; 8 GB laptops & Windows 11 x64 pending physical hardware test).",
+      "testedHardwareFr": "Mesuré sur Apple Silicon M2 Max (CPU seul pic ~2,8 Gio RSS ; portables 8 Go et Windows 11 x64 en attente de test matériel).",
+      "modelSha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "artifacts": {
+        "macos-arm64": {
+          "filename": "Cocoon-small-macos-arm64.dmg",
+          "downloadUrl": "./releases/0.1.0/Cocoon-small-macos-arm64.dmg",
+          "downloadBytes": 1484134841,
+          "installedBytes": 1753321472,
+          "sha256": "a52843b6a1544a688bd9cc3ade3afd316a6365ed9f1dc4efc8b9ca16e3685f28",
+          "format": "dmg",
+          "buildStatus": "built_unsigned_local",
+          "signingStatus": "unsigned_adhoc",
+          "notarized": false
+        },
+        "windows-x64": {
+          "filename": "Cocoon-small-win32-x64-setup.exe",
+          "downloadUrl": "./releases/0.1.0/Cocoon-small-win32-x64-setup.exe",
+          "downloadBytes": 1466258950,
+          "installedBytes": 1740000000,
+          "sha256": null,
+          "format": "exe",
+          "buildStatus": "pending_windows_host_build",
+          "signingStatus": "unsigned",
+          "notarized": false
+        }
+      }
+    },
+    {
+      "id": "medium",
+      "nameEn": "Medium",
+      "nameFr": "Moyen",
+      "targetRamGb": 16,
+      "cpuOnlyCapable": true,
+      "summaryEn": "Balanced reasoning for complex reports, multi-file search, and spreadsheets on 16 GB computers.",
+      "summaryFr": "Raisonnement équilibré pour rapports complexes, recherche multi-fichiers et chiffriers sur 16 Go.",
+      "testedHardwareEn": "Measured on Apple Silicon M2 Max (CPU-only peak ~5.6 GiB RSS, 1.00 rubric; 16 GB laptops & Windows 11 x64 pending physical hardware test).",
+      "testedHardwareFr": "Mesuré sur Apple Silicon M2 Max (CPU seul pic ~5,6 Gio RSS, score 1,00 ; portables 16 Go et Windows 11 x64 en attente de test matériel).",
+      "modelSha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "artifacts": {
+        "macos-arm64": {
+          "filename": "Cocoon-medium-macos-arm64.dmg",
+          "downloadUrl": "./releases/0.1.0/Cocoon-medium-macos-arm64.dmg",
+          "downloadBytes": 2933482964,
+          "installedBytes": 3213422592,
+          "sha256": "81549609cef11ebe61c8d44ccac721fdca8e3f272d0c27f7867d1accbe3cf879",
+          "format": "dmg",
+          "buildStatus": "built_unsigned_local",
+          "signingStatus": "unsigned_adhoc",
+          "notarized": false
+        },
+        "windows-x64": {
+          "filename": "Cocoon-medium-win32-x64-setup.exe",
+          "downloadUrl": "./releases/0.1.0/Cocoon-medium-win32-x64-setup.exe",
+          "downloadBytes": 2926361000,
+          "installedBytes": 3200000000,
+          "sha256": null,
+          "format": "exe",
+          "buildStatus": "pending_windows_host_build",
+          "signingStatus": "unsigned",
+          "notarized": false
+        }
+      }
+    },
+    {
+      "id": "large",
+      "nameEn": "Large",
+      "nameFr": "Grand",
+      "targetRamGb": 32,
+      "cpuOnlyCapable": true,
+      "summaryEn": "Highest local reasoning quality for long documents and detailed analysis on 32 GB machines.",
+      "summaryFr": "Meilleure qualité d'analyse locale pour longs documents sur ordinateurs 32 Go.",
+      "testedHardwareEn": "Measured on Apple Silicon M2 Max 32 GB (CPU-only peak ~10.3 GiB RSS, 1.00 rubric; Windows 11 x64 pending physical hardware test).",
+      "testedHardwareFr": "Mesuré sur Apple Silicon M2 Max 32 Go (CPU seul pic ~10,3 Gio RSS, score 1,00 ; Windows 11 x64 en attente de test matériel).",
+      "modelSha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "artifacts": {
+        "macos-arm64": {
+          "filename": "Cocoon-large-macos-arm64.dmg",
+          "downloadUrl": "./releases/0.1.0/Cocoon-large-macos-arm64.dmg",
+          "downloadBytes": 5860750720,
+          "installedBytes": 6153007104,
+          "sha256": "588238654537b319dfea5ea4e91c0748833cad1da79c688cd1386229198e4ea5",
+          "format": "dmg",
+          "buildStatus": "built_unsigned_local",
+          "signingStatus": "unsigned_adhoc",
+          "notarized": false
+        },
+        "windows-x64": {
+          "filename": "Cocoon-large-win32-x64-setup.exe",
+          "downloadUrl": "./releases/0.1.0/Cocoon-large-win32-x64-setup.exe",
+          "downloadBytes": 5865945000,
+          "installedBytes": 6140000000,
+          "sha256": null,
+          "format": "exe",
+          "buildStatus": "pending_windows_host_build",
+          "signingStatus": "unsigned",
+          "notarized": false
+        }
+      }
+    }
+  ]
+}

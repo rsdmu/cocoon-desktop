@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Plain-language help for Cocoon: offline installation, your first task in 2 minutes, package sizes, privacy, undo, and optional connections."
+    />
+    <title>Help &amp; Quick Start — Cocoon</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content" data-i18n="skipToMain">
+      Skip to main content
+    </a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand-link" href="./index.html" aria-label="Cocoon home">
+          <span class="brand-mark" aria-hidden="true">C</span>
+          <span>Cocoon</span>
+        </a>
+
+        <div class="nav-wrap">
+          <nav class="primary-nav" aria-label="Primary navigation">
+            <a href="./download.html" data-i18n="navDownload">Download</a>
+            <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">
+              What it does
+            </a>
+            <a href="./help.html" aria-current="page" data-i18n="navHelp">
+              Help
+            </a>
+          </nav>
+
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button
+              type="button"
+              class="lang-btn active"
+              data-lang="en"
+              aria-pressed="true"
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              class="lang-btn"
+              data-lang="fr"
+              aria-pressed="false"
+            >
+              FR
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container">
+      <section class="page-intro">
+        <h1 data-i18n="helpTitle">Cocoon Help &amp; Quick Start</h1>
+        <p class="page-lead" data-i18n="helpLead">
+          Plain-language guidance for installing offline, getting your first
+          result in two minutes, and staying in control of your files.
+        </p>
+
+        <nav class="help-toc" aria-label="Help topics">
+          <a href="#install" data-i18n="tocInstall">Installing offline</a>
+          <a href="#first-task" data-i18n="tocFirstTask">
+            First task in 2 minutes
+          </a>
+          <a href="#sizes" data-i18n="tocSizes">Small vs Medium vs Large</a>
+          <a href="#privacy" data-i18n="tocPrivacy">
+            Privacy &amp; file permissions
+          </a>
+          <a href="#undo" data-i18n="tocUndo">Recovering previous versions</a>
+          <a href="#connections" data-i18n="tocConnections">
+            Optional connections
+          </a>
+        </nav>
+      </section>
+
+      <div class="help-stack">
+        <article id="install" class="help-card">
+          <h2 data-i18n="helpInstallHeading">
+            1. Installing offline on Mac &amp; Windows
+          </h2>
+          <ul>
+            <li data-i18n="helpInstallMac">
+              Mac (Apple Silicon, macOS 14+): Open the downloaded .dmg file and
+              drag Cocoon into Applications. No internet connection is required
+              after download.
+            </li>
+            <li data-i18n="helpInstallWin">
+              Windows 11 (64-bit x64): Run
+              Cocoon-&lt;size&gt;-win32-x64-setup.exe. It installs per-user
+              without requiring administrator privileges and leaves your
+              documents untouched on uninstall.
+            </li>
+          </ul>
+        </article>
+
+        <article id="first-task" class="help-card">
+          <h2 data-i18n="helpFirstTaskHeading">
+            2. Your first task in 2 minutes
+          </h2>
+          <ol>
+            <li data-i18n="helpFirstStep1">
+              Open Cocoon and select English or Français.
+            </li>
+            <li data-i18n="helpFirstStep2">
+              Click Try an example (or Choose files to select your own
+              document).
+            </li>
+            <li data-i18n="helpFirstStep3">
+              Review the non-destructive preview, citations, and any proposed
+              changes.
+            </li>
+            <li data-i18n="helpFirstStep4">
+              Click Save / Apply to write your finished file with an automatic
+              backup.
+            </li>
+          </ol>
+        </article>
+
+        <article id="sizes" class="help-card">
+          <h2 data-i18n="helpSizesHeading">
+            3. Choosing Small vs Medium vs Large
+          </h2>
+          <p data-i18n="helpSizesBody">
+            All three sizes include every Cocoon feature — Email, Word, Excel,
+            PowerPoint, PDF/OCR, and local search. Pick based on your computer's
+            memory:
+          </p>
+          <ul>
+            <li data-i18n="helpSizeSmall">
+              Small (8 GB RAM target): Fastest startup and smallest download for
+              everyday laptops.
+            </li>
+            <li data-i18n="helpSizeMedium">
+              Medium (16 GB RAM target): Best balance for multi-file summaries,
+              spreadsheets, and longer reports.
+            </li>
+            <li data-i18n="helpSizeLarge">
+              Large (32 GB RAM target): Highest local reasoning depth for
+              lengthy documents on 32 GB workstations.
+            </li>
+          </ul>
+        </article>
+
+        <article id="privacy" class="help-card">
+          <h2 data-i18n="helpPrivacyHeading">
+            4. How privacy &amp; file permissions work
+          </h2>
+          <p data-i18n="helpPrivacyBody">
+            Cocoon is offline-first and includes zero telemetry, zero analytics,
+            and zero accounts. Cocoon can only read files you explicitly pick or
+            folders you explicitly allow, and you can revoke any folder in one
+            click.
+          </p>
+        </article>
+
+        <article id="undo" class="help-card">
+          <h2 data-i18n="helpUndoHeading">
+            5. Recovering previous file versions
+          </h2>
+          <p data-i18n="helpUndoBody">
+            Before Cocoon updates an existing file, it checks that the file has
+            not changed externally and saves a recoverable backup snapshot.
+            Click Undo (Restore previous version) right after saving to revert
+            cleanly.
+          </p>
+        </article>
+
+        <article id="connections" class="help-card">
+          <h2 data-i18n="helpConnectionsHeading">
+            6. Optional email &amp; cloud connections
+          </h2>
+          <p data-i18n="helpConnectionsBody">
+            Cocoon works completely offline without connecting any online
+            account. Optional Google Workspace, Microsoft 365, and Web Browser
+            connections start disconnected and read-only. Sending emails,
+            uploading, sharing, deleting, or submitting forms always pauses for
+            your explicit approval.
+          </p>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p data-i18n="footerNote">
+          Cocoon is free, open-source software released under Apache-2.0. Zero
+          tracking.
+        </p>
+
+        <nav aria-label="Footer navigation">
+          <ul class="footer-links">
+            <li>
+              <a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">
+                Source code
+              </a>
+            </li>
+            <li>
+              <a href="./download.html" data-i18n="footerReleases">Releases</a>
+            </li>
+            <li>
+              <a href="../LICENSE" data-i18n="footerLicences">Licences</a>
+            </li>
+            <li>
+              <a
+                href="https://github.com/cocoonlab/cocoon/discussions"
+                data-i18n="footerCommunity"
+              >
+                Community
+              </a>
+            </li>
+            <li>
+              <a href="./help.html#privacy" data-i18n="footerPrivacy">
+                Privacy &amp; Security
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

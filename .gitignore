@@ -1,0 +1,35 @@
+# Cocoon Build & Runtime Artifacts
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+out/
+**/out/
+build/
+**/build/
+.vite/
+**/.vite/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Local staged binaries, models, and installers (produced reproducibly by packaging/)
+packaging/staging/
+packaging/dist/
+*.gguf
+*.dmg
+*.exe
+*.zip
+*.tar.bz2
+*.tar.gz
+
+# User/runtime state and secrets
+.cocoon-state/
+*.key
+*.enc
+.DS_Store
+Thumbs.db

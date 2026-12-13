@@ -1,0 +1,13 @@
+{
+  "id": "municipal-quebec-free",
+  "nameEn": "Municipal Workflows (Optional Free Pack)",
+  "nameFr": "Tâches municipales (trousse gratuite facultative)",
+  "license": "Apache-2.0",
+  "cost": "free",
+  "workflows": [
+    {"id": "citizen-reply", "titleFr": "Réponse citoyenne", "titleEn": "Citizen email reply"},
+    {"id": "bylaw-compare", "titleFr": "Comparaison de règlement", "titleEn": "Bylaw version comparison"},
+    {"id": "council-minutes", "titleFr": "Procès-verbal et actions", "titleEn": "Meeting minutes & actions"},
+    {"id": "procurement-check", "titleFr": "Vérification de soumission", "titleEn": "Procurement completeness checklist"}
+  ]
+}

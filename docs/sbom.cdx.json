@@ -1,0 +1,556 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:7231de80-f3db-4c05-b973-66593a1a64d6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-13T08:39:39.016216+00:00",
+    "component": {
+      "type": "application",
+      "name": "Cocoon",
+      "version": "0.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "aaif-goose/goose",
+      "version": "1.63.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright AAIF / Block, Inc.",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "foundation_binary_and_adapter"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Core agent runtime, ACP server, and built-in llama.cpp local inference"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ggml-org/llama.cpp",
+      "version": "1.1.1-dev (via Goose llama-cpp-2 =0.1.146)",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "embedded_via_goose"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "CPU-capable and GPU-optional GGUF inference engine embedded in Goose"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@usejunior/docx-core & @usejunior/docx-compare",
+      "version": "0.27.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2026 OM Innovation AI Inc. (UseJunior)",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/docx"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "OOXML Word reading, tracked-change editing, and document comparison"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "excel-mcp-server",
+      "version": "2.5.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025-2026 Haris Musa",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/excel_adapter.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Zero-Excel workbook editing and 479-function local formula calculation engine"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "python-pptx",
+      "version": "1.0.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013 Steve Canny",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/pptx_adapter.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Template-based PowerPoint creation, editing, tables, pictures, and editable charts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tesseract-ocr/tesseract",
+      "version": "5.5.4 / 5.5.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2006 Google Inc. and Tesseract contributors (uses Leptonica BSD-2-Clause)",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/docs_ocr.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Offline local optical character recognition for scanned PDFs and images"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tesseract-ocr/tessdata_fast",
+      "version": "2024-08-01 snapshot (eng.traineddata, fra.traineddata)",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Tesseract OCR / Google",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "bundled_assets_packages/desktop/assets/tessdata"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Fast 8-bit integer LSTM OCR language assets for English and French"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2012 Mozilla Foundation",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "reference_and_optional_viewer"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Reference PDF parsing and rendering architecture (paired with PyMuPDF/pypdf locally)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "docling-slim",
+      "version": "2.158.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright The Docling Contributors",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "optional_adapter_hook"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Optional rich layout ingestion hook (excluded heavy PyTorch weights from default bundle)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fastembed",
+      "version": "0.9.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2024-2026 Qdrant Solutions GmbH",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/local_search.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Optional offline ONNX semantic embeddings (strict permissive-model allowlist)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "workspace-mcp",
+      "version": "2.10.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Taylor Wilsdon",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Optional Google Workspace connector wrapped with read-only default and approval gates"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@softeria/ms-365-mcp-server",
+      "version": "0.0.0-development (upstream snapshot)",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Softeria",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Optional Microsoft 365 Graph connector wrapped with read-only default and approval gates"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@playwright/mcp",
+      "version": "0.0.87",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright Microsoft Corporation",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Optional hardened browser automation connector (--isolated --headless --no-webmcp)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@modelcontextprotocol/sdk",
+      "version": "2.5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 / MIT"
+          }
+        }
+      ],
+      "copyright": "Model Context Protocol / Anthropic, PBC",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "protocol_reference"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "MCP wire protocol reference for typed stdio JSON-RPC tool servers"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "github.com/anchore/syft",
+      "version": "schema 16.1.13",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright Anchore, Inc.",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "packaging_sbom_workflow"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Release SBOM generation pipeline target (CycloneDX 1.5 JSON emitted by packaging/)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "github.com/google/osv-scanner/v2",
+      "version": "2.7.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright Google LLC",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "packaging_audit_workflow"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Release dependency & SBOM vulnerability/license audit pipeline target"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mlx",
+      "version": "upstream reference",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 Apple Inc.",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "reference_only"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp via Goose)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mlx-vlm",
+      "version": "upstream reference",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Prince Canuma",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "reference_only"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Reference vision-language backend (deferred pending unified cross-platform qualification)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ggml-org/whisper.cpp",
+      "version": "upstream reference",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
+      "properties": [
+        {
+          "name": "cocoon:integration",
+          "value": "reference_only"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "Reference offline voice transcription engine (deferred beyond v0.1 core tasks)"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen3.5-2B-Q4_K_M.gguf",
+      "version": "f6d5376be1ed",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "small"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen3.5-2B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "1280835840"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen3.5-4B-Q4_K_M.gguf",
+      "version": "e87f176479d0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "medium"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen3.5-4B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "2740937888"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen3.5-9B-Q4_K_M.gguf",
+      "version": "3885219b6810",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen3.5-9B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "5680522464"
+        }
+      ]
+    }
+  ]
+}

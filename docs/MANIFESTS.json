@@ -1,0 +1,277 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "Cocoon",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "generatedDate": "2026-12-13",
+  "foundation": {
+    "name": "Goose",
+    "upstreamRepo": "https://github.com/aaif-goose/goose",
+    "version": "1.63.0",
+    "license": "Apache-2.0",
+    "copyright": "Copyright AAIF / Block, Inc. and Goose contributors",
+    "localInferenceCrate": "oi-kit-local-inference (llama-cpp-2 =0.1.146)",
+    "releaseBinaries": {
+      "macos-arm64": {
+        "asset": "goose-aarch64-apple-darwin.tar.bz2",
+        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-aarch64-apple-darwin.tar.bz2",
+        "sha256": "3214239bc516c2b4ce91b9362d3d9cc39368e61e0aafe841e8182244abf5761e"
+      },
+      "windows-x64": {
+        "asset": "goose-x86_64-pc-windows-msvc.zip",
+        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-x86_64-pc-windows-msvc.zip",
+        "sha256": "240be9523efb0ff7464435117fe97d96858ef52731aa6b96e81c50bb61809a3f"
+      }
+    }
+  },
+  "models": [
+    {
+      "tier": "small",
+      "targetRamGb": 8,
+      "repo": "unsloth/Qwen3.5-2B-GGUF",
+      "baseModel": "Qwen/Qwen3.5-2B",
+      "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+      "filename": "Qwen3.5-2B-Q4_K_M.gguf",
+      "sizeBytes": 1280835840,
+      "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "license": "Apache-2.0",
+      "cpuCapable": true,
+      "status": "default"
+    },
+    {
+      "tier": "medium",
+      "targetRamGb": 16,
+      "repo": "unsloth/Qwen3.5-4B-GGUF",
+      "baseModel": "Qwen/Qwen3.5-4B",
+      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+      "filename": "Qwen3.5-4B-Q4_K_M.gguf",
+      "sizeBytes": 2740937888,
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "license": "Apache-2.0",
+      "cpuCapable": true,
+      "status": "default"
+    },
+    {
+      "tier": "large",
+      "targetRamGb": 32,
+      "repo": "unsloth/Qwen3.5-9B-GGUF",
+      "baseModel": "Qwen/Qwen3.5-9B",
+      "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+      "filename": "Qwen3.5-9B-Q4_K_M.gguf",
+      "sizeBytes": 5680522464,
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "license": "Apache-2.0",
+      "cpuCapable": true,
+      "status": "default"
+    }
+  ],
+  "unresolvedAlternatives": [
+    {
+      "name": "LookAtMyQuant custom GGUF builds",
+      "status": "excluded_from_defaults",
+      "reason": "Custom community quantizations require independent reproducibility, provenance, and quality audit before inclusion as default bundled assets."
+    },
+    {
+      "name": "Inkling model / component",
+      "status": "excluded_from_defaults",
+      "reason": "Licence terms remain unresolved; excluded from Apache-2.0 / permissive default offline bundles."
+    },
+    {
+      "name": "FastEmbed Jina (CC-BY-NC-4.0) & Gemma models",
+      "status": "blocked_by_allowlist",
+      "reason": "Non-commercial or restrictive license terms incompatible with Cocoon universal open-source distribution."
+    }
+  ],
+  "upstreamModules": [
+    {
+      "id": "goose",
+      "sourceDir": "repos/goose-main",
+      "package": "aaif-goose/goose",
+      "version": "1.63.0",
+      "license": "Apache-2.0",
+      "copyright": "Copyright AAIF / Block, Inc.",
+      "role": "Core agent runtime, ACP server, and built-in llama.cpp local inference",
+      "integration": "foundation_binary_and_adapter"
+    },
+    {
+      "id": "llama.cpp",
+      "sourceDir": "repos/llama.cpp-master",
+      "package": "ggml-org/llama.cpp",
+      "version": "1.1.1-dev (via Goose llama-cpp-2 =0.1.146)",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
+      "role": "CPU-capable and GPU-optional GGUF inference engine embedded in Goose",
+      "integration": "embedded_via_goose"
+    },
+    {
+      "id": "safe-docx",
+      "sourceDir": "repos/safe-docx-main",
+      "package": "@usejunior/docx-core & @usejunior/docx-compare",
+      "version": "0.27.0",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 OM Innovation AI Inc. (UseJunior)",
+      "role": "OOXML Word reading, tracked-change editing, and document comparison",
+      "integration": "explicit_adapter_packages/adapters/docx"
+    },
+    {
+      "id": "excel-mcp-server",
+      "sourceDir": "repos/excel-mcp-server-main",
+      "package": "excel-mcp-server",
+      "version": "2.5.3",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025-2026 Haris Musa",
+      "role": "Zero-Excel workbook editing and 479-function local formula calculation engine",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/excel_adapter.py"
+    },
+    {
+      "id": "python-pptx",
+      "sourceDir": "repos/python-pptx-master",
+      "package": "python-pptx",
+      "version": "1.0.2",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2013 Steve Canny",
+      "role": "Template-based PowerPoint creation, editing, tables, pictures, and editable charts",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/pptx_adapter.py"
+    },
+    {
+      "id": "tesseract",
+      "sourceDir": "repos/tesseract-main",
+      "package": "tesseract-ocr/tesseract",
+      "version": "5.5.4 / 5.5.5",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2006 Google Inc. and Tesseract contributors (uses Leptonica BSD-2-Clause)",
+      "role": "Offline local optical character recognition for scanned PDFs and images",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/docs_ocr.py"
+    },
+    {
+      "id": "tessdata_fast",
+      "sourceDir": "repos/tessdata_fast-main",
+      "package": "tesseract-ocr/tessdata_fast",
+      "version": "2024-08-01 snapshot (eng.traineddata, fra.traineddata)",
+      "license": "Apache-2.0",
+      "copyright": "Tesseract OCR / Google",
+      "role": "Fast 8-bit integer LSTM OCR language assets for English and French",
+      "integration": "bundled_assets_packages/desktop/assets/tessdata"
+    },
+    {
+      "id": "pdf.js",
+      "sourceDir": "repos/pdf.js-master",
+      "package": "pdfjs-dist",
+      "version": "6.5.438",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2012 Mozilla Foundation",
+      "role": "Reference PDF parsing and rendering architecture (paired with PyMuPDF/pypdf locally)",
+      "integration": "reference_and_optional_viewer"
+    },
+    {
+      "id": "docling",
+      "sourceDir": "repos/docling-main",
+      "package": "docling-slim",
+      "version": "2.158.0",
+      "license": "MIT",
+      "copyright": "Copyright The Docling Contributors",
+      "role": "Optional rich layout ingestion hook (excluded heavy PyTorch weights from default bundle)",
+      "integration": "optional_adapter_hook"
+    },
+    {
+      "id": "fastembed",
+      "sourceDir": "repos/fastembed-main",
+      "package": "fastembed",
+      "version": "0.9.1",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2024-2026 Qdrant Solutions GmbH",
+      "role": "Optional offline ONNX semantic embeddings (strict permissive-model allowlist)",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/local_search.py"
+    },
+    {
+      "id": "google_workspace_mcp",
+      "sourceDir": "repos/google_workspace_mcp-main",
+      "package": "workspace-mcp",
+      "version": "2.10.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025 Taylor Wilsdon",
+      "role": "Optional Google Workspace connector wrapped with read-only default and approval gates",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+    },
+    {
+      "id": "ms-365-mcp-server",
+      "sourceDir": "repos/ms-365-mcp-server-main",
+      "package": "@softeria/ms-365-mcp-server",
+      "version": "0.0.0-development (upstream snapshot)",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025 Softeria",
+      "role": "Optional Microsoft 365 Graph connector wrapped with read-only default and approval gates",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+    },
+    {
+      "id": "playwright-mcp",
+      "sourceDir": "repos/playwright-mcp-main",
+      "package": "@playwright/mcp",
+      "version": "0.0.87",
+      "license": "Apache-2.0",
+      "copyright": "Copyright Microsoft Corporation",
+      "role": "Optional hardened browser automation connector (--isolated --headless --no-webmcp)",
+      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+    },
+    {
+      "id": "typescript-sdk",
+      "sourceDir": "repos/typescript-sdk-main",
+      "package": "@modelcontextprotocol/sdk",
+      "version": "2.5.0",
+      "license": "Apache-2.0 / MIT",
+      "copyright": "Model Context Protocol / Anthropic, PBC",
+      "role": "MCP wire protocol reference for typed stdio JSON-RPC tool servers",
+      "integration": "protocol_reference"
+    },
+    {
+      "id": "syft",
+      "sourceDir": "repos/syft-main",
+      "package": "github.com/anchore/syft",
+      "version": "schema 16.1.13",
+      "license": "Apache-2.0",
+      "copyright": "Copyright Anchore, Inc.",
+      "role": "Release SBOM generation pipeline target (CycloneDX 1.5 JSON emitted by packaging/)",
+      "integration": "packaging_sbom_workflow"
+    },
+    {
+      "id": "osv-scanner",
+      "sourceDir": "repos/osv-scanner-main",
+      "package": "github.com/google/osv-scanner/v2",
+      "version": "2.7.1",
+      "license": "Apache-2.0",
+      "copyright": "Copyright Google LLC",
+      "role": "Release dependency & SBOM vulnerability/license audit pipeline target",
+      "integration": "packaging_audit_workflow"
+    },
+    {
+      "id": "mlx",
+      "sourceDir": "repos/mlx-main",
+      "package": "mlx",
+      "version": "upstream reference",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023 Apple Inc.",
+      "role": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp via Goose)",
+      "integration": "reference_only"
+    },
+    {
+      "id": "mlx-vlm",
+      "sourceDir": "repos/mlx-vlm-main",
+      "package": "mlx-vlm",
+      "version": "upstream reference",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025 Prince Canuma",
+      "role": "Reference vision-language backend (deferred pending unified cross-platform qualification)",
+      "integration": "reference_only"
+    },
+    {
+      "id": "whisper.cpp",
+      "sourceDir": "repos/whisper.cpp-master",
+      "package": "ggml-org/whisper.cpp",
+      "version": "upstream reference",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
+      "role": "Reference offline voice transcription engine (deferred beyond v0.1 core tasks)",
+      "integration": "reference_only"
+    }
+  ]
+}

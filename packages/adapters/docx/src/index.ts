@@ -1,0 +1,46 @@
+export {
+  FileLockContentionError,
+  PathGuard,
+  PathPolicyError,
+  RevisionNotFoundError,
+  SafeDocxWriter,
+  StaleEditError,
+  acquireFileLock,
+  computeSha256,
+  listRevisions,
+  restoreRevision,
+  statFileSnapshot,
+  type FileLockHandle,
+  type FileLockOptions,
+  type FileSnapshot,
+  type SafeWriteOptions,
+} from "./safeWriter.js";
+
+export {
+  compareDocx,
+  createDocx,
+  editDocx,
+  readDocx,
+  scanUnsupportedOoxmlParts,
+  type CompareDocxOptions,
+  type CompareDocxResult,
+  type CreateDocxOptions,
+  type CreateDocxResult,
+  type CreateDocxSpec,
+  type DocxBlockInput,
+  type DocxEditOperation,
+  type DocxListItemInput,
+  type DocxReadResult,
+  type DocxTextRunInput,
+  type EditDocxOptions,
+  type EditDocxResult,
+} from "./docxEngine.js";
+
+export {
+  DOCX_MCP_TOOLS,
+  handleMcpRequest,
+  runCliAction,
+  type JsonRpcRequest,
+  type JsonRpcResponse,
+  type McpToolDefinition,
+} from "./mcpServer.js";

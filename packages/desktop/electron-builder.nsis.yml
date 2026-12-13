@@ -1,0 +1,76 @@
+# Reproducible Windows x64 per-user NSIS installer configuration for Cocoon.
+# Build with:
+#   COCOON_TIER=small|medium|large COCOON_STAGE_DIR=../../packaging/staging/windows-x64-<tier> \
+#   electron-builder --config electron-builder.nsis.yml --win nsis --x64
+#
+# Privacy invariant: zero telemetry, zero silent auto-update server, zero user data deletion on uninstall.
+
+appId: org.cocoonlab.cocoon
+productName: Cocoon
+copyright: "Copyright (c) Cocoon Contributors — Apache-2.0"
+
+directories:
+  output: out/windows
+  buildResources: assets
+
+asar: true
+
+files:
+  - dist/**/*
+  - src/main/preload.cjs
+  - package.json
+  - "!src/renderer/**"
+  - "!**/*.map"
+
+extraResources:
+  - from: "${env.COCOON_STAGE_DIR}/bin"
+    to: bin
+    filter:
+      - "**/*"
+  - from: "${env.COCOON_STAGE_DIR}/models"
+    to: models
+    filter:
+      - "**/*"
+  - from: "${env.COCOON_STAGE_DIR}/tessdata"
+    to: tessdata
+    filter:
+      - "**/*"
+  - from: "${env.COCOON_STAGE_DIR}/examples"
+    to: examples
+    filter:
+      - "**/*"
+  - from: "${env.COCOON_STAGE_DIR}/adapters"
+    to: adapters
+    filter:
+      - "**/*"
+  - from: "${env.COCOON_STAGE_DIR}/NOTICE"
+    to: NOTICE
+  - from: "${env.COCOON_STAGE_DIR}/LICENSE"
+    to: LICENSE
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "Cocoon-${env.COCOON_TIER}-win32-x64-setup.${ext}"
+  requestedExecutionLevel: asInvoker
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Cocoon
+  uninstallDisplayName: Cocoon
+  deleteAppDataOnUninstall: false
+  installerLanguages:
+    - en_US
+    - fr_CA
+    - fr_FR
+  language: "1033"
+
+publish: null
