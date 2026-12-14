@@ -12,7 +12,13 @@ from pathlib import Path
 from typing import Any
 
 import docx
-import fitz  # PyMuPDF
+try:
+    import pymupdf as fitz  # PyMuPDF (preferred modern import name)
+except Exception:  # pragma: no cover - e.g., Windows host missing Visual C++ Redistributable
+    try:
+        import fitz  # type: ignore[no-redef]
+    except Exception:
+        fitz = None  # type: ignore[assignment]
 import openpyxl
 from pptx import Presentation
 from pypdf import PdfReader
@@ -144,6 +150,33 @@ def _extract_pdf(
     pages_out: list[dict[str, Any]] = []
     ocr_pages_done = 0
     truncated = False
+
+    if fitz is None:
+        reader = PdfReader(str(canonical))
+        total_pages = len(reader.pages)
+        first_idx = max(0, start_page - 1)
+        scanned_skipped = 0
+        for idx in range(first_idx, total_pages):
+            page_num = idx + 1
+            pypdf_text = reader.pages[idx].extract_text() or ""
+            if len("".join(pypdf_text.split())) >= MIN_NATIVE_PDF_CHARS:
+                lines = _text_to_lines(pypdf_text, page_number=page_num)
+                pages_out.append(
+                    {
+                        "pageNumber": page_num,
+                        "method": "pdf_text",
+                        "lines": lines,
+                        "text": "\n".join(line["text"] for line in lines),
+                    }
+                )
+            else:
+                scanned_skipped += 1
+        if scanned_skipped:
+            warnings.append(
+                f"PyMuPDF native rasterizer unavailable ({scanned_skipped} scanned PDF page(s) skipped); "
+                "install the Visual C++ Redistributable on Windows to enable scanned PDF OCR."
+            )
+        return pages_out, total_pages, 0, False, warnings
 
     doc = fitz.open(str(canonical))
     try:
