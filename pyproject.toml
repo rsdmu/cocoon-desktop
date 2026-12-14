@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cocoon-runtime"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cocoon local policy engine and typed document, OCR, search, email, and connector adapters"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -28,6 +28,13 @@ dev = [
 embeddings = [
     "onnxruntime>=1.20.0",
 ]
+
+[tool.setuptools]
+packages = ["cocoon_policy", "cocoon_adapters"]
+
+[tool.setuptools.package-dir]
+cocoon_policy = "packages/policy/cocoon_policy"
+cocoon_adapters = "packages/adapters/office_python/cocoon_adapters"
 
 [tool.pytest.ini_options]
 pythonpath = [

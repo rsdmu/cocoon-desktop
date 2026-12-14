@@ -46,7 +46,7 @@ jobs:
             platform_id: macos-arm64
             has_ocr: true
           - label: macOS Intel (x64)
-            os: macos-13
+            os: macos-15-intel
             platform_id: macos-x64
             has_ocr: true
           - label: Windows x64
