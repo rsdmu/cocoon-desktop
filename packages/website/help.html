@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Plain-language help for Cocoon: offline installation, your first task in 2 minutes, package sizes, privacy, undo, and optional connections."
+      content="Plain-language help for Cocoon on Mac, Windows, and Linux: offline installation, your first task in 2 minutes, package sizes, privacy, undo, and optional connections."
     />
     <title>Help &amp; Quick Start — Cocoon</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b5e59'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='18' fill='white'%3EC%3C/text%3E%3C/svg%3E" />
@@ -60,8 +60,9 @@
       <section class="page-intro">
         <h1 data-i18n="helpTitle">Cocoon Help &amp; Quick Start</h1>
         <p class="page-lead" data-i18n="helpLead">
-          Plain-language guidance for installing offline, getting your first
-          result in two minutes, and staying in control of your files.
+          Plain-language guidance for installing offline on Mac, Windows, or
+          Linux, getting your first result in two minutes, and staying in
+          control of your files.
         </p>
 
         <nav class="help-toc" aria-label="Help topics">
@@ -83,19 +84,24 @@
       <div class="help-stack">
         <article id="install" class="help-card">
           <h2 data-i18n="helpInstallHeading">
-            1. Installing offline on Mac &amp; Windows
+            1. Installing offline on Mac, Windows &amp; Linux
           </h2>
           <ul>
             <li data-i18n="helpInstallMac">
-              Mac (Apple Silicon, macOS 14+): Open the downloaded .dmg file and
+              Mac (Apple Silicon &amp; Intel): Open the downloaded .dmg file and
               drag Cocoon into Applications. No internet connection is required
               after download.
             </li>
             <li data-i18n="helpInstallWin">
-              Windows 11 (64-bit x64): Run
-              Cocoon-&lt;size&gt;-win32-x64-setup.exe. It installs per-user
-              without requiring administrator privileges and leaves your
-              documents untouched on uninstall.
+              Windows (x64 &amp; ARM64): Run Cocoon-&lt;size&gt;-win32-&lt;arch&gt;-setup.exe.
+              It installs per-user without administrator privileges and leaves
+              your documents untouched on uninstall.
+            </li>
+            <li data-i18n="helpInstallLinux">
+              Linux (x64 &amp; ARM64): Extract Cocoon-&lt;size&gt;-linux-&lt;arch&gt;.tar.gz
+              and launch ./cocoon. You can also run packaging/install_or_update.py
+              to verify hardware and update local models independently of app
+              releases.
             </li>
           </ul>
         </article>
@@ -130,20 +136,25 @@
           <p data-i18n="helpSizesBody">
             All three sizes include every Cocoon feature — Email, Word, Excel,
             PowerPoint, PDF/OCR, and local search. Pick based on your computer's
-            memory:
+            memory; Cocoon automatically upgrades to higher precision whenever
+            extra RAM permits:
           </p>
           <ul>
             <li data-i18n="helpSizeSmall">
-              Small (8 GB RAM target): Fastest startup and smallest download for
-              everyday laptops.
+              Small (8 GB RAM): Fastest startup and smallest download for
+              everyday laptops (automatically upgrades precision on 12–14 GB
+              RAM).
             </li>
             <li data-i18n="helpSizeMedium">
-              Medium (16 GB RAM target): Best balance for multi-file summaries,
-              spreadsheets, and longer reports.
+              Medium (16 GB RAM): Balanced reasoning for multi-file summaries,
+              spreadsheets, and longer reports (automatically upgrades precision
+              on 20–28 GB RAM).
             </li>
             <li data-i18n="helpSizeLarge">
-              Large (32 GB RAM target): Highest local reasoning depth for
-              lengthy documents on 32 GB workstations.
+              Large (24 GB+ RAM): Highest local reasoning depth using lazy SSD
+              loading so the auxiliary lookup file streams from your SSD without
+              filling RAM (automatically upgrades precision on 32–48 GB+
+              workstations).
             </li>
           </ul>
         </article>

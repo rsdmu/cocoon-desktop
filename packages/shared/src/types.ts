@@ -7,7 +7,13 @@ export type LocaleCode = "en" | "fr";
 
 export type TierId = "small" | "medium" | "large";
 
-export type PlatformId = "macos-arm64" | "windows-x64";
+export type PlatformId =
+  | "macos-arm64"
+  | "macos-x64"
+  | "windows-x64"
+  | "windows-arm64"
+  | "linux-x64"
+  | "linux-arm64";
 
 export type TaskShortcut =
   | "email"
@@ -31,11 +37,24 @@ export interface ModelTierSpec {
   modelRepo: string;
   modelRevision: string;
   modelFilename: string;
+  modelFamily?: string;
+  adapterId?: string;
+  quantization?: string;
+  pleFilename?: string;
+  pleSha256?: string;
+  pleSizeBytes?: number;
+  supportsLazyPleSsd?: boolean;
   modelLicense: string;
   modelSha256: string;
   modelSizeBytes: number;
-  estimatedDownloadBytes: Record<PlatformId, number>;
-  estimatedInstalledBytes: Record<PlatformId, number>;
+  estimatedDownloadBytes: Partial<Record<PlatformId, number>> & {
+    "macos-arm64": number;
+    "windows-x64": number;
+  };
+  estimatedInstalledBytes: Partial<Record<PlatformId, number>> & {
+    "macos-arm64": number;
+    "windows-x64": number;
+  };
   cpuOnlyCapable: boolean;
   notesEn: string;
   notesFr: string;

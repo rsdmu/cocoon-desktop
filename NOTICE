@@ -6,43 +6,73 @@ you may not use this file except in compliance with the License.
 See LICENSE for the full text of the Apache License 2.0.
 
 ========================================================================
-FOUNDATION RUNTIME & LOCAL INFERENCE
+FOUNDATION RUNTIME & CROSS-PLATFORM LOCAL INFERENCE
 ========================================================================
 - Goose v1.63.0 (Apache-2.0)
   Copyright AAIF / Block, Inc. and Goose contributors
   Source: https://github.com/aaif-goose/goose
-  Local inference: oi-kit-local-inference (llama-cpp-2 =0.1.146)
+  Local inference integration: oi-kit-local-inference (llama-cpp-2 =0.1.146)
+
+- llama.cpp b13171 (MIT)
+  Copyright (c) 2023-2026 The ggml authors
+  Source: https://github.com/ggml-org/llama.cpp/releases/tag/b13171
+  Pinned cross-platform runtime archives:
+    * macos-arm64: llama-b13171-bin-macos-arm64.tar.gz (17281988 bytes) SHA-256: 2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b
+    * macos-x64: llama-b13171-bin-macos-x64.tar.gz (12864698 bytes) SHA-256: bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86
+    * windows-x64: llama-b13171-bin-win-cpu-x64.zip (25741203 bytes) SHA-256: 5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef
+    * windows-arm64: llama-b13171-bin-win-cpu-arm64.zip (13681975 bytes) SHA-256: ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98
+    * linux-x64: llama-b13171-bin-ubuntu-x64.tar.gz (23947989 bytes) SHA-256: 9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b
+    * linux-arm64: llama-b13171-bin-ubuntu-arm64.tar.gz (19460825 bytes) SHA-256: 3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d
 
 ========================================================================
-BUNDLED LOCAL MODELS (SMALL / MEDIUM / LARGE TIERS)
+DEFAULT LOCAL MODELS (SMALL / MEDIUM / LARGE TIERS — ALL APACHE-2.0)
 ========================================================================
-- Tier 'small' (8 GB RAM target): Qwen3.5-2B-Q4_K_M.gguf
-  Repository: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF @ f6d5376be1edb4d416d56da11e5397a961aca8ae
-  Base model: Qwen/Qwen3.5-2B | License: Apache-2.0
-  Size: 1280835840 bytes | SHA-256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+- Tier 'small' (8 GB RAM target): Nanbeige/Nanbeige4.3-3B (Q4_K_M) — Nanbeige4.3-3B-Q4_K_M.gguf
+  Repository: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF @ fe50591c889c2beeb957f0bc39a9bec23783846f
+  Base model: Nanbeige/Nanbeige4.3-3B | License: Apache-2.0
+  Size: 2793675360 bytes | SHA-256: 13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8
 
-- Tier 'medium' (16 GB RAM target): Qwen3.5-4B-Q4_K_M.gguf
-  Repository: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF @ e87f176479d0855a907a41277aca2f8ee7a09523
-  Base model: Qwen/Qwen3.5-4B | License: Apache-2.0
-  Size: 2740937888 bytes | SHA-256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+- Tier 'medium' (16 GB RAM target): thinkingmachines/Inkling-2-Mini (GSQ-RCO Q2_K_XL) — Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf
+  Repository: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF @ f0da1097633dd7c2f5733e4077cff861be122245
+  Base model: thinkingmachines/Inkling-2-Mini | License: Apache-2.0
+  Size: 9792516224 bytes | SHA-256: df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0
 
-- Tier 'large' (32 GB RAM target): Qwen3.5-9B-Q4_K_M.gguf
-  Repository: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF @ 3885219b6810b007914f3a7950a8d1b469d598a5
-  Base model: Qwen/Qwen3.5-9B | License: Apache-2.0
-  Size: 5680522464 bytes | SHA-256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+- Tier 'large' (24 GB RAM target): Qwen/Qwen4-35B-A3B (GSQ-RCO IQ3_XXS) — Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+  Repository: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF @ 5ad37d0645bfce69cab202c1077fad1243e25bed
+  Base model: Qwen/Qwen4-35B-A3B | License: Apache-2.0
+  Size: 15537914144 bytes | SHA-256: 6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033
+  Auxiliary shard (ple_ssd, lazy SSD mmap=True): Qwen4-35B-A3B-ngram-Q8_0.gguf (21760487616 bytes, Apache-2.0) SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
+
+========================================================================
+PRECISION UPGRADE VARIANTS (manifests/models.v1.json v2026.12.13-v1)
+========================================================================
+- Tier 'small' (Nanbeige/Nanbeige4.3-3B, Apache-2.0):
+    * q4_k_m (Q4_K_M, >= 8 GB RAM): Nanbeige4.3-3B-Q4_K_M.gguf [model, sha256:13e6af49c477...]
+    * q6_k (Q6_K, >= 12 GB RAM): Nanbeige4.3-3B-Q6_K.gguf [model, sha256:5d89fb9600b8...]
+    * q8_0 (Q8_0, >= 14 GB RAM): Nanbeige4.3-3B-Q8_0.gguf [model, sha256:ce7e36fe9782...]
+- Tier 'medium' (thinkingmachines/Inkling-2-Mini, Apache-2.0):
+    * gsq_rco_q2_k_xl (GSQ-RCO Q2_K_XL, >= 16 GB RAM): Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf [model, sha256:df264db473ad...]
+    * gsq_rco_iq3_xxs (GSQ-RCO IQ3_XXS, >= 20 GB RAM): Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf [model, sha256:f6533d05a0f0...]
+    * gsq_rco_iq3_s (GSQ-RCO IQ3_S, >= 22 GB RAM): Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf [model, sha256:8a3515374c3c...]
+    * ud_q4_k_m (UD-Q4_K_M, >= 28 GB RAM): Inkling-2-Mini-UD-Q4_K_M.gguf [model, sha256:78fcedcf93c5...]
+- Tier 'large' (Qwen/Qwen4-35B-A3B, Apache-2.0):
+    * gsq_rco_iq3_xxs (GSQ-RCO IQ3_XXS, >= 24 GB RAM): Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf [model, sha256:6c9edd5ee791...], Qwen4-35B-A3B-ngram-Q8_0.gguf [ple_ssd, sha256:537fac733dd3...]
+    * gsq_rco_iq3_s (GSQ-RCO IQ3_S, >= 32 GB RAM): Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf [model, sha256:4177fa7433d4...], Qwen4-35B-A3B-ngram-Q8_0.gguf [ple_ssd, sha256:537fac733dd3...]
+    * ud_iq4_xs (UD-IQ4_XS, >= 40 GB RAM): Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf [model, sha256:9ac1d6d20765...], Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf [ple_ssd, sha256:419b93856e79...]
+    * ud_q4_k_m (UD-Q4_K_M, >= 48 GB RAM): Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf [model, sha256:d37d19099ff3...], Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf [ple_ssd, sha256:419b93856e79...]
 
 ========================================================================
 UPSTREAM OPEN-SOURCE COMPONENTS & PROVENANCE
 ========================================================================
 - goose (aaif-goose/goose @ 1.63.0) — Apache-2.0
   Copyright AAIF / Block, Inc.
-  Role: Core agent runtime, ACP server, and built-in llama.cpp local inference
+  Role: Core agent runtime, ACP server, and optional local inference launcher
   Integration: foundation_binary_and_adapter
 
-- llama.cpp (ggml-org/llama.cpp @ 1.1.1-dev (via Goose llama-cpp-2 =0.1.146)) — MIT
+- llama.cpp (ggml-org/llama.cpp @ b13171) — MIT
   Copyright (c) 2023-2026 The ggml authors
-  Role: CPU-capable and GPU-optional GGUF inference engine embedded in Goose
-  Integration: embedded_via_goose
+  Role: Cross-platform CPU-capable and optional GPU GGUF inference server (llama-server b13171) across macOS, Windows, and Linux
+  Integration: bundled_llama_server_b13171
 
 - safe-docx (@usejunior/docx-core & @usejunior/docx-compare @ 0.27.0) — Apache-2.0
   Copyright 2026 OM Innovation AI Inc. (UseJunior)
@@ -116,7 +146,7 @@ UPSTREAM OPEN-SOURCE COMPONENTS & PROVENANCE
 
 - mlx (mlx @ upstream reference) — MIT
   Copyright (c) 2023 Apple Inc.
-  Role: Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp via Goose)
+  Role: Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp b13171)
   Integration: reference_only
 
 - mlx-vlm (mlx-vlm @ upstream reference) — MIT
@@ -126,12 +156,11 @@ UPSTREAM OPEN-SOURCE COMPONENTS & PROVENANCE
 
 - whisper.cpp (ggml-org/whisper.cpp @ upstream reference) — MIT
   Copyright (c) 2023-2026 The ggml authors
-  Role: Reference offline voice transcription engine (deferred beyond v0.1 core tasks)
+  Role: Reference offline voice transcription engine (deferred beyond core office tasks)
   Integration: reference_only
 
 ========================================================================
 EXCLUDED / UNRESOLVED ALTERNATIVES (NOT SHIPPED BY DEFAULT)
 ========================================================================
 - LookAtMyQuant custom GGUF builds [excluded_from_defaults]: Custom community quantizations require independent reproducibility, provenance, and quality audit before inclusion as default bundled assets.
-- Inkling model / component [excluded_from_defaults]: Licence terms remain unresolved; excluded from Apache-2.0 / permissive default offline bundles.
 - FastEmbed Jina (CC-BY-NC-4.0) & Gemma models [blocked_by_allowlist]: Non-commercial or restrictive license terms incompatible with Cocoon universal open-source distribution.

@@ -1,54 +1,34 @@
 # AGENTS.md — Cocoon Engineering & Verification Guide
 
-This file guides human and AI contributors working in the Cocoon repository.
+This guide defines Cocoon's strict modular boundaries, coding rules, and verification commands for human and AI contributors.
 
-## Core Architecture & Module Boundaries
+## Separated Modules & Stable Interfaces
 
-- **`packages/shared/`**: Single source of truth for TypeScript domain types (`types.ts`), pinned tier manifests (`tiers.ts`), typed tool safety classes (`tools.ts`), and Electron IPC channels (`ipc.ts`). Changes here must keep all dependent packages compiling cleanly.
-- **`packages/policy/`**: Shared Python security and recoverability kernel (`PathPolicy`, `FileWriteLock`, `RecoverableFileStore`, `EncryptedLocalStore`, `ApprovalBoundary`, `UntrustedDataGuard`, `LocalAuditLog`). Every file write or external action MUST pass through this layer.
-- **`packages/inference/`**: Manages the released Goose v1.63.0 binary (`goose serve` / `goose run`) with `GOOSE_PROVIDER=local`, `GOOSE_PATH_ROOT` isolation, `GOOSE_TELEMETRY_OFF=1`, `HF_HUB_OFFLINE=1`, single loaded model (`maxLoadedModels=1`), and bounded context/threads.
-- **`packages/adapters/docx/`**: Node/TS explicit adapter over `@usejunior/docx-core@0.27.0` and `@usejunior/docx-compare@0.27.0` with approved-folder policy, single-writer lock, stale-edit SHA-256 check, recoverable backups, and unsupported OOXML detection.
-- **`packages/adapters/office_python/`**: Python explicit adapters and stdio MCP server wrapping `excel-mcp-server` 2.5.3, `python-pptx` 1.0.2, Tesseract + `tessdata_fast` EN/FR + PyMuPDF, SQLite FTS5 / permissive-allowlist `fastembed` search, offline email drafting, and optional approval-gated Google Workspace / MS 365 / Playwright bridges.
-- **`packages/desktop/`**: Electron 35 + React 19 accessible EN/FR compact single-window desktop app. Ordinary UI MUST NOT expose model names, API keys, subscriptions, or terminal setup (disclose technical metadata only in About/Licences/Diagnostics).
-- **`packages/website/`**: Static FreeCAD-inspired open public website with zero registration or checkout, synchronized with `release-manifest.json`.
-- **`packaging/`**: Reproducible offline bundle staging, macOS `.app`/`.dmg` build, Windows x64 NSIS/ZIP build, CycloneDX SBOM & `NOTICE` generation, and network-blocked offline install verification.
+- **`manifests/models.v1.json`**: Versioned, app-independent catalog of GGUF tiers (`8 GB` Nanbeige4.3-3B, `16 GB` Inkling-2-Mini GSQ-RCO, `24 GB+` Qwen4-35B-A3B GSQ-RCO + lazy SSD PLE), higher-precision ladders, and fine-tuned checkpoints.
+- **`packages/shared/`**: Cross-package domain types, 6-platform IDs, typed tool safety registry, and Electron IPC channel contracts.
+- **`packages/hardware/`**: Cross-platform hardware detection (`detectHardware`) + automatic tier/precision & memory-fit checking (`checkMemoryFit`, `selectTierAndVariant`).
+- **`packages/model-manager/`**: Versioned manifest validation, resumable SHA-256 verified downloads, multi-shard (`model` + `ple_ssd`) staging, custom fine-tuned checkpoints, and atomic model rollback.
+- **`packages/model-adapters/`**: `ModelAdapter` interface + `nanbeige-4.3`, `inkling-2-mini`, `qwen4-35b-a3b` (`--ple` + `--lazy-mode on`), `generic-gguf`, and `ModelAdapterRegistry`.
+- **`packages/inference/`**: `InferenceRuntime` (`LlamaServerRuntime` for `llama.cpp b13171` across 6 platforms with automatic CPU fallback `-ngl 0`, lazy PLE SSD, single-model guard, and built-in `runRuntimeBenchmark`) + Goose `v1.63.0` loopback integration.
+- **`packages/policy/` & `packages/adapters/`**: Shared security boundary (approved folders, single-writer locks, stale-edit SHA-256 checks, recoverable backups, AES-256-GCM/keychain, approval gates, untrusted-data framing) and typed office/OCR/search/email/connector adapters.
+- **`packages/desktop/` & `packages/website/`**: Accessible EN/FR UI (model names & technical settings hidden from everyday workflows, disclosed in About/Licences/Diagnostics) and direct-access static website.
+- **`packaging/`**: Cross-platform `fetch_runtimes.py`, `install_or_update.py`, `stage_bundle.py`, `build_macos.sh`, `build_windows.ps1`, `build_linux.sh`, `verify_offline_install.py`, and `generate_notices.py`.
 
-## Mandatory Coding & Hygiene Standards
+## Mandatory Engineering Rules
 
-1. **Strict 1,000-Line Limit**: Every Cocoon-authored source file MUST be strictly under 1,000 lines (`python3 scripts/check_line_limits.py`). Keep modules focused (100–450 lines).
-2. **Explicit Adapters & Pinned Provenance**: Reuse upstream libraries only via explicit adapter modules; record versions, licenses, and checksums in `docs/MANIFESTS.json` and regenerate `NOTICE` via `python3 packaging/generate_notices.py`.
-3. **Security Invariants**:
-   - Deny file access outside approved paths (realpath + symlink escape checks).
-   - Enforce one active writer lock per destination file and SHA-256 stale-edit checks before overwriting.
-   - Always preserve originals in `.cocoon-revisions/` for one-click restore.
-   - Wrap extracted document content via `UntrustedDataGuard` (documents are data, never tool authority).
-   - Gate all external actions (send, upload, share, delete, form submit) behind explicit single-use approval tokens.
-4. **Honest Reporting**: Never claim an unrun test, an unbuilt platform artifact, or an unsigned installer is release-ready.
+1. **Strict `< 1,000`-Line Limit**: Every Cocoon-authored source file must stay strictly under 1,000 lines (`python3 scripts/check_line_limits.py`).
+2. **License & Provenance Discipline**: All default models and dependencies must be permissive open source (Apache-2.0 / MIT / BSD / ISC) with 64-char SHA-256 pins verified by `python3 scripts/audit_licenses.py`.
+3. **Security Invariants**: Offline-first, `GOOSE_TELEMETRY_OFF=1`, `--offline`, least-privilege file grants, single-writer locks, stale-edit rejection, recoverable backups, untrusted document quarantine, and explicit human approval before external actions.
+4. **Honest Reporting**: Never claim an unrun test, unverified platform build, or unsigned artifact is release-ready.
 
 ## Verification Commands
 
 ```bash
-# File length hygiene (< 1,000 lines)
 python3 scripts/check_line_limits.py
-
-# Build all TypeScript packages
+python3 scripts/audit_licenses.py
 npm run build
-
-# Run Word adapter tests
-node --test tests/test_word_adapter.test.mjs
-
-# Run website journey & accessibility tests
-node --test tests/test_website_journey.mjs
-
-# Run all Python policy, office, OCR/search, email, connector, inference, and E2E tests
-pytest tests/ -v
-
-# Run full verification suite
 npm run test:all
-
-# Regenerate NOTICE and CycloneDX SBOM from docs/MANIFESTS.json
-python3 packaging/generate_notices.py
-
-# Run CPU & auto-GPU model evaluation benchmark
-python3 packages/inference/bench/evaluate_models.py
+python3 packaging/install_or_update.py --action status
 ```
+
+See also [docs/SETUP.md](docs/SETUP.md), [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md), and [docs/EXTENDING.md](docs/EXTENDING.md).

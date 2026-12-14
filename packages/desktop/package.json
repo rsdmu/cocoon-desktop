@@ -1,6 +1,6 @@
 {
   "name": "@cocoon/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cocoon — Free, open-source, offline-first local AI companion",
   "type": "module",
   "main": "dist/main/main.js",
@@ -13,9 +13,12 @@
     "start": "electron ."
   },
   "dependencies": {
-    "@cocoon/adapter-docx": "0.1.0",
-    "@cocoon/inference": "0.1.0",
-    "@cocoon/shared": "0.1.0",
+    "@cocoon/adapter-docx": "0.2.0",
+    "@cocoon/hardware": "0.2.0",
+    "@cocoon/inference": "0.2.0",
+    "@cocoon/model-adapters": "0.2.0",
+    "@cocoon/model-manager": "0.2.0",
+    "@cocoon/shared": "0.2.0",
     "react": "19.0.0",
     "react-dom": "19.0.0"
   },

@@ -10,19 +10,28 @@ python3 scripts/check_line_limits.py
 echo "=== 2. License, Provenance & SBOM Compliance Audit ==="
 python3 scripts/audit_licenses.py
 
-echo "=== 3. TypeScript Workspace Build ==="
+echo "=== 3. TypeScript Workspace Build (7 Packages + Vite Renderer) ==="
 npm run build
 
-echo "=== 4. Word Adapter Tests (safe-docx 0.27.0) ==="
+echo "=== 4. Hardware Detection & Precision Selector Tests ==="
+node --test tests/test_hardware_detection.mjs
+
+echo "=== 5. Versioned Model Manager, Verified Download & Rollback Tests ==="
+node --test tests/test_model_manager.mjs
+
+echo "=== 6. Model Adapter Tests (Nanbeige4.3 / Inkling-2-Mini / Qwen4 Lazy PLE) ==="
+node --test tests/test_model_adapters.mjs
+
+echo "=== 7. Word Adapter Tests (safe-docx 0.27.0) ==="
 node --test tests/test_word_adapter.test.mjs
 
-echo "=== 5. Website Journey & Accessibility Tests ==="
+echo "=== 8. Website Journey & Accessibility Tests ==="
 node --test tests/test_website_journey.mjs
 
-echo "=== 6. Updater, Rollback & Rich TaskCoordinator Tests ==="
+echo "=== 9. Updater, Rollback & Rich TaskCoordinator Tests ==="
 node --test tests/test_updater_rollback.mjs
 
-echo "=== 7. Python Policy, Office, Round-Trip Visual, MCP, OCR/Search, Email, Connectors, Inference & E2E Tests ==="
+echo "=== 10. Python Policy, Office, Round-Trip Visual, MCP, Live llama-server b13171, Live GUI & E2E Tests ==="
 pytest tests/ -v
 
 echo "=== ALL COCOON VERIFICATION CHECKS PASSED ==="

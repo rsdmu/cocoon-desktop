@@ -1,6 +1,6 @@
 {
   "name": "@cocoon/adapter-docx",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@cocoon/shared": "0.1.0",
+    "@cocoon/shared": "0.2.0",
     "@usejunior/docx-compare": "0.27.0",
     "@usejunior/docx-core": "0.27.0",
     "@xmldom/xmldom": "0.9.12",

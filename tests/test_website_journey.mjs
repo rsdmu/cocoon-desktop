@@ -9,6 +9,14 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const WEBSITE_DIR = path.join(REPO_ROOT, "packages", "website");
 
 const HTML_PAGES = ["index.html", "download.html", "help.html"];
+const ALL_PLATFORMS = [
+  "macos-arm64",
+  "macos-x64",
+  "windows-x64",
+  "windows-arm64",
+  "linux-x64",
+  "linux-arm64",
+];
 
 function readWebsiteFile(filename) {
   const fullPath = path.join(WEBSITE_DIR, filename);
@@ -17,13 +25,12 @@ function readWebsiteFile(filename) {
 }
 
 function extractTranslationDicts(appJsSource) {
-  // Safely extract TRANSLATIONS literal via Function evaluation in isolated scope
   const match = appJsSource.match(/const TRANSLATIONS = (\{[\s\S]*?\n  \});/);
   assert.ok(match, "Could not locate TRANSLATIONS dictionary in app.js");
   return new Function(`return (${match[1]});`)();
 }
 
-describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibility", () => {
+describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free Journey & Accessibility", () => {
   it("contains all required static files and well-formed HTML5 landmarks", () => {
     for (const file of [...HTML_PAGES, "styles.css", "app.js", "release-manifest.json"]) {
       const content = readWebsiteFile(file);
@@ -41,11 +48,7 @@ describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibi
         const openCount = (html.match(new RegExp(`<${landmark}\\b`, "gi")) || []).length;
         const closeCount = (html.match(new RegExp(`</${landmark}>`, "gi")) || []).length;
         assert.ok(openCount >= 1, `${page} must contain <${landmark}> landmark`);
-        assert.equal(
-          openCount,
-          closeCount,
-          `${page} must have balanced <${landmark}> tags`,
-        );
+        assert.equal(openCount, closeCount, `${page} must have balanced <${landmark}> tags`);
       }
 
       assert.match(html, /class="skip-link"/, `${page} must provide a keyboard skip link`);
@@ -69,7 +72,6 @@ describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibi
       assert.match(html, /data-lang="fr"/, `${page} missing FR toggle button`);
       assert.match(html, /aria-label="Language"/, `${page} language group needs aria-label`);
 
-      // Secondary footer links
       assert.match(html, /data-i18n="footerSource"[\s\S]*?Source code/, `${page} missing Source code footer link`);
       assert.match(html, /data-i18n="footerReleases"[\s\S]*?Releases/, `${page} missing Releases footer link`);
       assert.match(html, /data-i18n="footerLicences"[\s\S]*?Licences/, `${page} missing Licences footer link`);
@@ -102,54 +104,74 @@ describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibi
     }
   });
 
-  it("delivers homepage purpose statement, direct CTA, 5 everyday tasks, and 4-step journey", () => {
+  it("delivers homepage purpose statement for Mac, Windows & Linux, direct CTA, 5 everyday tasks, and 4-step journey", () => {
     const html = readWebsiteFile("index.html");
     assert.match(
       html,
-      /Free,\s+open-source\s+local\s+AI\s+for\s+everyday\s+work\s+on\s+Mac\s+and\s+Windows/i,
+      /Free,\s+open-source\s+local\s+AI\s+for\s+everyday\s+work\s+on\s+Mac,\s+Windows,\s+and[\s\S]*?Linux/i,
     );
     assert.match(html, /id="hero-download-cta"/);
     assert.match(html, /id="hero-os-override"/);
 
-    // 5 everyday task areas
     assert.match(html, /data-i18n="taskEmailTitle"/);
     assert.match(html, /data-i18n="taskWordTitle"/);
     assert.match(html, /data-i18n="taskExcelTitle"/);
     assert.match(html, /data-i18n="taskPptTitle"/);
     assert.match(html, /data-i18n="taskDocsTitle"/);
 
-    // 4-step journey
     assert.match(html, /data-i18n="step1Title"[^>]*>Download</);
     assert.match(html, /data-i18n="step2Title"[^>]*>Install</);
     assert.match(html, /data-i18n="step3Title"[^>]*>Pick a file or example</);
     assert.match(html, /data-i18n="step4Title"[^>]*>Save your finished work</);
   });
 
-  it("matches Mac/Windows and Small/Medium/Large download cards against release-manifest.json", () => {
+  it("exposes all 6 platforms and Small (8 GB) / Medium (16 GB) / Large (24 GB+ RAM) with honest checksums", () => {
     const html = readWebsiteFile("download.html");
     const manifest = JSON.parse(readWebsiteFile("release-manifest.json"));
 
     assert.equal(manifest.allFeaturesIncludedInAllTiers, true);
     assert.match(html, /All three sizes include every feature\. No paywalls\./);
-    assert.match(html, /data-platform="macos-arm64"/);
-    assert.match(html, /Mac \(Apple Silicon, macOS 14\+\)/);
-    assert.match(html, /data-platform="windows-x64"/);
-    assert.match(html, /Windows \(64-bit x64, Windows 11\)/);
-    assert.match(html, /Intel Mac and Windows ARM/i);
+    assert.match(html, /higher\s+precision\s+when\s+extra\s+RAM\s+permits/i);
+    assert.match(html, /lazy\s+SSD\s+loading/i);
+
+    for (const platform of ALL_PLATFORMS) {
+      assert.match(
+        html,
+        new RegExp(`data-platform="${platform}"`),
+        `download.html missing platform tab for ${platform}`,
+      );
+      const platMeta = manifest.platforms[platform];
+      assert.ok(platMeta, `release-manifest.json missing platform metadata for ${platform}`);
+      assert.match(
+        platMeta.runtimeArchiveSha256,
+        /^[a-f0-9]{64}$/,
+        `Platform ${platform} must carry verified 64-char llama.cpp b13171 archive SHA-256`,
+      );
+      assert.ok(platMeta.verifyCommand && platMeta.verifyCommand.length > 5);
+    }
 
     assert.equal(manifest.tiers.length, 3);
-    const expectedRam = { small: 8, medium: 16, large: 32 };
+    const expectedRam = { small: 8, medium: 16, large: 24 };
 
     for (const tier of manifest.tiers) {
       assert.equal(tier.targetRamGb, expectedRam[tier.id]);
       assert.equal(tier.cpuOnlyCapable, true);
+      assert.match(
+        tier.modelSha256,
+        /^[a-f0-9]{64}$/,
+        `Tier ${tier.id} must carry verified 64-char modelSha256`,
+      );
+      if (tier.id === "large") {
+        assert.equal(tier.supportsLazyPleSsd, true);
+        assert.match(tier.pleSha256, /^[a-f0-9]{64}$/, "Large tier must carry verified 64-char pleSha256");
+      }
       assert.match(
         html,
         new RegExp(`data-tier-card="${tier.id}"`),
         `download.html missing card for tier ${tier.id}`,
       );
 
-      for (const platform of ["macos-arm64", "windows-x64"]) {
+      for (const platform of ALL_PLATFORMS) {
         const artifact = tier.artifacts[platform];
         assert.ok(artifact, `Missing ${platform} artifact for tier ${tier.id}`);
         assert.ok(artifact.downloadBytes > 1e8, "downloadBytes must be realistic");
@@ -157,11 +179,11 @@ describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibi
           artifact.installedBytes >= artifact.downloadBytes,
           "installedBytes must be >= downloadBytes",
         );
-        if (artifact.buildStatus === "pending_windows_host_build") {
+        if (String(artifact.buildStatus || "").startsWith("pending_")) {
           assert.equal(
             artifact.sha256,
             null,
-            `Pending host build ${tier.id}/${platform} must not fake a SHA-256 hash`,
+            `Unbuilt host artifact ${tier.id}/${platform} must NEVER fake a SHA-256 hash`,
           );
         } else {
           assert.match(
@@ -175,22 +197,16 @@ describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibi
     }
   });
 
-  it("covers all required plain-language topics in help.html", () => {
+  it("covers all required plain-language topics in help.html including Mac, Windows, Linux & lazy SSD loading", () => {
     const html = readWebsiteFile("help.html");
-    for (const sectionId of [
-      "install",
-      "first-task",
-      "sizes",
-      "privacy",
-      "undo",
-      "connections",
-    ]) {
-      assert.match(
-        html,
-        new RegExp(`id="${sectionId}"`),
-        `help.html missing section #${sectionId}`,
-      );
+    for (const sectionId of ["install", "first-task", "sizes", "privacy", "undo", "connections"]) {
+      assert.match(html, new RegExp(`id="${sectionId}"`), `help.html missing section #${sectionId}`);
     }
+    assert.match(html, /Mac \(Apple Silicon &amp; Intel\)/i);
+    assert.match(html, /Windows \(x64 &amp; ARM64\)/i);
+    assert.match(html, /Linux \(x64 &amp; ARM64\)/i);
+    assert.match(html, /lazy\s+SSD\s+loading/i);
+    assert.match(html, /24 GB\+ RAM/i);
   });
 
   it("provides complete EN and FR translations for every data-i18n key across all pages", () => {
@@ -206,19 +222,11 @@ describe("Cocoon Public Website — Structure, Friction-Free Journey & Accessibi
       }
     }
 
-    assert.ok(usedKeys.size >= 40, `Expected comprehensive i18n coverage, found ${usedKeys.size} keys`);
+    assert.ok(usedKeys.size >= 45, `Expected comprehensive i18n coverage, found ${usedKeys.size} keys`);
     for (const key of usedKeys) {
-      assert.equal(
-        typeof translations.en[key],
-        "string",
-        `Missing EN translation for key: ${key}`,
-      );
+      assert.equal(typeof translations.en[key], "string", `Missing EN translation for key: ${key}`);
       assert.ok(translations.en[key].trim().length > 0, `Empty EN translation for key: ${key}`);
-      assert.equal(
-        typeof translations.fr[key],
-        "string",
-        `Missing FR translation for key: ${key}`,
-      );
+      assert.equal(typeof translations.fr[key], "string", `Missing FR translation for key: ${key}`);
       assert.ok(translations.fr[key].trim().length > 0, `Empty FR translation for key: ${key}`);
     }
   });

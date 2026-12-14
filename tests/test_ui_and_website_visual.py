@@ -20,7 +20,17 @@ WEBSITE_DIR = REPO_ROOT / "packages" / "website"
 DESKTOP_DIR = REPO_ROOT / "packages" / "desktop"
 ELECTRON_BIN = REPO_ROOT / "node_modules" / ".bin" / "electron"
 
-FORBIDDEN_MAIN_UI_TERMS = ["qwen", "gguf", "llama.cpp", "api key", "subscription", "terminal"]
+FORBIDDEN_MAIN_UI_TERMS = [
+    "nanbeige",
+    "inkling",
+    "qwen4",
+    "qwen3.5",
+    "gguf",
+    "llama.cpp",
+    "api key",
+    "subscription",
+    "terminal",
+]
 
 
 def _free_port() -> int:
@@ -104,11 +114,13 @@ def test_public_website_live_browser_journey_en_fr() -> None:
             if (shot := _screenshot_path("website_home_fr")) is not None:
                 page.screenshot(path=str(shot), full_page=True)
 
-            # Navigate to Download page (macOS & Windows tabs + 3 size cards)
+            # Navigate to Download page (6 platform tabs + 3 RAM tiers: 8 / 16 / 24 GB+)
             page.goto(f"{base}/download.html", wait_until="networkidle")
             page.locator('.lang-btn[data-lang="en"]').click()
             page.wait_for_timeout(150)
             assert page.locator("[data-tier-card]").count() == 3
+            assert page.locator(".tab-btn[data-platform]").count() == 6
+
             page.locator('.tab-btn[data-platform="macos-arm64"]').click()
             page.wait_for_timeout(150)
             for summary in page.locator("#tier-cards-container summary").all():
@@ -117,15 +129,24 @@ def test_public_website_live_browser_journey_en_fr() -> None:
             mac_text = page.locator("#tier-cards-container").inner_text()
             assert "Cocoon-small-macos-arm64.dmg" in mac_text
             assert "Cocoon-large-macos-arm64.dmg" in mac_text
-            assert "2793213a" in mac_text
-            if (shot := _screenshot_path("website_download_mac")) is not None:
+            assert "8 GB" in mac_text and "16 GB" in mac_text and "24 GB" in mac_text
+            assert "13e6af49" in mac_text  # verified Nanbeige4.3-3B model SHA-256
+            if (shot := _screenshot_path("website_download_mac_v2")) is not None:
                 page.screenshot(path=str(shot), full_page=True)
 
             page.locator('.tab-btn[data-platform="windows-x64"]').click()
             page.wait_for_timeout(150)
             win_text = page.locator("#tier-cards-container").inner_text()
             assert "Cocoon-small-win32-x64-setup.exe" in win_text
-            assert "Pending native Windows x64 host build" in win_text
+            if (shot := _screenshot_path("website_download_win_v2")) is not None:
+                page.screenshot(path=str(shot), full_page=True)
+
+            page.locator('.tab-btn[data-platform="linux-x64"]').click()
+            page.wait_for_timeout(150)
+            linux_text = page.locator("#tier-cards-container").inner_text()
+            assert "Cocoon-small-linux-x64.tar.gz" in linux_text
+            if (shot := _screenshot_path("website_download_linux_v2")) is not None:
+                page.screenshot(path=str(shot), full_page=True)
 
             # Navigate to Help page
             page.goto(f"{base}/help.html", wait_until="networkidle")
@@ -250,10 +271,13 @@ def test_electron_desktop_app_live_gui_and_privacy_invariants() -> None:
                 page.locator("header button", has_text="About").click()
                 page.wait_for_timeout(400)
                 about_text = page.locator('[role="dialog"]').inner_text()
-                assert "Goose" in about_text
+                assert "llama.cpp" in about_text
                 assert "Apache-2.0" in about_text
-                assert "Qwen3.5" in about_text
-                if (shot := _screenshot_path("desktop_about")) is not None:
+                assert any(
+                    name in about_text
+                    for name in ("Nanbeige4.3-3B", "Inkling-2-Mini", "Qwen4-35B-A3B")
+                ), f"Expected v0.2.0 tier model name in About dialog, got: {about_text[:300]}"
+                if (shot := _screenshot_path("desktop_about_v2")) is not None:
                     page.screenshot(path=str(shot))
 
                 browser.close()

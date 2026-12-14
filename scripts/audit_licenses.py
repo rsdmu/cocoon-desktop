@@ -2,16 +2,18 @@
 """Cocoon open-source license, provenance, SHA-256, and attribution audit script.
 
 Verifies:
-1. docs/MANIFESTS.json and docs/sbom.cdx.json use exclusively permissive open-source
-   licenses (Apache-2.0, MIT, BSD, ISC) for default models and modules, with ZERO
+1. docs/MANIFESTS.json, manifests/models.v1.json, and docs/sbom.cdx.json use exclusively
+   permissive open-source licenses (Apache-2.0, MIT, BSD, ISC) for default models,
+   precision variants, PLE SSD shards, runtimes, and upstream modules, with ZERO
    GPL/AGPL/LGPL/CC-BY-NC/Proprietary entries.
-2. All default models and Goose release binaries carry valid 64-char SHA-256 hashes,
-   and LookAtMyQuant / Inkling appear ONLY under unresolvedAlternatives (never in
-   default models, upstreamModules, or shipped SBOM components).
+2. All default models, variants, PLE shards, Goose release binaries, and all 6 pinned
+   llama.cpp b13171 runtime archives carry valid 64-char SHA-256 hashes, and
+   LookAtMyQuant appears ONLY under unresolvedAlternatives (never in defaults or SBOM).
 3. package-lock.json runtime (and dev) dependencies contain zero copyleft (GPL/AGPL)
    or non-commercial (CC-BY-NC) obligations (properly resolving SPDX OR dual licenses).
-4. LICENSE and NOTICE exist and attribute Goose, llama.cpp, safe-docx,
-   excel-mcp-server, python-pptx, tesseract, tessdata_fast, and Qwen3.5 Apache-2.0.
+4. LICENSE and NOTICE exist and attribute Nanbeige4.3-3B, Inkling-2-Mini, Qwen4-35B-A3B,
+   Goose, llama.cpp b13171, safe-docx, excel-mcp-server, python-pptx, tesseract, and
+   tessdata_fast.
 
 Exits 0 on clean pass, 1 on any policy violation.
 """
@@ -26,6 +28,15 @@ from pathlib import Path
 from typing import Any
 
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+REQUIRED_PLATFORMS = (
+    "macos-arm64",
+    "macos-x64",
+    "windows-x64",
+    "windows-arm64",
+    "linux-x64",
+    "linux-arm64",
+)
 
 FORBIDDEN_LICENSE_TOKENS = (
     "AGPL",
@@ -67,17 +78,19 @@ STRICT_MANIFEST_PERMISSIVE = frozenset(
     }
 )
 
-EXCLUDED_ALTERNATIVE_KEYWORDS = ("lookatmyquant", "inkling")
+EXCLUDED_ALTERNATIVE_KEYWORDS = ("lookatmyquant",)
 
 REQUIRED_NOTICE_TERMS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("Nanbeige4.3-3B (Apache-2.0)", re.compile(r"Nanbeige4\.3-3B[^\n]*[\s\S]{0,240}Apache-2\.0", re.IGNORECASE)),
+    ("Inkling-2-Mini (Apache-2.0)", re.compile(r"Inkling-2-Mini[^\n]*[\s\S]{0,240}Apache-2\.0", re.IGNORECASE)),
+    ("Qwen4-35B-A3B (Apache-2.0)", re.compile(r"Qwen4-35B-A3B[^\n]*[\s\S]{0,240}Apache-2\.0", re.IGNORECASE)),
     ("Goose", re.compile(r"\bGoose\b", re.IGNORECASE)),
-    ("llama.cpp", re.compile(r"llama\.cpp", re.IGNORECASE)),
+    ("llama.cpp b13171", re.compile(r"llama\.cpp[^\n]*b13171", re.IGNORECASE)),
     ("safe-docx", re.compile(r"safe-docx", re.IGNORECASE)),
     ("excel-mcp-server", re.compile(r"excel-mcp-server", re.IGNORECASE)),
     ("python-pptx", re.compile(r"python-pptx", re.IGNORECASE)),
     ("tesseract", re.compile(r"\btesseract\b", re.IGNORECASE)),
     ("tessdata_fast", re.compile(r"tessdata_fast", re.IGNORECASE)),
-    ("Qwen3.5 Apache-2.0", re.compile(r"Qwen3\.5[^\n]*[\s\S]{0,160}Apache-2\.0", re.IGNORECASE)),
 )
 
 
@@ -141,14 +154,7 @@ def evaluate_spdx_expression(
     allowlist: frozenset[str],
     allow_or_election: bool = True,
 ) -> tuple[bool, str]:
-    """Evaluate an SPDX license expression against an allowlist.
-
-    Returns `(is_permissive, resolution_note)`.
-    - For `A OR B` (when `allow_or_election=True`): passes if any branch is permissive.
-    - For `A AND B`: passes only if every branch is permissive.
-    - For `A / B` (informal dual license notation in manifests): treated as `OR` when
-      no forbidden license token appears, or fails if any token is forbidden when strict.
-    """
+    """Evaluate an SPDX license expression against an allowlist."""
     cleaned = _strip_outer_parens(expr)
     if not cleaned:
         return False, "empty license expression"
@@ -158,7 +164,6 @@ def evaluate_spdx_expression(
         if bad:
             return False, f"forbidden license token {bad!r} in {expr!r}"
 
-    # 1. Top-level OR
     or_parts = _split_top_level(cleaned, "OR")
     if len(or_parts) > 1:
         elected: list[str] = []
@@ -172,7 +177,6 @@ def evaluate_spdx_expression(
             return True, f"electing {elected[0]}"
         return False, f"no permissive branch in OR expression {expr!r}"
 
-    # 2. Top-level AND
     and_parts = _split_top_level(cleaned, "AND")
     if len(and_parts) > 1:
         notes: list[str] = []
@@ -185,7 +189,6 @@ def evaluate_spdx_expression(
             notes.append(note)
         return True, " AND ".join(notes)
 
-    # 3. Slash dual-license notation (e.g. "Apache-2.0 / MIT")
     if "/" in cleaned:
         slash_parts = [p.strip() for p in cleaned.split("/") if p.strip()]
         if len(slash_parts) > 1:
@@ -200,7 +203,6 @@ def evaluate_spdx_expression(
                 return True, f"electing {first}"
             return False, f"non-permissive dual license {expr!r}"
 
-    # 4. Atomic identifier
     bad = _has_forbidden_token(cleaned)
     if bad:
         return False, f"forbidden license {bad!r} ({cleaned})"
@@ -214,7 +216,14 @@ def audit_manifests(repo_root: Path, violations: list[str], notes: list[str]) ->
     manifests_path = repo_root / "docs" / "MANIFESTS.json"
     if not manifests_path.is_file():
         violations.append(f"Missing required manifest file: {manifests_path}")
-        return {"models": 0, "releaseBinaries": 0, "upstreamModules": 0, "unresolvedAlternatives": 0}
+        return {
+            "models": 0,
+            "auxiliaryShards": 0,
+            "releaseBinaries": 0,
+            "llamaRuntimes": 0,
+            "upstreamModules": 0,
+            "unresolvedAlternatives": 0,
+        }
 
     data = json.loads(manifests_path.read_text(encoding="utf-8"))
 
@@ -251,8 +260,32 @@ def audit_manifests(repo_root: Path, violations: list[str], notes: list[str]) ->
                 f"MANIFESTS.json foundation.releaseBinaries[{platform_key!r}] invalid SHA-256: {sha!r}"
             )
 
-    # Default models
+    # Pinned llama.cpp b13171 runtimes (all 6 platforms)
+    llama_rt = data.get("llamaCppRuntime") or {}
+    llama_platforms = llama_rt.get("platforms") or {}
+    if llama_rt.get("release") != "b13171":
+        violations.append(
+            f"MANIFESTS.json llamaCppRuntime.release must be 'b13171', got {llama_rt.get('release')!r}"
+        )
+    ok, note = evaluate_spdx_expression(
+        str(llama_rt.get("license", "")), allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
+    )
+    if not ok:
+        violations.append(f"MANIFESTS.json llamaCppRuntime license violation: {note}")
+    for plat in REQUIRED_PLATFORMS:
+        p_info = llama_platforms.get(plat)
+        if not isinstance(p_info, dict):
+            violations.append(f"MANIFESTS.json llamaCppRuntime missing required platform {plat!r}")
+            continue
+        p_sha = str(p_info.get("sha256", ""))
+        if not SHA256_RE.fullmatch(p_sha):
+            violations.append(
+                f"MANIFESTS.json llamaCppRuntime.platforms[{plat!r}] invalid SHA-256: {p_sha!r}"
+            )
+
+    # Default models + auxiliary shards
     models = data.get("models") or []
+    aux_count = 0
     if not models:
         violations.append("MANIFESTS.json models list is empty.")
     for model in models:
@@ -273,6 +306,19 @@ def audit_manifests(repo_root: Path, violations: list[str], notes: list[str]) ->
         if not SHA256_RE.fullmatch(sha):
             violations.append(f"MANIFESTS.json model {m_name!r} invalid SHA-256: {sha!r}")
 
+        for shard in model.get("auxiliaryShards") or []:
+            aux_count += 1
+            s_name = str(shard.get("filename") or "<unnamed-shard>")
+            s_lic = str(shard.get("license") or m_lic)
+            ok, note = evaluate_spdx_expression(
+                s_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
+            )
+            if not ok:
+                violations.append(f"MANIFESTS.json auxiliary shard {s_name!r} license violation: {note}")
+            s_sha = str(shard.get("sha256", ""))
+            if not SHA256_RE.fullmatch(s_sha):
+                violations.append(f"MANIFESTS.json auxiliary shard {s_name!r} invalid SHA-256: {s_sha!r}")
+
     # Upstream modules
     modules = data.get("upstreamModules") or []
     if not modules:
@@ -292,7 +338,7 @@ def audit_manifests(repo_root: Path, violations: list[str], notes: list[str]) ->
         if not ok:
             violations.append(f"MANIFESTS.json upstreamModule {mod_id!r} license violation: {note}")
 
-    # Excluded / unresolvedAlternatives must contain LookAtMyQuant & Inkling
+    # Excluded / unresolvedAlternatives must still exclude LookAtMyQuant
     unresolved = data.get("unresolvedAlternatives") or []
     unresolved_text = json.dumps(unresolved).lower()
     for required_excluded in EXCLUDED_ALTERNATIVE_KEYWORDS:
@@ -310,14 +356,158 @@ def audit_manifests(repo_root: Path, violations: list[str], notes: list[str]) ->
                 )
 
     notes.append(
-        f"MANIFESTS.json: verified {len(models)} models, {len(release_binaries)} Goose release binaries, "
+        f"MANIFESTS.json: verified {len(models)} default models (+{aux_count} PLE shard), "
+        f"{len(llama_platforms)} llama.cpp b13171 runtimes, {len(release_binaries)} Goose binaries, "
         f"{len(modules)} upstream modules, {len(unresolved)} unresolvedAlternatives."
     )
     return {
         "models": len(models),
+        "auxiliaryShards": aux_count,
         "releaseBinaries": len(release_binaries),
+        "llamaRuntimes": len(llama_platforms),
         "upstreamModules": len(modules),
         "unresolvedAlternatives": len(unresolved),
+    }
+
+
+def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
+    catalog_path = repo_root / "manifests" / "models.v1.json"
+    if not catalog_path.is_file():
+        violations.append(f"Missing required model catalog: {catalog_path}")
+        return {"tiers": 0, "variants": 0, "files": 0, "pleShards": 0, "checkpoints": 0}
+
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    catalog_blob = json.dumps(catalog).lower()
+    for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
+        if excluded_kw in catalog_blob:
+            violations.append(
+                f"Excluded alternative {excluded_kw!r} MUST NOT appear in manifests/models.v1.json."
+            )
+
+    compat = catalog.get("compatibility") or {}
+    if compat.get("minLlamaCppBuild") != "b13171":
+        violations.append(
+            f"manifests/models.v1.json compatibility.minLlamaCppBuild must be 'b13171', "
+            f"got {compat.get('minLlamaCppBuild')!r}."
+        )
+    supported_plats = set(compat.get("supportedPlatforms") or [])
+    missing_plats = [p for p in REQUIRED_PLATFORMS if p not in supported_plats]
+    if missing_plats:
+        violations.append(
+            f"manifests/models.v1.json compatibility.supportedPlatforms missing: {missing_plats}"
+        )
+
+    tiers = catalog.get("tiers") or {}
+    variant_count = 0
+    file_count = 0
+    ple_count = 0
+
+    for tier_id in ("small", "medium", "large"):
+        tier = tiers.get(tier_id)
+        if not isinstance(tier, dict):
+            violations.append(f"manifests/models.v1.json missing required tier {tier_id!r}.")
+            continue
+
+        t_lic = str(tier.get("license", ""))
+        ok, note = evaluate_spdx_expression(
+            t_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
+        )
+        if not ok:
+            violations.append(f"manifests/models.v1.json tier {tier_id!r} license violation: {note}")
+
+        variants = tier.get("variants") or []
+        if not variants:
+            violations.append(f"manifests/models.v1.json tier {tier_id!r} has no variants.")
+            continue
+
+        default_vid = tier.get("defaultVariantId")
+        variant_ids = [v.get("id") for v in variants if isinstance(v, dict)]
+        if default_vid not in variant_ids:
+            violations.append(
+                f"manifests/models.v1.json tier {tier_id!r} defaultVariantId {default_vid!r} not in variants."
+            )
+
+        for variant in variants:
+            variant_count += 1
+            vid = str(variant.get("id") or "<unnamed>")
+            v_lic = str(variant.get("license") or t_lic)
+            ok, note = evaluate_spdx_expression(
+                v_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
+            )
+            if not ok:
+                violations.append(
+                    f"manifests/models.v1.json variant {tier_id}/{vid} license violation: {note}"
+                )
+
+            files = variant.get("files") or []
+            if not files:
+                violations.append(f"manifests/models.v1.json variant {tier_id}/{vid} has empty files list.")
+            for f_entry in files:
+                file_count += 1
+                fname = str(f_entry.get("filename") or "<unnamed>")
+                role = str(f_entry.get("role") or "")
+                if role == "ple_ssd":
+                    ple_count += 1
+                f_sha = str(f_entry.get("sha256", ""))
+                if not SHA256_RE.fullmatch(f_sha):
+                    violations.append(
+                        f"manifests/models.v1.json {tier_id}/{vid}/{fname} invalid SHA-256: {f_sha!r}"
+                    )
+                size_b = f_entry.get("sizeBytes")
+                if not isinstance(size_b, int) or size_b <= 0:
+                    violations.append(
+                        f"manifests/models.v1.json {tier_id}/{vid}/{fname} invalid sizeBytes: {size_b!r}"
+                    )
+
+    checkpoints = catalog.get("fineTunedCheckpoints") or []
+    for cp in checkpoints:
+        cp_id = str(cp.get("id") or "<unnamed>")
+        cp_lic = str(cp.get("license", ""))
+        ok, note = evaluate_spdx_expression(
+            cp_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
+        )
+        if not ok:
+            violations.append(f"manifests/models.v1.json checkpoint {cp_id!r} license violation: {note}")
+        for f_entry in cp.get("files") or []:
+            f_sha = str(f_entry.get("sha256", ""))
+            if not SHA256_RE.fullmatch(f_sha):
+                violations.append(
+                    f"manifests/models.v1.json checkpoint {cp_id!r} file invalid SHA-256: {f_sha!r}"
+                )
+
+    # Cross-check defaults between docs/MANIFESTS.json and manifests/models.v1.json
+    manifests_path = repo_root / "docs" / "MANIFESTS.json"
+    if manifests_path.is_file():
+        m_data = json.loads(manifests_path.read_text(encoding="utf-8"))
+        doc_by_tier = {m["tier"]: m for m in (m_data.get("models") or []) if isinstance(m, dict) and "tier" in m}
+        for tier_id in ("small", "medium", "large"):
+            tier = tiers.get(tier_id) or {}
+            doc_model = doc_by_tier.get(tier_id)
+            if not doc_model or not tier:
+                continue
+            default_var = next(
+                (v for v in (tier.get("variants") or []) if v.get("id") == tier.get("defaultVariantId")),
+                None,
+            )
+            if default_var:
+                primary = next((f for f in default_var.get("files") or [] if f.get("role") == "model"), None)
+                if primary:
+                    if doc_model.get("filename") != primary.get("filename") or str(doc_model.get("sha256", "")).lower() != str(primary.get("sha256", "")).lower():
+                        violations.append(
+                            f"Default model mismatch for tier {tier_id!r} between docs/MANIFESTS.json "
+                            f"and manifests/models.v1.json."
+                        )
+
+    notes.append(
+        f"manifests/models.v1.json: verified {len(tiers)} tiers, {variant_count} variants, "
+        f"{file_count} files ({ple_count} lazy PLE SSD shards), {len(checkpoints)} fine-tuned checkpoints."
+    )
+    return {
+        "tiers": len(tiers),
+        "variants": variant_count,
+        "files": file_count,
+        "pleShards": ple_count,
+        "checkpoints": len(checkpoints),
     }
 
 
@@ -362,7 +552,7 @@ def audit_sbom(repo_root: Path, violations: list[str], notes: list[str]) -> dict
     if not components:
         violations.append("sbom.cdx.json components list is empty.")
 
-    sbom_model_hashes: dict[str, str] = {}
+    sbom_model_hashes: dict[str, set[str]] = {}
     for comp in components:
         name = str(comp.get("name") or "<unnamed>")
         ctype = str(comp.get("type") or "")
@@ -393,9 +583,8 @@ def audit_sbom(repo_root: Path, violations: list[str], notes: list[str]) -> dict
                     f"sbom.cdx.json model {name!r} missing valid 64-char SHA-256 hash: {sha_entries!r}"
                 )
             else:
-                sbom_model_hashes[name] = sha_entries[0].lower()
+                sbom_model_hashes.setdefault(name, set()).add(sha_entries[0].lower())
 
-    # Cross-check MANIFESTS.json models against sbom.cdx.json model hashes
     if manifests_path.is_file():
         manifests = json.loads(manifests_path.read_text(encoding="utf-8"))
         for model in manifests.get("models") or []:
@@ -403,15 +592,23 @@ def audit_sbom(repo_root: Path, violations: list[str], notes: list[str]) -> dict
             m_sha = str(model.get("sha256", "")).lower()
             if fname not in sbom_model_hashes:
                 violations.append(f"MANIFESTS.json model {fname!r} is missing from sbom.cdx.json.")
-            elif sbom_model_hashes[fname] != m_sha:
+            elif m_sha not in sbom_model_hashes[fname]:
                 violations.append(
                     f"SHA-256 mismatch for {fname!r}: MANIFESTS={m_sha} vs SBOM={sbom_model_hashes[fname]}"
                 )
+            for shard in model.get("auxiliaryShards") or []:
+                s_name = str(shard.get("filename", ""))
+                s_sha = str(shard.get("sha256", "")).lower()
+                if s_name not in sbom_model_hashes or s_sha not in sbom_model_hashes[s_name]:
+                    violations.append(
+                        f"MANIFESTS.json auxiliary shard {s_name!r} missing or mismatched in sbom.cdx.json."
+                    )
 
+    total_model_entries = sum(len(v) for v in sbom_model_hashes.values())
     notes.append(
-        f"sbom.cdx.json: verified {len(components)} components ({len(sbom_model_hashes)} ML models with SHA-256)."
+        f"sbom.cdx.json: verified {len(components)} components ({total_model_entries} ML model/shard artifacts with SHA-256)."
     )
-    return {"components": len(components), "models": len(sbom_model_hashes)}
+    return {"components": len(components), "models": total_model_entries}
 
 
 def audit_package_lock(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
@@ -430,7 +627,6 @@ def audit_package_lock(repo_root: Path, violations: list[str], notes: list[str])
     for pkg_path, meta in packages.items():
         if not pkg_path or not isinstance(meta, dict):
             continue
-        # Workspace links / local Cocoon workspace packages inherit root Apache-2.0.
         if meta.get("link") or pkg_path.startswith("packages/") or pkg_path.startswith("node_modules/@cocoon/"):
             continue
 
@@ -515,9 +711,10 @@ def audit_notice_and_license(repo_root: Path, violations: list[str], notes: list
 def run_audit(repo_root: Path) -> dict[str, Any]:
     violations: list[str] = []
     notes: list[str] = []
-    summary = {
+    return {
         "repoRoot": str(repo_root),
         "manifests": audit_manifests(repo_root, violations, notes),
+        "modelsCatalog": audit_models_catalog(repo_root, violations, notes),
         "sbom": audit_sbom(repo_root, violations, notes),
         "packageLock": audit_package_lock(repo_root, violations, notes),
         "noticeAndLicense": audit_notice_and_license(repo_root, violations, notes),
@@ -525,7 +722,6 @@ def run_audit(repo_root: Path) -> dict[str, Any]:
         "violations": violations,
         "ok": len(violations) == 0,
     }
-    return summary
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -550,7 +746,10 @@ def main(argv: list[str] | None = None) -> int:
             for item in report["violations"]:
                 print(f"  [VIOLATION] {item}", file=sys.stderr)
         else:
-            print("PASS: All license, SHA-256, exclusion, SBOM, package-lock, LICENSE, and NOTICE checks passed.")
+            print(
+                "PASS: All license, SHA-256, exclusion, models.v1.json, SBOM, package-lock, "
+                "LICENSE, and NOTICE checks passed."
+            )
     return 0 if report["ok"] else 1
 
 

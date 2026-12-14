@@ -1,14 +1,14 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:dacba4aa-da94-46f6-adb7-af77bf77aebf",
+  "serialNumber": "urn:uuid:9603e485-2e7e-4ec6-acdc-968ff79572a9",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-13T09:11:16.787627+00:00",
+    "timestamp": "2026-12-14T05:10:45.821517+00:00",
     "component": {
       "type": "application",
       "name": "Cocoon",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "licenses": [
         {
           "license": {
@@ -38,14 +38,14 @@
         },
         {
           "name": "cocoon:role",
-          "value": "Core agent runtime, ACP server, and built-in llama.cpp local inference"
+          "value": "Core agent runtime, ACP server, and optional local inference launcher"
         }
       ]
     },
     {
       "type": "library",
       "name": "ggml-org/llama.cpp",
-      "version": "1.1.1-dev (via Goose llama-cpp-2 =0.1.146)",
+      "version": "b13171",
       "licenses": [
         {
           "license": {
@@ -57,11 +57,11 @@
       "properties": [
         {
           "name": "cocoon:integration",
-          "value": "embedded_via_goose"
+          "value": "bundled_llama_server_b13171"
         },
         {
           "name": "cocoon:role",
-          "value": "CPU-capable and GPU-optional GGUF inference engine embedded in Goose"
+          "value": "Cross-platform CPU-capable and optional GPU GGUF inference server (llama-server b13171) across macOS, Windows, and Linux"
         }
       ]
     },
@@ -406,7 +406,7 @@
         },
         {
           "name": "cocoon:role",
-          "value": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp via Goose)"
+          "value": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp b13171)"
         }
       ]
     },
@@ -452,14 +452,206 @@
         },
         {
           "name": "cocoon:role",
-          "value": "Reference offline voice transcription engine (deferred beyond v0.1 core tasks)"
+          "value": "Reference offline voice transcription engine (deferred beyond core office tasks)"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "llama-b13171-bin-macos-arm64.tar.gz",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "llama.cpp-runtime"
+        },
+        {
+          "name": "cocoon:platform",
+          "value": "macos-arm64"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "17281988"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "llama-b13171-bin-macos-x64.tar.gz",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "llama.cpp-runtime"
+        },
+        {
+          "name": "cocoon:platform",
+          "value": "macos-x64"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "12864698"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "llama-b13171-bin-win-cpu-x64.zip",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "llama.cpp-runtime"
+        },
+        {
+          "name": "cocoon:platform",
+          "value": "windows-x64"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "25741203"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "llama-b13171-bin-win-cpu-arm64.zip",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "llama.cpp-runtime"
+        },
+        {
+          "name": "cocoon:platform",
+          "value": "windows-arm64"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "13681975"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "llama-b13171-bin-ubuntu-x64.tar.gz",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "llama.cpp-runtime"
+        },
+        {
+          "name": "cocoon:platform",
+          "value": "linux-x64"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "23947989"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "llama-b13171-bin-ubuntu-arm64.tar.gz",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "llama.cpp-runtime"
+        },
+        {
+          "name": "cocoon:platform",
+          "value": "linux-arm64"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "19460825"
         }
       ]
     },
     {
       "type": "machine-learning-model",
-      "name": "Qwen3.5-2B-Q4_K_M.gguf",
-      "version": "f6d5376be1ed",
+      "name": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "version": "fe50591c889c",
       "licenses": [
         {
           "license": {
@@ -470,7 +662,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+          "content": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8"
         }
       ],
       "properties": [
@@ -479,19 +671,27 @@
           "value": "small"
         },
         {
+          "name": "cocoon:variant",
+          "value": "q4_k_m"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
           "name": "cocoon:repo",
-          "value": "unsloth/Qwen3.5-2B-GGUF"
+          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
         },
         {
           "name": "cocoon:size_bytes",
-          "value": "1280835840"
+          "value": "2793675360"
         }
       ]
     },
     {
       "type": "machine-learning-model",
-      "name": "Qwen3.5-4B-Q4_K_M.gguf",
-      "version": "e87f176479d0",
+      "name": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+      "version": "f0da1097633d",
       "licenses": [
         {
           "license": {
@@ -502,7 +702,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+          "content": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0"
         }
       ],
       "properties": [
@@ -511,19 +711,27 @@
           "value": "medium"
         },
         {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_q2_k_xl"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
           "name": "cocoon:repo",
-          "value": "unsloth/Qwen3.5-4B-GGUF"
+          "value": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
         },
         {
           "name": "cocoon:size_bytes",
-          "value": "2740937888"
+          "value": "9792516224"
         }
       ]
     },
     {
       "type": "machine-learning-model",
-      "name": "Qwen3.5-9B-Q4_K_M.gguf",
-      "version": "3885219b6810",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "version": "5ad37d0645bf",
       "licenses": [
         {
           "license": {
@@ -534,7 +742,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+          "content": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
         }
       ],
       "properties": [
@@ -543,12 +751,460 @@
           "value": "large"
         },
         {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_xxs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
           "name": "cocoon:repo",
-          "value": "unsloth/Qwen3.5-9B-GGUF"
+          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
         },
         {
           "name": "cocoon:size_bytes",
-          "value": "5680522464"
+          "value": "15537914144"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
+      "version": "5ad37d0645bf",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_xxs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "ple_ssd"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "21760487616"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Nanbeige4.3-3B-Q6_K.gguf",
+      "version": "fe50591c889c",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d89fb9600b8ffa82a5291f13b5f1f7f6a3ff38d1c6158668621fbbff4bfca1c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "small"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "q6_k"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "3722832480"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Nanbeige4.3-3B-Q8_0.gguf",
+      "version": "fe50591c889c",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce7e36fe9782fbe45d960d3dcca0fce46026b7cffdc7c209ddb8b10b75aad097"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "small"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "q8_0"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "4434786912"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf",
+      "version": "f0da1097633d",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f6533d05a0f01d6187160a51dc43e136b39dcc69485c2b819fda7ade0f4611ea"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "medium"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_xxs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "10608205952"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+      "version": "f0da1097633d",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8a3515374c3cd9b65a1677b17e805bb1e32df8e98756e5f0d2fe1837d62aa4cb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "medium"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_s"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "11425259648"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Inkling-2-Mini-UD-Q4_K_M.gguf",
+      "version": "8078d149286e",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "medium"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "ud_q4_k_m"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Inkling-2-Mini-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "16610544608"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "version": "5ad37d0645bf",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_s"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "16613949728"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+      "version": "3260a77d6f04",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "ud_iq4_xs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen4-35B-A3B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "20516282464"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+      "version": "3260a77d6f04",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "ud_iq4_xs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "ple_ssd"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen4-35B-A3B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "11520258240"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+      "version": "3260a77d6f04",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "ud_q4_k_m"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen4-35B-A3B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "23664328800"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+      "version": "3260a77d6f04",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "ud_q4_k_m"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "ple_ssd"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "unsloth/Qwen4-35B-A3B-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "11520258240"
         }
       ]
     }

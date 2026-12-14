@@ -1,9 +1,10 @@
 {
   "schemaVersion": "1.0.0",
   "project": "Cocoon",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
-  "generatedDate": "2026-12-13",
+  "generatedDate": "2026-12-14",
+  "modelManifestRef": "manifests/models.v1.json",
   "foundation": {
     "name": "Goose",
     "upstreamRepo": "https://github.com/aaif-goose/goose",
@@ -24,45 +25,134 @@
       }
     }
   },
+  "llamaCppRuntime": {
+    "name": "llama.cpp",
+    "upstreamRepo": "https://github.com/ggml-org/llama.cpp",
+    "release": "b13171",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2023-2026 The ggml authors",
+    "platforms": {
+      "macos-arm64": {
+        "archive": "llama-b13171-bin-macos-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",
+        "sizeBytes": 17281988,
+        "sha256": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+        "serverBin": "llama-server",
+        "cliBin": "llama-cli",
+        "notes": "Apple Silicon Metal GPU + automatic CPU fallback (-ngl 0)"
+      },
+      "macos-x64": {
+        "archive": "llama-b13171-bin-macos-x64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-x64.tar.gz",
+        "sizeBytes": 12864698,
+        "sha256": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
+        "serverBin": "llama-server",
+        "cliBin": "llama-cli",
+        "notes": "Intel macOS x86_64 CPU runtime"
+      },
+      "windows-x64": {
+        "archive": "llama-b13171-bin-win-cpu-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
+        "sizeBytes": 25741203,
+        "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
+        "serverBin": "llama-server.exe",
+        "cliBin": "llama-cli.exe",
+        "notes": "Windows x64 CPU runtime (AVX2/FMA + CPU fallback)"
+      },
+      "windows-arm64": {
+        "archive": "llama-b13171-bin-win-cpu-arm64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-arm64.zip",
+        "sizeBytes": 13681975,
+        "sha256": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98",
+        "serverBin": "llama-server.exe",
+        "cliBin": "llama-cli.exe",
+        "notes": "Windows ARM64 CPU runtime"
+      },
+      "linux-x64": {
+        "archive": "llama-b13171-bin-ubuntu-x64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
+        "sizeBytes": 23947989,
+        "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
+        "serverBin": "llama-server",
+        "cliBin": "llama-cli",
+        "notes": "Linux x86_64 CPU runtime"
+      },
+      "linux-arm64": {
+        "archive": "llama-b13171-bin-ubuntu-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz",
+        "sizeBytes": 19460825,
+        "sha256": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
+        "serverBin": "llama-server",
+        "cliBin": "llama-cli",
+        "notes": "Linux ARM64 CPU runtime"
+      }
+    }
+  },
   "models": [
     {
       "tier": "small",
       "targetRamGb": 8,
-      "repo": "unsloth/Qwen3.5-2B-GGUF",
-      "baseModel": "Qwen/Qwen3.5-2B",
-      "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
-      "filename": "Qwen3.5-2B-Q4_K_M.gguf",
-      "sizeBytes": 1280835840,
-      "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "modelFamily": "nanbeige4.3-3b",
+      "adapterId": "nanbeige-4.3",
+      "variantId": "q4_k_m",
+      "quantization": "Q4_K_M",
+      "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+      "baseModel": "Nanbeige/Nanbeige4.3-3B",
+      "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
+      "filename": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "sizeBytes": 2793675360,
+      "sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
       "license": "Apache-2.0",
       "cpuCapable": true,
+      "supportsLazyPleSsd": false,
       "status": "default"
     },
     {
       "tier": "medium",
       "targetRamGb": 16,
-      "repo": "unsloth/Qwen3.5-4B-GGUF",
-      "baseModel": "Qwen/Qwen3.5-4B",
-      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
-      "filename": "Qwen3.5-4B-Q4_K_M.gguf",
-      "sizeBytes": 2740937888,
-      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "modelFamily": "inkling-2-mini",
+      "adapterId": "inkling-2-mini",
+      "variantId": "gsq_rco_q2_k_xl",
+      "quantization": "GSQ-RCO Q2_K_XL",
+      "repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+      "baseModel": "thinkingmachines/Inkling-2-Mini",
+      "revision": "f0da1097633dd7c2f5733e4077cff861be122245",
+      "filename": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+      "sizeBytes": 9792516224,
+      "sha256": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
       "license": "Apache-2.0",
       "cpuCapable": true,
+      "supportsLazyPleSsd": false,
       "status": "default"
     },
     {
       "tier": "large",
-      "targetRamGb": 32,
-      "repo": "unsloth/Qwen3.5-9B-GGUF",
-      "baseModel": "Qwen/Qwen3.5-9B",
-      "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
-      "filename": "Qwen3.5-9B-Q4_K_M.gguf",
-      "sizeBytes": 5680522464,
-      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "targetRamGb": 24,
+      "modelFamily": "qwen4-35b-a3b",
+      "adapterId": "qwen4-35b-a3b",
+      "variantId": "gsq_rco_iq3_xxs",
+      "quantization": "GSQ-RCO IQ3_XXS",
+      "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "baseModel": "Qwen/Qwen4-35B-A3B",
+      "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+      "filename": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "sizeBytes": 15537914144,
+      "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
       "license": "Apache-2.0",
       "cpuCapable": true,
-      "status": "default"
+      "supportsLazyPleSsd": true,
+      "status": "default",
+      "auxiliaryShards": [
+        {
+          "role": "ple_ssd",
+          "filename": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+          "sizeBytes": 21760487616,
+          "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+          "license": "Apache-2.0",
+          "lazyMmapSsd": true
+        }
+      ]
     }
   ],
   "unresolvedAlternatives": [
@@ -70,11 +160,6 @@
       "name": "LookAtMyQuant custom GGUF builds",
       "status": "excluded_from_defaults",
       "reason": "Custom community quantizations require independent reproducibility, provenance, and quality audit before inclusion as default bundled assets."
-    },
-    {
-      "name": "Inkling model / component",
-      "status": "excluded_from_defaults",
-      "reason": "Licence terms remain unresolved; excluded from Apache-2.0 / permissive default offline bundles."
     },
     {
       "name": "FastEmbed Jina (CC-BY-NC-4.0) & Gemma models",
@@ -90,18 +175,18 @@
       "version": "1.63.0",
       "license": "Apache-2.0",
       "copyright": "Copyright AAIF / Block, Inc.",
-      "role": "Core agent runtime, ACP server, and built-in llama.cpp local inference",
+      "role": "Core agent runtime, ACP server, and optional local inference launcher",
       "integration": "foundation_binary_and_adapter"
     },
     {
       "id": "llama.cpp",
       "sourceDir": "repos/llama.cpp-master",
       "package": "ggml-org/llama.cpp",
-      "version": "1.1.1-dev (via Goose llama-cpp-2 =0.1.146)",
+      "version": "b13171",
       "license": "MIT",
       "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "role": "CPU-capable and GPU-optional GGUF inference engine embedded in Goose",
-      "integration": "embedded_via_goose"
+      "role": "Cross-platform CPU-capable and optional GPU GGUF inference server (llama-server b13171) across macOS, Windows, and Linux",
+      "integration": "bundled_llama_server_b13171"
     },
     {
       "id": "safe-docx",
@@ -250,7 +335,7 @@
       "version": "upstream reference",
       "license": "MIT",
       "copyright": "Copyright (c) 2023 Apple Inc.",
-      "role": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp via Goose)",
+      "role": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp b13171)",
       "integration": "reference_only"
     },
     {
@@ -270,7 +355,7 @@
       "version": "upstream reference",
       "license": "MIT",
       "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "role": "Reference offline voice transcription engine (deferred beyond v0.1 core tasks)",
+      "role": "Reference offline voice transcription engine (deferred beyond core office tasks)",
       "integration": "reference_only"
     }
   ]

@@ -11,6 +11,8 @@ export type ExecutionMode = "cpu" | "auto_gpu";
 
 export const GOOSE_RUNTIME_ENGINE = "goose-local-llamacpp";
 export const GOOSE_RUNTIME_VERSION = "1.63.0";
+export const LLAMA_SERVER_RUNTIME_ENGINE = "llama.cpp";
+export const LLAMA_SERVER_RUNTIME_VERSION = "b13171";
 export const MAX_LOADED_CONVERSATIONAL_MODELS = BOUNDED_RUNTIME_LIMITS.maxLoadedModels;
 export const AUTO_GPU_LAYERS = 99;
 export const CPU_ONLY_GPU_LAYERS = 0;
@@ -57,6 +59,7 @@ export interface DiagnosticsBuildParams {
   modelLoaded: boolean;
   offlineMode?: boolean;
   approvedFolderCount?: number;
+  runtimeEngine?: string;
   runtimeVersion?: string;
 }
 
@@ -224,7 +227,7 @@ export function computeRamSafeContextCap(tier: TierId, totalRamGb: number): numb
  * Recommends the best-fit Cocoon tier for the detected hardware RAM.
  */
 export function recommendTierForHardware(hardware: HostHardwareProfile): TierId {
-  if (hardware.totalRamGb >= 28) {
+  if (hardware.totalRamGb >= 24) {
     return "large";
   }
   if (hardware.totalRamGb >= 14) {
@@ -325,7 +328,7 @@ export function buildDiagnosticsInfo(params: DiagnosticsBuildParams): Diagnostic
     arch: hardware.arch,
     totalRamGb: hardware.totalRamGb,
     cpuCores: hardware.cpuCores,
-    runtimeEngine: GOOSE_RUNTIME_ENGINE,
+    runtimeEngine: params.runtimeEngine ?? GOOSE_RUNTIME_ENGINE,
     runtimeVersion: params.runtimeVersion ?? GOOSE_RUNTIME_VERSION,
     modelFilename: params.settings.modelSpec.modelFilename,
     modelLicense: params.settings.modelSpec.modelLicense,

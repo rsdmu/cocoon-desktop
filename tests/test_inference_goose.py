@@ -257,7 +257,7 @@ console.log(JSON.stringify({{
     assert res["s8SmallAuto"]["contextSize"] == 8192
     assert any("falling back" in w.lower() for w in res["s8SmallAuto"]["warnings"])
     assert res["s8Large"]["contextSize"] == 4096
-    assert any("targets 32 gb" in w.lower() for w in res["s8Large"]["warnings"])
+    assert any("targets 24 gb" in w.lower() for w in res["s8Large"]["warnings"])
 
     # 16 GB Apple Silicon: Metal auto_gpu (99 layers) vs explicit cpu (0 layers), 6 threads
     assert res["s16MedGpu"]["executionMode"] == "auto_gpu"
@@ -286,7 +286,7 @@ console.log(JSON.stringify({{
     assert diag["telemetryEnabled"] is False
     assert diag["offlineMode"] is True
     assert diag["tier"] == "medium"
-    assert diag["modelFilename"] == "Qwen3.5-4B-Q4_K_M.gguf"
+    assert diag["modelFilename"] == "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf"
     assert diag["modelLicense"] == "Apache-2.0"
     assert diag["executionMode"] == "auto_gpu"
     assert diag["approvedFolderCount"] == 2

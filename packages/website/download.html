@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Download Cocoon for Mac (Apple Silicon) and Windows 11 (x64) in Small, Medium, or Large sizes. Complete offline installers with SHA-256 checksums."
+      content="Download Cocoon for Mac (Apple Silicon &amp; Intel), Windows (x64 &amp; ARM64), and Linux (x64 &amp; ARM64) in Small (8 GB), Medium (16 GB), or Large (24 GB+ RAM) sizes."
     />
-    <title>Download Cocoon — Mac &amp; Windows offline installers</title>
+    <title>Download Cocoon — Mac, Windows &amp; Linux offline installers</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b5e59'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='18' fill='white'%3EC%3C/text%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -64,12 +64,16 @@
       <section class="page-intro">
         <h1 data-i18n="downloadTitle">Download Cocoon</h1>
         <p class="page-lead" data-i18n="downloadLead">
-          Choose your computer and package size below. Every download is a
-          complete offline installer with no sign-up and no hidden charges.
+          Choose your platform (Mac, Windows, or Linux) and memory tier below.
+          Every download is free, open-source, and works offline with no sign-up
+          or hidden charges.
         </p>
 
         <div class="callout callout-accent" data-i18n="allFeaturesBanner">
-          All three sizes include every feature. No paywalls.
+          All three sizes include every feature. No paywalls. Cocoon
+          automatically selects higher precision when extra RAM permits, and
+          Large (24 GB+ RAM) uses lazy SSD loading so it runs smoothly without
+          needing 40+ GB of RAM.
         </div>
 
         <div
@@ -83,9 +87,19 @@
             class="tab-btn"
             data-platform="macos-arm64"
             aria-selected="true"
-            data-i18n="platformMacTab"
+            data-i18n="platformMacArmTab"
           >
-            Mac (Apple Silicon, macOS 14+)
+            Mac (Apple Silicon)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            data-platform="macos-x64"
+            aria-selected="false"
+            data-i18n="platformMacIntelTab"
+          >
+            Mac (Intel x64)
           </button>
           <button
             type="button"
@@ -93,15 +107,47 @@
             class="tab-btn"
             data-platform="windows-x64"
             aria-selected="false"
-            data-i18n="platformWinTab"
+            data-i18n="platformWinX64Tab"
           >
-            Windows (64-bit x64, Windows 11)
+            Windows (x64)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            data-platform="windows-arm64"
+            aria-selected="false"
+            data-i18n="platformWinArmTab"
+          >
+            Windows (ARM64)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            data-platform="linux-x64"
+            aria-selected="false"
+            data-i18n="platformLinuxX64Tab"
+          >
+            Linux (x64)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            data-platform="linux-arm64"
+            aria-selected="false"
+            data-i18n="platformLinuxArmTab"
+          >
+            Linux (ARM64)
           </button>
         </div>
 
-        <div class="callout callout-note" data-i18n="hardwareNote">
-          Platform note: Intel Mac and Windows ARM builds are not offered yet
-          and will be added only after full hardware qualification.
+        <div id="platform-status-note" class="callout callout-note" data-i18n="hardwareNote">
+          Build &amp; qualification honesty: pinned runtime archives and Apache-2.0
+          model checksums are verified for all 6 platforms. Installer SHA-256
+          checksums are published only after each native host build finishes
+          (never faked).
         </div>
       </section>
 
@@ -114,16 +160,17 @@
             </div>
             <p data-tier-summary>
               Fast everyday drafting, summaries, and office documents on 8 GB
-              laptops.
+              computers. Automatically selects higher precision when 12–14 GB
+              RAM is available.
             </p>
             <dl class="tier-specs">
               <div>
-                <dt data-i18n="specDownloadSize">Complete offline download</dt>
-                <dd data-tier-download-size>1.55 GB</dd>
+                <dt data-i18n="specDownloadSize">Estimated offline download</dt>
+                <dd data-tier-download-size>3.12 GB</dd>
               </div>
               <div>
                 <dt data-i18n="specInstalledSize">Installed disk space</dt>
-                <dd data-tier-installed-size>1.85 GB</dd>
+                <dd data-tier-installed-size>3.48 GB</dd>
               </div>
               <div>
                 <dt data-i18n="specTargetRam">Recommended RAM</dt>
@@ -135,22 +182,22 @@
               </div>
             </dl>
             <p class="tier-hardware-note" data-tier-hardware>
-              Tested on 8 GB RAM laptops (Apple Silicon M1/M2 &amp; Windows 11
-              x64 CPU-only).
+              CPU-only verified on Apple Silicon; Intel Mac, Windows, and Linux
+              host builds pending native hardware qualification.
             </p>
             <a
               class="btn btn-primary"
               data-tier-download-link
-              href="./releases/0.1.0/Cocoon-small-macos-arm64.dmg"
+              href="./releases/0.2.0/Cocoon-small-macos-arm64.dmg"
             >
               Direct download (Cocoon-small-macos-arm64.dmg)
             </a>
             <details class="checksum-details">
               <summary data-i18n="checksumSummary">
-                Verify SHA-256 checksum
+                Verify SHA-256 &amp; build status
               </summary>
               <code class="checksum-value" data-tier-sha256>
-                aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+                Cocoon-small-macos-arm64.dmg — Pending v0.2.0 native host build (model SHA-256: 13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8)
               </code>
             </details>
           </article>
@@ -164,17 +211,18 @@
               <span class="tier-ram-badge" data-tier-ram>16 GB RAM</span>
             </div>
             <p data-tier-summary>
-              Balanced reasoning for complex reports, multi-file search, and
-              spreadsheets on 16 GB computers.
+              Balanced local reasoning for complex reports, multi-file search,
+              and spreadsheets on 16 GB computers. Automatically upgrades
+              precision when 20–28 GB RAM permits.
             </p>
             <dl class="tier-specs">
               <div>
-                <dt data-i18n="specDownloadSize">Complete offline download</dt>
-                <dd data-tier-download-size>3.01 GB</dd>
+                <dt data-i18n="specDownloadSize">Estimated offline download</dt>
+                <dd data-tier-download-size>10.12 GB</dd>
               </div>
               <div>
                 <dt data-i18n="specInstalledSize">Installed disk space</dt>
-                <dd data-tier-installed-size>3.35 GB</dd>
+                <dd data-tier-installed-size>10.48 GB</dd>
               </div>
               <div>
                 <dt data-i18n="specTargetRam">Recommended RAM</dt>
@@ -186,22 +234,22 @@
               </div>
             </dl>
             <p class="tier-hardware-note" data-tier-hardware>
-              Tested on 16 GB RAM computers (Apple Silicon M1/M2/M3 &amp;
-              Windows 11 x64 CPU-only).
+              Designed for 16 GB RAM computers; cross-platform host installer
+              qualification in progress.
             </p>
             <a
               class="btn btn-primary"
               data-tier-download-link
-              href="./releases/0.1.0/Cocoon-medium-macos-arm64.dmg"
+              href="./releases/0.2.0/Cocoon-medium-macos-arm64.dmg"
             >
               Direct download (Cocoon-medium-macos-arm64.dmg)
             </a>
             <details class="checksum-details">
               <summary data-i18n="checksumSummary">
-                Verify SHA-256 checksum
+                Verify SHA-256 &amp; build status
               </summary>
               <code class="checksum-value" data-tier-sha256>
-                00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+                Cocoon-medium-macos-arm64.dmg — Pending v0.2.0 native host build (model SHA-256: df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0)
               </code>
             </details>
           </article>
@@ -209,24 +257,25 @@
           <article class="tier-card" data-tier-card="large">
             <div class="tier-header">
               <h2 data-tier-name>Large</h2>
-              <span class="tier-ram-badge" data-tier-ram>32 GB RAM</span>
+              <span class="tier-ram-badge" data-tier-ram>24 GB+ RAM</span>
             </div>
             <p data-tier-summary>
-              Highest local reasoning quality for long documents and detailed
-              analysis on 32 GB machines.
+              Highest local reasoning quality on 24 GB+ RAM machines using lazy
+              SSD loading (~17.5 GB active RAM). Automatically upgrades
+              precision on 32–48 GB+ systems.
             </p>
             <dl class="tier-specs">
               <div>
-                <dt data-i18n="specDownloadSize">Complete offline download</dt>
-                <dd data-tier-download-size>5.96 GB</dd>
+                <dt data-i18n="specDownloadSize">Estimated offline download</dt>
+                <dd data-tier-download-size>15.87 GB</dd>
               </div>
               <div>
                 <dt data-i18n="specInstalledSize">Installed disk space</dt>
-                <dd data-tier-installed-size>6.35 GB</dd>
+                <dd data-tier-installed-size>37.98 GB</dd>
               </div>
               <div>
                 <dt data-i18n="specTargetRam">Recommended RAM</dt>
-                <dd data-tier-ram-spec>32 GB</dd>
+                <dd data-tier-ram-spec>24 GB+</dd>
               </div>
               <div>
                 <dt data-i18n="specCpuCapable">CPU-only capable</dt>
@@ -234,22 +283,22 @@
               </div>
             </dl>
             <p class="tier-hardware-note" data-tier-hardware>
-              Tested on 32 GB RAM workstations (Apple Silicon &amp; Windows 11
-              x64 CPU-only).
+              SSD strongly recommended for lazy SSD lookup shard loading;
+              cross-platform host installer qualification in progress.
             </p>
             <a
               class="btn btn-primary"
               data-tier-download-link
-              href="./releases/0.1.0/Cocoon-large-macos-arm64.dmg"
+              href="./releases/0.2.0/Cocoon-large-macos-arm64.dmg"
             >
               Direct download (Cocoon-large-macos-arm64.dmg)
             </a>
             <details class="checksum-details">
               <summary data-i18n="checksumSummary">
-                Verify SHA-256 checksum
+                Verify SHA-256 &amp; build status
               </summary>
               <code class="checksum-value" data-tier-sha256>
-                03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+                Cocoon-large-macos-arm64.dmg — Pending v0.2.0 native host build (model SHA-256: 6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033 | lazy SSD shard SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e)
               </code>
             </details>
           </article>
@@ -259,11 +308,13 @@
       <section class="section" aria-labelledby="verify-heading">
         <div class="help-card">
           <h2 id="verify-heading" data-i18n="verifyHeading">
-            How to verify your download
+            How to verify your download or install from source
           </h2>
           <p data-i18n="verifyBody">
-            After downloading, you can verify the SHA-256 checksum locally to
-            confirm file integrity before installing.
+            After downloading, verify the SHA-256 checksum locally before
+            installing, or use Cocoon's cross-platform installer CLI to
+            automatically detect your RAM/SSD and download verified files with
+            resumable SHA-256 checks.
           </p>
           <p>
             <code id="verify-command-code">shasum -a 256 &lt;filename&gt;</code>

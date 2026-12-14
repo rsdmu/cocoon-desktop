@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "1.0.0",
+  "manifestVersion": "2026.12.13-v1",
+  "releasedAt": "2026-12-13T00:00:00Z",
+  "compatibility": {
+    "minAppVersion": "0.1.0",
+    "minLlamaCppBuild": "b13171",
+    "supportedPlatforms": [
+      "macos-arm64",
+      "macos-x64",
+      "windows-x64",
+      "windows-arm64",
+      "linux-x64",
+      "linux-arm64"
+    ]
+  },
+  "tiers": {
+    "small": {
+      "id": "small",
+      "labelEn": "Small (8 GB RAM)",
+      "labelFr": "Petit (8 Go RAM)",
+      "minSystemRamGb": 8,
+      "recommendedRamGb": 8,
+      "modelFamily": "nanbeige4.3-3b",
+      "adapterId": "nanbeige-4.3",
+      "license": "Apache-2.0",
+      "baseModel": "Nanbeige/Nanbeige4.3-3B",
+      "defaultVariantId": "q4_k_m",
+      "defaultContextTokens": 8192,
+      "maxOutputTokens": 2048,
+      "cpuCapable": true,
+      "supportsLazyPleSsd": false,
+      "variants": [
+        {
+          "id": "q4_k_m",
+          "quantization": "Q4_K_M",
+          "precisionRank": 1,
+          "minSystemRamGb": 8,
+          "estimatedRuntimeRamGb": 4.2,
+          "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+          "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Nanbeige4.3-3B-Q4_K_M.gguf",
+              "url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q4_K_M.gguf",
+              "sizeBytes": 2793675360,
+              "sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8"
+            }
+          ]
+        },
+        {
+          "id": "q6_k",
+          "quantization": "Q6_K",
+          "precisionRank": 2,
+          "minSystemRamGb": 12,
+          "estimatedRuntimeRamGb": 5.4,
+          "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+          "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Nanbeige4.3-3B-Q6_K.gguf",
+              "url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q6_K.gguf",
+              "sizeBytes": 3722832480,
+              "sha256": "5d89fb9600b8ffa82a5291f13b5f1f7f6a3ff38d1c6158668621fbbff4bfca1c"
+            }
+          ]
+        },
+        {
+          "id": "q8_0",
+          "quantization": "Q8_0",
+          "precisionRank": 3,
+          "minSystemRamGb": 14,
+          "estimatedRuntimeRamGb": 6.2,
+          "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+          "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Nanbeige4.3-3B-Q8_0.gguf",
+              "url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q8_0.gguf",
+              "sizeBytes": 4434786912,
+              "sha256": "ce7e36fe9782fbe45d960d3dcca0fce46026b7cffdc7c209ddb8b10b75aad097"
+            }
+          ]
+        }
+      ]
+    },
+    "medium": {
+      "id": "medium",
+      "labelEn": "Medium (16 GB RAM)",
+      "labelFr": "Moyen (16 Go RAM)",
+      "minSystemRamGb": 16,
+      "recommendedRamGb": 16,
+      "modelFamily": "inkling-2-mini",
+      "adapterId": "inkling-2-mini",
+      "license": "Apache-2.0",
+      "baseModel": "thinkingmachines/Inkling-2-Mini",
+      "defaultVariantId": "gsq_rco_q2_k_xl",
+      "defaultContextTokens": 12288,
+      "maxOutputTokens": 3072,
+      "cpuCapable": true,
+      "supportsLazyPleSsd": false,
+      "variants": [
+        {
+          "id": "gsq_rco_q2_k_xl",
+          "quantization": "GSQ-RCO Q2_K_XL",
+          "precisionRank": 1,
+          "minSystemRamGb": 16,
+          "estimatedRuntimeRamGb": 11.4,
+          "repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+          "revision": "f0da1097633dd7c2f5733e4077cff861be122245",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF/resolve/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+              "sizeBytes": 9792516224,
+              "sha256": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0"
+            }
+          ]
+        },
+        {
+          "id": "gsq_rco_iq3_xxs",
+          "quantization": "GSQ-RCO IQ3_XXS",
+          "precisionRank": 2,
+          "minSystemRamGb": 20,
+          "estimatedRuntimeRamGb": 12.4,
+          "repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+          "revision": "f0da1097633dd7c2f5733e4077cff861be122245",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF/resolve/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf",
+              "sizeBytes": 10608205952,
+              "sha256": "f6533d05a0f01d6187160a51dc43e136b39dcc69485c2b819fda7ade0f4611ea"
+            }
+          ]
+        },
+        {
+          "id": "gsq_rco_iq3_s",
+          "quantization": "GSQ-RCO IQ3_S",
+          "precisionRank": 3,
+          "minSystemRamGb": 22,
+          "estimatedRuntimeRamGb": 13.4,
+          "repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+          "revision": "f0da1097633dd7c2f5733e4077cff861be122245",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF/resolve/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+              "sizeBytes": 11425259648,
+              "sha256": "8a3515374c3cd9b65a1677b17e805bb1e32df8e98756e5f0d2fe1837d62aa4cb"
+            }
+          ]
+        },
+        {
+          "id": "ud_q4_k_m",
+          "quantization": "UD-Q4_K_M",
+          "precisionRank": 4,
+          "minSystemRamGb": 28,
+          "estimatedRuntimeRamGb": 18.8,
+          "repo": "unsloth/Inkling-2-Mini-GGUF",
+          "revision": "8078d149286eec7193795413b9e0643da6d11fa1",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Inkling-2-Mini-UD-Q4_K_M.gguf",
+              "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q4_K_M.gguf",
+              "sizeBytes": 16610544608,
+              "sha256": "78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae"
+            }
+          ]
+        }
+      ]
+    },
+    "large": {
+      "id": "large",
+      "labelEn": "Large (24 GB+ RAM)",
+      "labelFr": "Grand (24 Go+ RAM)",
+      "minSystemRamGb": 24,
+      "recommendedRamGb": 24,
+      "modelFamily": "qwen4-35b-a3b",
+      "adapterId": "qwen4-35b-a3b",
+      "license": "Apache-2.0",
+      "baseModel": "Qwen/Qwen4-35B-A3B",
+      "defaultVariantId": "gsq_rco_iq3_xxs",
+      "defaultContextTokens": 16384,
+      "maxOutputTokens": 4096,
+      "cpuCapable": true,
+      "supportsLazyPleSsd": true,
+      "variants": [
+        {
+          "id": "gsq_rco_iq3_xxs",
+          "quantization": "GSQ-RCO IQ3_XXS",
+          "precisionRank": 1,
+          "minSystemRamGb": 24,
+          "estimatedRuntimeRamGb": 17.5,
+          "requiresSsdForLazyPle": true,
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+              "sizeBytes": 15537914144,
+              "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+            },
+            {
+              "role": "ple_ssd",
+              "filename": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+              "sizeBytes": 21760487616,
+              "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+              "lazyMmapSsd": true
+            }
+          ]
+        },
+        {
+          "id": "gsq_rco_iq3_s",
+          "quantization": "GSQ-RCO IQ3_S",
+          "precisionRank": 2,
+          "minSystemRamGb": 32,
+          "estimatedRuntimeRamGb": 18.8,
+          "requiresSsdForLazyPle": true,
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+              "sizeBytes": 16613949728,
+              "sha256": "4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6"
+            },
+            {
+              "role": "ple_ssd",
+              "filename": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
+              "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+              "sizeBytes": 21760487616,
+              "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+              "lazyMmapSsd": true
+            }
+          ]
+        },
+        {
+          "id": "ud_iq4_xs",
+          "quantization": "UD-IQ4_XS",
+          "precisionRank": 3,
+          "minSystemRamGb": 40,
+          "estimatedRuntimeRamGb": 23.0,
+          "requiresSsdForLazyPle": true,
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+              "sizeBytes": 20516282464,
+              "sha256": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
+            },
+            {
+              "role": "ple_ssd",
+              "filename": "Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+              "sizeBytes": 11520258240,
+              "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+              "lazyMmapSsd": true
+            }
+          ]
+        },
+        {
+          "id": "ud_q4_k_m",
+          "quantization": "UD-Q4_K_M",
+          "precisionRank": 4,
+          "minSystemRamGb": 48,
+          "estimatedRuntimeRamGb": 26.5,
+          "requiresSsdForLazyPle": true,
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "files": [
+            {
+              "role": "model",
+              "filename": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+              "sizeBytes": 23664328800,
+              "sha256": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433"
+            },
+            {
+              "role": "ple_ssd",
+              "filename": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+              "sizeBytes": 11520258240,
+              "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+              "lazyMmapSsd": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "fineTunedCheckpoints": []
+}

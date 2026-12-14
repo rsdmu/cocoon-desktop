@@ -108,6 +108,44 @@ export interface MaterializedGooseEnvironment {
   env: Record<string, string>;
 }
 
+export interface GooseLlamaServerConfigOptions {
+  goosePathRoot: string;
+  /** Local loopback llama-server base URL (e.g. `http://127.0.0.1:41234` or `http://127.0.0.1:41234/v1`). */
+  llamaServerBaseUrl: string;
+  /** Model identifier or filename served by llama-server. */
+  modelName: string;
+  mcpAdapters?: GooseConfigOptions["mcpAdapters"];
+  serverSecretKey?: string;
+  baseEnv?: NodeJS.ProcessEnv;
+  extraEnv?: Record<string, string>;
+}
+
+export interface GooseLlamaServerConfigDocument {
+  GOOSE_PROVIDER: "openai";
+  GOOSE_MODEL: string;
+  OPENAI_HOST: string;
+  OPENAI_BASE_PATH: "v1/chat/completions";
+  GOOSE_TELEMETRY_ENABLED: false;
+  GOOSE_DISABLE_KEYRING: true;
+  GOOSE_MODE: "approve";
+  extensions: Record<string, GooseExtensionConfigEntry>;
+}
+
+export interface MaterializedGooseLlamaServerEnvironment {
+  goosePathRoot: string;
+  configDir: string;
+  configPath: string;
+  permissionPath: string;
+  dataDir: string;
+  stateDir: string;
+  llamaServerBaseUrl: string;
+  openAiBaseUrl: string;
+  modelName: string;
+  serverSecretKey: string;
+  config: GooseLlamaServerConfigDocument;
+  env: Record<string, string>;
+}
+
 /**
  * Generates a cryptographically strong 32-byte (64-hex-char) secret key for
  * authenticating loopback requests to `goose serve` via `X-Secret-Key`.
@@ -339,6 +377,176 @@ export function materializeGooseConfig(
     dataDir,
     stateDir,
     modelPath,
+    serverSecretKey,
+    config,
+    env,
+  };
+}
+
+const ALLOWED_LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+function normalizeLoopbackLlamaServerUrl(rawUrl: string): {
+  originUrl: string;
+  openAiBaseUrl: string;
+} {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error(`Invalid llama-server URL: "${rawUrl}"`);
+  }
+  if (parsed.protocol !== "http:") {
+    throw new Error(
+      `Refusing non-HTTP llama-server URL "${rawUrl}". Cocoon requires local http:// loopback transport.`,
+    );
+  }
+  if (!ALLOWED_LOOPBACK_HOSTNAMES.has(parsed.hostname.toLowerCase())) {
+    throw new Error(
+      `Refusing non-loopback llama-server host "${parsed.hostname}". ` +
+        "Cocoon only permits Goose to connect to local loopback 127.0.0.1 / localhost endpoints.",
+    );
+  }
+  const originUrl = `${parsed.protocol}//${parsed.host}`;
+  return {
+    originUrl,
+    openAiBaseUrl: `${originUrl}/v1`,
+  };
+}
+
+function buildExtensionsMap(
+  mcpAdapters?: GooseConfigOptions["mcpAdapters"],
+): Record<string, GooseExtensionConfigEntry> {
+  const extensions: Record<string, GooseExtensionConfigEntry> = {};
+  for (const name of DISABLED_GOOSE_PLATFORM_EXTENSIONS) {
+    extensions[name] = {
+      enabled: false,
+      type: "platform",
+      name,
+      display_name: formatDisplayName(name),
+      description: `Disabled by Cocoon safety boundary (${name})`,
+    };
+  }
+
+  if (mcpAdapters?.cocoonDocx) {
+    extensions["cocoon-docx"] = buildStdioExtensionEntry({
+      id: "cocoon-docx",
+      ...mcpAdapters.cocoonDocx,
+    });
+  }
+
+  if (mcpAdapters?.cocoonOffice) {
+    extensions["cocoon-office"] = buildStdioExtensionEntry({
+      id: "cocoon-office",
+      ...mcpAdapters.cocoonOffice,
+    });
+  }
+
+  if (mcpAdapters?.additional) {
+    for (const adapter of mcpAdapters.additional) {
+      if (
+        (DISABLED_GOOSE_PLATFORM_EXTENSIONS as readonly string[]).includes(
+          adapter.id.toLowerCase(),
+        )
+      ) {
+        throw new Error(
+          `Refusing to register blocked Goose extension "${adapter.id}".`,
+        );
+      }
+      extensions[adapter.id] = buildStdioExtensionEntry(adapter);
+    }
+  }
+  return extensions;
+}
+
+/**
+ * Materializes an isolated `GOOSE_PATH_ROOT` configuring Goose v1.63.0 to connect
+ * exclusively to Cocoon's local loopback `llama-server` (`http://127.0.0.1:<port>/v1`),
+ * with zero telemetry (`GOOSE_TELEMETRY_OFF=1`), strict offline mode (`HF_HUB_OFFLINE=1`),
+ * disabled shell/developer extensions, and approval-gated tool execution.
+ */
+export function materializeGooseWithLlamaServerConfig(
+  options: GooseLlamaServerConfigOptions,
+): MaterializedGooseLlamaServerEnvironment {
+  const goosePathRoot = path.resolve(options.goosePathRoot);
+  const configDir = path.join(goosePathRoot, "config");
+  const dataDir = path.join(goosePathRoot, "data");
+  const stateDir = path.join(goosePathRoot, "state");
+  const configPath = path.join(configDir, "config.yaml");
+  const permissionPath = path.join(configDir, "permission.yaml");
+
+  const { originUrl, openAiBaseUrl } = normalizeLoopbackLlamaServerUrl(
+    options.llamaServerBaseUrl,
+  );
+  const modelName = options.modelName.trim();
+  if (!modelName) {
+    throw new Error("modelName must be a non-empty string.");
+  }
+
+  fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+
+  const serverSecretKey = options.serverSecretKey ?? generateServerSecretKey();
+  const config: GooseLlamaServerConfigDocument = {
+    GOOSE_PROVIDER: "openai",
+    GOOSE_MODEL: modelName,
+    OPENAI_HOST: originUrl,
+    OPENAI_BASE_PATH: "v1/chat/completions",
+    GOOSE_TELEMETRY_ENABLED: false,
+    GOOSE_DISABLE_KEYRING: true,
+    GOOSE_MODE: "approve",
+    extensions: buildExtensionsMap(options.mcpAdapters),
+  };
+
+  fs.writeFileSync(
+    configPath,
+    stringifyYaml(config, { lineWidth: 0, simpleKeys: false }),
+    { encoding: "utf8", mode: 0o600 },
+  );
+
+  fs.writeFileSync(
+    permissionPath,
+    stringifyYaml(
+      {
+        user: {
+          always_allow: [],
+          ask_before: [],
+          never_allow: ["load_skill"],
+        },
+      },
+      { lineWidth: 0 },
+    ),
+    { encoding: "utf8", mode: 0o600 },
+  );
+
+  const env = buildGooseSpawnEnv({
+    goosePathRoot,
+    modelPath: modelName,
+    serverSecretKey,
+    baseEnv: options.baseEnv,
+    extraEnv: options.extraEnv,
+  });
+  env.GOOSE_PROVIDER = "openai";
+  env.GOOSE_MODEL = modelName;
+  env.OPENAI_HOST = originUrl;
+  env.OPENAI_BASE_PATH = "v1/chat/completions";
+  env.OPENAI_API_BASE = openAiBaseUrl;
+  env.OPENAI_API_KEY = "cocoon-local-offline";
+  env.GOOSE_TELEMETRY_OFF = "1";
+  env.GOOSE_DISABLE_KEYRING = "1";
+  env.HF_HUB_OFFLINE = "1";
+  env.NO_PROXY = "127.0.0.1,localhost";
+
+  return {
+    goosePathRoot,
+    configDir,
+    configPath,
+    permissionPath,
+    dataDir,
+    stateDir,
+    llamaServerBaseUrl: originUrl,
+    openAiBaseUrl,
+    modelName,
     serverSecretKey,
     config,
     env,

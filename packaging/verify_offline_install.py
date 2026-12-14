@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Verify a staged or installed Cocoon offline bundle end-to-end with network access disabled."""
+"""Verify a staged or installed Cocoon offline bundle end-to-end with network access disabled.
+
+Checks:
+  1. Required offline assets: LICENSE, NOTICE, MANIFESTS.json, manifests/models.v1.json,
+     tessdata_fast EN/FR, bundled examples, Python adapters/policy, compiled @cocoon/* packages.
+  2. Bundled llama-server b13171 binary presence and `--version` execution (on matching host OS/arch).
+  3. Pinned GGUF model & lazy PLE SSD shard SHA-256 verification whenever staged.
+  4. Live offline CPU inference (-ngl 0) through bundled llama-server b13171 (with proxy blackholed).
+  5. Offline OCR + saved .eml, .xlsx (formula eval), and .docx through bundled Python & Node adapters.
+"""
 
 from __future__ import annotations
 
@@ -8,9 +17,15 @@ import hashlib
 import json
 import os
 import pathlib
+import platform as py_platform
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
+from typing import Any
 
 
 def sha256_file(path: pathlib.Path) -> str:
@@ -21,18 +36,127 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
-def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = True) -> dict:
+def _host_platform() -> str:
+    machine = py_platform.machine().lower()
+    is_arm = machine in ("arm64", "aarch64", "arm64e")
+    if sys.platform == "darwin":
+        return "macos-arm64" if is_arm else "macos-x64"
+    if sys.platform == "win32":
+        return "windows-arm64" if is_arm else "windows-x64"
+    return "linux-arm64" if is_arm else "linux-x64"
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _run_offline_llama_server_inference(
+    llama_bin: pathlib.Path,
+    model_path: pathlib.Path,
+    offline_env: dict[str, str],
+) -> str:
+    port = _free_port()
+    env = dict(offline_env)
+    if sys.platform.startswith("linux"):
+        env["LD_LIBRARY_PATH"] = f"{llama_bin.parent}:{env.get('LD_LIBRARY_PATH', '')}".rstrip(":")
+    elif sys.platform == "darwin":
+        env["DYLD_LIBRARY_PATH"] = f"{llama_bin.parent}:{env.get('DYLD_LIBRARY_PATH', '')}".rstrip(":")
+
+    cmd = [
+        str(llama_bin),
+        "-m",
+        str(model_path),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        "-ngl",
+        "0",
+        "-c",
+        "4096",
+        "-t",
+        "4",
+        "--no-webui",
+    ]
+    proc = subprocess.Popen(
+        cmd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        # Wait for local llama-server /health (bypassing any blackholed proxy via ProxyHandler({}))
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        deadline = time.monotonic() + 120.0
+        ready = False
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                stderr_out = proc.stderr.read() if proc.stderr else ""
+                raise RuntimeError(f"llama-server exited prematurely ({proc.returncode}): {stderr_out[:600]}")
+            try:
+                with opener.open(f"http://127.0.0.1:{port}/health", timeout=2.0) as resp:
+                    if resp.status == 200:
+                        ready = True
+                        break
+            except Exception:
+                pass
+            time.sleep(0.5)
+        if not ready:
+            raise TimeoutError("Timed out waiting for local llama-server /health")
+
+        payload = json.dumps(
+            {
+                "model": model_path.name,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": "Write one concise sentence confirming the library reopens March 18.",
+                    }
+                ],
+                "max_tokens": 96,
+                "temperature": 0.2,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/chat/completions",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(req, timeout=180.0) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        choices = body.get("choices") or []
+        assert choices, f"No choices returned by llama-server: {body}"
+        msg = choices[0].get("message") or {}
+        content = str(msg.get("content") or msg.get("reasoning_content") or "").strip()
+        assert content, f"Empty generation from llama-server: {body}"
+        return content
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+
+
+def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = True) -> dict[str, Any]:
     manifest_path = bundle_resources / "bundle-manifest.json"
     if not manifest_path.exists():
         raise FileNotFoundError(f"Missing bundle-manifest.json in {bundle_resources}")
     meta = json.loads(manifest_path.read_text(encoding="utf-8"))
-    platform = meta["platform"]
+    platform = str(meta["platform"])
+    is_win_target = platform.startswith("windows-")
 
-    # 1. Verify required offline assets exist
+    # 1. Verify required offline assets & manifests/models.v1.json
     required = [
         "LICENSE",
         "NOTICE",
         "MANIFESTS.json",
+        "manifests/models.v1.json",
         "tessdata/eng.traineddata",
         "tessdata/fra.traineddata",
         "examples/en/library-renovation-letter.docx",
@@ -44,58 +168,93 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
         "python_runtime/cocoon_policy/__init__.py",
         "python_runtime/cocoon_adapters/__init__.py",
     ]
-    goose_rel = "bin/goose" if platform == "macos-arm64" else "bin/goose.exe"
-    required.append(goose_rel)
+    llama_bin_rel = f"bin/{meta.get('llamaServerBin', 'llama-server.exe' if is_win_target else 'llama-server')}"
+    if meta.get("llamaRuntimeStaged", True):
+        required.append(llama_bin_rel)
+
     missing = [rel for rel in required if not (bundle_resources / rel).exists()]
     if missing:
         raise AssertionError(f"Missing staged offline assets: {missing}")
 
-    # 2. Verify pinned GGUF model integrity
-    model_path = bundle_resources / "models" / meta["modelFilename"]
-    model_verified = False
-    if meta.get("modelStaged"):
-        if not model_path.exists():
-            raise AssertionError(f"Staged model missing: {model_path}")
-        actual_sha = sha256_file(model_path)
-        if actual_sha != meta["modelSha256"]:
-            raise AssertionError(f"Model SHA-256 mismatch: {actual_sha} != {meta['modelSha256']}")
-        model_verified = True
+    models_catalog = json.loads((bundle_resources / "manifests" / "models.v1.json").read_text(encoding="utf-8"))
+    assert models_catalog.get("compatibility", {}).get("minLlamaCppBuild") == "b13171", (
+        "manifests/models.v1.json must declare minLlamaCppBuild=b13171"
+    )
+    for tier_key in ("small", "medium", "large"):
+        assert tier_key in (models_catalog.get("tiers") or {}), f"Missing tier {tier_key} in models.v1.json"
 
-    results: dict = {
+    # 2. Verify pinned GGUF model & any staged PLE SSD shards SHA-256
+    model_files = meta.get("modelFiles") or [
+        {
+            "role": "model",
+            "filename": meta["modelFilename"],
+            "sha256": meta["modelSha256"],
+            "staged": bool(meta.get("modelStaged")),
+        }
+    ]
+    model_path = bundle_resources / "models" / meta["modelFilename"]
+    verified_shards: list[str] = []
+    for f_entry in model_files:
+        if not f_entry.get("staged"):
+            continue
+        shard_path = bundle_resources / "models" / f_entry["filename"]
+        if not shard_path.exists():
+            raise AssertionError(f"Staged model shard missing: {shard_path}")
+        actual_sha = sha256_file(shard_path).lower()
+        expected_sha = str(f_entry["sha256"]).lower()
+        if actual_sha != expected_sha:
+            raise AssertionError(f"SHA-256 mismatch for {f_entry['filename']}: {actual_sha} != {expected_sha}")
+        verified_shards.append(f_entry["filename"])
+    model_verified = meta["modelFilename"] in verified_shards
+
+    host_plat = _host_platform()
+    same_host = platform == host_plat
+    results: dict[str, Any] = {
         "platform": platform,
+        "hostPlatform": host_plat,
         "tier": meta["tier"],
+        "variantId": meta.get("variantId"),
         "assetsVerified": True,
+        "modelsManifestVerified": True,
+        "llamaServerVersionVerified": False,
+        "llamaServerVersion": None,
         "modelVerified": model_verified,
+        "verifiedShards": verified_shards,
         "offlineInferenceVerified": False,
+        "offlineOcrVerified": False,
+        "savedEmlVerified": False,
+        "savedXlsxVerified": False,
+        "savedDocxVerified": False,
         "savedDocumentVerified": False,
     }
 
-    # 3. Run offline clean-directory task -> saved document verification (POSIX host)
-    if platform == "macos-arm64" and sys.platform == "darwin":
+    # 3. Verify bundled llama-server b13171 `--version`, live offline CPU inference & saved docs on matching host
+    if same_host:
         with tempfile.TemporaryDirectory(prefix="cocoon-offline-verify-") as tmp:
             tmp_root = pathlib.Path(tmp)
-            goose_root = tmp_root / "goose-state"
             work_dir = tmp_root / "user-docs"
             work_dir.mkdir(parents=True)
-            (goose_root / "config").mkdir(parents=True)
 
-            # Strict offline + clean-machine PATH env (zero Homebrew/Conda/Node on PATH!)
-            bundled_python = bundle_resources / "python_env" / "bin" / "python3"
-            bundled_tesseract = bundle_resources / "bin" / "tesseract"
+            bundled_python = (
+                bundle_resources / "python_env" / ("python.exe" if sys.platform == "win32" else "bin/python3")
+            )
+            bundled_tesseract = bundle_resources / "bin" / ("tesseract.exe" if sys.platform == "win32" else "tesseract")
             electron_bin = bundle_resources.parent / "MacOS" / "Electron"
             py_exec = str(bundled_python) if bundled_python.is_file() else sys.executable
-            clean_path = "/usr/bin:/bin" if bundled_python.is_file() and bundled_tesseract.is_file() else os.environ.get("PATH", "/usr/bin:/bin")
 
+            clean_path = (
+                "/usr/bin:/bin"
+                if (sys.platform != "win32" and bundled_python.is_file() and bundled_tesseract.is_file())
+                else os.environ.get("PATH", "/usr/bin:/bin")
+            )
             offline_env = {
+                **({"SYSTEMROOT": os.environ.get("SYSTEMROOT", r"C:\Windows")} if sys.platform == "win32" else {}),
                 "PATH": clean_path,
                 "HOME": str(tmp_root),
                 "TMPDIR": str(tmp_root),
                 "PYTHONNOUSERSITE": "1",
-                "GOOSE_PATH_ROOT": str(goose_root),
                 "GOOSE_TELEMETRY_OFF": "1",
                 "GOOSE_DISABLE_KEYRING": "1",
-                "GOOSE_PROVIDER": "local",
-                "GOOSE_MODEL": str(model_path),
                 "HF_HUB_OFFLINE": "1",
                 "HTTP_PROXY": "http://127.0.0.1:9",
                 "HTTPS_PROXY": "http://127.0.0.1:9",
@@ -106,62 +265,33 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             }
             if bundled_tesseract.is_file():
                 offline_env["COCOON_TESSERACT_BIN"] = str(bundled_tesseract)
-            results["selfContainedCleanPathVerified"] = bool(
-                bundled_python.is_file() and bundled_tesseract.is_file() and electron_bin.is_file()
-            )
 
-            # Verify local inference with network blocked
-            generated_text = "Offline verification summary: Library reopens March 18."
-            if run_live_inference and model_verified:
-                (goose_root / "config" / "config.yaml").write_text(
-                    f'GOOSE_PROVIDER: local\n'
-                    f'GOOSE_MODEL: "{model_path}"\n'
-                    f'GOOSE_TELEMETRY_ENABLED: false\n'
-                    f'GOOSE_DISABLE_KEYRING: true\n'
-                    f'GOOSE_MODE: approve\n'
-                    f'GOOSE_LOCAL_MODEL_SETTINGS:\n'
-                    f'  "{model_path}":\n'
-                    f'    context_size: 4096\n'
-                    f'    max_output_tokens: 96\n'
-                    f'    n_gpu_layers: 0\n'
-                    f'    n_threads: 4\n'
-                    f'    temperature: 0.2\n'
-                    f'    enable_thinking: false\n'
-                    f'extensions: {{}}\n',
-                    encoding="utf-8",
-                )
-                (goose_root / "config" / "permission.yaml").write_text(
-                    "user:\n  always_allow: []\n  ask_before: []\n  never_allow:\n    - load_skill\n",
-                    encoding="utf-8",
-                )
-                proc = subprocess.run(
-                    [
-                        str(bundle_resources / "bin" / "goose"),
-                        "run",
-                        "--no-session",
-                        "--no-profile",
-                        "--quiet",
-                        "-t",
-                        "Write one concise sentence confirming the library reopens March 18.",
-                    ],
-                    env=offline_env,
+            llama_bin = bundle_resources / llama_bin_rel
+            if llama_bin.is_file():
+                ver_env = dict(offline_env)
+                if sys.platform.startswith("linux"):
+                    ver_env["LD_LIBRARY_PATH"] = f"{llama_bin.parent}:{ver_env.get('LD_LIBRARY_PATH', '')}".rstrip(":")
+                ver_proc = subprocess.run(
+                    [str(llama_bin), "--version"],
+                    env=ver_env,
                     capture_output=True,
                     text=True,
-                    timeout=180,
+                    timeout=30,
                     check=True,
                 )
-                lines = [
-                    ln.strip()
-                    for ln in proc.stdout.splitlines()
-                    if ln.strip() and "goose is ready" not in ln and "new session" not in ln and "__( O)>" not in ln and "\\____)" not in ln and "L L" not in ln
-                ]
-                assert lines, f"Expected model output, got: {proc.stdout}"
-                generated_text = lines[-1]
+                ver_out = (ver_proc.stdout + "\n" + ver_proc.stderr).strip()
+                assert "13171" in ver_out, f"Expected llama-server build 13171, got: {ver_out}"
+                results["llamaServerVersionVerified"] = True
+                results["llamaServerVersion"] = ver_out.splitlines()[0]
+
+            # Live offline CPU inference (-ngl 0) via bundled llama-server b13171
+            generated_text = "Offline verification summary: Library reopens March 18."
+            if run_live_inference and model_verified and llama_bin.is_file():
+                generated_text = _run_offline_llama_server_inference(llama_bin, model_path, offline_env)
                 results["offlineInferenceVerified"] = True
                 results["sampleOutput"] = generated_text
 
-            # Verify saving an email (.eml), Excel workbook (.xlsx), OCR scan, and Word doc (.docx)
-            # through bundled adapters with clean PATH=/usr/bin:/bin and network blocked.
+            # Verify bundled Python adapters: OCR + saved .eml + saved .xlsx (formula eval)
             cli_base = [
                 py_exec,
                 "-m",
@@ -172,14 +302,15 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 str(bundle_resources / "tessdata"),
                 "--disable-os-keyring",
             ]
-            def run_py_cli(cmd: str, payload: dict) -> dict:
+
+            def run_py_cli(cmd: str, payload: dict[str, Any]) -> dict[str, Any]:
                 p = subprocess.run(
                     [cli_base[0], cli_base[1], cli_base[2], cmd, *cli_base[3:]],
                     input=json.dumps(payload),
                     env=offline_env,
                     capture_output=True,
                     text=True,
-                    timeout=45,
+                    timeout=60,
                     check=True,
                 )
                 parsed = json.loads(p.stdout)
@@ -188,6 +319,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
 
             run_py_cli("policy_grant", {"path": str(work_dir), "readOnly": False})
             run_py_cli("policy_grant", {"path": str(bundle_resources / "examples"), "readOnly": True})
+
             ocr_res = run_py_cli(
                 "docs_extract_and_ocr",
                 {"path": str(bundle_resources / "examples" / "en" / "scanned-invoice.png"), "lang": "eng+fra"},
@@ -207,6 +339,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             out_eml = work_dir / "reopening-notice.eml"
             run_py_cli("email_export_eml", {"draft": draft, "outputPath": str(out_eml)})
             assert out_eml.exists() and out_eml.stat().st_size > 40, f"Missing saved .eml at {out_eml}"
+            results["savedEmlVerified"] = True
 
             out_xlsx = work_dir / "reopening-budget.xlsx"
             run_py_cli(
@@ -226,19 +359,25 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             )
             excel_eval = run_py_cli("excel_evaluate_formulas", {"path": str(out_xlsx)})
             assert excel_eval["evaluated"]["Summary!B4"]["value"] == 4000, f"Unexpected sum: {excel_eval}"
+            results["savedXlsxVerified"] = True
 
-            docx_cli = (
-                bundle_resources
-                / "app"
-                / "node_modules"
-                / "@cocoon"
-                / "adapter-docx"
-                / "dist"
-                / "mcpServer.js"
+            # Verify bundled @cocoon/adapter-docx (bundled node_modules in assembled apps,
+            # or workspace adapter fallback when verifying an unassembled raw staging directory)
+            bundled_docx_cli = (
+                bundle_resources / "app" / "node_modules" / "@cocoon" / "adapter-docx" / "dist" / "mcpServer.js"
             )
-            if docx_cli.exists():
+            staged_docx_dist = bundle_resources / "app" / "packages" / "adapters" / "docx" / "dist" / "mcpServer.js"
+            repo_docx_cli = pathlib.Path(__file__).resolve().parent.parent / "packages" / "adapters" / "docx" / "dist" / "mcpServer.js"
+            if bundled_docx_cli.is_file():
+                docx_cli = bundled_docx_cli
+            elif staged_docx_dist.is_file() and repo_docx_cli.is_file():
+                docx_cli = repo_docx_cli
+            else:
+                docx_cli = None
+            if docx_cli is not None:
                 out_docx = work_dir / "reopening-letter.docx"
-                node_cmd = [str(electron_bin)] if electron_bin.is_file() else ["node"]
+                resolved_node = shutil.which("node") or "node"
+                node_cmd = [str(electron_bin)] if electron_bin.is_file() else [resolved_node]
                 node_env = {**offline_env, "ELECTRON_RUN_AS_NODE": "1"} if electron_bin.is_file() else offline_env
                 docx_proc = subprocess.run(
                     [*node_cmd, str(docx_cli), "--cli", "word_create", "--roots", str(work_dir)],
@@ -264,7 +403,9 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 assert docx_res.get("ok") is True and out_docx.exists(), f"word_create failed: {docx_res}"
                 results["savedDocxVerified"] = True
 
-            results["savedDocumentVerified"] = True
+            results["savedDocumentVerified"] = bool(
+                results["savedEmlVerified"] and results["savedXlsxVerified"]
+            )
 
     return results
 

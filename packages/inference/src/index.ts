@@ -4,6 +4,8 @@ export {
   DEFAULT_N_BATCH,
   GOOSE_RUNTIME_ENGINE,
   GOOSE_RUNTIME_VERSION,
+  LLAMA_SERVER_RUNTIME_ENGINE,
+  LLAMA_SERVER_RUNTIME_VERSION,
   LOW_RAM_N_BATCH,
   MAX_INFERENCE_THREADS,
   MAX_LOADED_CONVERSATIONAL_MODELS,
@@ -26,20 +28,82 @@ export {
   type RuntimeGuardOptions,
 } from "./runtimeGuard.js";
 
+export type {
+  BenchmarkCompatibilityCheck,
+  BenchmarkReport,
+  ChatCompletionRequest,
+  ChatCompletionResult,
+  ChatCompletionTimings,
+  ChatMessage,
+  ChatMessageRole,
+  InferenceRuntime,
+  ParsedToolCall,
+  RawOpenAiToolCall,
+  ReasoningEffort,
+  RuntimeExecutionMode,
+  RuntimeHealth,
+  RuntimeStartOptions,
+  RuntimeStatus,
+  TokenUsage,
+  ToolChoice,
+  ToolDefinition,
+} from "./runtimeInterface.js";
+
+export {
+  LLAMA_CPP_RELEASE,
+  SUPPORTED_RUNTIME_PLATFORMS,
+  findFileRecursively,
+  getLlamaServerBinaryName,
+  getWorkspaceCandidateRoots,
+  resolveLlamaServerBinary,
+  resolveLlamaServerBinaryPath,
+  resolveManifestPath,
+  resolveRuntimeModel,
+  tryLoadModelManifest,
+  type BinaryResolutionSource,
+  type ModelResolutionSource,
+  type ResolveLlamaServerOptions,
+  type ResolveManifestOptions,
+  type ResolveRuntimeModelOptions,
+  type ResolvedLlamaServerBinary,
+  type ResolvedModelSelection,
+} from "./runtimeResolver.js";
+
+export {
+  LLAMA_SERVER_ENGINE_NAME,
+  LLAMA_SERVER_ENGINE_VERSION,
+  LlamaServerRuntime,
+  MemoryPreflightError,
+  buildLlamaServerLaunchPlan,
+  readProcessRssMb,
+  type LlamaServerLaunchPlan,
+  type LlamaServerRuntimeOptions,
+} from "./llamaServerRuntime.js";
+
+export {
+  BENCHMARK_OFFICE_TOOLS,
+  runRuntimeBenchmark,
+  type BenchmarkRunOptions,
+} from "./benchmarkRunner.js";
+
 export {
   DISABLED_GOOSE_PLATFORM_EXTENSIONS,
   buildGooseConfigDocument,
   buildGooseSpawnEnv,
   generateServerSecretKey,
   materializeGooseConfig,
+  materializeGooseWithLlamaServerConfig,
   type GooseConfigDocument,
   type GooseConfigOptions,
   type GooseExtensionConfigEntry,
+  type GooseLlamaServerConfigDocument,
+  type GooseLlamaServerConfigOptions,
   type GooseLocalModelSettingsEntry,
   type GoosePlatformExtensionEntry,
   type GooseSamplingSettings,
   type GooseStdioExtensionEntry,
   type MaterializedGooseEnvironment,
+  type MaterializedGooseLlamaServerEnvironment,
   type StdioMcpAdapterSpec,
 } from "./gooseConfig.js";
 
