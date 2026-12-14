@@ -8,8 +8,8 @@ This guide covers setting up Cocoon locally on **macOS (Apple Silicon & Intel)**
 - **Python 3.11+** (`python3 --version`)
 - **Tesseract 5+** for offline EN/FR OCR tests (`eng` and `fra` `tessdata_fast` language files are already bundled under `packages/desktop/assets/tessdata/`):
   - **macOS**: `brew install tesseract`
-  - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr`
-  - **Windows**: install Tesseract 5 or point `COCOON_TESSERACT_BIN` to `tesseract.exe`
+  - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr libgomp1` (`libgomp1` is used by `llama.cpp` Linux CPU OpenMP)
+  - **Windows**: install Tesseract 5 (or point `COCOON_TESSERACT_BIN` to `tesseract.exe`) and the **Microsoft Visual C++ 2015–2022 Redistributable (x64)** for `PyMuPDF` scanned-PDF rasterization (native PDF text falls back cleanly to `pypdf` if absent)
 
 ## 2. Install Dependencies & Build All 7 Workspace Packages
 

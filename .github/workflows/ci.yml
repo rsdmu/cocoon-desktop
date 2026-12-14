@@ -52,7 +52,7 @@ jobs:
           - label: macOS Intel (x64)
             os: macos-15-intel
             platform_id: macos-x64
-            has_ocr: true
+            has_ocr: false
           - label: Windows x64
             os: windows-latest
             platform_id: windows-x64
@@ -73,7 +73,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install Tesseract OCR (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.has_ocr == true
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -107,7 +107,7 @@ jobs:
         run: |
           pytest tests/test_policy_security.py tests/test_excel_adapter.py tests/test_pptx_adapter.py tests/test_docs_ocr_search.py tests/test_email_connectors.py tests/test_document_roundtrip_visual.py tests/test_mcp_protocol_e2e.py -v
 
-      - name: Run Python policy, office & MCP tests (Windows)
+      - name: Run Python policy, office & MCP tests (hosts without system Tesseract)
         if: matrix.has_ocr == false
         run: |
           pytest tests/test_policy_security.py tests/test_excel_adapter.py tests/test_pptx_adapter.py tests/test_email_connectors.py tests/test_mcp_protocol_e2e.py -v

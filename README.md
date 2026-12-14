@@ -43,4 +43,6 @@ See detailed developer documentation:
 - **Contributing & Hygiene Gates**: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 - **Adding Models, Adapters, Tools & Packs**: [docs/EXTENDING.md](docs/EXTENDING.md)
 - **Measured CPU/GPU/PLE Benchmarks**: [docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md)
+- **Cross-Platform Azure VM Qualification Report**: [docs/VM_TEST_REPORT.md](docs/VM_TEST_REPORT.md)
+- **Plan, Progress & Release Blockers**: [docs/PLAN_AND_PROGRESS.md](docs/PLAN_AND_PROGRESS.md)
 - **Licences, Provenance & SBOM**: [LICENSE](LICENSE), [NOTICE](NOTICE), [docs/MANIFESTS.json](docs/MANIFESTS.json), [docs/sbom.cdx.json](docs/sbom.cdx.json)
