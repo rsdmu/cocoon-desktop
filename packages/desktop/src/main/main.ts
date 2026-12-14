@@ -13,6 +13,7 @@ import {
 import { AdapterBridge, resolveRuntimePaths } from "./adapterBridge.js";
 import { loadBundledExamples } from "./examplesLoader.js";
 import { LocalBackupManager } from "./localBackup.js";
+import { ModelLifecycleService } from "./modelLifecycle.js";
 import { PermissionStore } from "./permissions.js";
 import { TaskCoordinator } from "./taskCoordinator.js";
 import { CocoonUpdater } from "./updater.js";
@@ -37,6 +38,7 @@ let backups: LocalBackupManager;
 let bridge: AdapterBridge;
 let coordinator: TaskCoordinator;
 let updater: CocoonUpdater;
+let modelLifecycle: ModelLifecycleService;
 
 function resolvePreloadPath(): string {
   const candidates = [
@@ -76,6 +78,13 @@ function initServices(): void {
   bridge = new AdapterBridge(runtimePaths);
   coordinator = new TaskCoordinator(permissions, backups, bridge);
   updater = new CocoonUpdater(runtimePaths.dataDir, app.getVersion());
+  modelLifecycle = new ModelLifecycleService({
+    dataDir: runtimePaths.dataDir,
+    modelsDir: runtimePaths.modelsDir,
+    manifestPath: runtimePaths.manifestPath,
+    binDir: runtimePaths.binDir,
+    cocoonRoot: runtimePaths.cocoonRoot,
+  });
 }
 
 function installSecurityHeaders(): void {
@@ -142,6 +151,7 @@ function registerIpcHandlers(): void {
       examples: loadBundledExamples(bridge.paths.examplesDir, locale),
       recentReceipts: permissions.getRecentReceipts(),
       firstRun: permissions.isFirstRun(),
+      modelStatus: modelLifecycle.getStatus(),
     };
   });
 
@@ -220,7 +230,12 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.RUN_TASK,
-    async (_event, request: TaskRequest) => coordinator.runTask(request),
+    async (event, request: TaskRequest) =>
+      coordinator.runTask(request, (streamEvent) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send(IPC_CHANNELS.TASK_STREAM, streamEvent);
+        }
+      }),
   );
 
   ipcMain.handle(
@@ -280,7 +295,46 @@ function registerIpcHandlers(): void {
       shell.showItemInFolder(allowed);
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.GET_MODEL_STATUS, async () =>
+    modelLifecycle.getStatus(),
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.PREPARE_LOCAL_MODEL,
+    async (event, options?: { upgrade?: boolean }) => {
+      const status = await modelLifecycle.prepareLocalModel({
+        upgrade: options?.upgrade,
+        onProgress: (progress) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(IPC_CHANNELS.MODEL_PROGRESS, progress);
+          }
+        },
+      });
+      await bridge.dispose();
+      return status;
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CANCEL_MODEL_PREPARE, async () => {
+    modelLifecycle.cancelPrepare();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ROLLBACK_LOCAL_MODEL, async (event) => {
+    const status = await modelLifecycle.rollbackLocalModel((progress) => {
+      if (!event.sender.isDestroyed()) {
+        event.sender.send(IPC_CHANNELS.MODEL_PROGRESS, progress);
+      }
+    });
+    await bridge.dispose();
+    return status;
+  });
 }
+
+app.on("before-quit", () => {
+  modelLifecycle?.cancelPrepare();
+  void bridge?.dispose();
+});
 
 app.whenReady().then(() => {
   initServices();

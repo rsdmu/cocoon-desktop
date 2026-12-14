@@ -7,6 +7,7 @@ set -euo pipefail
 # Produces:
 #   packaging/dist/Cocoon-<tier>-linux-<arch>.tar.gz
 #   packaging/dist/Cocoon-<tier>-linux-<arch>.tar.gz.sha256
+#   packaging/dist/Cocoon-<tier>-linux-<arch>.AppImage (optional, when appimagetool is in PATH)
 #   packaging/dist/build-linux-<arch>-<tier>.json
 
 TIER="${1:-small}"
@@ -112,8 +113,8 @@ for entry in src_nm.iterdir():
 PY
 fi
 
-# Copy runtime binaries (llama-server b13171 + .so* shared libs), manifests, models, tessdata, adapters, legal notices
-for item in bin manifests models tessdata python_runtime examples; do
+# Copy runtime binaries (llama-server b13171 + .so* shared libs, self-contained python_env & lib), manifests, models, tessdata, adapters, legal notices
+for item in bin lib python_env manifests models tessdata python_runtime examples; do
   if [[ -d "$STAGE_DIR/$item" ]]; then
     cp -RP "$STAGE_DIR/$item" "$RES_DIR/$item"
   fi
@@ -125,14 +126,17 @@ for file_item in LICENSE NOTICE MANIFESTS.json bundle-manifest.json sbom.cdx.jso
   fi
 done
 
-# Emit clean POSIX launcher script (preserves offline-first defaults & LD_LIBRARY_PATH)
-cat > "$TARGET_ROOT/cocoon" <<'SH'
+# Emit clean POSIX launcher script (preserves offline-first defaults & LD_LIBRARY_PATH for resources/lib:resources/bin)
+cat > "$TARGET_ROOT/cocoon-launcher.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-export LD_LIBRARY_PATH="${ROOT_DIR}/resources/bin:${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="${ROOT_DIR}/resources/lib:${ROOT_DIR}/resources/bin${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export COCOON_RESOURCES_DIR="${ROOT_DIR}/resources"
 export COCOON_TESSDATA_DIR="${ROOT_DIR}/resources/tessdata"
+if [[ -x "${ROOT_DIR}/resources/bin/tesseract" ]]; then
+  export COCOON_TESSERACT_BIN="${ROOT_DIR}/resources/bin/tesseract"
+fi
 export GOOSE_TELEMETRY_OFF=1
 export HF_HUB_OFFLINE=1
 if [[ -x "${ROOT_DIR}/electron/electron" ]]; then
@@ -144,21 +148,70 @@ else
   exit 1
 fi
 SH
+chmod 0755 "$TARGET_ROOT/cocoon-launcher.sh"
+
+cat > "$TARGET_ROOT/cocoon" <<'SH'
+#!/usr/bin/env bash
+exec "$(cd "$(dirname "$0")" && pwd)/cocoon-launcher.sh" "$@"
+SH
 chmod 0755 "$TARGET_ROOT/cocoon"
 
 echo "==> Creating reproducible .tar.gz archive..."
 tar -czf "$TARBALL_PATH" -C "$BUNDLE_DIR" "$BUNDLE_NAME"
 
 INSTALLED_BYTES="$(python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); print(sum(f.stat().st_size for f in p.rglob("*") if f.is_file() and not f.is_symlink()))' "$TARGET_ROOT")"
+
+APPIMAGE_PATH="$DIST_DIR/${BUNDLE_NAME}.AppImage"
+APPIMAGE_ARTIFACT=""
+APPIMAGE_SHA=""
+rm -f "$APPIMAGE_PATH" "${APPIMAGE_PATH}.sha256"
+if command -v appimagetool >/dev/null 2>&1; then
+  echo "==> Assembling optional Linux .AppImage via appimagetool..."
+  APPDIR="$BUNDLE_DIR/${BUNDLE_NAME}.AppDir"
+  rm -rf "$APPDIR"
+  mkdir -p "$APPDIR"
+  cp -RP "$TARGET_ROOT/." "$APPDIR/"
+  cat > "$APPDIR/AppRun" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+exec "${HERE}/cocoon-launcher.sh" "$@"
+SH
+  chmod 0755 "$APPDIR/AppRun"
+  cat > "$APPDIR/cocoon.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Cocoon
+Comment=Offline Local AI Document Assistant
+Exec=cocoon-launcher.sh
+Icon=cocoon
+Categories=Office;Utility;
+Terminal=false
+DESKTOP
+  cat > "$APPDIR/cocoon.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f3a5f"/><circle cx="32" cy="32" r="18" fill="#f4efe6"/></svg>
+SVG
+  APPIMAGE_ARCH="x86_64"
+  if [[ "$ARCH" == "arm64" ]]; then
+    APPIMAGE_ARCH="aarch64"
+  fi
+  ARCH="$APPIMAGE_ARCH" appimagetool --no-appstream "$APPDIR" "$APPIMAGE_PATH"
+  APPIMAGE_SHA="$(python3 -c 'import hashlib,sys; h=hashlib.sha256(); fh=open(sys.argv[1],"rb"); [h.update(c) for c in iter(lambda: fh.read(1048576), b"")]; print(h.hexdigest())' "$APPIMAGE_PATH")"
+  echo "${APPIMAGE_SHA}  $(basename "$APPIMAGE_PATH")" > "${APPIMAGE_PATH}.sha256"
+  APPIMAGE_ARTIFACT="$(basename "$APPIMAGE_PATH")"
+else
+  echo "==> appimagetool not found in PATH; skipping optional .AppImage (producing .tar.gz + .sha256)."
+fi
+
 rm -rf "$BUNDLE_DIR" "$STAGE_DIR"
 
 TAR_SHA="$(python3 -c 'import hashlib,pathlib,sys; h=hashlib.sha256(); fh=open(sys.argv[1],"rb"); [h.update(c) for c in iter(lambda: fh.read(1048576), b"")]; print(h.hexdigest())' "$TARBALL_PATH")"
 TAR_BYTES="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).stat().st_size)' "$TARBALL_PATH")"
 echo "${TAR_SHA}  $(basename "$TARBALL_PATH")" > "${TARBALL_PATH}.sha256"
 
-python3 - "$DIST_DIR/build-linux-${ARCH}-${TIER}.json" "$PLATFORM" "$TIER" "$APP_VERSION" "$TARBALL_PATH" "$TAR_BYTES" "$INSTALLED_BYTES" "$TAR_SHA" "$ELECTRON_BUNDLED" <<'PY'
+python3 - "$DIST_DIR/build-linux-${ARCH}-${TIER}.json" "$PLATFORM" "$TIER" "$APP_VERSION" "$TARBALL_PATH" "$TAR_BYTES" "$INSTALLED_BYTES" "$TAR_SHA" "$ELECTRON_BUNDLED" "$APPIMAGE_ARTIFACT" "$APPIMAGE_SHA" <<'PY'
 import json, sys, pathlib
-out, platform, tier, version, tar_path, tar_b, inst_b, sha, electron_bundled = sys.argv[1:]
+out, platform, tier, version, tar_path, tar_b, inst_b, sha, electron_bundled, appimage_art, appimage_sha = sys.argv[1:]
 data = {
     "version": version,
     "platform": platform,
@@ -168,6 +221,8 @@ data = {
     "downloadBytes": int(tar_b),
     "installedBytes": int(inst_b),
     "sha256": sha,
+    "appImageArtifact": appimage_art or None,
+    "appImageSha256": appimage_sha or None,
     "electronBundled": electron_bundled == "true",
     "signingStatus": "unsigned",
 }

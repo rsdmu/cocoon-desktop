@@ -1,0 +1,318 @@
+"""Cross-platform tests for Windows & Linux zero-dependency runtime bundlers and staging."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import sys
+
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PACKAGING_DIR = REPO_ROOT / "packaging"
+if str(PACKAGING_DIR) not in sys.path:
+    sys.path.insert(0, str(PACKAGING_DIR))
+
+import bundle_runtimes_linux as linux_bundler
+import bundle_runtimes_windows as win_bundler
+import stage_bundle
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_windows_patch_embeddable_pth_and_idempotency(tmp_path: pathlib.Path) -> None:
+    py_env = tmp_path / "python_env"
+    py_env.mkdir()
+    pth = py_env / "python311._pth"
+    pth.write_text("python311.zip\n.\n\n# Uncomment to run site.main()\n#import site\n", encoding="utf-8")
+
+    assert win_bundler.patch_embeddable_pth(py_env) == pth
+    lines = pth.read_text(encoding="utf-8").splitlines()
+    assert lines == [
+        "python311.zip",
+        ".",
+        "",
+        "# Uncomment to run site.main()",
+        r"..\python_runtime",
+        r"Lib\site-packages",
+        "import site",
+    ]
+    win_bundler.patch_embeddable_pth(py_env)
+    assert pth.read_text(encoding="utf-8").splitlines() == lines
+
+
+def test_windows_vc_redist_dll_collection_into_python_env_and_bin(tmp_path: pathlib.Path) -> None:
+    vc_src = tmp_path / "vc_src"
+    vc_src.mkdir()
+    for name in ("VCRUNTIME140.DLL", "vcruntime140_1.dll", "MSVCP140.dll", "concrt140.dll", "VCOMP140.dll"):
+        (vc_src / name).write_bytes(f"mock-{name.lower()}".encode("utf-8"))
+
+    out_root = tmp_path / "windows-x64-selfcontained"
+    info = win_bundler.bundle_vc_redist_dlls(out_root, vc_redist_dir=vc_src)
+    assert set(info["dlls"]) == set(win_bundler.VC_REDIST_DLLS)
+    for dll in win_bundler.VC_REDIST_DLLS:
+        py_dll, bin_dll = out_root / "python_env" / dll, out_root / "bin" / dll
+        assert py_dll.is_file() and bin_dll.is_file()
+        assert py_dll.read_bytes() == bin_dll.read_bytes()
+
+    incomplete = tmp_path / "vc_incomplete"
+    incomplete.mkdir()
+    (incomplete / "vcruntime140.dll").write_bytes(b"only-one")
+    with pytest.raises(FileNotFoundError, match="msvcp140.dll"):
+        win_bundler.bundle_vc_redist_dlls(tmp_path / "out_fail", vc_redist_dir=incomplete)
+
+
+def test_windows_tesseract_and_sibling_dll_staging(tmp_path: pathlib.Path) -> None:
+    tess_src = tmp_path / "Tesseract-OCR"
+    tess_src.mkdir()
+    (tess_src / "tesseract.exe").write_bytes(b"MZ-tesseract")
+    (tess_src / "leptonica-1.84.1.dll").write_bytes(b"MZ-leptonica")
+    (tess_src / "LIBPNG16.DLL").write_bytes(b"MZ-libpng")
+    (tess_src / "README.txt").write_text("ignore non-dll", encoding="utf-8")
+
+    out_root = tmp_path / "win_out"
+    info = win_bundler.bundle_windows_tesseract(out_root, tesseract_dir=tess_src)
+    assert info["dllCount"] == 2
+    assert (out_root / "bin" / "tesseract.exe").read_bytes() == b"MZ-tesseract"
+    assert (out_root / "bin" / "leptonica-1.84.1.dll").read_bytes() == b"MZ-leptonica"
+    assert (out_root / "bin" / "LIBPNG16.DLL").read_bytes() == b"MZ-libpng"
+    assert not (out_root / "bin" / "README.txt").exists()
+
+
+def test_windows_manifest_sha256_and_verify_failure(tmp_path: pathlib.Path) -> None:
+    out_root = tmp_path / "win_manifest_out"
+    (out_root / "bin").mkdir(parents=True)
+    (out_root / "python_env").mkdir(parents=True)
+    py_bytes, dll_bytes = b"MZ-python-embed-3.11.9", b"MZ-vcruntime140"
+    (out_root / "python_env" / "python.exe").write_bytes(py_bytes)
+    (out_root / "bin" / "vcruntime140.dll").write_bytes(dll_bytes)
+
+    manifest = win_bundler.write_runtime_manifest(out_root, arch="x64")
+    loaded = json.loads((out_root / "runtime-bundle-manifest.json").read_text(encoding="utf-8"))
+    assert loaded == manifest and loaded["platform"] == "windows-x64"
+    assert "excel-mcp-server==2.5.3" in loaded["requiredPythonPackages"]
+    assert "truststore==0.10.5" in loaded["requiredPythonPackages"]
+    by_path = {entry["path"]: entry["sha256"] for entry in loaded["files"]}
+    assert by_path["python_env/python.exe"] == _sha256_bytes(py_bytes)
+    assert by_path["bin/vcruntime140.dll"] == _sha256_bytes(dll_bytes)
+
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        win_bundler.verify_sha256(out_root / "python_env" / "python.exe", "0" * 64)
+
+
+def test_windows_dry_run_cli(tmp_path: pathlib.Path) -> None:
+    target = tmp_path / "should-not-be-created"
+    cmd = [sys.executable, str(PACKAGING_DIR / "bundle_runtimes_windows.py"), "--arch", "arm64", "--out", str(target), "--dry-run"]
+    res = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    plan = json.loads(res.stdout)
+    assert plan["dryRun"] is True and plan["platform"] == "windows-arm64"
+    assert plan["pythonEmbedAsset"]["filename"] == "python-3.11.9-embed-arm64.zip"
+    assert len(plan["pythonEmbedAsset"]["sha256"]) == 64
+    assert "excel-mcp-server==2.5.3" in plan["requiredPythonPackages"]
+    assert "truststore==0.10.5" in plan["requiredPythonPackages"]
+    assert not target.exists()
+
+
+def test_linux_core_system_lib_exclusion_filter() -> None:
+    excluded = (
+        "libc.so.6", "libc.so", "libm.so.6", "libpthread.so.0", "libdl.so.2",
+        "librt.so.1", "ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1",
+        "linux-vdso.so.1", "libresolv.so.2", "/lib64/ld-linux-x86-64.so.2",
+    )
+    for lib in excluded:
+        assert linux_bundler.is_excluded_system_lib(lib), f"Expected system lib excluded: {lib}"
+
+    kept = (
+        "libtesseract.so.5", "libleptonica.so.6", "libcrypto.so.3",
+        "libcurl.so.4", "libmpfr.so.6", "libpng16.so.16", "libstdc++.so.6",
+    )
+    for lib in kept:
+        assert not linux_bundler.is_excluded_system_lib(lib), f"Unexpectedly excluded app lib: {lib}"
+
+
+def test_linux_parse_ldd_output_and_wrapper_fallback(tmp_path: pathlib.Path) -> None:
+    sys_libs = tmp_path / "sys_libs"
+    sys_libs.mkdir()
+    lib_tess, lib_lept, lib_png = sys_libs / "libtesseract.so.5", sys_libs / "libleptonica.so.6", sys_libs / "libpng16.so.16"
+    for p in (lib_tess, lib_lept, lib_png):
+        p.write_bytes(f"ELF-{p.name}".encode("utf-8"))
+
+    sample_ldd = (
+        f"\tlinux-vdso.so.1 (0x00007ffe12340000)\n"
+        f"\tlibtesseract.so.5 => {lib_tess} (0x00007f0000100000)\n"
+        f"\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007f0000200000)\n"
+        f"\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f0000300000)\n"
+        f"\tlibpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0 (0x00007f0000350000)\n"
+        f"\tlibdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2 (0x00007f0000360000)\n"
+        f"\tlibrt.so.1 => /lib/x86_64-linux-gnu/librt.so.1 (0x00007f0000370000)\n"
+        f"\tlibresolv.so.2 => /lib/x86_64-linux-gnu/libresolv.so.2 (0x00007f0000380000)\n"
+        f"\tlibmissing.so.1 => not found\n"
+        f"\t/lib64/ld-linux-x86-64.so.2 (0x00007f0000400000)\n"
+    )
+    assert linux_bundler.parse_ldd_output(sample_ldd) == [("libtesseract.so.5", lib_tess)]
+
+    fake_tess = tmp_path / "host_tesseract"
+    fake_tess.write_text("#!/bin/sh\nprintf '%s|%s\\n' \"$LD_LIBRARY_PATH\" \"$*\"\n", encoding="utf-8")
+    fake_tess.chmod(0o755)
+    ldd_graph = {
+        fake_tess.resolve(): sample_ldd,
+        lib_tess.resolve(): f"\tlibleptonica.so.6 => {lib_lept} (0x1)\n\tlibc.so.6 => /lib/libc.so.6 (0x2)\n",
+        lib_lept.resolve(): f"\tlibpng16.so.16 => {lib_png} (0x3)\n\tlibm.so.6 => /lib/libm.so.6 (0x4)\n",
+        lib_png.resolve(): "\tlibc.so.6 => /lib/libc.so.6 (0x5)\n",
+    }
+
+    out_root = tmp_path / "linux-x64-selfcontained"
+    info = linux_bundler.bundle_relocatable_tesseract(
+        out_root,
+        tesseract_bin=fake_tess,
+        ldd_runner=lambda path: ldd_graph[path.resolve()],
+        patchelf_bin="",
+    )
+    assert info["relocationMode"] == "wrapper"
+    assert info["bundledSharedLibs"] == ["libleptonica.so.6", "libpng16.so.16", "libtesseract.so.5"]
+    wrapper, payload = out_root / "bin" / "tesseract", out_root / "bin" / "tesseract.bin"
+    assert wrapper.is_file() and payload.is_file() and bool(wrapper.stat().st_mode & stat.S_IXUSR)
+
+    if os.name != "nt":
+        run = subprocess.run(["env", "-i", "PATH=/usr/bin:/bin", str(wrapper), "--version"], check=True, capture_output=True, text=True)
+        ld_path, forwarded_args = run.stdout.strip().split("|", 1)
+        assert pathlib.Path(ld_path).resolve() == (out_root / "lib").resolve()
+        assert forwarded_args == "--version"
+
+        # Also verify patchelf mode invokes --set-rpath $ORIGIN on libs and $ORIGIN/../lib on tesseract
+        patchelf_log = tmp_path / "patchelf.log"
+        fake_patchelf = tmp_path / "fake_patchelf"
+        fake_patchelf.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{patchelf_log}"\n', encoding="utf-8")
+        fake_patchelf.chmod(0o755)
+        pe_out = tmp_path / "linux-patchelf-out"
+        pe_info = linux_bundler.bundle_relocatable_tesseract(
+            pe_out, tesseract_bin=fake_tess, ldd_runner=lambda path: ldd_graph[path.resolve()], patchelf_bin=str(fake_patchelf),
+        )
+        assert pe_info["relocationMode"] == "patchelf"
+        assert not (pe_out / "bin" / "tesseract.bin").exists()
+        log_lines = patchelf_log.read_text(encoding="utf-8").splitlines()
+        assert any("--set-rpath $ORIGIN/../lib" in ln and ln.endswith("/bin/tesseract") for ln in log_lines)
+        assert sum(1 for ln in log_lines if "--set-rpath $ORIGIN " in ln) == 3
+
+
+def test_linux_manifest_and_dry_run_cli(tmp_path: pathlib.Path) -> None:
+    out_root = tmp_path / "linux_manifest_out"
+    (out_root / "bin").mkdir(parents=True)
+    (out_root / "lib").mkdir(parents=True)
+    (out_root / "python_env" / "bin").mkdir(parents=True)
+    tess_bytes, so_bytes, py_bytes = b"#!/bin/sh\nexec tesseract.bin\n", b"ELF-libtesseract", b"ELF-python3"
+    (out_root / "bin" / "tesseract").write_bytes(tess_bytes)
+    (out_root / "lib" / "libtesseract.so.5").write_bytes(so_bytes)
+    (out_root / "python_env" / "bin" / "python3").write_bytes(py_bytes)
+
+    manifest = linux_bundler.write_runtime_manifest(out_root, arch="arm64")
+    assert manifest["platform"] == "linux-arm64"
+    assert manifest["targetTriple"] == "aarch64-unknown-linux-gnu"
+    assert "excel-mcp-server==2.5.3" in manifest["requiredPythonPackages"]
+    assert "truststore==0.10.5" in manifest["requiredPythonPackages"]
+    by_path = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
+    assert by_path["bin/tesseract"] == _sha256_bytes(tess_bytes)
+    assert by_path["lib/libtesseract.so.5"] == _sha256_bytes(so_bytes)
+    assert by_path["python_env/bin/python3"] == _sha256_bytes(py_bytes)
+
+    dry_target = tmp_path / "linux-dry-run-dir"
+    cmd = [sys.executable, str(PACKAGING_DIR / "bundle_runtimes_linux.py"), "--arch", "arm64", "--out", str(dry_target), "--dry-run"]
+    res = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    plan = json.loads(res.stdout)
+    assert plan["dryRun"] is True and plan["platform"] == "linux-arm64"
+    assert plan["targetTriple"] == "aarch64-unknown-linux-gnu"
+    assert not dry_target.exists()
+
+
+def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) -> None:
+    data_root = tmp_path / "data"
+
+    win_sc = data_root / "runtime" / "windows-x64-selfcontained"
+    (win_sc / "python_env").mkdir(parents=True)
+    (win_sc / "bin").mkdir(parents=True)
+    (win_sc / "python_env" / "python.exe").write_bytes(b"MZ-python")
+    (win_sc / "python_env" / "vcruntime140.dll").write_bytes(b"MZ-vcruntime")
+    (win_sc / "bin" / "tesseract.exe").write_bytes(b"MZ-tesseract")
+    (win_sc / "bin" / "leptonica-1.84.1.dll").write_bytes(b"MZ-leptonica")
+    (win_sc / "bin" / "vcruntime140.dll").write_bytes(b"MZ-vcruntime")
+
+    win_out = tmp_path / "staged-win-x64"
+    win_meta = stage_bundle.stage_bundle(
+        repo_root=REPO_ROOT, data_root=data_root, platform="windows-x64", tier="small",
+        out_dir=win_out, skip_model_if_missing=True, skip_runtime_if_missing=True,
+    )
+    assert win_meta["selfContainedPython"] is True and win_meta["selfContainedTesseract"] is True
+    assert (win_out / "python_env" / "python.exe").is_file()
+    assert (win_out / "bin" / "tesseract.exe").is_file()
+    assert (win_out / "bin" / "leptonica-1.84.1.dll").is_file()
+    assert (win_out / "bin" / "vcruntime140.dll").is_file()
+    win_manifest = json.loads((win_out / "bundle-manifest.json").read_text(encoding="utf-8"))
+    assert win_manifest["selfContainedPython"] is True and win_manifest["selfContainedTesseract"] is True
+
+    lin_sc = data_root / "runtime" / "linux-x64-selfcontained"
+    (lin_sc / "python_env" / "bin").mkdir(parents=True)
+    (lin_sc / "bin").mkdir(parents=True)
+    (lin_sc / "lib").mkdir(parents=True)
+    (lin_sc / "python_env" / "bin" / "python3").write_bytes(b"ELF-python3")
+    (lin_sc / "bin" / "tesseract").write_text("#!/bin/sh\nexec tesseract.bin\n", encoding="utf-8")
+    (lin_sc / "bin" / "tesseract.bin").write_bytes(b"ELF-tesseract")
+    (lin_sc / "lib" / "libtesseract.so.5").write_bytes(b"ELF-libtesseract")
+
+    lin_out = tmp_path / "staged-linux-x64"
+    lin_meta = stage_bundle.stage_bundle(
+        repo_root=REPO_ROOT, data_root=data_root, platform="linux-x64", tier="small",
+        out_dir=lin_out, skip_model_if_missing=True, skip_runtime_if_missing=True,
+    )
+    assert lin_meta["selfContainedPython"] is True and lin_meta["selfContainedTesseract"] is True
+    assert (lin_out / "python_env" / "bin" / "python3").is_file()
+    assert (lin_out / "bin" / "tesseract").is_file()
+    assert (lin_out / "bin" / "tesseract.bin").is_file()
+    assert (lin_out / "lib" / "libtesseract.so.5").is_file()
+    lin_manifest = json.loads((lin_out / "bundle-manifest.json").read_text(encoding="utf-8"))
+    assert lin_manifest["selfContainedPython"] is True and lin_manifest["selfContainedTesseract"] is True
+
+    # Verify remaining architectures (windows-arm64 & macos-x64) also auto-stage cleanly
+    for plat, is_win in (("windows-arm64", True), ("macos-x64", False)):
+        sc = data_root / "runtime" / f"{plat}-selfcontained"
+        (sc / "bin").mkdir(parents=True)
+        if is_win:
+            (sc / "python_env").mkdir(parents=True)
+            (sc / "python_env" / "python.exe").write_bytes(b"MZ-py")
+            (sc / "bin" / "tesseract.exe").write_bytes(b"MZ-tess")
+        else:
+            (sc / "python_env" / "bin").mkdir(parents=True)
+            (sc / "lib").mkdir(parents=True)
+            (sc / "python_env" / "bin" / "python3").write_bytes(b"MACH-py")
+            (sc / "bin" / "tesseract").write_bytes(b"MACH-tess")
+            (sc / "lib" / "libtesseract.5.dylib").write_bytes(b"MACH-dylib")
+        meta = stage_bundle.stage_bundle(
+            repo_root=REPO_ROOT, data_root=data_root, platform=plat, tier="small",
+            out_dir=tmp_path / f"staged-{plat}", skip_model_if_missing=True, skip_runtime_if_missing=True,
+        )
+        assert meta["selfContainedPython"] is True and meta["selfContainedTesseract"] is True
+
+    empty_out = tmp_path / "staged-linux-arm64"
+    empty_meta = stage_bundle.stage_bundle(
+        repo_root=REPO_ROOT, data_root=data_root, platform="linux-arm64", tier="small",
+        out_dir=empty_out, skip_model_if_missing=True, skip_runtime_if_missing=True,
+    )
+    assert empty_meta["selfContainedPython"] is False and empty_meta["selfContainedTesseract"] is False
+
+
+def test_platform_build_scripts_stage_selfcontained_runtimes() -> None:
+    ps1 = (PACKAGING_DIR / "build_windows.ps1").read_text(encoding="utf-8")
+    assert '"python_env"' in ps1 and '"lib"' in ps1
+    assert "vcruntime140.dll" in ps1
+    assert "Copy-Item -Force $DllSrc (Join-Path $WinAppDir $dll)" in ps1
+
+    sh = (PACKAGING_DIR / "build_linux.sh").read_text(encoding="utf-8")
+    assert "for item in bin lib python_env manifests" in sh
+    assert "cocoon-launcher.sh" in sh
+    assert "resources/lib:${ROOT_DIR}/resources/bin" in sh
+    assert "appimagetool" in sh

@@ -335,6 +335,9 @@ def _build_ssl_context() -> ssl.SSLContext:
 
 
 def _fetch_json_source(source: str, *, offline: bool = False) -> dict[str, Any]:
+    if source.startswith("file://"):
+        with urllib.request.urlopen(source, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
     if source.startswith(("http://", "https://")):
         if offline:
             raise RuntimeError(f"Offline mode enabled; refusing network fetch for {source}")
@@ -375,7 +378,7 @@ def resumable_download_verified(
             os.replace(tmp, dest)
             return {"path": str(dest), "sha256": expected_hex, "source": f"local_cache:{cand}", "bytes": dest.stat().st_size}
 
-    if offline:
+    if offline and not url.startswith("file://"):
         raise FileNotFoundError(
             f"Offline mode enabled and verified file '{dest.name}' (sha256:{expected_hex[:12]}...) not found locally."
         )
@@ -580,12 +583,126 @@ def action_check(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def _load_active_models_state(state_dir: pathlib.Path) -> dict[str, Any]:
+    reg_path = state_dir / "active-models.json"
+    raw = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else {}
+    if not isinstance(raw, dict):
+        raw = {}
+    stack = raw.get("rollbackStack") if isinstance(raw.get("rollbackStack"), dict) else {}
+    active = raw.get("activeByTier") if isinstance(raw.get("activeByTier"), dict) else {}
+    return {
+        "schemaVersion": "1.0.0",
+        "updatedAt": raw.get("updatedAt") if isinstance(raw.get("updatedAt"), str) else utc_now_iso(),
+        "activeByTier": dict(active),
+        "rollbackStack": {t: list(stack.get(t) or []) if isinstance(stack.get(t), list) else [] for t in ("small", "medium", "large")},
+    }
+
+
+def _sync_active_models_registry(
+    state_dir: pathlib.Path, *, tier_id: str, source_kind: str, variant_id: str, manifest_version: str,
+    model_family: str, base_model: str, adapter_id: str, license_id: str, quantization: str,
+    requires_ssd_for_lazy_ple: bool, files: list[dict[str, Any]], reason: str,
+    checkpoint_id: str | None = None, checkpoint_version: str | None = None,
+) -> dict[str, Any]:
+    now = utc_now_iso()
+    norm_files: list[dict[str, Any]] = []
+    for f in files:
+        entry: dict[str, Any] = {
+            "role": str(f["role"]), "filename": str(f["filename"]),
+            "path": str(pathlib.Path(f["path"]).resolve()),
+            "sizeBytes": int(f.get("sizeBytes", f.get("bytes", 0))),
+            "sha256": str(f["sha256"]).lower(),
+        }
+        if f.get("lazyMmapSsd"):
+            entry["lazyMmapSsd"] = True
+        norm_files.append(entry)
+
+    record: dict[str, Any] = {
+        "tier": tier_id, "sourceKind": source_kind, "variantId": variant_id,
+        "manifestVersion": manifest_version, "modelFamily": model_family,
+        "baseModel": base_model, "adapterId": adapter_id, "license": license_id,
+        "quantization": quantization,
+        "requiresSsdForLazyPle": bool(requires_ssd_for_lazy_ple)
+        or any(f["role"] == "ple_ssd" or f.get("lazyMmapSsd") is True for f in norm_files),
+        "files": norm_files, "activatedAt": now,
+    }
+    if checkpoint_id is not None:
+        record["checkpointId"] = checkpoint_id
+    if checkpoint_version is not None:
+        record["checkpointVersion"] = checkpoint_version
+
+    state = _load_active_models_state(state_dir)
+    previous = state["activeByTier"].get(tier_id)
+    if isinstance(previous, dict):
+        rb_id = f"rb-{int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000)}-{os.urandom(4).hex()}"
+        snapshot = {"rollbackId": rb_id, "tier": tier_id, "replacedAt": now, "reason": reason, "record": json.loads(json.dumps(previous))}
+        state["rollbackStack"][tier_id] = ([snapshot] + list(state["rollbackStack"].get(tier_id) or []))[:10]
+    state["activeByTier"][tier_id] = record
+    state["updatedAt"] = now
+    atomic_write_json(state_dir / "active-models.json", state)
+    return record
+
+
+def _rollback_active_models_registry(
+    state_dir: pathlib.Path,
+    *,
+    tier_id: str | None = None,
+    previous_selection: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    reg_path = state_dir / "active-models.json"
+    if not reg_path.is_file():
+        return None
+    state = _load_active_models_state(state_dir)
+    target_tier = tier_id or (previous_selection.get("tier") if isinstance(previous_selection, dict) else None)
+    if not target_tier:
+        candidates = [(t, s[0].get("replacedAt", "")) for t, s in state["rollbackStack"].items() if s]
+        if not candidates:
+            return None
+        target_tier = max(candidates, key=lambda item: item[1])[0]
+    stack = list(state["rollbackStack"].get(target_tier) or [])
+    if not stack:
+        return None
+    active_rec = state["activeByTier"].get(target_tier)
+    expected_id = None
+    if isinstance(previous_selection, dict) and previous_selection.get("tier") == target_tier:
+        expected_id = previous_selection.get("checkpointId") or previous_selection.get("variant")
+        if isinstance(active_rec, dict) and expected_id and active_rec.get("variantId") == expected_id:
+            return None
+    match_idx = 0
+    if expected_id:
+        for idx, item in enumerate(stack):
+            rec = item.get("record") or {}
+            if rec.get("variantId") == expected_id or rec.get("checkpointId") == expected_id:
+                match_idx = idx
+                break
+    restored_rec = (stack[match_idx].get("record") or {})
+    rec_files = restored_rec.get("files") or []
+    if not rec_files:
+        raise RuntimeError(f"Rollback entry for tier '{target_tier}' has no recorded model files.")
+    for f_entry in rec_files:
+        fp = pathlib.Path(f_entry["path"])
+        if not fp.is_file():
+            raise FileNotFoundError(f"Cannot roll back tier '{target_tier}': missing model file {fp}")
+        if sha256_file(fp).lower() != str(f_entry["sha256"]).lower():
+            raise ValueError(f"Cannot roll back tier '{target_tier}': SHA-256 mismatch on {fp}")
+    state["rollbackStack"][target_tier] = stack[:match_idx] + stack[match_idx + 1:]
+    state["activeByTier"][target_tier] = restored_rec
+    state["updatedAt"] = utc_now_iso()
+    atomic_write_json(reg_path, state)
+    return restored_rec
+
+
 def action_install(args: argparse.Namespace) -> dict[str, Any]:
     state_dir = pathlib.Path(args.state_dir).expanduser().resolve()
     data_root = pathlib.Path(args.data_root).expanduser().resolve()
     models_dir = pathlib.Path(args.models_dir).expanduser().resolve() if args.models_dir else state_dir / "models"
     hw = probe_hardware(models_dir, platform_override=args.platform, ram_override_gb=args.ram_gb, ssd_override=args.ssd_override)
-    catalog, manifest_path = _load_active_manifest(state_dir, REPO_ROOT)
+    if args.manifest_source:
+        catalog = _fetch_json_source(args.manifest_source, offline=args.offline)
+        validate_model_manifest(catalog)
+        manifest_path = pathlib.Path(args.manifest_source)
+    else:
+        catalog, manifest_path = _load_active_manifest(state_dir, REPO_ROOT)
     rec = recommend_model(catalog, hw, requested_tier=args.tier, requested_variant=args.variant)
     install_state = _load_install_state(state_dir)
 
@@ -617,8 +734,10 @@ def action_install(args: argparse.Namespace) -> dict[str, Any]:
         }
 
     if not args.dry_run:
+        if install_state.get("activeSelection"):
+            _snapshot_manifest_for_rollback(state_dir, catalog, install_state, f"install:{rec['tierId']}/{rec['variantId']}")
         active_copy = state_dir / "manifests" / "models.active.json"
-        if not active_copy.is_file():
+        if not active_copy.is_file() or args.manifest_source:
             atomic_write_json(active_copy, catalog)
         install_state["activeManifestVersion"] = catalog["manifestVersion"]
         install_state["activeSelection"] = {
@@ -627,6 +746,13 @@ def action_install(args: argparse.Namespace) -> dict[str, Any]:
         if rt_result:
             install_state["installedRuntime"] = rt_result
         atomic_write_json(state_dir / "install-state.json", install_state)
+        _sync_active_models_registry(
+            state_dir, tier_id=rec["tierId"], source_kind="manifest_variant", variant_id=rec["variantId"],
+            manifest_version=str(catalog["manifestVersion"]), model_family=str(rec["modelFamily"]),
+            base_model=str(rec["baseModel"]), adapter_id=str(rec["adapterId"]), license_id=str(rec["license"]),
+            quantization=str(rec["quantization"]), requires_ssd_for_lazy_ple=bool(rec.get("requiresSsdForLazyPle", False)),
+            files=shards, reason=f"Replaced by manifest variant {rec['variantId']} ({catalog['manifestVersion']})",
+        )
 
     return {
         "action": "install", "ok": True, "dryRun": bool(args.dry_run), "manifestPath": str(manifest_path),
@@ -689,6 +815,14 @@ def action_register_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         install_state["activeSelection"] = {
             "tier": args.tier, "checkpointId": args.checkpoint_id, "adapterId": entry["adapterId"], "updatedAt": utc_now_iso(),
         }
+        _sync_active_models_registry(
+            state_dir, tier_id=args.tier, source_kind="fine_tuned_checkpoint", variant_id=args.checkpoint_id,
+            manifest_version=str(updated["manifestVersion"]), model_family=str(tier_spec["modelFamily"]),
+            base_model=str(entry["baseModel"]), adapter_id=str(entry["adapterId"]), license_id=str(entry["license"]),
+            quantization=str(entry["quantization"]), requires_ssd_for_lazy_ple=bool(args.ple_file), files=files_list,
+            reason=f"Replaced by fine-tuned checkpoint {args.checkpoint_id}",
+            checkpoint_id=args.checkpoint_id, checkpoint_version=str(entry["registeredAt"]),
+        )
     atomic_write_json(state_dir / "install-state.json", install_state)
     return {
         "action": "register-checkpoint", "ok": True, "checkpoint": entry,
@@ -701,7 +835,22 @@ def action_rollback(args: argparse.Namespace) -> dict[str, Any]:
     install_state = _load_install_state(state_dir)
     history = install_state.get("rollbackHistory") or []
     if not history:
-        raise RuntimeError("No rollback snapshots available in install-state.json.")
+        restored_model = _rollback_active_models_registry(state_dir, tier_id=args.tier)
+        if not restored_model:
+            raise RuntimeError("No rollback snapshots available in install-state.json.")
+        sel: dict[str, Any] = {
+            "tier": restored_model["tier"], "adapterId": restored_model["adapterId"], "updatedAt": utc_now_iso(),
+        }
+        if restored_model.get("checkpointId"):
+            sel["checkpointId"] = restored_model["checkpointId"]
+        else:
+            sel["variant"] = restored_model["variantId"]
+        install_state["activeSelection"] = sel
+        atomic_write_json(state_dir / "install-state.json", install_state)
+        return {
+            "action": "rollback", "ok": True, "restoredModel": restored_model,
+            "restoredManifestVersion": restored_model.get("manifestVersion"), "remainingRollbackDepth": 0,
+        }
 
     record = history.pop()
     snap_path = pathlib.Path(record["snapshotPath"])
@@ -714,6 +863,9 @@ def action_rollback(args: argparse.Namespace) -> dict[str, Any]:
     restored = json.loads(snap_path.read_text(encoding="utf-8"))
     validate_model_manifest(restored)
     atomic_write_json(state_dir / "manifests" / "models.active.json", restored)
+    restored_model = _rollback_active_models_registry(
+        state_dir, tier_id=args.tier, previous_selection=record.get("previousSelection"),
+    )
     install_state.update({
         "activeManifestVersion": restored["manifestVersion"],
         "activeSelection": record.get("previousSelection"),
@@ -723,6 +875,7 @@ def action_rollback(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "action": "rollback", "ok": True, "restoredManifestVersion": restored["manifestVersion"],
         "restoredFromSnapshot": str(snap_path), "remainingRollbackDepth": len(history),
+        **({"restoredModel": restored_model} if restored_model else {}),
     }
 
 

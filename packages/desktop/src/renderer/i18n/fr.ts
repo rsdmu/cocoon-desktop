@@ -63,6 +63,23 @@ export const fr: TranslationDictionary = {
   openSavedFile: "Afficher le fichier",
   taskCancelledNotice: "Tâche annulée. Aucun fichier n'a été modifié.",
 
+  streamingStarting: "Préparation de la réponse locale...",
+  streamingThinking: "Réflexion locale en cours...",
+  streamingWriting: "Rédaction de l'aperçu...",
+  streamingToolPrefix: "Traitement de vos fichiers :",
+  streamingFinalizing: "Finalisation de l'aperçu...",
+  streamingLiveBadge: "En direct",
+
+  modelSetupTitle: "Configuration de l'assistant local",
+  modelSetupBody:
+    "Téléchargez les fichiers de l'assistant hors ligne une seule fois afin que Cocoon puisse fonctionner en toute confidentialité sur cet ordinateur, sans connexion Internet.",
+  modelSetupButton: "Configurer l'assistant local",
+  modelSetupCancel: "Annuler la configuration",
+  modelNoticeDismiss: "Fermer",
+  modelProgressDownloading: "Téléchargement des fichiers de l'assistant local...",
+  modelProgressVerifying: "Vérification des fichiers téléchargés...",
+  modelProgressDone: "L'assistant local est prêt.",
+
   approvalTitle: "Confirmer l'action externe",
   approvalSubtitle:
     "Rien n'est envoyé, téléversé, partagé ou supprimé sans votre approbation explicite ci-dessous.",
@@ -106,4 +123,12 @@ export const fr: TranslationDictionary = {
   aboutTelemetryDisabled: "Désactivée (aucun suivi)",
   aboutApprovedFolders: "Dossiers autorisés",
   aboutLicensesHeading: "Licences et avis tiers",
+  aboutModelMaintenanceHeading: "Maintenance de l'assistant local",
+  aboutActivePrecision: "Précision active",
+  aboutStorageType: "Stockage",
+  aboutUpgradePrecisionButton: "Améliorer la précision",
+  aboutRollbackButton: "Rétablir la version précédente",
+  aboutRollbackCount: "Versions de restauration disponibles",
+  aboutStorageSsdYes: "SSD détecté",
+  aboutStorageSsdNo: "Disque dur classique (non-SSD)",
 };

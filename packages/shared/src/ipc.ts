@@ -5,8 +5,11 @@ import type {
   EditReceipt,
   FileGrant,
   LocaleCode,
+  ModelReadinessStatus,
+  ModelSetupProgressEvent,
   TaskRequest,
   TaskResult,
+  TaskStreamEvent,
 } from "./types.js";
 
 /**
@@ -22,6 +25,7 @@ export const IPC_CHANNELS = {
   LOAD_EXAMPLE: "cocoon:load-example",
   RUN_TASK: "cocoon:run-task",
   CANCEL_TASK: "cocoon:cancel-task",
+  TASK_STREAM: "cocoon:task-stream",
   APPLY_PREVIEW: "cocoon:apply-preview",
   RESTORE_REVISION: "cocoon:restore-revision",
   LIST_REVISIONS: "cocoon:list-revisions",
@@ -31,6 +35,11 @@ export const IPC_CHANNELS = {
   GET_DIAGNOSTICS: "cocoon:get-diagnostics",
   GET_LICENSES: "cocoon:get-licenses",
   OPEN_PATH: "cocoon:open-path",
+  GET_MODEL_STATUS: "cocoon:get-model-status",
+  PREPARE_LOCAL_MODEL: "cocoon:prepare-local-model",
+  CANCEL_MODEL_PREPARE: "cocoon:cancel-model-prepare",
+  ROLLBACK_LOCAL_MODEL: "cocoon:rollback-local-model",
+  MODEL_PROGRESS: "cocoon:model-progress",
 } as const;
 
 export interface InitialAppState {
@@ -48,6 +57,7 @@ export interface InitialAppState {
   }>;
   recentReceipts: EditReceipt[];
   firstRun: boolean;
+  modelStatus?: ModelReadinessStatus;
 }
 
 export interface CocoonBridgeApi {
@@ -59,6 +69,7 @@ export interface CocoonBridgeApi {
   loadExample: (exampleId: string) => Promise<{ files: string[]; prompt: string }>;
   runTask: (request: TaskRequest) => Promise<TaskResult>;
   cancelTask: (requestId: string) => Promise<void>;
+  onTaskStream: (listener: (event: TaskStreamEvent) => void) => () => void;
   applyPreview: (requestId: string, outputPath?: string) => Promise<EditReceipt>;
   restoreRevision: (revisionId: string) => Promise<EditReceipt>;
   listRevisions: (targetPath: string) => Promise<EditReceipt[]>;
@@ -71,4 +82,9 @@ export interface CocoonBridgeApi {
   getDiagnostics: () => Promise<DiagnosticsInfo>;
   getLicenses: () => Promise<string>;
   openPath: (filePath: string) => Promise<void>;
+  getModelStatus: () => Promise<ModelReadinessStatus>;
+  prepareLocalModel: (options?: { upgrade?: boolean }) => Promise<ModelReadinessStatus>;
+  cancelModelPrepare: () => Promise<void>;
+  rollbackLocalModel: () => Promise<ModelReadinessStatus>;
+  onModelProgress: (listener: (event: ModelSetupProgressEvent) => void) => () => void;
 }

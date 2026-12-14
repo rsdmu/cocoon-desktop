@@ -70,6 +70,31 @@ export {
 } from "./runtimeResolver.js";
 
 export {
+  postLoopbackJson,
+  postLoopbackSseChatCompletion,
+  type LoopbackHttpResponse,
+  type LoopbackSseOptions,
+  type ReconstructedOpenAiToolCall,
+  type ReconstructedSseChatCompletion,
+} from "./loopbackHttp.js";
+
+export {
+  DEFAULT_AGENT_MAX_TURNS,
+  HARD_AGENT_MAX_TURNS,
+  runLocalAgentToolLoop,
+  type AgentApprovalRequiredAction,
+  type AgentApprovalRequiredOutcome,
+  type AgentPreviewProposalOutcome,
+  type AgentToolExecutionOutcome,
+  type AgentToolResultOutcome,
+  type AgentToolTranscriptEntry,
+  type LocalAgentLoopStatus,
+  type LocalAgentToolLoopOptions,
+  type LocalAgentToolLoopResult,
+  type ProposedToolAction,
+} from "./agentLoop.js";
+
+export {
   LLAMA_SERVER_ENGINE_NAME,
   LLAMA_SERVER_ENGINE_VERSION,
   LlamaServerRuntime,

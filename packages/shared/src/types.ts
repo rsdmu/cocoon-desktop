@@ -172,3 +172,63 @@ export interface TaskResult {
   errorMessage?: string;
   durationMs: number;
 }
+
+export type TaskStreamPhase =
+  | "starting"
+  | "thinking"
+  | "streaming"
+  | "tool_call"
+  | "tool_result"
+  | "finalizing"
+  | "done"
+  | "error";
+
+export interface TaskStreamEvent {
+  requestId: string;
+  phase: TaskStreamPhase;
+  tokenDelta?: string;
+  accumulatedText?: string;
+  toolName?: string;
+  toolSummary?: string;
+  turnIndex?: number;
+  message?: string;
+  timestamp: string;
+}
+
+export interface ModelReadinessStatus {
+  ready: boolean;
+  recommendedTier: TierId;
+  recommendedVariantId: string;
+  activeTier: TierId | null;
+  activeVariantId: string | null;
+  activeQuantization: string | null;
+  installedModelPresent: boolean;
+  runtimePresent: boolean;
+  canUpgradePrecision: boolean;
+  upgradeTargetQuantization: string | null;
+  canRollback: boolean;
+  rollbackCount: number;
+  warningsEn: string[];
+  warningsFr: string[];
+  storageIsSsd: boolean;
+  freeDiskGb: number;
+  totalRamGb: number;
+}
+
+export interface ModelSetupProgressEvent {
+  operation: "install" | "upgrade" | "rollback";
+  phase:
+    | "checking"
+    | "downloading"
+    | "verifying"
+    | "activating"
+    | "done"
+    | "error"
+    | "cancelled";
+  filename?: string;
+  bytesDownloaded: number;
+  totalBytes: number;
+  percent: number;
+  messageEn: string;
+  messageFr: string;
+}

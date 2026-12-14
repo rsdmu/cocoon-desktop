@@ -127,6 +127,12 @@ export interface ChatCompletionRequest {
   chatTemplateKwargs?: Record<string, unknown>;
   /** Per-request timeout in milliseconds. */
   timeoutMs?: number;
+  /** Request live SSE streaming (`stream: true`). Automatically enabled when `onToken` or `onReasoningToken` is provided. */
+  stream?: boolean;
+  /** Live callback invoked for each streamed assistant content token delta. */
+  onToken?: (delta: string, accumulated: string) => void;
+  /** Live callback invoked for each streamed model reasoning token delta. */
+  onReasoningToken?: (delta: string, accumulated: string) => void;
   /** Optional external AbortSignal for immediate task cancellation. */
   signal?: AbortSignal;
 }
@@ -277,6 +283,12 @@ export interface InferenceRuntime {
    * Executes a single local chat completion with optional tool schemas and cancellation support.
    */
   chatCompletion(request: ChatCompletionRequest): Promise<ChatCompletionResult>;
+
+  /**
+   * Executes a single local chat completion using live SSE token streaming (`stream: true`),
+   * forwarding content and reasoning deltas as they arrive and returning the normalized result.
+   */
+  streamChatCompletion(request: ChatCompletionRequest): Promise<ChatCompletionResult>;
 
   /**
    * Immediately aborts the currently active completion request if one is in flight.

@@ -1,0 +1,320 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  checkMemoryFit, detectHardware, effectiveMinSystemRamGb, selectTierAndVariant,
+  type HardwareOverrides, type HardwareProfile,
+} from "@cocoon/hardware";
+import {
+  downloadVariant, findVariantInManifest, loadModelManifest, ModelRegistryStore,
+  type DownloadProgress, type InstalledModelRecord, type ModelFileSpec,
+  type ModelVariantSpec, type VersionedModelManifest,
+} from "@cocoon/model-manager";
+import type { ModelReadinessStatus, ModelSetupProgressEvent, TierId } from "@cocoon/shared";
+
+const TIER_ORDER: readonly TierId[] = ["large", "medium", "small"];
+const PROGRESS_THROTTLE_MS = 100;
+
+export interface ModelLifecycleOptions {
+  dataDir: string;
+  modelsDir: string;
+  manifestPath: string;
+  binDir: string;
+  cocoonRoot: string;
+  hardwareOverrides?: HardwareOverrides;
+  skipHostProbes?: boolean;
+}
+
+export interface PrepareLocalModelOptions {
+  upgrade?: boolean;
+  onProgress?: (ev: ModelSetupProgressEvent) => void;
+}
+
+interface ResolvedInstalled {
+  present: boolean;
+  tier: TierId | null;
+  variantId: string | null;
+  quantization: string | null;
+  record: InstalledModelRecord | null;
+}
+
+const isFile = (p: string): boolean => {
+  try { return fs.statSync(p).isFile(); } catch { return false; }
+};
+
+const parseTierEnv = (): TierId | undefined => {
+  const v = (process.env.COCOON_TIER ?? "").trim().toLowerCase();
+  return v === "small" || v === "medium" || v === "large" ? v : undefined;
+};
+
+const filesPresentInDirs = (files: readonly ModelFileSpec[], dirs: readonly string[]): boolean =>
+  files.length > 0 && files.every((f) => dirs.some((d) => isFile(path.join(d, f.filename))));
+
+function detectLlamaServerPresent(cocoonRoot: string, binDir: string, dataDir: string, platformId: string): boolean {
+  const envBin = process.env.COCOON_LLAMA_SERVER_BIN?.trim();
+  if (envBin && isFile(envBin)) return true;
+  const binName = process.platform === "win32" ? "llama-server.exe" : "llama-server";
+  if ([path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13171", platformId, binName)].some(isFile)) {
+    return true;
+  }
+  const devRoot = path.resolve(cocoonRoot, "..", "data", "runtime", "llama-b13171", platformId);
+  if (!fs.existsSync(devRoot)) return false;
+  const queue = [devRoot];
+  while (queue.length > 0) {
+    const dir = queue.shift()!;
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.name === binName && e.isFile()) return true;
+      if (e.isDirectory()) queue.push(full);
+    }
+  }
+  return false;
+}
+
+function makeEvent(
+  operation: ModelSetupProgressEvent["operation"], phase: ModelSetupProgressEvent["phase"],
+  percent: number, messageEn: string, messageFr: string,
+  bytesDownloaded = 0, totalBytes = 0, filename?: string,
+): ModelSetupProgressEvent {
+  return { operation, phase, bytesDownloaded, totalBytes, percent, messageEn, messageFr, ...(filename ? { filename } : {}) };
+}
+
+/**
+ * Unified desktop lifecycle service for local model readiness, verified shard downloads
+ * with cancellation/progress, precision upgrades, and atomic rollback via `active-models.json`.
+ */
+export class ModelLifecycleService {
+  readonly dataDir: string;
+  readonly modelsDir: string;
+  readonly managedModelsDir: string;
+  readonly manifestPath: string;
+  readonly binDir: string;
+  readonly cocoonRoot: string;
+
+  private readonly hardwareOverrides?: HardwareOverrides;
+  private readonly skipHostProbes?: boolean;
+  private readonly registry: ModelRegistryStore;
+  private activeAbortController: AbortController | null = null;
+
+  constructor(options: ModelLifecycleOptions) {
+    this.dataDir = path.resolve(options.dataDir);
+    this.modelsDir = path.resolve(options.modelsDir);
+    this.managedModelsDir = path.join(this.dataDir, "models");
+    this.manifestPath = path.resolve(options.manifestPath);
+    this.binDir = path.resolve(options.binDir);
+    this.cocoonRoot = path.resolve(options.cocoonRoot);
+    this.hardwareOverrides = options.hardwareOverrides;
+    this.skipHostProbes = options.skipHostProbes;
+    this.registry = new ModelRegistryStore(this.dataDir);
+  }
+
+  private loadManifest(): VersionedModelManifest {
+    const activeCopy = path.join(this.dataDir, "manifests", "models.active.json");
+    return loadModelManifest(isFile(activeCopy) ? activeCopy : this.manifestPath);
+  }
+
+  private detectHostHardware(): HardwareProfile {
+    const probeDir = [this.managedModelsDir, this.modelsDir, this.dataDir].find((d) => fs.existsSync(d)) ?? path.dirname(this.dataDir);
+    return detectHardware({ targetDir: probeDir, overrides: this.hardwareOverrides, skipHostProbes: this.skipHostProbes });
+  }
+
+  private getModelSearchDirs(): string[] {
+    return Array.from(new Set([this.managedModelsDir, this.modelsDir]));
+  }
+
+  private resolveInstalledModel(manifest: VersionedModelManifest, recTier: TierId, recVariantId: string): ResolvedInstalled {
+    for (const tier of Array.from(new Set<TierId>([recTier, ...TIER_ORDER]))) {
+      const record = this.registry.getActiveModel(tier);
+      if (record && record.files.length > 0 && record.files.every((f) => isFile(f.path))) {
+        return { present: true, tier: record.tier, variantId: record.variantId, quantization: record.quantization, record };
+      }
+    }
+    const dirs = this.getModelSearchDirs();
+    const recVariant = findVariantInManifest(manifest, recTier, recVariantId);
+    const ordered = [recVariant, ...[...manifest.tiers[recTier].variants].sort((a, b) => b.precisionRank - a.precisionRank)];
+    for (const variant of ordered) {
+      if (filesPresentInDirs(variant.files, dirs)) {
+        return { present: true, tier: recTier, variantId: variant.id, quantization: variant.quantization, record: null };
+      }
+    }
+    return { present: false, tier: null, variantId: null, quantization: null, record: null };
+  }
+
+  private findUpgradeCandidate(
+    hardware: HardwareProfile, manifest: VersionedModelManifest, tier: TierId, activeVariantId: string | null,
+  ): ModelVariantSpec | null {
+    if (!activeVariantId) return null;
+    const tierEntry = manifest.tiers[tier];
+    const current = tierEntry.variants.find((v) => v.id === activeVariantId);
+    if (!current) return null;
+    const dirs = this.getModelSearchDirs();
+    const higher = tierEntry.variants.filter((v) => v.precisionRank > current.precisionRank).sort((a, b) => b.precisionRank - a.precisionRank);
+    return higher.find((c) => checkMemoryFit(hardware, c, { alreadyInstalledOnDisk: filesPresentInDirs(c.files, dirs) }).fits) ?? null;
+  }
+
+  getStatus(): ModelReadinessStatus {
+    const hardware = this.detectHostHardware();
+    const runtimePresent = detectLlamaServerPresent(this.cocoonRoot, this.binDir, this.dataDir, hardware.platformId);
+
+    let manifest: VersionedModelManifest;
+    try {
+      manifest = this.loadManifest();
+    } catch {
+      return {
+        ready: false, recommendedTier: "small", recommendedVariantId: "q4_k_m",
+        activeTier: null, activeVariantId: null, activeQuantization: null,
+        installedModelPresent: false, runtimePresent,
+        canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false, rollbackCount: 0,
+        warningsEn: ["Local assistant setup information could not be read on this computer."],
+        warningsFr: ["Les informations de configuration de l'assistant local sont illisibles sur cet ordinateur."],
+        storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
+      };
+    }
+
+    const rec = selectTierAndVariant(hardware, manifest, parseTierEnv(), { alreadyInstalledOnDisk: true });
+    const recVariant = findVariantInManifest(manifest, rec.tier, rec.variantId);
+    const installed = this.resolveInstalledModel(manifest, rec.tier, rec.variantId);
+    const effectiveTier = installed.tier ?? rec.tier;
+    const upgradeTarget = installed.present ? this.findUpgradeCandidate(hardware, manifest, effectiveTier, installed.variantId) : null;
+    const rollbackCount = this.registry.getRollbackStack(effectiveTier).length;
+
+    const warningsEn: string[] = [];
+    const warningsFr: string[] = [];
+    const needsSsd = rec.useLazyPleSsd || Boolean(installed.record?.requiresSsdForLazyPle) || Boolean(manifest.tiers[effectiveTier].supportsLazyPleSsd);
+    if (!hardware.storage.isSsd && needsSsd) {
+      warningsEn.push("Your computer uses a standard hard drive — large files work faster on an SSD.");
+      warningsFr.push("Votre ordinateur utilise un disque dur classique — les fichiers volumineux sont plus rapides sur un SSD.");
+    }
+
+    const diskFit = checkMemoryFit(hardware, recVariant, { alreadyInstalledOnDisk: installed.present });
+    if ((!installed.present && diskFit.blockingReason?.includes("free disk space")) || hardware.storage.freeDiskGb < 2) {
+      warningsEn.push(`Low available storage (${hardware.storage.freeDiskGb.toFixed(1)} GB free). Free up space before setting up the local assistant.`);
+      warningsFr.push(`Espace de stockage faible (${hardware.storage.freeDiskGb.toFixed(1)} Go disponibles). Libérez de l'espace avant de configurer l'assistant local.`);
+    }
+
+    const minSmallRam = effectiveMinSystemRamGb(manifest.tiers.small.minSystemRamGb);
+    if (hardware.totalRamGb < minSmallRam || (!rec.memoryCheck.fits && rec.memoryCheck.blockingReason?.includes("RAM"))) {
+      warningsEn.push(`This computer has ${hardware.totalRamGb.toFixed(1)} GB of memory, which is below the recommended minimum. Local responses may be slower.`);
+      warningsFr.push(`Cet ordinateur dispose de ${hardware.totalRamGb.toFixed(1)} Go de mémoire, ce qui est inférieur au minimum recommandé. Les réponses locales peuvent être plus lentes.`);
+    }
+
+    if (!installed.present) {
+      warningsEn.push("Local assistant files are not installed yet. Set up the local assistant to work offline on this computer.");
+      warningsFr.push("Les fichiers de l'assistant local ne sont pas encore installés. Configurez l'assistant local pour travailler hors ligne sur cet ordinateur.");
+    } else if (!runtimePresent) {
+      warningsEn.push("The local engine is not installed yet on this computer. Run the Cocoon installer to finish setup.");
+      warningsFr.push("Le moteur local n'est pas encore installé sur cet ordinateur. Lancez le programme d'installation Cocoon pour terminer la configuration.");
+    }
+
+    return {
+      ready: installed.present && runtimePresent,
+      recommendedTier: rec.tier, recommendedVariantId: rec.variantId,
+      activeTier: installed.tier, activeVariantId: installed.variantId, activeQuantization: installed.quantization,
+      installedModelPresent: installed.present, runtimePresent,
+      canUpgradePrecision: upgradeTarget !== null, upgradeTargetQuantization: upgradeTarget?.quantization ?? null,
+      canRollback: rollbackCount > 0, rollbackCount, warningsEn, warningsFr,
+      storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
+    };
+  }
+
+  cancelPrepare(): void {
+    this.activeAbortController?.abort();
+  }
+
+  async prepareLocalModel(options: PrepareLocalModelOptions = {}): Promise<ModelReadinessStatus> {
+    if (this.activeAbortController) {
+      throw new Error("A local assistant setup operation is already in progress.");
+    }
+    const op: ModelSetupProgressEvent["operation"] = options.upgrade ? "upgrade" : "install";
+    const controller = new AbortController();
+    this.activeAbortController = controller;
+
+    let lastDlMs = 0;
+    const emit = (ev: ModelSetupProgressEvent, force = false): void => {
+      if (!options.onProgress) return;
+      if (!force && ev.phase === "downloading") {
+        const now = Date.now();
+        if (lastDlMs > 0 && now - lastDlMs < PROGRESS_THROTTLE_MS) return;
+        lastDlMs = now;
+      }
+      options.onProgress(ev);
+    };
+
+    try {
+      emit(makeEvent(op, "checking", 0, "Checking your computer...", "Vérification de votre ordinateur..."), true);
+      const manifest = this.loadManifest();
+      const hardware = this.detectHostHardware();
+      const rec = selectTierAndVariant(hardware, manifest, parseTierEnv(), { alreadyInstalledOnDisk: true });
+
+      let targetTier: TierId = rec.tier;
+      let targetVariant: ModelVariantSpec = findVariantInManifest(manifest, rec.tier, rec.variantId);
+      if (options.upgrade) {
+        const installed = this.resolveInstalledModel(manifest, rec.tier, rec.variantId);
+        const upgradeTier = installed.tier ?? rec.tier;
+        const cand = this.findUpgradeCandidate(hardware, manifest, upgradeTier, installed.variantId);
+        if (!cand) {
+          emit(makeEvent(op, "done", 100, "Local assistant is already at the best precision for this computer.", "L'assistant local utilise déjà la meilleure précision pour cet ordinateur."), true);
+          return this.getStatus();
+        }
+        targetTier = upgradeTier;
+        targetVariant = cand;
+      }
+
+      const tierEntry = manifest.tiers[targetTier];
+      const totalBytes = targetVariant.files.reduce((sum, f) => sum + f.sizeBytes, 0);
+      const fileBytes = new Map<string, number>();
+
+      const onShardProgress = (p: DownloadProgress): void => {
+        fileBytes.set(p.filename, p.bytesDownloaded);
+        const agg = Array.from(fileBytes.values()).reduce((a, b) => a + b, 0);
+        const pct = totalBytes > 0 ? Math.min(99, Math.round((agg / totalBytes) * 100)) : p.percent;
+        if (p.phase === "verifying") {
+          emit(makeEvent(op, "verifying", Math.max(pct, 95), "Verifying downloaded files...", "Vérification des fichiers téléchargés...", agg, totalBytes, p.filename), true);
+        } else if (p.phase === "downloading") {
+          emit(makeEvent(op, "downloading", pct, "Downloading local assistant files...", "Téléchargement des fichiers de l'assistant local...", agg, totalBytes, p.filename));
+        }
+      };
+
+      const installedFiles = await downloadVariant(targetVariant, this.managedModelsDir, { signal: controller.signal, onProgress: onShardProgress });
+      if (controller.signal.aborted) throw new Error("Download aborted.");
+
+      emit(makeEvent(op, "activating", 99, "Finishing local assistant setup...", "Finalisation de la configuration de l'assistant local...", totalBytes, totalBytes), true);
+      await this.registry.activateVariant(targetTier, targetVariant, installedFiles, manifest.manifestVersion, {
+        modelFamily: tierEntry.modelFamily, baseModel: tierEntry.baseModel, adapterId: tierEntry.adapterId, license: tierEntry.license,
+      });
+      emit(makeEvent(op, "done", 100, "Local assistant is ready.", "L'assistant local est prêt.", totalBytes, totalBytes), true);
+      return this.getStatus();
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && /abort|cancel/i.test(err.message))) {
+        emit(makeEvent(op, "cancelled", 0, "Setup cancelled.", "Configuration annulée."), true);
+        return this.getStatus();
+      }
+      const detail = err instanceof Error ? err.message : String(err);
+      emit(makeEvent(op, "error", 0, `Local assistant setup could not complete: ${detail}`, `La configuration de l'assistant local n'a pas pu se terminer : ${detail}`), true);
+      throw err;
+    } finally {
+      this.activeAbortController = null;
+    }
+  }
+
+  async rollbackLocalModel(onProgress?: (ev: ModelSetupProgressEvent) => void): Promise<ModelReadinessStatus> {
+    const emit = (ev: ModelSetupProgressEvent): void => { onProgress?.(ev); };
+    try {
+      emit(makeEvent("rollback", "checking", 10, "Checking previous local version...", "Vérification de la version locale précédente..."));
+      const current = this.getStatus();
+      const tiers = Array.from(new Set<TierId>([...(current.activeTier ? [current.activeTier] : []), current.recommendedTier, ...TIER_ORDER]));
+      const targetTier = tiers.find((t) => this.registry.getRollbackStack(t).length > 0);
+      if (!targetTier) throw new Error("No previous local version is available to restore.");
+
+      emit(makeEvent("rollback", "verifying", 55, "Verifying previous local files...", "Vérification des fichiers locaux précédents..."));
+      await this.registry.rollbackTier(targetTier);
+      emit(makeEvent("rollback", "done", 100, "Previous local version restored.", "Version locale précédente rétablie."));
+      return this.getStatus();
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      emit(makeEvent("rollback", "error", 0, `Could not restore previous local version: ${detail}`, `Impossible de rétablir la version locale précédente : ${detail}`));
+      throw err;
+    }
+  }
+}

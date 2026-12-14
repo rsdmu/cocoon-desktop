@@ -57,6 +57,22 @@ export interface TranslationDictionary {
   openSavedFile: string;
   taskCancelledNotice: string;
 
+  streamingStarting: string;
+  streamingThinking: string;
+  streamingWriting: string;
+  streamingToolPrefix: string;
+  streamingFinalizing: string;
+  streamingLiveBadge: string;
+
+  modelSetupTitle: string;
+  modelSetupBody: string;
+  modelSetupButton: string;
+  modelSetupCancel: string;
+  modelNoticeDismiss: string;
+  modelProgressDownloading: string;
+  modelProgressVerifying: string;
+  modelProgressDone: string;
+
   approvalTitle: string;
   approvalSubtitle: string;
   approvalActionLabel: string;
@@ -96,6 +112,14 @@ export interface TranslationDictionary {
   aboutTelemetryDisabled: string;
   aboutApprovedFolders: string;
   aboutLicensesHeading: string;
+  aboutModelMaintenanceHeading: string;
+  aboutActivePrecision: string;
+  aboutStorageType: string;
+  aboutUpgradePrecisionButton: string;
+  aboutRollbackButton: string;
+  aboutRollbackCount: string;
+  aboutStorageSsdYes: string;
+  aboutStorageSsdNo: string;
 }
 
 export const en: TranslationDictionary = {
@@ -159,6 +183,23 @@ export const en: TranslationDictionary = {
   openSavedFile: "Reveal file",
   taskCancelledNotice: "Task cancelled. No files were changed.",
 
+  streamingStarting: "Preparing local response...",
+  streamingThinking: "Thinking locally...",
+  streamingWriting: "Writing preview...",
+  streamingToolPrefix: "Working with your files:",
+  streamingFinalizing: "Finalizing preview...",
+  streamingLiveBadge: "Live",
+
+  modelSetupTitle: "Local assistant setup",
+  modelSetupBody:
+    "Download the offline assistant files once so Cocoon can work privately on this computer without an internet connection.",
+  modelSetupButton: "Set up local assistant",
+  modelSetupCancel: "Cancel setup",
+  modelNoticeDismiss: "Dismiss",
+  modelProgressDownloading: "Downloading local assistant files...",
+  modelProgressVerifying: "Verifying downloaded files...",
+  modelProgressDone: "Local assistant is ready.",
+
   approvalTitle: "Confirm external action",
   approvalSubtitle:
     "Nothing is sent, uploaded, shared, or deleted until you explicitly approve it below.",
@@ -202,4 +243,12 @@ export const en: TranslationDictionary = {
   aboutTelemetryDisabled: "Disabled (zero tracking)",
   aboutApprovedFolders: "Approved folders",
   aboutLicensesHeading: "Licences & third-party notices",
+  aboutModelMaintenanceHeading: "Local Assistant Maintenance",
+  aboutActivePrecision: "Active precision",
+  aboutStorageType: "Storage",
+  aboutUpgradePrecisionButton: "Upgrade precision",
+  aboutRollbackButton: "Roll back to previous version",
+  aboutRollbackCount: "Saved rollback versions",
+  aboutStorageSsdYes: "SSD detected",
+  aboutStorageSsdNo: "Standard hard drive (non-SSD)",
 };

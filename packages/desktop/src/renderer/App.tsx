@@ -6,14 +6,18 @@ import type {
   FileGrant,
   InitialAppState,
   LocaleCode,
+  ModelReadinessStatus,
+  ModelSetupProgressEvent,
   PendingApprovalRequest,
   PreviewArtifact,
   TaskShortcut,
+  TaskStreamPhase,
 } from "@cocoon/shared";
 import { AboutDialog } from "./components/AboutDialog";
 import { ApprovalDialog } from "./components/ApprovalDialog";
 import { ConnectionsModal } from "./components/ConnectionsModal";
 import { FileStrip } from "./components/FileStrip";
+import { ModelStatusBanner } from "./components/ModelStatusBanner";
 import { OnboardingBanner } from "./components/OnboardingBanner";
 import { PreviewPane } from "./components/PreviewPane";
 import { TaskBar } from "./components/TaskBar";
@@ -50,6 +54,11 @@ export const App: React.FC = () => {
   const [showAbout, setShowAbout] = useState<boolean>(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
   const [licensesText, setLicensesText] = useState<string>("");
+  const [modelStatus, setModelStatus] = useState<ModelReadinessStatus | null>(null);
+  const [modelProgress, setModelProgress] = useState<ModelSetupProgressEvent | null>(null);
+  const [streamingPhase, setStreamingPhase] = useState<TaskStreamPhase | null>(null);
+  const [streamingText, setStreamingText] = useState<string>("");
+  const [activeToolStep, setActiveToolStep] = useState<string | null>(null);
 
   const t = getTranslations(locale);
   const hasConnectedOptional = connectors.some((c) => c.connected);
@@ -63,6 +72,9 @@ export const App: React.FC = () => {
     setConnectors(state.connectors);
     setExamples(state.examples);
     setShowOnboarding(state.firstRun);
+    if (state.modelStatus) {
+      setModelStatus(state.modelStatus);
+    }
     if (state.recentReceipts.length > 0 && !lastReceipt) {
       setLastReceipt(state.recentReceipts[0]);
     }
@@ -71,6 +83,30 @@ export const App: React.FC = () => {
   useEffect(() => {
     void refreshState();
   }, [refreshState]);
+
+  useEffect(() => {
+    if (!window.cocoon?.onTaskStream) return;
+    return window.cocoon.onTaskStream((event) => {
+      setStreamingPhase(event.phase);
+      if (event.accumulatedText !== undefined) {
+        setStreamingText(event.accumulatedText);
+      } else if (event.tokenDelta) {
+        setStreamingText((prev) => `${prev}${event.tokenDelta}`);
+      }
+      if (event.phase === "tool_call" || event.phase === "tool_result") {
+        setActiveToolStep(event.toolSummary ?? event.toolName ?? null);
+      } else if (event.phase === "streaming" || event.phase === "finalizing") {
+        setActiveToolStep(null);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!window.cocoon?.onModelProgress) return;
+    return window.cocoon.onModelProgress((event) => {
+      setModelProgress(event);
+    });
+  }, []);
 
   const handleChangeLocale = async (nextLocale: LocaleCode) => {
     setLocale(nextLocale);
@@ -136,6 +172,9 @@ export const App: React.FC = () => {
     const requestId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setActiveRequestId(requestId);
     setIsRunning(true);
+    setStreamingPhase("starting");
+    setStreamingText("");
+    setActiveToolStep(null);
     setErrorMessage(null);
     setStatusMessage(null);
     setShowOnboarding(false);
@@ -172,6 +211,9 @@ export const App: React.FC = () => {
     } finally {
       setIsRunning(false);
       setActiveRequestId(null);
+      setStreamingPhase(null);
+      setStreamingText("");
+      setActiveToolStep(null);
     }
   };
 
@@ -251,12 +293,45 @@ export const App: React.FC = () => {
   const handleOpenAbout = async () => {
     setShowAbout(true);
     if (!window.cocoon) return;
-    const [diag, lic] = await Promise.all([
+    const [diag, lic, mStatus] = await Promise.all([
       window.cocoon.getDiagnostics(),
       window.cocoon.getLicenses(),
+      window.cocoon.getModelStatus ? window.cocoon.getModelStatus() : Promise.resolve(null),
     ]);
     setDiagnostics(diag);
     setLicensesText(lic);
+    if (mStatus) setModelStatus(mStatus);
+  };
+
+  const handlePrepareModel = async (upgrade = false) => {
+    if (!window.cocoon?.prepareLocalModel) return;
+    try {
+      const updated = await window.cocoon.prepareLocalModel({ upgrade });
+      setModelStatus(updated);
+      if (showAbout) {
+        setDiagnostics(await window.cocoon.getDiagnostics());
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCancelModelSetup = async () => {
+    if (!window.cocoon?.cancelModelPrepare) return;
+    await window.cocoon.cancelModelPrepare();
+  };
+
+  const handleRollbackModel = async () => {
+    if (!window.cocoon?.rollbackLocalModel) return;
+    try {
+      const updated = await window.cocoon.rollbackLocalModel();
+      setModelStatus(updated);
+      if (showAbout) {
+        setDiagnostics(await window.cocoon.getDiagnostics());
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const handleOpenPath = async (filePath: string) => {
@@ -335,6 +410,15 @@ export const App: React.FC = () => {
           />
         ) : null}
 
+        <ModelStatusBanner
+          t={t}
+          locale={locale}
+          modelStatus={modelStatus}
+          modelProgress={modelProgress}
+          onStartSetup={() => void handlePrepareModel(false)}
+          onCancelSetup={() => void handleCancelModelSetup()}
+        />
+
         <TaskBar
           t={t}
           prompt={prompt}
@@ -370,6 +454,10 @@ export const App: React.FC = () => {
           lastReceipt={lastReceipt}
           statusMessage={statusMessage}
           errorMessage={errorMessage}
+          isRunning={isRunning}
+          streamingPhase={streamingPhase}
+          streamingText={streamingText}
+          activeToolStep={activeToolStep}
           isApplying={isApplying}
           isRestoring={isRestoring}
           onApplyPreview={() => void handleApplyPreview()}
@@ -409,6 +497,11 @@ export const App: React.FC = () => {
           locale={locale}
           diagnostics={diagnostics}
           licensesText={licensesText}
+          modelStatus={modelStatus}
+          modelProgress={modelProgress}
+          onUpgradeModel={() => void handlePrepareModel(true)}
+          onRollbackModel={() => void handleRollbackModel()}
+          onCancelModelSetup={() => void handleCancelModelSetup()}
           onClose={() => setShowAbout(false)}
         />
       ) : null}

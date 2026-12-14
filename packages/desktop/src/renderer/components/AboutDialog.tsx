@@ -1,5 +1,10 @@
 import React, { useEffect } from "react";
-import type { DiagnosticsInfo, LocaleCode } from "@cocoon/shared";
+import type {
+  DiagnosticsInfo,
+  LocaleCode,
+  ModelReadinessStatus,
+  ModelSetupProgressEvent,
+} from "@cocoon/shared";
 import type { TranslationDictionary } from "../i18n";
 
 interface AboutDialogProps {
@@ -8,7 +13,19 @@ interface AboutDialogProps {
   diagnostics: DiagnosticsInfo | null;
   licensesText: string;
   onClose: () => void;
+  modelStatus?: ModelReadinessStatus | null;
+  modelProgress?: ModelSetupProgressEvent | null;
+  onUpgradeModel?: () => void;
+  onRollbackModel?: () => void;
+  onCancelModelSetup?: () => void;
 }
+
+const ACTIVE_PROGRESS_PHASES = new Set<ModelSetupProgressEvent["phase"]>([
+  "checking",
+  "downloading",
+  "verifying",
+  "activating",
+]);
 
 function formatTierName(tier: DiagnosticsInfo["tier"], locale: LocaleCode): string {
   if (locale === "fr") {
@@ -31,7 +48,15 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
   diagnostics,
   licensesText,
   onClose,
+  modelStatus = null,
+  modelProgress = null,
+  onUpgradeModel,
+  onRollbackModel,
+  onCancelModelSetup,
 }) => {
+  const isMaintenanceBusy = Boolean(
+    modelProgress && ACTIVE_PROGRESS_PHASES.has(modelProgress.phase),
+  );
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -112,6 +137,81 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
               <dd>{diagnostics.approvedFolderCount}</dd>
             </div>
           </dl>
+        ) : null}
+
+        {modelStatus ? (
+          <section className="model-maintenance-section" aria-label={t.aboutModelMaintenanceHeading}>
+            <h3 className="subsection-heading">{t.aboutModelMaintenanceHeading}</h3>
+            <dl className="diagnostics-grid">
+              <div>
+                <dt>{t.aboutActivePrecision}</dt>
+                <dd>{modelStatus.activeQuantization ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t.aboutStorageType}</dt>
+                <dd>
+                  {modelStatus.storageIsSsd ? t.aboutStorageSsdYes : t.aboutStorageSsdNo} ·{" "}
+                  {modelStatus.freeDiskGb.toFixed(1)} {locale === "fr" ? "Go" : "GB"}
+                </dd>
+              </div>
+              <div>
+                <dt>{t.aboutRollbackCount}</dt>
+                <dd>{modelStatus.rollbackCount}</dd>
+              </div>
+            </dl>
+
+            {isMaintenanceBusy && modelProgress ? (
+              <div className="banner banner-info" style={{ marginTop: "8px" }} aria-live="polite">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span>
+                    {locale === "fr" ? modelProgress.messageFr : modelProgress.messageEn} ·{" "}
+                    {Math.max(0, Math.min(100, Math.round(modelProgress.percent)))}%
+                  </span>
+                  {onCancelModelSetup ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={onCancelModelSetup}
+                      disabled={modelProgress.phase === "activating"}
+                    >
+                      {t.modelSetupCancel}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            {modelStatus.canUpgradePrecision || modelStatus.canRollback ? (
+              <div
+                className="maintenance-actions"
+                style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}
+              >
+                {modelStatus.canUpgradePrecision && onUpgradeModel ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={onUpgradeModel}
+                    disabled={isMaintenanceBusy}
+                  >
+                    {t.aboutUpgradePrecisionButton}
+                    {modelStatus.upgradeTargetQuantization
+                      ? ` (${modelStatus.upgradeTargetQuantization})`
+                      : ""}
+                  </button>
+                ) : null}
+                {modelStatus.canRollback && onRollbackModel ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={onRollbackModel}
+                    disabled={isMaintenanceBusy}
+                  >
+                    {t.aboutRollbackButton}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
         ) : null}
 
         <div className="licenses-section">

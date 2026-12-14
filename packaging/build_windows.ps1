@@ -104,6 +104,8 @@ try {
 
   $StageItems = @(
     "bin",
+    "lib",
+    "python_env",
     "manifests",
     "models",
     "tessdata",
@@ -125,6 +127,22 @@ try {
     Copy-Item $SbomPath (Join-Path $ResDir "sbom.cdx.json")
   }
 
+  # Copy bundled Visual C++ Runtime DLLs from resources\bin next to Cocoon.exe when present
+  $VcRuntimeDlls = @(
+    "vcruntime140.dll",
+    "vcruntime140_1.dll",
+    "msvcp140.dll",
+    "concrt140.dll",
+    "vcomp140.dll"
+  )
+  $ResBinDir = Join-Path $ResDir "bin"
+  foreach ($dll in $VcRuntimeDlls) {
+    $DllSrc = Join-Path $ResBinDir $dll
+    if (Test-Path $DllSrc) {
+      Copy-Item -Force $DllSrc (Join-Path $WinAppDir $dll)
+    }
+  }
+
   $SignedStatus = "unsigned"
   if ($env:WINDOWS_SIGN_CERT_THUMBPRINT) {
     Write-Host "==> Signing Cocoon.exe and bundled runtime executables..."
@@ -134,6 +152,10 @@ try {
     )
     $GooseExe = Join-Path $ResDir "bin\goose.exe"
     if (Test-Path $GooseExe) { $ToSign += $GooseExe }
+    $TesseractExe = Join-Path $ResDir "bin\tesseract.exe"
+    if (Test-Path $TesseractExe) { $ToSign += $TesseractExe }
+    $BundledPythonExe = Join-Path $ResDir "python_env\python.exe"
+    if (Test-Path $BundledPythonExe) { $ToSign += $BundledPythonExe }
     signtool sign /sha1 $env:WINDOWS_SIGN_CERT_THUMBPRINT /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 @ToSign
     $SignedStatus = "signed_authenticode"
   } else {

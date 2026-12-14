@@ -8,8 +8,14 @@ import type {
   TaskRequest,
   TaskResult,
   TaskShortcut,
+  TaskStreamEvent,
 } from "@cocoon/shared";
 import type { AdapterBridge } from "./adapterBridge.js";
+import {
+  buildPreviewFromToolProposal,
+  runDesktopLiveToolLoop,
+  type ProposedToolAction,
+} from "./liveToolLoop.js";
 import type { FileFingerprint, LocalBackupManager } from "./localBackup.js";
 import type { PermissionStore } from "./permissions.js";
 import {
@@ -37,6 +43,7 @@ interface StoredPreview {
   preview: PreviewArtifact;
   sourceFingerprints: Map<string, FileFingerprint | null>;
   wordCompare?: { originalPath: string; revisedPath: string };
+  proposedToolAction?: ProposedToolAction;
   createdAt: string;
 }
 
@@ -89,10 +96,20 @@ export class TaskCoordinator {
     this.bridge = bridge;
   }
 
-  async runTask(request: TaskRequest): Promise<TaskResult> {
+  async runTask(
+    request: TaskRequest,
+    onStreamEvent?: (event: TaskStreamEvent) => void,
+  ): Promise<TaskResult> {
     const startedAt = Date.now();
     this.bridge.clearCancellation(request.id);
     this.permissions.markOnboardingComplete();
+    const emitStream = (partial: Omit<TaskStreamEvent, "requestId" | "timestamp">) => {
+      onStreamEvent?.({
+        requestId: request.id,
+        timestamp: new Date().toISOString(),
+        ...partial,
+      });
+    };
 
     try {
       const prompt = request.prompt.trim();
@@ -108,31 +125,36 @@ export class TaskCoordinator {
         };
       }
 
+      emitStream({ phase: "starting" });
       const allowedFiles = request.selectedFiles.map((filePath) =>
         this.permissions.assertPathAllowed(filePath, "read"),
       );
       const shortcut = inferShortcut(request);
 
       if (shouldRunWordCompare(prompt, allowedFiles)) {
-        return await this.runWordCompareWorkflow(
+        const compareRes = await this.runWordCompareWorkflow(
           request,
           shortcut,
           allowedFiles[0],
           allowedFiles[1],
           startedAt,
         );
+        emitStream({ phase: "done" });
+        return compareRes;
       }
 
       const approvedFolders = this.permissions
         .listGrants()
         .filter((g) => g.kind === "directory");
       if (shouldRunFolderSearch({ shortcut, prompt, allowedFiles, approvedFolders })) {
-        return await this.runFolderSearchWorkflow(
+        const searchRes = await this.runFolderSearchWorkflow(
           request,
           shortcut,
           approvedFolders.map((g) => g.path),
           startedAt,
         );
+        emitStream({ phase: "done" });
+        return searchRes;
       }
 
       const contexts: ExtractedFileContext[] = [];
@@ -150,38 +172,96 @@ export class TaskCoordinator {
         return this.cancelledResult(request.id, startedAt);
       }
 
-      const inference = await this.bridge.synthesizeWithLocalInference({
-        requestId: request.id,
-        locale: request.locale,
-        userPrompt: prompt,
-        untrustedDocuments: contexts.map((c) => ({ fileName: c.fileName, excerpt: c.text })),
-      });
-      if (this.bridge.isCancelled(request.id)) {
-        return this.cancelledResult(request.id, startedAt);
+      const untrustedDocuments = contexts.map((c) => ({ fileName: c.fileName, excerpt: c.text }));
+      let modelText: string | null = null;
+      let proposedToolAction: ProposedToolAction | undefined;
+      let extraCitations: PreviewArtifact["citations"] = [];
+      let forcedApproval: { toolName: string; reason: string; arguments: Record<string, unknown> } | undefined;
+
+      const warmSession = await this.bridge.acquireWarmLlamaSession(request.id);
+      if (warmSession) {
+        try {
+          const loopOut = await runDesktopLiveToolLoop({
+            requestId: request.id,
+            locale: request.locale,
+            userPrompt: prompt,
+            untrustedDocuments,
+            runtime: warmSession.runtime,
+            runLoopFn: warmSession.runLoopFn,
+            bridge: this.bridge,
+            permissions: this.permissions,
+            getApprovedRoots: () => this.getApprovedRootsForPath(),
+            ensurePythonGrant: (reqId, target, ro) => this.ensurePythonGrant(reqId, target, ro),
+            maxTokens: warmSession.maxOutputTokens,
+            signal: warmSession.signal,
+            onStreamEvent,
+          });
+          if (loopOut.status === "cancelled" || this.bridge.isCancelled(request.id)) {
+            return this.cancelledResult(request.id, startedAt);
+          }
+          modelText = loopOut.text || null;
+          proposedToolAction = loopOut.proposedToolAction;
+          extraCitations = loopOut.extraCitations;
+          forcedApproval = loopOut.approvalRequired;
+        } finally {
+          warmSession.release();
+        }
+      } else {
+        const inference = await this.bridge.synthesizeWithLocalInference({
+          requestId: request.id,
+          locale: request.locale,
+          userPrompt: prompt,
+          untrustedDocuments,
+          onStreamEvent,
+        });
+        if (this.bridge.isCancelled(request.id)) {
+          return this.cancelledResult(request.id, startedAt);
+        }
+        modelText = inference?.text ?? null;
       }
 
-      const preview = buildPreviewArtifact({
-        request,
-        shortcut,
-        contexts,
-        modelText: inference?.text ?? null,
-        defaultOutputDir: this.permissions.getDefaultOutputDirectory(),
-        canWritePath: (candidate) => this.permissions.isPathAllowed(candidate, "write"),
-      });
+      emitStream({ phase: "finalizing" });
+      const preview = proposedToolAction
+        ? buildPreviewFromToolProposal({
+            request,
+            shortcut,
+            proposal: proposedToolAction,
+            contexts,
+            extraCitations,
+            defaultOutputDir: this.permissions.getDefaultOutputDirectory(),
+            canWritePath: (candidate) => this.permissions.isPathAllowed(candidate, "write"),
+          })
+        : buildPreviewArtifact({
+            request,
+            shortcut,
+            contexts,
+            modelText,
+            defaultOutputDir: this.permissions.getDefaultOutputDirectory(),
+            canWritePath: (candidate) => this.permissions.isPathAllowed(candidate, "write"),
+          });
+      if (!proposedToolAction && extraCitations.length > 0) {
+        preview.citations = [...preview.citations, ...extraCitations];
+      }
 
-      return this.finalizePreviewResult({
+      const finalResult = this.finalizePreviewResult({
         request,
         shortcut,
         allowedFiles,
         preview,
         sourceFingerprints,
+        proposedToolAction,
+        forcedApproval,
         startedAt,
       });
+      emitStream({ phase: "done" });
+      return finalResult;
     } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      emitStream({ phase: "error", message: msg });
       return {
         requestId: request.id,
         status: "error",
-        errorMessage: error instanceof Error ? error.message : String(error),
+        errorMessage: msg,
         durationMs: Date.now() - startedAt,
       };
     }
@@ -485,11 +565,19 @@ export class TaskCoordinator {
     preview: PreviewArtifact;
     sourceFingerprints: Map<string, FileFingerprint | null>;
     wordCompare?: { originalPath: string; revisedPath: string };
+    proposedToolAction?: ProposedToolAction;
+    forcedApproval?: { toolName: string; reason: string; arguments: Record<string, unknown> };
     startedAt: number;
   }): TaskResult {
-    const { request, shortcut, allowedFiles, preview, sourceFingerprints, wordCompare, startedAt } = params;
+    const {
+      request, shortcut, allowedFiles, preview, sourceFingerprints,
+      wordCompare, proposedToolAction, forcedApproval, startedAt,
+    } = params;
     const prompt = request.prompt.trim();
     const externalMatch =
+      (forcedApproval
+        ? { actionType: "send_email" as const, connectorId: "google_workspace" as const }
+        : undefined) ??
       EXTERNAL_ACTION_PATTERNS.find((entry) => entry.regex.test(prompt)) ??
       (shortcut === "email" && /\b(send|envoyer)\b/i.test(prompt) ? EXTERNAL_ACTION_PATTERNS[0] : undefined);
 
@@ -502,9 +590,10 @@ export class TaskCoordinator {
             ? "Approbation requise avant l'action externe"
             : "Approval required before external action",
         summary:
-          request.locale === "fr"
+          forcedApproval?.reason ??
+          (request.locale === "fr"
             ? `Vérifiez l'action proposée (${externalMatch.actionType}) avant de l'exécuter.`
-            : `Review the proposed action (${externalMatch.actionType}) before Cocoon proceeds.`,
+            : `Review the proposed action (${externalMatch.actionType}) before Cocoon proceeds.`),
         targetDescription:
           preview.emailDraft?.to.join(", ") ||
           preview.proposedOutputPath ||
@@ -518,6 +607,7 @@ export class TaskCoordinator {
         preview,
         sourceFingerprints,
         wordCompare,
+        proposedToolAction,
         createdAt: new Date().toISOString(),
       });
       this.approvalToTask.set(pendingAction.id, request.id);
@@ -534,6 +624,7 @@ export class TaskCoordinator {
       preview,
       sourceFingerprints,
       wordCompare,
+      proposedToolAction,
       createdAt: new Date().toISOString(),
     });
     return { requestId: request.id, status: "completed", preview, durationMs: Date.now() - startedAt };
@@ -642,18 +733,36 @@ export class TaskCoordinator {
       this.backups.assertNotStale(targetPath, expectedFingerprint);
       const revisionId = `rev-${Date.now()}`;
       const { backupPath, previousSha256 } = this.backups.createBackupIfExists(targetPath, revisionId);
+      const docxSpec =
+        stored.proposedToolAction?.toolName === "word_create" &&
+        Array.isArray(stored.proposedToolAction.arguments.paragraphs)
+          ? {
+              title: String(stored.proposedToolAction.arguments.title || stored.preview.title),
+              blocks: [
+                {
+                  kind: "heading",
+                  level: 1,
+                  text: String(stored.proposedToolAction.arguments.title || stored.preview.title),
+                },
+                ...stored.proposedToolAction.arguments.paragraphs
+                  .map((p) => String(p ?? "").trim())
+                  .filter(Boolean)
+                  .map((text) => ({ kind: "paragraph", text })),
+              ],
+            }
+          : {
+              title: stored.preview.title,
+              blocks: buildDocxCreateBlocks(stored.preview.contentText),
+            };
       const out = await this.bridge.runDocxCli(
         requestId,
         "word_create",
         this.getApprovedRootsForPath(targetPath),
         {
           targetPath,
-          spec: {
-            title: stored.preview.title,
-            blocks: buildDocxCreateBlocks(stored.preview.contentText),
-          },
+          spec: docxSpec,
           options: {
-            expectedSha256: expectedFingerprint?.sha256 ?? null,
+            expectedSha256: expectedFingerprint?.sha256 ?? previousSha256 ?? null,
             summary: stored.preview.title,
           },
         },
@@ -686,10 +795,34 @@ export class TaskCoordinator {
       this.backups.assertNotStale(targetPath, expectedFingerprint);
       const revisionId = `rev-${Date.now()}`;
       const { backupPath, previousSha256 } = this.backups.createBackupIfExists(targetPath, revisionId);
+      let officeSpec = buildPythonOfficeSpec(ext, stored.preview.title, stored.preview.contentText);
+      if (ext === ".xlsx" && stored.proposedToolAction?.toolName === "excel_create_or_edit") {
+        const a = stored.proposedToolAction.arguments;
+        if (Array.isArray(a.headers) && Array.isArray(a.rows)) {
+          officeSpec = {
+            summary: String(a.title || stored.preview.title),
+            sheets: [
+              {
+                name: "Summary",
+                headers: a.headers.map((h) => String(h ?? "")),
+                rows: a.rows,
+              },
+            ],
+          };
+        }
+      } else if (ext === ".pptx" && stored.proposedToolAction?.toolName === "pptx_create_or_edit") {
+        const a = stored.proposedToolAction.arguments;
+        if (Array.isArray(a.slides) && a.slides.length > 0) {
+          officeSpec = {
+            title: String(a.title || stored.preview.title),
+            slides: a.slides,
+          };
+        }
+      }
       const out = await this.bridge.runPythonAdapter(requestId, command, {
         path: targetPath,
-        spec: buildPythonOfficeSpec(ext, stored.preview.title, stored.preview.contentText),
-        expectedSha256: expectedFingerprint?.sha256 ?? null,
+        spec: officeSpec,
+        expectedSha256: expectedFingerprint?.sha256 ?? previousSha256 ?? null,
       });
       if (!out.ok || !fs.existsSync(targetPath)) return null;
       const fp = this.backups.fingerprintFile(targetPath);

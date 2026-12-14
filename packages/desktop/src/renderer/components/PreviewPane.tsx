@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { EditReceipt, PreviewArtifact } from "@cocoon/shared";
+import type { EditReceipt, PreviewArtifact, TaskStreamPhase } from "@cocoon/shared";
 import type { TranslationDictionary } from "../i18n";
 
 interface PreviewPaneProps {
@@ -8,6 +8,10 @@ interface PreviewPaneProps {
   lastReceipt: EditReceipt | null;
   statusMessage: string | null;
   errorMessage: string | null;
+  isRunning?: boolean;
+  streamingPhase?: TaskStreamPhase | null;
+  streamingText?: string;
+  activeToolStep?: string | null;
   isApplying: boolean;
   isRestoring: boolean;
   onApplyPreview: () => void;
@@ -16,12 +20,32 @@ interface PreviewPaneProps {
   onOpenPath: (filePath: string) => void;
 }
 
+function getStreamingPhaseLabel(
+  phase: TaskStreamPhase | null | undefined,
+  activeToolStep: string | null | undefined,
+  t: TranslationDictionary,
+): string {
+  if (phase === "tool_call" || phase === "tool_result") {
+    return activeToolStep
+      ? `${t.streamingToolPrefix} ${activeToolStep}`
+      : t.streamingToolPrefix;
+  }
+  if (phase === "thinking") return t.streamingThinking;
+  if (phase === "streaming") return t.streamingWriting;
+  if (phase === "finalizing") return t.streamingFinalizing;
+  return t.streamingStarting;
+}
+
 export const PreviewPane: React.FC<PreviewPaneProps> = ({
   t,
   preview,
   lastReceipt,
   statusMessage,
   errorMessage,
+  isRunning = false,
+  streamingPhase = null,
+  streamingText = "",
+  activeToolStep = null,
   isApplying,
   isRestoring,
   onApplyPreview,
@@ -82,12 +106,31 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
         </div>
       ) : null}
 
-      {!preview ? (
+      {isRunning ? (
+        <div className="streaming-live-card" aria-live="polite" role="status">
+          <div className="streaming-live-header">
+            <span className="streaming-badge">
+              <span className="streaming-dot" aria-hidden="true" />
+              {t.streamingLiveBadge}
+            </span>
+            <span className="streaming-phase-text">
+              {getStreamingPhaseLabel(streamingPhase, activeToolStep, t)}
+            </span>
+          </div>
+          {streamingText ? (
+            <div className="preview-document-box streaming-document-box">
+              <pre className="content-view">{streamingText}</pre>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!preview && !isRunning ? (
         <div className="preview-empty">
           <h3>{t.previewEmptyTitle}</h3>
           <p>{t.previewEmptyBody}</p>
         </div>
-      ) : (
+      ) : !preview ? null : (
         <div className="preview-body">
           <div className="preview-top-bar">
             <div>

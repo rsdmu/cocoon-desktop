@@ -822,3 +822,60 @@ textarea {
   gap: 8px;
   padding-top: 6px;
 }
+
+.streaming-live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.streaming-live-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.streaming-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.streaming-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--success-ink);
+}
+
+.streaming-phase-text {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.streaming-document-box {
+  max-height: 240px;
+}
+
+.model-status-banner {
+  margin: 0;
+}
+
+.maintenance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}

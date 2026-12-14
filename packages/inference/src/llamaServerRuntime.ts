@@ -20,7 +20,7 @@ import {
   MIN_CONTEXT_TOKENS,
   SingleModelGuard,
 } from "./runtimeGuard.js";
-import { postLoopbackJson } from "./loopbackHttp.js";
+import { postLoopbackJson, postLoopbackSseChatCompletion } from "./loopbackHttp.js";
 import type {
   ChatCompletionRequest,
   ChatCompletionResult,
@@ -849,6 +849,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
     };
   }
 
+  public streamChatCompletion(request: ChatCompletionRequest): Promise<ChatCompletionResult> {
+    return this.chatCompletion({ ...request, stream: true });
+  }
+
   public async chatCompletion(
     request: ChatCompletionRequest,
   ): Promise<ChatCompletionResult> {
@@ -887,6 +891,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
           ? { ...(request.chatTemplateKwargs ?? {}), enable_thinking: false }
           : request.chatTemplateKwargs;
 
+      const useStreaming = Boolean(request.stream || request.onToken || request.onReasoningToken);
       const payload = this.activeAdapter.buildChatPayload({
         model: this.activePlan.model.modelFilename,
         messages: request.messages,
@@ -901,31 +906,37 @@ export class LlamaServerRuntime implements InferenceRuntime {
         presencePenalty: request.presencePenalty,
         frequencyPenalty: request.frequencyPenalty,
         stop: request.stop,
-        stream: false,
+        stream: useStreaming,
         seed: request.seed,
         reasoningEffort: request.reasoningEffort,
         structuredToolCall: request.structuredToolCall,
         chatTemplateKwargs: mergedTemplateKwargs,
       });
 
-      const response = await postLoopbackJson(
-        `${this.baseUrl}/v1/chat/completions`,
-        payload,
-        abortController.signal,
-      );
-
-      const rawText = response.text;
-      if (!response.ok) {
-        throw new Error(
-          `llama-server /v1/chat/completions failed (HTTP ${response.status}): ${rawText.slice(0, 500)}`,
-        );
-      }
-
       let rawJson: unknown;
-      try {
-        rawJson = JSON.parse(rawText);
-      } catch {
-        throw new Error(`llama-server returned invalid JSON: ${rawText.slice(0, 300)}`);
+      if (useStreaming) {
+        payload.stream_options = { include_usage: true };
+        rawJson = await postLoopbackSseChatCompletion(
+          `${this.baseUrl}/v1/chat/completions`,
+          payload,
+          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken },
+        );
+      } else {
+        const response = await postLoopbackJson(
+          `${this.baseUrl}/v1/chat/completions`,
+          payload,
+          abortController.signal,
+        );
+        if (!response.ok) {
+          throw new Error(
+            `llama-server /v1/chat/completions failed (HTTP ${response.status}): ${response.text.slice(0, 500)}`,
+          );
+        }
+        try {
+          rawJson = JSON.parse(response.text);
+        } catch {
+          throw new Error(`llama-server returned invalid JSON: ${response.text.slice(0, 300)}`);
+        }
       }
 
       const totalDurationMs = Date.now() - startedAt;

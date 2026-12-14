@@ -4,7 +4,7 @@
 Platforms: macos-arm64, macos-x64, windows-x64, windows-arm64, linux-x64, linux-arm64.
 Stages:
   - Verified llama.cpp b13171 server binary + co-located shared libraries
-  - Optional Goose v1.63.0 binary (preserved when present) + self-contained macOS Python/Tesseract
+  - Optional Goose v1.63.0 binary (preserved when present) + self-contained Python/Tesseract runtimes for all 6 platforms
   - Versioned manifests/models.v1.json
   - Verified tier GGUF model & lazy PLE SSD shard (when present, or skipped via --skip-model-if-missing)
   - All 7 compiled @cocoon/* workspace packages
@@ -185,15 +185,6 @@ def _stage_optional_goose_and_selfcontained(
             shutil.copy2(goose_src, bin_dir / "goose")
             (bin_dir / "goose").chmod(0o755)
             goose_staged = True
-        sc_root = data_root / "runtime" / "macos-arm64-selfcontained"
-        if (sc_root / "bin" / "tesseract").is_file() and (sc_root / "lib").is_dir():
-            shutil.copy2(sc_root / "bin" / "tesseract", bin_dir / "tesseract")
-            (bin_dir / "tesseract").chmod(0o755)
-            shutil.copytree(sc_root / "lib", out_dir / "lib")
-            self_contained_tesseract = True
-        if (sc_root / "python_env" / "bin" / "python3").is_file():
-            shutil.copytree(sc_root / "python_env", out_dir / "python_env", symlinks=True)
-            self_contained_python = True
     elif platform == "windows-x64":
         win_zip = data_root / "runtime" / "goose-v1.63.0-win32-x64.zip"
         if win_zip.is_file():
@@ -204,6 +195,46 @@ def _stage_optional_goose_and_selfcontained(
                             shutil.copyfileobj(src, dst)
                         goose_staged = True
                         break
+
+    # Auto-stage self-contained Python, Tesseract, and shared-lib runtimes for all 6 platforms
+    sc_root = data_root / "runtime" / f"{platform}-selfcontained"
+    if not sc_root.is_dir():
+        return goose_staged, self_contained_python, self_contained_tesseract
+
+    is_windows = platform.startswith("windows-")
+    sc_bin = sc_root / "bin"
+    sc_lib = sc_root / "lib"
+    sc_py = sc_root / "python_env"
+
+    if sc_lib.is_dir():
+        shutil.copytree(sc_lib, out_dir / "lib", symlinks=True, dirs_exist_ok=True)
+
+    if is_windows:
+        if sc_bin.is_dir():
+            tess_exe = sc_bin / "tesseract.exe"
+            if tess_exe.is_file():
+                shutil.copy2(tess_exe, bin_dir / "tesseract.exe")
+                self_contained_tesseract = True
+            for entry in sorted(sc_bin.iterdir(), key=lambda p: p.name.lower()):
+                if entry.is_file() and entry.suffix.lower() == ".dll":
+                    shutil.copy2(entry, bin_dir / entry.name)
+        if (sc_py / "python.exe").is_file():
+            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True)
+            self_contained_python = True
+    else:
+        if sc_bin.is_dir():
+            tess_src = sc_bin / "tesseract"
+            if tess_src.is_file():
+                shutil.copy2(tess_src, bin_dir / "tesseract")
+                (bin_dir / "tesseract").chmod(0o755)
+                tess_bin_src = sc_bin / "tesseract.bin"
+                if tess_bin_src.is_file():
+                    shutil.copy2(tess_bin_src, bin_dir / "tesseract.bin")
+                    (bin_dir / "tesseract.bin").chmod(0o755)
+                self_contained_tesseract = True
+        if (sc_py / "bin" / "python3").is_file():
+            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True)
+            self_contained_python = True
 
     return goose_staged, self_contained_python, self_contained_tesseract
 
@@ -239,7 +270,7 @@ def stage_bundle(
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Stage llama.cpp b13171 runtime + optional Goose v1.63.0 & self-contained macOS runtimes
+    # 1. Stage llama.cpp b13171 runtime + optional Goose v1.63.0 & self-contained runtimes
     bin_dir = out_dir / "bin"
     bin_dir.mkdir()
     llama_info = _stage_llama_runtime(
