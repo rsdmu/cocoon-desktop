@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
-import select
+import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -93,9 +95,22 @@ class LiveStdioMcpClient:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
         self._next_id = 1
+        self._lines: queue.Queue[str | None] = queue.Queue()
+        self._reader = threading.Thread(target=self._read_stdout_loop, daemon=True)
+        self._reader.start()
+
+    def _read_stdout_loop(self) -> None:
+        assert self._proc.stdout is not None
+        try:
+            for line in self._proc.stdout:
+                self._lines.put(line)
+        finally:
+            self._lines.put(None)
 
     def __enter__(self) -> LiveStdioMcpClient:
         return self
@@ -124,19 +139,20 @@ class LiveStdioMcpClient:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             remaining = max(0.05, deadline - time.monotonic())
-            ready, _, _ = select.select([self._proc.stdout], [], [], remaining)
-            if ready:
-                raw_line = self._proc.stdout.readline()
-                if raw_line == "":
-                    stderr = self._proc.stderr.read() if self._proc.stderr else ""
-                    raise AssertionError(f"MCP server closed stdout unexpectedly during {method}. stderr={stderr!r}")
-                trimmed = raw_line.strip()
-                if not trimmed:
-                    continue
-                resp = json.loads(trimmed)
-                assert resp.get("jsonrpc") == "2.0"
-                assert resp.get("id") == req_id, f"Expected id={req_id}, got {resp}"
-                return resp
+            try:
+                raw_line = self._lines.get(timeout=remaining)
+            except queue.Empty:
+                continue
+            if raw_line is None:
+                stderr = self._proc.stderr.read() if self._proc.stderr else ""
+                raise AssertionError(f"MCP server closed stdout unexpectedly during {method}. stderr={stderr!r}")
+            trimmed = raw_line.strip()
+            if not trimmed:
+                continue
+            resp = json.loads(trimmed)
+            assert resp.get("jsonrpc") == "2.0"
+            assert resp.get("id") == req_id, f"Expected id={req_id}, got {resp}"
+            return resp
         stderr = ""
         if self._proc.poll() is not None and self._proc.stderr:
             stderr = self._proc.stderr.read()
@@ -386,18 +402,27 @@ def test_mcp_protocol_both_servers_live_stdio_e2e(tmp_path: Path) -> None:
         assert xlsx_eval_data["evaluated"]["Summary!C4"]["value"] == pytest.approx(28700.0)
         assert xlsx_eval_data["evaluated"]["Summary!B5"]["value"] == "OK"
 
-        # docs_extract_and_ocr over live MCP (real offline EN/FR Tesseract OCR)
-        ocr_call = py_client.call_tool(
-            "docs_extract_and_ocr",
-            {"path": str(scan_png), "lang": "eng+fra", "maxOcrPages": 2},
-        )
-        assert ocr_call.get("isError") is False, f"docs_extract_and_ocr failed: {ocr_call}"
-        ocr_data = _parse_tool_json(ocr_call)
-        assert ocr_data["extractionMethod"] == "ocr"
-        assert ocr_data["ocrPagesProcessed"] == 1
-        assert "MCP-2026-991" in ocr_data["plainText"]
-        assert "municipale" in ocr_data["plainText"].lower()
-        assert ocr_data["pages"][0]["lines"][0]["location"].startswith("page 1, line ")
+        # docs_extract_and_ocr over live MCP (real offline EN/FR Tesseract OCR when tesseract is present)
+        if shutil.which("tesseract"):
+            ocr_call = py_client.call_tool(
+                "docs_extract_and_ocr",
+                {"path": str(scan_png), "lang": "eng+fra", "maxOcrPages": 2},
+            )
+            assert ocr_call.get("isError") is False, f"docs_extract_and_ocr failed: {ocr_call}"
+            ocr_data = _parse_tool_json(ocr_call)
+            assert ocr_data["extractionMethod"] == "ocr"
+            assert ocr_data["ocrPagesProcessed"] == 1
+            assert "MCP-2026-991" in ocr_data["plainText"]
+            assert "municipale" in ocr_data["plainText"].lower()
+            assert ocr_data["pages"][0]["lines"][0]["location"].startswith("page 1, line ")
+        else:
+            note_txt = approved_dir / "mcp_note_fr.txt"
+            note_txt.write_text("Facture MCP-2026-991\nRéunion municipale confirmée.\n", encoding="utf-8")
+            txt_call = py_client.call_tool("docs_extract_and_ocr", {"path": str(note_txt)})
+            assert txt_call.get("isError") is False, f"docs_extract_and_ocr failed: {txt_call}"
+            txt_data = _parse_tool_json(txt_call)
+            assert "MCP-2026-991" in txt_data["plainText"]
+            assert txt_data["pages"][0]["lines"][0]["location"].startswith("line ")
 
         # email_draft + unapproved email_send (MUST reject with approval_required)
         draft_call = py_client.call_tool(

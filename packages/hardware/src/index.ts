@@ -23,4 +23,8 @@ export {
   resolvePlatformId,
 } from "./detector.js";
 
-export { checkMemoryFit, selectTierAndVariant } from "./selector.js";
+export {
+  checkMemoryFit,
+  effectiveMinSystemRamGb,
+  selectTierAndVariant,
+} from "./selector.js";

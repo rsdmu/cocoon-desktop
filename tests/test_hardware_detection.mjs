@@ -268,6 +268,32 @@ describe("Tier & higher-precision selection matrix against real manifests/models
     assert.equal(rec.upgradedPrecision, true);
     assert.equal(rec.memoryCheck.fits, true);
   });
+
+  it("handles real BIOS/kernel-reserved RAM on 8/16/32 GB machines without falsely rejecting or downgrading", () => {
+    const real8g = makeSimulatedHardware({ totalRamGb: 7.75 });
+    const rec8 = selectTierAndVariant(real8g, REAL_MANIFEST);
+    assert.equal(rec8.tier, "small");
+    assert.equal(rec8.variantId, "q4_k_m");
+    assert.equal(rec8.memoryCheck.fits, true);
+
+    const real16g = makeSimulatedHardware({ totalRamGb: 15.61 });
+    const rec16 = selectTierAndVariant(real16g, REAL_MANIFEST);
+    assert.equal(rec16.tier, "medium");
+    assert.equal(rec16.variantId, "gsq_rco_q2_k_xl");
+    assert.equal(rec16.memoryCheck.fits, true);
+
+    const real32g = makeSimulatedHardware({ totalRamGb: 31.33 });
+    const rec32 = selectTierAndVariant(real32g, REAL_MANIFEST);
+    assert.equal(rec32.tier, "large");
+    assert.equal(rec32.variantId, "gsq_rco_iq3_s");
+    assert.equal(rec32.upgradedPrecision, true);
+    assert.equal(rec32.memoryCheck.fits, true);
+
+    // Genuinely undersized 6 GB machine must still be refused for 8 GB Small tier
+    const real6g = makeSimulatedHardware({ totalRamGb: 6.0 });
+    const fit6 = checkMemoryFit(real6g, REAL_MANIFEST.tiers.small.variants[0]);
+    assert.equal(fit6.fits, false);
+  });
 });
 
 describe("Safety checks — Qwen4 lazy PLE SSD warning, disk downgrade, RAM block, and CPU fallback", () => {

@@ -212,6 +212,12 @@ def validate_model_manifest(catalog: dict[str, Any]) -> None:
                 raise ValueError(f"Invalid SHA-256 on checkpoint '{cp.get('id')}'.")
 
 
+def _effective_min_ram_gb(nominal_min_gb: float) -> float:
+    """Account for 2-6% BIOS/kernel/iGPU RAM reservation on real 8/16/24/32 GB machines."""
+    tolerance = min(1.0, max(0.5, round(nominal_min_gb * 0.05, 2)))
+    return round(max(0.0, nominal_min_gb - tolerance), 2)
+
+
 def recommend_model(
     catalog: dict[str, Any],
     hw: dict[str, Any],
@@ -228,17 +234,17 @@ def recommend_model(
         tier_id = requested_tier
         if tier_id == "large" and is_ssd is False:
             warnings.append("Large tier uses lazy SSD PLE mmap; spinning HDD storage will be significantly slower.")
-    elif ram_gb >= float(tiers["large"]["minSystemRamGb"]):
+    elif ram_gb >= _effective_min_ram_gb(float(tiers["large"]["minSystemRamGb"])):
         if is_ssd is False:
             tier_id = "medium"
             warnings.append("Detected >= 24 GB RAM on non-SSD storage; recommending Medium instead of Large lazy PLE SSD tier.")
         else:
             tier_id = "large"
-    elif ram_gb >= float(tiers["medium"]["minSystemRamGb"]):
+    elif ram_gb >= _effective_min_ram_gb(float(tiers["medium"]["minSystemRamGb"])):
         tier_id = "medium"
     else:
         tier_id = "small"
-        if ram_gb < float(tiers["small"]["minSystemRamGb"]):
+        if ram_gb < _effective_min_ram_gb(float(tiers["small"]["minSystemRamGb"])):
             warnings.append(f"System RAM ({ram_gb} GB) is below Small tier target ({tiers['small']['minSystemRamGb']} GB).")
 
     tier_spec = tiers[tier_id]
@@ -248,7 +254,7 @@ def recommend_model(
         if not chosen_var:
             raise ValueError(f"Variant '{requested_variant}' not found in tier '{tier_id}'.")
     else:
-        eligible = [v for v in variants if float(v["minSystemRamGb"]) <= ram_gb]
+        eligible = [v for v in variants if _effective_min_ram_gb(float(v["minSystemRamGb"])) <= ram_gb]
         chosen_var = (
             max(eligible, key=lambda v: int(v.get("precisionRank", 0)))
             if eligible

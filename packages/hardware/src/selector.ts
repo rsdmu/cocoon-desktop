@@ -14,6 +14,18 @@ const DEFAULT_DISK_SAFETY_MARGIN_GB = 1.5;
 const DEFAULT_MIN_OS_HEADROOM_GB = 1.5;
 const INSTALLED_RUNTIME_DISK_BUFFER_GB = 0.5;
 
+/**
+ * Real 8/16/24/32 GB machines lose ~2-6% of physical RAM to BIOS/UEFI/kernel/iGPU
+ * reservations (e.g., an 8 GiB VM reports 7.75 GiB, a 16 GiB VM reports 15.61 GiB,
+ * a 32 GiB VM reports 31.33 GiB). Apply a bounded firmware-reservation tolerance
+ * (`min(1.0, max(0.5, nominalMinRamGb * 0.05))`) while still strictly enforcing
+ * real OS headroom (`availableHeadroomGb >= minOsHeadroomGb`).
+ */
+export function effectiveMinSystemRamGb(nominalMinRamGb: number): number {
+  const firmwareToleranceGb = Math.min(1.0, Math.max(0.5, round2(nominalMinRamGb * 0.05)));
+  return round2(Math.max(0, nominalMinRamGb - firmwareToleranceGb));
+}
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -113,7 +125,7 @@ export function checkMemoryFit(
     ? INSTALLED_RUNTIME_DISK_BUFFER_GB
     : round2(totalFilesGb + diskSafetyMarginGb);
 
-  if (hardware.totalRamGb < variant.minSystemRamGb) {
+  if (hardware.totalRamGb < effectiveMinSystemRamGb(variant.minSystemRamGb)) {
     blockingReasons.push(
       `Insufficient system RAM: ${variant.quantization} requires at least ${variant.minSystemRamGb} GB RAM, host has ${hardware.totalRamGb} GB.`,
     );
@@ -177,8 +189,8 @@ function getTierCandidateOrder(
     return { targetTier: "small", order: ["small"] };
   }
 
-  const largeMin = manifest.tiers.large.minSystemRamGb;
-  const mediumMin = manifest.tiers.medium.minSystemRamGb;
+  const largeMin = effectiveMinSystemRamGb(manifest.tiers.large.minSystemRamGb);
+  const mediumMin = effectiveMinSystemRamGb(manifest.tiers.medium.minSystemRamGb);
   if (hardware.totalRamGb >= largeMin) {
     return { targetTier: "large", order: ["large", "medium", "small"] };
   }
