@@ -317,7 +317,13 @@ def _load_install_state(state_dir: pathlib.Path) -> dict[str, Any]:
 
 
 def _build_ssl_context() -> ssl.SSLContext:
-    """Create a strict TLS context augmented with certifi CA roots when installed (fixes fresh Windows/macOS cert stores)."""
+    """Create a strict TLS context backed by OS native trust store (truststore) or certifi."""
+    try:
+        import truststore  # type: ignore[import-untyped]
+
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:
+        pass
     ctx = ssl.create_default_context()
     try:
         import certifi  # type: ignore[import-untyped]

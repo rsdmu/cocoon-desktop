@@ -70,6 +70,12 @@ def sha256_file(path: pathlib.Path) -> str:
 
 
 def _build_ssl_context() -> ssl.SSLContext:
+    try:
+        import truststore  # type: ignore[import-untyped]
+
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:
+        pass
     ctx = ssl.create_default_context()
     try:
         import certifi  # type: ignore[import-untyped]
