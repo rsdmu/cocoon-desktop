@@ -421,7 +421,11 @@ export class AdapterBridge {
       this.paths.pythonBin ||
       (process.platform === "win32" ? "python" : "python3");
 
-    const existingPathEntries = (process.env.PATH ?? "")
+    const existingPathKey =
+      process.platform === "win32"
+        ? Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "Path"
+        : "PATH";
+    const existingPathEntries = (process.env[existingPathKey] ?? process.env.PATH ?? "")
       .split(path.delimiter)
       .filter(Boolean);
     const prependedDirs = [
@@ -437,7 +441,8 @@ export class AdapterBridge {
       COCOON_DATA_DIR: this.paths.dataDir,
       COCOON_TESSDATA_DIR: this.paths.tessdataDir,
       PYTHONUTF8: "1",
-      PATH: childPath,
+      PYTHONIOENCODING: "utf-8",
+      [existingPathKey]: childPath,
     };
 
     const envTesseractOverride = process.env.COCOON_TESSERACT_BIN?.trim();
@@ -919,6 +924,9 @@ export class AdapterBridge {
 
       child.on("error", (err) => finalize(null, err.message));
       child.on("close", (code) => finalize(code));
+      child.stdin?.on("error", () => {
+        // Ignore EPIPE when a fast subprocess exits before consuming stdin.
+      });
 
       if (stdinText !== undefined) {
         child.stdin?.write(stdinText);

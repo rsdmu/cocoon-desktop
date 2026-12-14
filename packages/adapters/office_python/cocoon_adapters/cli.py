@@ -196,6 +196,13 @@ def dispatch_cli_command(
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8")
+            except Exception:
+                pass
     parser = argparse.ArgumentParser(description="Cocoon JSON stdin/stdout adapter CLI")
     parser.add_argument("command", help="Adapter or policy command name")
     parser.add_argument("--state-dir", default=None, help="Private Cocoon state directory")

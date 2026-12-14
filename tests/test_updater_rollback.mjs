@@ -555,9 +555,10 @@ describe("TaskCoordinator — Word compare, local folder search, Excel/PPTX warn
     assert.equal(searchRes.preview.kind, "search_results");
     assert.ok(searchRes.preview.citations.length >= 1, "Expected at least one verifiable search citation");
 
+    const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
     const top = searchRes.preview.citations[0];
     assert.equal(top.fileName, "budget-note-fr.md");
-    assert.equal(fs.realpathSync(top.sourcePath), fs.realpathSync(notePath));
+    assert.equal(realpathNative(top.sourcePath), realpathNative(notePath));
     assert.match(top.location, /line 2/i);
     assert.ok(top.excerpt.includes("92450"));
 
@@ -662,17 +663,18 @@ describe("TaskCoordinator — Word compare, local folder search, Excel/PPTX warn
     assert.equal(singleDocxRes.status, "completed", singleDocxRes.errorMessage);
     assert.ok(singleDocxRes.preview.contentText.includes("Granted single file."));
     assert.ok(Array.isArray(capturedDocxRoots), "Expected runDocxCli to receive explicit roots");
+    const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
     assert.ok(
-      capturedDocxRoots.includes(fs.realpathSync(singleDocx)),
+      capturedDocxRoots.includes(realpathNative(singleDocx)),
       "Single-file grant must pass the file path itself",
     );
     assert.equal(
-      capturedDocxRoots.includes(fs.realpathSync(singleFileDir)),
+      capturedDocxRoots.includes(realpathNative(singleFileDir)),
       false,
       "Single-file grant must NEVER expand to parent directory",
     );
     const singleFileGuard = new PathGuard(capturedDocxRoots);
-    assert.equal(singleFileGuard.assertReadable(singleDocx), fs.realpathSync(singleDocx));
+    assert.equal(singleFileGuard.assertReadable(singleDocx), realpathNative(singleDocx));
     assert.throws(() => singleFileGuard.assertReadable(siblingDocx), /Access denied/i);
 
     // Confirm siblingDocx is rejected by TaskCoordinator AND not included in approved roots

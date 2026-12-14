@@ -73,10 +73,12 @@ def _canonicalize_path(raw: str | Path) -> Path:
 
 
 def _path_within_root(candidate: Path, root: Path, kind: GrantKind) -> bool:
+    cand_norm = Path(os.path.normcase(str(candidate)))
+    root_norm = Path(os.path.normcase(str(root)))
     if kind == "file":
-        return candidate == root
+        return cand_norm == root_norm
     try:
-        candidate.relative_to(root)
+        cand_norm.relative_to(root_norm)
         return True
     except ValueError:
         return False

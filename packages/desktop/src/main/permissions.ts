@@ -63,23 +63,32 @@ export function createDefaultConnectors(): ConnectorStatus[] {
   ];
 }
 
+const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
+
 function normalizePath(inputPath: string): string {
   const resolved = path.resolve(inputPath);
   try {
-    return fs.realpathSync(resolved);
+    return realpathNative(resolved);
   } catch {
     // Target may not exist yet (e.g., new file inside an existing approved parent folder)
     const parent = path.dirname(resolved);
     try {
-      return path.join(fs.realpathSync(parent), path.basename(resolved));
+      return path.join(realpathNative(parent), path.basename(resolved));
     } catch {
       return resolved;
     }
   }
 }
 
+function comparePathForPlatform(inputPath: string): string {
+  return process.platform === "win32" ? inputPath.toLowerCase() : inputPath;
+}
+
 function isWithinDirectory(candidatePath: string, directoryPath: string): boolean {
-  const rel = path.relative(directoryPath, candidatePath);
+  const rel = path.relative(
+    comparePathForPlatform(directoryPath),
+    comparePathForPlatform(candidatePath),
+  );
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
@@ -136,7 +145,9 @@ export class PermissionStore {
   ): FileGrant {
     const normalized = normalizePath(targetPath);
     const existing = this.state.grants.find(
-      (g) => normalizePath(g.path) === normalized && g.kind === kind,
+      (g) =>
+        comparePathForPlatform(normalizePath(g.path)) === comparePathForPlatform(normalized) &&
+        g.kind === kind,
     );
     if (existing) {
       if (existing.readOnly && !readOnly) {
@@ -186,7 +197,10 @@ export class PermissionStore {
         continue;
       }
       const grantPath = normalizePath(grant.path);
-      if (grant.kind === "file" && normalized === grantPath) {
+      if (
+        grant.kind === "file" &&
+        comparePathForPlatform(normalized) === comparePathForPlatform(grantPath)
+      ) {
         return true;
       }
       if (grant.kind === "directory" && isWithinDirectory(normalized, grantPath)) {

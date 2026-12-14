@@ -32,21 +32,30 @@ export function unwrapAdapterResult(
   return json;
 }
 
+const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
+
 export function normalizeFilesystemPath(inputPath: string): string {
   const resolved = path.resolve(inputPath);
   try {
-    return fs.realpathSync(resolved);
+    return realpathNative(resolved);
   } catch {
     try {
-      return path.join(fs.realpathSync(path.dirname(resolved)), path.basename(resolved));
+      return path.join(realpathNative(path.dirname(resolved)), path.basename(resolved));
     } catch {
       return resolved;
     }
   }
 }
 
+function comparePathForPlatform(inputPath: string): string {
+  return process.platform === "win32" ? inputPath.toLowerCase() : inputPath;
+}
+
 export function isPathWithinDirectory(candidatePath: string, directoryPath: string): boolean {
-  const rel = path.relative(directoryPath, candidatePath);
+  const rel = path.relative(
+    comparePathForPlatform(directoryPath),
+    comparePathForPlatform(candidatePath),
+  );
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 

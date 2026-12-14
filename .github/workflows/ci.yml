@@ -42,7 +42,7 @@ jobs:
       matrix:
         include:
           - label: macOS Apple Silicon (arm64)
-            os: macos-14
+            os: macos-15
             platform_id: macos-arm64
             has_ocr: true
           - label: macOS Intel (x64)
@@ -70,6 +70,9 @@ jobs:
 
       - name: Install Tesseract OCR (macOS)
         if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install tesseract
 
       - name: Install Tesseract OCR (Linux)

@@ -73,8 +73,36 @@ class ExcelMcpHandle:
 _EXCEL_MCP_CACHE: ExcelMcpHandle | None = None
 
 
+def _import_excel_mcp_handle() -> ExcelMcpHandle:
+    engine_mod = importlib.import_module("excel_mcp.calc.engine")
+    registry_mod = importlib.import_module("excel_mcp.calc.registry")
+    values_mod = importlib.import_module("excel_mcp.calc.values")
+    formulas_mod = importlib.import_module("excel_mcp.formulas")
+    errors_mod = importlib.import_module("excel_mcp.errors")
+    version = getattr(sys.modules.get("excel_mcp"), "__version__", None)
+    if not version:
+        try:
+            from importlib.metadata import version as dist_version
+
+            version = dist_version("excel-mcp-server")
+        except Exception:
+            version = "2.5.3"
+    return ExcelMcpHandle(
+        available=True,
+        version=str(version),
+        engine_cls=engine_mod.Engine,
+        functions_registry=registry_mod.FUNCTIONS,
+        check_formula=formulas_mod.check_formula,
+        blocked_functions=formulas_mod.BLOCKED_FUNCTIONS,
+        unsafe_formula_error=errors_mod.UnsafeFormulaError,
+        invalid_formula_error=errors_mod.InvalidFormulaError,
+        uncalculable_error=values_mod.UncalculableError,
+        excel_error_cls=values_mod.ExcelError,
+    )
+
+
 def load_excel_mcp() -> ExcelMcpHandle:
-    """Safely load upstream `excel_mcp` (2.5.3, MIT) from `repos/excel-mcp-server-main/src`."""
+    """Safely load upstream `excel_mcp` (2.5.3+, MIT) from bundled source, repo checkout, or site-packages."""
     global _EXCEL_MCP_CACHE
     if _EXCEL_MCP_CACHE is not None:
         return _EXCEL_MCP_CACHE
@@ -96,26 +124,16 @@ def load_excel_mcp() -> ExcelMcpHandle:
             pkg.__version__ = "2.5.3"  # type: ignore[attr-defined]
             sys.modules["excel_mcp"] = pkg
         try:
-            engine_mod = importlib.import_module("excel_mcp.calc.engine")
-            registry_mod = importlib.import_module("excel_mcp.calc.registry")
-            values_mod = importlib.import_module("excel_mcp.calc.values")
-            formulas_mod = importlib.import_module("excel_mcp.formulas")
-            errors_mod = importlib.import_module("excel_mcp.errors")
-            _EXCEL_MCP_CACHE = ExcelMcpHandle(
-                available=True,
-                version=getattr(sys.modules["excel_mcp"], "__version__", "2.5.3"),
-                engine_cls=engine_mod.Engine,
-                functions_registry=registry_mod.FUNCTIONS,
-                check_formula=formulas_mod.check_formula,
-                blocked_functions=formulas_mod.BLOCKED_FUNCTIONS,
-                unsafe_formula_error=errors_mod.UnsafeFormulaError,
-                invalid_formula_error=errors_mod.InvalidFormulaError,
-                uncalculable_error=values_mod.UncalculableError,
-                excel_error_cls=values_mod.ExcelError,
-            )
+            _EXCEL_MCP_CACHE = _import_excel_mcp_handle()
             return _EXCEL_MCP_CACHE
         except Exception:
-            pass
+            sys.modules.pop("excel_mcp", None)
+
+    try:
+        _EXCEL_MCP_CACHE = _import_excel_mcp_handle()
+        return _EXCEL_MCP_CACHE
+    except Exception:
+        pass
 
     _EXCEL_MCP_CACHE = ExcelMcpHandle(
         available=False,
