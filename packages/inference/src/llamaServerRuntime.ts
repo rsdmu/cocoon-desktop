@@ -20,6 +20,7 @@ import {
   MIN_CONTEXT_TOKENS,
   SingleModelGuard,
 } from "./runtimeGuard.js";
+import { postLoopbackJson } from "./loopbackHttp.js";
 import type {
   ChatCompletionRequest,
   ChatCompletionResult,
@@ -907,14 +908,13 @@ export class LlamaServerRuntime implements InferenceRuntime {
         chatTemplateKwargs: mergedTemplateKwargs,
       });
 
-      const response = await fetch(`${this.baseUrl}/v1/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: abortController.signal,
-      });
+      const response = await postLoopbackJson(
+        `${this.baseUrl}/v1/chat/completions`,
+        payload,
+        abortController.signal,
+      );
 
-      const rawText = await response.text();
+      const rawText = response.text;
       if (!response.ok) {
         throw new Error(
           `llama-server /v1/chat/completions failed (HTTP ${response.status}): ${rawText.slice(0, 500)}`,

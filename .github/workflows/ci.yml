@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: cocoon-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   hygiene-licenses-and-packaging:
     name: Line Limits, Licenses, Notices & Website

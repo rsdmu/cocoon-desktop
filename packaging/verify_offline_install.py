@@ -320,13 +320,21 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             run_py_cli("policy_grant", {"path": str(work_dir), "readOnly": False})
             run_py_cli("policy_grant", {"path": str(bundle_resources / "examples"), "readOnly": True})
 
-            ocr_res = run_py_cli(
-                "docs_extract_and_ocr",
-                {"path": str(bundle_resources / "examples" / "en" / "scanned-invoice.png"), "lang": "eng+fra"},
+            has_tesseract = bool(
+                (bundle_resources / "bin" / ("tesseract.exe" if sys.platform == "win32" else "tesseract")).is_file()
+                or shutil.which("tesseract")
             )
-            ocr_text = ocr_res.get("plainText") or ocr_res.get("fullText") or ""
-            assert "INV-2026-089" in ocr_text and "Maple" in ocr_text, f"Unexpected OCR: {ocr_res}"
-            results["offlineOcrVerified"] = True
+            if has_tesseract:
+                ocr_res = run_py_cli(
+                    "docs_extract_and_ocr",
+                    {"path": str(bundle_resources / "examples" / "en" / "scanned-invoice.png"), "lang": "eng+fra"},
+                )
+                ocr_text = ocr_res.get("plainText") or ocr_res.get("fullText") or ""
+                assert "INV-2026-089" in ocr_text and "Maple" in ocr_text, f"Unexpected OCR: {ocr_res}"
+                results["offlineOcrVerified"] = True
+            else:
+                results["offlineOcrVerified"] = False
+                results["offlineOcrSkipped"] = "tesseract_not_installed_on_host"
 
             draft = run_py_cli(
                 "email_draft",
