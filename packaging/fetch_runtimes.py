@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import ssl
 import tarfile
 import urllib.request
 import zipfile
@@ -68,11 +69,22 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    try:
+        import certifi  # type: ignore[import-untyped]
+
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    return ctx
+
+
 def download_file(url: str, dest: pathlib.Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "CocoonRuntimeFetcher/1.0"})
-    with urllib.request.urlopen(req, timeout=180) as resp, tmp.open("wb") as out:
+    with urllib.request.urlopen(req, timeout=180, context=_build_ssl_context()) as resp, tmp.open("wb") as out:
         while True:
             chunk = resp.read(1024 * 1024)
             if not chunk:

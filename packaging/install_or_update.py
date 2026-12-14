@@ -23,6 +23,7 @@ import pathlib
 import platform as py_platform
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -315,12 +316,24 @@ def _load_install_state(state_dir: pathlib.Path) -> dict[str, Any]:
     }
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    """Create a strict TLS context augmented with certifi CA roots when installed (fixes fresh Windows/macOS cert stores)."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi  # type: ignore[import-untyped]
+
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    return ctx
+
+
 def _fetch_json_source(source: str, *, offline: bool = False) -> dict[str, Any]:
     if source.startswith(("http://", "https://")):
         if offline:
             raise RuntimeError(f"Offline mode enabled; refusing network fetch for {source}")
         req = urllib.request.Request(source, headers={"User-Agent": "CocoonInstaller/0.2.0"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=60, context=_build_ssl_context()) as resp:
             return json.loads(resp.read().decode("utf-8"))
     src_path = pathlib.Path(source).expanduser().resolve()
     if not src_path.is_file():
@@ -374,7 +387,11 @@ def resumable_download_verified(
 
     if not (expected_size is not None and existing_bytes == expected_size):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=300) as resp:
+            with urllib.request.urlopen(
+                urllib.request.Request(url, headers=headers),
+                timeout=300,
+                context=_build_ssl_context(),
+            ) as resp:
                 resume_ok = getattr(resp, "status", 200) == 206 and existing_bytes > 0
                 downloaded = existing_bytes if resume_ok else 0
                 with part_path.open("ab" if resume_ok else "wb") as out_fh:
