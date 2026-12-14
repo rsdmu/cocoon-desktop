@@ -64,7 +64,7 @@ CORE_SYSTEM_SO_EXACT_PREFIXES: tuple[str, ...] = (
 CORE_SYSTEM_DYNAMIC_PREFIXES: tuple[str, ...] = ("ld-linux", "linux-vdso")
 
 _CLEANUP_JUNK = ("__pycache__", "test", "tests", "idlelib", "tkinter", "turtle.py", "turtledemo")
-_LDD_ARROW_RE = re.compile(r"^\s*(\S+)\s+=>\s+(\S+)(?:\s+\(0x[0-9a-fA-F]+\))?\s*$")
+_LDD_ARROW_RE = re.compile(r"^\s*(\S+)\s+=>\s+(.+?)(?:\s+\(0x[0-9a-fA-F]+\))?\s*$")
 _LDD_ABS_RE = re.compile(r"^\s*(/\S+)(?:\s+\(0x[0-9a-fA-F]+\))?\s*$")
 
 
@@ -105,16 +105,16 @@ def parse_ldd_output(ldd_stdout: str) -> list[tuple[str, pathlib.Path]]:
             continue
         arrow = _LDD_ARROW_RE.match(raw_line)
         if arrow:
-            soname, target_str = pathlib.Path(arrow.group(1)).name, arrow.group(2)
+            soname, target_str = pathlib.Path(arrow.group(1)).name, arrow.group(2).strip()
         elif abs_match := _LDD_ABS_RE.match(raw_line):
             target_str = abs_match.group(1)
             soname = pathlib.Path(target_str).name
         else:
             continue
 
-        if not target_str.startswith("/"):
-            continue
         target_path = pathlib.Path(target_str)
+        if not (target_str.startswith("/") or target_path.is_absolute()):
+            continue
         if is_excluded_system_lib(soname) or is_excluded_system_lib(target_path.name) or soname in seen_sonames:
             continue
         seen_sonames.add(soname)
@@ -165,7 +165,7 @@ def write_tesseract_wrapper(bin_dir: pathlib.Path, target_name: str = "tesseract
         'export LD_LIBRARY_PATH="${LIB_DIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"\n'
         f'exec "${{SCRIPT_DIR}}/{target_name}" "$@"\n'
     )
-    wrapper_path.write_text(wrapper_script, encoding="utf-8")
+    wrapper_path.write_text(wrapper_script, encoding="utf-8", newline="\n")
     wrapper_path.chmod(0o755)
     return wrapper_path
 

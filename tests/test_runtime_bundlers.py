@@ -177,9 +177,11 @@ def test_linux_parse_ldd_output_and_wrapper_fallback(tmp_path: pathlib.Path) -> 
     assert info["relocationMode"] == "wrapper"
     assert info["bundledSharedLibs"] == ["libleptonica.so.6", "libpng16.so.16", "libtesseract.so.5"]
     wrapper, payload = out_root / "bin" / "tesseract", out_root / "bin" / "tesseract.bin"
-    assert wrapper.is_file() and payload.is_file() and bool(wrapper.stat().st_mode & stat.S_IXUSR)
+    assert wrapper.is_file() and payload.is_file()
+    assert wrapper.read_bytes().startswith(b"#!/bin/sh\n")
 
     if os.name != "nt":
+        assert bool(wrapper.stat().st_mode & stat.S_IXUSR)
         run = subprocess.run(["env", "-i", "PATH=/usr/bin:/bin", str(wrapper), "--version"], check=True, capture_output=True, text=True)
         ld_path, forwarded_args = run.stdout.strip().split("|", 1)
         assert pathlib.Path(ld_path).resolve() == (out_root / "lib").resolve()
