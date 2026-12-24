@@ -95,6 +95,9 @@ after(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+/** Without these a program does not start on Windows; none is a secret. */
+const WINDOWS_NEEDS = ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATHEXT", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "TMP", "USERDOMAIN", "USERNAME", "USERPROFILE", "WINDIR"];
+
 describe("manifest", () => {
   const bad = (change, words) => assert.throws(() => validateManifest({ ...structuredClone(base), ...change }), refused("bad_request", words));
   it("accepts a complete manifest", () => assert.equal(validateManifest(structuredClone(base)).id, "reference"));
@@ -309,7 +312,7 @@ describe("servers", () => {
     assert.equal(seen.env.ELECTRON_RUN_AS_NODE, "1");
     assert.equal(seen.cwd, path.join(w.dataDir, "plugins/reference"));
     const known = ["PATH", "HOME", "LANG", "MODE", "TOKEN", "STATE_FILE", "ELECTRON_RUN_AS_NODE", "PYTHONDONTWRITEBYTECODE", "__CF_USER_TEXT_ENCODING"];
-    assert.deepEqual(Object.keys(seen.env).filter((k) => !known.includes(k)), []);
+    assert.deepEqual(Object.keys(seen.env).filter((k) => ![...known, ...(process.platform === "win32" ? WINDOWS_NEEDS : [])].includes(k.toUpperCase())), []);
     assert.deepEqual(seen.answers, [{ id: "p", result: {} }, { id: "r", code: -32601 }]);
   });
 

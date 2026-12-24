@@ -223,7 +223,8 @@ describe("serve: the command line", () => {
     await client(url);
     child.kill("SIGTERM");
     const end = await ended;
-    assert.equal(end.code, 0, end.err);
+    // Windows has no signals: there it is simply ended.
+    if (process.platform !== "win32") assert.equal(end.code, 0, end.err);
     assert.equal(end.out.trim().split("\n").length, 1);
   });
 

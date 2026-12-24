@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -70,6 +71,8 @@ before(() => {
   });
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+const hasTesseract = spawnSync("tesseract", ["--version"]).status === 0;
 
 describe("Word", () => {
   it("edits the original file and keeps the rest", async () => {
@@ -258,11 +261,14 @@ describe("Text, Markdown, PDF and pictures", () => {
     assert.deepEqual(bare(again.content.blocks), bare(opened.content.blocks));
   });
 
-  it("reads a PDF, and a scan with its words found here", async () => {
+  it("reads a PDF", async () => {
     const report = await files.open(path.join(examples, "fr/rapport-entretien.pdf"));
     assert.equal(report.content.kind, "source");
     assert.ok(report.content.pages[0].text.length > 20);
     assert.equal(report.content.pages[0].ocr, false);
+  });
+
+  it("reads a scan with its words found here", { skip: !hasTesseract && "Tesseract is not installed" }, async () => {
     const scan = await files.open(path.join(examples, "fr/facture-numerisee.png"));
     assert.equal(scan.content.mime, "image/png");
     assert.equal(scan.content.pages[0].ocr, true);
