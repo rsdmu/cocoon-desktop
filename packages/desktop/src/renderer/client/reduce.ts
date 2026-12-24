@@ -122,6 +122,12 @@ export const dropDevice = (state: StoreState, id: string): StoreState =>
   withApp(state, (app) => ({ devices: app.devices.filter((one) => one.id !== id) }));
 export const putApp = (state: StoreState, values: Partial<AppState>): StoreState => withApp(state, () => values);
 
+/** A phone that was just allowed learns here what it may do. */
+function putMyScope(state: StoreState, device: Device): StoreState {
+  const me = state.app?.me;
+  return me?.deviceId === device.id ? putApp(state, { me: { ...me, scope: device.scope } }) : state;
+}
+
 /** Events that only touch the state. Words, documents and a new active document need more (`store.ts`). */
 export function reduce(state: StoreState, event: GatewayEvent): StoreState {
   switch (event.type) {
@@ -135,7 +141,7 @@ export function reduce(state: StoreState, event: GatewayEvent): StoreState {
     case "connector": return putConnector(state, event.connector);
     case "plugin": return putPlugin(state, event.plugin);
     case "plugin_deleted": return dropPlugin(state, event.pluginId);
-    case "device": return putDevice(state, event.device);
+    case "device": return putMyScope(putDevice(state, event.device), event.device);
     case "settings": return putApp(state, { settings: event.settings });
     case "grants": return putApp(state, { grants: event.grants });
     case "model": return { ...putApp(state, { model: event.status }), modelProgress: event.progress };
