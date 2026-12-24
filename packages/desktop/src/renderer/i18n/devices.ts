@@ -3,6 +3,7 @@ import { words } from "./index.js";
 /** Devices: Word, phones, and « allow this device? ». */
 export const devicesWords = words({
   en: {
+    back: "Settings",
     title: "Devices",
     closedTitle: "Use your computer",
     backToWork: "Home",
@@ -86,6 +87,7 @@ export const devicesWords = words({
     pairMore: "Address and full fingerprint",
   },
   fr: {
+    back: "Réglages",
     title: "Appareils",
     closedTitle: "Utilisez votre ordinateur",
     backToWork: "Accueil",

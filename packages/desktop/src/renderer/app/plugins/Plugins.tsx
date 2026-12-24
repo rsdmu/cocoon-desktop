@@ -61,7 +61,7 @@ function PluginShelf({ id }: { id?: string }) {
     <Shelf
       title={t("title")}
       kind="plugin"
-      act={<Button kind="solid" icon="add" onPress={() => setAdding(true)} data-testid="plugin-add-open">{t("add")}</Button>}
+      act={<Button icon="add" onPress={() => setAdding(true)} data-testid="plugin-add-open">{t("add")}</Button>}
       groups={groups}
       chosen={id}
       onOpen={(one) => openPlugin(one === id ? undefined : one)}

@@ -1,5 +1,5 @@
 /*
- * The work fills the window; the conversation floats beside it.
+ * The work and the conversation share the window, one hairline between them; nothing floats.
  * `--cv-room-*` is what the canvas may not count on, from each edge of the window: it centres
  * its sheet and places its panes in what is left.
  */
@@ -56,24 +56,25 @@
 .sh-work[data-mode="beside"] .sh-chat {
   position: absolute;
   z-index: var(--ct-z-bar);
-  top: calc(var(--ct-gut) + var(--sh-roof));
-  bottom: var(--ct-gut);
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
   width: var(--sh-chat);
   overflow: hidden;
-  border-radius: var(--ct-radius-l);
   background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-float);
   animation: sh-aside var(--ct-dur-3) var(--ct-ease);
 }
 
 .sh-work[data-mode="beside"][data-chat="right"] .sh-chat {
   --sh-away: 12px;
-  right: var(--ct-gut);
+  right: 0;
+  border-left: 1px solid var(--ct-line);
 }
 
 .sh-work[data-mode="beside"][data-chat="left"] .sh-chat {
   --sh-away: -12px;
-  left: var(--ct-gut);
+  left: 0;
+  border-right: 1px solid var(--ct-line);
 }
 
 @keyframes sh-aside {
@@ -84,11 +85,11 @@
 }
 
 .sh-work[data-mode="beside"][data-open][data-chat="right"] {
-  --cv-room-right: calc(var(--sh-chat) + var(--ct-gut));
+  --cv-room-right: var(--sh-chat);
 }
 
 .sh-work[data-mode="beside"][data-open][data-chat="left"] {
-  --cv-room-left: calc(var(--sh-chat) + var(--ct-gut));
+  --cv-room-left: var(--sh-chat);
 }
 
 .sh-work[data-mode="beside"]:not([data-open]) .sh-chat {
@@ -100,21 +101,25 @@
   --ct-room-foot: var(--ct-h-write);
 }
 
-/* The 12 px between the two are the handle. */
+:root:has(.sh-work[data-mode="one"]) {
+  --ct-room-foot: calc(var(--ct-h-rail-foot) + var(--ct-h-bar));
+}
+
+/* The line between the two is taken a little on both sides of it. */
 .sh-edge {
   position: absolute;
-  z-index: var(--ct-z-bar);
-  top: calc(var(--ct-gut) + var(--sh-roof));
-  bottom: var(--ct-gut);
+  z-index: calc(var(--ct-z-bar) + 1);
+  top: 0;
+  bottom: 0;
   width: var(--ct-gut);
 }
 
 .sh-work[data-chat="right"] .sh-edge {
-  right: calc(var(--sh-chat) + var(--ct-gut));
+  right: calc(var(--sh-chat) - var(--ct-gut) / 2);
 }
 
 .sh-work[data-chat="left"] .sh-edge {
-  left: calc(var(--sh-chat) + var(--ct-gut));
+  left: calc(var(--sh-chat) - var(--ct-gut) / 2);
 }
 
 .sh-handle {
@@ -126,21 +131,19 @@
 
 .sh-handle::after {
   position: absolute;
-  top: 50%;
+  top: 0;
+  bottom: 0;
   left: 50%;
-  width: 3px;
-  height: 36px;
-  border-radius: var(--ct-radius-full);
-  background: var(--ct-line-strong);
+  width: 2px;
+  background: transparent;
   content: "";
-  transform: translate(-50%, -50%);
-  transition: background var(--ct-dur-1), height var(--ct-dur-2) var(--ct-ease);
+  transform: translateX(-50%);
+  transition: background var(--ct-dur-1);
 }
 
 .sh-handle:hover::after,
 .sh-work[data-moving] .sh-handle::after {
-  height: 56px;
-  background: var(--ct-ink-3);
+  background: var(--ct-line-strong);
 }
 
 .sh-handle:focus-visible {
@@ -148,10 +151,7 @@
 }
 
 .sh-handle:focus-visible::after {
-  height: 56px;
   background: var(--ct-focus);
-  outline: var(--ct-ring);
-  outline-offset: 2px;
 }
 
 /* Drawn again at each move of the hand: nothing may be selected, no frame may take the pointer. */
@@ -188,7 +188,7 @@
 
 /* ── One side at a time ── */
 .sh-work[data-mode="one"] {
-  --cv-room-bottom: calc(var(--sh-foot) + var(--ct-gut) + env(safe-area-inset-bottom));
+  --cv-room-bottom: calc(var(--sh-foot) + env(safe-area-inset-bottom));
   --cv-room-top: max(var(--sh-roof), env(safe-area-inset-top));
 }
 
@@ -201,37 +201,29 @@
 .sh-work[data-mode="one"] .sh-chat {
   position: absolute;
   z-index: var(--ct-z-bar);
-  top: calc(var(--ct-gut) + max(var(--sh-roof), env(safe-area-inset-top)));
-  right: calc(var(--ct-gut) + env(safe-area-inset-right));
-  bottom: calc(var(--sh-foot) + 2 * var(--ct-gut) + env(safe-area-inset-bottom));
-  left: calc(var(--ct-gut) + env(safe-area-inset-left));
+  inset: max(var(--sh-roof), env(safe-area-inset-top)) env(safe-area-inset-right) calc(var(--sh-foot) + env(safe-area-inset-bottom)) env(safe-area-inset-left);
   overflow: hidden;
-  border-radius: var(--ct-radius-l);
   background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-float);
 }
 
 .sh-foot {
   position: absolute;
   z-index: var(--ct-z-bar);
-  right: calc(var(--ct-gut) + env(safe-area-inset-right));
-  bottom: calc(var(--ct-gut) + env(safe-area-inset-bottom));
-  left: calc(var(--ct-gut) + env(safe-area-inset-left));
+  inset: auto 0 0;
   display: flex;
+  align-items: center;
   gap: var(--ct-space-1);
   box-sizing: border-box;
-  height: var(--sh-foot);
-  padding: var(--ct-space-1);
-  border-radius: var(--ct-radius-m);
-  background: var(--ct-glass);
-  box-shadow: var(--ct-shadow-float);
-  -webkit-backdrop-filter: var(--ct-glass-blur);
-  backdrop-filter: var(--ct-glass-blur);
+  height: calc(var(--sh-foot) + env(safe-area-inset-bottom));
+  padding: 3px var(--ct-space-1) calc(var(--ct-space-1) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ct-line);
+  background: var(--ct-surface);
 }
 
 .sh-sides {
   display: flex;
   flex: 1;
+  align-self: stretch;
   gap: var(--ct-space-half);
   min-width: 0;
 }
@@ -293,7 +285,7 @@
 }
 
 [data-keyboard] .sh-work[data-mode="one"] .sh-chat {
-  bottom: var(--ct-gut);
+  bottom: 0;
 }
 
 /* A phone lying down: the name of the page gives its height to the conversation. */
@@ -307,24 +299,38 @@
   }
 
   .sh-foot {
-    padding-block: 0;
+    padding-block: 0 env(safe-area-inset-bottom);
   }
 }
 
-/* The lights of a Mac window stand over the work, and the window needs a place to be held. */
-[data-window="mac"] .sh-work:not([data-mode="alone"]) {
+/* A Mac window: the first bar at the left leaves room for its lights, and both bars move it. */
+[data-window="mac"] .sh-work[data-mode="one"] {
   --sh-roof: 28px;
 }
 
-[data-window="mac"] .sh-work:not([data-mode="alone"])::before {
+[data-window="mac"] .sh-work[data-mode="one"]::before {
   position: absolute;
   z-index: var(--ct-z-sticky);
   top: 0;
   right: 0;
   left: 0;
   height: 28px;
+  background: var(--ct-surface);
   content: "";
   -webkit-app-region: drag;
+}
+
+[data-window="mac"] .sh-work[data-mode="beside"] :is(.cv-top, .ch-head) {
+  -webkit-app-region: drag;
+}
+
+[data-window="mac"] .sh-work[data-mode="beside"] :is(.cv-top, .ch-head) :is(a, button, input) {
+  -webkit-app-region: no-drag;
+}
+
+[data-window="mac"] .sh-work[data-mode="beside"]:is([data-chat="right"], :not([data-open])) .cv-top,
+[data-window="mac"] .sh-work[data-mode="beside"][data-chat="left"][data-open] .ch-head {
+  padding-left: 78px;
 }
 
 /* ── A file over the window ── */

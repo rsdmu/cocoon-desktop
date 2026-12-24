@@ -191,6 +191,8 @@ export interface WordmarkProps extends Placed { waiting?: boolean }
 
 export interface BarProps extends Placed { label: string; start?: ReactNode; title?: ReactNode; middle?: ReactNode; end?: ReactNode; place?: "top" | "foot" }
 
+export interface PageHeadProps extends Placed { title: string; /** Where one came from, in words. */ back: { label: string; onPress: () => void }; end?: ReactNode; /** Of the title: it names its page and takes the focus. */ id?: string }
+
 export interface KeyHintProps { keys: string }
 
 export type Pressing = Pick<HTMLAttributes<HTMLElement>, "onKeyDown">;

@@ -128,8 +128,8 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  flex: 1 0 auto;
   gap: var(--ct-space-2);
-  min-height: 100%;
   padding-bottom: var(--ct-space-3);
   box-sizing: border-box;
 }

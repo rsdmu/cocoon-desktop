@@ -53,8 +53,8 @@ export function Advanced({ settings, onSave }: { settings: Settings; onSave: Sav
             onChange={(id) => void onSave({ exportStyle: id as Settings["exportStyle"] })}
           />
         </Line>
-        <Go name={t("allowed")} value={allowed} to="files" />
-        <Go name={t("shortcuts")} to="shortcuts" />
+        <Go name={t("allowed")} value={allowed} to={{ page: "settings", section: "files" }} />
+        <Go name={t("shortcuts")} to={{ page: "settings", section: "shortcuts" }} />
         <Line name={t("resetAll")}>
           <Button onPress={() => void reset()}>{t("reset")}</Button>
         </Line>

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Choice, List, Pixels, Row, Search } from "@cocoon/kit";
+import { Choice, List, PageHead, Pixels, Row, Search } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { extensionWords } from "../../i18n/extensions.js";
+import { go } from "../areas.js";
 import "./Extensions.css";
 
 /** One thing that can be turned on: a name, one line, a switch. */
@@ -50,7 +51,7 @@ export function Shelf({ title, act, groups, chosen, kind, onOpen, onTurn, childr
     .filter((group) => group.items.length > 0);
   return (
     <div className="ex-page" data-testid={`${kind}s-page`}>
-      <header className="ex-top"><h1>{title}</h1>{act}</header>
+      <PageHead title={title} back={{ label: t("back"), onPress: () => go({ page: "settings" }) }} end={act} />
       {count >= SEARCH_FROM ? <Search label={t("search")} placeholder={t("search")} value={query} onChange={setQuery} /> : null}
       {count > 0 && shown.length === 0 ? <p className="ex-quiet" role="status">{t("nothing", { query: query.trim() })}</p> : null}
       {shown.map((group) => (

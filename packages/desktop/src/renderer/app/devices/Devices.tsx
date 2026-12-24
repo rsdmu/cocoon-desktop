@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SessionSummary } from "@cocoon/shared";
-import { Button, Icon, List, Row, State } from "@cocoon/kit";
+import { Button, Icon, List, PageHead, Row, State } from "@cocoon/kit";
 import { useDevices, useMe, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
@@ -31,7 +31,7 @@ export function DevicesPage() {
   }
   return (
     <div className="dv-page">
-      <h1>{t("title")}</h1>
+      <PageHead title={t("title")} back={{ label: t("back"), onPress: () => go({ page: "settings" }) }} />
       <Waiting />
       <List label={t("title")} lined>
         <WordRow />

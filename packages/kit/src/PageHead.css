@@ -1,0 +1,40 @@
+.ct-page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: var(--ct-h);
+}
+
+.ct-page-head h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  outline: none;
+  color: var(--ct-ink);
+  font-size: var(--ct-text-2xl);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-2xl);
+  letter-spacing: var(--ct-tracking-2xl);
+  overflow-wrap: anywhere;
+}
+
+.ct-page-head-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-2);
+}
+
+/* The way back hangs in the margin: the title keeps the left edge of what is under it. */
+@media (min-width: 861px) {
+  .ct-page-head > :first-child {
+    margin-left: calc(-1 * (var(--ct-h) + var(--ct-space-2)));
+  }
+}
+
+/* The line of the icon, not its box, stands on the edge of the page. */
+@media (max-width: 860px) {
+  .ct-page-head > :first-child {
+    margin-left: calc((var(--ct-icon) - var(--ct-h)) / 2);
+  }
+}

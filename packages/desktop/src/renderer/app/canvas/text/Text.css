@@ -472,9 +472,13 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   outline-offset: var(--ct-ring-offset);
 }
 
-.cv-tools[aria-orientation="vertical"] {
-  flex-direction: column;
-  align-self: flex-start;
+.cv-tools {
+  display: flex;
+  align-items: center;
+}
+
+.cv-tools .ct-button {
+  padding-inline: var(--ct-space-2);
 }
 
 /* ───────── A sheet with margins: the acts stand in them, on the first line of what changes ───────── */

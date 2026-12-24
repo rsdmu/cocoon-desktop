@@ -53,9 +53,11 @@ export function ChangeCard({ changeSet, name }: { changeSet: ChangeSet; /** Only
   const settled = (["accepted", "rejected", "stale"] as const)
     .filter((status) => count(status))
     .map((status) => plural(locale, count(status), ...counted[status][locale]));
-  const parts = [...(waiting || !settled.length ? [plural(locale, changeSet.changes.length, ...counted.changes[locale])] : []), ...settled, ...(name ? [name] : [])];
+  // Beside its work, what waits is seen there: only what became of it is told here.
+  if (!name) return settled.length ? <p className="ch-settled" role="status">{settled.join(" · ")}</p> : null;
+  const parts = [...(waiting || !settled.length ? [plural(locale, changeSet.changes.length, ...counted.changes[locale])] : []), ...settled, name];
   return (
-    <WorkLine act={waiting ? t("review") : name && t("open")} onPress={() => show(placeOfChange(changeSet.docId, waiting ?? changeSet.changes[0]))}>
+    <WorkLine act={t(waiting ? "review" : "open")} onPress={() => show(placeOfChange(changeSet.docId, waiting ?? changeSet.changes[0]))}>
       {parts.join(" · ")}
     </WorkLine>
   );

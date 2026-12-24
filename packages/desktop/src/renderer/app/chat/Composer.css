@@ -121,6 +121,14 @@
   color: var(--ct-danger);
 }
 
+.ch-composer[data-place="alone"] {
+  padding: var(--ct-space-3);
+}
+
+.ch-composer[data-place="alone"] textarea {
+  font-size: max(var(--ct-text-field), var(--ct-text-l));
+}
+
 .ch-send {
   display: grid;
   flex: none;
@@ -133,7 +141,7 @@
   padding: 0;
   border: 0;
   border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
+  background: none;
   color: var(--ct-ink-off);
   cursor: default;
 }
@@ -149,12 +157,11 @@
 }
 
 .ch-send[data-ready]:active {
-  transform: scale(0.985);
+  background: var(--ct-solid-press);
 }
 
 .ch-send[data-still] {
-  background: var(--ct-sunken);
-  box-shadow: none;
+  background: var(--ct-quiet);
   color: var(--ct-ink);
   cursor: progress;
 }

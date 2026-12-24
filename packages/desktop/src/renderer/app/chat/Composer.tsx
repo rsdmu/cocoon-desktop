@@ -22,10 +22,12 @@ interface ComposerProps {
   sessionId: string | null;
   place: ChatPlace;
   onSent?: (sessionId: string) => void;
+  /** One writes at once; a phone would raise its keyboard over the page. */
+  autoFocus?: boolean;
 }
 
 /** Where one asks in words. The draft belongs to its conversation; the parts are in `composer/`. */
-export function Composer({ sessionId, place, onSent }: ComposerProps) {
+export function Composer({ sessionId, place, onSent, autoFocus = false }: ComposerProps) {
   const t = useT(composerWords);
   const say = useSay();
   const locale = useLocale();
@@ -100,8 +102,8 @@ export function Composer({ sessionId, place, onSent }: ComposerProps) {
       <div className="ch-write">
         <Add nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
         <textarea
-          ref={words.field} rows={1} value={draft.text} readOnly={sending} data-testid="composer-input"
-          placeholder={t(command ? "placeholderCommand" : "placeholder")}
+          ref={words.field} rows={1} autoFocus={autoFocus && !coarse} value={draft.text} readOnly={sending} data-testid="composer-input"
+          placeholder={t(command ? "placeholderCommand" : sessionId ? "placeholder" : "placeholderHome")}
           aria-label={t("label")} aria-autocomplete="list" aria-invalid={long || undefined}
           aria-controls={lists.open ? ids.list : undefined}
           aria-activedescendant={lists.open && lists.active ? optionId(ids.list, lists.active) : undefined}

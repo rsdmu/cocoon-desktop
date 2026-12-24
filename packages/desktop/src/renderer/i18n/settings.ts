@@ -4,7 +4,11 @@ import { words } from "./index.js";
 export const settingsWords = words({
   en: {
     title: "Settings",
+    home: "Home",
     writing: "Signature and vocabulary",
+    connections: "Connections",
+    plugins: "Plugins",
+    devices: "Devices",
     files: "Files",
     shortcuts: "Shortcuts",
     model: "Assistant",
@@ -189,7 +193,11 @@ export const settingsWords = words({
   },
   fr: {
     title: "Réglages",
+    home: "Accueil",
     writing: "Signature et vocabulaire",
+    connections: "Connexions",
+    plugins: "Modules",
+    devices: "Appareils",
     files: "Fichiers",
     shortcuts: "Raccourcis",
     model: "Assistant",

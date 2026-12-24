@@ -1,32 +1,34 @@
+/* One bar: what it is, what its editor offers, what one does with it. */
 .cv-top {
   position: absolute;
-  top: var(--ct-gut);
-  right: var(--ct-gut);
-  left: var(--ct-gut);
+  inset: 0 0 auto;
   z-index: 2;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--ct-space-2);
-  pointer-events: none;
+  box-sizing: border-box;
+  height: var(--cv-bar-h);
+  padding: 0 var(--ct-space-3) 0 var(--ct-space-2);
+  border-bottom: 1px solid var(--ct-line);
+  background: var(--ct-surface);
 }
 
-.cv-top-name {
+.cv-top > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-half);
+}
+
+.cv-top > .cv-top-name {
   flex: 0 1 auto;
+  margin-right: auto;
   min-width: 0;
 }
 
-/* The foot of a phone already has the way back. */
-.cv-canvas[data-phone] .cv-top-name > :first-child {
+/* Where one side shows at a time, the foot already has the way back. */
+.sh-work[data-mode="one"] .cv-top-name > :first-child {
   display: none;
-}
-
-.cv-canvas[data-phone] .cv-name {
-  padding-left: var(--ct-space-3);
-}
-
-.cv-top-acts {
-  flex: none;
 }
 
 .cv-name,
@@ -62,7 +64,6 @@
   line-height: var(--ct-leading-s);
 }
 
-/* On glass the second line is `ink-2`: `ink-3` would be too pale over the work. */
 .cv-name-second {
   color: var(--ct-ink-2);
   font-size: var(--ct-text-xs);
@@ -90,6 +91,26 @@ button.cv-name:focus-visible {
   font-weight: var(--ct-weight-strong);
   outline: var(--ct-ring);
   outline-offset: var(--ct-ring-offset);
+}
+
+/* As wide as the button it stands for: nothing moves when it comes. */
+.cv-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  height: var(--ct-h);
+  padding: 0 var(--ct-pad) 0 calc(var(--ct-pad) - 2px);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-m);
+  white-space: nowrap;
+}
+
+.cv-save,
+.cv-saved {
+  margin-left: var(--ct-space-1h);
 }
 
 .cv-save {

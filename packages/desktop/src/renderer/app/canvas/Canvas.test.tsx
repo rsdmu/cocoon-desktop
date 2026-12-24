@@ -161,14 +161,11 @@ describe("Proposals", () => {
     stop();
   });
 
-  it("gives all of them back by one undo, and leaves when none waits", async () => {
-    const fake = await scene({ changes: [change("1"), change("2")] });
+  it("settles all of them at once, says it, and leaves when none waits", async () => {
+    await scene({ changes: [change("1"), change("2")] });
     press("Accept all");
     await screen.findByText("All changes accepted");
     expect(screen.queryByTestId("cv-review")).toBeNull();
-    const toast = screen.getByText("All changes accepted").closest("li, [class*='toast']") as HTMLElement;
-    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(fake.undo).toHaveBeenCalledTimes(1));
   });
 
   it("are not offered to someone who may only look", async () => {

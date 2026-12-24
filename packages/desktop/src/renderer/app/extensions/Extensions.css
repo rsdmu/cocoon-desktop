@@ -18,13 +18,6 @@
   .ex-page:has(.ct-panel) { margin-right: var(--ct-room-right, 0px); max-width: min(688px, calc(100% - var(--ct-room-right, 0px))); }
 }
 :where(.ex-page, .ex-stack) :where(h1, h2, h3, p, ul, blockquote, pre) { margin: 0; padding: 0; }
-.ex-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-4); }
-.ex-top h1 {
-  font-size: var(--ct-text-2xl);
-  line-height: var(--ct-leading-2xl);
-  letter-spacing: var(--ct-tracking-2xl);
-  font-weight: var(--ct-weight-strong);
-}
 .ex-group, .ex-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-1); }
 .ex-group > h2, .ex-part > h3 {
   color: var(--ct-ink-2);

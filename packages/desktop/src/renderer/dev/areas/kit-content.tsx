@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
-  Bar, Button, Chip, Icon, IconButton, List, Notice, Progress, Row, SaveMark, Skeleton, State, Status, Steps,
+  Bar, Button, Chip, Icon, IconButton, List, Notice, PageHead, Progress, Row, SaveMark, Skeleton, State, Status, Steps,
 } from "@cocoon/kit";
 import { useLocale } from "../../client/store.js";
 import "./kit-content.css";
@@ -39,6 +39,7 @@ export default function KitContent() {
   );
   return (
     <div className="kc-page">
+      <PageHead title={say("Plugins", "Modules")} back={{ label: say("Settings", "Réglages"), onPress: () => undefined }} end={<Button icon="add">{say("Add a plugin", "Ajouter un module")}</Button>} />
       <Bar
         label={say("Main", "Principal")}
         title="Cocoon"

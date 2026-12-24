@@ -11,7 +11,6 @@
   gap: var(--ct-space-5);
 }
 .dv-page :is(h1, h2, p), :is(.dv-pair, .dv-ask) p { margin: 0; }
-.dv-page h1 { font-size: var(--ct-text-2xl); line-height: var(--ct-leading-2xl); letter-spacing: var(--ct-tracking-2xl); font-weight: var(--ct-weight-strong); }
 .dv-second { font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
 .dv-caption { font-size: var(--ct-text-xs); line-height: var(--ct-leading-xs); color: var(--ct-ink-2); }
 .dv-strong { font-weight: var(--ct-weight-strong); overflow-wrap: anywhere; }

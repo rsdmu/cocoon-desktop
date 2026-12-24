@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Skeleton, State, useNarrow } from "@cocoon/kit";
+import { Button, Skeleton, State, useOneSide } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { actions, useMe, useSession } from "../../client/store.js";
@@ -15,7 +15,7 @@ export function Chat({ sessionId, place }: { sessionId: string; place: ChatPlace
   const t = useT(chatWords);
   const detail = useSession(sessionId);
   const me = useMe();
-  const narrow = useNarrow();
+  const narrow = useOneSide();
   const [failed, setFailed] = useState<string | null>(null);
 
   const open = useCallback(() => {

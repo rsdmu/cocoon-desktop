@@ -14,14 +14,6 @@ type Verb = "accept" | "reject";
 const countOf = (set: ChangeSet, ids: string[], status: Change["status"]): number =>
   set.changes.filter((change) => ids.includes(change.id) && change.status === status).length;
 
-async function undoSteps(docId: string, steps: number): Promise<void> {
-  try {
-    for (let n = 0; n < steps; n += 1) await actions.undo(docId);
-  } catch {
-    // The store said why.
-  }
-}
-
 /** What is told at the foot of the page stands over the bar, never on it. */
 function keepFootFree(bar: HTMLElement | null) {
   if (!bar) return;
@@ -103,16 +95,13 @@ export function ReviewBar({ doc, sets }: { doc: CanvasDoc; sets: ChangeSet[] }) 
     setBusy(verb);
     try {
       let stale = 0;
-      // Each set accepted is one step of undo.
-      let steps = 0;
       for (const set of new Set(waiting.map((one) => one.set))) {
         const ids = waitingIn([set]).map((one) => one.change.id);
         const { changeSet } = await actions.settle(doc.id, set.id, { [verb]: "all" });
         stale += countOf(changeSet, ids, "stale");
-        if (countOf(changeSet, ids, "accepted") > 0) steps += 1;
       }
-      if (verb === "reject") toast({ text: t("rejectedMany") });
-      else if (steps > 0) toast({ text: t("acceptedMany"), tone: "success", act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps) }, stay: false });
+      // The page shows it, and « Undo » stands over it: only a reader needs the words.
+      setSaid(t(verb === "accept" ? "acceptedMany" : "rejectedMany"));
       tellStale(stale);
     } catch {
       // The store said why; what was not settled still waits.

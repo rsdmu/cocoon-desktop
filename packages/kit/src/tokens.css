@@ -167,6 +167,12 @@
 	--ct-tip: #17171a;
 	--ct-on-tip: #ffffff;
 
+	/* A quiet button, the well of a choice: a ground and no edge */
+	--ct-quiet: rgb(0 0 0 / 0.055);
+	--ct-quiet-hover: rgb(0 0 0 / 0.09);
+	--ct-quiet-press: rgb(0 0 0 / 0.14);
+	--ct-closed: rgb(0 0 0 / 0.03); /* a button that is closed */
+
 	/* Ink */
 	--ct-ink: #17171a;
 	--ct-ink-2: #5a5a60; /* a label, a second line */
@@ -180,12 +186,14 @@
 	/* The one solid act of a screen */
 	--ct-solid: #17171a;
 	--ct-solid-hover: #303034;
+	--ct-solid-press: #000000;
 	--ct-on-solid: #ffffff;
 	--ct-solid-hold: rgb(255 255 255 / 0.26); /* what fills it while it is held */
 
 	/* The act that destroys, solid */
 	--ct-danger-solid: #b32c16;
-	--ct-danger-solid-hover: #a12612;
+	--ct-danger-solid-hover: #c23a22;
+	--ct-danger-solid-press: #8f200e;
 	--ct-danger-hold: rgb(255 255 255 / 0.26);
 	--ct-on-danger: #ffffff;
 
@@ -242,6 +250,11 @@
 	--ct-tip: #f3f3f4;
 	--ct-on-tip: #17171a;
 
+	--ct-quiet: rgb(255 255 255 / 0.1);
+	--ct-quiet-hover: rgb(255 255 255 / 0.15);
+	--ct-quiet-press: rgb(255 255 255 / 0.2);
+	--ct-closed: rgb(255 255 255 / 0.05);
+
 	--ct-ink: #f3f3f4;
 	--ct-ink-2: #b0b0b6;
 	--ct-ink-3: #95959c;
@@ -251,12 +264,14 @@
 	--ct-line-strong: rgb(255 255 255 / 0.22);
 
 	--ct-solid: #f3f3f4;
-	--ct-solid-hover: #dcdce0;
+	--ct-solid-hover: #ffffff;
+	--ct-solid-press: #cdcdd2;
 	--ct-on-solid: #151517;
 	--ct-solid-hold: rgb(0 0 0 / 0.2);
 
 	--ct-danger-solid: #b32c16;
-	--ct-danger-solid-hover: #a12612;
+	--ct-danger-solid-hover: #c23a22;
+	--ct-danger-solid-press: #8f200e;
 	--ct-danger-hold: rgb(255 255 255 / 0.26);
 	--ct-on-danger: #ffffff;
 
@@ -306,7 +321,7 @@
 :root,
 .light,
 .dark {
-	--ct-quiet-edge: inset 0 0 0 1px var(--ct-line-strong); /* the edge of a quiet button */
+	--ct-quiet-edge: inset 0 0 0 1px var(--ct-line-strong); /* the edge of a block that asks */
 	--ct-well-edge: inset 0 0 0 1px var(--ct-line); /* the edge of a well, a picture */
 	/* A sheet, a photo, the picture of a card; under the pointer only its line changes. */
 	--ct-shadow-sheet: 0 0 0 1px var(--ct-line), var(--ct-shadow-under);

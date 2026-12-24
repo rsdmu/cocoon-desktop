@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import type { CanvasDoc, DocSummary } from "@cocoon/shared";
 import { actions, useSettings } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
-import { Button, IconButton, Popover, type MenuItem } from "@cocoon/kit";
+import { Button, Icon, IconButton, Popover, type MenuItem } from "@cocoon/kit";
 import { go } from "../areas.js";
 import { DocTabs } from "./DocTabs.js";
 import { ExportMenu } from "./ExportMenu.js";
@@ -23,7 +23,7 @@ function Name({ doc, readOnly }: NameProps) {
   const path = doc.savedPath ?? doc.sourcePath;
   const file = path ? fileNameOf(path) : "";
   // The name of the file only when it is not the name of the work said twice.
-  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : t(doc.origin === "word" ? "where_word" : "where_draft");
+  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : doc.origin === "word" ? t("where_word") : "";
   const second = [where, readOnly && doc.content.kind !== "source" ? t("viewOnly") : ""].filter(Boolean).join(" · ");
 
   useEffect(() => {
@@ -78,8 +78,8 @@ function Name({ doc, readOnly }: NameProps) {
   );
 }
 
-/** « Save » is there while something is in no file, and goes with a last word. The focus goes to « More » when it leaves. */
-function SaveAct({ doc, saving, tight, next }: { doc: CanvasDoc; saving: Saving; tight: boolean; next: RefObject<HTMLButtonElement | null> }) {
+/** « Save » while something is in no file; then the word « Saved » in its place. The focus goes to « More » when it leaves. */
+function SaveAct({ doc, saving, tight, solid, next }: { doc: CanvasDoc; saving: Saving; tight: boolean; solid: boolean; next: RefObject<HTMLButtonElement | null> }) {
   const t = useT(canvasWords);
   const place = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -93,7 +93,7 @@ function SaveAct({ doc, saving, tight, next }: { doc: CanvasDoc; saving: Saving;
   const copies = doc.sourcePath !== null && !saving.again && !tight;
   return (
     <div ref={place} className="cv-save">
-      <Button kind="plain" busy={saving.busy} done={saving.done} past={t("saved")} onPress={saving.save} data-testid="cv-save">
+      <Button kind={solid ? "solid" : "quiet"} busy={saving.busy} done={saving.done} past={t("saved")} onPress={saving.save} data-testid="cv-save">
         {t(copies ? "saveCopy" : "save")}
       </Button>
     </div>
@@ -108,6 +108,10 @@ interface Props {
   canEdit: boolean;
   /** Little room: redo goes in « More », and Save has one word. */
   tight: boolean;
+  /** Changes wait: accepting them is the one solid act. */
+  waiting: boolean;
+  /** Where the tools of the editor go; at the foot on a phone. */
+  tools?: Ref<HTMLDivElement>;
   moreRef: RefObject<HTMLButtonElement | null>;
   onHistory: () => void;
   onZoom: () => void;
@@ -117,7 +121,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, moreRef, onHistory, onZoom, onChoose, onNew, onReveal, onClose }: Props) {
+export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting, tools, moreRef, onHistory, onZoom, onChoose, onNew, onReveal, onClose }: Props) {
   const t = useT(canvasWords);
   const keys = useSettings().shortcuts;
   const undo = () => void actions.undo(doc.id).catch(() => undefined);
@@ -135,17 +139,20 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, moreRef,
 
   return (
     <div className="cv-top">
-      <div className="cv-pane cv-top-name">
+      <div className="cv-top-name">
         <IconButton icon="back" label={t("back")} onPress={() => go({ page: "home" })} />
         <Name doc={doc} readOnly={readOnly} />
         <DocTabs docs={docs} activeId={doc.id} onChoose={onChoose} />
         <Lost key={doc.id} doc={doc} />
       </div>
-      <div className="cv-pane cv-top-acts" role="toolbar" aria-label={t("region")}>
+      {tools && <div ref={tools} className="cv-top-tools" />}
+      <div className="cv-top-acts" role="toolbar" aria-label={t("region")}>
         {stepped && <IconButton icon="undo" label={t("undo")} keys={keys.undo} why={doc.canUndo ? undefined : t("noUndo")} onPress={undo} />}
         {stepped && !tight && <IconButton icon="redo" label={t("redo")} keys={keys.redo} why={doc.canRedo ? undefined : t("noRedo")} onPress={redo} />}
         <ExportMenu doc={doc} saving={saving} before={before} canEdit={canEdit} moreRef={moreRef} onNew={onNew} onReveal={onReveal} onClose={onClose} />
-        {!readOnly && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} />}
+        {!readOnly && (saving.state !== "saved" || saving.done
+          ? <SaveAct doc={doc} saving={saving} tight={tight} solid={!waiting} next={moreRef} />
+          : <span className="cv-saved"><Icon name="check" />{t("saved")}</span>)}
       </div>
     </div>
   );

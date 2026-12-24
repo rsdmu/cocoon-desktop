@@ -66,15 +66,18 @@ export function Main({ settings }: { settings: Settings }) {
           />
         </Line>
         <KeepLine kept={settings.keepHistoryDays} onSave={saver.save} />
-        <Line name={t("saveFolder")} line={<span className="st-path">{settings.saveFolder || t("saveFolderNone")}</span>}>
+        <Line name={t("saveFolder")} line={settings.saveFolder ? <span title={settings.saveFolder}>{settings.saveFolder.split(/[\\/]/).filter(Boolean).pop()}</span> : t("saveFolderNone")}>
           {reveal && settings.saveFolder ? (
             <Button kind="plain" onPress={() => void attempt(() => client().reveal(settings.saveFolder))}>{t("show")}</Button>
           ) : null}
           <Button busy={picker.busy === "save"} onPress={() => void picker.choose("save")}>{t("change")}</Button>
         </Line>
-        <Go name={t("writing")} to="writing" />
-        <Go name={t("model")} value={status ? t(working ? "working" : status.ready ? "ready" : "notReady") : null} to="model" />
-        <Go name={t("about")} value={version} to="about" />
+        <Go name={t("writing")} to={{ page: "settings", section: "writing" }} />
+        <Go name={t("connections")} to={{ page: "connections" }} />
+        <Go name={t("plugins")} to={{ page: "plugins" }} />
+        <Go name={t("devices")} to={{ page: "devices" }} />
+        <Go name={t("model")} value={status ? t(working ? "working" : status.ready ? "ready" : "notReady") : null} to={{ page: "settings", section: "model" }} />
+        <Go name={t("about")} value={version} to={{ page: "settings", section: "about" }} />
       </div>
       <Advanced settings={settings} onSave={saver.save} />
       {picker.asking ? <PathDialog asking={picker.asking} onClose={picker.close} onPath={picker.give} /> : null}

@@ -156,3 +156,23 @@ export const suggestions: Record<DocKind | "none", Record<LocaleCode, [string, s
     fr: ["Résumer ce document en citant les pages", "Dresser la liste des dates et des montants", "Rédiger une réponse à ce document"],
   },
 };
+
+/** The same, while the work is still empty: what would fill it. */
+export const firstWords: Record<Exclude<DocKind, "source">, Record<LocaleCode, [string, string, string]>> = {
+  text: {
+    en: ["Write a thank-you letter", "Write a letter to my landlord about a repair", "Prepare the agenda of a meeting"],
+    fr: ["Écrire une lettre de remerciement", "Écrire à mon propriétaire pour une réparation", "Préparer l’ordre du jour d’une réunion"],
+  },
+  sheet: {
+    en: ["Make a monthly budget", "Make a list of expenses with a total", "Make a schedule for the week"],
+    fr: ["Faire un budget mensuel", "Faire une liste de dépenses avec un total", "Faire un horaire pour la semaine"],
+  },
+  slides: {
+    en: ["Present a project in five slides", "Present the results of the month", "Prepare a short training"],
+    fr: ["Présenter un projet en cinq diapositives", "Présenter les résultats du mois", "Préparer une courte formation"],
+  },
+  email: {
+    en: ["Ask to move a meeting to Thursday", "Thank a colleague for their help", "Ask when my order will arrive"],
+    fr: ["Demander de déplacer une réunion à jeudi", "Remercier un collègue de son aide", "Demander quand ma commande arrivera"],
+  },
+};

@@ -30,19 +30,12 @@
 .hm-start {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-3);
 }
-/* Their words stand under the words of the field. */
 .hm-begin {
   display: flex;
   flex-wrap: wrap;
-}
-.hm-begin .ct-button {
-  padding-inline: var(--ct-space-3);
-  color: var(--ct-ink-2);
-}
-.hm-begin .ct-button:is(:hover, [aria-expanded="true"]) {
-  color: var(--ct-ink);
+  gap: var(--ct-space-2);
 }
 
 /* The conversations, or the examples until there is one. */
@@ -52,14 +45,16 @@
   gap: var(--ct-space-1);
   margin-top: var(--ct-space-4);
 }
-/* Its name stands over the icons of its rows. */
+/* The words of a row stand on the edge of the page; its ground goes past it. */
+.hm-section .ct-list {
+  margin-inline: calc(-1 * var(--ct-space-3));
+}
 .hm-section > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ct-space-4);
   min-height: var(--ct-h);
-  padding-left: var(--ct-space-3);
 }
 .hm-section h2 {
   font-size: var(--ct-text-s);

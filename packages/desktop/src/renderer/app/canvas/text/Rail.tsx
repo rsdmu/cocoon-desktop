@@ -4,7 +4,7 @@ import { newId } from "@cocoon/shared";
 import { client } from "../../../client/store.js";
 import { textWords } from "../../../i18n/text-editor.js";
 import { useSay, useT } from "../../../i18n/index.js";
-import { IconButton, toast, useNarrow, useRoving } from "@cocoon/kit";
+import { Button, Menu, toast, useNarrow, useRoving } from "@cocoon/kit";
 import { ClientError } from "../../../client/types.js";
 import { useRailSlot } from "../context.js";
 import type { EditorCore, Tools } from "./core.js";
@@ -28,7 +28,7 @@ export function Rail({ core, tools }: Props) {
   const narrow = useNarrow();
   const file = useRef<HTMLInputElement>(null);
   const pane = useRef<HTMLDivElement>(null);
-  useRoving(pane, { axis: narrow ? "horizontal" : "vertical" });
+  useRoving(pane, { axis: "horizontal" });
   if (!slot) return null;
 
   const table = () => actAt(core, () => insertBlocks(core.blocks, core.sel!, [
@@ -47,14 +47,17 @@ export function Rail({ core, tools }: Props) {
 
   return createPortal(
     // A press on a tool leaves the caret where it is; the keyboard still reaches every tool.
-    <div ref={pane} data-anchor-edge="" className="cv-glass cv-tools" role="toolbar" aria-label={t("tools")} aria-orientation={narrow ? "horizontal" : "vertical"} onMouseDown={(event) => event.preventDefault()}>
+    <div ref={pane} data-anchor-edge="" className={narrow ? "cv-glass cv-tools" : "cv-tools"} role="toolbar" aria-label={t("tools")} onMouseDown={(event) => event.preventDefault()}>
       <StyleMenu core={core} tools={tools} side={narrow ? "top-start" : "bottom-start"}
-        trigger={({ name, ...own }) => <IconButton {...own} icon="heading" label={`${t("style")}, ${name}`} />} />
+        trigger={({ ref, onPress, expanded }) => <Button ref={ref} kind="plain" aria-expanded={expanded} onPress={onPress}>{t("style")}</Button>} />
       {narrow && !tools.collapsed && !tools.inCell ? <Marks core={core} tools={tools} /> : (
-        <>
-          <IconButton icon="table" label={t("table")} onPress={table} />
-          <IconButton icon="image" label={t("image")} onPress={() => file.current?.click()} />
-        </>
+        <Menu label={t("insert")} side={narrow ? "top-start" : "bottom-start"}
+          items={[
+            // The menu gives the focus back to its button first; then the caret goes back in the text.
+            { id: "table", icon: "table", label: t("table"), onPress: () => void window.setTimeout(table, 0) },
+            { id: "image", icon: "image", label: t("image"), onPress: () => file.current?.click() },
+          ]}
+          trigger={({ ref, onPress, expanded }) => <Button ref={ref} kind="plain" aria-expanded={expanded} onPress={onPress}>{t("insert")}</Button>} />
       )}
       <input ref={file} type="file" accept={KINDS.join(",")} hidden tabIndex={-1}
         onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; if (picked) void image(picked); }} />

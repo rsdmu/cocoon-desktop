@@ -9,6 +9,11 @@
   animation: cv-rise var(--ct-dur-2) var(--ct-ease);
 }
 
+/* One alone is settled in the bar, in words: not twice. */
+.cv-canvas[data-review="one"] .cv-p-acts {
+  display: none;
+}
+
 .cv-review-count {
   min-width: 40px;
   color: var(--ct-ink);

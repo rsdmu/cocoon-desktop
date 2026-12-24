@@ -165,7 +165,8 @@ function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDo
   const readyId = useRef<string | null>(null);
   const source = doc.content.kind === "source";
   const readOnly = !canEdit || source;
-  const waiting = !readOnly && waitingIn(sets).length > 0;
+  const left = readOnly ? 0 : waitingIn(sets).length;
+  const waiting = left > 0;
 
   useCitations(session, places, readyId);
   usePrintInLight();
@@ -208,7 +209,7 @@ function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDo
 
   const zoomed = useMemo(() => ({ zoom, setZoom }), [zoom]);
   return (
-    <div ref={canvas} className="cv-canvas" data-phone={narrow || undefined} data-tight={tight || undefined} data-review={waiting || undefined}>
+    <div ref={canvas} className="cv-canvas" data-phone={narrow || undefined} data-tight={tight || undefined} data-review={left === 1 ? "one" : waiting || undefined}>
       <RailSlotContext value={rail}>
         <ZoomContext value={zoomed}>
           <div className="cv-work">
@@ -222,6 +223,8 @@ function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDo
               readOnly={readOnly}
               canEdit={canEdit}
               tight={tight}
+              waiting={waiting}
+              tools={narrow ? undefined : setRail}
               moreRef={more}
               onHistory={() => setHistoryOpen(true)}
               onZoom={() => setZooming(true)}
@@ -230,7 +233,7 @@ function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDo
               onReveal={reveal}
               onClose={close}
             />
-            <div ref={setRail} className="cv-rail" />
+            {narrow && <div ref={setRail} className="cv-rail" />}
             {!tight && (zooming || zoom !== 1) && <ZoomPane onLeave={() => { setZooming(false); more.current?.focus(); }} />}
             {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} />}
           </div>

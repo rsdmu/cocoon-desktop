@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SessionDetail } from "@cocoon/shared";
-import { Button, Dialog, IconButton, Menu, useNarrow, type MenuItem } from "@cocoon/kit";
+import { Button, Dialog, IconButton, Menu, useOneSide, type MenuItem } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { toastError } from "../../client/say.js";
@@ -12,7 +12,7 @@ import { runCommand } from "../shell/commands.js";
 const MAX_NAME = 120;
 
 /** The name is its own field: press it, write, Enter. Escape gives the old one back. */
-function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; writing: boolean; setWriting: (on: boolean) => void; may: boolean }) {
+function Name({ detail, writing, setWriting, may, shown }: { detail: SessionDetail; writing: boolean; setWriting: (on: boolean) => void; may: boolean; /** Beside the work, whose name stands already on the same line, it is only read out. */ shown: boolean }) {
   const t = useT(chatWords);
   const name = detail.title || t("untitled");
   const [value, setValue] = useState(name);
@@ -31,6 +31,7 @@ function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; wri
     // The name can change by itself while one writes: the words typed stay.
   }, [writing]);
 
+  if (!writing && !shown) return <><h2 className="ch-read">{name}</h2><span className="ch-name" /></>;
   if (!writing) {
     const words = <span className="ch-name-words">{name}</span>;
     return (
@@ -77,17 +78,17 @@ export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlac
   const [pairing, setPairing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
-  const tuck = useRef<HTMLButtonElement>(null);
-  const narrow = useNarrow();
+  const head = useRef<HTMLElement>(null);
+  const narrow = useOneSide();
   /** A phone was given one conversation: it cannot name, make or delete one. */
   const whole = me.scope.sessionId === null;
   const pages = whole && place !== "word";
 
-  const collapse = () => {
-    // The shell puts the conversation away when the focus is in it, and Safari does not focus a pressed button.
-    tuck.current?.focus();
+  // The shell puts the conversation away when the focus is in it: once the menu has given it back.
+  const collapse = () => void window.setTimeout(() => {
+    head.current?.querySelector("button")?.focus();
     runCommand("focusChat");
-  };
+  }, 0);
   const remove = async () => {
     setBusy(true);
     try {
@@ -104,11 +105,13 @@ export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlac
     ...(pages ? [{ id: "new", label: t("newSession"), icon: "add" as const, onPress: () => void actions.newSession().then((made) => go({ page: "session", sessionId: made.id }), () => undefined) }] : []),
     { id: "rename", label: t("rename"), icon: "edit", onPress: () => setWriting(true) },
     ...(pages ? [{ id: "pair", label: t("pair"), icon: "phone" as const, onPress: () => setPairing(true) }] : []),
+    // On one side at a time, the switch of the shell does it.
+    ...(place === "beside" && !narrow ? [{ id: "collapse", label: t("collapse"), icon: "collapse" as const, onPress: collapse }] : []),
     ...(pages ? [{ id: "line", kind: "line" as const }, { id: "remove", label: t("remove"), icon: "delete" as const, danger: true, onPress: () => setRemoving(true) }] : []),
   ];
   return (
-    <header className="ch-head">
-      <Name detail={detail} writing={writing} setWriting={setWriting} may={whole} />
+    <header ref={head} className="ch-head">
+      <Name detail={detail} writing={writing} setWriting={setWriting} may={whole} shown={place !== "beside" || narrow} />
       <div className="ch-head-acts">
         {whole && (
           <Menu
@@ -118,8 +121,6 @@ export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlac
             trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="more" label={t("more")} expanded={expanded} onPress={onPress} />}
           />
         )}
-        {/* On a phone the switch of the shell does it. */}
-        {place === "beside" && !narrow && <IconButton ref={tuck} icon="collapse" label={t("collapse")} onPress={collapse} />}
       </div>
       <PairDialog open={pairing} onClose={() => setPairing(false)} sessionId={detail.id} />
       <Dialog

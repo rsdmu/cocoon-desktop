@@ -18,22 +18,6 @@
 
 .st-section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--ct-space-5); }
 
-.st-head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-leading-2xl); }
-.st-head h1 {
-  flex: 1;
-  min-width: 0;
-  outline: none;
-  font-size: var(--ct-text-2xl);
-  font-weight: var(--ct-weight-strong);
-  line-height: var(--ct-leading-2xl);
-  letter-spacing: var(--ct-tracking-2xl);
-}
-
-/* The way back hangs in the margin: the title keeps the left edge of the lines. */
-@media (min-width: 761px) {
-  .st-head > :first-child:not(h1) { margin-left: calc(-1 * (var(--ct-h) + var(--ct-space-2))); }
-}
-
 .st-saved { display: inline-flex; align-items: center; gap: var(--ct-space-1); }
 .st-saved, .st-second { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
 

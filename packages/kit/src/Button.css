@@ -52,8 +52,7 @@
   touch-action: manipulation;
   transition:
     background-color var(--ct-dur-1) var(--ct-ease),
-    color var(--ct-dur-1) var(--ct-ease),
-    transform var(--ct-dur-1) var(--ct-ease);
+    color var(--ct-dur-1) var(--ct-ease);
 }
 
 .ct-button-l {
@@ -62,8 +61,7 @@
 }
 
 .ct-button-quiet {
-  background: var(--ct-surface);
-  box-shadow: var(--ct-quiet-edge);
+  background: var(--ct-quiet);
 }
 
 .ct-button-solid {
@@ -78,7 +76,7 @@
 
 @media (hover: hover) {
   .ct-button-quiet:hover {
-    background: var(--ct-sunken);
+    background: var(--ct-quiet-hover);
   }
 
   .ct-button-plain:hover {
@@ -94,14 +92,27 @@
   }
 }
 
-.ct-button:active:not(.ct-button-closed, .ct-button-busy) {
-  transform: scale(0.985);
+/* Pressed, it darkens at once and does not move. */
+.ct-button:active {
+  transition-duration: 0ms;
 }
 
-.ct-button-plain:active:not(.ct-button-closed, .ct-button-busy),
-.ct-button-plain[aria-expanded="true"],
-.ct-button-quiet[aria-expanded="true"] {
+.ct-button-plain:active,
+.ct-button-plain[aria-expanded="true"] {
   background: var(--ct-press);
+}
+
+.ct-button-quiet:active,
+.ct-button-quiet[aria-expanded="true"] {
+  background: var(--ct-quiet-press);
+}
+
+.ct-button-solid:active {
+  background: var(--ct-solid-press);
+}
+
+.ct-button-danger:active {
+  background: var(--ct-danger-solid-press);
 }
 
 .ct-button:focus-visible {
@@ -120,17 +131,15 @@
 }
 
 .ct-button.ct-button-closed,
-.ct-button.ct-button-closed:hover {
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
+.ct-button.ct-button-closed:is(:hover, :active) {
+  background: var(--ct-closed);
   color: var(--ct-ink-3);
   cursor: default;
 }
 
 .ct-button-plain.ct-button-closed,
-.ct-button-plain.ct-button-closed:hover {
+.ct-button-plain.ct-button-closed:is(:hover, :active) {
   background: none;
-  box-shadow: none;
 }
 
 .ct-button-closed:focus-visible {
@@ -270,10 +279,6 @@
 
   .ct-button-measured > .ct-button-percent {
     visibility: visible;
-  }
-
-  .ct-button:active:not(.ct-button-closed, .ct-button-busy) {
-    transform: none;
   }
 }
 

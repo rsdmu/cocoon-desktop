@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { actions, client, useMe, useSettings, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
-import { Button, IconButton, State, useNarrow, useRoomRight } from "@cocoon/kit";
+import { Button, IconButton, State, useOneSide, useRoomRight } from "@cocoon/kit";
 import { go, type Route } from "../areas.js";
 import { area } from "./Boundary.js";
 import { useHiddenChange } from "./changed.js";
@@ -74,7 +74,7 @@ export function Workspace({ sessionId, route }: { sessionId: string; route: Rout
 function Sided({ sessionId, route, home }: { sessionId: string; route: Route; home: boolean }) {
   const t = useT(shellWords);
   const { chatSide, shortcuts } = useSettings();
-  const narrow = useNarrow();
+  const narrow = useOneSide();
   // One plain fact and not the session: its words change many times a second.
   const hasWork = useStore(({ details: { [sessionId]: session } }) => !!session && (session.activeDocId !== null || session.docs.length > 0));
   const { open, side, chat, canvas, opener, showChat, showCanvas } = useSides(hasWork, narrow);

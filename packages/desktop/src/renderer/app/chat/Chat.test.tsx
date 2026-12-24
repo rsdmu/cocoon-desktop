@@ -124,17 +124,22 @@ describe("Chat", () => {
     expect(heard).toHaveBeenCalledWith({ text: "Do it", focus: true });
   });
 
+  const rename = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+  };
+
   it("renames in place; Escape changes nothing", async () => {
     await open(session([]));
     fake.patchSession.mockResolvedValue(session([], { title: "New lease" }));
-    fireEvent.click(screen.getByRole("button", { name: "Rename “Lease”" }));
+    await rename();
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Name" }), { key: "Escape" });
     expect(fake.patchSession).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Rename “Lease”" }));
+    await rename();
     const field = screen.getByRole("textbox", { name: "Name" });
     fireEvent.change(field, { target: { value: " New lease " } });
     fireEvent.keyDown(field, { key: "Enter" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Rename “New lease”" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "New lease" })).toBeTruthy());
     expect(fake.patchSession).toHaveBeenCalledTimes(1);
     expect(fake.patchSession).toHaveBeenCalledWith("s", { title: "New lease" });
   });

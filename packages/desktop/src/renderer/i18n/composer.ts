@@ -4,6 +4,7 @@ export const composerWords = words({
   en: {
     label: "Message to Cocoon",
     placeholder: "Ask Cocoon",
+    placeholderHome: "A letter, an email, a question…",
     placeholderCommand: "Add details",
     attach: "Add",
     attachFiles: "File",
@@ -63,6 +64,7 @@ export const composerWords = words({
   fr: {
     label: "Message à Cocoon",
     placeholder: "Demandez à Cocoon",
+    placeholderHome: "Une lettre, un courriel, une question…",
     placeholderCommand: "Ajoutez des précisions",
     attach: "Ajouter",
     attachFiles: "Fichier",

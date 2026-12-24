@@ -93,8 +93,7 @@
   gap: 0;
   padding: var(--segment-well);
   border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
+  background: var(--ct-quiet);
 }
 
 .ct-segment.is-radio :is(.ct-segment-part, .ct-segment-pill) {

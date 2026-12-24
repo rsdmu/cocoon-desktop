@@ -36,7 +36,7 @@ def test_plugin_on_command_off(person: Person) -> None:
     page.reload()
     expect(calculator).to_be_checked()
 
-    page.get_by_role("link", name=person.t("shell.home"), exact=True).click()
+    person.visit("")
     person.begin_work("Letter")
     text = person.work.locator("[contenteditable='true']").first
     text.click()

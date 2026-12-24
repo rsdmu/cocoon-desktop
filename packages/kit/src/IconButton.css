@@ -24,8 +24,7 @@
   -webkit-user-select: none;
   transition:
     background-color var(--ct-dur-1) var(--ct-ease),
-    color var(--ct-dur-1) var(--ct-ease),
-    transform var(--ct-dur-1) var(--ct-ease);
+    color var(--ct-dur-1) var(--ct-ease);
 }
 
 .ct-icon-button-counted {
@@ -62,10 +61,6 @@
   background: var(--ct-press);
 }
 
-.ct-icon-button:active {
-  transform: scale(0.985);
-}
-
 .ct-icon-button:focus-visible {
   outline: var(--ct-ring);
   outline-offset: var(--ct-ring-offset);
@@ -77,17 +72,10 @@
   background: none;
   color: var(--ct-ink-off);
   cursor: default;
-  transform: none;
 }
 
 .ct-icon-button-busy {
   cursor: progress;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ct-icon-button:active {
-    transform: none;
-  }
 }
 
 @media (forced-colors: active) {

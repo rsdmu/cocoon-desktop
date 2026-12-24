@@ -22,6 +22,7 @@ export { Toasts, leaveToasts, toast } from "./Toasts.js"; // <Toasts/> once in t
 export { Row, List } from "./Row.js";
 export { Chip } from "./Chip.js";
 export { Bar } from "./Bar.js";
+export { PageHead } from "./PageHead.js";
 // state
 export { Notice } from "./Notice.js";
 export { State } from "./State.js";
@@ -32,7 +33,7 @@ export { Skeleton } from "./Skeleton.js";
 export { SaveMark } from "./SaveMark.js";
 export { Pixels, Mark, Wordmark } from "./Pixels.js";
 // behaviour
-export { useNarrow, useCoarse, useReducedMotion } from "./behaviour/media.js"; // narrow: ≤ 760 px
+export { useNarrow, useOneSide, useCoarse, useReducedMotion } from "./behaviour/media.js"; // narrow: ≤ 760 px
 export { useRoomRight } from "./behaviour/room.js"; // a panel of your own at the right: toasts stop at its edge
 export { useAnchor } from "./behaviour/anchor.js";
 export { useLayer } from "./behaviour/layer.js"; // focus kept inside, Escape, the page behind inert, focus given back

@@ -8,11 +8,11 @@
   --cv-out-right: var(--cv-room-right, 0px);
   --cv-out-bottom: var(--cv-room-bottom, 0px);
   --cv-out-left: var(--cv-room-left, 0px);
+  --cv-bar-h: var(--ct-h-head);
   /* A pane: a control and 4 px round it. */
   --cv-pane-h: calc(var(--ct-h) + 2 * var(--ct-space-1));
   /* Where what stands at the foot begins; over the rail on a phone. */
   --cv-foot: var(--ct-gut);
-  --cv-side: 0px;
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -21,19 +21,15 @@
   color: var(--ct-ink);
 }
 
-.cv-canvas:not([data-phone]):has(.cv-rail:not(:empty)) {
-  --cv-side: calc(var(--cv-pane-h) + var(--ct-gut));
-}
-
 .cv-canvas[data-phone]:not([data-review]):has(.cv-rail:not(:empty)) {
   --cv-foot: calc(var(--cv-pane-h) + 2 * var(--ct-gut));
 }
 
 .cv-work {
-  --cv-room-top: calc(var(--cv-out-top) + var(--cv-pane-h) + 2 * var(--ct-gut));
+  --cv-room-top: calc(var(--cv-out-top) + var(--cv-bar-h) + var(--ct-gut));
   --cv-room-right: var(--cv-out-right);
   --cv-room-bottom: calc(var(--cv-out-bottom) + var(--cv-foot) + var(--ct-gut));
-  --cv-room-left: calc(var(--cv-out-left) + var(--cv-side));
+  --cv-room-left: var(--cv-out-left);
   position: absolute;
   inset: 0;
 }
@@ -43,7 +39,7 @@
   --cv-room-bottom: calc(var(--cv-out-bottom) + var(--cv-foot) + var(--cv-pane-h) + var(--ct-gut));
 }
 
-/* Paper keeps the same margin from the rail as from the edges of the window. */
+/* Paper keeps one margin from the edges of its room. */
 .cv-canvas:not([data-phone]) .cv-desk {
   padding-right: calc(var(--cv-room-right) + var(--ct-gut));
   padding-left: calc(var(--cv-room-left) + var(--ct-gut));
@@ -57,13 +53,8 @@
   pointer-events: none;
 }
 
-.cv-layer > *,
-.cv-top > * {
+.cv-layer > * {
   pointer-events: auto;
-}
-
-.cv-layer > .cv-top {
-  pointer-events: none;
 }
 
 .cv-pane {
@@ -88,20 +79,13 @@
   background: var(--ct-line);
 }
 
-/* The rail draws its own glass; this only says where. */
+/* The tools at the foot of a phone, on their own glass; elsewhere they stand in the bar. */
 .cv-rail {
   position: absolute;
-  top: calc(var(--cv-pane-h) + 2 * var(--ct-gut));
-  left: var(--ct-gut);
-  max-height: calc(100% - 2 * var(--cv-pane-h) - 4 * var(--ct-gut));
-  display: flex;
-}
-
-.cv-canvas[data-phone] .cv-rail {
-  top: auto;
   right: var(--ct-gut);
   bottom: var(--ct-gut);
-  max-height: none;
+  left: var(--ct-gut);
+  display: flex;
   justify-content: center;
 }
 

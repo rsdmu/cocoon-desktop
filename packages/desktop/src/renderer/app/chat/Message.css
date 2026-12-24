@@ -118,6 +118,13 @@ button.ch-steps-line:hover {
 }
 
 /* ── The work an answer made, or would change: one line, one act ── */
+.ch-settled {
+  margin: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
 .ch-work {
   display: flex;
   align-items: center;

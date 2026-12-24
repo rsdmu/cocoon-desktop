@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Bar } from "./Bar.js";
 import { Chip } from "./Chip.js";
 import { Notice } from "./Notice.js";
+import { PageHead } from "./PageHead.js";
 import { Progress } from "./Progress.js";
 import { List, Row } from "./Row.js";
 import { SaveMark } from "./SaveMark.js";
@@ -17,6 +18,16 @@ afterEach(() => {
 });
 
 const nested = (root: Element) => root.querySelector("button button, a button, button a, a a");
+
+describe("PageHead", () => {
+  it("names the page and gives the way back", () => {
+    const back = vi.fn();
+    render(<PageHead id="t" title="Plugins" back={{ label: "Settings", onPress: back }} end={<button>Add</button>} />);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Plugins" }).id).toBe("t");
+  });
+});
 
 describe("Row and List", () => {
   it("opens on its press, and an act of its own does not open it", () => {

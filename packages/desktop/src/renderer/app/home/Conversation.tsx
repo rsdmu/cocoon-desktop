@@ -3,6 +3,7 @@ import type { DocKind, DocSummary, SessionSummary } from "@cocoon/shared";
 import { toastError } from "../../client/say.js";
 import { client, useLocale } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
+import { shellWords } from "../../i18n/shell.js";
 import { useT, when } from "../../i18n/index.js";
 import { Field, Icon, IconButton, Menu, Pixels, Row, type IconName, type MenuItem } from "@cocoon/kit";
 import { hrefOf } from "../areas.js";
@@ -13,8 +14,15 @@ const KINDS = {
 const TALK = ["chat", "kindNone"] as const;
 
 /** The work shown on the left when it is opened, else the last one of the conversation. */
-export function workOf(session: SessionSummary): DocSummary | null {
+function workOf(session: SessionSummary): DocSummary | null {
   return session.docs.find((doc) => doc.id === session.activeDocId) ?? session.docs.at(-1) ?? null;
+}
+
+/** The name nobody gave says nothing: the work says more. */
+const UNNAMED = new Set<string>(["", shellWords.en.untitled, shellWords.fr.untitled]);
+export function nameOf(session: SessionSummary): string | undefined {
+  const title = session.title.trim();
+  return UNNAMED.has(title) ? workOf(session)?.title || title || undefined : title;
 }
 
 /** Enter or leaving the field keeps the name; Escape gives the old one back. */
@@ -55,7 +63,7 @@ export function Conversation({ session, onDelete }: ConversationProps) {
   const [renaming, setRenaming] = useState(false);
   const more = useRef<HTMLSpanElement>(null);
   const work = workOf(session);
-  const name = session.title.trim() || work?.title || t("untitled");
+  const name = nameOf(session) ?? t("untitled");
   const [icon, kind] = work ? KINDS[work.kind] : TALK;
 
   const items: MenuItem[] = [

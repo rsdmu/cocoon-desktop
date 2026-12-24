@@ -6,8 +6,11 @@
   min-height: 0;
 }
 
+/* A column: what is said once, then the thread or the first requests in the room that is left. */
 .ch-log {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   padding: var(--ct-space-5) var(--ct-space-5) 0;
   overflow: hidden auto;
@@ -25,6 +28,7 @@
 
 .ch-list {
   display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
@@ -49,6 +53,7 @@
 
 /* Said once, at the head of a conversation: the law asks for it, and honesty. */
 .ch-ai {
+  flex: none;
   margin: 0 0 var(--ct-space-4);
   color: var(--ct-ink-2);
   font-size: var(--ct-text-xs);

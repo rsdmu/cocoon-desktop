@@ -26,16 +26,16 @@ function Begin({ work: { busy, startBlank, openFile } }: { work: ReturnType<type
   const why = useStore((s) => s.link === "off") ? t("offlineWhy") : undefined;
   return (
     <div className="hm-begin">
+      <Button why={why} busy={busy === "open"} onPress={() => void openFile()} data-testid="open-file">{t("openFile")}</Button>
       <Menu
         label={t("startNew")}
         items={BLANKS.map(({ kind, icon, word }) => ({ id: kind, icon, label: t(word), why, onPress: () => void startBlank(kind) }))}
         trigger={({ ref, onPress, expanded }) => (
-          <Button ref={ref} kind="plain" busy={busy !== null && busy !== "open"} aria-expanded={expanded} onPress={onPress} data-testid="start-new">
+          <Button ref={ref} busy={busy !== null && busy !== "open"} aria-expanded={expanded} onPress={onPress} data-testid="start-new">
             {t("startNew")}
           </Button>
         )}
       />
-      <Button kind="plain" why={why} busy={busy === "open"} onPress={() => void openFile()} data-testid="open-file">{t("openFile")}</Button>
     </div>
   );
 }
@@ -51,7 +51,7 @@ function Desk() {
     <div className="hm-page">
       <h1>{t("title")}</h1>
       <div className="hm-start">
-        <Composer sessionId={null} place="alone" onSent={(sessionId) => go({ page: "session", sessionId })} />
+        <Composer sessionId={null} place="alone" autoFocus onSent={(sessionId) => go({ page: "session", sessionId })} />
         <Begin work={work} />
       </div>
       {here && <ModelSetup />}

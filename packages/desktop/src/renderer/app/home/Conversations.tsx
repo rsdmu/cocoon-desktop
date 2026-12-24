@@ -5,7 +5,7 @@ import { client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
 import { plural, useT } from "../../i18n/index.js";
 import { Button, Dialog, List, Search, State, toast } from "@cocoon/kit";
-import { Conversation, workOf } from "./Conversation.js";
+import { Conversation, nameOf } from "./Conversation.js";
 
 /** What one was doing lately; past that, the list is searched. */
 const FIRST = 8;
@@ -44,7 +44,7 @@ function useFound(query: string, sessions: SessionSummary[]) {
 function DeleteDialog({ session, onClose }: { session: SessionSummary; onClose: () => void }) {
   const t = useT(homeWords);
   const [busy, setBusy] = useState(false);
-  const name = session.title.trim() || workOf(session)?.title || t("untitled");
+  const name = nameOf(session) ?? t("untitled");
   const remove = () => {
     setBusy(true);
     client().deleteSession(session.id).then(
