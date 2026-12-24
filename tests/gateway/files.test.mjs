@@ -340,4 +340,15 @@ describe("Reading for the assistant", () => {
     assert.ok(found.some((c) => c.fileName === "horaire.txt" && /patinoire/.test(c.excerpt)));
     await assert.rejects(files.searchFolders("x", [root]), code("not_allowed"));
   });
+
+  it("names the files it could not read when nothing was found", async () => {
+    const folder = path.join(out, "Garage");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "liste.txt"), "Deux pneus et une pompe.\n");
+    assert.deepEqual(await files.searchFolders("chandelle", [folder]), []);
+    fs.writeFileSync(path.join(folder, "facture.pdf"), "%PDF-1.4 cut short");
+    const named = (error) => code("unsupported")(error) && ["en", "fr"].every((l) => error.words[l].includes("facture.pdf"));
+    await assert.rejects(files.searchFolders("chandelle", [folder]), named);
+    assert.equal((await files.searchFolders("pompe", [folder]))[0].fileName, "liste.txt");
+  });
 });

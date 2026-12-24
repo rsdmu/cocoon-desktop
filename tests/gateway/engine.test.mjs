@@ -67,7 +67,7 @@ function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, found =
   };
   const files = {
     extract: async (target) => ({ text: texts[target], citations: [] }),
-    searchFolders: async () => found,
+    searchFolders: async () => (typeof found === "function" ? found() : found),
     render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx" }),
   };
   let docs;
@@ -240,6 +240,12 @@ describe("answers", () => {
     assert.equal(m.steps[0].status, "failed");
     assert.match(m.text, /n’y a pas accès/);
     assert.equal(model.calls.length, 0);
+  });
+  it("says which files a search could not read", async () => {
+    const words = { en: "Nothing found; plan.pdf was not read.", fr: "Rien trouvé; plan.pdf n’a pas été lu." };
+    const box = setup({ found: () => { throw new GatewayError("unsupported", words); } });
+    const m = await box.ask("When is the visit?", { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
+    assert.ok(m.text.includes(words.en), m.text);
   });
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
