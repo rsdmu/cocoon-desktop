@@ -1,6 +1,7 @@
-import type { Brief, ChecksPort, Finding, Finish, LocalModel, Span, TaskKind, Verdict } from "../types.js";
+import type { Brief, ChecksPort, Finding, Finish, LocalModel, Shape, Span, TaskKind, Verdict } from "../types.js";
 import type { Reader } from "./index.js";
 import { cleared, isDoubt } from "./judge.js";
+import { inPlaceOf } from "../model/grammar.js";
 import { agrees, placed } from "./match.js";
 import { finding, holding, overlap, place, stems } from "./text.js";
 import { typography } from "./typography.js";
@@ -58,9 +59,9 @@ class Settling {
     return cut ? { text, brief, findings: [cut, ...findings], cut } : { text, brief, findings };
   }
 
-  async ask(system: string, content: string, maxTokens: number, seed: number): Promise<{ text: string; finish: Finish }> {
-    const result = await this.model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", maxTokens, think: false, seed, ...(seed > 1 ? { sampling: { temperature: 0.5 } } : {}), signal: this.signal });
-    return { text: result.text.trim(), finish: result.finish };
+  async ask(system: string, content: string, maxTokens: number, seed: number, shape?: Shape<string>): Promise<{ text: string; finish: Finish }> {
+    const result = await this.model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", maxTokens, think: false, seed, ...(seed > 1 ? { sampling: { temperature: 0.5 } } : {}), ...(shape ? { shape } : {}), signal: this.signal });
+    return { text: shape?.parse(result.text) ?? result.text.trim(), finish: result.finish };
   }
 }
 
@@ -114,7 +115,7 @@ async function oneSentence(run: Settling, now: State, target: Finding, parts: Pa
     near(at + 1) && `Sentence after: ${near(at + 1)}`,
     `To correct:\n${reasons.join("\n")}`,
   ].filter(Boolean).join("\n\n");
-  const reply = await run.ask(system, content, Math.min(400, Math.ceil(old.length / 1.5) + 40), round);
+  const reply = await run.ask(system, content, Math.min(400, Math.ceil(old.length / 1.5) + 40), round, inPlaceOf(old.replace(LINE_MARK, ""), now.brief.task.out));
   if (reply.finish !== "stop") return null;
   const mark = LINE_MARK.exec(old)?.[0] ?? "";
   const cites = [...old.matchAll(/\s*\[\d+\]/g)].map((m) => m[0]).join("");
