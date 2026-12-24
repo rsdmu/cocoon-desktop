@@ -105,6 +105,7 @@ def test_phone(person: Person, people, cocoon: Cocoon) -> None:
     page = person.page
     person.begin_work("Letter")
     expect(person.work.locator("[contenteditable='true']").first).to_be_visible()
+    session = page.url.split("#/")[-1]
     person.visit("devices")
     person.button("devices.connect").first.click()
     person.dialog.get_by_text(person.t("devices.pairMore")).click(timeout=LONG)
@@ -137,7 +138,6 @@ def test_phone(person: Person, people, cocoon: Cocoon) -> None:
     person.visit("devices")
     if page.get_by_role("dialog").count():
         page.keyboard.press("Escape")
-    session = phone.page.url.split("#/")[-1]
     page.get_by_role("list", name=person.t("devices.list")).get_by_role("button").first.click()
     person.see(re.compile(re.escape(person.t("devices.revoked", name=""))))
     # Out at once: what it still tries to send never arrives,

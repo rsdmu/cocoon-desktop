@@ -43,13 +43,13 @@ const s = (en: (...a: string[]) => string, fr: (...a: string[]) => string): Say 
 };
 
 export const SAY = {
-  wrote: s((t) => `I wrote “${t}”. It is on the left, ready for you to read and change.`, (t) => `J’ai rédigé « ${t} ». Le document est à gauche, prêt à lire et à modifier.`),
+  wrote: s((t) => `I wrote “${t}”. It is ready to read and change.`, (t) => `J’ai rédigé « ${t} ». Le document est prêt à lire et à modifier.`),
   wroteEmail: s((t) => `I drafted the email “${t}”. Nothing is sent until you say so.`, (t) => `J’ai préparé le courriel « ${t} ». Rien n’est envoyé sans votre accord.`),
-  wroteSlides: s((n, t) => `I made ${n} slides: “${t}”. They are on the left.`, (n, t) => `J’ai préparé ${n} diapositives : « ${t} ». Elles sont à gauche.`),
+  wroteSlides: s((n, t) => `I made ${n} slides: “${t}”.`, (n, t) => `J’ai préparé ${n} diapositives : « ${t} ».`),
   wroteSheet: s((t) => `I made the sheet “${t}”. The totals are formulas.`, (t) => `J’ai préparé la feuille « ${t} ». Les totaux sont des formules.`),
   leftEmpty: s((n) => `I left ${n} amounts empty: they were not in your request or your files.`, (n) => `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`),
-  proposedOne: s(() => "I propose one change. Accept or reject it on the left.", () => "Je propose une modification. Acceptez-la ou refusez-la à gauche."),
-  proposed: s((n) => `I propose ${n} changes. Accept or reject them on the left.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les à gauche.`),
+  proposedOne: s(() => "I propose one change. Accept or reject it.", () => "Je propose une modification. Acceptez-la ou refusez-la."),
+  proposed: s((n) => `I propose ${n} changes. Accept or reject them.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les.`),
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
   badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),

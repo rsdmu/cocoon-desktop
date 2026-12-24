@@ -1,4 +1,4 @@
-import type { ApiError, CanvasDoc, ErrorCode, GatewayEvent } from "@cocoon/shared";
+import type { AppState, ApiError, CanvasDoc, ErrorCode, GatewayEvent } from "@cocoon/shared";
 import { clientWords } from "./say.js";
 import { readEvents } from "./sse.js";
 import { ClientError, type CocoonClient } from "./types.js";
@@ -106,7 +106,7 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
     return (text ? parse(text) : undefined) as T;
   };
   return {
-    bearer, address, failed, call,
+    bearer, address, failed, call, ended: onSignedOut,
     get: <T>(path: string, query?: Query) => read<T>(call("GET", path, undefined, query)),
     post: <T>(path: string, body: unknown = {}, query?: Query) => read<T>(call("POST", path, body, query)),
     put: <T>(path: string, body: unknown) => read<T>(call("PUT", path, body)),
@@ -118,7 +118,7 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
 type Wire = ReturnType<typeof createWire>;
 
 /** Stays open. After a cut it comes back, slower each time, or at once when the page is seen again. */
-function follow(wire: Wire, onEvent: (event: GatewayEvent) => void, onLink: (state: "on" | "off") => void, onGap: () => void): () => void {
+function follow(wire: Wire, isMe: (deviceId: string) => boolean, onEvent: (event: GatewayEvent) => void, onLink: (state: "on" | "off") => void, onGap: () => void): () => void {
   let closed = false;
   let opened = false;
   let wait = FIRST_WAIT_MS;
@@ -156,7 +156,13 @@ function follow(wire: Wire, onEvent: (event: GatewayEvent) => void, onLink: (sta
       opened = true;
       await readEvents(response.body, (data) => {
         const event = parse(data) as GatewayEvent | null;
-        if (event?.type && !closed) onEvent(event);
+        if (!event?.type || closed) return;
+        if (event.type === "device" && event.device.status === "revoked" && isMe(event.device.id)) {
+          // Said here and not left to a 401: the door of the phones may already be shut.
+          closed = true;
+          return void wire.ended();
+        }
+        onEvent(event);
       }, alive);
     } finally {
       clearTimeout(silence);
@@ -206,6 +212,7 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void): Re
 /** The gateway by HTTP: one line for one route of `gateway.ts`. */
 export function createHttpClient(options: HttpOptions): CocoonClient {
   const wire = createWire(options);
+  let myId: string | null = null;
   const { get, post, put, patch, remove } = wire;
   const id = encodeURIComponent;
   const session = (one: string) => `/api/sessions/${id(one)}`;
@@ -217,8 +224,12 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     hello: (key, kind, name) => post("/api/hello", { key, kind, name }),
     ask: (kind, name) => post("/api/devices/ask", { kind, name }),
     askState: (one, secret) => post(`/api/devices/ask/${id(one)}`, { secret }),
-    state: () => get("/api/state"),
-    events: (onEvent, onLink, onGap) => follow(wire, onEvent, onLink, onGap),
+    state: async () => {
+      const state = await get<AppState>("/api/state");
+      myId = state.me.deviceId;
+      return state;
+    },
+    events: (onEvent, onLink, onGap) => follow(wire, (id) => id === myId, onEvent, onLink, onGap),
 
     sessions: (q) => get("/api/sessions", { q }),
     createSession: (title) => post("/api/sessions", { title }),

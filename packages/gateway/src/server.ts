@@ -42,6 +42,7 @@ interface Listener {
 }
 
 const NEXT_PORTS = 20;
+const LAST_WORDS_MS = 500;
 const NONE: ReadonlySet<number> = new Set();
 const LIMITS: http.ServerOptions = {
   maxHeaderSize: 16 * 1024,
@@ -112,7 +113,9 @@ export function createGateway(services: Services, options: GatewayOptions): Gate
       close: () =>
         new Promise((resolve) => {
           server.close(() => resolve());
-          server.closeAllConnections();
+          server.closeIdleConnections();
+          // A moment for the last words of a stream: « you were removed ».
+          setTimeout(() => server.closeAllConnections(), LAST_WORDS_MS);
         }),
     };
   };

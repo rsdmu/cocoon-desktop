@@ -18,7 +18,8 @@ BROWSERS = [
 ]
 
 
-@pytest.fixture(scope="session")
+# A module and not the session: another file may start a Playwright of its own.
+@pytest.fixture(scope="module")
 def browser() -> Iterator[object]:
     from playwright.sync_api import sync_playwright
 
