@@ -165,6 +165,45 @@ describe("places", () => {
     expect(getState().app?.settings.textSize).toBe("normal");
   });
 
+  it("a late reply never takes back a newer choice", async () => {
+    const held = getState().app!.settings;
+    const answers: Array<(value: typeof held) => void> = [];
+    const send = vi.spyOn(mock, "patchSettings").mockImplementation(() => new Promise((done) => answers.push(done)));
+    const first = actions.patchSettings({ textSize: "large" });
+    const second = actions.patchSettings({ theme: "dark" });
+    const third = actions.patchSettings({ textSize: "larger" });
+    const seen = () => { const { textSize, theme } = getState().app!.settings; return [textSize, theme]; };
+    expect(seen()).toEqual(["larger", "dark"]);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    act(() => mock.emit({ type: "settings", settings: { ...held, textSize: "large" } }));
+    expect(seen()).toEqual(["larger", "dark"]);
+    answers[0]({ ...held, textSize: "large" });
+    await first;
+    expect(seen()).toEqual(["larger", "dark"]);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]({ ...held, textSize: "large", theme: "dark" });
+    await second;
+    expect(seen()).toEqual(["larger", "dark"]);
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    answers[2]({ ...held, textSize: "larger", theme: "dark" });
+    await third;
+    expect(seen()).toEqual(["larger", "dark"]);
+    expect(send.mock.calls.map(([values]) => values)).toEqual([{ textSize: "large" }, { theme: "dark" }, { textSize: "larger" }]);
+  });
+
+  it("a refused choice goes alone: the one made after it stays", async () => {
+    const held = getState().app!.settings;
+    vi.spyOn(mock, "patchSettings")
+      .mockRejectedValueOnce(new ClientError("internal", { en: "no", fr: "non" }))
+      .mockResolvedValueOnce({ ...held, theme: "dark" });
+    const refused = actions.patchSettings({ textSize: "large" });
+    const kept = actions.patchSettings({ theme: "dark" });
+    await expect(refused).rejects.toBeInstanceOf(ClientError);
+    expect(getState().app?.settings).toMatchObject({ textSize: held.textSize, theme: "dark" });
+    await kept;
+    expect(getState().app?.settings).toMatchObject({ textSize: held.textSize, theme: "dark" });
+  });
+
   it("a deleted conversation leaves every list", async () => {
     const Title = () => <p>{useSession("s_letter")?.title ?? "none"}</p>;
     render(<Title />);
