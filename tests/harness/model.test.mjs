@@ -64,10 +64,23 @@ test("the body: no thoughts under a grammar, the form in words, usage and speed"
   const result = await model.generate({ ...ask, think: true, shape: choice(["parking"]) });
   const [body] = transport.bodies;
   assert.equal(result.text, "parking");
-  assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
+  assert.equal(body.reasoning_effort, "off");
   assert.match(body.messages[0].content, /exactly one of these.*parking, none$/);
   assert.deepEqual(result.usage, { prompt: 900, output: 20, cached: 100 });
   assert.equal(model.estimateMs(800, 20), 2000);
+});
+
+test("each request replaces the effort the server was started with", async () => {
+  const { createQwen4Adapter } = await import("../../packages/model-adapters/dist/index.js");
+  const args = createQwen4Adapter().buildServerArgs({ modelPath: "/m.gguf", contextTokens: 16384, maxOutputTokens: 2400, threads: 4, executionMode: "gpu", gpuLayers: 99, host: "127.0.0.1", port: 1, cachePrompt: true });
+  assert.ok(args.includes("--reasoning-effort"), "without this flag the rule is not needed");
+  const transport = scripted(words("Yes."));
+  const model = createLlamaModel({ transport, profile: profileFor("Qwen4-35B-A3B.gguf") });
+  for (const think of [false, true]) await model.generate({ ...ask, think });
+  // The template refuses « no thinking » beside any effort but « off ».
+  const [off, on] = transport.bodies;
+  assert.deepEqual([off.reasoning_effort, off.chat_template_kwargs], ["off", undefined]);
+  assert.deepEqual([on.reasoning_effort, on.chat_template_kwargs], ["low", { enable_thinking: true }]);
 });
 
 test("a loop is tried once more, unless its words were shown", async () => {

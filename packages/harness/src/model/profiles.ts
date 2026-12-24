@@ -46,7 +46,8 @@ const LARGE: ModelProfile = {
   maxOutputTokens: 2400,
   evidenceTokens: 6000,
   maxPassages: 8,
-  thinking: { off: NO_THINKING, on: { chat_template_kwargs: { enable_thinking: true }, reasoning_effort: "low" }, budgetTokens: 768 },
+  // Named, not only switched off: the server is started with an effort of its own, and the template refuses the two together.
+  thinking: { off: { reasoning_effort: "off" }, on: { chat_template_kwargs: { enable_thinking: true }, reasoning_effort: "low" }, budgetTokens: 768 },
   limits: { itemsPerStep: 6, sourcesPerStep: 8, wordsPerPiece: 250 },
 };
 const KNOWN: Array<[RegExp, ModelProfile]> = [[/nanbeige/i, SMALL], [/inkling/i, MEDIUM], [/qwen-?4/i, LARGE]];
