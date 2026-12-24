@@ -10,8 +10,15 @@ python3 scripts/check_line_limits.py
 echo "=== 2. License, Provenance & SBOM Compliance Audit ==="
 python3 scripts/audit_licenses.py
 
-echo "=== 3. TypeScript Workspace Build (7 Packages + Vite Renderer) ==="
+echo "=== 3. TypeScript Workspace Build (Packages + Vite Renderer) ==="
 npm run build
+
+echo "=== 3b. Code Health, Style, Interface, Harness & Gateway ==="
+npm run test:health
+npm run test:style
+npm run test:ui
+npm run test:harness
+npm run test:gateway
 
 echo "=== 4. Hardware Detection & Precision Selector Tests ==="
 node --test tests/test_hardware_detection.mjs
@@ -28,7 +35,7 @@ node --test tests/test_word_adapter.test.mjs
 echo "=== 8. Website Journey & Accessibility Tests ==="
 node --test tests/test_website_journey.mjs
 
-echo "=== 9. Updater, Rollback, Streaming, Unified Registry & Desktop Tool-Loop Tests ==="
+echo "=== 9. Updater, Rollback, Streaming, Unified Registry Tests ==="
 node --test tests/test_updater_rollback.mjs
 node --test tests/test_streaming_and_tool_loop.mjs
 node --test tests/test_registry_sync.mjs

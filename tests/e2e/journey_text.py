@@ -30,7 +30,8 @@ def test_ask_for_a_letter(person: Person, cocoon: Cocoon) -> None:
     work, talk = paper(person).bounding_box(), person.composer.bounding_box()
     assert work and talk and talk["x"] >= work["x"] + work["width"]
     # What was done is told, step by step.
-    page.get_by_role("button", name=re.compile(re.escape(person.t("chat.stepsDone")))).last.click()
+    person.talk.get_by_text(re.compile("^(I wrote|J’ai (écrit|rédigé))")).last.hover()
+    person.button("chat.stepsDone", person.talk).last.click()
     expect(person.talk.get_by_role("list", name=person.t("chat.stepsDone")).get_by_role("listitem").first).to_be_visible()
     shown = paper(person).inner_text().strip()
     assert len(shown.split()) > 10
@@ -66,7 +67,7 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     original = words_of(source)
     expect(review).to_contain_text(re.compile(r"\d"))
     person.button("canvas.accept", review).click()
-    person.see(re.compile(re.escape(person.t("canvas.accepted"))))
+    expect(person.talk.get_by_text(re.compile("1 (accepted|acceptée)"))).to_be_visible()
     while person.button("canvas.reject", review).count():
         left = review.inner_text()
         person.button("canvas.reject", review).click()

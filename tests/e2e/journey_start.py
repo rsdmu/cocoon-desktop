@@ -30,7 +30,7 @@ def test_a_used_key_opens_nothing(person: Person, people, cocoon: Cocoon) -> Non
     # The refusal of the key is the point: the browser writes it in its console.
     stranger.link_is_cut = True
     stranger.open(cocoon.url)
-    expect(stranger.page.get_by_text(re.compile("Open Cocoon from your computer|Ouvrez Cocoon depuis votre ordinateur"))).to_be_visible()
+    expect(stranger.page.get_by_text(stranger.t("shell.signedOutTitle"))).to_be_visible()
     expect(stranger.composer).to_have_count(0)
 
 

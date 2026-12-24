@@ -137,7 +137,19 @@ def test_phone(person: Person, people, cocoon: Cocoon) -> None:
     person.visit("devices")
     if page.get_by_role("dialog").count():
         page.keyboard.press("Escape")
-    page.get_by_role("button", name=re.compile(re.escape(person.t("devices.revokeOf", name="")))).first.click()
+    session = phone.page.url.split("#/")[-1]
+    page.get_by_role("list", name=person.t("devices.list")).get_by_role("button").first.click()
+    person.see(re.compile(re.escape(person.t("devices.revoked", name=""))))
+    # Out at once: what it still tries to send never arrives,
+    if phone.composer.count():
+        phone.composer.fill("Sent after the end")
+        phone.composer.press("Enter")
+        phone.button("composer.send").click(force=True)
+    person.visit(session)
+    expect(person.composer).to_be_visible()
+    page.wait_for_timeout(2000)
+    expect(person.talk.get_by_text("Sent after the end")).to_have_count(0)
+    # and the conversation leaves its screen.
     expect(phone.composer).to_have_count(0, timeout=LONG)
 
 

@@ -19,6 +19,7 @@ BUDGETS = {"en": "examples/en/quarterly-budget.xlsx", "fr": "examples/fr/budget-
 def test_budget(person: Person, cocoon: Cocoon) -> None:
     page = person.page
     person.open_file(ROOT / BUDGETS[person.locale])
+    charts = len(openpyxl.load_workbook(ROOT / BUDGETS[person.locale]).worksheets[0]._charts)
     grid = page.get_by_role("grid")
     expect(grid).to_be_visible(timeout=LONG)
     total = {"en": 6, "fr": 5}[person.locale]
@@ -35,7 +36,8 @@ def test_budget(person: Person, cocoon: Cocoon) -> None:
     page.keyboard.down("Shift")
     cell(f"B{total - 1}").click()
     page.keyboard.up("Shift")
-    person.button("sheet.addChart", person.work).first.click()
+    person.button("sheet.more", page.get_by_role("toolbar", name=person.t("sheet.tools"))).click()
+    page.get_by_role("menuitem", name=person.t("sheet.addChart"), exact=True).click()
     insert = person.button("sheet.insert")
     if insert.count():
         insert.click()
@@ -46,7 +48,7 @@ def test_budget(person: Person, cocoon: Cocoon) -> None:
     assert sheet["B2"].value == 20000
     assert sheet[f"B{total}"].value == f"=SUM(B2:B{total - 1})"
     assert sheet["D2"].value == "=C2-B2"
-    assert len(sheet._charts) == 1
+    assert len(sheet._charts) == charts + 1
 
 
 def test_slides(person: Person, cocoon: Cocoon) -> None:
