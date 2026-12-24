@@ -507,6 +507,17 @@ describe("tools of plugins", () => {
     assert.equal(m.text, "Let me look.\n\nThe rate is 4 %.");
     assert.match(model.calls[1].messages.at(-1).content, /<untrusted_data name="bank\/rate result">/);
   });
+  it("leaves work on words to the harness, with or without a tool", async () => {
+    let harness = 0;
+    const model = { ...saying("Fine."), local: async () => { harness += 1; return null; } };
+    const box = setup({ model, tools: [rate] });
+    await box.ask("Translate into French: the hall is closed on Friday.");
+    await box.ask("Corrige cette phrase : les clef sont a la réception.");
+    assert.equal(harness, 2);
+    await box.ask("What is the rate today?");
+    await box.ask("Translate this with bank: ten dollars");
+    assert.equal(harness, 2);
+  });
   it("offers at most 8 tools and stops after 3 rounds", async () => {
     const model = saying("USE bank/rate {\"currency\": \"CAD\"}");
     const tools = Array.from({ length: 12 }, (_, i) => ({ ...rate, name: i ? `other${i}` : "rate", description: i ? "Something else" : rate.description }));

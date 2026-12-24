@@ -1,3 +1,4 @@
+import { understand, type TaskKind } from "@cocoon/harness";
 import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { CitationFilter, fence, numberSources, rank, type Source } from "./context.js";
@@ -28,6 +29,16 @@ function toolsFor(run: Run): Tool[] {
   }
 }
 
+const WRITING: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate", "summary", "email", "reply", "letter", "report"]);
+
+/** A tool can only be called outside the harness. Work on words needs none, unless the person names it. */
+function wantsTool(run: Run, tools: Tool[]): boolean {
+  if (!tools.length) return false;
+  const asked = fold(run.request);
+  if (tools.some((t) => [t.pluginId, t.plugin?.manifest.name[run.locale] ?? ""].some((name) => name && asked.includes(fold(name))))) return true;
+  return !WRITING.has(understand({ request: run.request, ui: run.locale, sources: [], today: "" }).kind);
+}
+
 function toolLine(tool: Tool): string {
   const properties = (tool.inputSchema.properties ?? {}) as Record<string, { type?: string }>;
   const args = Object.entries(properties).slice(0, 8).map(([key, p]) => `"${key}": ${p?.type ?? "string"}`).join(", ");
@@ -48,8 +59,7 @@ export async function answer(run: Run): Promise<void> {
   if (!material.sources.length && material.problems.length) return run.live.note(material.problems.join(" "));
 
   const tools = toolsFor(run);
-  // A tool can only be called in the conversation below; without one the harness answers.
-  if (!tools.length || material.sources.length) {
+  if (!wantsTool(run, tools) || material.sources.length) {
     const sources = withSelection(run, material.sources);
     const outcome = await viaHarness(run, { sources });
     if (outcome) {
