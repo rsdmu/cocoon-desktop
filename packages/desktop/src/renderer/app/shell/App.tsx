@@ -3,7 +3,7 @@ import type { LocaleCode } from "@cocoon/shared";
 import { actions, useLocale, useMe, useSettings, useStore } from "../../client/store.js";
 import { translate, useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
-import { Toasts } from "@cocoon/kit";
+import { Toasts, leaveToasts } from "@cocoon/kit";
 import { go, type Route } from "../areas.js";
 import { useAppearance } from "./appearance.js";
 import { area, Quiet } from "./Boundary.js";
@@ -62,6 +62,7 @@ function useArrival(place: string): void {
       first.current = false;
       return;
     }
+    leaveToasts();
     const main = document.getElementById("main");
     if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   }, [place]);

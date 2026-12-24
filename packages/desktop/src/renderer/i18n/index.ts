@@ -16,10 +16,12 @@ export function useSay(): (both: Bilingual) => string {
   return (both) => both[locale];
 }
 
+export const number = (locale: LocaleCode, n: number): string => new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA").format(n);
+
 /** « 3 changes », « 1 change », « 0 modification » : French counts zero as one. */
 export function plural(locale: LocaleCode, n: number, one: string, many: string): string {
   const single = locale === "fr" ? n < 2 : n === 1;
-  return (single ? one : many).replace("{n}", new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA").format(n));
+  return (single ? one : many).replace("{n}", number(locale, n));
 }
 
 export function when(locale: LocaleCode, iso: string, now = Date.now()): string {

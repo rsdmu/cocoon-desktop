@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { composerWords } from "../../i18n/composer.js";
-import { useSay, useT } from "../../i18n/index.js";
+import { useLocale } from "../../client/store.js";
+import { number, useSay, useT } from "../../i18n/index.js";
 import { matchKeys, useCoarse } from "@cocoon/kit";
 import { go, hrefOf, type ChatPlace } from "../areas.js";
 import { ConnectorPicker } from "../connectors/Connectors.js";
@@ -27,6 +28,7 @@ interface ComposerProps {
 export function Composer({ sessionId, place, onSent }: ComposerProps) {
   const t = useT(composerWords);
   const say = useSay();
+  const locale = useLocale();
   const id = useId();
   const key = draftKey(sessionId);
   const draft = useDraft(key);
@@ -125,11 +127,12 @@ export function Composer({ sessionId, place, onSent }: ComposerProps) {
       </div>
       {shown && (
         <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
-          {t(shown.key, { n: shown.n ?? 0 })}{" "}
+          {t(shown.key, { n: number(locale, shown.n ?? 0) })}{" "}
           {shown.key === "whyModel" && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
         </p>
       )}
-      {isCounted(draft.text.length) && <p className="ch-count" data-over={long || undefined}>{t("count", { n: draft.text.length, limit: LIMIT })}</p>}
+      {/* « Too long by 10 » already says it. */}
+      {isCounted(draft.text.length) && shown?.key !== "whyLong" && <p className="ch-count" data-over={long || undefined}>{t("count", { n: number(locale, draft.text.length), limit: number(locale, LIMIT) })}</p>}
       {files.over && <div className="ch-drop" aria-hidden="true">{t("drop")}</div>}
       <span className="ch-said" role="status">{lists.said || told}</span>
       <Suggest

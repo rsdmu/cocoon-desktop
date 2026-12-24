@@ -66,6 +66,52 @@ def test_settings(person: Person) -> None:
     expect(keys).to_have_text(first)
 
 
+def test_a_late_reply_keeps_the_newer_choice(person: Person) -> None:
+    page = person.page
+    person.visit("settings")
+    theme = page.get_by_role("radiogroup", name=person.t("settings.theme"))
+    expect(theme).to_be_visible()
+
+    def late(route) -> None:
+        answer = route.fetch()
+        page.wait_for_timeout(700)
+        route.fulfill(response=answer)
+
+    page.route("**/api/settings", late)
+    dark, light = (theme.get_by_role("radio", name=person.t(f"settings.theme{one}")) for one in ("Dark", "Light"))
+    dark.evaluate("""radio => { window.seen = [];
+        const look = () => { const on = radio.ariaChecked === 'true'; if (on !== window.seen.at(-1)) window.seen.push(on); requestAnimationFrame(look); };
+        look(); }""")
+    dark.check(force=True)
+    light.check(force=True)
+    page.wait_for_timeout(2500)
+    expect(light).to_be_checked()
+    seen = page.evaluate("() => window.seen")
+    assert seen in ([False], [False, True, False]), f"The older choice came back: {seen}"
+    page.unroute("**/api/settings")
+    page.reload()
+    expect(light).to_be_checked()
+
+
+def test_an_error_stays_on_its_page(people, cocoon: Cocoon, locale: str, tmp_path) -> None:
+    person: Person = people(locale, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    person.begin(cocoon.url)
+    # The refusal of the files is the point: the browser writes it in its console.
+    person.link_is_cut = True
+    page = person.page
+    damaged = tmp_path / "damaged.pdf"
+    damaged.write_bytes(b"%PDF-1.7 broken")
+    with page.expect_file_chooser() as chooser:
+        page.get_by_test_id("open-file").click()
+    chooser.value.set_files(damaged)
+    told = page.locator(".ct-toast")
+    expect(told).to_have_count(1, timeout=LONG)
+    page.wait_for_timeout(1200)
+    person.visit("settings")
+    expect(page.get_by_role("heading", name=person.t("shell.settings"))).to_be_visible()
+    expect(told).to_have_count(0)
+
+
 def test_delete_all_conversations(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")

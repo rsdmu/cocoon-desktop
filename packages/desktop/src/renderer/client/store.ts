@@ -2,6 +2,7 @@ import {
   newId,
   type CanvasDoc, type ChatMessage, type DocOp, type GatewayEvent, type SendMessageInput, type SessionDetail, type Settings,
 } from "@cocoon/shared";
+import { createChoices, type Choices } from "./choices.js";
 import { createWords, type WordsInbox } from "./deltas.js";
 import { createEdits, type Edits } from "./edits/index.js";
 import { listening } from "./listening.js";
@@ -22,6 +23,7 @@ interface Running {
   client: CocoonClient;
   edits: Edits;
   words: WordsInbox;
+  choices: Choices;
   /** Reading a document twice at the same time serves no one. */
   reading: Map<string, Promise<CanvasDoc>>;
   close: () => void;
@@ -42,6 +44,7 @@ export async function startStore(raw: CocoonClient): Promise<void> {
 
   const edits = createEdits(raw);
   const words = createWords((sessionId) => void readSession(sessionId).catch(() => undefined));
+  const choices = createChoices((settings) => running === mine && update((state) => putApp(state, { settings })));
   const early: GatewayEvent[] = [];
   let ready = false;
   const stopEvents = raw.events(
@@ -65,12 +68,12 @@ export async function startStore(raw: CocoonClient): Promise<void> {
     window.removeEventListener("pageshow", seen);
     window.removeEventListener("pagehide", left);
   };
-  const mine: Running = { client: listening(raw, edits, words, () => running === mine), edits, words, reading: new Map(), close };
+  const mine: Running = { client: listening(raw, { edits, words, choices }, () => running === mine), edits, words, choices, reading: new Map(), close };
   running = mine;
   try {
     const app = await raw.state();
     if (running !== mine) return;
-    update((state) => ({ ...state, app: { ...app, sessions: sortSessions(app.sessions) } }));
+    update((state) => ({ ...state, app: { ...choices.app(app), sessions: sortSessions(app.sessions) } }));
     ready = true;
     early.forEach(receive);
   } catch (error) {
@@ -81,7 +84,7 @@ export async function startStore(raw: CocoonClient): Promise<void> {
 }
 
 function receive(event: GatewayEvent): void {
-  const { edits, words } = now();
+  const { edits, words, choices } = now();
   switch (event.type) {
     case "delta":
       return words.add(event);
@@ -90,6 +93,8 @@ function receive(event: GatewayEvent): void {
       break;
     case "doc":
       return edits.receive(event.doc);
+    case "settings":
+      return update((state) => putApp(state, { settings: choices.over(event.settings) }));
     case "session":
       update((state) => reduce(state, event));
       if (getState().details[event.session.id]) void readActiveDoc(event.session.id);
@@ -184,24 +189,14 @@ export const actions = {
   settle: (docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }) =>
     quiet(said(client().settle(docId, setId, choice))),
   patchSettings(values: Partial<Settings>): Promise<Settings> {
-    const before = getState().app?.settings;
-    if (before) update((s) => putApp(s, { settings: { ...before, ...values } }));
-    const work = client().patchSettings(values).catch((error: unknown) => {
-      // Only what this call changed goes back: another one may have landed meanwhile.
-      const held = getState().app?.settings;
-      if (before && held) {
-        const back = Object.fromEntries(Object.keys(values).map((key) => [key, before[key as keyof Settings]]));
-        update((s) => putApp(s, { settings: { ...held, ...back } }));
-      }
-      throw error;
-    });
-    return quiet(said(work));
+    const { client: to, choices } = now();
+    return quiet(said(choices.make(values, () => to.patchSettings(values))));
   },
   /** Reads everything this page shows again. Said by the caller, because it also runs by itself. */
   async refresh(): Promise<void> {
-    const { client: from } = now();
+    const { client: from, choices } = now();
     const app = await from.state();
-    update((s) => ({ ...s, app: { ...app, sessions: sortSessions(app.sessions) } }));
+    update((s) => ({ ...s, app: { ...choices.app(app), sessions: sortSessions(app.sessions) } }));
     const known = new Set(app.sessions.map((one) => one.id));
     const { details, docs } = getState();
     for (const id of Object.keys(details)) if (!known.has(id)) update((s) => dropSession(s, id));

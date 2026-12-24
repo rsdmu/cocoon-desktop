@@ -153,9 +153,11 @@ describe("sending", () => {
 
   it("says why it cannot send: the link, the assistant, the length", async () => {
     render(<Composer sessionId="s1" place="beside" />);
-    type("x".repeat(8010));
-    expect(screen.getByText(/Too long by 10/)).toBeTruthy();
-    expect(screen.getByText("8010 of 8000 characters")).toBeTruthy();
+    type("x".repeat(7990));
+    expect(screen.getByText("7,990 of 8,000 characters")).toBeTruthy();
+    type("x".repeat(240000));
+    expect(screen.getByText("Too long by 232,000 characters.")).toBeTruthy();
+    expect(screen.queryByText(/of 8,000/)).toBeNull();
     type("Hello");
     act(() => setLink("off"));
     press("Enter");

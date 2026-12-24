@@ -17,7 +17,7 @@ export { FileDrop } from "./FileDrop.js";
 export { Panel } from "./Panel.js";
 export { Dialog } from "./Dialog.js";
 export { Popover } from "./Popover.js";
-export { Toasts, toast } from "./Toasts.js"; // <Toasts/> once in the page; toast(input) from anywhere
+export { Toasts, leaveToasts, toast } from "./Toasts.js"; // <Toasts/> once in the page; toast(input) from anywhere; leaveToasts() when the page changes
 // content
 export { Row, List } from "./Row.js";
 export { Chip } from "./Chip.js";

@@ -128,11 +128,11 @@ describe("a conversation", () => {
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
     expect(patchSettings.mock.lastCall![0].chatWidth).toBeCloseTo(0.38);
     fireEvent.keyDown(handle, { key: "End" });
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.6);
+    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.6));
     fireEvent.keyDown(handle, { key: "Home" });
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.25);
+    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.25));
     fireEvent.doubleClick(handle);
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.36);
+    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.36));
   });
 
   it("is put away and brought back, and the focus goes with it", async () => {
