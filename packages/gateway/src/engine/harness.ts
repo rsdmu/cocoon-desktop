@@ -1,5 +1,5 @@
 import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } from "@cocoon/harness";
-import { createChecks, createEvidence, createHarness, recipes } from "@cocoon/harness";
+import { createChecks, createEvidence, createHarness, OPEN_TEXT, recipes } from "@cocoon/harness";
 import { newId, type Block, type Citation, type RunStep } from "@cocoon/shared";
 import type { Source } from "./context.js";
 import { runsOf } from "./markdown.js";
@@ -111,8 +111,8 @@ export function piecesToBlocks(outcome: Outcome): Block[] {
 }
 
 /** The place the harness read, as the product names it. */
-function citationOf(sources: Source[], passage: Read, quote: string): Citation | null {
-  const source = sources.find((_, i) => id(i) === passage.doc);
+function citationOf(sources: Source[], passage: Read, quote: string, open?: Source): Citation | null {
+  const source = passage.doc === OPEN_TEXT ? open : sources.find((_, i) => id(i) === passage.doc);
   if (!source) return null;
   const at = passage.place.kind === "paragraph" ? source.passages[passage.place.n - 1] : undefined;
   const found = at && (at.text.includes(quote) || at.text.includes(passage.text)) ? at : source.passages.find((p) => p.text.includes(quote) || p.text.includes(passage.text));
@@ -120,11 +120,11 @@ function citationOf(sources: Source[], passage: Read, quote: string): Citation |
 }
 
 /** An answer on the right. Any other result is given as words when it comes where an answer was due. */
-export function giveAnswer(run: Run, outcome: Outcome, sources: Source[]): void {
+export function giveAnswer(run: Run, outcome: Outcome, sources: Source[], open?: Source): void {
   if (outcome.kind === "answer") {
     // The numbers in the words follow the list of citations, from 1.
     const kept = outcome.citations.flatMap((c) => {
-      const citation = citationOf(sources, c.passage, c.quote);
+      const citation = citationOf(sources, c.passage, c.quote, open);
       return citation ? [{ n: c.n, citation }] : [];
     });
     const order = [...new Set(kept.map((k) => k.n))];

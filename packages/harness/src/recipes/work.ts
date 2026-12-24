@@ -1,4 +1,5 @@
-import type { Both, Brief, Evidence, Fact, FactKind, Finding, GenerateResult, Kit, Lang, Message, Passage, Piece, PieceKind, Shape, StepKind, Task, Verdict } from "../types.js";
+import type { Both, Brief, Evidence, Fact, FactKind, Finding, GenerateResult, Kit, Lang, Message, Passage, Piece, PieceKind, Shape, SourceInput, StepKind, Task, TaskKind, Verdict } from "../types.js";
+import { OPEN_TEXT } from "../types.js";
 import { SAY } from "./words.js";
 
 /** Facts that can be compared letter for letter. Names and owners only warn. */
@@ -54,8 +55,19 @@ export async function step<T>(kit: Kit, say: Both, work: () => Promise<T>): Prom
   }
 }
 
+/** These put new words in the place of the open text; every other kind reads it, as it reads a file. */
+const CHANGES: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate"]);
+
+function withOpenText(task: Task): Task {
+  const { target, sources } = task.input;
+  const blocks = target?.blocks.filter((b) => b.text.trim()) ?? [];
+  if (!blocks.length || CHANGES.has(task.kind)) return task;
+  const open: SourceInput = { id: OPEN_TEXT, name: "Document", kind: "text", paragraphs: blocks.map((b) => b.text), blockIds: blocks.map((b) => b.id) };
+  return { ...task, input: { ...task.input, sources: [open, ...sources] } };
+}
+
 export const prepare = (kit: Kit, task: Task): Promise<Evidence> =>
-  step(kit, SAY.reading, () => kit.evidence.prepare({ question: task.input.request, task, budget: kit.model.profile.evidenceTokens }));
+  step(kit, SAY.reading, () => kit.evidence.prepare({ question: task.input.request, task: withOpenText(task), budget: kit.model.profile.evidenceTokens }));
 
 const hard = (facts: Fact[]): Fact[] => facts.filter((f) => f.certain && HARD.has(f.kind));
 export const keysOf = (facts: Fact[]): string[] => [...new Set(hard(facts).map((f) => f.key))];

@@ -4,16 +4,20 @@ import { Button } from "./Button.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { IconName, ToastInput } from "./props.js";
+import { useNarrow } from "./behaviour/media.js";
 import { say } from "./behaviour/say.js";
 import "./behaviour/opens.css";
 import "./Toasts.css";
 
-interface Told extends ToastInput { id: number; left: number }
+interface Told extends ToastInput { id: number; left: number; at: number }
 
 const LIFE_MS = 6000;
 const TICK_MS = 250;
-/** How many are drawn; the others are one press away. */
+/** Told this shortly before the page changes, it is why the page changes. */
+const JUST_MS = 1000;
+/** How many are drawn; the others are one press away. On a phone each one covers the page. */
 const MOST = 3;
+const MOST_NARROW = 1;
 
 let told: readonly Told[] = [];
 let made = 0;
@@ -31,9 +35,17 @@ const stays = (one: ToastInput): boolean => one.stay ?? (Boolean(one.act) || one
 
 /** Tells something from anywhere. The same words again start anew, they do not pile up. Returns its way out. */
 export function toast(input: ToastInput): () => void {
-  const one: Told = { ...input, id: ++made, left: LIFE_MS };
+  const one: Told = { ...input, id: ++made, left: LIFE_MS, at: Date.now() };
   write([...told.filter((other) => other.text !== input.text || other.tone !== input.tone), one]);
   return () => remove(one.id);
+}
+
+/** Another page: what went wrong on the one before stays there. What can still be undone comes along. */
+export function leaveToasts(): void {
+  const old = (one: Told) => one.tone === "danger" && !one.act;
+  if (!told.some(old)) return;
+  const now = Date.now();
+  write(told.filter((one) => !old(one) || now - one.at < JUST_MS).map((one) => (old(one) ? { ...one, stay: false } : one)));
 }
 
 /** Time passes for what is drawn and not read just now. */
@@ -57,6 +69,7 @@ export function Toasts() {
   const [unfolded, setUnfolded] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const origin = useRef<() => HTMLElement | null>(() => null);
+  const most = useNarrow() ? MOST_NARROW : MOST;
   const some = all.length > 0;
 
   useEffect(() => {
@@ -89,7 +102,7 @@ export function Toasts() {
     if (relatedTarget && !host.current?.contains(relatedTarget)) setFocused(false);
   };
 
-  const drawn = unfolded ? all : all.slice(-MOST);
+  const drawn = unfolded ? all : all.slice(-most);
   const more = all.length - drawn.length;
   const draw = (alert: boolean) => drawn.filter((one) => (one.tone === "danger") === alert).map((one) => <Card key={one.id} one={one} />);
   return createPortal(

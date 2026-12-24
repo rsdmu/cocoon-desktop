@@ -128,11 +128,11 @@ describe("a conversation", () => {
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
     expect(patchSettings.mock.lastCall![0].chatWidth).toBeCloseTo(0.38);
     fireEvent.keyDown(handle, { key: "End" });
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.6);
+    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.6));
     fireEvent.keyDown(handle, { key: "Home" });
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.25);
+    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.25));
     fireEvent.doubleClick(handle);
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.36);
+    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.36));
   });
 
   it("is put away and brought back, and the focus goes with it", async () => {
@@ -191,6 +191,13 @@ describe("the keys", () => {
     expect(press("s")).toBe(true);
     const stop = answerCommands((command) => command === "undo");
     expect(press("z")).toBe(true);
+    const over = document.body.appendChild(document.createElement("div"));
+    over.setAttribute("role", "alertdialog");
+    over.setAttribute("aria-modal", "false");
+    expect(press("z"), "an approval that waits in the conversation").toBe(true);
+    over.setAttribute("aria-modal", "true");
+    expect(press("z"), "a dialog over the page").toBe(false);
+    over.remove();
     stop();
   });
 });

@@ -160,6 +160,9 @@ export type Limit =
   | { of: "words" | "sentences" | "bullets" | "paragraphs"; max?: number; min?: number }
   | { of: "subject" };
 
+/** The name of the open text when it is read as a source: « sum this up ». */
+export const OPEN_TEXT = "open-text";
+
 /** What the product hands over. */
 export interface TaskInput {
   request: string;

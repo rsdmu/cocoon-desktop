@@ -26,11 +26,11 @@ interface ExampleDefinition {
 const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
   {
     id: "email-citizen-inquiry",
-    titleEn: "Reply to a citizen email",
-    titleFr: "Répondre à un courriel citoyen",
+    titleEn: "Reply to an email",
+    titleFr: "Répondre à un courriel",
     shortcut: "email",
     relPathEn: "en/citizen-inquiry.eml",
-    relPathFr: "en/citizen-inquiry.eml",
+    relPathFr: "fr/demande-citoyenne.eml",
     suggestedPromptEn:
       "Summarize this email and draft a polite, concise reply confirming our opening hours and next steps.",
     suggestedPromptFr:
@@ -38,8 +38,8 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
   },
   {
     id: "word-library-letter",
-    titleEn: "Improve a Word letter",
-    titleFr: "Améliorer une lettre Word",
+    titleEn: "Improve a letter",
+    titleFr: "Améliorer une lettre",
     shortcut: "word",
     relPathEn: "en/library-renovation-letter.docx",
     relPathFr: "fr/avis-bibliotheque.docx",
@@ -50,8 +50,8 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
   },
   {
     id: "excel-quarterly-budget",
-    titleEn: "Review a quarterly budget spreadsheet",
-    titleFr: "Analyser un budget trimestriel Excel",
+    titleEn: "Check a budget",
+    titleFr: "Vérifier un budget",
     shortcut: "excel",
     relPathEn: "en/quarterly-budget.xlsx",
     relPathFr: "fr/budget-trimestriel.xlsx",
@@ -62,11 +62,11 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
   },
   {
     id: "pptx-projects-briefing",
-    titleEn: "Summarize a PowerPoint briefing",
-    titleFr: "Résumer une présentation PowerPoint",
+    titleEn: "Summarize a presentation",
+    titleFr: "Résumer une présentation",
     shortcut: "powerpoint",
     relPathEn: "en/projects-briefing.pptx",
-    relPathFr: "en/projects-briefing.pptx",
+    relPathFr: "fr/bilan-projets.pptx",
     suggestedPromptEn:
       "Summarize the main milestones from this slide deck and draft speaking notes for a 5-minute update.",
     suggestedPromptFr:
@@ -74,8 +74,8 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
   },
   {
     id: "docs-facility-pdf",
-    titleEn: "Summarize a PDF report with citations",
-    titleFr: "Résumer un rapport PDF avec citations",
+    titleEn: "Summarize a report",
+    titleFr: "Résumer un rapport",
     shortcut: "documents",
     relPathEn: "en/facility-report.pdf",
     relPathFr: "fr/rapport-entretien.pdf",
@@ -86,8 +86,8 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
   },
   {
     id: "docs-scanned-invoice",
-    titleEn: "Read text from a scanned invoice (OCR)",
-    titleFr: "Extraire le texte d'une facture numérisée (OCR)",
+    titleEn: "Read a scanned invoice",
+    titleFr: "Lire une facture numérisée",
     shortcut: "documents",
     relPathEn: "en/scanned-invoice.png",
     relPathFr: "fr/facture-numerisee.png",

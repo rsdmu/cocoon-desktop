@@ -74,13 +74,13 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
             start_page=int(a.get("startPage", 1)),
             tessdata_dir=rt.tessdata_dir,
         ),
-        "docs_index_folder": lambda a: rt.search_index.index_folder(
+        "docs_index_folder": lambda a: rt.search_index(a.get("indexPath")).index_folder(
             a["folderPath"],
             lang=str(a.get("lang", "eng+fra")),
             max_ocr_pages=int(a.get("maxOcrPages", 10)),
             recursive=bool(a.get("recursive", True)),
         ),
-        "docs_search": lambda a: rt.search_index.search(
+        "docs_search": lambda a: rt.search_index(a.get("indexPath")).search(
             str(a["query"]),
             limit=int(a.get("limit", 8)),
         ),

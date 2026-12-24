@@ -3,7 +3,7 @@ import { GatewayError, type EnginePort } from "../ports.js";
 import { answer } from "./answer.js";
 import { editSheet, editSlides, editText } from "./edit.js";
 import { Live } from "./emitter.js";
-import { decideJob, editableKind, type Job } from "./intent.js";
+import { decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
 import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
@@ -177,6 +177,7 @@ async function work(run: Run): Promise<void> {
     if (job === "send") return sendEmail(run);
     if (job === "upload") return uploadDoc(run);
   }
+  job = jobWithFiles(job, { text: run.request, ...facts }, run.locale);
   if (!deps.model.ready()) throw new GatewayError("model_missing", ERR.model_missing);
 
   const need = NEEDS[job];

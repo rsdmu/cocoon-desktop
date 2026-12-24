@@ -22,7 +22,7 @@ const paragraph = (id, text, more = {}) => ({ id, type: "paragraph", runs: [run(
 const code = (wanted) => (error) => error instanceof GatewayError && error.code === wanted && Boolean(error.words.en && error.words.fr);
 const documentXml = (bytes) => strFromU8(unzipSync(bytes)["word/document.xml"]);
 
-let root, out, files, printed, pdf, locale;
+let root, out, files, printed, pdf, locale, permissions;
 
 const docOf = (opened, more = {}) => ({
   id: "d1", title: opened.title, origin: "file", sourcePath: opened.sourcePath, savedPath: null, revision: 1, savedRevision: 0,
@@ -41,7 +41,7 @@ before(() => {
   fs.mkdirSync(out);
   pdf = true;
   locale = "en";
-  const permissions = new PermissionStore(dataDir, [examples]);
+  permissions = new PermissionStore(dataDir, [examples]);
   permissions.grantPath(out, "directory");
   const vault = createVault({ dir: path.join(dataDir, "vault"), keeper: { masterKey: () => Buffer.alloc(32, 7) } });
   files = createFiles({
@@ -327,6 +327,20 @@ describe("Saving", () => {
 });
 
 describe("Reading for the assistant", () => {
+  it("opens each example in the language of the person", async () => {
+    const { loadBundledExamples } = await load("examplesLoader.js");
+    for (const lang of ["en", "fr"]) {
+      for (const { filePath } of loadBundledExamples(examples, lang)) {
+        assert.equal(path.dirname(filePath), path.join(examples, lang));
+        assert.ok(fs.existsSync(filePath), filePath);
+      }
+    }
+    const mail = await files.extract(path.join(examples, "fr/demande-citoyenne.eml"));
+    assert.match(mail.text, /Question sur les heures du soir de la bibliothèque[\s\S]*accessibles en fauteuil roulant/);
+    const deck = await files.extract(path.join(examples, "fr/bilan-projets.pptx"));
+    assert.match(deck.text, /Dépenses à ce jour/);
+  });
+
   it("gives the words and where they are", async () => {
     const budget = await files.extract(path.join(examples, "fr/budget-trimestriel.xlsx"));
     assert.ok(budget.citations.some((c) => c.location === "Budget!A2:D2" && c.excerpt.includes("Chauffage")));
@@ -339,5 +353,37 @@ describe("Reading for the assistant", () => {
     const found = await files.searchFolders("patinoire samedi", [out]);
     assert.ok(found.some((c) => c.fileName === "horaire.txt" && /patinoire/.test(c.excerpt)));
     await assert.rejects(files.searchFolders("x", [root]), code("not_allowed"));
+  });
+
+  it("names the files it could not read when nothing was found", async () => {
+    const folder = path.join(out, "Garage");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "liste.txt"), "Deux pneus et une pompe.\n");
+    assert.deepEqual(await files.searchFolders("chandelle", [folder]), []);
+    fs.writeFileSync(path.join(folder, "facture.pdf"), "%PDF-1.4 cut short");
+    const named = (error) => code("unsupported")(error) && ["en", "fr"].every((l) => error.words[l].includes("facture.pdf"));
+    await assert.rejects(files.searchFolders("chandelle", [folder]), named);
+    assert.equal((await files.searchFolders("pompe", [folder]))[0].fileName, "liste.txt");
+  });
+
+  it("keeps the words of a folder sealed, and only while it is allowed", async () => {
+    const folder = path.join(root, "Chalet");
+    const data = path.join(root, "data");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "cles.txt"), "La clé zibeline est sous le pot bleu.\n");
+    const holding = (word) => fs.readdirSync(data, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && fs.readFileSync(path.join(f.parentPath, f.name)).includes(word)).map((f) => f.name);
+    const sealed = () => fs.readdirSync(path.join(data, "vault"), { recursive: true }).filter((n) => /search.[0-9a-f]+/.test(n)).length;
+    const before = sealed();
+    const { id } = permissions.grantPath(folder, "directory");
+    const twice = await Promise.all([1, 2].map(() => files.searchFolders("zibeline", [folder])));
+    for (const found of twice) assert.equal(found[0].fileName, "cles.txt");
+    assert.deepEqual(holding("zibeline"), []);
+    assert.ok(sealed() > before);
+    files.forgetRevoked();
+    assert.ok(sealed() > before, "still allowed");
+    permissions.revokeGrant(id);
+    files.forgetRevoked();
+    assert.equal(sealed(), before);
   });
 });

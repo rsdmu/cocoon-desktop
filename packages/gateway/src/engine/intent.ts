@@ -1,3 +1,4 @@
+import { understand, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
 
@@ -20,12 +21,20 @@ export type Job =
 const POLITE = /^(?:(?:please|ok|okay|hi|hello|bonjour|cocoon|now|then|and|et|alors|maintenant|merci de|svp|s'il (?:te|vous) plait|(?:can|could|would|will) you|(?:peux|pourrais)[- ]tu|(?:pouvez|pourriez)[- ]vous|i (?:want|need|would like)(?: you)? to|je (?:veux|voudrais|souhaite)|j'aimerais|tu peux|vous pouvez)[\s,:.!]*)+/;
 
 const SEND = /^(?:send|envoie|envoies|envoyez|envoyer|expedie[rz]?)\b/;
-const SEND_THIS = /^(?:send|envoie|envoyez|envoyer|expedie[rz]?)(?:[- ](?:it|le|la|now|maintenant)|\s+(?:this|that|the|ce|cet|cette|le|la|mon|my)\s+(?:e-?mail|mail|message|courriel|reply|answer|reponse|draft|brouillon))?(?:\s+(?:now|maintenant|to|a|with|avec|from|using|via|please|svp)\b.*)?[\s.!]*$/;
-const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]?|mets|mettez|envoie|envoyez|send)\b.*\b(?:drive|onedrive|sharepoint)\b)/;
+// « Send a note… » asks for a new one: only the French « à » may follow the verb.
+const SEND_THIS = /^(?!send an? )(?:send|envoie|envoyez|envoyer|expedie[rz]?)(?:[- ](?:it|le|la|now|maintenant)|\s+(?:this|that|the|ce|cet|cette|le|la|mon|my)\s+(?:e-?mail|mail|message|courriel|reply|answer|reponse|draft|brouillon))?(?:\s+(?:now|maintenant|to|a|with|avec|from|using|via|please|svp)\b.*)?[\s.!]*$/;
+const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]?|mets|mettez|envoie|envoyez|send)\b.*\b(?:to|on|in|into|sur|dans|vers|a) (?:(?:my|our|the|mon|notre|le|google|microsoft) ?)*(?:drive|onedrive|sharepoint)\b)/;
 
 const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|check|verifie[rz]?)\b/;
 const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
-const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureux)\b/;
+const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureux)\b/;
+/** « … and tell me if it is safe to sign »: an opinion is asked for, wherever it stands in the request. */
+const OPINION = /\b(?:tell (?:me|us)|let (?:me|us) know|dis[- ]moi|dites[- ]moi|(?:me|nous) dire|(?:want|need|like) to know|(?:veux|voudrais|aimerais) savoir)\b/;
+/** « Make this letter shorter » names what is there; « make a letter » does not. */
+const CHANGE_THIS = /^(?:make|turn|rends|rendez|fais|faites) (?:this|that|the|my|ce|cet|cette|la|le|l'|ma|mon)\b/;
+/** « Too long », said of the open text. */
+const COMPLAINT = /^(?:(?:it|this|that|c')(?: is|'s|est)? ?)?(?:(?:much|way|a bit|a little|beaucoup|bien|un peu) )?(?:too|trop) \w+[\s.!]*$/;
+const PAGE = /\b(?:one|two|1|2|une|deux)[- ]pages?\b/;
 const MAKE = /\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b/;
 const REPLY = /\b(?:reply|respond|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b/;
 
@@ -51,6 +60,9 @@ export function plain(text: string): string {
 /** A request that ends in « ? » or starts like one, once the politeness is off. */
 function isQuestion(text: string): boolean {
   const t = plain(text);
+  const opinion = t.search(OPINION);
+  // « Shorten this and tell me what you removed » is first a change. « Révisez » may be either, so it does not count.
+  if (opinion >= 0 && !EDIT.test(t.slice(0, opinion).replace(/\brevis\w*/g, "")) && !MAKE.test(t.slice(0, opinion))) return true;
   return QUESTION.test(t) || SUMMARY.test(t) || (/\?\s*$/.test(t) && t === fold(text).trim());
 }
 
@@ -64,12 +76,15 @@ export function decideJob(input: IntentInput): Job {
   if (UPLOAD.test(t)) return "upload";
   if (SEND.test(t) && SEND_THIS.test(t)) return "send";
   if (question && !REPLY.test(t)) return "answer";
+  if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
   if (N_SLIDES.test(t) && (makes || !kind) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
   if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
   if (N_SHEET.test(t) && makes && kind !== "sheet") return "new_sheet";
 
   if (input.selection && (kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
+  const file = !kind && input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
+  if (file === "text" && edits && CHANGE_THIS.test(t)) return "edit_text";
   if (N_DOC.test(t) && makes && !(edits && kind === "text")) return "write";
 
   if (kind === "sheet" && (edits || makes || TOTAL.test(t))) return "edit_sheet";
@@ -87,17 +102,39 @@ export function decideJob(input: IntentInput): Job {
     case "excel":
       return "new_sheet";
     case "word":
-      return "write";
+      return kind === "text" ? "edit_text" : "write";
     case "documents":
       return "answer";
   }
   // « Translate this file » with nothing open: the file is opened on the left, then changed there.
-  const file = input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
   if (file === "sheet" && (edits || TOTAL.test(t))) return "edit_sheet";
   if (file === "slides" && edits) return "edit_slides";
   if (file === "text" && edits) return "edit_text";
   return makes ? "write" : "answer";
 }
+
+const CHANGES: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate"]);
+const JOBS: Partial<Record<TaskKind, Job>> = { email: "new_email", reply: "new_email", letter: "write", report: "write", summary: "answer", docqa: "answer", ask: "answer", slides: "new_slides" };
+
+/**
+ * With a file attached and nothing open, the words are read once more, by the harness that will do
+ * the work: « write to the team » is an email even when no one says « email ».
+ */
+export function jobWithFiles(job: Job, input: IntentInput, ui: "en" | "fr"): Job {
+  if (input.doc || input.selection || input.shortcut || !input.attachments.length || !REREAD.has(job)) return job;
+  const sources = input.attachments.map((a, i) => ({ id: `a${i}`, name: a.name, kind: "text" as const, paragraphs: [""] }));
+  const t = plain(input.text);
+  if (isQuestion(input.text) || (EDIT.test(t) && CHANGE_THIS.test(t)) || (job === "write" && PAGE.test(t))) return job;
+  const { kind, sure } = understand({ request: input.text, ui, sources, today: "" });
+  if (sure < UNSURE) return job;
+  if (!CHANGES.has(kind)) return JOBS[kind] ?? job;
+  const file = input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
+  if (file === "slides" || file === "sheet") return job;
+  return file === "text" ? "edit_text" : "write";
+}
+/** Under this, the reading is a guess, and a guess does not replace a job. */
+const UNSURE = 0.25;
+const REREAD: ReadonlySet<Job> = new Set<Job>(["answer", "write", "edit_text", "new_email", "new_slides"]);
 
 export function editableKind(attachment: Attachment): "text" | "sheet" | "slides" | null {
   if (attachment.kind !== "file" && attachment.kind !== "upload") return null;

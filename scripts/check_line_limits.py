@@ -10,6 +10,7 @@ MAX_LINES = 999  # Strictly lower than 1,000 lines of code
 
 EXCLUDED_DIRS = {
     ".git",
+    ".venv",
     "node_modules",
     "dist",
     "out",

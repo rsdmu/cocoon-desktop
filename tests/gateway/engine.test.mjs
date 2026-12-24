@@ -16,7 +16,7 @@ const { GatewayError } = await load("gateway/ports.js");
 const { createEngine } = await load("gateway/engine/index.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
-const { decideJob } = await load("gateway/engine/intent.js");
+const { decideJob, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
 const { checkApproval, parsePayload } = await load("gateway/connectors/approval.js");
@@ -67,7 +67,7 @@ function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, found =
   };
   const files = {
     extract: async (target) => ({ text: texts[target], citations: [] }),
-    searchFolders: async () => found,
+    searchFolders: async () => (typeof found === "function" ? found() : found),
     render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx" }),
   };
   let docs;
@@ -165,8 +165,47 @@ describe("the job is decided by code", () => {
     ["Create a budget with rent 1200", null, "new_sheet"],
     ["Hello", null, "answer"],
     ["safety at work", null, "new_slides", { shortcut: "powerpoint" }],
+    ["Review this memo and list the dates", text, "edit_text", { shortcut: "word" }],
+    ["Révisez cette note et clarifiez le début", text, "edit_text", { shortcut: "word" }],
+    ["Tighten the opening", text, "edit_text"],
+    ["Review this memo and let me know what you would add", text, "answer"],
+    ["Révisez cette note et dites-moi s'il manque une date", text, "answer"],
+    ["Way too formal", text, "edit_text"],
+    ["Trop sec", text, "edit_text"],
+    ["Too many people came, what now?", text, "answer"],
+    ["Shorten this and tell me what you took out", text, "edit_text"],
+    ["Send a note about the blood drive to my team", null, "answer"],
+    ["Put this on my Google Drive", text, "upload"],
+    ["Mets ce document dans Drive", text, "upload"],
+    ["Write a letter to Marie", text, "write", { shortcut: "word" }],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
+  }
+  for (const [words, name, job] of [
+    ["Write to the plumber and ask for a new date", "notes.txt", "new_email"],
+    ["Écris au concierge pour lui demander une clé", "notes.txt", "new_email"],
+    ["Which figure should go on my slide?", "notes.txt", "answer"],
+    ["Give me the key points in a list", "notes.txt", "answer"],
+    ["Prepare a presentation from this", "notes.txt", "new_slides"],
+    ["Rephrase my note", "notes.txt", "edit_text"],
+    ["Rephrase my note", "notes.pdf", "write"],
+    ["Create a budget from these prices", "notes.txt", "new_sheet"],
+    ["Are these totals correct?", "bill.pdf", "answer"],
+    ["Could you tell us whether this lease is fair?", "lease.docx", "answer"],
+    ["Have a look and let me know if the wording is formal enough", "note.docx", "answer"],
+    ["Pourriez-vous me dire si la version anglaise est correcte ?", "bail.docx", "answer"],
+    ["Est-ce que ce texte est plus court que le premier ?", "note.pdf", "answer"],
+    ["Who wrote the English version?", "note.pdf", "answer"],
+    ["Look at these figures", "note.docx", "answer"],
+    ["Make this memo shorter", "memo.docx", "edit_text"],
+    ["Rends ce rapport plus court", "rapport.docx", "edit_text"],
+    ["Prepare a two-page summary for my manager", "notes.pdf", "write"],
+    ["Rédige un résumé d'une page pour ma patronne", "notes.pdf", "write"],
+  ]) {
+    it(`with ${name}: ${words} → ${job}`, () => {
+      const input = { text: words, doc: null, attachments: [{ kind: "upload", uploadId: "u", name }] };
+      assert.equal(jobWithFiles(decideJob(input), input, "en"), job);
+    });
   }
 });
 
@@ -240,6 +279,12 @@ describe("answers", () => {
     assert.equal(m.steps[0].status, "failed");
     assert.match(m.text, /n’y a pas accès/);
     assert.equal(model.calls.length, 0);
+  });
+  it("says which files a search could not read", async () => {
+    const words = { en: "Nothing found; plan.pdf was not read.", fr: "Rien trouvé; plan.pdf n’a pas été lu." };
+    const box = setup({ found: () => { throw new GatewayError("unsupported", words); } });
+    const m = await box.ask("When is the visit?", { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
+    assert.ok(m.text.includes(words.en), m.text);
   });
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
@@ -468,6 +513,17 @@ describe("tools of plugins", () => {
     assert.equal(m.text, "Let me look.\n\nThe rate is 4 %.");
     assert.match(model.calls[1].messages.at(-1).content, /<untrusted_data name="bank\/rate result">/);
   });
+  it("leaves work on words to the harness, with or without a tool", async () => {
+    let harness = 0;
+    const model = { ...saying("Fine."), local: async () => { harness += 1; return null; } };
+    const box = setup({ model, tools: [rate] });
+    await box.ask("Translate into French: the hall is closed on Friday.");
+    await box.ask("Corrige cette phrase : les clef sont a la réception.");
+    assert.equal(harness, 2);
+    await box.ask("What is the rate today?");
+    await box.ask("Translate this with bank: ten dollars");
+    assert.equal(harness, 2);
+  });
   it("offers at most 8 tools and stops after 3 rounds", async () => {
     const model = saying("USE bank/rate {\"currency\": \"CAD\"}");
     const tools = Array.from({ length: 12 }, (_, i) => ({ ...rate, name: i ? `other${i}` : "rate", description: i ? "Something else" : rate.description }));
@@ -482,13 +538,15 @@ describe("tools of plugins", () => {
 
 describe("the life of an answer", () => {
   it("stops at once and keeps the words", async () => {
-    const box = setup({ model: createScriptedModel({ wordMs: 15 }) });
+    const scripted = createScriptedModel({ wordMs: 15 });
+    let told;
+    const box = setup({ model: { ...scripted, generate: (ask) => { told = ask.signal; return scripted.generate(ask); } } });
     const { assistant } = box.engine.send(box.session.id, { text: "Hello there" }, device);
     await next(box.bus, (e) => e.type === "delta");
     assert.throws(() => box.engine.send(box.session.id, { text: "Again" }, device), (e) => e.code === "busy");
-    const at = Date.now();
     const m = box.engine.stop(assistant.id);
-    assert.ok(Date.now() - at < 200);
+    // Not a time: `stop` also saves to disk, and a slow disk is not a late stop.
+    assert.equal(told.aborted, true);
     assert.equal(m.status, "stopped");
     assert.ok(m.text.length > 0);
     await new Promise((r) => setTimeout(r, 80));

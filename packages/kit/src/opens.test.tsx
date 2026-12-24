@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Dialog, Menu, Panel, Popover, Toasts, ToolRail, toast, type MenuItem } from "./index.js";
+import { Dialog, Menu, Panel, Popover, Toasts, ToolRail, leaveToasts, toast, type MenuItem } from "./index.js";
 import { placeBeside } from "./behaviour/anchor.js";
 import { letterTo, stepBy } from "./behaviour/roving.js";
 import { fitTools } from "./ToolRail.js";
@@ -230,6 +230,23 @@ describe("Toasts", () => {
     expect(screen.queryByText("Refused")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("Refused")).toBeNull();
+  });
+
+  it("leaves an error on its page, and takes along what can be undone or was just told", () => {
+    vi.useFakeTimers();
+    render(<Toasts />);
+    act(() => {
+      toast({ text: "Unreadable file", tone: "danger" });
+      toast({ text: "Deleted", act: { label: "Undo", onPress: () => undefined } });
+    });
+    act(() => vi.advanceTimersByTime(2000));
+    act(() => { toast({ text: "Not found", tone: "danger" }); leaveToasts(); });
+    expect(screen.queryByText("Unreadable file")).toBeNull();
+    expect(screen.queryByText("Deleted")).not.toBeNull();
+    expect(screen.queryByText("Not found")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(6500));
+    expect(screen.queryByText("Not found")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   });
 
   it("says the same words once, and folds more than three", () => {

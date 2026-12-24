@@ -1,4 +1,5 @@
 import type { Connector, ModelReadinessStatus, Plugin, Settings } from "@cocoon/shared";
+import type { Choices } from "./choices.js";
 import type { WordsInbox } from "./deltas.js";
 import type { Edits } from "./edits/index.js";
 import {
@@ -10,11 +11,13 @@ import type { CocoonClient } from "./types.js";
 
 type Method = (...args: never[]) => Promise<unknown>;
 
+interface Parts { edits: Edits; words: WordsInbox; choices: Choices }
+
 /**
  * The client, whose answers also enter the store: an area never has to put them there, and does not
  * depend on an event that may come later. `alive` says whether this store is still the one of the page.
  */
-export function listening(raw: CocoonClient, edits: Edits, words: WordsInbox, alive: () => boolean): CocoonClient {
+export function listening(raw: CocoonClient, { edits, words, choices }: Parts, alive: () => boolean): CocoonClient {
   const heard = Object.create(raw) as CocoonClient;
   const table = heard as unknown as Record<string, Method>;
   const source = raw as unknown as Record<string, Method>;
@@ -73,8 +76,9 @@ export function listening(raw: CocoonClient, edits: Edits, words: WordsInbox, al
   wrap("devices", (devices) => update((s) => putApp(s, { devices })));
   wrap("decideDevice", (device) => update((s) => putDevice(s, device)));
   wrap("revokeDevice", (_, [id]) => update((s) => dropDevice(s, id)));
-  for (const name of ["settings", "patchSettings", "resetSettings"] as const) {
-    wrap(name, (settings: Settings) => update((s) => putApp(s, { settings })));
+  heard.resetSettings = (keys) => choices.make({}, () => raw.resetSettings(keys));
+  for (const name of ["settings", "patchSettings"] as const) {
+    wrap(name, (settings: Settings) => update((s) => putApp(s, { settings: choices.over(settings) })));
   }
   for (const name of ["model", "cancelModel", "rollbackModel"] as const) {
     wrap(name, (model: ModelReadinessStatus) => update((s) => putApp(s, { model })));

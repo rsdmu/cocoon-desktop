@@ -100,6 +100,8 @@ function composeGround(input: ComposeInput) {
   const grants = createGrants({ store: permissions, bus, settings, defaultSaveFolder: saveFolder });
   const backups = new LocalBackupManager(dataDir, vault);
   const files = createFiles({ bridge, grants, permissions, backups, settings, host: input.host, vault, dataDir });
+  files.forgetRevoked();
+  bus.on((event) => event.type === "grants" && files.forgetRevoked());
   return { paths, dataDir, bus, vault, permissions, bridge, settings, grants, backups, files };
 }
 
