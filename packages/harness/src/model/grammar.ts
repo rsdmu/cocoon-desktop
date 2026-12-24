@@ -110,6 +110,30 @@ export function lines(ids: readonly string[], maxChars: number): Shape<Array<{ i
   };
 }
 
+const LABEL = /^(?:(?:here is|voici) [^:]{0,80}|(?:translation|traduction|corrected sentence|corrected text|phrase corrigée|texte corrigé|answer|réponse)[^:]{0,60}?)\s?:\s+/i;
+const MARKS = ["*", "`", "#", ">", "(", "«", "“", '"'];
+
+/**
+ * One line that takes the place of another, and nothing around it. A small model asked for a sentence
+ * likes to add bold, quotation marks and a report; the marks the old line did not have cannot be written.
+ */
+export function inPlaceOf(old: string, out: "en" | "fr"): Shape<string> {
+  const never = ["*", "`"].filter((mark) => !old.includes(mark)).join("");
+  const first = MARKS.filter((mark) => !old.trimStart().startsWith(mark)).join("");
+  const limit = bounded(Math.max(120, old.length * 2.5));
+  const set = (marks: string): string => marks.replace(/"/g, '\\"');
+  return {
+    grammar: compile({ gbnf: `[^ \\t\\r\\n${set(first)}] [^\\r\\n${set(never)}]{0,${limit - 1}}`, rules: {} }),
+    parse(answer) {
+      const line = answer.trim();
+      const bare = LABEL.test(old) ? line : line.replace(LABEL, "");
+      return bare && !bare.includes("\n") && [...line].length < limit ? bare : undefined;
+    },
+    maxTokens: tokensFor(limit),
+    ask: out === "fr" ? "Répondez par ce texte seul, sur une ligne, sans titre, sans guillemets ajoutés et sans commentaire." : "Reply with that text alone, on one line, with no title, no added quotation marks and no comment.",
+  };
+}
+
 /* ───────── JSON ───────── */
 
 /** The part of JSON schema we compile. Every property is required and comes in the order written. */

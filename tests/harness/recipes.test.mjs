@@ -10,18 +10,19 @@ const read = (request, more = {}) => understand({ request, ui: "en", sources: []
 
 /** Answers in turn; the checks let everything through: they have their own tests. */
 function kitOf(...answers) {
-  const prompts = [];
+  const prompts = [], shapes = [];
   const model = {
     profile: profileFor("Nanbeige4.3-3B"),
     countTokens: async (text) => Math.ceil(text.length / 3),
     estimateMs: () => 0,
-    generate: async ({ messages }) => {
+    generate: async ({ messages, shape }) => {
+      shapes.push(shape);
       prompts.push(messages.at(-1).content);
       return { text: answers.shift() ?? "", finish: "stop", usage: { prompt: 0, output: 0 } };
     },
   };
   const checks = { polish: (t) => t, verify: () => [], settle: async (text) => ({ text, findings: [], status: "clean", rounds: 0 }) };
-  return { prompts, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
+  return { prompts, shapes, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
 }
 const run = (task, kit) => recipes.find((r) => r.kinds.includes(task.kind)).run(task, kit);
 
@@ -101,4 +102,10 @@ test("a general request keeps the file it came with", async () => {
   const { kit, prompts } = kitOf("Fine.");
   await run(read("Any thoughts?", { sources: notes("The roof leaks."), hint: "ask" }), kit);
   assert.match(prompts[0], /roof leaks/);
+});
+
+test("a translated sentence and a mended one are asked for as one bare line", async () => {
+  const { kit, shapes } = kitOf("Ne pas ouvrir.");
+  await run(read("Translate into French", { sources: notes("Do not open.") }), kit);
+  assert.ok(shapes.length && shapes.every((s) => /root ::= \[\^/.test(s?.grammar ?? "")));
 });

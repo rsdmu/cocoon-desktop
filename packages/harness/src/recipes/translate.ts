@@ -41,7 +41,7 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
   for (const unit of unitsOf(text, kit)) {
     const terms = kit.evidence.terms(unit, from, task.out, task.input.terms ?? []);
     const prompt = promptFor(unit, { all: text, before: pairs.at(-1)?.draft ?? "" }, terms, task);
-    const draft = await write(kit, task, { kind: "translate", prompt, maxTokens: roomFor(unit, 2) });
+    const draft = await write(kit, task, { kind: "translate", prompt, maxTokens: roomFor(unit, 2), inPlaceOf: unit });
     const source = kit.evidence.facts(unit, from, "source");
     const brief = briefOf(kit, inside, evidence, { required: keysOf(source), terms, pairs: [{ source: unit, draft: draft.text.trim() }] });
     brief.facts = [...brief.facts, ...source];
@@ -63,7 +63,7 @@ async function smoothed(task: Task, source: string, now: Translated, evidence: E
     ? (fr ? "Mettez ce texte dans la forme demandée. Gardez toutes les informations. Écrivez seulement le texte." : "Put this text in the form asked for. Keep all the information. Write only the text.")
     : (fr ? "Améliorez l’enchaînement et les accords de cette traduction. Gardez le sens et chaque information. Écrivez seulement le texte." : "Make this translation read smoothly. Keep the meaning and every piece of information. Write only the text.");
   const prompt = joined(`${fr ? "Traduction :" : "Translation:"}\n<<<\n${now.text}\n>>>`, shaped ? `${fr ? "Demande :" : "Request:"} ${task.input.request}` : "", [rule, limitsLine(task), termsLine(evidence, task.out)].filter(Boolean).join("\n"));
-  const draft: GenerateResult = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(now.text) });
+  const draft: GenerateResult = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(now.text), ...(shaped ? {} : { inPlaceOf: now.text }) });
   if (draft.finish !== "stop") return now;
   const facts = kit.evidence.facts(source, kit.evidence.detect(source), "source");
   const brief = briefOf(kit, task, evidence, { required: keysOf(facts), pairs: [{ source, draft: draft.text.trim() }] });
