@@ -59,11 +59,11 @@ class AdapterRuntime:
             state_dir=self.state_dir,
             audit_log=self.audit_log,
         )
-        self.search_index = LocalSearchIndex(
-            self.state_dir / "search_index.sqlite3",
-            policy=self.policy,
-            tessdata_dir=self.tessdata_dir,
-        )
+
+    def search_index(self, index_path: str | None = None) -> LocalSearchIndex:
+        """The index at a granted path, or this runtime's own. Opened when asked for: it writes a file."""
+        place = self.policy.resolve_and_check(index_path, write=True) if index_path else self.state_dir / "search_index.sqlite3"
+        return LocalSearchIndex(place, policy=self.policy, tessdata_dir=self.tessdata_dir)
 
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -280,13 +280,13 @@ class CocoonMcpServer:
                 start_page=int(a.get("startPage", 1)),
                 tessdata_dir=runtime.tessdata_dir,
             ),
-            "docs_index_folder": lambda a: runtime.search_index.index_folder(
+            "docs_index_folder": lambda a: runtime.search_index(a.get("indexPath")).index_folder(
                 a["folderPath"],
                 lang=str(a.get("lang", "eng+fra")),
                 max_ocr_pages=int(a.get("maxOcrPages", 10)),
                 recursive=bool(a.get("recursive", True)),
             ),
-            "docs_search": lambda a: runtime.search_index.search(
+            "docs_search": lambda a: runtime.search_index(a.get("indexPath")).search(
                 str(a["query"]),
                 limit=int(a.get("limit", 8)),
             ),

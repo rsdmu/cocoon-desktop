@@ -8,7 +8,7 @@ import { createMaker } from "./make.js";
 import { createOffice } from "./office.js";
 import { createOpener } from "./open.js";
 import { createSaver } from "./save.js";
-import { searchFolders } from "./search.js";
+import { createFolderSearch, type FolderSearch } from "./search.js";
 import { createStash, sha256, type Stash } from "./stash.js";
 
 interface FilesDeps {
@@ -22,9 +22,10 @@ interface FilesDeps {
   dataDir: string;
 }
 
-/** What the composition also needs: originals leave with the last document that names them. */
+/** What the composition also needs: originals leave with the last document that names them, an index with its folder. */
 interface Files extends FilesPort {
   forget: Stash["forget"];
+  forgetRevoked: FolderSearch["forgetRevoked"];
 }
 
 /** Real files, both ways: `open.ts` reads them, `make.ts` makes their bytes, `save.ts` writes them. */
@@ -42,7 +43,7 @@ export function createFiles({ bridge, grants, permissions, backups, settings, ho
       const kept = backups.kept();
       return permissions.listRevisions(file).map((r) => (kept.has(r.revisionId) ? r : { ...r, backupPath: null }));
     },
-    searchFolders: (query, folders) => searchFolders(grants, office, query, folders),
+    ...createFolderSearch({ grants, office, stash, vault, dataDir }),
 
     async openUpload(name, bytes) {
       const clean = path.basename(name.replace(/\\/g, "/"));

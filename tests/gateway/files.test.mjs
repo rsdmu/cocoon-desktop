@@ -22,7 +22,7 @@ const paragraph = (id, text, more = {}) => ({ id, type: "paragraph", runs: [run(
 const code = (wanted) => (error) => error instanceof GatewayError && error.code === wanted && Boolean(error.words.en && error.words.fr);
 const documentXml = (bytes) => strFromU8(unzipSync(bytes)["word/document.xml"]);
 
-let root, out, files, printed, pdf, locale;
+let root, out, files, printed, pdf, locale, permissions;
 
 const docOf = (opened, more = {}) => ({
   id: "d1", title: opened.title, origin: "file", sourcePath: opened.sourcePath, savedPath: null, revision: 1, savedRevision: 0,
@@ -41,7 +41,7 @@ before(() => {
   fs.mkdirSync(out);
   pdf = true;
   locale = "en";
-  const permissions = new PermissionStore(dataDir, [examples]);
+  permissions = new PermissionStore(dataDir, [examples]);
   permissions.grantPath(out, "directory");
   const vault = createVault({ dir: path.join(dataDir, "vault"), keeper: { masterKey: () => Buffer.alloc(32, 7) } });
   files = createFiles({
@@ -364,5 +364,26 @@ describe("Reading for the assistant", () => {
     const named = (error) => code("unsupported")(error) && ["en", "fr"].every((l) => error.words[l].includes("facture.pdf"));
     await assert.rejects(files.searchFolders("chandelle", [folder]), named);
     assert.equal((await files.searchFolders("pompe", [folder]))[0].fileName, "liste.txt");
+  });
+
+  it("keeps the words of a folder sealed, and only while it is allowed", async () => {
+    const folder = path.join(root, "Chalet");
+    const data = path.join(root, "data");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "cles.txt"), "La clé zibeline est sous le pot bleu.\n");
+    const holding = (word) => fs.readdirSync(data, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && fs.readFileSync(path.join(f.parentPath, f.name)).includes(word)).map((f) => f.name);
+    const sealed = () => fs.readdirSync(path.join(data, "vault"), { recursive: true }).filter((n) => /search.[0-9a-f]+/.test(n)).length;
+    const before = sealed();
+    const { id } = permissions.grantPath(folder, "directory");
+    const twice = await Promise.all([1, 2].map(() => files.searchFolders("zibeline", [folder])));
+    for (const found of twice) assert.equal(found[0].fileName, "cles.txt");
+    assert.deepEqual(holding("zibeline"), []);
+    assert.ok(sealed() > before);
+    files.forgetRevoked();
+    assert.ok(sealed() > before, "still allowed");
+    permissions.revokeGrant(id);
+    files.forgetRevoked();
+    assert.equal(sealed(), before);
   });
 });
