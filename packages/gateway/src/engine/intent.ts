@@ -1,3 +1,4 @@
+import { understand, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
 
@@ -25,7 +26,8 @@ const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]
 
 const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|check|verifie[rz]?)\b/;
 const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
-const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureux)\b/;
+const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureux)\b/;
+const REVIEW = /^review\b/;
 const MAKE = /\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b/;
 const REPLY = /\b(?:reply|respond|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b/;
 
@@ -64,6 +66,8 @@ export function decideJob(input: IntentInput): Job {
   if (UPLOAD.test(t)) return "upload";
   if (SEND.test(t) && SEND_THIS.test(t)) return "send";
   if (question && !REPLY.test(t)) return "answer";
+  // « Review this letter », with the letter open: the changes are proposed in it.
+  if (kind === "text" && REVIEW.test(t)) return "edit_text";
 
   if (N_SLIDES.test(t) && (makes || !kind) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
   if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
@@ -87,7 +91,7 @@ export function decideJob(input: IntentInput): Job {
     case "excel":
       return "new_sheet";
     case "word":
-      return "write";
+      return kind === "text" ? "edit_text" : "write";
     case "documents":
       return "answer";
   }
@@ -98,6 +102,24 @@ export function decideJob(input: IntentInput): Job {
   if (file === "text" && edits) return "edit_text";
   return makes ? "write" : "answer";
 }
+
+const CHANGES: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate"]);
+const JOBS: Partial<Record<TaskKind, Job>> = { email: "new_email", reply: "new_email", letter: "write", report: "write", summary: "answer", docqa: "answer", ask: "answer", slides: "new_slides" };
+
+/**
+ * With a file attached and nothing open, the words are read once more, by the harness that will do
+ * the work: « write to the team » is an email even when no one says « email ».
+ */
+export function jobWithFiles(job: Job, input: IntentInput, ui: "en" | "fr"): Job {
+  if (input.doc || input.selection || input.shortcut || !input.attachments.length || !REREAD.has(job)) return job;
+  const sources = input.attachments.map((a, i) => ({ id: `a${i}`, name: a.name, kind: "text" as const, paragraphs: [""] }));
+  const { kind } = understand({ request: input.text, ui, sources, today: "" });
+  if (!CHANGES.has(kind)) return JOBS[kind] ?? job;
+  const file = input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
+  if (file === "slides" || file === "sheet") return job;
+  return file === "text" ? "edit_text" : "write";
+}
+const REREAD: ReadonlySet<Job> = new Set<Job>(["answer", "write", "edit_text", "new_email", "new_slides"]);
 
 export function editableKind(attachment: Attachment): "text" | "sheet" | "slides" | null {
   if (attachment.kind !== "file" && attachment.kind !== "upload") return null;

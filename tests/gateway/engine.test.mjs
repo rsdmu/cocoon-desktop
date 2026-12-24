@@ -16,7 +16,7 @@ const { GatewayError } = await load("gateway/ports.js");
 const { createEngine } = await load("gateway/engine/index.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
-const { decideJob } = await load("gateway/engine/intent.js");
+const { decideJob, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
 const { checkApproval, parsePayload } = await load("gateway/connectors/approval.js");
@@ -165,8 +165,27 @@ describe("the job is decided by code", () => {
     ["Create a budget with rent 1200", null, "new_sheet"],
     ["Hello", null, "answer"],
     ["safety at work", null, "new_slides", { shortcut: "powerpoint" }],
+    ["Review this memo and list the dates", text, "edit_text", { shortcut: "word" }],
+    ["Révisez cette note et clarifiez le début", text, "edit_text", { shortcut: "word" }],
+    ["Tighten the opening", text, "edit_text"],
+    ["Write a letter to Marie", text, "write", { shortcut: "word" }],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
+  }
+  for (const [words, name, job] of [
+    ["Write to the plumber and ask for a new date", "notes.txt", "new_email"],
+    ["Écris au concierge pour lui demander une clé", "notes.txt", "new_email"],
+    ["Which figure should go on my slide?", "notes.txt", "answer"],
+    ["Give me the key points in a list", "notes.txt", "answer"],
+    ["Prepare a presentation from this", "notes.txt", "new_slides"],
+    ["Rephrase my note", "notes.txt", "edit_text"],
+    ["Rephrase my note", "notes.pdf", "write"],
+    ["Create a budget from these prices", "notes.txt", "new_sheet"],
+  ]) {
+    it(`with ${name}: ${words} → ${job}`, () => {
+      const input = { text: words, doc: null, attachments: [{ kind: "upload", uploadId: "u", name }] };
+      assert.equal(jobWithFiles(decideJob(input), input, "en"), job);
+    });
   }
 });
 

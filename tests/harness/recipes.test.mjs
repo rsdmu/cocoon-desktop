@@ -87,3 +87,18 @@ test("totals are made without the model, and no filled cell is written over", as
   const task = read("Put a formula that doubles the cost", { sources });
   assert.deepEqual((await run(task, kitOf("B2 =B3*2\nC2 =B2*2").kit)).cells, [{ sheet: "Budget", ref: "C2", formula: "=B2*2" }]);
 });
+
+test("the open text is read by the work that does not change it", async () => {
+  const target = { blocks: [{ id: "b1", text: "The pool closes at 9 p.m. on Sunday.", kind: "paragraph" }] };
+  for (const [request, hint] of [["Sum this up for the notice board", "summary"], ["What do you make of it?", "ask"], ["Tell the staff", "email"]]) {
+    const { kit, prompts } = kitOf("Subject: Pool\n\nThe pool closes at 9 p.m. on Sunday.");
+    await run(read(request, { target, hint }), kit);
+    assert.match(prompts[0], /closes at 9 p\.m\./, hint);
+  }
+});
+
+test("a general request keeps the file it came with", async () => {
+  const { kit, prompts } = kitOf("Fine.");
+  await run(read("Any thoughts?", { sources: notes("The roof leaks."), hint: "ask" }), kit);
+  assert.match(prompts[0], /roof leaks/);
+});
