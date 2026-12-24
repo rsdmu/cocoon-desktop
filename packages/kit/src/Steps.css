@@ -1,0 +1,63 @@
+.ct-steps {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ct-steps-list {
+  display: grid;
+  gap: var(--ct-space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ct-steps-list li {
+  display: grid;
+  grid-template-columns: var(--ct-icon) minmax(0, 1fr);
+  gap: var(--ct-space-2);
+}
+
+.ct-steps-list li[data-status="running"] {
+  color: var(--ct-ink);
+}
+
+.ct-steps-list li[data-status="waiting"] {
+  color: var(--ct-ink-3);
+}
+
+.ct-steps-words {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+
+.ct-steps-sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ct-icon);
+  height: var(--ct-leading-s);
+}
+
+.ct-steps-sign[data-status="failed"] {
+  color: var(--ct-danger);
+}
+
+.ct-steps-sign > i {
+  width: var(--ct-space-1);
+  height: var(--ct-space-1);
+  background: var(--ct-line-strong);
+}
+
+.ct-steps small {
+  display: block;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-xs);
+}

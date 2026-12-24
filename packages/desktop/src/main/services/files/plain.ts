@@ -1,0 +1,207 @@
+import type { Block, Cell, Sheet, TextRun } from "@cocoon/shared";
+import { joinRuns } from "./docxRead.js";
+
+/** Text, Markdown and CSV, both ways. */
+export function decode(bytes: Uint8Array): { text: string; guessed: boolean } {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return { text: new TextDecoder("utf-16le").decode(bytes), guessed: false };
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return { text: new TextDecoder("utf-16be").decode(bytes), guessed: false };
+  try {
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), guessed: false };
+  } catch {
+    return { text: new TextDecoder("windows-1252").decode(bytes), guessed: true };
+  }
+}
+
+type Bare = Block extends infer B ? (B extends Block ? Omit<B, "id" | "author"> : never) : never;
+const numbered = (blocks: Bare[], key: string): Block[] =>
+  blocks.map((b, i) => ({ ...b, id: `s${key}_${i}`, author: "source" }) as Block);
+
+export function readText(text: string, key: string): Block[] {
+  const parts = text.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((p) => p.replace(/^\n+|\s+$/g, "")).filter((p) => p.trim());
+  return numbered(parts.map((p) => ({ type: "paragraph", runs: [{ text: p }] })), key);
+}
+
+const INLINE = /\\([\\`*_{}[\]()#+\-.!|>~])|(\*\*\*|\*\*|__|\*|_)(?=\S)([\s\S]*?\S)\2|<u>([\s\S]*?)<\/u>|`([^`]+)`|!?\[([^\]]*)\]\(([^)\s]*)[^)]*\)/;
+
+function inline(text: string, flags: Omit<TextRun, "text"> = {}): TextRun[] {
+  const m = INLINE.exec(text);
+  if (!m) return text ? [{ text, ...flags }] : [];
+  const before = text.slice(0, m.index);
+  const next = text.slice(m.index + m[0].length);
+  // « snake_case_name » is a word, not italics.
+  if (m[2]?.startsWith("_") && (/\w$/.test(before) || /^\w/.test(next))) {
+    return joinRuns([{ text: before + m[2], ...flags }, ...inline(text.slice(m.index + m[2].length), flags)]);
+  }
+  const middle = m[1] !== undefined ? [{ text: m[1], ...flags }]
+    : m[2] ? inline(m[3], { ...flags, ...(m[2].length >= 2 ? { bold: true } : {}), ...(m[2].length % 2 ? { italic: true } : {}) })
+    : m[4] !== undefined ? inline(m[4], { ...flags, underline: true })
+    : m[5] !== undefined ? [{ text: m[5], ...flags }]
+    : [{ text: m[7] && m[7] !== m[6] ? `${m[6]} (${m[7]})` : m[6], ...flags }];
+  return joinRuns([...(before ? [{ text: before, ...flags }] : []), ...middle, ...inline(next, flags)]);
+}
+
+const tableRow = (line: string): string[] =>
+  line.trim().replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/).map((c) => inline(c.trim().replace(/<br\s*\/?>/g, "\n")).map((r) => r.text).join(""));
+
+export function readMarkdown(text: string, key: string): Block[] {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: Bare[] = [];
+  let paragraph: string[] = [];
+  const close = () => {
+    if (paragraph.length) blocks.push({ type: "paragraph", runs: inline(paragraph.join("\n").replace(/ {2,}\n|\\\n/g, "\u2028").replace(/\n/g, " ").replace(/\u2028/g, "\n")) });
+    paragraph = [];
+  };
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const heading = /^(#{1,6})\s+(.*?)\s*#*$/.exec(line);
+    const item = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+    if (/^\s*```/.test(line)) {
+      close();
+      const code: string[] = [];
+      for (i += 1; i < lines.length && !/^\s*```/.test(lines[i]); i += 1) code.push(lines[i]);
+      if (code.length) blocks.push({ type: "paragraph", runs: [{ text: code.join("\n") }] });
+    } else if (!line.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) close();
+    else if (heading) {
+      close();
+      blocks.push({ type: "heading", level: Math.min(3, heading[1].length) as 1 | 2 | 3, runs: inline(heading[2]) });
+    } else if (item) {
+      close();
+      const indent = Math.min(8, Math.floor(item[1].replace(/\t/g, "    ").length / 2));
+      blocks.push({ type: "list_item", ordered: /\d/.test(item[2]), indent, runs: inline(item[3]) });
+    } else if (/^\s*>/.test(line)) {
+      close();
+      const quote = [line];
+      while (/^\s*>/.test(lines[i + 1] ?? "")) quote.push(lines[++i]);
+      blocks.push({ type: "quote", runs: inline(quote.map((q) => q.replace(/^\s*>\s?/, "")).join("\n")) });
+    } else if (line.includes("|") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1] ?? "")) {
+      close();
+      const headers = tableRow(line);
+      const rows: string[][] = [];
+      for (i += 1; (lines[i + 1] ?? "").includes("|"); ) rows.push(tableRow(lines[++i]));
+      blocks.push({ type: "table", headers, rows });
+    } else paragraph.push(line);
+  }
+  close();
+  return numbered(blocks.filter((b) => !("runs" in b) || b.runs.length > 0), key);
+}
+
+const escapeMd = (text: string): string => text.replace(/([\\`*_[\]])/g, "\\$1");
+
+function mdRuns(runs: TextRun[]): string {
+  return joinRuns(runs).map((r) => {
+    const mark = `${r.bold ? "**" : ""}${r.italic ? "*" : ""}`;
+    // Marks must touch the words, so the spaces go outside.
+    const [, lead, body, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.text)!;
+    if (!body) return r.text;
+    const inner = r.underline ? `<u>${escapeMd(body)}</u>` : escapeMd(body);
+    return `${lead}${mark}${inner}${[...mark].reverse().join("")}${trail}`;
+  }).join("").replace(/\n/g, "  \n");
+}
+
+const mdTable = (headers: string[], rows: string[][]): string => {
+  const cell = (t: string) => escapeMd(t).replace(/\|/g, "\\|").replace(/\n/g, "<br>");
+  const line = (cells: string[]) => `| ${headers.map((_, i) => cell(cells[i] ?? "")).join(" | ")} |`;
+  return [line(headers), `|${" --- |".repeat(headers.length)}`, ...rows.map(line)].join("\n");
+};
+
+/** The number of each item in a numbered list; it starts again after anything else. */
+function listNumbers(blocks: Block[]): Map<string, number> {
+  const numbers = new Map<string, number>();
+  let counts: number[] = [];
+  for (const b of blocks) {
+    if (b.type !== "list_item") counts = [];
+    else {
+      counts.length = Math.min(counts.length, b.indent + 1);
+      counts[b.indent] = b.ordered ? (counts[b.indent] ?? 0) + 1 : 0;
+      numbers.set(b.id, counts[b.indent]);
+    }
+  }
+  return numbers;
+}
+
+export function writeMarkdown(blocks: Block[]): string {
+  const numbers = listNumbers(blocks);
+  let out = "";
+  blocks.forEach((b, i) => {
+    const text = b.type === "heading" ? `${"#".repeat(b.level)} ${mdRuns(b.runs)}`
+      : b.type === "list_item" ? `${"   ".repeat(b.indent)}${b.ordered ? `${numbers.get(b.id)}.` : "-"} ${mdRuns(b.runs)}`
+      : b.type === "quote" ? mdRuns(b.runs).split("\n").map((l) => `> ${l}`).join("\n")
+      : b.type === "table" ? mdTable(b.headers, b.rows)
+      : b.type === "image" ? `*${escapeMd(b.caption || b.alt)}*`
+      : mdRuns(b.runs).replace(/^(\s*)([#>+-]|\d+[.)])(\s)/, "$1\\$2$3");
+    out += (i === 0 ? "" : b.type === "list_item" && blocks[i - 1].type === "list_item" ? "\n" : "\n\n") + text;
+  });
+  return `${out}\n`;
+}
+
+export function writeText(blocks: Block[]): string {
+  const numbers = listNumbers(blocks);
+  let out = "";
+  blocks.forEach((b, i) => {
+    const text = b.type === "table" ? [b.headers, ...b.rows].map((r) => r.join("\t")).join("\n")
+      : b.type === "image" ? `[${b.caption || b.alt}]`
+      : `${b.type === "list_item" ? `${"   ".repeat(b.indent)}${b.ordered ? `${numbers.get(b.id)}.` : "•"} ` : ""}${b.runs.map((r) => r.text).join("")}`;
+    out += (i === 0 ? "" : b.type === "list_item" && blocks[i - 1].type === "list_item" ? "\n" : "\n\n") + text;
+  });
+  return `${out}\n`;
+}
+
+/** The separator that cuts the first lines most often: Excel in French writes « ; ». */
+function separatorOf(text: string): string {
+  const first = text.split(/\r?\n/, 5).join("\n").replace(/"[^"]*"/g, "");
+  return [",", ";", "\t"].map((s) => [s, first.split(s).length] as const).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+export function readCsv(text: string, name: string, key: string): Sheet {
+  const separator = separatorOf(text);
+  const rows: Cell[][] = [];
+  let row: Cell[] = [];
+  let field = "";
+  let quoted = false;
+  let wasQuoted = false;
+  const endField = () => {
+    row.push({ value: wasQuoted ? field : csvValue(field, separator) });
+    field = "";
+    wasQuoted = false;
+  };
+  const endRow = () => {
+    endField();
+    rows.push(row);
+    row = [];
+  };
+  const source = text.replace(/\r\n?/g, "\n");
+  for (let i = 0; i < source.length; i += 1) {
+    const c = source[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (source[i + 1] === '"') field += source[++i];
+      else quoted = false;
+    } else if (c === '"' && field === "") quoted = wasQuoted = true;
+    else if (c === separator) endField();
+    else if (c === "\n") endRow();
+    else field += c;
+  }
+  if (field || row.length) endRow();
+  return { id: `s${key}_0`, name, rows, charts: [] };
+}
+
+/** Numbers become numbers, except what only looks like one: a postal code, a file number « 007 ». */
+function csvValue(field: string, separator: string): Cell["value"] {
+  const text = field.trim();
+  if (text === "") return null;
+  const plain = separator === ";" ? text.replace(/[\s\u00a0\u202f](?=\d{3}(\D|$))/g, "").replace(",", ".") : text;
+  return /^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(plain) ? Number(plain) : field;
+}
+
+export function writeCsv(sheet: Sheet): Buffer {
+  const width = Math.max(0, ...sheet.rows.map((r) => r.length));
+  const cell = (c: Cell | undefined): string => {
+    const value = c?.error ?? c?.value ?? "";
+    // Words that begin like a formula would run when the file is opened in a spreadsheet.
+    const text = typeof value === "string" && /^[=@]/.test(value) ? `'${value}` : String(value);
+    return /[",\n\r]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const lines = sheet.rows.map((r) => Array.from({ length: width }, (_, i) => cell(r[i])).join(","));
+  // The mark at the start tells Excel that the accents are in UTF-8.
+  return Buffer.from(`\ufeff${lines.join("\r\n")}\r\n`, "utf8");
+}

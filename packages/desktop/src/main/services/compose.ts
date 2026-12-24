@@ -1,0 +1,256 @@
+import fs from "node:fs";
+import path from "node:path";
+import { GATEWAY } from "@cocoon/shared";
+import { AdapterBridge } from "../adapterBridge.js";
+import { LocalBackupManager } from "../localBackup.js";
+import { ModelLifecycleService } from "../modelLifecycle.js";
+import { PermissionStore } from "../permissions.js";
+import { CocoonUpdater } from "../updater.js";
+import {
+  createApprovals,
+  createBus,
+  createConnectors,
+  createDevices,
+  createDocs,
+  createEngine,
+  createGateway,
+  createPlugins,
+  createScriptedModel,
+  createSessions,
+  createSettings,
+  createTls,
+  createVault,
+  createWord,
+  GatewayError,
+  pickLanAddress,
+  type DocsPort,
+  type Gateway,
+  type HostPort,
+  type KeyKeeper,
+  type Services,
+  type SystemPort,
+} from "@cocoon/gateway";
+import { createLocalModel } from "./localModel.js";
+import { createFiles } from "./files/index.js";
+import { createTidy } from "./files/tidy.js";
+import { createGrants } from "./grants.js";
+import { defaultSaveFolder, resolveGatewayPaths, type GatewayPaths } from "./paths.js";
+import { createSystem } from "./system.js";
+
+/**
+ * Builds the services in the order they need each other, in four steps: what everything stands on,
+ * the work, what reaches outside, the doors. Two services that need each other meet through `later`.
+ */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface ComposeInput {
+  dataDir: string;
+  /** The person chose the data folder: what they save goes there too, not in their documents. */
+  ownDataDir?: boolean;
+  resourcesPath?: string;
+  host: HostPort;
+  keeper: KeyKeeper;
+  version: string;
+  model?: "local" | "scripted";
+  ports?: { port?: number; wordPort?: number; phonePort?: number };
+  /** Who opens the address `start()` gives. */
+  client?: { kind: "desktop" | "browser"; name: string };
+  /** Tests give their own; else the paths are found. */
+  paths?: Partial<Omit<GatewayPaths, "runtime">>;
+}
+
+export interface Composed {
+  services: Services;
+  start(): Promise<{ url: string }>;
+  /** The address once more, with a new one-time key: a window opened again, a second browser. */
+  address(): string;
+  /** The computer is locked: no phone keeps a way in. */
+  lock(): void;
+  dispose(): Promise<void>;
+}
+
+/** Filled a little later: some services need each other. */
+function later<T>(name: string): { get(): T; set(value: T): void } {
+  let value: T | null = null;
+  return {
+    get() {
+      if (value === null) throw new Error(`${name} is not ready yet.`);
+      return value;
+    },
+    set(next) {
+      value = next;
+    },
+  };
+}
+
+/** What everything stands on: events, sealed records, settings, the files the person allowed. */
+function composeGround(input: ComposeInput) {
+  const found = resolveGatewayPaths(input.dataDir, input.resourcesPath);
+  const paths = { ...found, ...input.paths };
+  const { dataDir, examplesDir } = paths.runtime;
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+
+  const bus = createBus();
+  const vault = createVault({ dir: path.join(dataDir, "vault"), keeper: input.keeper });
+  const permissions = new PermissionStore(dataDir, [examplesDir]);
+  const bridge = new AdapterBridge(paths.runtime);
+  const saveFolder = defaultSaveFolder(input.ownDataDir ? dataDir : null);
+  const settings = createSettings({ vault, bus, defaultSaveFolder: saveFolder });
+  const grants = createGrants({ store: permissions, bus, settings, defaultSaveFolder: saveFolder });
+  const backups = new LocalBackupManager(dataDir, vault);
+  const files = createFiles({ bridge, grants, permissions, backups, settings, host: input.host, vault, dataDir });
+  return { paths, dataDir, bus, vault, permissions, bridge, settings, grants, backups, files };
+}
+
+type Ground = ReturnType<typeof composeGround>;
+
+/** Conversations, their documents, and what waits for a yes. */
+function composeWork({ vault, bus, settings, files, grants }: Ground, examplePath: SystemPort["examplePath"]) {
+  const lateDocs = later<DocsPort>("docs");
+  const sessions = createSessions({
+    vault,
+    bus,
+    settings,
+    docSummary(id) {
+      try {
+        const { title, content, origin, sourcePath, updatedAt, revision, savedRevision } = lateDocs.get().get(id);
+        return { id, title, kind: content.kind, origin, sourcePath, updatedAt, unsaved: revision !== savedRevision };
+      } catch {
+        return null; // Closed since, or unreadable: the conversation goes on without it.
+      }
+    },
+    dropDoc(id) {
+      lateDocs.get().close(id, sessions.sessionOfDoc(id) ?? "");
+    },
+  });
+  const approvals = createApprovals({ sessions, bus });
+  const docs = createDocs({ vault, bus, files, grants, sessions, settings, examplePath });
+  lateDocs.set(docs);
+  return { sessions, approvals, docs };
+}
+
+/** This computer: the assistant's files, updates, facts, examples. */
+function composeSystem(input: ComposeInput, ground: Ground, getUpload: DocsPort["getUpload"], online: () => boolean): SystemPort {
+  const { paths, dataDir, bridge, permissions, settings } = ground;
+  const { modelsDir, manifestPath, binDir, cocoonRoot, examplesDir } = paths.runtime;
+  const system = createSystem({
+    lifecycle: new ModelLifecycleService({ dataDir, modelsDir, manifestPath, binDir, cocoonRoot }),
+    updater: new CocoonUpdater(dataDir, input.version),
+    bridge,
+    permissions,
+    examplesDir,
+    dataDir,
+    version: input.version,
+    getUpload,
+    settings,
+    online,
+  });
+  if (input.model !== "scripted") return system;
+  // The scripted assistant needs no files: screens must not ask for them.
+  return { ...system, model: () => ({ ...system.model(), ready: true, installedModelPresent: true, runtimePresent: true, warningsEn: [], warningsFr: [] }) };
+}
+
+/** Phones and Word, each behind a listener of the gateway that opens only when needed. */
+function composeDoors(input: ComposeInput, { vault, bus, dataDir, paths }: Ground, gateway: () => Gateway, wordPort: number) {
+  const tls = createTls({ vault });
+  const devices = createDevices({
+    vault,
+    bus,
+    phone: {
+      async open() {
+        const host = pickLanAddress();
+        if (!host) {
+          throw new GatewayError("offline", {
+            en: "Connect this computer to the same Wi-Fi as the phone.",
+            fr: "Connectez cet ordinateur au même Wi-Fi que le téléphone.",
+          });
+        }
+        const { port } = await gateway().startPhone(host);
+        return { host, port, fingerprint: tls.forNetwork([host]).fingerprint };
+      },
+      close: () => gateway().stopPhone(),
+    },
+  });
+  const word = createWord({
+    tls,
+    dataDir,
+    assetsDir: paths.assetsDir,
+    wordPort,
+    isConnected: () => devices.list().some((device) => device.kind === "word" && device.status === "connected"),
+    listener: { start: () => gateway().startWord(), stop: () => gateway().stopWord() },
+  });
+  return { tls, devices, word };
+}
+
+export function compose(input: ComposeInput): Composed {
+  const { host, version, client = { kind: "browser", name: "Cocoon" } } = input;
+  const ports = { ...GATEWAY, ...input.ports };
+  const lateSystem = later<SystemPort>("system");
+  const lateGateway = later<Gateway>("gateway");
+
+  const ground = composeGround(input);
+  const { bus, vault, settings, grants, files, bridge, dataDir, paths } = ground;
+  const work = composeWork(ground, (id) => lateSystem.get().examplePath(id));
+  const { sessions, approvals, docs } = work;
+  // After the documents: they leave the vault on the same events, and first.
+  const copies = createTidy({ vault, bus, settings, sessions, backups: ground.backups, forget: files.forget });
+  const getUpload: DocsPort["getUpload"] = (id) => docs.getUpload(id);
+
+  const connectors = createConnectors({ vault, bus, host, approvals, settings });
+  const plugins = createPlugins({ vault, bus, dataDir, bundledDir: paths.pluginsDir, getUpload });
+  const system = composeSystem(input, ground, getUpload, () => connectors.list().some((connector) => connector.state === "on"));
+  lateSystem.set(system);
+  const model = input.model === "scripted" ? createScriptedModel() : createLocalModel({ bridge });
+  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings });
+  const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
+
+  const services: Services = {
+    bus, settings, grants, sessions, docs, files, engine, approvals, connectors, plugins, devices, word, tls, system, host, version,
+  };
+  const gateway = createGateway(services, { rendererDir: paths.rendererDir, ...ports });
+  lateGateway.set(gateway);
+
+  const stops = [system.onModel((_status, progress) => bus.emit({ type: "model", status: system.model(), progress }))];
+  let port = 0;
+  let disposing: Promise<void> | null = null;
+  const address = () => `http://127.0.0.1:${port}/#k=${devices.issueKey(client.kind, client.name)}`;
+  const sweep = () => {
+    sessions.sweep();
+    devices.sweep();
+    copies.now();
+  };
+
+  return {
+    services,
+    address,
+    lock: () => devices.lock(),
+
+    async start() {
+      sweep();
+      const daily = setInterval(sweep, DAY_MS);
+      daily.unref();
+      stops.push(() => clearInterval(daily));
+      port = (await gateway.start()).port;
+      // Word and phones find their way again after a restart. A port taken since must not stop the rest.
+      if (word.shouldListen()) await gateway.startWord().catch(() => undefined);
+      await devices.resume().catch(() => undefined);
+      return { url: address() };
+    },
+
+    dispose() {
+      // No more requests, then what does the work, then the engine under it, then the last writes.
+      disposing ??= (async () => {
+        for (const stop of stops) stop();
+        system.cancelModel();
+        const steps: Array<() => unknown> = [
+          () => gateway.stop(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
+          () => plugins.dispose(), () => model.dispose(), () => bridge.dispose(), () => sessions.dispose(),
+          () => copies.dispose(),
+        ];
+        for (const step of steps) await Promise.resolve().then(step).catch(() => undefined);
+      })();
+      return disposing;
+    },
+  };
+}

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import docx
-import fitz
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
@@ -15,7 +14,10 @@ from cocoon_adapters.local_search import (
     LocalSearchIndex,
     validate_embedding_model,
 )
+from cocoon_adapters.pdf_text import PdfReadError
 from cocoon_policy import PathAccessDeniedError, PathPolicy
+from pdf_files import PdfMaker, stacked
+from pypdf import PdfReader, PdfWriter
 
 
 def _load_crisp_font(size: int = 38) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -43,36 +45,24 @@ def _render_text_image(path: Path, lines: list[str]) -> Path:
 
 
 def _create_born_digital_pdf(path: Path) -> Path:
-    doc = fitz.open()
-    p1 = doc.new_page()
-    p1.insert_text(
-        (72, 72),
-        "Cocoon Municipal Policy Briefing\n"
-        "All citizen records remain strictly offline on local storage.\n"
+    english = [
+        "Cocoon Municipal Policy Briefing",
+        "All citizen records remain strictly offline on local storage.",
         "Approved annual library allocation is 48500 dollars.",
-        fontsize=14,
-    )
-    p2 = doc.new_page()
-    p2.insert_text(
-        (72, 72),
-        "Annexe Financiere de la Ville\n"
-        "Programme de renovation energetique des bibliotheques municipales.\n"
+    ]
+    french = [
+        "Annexe Financiere de la Ville",
+        "Programme de renovation energetique des bibliotheques municipales.",
         "Subvention provinciale confirmee pour le projet solaire 2026.",
-        fontsize=14,
-    )
-    doc.save(str(path))
-    doc.close()
-    return path
+    ]
+    return PdfMaker().page(stacked(english), size=14).page(stacked(french), size=14).save(path)
 
 
 def _create_scanned_pdf(path: Path, page_images: list[Path]) -> Path:
-    doc = fitz.open()
-    for img_path in page_images:
-        page = doc.new_page(width=612, height=300)
-        page.insert_image(page.rect, filename=str(img_path))
-    doc.save(str(path))
-    doc.close()
-    return path
+    maker = PdfMaker()
+    for image in page_images:
+        maker.page(width=612, height=300, pictures=[(image, (0, 0, 612, 300))])
+    return maker.save(path)
 
 
 def test_born_digital_pdf_real_tesseract_ocr_en_fr_and_hybrid_search(tmp_path: Path) -> None:
@@ -221,3 +211,95 @@ def test_docx_extraction_and_prompt_injection_quarantine(tmp_path: Path) -> None
     assert "tool_invocation_attempt" in extracted["injectionSignals"]
     assert "<untrusted_document" in extracted["wrappedText"]
     assert extracted["pages"][0]["lines"][0]["location"] == "paragraph 1"
+
+
+def _folder(tmp_path: Path) -> tuple[Path, PathPolicy]:
+    approved = tmp_path / "pdf"
+    approved.mkdir()
+    policy = PathPolicy()
+    policy.grant(approved, read_only=False)
+    return approved, policy
+
+
+def test_pdf_columns_hyphens_and_tables_read_in_order(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    left = [
+        "La bibliothèque municipale rouvre au prin-",
+        "temps après des travaux qui ont duré six",
+        "mois. Le conseil a choisi une thermopompe",
+        "et des fenêtres mieux isolées, ce qui peut-",
+        "être réduira la facture de chauffage.",
+    ]
+    right = [
+        "Les heures du soir reprennent en avril et",
+        "la salle de lecture garde douze postes de",
+        "travail. Une rampe donne accès à l'entrée",
+        "du nord. Les citoyens peuvent écrire au",
+        "greffe pour toute question sur l'horaire.",
+    ]
+    table = [("Poste", "Prévu", "Réel"), ("Chauffage", "18 500", "16 900"), ("Mobilier", "9 200", "8 800")]
+    texts = [(60, 60, "Un titre qui traverse toute la largeur de la page, au-dessus des deux colonnes du bulletin")]
+    # Baselines of the two columns differ, and the right one is written first in the file.
+    texts += stacked(right, left=320, top=107, step=15) + stacked(left, left=60, top=100, step=15)
+    texts += [(60 + 200 * c, 260 + 18 * r, cell) for r, row in enumerate(table) for c, cell in enumerate(row)]
+    path = PdfMaker().page(texts, size=11).save(approved / "bulletin.pdf")
+
+    page = extract_document(path, policy=policy, include_words=True)["pages"][0]
+    lines = [line["text"] for line in page["lines"]]
+    assert lines[0].startswith("Un titre")
+    assert lines[1] == "La bibliothèque municipale rouvre au printemps"
+    assert lines[2] == "après des travaux qui ont duré six"
+    assert "peut-être" in lines[4]
+    assert lines[6:11] == right
+    assert lines[12] == "Chauffage | 18 500 | 16 900"
+    assert page["lines"][6]["location"] == "page 1, line 7"
+    first_word = page["lines"][6]["words"][0]
+    assert first_word["text"] == "Les"
+    assert first_word["box"][0] == pytest.approx(320, abs=2)
+    assert first_word["box"][1] < 107 < first_word["box"][3] + 1
+
+
+@pytest.mark.parametrize("rotation", [90, 180, 270])
+def test_pdf_turned_page_keeps_order_and_boxes_on_the_displayed_page(tmp_path: Path, rotation: int) -> None:
+    approved, policy = _folder(tmp_path)
+    words = ["First line of the turned page", "Second line of the turned page"]
+    path = PdfMaker().page(stacked(words), rotation=rotation).save(approved / "turned.pdf")
+    lines = extract_document(path, policy=policy)["pages"][0]["lines"]
+    assert [line["text"] for line in lines] == words
+    width, height = (612, 792) if rotation == 180 else (792, 612)
+    for line in lines:
+        x0, y0, x1, y1 = line["box"]
+        assert 0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height
+
+
+def test_pdf_page_with_text_and_a_scan_keeps_both(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    scan = _render_text_image(approved / "scan.png", ["FACTURE 2026-4410", "Entretien du chauffage"])
+    above = "Le document suivant a été reçu par courriel."
+    below = "Merci de confirmer le montant au greffe."
+    texts = [(72, 72, above), (72, 500, below)]
+    path = PdfMaker().page(texts, pictures=[(scan, (72, 100, 540, 400))]).save(approved / "mixed.pdf")
+    result = extract_document(path, policy=policy)
+    assert result["extractionMethod"] == "hybrid_pdf_ocr"
+    lines = [line["text"] for line in result["pages"][0]["lines"]]
+    assert lines[0] == above and lines[-1] == below
+    assert "2026-4410" in " ".join(lines[1:-1])
+
+
+def test_pdf_locked_damaged_and_blank_say_so(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    plain = _create_born_digital_pdf(approved / "plain.pdf")
+    writer = PdfWriter(clone_from=PdfReader(str(plain)))
+    writer.encrypt("secret-for-test", algorithm="RC4-128")
+    locked = approved / "locked.pdf"
+    writer.write(str(locked))
+    with pytest.raises(PdfReadError, match="password"):
+        extract_document(locked, policy=policy)
+
+    damaged = approved / "damaged.pdf"
+    damaged.write_bytes(b"this is not a PDF")
+    with pytest.raises(PdfReadError, match="damaged"):
+        extract_document(damaged, policy=policy)
+
+    blank = extract_document(PdfMaker().page().save(approved / "blank.pdf"), policy=policy)
+    assert blank["plainText"] == "" and blank["ocrPagesProcessed"] == 0

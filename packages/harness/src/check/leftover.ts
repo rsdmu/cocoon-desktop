@@ -1,0 +1,32 @@
+import type { Brief } from "../types.js";
+import { fold } from "./text.js";
+
+const MARKERS = /<\|?(?:im_start|im_end|endoftext|eot_id|start_of_turn|end_of_turn|assistant|user|system)\|?>(?:assistant|user|system)?/g;
+const WORK = "(?:version|draft|translation|rewrite|rewritten|revised|summary|e-?mail|letter|text|reply|response|message|report|paragraph|answer|traduction|brouillon|resume|courriel|lettre|texte|reponse|rapport|paragraphe|reformulation|ebauche)";
+const LEAD = new RegExp(`^[*_#\\s]*(?:(?:sure|certainly|of course|absolutely|bien sur|certainement|d'accord|avec plaisir)[ !,.:]*)?(?:(?:here(?:'s| is| are)|below is|this is|voici|voila|ci-dessous)\\b[^\\n]{0,80}\\b${WORK}\\b[^\\n]{0,60})?[ ]*[:.!][*_\\s]*$`);
+const TAIL = new RegExp(`^[*_(\\s]*(?:(?:let me know|feel free|would you like|do you want|if you(?:'d like| want| need))\\b[^\\n]*\\b(?:adjust|chang|tweak|revis|shorter|longer|tone|another version|translate|expand|refin|modif)|(?:n'hesitez pas|dites-moi|faites-moi savoir|voulez-vous|souhaitez-vous|si vous (?:voulez|souhaitez))\\b[^\\n]*\\b(?:ajust|modifi|version|ton\\b|raccourc|allong|tradui|adapt)|(?:note|remarque|nb|changes made|key changes|modifications apportees|changements)\\b[^\\n]{0,40}:[^\\n]*(?:\\bi (?:have |'ve )?(?:kept|chang|preserv|remov|made|us)|j'ai |$)|(?:i (?:have |'ve )?(?:kept|preserved|rewritten|translated|shortened|simplified)|j'ai (?:conserve|garde|preserve|reformule|traduit|raccourci|simplifie))\\b)`);
+const PROTOCOL = /^\s*(?:(?:REPLACE|INSERT|DELETE|CELL)\b[ \t]+[\w\-:!#]+.*|<\/?(?:source|document|passage|output|answer|draft|text)[^>\n]*>)\s*$/gm;
+
+const introduces = (line: string): boolean => /[a-z]/.test(line) && LEAD.test(line);
+
+/** What the model says around the work: thinking, markers, « Here is the draft: », offers to change it. */
+export function stripLeftovers(draft: string, brief: Brief): string {
+  let text = draft.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").replace(/^[\s\S]*?<\/think>/, "").replace(MARKERS, "").replace(PROTOCOL, "").trim();
+  const paragraphs = text.split(/\n{2,}|\n(?=```)/);
+  const own = brief.sources.map((s) => fold(s.text));
+  /** The person's own text may open or end this way. */
+  const theirs = (p: string): boolean => own.some((s) => s.includes(fold(p).trim()));
+  const first = text.split("\n", 1)[0];
+  if (text.length > first.length && introduces(fold(first).trim()) && !theirs(first)
+    && !(brief.task.kind === "translate" && own.some((s) => /(?:^|\n)\s*(?:here|voici|below)/.test(s)))) text = text.slice(first.length).trim();
+  const fenced = /^```[\w-]*\n([\s\S]*?)\n?```\s*$/.exec(text);
+  if (fenced) text = fenced[1].trim();
+  for (let i = 0; i < 3 && paragraphs.length > 1; i++) {
+    const cut = Math.max(text.lastIndexOf("\n\n"), text.lastIndexOf("\n---"));
+    if (cut < 1) break;
+    const last = text.slice(cut).replace(/^[\s-]+/, "");
+    if (last && (theirs(last) || !TAIL.test(fold(last)))) break;
+    text = text.slice(0, cut).trimEnd();
+  }
+  return text.replace(/\n+-{3,}\s*$/, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n");
+}

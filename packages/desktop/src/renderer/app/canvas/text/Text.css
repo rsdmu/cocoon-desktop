@@ -1,0 +1,525 @@
+/* The desk scrolls under the glass; the sheet stands in the room the panels leave. */
+.cv-desk {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--cv-room-top, var(--ct-gut)) var(--cv-room-right, var(--ct-gut)) var(--cv-room-bottom, var(--ct-gut)) var(--cv-room-left, var(--ct-gut));
+  scroll-padding: var(--cv-room-top, 0) 0 var(--cv-room-bottom, 0);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-line-strong) transparent;
+}
+
+.cv-paper {
+  container: cv-paper / inline-size;
+  box-sizing: border-box;
+  width: 816px;
+  max-width: 100%;
+  min-height: 1056px;
+  margin: 0 auto;
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-sheet);
+}
+
+.cv-blocks {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: inherit;
+  padding: var(--ct-space-5);
+}
+
+.cv-blocks-compact {
+  min-height: 0;
+  padding: 0;
+}
+
+.cv-text {
+  position: relative;
+  outline: none;
+  color: var(--ct-ink);
+  font-size: var(--ct-text-l);
+  line-height: var(--ct-leading-l);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  caret-color: var(--ct-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cv-text ::selection {
+  background: var(--ct-accent-soft);
+  color: var(--ct-ink);
+}
+
+::highlight(cv-kept) {
+  background-color: var(--ct-accent-soft);
+  color: var(--ct-ink);
+}
+
+.cv-after {
+  flex: 1;
+  min-height: var(--ct-space-8);
+  cursor: text;
+}
+
+.cv-blocks-compact .cv-after {
+  min-height: var(--ct-space-4);
+}
+
+/* ───────── The blocks ───────── */
+.cv-b {
+  position: relative;
+  margin: 0 0 var(--ct-space-3);
+  border-radius: var(--ct-radius-xs);
+}
+
+.cv-b :is(.cv-prose, blockquote, ol, ul, figure) {
+  margin: 0;
+}
+
+.cv-prose {
+  min-height: 1lh;
+  font-weight: var(--ct-weight);
+}
+
+.cv-prose strong {
+  font-weight: var(--ct-weight-strong);
+}
+
+.cv-prose[data-holder]::before {
+  content: attr(data-holder);
+  float: left;
+  height: 0;
+  color: var(--ct-ink-3);
+  pointer-events: none;
+}
+
+.cv-b-h1,
+.cv-b-h2,
+.cv-b-h3 {
+  margin-top: var(--ct-space-8);
+  margin-bottom: var(--ct-space-2);
+}
+
+.cv-b-h1 {
+  margin-bottom: var(--ct-space-4);
+}
+
+.cv-b-h3 {
+  margin-top: var(--ct-space-6);
+  margin-bottom: var(--ct-space-1);
+}
+
+/* A heading stands with the one above it. */
+:is(.cv-b-h1, .cv-b-h2) + :is(.cv-b-h2, .cv-b-h3) {
+  margin-top: var(--ct-space-4);
+}
+
+.cv-b:first-child {
+  margin-top: 0;
+}
+
+.cv-text h1 {
+  font-size: var(--ct-text-2xl);
+  font-weight: var(--ct-weight-strong);
+  letter-spacing: var(--ct-tracking-2xl);
+  line-height: var(--ct-leading-2xl);
+}
+
+.cv-text h2 {
+  font-size: var(--ct-text-xl);
+  font-weight: var(--ct-weight-strong);
+  letter-spacing: var(--ct-tracking-xl);
+  line-height: var(--ct-leading-xl);
+}
+
+.cv-text h3 {
+  font-size: var(--ct-text-l);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-l);
+}
+
+.cv-b-bullets,
+.cv-b-numbers {
+  margin-bottom: var(--ct-space-1);
+}
+
+:is(.cv-b-bullets, .cv-b-numbers) + .cv-b:not(.cv-b-bullets, .cv-b-numbers, .cv-b-h1, .cv-b-h2, .cv-b-h3) {
+  margin-top: var(--ct-space-3);
+}
+
+.cv-list {
+  padding-inline-start: var(--ct-space-6);
+}
+
+.cv-list ::marker {
+  color: var(--ct-ink-2);
+  font-variant-numeric: var(--ct-figures);
+}
+
+ul.cv-list-0 { list-style-type: disc; }
+ul.cv-list-1 { list-style-type: circle; }
+ul.cv-list-2 { list-style-type: square; }
+ol.cv-list-0 { list-style-type: decimal; }
+ol.cv-list-1 { list-style-type: lower-alpha; }
+ol.cv-list-2 { list-style-type: lower-roman; }
+
+.cv-quote {
+  padding-inline-start: var(--ct-space-4);
+  border-inline-start: 2px solid var(--ct-line-strong);
+  color: var(--ct-ink-2);
+}
+
+/* ───────── Tables and images ───────── */
+.cv-b-table,
+.cv-b-image {
+  margin-block: var(--ct-space-5);
+  white-space: normal;
+}
+
+.cv-table-box {
+  position: relative;
+}
+
+/* The words of a cell stand on the edge of the text; the lines go a little past it. */
+.cv-table-scroll {
+  margin-inline: calc(-1 * var(--ct-space-2));
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.cv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ct-text-m);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-m);
+}
+
+.cv-table :is(th, td) {
+  min-width: 72px;
+  height: var(--ct-h);
+  padding: var(--ct-space-1h) var(--ct-space-2);
+  border-bottom: 1px solid var(--ct-line);
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+
+.cv-table th {
+  border-bottom-color: var(--ct-line-strong);
+  font-weight: var(--ct-weight-strong);
+  vertical-align: bottom;
+}
+
+.cv-table .cv-figures {
+  text-align: end;
+}
+
+.cv-table :is(th, td):has(> .cv-cell) {
+  padding: 0;
+}
+
+.cv-cell {
+  box-sizing: border-box;
+  min-height: var(--ct-h);
+  padding: var(--ct-space-1h) var(--ct-space-2);
+  outline: none;
+}
+
+.cv-cell:focus {
+  border-radius: var(--ct-radius-xs);
+  outline: 1px solid var(--ct-accent);
+  outline-offset: -1px;
+}
+
+.cv-glass {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-half);
+  padding: var(--ct-space-1);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-glass);
+  box-shadow: var(--ct-shadow-float);
+  -webkit-backdrop-filter: var(--ct-glass-blur);
+  backdrop-filter: var(--ct-glass-blur);
+}
+
+.cv-table-acts {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: calc(100% + var(--ct-space-1));
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--ct-dur-1) var(--ct-ease);
+}
+
+.cv-table-box:focus-within .cv-table-acts,
+.cv-table-acts:has([aria-expanded="true"]) {
+  visibility: visible;
+  opacity: 1;
+}
+
+.cv-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--ct-radius-xs);
+}
+
+.cv-figure figcaption {
+  margin-top: var(--ct-space-1h);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.cv-image-stop {
+  border-radius: var(--ct-radius-xs);
+}
+
+.cv-image-stop:focus {
+  outline: var(--ct-ring);
+  outline-offset: 2px;
+}
+
+.cv-image-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-3);
+  align-items: flex-start;
+  margin-top: var(--ct-space-3);
+}
+
+.cv-image-fields > :not(button) {
+  flex: 1 1 200px;
+}
+
+.cv-image-fields > button {
+  margin-top: calc(var(--ct-leading-s) + var(--ct-space-1h));
+}
+
+/* ───────── What Cocoon proposes: what comes is lit, what goes is struck ───────── */
+.cv-change {
+  position: relative;
+  display: flow-root;
+}
+
+.cv-ins {
+  border-radius: 2px;
+  background: var(--ct-accent-soft);
+  color: var(--ct-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.cv-del + .cv-ins {
+  margin-inline-start: 2px;
+}
+
+/* A whole text that comes: its ground says it, and its words read as they will. */
+.cv-added {
+  display: block;
+  padding: var(--ct-space-1) var(--ct-space-2);
+  margin: calc(-1 * var(--ct-space-1)) calc(-1 * var(--ct-space-2));
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-accent-soft);
+  text-decoration: none;
+}
+
+.cv-added .cv-table-scroll {
+  margin-inline: 0;
+}
+
+.cv-gone + div > .cv-added {
+  margin-top: var(--ct-space-2);
+}
+
+.cv-del,
+.cv-gone {
+  color: var(--ct-ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.cv-gone {
+  display: block;
+}
+
+.cv-gone img {
+  opacity: 0.5;
+}
+
+/* One line under the change: its words at the left, the acts at the right. */
+.cv-p {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  margin-top: var(--ct-space-2);
+}
+
+.cv-p-acts {
+  display: flex;
+  flex: none;
+  gap: var(--ct-space-half);
+  margin-inline: auto calc((16px - var(--ct-h)) / 2);
+  user-select: none;
+}
+
+.cv-p-note {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  column-gap: var(--ct-space-3);
+  margin: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  white-space: normal;
+  user-select: none;
+}
+
+.cv-change > .cv-p-note {
+  margin-top: var(--ct-space-2);
+}
+
+.cv-p-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ct-ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ct-line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cv-p-more:hover {
+  color: var(--ct-ink);
+  text-decoration-color: currentColor;
+}
+
+.cv-p-more:focus-visible {
+  border-radius: var(--ct-radius-xs);
+  outline: var(--ct-ring);
+}
+
+.cv-pulse {
+  animation: cv-pulse 600ms var(--ct-ease) 2 alternate;
+  animation-play-state: var(--ct-loop);
+}
+
+@keyframes cv-pulse {
+  from { background: transparent; }
+  to { background: var(--ct-accent-soft); }
+}
+
+/* ───────── The small bar on a selection ───────── */
+.cv-bar {
+  position: fixed;
+  z-index: var(--ct-z-menu);
+  max-width: calc(100vw - 2 * var(--ct-gut));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cv-glass-line {
+  flex: none;
+  width: 1px;
+  height: var(--ct-space-5);
+  margin-inline: var(--ct-space-1);
+  background: var(--ct-line);
+}
+
+.cv-bar-act {
+  flex: none;
+  height: var(--ct-h);
+  padding: 0 var(--ct-space-2);
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: var(--ct-ink);
+  font: inherit;
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cv-bar-ask {
+  font-weight: var(--ct-weight-strong);
+}
+
+.cv-bar-style {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1);
+}
+
+.cv-bar-act:hover {
+  background: var(--ct-hover);
+}
+
+.cv-bar-act:is(:active, [aria-expanded="true"]) {
+  background: var(--ct-press);
+}
+
+.cv-bar-act:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.cv-tools[aria-orientation="vertical"] {
+  flex-direction: column;
+  align-self: flex-start;
+}
+
+/* ───────── A sheet with margins: the acts stand in them, on the first line of what changes ───────── */
+@container cv-paper (min-width: 540px) {
+  .cv-blocks {
+    padding: 56px 80px var(--ct-space-12);
+  }
+
+  .cv-p {
+    display: block;
+    margin-top: 0;
+  }
+
+  .cv-p-note {
+    margin-top: var(--ct-space-2);
+  }
+
+  .cv-p-acts {
+    position: absolute;
+    top: calc((var(--ct-leading-l) - var(--ct-h)) / 2);
+    left: calc(100% + var(--ct-space-2));
+    margin: 0;
+  }
+}
+
+@container cv-paper (min-width: 721px) {
+  .cv-blocks {
+    padding: 96px 112px var(--ct-space-12);
+  }
+
+  .cv-p-acts {
+    left: calc(100% + var(--ct-space-4));
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .cv-p-more {
+    min-height: var(--ct-h);
+  }
+}
+
+@media print {
+  .cv-p,
+  .cv-change > .cv-p-note,
+  .cv-tools {
+    display: none;
+  }
+}

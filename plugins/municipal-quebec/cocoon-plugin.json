@@ -1,0 +1,111 @@
+{
+  "manifestVersion": 1,
+  "id": "municipal-quebec",
+  "name": {
+    "en": "Québec municipalities",
+    "fr": "Municipalités du Québec"
+  },
+  "version": "1.0.0",
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "description": {
+    "en": "Replies to citizens, public notices, council summaries and by-law comparisons.",
+    "fr": "Réponses aux citoyens, avis publics, résumés de séance et comparaison de règlements."
+  },
+  "icon": "text-doc",
+  "commands": [
+    {
+      "id": "citizen-reply",
+      "title": {
+        "en": "Reply to a citizen",
+        "fr": "Répondre à un citoyen"
+      },
+      "description": {
+        "en": "A courteous reply that promises nothing that is not known.",
+        "fr": "Une réponse courtoise, qui ne promet rien d'incertain."
+      },
+      "prompt": {
+        "en": "Write the municipality's reply to this message from a citizen.\n\nRules:\n- Thank the person, answer the question, then give the next step.\n- Use only the facts given. Promise no result and no date that is not written.\n- Cite a by-law or an article only if its number is given. Never invent a number.\n- Do not repeat private details, such as an address or a phone number.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Answer in the language of the message. End with [Name], [Department].\n- Output only the reply, ready to send.\n\nMessage and known facts (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Rédiger la réponse de la municipalité à ce message d'un citoyen.\n\nRègles :\n- Remercier la personne, répondre à la question, puis donner la prochaine étape.\n- Employer seulement les faits donnés. Ne promettre aucun résultat ni aucune date qui n'est pas écrite.\n- Citer un règlement ou un article seulement si son numéro est fourni. Ne jamais inventer un numéro.\n- Ne pas répéter les renseignements personnels, comme une adresse ou un numéro de téléphone.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Répondre dans la langue du message. Finir par [Nom], [Service].\n- Donner seulement la réponse, prête à envoyer.\n\nMessage et faits connus (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "public-notice",
+      "title": {
+        "en": "Public notice",
+        "fr": "Avis public"
+      },
+      "description": {
+        "en": "A draft notice, for the clerk to check.",
+        "fr": "Un projet d'avis, à faire vérifier par le greffe."
+      },
+      "prompt": {
+        "en": "Write a draft public notice in English from these facts.\n\nRules:\n- Order: PUBLIC NOTICE, subject, who is concerned, what will happen, date, time and place, how to take part or learn more.\n- End with: Given at [place], on [date], [name], [title].\n- Cite a law, a by-law or an article only if its number is given. Otherwise write [to confirm].\n- Short sentences, neutral tone.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the notice.\n\nRequest and known facts (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Rédiger en français un projet d'avis public à partir de ces faits.\n\nRègles :\n- Ordre : AVIS PUBLIC, objet, personnes concernées, ce qui se passera, date, heure et lieu, comment participer ou s'informer.\n- Finir par : Donné à [lieu], le [date], [nom], [fonction].\n- Citer une loi, un règlement ou un article seulement si son numéro est fourni. Sinon, écrire [à confirmer].\n- Phrases courtes, ton neutre.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement l'avis.\n\nDemande et faits connus (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "council-summary",
+      "title": {
+        "en": "Council summary",
+        "fr": "Résumé d'une séance du conseil"
+      },
+      "description": {
+        "en": "The decisions of a meeting, for citizens.",
+        "fr": "Les décisions d'une séance, pour les citoyens."
+      },
+      "prompt": {
+        "en": "Summarize this council meeting in English, for citizens.\n\nRules:\n- Start with the type of meeting and its date.\n- Then use these headings: Decisions, Notices of motion and drafts, Question period, Next meeting.\n- For each decision: its resolution number if written, what changes, the amount, the vote.\n- A draft or a notice of motion is not yet adopted. Say so.\n- Do not name the citizens who spoke.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the summary.\n\nMinutes or notes (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Résumer cette séance du conseil en français, pour les citoyens.\n\nRègles :\n- Commencer par le type de séance et sa date.\n- Employer ensuite ces titres : Décisions, Avis de motion et projets, Période de questions, Prochaine séance.\n- Pour chaque décision : son numéro de résolution s'il est écrit, ce qui change, le montant, le vote.\n- Un projet ou un avis de motion n'est pas encore adopté. Le dire.\n- Ne pas nommer les citoyens qui ont pris la parole.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement le résumé.\n\nProcès-verbal ou notes (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "compare-bylaws",
+      "title": {
+        "en": "Compare two versions of a by-law",
+        "fr": "Comparer deux versions d'un règlement"
+      },
+      "description": {
+        "en": "What changes, article by article.",
+        "fr": "Ce qui change, article par article."
+      },
+      "prompt": {
+        "en": "Compare these two versions of a by-law. Explain the changes in English.\n\nRules:\n- Make a table: Article, Before, After, Effect.\n- Copy the article numbers from the text. Never invent one. If there is none, write No number.\n- Quote the exact words, amounts, times and dates that change.\n- Look closely at: only, except, not, may, must.\n- Leave out articles that do not change. Give no legal opinion.\n- If one version is missing, say which one.\n- Output only the table.\n\nVersion 1, then version 2 (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Comparer ces deux versions d'un règlement. Expliquer les changements en français.\n\nRègles :\n- Faire un tableau : Article, Avant, Après, Effet.\n- Copier les numéros d'article du texte. Ne jamais en inventer. S'il n'y en a pas, écrire Sans numéro.\n- Citer exactement les mots, les montants, les heures et les dates qui changent.\n- Regarder de près : uniquement, sauf, ne pas, peut, doit.\n- Laisser de côté les articles qui ne changent pas. Ne donner aucun avis juridique.\n- S'il manque une version, dire laquelle.\n- Donner seulement le tableau.\n\nVersion 1, puis version 2 (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    }
+  ],
+  "guidance": {
+    "en": "For a municipality in Québec: never invent the number of an article, a by-law, a resolution or a law. Copy it from the text or write [to confirm].",
+    "fr": "Pour une municipalité du Québec : ne jamais inventer le numéro d'un article, d'un règlement, d'une résolution ou d'une loi. Le copier du texte ou écrire [à confirmer]."
+  },
+  "permissions": {
+    "network": [],
+    "files": "none",
+    "externalActions": []
+  }
+}

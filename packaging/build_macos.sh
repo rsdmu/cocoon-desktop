@@ -39,7 +39,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 if [[ "${COCOON_SKIP_BUILD:-0}" != "1" ]]; then
-  echo "==> Building all 7 Cocoon workspace packages..."
+  echo "==> Building the Cocoon workspace..."
   (cd "$REPO_ROOT" && npm run build)
 fi
 
@@ -74,52 +74,9 @@ fi
 
 cp -RP "$ELECTRON_APP" "$APP_PATH"
 RESOURCES="$APP_PATH/Contents/Resources"
-APP_RES="$RESOURCES/app"
-rm -rf "$RESOURCES/default_app.asar" "$APP_RES"
-mkdir -p "$APP_RES"
-
-# Wire Electron app payload + runtime binaries (llama-server b13171 + dylibs + optional goose)
-cp "$REPO_ROOT/packages/desktop/package.json" "$APP_RES/package.json"
-cp -RP "$STAGE_DIR/app/packages/desktop/dist" "$APP_RES/dist"
-cp -RP "$STAGE_DIR/bin" "$RESOURCES/bin"
-if [[ -d "$STAGE_DIR/lib" ]]; then cp -RP "$STAGE_DIR/lib" "$RESOURCES/lib"; fi
-if [[ -d "$STAGE_DIR/python_env" ]]; then cp -RP "$STAGE_DIR/python_env" "$RESOURCES/python_env"; fi
-cp -RP "$STAGE_DIR/manifests" "$RESOURCES/manifests"
-cp -RP "$STAGE_DIR/models" "$RESOURCES/models"
-cp -RP "$STAGE_DIR/tessdata" "$RESOURCES/tessdata"
-cp -RP "$STAGE_DIR/python_runtime" "$RESOURCES/python_runtime"
-cp -RP "$STAGE_DIR/examples" "$RESOURCES/examples"
-cp "$STAGE_DIR/LICENSE" "$STAGE_DIR/NOTICE" "$STAGE_DIR/MANIFESTS.json" "$STAGE_DIR/bundle-manifest.json" "$RESOURCES/"
-if [[ -f "$STAGE_DIR/sbom.cdx.json" ]]; then cp "$STAGE_DIR/sbom.cdx.json" "$RESOURCES/"; fi
-
-# Bundle all 7 compiled @cocoon/* workspace packages + production Node dependencies
-mkdir -p "$APP_RES/node_modules/@cocoon"
-cp -RP "$REPO_ROOT/packages/shared" "$APP_RES/node_modules/@cocoon/shared"
-cp -RP "$REPO_ROOT/packages/hardware" "$APP_RES/node_modules/@cocoon/hardware"
-cp -RP "$REPO_ROOT/packages/model-manager" "$APP_RES/node_modules/@cocoon/model-manager"
-cp -RP "$REPO_ROOT/packages/model-adapters" "$APP_RES/node_modules/@cocoon/model-adapters"
-cp -RP "$REPO_ROOT/packages/inference" "$APP_RES/node_modules/@cocoon/inference"
-cp -RP "$REPO_ROOT/packages/adapters/docx" "$APP_RES/node_modules/@cocoon/adapter-docx"
-
-python3 - "$REPO_ROOT/node_modules" "$APP_RES/node_modules" <<'PY'
-import pathlib, shutil, sys
-src_nm, dst_nm = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-exclude = {
-    "@cocoon", "electron", "typescript", "vite", "@vitejs", "esbuild", "@esbuild",
-    "rollup", "@rollup", "@types", "react", "react-dom", "postcss", "lightningcss",
-    "@babel", "scheduler", "csstype", ".bin", ".package-lock.json",
-}
-for entry in src_nm.iterdir():
-    if entry.name in exclude or entry.name.startswith("."):
-        continue
-    target = dst_nm / entry.name
-    if target.exists():
-        continue
-    if entry.is_dir():
-        shutil.copytree(entry, target, symlinks=True)
-    else:
-        shutil.copy2(entry, target)
-PY
+rm -rf "$RESOURCES/default_app.asar" "$RESOURCES/app"
+# The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
+cp -RP "$STAGE_DIR/." "$RESOURCES/"
 
 # Update Info.plist branding & Cocoon bundle identifier
 PLIST="$APP_PATH/Contents/Info.plist"

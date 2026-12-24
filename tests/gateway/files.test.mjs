@@ -1,0 +1,337 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { load, repoRoot } from "./_dist.mjs";
+
+const { createFiles } = await load("services/files/index.js");
+const { createVault, GatewayError } = await import("@cocoon/gateway");
+const { AdapterBridge } = await load("adapterBridge.js");
+const { resolveRuntimePaths } = await load("runtimePaths.js");
+const { LocalBackupManager } = await load("localBackup.js");
+const { PermissionStore } = await load("permissions.js");
+
+const examples = path.join(repoRoot, "examples");
+const sha = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
+const run = (text, more = {}) => ({ text, ...more });
+const paragraph = (id, text, more = {}) => ({ id, type: "paragraph", runs: [run(text)], author: "user", ...more });
+const code = (wanted) => (error) => error instanceof GatewayError && error.code === wanted && Boolean(error.words.en && error.words.fr);
+const documentXml = (bytes) => strFromU8(unzipSync(bytes)["word/document.xml"]);
+
+let root, out, files, printed, pdf, locale;
+
+const docOf = (opened, more = {}) => ({
+  id: "d1", title: opened.title, origin: "file", sourcePath: opened.sourcePath, savedPath: null, revision: 1, savedRevision: 0,
+  content: structuredClone(opened.content), warnings: opened.warnings, createdAt: "", updatedAt: "", canUndo: false, canRedo: false, ...more,
+});
+const draft = (content, title = "Brouillon") => docOf({ title, content, warnings: [], sourcePath: null });
+const saveCopy = async (doc, format, more = {}) => {
+  const receipt = await files.save(doc, { format, mode: "copy", ...more }, null);
+  return { receipt, again: await files.open(receipt.targetPath) };
+};
+
+before(() => {
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-files-")));
+  const dataDir = path.join(root, "data");
+  out = path.join(root, "Mes documents");
+  fs.mkdirSync(out);
+  pdf = true;
+  locale = "en";
+  const permissions = new PermissionStore(dataDir, [examples]);
+  permissions.grantPath(out, "directory");
+  const vault = createVault({ dir: path.join(dataDir, "vault"), keeper: { masterKey: () => Buffer.alloc(32, 7) } });
+  files = createFiles({
+    bridge: new AdapterBridge(resolveRuntimePaths(dataDir)),
+    permissions,
+    backups: new LocalBackupManager(dataDir, vault),
+    settings: { get: () => ({ locale, keepHistoryDays: 90, letterhead: { name: "", signature: "" } }) },
+    grants: {
+      assert(file, mode) {
+        try {
+          return permissions.assertPathAllowed(file, mode);
+        } catch {
+          throw new GatewayError("not_allowed", { en: "Not allowed.", fr: "Non autorisé." });
+        }
+      },
+      saveFolder: () => out,
+    },
+    host: {
+      abilities: () => ({ nativePicker: false, pdf, reveal: false }),
+      printPdf: async (html) => {
+        printed = html;
+        return Buffer.from("%PDF-1.7");
+      },
+    },
+    vault,
+    dataDir,
+  });
+});
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+describe("Word", () => {
+  it("edits the original file and keeps the rest", async () => {
+    const source = path.join(examples, "en/library-renovation-letter.docx");
+    const opened = await files.open(source);
+    assert.deepEqual(opened.content.blocks.map((b) => b.type), ["heading", "paragraph", "heading", "list_item", "list_item", "list_item", "table"]);
+    assert.equal(opened.content.blocks[3].ordered, false);
+    const doc = docOf(opened);
+    const { blocks } = doc.content;
+    blocks[1].runs = [run("Dear Residents, the « grande salle » will reopen on "), run("April 2", { bold: true }), run(".")];
+    blocks[6].rows[1][2] = "April 2";
+    blocks[6].rows.push(["Phase 3", "Fête d’été", "June 21"]);
+    const [moved] = blocks.splice(5, 1);
+    blocks.splice(3, 0, moved, { id: "b_new", type: "list_item", ordered: false, indent: 0, runs: [run("Nouveau point\nà deux lignes")], author: "cocoon" });
+    blocks.push(paragraph("b_end", "Merci & à bientôt <3", { align: "right" }));
+    const { receipt, again } = await saveCopy(doc, "docx");
+    const bare = (list) => list.map(({ id, author, ...b }) => b);
+    assert.deepEqual(bare(again.content.blocks), bare(blocks));
+    const [was, is] = [unzipSync(fs.readFileSync(source)), unzipSync(fs.readFileSync(receipt.targetPath))];
+    for (const name of Object.keys(was)) if (name !== "word/document.xml") assert.deepEqual(is[name], was[name], name);
+    assert.deepEqual(receipt.unsupportedWarnings, []);
+  });
+
+  it("an unchanged file keeps its document word for word", async () => {
+    const source = path.join(examples, "fr/avis-bibliotheque.docx");
+    const { bytes } = await files.render(docOf(await files.open(source)), "docx", { locale: "fr" });
+    assert.equal(documentXml(bytes), documentXml(fs.readFileSync(source)));
+  });
+
+  it("marks real tracked changes against the source", async () => {
+    const doc = docOf(await files.open(path.join(examples, "fr/avis-bibliotheque.docx")));
+    doc.content.blocks[1].runs[0].text = doc.content.blocks[1].runs[0].text.replace("18 mars", "2 avril");
+    doc.content.blocks[1].author = "cocoon";
+    doc.content.blocks.push(paragraph("b1", "Une phrase « ajoutée »."));
+    const { receipt, again } = await saveCopy(doc, "docx", { marked: true });
+    const text = documentXml(fs.readFileSync(receipt.targetPath));
+    assert.match(text, /<w:ins [^>]*w:author="Cocoon"/);
+    assert.match(text, /<w:ins [^>]*w:author="Me"/);
+    assert.doesNotMatch(text, /w:author="mark/);
+    assert.match(text, /<w:delText[^>]*>[^<]*(18|mars)/);
+    assert.match(again.content.blocks[1].runs[0].text, /2 avril/);
+    assert.equal(again.content.blocks.at(-1).runs[0].text, "Une phrase « ajoutée ».");
+    assert.ok(again.warnings.some((w) => /tracked changes/.test(w.en)));
+  });
+
+  it("keeps fonts, links, pictures and bookmarks around a changed word", async () => {
+    const zip = unzipSync(fs.readFileSync(path.join(examples, "en/library-renovation-letter.docx")));
+    const png = fs.readFileSync(path.join(examples, "en/scanned-invoice.png"));
+    const rels = "word/_rels/document.xml.rels";
+    zip["word/media/image1.png"] = png;
+    zip[rels] = strToU8(strFromU8(zip[rels]).replace("</Relationships>", '<Relationship Id="rIdP" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/><Relationship Id="rIdL" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org" TargetMode="External"/></Relationships>'));
+    zip["[Content_Types].xml"] = strToU8(strFromU8(zip["[Content_Types].xml"]).replace("<Override", '<Default Extension="png" ContentType="image/png"/><Override'));
+    const drawing = '<w:drawing><wp:inline><wp:extent cx="9525" cy="9525"/><wp:docPr id="1" name="p" descr="Une facture"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData><a:blip r:embed="rIdP"/></a:graphicData></a:graphic></wp:inline></w:drawing>';
+    const extra = `<w:p><w:bookmarkStart w:id="7" w:name="ici"/><w:r><w:rPr><w:rFonts w:ascii="Georgia"/><w:color w:val="AA0000"/></w:rPr><w:t xml:space="preserve">Voir </w:t></w:r><w:hyperlink r:id="rIdL"><w:r><w:t>le site</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id="7"/><w:r><w:t xml:space="preserve"> demain.</w:t></w:r></w:p><w:p><w:r>${drawing}</w:r></w:p><w:p><w:ins w:id="1" w:author="X" w:date="2026-01-01T00:00:00Z"><w:r><w:t>gardé</w:t></w:r></w:ins><w:del w:id="2" w:author="X" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>retiré</w:delText></w:r></w:del></w:p>`;
+    zip["word/document.xml"] = strToU8(strFromU8(zip["word/document.xml"]).replace("<w:sectPr", `${extra}<w:sectPr`));
+    const opened = await files.openUpload("Lettre.docx", Buffer.from(zipSync(zip)));
+    const [text, image, kept] = opened.content.blocks.slice(-3);
+    assert.equal(text.runs[0].text, "Voir le site demain.");
+    assert.equal(image.alt, "Une facture");
+    assert.deepEqual(opened.assets.find((a) => a.id === image.assetId).bytes, png);
+    assert.equal(kept.runs[0].text, "gardé");
+    const doc = docOf(opened);
+    doc.content.blocks.at(-3).runs = [run("Voyez le site "), run("lundi", { italic: true }), run(".")];
+    doc.content.blocks.push({ ...image, id: "b_copy" });
+    const { receipt, again } = await saveCopy(doc, "docx");
+    const xml = documentXml(fs.readFileSync(receipt.targetPath));
+    assert.match(xml, /w:ascii="Georgia"\/><w:color w:val="AA0000"\/><\/w:rPr><w:t xml:space="preserve">Voyez /);
+    assert.match(xml, /<w:hyperlink r:id="rIdL"><w:r><w:t xml:space="preserve">le site<\/w:t><\/w:r><\/w:hyperlink><w:bookmarkEnd/);
+    assert.equal(again.content.blocks.filter((b) => b.type === "image").length, 2);
+    await files.render(doc, "pdf", { locale: "fr" });
+    assert.match(printed, /<img alt="Une facture" src="data:image\/png;base64,/);
+  });
+
+  it("writes a draft with every kind of block", async () => {
+    const blocks = [
+      { id: "b1", type: "heading", level: 1, runs: [run("Compte rendu")], author: "cocoon" },
+      paragraph("b2", "Texte centré", { align: "center" }),
+      { id: "b3", type: "quote", runs: [run("« Une citation »")], author: "cocoon" },
+      { id: "b4", type: "list_item", ordered: true, indent: 0, runs: [run("un")], author: "cocoon" },
+      { id: "b5", type: "list_item", ordered: true, indent: 1, runs: [run("deux")], author: "cocoon" },
+      { id: "b6", type: "list_item", ordered: false, indent: 0, runs: [run("point")], author: "cocoon" },
+      { id: "b7", type: "table", headers: ["A", "B"], rows: [["1", "é"]], author: "cocoon" },
+      { id: "b8", type: "heading", level: 3, runs: [run("Fin")], author: "cocoon" },
+    ];
+    const { again } = await saveCopy(draft({ kind: "text", blocks }), "docx");
+    const bare = (list) => list.map(({ id, author, ...b }) => b);
+    assert.deepEqual(bare(again.content.blocks), bare(blocks));
+  });
+});
+
+describe("Excel and CSV", () => {
+  for (const name of ["en/quarterly-budget.xlsx", "fr/budget-trimestriel.xlsx"]) {
+    it(`round trip of ${name}`, async () => {
+      const opened = await files.open(path.join(examples, name));
+      const doc = docOf(opened);
+      const [sheet] = doc.content.sheets;
+      sheet.rows[1][1] = { value: 20000.5, format: "currency", bold: true };
+      sheet.name = "Budget révisé";
+      sheet.charts.push({ id: "c9", type: "line", title: "Écarts", labelsRange: "A1:A4", valuesRanges: ["D1:D4"] });
+      doc.content.sheets.push({ id: "n1", name: "Notes", rows: [[{ value: "« été »" }, { value: 0.125, format: "percent" }, { value: null, formula: "=SUM(1,2)" }, { value: "2026-03-18", format: "date" }]], charts: [] });
+      const { again } = await saveCopy(doc, "xlsx");
+      const [first, second] = again.content.sheets;
+      assert.equal(first.name, "Budget révisé");
+      assert.deepEqual(first.rows[1][1], { value: 20000.5, format: "currency", bold: true });
+      assert.equal(first.rows[1][3].formula, "=C2-B2");
+      assert.equal(first.rows.at(-1)[1].formula, opened.content.sheets[0].rows.at(-1)[1].formula);
+      assert.deepEqual(first.rows.map((r) => r[0].value), opened.content.sheets[0].rows.map((r) => r[0].value));
+      const bare = (charts) => charts.map(({ id, ...c }) => c);
+      assert.deepEqual(bare(first.charts), bare(sheet.charts));
+      assert.deepEqual(second.rows[0].map(({ value, formula, format }) => [value ?? formula, format]), [["« été »", undefined], [0.125, "percent"], [second.rows[0][2].value ?? "=SUM(1,2)", undefined], ["2026-03-18", "date"]]);
+      assert.equal(second.rows[0][2].formula, "=SUM(1,2)");
+    });
+  }
+
+  it("refuses a formula that reaches outside", async () => {
+    const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows: [[{ value: null, formula: '=WEBSERVICE("https://x.org")' }]], charts: [] }] });
+    await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
+  });
+
+  it("reads and writes CSV, French separators and old accents", async () => {
+    const opened = await files.openUpload("Liste.csv", Buffer.from('Nom;Montant;Code\r\n"Côté; ""A""";1 234,5;007\r\n', "latin1"));
+    assert.deepEqual(opened.content.sheets[0].rows[1].map((c) => c.value), ['Côté; "A"', 1234.5, "007"]);
+    assert.equal(opened.warnings.length, 1);
+    const { again } = await saveCopy(docOf(opened), "csv");
+    assert.deepEqual(again.content.sheets[0].rows[1].map((c) => c.value), ['Côté; "A"', 1234.5, "007"]);
+  });
+});
+
+describe("PowerPoint", () => {
+  it("edits slides in place, moves, adds and removes them", async () => {
+    const opened = await files.open(path.join(examples, "en/projects-briefing.pptx"));
+    const doc = docOf(opened);
+    const [title, body] = doc.content.slides;
+    body.bullets[2] = "Réouverture le 18 mars « enfin »";
+    body.bullets.push("Un point de plus");
+    body.notes = "Dire merci";
+    const chart = { id: "n1", layout: "chart", title: "Dépenses", bullets: [], chart: { type: "bar", labels: ["T1", "T2"], series: [{ name: "Réel", values: [1, 2.5] }] }, notes: "", author: "cocoon" };
+    const table = { id: "n2", layout: "table", title: "Étapes", bullets: [], table: { headers: ["Quoi", "Quand"], rows: [["Plan", "Mai"]] }, notes: "", author: "cocoon" };
+    doc.content.slides = [body, title, chart, table];
+    const { receipt, again } = await saveCopy(doc, "pptx");
+    const bare = (list) => list.map(({ id, author, ...s }) => s);
+    assert.deepEqual(bare(again.content.slides), bare(doc.content.slides));
+    assert.ok(Object.keys(unzipSync(fs.readFileSync(receipt.targetPath))).some((n) => n.startsWith("ppt/charts/chart")));
+    doc.content.slides = [title];
+    assert.equal((await saveCopy(doc, "pptx")).again.content.slides.length, 1);
+  });
+});
+
+describe("Email", () => {
+  it("opens a received message as an answer to write", async () => {
+    const { content } = await files.open(path.join(examples, "en/citizen-inquiry.eml"));
+    assert.deepEqual(content.email.to, ["claire.martin@example.org"]);
+    assert.equal(content.email.subject, "Re: Question about spring library evening hours");
+    assert.deepEqual(content.email.blocks, []);
+    assert.match(content.email.replyTo.text, /quiet\nstudy desks/);
+  });
+
+  it("writes headers in UTF-8 and never lets a title add one", async () => {
+    const email = { to: ["Hélène Côté <h@example.org>", "b@example.org"], cc: [], subject: "Réponse à votre demande : l’été, les heures d’ouverture et la fête\r\nBcc: x@evil.org", blocks: [paragraph("b1", "Bonjour,"), paragraph("b2", "À bientôt « ici ».")] };
+    const { receipt, again } = await saveCopy(draft({ kind: "email", email }, "Réponse"), "eml");
+    const raw = fs.readFileSync(receipt.targetPath, "latin1");
+    assert.ok(raw.split("\r\n").every((l) => l.length <= 78 && /^[\x20-\x7e]*$/.test(l)));
+    assert.doesNotMatch(raw, /^Bcc:/m);
+    assert.deepEqual(again.content.email.to, ["Hélène Côté <h@example.org>", "b@example.org"]);
+    assert.match(again.content.email.subject, /^Réponse à votre demande : l’été, les heures d’ouverture et la fête/);
+    assert.deepEqual(again.content.email.blocks.map((b) => b.runs[0].text), ["Bonjour,", "À bientôt « ici »."]);
+  });
+
+  it("reads parts, encodings and names of attachments", async () => {
+    const raw = ["From: =?ISO-8859-1?Q?Ren=E9e?= <r@example.org>", "Subject: =?UTF-8?B?w4l0w6k=?=", 'Content-Type: multipart/mixed; boundary="x"', "", "--x", "Content-Type: text/html; charset=iso-8859-1", "Content-Transfer-Encoding: quoted-printable", "", "<p>Caf=E9 &amp; th=E9</p><script>no()</script><p>fin</p>", "--x", 'Content-Type: application/pdf; name="plan.pdf"', "Content-Disposition: attachment", "", "AAAA", "--x--"].join("\r\n");
+    const { content, warnings } = await files.openUpload("a.eml", Buffer.from(raw));
+    assert.deepEqual(content.email.replyTo.text, "Café & thé\n\nfin");
+    assert.equal(content.email.replyTo.from, "Renée <r@example.org>");
+    assert.equal(content.email.subject, "Re: Été");
+    assert.ok(warnings.some((w) => w.fr.includes("plan.pdf")));
+  });
+});
+
+describe("Text, Markdown, PDF and pictures", () => {
+  it("round trip of Markdown", async () => {
+    const source = "# Titre\n\nUn **mot** *fort* et snake_case_name.\n\n- un\n  - deux\n1. trois\n\n> « cité »\n\n| A | B |\n| --- | --- |\n| 1 | é\\|è |\n";
+    const opened = await files.openUpload("a.md", Buffer.from(source));
+    assert.deepEqual(opened.content.blocks.map((b) => b.type), ["heading", "paragraph", "list_item", "list_item", "list_item", "quote", "table"]);
+    const { again } = await saveCopy(docOf(opened), "md");
+    const bare = (list) => list.map(({ id, ...b }) => b);
+    assert.deepEqual(bare(again.content.blocks), bare(opened.content.blocks));
+  });
+
+  it("reads a PDF, and a scan with its words found here", async () => {
+    const report = await files.open(path.join(examples, "fr/rapport-entretien.pdf"));
+    assert.equal(report.content.kind, "source");
+    assert.ok(report.content.pages[0].text.length > 20);
+    assert.equal(report.content.pages[0].ocr, false);
+    const scan = await files.open(path.join(examples, "fr/facture-numerisee.png"));
+    assert.equal(scan.content.mime, "image/png");
+    assert.equal(scan.content.pages[0].ocr, true);
+    assert.ok(scan.content.pages[0].text.length > 10);
+  });
+
+  it("prints complete pages without a script, or says how", async () => {
+    const sheet = docOf(await files.open(path.join(examples, "en/quarterly-budget.xlsx")), { title: "<script>x</script>" });
+    const { mime } = await files.render(sheet, "pdf", { locale: "fr" });
+    assert.equal(mime, "application/pdf");
+    assert.match(printed, /^<!DOCTYPE html>/);
+    assert.match(printed, /counter\(page\)/);
+    assert.match(printed, /<svg/);
+    assert.doesNotMatch(printed, /<script/);
+    pdf = false;
+    await assert.rejects(files.render(sheet, "pdf", { locale: "fr" }), (e) => code("unsupported")(e) && /browser/.test(e.words.en));
+    pdf = true;
+  });
+});
+
+describe("Saving", () => {
+  it("a copy never replaces a file", async () => {
+    const doc = draft({ kind: "text", blocks: [paragraph("b1", "un")] }, "Note: été/hiver");
+    const names = [];
+    for (let i = 0; i < 3; i += 1) names.push(path.basename((await files.save(doc, { format: "txt", mode: "copy" }, null)).targetPath));
+    assert.deepEqual(names, ["Note été hiver.txt", "Note été hiver (2).txt", "Note été hiver (3).txt"]);
+    assert.ok(fs.readdirSync(out).every((n) => !n.endsWith(".tmp")));
+  });
+
+  it("replaces with a backup, restores the exact bytes, refuses a changed file", async () => {
+    const target = path.join(out, "avis à remplacer.docx");
+    const original = fs.readFileSync(path.join(examples, "fr/avis-bibliotheque.docx"));
+    fs.writeFileSync(target, original);
+    const opened = await files.open(target);
+    const doc = docOf(opened);
+    doc.content.blocks[0].runs[0].text = "Titre changé";
+    const receipt = await files.save(doc, { format: "docx", mode: "overwrite" }, opened.sourceSha256);
+    assert.equal((await files.open(target)).content.blocks[0].runs[0].text, "Titre changé");
+    assert.equal(files.receipts(target).length, 1);
+    await assert.rejects(files.save(doc, { format: "docx", mode: "overwrite" }, opened.sourceSha256), code("stale"));
+    const restored = await files.restore({ ...receipt, targetPath: "/etc/hosts", backupPath: "/etc/passwd" });
+    assert.equal(restored.targetPath, target);
+    assert.equal(sha(fs.readFileSync(target)), sha(original));
+    await assert.rejects(files.restore({ ...receipt, revisionId: "rev-none" }), code("not_found"));
+  });
+
+  it("stays inside the granted places and says what it cannot open", async () => {
+    const doc = draft({ kind: "text", blocks: [paragraph("b1", "un")] });
+    await assert.rejects(files.save(doc, { format: "txt", mode: "copy", path: path.join(root, "ailleurs.txt") }, null), code("not_allowed"));
+    await assert.rejects(files.open(path.join(root, "data", "x.docx")), code("not_allowed"));
+    await assert.rejects(files.save(doc, { format: "txt", mode: "overwrite" }, null), code("bad_request"));
+    await assert.rejects(files.save(doc, { format: "xlsx", mode: "copy" }, null), code("unsupported"));
+    await assert.rejects(files.openUpload("a.exe", Buffer.from("MZ")), code("unsupported"));
+    await assert.rejects(files.openUpload("a.docx", Buffer.from("not a zip")), code("unsupported"));
+  });
+});
+
+describe("Reading for the assistant", () => {
+  it("gives the words and where they are", async () => {
+    const budget = await files.extract(path.join(examples, "fr/budget-trimestriel.xlsx"));
+    assert.ok(budget.citations.some((c) => c.location === "Budget!A2:D2" && c.excerpt.includes("Chauffage")));
+    const pdfWords = await files.extract(path.join(examples, "en/facility-report.pdf"));
+    assert.equal(pdfWords.citations[0].location, "page 1");
+  });
+
+  it("searches the folders that were allowed", async () => {
+    fs.writeFileSync(path.join(out, "horaire.txt"), "La patinoire ouvre samedi à neuf heures.\n");
+    const found = await files.searchFolders("patinoire samedi", [out]);
+    assert.ok(found.some((c) => c.fileName === "horaire.txt" && /patinoire/.test(c.excerpt)));
+    await assert.rejects(files.searchFolders("x", [root]), code("not_allowed"));
+  });
+});

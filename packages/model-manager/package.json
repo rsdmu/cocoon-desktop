@@ -1,6 +1,17 @@
 {
   "name": "@cocoon/model-manager",
   "version": "0.2.0",
+  "description": "Downloads, verifies, installs and removes the local models of Cocoon",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "directory": "packages/model-manager"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

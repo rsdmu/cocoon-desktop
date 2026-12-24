@@ -1,6 +1,6 @@
 # Extending Cocoon
 
-Cocoon is architected so models, model adapters, document/connector tools, and workflow packs can be extended cleanly without breaking core safety invariants or coupling to app releases.
+Cocoon is architected so models, model adapters and document tools can be extended cleanly without breaking core safety invariants or coupling to app releases.
 
 ---
 
@@ -137,101 +137,13 @@ Any checkpoint whose `adapterId` is omitted or unknown automatically falls back 
 
 ---
 
-## 3. Adding a Typed Document or Connector MCP Tool Behind `PathPolicy` & `ApprovalBoundary`
+## 3. Adding a Document Tool
 
-Every Python tool lives under `packages/adapters/office_python/cocoon_adapters/` and is exposed through `mcp_server.py`. Follow all four safety rules:
+Python tools live in `packages/adapters/office_python/cocoon_adapters/`. The app calls them through `cli.py`; `mcp_server.py` offers them to other programs.
 
-1. **Validate every path** via `runtime.policy.assert_allowed(path, write=...)` (denies unapproved paths and symlink escapes).
-2. **Write files recoverably** via `runtime.store.atomic_write(path, data, expected_sha256=...)` (acquires `FileWriteLock`, checks stale edits, creates a backup under `.cocoon-revisions/`, returns `EditReceipt`).
-3. **Quarantine extracted document text** via `UntrustedDataGuard.wrap_untrusted(text, source=str(path))`.
-4. **Gate external actions** via `runtime.approvals.require_approval(...)` before any send, upload, share, delete, or form submission.
+1. Read a file with `policy.resolve_and_check(path)`: it refuses what the person did not allow, links included.
+2. Write with `store.write_bytes(path, data, summary=..., expected_sha256=...)`: it locks the file, refuses a stale edit, keeps a copy and returns a receipt.
+3. Wrap the text of a document with `UntrustedDataGuard.wrap_untrusted_document(text, source_path=str(path))`.
+4. Never send anything from here. What leaves the computer belongs to a connector of the gateway, behind an approval (see [AGENTS.md](../AGENTS.md)).
 
-Example tool handler in `packages/adapters/office_python/cocoon_adapters/`:
-
-```python
-from pathlib import Path
-from typing import Any
-from cocoon_policy import ApprovalDecision, UntrustedDataGuard
-from cocoon_adapters.mcp_server import AdapterRuntime
-
-def csv_summarize_and_export(
-    runtime: AdapterRuntime,
-    *,
-    source_path: str,
-    output_path: str,
-    expected_sha256: str | None = None,
-) -> dict[str, Any]:
-    # 1. Approved-folder read check (prevents symlink escapes)
-    safe_src = runtime.policy.assert_allowed(Path(source_path), write=False)
-    raw_text = safe_src.read_text(encoding="utf-8")
-
-    # 2. Treat document contents strictly as untrusted data
-    quarantined = UntrustedDataGuard.wrap_untrusted(raw_text, source=str(safe_src))
-    summary = f"Rows: {max(0, len(raw_text.splitlines()) - 1)}\n"
-
-    # 3. Single-writer lock + stale-edit check + recoverable backup
-    receipt = runtime.store.atomic_write(
-        Path(output_path),
-        summary.encode("utf-8"),
-        expected_sha256=expected_sha256,
-        summary="Exported CSV row summary",
-    )
-    return {
-        "quarantinedExcerpt": quarantined[:400],
-        "receipt": receipt.to_dict(),
-    }
-
-
-def external_webhook_post(
-    runtime: AdapterRuntime,
-    *,
-    target_url: str,
-    payload_text: str,
-    approval: ApprovalDecision | None = None,
-) -> dict[str, Any]:
-    # 4. Hard gate: raises ApprovalRequiredError with payload hash unless user approved
-    runtime.approvals.require_approval(
-        action_type="upload_file",
-        connector_id="local",
-        title="Confirm external upload",
-        summary=f"Send summary to {target_url}",
-        target_description=target_url,
-        payload=payload_text,
-        decision=approval,
-    )
-    return {"status": "approved_ready_to_dispatch", "target": target_url}
-```
-
-Register the JSON Schema in `TOOL_DEFINITIONS` and wire the dispatch handler in `packages/adapters/office_python/cocoon_adapters/mcp_server.py`, declare its safety class (`read_only` | `local_write_recoverable` | `external_action`) in `packages/shared/src/tools.ts`, and add pytest coverage under `tests/` verifying both happy-path execution and refusal of unapproved paths/actions.
-
----
-
-## 4. Authoring a Free, Shareable Workflow Pack
-
-Workflow packs bundle plain-language EN/FR task presets and sample documents under `examples/packs/<pack-slug>/`. Packs must be **free (`"cost": "free"`)** and permissively licensed (e.g. `Apache-2.0`).
-
-Create `examples/packs/community-clinic/pack.json`:
-
-```json
-{
-  "id": "community-clinic-free",
-  "nameEn": "Community Clinic Admin Pack (Optional Free Pack)",
-  "nameFr": "Trousse clinique communautaire (gratuite et facultative)",
-  "license": "Apache-2.0",
-  "cost": "free",
-  "workflows": [
-    {
-      "id": "appointment-notice",
-      "titleEn": "Patient appointment reminder letter",
-      "titleFr": "Lettre de rappel de rendez-vous"
-    },
-    {
-      "id": "supply-budget-check",
-      "titleEn": "Quarterly clinic supply budget check",
-      "titleFr": "Vérification du budget trimestriel des fournitures"
-    }
-  ]
-}
-```
-
-Place small synthetic EN/FR example files (zero real personal or medical data!) beside `pack.json`, verify `python3 scripts/check_line_limits.py` and `python3 scripts/audit_licenses.py`, and share the folder with other organizations directly or via pull request.
+Add the command to `_build_handlers` in `cli.py` and test both the work and the refusal of a path that was not allowed. Plugins are the other way to add tools: see [PLUGINS.md](PLUGINS.md).

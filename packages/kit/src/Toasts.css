@@ -1,0 +1,62 @@
+.ct-toasts {
+  position: fixed;
+  right: calc(var(--ct-room-right, 0px) + var(--ct-gut));
+  bottom: calc(var(--ct-room-foot, 0px) + var(--ct-gut));
+  z-index: var(--ct-z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: min(var(--ct-w-toast), calc(100% - 2 * var(--ct-gut)));
+  max-height: calc(100dvh - 2 * var(--ct-gut));
+  color: var(--ct-ink);
+  font-family: var(--ct-font);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  pointer-events: none;
+  transition: right var(--ct-dur-3) var(--ct-ease);
+}
+
+.ct-toasts > * { pointer-events: auto; }
+.ct-toasts-list { width: 100%; }
+.ct-toasts-more { border-radius: var(--ct-radius-s); background: var(--ct-surface); }
+
+.ct-toast {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: var(--ct-h-row);
+  margin-top: var(--ct-space-2);
+  padding: var(--ct-space-2) var(--ct-space-2) var(--ct-space-2) var(--ct-space-4);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-dialog);
+  animation: ct-toast-enter var(--ct-dur-2) var(--ct-ease);
+}
+
+.ct-toast p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ct-toast > :not(p) { flex: none; }
+.ct-toast-mark { display: grid; color: var(--ct-ink-2); }
+.ct-toast-success .ct-toast-mark { color: var(--ct-success); }
+.ct-toast-warning .ct-toast-mark { color: var(--ct-warning); }
+.ct-toast-danger .ct-toast-mark { color: var(--ct-danger); }
+
+/* The foot of a phone is the composer's, its head has the way back: a toast stands between. */
+@media (max-width: 760px) {
+  .ct-toasts {
+    top: calc(var(--ct-h-bar) + env(safe-area-inset-top));
+    right: var(--ct-gut);
+    bottom: auto;
+    flex-direction: column-reverse;
+    width: calc(100% - 2 * var(--ct-gut));
+  }
+
+  .ct-toast { margin: 0 0 var(--ct-space-2); animation-name: ct-toast-enter-top; }
+}
+
+@keyframes ct-toast-enter { from { opacity: 0; transform: translateY(24px); } }
+@keyframes ct-toast-enter-top { from { opacity: 0; transform: translateY(-24px); } }
+
+@media (forced-colors: active) {
+  .ct-toast { border: 1px solid CanvasText; }
+}

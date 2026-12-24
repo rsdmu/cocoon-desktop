@@ -1,0 +1,14 @@
+/* In the margin of the paper when it is wide; a row at its foot when it is not. */
+.csh-charts { flex: none; display: flex; gap: var(--ct-space-6); max-height: 45%; margin: 0; padding: var(--ct-space-3) var(--ct-space-4); overflow: auto; border-top: 1px solid var(--ct-line); list-style: none; }
+.csh-charts > li { position: relative; flex: 1 0 min(264px, 100%); min-width: 0; }
+.csh-charts .csh-chart-title { padding-right: var(--ct-space-8); }
+.csh-chart-edit { position: absolute; top: calc((var(--ct-leading-m) - var(--ct-h)) / 2); right: calc(-1 * var(--ct-space-2)); }
+@media (hover: hover) {
+  .csh-chart-edit { opacity: 0; transition: opacity var(--ct-dur-1); }
+  li:is(:hover, :focus-within) > .csh-chart-edit { opacity: 1; }
+}
+@container (min-width: 960px) {
+  .csh-charts { flex-direction: column; gap: var(--ct-space-8); width: 320px; max-height: none; padding: var(--ct-space-4) var(--ct-space-5); border-top: 0; border-left: 1px solid var(--ct-line); }
+  .csh-charts > li { flex: none; }
+}
+.csh-form { display: grid; gap: var(--ct-space-4); }

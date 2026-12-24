@@ -1,0 +1,91 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS, type AppState, type Approval } from "@cocoon/shared";
+import { startStore } from "../../client/store.js";
+import type { CocoonClient } from "../../client/types.js";
+import { ApprovalCard } from "./Approval.js";
+
+// A machine that builds at the same time is slow; the time is not what is tested.
+vi.setConfig({ testTimeout: 30_000 });
+
+const approval = (more: Partial<Approval> = {}): Approval => ({
+  id: "ap", sessionId: "s", messageId: "m", actionType: "send_email", connectorId: "google_workspace", title: "Email to Marie",
+  summary: "", targetDescription: "marie@example.org", payloadPreview: "Hello Marie", createdAt: new Date().toISOString(),
+  expiresAt: new Date(Date.now() + 600_000).toISOString(), status: "pending",
+  facts: [{ label: { en: "Subject", fr: "Objet" }, value: "Lease" }], ...more,
+});
+const decide = vi.fn();
+
+async function start(canApprove = true) {
+  const state = {
+    settings: DEFAULT_SETTINGS, sessions: [], devices: [], plugins: [], grants: [],
+    connectors: [{ id: "google_workspace", name: "Google", account: "me@example.org" }],
+    me: { deviceId: "x", kind: "browser", scope: { sessionId: null, docId: null, canEdit: true, canApprove } },
+  } as unknown as AppState;
+  await startStore({
+    decide, state: async () => state,
+    events: (_: unknown, link: (state: "on") => void) => (link("on"), () => undefined),
+  } as unknown as CocoonClient);
+}
+
+beforeEach(() => start());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("ApprovalCard", () => {
+  it("shows all that leaves and names the act", async () => {
+    decide.mockResolvedValue(approval({ status: "approved" }));
+    render(<ApprovalCard approval={approval()} />);
+    const card = screen.getByRole("alertdialog", { name: "Send this email?" });
+    for (const words of ["marie@example.org", "Lease", "Google · me@example.org", "Hello Marie"]) expect(card.textContent).toContain(words);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
+    await waitFor(() => expect(decide).toHaveBeenCalledTimes(1));
+    expect(decide).toHaveBeenCalledWith("ap", true);
+  });
+
+  it("lets a phone see and not decide", async () => {
+    await start(false);
+    render(<ApprovalCard approval={approval()} />);
+    expect(screen.getByText("Decide on your computer")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  it("takes the focus of the conversation only, never from a sentence, never on a button", () => {
+    const view = (value: string, inside: boolean) => (
+      <div className={inside ? "ch-chat" : ""}><textarea defaultValue={value} /><div id="slot" /></div>
+    );
+    for (const [value, inside, takes] of [["", true, true], ["Dear", true, false], ["", false, false]] as const) {
+      const page = render(view(value, inside));
+      page.container.querySelector("textarea")!.focus();
+      render(<ApprovalCard approval={approval()} />, { container: page.container.querySelector<HTMLElement>("#slot")! });
+      const card = screen.getByTestId("approval");
+      expect(document.activeElement === card).toBe(takes);
+      expect(screen.getByRole("alert").textContent).toBe(takes ? "" : "To decide: Send this email?");
+      cleanup();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("counts the last two minutes, then closes by itself", () => {
+    vi.useFakeTimers({ now: Date.now() });
+    render(<ApprovalCard approval={approval({ expiresAt: new Date(Date.now() + 180_000).toISOString() })} />);
+    expect(screen.queryByRole("timer")).toBeNull();
+    act(() => void vi.advanceTimersByTime(60_100));
+    expect(screen.getByRole("timer").textContent).toMatch(/left/);
+    for (let i = 0; i < 122; i += 1) act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByText("Time ran out")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  it("says how each one ended", () => {
+    for (const [status, words] of [["approved", "Sending"], ["done", "Email sent"], ["denied", "Nothing left this computer."], ["failed", "Not done"]] as const) {
+      render(<ApprovalCard approval={approval({ status })} />);
+      expect(screen.getByTestId("approval").textContent).toContain(words);
+      cleanup();
+    }
+  });
+});

@@ -4,7 +4,7 @@
 1. Downloads & SHA-256 verifies official Python 3.11.9 Windows Embeddable ZIP (truststore TLS),
    patches `python311._pth`, and installs pinned Cocoon wheels into `python_env/Lib/site-packages`.
 2. Stages relocatable Windows `tesseract.exe` + all companion `.dll` files into `bin/`.
-3. Copies Microsoft Visual C++ Runtime DLLs into BOTH `python_env/` and `bin/` so PyMuPDF,
+3. Copies Microsoft Visual C++ Runtime DLLs into BOTH `python_env/` and `bin/` so Python wheels,
    `tesseract.exe`, and `llama-server.exe` run on vanilla Windows 10/11 without preinstalled VC++.
 4. Emits `runtime-bundle-manifest.json` with SHA-256 digests and verifies execution under minimal PATH.
 """
@@ -27,14 +27,12 @@ from typing import Any
 PYTHON_VERSION = "3.11.9"
 
 REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
-    "cryptography==41.0.7",
-    "excel-mcp-server==2.5.3",
     "olefile==0.47",
     "openpyxl==3.1.5",
     "pillow==11.1.0",
     "pydantic==2.10.6",
     "pypdf==6.14.2",
-    "PyMuPDF==1.24.14",
+    "pypdfium2==5.16.0",
     "python-docx==1.1.2",
     "python-pptx==1.0.0",
     "truststore==0.10.5",
@@ -337,8 +335,8 @@ def verify_windows_runtime(out_root: pathlib.Path, skip_tesseract: bool = False)
         [
             str(out_root / "python_env" / "python.exe"),
             "-c",
-            "import sys, openpyxl, olefile, pydantic, docx, pptx, fitz, pypdf, PIL, cryptography, truststore; "
-            "print(sys.executable, openpyxl.__version__, pptx.__version__, fitz.__doc__[:20])",
+            "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, pypdf, PIL, truststore; "
+            "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
         ],
         env=verify_env,
     )

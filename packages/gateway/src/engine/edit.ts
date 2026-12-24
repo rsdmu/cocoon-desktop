@@ -1,0 +1,380 @@
+import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide, type TextRun } from "@cocoon/shared";
+import { choose, fence, numberSources } from "./context.js";
+import { isPreamble, slideOf, textOf } from "./draft.js";
+import { giveAnswer, sayDoubts, viaHarness } from "./harness.js";
+import { editShape, plain, wantsTotals } from "./intent.js";
+import { clip, tokens } from "./language.js";
+import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
+import { addressesIn, gather, type Material } from "./material.js";
+import { userPrompt } from "./prompt.js";
+import { LineProtocol, parseLine, type Directive } from "./protocol.js";
+import { check, generate, history, roomFor, system, type Run } from "./run.js";
+import { cellEdits, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { SAY, STEP } from "./words.js";
+
+const CHUNK_TOKENS = 700;
+const CHUNK_BLOCKS = 10;
+const MAX_CHUNKS = 40;
+
+/** Puts the changes in front of the person. Nothing in the document moves until they accept. */
+function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []): void {
+  check(run);
+  const set = edits.length
+    ? run.deps.docs.propose({ docId: doc.id, sessionId: run.session.id, messageId: run.live.message.id, summary: clip(run.request.replace(/\s+/g, " ").trim(), 160), ops: edits })
+    : null;
+  run.live.message.docId = doc.id;
+  const count = set?.changes.length ?? 0;
+  if (set && count) {
+    run.live.message.changeSetId = set.id;
+    run.live.note(count === 1 ? SAY.proposedOne(run.locale) : SAY.proposed(run.locale, String(count)));
+  } else if (!notes.length) run.live.note(SAY.noChange(run.locale));
+  for (const note of notes) run.live.note(note);
+}
+
+const blocksIn = (doc: CanvasDoc): Block[] => (doc.content.kind === "text" ? doc.content.blocks : doc.content.kind === "email" ? doc.content.email.blocks : []);
+
+/** The answer of a model that was asked for one passage: no quotes, no « Here it is: », no id. */
+function cleanPassage(raw: string): string {
+  let text = raw.replace(/^\s*```\w*\n?|\n?```\s*$/g, "").trim();
+  const first = text.split("\n").findIndex((l) => parseLine(l)?.act === "replace");
+  if (first >= 0) {
+    const parser = new LineProtocol();
+    const act = [...parser.push(text).acts, ...parser.end().acts].find((a) => a.act === "replace");
+    if (act?.act === "replace") text = act.text.trim();
+  }
+  const lines = text.split("\n");
+  if (lines.length > 1 && isPreamble(lines[0]!)) text = lines.slice(1).join("\n").trim();
+  const quoted = /^(["“«])\s*([\s\S]*?)\s*(["”»])$/.exec(text);
+  return quoted && !/["“”«»]/.test(quoted[2]!) ? quoted[2]! : text;
+}
+
+/** Changes the words from `start` to `end` and keeps the look of what stands around. */
+function replaceRange(runs: TextRun[], start: number, end: number, text: string): TextRun[] {
+  const out: TextRun[] = [];
+  let at = 0;
+  let placed = false;
+  for (const run of runs) {
+    const from = at;
+    at += run.text.length;
+    if (from < start) out.push({ ...run, text: run.text.slice(0, start - from) });
+    if (!placed && at > start) {
+      out.push({ ...run, text });
+      placed = true;
+    }
+    if (at > end) out.push({ ...run, text: run.text.slice(Math.max(0, end - from)) });
+  }
+  if (!placed) out.push({ text });
+  return out.filter((r) => r.text);
+}
+
+/** New words in the place of a block: it stays the kind of block it was. */
+function rewritten(block: Block, text: string, part?: string): Edit[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  if (block.type === "image") return [];
+  if (block.type === "table") {
+    const table = blocksOf(clean).find((b) => b.type === "table");
+    const rows = table?.type === "table" ? [table.headers, ...table.rows] : clean.split("\n").filter((l) => l.includes("|")).map(cellsOf);
+    const same = rows.length > 0 && rows.every((r) => r.length === block.headers.length);
+    return same ? [{ op: { op: "replace_block", blockId: block.id, block: { ...block, headers: rows[0]!, rows: rows.slice(1), author: "cocoon" } } }] : [];
+  }
+  const own = textOf(block);
+  const start = part && part.trim() !== own.trim() ? own.indexOf(part.trim()) : -1;
+  if (start >= 0) {
+    const runs = replaceRange(block.runs, start, start + part!.trim().length, stripMarks(clean.replace(/\s*\n\s*/g, " ")));
+    return [{ op: { op: "replace_block", blockId: block.id, block: { ...block, runs, author: "cocoon" } } }];
+  }
+  const parts = blocksOf(clean);
+  const first = parts[0];
+  if (!first) return [];
+  const head = "runs" in first ? first.runs : runsOf(blockText(first));
+  const edits: Edit[] = [{ op: { op: "replace_block", blockId: block.id, block: { ...block, runs: head, author: "cocoon" } } }];
+  let after = block.id;
+  for (const next of parts.slice(1)) {
+    edits.push({ op: { op: "insert_block", afterId: after, block: next } });
+    after = next.id;
+  }
+  return edits;
+}
+
+function inserted(afterId: string | null, text: string): Edit[] {
+  let after = afterId;
+  return blocksOf(text).filter((b) => !isPreamble(textOf(b) || "-")).map((block) => {
+    const op: DocOp = { op: "insert_block", afterId: after, block };
+    after = block.id;
+    return { op };
+  });
+}
+
+/** REPLACE / INSERT / DELETE lines → ops on real blocks. An id that does not exist is ignored. */
+function blockEdits(blocks: Block[], acts: Directive[]): Edit[] {
+  const byId = new Map(blocks.map((b, i) => [`b${i + 1}`, i]));
+  const edits: Edit[] = [];
+  const seen = new Set<string>();
+  for (const act of acts) {
+    if (act.act !== "replace" && act.act !== "insert" && act.act !== "delete") continue;
+    const index = act.id === "start" || act.id.startsWith("d") ? 0 : act.id === "end" || act.id === "fin" ? blocks.length - 1 : byId.get(act.id);
+    const block = index === undefined ? undefined : blocks[index];
+    if (act.act === "insert") {
+      if (index === undefined) continue;
+      const before = act.before || act.id === "start" || act.id.startsWith("d");
+      edits.push(...inserted(before ? (blocks[index - 1]?.id ?? null) : (block?.id ?? null), act.text));
+      continue;
+    }
+    if (!block || seen.has(block.id)) continue;
+    seen.add(block.id);
+    if (act.act === "delete") edits.push({ op: { op: "delete_block", blockId: block.id } });
+    else edits.push(...rewritten(block, act.text));
+  }
+  return edits;
+}
+
+/** « change the subject to … », « add marie@… in cc »: code does it, word for word. */
+function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
+  if (doc.content.kind !== "email") return null;
+  const { email } = doc.content;
+  const subject = /\b(?:subject|objet)\b.*?(?:\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*["“«]?\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
+  if (subject && !/\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i.test(subject[1]!)) return [{ op: { op: "set_email", subject: clip(subject[1]!, 200) } }];
+  const people = addressesIn(run.input.text);
+  if (!people.length || !/\b(?:add|put|ajoute[rz]?|mets|mettez)\b/.test(plain(run.input.text))) return null;
+  const field = /\bcc\b/i.test(run.input.text) ? "cc" : "to";
+  return [{ op: { op: "set_email", [field]: [...new Set([...email[field], ...people])] } }];
+}
+
+const label = (block: Block, i: number): string => {
+  const kind = block.type === "heading" ? "(title) " : block.type === "table" ? "(table) " : block.type === "list_item" ? "(list) " : "";
+  return `[b${i + 1}] ${kind}${blockText(block)}`;
+};
+
+export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
+  const blocks = blocksIn(doc);
+  const fields = emailFields(run, doc);
+  if (fields) return propose(run, doc, fields);
+  const picked = selected(blocks, run.input.selection);
+  const shape = editShape(run.input.text || run.request);
+  if (shape === "delete" && picked.length) return propose(run, doc, picked.map((i) => ({ op: { op: "delete_block", blockId: blocks[i]!.id } })));
+
+  const material = await gather(run);
+  const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
+  if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material.sources, material.problems);
+
+  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? written : [];
+  if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
+  if (targets.length) return rewriteAll(run, doc, blocks, targets, material.problems);
+
+  // One precise thing in a longer text: the model says where, line by line.
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const systemText = system(run, "blocks");
+  const past = history(run);
+  const lines = blocks.map(label);
+  const { keep, cut } = choose(lines, run.request, roomFor(systemText, run.request, ...past.map((t) => t.content)), new Set([0, blocks.length - 1]));
+  const full = await generate(run, systemText, [...past, { role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, keep.map((i) => lines[i]).join("\n"))]) }]);
+  run.live.mark(step, "done");
+  const parser = new LineProtocol();
+  const acts = [...parser.push(full).acts, ...parser.end().acts].filter((a) => !("id" in a) || !/^b\d/.test(a.id) || keep.includes(Number(a.id.slice(1)) - 1));
+  propose(run, doc, blockEdits(blocks, acts), [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
+}
+
+const KIND: Record<string, "heading" | "paragraph" | "list_item" | "quote"> = { heading: "heading", list_item: "list_item", quote: "quote" };
+
+/** The harness rewrites the blocks and checks each one. False: the caller does it with words only. */
+async function editChecked(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], anywhere: boolean, material: Material): Promise<boolean> {
+  // Rows of a table keep the older path: a piece is a run of text.
+  if (targets.some((i) => blocks[i]!.type === "table")) return false;
+  const picked = targets.length === 1 ? run.input.selection?.text.trim() : undefined;
+  const part = picked && blockText(blocks[targets[0]!]!).includes(picked) ? picked : undefined;
+  const texts = new Map(targets.map((i) => [blocks[i]!.id, part ?? blockText(blocks[i]!)]));
+  const outcome = await viaHarness(run, {
+    sources: material.sources,
+    target: {
+      blocks: targets.map((i) => ({ id: blocks[i]!.id, text: texts.get(blocks[i]!.id)!, kind: KIND[blocks[i]!.type] ?? "paragraph" })),
+      ...(anywhere ? {} : { selected: targets.map((i) => blocks[i]!.id) }),
+    },
+  });
+  if (!outcome) return false;
+  if (outcome.kind !== "edit") {
+    giveAnswer(run, outcome, material.sources);
+    return true;
+  }
+  const edits = outcome.pieces.flatMap((piece) => {
+    const block = blocks.find((b) => b.id === piece.blockId);
+    return block && piece.text.trim() !== texts.get(block.id)?.trim() ? rewritten(block, piece.text, part) : [];
+  });
+  propose(run, doc, edits, material.problems);
+  sayDoubts(run, outcome);
+  return true;
+}
+
+function selected(blocks: Block[], selection: Selection | undefined): number[] {
+  if (!selection) return [];
+  const ids = new Set(selection.blockIds ?? []);
+  const found = blocks.flatMap((b, i) => (ids.has(b.id) && b.type !== "image" ? [i] : []));
+  if (found.length || !selection.text.trim()) return found;
+  const at = blocks.findIndex((b) => blockText(b).includes(selection.text.trim()));
+  return at < 0 ? [] : [at];
+}
+
+async function addText(run: Run, doc: CanvasDoc, blocks: Block[], picked: number[], sources: Parameters<typeof numberSources>[0], problems: string[]): Promise<void> {
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const systemText = system(run, "addition");
+  const t = plain(run.input.text || run.request);
+  const start = /\b(?:at the (?:start|top|beginning)|au debut|en haut)\b/.test(t);
+  // A conclusion goes at the end; « after the first paragraph » is counted, not guessed.
+  const near = ordinalIn(t, blocks);
+  const after = start ? -1 : picked.length ? picked.at(-1)! : near ?? blocks.length - 1;
+  const room = roomFor(systemText, run.request);
+  const lines = blocks.map(blockText);
+  const kept = choose(lines, run.request, Math.floor(room / 2), new Set([Math.max(0, after)]));
+  const numbered = numberSources(sources, run.request, Math.floor(room / 2));
+  const full = await generate(run, systemText, [{ role: "user", content: userPrompt(run.locale, run.request, [lines.length ? fence(doc.title, kept.keep.map((i) => lines[i]).join("\n")) : "", numbered.prompt]) }]);
+  run.live.mark(step, "done");
+  const parser = new LineProtocol();
+  const acts = [...parser.push(full).acts, ...parser.end().acts].filter((a) => a.act === "insert");
+  const text = cleanPassage(acts.length ? acts.map((a) => ("text" in a ? a.text : "")).join("\n\n") : full).replace(/ ?\[\d{1,3}\]/g, "");
+  propose(run, doc, inserted(blocks[after]?.id ?? null, text), problems);
+}
+
+const ORDINALS: Array<[RegExp, number]> = [[/\b(?:first|premiere?|1st|1er)\b/, 0], [/\b(?:second|deuxieme|2nd|2e)\b/, 1], [/\b(?:third|troisieme|3rd|3e)\b/, 2]];
+
+function ordinalIn(text: string, blocks: Block[]): number | null {
+  if (!/\b(?:after|apres|under|sous)\b/.test(text)) return null;
+  const found = ORDINALS.find(([pattern]) => pattern.test(text));
+  if (!found) return null;
+  const paragraphs = blocks.flatMap((b, i) => (b.type === "paragraph" && textOf(b).trim() ? [i] : []));
+  return paragraphs[found[1]] ?? null;
+}
+
+const TRANSLATE = /\b(?:translat\w*|tradui\w*|traduction)\b/;
+
+/** The same thing done to every block, a few at a time: a whole document fits in no small model. */
+async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], problems: string[]): Promise<void> {
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const translating = TRANSLATE.test(plain(run.request));
+  const part = targets.length === 1 ? run.input.selection?.text : undefined;
+  const chunks: number[][] = [];
+  let size = 0;
+  for (const i of targets) {
+    const cost = tokens(blockText(blocks[i]!));
+    if (!chunks.length || size + cost > CHUNK_TOKENS || chunks.at(-1)!.length >= CHUNK_BLOCKS) {
+      chunks.push([]);
+      size = 0;
+    }
+    chunks.at(-1)!.push(i);
+    size += cost;
+  }
+  const edits = new Map<number, Edit[]>();
+  const one = async (i: number) => {
+    const block = blocks[i]!;
+    const words = part && blockText(block).includes(part.trim()) ? part.trim() : blockText(block);
+    const full = await generate(run, system(run, "passage", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence("passage", words)]) }]);
+    edits.set(i, rewritten(block, cleanPassage(full), part));
+  };
+  for (const [n, chunk] of chunks.slice(0, MAX_CHUNKS).entries()) {
+    if (chunks.length > 1) run.live.progress(step, `${n + 1} / ${Math.min(chunks.length, MAX_CHUNKS)}`);
+    if (chunk.length === 1) {
+      await one(chunk[0]!);
+      continue;
+    }
+    const full = await generate(run, system(run, "blocks", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, chunk.map((i) => label(blocks[i]!, i)).join("\n"))]) }]);
+    const parser = new LineProtocol();
+    const acts = [...parser.push(full).acts, ...parser.end().acts];
+    for (const i of chunk) edits.set(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}`).map(untitle)));
+    // A translation with holes is no translation: what the model skipped is asked again, alone.
+    const missing = chunk.filter((i) => !edits.get(i)?.length);
+    if (translating || missing.length === chunk.length) for (const i of missing) await one(i);
+  }
+  run.live.mark(step, "done");
+  const notes = chunks.length > MAX_CHUNKS ? [SAY.leftOutEdit(run.locale, doc.title)] : [];
+  propose(run, doc, [...edits.keys()].sort((a, b) => a - b).flatMap((i) => edits.get(i)!), [...problems, ...notes]);
+}
+
+/** « (title) » is a hint for the model, sometimes copied back. */
+const untitle = (act: Directive): Directive => ("text" in act ? { ...act, text: act.text.replace(/^\s*\((?:title|table|list)\)\s*/i, "") } : act);
+
+const slideLine = (slide: Slide, i: number): string =>
+  `[s${i + 1}] ${[slide.title, ...slide.bullets, ...(slide.bulletsRight ?? [])].map((t) => t.replace(/[|\n]/g, " ")).join(" | ")}`;
+
+export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
+  if (doc.content.kind !== "slides") return;
+  const { slides } = doc.content;
+  const at = slides.findIndex((s) => s.id === run.input.selection?.slideId);
+  const shape = editShape(run.input.text || run.request);
+  if (shape === "delete" && at >= 0) return propose(run, doc, [{ op: { op: "delete_slide", slideId: slides[at]!.id } }]);
+  const material = await gather(run);
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const systemText = system(run, "slideEdits", { translating: TRANSLATE.test(plain(run.request)) });
+  const room = roomFor(systemText, run.request);
+  const lines = slides.map(slideLine);
+  const only = at >= 0 && shape !== "insert";
+  const { keep, cut } = only ? { keep: [at], cut: false } : choose(lines, run.request, Math.floor(room * 0.6), new Set([0]));
+  const numbered = numberSources(material.sources, run.request, Math.floor(room * 0.4));
+  const full = await generate(run, systemText, [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, keep.map((i) => lines[i]).join("\n")), numbered.prompt]) }]);
+  run.live.mark(step, "done");
+  const parser = new LineProtocol();
+  let acts = [...parser.push(full).acts, ...parser.end().acts];
+  // One slide was asked for and the model gave only its new line.
+  if (only && !acts.some((a) => "id" in a)) acts = [{ act: "replace", id: `s${at + 1}`, text: acts[0]?.act === "slide" ? acts[0].text : cleanPassage(full).replace(/\n+(?:[-*•]\s*)?/g, " | ") }];
+  const edits: Edit[] = [];
+  let last: string | null = (at >= 0 ? slides[at] : slides.at(-1))?.id ?? null;
+  for (const act of acts) {
+    if (act.act === "slide") {
+      const slide = slideOf(act.text, false);
+      if (slide) edits.push({ op: { op: "insert_slide", afterId: last, slide } });
+      if (slide) last = slide.id;
+      continue;
+    }
+    if (act.act !== "replace" && act.act !== "insert" && act.act !== "delete") continue;
+    const index = act.id === "end" || act.id === "fin" ? slides.length - 1 : act.id === "start" ? 0 : Number(act.id.slice(1)) - 1;
+    const old = act.id.startsWith("b") ? undefined : slides[index];
+    if (act.act !== "insert" && (!old || !keep.includes(index))) continue;
+    if (act.act === "delete") edits.push({ op: { op: "delete_slide", slideId: old!.id } });
+    else {
+      const slide = slideOf(act.text.replace(/ ?\[\d{1,3}\]/g, "").replace(/\n+(?:[-*•]\s*)?/g, " | "), false, act.act === "replace" ? withoutRight(old!) : undefined);
+      if (!slide) continue;
+      edits.push(act.act === "replace" ? { op: { op: "replace_slide", slideId: old!.id, slide } } : { op: { op: "insert_slide", afterId: act.before ? (slides[index - 1]?.id ?? null) : (old?.id ?? last), slide } });
+    }
+  }
+  propose(run, doc, edits, [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
+}
+
+/** Both columns were given as one list, so the new slide has one: nothing is said twice. */
+const withoutRight = (slide: Slide): Slide => {
+  if (slide.layout !== "two_columns") return slide;
+  const { bulletsRight: _right, ...rest } = slide;
+  return { ...rest, layout: "content", id: slide.id || newId("s") };
+};
+
+export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
+  if (doc.content.kind !== "sheet" || !doc.content.sheets.length) return propose(run, doc, []);
+  const { sheets } = doc.content;
+  const sheet = sheetFor(sheets, run.input.selection, run.request);
+  const totals = wantsTotals(run.input.text || run.request);
+  if (totals) {
+    const step = run.live.step("tool", STEP.calculating);
+    const edits = totalsFor(sheet, totals, run.locale);
+    run.live.mark(step, "done");
+    return propose(run, doc, edits, edits.length ? [] : [SAY.noNumbers(run.locale)]);
+  }
+  const material = await gather(run);
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const systemText = system(run, "cells", { translating: TRANSLATE.test(plain(run.request)) });
+  const room = roomFor(systemText, run.request);
+  const view = sheetText(sheet, run.request, Math.floor(room * (material.sources.length ? 0.6 : 1)));
+  const numbered = numberSources(material.sources, run.request, Math.floor(room * 0.4));
+  const picked = run.input.selection?.range ? `${run.locale === "fr" ? "Cellules sélectionnées" : "Selected cells"}: ${run.input.selection.range.a1}` : "";
+  const full = await generate(run, systemText, [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, view.text), numbered.prompt, picked]) }]);
+  run.live.mark(step, "done");
+  const parser = new LineProtocol();
+  const acts = [...parser.push(full).acts, ...parser.end().acts];
+  const checking = run.live.step("tool", STEP.calculating);
+  const onSheet = sheet.rows.flatMap((r) => r.map((c) => (typeof c.value === "number" ? String(c.value) : ""))).join("\n");
+  const given = numbersIn([run.request, onSheet, ...numbered.passages.map((p) => p.text)].join("\n"));
+  const { edits, refused } = cellEdits(sheets, sheet, acts, given, run.locale);
+  run.live.mark(checking, "done");
+  propose(run, doc, edits, [
+    ...(refused ? [SAY.badFormula(run.locale, String(refused))] : []),
+    ...material.problems,
+    ...(view.cut || numbered.cut.length ? [SAY.leftOut(run.locale, doc.title)] : []),
+  ]);
+}
+

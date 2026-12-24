@@ -1,0 +1,110 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { CanvasDoc, ChangeSet, Cell } from "@cocoon/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { actions, client, useDoc } from "../../../client/store.js";
+import { startMock } from "../../../client/mock/start.js";
+import { tell } from "../../areas.js";
+import { Chart } from "./Chart.js";
+import { SheetEditor } from "./SheetEditor.js";
+
+// A page of cells is long to read by role when the machine is busy.
+vi.setConfig({ testTimeout: 30_000 });
+
+const v = (value: Cell["value"]): Cell => ({ value });
+let doc: CanvasDoc;
+
+function Held({ sets = [], readOnly = false }: { sets?: ChangeSet[]; readOnly?: boolean }) {
+  const now = useDoc(doc.id);
+  return now && <SheetEditor doc={now} sessionId="s" changeSets={sets} readOnly={readOnly} />;
+}
+const cell = (name: string) => document.querySelector<HTMLElement>(`[role=gridcell][id$='-${name}']`)!;
+const field = () => screen.getByRole<HTMLInputElement>("combobox", { name: /^Content of/ });
+
+beforeEach(async () => {
+  window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  const mock = await startMock({ locale: "en", theme: "light", pace: 0 });
+  const [session] = await mock.sessions();
+  const made = await client().openDoc(session.id, { kind: "sheet", title: "Test" });
+  const old = made.content.kind === "sheet" ? made.content.sheets : [];
+  doc = await actions.edit(made.id, [
+    { op: "add_sheet", sheet: { id: "one", name: "One", charts: [], rows: [[v("Name"), v("Price")], [v("Ink"), v(4)], [v("Pen"), v(6)]] } },
+    { op: "add_sheet", sheet: { id: "two", name: "Two", charts: [], rows: [] } },
+    ...old.map((s) => ({ op: "delete_sheet" as const, sheetId: s.id })),
+  ]);
+});
+afterEach(cleanup);
+
+describe("SheetEditor", () => {
+  it("is a grid that tells its size and its active cell", async () => {
+    render(<Held />);
+    const grid = screen.getByRole("grid", { name: "Sheet One" });
+    expect(Number(grid.getAttribute("aria-rowcount"))).toBeGreaterThan(100);
+    grid.focus();
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    expect(grid.getAttribute("aria-activedescendant")).toBe(cell("B2").id);
+    expect(field().value).toBe("4");
+  });
+
+  it("types, calculates and moves on; Escape keeps the old value", async () => {
+    render(<Held />);
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}{ArrowDown}=SUM(B2:B3){Enter}");
+    await waitFor(() => expect(cell("B4").textContent).toBe("10"));
+    expect(screen.getByRole("grid").getAttribute("aria-activedescendant")).toBe(cell("B5").id);
+    await userEvent.keyboard("{ArrowUp}{F2}");
+    expect(document.activeElement?.className).toBe("csh-editor");
+    await userEvent.keyboard("9{Escape}");
+    expect(cell("B4").textContent).toBe("10");
+    expect(document.activeElement).toBe(screen.getByRole("grid"));
+  });
+
+  it("fills down, clears, and adds up what is selected", async () => {
+    render(<Held />);
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}{Shift>}{ArrowDown}{/Shift}");
+    expect(screen.getByText("Average").nextSibling?.textContent).toBe("5");
+    await userEvent.keyboard("{Control>}d{/Control}");
+    await waitFor(() => expect(cell("B3").textContent).toBe("4"));
+    await userEvent.keyboard("{Delete}");
+    await waitFor(() => expect(cell("B2").textContent).toBe(""));
+  });
+
+  it("writes nothing when it is read only", async () => {
+    const edit = vi.spyOn(actions, "edit");
+    render(<Held readOnly />);
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("5{Enter}{Delete}{F2}");
+    expect(edit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("shows a proposal where it stands and settles it alone", async () => {
+    const settle = vi.spyOn(actions, "settle").mockResolvedValue({} as never);
+    const op = { op: "set_cells" as const, sheetId: "one", cells: [{ row: 1, col: 1, cell: v(5) }] };
+    const set: ChangeSet = { id: "set", docId: doc.id, sessionId: "s", messageId: "m", baseRevision: 1, summary: "", createdAt: "", changes: [{ id: "c", op, before: "4", after: "5", reason: "New price", status: "pending" }] };
+    render(<Held sets={[set]} />);
+    expect(cell("B2").getAttribute("aria-label")).toBe("B2: 5 instead of 4");
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    const asked = within(screen.getByRole("group", { name: "Change" }));
+    expect(asked.getByText("New price")).toBeTruthy();
+    await userEvent.click(asked.getByRole("button", { name: "Accept" }));
+    expect(settle).toHaveBeenCalledWith(doc.id, "set", { accept: ["c"] });
+  });
+
+  it("goes to a place asked from the conversation, on its own sheet", async () => {
+    render(<Held />);
+    tell("reveal", { docId: doc.id, range: { sheetId: "two", a1: "C3:D4" } });
+    await waitFor(() => expect(screen.getByRole("grid", { name: "Sheet Two" })).toBeTruthy());
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Cell" }).value).toBe("C3");
+  });
+});
+
+it("reads a chart value by value, and as a table", async () => {
+  render(<Chart type="bar" title="Costs" labels={["Jan", "Feb"]} series={[{ name: "Rent", values: [1, 2] }, { name: "Pay", values: [3, 4] }]} />);
+  screen.getByRole("group", { name: /^Costs/ }).focus();
+  await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+  expect(document.querySelector("[aria-live]")?.textContent).toContain("Feb");
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3);
+});

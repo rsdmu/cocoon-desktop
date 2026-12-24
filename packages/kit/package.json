@@ -1,0 +1,36 @@
+{
+  "name": "@cocoon/kit",
+  "version": "0.3.0",
+  "description": "The « Instrument » interface kit of Cocoon: tokens, parts and behaviours for React",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "directory": "packages/kit"
+  },
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./fonts.css": "./src/fonts.css",
+    "./base.css": "./src/base.css"
+  },
+  "files": [
+    "src",
+    "fonts"
+  ],
+  "scripts": {
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
+  }
+}

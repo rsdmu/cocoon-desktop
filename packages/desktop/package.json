@@ -1,34 +1,53 @@
 {
   "name": "@cocoon/desktop",
   "version": "0.2.0",
-  "description": "Cocoon — Free, open-source, offline-first local AI companion",
+  "description": "The Cocoon application: the desktop window, the browser entry and the interface",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "directory": "packages/desktop"
+  },
   "type": "module",
   "main": "dist/main/main.js",
   "author": "Cocoon Contributors",
-  "license": "Apache-2.0",
   "scripts": {
     "build:main": "tsc -p tsconfig.main.json",
     "build:renderer": "vite build",
     "build": "npm run build:main && npm run build:renderer",
-    "start": "electron ."
+    "start": "electron .",
+    "test": "vitest run",
+    "serve": "node dist/main/serve.js"
   },
   "dependencies": {
     "@cocoon/adapter-docx": "0.2.0",
+    "@cocoon/gateway": "0.3.0",
     "@cocoon/hardware": "0.2.0",
+    "@cocoon/harness": "0.3.0",
     "@cocoon/inference": "0.2.0",
     "@cocoon/model-adapters": "0.2.0",
     "@cocoon/model-manager": "0.2.0",
     "@cocoon/shared": "0.2.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.0.0",
     "react-dom": "19.0.0"
   },
   "devDependencies": {
+    "@cocoon/kit": "0.3.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "4.3.4",
-    "electron": "35.1.5",
+    "electron": "45.8.2",
+    "jsdom": "29.1.1",
     "typescript": "^5.7.3",
-    "vite": "6.2.2"
+    "vite": "6.4.6",
+    "vitest": "5.1.2"
   }
 }

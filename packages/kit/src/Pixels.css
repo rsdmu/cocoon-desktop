@@ -1,0 +1,70 @@
+.ct-pixels {
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: repeat(3, var(--ct-space-1));
+  gap: var(--ct-space-half);
+}
+
+.ct-pixels > i {
+  width: var(--ct-space-1);
+  height: var(--ct-space-1);
+  background: currentColor;
+  opacity: 0.2;
+  animation: ct-pixel var(--ct-loop-pixels) steps(1) infinite;
+  animation-delay: calc(var(--turn) * var(--ct-loop-pixels) / 9 - var(--ct-loop-pixels));
+  animation-play-state: var(--ct-loop);
+}
+
+@keyframes ct-pixel {
+  0% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.6;
+  }
+  44% {
+    opacity: 0.2;
+  }
+}
+
+.ct-mark {
+  display: block;
+  flex: none;
+}
+
+.ct-mark-waiting rect {
+  opacity: 0.25;
+  animation: ct-mark-dot var(--ct-loop-pixels) steps(1) infinite;
+  animation-delay: calc(var(--turn) * var(--ct-loop-pixels) / 6);
+  animation-play-state: var(--ct-loop);
+}
+
+@keyframes ct-mark-dot {
+  0% {
+    opacity: 1;
+  }
+  33% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.ct-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  color: var(--ct-ink);
+  font-family: var(--ct-font-mark);
+  font-size: var(--ct-text-mark);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-mark);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .ct-pixels > i {
+    background: CanvasText;
+  }
+}

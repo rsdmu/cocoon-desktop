@@ -1,0 +1,142 @@
+import { useId, useState, type KeyboardEvent } from "react";
+import { composerWords } from "../../i18n/composer.js";
+import { useSay, useT } from "../../i18n/index.js";
+import { matchKeys, useCoarse } from "@cocoon/kit";
+import { go, hrefOf, type ChatPlace } from "../areas.js";
+import { ConnectorPicker } from "../connectors/Connectors.js";
+import { Chips } from "./composer/Chips.js";
+import { changeDraft, draftKey, useDraft } from "./composer/drafts.js";
+import { Add, Send } from "./composer/Foot.js";
+import { optionId, Suggest } from "./composer/Suggest.js";
+import { useAround } from "./composer/useAround.js";
+import { useAttach } from "./composer/useAttach.js";
+import { useField } from "./composer/useField.js";
+import { useLists } from "./composer/useLists.js";
+import { useSend } from "./composer/useSend.js";
+import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import "./Composer.css";
+
+interface ComposerProps {
+  /** Null: it makes the conversation with the first message. */
+  sessionId: string | null;
+  place: ChatPlace;
+  onSent?: (sessionId: string) => void;
+}
+
+/** Where one asks in words. The draft belongs to its conversation; the parts are in `composer/`. */
+export function Composer({ sessionId, place, onSent }: ComposerProps) {
+  const t = useT(composerWords);
+  const say = useSay();
+  const id = useId();
+  const key = draftKey(sessionId);
+  const draft = useDraft(key);
+  const around = useAround(sessionId, draft);
+  const words = useField(key);
+  const coarse = useCoarse();
+  /** One tried to send what could not be sent. */
+  const [asked, setAsked] = useState(false);
+  const [told, setTold] = useState("");
+
+  const { sending, stopping, refusal, setRefusal, send, stop } = useSend(sessionId, (sent) => {
+    setTold(t("sent"));
+    if (onSent) onSent(sent);
+    else if (!sessionId) go({ page: "session", sessionId: sent });
+  });
+  const files = useAttach({ key, still: sending, tell: setTold, focus: words.focus });
+  const lists = useLists({ key, around, words, still: sending, add: files.add, pick: files.pick });
+
+  const { command, selection, answer, sendKeys } = around;
+  const why = whyNot(draft, around);
+  const shown = why && (asked || why.early) ? why : null;
+  const long = draft.text.length > LIMIT;
+  const ids = { list: `${id}list`, why: `${id}why`, refusal: `${id}refusal` };
+
+  const submit = () => {
+    if (sending) return;
+    words.focus();
+    lists.close();
+    setAsked(Boolean(why));
+    if (!why) void send(selection);
+  };
+  const dropCommand = () => {
+    changeDraft(key, () => ({ command: null }));
+    words.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // While an accent or a word is being composed, every key belongs to it.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (!lists.onKey(event)) {
+      if (event.key === "Backspace" && command && !sending && event.currentTarget.selectionEnd === 0) return dropCommand();
+      // The Enter of a phone breaks the line: its button sends.
+      if (!matchKeys(event, sendKeys) || (coarse && sendKeys === "Enter")) return;
+      if (!event.repeat) submit();
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  return (
+    <form
+      className="ch-composer" data-place={place} data-over={files.over || undefined}
+      aria-label={t("label")} aria-busy={sending || undefined}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      {...files.drop}
+    >
+      {refusal && <p className="ch-refusal" role="alert" id={ids.refusal}>{say(refusal)}</p>}
+      <Chips
+        command={command} selection={selection} items={draft.items} still={sending}
+        onDropCommand={dropCommand}
+        onDropSelection={() => {
+          around.dropSelection();
+          words.focus();
+        }}
+        onRemove={files.remove} onRetry={files.retry}
+      />
+      <div className="ch-write">
+        <Add nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
+        <textarea
+          ref={words.field} rows={1} value={draft.text} readOnly={sending} data-testid="composer-input"
+          placeholder={t(command ? "placeholderCommand" : "placeholder")}
+          aria-label={t("label")} aria-autocomplete="list" aria-invalid={long || undefined}
+          aria-controls={lists.open ? ids.list : undefined}
+          aria-activedescendant={lists.open && lists.active ? optionId(ids.list, lists.active) : undefined}
+          aria-describedby={[refusal && ids.refusal, shown && ids.why].filter(Boolean).join(" ") || undefined}
+          enterKeyHint={coarse ? "enter" : "send"}
+          onChange={({ target: { value, selectionEnd } }) => {
+            setAsked(false);
+            setRefusal(null);
+            changeDraft(key, () => ({ text: value }));
+            lists.follow(value, selectionEnd, value.length > draft.text.length);
+          }}
+          onSelect={({ currentTarget: { value, selectionEnd } }) => lists.open && lists.follow(value, selectionEnd, false)}
+          onKeyDown={onKeyDown} onBlur={() => lists.close()} onPaste={files.onPaste}
+        />
+        <Send
+          running={Boolean(answer)} still={sending} stopping={stopping} ready={!why && !sending}
+          onStop={() => {
+            if (answer) void stop(answer.id);
+            words.focus();
+          }}
+          sendKeys={sendKeys} whyId={shown ? ids.why : undefined}
+        />
+      </div>
+      {shown && (
+        <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
+          {t(shown.key, { n: shown.n ?? 0 })}{" "}
+          {shown.key === "whyModel" && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
+        </p>
+      )}
+      {isCounted(draft.text.length) && <p className="ch-count" data-over={long || undefined}>{t("count", { n: draft.text.length, limit: LIMIT })}</p>}
+      {files.over && <div className="ch-drop" aria-hidden="true">{t("drop")}</div>}
+      <span className="ch-said" role="status">{lists.said || told}</span>
+      <Suggest
+        id={ids.list} open={lists.open} label={lists.label} anchor={lists.anchor} groups={lists.groups} active={lists.active}
+        empty={lists.empty} onActive={lists.setActive} onChoose={lists.choose} onClose={() => lists.close(true)}
+      />
+      {lists.picker && <ConnectorPicker connectorId={lists.picker} onPick={files.add} onClose={lists.closePicker} />}
+    </form>
+  );
+}

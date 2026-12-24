@@ -1,0 +1,74 @@
+.ct-popover {
+  position: fixed;
+  z-index: var(--ct-z-menu);
+  color: var(--ct-ink);
+  font-family: var(--ct-font);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  outline: none;
+}
+
+.ct-popover-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: var(--ct-w-menu);
+  max-width: min(var(--ct-w-panel), calc(100vw - 2 * var(--ct-gut)));
+  overflow: hidden;
+  border-radius: var(--ct-radius-l);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-dialog);
+  animation: ct-open-grow var(--ct-dur-2) var(--ct-ease);
+}
+
+.ct-popover-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--ct-h-head);
+  padding: 0 var(--ct-space-2) 0 var(--ct-space-5);
+  border-bottom: 1px solid var(--ct-line);
+  font-weight: var(--ct-weight-strong);
+}
+
+.ct-popover-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--ct-space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-line-strong) transparent;
+}
+
+.ct-popover-sheet {
+  inset: 0;
+  background: var(--ct-scrim);
+  animation: ct-open-shade var(--ct-dur-2) var(--ct-ease);
+}
+
+.ct-popover-sheet .ct-popover-card {
+  position: fixed;
+  inset: auto var(--ct-gut) calc(var(--ct-gut) + max(env(safe-area-inset-bottom), var(--ct-room-keyboard, 0px)));
+  width: auto;
+  max-width: none;
+  max-height: calc(85dvh - var(--ct-room-keyboard, 0px));
+  animation-name: ct-open-up;
+}
+
+.ct-popover-sheet .ct-popover-body { padding: var(--ct-space-4) var(--ct-space-5) var(--ct-space-5); }
+
+.ct-popover[data-leaving] { pointer-events: none; }
+
+.ct-popover[data-leaving]:not(.ct-popover-sheet) .ct-popover-card,
+.ct-popover-sheet[data-leaving] {
+  animation: ct-open-fade var(--ct-dur-1) var(--ct-ease-in) forwards;
+}
+
+.ct-popover-sheet[data-leaving] .ct-popover-card { animation: none; }
+
+@media (forced-colors: active) {
+  .ct-popover-card { border: 1px solid CanvasText; }
+}

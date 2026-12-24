@@ -1,0 +1,54 @@
+name: Bug / Bogue
+description: Something does not work. Quelque chose ne fonctionne pas.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. **Do not paste a private document, email, name or password.** Use an invented example.
+        Cette page est publique. **Ne collez pas de document privé, de courriel, de nom ni de mot de passe.** Utilisez un exemple inventé.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / Que s’est-il passé, et qu’attendiez-vous ?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it again / Étapes pour le revoir
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where? / Où ?
+      options:
+        - Desktop window / Fenêtre
+        - Browser / Navigateur
+        - Word
+        - Phone / Téléphone
+        - Installation
+        - Other / Autre
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Cocoon / Version de Cocoon
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Computer, system and memory / Ordinateur, système et mémoire
+      description: Windows 11, 16 GB / Windows 11, 16 Go
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private information / Renseignements privés
+      options:
+        - label: Nothing private is in this text or its images. / Rien de privé dans ce texte ni dans ses images.
+          required: true

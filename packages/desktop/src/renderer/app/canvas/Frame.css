@@ -1,0 +1,31 @@
+.cv-zoom {
+  position: absolute;
+  bottom: var(--ct-gut);
+  left: var(--ct-gut);
+}
+
+/* As wide for « 50 % » as for « 200 % »: the buttons beside it stay under the hand. */
+.cv-measure {
+  min-width: 52px;
+  height: var(--ct-h);
+  padding: 0 var(--ct-space-1h);
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: var(--ct-ink-2);
+  font: inherit;
+  font-size: var(--ct-text-s);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ct-leading-s);
+  cursor: pointer;
+}
+
+.cv-measure:hover {
+  background: var(--ct-hover);
+  color: var(--ct-ink);
+}
+
+.cv-measure:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}

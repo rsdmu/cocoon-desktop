@@ -19,6 +19,7 @@ if str(PACKAGING_DIR) not in sys.path:
 
 import bundle_runtimes_linux as linux_bundler
 import bundle_runtimes_windows as win_bundler
+import node_runtime
 import stage_bundle
 
 
@@ -96,7 +97,8 @@ def test_windows_manifest_sha256_and_verify_failure(tmp_path: pathlib.Path) -> N
     manifest = win_bundler.write_runtime_manifest(out_root, arch="x64")
     loaded = json.loads((out_root / "runtime-bundle-manifest.json").read_text(encoding="utf-8"))
     assert loaded == manifest and loaded["platform"] == "windows-x64"
-    assert "excel-mcp-server==2.5.3" in loaded["requiredPythonPackages"]
+    # Staged from its source by stage_bundle.py; its pins cannot live beside ours.
+    assert "excel-mcp-server==2.5.3" not in loaded["requiredPythonPackages"]
     assert "truststore==0.10.5" in loaded["requiredPythonPackages"]
     by_path = {entry["path"]: entry["sha256"] for entry in loaded["files"]}
     assert by_path["python_env/python.exe"] == _sha256_bytes(py_bytes)
@@ -114,7 +116,7 @@ def test_windows_dry_run_cli(tmp_path: pathlib.Path) -> None:
     assert plan["dryRun"] is True and plan["platform"] == "windows-arm64"
     assert plan["pythonEmbedAsset"]["filename"] == "python-3.11.9-embed-arm64.zip"
     assert len(plan["pythonEmbedAsset"]["sha256"]) == 64
-    assert "excel-mcp-server==2.5.3" in plan["requiredPythonPackages"]
+    assert "excel-mcp-server==2.5.3" not in plan["requiredPythonPackages"]
     assert "truststore==0.10.5" in plan["requiredPythonPackages"]
     assert not target.exists()
 
@@ -216,7 +218,7 @@ def test_linux_manifest_and_dry_run_cli(tmp_path: pathlib.Path) -> None:
     manifest = linux_bundler.write_runtime_manifest(out_root, arch="arm64")
     assert manifest["platform"] == "linux-arm64"
     assert manifest["targetTriple"] == "aarch64-unknown-linux-gnu"
-    assert "excel-mcp-server==2.5.3" in manifest["requiredPythonPackages"]
+    assert "excel-mcp-server==2.5.3" not in manifest["requiredPythonPackages"]
     assert "truststore==0.10.5" in manifest["requiredPythonPackages"]
     by_path = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
     assert by_path["bin/tesseract"] == _sha256_bytes(tess_bytes)
@@ -254,6 +256,11 @@ def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) ->
     assert (win_out / "bin" / "tesseract.exe").is_file()
     assert (win_out / "bin" / "leptonica-1.84.1.dll").is_file()
     assert (win_out / "bin" / "vcruntime140.dll").is_file()
+    assert (win_out / "app" / "package.json").is_file()
+    assert (win_out / "app" / "dist" / "main" / "preload.cjs").is_file()
+    assert (win_out / "app" / "node_modules" / "fflate" / "package.json").is_file()
+    assert (win_out / "word" / "manifest.xml").is_file()
+    assert (win_out / "plugins").is_dir() == (REPO_ROOT / "plugins").is_dir()
     win_manifest = json.loads((win_out / "bundle-manifest.json").read_text(encoding="utf-8"))
     assert win_manifest["selfContainedPython"] is True and win_manifest["selfContainedTesseract"] is True
 
@@ -307,14 +314,61 @@ def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) ->
     assert empty_meta["selfContainedPython"] is False and empty_meta["selfContainedTesseract"] is False
 
 
+def test_bundle_carries_only_runtime_packages() -> None:
+    packages = {p.name: p for p in node_runtime.runtime_packages(node_runtime.read_lock(REPO_ROOT))}
+    assert {"@cocoon/gateway", "fflate", "qrcode-generator", "yaml", "jszip"} <= set(packages)
+    assert packages["react"].in_renderer and packages["pdfjs-dist"].in_renderer
+    assert not {"@cocoon/kit", "vitest", "jsdom", "vite", "typescript", "electron"} & set(packages)
+
+
+def _fake_checkout(root: pathlib.Path) -> None:
+    """A small app `a` that needs our package, which needs two versions of `zip`."""
+    lock = {
+        "packages/desktop": {"dependencies": {"@cocoon/gateway": "1", "react": "1", "zip": "1"}},
+        "node_modules/@cocoon/gateway": {"resolved": "packages/gateway", "link": True},
+        "packages/gateway": {"version": "1", "dependencies": {"zip": "2"}},
+        "packages/gateway/node_modules/zip": {"version": "2", "license": "MIT"},
+        "node_modules/zip": {"version": "1", "license": "MIT"},
+        "node_modules/react": {"version": "1", "license": "MIT"},
+        "node_modules/vitest": {"version": "1", "license": "MIT", "dev": True},
+    }
+    (root / "package-lock.json").write_text(json.dumps({"packages": lock}), encoding="utf-8")
+    for folder, version in (("packages/gateway/node_modules/zip", "2"), ("node_modules/zip", "1"), ("node_modules/vitest", "1")):
+        (root / folder).mkdir(parents=True)
+        (root / folder / "index.js").write_text(version, encoding="utf-8")
+    (root / "packages/gateway/package.json").write_text("{}", encoding="utf-8")
+
+
+def test_staged_node_modules_keep_versions_apart(tmp_path: pathlib.Path) -> None:
+    checkout, app = tmp_path / "checkout", tmp_path / "app"
+    checkout.mkdir()
+    _fake_checkout(checkout)
+    with pytest.raises(FileNotFoundError, match="npm run build"):
+        node_runtime.stage_node_modules(checkout, app)
+
+    dist = checkout / "packages" / "gateway" / "dist"
+    dist.mkdir()
+    for name in ("index.js", "index.d.ts", "index.js.map"):
+        (dist / name).write_text("", encoding="utf-8")
+    assert sorted(node_runtime.stage_node_modules(checkout, app)) == ["@cocoon/gateway", "zip", "zip"]
+    modules = app / "node_modules"
+    assert (modules / "zip" / "index.js").read_text(encoding="utf-8") == "1"
+    assert (modules / "@cocoon/gateway/node_modules/zip/index.js").read_text(encoding="utf-8") == "2"
+    assert [p.name for p in (modules / "@cocoon/gateway/dist").iterdir()] == ["index.js"]
+    assert not (modules / "react").exists() and not (modules / "vitest").exists()
+
+
 def test_platform_build_scripts_stage_selfcontained_runtimes() -> None:
     ps1 = (PACKAGING_DIR / "build_windows.ps1").read_text(encoding="utf-8")
-    assert '"python_env"' in ps1 and '"lib"' in ps1
+    assert '(Join-Path $StageDir "*") $ResDir' in ps1
     assert "vcruntime140.dll" in ps1
     assert "Copy-Item -Force $DllSrc (Join-Path $WinAppDir $dll)" in ps1
 
     sh = (PACKAGING_DIR / "build_linux.sh").read_text(encoding="utf-8")
-    assert "for item in bin lib python_env manifests" in sh
+    assert 'cp -RP "$STAGE_DIR/." "$RES_DIR/"' in sh
+    assert 'cp -RP "$STAGE_DIR/." "$RESOURCES/"' in (PACKAGING_DIR / "build_macos.sh").read_text(encoding="utf-8")
+    nsis = (REPO_ROOT / "packages" / "desktop" / "electron-builder.nsis.yml").read_text(encoding="utf-8")
+    assert '"${env.COCOON_STAGE_DIR}"' in nsis and '"!app/**"' in nsis
     assert "cocoon-launcher.sh" in sh
     assert "resources/lib:${ROOT_DIR}/resources/bin" in sh
     assert "appimagetool" in sh

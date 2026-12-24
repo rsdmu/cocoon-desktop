@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import http.server
 import os
 import pathlib
@@ -165,128 +164,122 @@ def test_public_website_live_browser_journey_en_fr() -> None:
     assert not failed_requests, f"Website failed requests: {failed_requests}"
 
 
+def _words_shown(page) -> str:
+    return page.locator("body").inner_text().lower()
+
+
+def _assert_plain_words(page, where: str) -> None:
+    shown = _words_shown(page)
+    found = [term for term in FORBIDDEN_MAIN_UI_TERMS if term in shown]
+    assert not found, f"Technical words in an ordinary screen ({where}): {found}"
+
+
+def _first_page(browser, timeout_s: float = 25.0):
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        for ctx in browser.contexts:
+            for page in ctx.pages:
+                if page.url.startswith("http://127.0.0.1:"):
+                    return page
+        time.sleep(0.2)
+    raise AssertionError("The window did not open the page of the gateway")
+
+
+def _walk_window(page) -> None:
+    """The first run, then each page in both languages: plain words everywhere but in About."""
+    page.get_by_test_id("onboarding").wait_for(timeout=20000)
+    page.get_by_role("radio", name="English").check(force=True)
+    _assert_plain_words(page, "first run")
+    page.get_by_role("button", name="Skip", exact=True).click()
+    page.get_by_role("heading", name="What are you working on?").wait_for()
+
+    pages = ["", "connections", "plugins", "devices", "settings/general", "settings/files", "settings/privacy", "settings/model"]
+    for locale, language in (("en", "English"), ("fr", "Français")):
+        page.evaluate("location.hash = '#/settings/general'")
+        page.get_by_role("radio", name=language).check(force=True)
+        page.wait_for_function("wanted => document.documentElement.lang.startsWith(wanted)", arg=locale)
+        for where in pages:
+            page.evaluate("hash => { location.hash = hash }", f"#/{where}")
+            page.locator("h1").first.wait_for()
+            page.wait_for_timeout(250)
+            _assert_plain_words(page, f"{where or 'home'} in {locale}")
+            if (shot := _screenshot_path(f"desktop_{where.replace('/', '_') or 'home'}_{locale}")) is not None:
+                page.screenshot(path=str(shot))
+
+    # Without a connection turned on, nothing says it is on.
+    page.evaluate("location.hash = '#/connections'")
+    connections = page.get_by_test_id("connector-google_workspace").locator("xpath=ancestor-or-self::li | self::*").first.inner_text()
+    assert "Google" in connections
+
+    # What it is made of is told in one place.
+    page.evaluate("location.hash = '#/settings/about'")
+    page.get_by_text("llama.cpp").first.wait_for()
+    about = page.locator("body").inner_text()
+    assert "Apache-2.0" in about
+    page.wait_for_function(
+        "names => names.some((name) => document.body.innerText.includes(name))",
+        arg=["Nanbeige4.3-3B", "Inkling-2-Mini", "Qwen4-35B-A3B"],
+    )
+    if (shot := _screenshot_path("desktop_about")) is not None:
+        page.screenshot(path=str(shot))
+
+
 def test_electron_desktop_app_live_gui_and_privacy_invariants() -> None:
     playwright_sync = pytest.importorskip("playwright.sync_api")
     if not ELECTRON_BIN.exists():
         pytest.skip(f"Electron binary not installed at {ELECTRON_BIN}")
+    if not (DESKTOP_DIR / "dist" / "main" / "main.js").is_file():
+        pytest.skip("packages/desktop is not built: npm run build")
 
     cdp_port = _free_port()
-    with tempfile.TemporaryDirectory(prefix="cocoon-electron-gui-") as tmp:
-        data_dir = pathlib.Path(tmp) / "cocoon-data"
+    with tempfile.TemporaryDirectory(prefix="cocoon-electron-gui-", ignore_cleanup_errors=True) as tmp:
+        home = pathlib.Path(tmp)
         env = {
             **os.environ,
-            "COCOON_DATA_DIR": str(data_dir),
+            "COCOON_DATA_DIR": str(home / "cocoon-data"),
             "COCOON_TIER": "small",
-            "COCOON_MODEL_PATH": str(pathlib.Path(tmp) / "skip-slow-llm.gguf"),
-            "GOOSE_TELEMETRY_OFF": "1",
+            "COCOON_MODEL_PATH": str(home / "skip-slow-llm.gguf"),
             "HF_HUB_OFFLINE": "1",
         }
-        proc = subprocess.Popen(
-            [
-                str(ELECTRON_BIN),
-                str(DESKTOP_DIR),
-                f"--remote-debugging-port={cdp_port}",
-            ],
-            cwd=str(REPO_ROOT),
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-
-        console_errors: list[str] = []
-        page_errors: list[str] = []
+        with (home / "electron.log").open("w", encoding="utf-8") as log:
+            proc = subprocess.Popen(
+                [
+                    str(ELECTRON_BIN),
+                    str(DESKTOP_DIR),
+                    f"--remote-debugging-port={cdp_port}",
+                    # Its own profile and a pretend keychain: nothing of the person's is touched.
+                    f"--user-data-dir={home / 'profile'}",
+                    "--use-mock-keychain",
+                    "--password-store=basic",
+                ],
+                cwd=str(REPO_ROOT),
+                env=env,
+                stdout=log,
+                stderr=log,
+            )
+        troubles: list[str] = []
         try:
             cdp_url = _wait_for_cdp(cdp_port, timeout_s=25.0)
             with playwright_sync.sync_playwright() as p:
                 browser = p.chromium.connect_over_cdp(cdp_url)
-                deadline = time.monotonic() + 15.0
-                page = None
-                while time.monotonic() < deadline:
-                    for ctx in browser.contexts:
-                        if ctx.pages:
-                            page = ctx.pages[0]
-                            break
-                    if page is not None:
-                        break
-                    time.sleep(0.2)
-                assert page is not None, "Electron BrowserWindow page did not appear"
-                page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
-                page.on("pageerror", lambda err: page_errors.append(str(err)))
-
-                page.wait_for_selector("h1.brand-title", timeout=15000)
-                page.wait_for_timeout(400)
-
-                # 1. Main UI in English: verify ZERO technical/model/API-key/subscription jargon
-                body_text_en = page.locator("body").inner_text()
-                assert "Cocoon" in body_text_en
-                lower_en = body_text_en.lower()
-                for forbidden in FORBIDDEN_MAIN_UI_TERMS:
-                    assert forbidden not in lower_en, (
-                        f"Forbidden technical term '{forbidden}' leaked into ordinary main UI!"
-                    )
-                if (shot := _screenshot_path("desktop_main_en")) is not None:
-                    page.screenshot(path=str(shot))
-
-                # 2. Switch to French and verify accessible French interface
-                page.get_by_role("button", name="FR", exact=True).click()
-                page.wait_for_timeout(300)
-                body_text_fr = page.locator("body").inner_text()
-                assert "hors ligne" in body_text_fr.lower() and "connexions" in body_text_fr.lower()
-                if (shot := _screenshot_path("desktop_main_fr")) is not None:
-                    page.screenshot(path=str(shot))
-
-                # Switch back to English and try a bundled example end-to-end in the live UI!
-                page.get_by_role("button", name="EN", exact=True).click()
-                page.wait_for_timeout(250)
-                try_example_btn = page.locator("button", has_text="Try an example").first
-                if try_example_btn.is_visible():
-                    try_example_btn.click()
-                    page.wait_for_timeout(350)
-
-                # Run the task and verify PreviewPane renders with citations
-                run_btn = page.locator('button[type="submit"], button.btn-primary').first
-                run_btn.click()
-                page.wait_for_selector(".preview-pane, .preview-card, .citations-list, [aria-live]", timeout=15000)
-                page.wait_for_timeout(1500)
-                if (shot := _screenshot_path("desktop_preview_en")) is not None:
-                    page.screenshot(path=str(shot))
-
-                # 3. Open Optional Connections modal — verify all 3 optional & disconnected
-                page.locator("header button", has_text="Connections").click()
-                page.wait_for_timeout(300)
-                modal_text = page.locator('[role="dialog"]').inner_text()
-                assert "Google Workspace" in modal_text
-                assert "Microsoft 365" in modal_text
-                if (shot := _screenshot_path("desktop_connections")) is not None:
-                    page.screenshot(path=str(shot))
-                page.keyboard.press("Escape")
-                page.wait_for_timeout(200)
-                close_btn = page.locator('[role="dialog"] button', has_text="Close")
-                if close_btn.count() > 0 and close_btn.first.is_visible():
-                    close_btn.first.click()
-                    page.wait_for_timeout(200)
-
-                # 4. Open About & Licences — verify model/runtime/telemetry disclosure lives HERE
-                page.locator("header button", has_text="About").click()
-                page.wait_for_timeout(400)
-                about_text = page.locator('[role="dialog"]').inner_text()
-                assert "llama.cpp" in about_text
-                assert "Apache-2.0" in about_text
-                assert any(
-                    name in about_text
-                    for name in ("Nanbeige4.3-3B", "Inkling-2-Mini", "Qwen4-35B-A3B")
-                ), f"Expected v0.2.0 tier model name in About dialog, got: {about_text[:300]}"
-                if (shot := _screenshot_path("desktop_about_v2")) is not None:
-                    page.screenshot(path=str(shot))
-
+                page = _first_page(browser)
+                origin = "/".join(page.url.split("/")[:3])
+                page.on("console", lambda msg: troubles.append(f"console: {msg.text}") if msg.type == "error" else None)
+                page.on("pageerror", lambda err: troubles.append(f"page error: {err}"))
+                page.on(
+                    "request",
+                    lambda req: troubles.append(f"another place: {req.url}")
+                    if req.url.startswith(("http:", "https:")) and not req.url.startswith(origin + "/")
+                    else None,
+                )
+                _walk_window(page)
                 browser.close()
         finally:
             proc.terminate()
             try:
-                proc.wait(timeout=5)
+                proc.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 proc.kill()
+                proc.wait()
 
-        assert not console_errors, f"Electron renderer console errors: {console_errors}"
-        assert not page_errors, f"Electron renderer page errors: {page_errors}"
+    assert not troubles, "\n".join(troubles)

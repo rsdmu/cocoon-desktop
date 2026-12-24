@@ -1,0 +1,121 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createChecks } from "../../packages/harness/dist/check/index.js";
+import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
+
+const evidence = createEvidence();
+const checks = createChecks(evidence);
+const brief = (kind, out, source, more = {}) => ({
+  task: { kind, out, limits: [], demands: [], address: "vous", keep: [], ...more.task },
+  sources: [{ n: 1, text: source }], facts: [], required: [], questions: [], terms: [], done: [], ...more, ...(more.task ? { task: { kind, out, limits: [], demands: [], address: "vous", keep: [], ...more.task } } : {}),
+});
+const ids = (draft, b) => checks.verify(draft, b).map((f) => f.check);
+const NB = "\u00a0";
+/** A model that gives these answers in turn; the judge always gets `judge`. */
+const model = (answers, judge = "no") => ({
+  calls: 0,
+  profile: { maxInputTokens: 6000, maxOutputTokens: 1500 },
+  countTokens: async (t) => Math.ceil(t.length / 3),
+  estimateMs: () => 0,
+  async generate(r) {
+    this.calls++;
+    const usage = { prompt: 1, output: 1 };
+    if (r.topProbs) {
+      const says = judge;
+      return { text: says, finish: "stop", usage, probs: [{ token: says, p: 0.9, top: [{ token: says, p: 0.9 }] }] };
+    }
+    return { text: answers.shift() ?? "", finish: "stop", usage };
+  },
+});
+const settle = (draft, b, m, finish = "stop") => checks.settle(draft, b, finish, { model: m, signal: new AbortController().signal });
+
+test("French typography is put right once and for all", () => {
+  const b = brief("letter", "fr", "x");
+  const cases = [
+    ["Bonjour ! Prêt ? Oui ; merci", "Bonjour! Prêt? Oui; merci"],
+    ["Objet: réunion à 14:30", `Objet${NB}: réunion à 14${NB}h${NB}30`],
+    ["Il coûte $1,234.50.", `Il coûte 1${NB}234,50${NB}$.`],
+    ["Total: 25% et 12.5 %", `Total${NB}: 25${NB}% et 12,5${NB}%`],
+    ['Le mot "ici" et «là»', `Le mot «${NB}ici${NB}» et «${NB}là${NB}»`],
+    ["L'an dernier, à 2:30 p.m., oui", `L’an dernier, à 14${NB}h${NB}30, oui`],
+    ["Voir https://a.ca/b?c=1:2 et a.b@c.ca", "Voir https://a.ca/b?c=1:2 et a.b@c.ca"],
+    ["| a | b |\n|:---|---:|\n| 1 | 2 |", "| a | b |\n|:---|---:|\n| 1 | 2 |"],
+    ["Le 3 mars 2027 : 1 250 $", `Le 3 mars 2027${NB}: 1${NB}250${NB}$`],
+  ];
+  for (const [from, to] of cases) {
+    assert.equal(checks.polish(from, b), to);
+    assert.equal(checks.polish(to, b), to);
+  }
+  assert.equal(checks.polish("It costs 1 234,50 $ at 14 h 30 !", brief("letter", "en", "x")), "It costs $1,234.50 at 2:30 p.m.!");
+});
+
+test("what stands around the work goes, what belongs to it stays", () => {
+  const b = brief("email", "en", "Tell Ana about lunch.");
+  assert.equal(checks.polish("<think>hm</think>Here is the email:\n\nHi Ana,\n\nLunch is at noon.\n\nLet me know if you have questions.\n\n---\nLet me know if you'd like me to adjust the tone.", b), "Hi Ana,\n\nLunch is at noon.\n\nLet me know if you have questions.");
+  assert.equal(checks.polish("Here is the plan for Monday: we meet at the office.", b), "Here is the plan for Monday: we meet at the office.");
+  assert.equal(checks.polish("```\nHi Ana\n```", b), "Hi Ana");
+});
+
+test("figures: new, lost, of another currency", () => {
+  const source = "The hall has 38 reserved seats and 37 free seats on March 4, 2027. The deposit is $4.";
+  const b = brief("summary", "en", source);
+  assert.deepEqual(ids("The hall has 38 reserved seats and 37 free seats on 2027-03-04.", b), []);
+  assert.deepEqual(ids("The hall has 20 reserved seats and 18 free seats.", b), ["new-fact", "new-fact"]);
+  assert.ok(ids("Le dépôt est de 400 €.", brief("translate", "fr", source)).includes("new-fact"));
+  const euro = checks.verify("Le dépôt est de 4 €.", brief("translate", "fr", source)).find((f) => f.check === "new-fact");
+  assert.equal(euro.fix, `4${NB}$`);
+  const pairs = [{ source: "The deposit is $4.", draft: "Le dépôt est petit." }];
+  assert.deepEqual(ids("Le dépôt est petit.", brief("translate", "fr", source, { pairs })), ["lost-fact"]);
+});
+
+test("claims, tone, length, language, endings", () => {
+  assert.deepEqual(ids("Hello Ana, I have attached the plan.", brief("email", "en", "Tell Ana the plan is ready.")), ["action"]);
+  assert.deepEqual(ids("Hello Ana, I have attached the plan.", brief("email", "en", "Tell Ana the plan is attached.")), []);
+  assert.deepEqual(ids("Tu peux venir demain.", brief("email", "fr", "Venir demain")), ["address"]);
+  assert.deepEqual(ids("One two three four.", brief("summary", "en", "One two three four", { task: { limits: [{ of: "words", max: 3 }] } })), ["length"]);
+  assert.ok(ids("The meeting will take place in the large room of the building.", brief("translate", "fr", "x")).includes("language"));
+  assert.ok(ids("We will meet in the", brief("summary", "en", "We will meet")).includes("broken"));
+});
+
+test("quotations and the numbers of the sources", () => {
+  const b = brief("docqa", "en", "x", { sources: [{ n: 0, text: "When does it open?" }, { n: 1, text: "Parking is free on weekends." }, { n: 2, text: "The office opens at 9:15 a.m. on weekdays." }] });
+  assert.deepEqual(checks.verify("The office opens at 9:15 a.m. [2].", b), []);
+  assert.equal(checks.verify("The office opens at 9:15 a.m. [1].", b)[0].fix, "[2]");
+  assert.equal(checks.verify("The office opens at 9:15 a.m. [7].", b)[0].fix, "[2]");
+  assert.ok(ids("It says “the office never opens on weekdays” [2].", b).includes("quote"));
+});
+
+test("a clean draft costs no call; a wrong sentence is mended alone", async () => {
+  const source = "The hall has 38 reserved seats. Lunch is at noon.";
+  const b = brief("summary", "en", source);
+  const idle = model([]);
+  assert.equal((await settle("The hall has 38 reserved seats.", b, idle)).status, "clean");
+  assert.equal(idle.calls, 0);
+  const good = await settle("Lunch is at noon. The hall has 20 reserved seats. See you there.", b, model(["The hall has 38 reserved seats."]));
+  assert.equal(good.text, "Lunch is at noon. The hall has 38 reserved seats. See you there.");
+  assert.equal(good.status, "clean");
+  const bad = await settle("The hall has 20 reserved seats.", b, model(["The hall has 55 seats.", "The hall has 66 seats."]));
+  assert.equal(bad.text, "The hall has 20 reserved seats.");
+  assert.equal(bad.status, "unverified");
+  const cut = await settle("The hall has 38 reserved", b, model([]), "length");
+  assert.equal(cut.status, "unverified");
+});
+
+test("too long after the model tried: whole sentences go, the needed one stays", async () => {
+  const source = "The hall has 38 reserved seats. The mood was good. People talked.";
+  const facts = evidence.facts(source, "en", "source");
+  const b = brief("summary", "en", source, { facts, required: ["number:38"], task: { limits: [{ of: "words", max: 7 }] } });
+  const v = await settle("The mood was good. The hall has 38 reserved seats. People talked.", b, model([]));
+  assert.equal(v.text, "The hall has 38 reserved seats.");
+});
+
+test("a lost « not » is put to the judge, then mended", async () => {
+  const pairs = [{ source: "Do not freeze.", draft: "Congeler." }];
+  const b = brief("translate", "fr", "Do not freeze.", { pairs });
+  const mended = await settle("Congeler.", b, model(["Ne pas congeler."]));
+  assert.equal(mended.text, "Ne pas congeler.");
+  assert.equal(mended.status, "clean");
+  assert.equal((await settle("Congeler.", b, model([], "yes"))).status, "clean");
+  const avoid = brief("translate", "fr", "Do not freeze.", { terms: [{ source: "freeze", use: "congeler", avoid: ["refroidir"] }] });
+  assert.equal((await settle("Ne pas refroidir.", avoid, model([]))).text, "Ne pas congeler.");
+});

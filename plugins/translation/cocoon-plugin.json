@@ -1,0 +1,107 @@
+{
+  "manifestVersion": 1,
+  "id": "translation",
+  "name": {
+    "en": "Translation",
+    "fr": "Traduction"
+  },
+  "version": "1.0.0",
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "description": {
+    "en": "English to Québec French, French to Canadian English, and a check of the result.",
+    "fr": "De l'anglais au français du Québec, du français à l'anglais canadien, et la vérification du résultat."
+  },
+  "icon": "globe",
+  "commands": [
+    {
+      "id": "to-french",
+      "title": {
+        "en": "English to French (Québec)",
+        "fr": "Anglais vers français (Québec)"
+      },
+      "description": {
+        "en": "Natural French, as written in Québec.",
+        "fr": "Un français naturel, comme on l'écrit au Québec."
+      },
+      "prompt": {
+        "en": "Translate this text into French as written in Québec.\n\nRules:\n- Translate everything. Leave nothing out, add nothing.\n- Keep every negation, condition and limit.\n- Keep names and values. Write 6:30 p.m. as 18 h 30, $1,234.50 as 1 234,50 $, 5% as 5 %.\n- Use \"vous\", and Québec words: courriel, fin de semaine, stationnement.\n- Keep the headings, lists and paragraphs.\n- Output only the translation.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Traduire ce texte en français, selon l'usage du Québec.\n\nRègles :\n- Tout traduire. Ne rien omettre, ne rien ajouter.\n- Garder chaque négation, condition et limite.\n- Garder les noms et les valeurs. 6:30 p.m. devient 18 h 30, $1,234.50 devient 1 234,50 $, 5% devient 5 %.\n- Vouvoyer et employer les mots du Québec : courriel, fin de semaine, stationnement.\n- Garder les titres, les listes et les paragraphes.\n- Donner seulement la traduction.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "to-english",
+      "title": {
+        "en": "French to English (Canada)",
+        "fr": "Français vers anglais (Canada)"
+      },
+      "description": {
+        "en": "Natural English, with Canadian spelling.",
+        "fr": "Un anglais naturel, avec l'orthographe canadienne."
+      },
+      "prompt": {
+        "en": "Translate this text into Canadian English.\n\nRules:\n- Translate everything. Leave nothing out, add nothing.\n- Keep every negation, condition and limit.\n- Keep names and values. Write 18 h 30 as 6:30 p.m., 1 234,50 $ as $1,234.50, 5 % as 5%.\n- Use Canadian spelling: colour, centre, cheque.\n- Keep the French name of a Québec law or body that has no official English name.\n- Keep the headings, lists and paragraphs.\n- Output only the translation.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Traduire ce texte en anglais canadien.\n\nRègles :\n- Tout traduire. Ne rien omettre, ne rien ajouter.\n- Garder chaque négation, condition et limite.\n- Garder les noms et les valeurs. 18 h 30 devient 6:30 p.m., 1 234,50 $ devient $1,234.50, 5 % devient 5%.\n- Employer l'orthographe canadienne : colour, centre, cheque.\n- Garder le nom français d'une loi ou d'un organisme du Québec qui n'a pas de nom anglais officiel.\n- Garder les titres, les listes et les paragraphes.\n- Donner seulement la traduction.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "check-translation",
+      "title": {
+        "en": "Check a translation",
+        "fr": "Vérifier une traduction"
+      },
+      "description": {
+        "en": "Compares numbers, dates, units and negations.",
+        "fr": "Compare les nombres, les dates, les unités et les négations."
+      },
+      "prompt": {
+        "en": "Compare the original and its translation. List in English the differences in meaning.\n\nRules:\n- Check, in this order: numbers and amounts, dates and times, units, negations, names, missing or added sentences.\n- A change of format is not an error: 6:30 p.m. and 18 h 30 are the same.\n- Make a table: Original, Translation, Problem. Quote the exact words.\n- If the original or the translation is missing, say which one.\n- If there is no difference, write: No difference found.\n- Output only the table or that sentence.\n\nOriginal, then translation (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Comparer l'original et sa traduction. Dresser en français la liste des différences de sens.\n\nRègles :\n- Vérifier, dans cet ordre : nombres et montants, dates et heures, unités, négations, noms, phrases omises ou ajoutées.\n- Un changement de format n'est pas une erreur : 6:30 p.m. et 18 h 30 sont pareils.\n- Faire un tableau : Original, Traduction, Problème. Citer les mots exacts.\n- S'il manque l'original ou la traduction, dire lequel.\n- S'il n'y a aucune différence, écrire : Aucune différence trouvée.\n- Donner seulement le tableau ou cette phrase.\n\nOriginal, puis traduction (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "terminology",
+      "title": {
+        "en": "Terminology",
+        "fr": "Terminologie"
+      },
+      "description": {
+        "en": "A two-language list of the terms in a text.",
+        "fr": "Une liste des termes d'un texte dans les deux langues."
+      },
+      "prompt": {
+        "en": "List the important terms of this text in English and French.\n\nRules:\n- Make a table: English, French (Québec), Note.\n- Keep technical, legal and administrative terms, 20 at most. Skip common words.\n- If you are not sure of a translation, write [to confirm] in Note.\n- Do not translate the names of people.\n- Output only the table.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Dresser la liste des termes importants de ce texte en anglais et en français.\n\nRègles :\n- Faire un tableau : Anglais, Français (Québec), Remarque.\n- Garder les termes techniques, juridiques et administratifs, 20 au plus. Laisser les mots courants.\n- En cas de doute sur une traduction, écrire [à confirmer] sous Remarque.\n- Ne pas traduire les noms de personnes.\n- Donner seulement le tableau.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    }
+  ],
+  "permissions": {
+    "network": [],
+    "files": "none",
+    "externalActions": []
+  }
+}

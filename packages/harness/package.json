@@ -1,0 +1,25 @@
+{
+  "name": "@cocoon/harness",
+  "version": "0.3.0",
+  "description": "Makes small local models do careful office work: code plans, finds, counts and checks; the model writes short pieces",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "directory": "packages/harness"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

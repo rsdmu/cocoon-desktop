@@ -1,0 +1,145 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ChatMessage, SessionDetail } from "@cocoon/shared";
+import { Button } from "@cocoon/kit";
+import { useT } from "../../i18n/index.js";
+import { chatWords } from "../../i18n/chat.js";
+import { plainText } from "./markdown.js";
+import { Message } from "./Message.js";
+import "./Thread.css";
+
+/** This near its end, the thread follows what comes. */
+const NEAR_PX = 48;
+
+function byMessage<T extends { messageId: string }>(list: readonly T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const one of list) map.set(one.messageId, [...(map.get(one.messageId) ?? []), one]);
+  return map;
+}
+
+/** The finished answer, once: a reader is never given it word by word. */
+function useFinished(messages: ChatMessage[]): string {
+  const t = useT(chatWords);
+  const writing = useRef(new Set<string>());
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    for (const message of messages) {
+      if (message.status === "streaming") writing.current.add(message.id);
+      else if (writing.current.delete(message.id)) {
+        if (message.status === "stopped") setSaid(t("stopped"));
+        // A failure is a notice, which says itself.
+        else if (message.status === "done") setSaid(`${t("cocoon")}. ${plainText(message.text)}`);
+      }
+    }
+  }, [messages, t]);
+  return said;
+}
+
+const NONE: never[] = [];
+
+export function Thread({ detail, inSight, canEdit, empty }: { detail: SessionDetail; inSight: string | null; canEdit: boolean; empty: ReactNode }) {
+  const t = useT(chatWords);
+  const { messages, docs, id } = detail;
+  const log = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
+  const lastTop = useRef(0);
+  const running = useRef(false);
+  const [unseen, setUnseen] = useState(false);
+  const said = useFinished(messages);
+  const approvals = useMemo(() => byMessage(detail.approvals), [detail.approvals]);
+  const changeSets = useMemo(() => byMessage(detail.changeSets), [detail.changeSets]);
+
+  const end = messages.at(-1);
+  running.current = end?.status === "streaming";
+
+  const toEnd = () => {
+    const el = log.current;
+    if (!el) return;
+    atEnd.current = true;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+    setUnseen(false);
+  };
+
+  // One's own words are always shown; an answer never pulls the page from what is being read.
+  const mineId = [...messages].reverse().find((m) => m.role === "user")?.id;
+  useLayoutEffect(toEnd, [id, mineId]);
+  const news = `${end?.id}:${end?.text.length}:${end?.steps.length}:${end?.status}:${detail.approvals.length}:${detail.changeSets.length}`;
+  const seenNews = useRef(news);
+  useLayoutEffect(() => {
+    if (seenNews.current === news) return;
+    seenNews.current = news;
+    if (atEnd.current) toEnd();
+    else setUnseen(true);
+  }, [news]);
+
+  // The composer grows, a card opens, the window turns: still at the end if one was there.
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined" || !log.current || !list.current) return;
+    let height = log.current.clientHeight;
+    const sizes = new ResizeObserver(() => {
+      const el = log.current;
+      if (!el) return;
+      const resized = el.clientHeight !== height;
+      height = el.clientHeight;
+      if (atEnd.current && (resized || running.current)) toEnd();
+    });
+    sizes.observe(log.current);
+    sizes.observe(list.current);
+    return () => sizes.disconnect();
+  }, [messages.length === 0]);
+
+  const onScroll = () => {
+    const el = log.current;
+    if (!el) return;
+    // Only a move up leaves the end: words that come between two frames do not.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_PX) {
+      atEnd.current = true;
+      if (unseen) setUnseen(false);
+    } else if (el.scrollTop < lastTop.current) atEnd.current = false;
+    lastTop.current = el.scrollTop;
+  };
+
+  let request = "";
+  return (
+    <div className="ch-room">
+      <div ref={log} className="ch-log" role="region" aria-label={t("thread")} tabIndex={0} onScroll={onScroll}>
+        <p className="ch-ai">{t("aiLine")}</p>
+        {messages.length === 0 ? empty : (
+          <ol ref={list} className="ch-list">
+            {messages.map((message, i) => {
+              if (message.role === "user") request = message.text;
+              return (
+                <Message
+                  key={message.id}
+                  message={message}
+                  request={request}
+                  docs={docs}
+                  inSight={inSight}
+                  approvals={approvals.get(message.id) ?? NONE}
+                  changeSets={changeSets.get(message.id) ?? NONE}
+                  last={i === messages.length - 1}
+                  canEdit={canEdit}
+                />
+              );
+            })}
+          </ol>
+        )}
+      </div>
+      {unseen && (
+        <span className="ch-newest">
+          <Button
+            icon="chevron-down"
+            onPress={() => {
+              toEnd();
+              log.current?.focus({ preventScroll: true });
+            }}
+          >
+            {t("newAnswer")}
+          </Button>
+        </span>
+      )}
+      <div className="ch-read" aria-live="polite" aria-atomic="true">{said}</div>
+    </div>
+  );
+}

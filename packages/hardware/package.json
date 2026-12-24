@@ -1,6 +1,17 @@
 {
   "name": "@cocoon/hardware",
   "version": "0.2.0",
+  "description": "Reads the memory, processor and disk of the computer to choose a model size for Cocoon",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "directory": "packages/hardware"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

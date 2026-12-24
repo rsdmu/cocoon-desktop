@@ -1,0 +1,32 @@
+.ct-icon {
+  display: block;
+  flex: none;
+  width: var(--ct-icon);
+  height: var(--ct-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--ct-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ct-icon-l {
+  width: var(--ct-icon-l);
+  height: var(--ct-icon-l);
+}
+
+.ct-icon-dots {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ct-icon-draw path {
+  stroke-dasharray: 1;
+  animation: ct-icon-draw var(--ct-dur-3) var(--ct-ease) backwards;
+}
+
+@keyframes ct-icon-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

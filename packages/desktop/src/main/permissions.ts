@@ -1,66 +1,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type {
-  ApprovalDecision,
-  ConnectorStatus,
-  EditReceipt,
-  FileGrant,
-  LocaleCode,
-  PendingApprovalRequest,
-} from "@cocoon/shared";
+import type { EditReceipt, FileGrant } from "@cocoon/shared";
 
 interface PersistedState {
   version: 1;
-  locale: LocaleCode;
-  firstRun: boolean;
   grants: FileGrant[];
-  connectors: ConnectorStatus[];
-  recentReceipts: EditReceipt[];
   revisions: Record<string, EditReceipt>;
-}
-
-const MAX_RECENT_RECEIPTS = 30;
-
-export function createDefaultConnectors(): ConnectorStatus[] {
-  return [
-    {
-      id: "google_workspace",
-      nameEn: "Google Workspace",
-      nameFr: "Google Workspace",
-      connected: false,
-      readOnly: true,
-      optional: true,
-      descriptionEn:
-        "Optional read-only access to Gmail and Drive. Sending or sharing always asks for approval.",
-      descriptionFr:
-        "Accès facultatif en lecture seule à Gmail et Drive. L'envoi ou le partage demande toujours une approbation.",
-    },
-    {
-      id: "microsoft_365",
-      nameEn: "Microsoft 365",
-      nameFr: "Microsoft 365",
-      connected: false,
-      readOnly: true,
-      optional: true,
-      descriptionEn:
-        "Optional read-only access to Outlook and OneDrive. Sending or uploading always asks for approval.",
-      descriptionFr:
-        "Accès facultatif en lecture seule à Outlook et OneDrive. L'envoi ou le téléversement demande toujours une approbation.",
-    },
-    {
-      id: "browser",
-      nameEn: "Web Browser",
-      nameFr: "Navigateur Web",
-      connected: false,
-      readOnly: true,
-      optional: true,
-      descriptionEn:
-        "Optional read-only web lookup when you ask for it. Form submissions always ask for approval.",
-      descriptionFr:
-        "Consultation Web facultative en lecture seule à votre demande. Toute soumission demande une approbation.",
-    },
-  ];
 }
 
 const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
@@ -97,7 +43,6 @@ export class PermissionStore {
   private readonly dataDir: string;
   private readonly bundledReadOnlyRoots: string[];
   private state: PersistedState;
-  private readonly pendingApprovals = new Map<string, PendingApprovalRequest>();
 
   constructor(dataDir: string, bundledReadOnlyRoots: string[] = []) {
     this.dataDir = path.resolve(dataDir);
@@ -107,31 +52,6 @@ export class PermissionStore {
       .filter((dir) => Boolean(dir))
       .map((dir) => normalizePath(dir));
     this.state = this.loadState();
-  }
-
-  getDataDir(): string {
-    return this.dataDir;
-  }
-
-  getLocale(): LocaleCode {
-    return this.state.locale;
-  }
-
-  setLocale(locale: LocaleCode): void {
-    this.state.locale = locale === "fr" ? "fr" : "en";
-    this.state.firstRun = false;
-    this.saveState();
-  }
-
-  isFirstRun(): boolean {
-    return this.state.firstRun;
-  }
-
-  markOnboardingComplete(): void {
-    if (this.state.firstRun) {
-      this.state.firstRun = false;
-      this.saveState();
-    }
   }
 
   listGrants(): FileGrant[] {
@@ -165,7 +85,6 @@ export class PermissionStore {
       readOnly,
     };
     this.state.grants.push(grant);
-    this.state.firstRun = false;
     this.saveState();
     return { ...grant };
   }
@@ -240,57 +159,8 @@ export class PermissionStore {
     return outputsDir;
   }
 
-  listConnectors(): ConnectorStatus[] {
-    return this.state.connectors.map((c) => ({ ...c }));
-  }
-
-  toggleConnector(
-    connectorId: ConnectorStatus["id"],
-    enabled: boolean,
-  ): ConnectorStatus {
-    const found = this.state.connectors.find((c) => c.id === connectorId);
-    if (!found) {
-      throw new Error(`Unknown connector: ${connectorId}`);
-    }
-    found.connected = Boolean(enabled);
-    // Connectors remain read-only by default; external actions always require explicit approval.
-    found.readOnly = true;
-    this.saveState();
-    return { ...found };
-  }
-
-  createPendingApproval(
-    input: Omit<PendingApprovalRequest, "id" | "createdAt">,
-  ): PendingApprovalRequest {
-    const request: PendingApprovalRequest = {
-      ...input,
-      id: `approval-${crypto.randomUUID()}`,
-      createdAt: new Date().toISOString(),
-    };
-    this.pendingApprovals.set(request.id, request);
-    return { ...request };
-  }
-
-  getPendingApproval(requestId: string): PendingApprovalRequest | undefined {
-    const found = this.pendingApprovals.get(requestId);
-    return found ? { ...found } : undefined;
-  }
-
-  consumePendingApproval(decision: ApprovalDecision): PendingApprovalRequest | null {
-    const found = this.pendingApprovals.get(decision.requestId);
-    if (!found) {
-      return null;
-    }
-    this.pendingApprovals.delete(decision.requestId);
-    return { ...found };
-  }
-
   recordReceipt(receipt: EditReceipt): void {
     this.state.revisions[receipt.revisionId] = { ...receipt };
-    this.state.recentReceipts = [
-      { ...receipt },
-      ...this.state.recentReceipts.filter((r) => r.revisionId !== receipt.revisionId),
-    ].slice(0, MAX_RECENT_RECEIPTS);
     this.saveState();
   }
 
@@ -306,18 +176,10 @@ export class PermissionStore {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  getRecentReceipts(): EditReceipt[] {
-    return this.state.recentReceipts.map((r) => ({ ...r }));
-  }
-
   private loadState(): PersistedState {
     const fallback: PersistedState = {
       version: 1,
-      locale: "en",
-      firstRun: true,
       grants: [],
-      connectors: createDefaultConnectors(),
-      recentReceipts: [],
       revisions: {},
     };
 
@@ -328,27 +190,9 @@ export class PermissionStore {
     try {
       const raw = fs.readFileSync(this.statePath, "utf-8");
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      const defaults = createDefaultConnectors();
-      const mergedConnectors = defaults.map((def) => {
-        const saved = parsed.connectors?.find((c) => c.id === def.id);
-        return saved
-          ? {
-              ...def,
-              connected: Boolean(saved.connected),
-              readOnly: true,
-              accountHint: saved.accountHint,
-            }
-          : def;
-      });
       return {
         version: 1,
-        locale: parsed.locale === "fr" ? "fr" : "en",
-        firstRun: typeof parsed.firstRun === "boolean" ? parsed.firstRun : true,
         grants: Array.isArray(parsed.grants) ? parsed.grants : [],
-        connectors: mergedConnectors,
-        recentReceipts: Array.isArray(parsed.recentReceipts)
-          ? parsed.recentReceipts.slice(0, MAX_RECENT_RECEIPTS)
-          : [],
         revisions:
           parsed.revisions && typeof parsed.revisions === "object"
             ? parsed.revisions

@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 1,
+  "id": "calculator",
+  "name": {
+    "en": "Calculator",
+    "fr": "Calculatrice"
+  },
+  "version": "1.0.0",
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "description": {
+    "en": "Exact sums, unit conversions and business days with Québec holidays. All on this computer.",
+    "fr": "Calculs exacts, conversions d'unités et jours ouvrables avec les jours fériés du Québec. Tout se fait sur cet ordinateur."
+  },
+  "icon": "sum",
+  "guidance": {
+    "en": "For a sum, a conversion or a number of days, use the calculator tools and copy the result exactly. Do not calculate yourself.",
+    "fr": "Pour un calcul, une conversion ou un nombre de jours, employer les outils de la calculatrice et copier le résultat exactement. Ne pas calculer soi-même."
+  },
+  "mcpServers": {
+    "calculator": {
+      "command": "node",
+      "args": [
+        "server.mjs"
+      ]
+    }
+  },
+  "permissions": {
+    "network": [],
+    "files": "none",
+    "externalActions": []
+  }
+}

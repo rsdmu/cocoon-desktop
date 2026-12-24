@@ -18,9 +18,6 @@ class UpstreamPaths:
     repos_dir: Path
     tessdata_dir: Path
     excel_mcp_src: Path
-    google_workspace_mcp: Path
-    ms_365_mcp: Path
-    playwright_mcp: Path
 
 
 def locate_upstream_paths() -> UpstreamPaths:
@@ -50,9 +47,6 @@ def locate_upstream_paths() -> UpstreamPaths:
         repos_dir=repos_dir,
         tessdata_dir=tessdata_dir,
         excel_mcp_src=excel_mcp_src,
-        google_workspace_mcp=repos_dir / "google_workspace_mcp-main",
-        ms_365_mcp=repos_dir / "ms-365-mcp-server-main",
-        playwright_mcp=repos_dir / "playwright-mcp-main",
     )
 
 

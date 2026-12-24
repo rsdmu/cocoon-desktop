@@ -1,15 +1,5 @@
-"""Cocoon local Python adapters for Excel, PowerPoint, PDF/OCR, search, email, and connectors."""
+"""Cocoon local Python adapters for Excel, PowerPoint, PDF/OCR, search and email."""
 
-from cocoon_adapters.connectors import (
-    BLOCKED_CONNECTOR_TOOLS,
-    CONNECTOR_CATALOG,
-    PLAYWRIGHT_REQUIRED_FLAGS,
-    ConnectorDisconnectedError,
-    ConnectorError,
-    ConnectorPolicyError,
-    ConnectorReadOnlyError,
-    ConnectorRegistry,
-)
 from cocoon_adapters.docs_ocr import (
     MAX_OCR_PAGES_PER_BATCH,
     OcrExecutionError,
@@ -20,11 +10,9 @@ from cocoon_adapters.docs_ocr import (
 from cocoon_adapters.email_adapter import (
     build_rfc5322_bytes,
     email_draft,
-    email_execute_approved_send,
     email_export_eml,
     email_prepare_reply,
     email_rewrite,
-    email_send_request,
     email_summarize,
 )
 from cocoon_adapters.excel_adapter import (
@@ -52,14 +40,7 @@ from cocoon_adapters.pptx_adapter import (
 
 __all__ = [
     "AdapterRuntime",
-    "BLOCKED_CONNECTOR_TOOLS",
-    "CONNECTOR_CATALOG",
     "CocoonMcpServer",
-    "ConnectorDisconnectedError",
-    "ConnectorError",
-    "ConnectorPolicyError",
-    "ConnectorReadOnlyError",
-    "ConnectorRegistry",
     "DECLARED_COMMON_FORMULAS",
     "EmbeddingLicenseError",
     "LocalSearchIndex",
@@ -68,17 +49,14 @@ __all__ = [
     "OcrExecutionError",
     "PERMISSIVE_EMBEDDING_LICENSES",
     "PERMISSIVE_EMBEDDING_MODELS",
-    "PLAYWRIGHT_REQUIRED_FLAGS",
     "SUPPORTED_CHART_TYPES",
     "SUPPORTED_PPTX_CHARTS",
     "UnsafeExcelFormulaError",
     "build_rfc5322_bytes",
     "email_draft",
-    "email_execute_approved_send",
     "email_export_eml",
     "email_prepare_reply",
     "email_rewrite",
-    "email_send_request",
     "email_summarize",
     "excel_create_or_edit",
     "excel_evaluate_formulas",

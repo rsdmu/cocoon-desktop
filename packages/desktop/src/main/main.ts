@@ -1,356 +1,240 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
-import {
-  IPC_CHANNELS,
-  type ApprovalDecision,
-  type ConnectorStatus,
-  type InitialAppState,
-  type LocaleCode,
-  type TaskRequest,
-} from "@cocoon/shared";
-import { AdapterBridge, resolveRuntimePaths } from "./adapterBridge.js";
-import { loadBundledExamples } from "./examplesLoader.js";
-import { LocalBackupManager } from "./localBackup.js";
-import { ModelLifecycleService } from "./modelLifecycle.js";
-import { PermissionStore } from "./permissions.js";
-import { TaskCoordinator } from "./taskCoordinator.js";
-import { CocoonUpdater } from "./updater.js";
+import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, screen, session, shell, type Rectangle } from "electron";
+import { compose, type Composed } from "./services/compose.js";
+import { createElectronHost, createSafeKeeper } from "./services/hostElectron.js";
+import { installMenu, type MenuCommand } from "./menu.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const here = path.dirname(fileURLToPath(import.meta.url));
+const MIN = { width: 360, height: 480 };
+const START = { width: 1280, height: 840 };
+/** `--ct-bg` of the interface: the window has its colour before the page is there. */
+const GROUND = { light: "#fcfcfc", dark: "#131314" };
+const QUIT_AFTER_MS = 5000;
 
-const CSP_HEADER = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'none'",
-].join("; ");
-
+let cocoon: Composed | null = null;
 let mainWindow: BrowserWindow | null = null;
-let permissions: PermissionStore;
-let backups: LocalBackupManager;
-let bridge: AdapterBridge;
-let coordinator: TaskCoordinator;
-let updater: CocoonUpdater;
-let modelLifecycle: ModelLifecycleService;
+let quitting = false;
+let writeBounds = () => {};
 
-function resolvePreloadPath(): string {
-  const candidates = [
-    path.join(__dirname, "preload.cjs"),
-    path.resolve(__dirname, "../../src/main/preload.cjs"),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
+const dataDir = () => process.env.COCOON_DATA_DIR ?? path.join(app.getPath("userData"), "cocoon-state");
+const ground = () => (nativeTheme.shouldUseDarkColors ? GROUND.dark : GROUND.light);
+
+/** The interface with hot reload and made-up data: the gateway answers to its own pages only. */
+function devServer(): URL | null {
+  const given = process.env.COCOON_DEV_SERVER_URL;
+  if (app.isPackaged || !given?.startsWith("http://127.0.0.1:")) return null;
+  return new URL(given);
+}
+
+function pageAddress(composed: Composed): URL {
+  const page = devServer() ?? new URL(composed.address());
+  if (process.platform === "darwin") page.searchParams.set("window", "mac");
+  return page;
+}
+
+/* Where the window stood last time, if that place is still on a screen. */
+const boundsFile = () => path.join(dataDir(), "window.json");
+
+function readBounds(): { bounds: Partial<Rectangle>; maximized: boolean } {
+  try {
+    const saved = JSON.parse(fs.readFileSync(boundsFile(), "utf-8")) as Rectangle & { maximized?: boolean };
+    if (![saved.x, saved.y, saved.width, saved.height].every(Number.isFinite)) throw new Error("unreadable");
+    const { workArea } = screen.getDisplayMatching(saved);
+    const width = Math.min(Math.max(saved.width, MIN.width), workArea.width);
+    const height = Math.min(Math.max(saved.height, MIN.height), workArea.height);
+    const x = Math.min(Math.max(saved.x, workArea.x), workArea.x + workArea.width - width);
+    const y = Math.min(Math.max(saved.y, workArea.y), workArea.y + workArea.height - height);
+    return { bounds: { x, y, width, height }, maximized: saved.maximized === true };
+  } catch {
+    const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+    return { bounds: { width: Math.min(START.width, width), height: Math.min(START.height, height) }, maximized: false };
   }
-  return candidates[0];
 }
 
-function resolveRendererHtml(): string {
-  const candidates = [
-    path.resolve(__dirname, "../renderer/index.html"),
-    path.resolve(__dirname, "../../dist/renderer/index.html"),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
+function rememberBounds(window: BrowserWindow): void {
+  let timer: NodeJS.Timeout | undefined;
+  writeBounds = () => {
+    clearTimeout(timer);
+    if (window.isDestroyed()) return;
+    try {
+      fs.writeFileSync(boundsFile(), JSON.stringify({ ...window.getNormalBounds(), maximized: window.isMaximized() }));
+    } catch {
+      // The next window simply opens at its usual size.
     }
-  }
-  return candidates[0];
+  };
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(writeBounds, 400);
+  };
+  window.on("resize", soon);
+  window.on("move", soon);
+  window.on("close", writeBounds);
 }
 
-function initServices(): void {
-  const dataDir =
-    process.env.COCOON_DATA_DIR ?? path.join(app.getPath("userData"), "cocoon-state");
-  const resourcesPath =
-    "resourcesPath" in process ? process.resourcesPath : undefined;
-  const runtimePaths = resolveRuntimePaths(dataDir, resourcesPath);
-
-  permissions = new PermissionStore(runtimePaths.dataDir, [runtimePaths.examplesDir]);
-  backups = new LocalBackupManager(runtimePaths.dataDir);
-  bridge = new AdapterBridge(runtimePaths);
-  coordinator = new TaskCoordinator(permissions, backups, bridge);
-  updater = new CocoonUpdater(runtimePaths.dataDir, app.getVersion());
-  modelLifecycle = new ModelLifecycleService({
-    dataDir: runtimePaths.dataDir,
-    modelsDir: runtimePaths.modelsDir,
-    manifestPath: runtimePaths.manifestPath,
-    binDir: runtimePaths.binDir,
-    cocoonRoot: runtimePaths.cocoonRoot,
+/** The window shows Cocoon and nothing else: another address goes to the person's browser, when it is secure. */
+function keepAtHome(window: BrowserWindow, home: string): void {
+  const outside = (url: string) => {
+    try {
+      const target = new URL(url);
+      if (target.protocol === "https:" && !target.username && !target.password) void shell.openExternal(target.href);
+    } catch {
+      // Not an address.
+    }
+  };
+  const isHome = (url: string) => URL.canParse(url) && new URL(url).origin === home;
+  const { webContents } = window;
+  webContents.setWindowOpenHandler(({ url }) => {
+    if (!isHome(url)) outside(url);
+    return { action: "deny" };
   });
-}
-
-function installSecurityHeaders(): void {
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        "Content-Security-Policy": [CSP_HEADER],
-      },
-    });
+  webContents.on("will-navigate", (event) => {
+    if (isHome(event.url)) return;
+    event.preventDefault();
+    outside(event.url);
   });
+  webContents.on("will-redirect", (event) => {
+    if (!isHome(event.url)) event.preventDefault();
+  });
+  webContents.on("will-attach-webview", (event) => event.preventDefault());
 }
 
-function createMainWindow(): BrowserWindow {
-  const win = new BrowserWindow({
-    width: 1020,
-    height: 740,
-    minWidth: 780,
-    minHeight: 580,
+function openWindow(composed: Composed): BrowserWindow {
+  const { bounds, maximized } = readBounds();
+  const page = pageAddress(composed);
+  const window = new BrowserWindow({
+    ...bounds,
+    minWidth: MIN.width,
+    minHeight: MIN.height,
     title: "Cocoon",
-    backgroundColor: "#f6f5f1",
+    show: false,
+    backgroundColor: ground(),
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: resolvePreloadPath(),
+      preload: [path.join(here, "preload.cjs"), path.resolve(here, "../../src/main/preload.cjs")].find((file) => fs.existsSync(file)),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // The Mac checks spelling by itself; elsewhere Chromium would fetch a dictionary from the network.
+      spellcheck: process.platform === "darwin",
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
   });
-
-  // Never allow unexpected navigations or popup windows
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith("file://")) {
-      event.preventDefault();
-    }
+  keepAtHome(window, page.origin);
+  rememberBounds(window);
+  if (maximized) window.maximize();
+  window.once("ready-to-show", () => window.show());
+  window.webContents.on("render-process-gone", (_event, { reason }) => {
+    // The work is kept by the gateway: the page comes back with a new key.
+    if (reason !== "clean-exit" && !window.isDestroyed()) void window.loadURL(pageAddress(composed).href);
   });
-
-  win.on("closed", () => {
-    if (mainWindow === win) {
-      mainWindow = null;
-    }
+  window.on("closed", () => {
+    if (mainWindow === window) mainWindow = null;
   });
-
-  const devUrl = process.env.COCOON_DEV_SERVER_URL;
-  if (devUrl && devUrl.startsWith("http://127.0.0.1:")) {
-    void win.loadURL(devUrl);
-  } else {
-    void win.loadFile(resolveRendererHtml());
-  }
-
-  return win;
+  void window.loadURL(page.href).catch(() => {
+    if (!window.isDestroyed()) window.show();
+  });
+  return window;
 }
 
-function registerIpcHandlers(): void {
-  ipcMain.handle(IPC_CHANNELS.GET_STATE, async (): Promise<InitialAppState> => {
-    const locale = permissions.getLocale();
-    return {
-      locale,
-      grants: permissions.listGrants(),
-      connectors: permissions.listConnectors(),
-      examples: loadBundledExamples(bridge.paths.examplesDir, locale),
-      recentReceipts: permissions.getRecentReceipts(),
-      firstRun: permissions.isFirstRun(),
-      modelStatus: modelLifecycle.getStatus(),
-    };
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.SET_LOCALE,
-    async (_event, locale: LocaleCode): Promise<void> => {
-      permissions.setLocale(locale);
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.PICK_FILES, async (): Promise<string[]> => {
-    const result = await dialog.showOpenDialog({
-      properties: ["openFile", "multiSelections"],
-      filters: [
-        {
-          name: "Documents",
-          extensions: [
-            "docx",
-            "xlsx",
-            "pptx",
-            "pdf",
-            "eml",
-            "txt",
-            "md",
-            "csv",
-            "png",
-            "jpg",
-            "jpeg",
-            "tif",
-            "tiff",
-          ],
-        },
-        { name: "All Files", extensions: ["*"] },
-      ],
-    });
-    if (result.canceled) return [];
-    for (const filePath of result.filePaths) {
-      permissions.grantPath(filePath, "file", false);
-    }
-    return result.filePaths;
-  });
-
-  ipcMain.handle(IPC_CHANNELS.GRANT_FOLDER, async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ["openDirectory", "createDirectory"],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
-      return null;
-    }
-    return permissions.grantPath(result.filePaths[0], "directory", false);
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.REVOKE_GRANT,
-    async (_event, grantId: string): Promise<void> => {
-      permissions.revokeGrant(grantId);
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.LOAD_EXAMPLE,
-    async (_event, exampleId: string): Promise<{ files: string[]; prompt: string }> => {
-      const locale = permissions.getLocale();
-      const examples = loadBundledExamples(bridge.paths.examplesDir, locale);
-      const found = examples.find((e) => e.id === exampleId);
-      if (!found) {
-        throw new Error(`Bundled example "${exampleId}" not found.`);
-      }
-      permissions.markOnboardingComplete();
-      return {
-        files: [found.filePath],
-        prompt: locale === "fr" ? found.suggestedPromptFr : found.suggestedPromptEn,
-      };
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.RUN_TASK,
-    async (event, request: TaskRequest) =>
-      coordinator.runTask(request, (streamEvent) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send(IPC_CHANNELS.TASK_STREAM, streamEvent);
-        }
-      }),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.CANCEL_TASK,
-    async (_event, requestId: string) => coordinator.cancelTask(requestId),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.APPLY_PREVIEW,
-    async (_event, requestId: string, outputPath?: string) =>
-      coordinator.applyPreview(requestId, outputPath),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.RESTORE_REVISION,
-    async (_event, revisionId: string) => coordinator.restoreRevision(revisionId),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.LIST_REVISIONS,
-    async (_event, targetPath: string) => permissions.listRevisions(targetPath),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.DECIDE_APPROVAL,
-    async (_event, decision: ApprovalDecision) => coordinator.decideApproval(decision),
-  );
-
-  ipcMain.handle(IPC_CHANNELS.LIST_CONNECTORS, async () =>
-    permissions.listConnectors(),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.TOGGLE_CONNECTOR,
-    async (_event, connectorId: ConnectorStatus["id"], enabled: boolean) =>
-      permissions.toggleConnector(connectorId, enabled),
-  );
-
-  ipcMain.handle(IPC_CHANNELS.GET_DIAGNOSTICS, async () => {
-    const anyConnected = permissions.listConnectors().some((c) => c.connected);
-    const updaterStatus = updater.getStatus();
-    const offlineMode = !anyConnected && !updaterStatus.optInEnabled;
-    const approvedFolderCount = permissions
-      .listGrants()
-      .filter((g) => g.kind === "directory").length;
-    return bridge.getDiagnostics(app.getVersion(), approvedFolderCount, offlineMode);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.GET_LICENSES, async () =>
-    bridge.readLicenseNotices(),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.OPEN_PATH,
-    async (_event, filePath: string): Promise<void> => {
-      const allowed = permissions.assertPathAllowed(filePath, "read");
-      shell.showItemInFolder(allowed);
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.GET_MODEL_STATUS, async () =>
-    modelLifecycle.getStatus(),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.PREPARE_LOCAL_MODEL,
-    async (event, options?: { upgrade?: boolean }) => {
-      const status = await modelLifecycle.prepareLocalModel({
-        upgrade: options?.upgrade,
-        onProgress: (progress) => {
-          if (!event.sender.isDestroyed()) {
-            event.sender.send(IPC_CHANNELS.MODEL_PROGRESS, progress);
-          }
-        },
-      });
-      await bridge.dispose();
-      return status;
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.CANCEL_MODEL_PREPARE, async () => {
-    modelLifecycle.cancelPrepare();
-  });
-
-  ipcMain.handle(IPC_CHANNELS.ROLLBACK_LOCAL_MODEL, async (event) => {
-    const status = await modelLifecycle.rollbackLocalModel((progress) => {
-      if (!event.sender.isDestroyed()) {
-        event.sender.send(IPC_CHANNELS.MODEL_PROGRESS, progress);
-      }
-    });
-    await bridge.dispose();
-    return status;
-  });
+function showWindow(): BrowserWindow | null {
+  if (!cocoon) return null;
+  if (!mainWindow) mainWindow = openWindow(cocoon);
+  else {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+  return mainWindow;
 }
 
-app.on("before-quit", () => {
-  modelLifecycle?.cancelPrepare();
-  void bridge?.dispose();
-});
+/** A command of the menu; with no window left, one opens first and the command waits for its page. */
+function sendCommand(command: MenuCommand): void {
+  const existed = mainWindow !== null;
+  const window = showWindow();
+  if (!window) return;
+  const send = () => window.webContents.send("cocoon-command", command);
+  if (existed && !window.webContents.isLoading()) send();
+  else window.webContents.once("did-finish-load", () => setTimeout(send, 500));
+}
 
-app.whenReady().then(() => {
-  initServices();
-  installSecurityHeaders();
-  registerIpcHandlers();
-  mainWindow = createMainWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      mainWindow = createMainWindow();
-    }
+function followSettings(composed: Composed): void {
+  const { bus, settings } = composed.services;
+  const apply = () => {
+    const now = settings.get();
+    nativeTheme.themeSource = now.theme;
+    mainWindow?.setBackgroundColor(ground());
+    installMenu(now, sendCommand);
+  };
+  apply();
+  bus.on((event) => {
+    if (event.type === "settings") apply();
   });
-});
+  nativeTheme.on("updated", () => mainWindow?.setBackgroundColor(ground()));
+}
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
-  }
-});
+function denyPermissions(): void {
+  // « Copy » buttons write plain words to the clipboard after a click; nothing else is ever granted.
+  const allowed = (permission: string) => permission === "clipboard-sanitized-write";
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(allowed(permission)));
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed(permission));
+}
+
+async function start(): Promise<void> {
+  denyPermissions();
+  const dir = dataDir();
+  cocoon = compose({
+    dataDir: dir,
+    ownDataDir: Boolean(process.env.COCOON_DATA_DIR),
+    resourcesPath: process.resourcesPath,
+    version: app.getVersion(),
+    keeper: createSafeKeeper(dir),
+    host: createElectronHost({
+      getWindow: () => mainWindow,
+      locale: () => cocoon?.services.settings.get().locale ?? "en",
+    }),
+    client: { kind: "desktop", name: "Cocoon" },
+    model: process.env.COCOON_MODEL === "scripted" ? "scripted" : "local",
+  });
+  await cocoon.start();
+  followSettings(cocoon);
+  // Nobody watches the computer any more: no phone keeps a way in.
+  powerMonitor.on("lock-screen", () => cocoon?.lock());
+  showWindow();
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => void showWindow());
+  app.on("activate", () => void showWindow());
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+  app.on("before-quit", (event) => {
+    if (!cocoon) return;
+    event.preventDefault();
+    if (quitting) return;
+    quitting = true;
+    writeBounds();
+    // The gateway keeps the work: once it has written, no page may hold the end back.
+    // A moment later, so that the exit is never asked from inside this event.
+    const late = new Promise((resolve) => setTimeout(resolve, QUIT_AFTER_MS));
+    void Promise.race([cocoon.dispose(), late]).finally(() => setTimeout(() => app.exit(0), 50));
+  });
+  app
+    .whenReady()
+    .then(start)
+    .catch((error: unknown) => {
+      const french = app.getLocale().startsWith("fr");
+      const reason = error instanceof Error ? error.message : String(error);
+      dialog.showErrorBox(
+        french ? "Cocoon n’a pas pu démarrer" : "Cocoon could not start",
+        `${french ? "Fermez les autres fenêtres de Cocoon, puis réessayez." : "Close the other Cocoon windows, then try again."}\n\n${reason}`,
+      );
+      app.exit(1);
+    });
+}

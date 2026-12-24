@@ -1,0 +1,174 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS, type AppState, type ChangeSet, type ChatMessage, type GatewayEvent, type SessionDetail } from "@cocoon/shared";
+import { startStore } from "../../client/store.js";
+import type { CocoonClient } from "../../client/types.js";
+import { hear } from "../areas.js";
+import { Chat } from "./Chat.js";
+import { placeOfChange } from "./ChangeCard.js";
+import { placeOf } from "./Sources.js";
+
+// A machine that builds at the same time is slow; the time is not what is tested.
+vi.setConfig({ testTimeout: 30_000 });
+
+vi.mock("./Composer.js", () => ({ Composer: () => <textarea aria-label="composer" /> }));
+vi.mock("../devices/Devices.js", () => ({ PairDialog: () => null }));
+
+const at = "2026-01-01T00:00:00.000Z";
+const both = (en: string) => ({ en, fr: `${en} fr` });
+const say = (id: string, role: "user" | "assistant", text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({
+  id, sessionId: "s", role, text, createdAt: at, status: "done", steps: [], citations: [], attachments: [], ...more,
+});
+const changes: ChangeSet = {
+  id: "c", docId: "d", sessionId: "s", messageId: "a1", baseRevision: 1, summary: "", createdAt: at,
+  changes: ["accepted", "pending", "pending"].map((status, i) => ({
+    id: `x${i}`, op: { op: "delete_block", blockId: `b${i}` }, before: "", after: "", status: status as "pending",
+  })),
+};
+const session = (messages: ChatMessage[], more: Partial<SessionDetail> = {}): SessionDetail => ({
+  id: "s", title: "Lease", createdAt: at, updatedAt: at, origin: "browser", pinned: false, running: false, activeDocId: null,
+  docs: [{ id: "d", title: "Lease 2026", kind: "text", origin: "draft", sourcePath: null, updatedAt: at, unsaved: false }],
+  messages, changeSets: [], approvals: [], ...more,
+});
+
+let emit: (event: GatewayEvent) => void;
+const fake = { session: vi.fn(), retry: vi.fn(), patchSession: vi.fn(), deleteSession: vi.fn(), prepareModel: vi.fn() };
+
+async function open(detail: SessionDetail, more: Partial<AppState> = {}) {
+  fake.session.mockResolvedValue(detail);
+  const state = {
+    version: "1", settings: DEFAULT_SETTINGS, sessions: [], devices: [], examples: [], connectors: [], plugins: [], grants: [],
+    model: { ready: false }, me: { deviceId: "x", kind: "browser", scope: { sessionId: null, docId: null, canEdit: true, canApprove: true } },
+    host: { nativePicker: false, pdf: false, reveal: false }, ...more,
+  } as unknown as AppState;
+  await startStore({ ...fake, state: async () => state, events: (on: typeof emit) => ((emit = on), () => undefined) } as unknown as CocoonClient);
+  const view = render(<Chat sessionId="s" place="beside" />);
+  await waitFor(() => expect(document.querySelector(".ch-log")).not.toBeNull());
+  return view;
+}
+
+beforeEach(() => {
+  window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as never;
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Chat", () => {
+  it("proposes three requests and puts the one pressed in the composer", async () => {
+    await open(session([], { activeDocId: null }));
+    const heard = vi.fn();
+    const stop = hear("compose", heard);
+    fireEvent.click(screen.getByText("Make a monthly budget with totals"));
+    stop();
+    expect(heard).toHaveBeenCalledWith({ text: "Make a monthly budget with totals", focus: true });
+  });
+
+  it("says what happens now in one line, and reads the finished answer once", async () => {
+    const writing = say("a1", "assistant", "", { status: "streaming" });
+    await open(session([say("u1", "user", "Hello"), writing]));
+    expect(screen.getByText("Working")).toBeTruthy();
+    act(() => emit({ type: "step", sessionId: "s", messageId: "a1", step: { id: "1", kind: "read", label: both("Reading budget.xlsx"), status: "running", startedAt: at } }));
+    expect(screen.getByRole("button", { name: /Reading budget\.xlsx/ }).getAttribute("aria-expanded")).toBe("false");
+    const live = document.querySelector("[aria-live='polite']")!;
+    expect(live.textContent).toBe("");
+    act(() => emit({ type: "message", message: { ...writing, text: "It is **done**.", status: "done" } }));
+    expect(live.textContent).toBe("Cocoon. It is done.");
+    expect(document.querySelector(".ch-md strong")!.textContent).toBe("done");
+  });
+
+  it("opens a source where it stands, and says the same one once", async () => {
+    const citation = { sourcePath: "/r.pdf", fileName: "report.pdf", location: "page 3", excerpt: "x" };
+    await open(session([say("a1", "assistant", "Yes", { citations: [citation, { ...citation }] })]));
+    const heard = vi.fn();
+    const stop = hear("citation", heard);
+    fireEvent.click(screen.getByRole("button", { name: "report.pdf, page 3" }));
+    stop();
+    expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation });
+  });
+
+  it("counts the changes, goes to the first that waits, and leaves the yes or no to the work", async () => {
+    await open(session([say("a1", "assistant", "Here", { changeSetId: "c", docId: "d" })], { changeSets: [changes] }));
+    expect(screen.getByText("3 changes proposed · 1 accepted · Lease 2026")).toBeTruthy();
+    const heard = vi.fn();
+    const stop = hear("reveal", heard);
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    stop();
+    expect(heard).toHaveBeenCalledWith({ docId: "d", blockId: "b1" });
+    expect(screen.queryByRole("button", { name: "Accept all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject all" })).toBeNull();
+  });
+
+  it("gives the next act for the reason of a failure", async () => {
+    const failed = (code: "model_missing" | "connector_off" | "too_large") =>
+      session([say("u1", "user", "Do it"), say("a1", "assistant", "", { status: "failed", error: { code, message: both("why") } })]);
+    fake.prepareModel.mockResolvedValue(undefined);
+    await open(failed("model_missing"));
+    fireEvent.click(screen.getByRole("button", { name: "Install the assistant" }));
+    expect(fake.prepareModel).toHaveBeenCalled();
+    act(() => emit({ type: "model", status: { ready: true } as AppState["model"], progress: null }));
+    fake.retry.mockResolvedValue({ user: say("u1", "user", "Do it"), assistant: say("a2", "assistant", "", { status: "streaming" }) });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(fake.retry).toHaveBeenCalledWith("a1");
+    cleanup();
+    await open(failed("connector_off"));
+    fireEvent.click(screen.getByRole("button", { name: "Open Connections" }));
+    expect(window.location.hash).toBe("#/connections");
+    cleanup();
+    await open(failed("too_large"));
+    const heard = vi.fn();
+    const stop = hear("compose", heard);
+    fireEvent.click(screen.getByRole("button", { name: "Edit request" }));
+    stop();
+    expect(heard).toHaveBeenCalledWith({ text: "Do it", focus: true });
+  });
+
+  it("renames in place; Escape changes nothing", async () => {
+    await open(session([]));
+    fake.patchSession.mockResolvedValue(session([], { title: "New lease" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename “Lease”" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Name" }), { key: "Escape" });
+    expect(fake.patchSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Rename “Lease”" }));
+    const field = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(field, { target: { value: " New lease " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Rename “New lease”" })).toBeTruthy());
+    expect(fake.patchSession).toHaveBeenCalledTimes(1);
+    expect(fake.patchSession).toHaveBeenCalledWith("s", { title: "New lease" });
+  });
+
+  it("follows the end only when the reader is there", async () => {
+    const writing = say("a1", "assistant", "a", { status: "streaming" });
+    await open(session([say("u1", "user", "Hello"), writing]));
+    const log = document.querySelector<HTMLElement>(".ch-log")!;
+    let height = 1000;
+    Object.defineProperties(log, { scrollHeight: { get: () => height }, clientHeight: { value: 300 } });
+    log.scrollTop = 700;
+    fireEvent.scroll(log);
+    height = 1200;
+    act(() => emit({ type: "message", message: { ...writing, text: "a b" } }));
+    expect(log.scrollTop).toBe(1200);
+    log.scrollTop = 200;
+    fireEvent.scroll(log);
+    act(() => emit({ type: "message", message: { ...writing, text: "a b c" } }));
+    expect(log.scrollTop).toBe(200);
+    fireEvent.click(screen.getByRole("button", { name: "New answer" }));
+    expect(log.scrollTop).toBe(1200);
+    expect(screen.queryByRole("button", { name: "New answer" })).toBeNull();
+  });
+
+  it("a phone can neither rename, delete nor try what it may not", async () => {
+    await open(session([say("a1", "assistant", "Yes")]), { me: { deviceId: "p", kind: "phone", scope: { sessionId: "s", docId: null, canEdit: false, canApprove: false } } });
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("knows where a change stands and says a place in French", () => {
+    const op = { op: "set_cells" as const, sheetId: "h", cells: [{ row: 1, col: 1, cell: null }, { row: 4, col: 27, cell: null }] };
+    expect(placeOfChange("d", { id: "", op, before: "", after: "", status: "pending" })).toEqual({ docId: "d", range: { sheetId: "h", a1: "B2:AB5" } });
+    expect(placeOf("page 3, line 12", "fr")).toBe("page 3, ligne 12");
+  });
+});

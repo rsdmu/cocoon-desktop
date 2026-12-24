@@ -12,9 +12,9 @@ from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches
 
-from cocoon_policy.approvals import UntrustedDataGuard
 from cocoon_policy.paths import PathPolicy
 from cocoon_policy.revisions import RecoverableFileStore, sha256_file
+from cocoon_policy.untrusted import UntrustedDataGuard
 
 SUPPORTED_PPTX_CHARTS: dict[str, XL_CHART_TYPE] = {
     "bar": XL_CHART_TYPE.BAR_CLUSTERED,

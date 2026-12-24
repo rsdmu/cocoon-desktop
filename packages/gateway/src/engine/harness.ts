@@ -1,0 +1,137 @@
+import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } from "@cocoon/harness";
+import { createChecks, createEvidence, createHarness, recipes } from "@cocoon/harness";
+import { newId, type Block, type Citation, type RunStep } from "@cocoon/shared";
+import type { Source } from "./context.js";
+import { runsOf } from "./markdown.js";
+import { cite, check, orStop, type Run } from "./run.js";
+
+const evidence = createEvidence();
+const checks = createChecks(evidence);
+
+/** The task of the last answer of a conversation: « shorter » continues it. Never on the disk. */
+const last = new Map<string, Task>();
+const KEPT = 50;
+
+const id = (n: number): string => `d${n + 1}`;
+
+/**
+ * Written the simple way for now: made part by part, a letter took over three minutes on a busy
+ * computer (24 December 2026) and showed nothing before its end. Take a kind out once it is measured.
+ */
+const NOT_YET: ReadonlySet<TaskKind> = new Set<TaskKind>(["letter", "report"]);
+
+/** Whether there is a word in it: an empty result is no result. */
+function holdsWords(outcome: Outcome): boolean {
+  if (outcome.kind === "answer") return outcome.text.trim() !== "";
+  if (outcome.kind === "cells") return outcome.cells.length > 0;
+  return outcome.kind === "slides" ? outcome.slides.length > 0 : outcome.pieces.some((piece) => piece.text.trim() !== "");
+}
+
+/** The model with all its means (grammars, probabilities); null when it only takes words. */
+async function modelOf(run: Run): Promise<LocalModel | null> {
+  return (await run.deps.model.local?.(run.signal)) ?? null;
+}
+
+function guidance(run: Run): string[] {
+  try {
+    return run.deps.plugins.guidance(run.locale);
+  } catch {
+    return [];
+  }
+}
+
+export interface Work {
+  sources: Source[];
+  hint?: TaskKind;
+  target?: TaskInput["target"];
+}
+
+/**
+ * The harness does the work and what it returns was checked. Null: this model can only take
+ * words, or the harness did not come to a result; the caller does it the simple way.
+ */
+export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> {
+  if (work.hint && NOT_YET.has(work.hint)) return null;
+  const model = await orStop(run.signal, modelOf(run));
+  if (!model) return null;
+  const { settings, live, session } = run;
+  const steps = new Map<string, RunStep>();
+  const previous = last.get(session.id);
+  const input: TaskInput = {
+    request: run.request,
+    ui: run.locale,
+    sources: work.sources.map((s, i) => ({ id: id(i), name: s.name, kind: "text", paragraphs: s.passages.map((p) => p.text) })),
+    ...(work.target ? { target: work.target } : {}),
+    ...(work.hint ? { hint: work.hint } : {}),
+    tone: settings.tone,
+    terms: settings.terminology.filter((t) => t.use),
+    guidance: guidance(run),
+    ...(previous ? { previous } : {}),
+    today: new Date().toLocaleDateString("en-CA"),
+  };
+  const harness = createHarness({ model, evidence, checks, recipes });
+  const result = await orStop(
+    run.signal,
+    harness.run(input, {
+      signal: run.signal,
+      // Words are shown once they were checked, so nothing on the screen is taken back.
+      emit(event) {
+        if (event.type !== "step") return;
+        const step = steps.get(event.id);
+        if (step) live.mark(step, event.state);
+        else steps.set(event.id, live.step("write", event.say));
+        if (!step && event.state !== "running") live.mark(steps.get(event.id)!, event.state);
+      },
+    }).catch(() => null),
+  );
+  check(run);
+  if (!result || !holdsWords(result.outcome)) return null;
+  const { task, outcome } = result;
+  last.delete(session.id);
+  last.set(session.id, task);
+  if (last.size > KEPT) last.delete(last.keys().next().value!);
+  return outcome;
+}
+
+/** What the harness could not settle is said in the conversation, never inside the work. */
+export function sayDoubts(run: Run, outcome: Outcome): void {
+  const open = "findings" in outcome ? outcome.findings.filter((f) => f.severity !== "minor").map((f) => f.note) : [];
+  const said = new Set([...outcome.notes, ...open].map((note) => note[run.locale]));
+  for (const sentence of [...said].slice(0, 5)) run.live.note(sentence);
+}
+
+export function piecesToBlocks(outcome: Outcome): Block[] {
+  if (outcome.kind !== "document" && outcome.kind !== "email") return [];
+  return outcome.pieces.filter((p) => p.text.trim()).map((piece): Block => {
+    const base = { id: newId("b"), runs: runsOf(piece.text.trim()), author: "cocoon" as const };
+    if (piece.kind === "heading") return { ...base, type: "heading", level: piece.level === 1 ? 1 : piece.level === 3 ? 3 : 2 };
+    if (piece.kind === "list_item") return { ...base, type: "list_item", ordered: piece.ordered ?? false, indent: 0 };
+    return { ...base, type: piece.kind };
+  });
+}
+
+/** The place the harness read, as the product names it. */
+function citationOf(sources: Source[], passage: Read, quote: string): Citation | null {
+  const source = sources.find((_, i) => id(i) === passage.doc);
+  if (!source) return null;
+  const at = passage.place.kind === "paragraph" ? source.passages[passage.place.n - 1] : undefined;
+  const found = at && (at.text.includes(quote) || at.text.includes(passage.text)) ? at : source.passages.find((p) => p.text.includes(quote) || p.text.includes(passage.text));
+  return found ? { ...found.citation, excerpt: quote || passage.text } : null;
+}
+
+/** An answer on the right. Any other result is given as words when it comes where an answer was due. */
+export function giveAnswer(run: Run, outcome: Outcome, sources: Source[]): void {
+  if (outcome.kind === "answer") {
+    // The numbers in the words follow the list of citations, from 1.
+    const kept = outcome.citations.flatMap((c) => {
+      const citation = citationOf(sources, c.passage, c.quote);
+      return citation ? [{ n: c.n, citation }] : [];
+    });
+    const order = [...new Set(kept.map((k) => k.n))];
+    run.live.say(outcome.text.replace(/ ?\[(\d{1,3})\]/g, (_, n: string) => (order.includes(Number(n)) ? ` [${order.indexOf(Number(n)) + 1}]` : "")));
+    cite(run, order.map((n) => kept.find((k) => k.n === n)!.citation));
+  } else if (outcome.kind === "cells") run.live.say(outcome.cells.map((c) => `${c.sheet}!${c.ref} ${c.formula}`).join("\n"));
+  else if (outcome.kind === "slides") run.live.say([outcome.title, ...outcome.slides.map((s) => [`**${s.title}**`, ...s.bullets.map((b) => `- ${b}`)].join("\n"))].join("\n\n"));
+  else run.live.say([outcome.kind === "email" ? outcome.subject : outcome.kind === "document" ? outcome.title : "", ...outcome.pieces.map((p) => p.text)].filter(Boolean).join("\n\n"));
+  sayDoubts(run, outcome);
+}

@@ -130,9 +130,5 @@ export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
 export const BOUNDED_RUNTIME_LIMITS = {
   maxLoadedModels: 1,
   maxToolDescriptionChars: 12_000,
-  maxOcrPagesPerBatch: 10,
-  maxConcurrentWritersPerFile: 1,
-  maxSearchResultsPerQuery: 25,
-  maxIndexedChunkChars: 1_200,
   defaultToolTimeoutMs: 120_000,
 } as const;

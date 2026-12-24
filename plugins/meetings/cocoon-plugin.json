@@ -1,0 +1,86 @@
+{
+  "manifestVersion": 1,
+  "id": "meetings",
+  "name": {
+    "en": "Meetings",
+    "fr": "Réunions"
+  },
+  "version": "1.0.0",
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "description": {
+    "en": "Prepare the agenda, write the minutes and list who does what by when.",
+    "fr": "Préparer l'ordre du jour, rédiger le compte rendu et noter qui fait quoi pour quand."
+  },
+  "icon": "list-ordered",
+  "commands": [
+    {
+      "id": "agenda",
+      "title": {
+        "en": "Agenda",
+        "fr": "Ordre du jour"
+      },
+      "description": {
+        "en": "Topics in order, with a goal and a time for each.",
+        "fr": "Les sujets en ordre, avec un but et une durée pour chacun."
+      },
+      "prompt": {
+        "en": "Write a meeting agenda in English from these notes.\n\nRules:\n- Start with the title, date, time, place and participants.\n- Then number the topics. For each: the goal (inform, discuss or decide), who presents, the minutes.\n- Use only the topics in the notes.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the agenda.\n\nNotes (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Rédiger l'ordre du jour d'une réunion en français à partir de ces notes.\n\nRègles :\n- Commencer par le titre, la date, l'heure, le lieu et les participants.\n- Numéroter ensuite les sujets. Pour chacun : le but (informer, discuter ou décider), qui présente, la durée en minutes.\n- Reprendre seulement les sujets des notes.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement l'ordre du jour.\n\nNotes (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "minutes",
+      "title": {
+        "en": "Minutes",
+        "fr": "Compte rendu"
+      },
+      "description": {
+        "en": "Discussions, decisions, owners and deadlines.",
+        "fr": "Les échanges, les décisions, les responsables et les échéances."
+      },
+      "prompt": {
+        "en": "Write the minutes of this meeting in English from these notes.\n\nRules:\n- Use these headings: Meeting (date, participants), Discussion, Decisions, Actions, Open questions.\n- Write a decision only if the notes say it was decided. An idea stays under Discussion.\n- For each action: what, who, deadline.\n- Stay neutral. Sum up, do not quote.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the minutes.\n\nNotes (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Rédiger le compte rendu de cette réunion en français à partir de ces notes.\n\nRègles :\n- Employer ces titres : Réunion (date, participants), Échanges, Décisions, Actions, Questions ouvertes.\n- Noter une décision seulement si les notes disent qu'elle est prise. Une idée reste sous Échanges.\n- Pour chaque action : quoi, qui, échéance.\n- Rester neutre. Résumer, ne pas citer.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement le compte rendu.\n\nNotes (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    },
+    {
+      "id": "action-list",
+      "title": {
+        "en": "Action list",
+        "fr": "Liste des actions"
+      },
+      "description": {
+        "en": "A table of tasks, owners and deadlines.",
+        "fr": "Un tableau des tâches, des responsables et des échéances."
+      },
+      "prompt": {
+        "en": "List in English every action in these notes.\n\nRules:\n- Make a table with these columns: Action, Owner, Deadline.\n- One action a row, starting with a verb.\n- Sort by deadline. Rows without a deadline go last.\n- Do not turn an idea or a wish into an action.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the table.\n\nNotes (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Dresser en français la liste des actions de ces notes.\n\nRègles :\n- Faire un tableau avec ces colonnes : Action, Responsable, Échéance.\n- Une action par ligne, qui commence par un verbe.\n- Classer par échéance. Les lignes sans échéance vont à la fin.\n- Ne pas transformer une idée ou un souhait en action.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement le tableau.\n\nNotes (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    }
+  ],
+  "permissions": {
+    "network": [],
+    "files": "none",
+    "externalActions": []
+  }
+}

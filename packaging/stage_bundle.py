@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Stage a complete offline Cocoon bundle for all 6 platform targets and tiers (small|medium|large).
 
+The staged folder is exactly the `resources` folder of the installed app: the builders copy it whole.
+
 Platforms: macos-arm64, macos-x64, windows-x64, windows-arm64, linux-x64, linux-arm64.
 Stages:
   - Verified llama.cpp b13171 server binary + co-located shared libraries
-  - Optional Goose v1.63.0 binary (preserved when present) + self-contained Python/Tesseract runtimes for all 6 platforms
+  - Self-contained Python/Tesseract runtimes for all 6 platforms
   - Versioned manifests/models.v1.json
   - Verified tier GGUF model & lazy PLE SSD shard (when present, or skipped via --skip-model-if-missing)
-  - All 7 compiled @cocoon/* workspace packages
+  - app/: the compiled desktop package and the node_modules it needs at run time (node_runtime.py)
+  - plugins/ (bundled plugins) and word/ (manifest template and icons of the Word pane)
   - Python policy/adapters/excel_mcp, tessdata_fast EN/FR, examples, LICENSE, NOTICE, SBOM
 """
 
@@ -23,6 +26,8 @@ import tarfile
 import tempfile
 import zipfile
 from typing import Any
+
+from node_runtime import stage_node_modules
 
 ALL_PLATFORMS = (
     "macos-arm64",
@@ -42,17 +47,6 @@ EXCLUDED_LLAMA_LIB_FRAGMENTS = (
     "-perplexity-impl",
     "-quantize-impl",
 )
-
-WORKSPACE_DIST_PATHS = (
-    "packages/shared/dist",
-    "packages/hardware/dist",
-    "packages/model-manager/dist",
-    "packages/model-adapters/dist",
-    "packages/inference/dist",
-    "packages/adapters/docx/dist",
-    "packages/desktop/dist",
-)
-
 
 def sha256_file(path: pathlib.Path) -> str:
     h = hashlib.sha256()
@@ -168,38 +162,20 @@ def _stage_llama_runtime(
     }
 
 
-def _stage_optional_goose_and_selfcontained(
+def _stage_selfcontained(
     *,
     platform: str,
     data_root: pathlib.Path,
     bin_dir: pathlib.Path,
     out_dir: pathlib.Path,
-) -> tuple[bool, bool, bool]:
-    goose_staged = False
+) -> tuple[bool, bool]:
     self_contained_python = False
     self_contained_tesseract = False
-
-    if platform == "macos-arm64":
-        goose_src = data_root / "runtime" / "darwin-arm64" / "goose"
-        if goose_src.is_file():
-            shutil.copy2(goose_src, bin_dir / "goose")
-            (bin_dir / "goose").chmod(0o755)
-            goose_staged = True
-    elif platform == "windows-x64":
-        win_zip = data_root / "runtime" / "goose-v1.63.0-win32-x64.zip"
-        if win_zip.is_file():
-            with zipfile.ZipFile(win_zip, "r") as zf:
-                for member in zf.namelist():
-                    if member.lower().endswith("goose.exe"):
-                        with zf.open(member) as src, (bin_dir / "goose.exe").open("wb") as dst:
-                            shutil.copyfileobj(src, dst)
-                        goose_staged = True
-                        break
 
     # Auto-stage self-contained Python, Tesseract, and shared-lib runtimes for all 6 platforms
     sc_root = data_root / "runtime" / f"{platform}-selfcontained"
     if not sc_root.is_dir():
-        return goose_staged, self_contained_python, self_contained_tesseract
+        return self_contained_python, self_contained_tesseract
 
     is_windows = platform.startswith("windows-")
     sc_bin = sc_root / "bin"
@@ -236,7 +212,24 @@ def _stage_optional_goose_and_selfcontained(
             shutil.copytree(sc_py, out_dir / "python_env", symlinks=True)
             self_contained_python = True
 
-    return goose_staged, self_contained_python, self_contained_tesseract
+    return self_contained_python, self_contained_tesseract
+
+
+def _stage_app(repo_root: pathlib.Path, app_dir: pathlib.Path, *, skip_missing: bool) -> list[str]:
+    """The app folder Electron starts: package.json, dist, node_modules."""
+    desktop = repo_root / "packages" / "desktop"
+    app_dir.mkdir()
+    shutil.copy2(desktop / "package.json", app_dir / "package.json")
+    built = [desktop / "dist" / "main" / "main.js", desktop / "dist" / "main" / "serve.js"]
+    built += [desktop / "dist" / "renderer" / page for page in ("index.html", "word.html")]
+    missing = [str(path.relative_to(repo_root)) for path in built if not path.is_file()]
+    if missing and not skip_missing:
+        raise FileNotFoundError(f"Not built: {missing}. Run npm run build.")
+    if (desktop / "dist").is_dir():
+        shutil.copytree(desktop / "dist", app_dir / "dist", ignore=shutil.ignore_patterns("*.map"))
+    (app_dir / "dist" / "main").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(desktop / "src" / "main" / "preload.cjs", app_dir / "dist" / "main" / "preload.cjs")
+    return stage_node_modules(repo_root, app_dir, skip_missing=skip_missing)
 
 
 def stage_bundle(
@@ -270,7 +263,7 @@ def stage_bundle(
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Stage llama.cpp b13171 runtime + optional Goose v1.63.0 & self-contained runtimes
+    # 1. Stage llama.cpp b13171 runtime & self-contained runtimes
     bin_dir = out_dir / "bin"
     bin_dir.mkdir()
     llama_info = _stage_llama_runtime(
@@ -280,7 +273,7 @@ def stage_bundle(
         bin_dir=bin_dir,
         skip_runtime_if_missing=skip_runtime_if_missing,
     )
-    goose_staged, self_contained_python, self_contained_tesseract = _stage_optional_goose_and_selfcontained(
+    self_contained_python, self_contained_tesseract = _stage_selfcontained(
         platform=platform,
         data_root=data_root,
         bin_dir=bin_dir,
@@ -350,20 +343,13 @@ def stage_bundle(
     if excel_upstream.exists():
         shutil.copytree(excel_upstream, py_dir / "excel_mcp")
 
-    # 6. Stage all 7 compiled @cocoon/* Node/TS packages
-    app_dir = out_dir / "app"
-    app_dir.mkdir()
-    staged_packages: list[str] = []
-    for rel in WORKSPACE_DIST_PATHS:
-        src_p = repo_root / rel
-        if src_p.exists():
-            shutil.copytree(src_p, app_dir / rel)
-            staged_packages.append(rel)
-    preload = repo_root / "packages" / "desktop" / "src" / "main" / "preload.cjs"
-    if preload.exists():
-        dst_preload = app_dir / "packages" / "desktop" / "dist" / "main" / "preload.cjs"
-        dst_preload.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(preload, dst_preload)
+    # 6. Stage the app, its bundled plugins and what Word needs
+    staged_packages = _stage_app(repo_root, out_dir / "app", skip_missing=skip_runtime_if_missing)
+    for source, name in ((repo_root / "plugins", "plugins"), (repo_root / "packages" / "desktop" / "assets" / "word", "word")):
+        if source.is_dir():
+            shutil.copytree(source, out_dir / name)
+        elif not skip_runtime_if_missing:
+            raise FileNotFoundError(f"Missing {source}")
 
     # 7. Stage bundled EN/FR examples and legal notices
     shutil.copytree(repo_root / "examples" / "en", out_dir / "examples" / "en")
@@ -398,9 +384,7 @@ def stage_bundle(
         "llamaRuntimeStaged": llama_info["staged"],
         "llamaArchiveSha256": llama_info["archiveSha256"],
         "llamaSharedLibCount": llama_info["sharedLibCount"],
-        "gooseVersion": manifest["foundation"]["version"],
-        "gooseStaged": goose_staged,
-        "stagedWorkspaceDists": staged_packages,
+        "nodePackages": staged_packages,
         "selfContainedPython": self_contained_python,
         "selfContainedTesseract": self_contained_tesseract,
         "signed": False,

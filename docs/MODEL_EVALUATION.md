@@ -1,7 +1,7 @@
 # Cocoon Model Evaluation Report (v0.2.0 — Multi-Tier GGUF + Lazy PLE SSD)
 
 **Date**: 2026-12-13  
-**Primary Runtime**: `llama.cpp b13171` (`llama-server`, MIT) with Goose `v1.63.0` (`Apache-2.0`) orchestration  
+**Primary Runtime**: `llama.cpp b13171` (`llama-server`, MIT)  
 **Host (Mac Reference)**: Apple M2 Max (`arm64`, 12 CPU cores, 32 GB Unified RAM, NVMe SSD, macOS)  
 **Manifest**: [manifests/models.v1.json](../manifests/models.v1.json) (versioned & decoupled from app releases)
 

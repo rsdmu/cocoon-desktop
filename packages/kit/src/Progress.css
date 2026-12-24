@@ -1,0 +1,80 @@
+.ct-progress {
+  display: grid;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  color: var(--ct-ink);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ct-progress-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ct-space-2);
+  min-width: 0;
+}
+
+.ct-progress-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ct-progress-figure {
+  flex: none;
+  color: var(--ct-ink-2);
+  font-variant-numeric: var(--ct-figures);
+}
+
+.ct-progress-squares {
+  display: flex;
+  gap: var(--ct-space-half);
+  margin-top: var(--ct-space-2);
+  overflow: hidden;
+}
+
+.ct-progress-squares i {
+  flex: none;
+  width: var(--ct-dot);
+  height: var(--ct-dot);
+  background: var(--ct-line-strong);
+  transition: background-color var(--ct-dur-1);
+}
+
+.ct-progress-squares i[data-on] {
+  background: var(--ct-ink);
+}
+
+.ct-progress-squares[data-waits] i {
+  animation: ct-progress-run var(--ct-loop-breath) linear infinite;
+  animation-delay: calc(var(--at) * var(--ct-loop-breath));
+  animation-play-state: var(--ct-loop);
+}
+
+.ct-progress-line {
+  margin: 0;
+  color: var(--ct-ink-2);
+  font-variant-numeric: var(--ct-figures);
+}
+
+@keyframes ct-progress-run {
+  0%,
+  12% {
+    background: var(--ct-ink);
+  }
+
+  20%,
+  100% {
+    background: var(--ct-line-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-progress-squares i {
+    border: 1px solid CanvasText;
+    box-sizing: border-box;
+  }
+
+  .ct-progress-squares i[data-on] {
+    background: Highlight;
+  }
+}

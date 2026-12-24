@@ -1,0 +1,35 @@
+name: Idea / Idée
+description: Something Cocoon should do. Quelque chose que Cocoon devrait faire.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. **Do not paste a private document, email, name or password.** Use an invented example.
+        Cette page est publique. **Ne collez pas de document privé, de courriel, de nom ni de mot de passe.** Utilisez un exemple inventé.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do? / Que voulez-vous faire ?
+      description: The task, more than the solution. / La tâche, plus que la solution.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today? / Comment le faites-vous aujourd’hui ?
+    validations:
+      required: false
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Votre idée
+    validations:
+      required: false
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private information / Renseignements privés
+      options:
+        - label: Nothing private is in this text or its images. / Rien de privé dans ce texte ni dans ses images.
+          required: true

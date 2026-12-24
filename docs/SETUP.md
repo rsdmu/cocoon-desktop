@@ -9,14 +9,14 @@ This guide covers setting up Cocoon locally on **macOS (Apple Silicon & Intel)**
 - **Tesseract 5+** for offline EN/FR OCR tests (`eng` and `fra` `tessdata_fast` language files are already bundled under `packages/desktop/assets/tessdata/`):
   - **macOS**: `brew install tesseract`
   - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr libgomp1` (`libgomp1` is used by `llama.cpp` Linux CPU OpenMP)
-  - **Windows**: install Tesseract 5 (or point `COCOON_TESSERACT_BIN` to `tesseract.exe`) and the **Microsoft Visual C++ 2015–2022 Redistributable (x64)** for `PyMuPDF` scanned-PDF rasterization (native PDF text falls back cleanly to `pypdf` if absent)
+  - **Windows**: install Tesseract 5 (or point `COCOON_TESSERACT_BIN` to `tesseract.exe`) and the **Microsoft Visual C++ 2015–2022 Redistributable (x64)** for Tesseract and `llama-server.exe`. PDF files are read and drawn by `pypdfium2`, installed with the Python packages
 
-## 2. Install Dependencies & Build All 7 Workspace Packages
+## 2. Install Dependencies & Build the Workspace
 
 ```bash
 cd cocoon
 
-# Install JS workspace dependencies and compile all 7 @cocoon/* packages
+# Install JS workspace dependencies and compile the @cocoon/* packages
 npm install
 npm run build
 
@@ -24,8 +24,6 @@ npm run build
 python3 -m pip install -e ".[dev]"
 ```
 
-The TypeScript workspace builds in dependency order:
-`@cocoon/shared` -> `@cocoon/hardware` -> `@cocoon/model-manager` -> `@cocoon/model-adapters` -> `@cocoon/inference` -> `@cocoon/adapter-docx` -> `@cocoon/desktop`.
 
 ## 3. Fetch Pinned Cross-Platform `llama.cpp b13171` Runtimes
 

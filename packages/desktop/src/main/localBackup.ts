@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { Vault } from "@cocoon/gateway";
 import type { EditReceipt } from "@cocoon/shared";
 
 export interface FileFingerprint {
@@ -9,20 +10,56 @@ export interface FileFingerprint {
   sizeBytes: number;
 }
 
+const FOLDER = "backups";
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The name of a revision holds its time. Earlier versions wrote the name of the file after it. */
+const REVISION = /^(?:rev|restore)-(\d+)(?:-[0-9a-f]{8})?(?=-|$)/;
+
 /**
- * Single-writer file lock registry + SHA-256 stale-edit detection + recoverable backups.
- * Enforces Cocoon's core file safety invariants in the desktop main process.
+ * Writes over a file one at a time, never over one that changed since, and keeps what stood there.
+ * The backups are sealed in the vault under the name of their revision and opened only to restore.
  */
 export class LocalBackupManager {
-  private readonly backupDir: string;
+  private readonly startedAt = Date.now();
   private readonly activeLocks = new Map<string, Promise<void>>();
 
-  constructor(dataDir: string) {
-    this.backupDir = path.join(path.resolve(dataDir), "backups");
-    fs.mkdirSync(this.backupDir, { recursive: true });
+  constructor(
+    dataDir: string,
+    private readonly vault: Vault,
+  ) {
+    this.sealOlder(path.join(path.resolve(dataDir), FOLDER));
   }
 
-  sha256Buffer(data: Buffer): string {
+  /** The first versions left the backups in clear on the disk. */
+  private sealOlder(folder: string): void {
+    if (!fs.existsSync(folder)) return;
+    for (const file of fs.readdirSync(folder)) {
+      const revisionId = REVISION.exec(file)?.[0];
+      if (!revisionId) continue;
+      const name = `${FOLDER}/${revisionId}`;
+      if (!this.vault.readBytes(name)) this.vault.writeBytes(name, fs.readFileSync(path.join(folder, file)));
+    }
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+
+  /** The revisions that can still be restored. */
+  kept(): Set<string> {
+    return new Set(this.vault.list(FOLDER).map((name) => name.slice(FOLDER.length + 1)));
+  }
+
+  /** Deletes the backups older than `keepDays`. With 0, those of this run stay until `clear`. */
+  sweep(keepDays: number): void {
+    const oldest = keepDays === 0 ? this.startedAt : Date.now() - keepDays * DAY_MS;
+    for (const revisionId of this.kept()) {
+      if (Number(REVISION.exec(revisionId)?.[1] ?? 0) < oldest) this.vault.remove(`${FOLDER}/${revisionId}`);
+    }
+  }
+
+  clear(): void {
+    for (const name of this.vault.list(FOLDER)) this.vault.remove(name);
+  }
+
+  private sha256Buffer(data: Buffer): string {
     return crypto.createHash("sha256").update(data).digest("hex");
   }
 
@@ -39,7 +76,7 @@ export class LocalBackupManager {
     };
   }
 
-  async withFileLock<T>(filePath: string, work: () => Promise<T>): Promise<T> {
+  private async withFileLock<T>(filePath: string, work: () => Promise<T>): Promise<T> {
     const lockKey = path.resolve(filePath);
     const previous = this.activeLocks.get(lockKey) ?? Promise.resolve();
 
@@ -62,7 +99,7 @@ export class LocalBackupManager {
     }
   }
 
-  assertNotStale(
+  private assertNotStale(
     targetPath: string,
     expected?: FileFingerprint | null,
   ): FileFingerprint | null {
@@ -86,18 +123,17 @@ export class LocalBackupManager {
     return current;
   }
 
-  createBackupIfExists(targetPath: string, revisionId: string): {
+  private createBackupIfExists(targetPath: string, revisionId: string): {
     backupPath: string | null;
     previousSha256: string | null;
   } {
-    const fp = this.fingerprintFile(targetPath);
-    if (!fp) {
+    if (!fs.existsSync(targetPath)) {
       return { backupPath: null, previousSha256: null };
     }
-    const safeName = path.basename(targetPath).replace(/[^a-zA-Z0-9._-]/g, "_");
-    const backupPath = path.join(this.backupDir, `${revisionId}-${safeName}`);
-    fs.copyFileSync(targetPath, backupPath);
-    return { backupPath, previousSha256: fp.sha256 };
+    const bytes = fs.readFileSync(targetPath);
+    const name = `${FOLDER}/${revisionId}`;
+    this.vault.writeBytes(name, bytes);
+    return { backupPath: name, previousSha256: this.sha256Buffer(bytes) };
   }
 
   async writeAtomicWithBackup(params: {
@@ -142,7 +178,8 @@ export class LocalBackupManager {
   async restoreFromReceipt(receipt: EditReceipt): Promise<EditReceipt> {
     const targetPath = path.resolve(receipt.targetPath);
     return this.withFileLock(targetPath, async () => {
-      if (!receipt.backupPath || !fs.existsSync(receipt.backupPath)) {
+      const backupData = this.vault.readBytes(`${FOLDER}/${receipt.revisionId}`);
+      if (!backupData) {
         throw new Error(
           `No backup snapshot exists for revision ${receipt.revisionId}. Only edits that replaced a previous file can be restored from backup.`,
         );
@@ -152,7 +189,6 @@ export class LocalBackupManager {
       const { backupPath: preRestoreBackup, previousSha256 } =
         this.createBackupIfExists(targetPath, restoreRevisionId);
 
-      const backupData = fs.readFileSync(receipt.backupPath);
       const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.restore.tmp`;
       fs.writeFileSync(tmpPath, backupData);
       fs.renameSync(tmpPath, targetPath);

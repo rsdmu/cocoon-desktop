@@ -1,0 +1,284 @@
+.ct-act {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ct-space-3);
+  max-width: 100%;
+}
+
+.ct-act-full {
+  display: flex;
+  width: 100%;
+}
+
+.ct-act-beside {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  text-align: end;
+  text-wrap: balance;
+}
+
+.ct-button {
+  --height: var(--ct-h);
+  position: relative;
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: var(--height);
+  min-height: var(--height);
+  margin: 0;
+  padding: 0 var(--ct-pad);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--kit-corner, var(--ct-radius-s));
+  background: none;
+  color: var(--ct-ink);
+  font-family: inherit;
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-m);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color var(--ct-dur-1) var(--ct-ease),
+    color var(--ct-dur-1) var(--ct-ease),
+    transform var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-button-l {
+  --height: var(--ct-h-l);
+  padding-inline: var(--ct-pad-l);
+}
+
+.ct-button-quiet {
+  background: var(--ct-surface);
+  box-shadow: var(--ct-quiet-edge);
+}
+
+.ct-button-solid {
+  background: var(--ct-solid);
+  color: var(--ct-on-solid);
+}
+
+.ct-button-danger {
+  background: var(--ct-danger-solid);
+  color: var(--ct-on-danger);
+}
+
+@media (hover: hover) {
+  .ct-button-quiet:hover {
+    background: var(--ct-sunken);
+  }
+
+  .ct-button-plain:hover {
+    background: var(--ct-hover);
+  }
+
+  .ct-button-solid:hover {
+    background: var(--ct-solid-hover);
+  }
+
+  .ct-button-danger:hover {
+    background: var(--ct-danger-solid-hover);
+  }
+}
+
+.ct-button:active:not(.ct-button-closed, .ct-button-busy) {
+  transform: scale(0.985);
+}
+
+.ct-button-plain:active:not(.ct-button-closed, .ct-button-busy),
+.ct-button-plain[aria-expanded="true"],
+.ct-button-quiet[aria-expanded="true"] {
+  background: var(--ct-press);
+}
+
+.ct-button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ct-button-solid:focus-visible,
+.ct-button-danger:focus-visible {
+  outline: var(--ct-ring-solid);
+  outline-offset: var(--ct-ring-offset-solid);
+}
+
+.ct-button-danger:focus-visible {
+  outline-color: var(--ct-on-danger);
+}
+
+.ct-button.ct-button-closed,
+.ct-button.ct-button-closed:hover {
+  background: var(--ct-sunken);
+  box-shadow: var(--ct-well-edge);
+  color: var(--ct-ink-3);
+  cursor: default;
+}
+
+.ct-button-plain.ct-button-closed,
+.ct-button-plain.ct-button-closed:hover {
+  background: none;
+  box-shadow: none;
+}
+
+.ct-button-closed:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ct-button-busy {
+  cursor: progress;
+}
+
+/* Every face stands in the same cell: the widest one gives the width, and it never jumps. */
+.ct-button-faces {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+}
+
+.ct-button-face {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  padding-block: var(--ct-space-1);
+  text-wrap: balance;
+}
+
+/* An icon has air of its own: its line, not its box, stands on the padding. */
+.ct-button-face > .ct-icon:first-child {
+  margin-inline-start: -2px;
+}
+
+.ct-button-off,
+.ct-button-percent {
+  visibility: hidden;
+}
+
+.ct-button-percent {
+  font-variant-numeric: var(--ct-figures);
+}
+
+/* The wait, under the words: three pixels, or a line of them as long as what is done. */
+.ct-button-work {
+  position: absolute;
+  inset: auto var(--ct-space-2) 3px;
+  display: flex;
+  justify-content: center;
+  gap: var(--ct-space-half);
+}
+
+.ct-button-work > i {
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.25;
+  animation: ct-button-wait var(--ct-loop-pixels) steps(1) infinite;
+  animation-play-state: var(--ct-loop);
+}
+
+.ct-button-work > i:nth-child(2) {
+  animation-delay: calc(var(--ct-loop-pixels) / 6);
+}
+
+.ct-button-work > i:nth-child(3) {
+  animation-delay: calc(var(--ct-loop-pixels) / 3);
+}
+
+@keyframes ct-button-wait {
+  0% {
+    opacity: 1;
+  }
+  33% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.ct-button-fill {
+  flex: 1;
+  height: 2px;
+  margin-bottom: 1px;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px);
+  clip-path: inset(0 calc(100% - var(--done) * 100%) 0 0);
+  transition: clip-path var(--ct-dur-2) linear;
+}
+
+/* The hold, from the left, under the words; quick to go back. */
+.ct-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ct-press);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  transition: transform var(--ct-dur-2) var(--ct-ease);
+  pointer-events: none;
+}
+
+.ct-button-solid::before {
+  background: var(--ct-solid-hold);
+}
+
+.ct-button-danger::before {
+  background: var(--ct-danger-hold);
+}
+
+.ct-button-held::before {
+  transform: none;
+  transition: transform var(--ct-dur-hold) linear;
+}
+
+@media (max-width: 760px) {
+  .ct-act {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .ct-act-beside {
+    text-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Three blocks, one every 300 ms; and the measure as a figure. */
+  .ct-button-held::before {
+    transition-timing-function: steps(3);
+  }
+
+  .ct-button-measured > .ct-button-words {
+    visibility: hidden;
+  }
+
+  .ct-button-measured > .ct-button-percent {
+    visibility: visible;
+  }
+
+  .ct-button:active:not(.ct-button-closed, .ct-button-busy) {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-button {
+    border: 1px solid;
+  }
+}

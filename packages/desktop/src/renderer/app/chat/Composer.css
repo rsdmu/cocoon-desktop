@@ -1,0 +1,283 @@
+/* One box: what goes with the words, then the words between what one adds and the one solid act. */
+.ch-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: var(--ct-space-2);
+  border: 1px solid var(--ct-line-strong);
+  border-radius: var(--ct-radius-m);
+  outline: var(--ct-ring-forced);
+  background: var(--ct-surface);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  transition: border-color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ch-composer:has(textarea:focus) {
+  border-color: var(--ct-focus);
+}
+
+.ch-composer textarea {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--ct-h-s);
+  max-height: var(--ct-h-write);
+  margin: 0;
+  padding: calc((var(--ct-h-s) - var(--ct-leading-m)) / 2) var(--ct-space-1);
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--ct-text-field);
+  resize: none;
+  scrollbar-width: thin;
+}
+
+.ch-composer textarea::placeholder {
+  color: var(--ct-ink-3);
+  opacity: 1;
+}
+
+.ch-composer textarea:read-only {
+  color: var(--ct-ink-2);
+}
+
+.ch-chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--ct-space-1);
+  max-height: var(--ct-h-write);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.ch-chips li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ch-refusal,
+.ch-why {
+  margin: 0;
+  padding-inline: var(--ct-space-1);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  overflow-wrap: anywhere;
+}
+
+.ch-refusal {
+  color: var(--ct-danger);
+}
+
+.ch-refusal p {
+  margin: 0;
+}
+
+.ch-why {
+  color: var(--ct-ink-2);
+}
+
+.ch-why a {
+  color: var(--ct-ink);
+  text-underline-offset: 2px;
+}
+
+/* ── One line that grows: what one adds, the words, the one solid act ── */
+.ch-write {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ct-space-1);
+}
+
+.ch-add {
+  display: flex;
+  flex: none;
+}
+
+.ch-count {
+  margin: 0;
+  padding-inline: var(--ct-space-1);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ct-leading-xs);
+  text-align: end;
+}
+
+.ch-count[data-over] {
+  color: var(--ct-danger);
+}
+
+.ch-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ct-h-s);
+  min-width: 0;
+  height: var(--ct-h-s);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  color: var(--ct-ink-off);
+  cursor: default;
+}
+
+.ch-send[data-ready] {
+  background: var(--ct-solid);
+  color: var(--ct-on-solid);
+  cursor: pointer;
+}
+
+.ch-send[data-ready]:hover {
+  background: var(--ct-solid-hover);
+}
+
+.ch-send[data-ready]:active {
+  transform: scale(0.985);
+}
+
+.ch-send[data-still] {
+  background: var(--ct-sunken);
+  box-shadow: none;
+  color: var(--ct-ink);
+  cursor: progress;
+}
+
+.ch-send:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ch-send[data-ready]:focus-visible {
+  outline: var(--ct-ring-solid);
+  outline-offset: var(--ct-ring-offset-solid);
+}
+
+/* ── Files held over the box ── */
+.ch-drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--ct-surface);
+  color: var(--ct-ink);
+  font-weight: var(--ct-weight-strong);
+  pointer-events: none;
+}
+
+.ch-composer[data-over] {
+  border-style: dashed;
+  border-color: var(--ct-focus);
+}
+
+/* ── The list under the caret ── */
+div.ch-suggest {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 2 * var(--ct-gut)));
+  padding: var(--ct-space-1);
+}
+
+.ch-suggest [role="listbox"] {
+  max-height: min(360px, 40dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ch-suggest-group + .ch-suggest-group {
+  margin-top: var(--ct-space-1);
+  padding-top: var(--ct-space-1);
+  border-top: 1px solid var(--ct-line);
+}
+
+.ch-suggest-title,
+.ch-suggest-empty {
+  margin: 0;
+  padding: var(--ct-space-1) var(--ct-space-2);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-xs);
+}
+
+.ch-suggest-empty {
+  padding-block: var(--ct-space-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ch-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  min-height: var(--ct-h-s);
+  padding: var(--ct-space-1) var(--ct-space-2);
+  border-radius: var(--ct-radius-s);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  cursor: pointer;
+}
+
+.ch-option[aria-selected="true"] {
+  background: var(--ct-hover);
+}
+
+.ch-option-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.ch-option-name,
+.ch-option-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ch-option-line,
+.ch-option-hint {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-xs);
+}
+
+.ch-option-hint {
+  flex: none;
+}
+
+.ch-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .ch-option[aria-selected="true"] {
+    outline: 1px solid Highlight;
+  }
+
+  .ch-send {
+    border: 1px solid ButtonText;
+  }
+}

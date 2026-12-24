@@ -22,31 +22,14 @@ files:
   - "!src/renderer/**"
   - "!**/*.map"
 
+# The staged folder is the resources folder: plugins, word, runtimes, models, notices.
+# `app` is left out: electron-builder packs it itself, or takes it from --prepackaged.
 extraResources:
-  - from: "${env.COCOON_STAGE_DIR}/bin"
-    to: bin
+  - from: "${env.COCOON_STAGE_DIR}"
+    to: "."
     filter:
       - "**/*"
-  - from: "${env.COCOON_STAGE_DIR}/models"
-    to: models
-    filter:
-      - "**/*"
-  - from: "${env.COCOON_STAGE_DIR}/tessdata"
-    to: tessdata
-    filter:
-      - "**/*"
-  - from: "${env.COCOON_STAGE_DIR}/examples"
-    to: examples
-    filter:
-      - "**/*"
-  - from: "${env.COCOON_STAGE_DIR}/adapters"
-    to: adapters
-    filter:
-      - "**/*"
-  - from: "${env.COCOON_STAGE_DIR}/NOTICE"
-    to: NOTICE
-  - from: "${env.COCOON_STAGE_DIR}/LICENSE"
-    to: LICENSE
+      - "!app/**"
 
 win:
   target:
@@ -66,7 +49,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Cocoon
   uninstallDisplayName: Cocoon
-  deleteAppDataOnUninstall: false
+  deleteAppDataOnUninstall: true
   installerLanguages:
     - en_US
     - fr_CA

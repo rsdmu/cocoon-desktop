@@ -10,7 +10,6 @@ import {
   LlamaServerRuntime,
   findFileRecursively,
   postLoopbackSseChatCompletion,
-  runLocalAgentToolLoop,
 } from "../packages/inference/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,17 +20,6 @@ const LIVE_RUNTIME_ROOT = path.join(WORKSPACE_ROOT, "data", "runtime", "llama-b1
 const LIVE_SERVER_BIN = fs.existsSync(LIVE_RUNTIME_ROOT)
   ? findFileRecursively(LIVE_RUNTIME_ROOT, "llama-server", 4)
   : null;
-
-const toolSchema = (name, description, properties, required) => ({
-  type: "function",
-  function: { name, description, parameters: { type: "object", properties, required } },
-});
-
-const OFFICE_TOOLS = [
-  toolSchema("docs_search", "Search local approved documents (read-only).", { query: { type: "string" }, locale: { type: "string" } }, ["query"]),
-  toolSchema("word_create", "Propose creating a local Word (.docx) document for preview.", { path: { type: "string" }, title: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } } }, ["path", "title", "paragraphs"]),
-  toolSchema("email_send", "Send an external email (requires explicit approval).", { to: { type: "string" }, subject: { type: "string" }, body: { type: "string" } }, ["to", "subject", "body"]),
-];
 
 function startMockSseServer(handler) {
   return new Promise((resolve, reject) => {
@@ -58,40 +46,7 @@ function startMockSseServer(handler) {
 const sseFrame = (res, payload) => res.write(`data: ${typeof payload === "string" ? payload : JSON.stringify(payload)}\n\n`);
 const sseDelta = (res, delta, finishReason) =>
   sseFrame(res, { choices: [{ index: 0, delta, ...(finishReason ? { finish_reason: finishReason } : {}) }] });
-const sseToolDelta = (res, id, name, args, finishReason) =>
-  sseDelta(res, { role: "assistant", tool_calls: [{ index: 0, id, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, finishReason);
-
-function createMockRuntime(baseUrl) {
-  return {
-    engineName: "mock-llama.cpp", engineVersion: "b13171-mock",
-    start: async () => { throw new Error("unused"); }, stop: async () => {},
-    health: async () => { throw new Error("unused"); }, cancelActiveRequest: () => false, isRunning: () => true,
-    chatCompletion(req) { return this.streamChatCompletion(req); },
-    async streamChatCompletion(req) {
-      const started = Date.now();
-      const payload = nanbeigeAdapter.buildChatPayload({
-        model: "mock.gguf", messages: req.messages, tools: req.tools, toolChoice: req.toolChoice,
-        maxTokens: req.maxTokens, temperature: req.temperature, stream: true, chatTemplateKwargs: req.chatTemplateKwargs,
-      });
-      const rawJson = await postLoopbackSseChatCompletion(`${baseUrl}/v1/chat/completions`, payload, {
-        signal: req.signal, onToken: req.onToken, onReasoningToken: req.onReasoningToken,
-      });
-      const norm = nanbeigeAdapter.normalizeCompletionResponse(rawJson);
-      const t = rawJson.timings ?? {};
-      return {
-        ...norm, model: "mock.gguf", adapterId: nanbeigeAdapter.id, executionMode: "cpu", rawResponse: rawJson,
-        timings: {
-          promptTokens: t.prompt_n ?? norm.usage?.promptTokens ?? 0, completionTokens: t.predicted_n ?? norm.usage?.completionTokens ?? 0,
-          promptMs: t.prompt_ms ?? 10, predictedMs: t.predicted_ms ?? 20, promptTokensPerSecond: t.prompt_per_second ?? 100,
-          tokensPerSecond: t.predicted_per_second ?? 50, ttftMs: (t.prompt_ms ?? 10) + (t.predicted_per_token_ms ?? 1),
-          totalDurationMs: Math.max(1, Date.now() - started),
-        },
-      };
-    },
-  };
-}
-
-describe("Item 2 Core: Live SSE Token Streaming & Multi-Turn Local Agentic Tool Loop", () => {
+describe("Streaming from llama-server", () => {
   it("1. streams SSE tokens in order, preserves split multi-byte UTF-8 French accents, reasoning, timings, and errors", async () => {
     const expectedText = "Résumé de la réunion : été, élève, forêt, à bientôt !";
     const mock = await startMockSseServer((body, res) => {
@@ -159,156 +114,51 @@ describe("Item 2 Core: Live SSE Token Streaming & Multi-Turn Local Agentic Tool 
     }
   });
 
-  it("2. runs 2-turn loop: 4-frame chunked tool_calls -> docs_search -> streamed tokens + word_create preview proposal", async () => {
-    const requests = [];
-    const mock = await startMockSseServer((body, res, _req, reqIdx) => {
-      requests.push(body);
-      res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
-      if (reqIdx === 0) {
-        sseDelta(res, { role: "assistant", tool_calls: [{ index: 0, id: "call_search_1", type: "function", function: { name: "docs_", arguments: "" } }] });
-        sseDelta(res, { tool_calls: [{ index: 0, function: { name: "search", arguments: '{"query":' } }] });
-        sseDelta(res, { tool_calls: [{ index: 0, function: { arguments: ' "budget municipal"' } }] });
-        sseDelta(res, { tool_calls: [{ index: 0, function: { arguments: ', "locale": "fr"}' } }] }, "tool_calls");
-        sseFrame(res, "[DONE]");
-        res.end();
-        return;
-      }
-      sseDelta(res, { role: "assistant", content: "J'ai trouvé " });
-      sseDelta(res, { content: "l'excédent de 45 000 €." });
-      sseToolDelta(res, "call_word_1", "word_create", { path: "synthese-budget.docx", title: "Synthèse Budget", paragraphs: ["Excédent : 45 000 €."] }, "tool_calls");
-      sseFrame(res, "[DONE]");
-      res.end();
-    });
-
-    try {
-      const events = [];
-      let diskWrites = 0;
-      const result = await runLocalAgentToolLoop({
-        runtime: createMockRuntime(mock.url),
-        requestId: "req-multi-turn-1",
-        locale: "fr",
-        systemPrompt: "Tu es Cocoon.",
-        userPrompt: "Cherche le budget municipal puis prépare un rapport Word.",
-        tools: OFFICE_TOOLS,
-        onEvent: (ev) => events.push(ev),
-        executeTool: async (toolCall) => {
-          if (toolCall.name === "docs_search") {
-            assert.equal(toolCall.arguments.query, "budget municipal");
-            return { kind: "tool_result", output: { hits: [{ file: "budget-2026.docx", excerpt: "Excédent : 45 000 €." }] }, summary: "1 document trouvé" };
-          }
-          if (toolCall.name === "word_create") {
-            return { kind: "preview_proposal", toolName: "word_create", arguments: toolCall.arguments, summary: `Aperçu Word : ${toolCall.arguments.path}` };
-          }
-          diskWrites += 1;
-          throw new Error(`Unexpected tool ${toolCall.name}`);
-        },
-      });
-
-      assert.equal(result.status, "preview_ready");
-      assert.equal(result.turnsExecuted, 2);
-      assert.equal(requests.length, 2);
-      assert.equal(diskWrites, 0);
-      assert.equal(fs.existsSync(path.join(REPO_ROOT, "synthese-budget.docx")), false);
-
-      const toolMsg = requests[1].messages.find((m) => m.role === "tool");
-      assert.equal(toolMsg?.tool_call_id, "call_search_1");
-      assert.ok(toolMsg?.content.includes("45 000 €"));
-
-      assert.equal(result.proposedToolAction?.toolName, "word_create");
-      assert.equal(result.proposedToolAction?.arguments.path, "synthese-budget.docx");
-      assert.equal(result.content, "J'ai trouvé l'excédent de 45 000 €.");
-
-      const phases = events.map((e) => e.phase);
-      for (const p of ["starting", "thinking", "tool_call", "tool_result", "streaming", "finalizing", "done"]) {
-        assert.ok(phases.includes(p), `missing phase ${p}`);
-      }
-      assert.equal(events.filter((e) => e.phase === "streaming").at(-1)?.accumulatedText, result.content);
-    } finally {
-      await mock.close();
-    }
-  });
-
-  it("3. halts immediately with approvalRequired on email_send and NEVER runs further turns", async () => {
-    let requestCount = 0;
+  it("2. puts together tool calls that arrive in pieces", async () => {
     const mock = await startMockSseServer((_body, res) => {
-      requestCount += 1;
       res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
-      sseToolDelta(res, "call_email_1", "email_send", { to: "claire@example.org", subject: "Budget", body: "Bonjour" }, "tool_calls");
+      sseDelta(res, { role: "assistant", tool_calls: [{ index: 0, id: "call_search_1", type: "function", function: { name: "docs_", arguments: "" } }] });
+      sseDelta(res, { tool_calls: [{ index: 0, function: { name: "search", arguments: '{"query":' } }] });
+      sseDelta(res, { tool_calls: [{ index: 0, function: { arguments: ' "budget municipal"' } }] });
+      sseDelta(res, { tool_calls: [{ index: 0, function: { arguments: ', "locale": "fr"}' } }] }, "tool_calls");
       sseFrame(res, "[DONE]");
       res.end();
     });
-
     try {
-      const result = await runLocalAgentToolLoop({
-        runtime: createMockRuntime(mock.url),
-        requestId: "req-approval-1",
-        locale: "en",
-        systemPrompt: "You are Cocoon.",
-        userPrompt: "Send the budget email to Claire.",
-        tools: OFFICE_TOOLS,
-        executeTool: async (tc) => ({
-          kind: "approval_required",
-          toolName: tc.name,
-          arguments: tc.arguments,
-          reason: "Sending an external email requires explicit user approval.",
-        }),
-      });
-
-      assert.equal(result.status, "approval_required");
-      assert.equal(requestCount, 1);
-      assert.equal(result.turnsExecuted, 1);
-      assert.equal(result.approvalRequired?.toolName, "email_send");
-      assert.equal(result.approvalRequired?.arguments.to, "claire@example.org");
-      assert.equal(result.proposedToolAction, undefined);
+      const raw = await postLoopbackSseChatCompletion(`${mock.url}/v1/chat/completions`, {});
+      const [call] = nanbeigeAdapter.normalizeCompletionResponse(raw).toolCalls;
+      assert.equal(call.name, "docs_search");
+      assert.deepEqual(call.arguments, { query: "budget municipal", locale: "fr" });
     } finally {
       await mock.close();
     }
   });
 
-  it("4. aborts HTTP socket cleanly on mid-stream AbortController cancellation", async () => {
+  it("3. closes the connection when the person stops the answer", async () => {
     let serverSawClose = false;
-    let keepOpenTimer = null;
-    const mock = await startMockSseServer((_body, res, req) => {
+    const mock = await startMockSseServer((_body, res) => {
       res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
-      const onClose = () => { serverSawClose = true; if (keepOpenTimer) clearTimeout(keepOpenTimer); };
-      req.on("close", onClose);
-      res.on("close", onClose);
+      res.on("close", () => { serverSawClose = true; });
       sseDelta(res, { role: "assistant", content: "Premier " });
       setTimeout(() => { if (!res.destroyed) sseDelta(res, { content: "morceau..." }); }, 20);
-      keepOpenTimer = setTimeout(() => { if (!res.destroyed) res.end(); }, 15_000);
-      keepOpenTimer.unref();
     });
-
     try {
-      const abortController = new AbortController();
-      const events = [];
-      let streamCount = 0;
-      const result = await runLocalAgentToolLoop({
-        runtime: createMockRuntime(mock.url),
-        requestId: "req-cancel-1",
-        locale: "fr",
-        systemPrompt: "Tu es Cocoon.",
-        userPrompt: "Écris un long texte.",
-        tools: OFFICE_TOOLS,
-        signal: abortController.signal,
-        onEvent: (ev) => {
-          events.push(ev);
-          if (ev.phase === "streaming" && ++streamCount === 2) abortController.abort(new Error("User pressed Stop"));
-        },
-        executeTool: async () => { throw new Error("Tool must never run after abort"); },
+      const stop = new AbortController();
+      let received = 0;
+      const answer = postLoopbackSseChatCompletion(`${mock.url}/v1/chat/completions`, {}, {
+        signal: stop.signal,
+        onToken: () => { received += 1; if (received === 2) stop.abort(new Error("User pressed Stop")); },
       });
-
+      await assert.rejects(answer);
       await new Promise((r) => setTimeout(r, 40));
-      assert.equal(result.status, "cancelled");
-      assert.equal(streamCount, 2);
+      assert.equal(received, 2);
       assert.equal(serverSawClose, true);
-      assert.ok(events.some((e) => e.phase === "error"));
     } finally {
       await mock.close();
     }
   });
 
-  it("5. runs REAL live LlamaServerRuntime.streamChatCompletion + 2-turn runLocalAgentToolLoop on llama-server b13171", async (t) => {
+  it("4. streams from a real llama-server b13171", async (t) => {
     if (!LIVE_SERVER_BIN || !fs.existsSync(LIVE_MODEL_PATH)) {
       t.skip("Local llama-server b13171 binary or Nanbeige4.3-3B-Q4_K_M.gguf not present");
       return;
@@ -343,41 +193,6 @@ describe("Item 2 Core: Live SSE Token Streaming & Multi-Turn Local Agentic Tool 
       assert.ok(streamRes.content.length >= 20);
       assert.ok(streamRes.timings.completionTokens > 0);
       assert.ok(streamRes.timings.tokensPerSecond > 0);
-
-      const liveEvents = [];
-      const loopRes = await runLocalAgentToolLoop({
-        runtime,
-        requestId: "live-loop-1",
-        locale: "en",
-        systemPrompt: nanbeigeAdapter.buildSystemPrompt("en", "You MUST first call docs_search to look up facts, then cite the exact figure."),
-        userPrompt: 'Call docs_search with query "Q3 municipal surplus" right now, then report the exact amount found.',
-        tools: OFFICE_TOOLS.slice(0, 2),
-        maxTurns: 3,
-        maxTokens: 256,
-        temperature: 0.1,
-        seed: 42,
-        chatTemplateKwargs: { enable_thinking: false },
-        onEvent: (ev) => liveEvents.push(ev),
-        executeTool: async (toolCall) => {
-          if (toolCall.name === "docs_search") {
-            return {
-              kind: "tool_result",
-              output: { matches: [{ file: "Q3-municipal-budget.docx", excerpt: "Confirmed Q3 municipal surplus is 128,500 EUR." }] },
-              summary: "Found Q3-municipal-budget.docx",
-            };
-          }
-          return { kind: "preview_proposal", toolName: toolCall.name, arguments: toolCall.arguments, summary: `Preview ready for ${toolCall.name}` };
-        },
-      });
-
-      assert.ok(loopRes.status === "completed" || loopRes.status === "preview_ready", `status=${loopRes.status}`);
-      assert.ok(loopRes.turnsExecuted >= 2, `expected >= 2 turns, got ${loopRes.turnsExecuted}`);
-      assert.ok(loopRes.toolTranscript.some((e) => e.toolCall.name === "docs_search" && e.outcome.kind === "tool_result"));
-      const mentionsFigure = loopRes.content.includes("128,500") || loopRes.content.includes("128 500") || JSON.stringify(loopRes.proposedToolAction ?? {}).includes("128");
-      assert.ok(mentionsFigure, `expected retrieved figure 128,500; got: ${loopRes.content}`);
-      assert.ok(liveEvents.some((e) => e.phase === "tool_call"));
-      assert.ok(liveEvents.some((e) => e.phase === "tool_result"));
-      assert.ok(liveEvents.some((e) => e.phase === "done"));
     } finally {
       await runtime.stop();
     }

@@ -1,0 +1,94 @@
+.ct-skeleton {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.ct-skeleton.is-quiet .ct-skeleton-pieces {
+  visibility: hidden;
+}
+
+.ct-skeleton-pieces {
+  display: grid;
+  animation: ct-skeleton-breath var(--ct-loop-breath) ease-in-out infinite;
+  animation-play-state: var(--ct-loop);
+}
+
+.ct-skeleton :where(i) {
+  display: block;
+  background: var(--ct-press);
+}
+
+.ct-skeleton[data-shape="card"] .ct-skeleton-pieces {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ct-w-card)), 1fr));
+  gap: var(--ct-space-5);
+}
+
+.ct-skeleton-piece {
+  display: grid;
+  gap: var(--ct-space-3);
+}
+
+.ct-skeleton[data-shape="row"] .ct-skeleton-piece {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--ct-h-row);
+  padding: var(--ct-space-1) var(--ct-space-3);
+}
+
+.ct-skeleton-start {
+  width: var(--ct-thumb-s);
+  height: var(--ct-thumb-s);
+  border-radius: var(--ct-radius-xs);
+}
+
+.ct-skeleton-picture {
+  aspect-ratio: var(--ct-ratio-project);
+  border-radius: var(--ct-radius-m);
+}
+
+.ct-skeleton-title {
+  width: 50%;
+  height: var(--ct-leading-2xl);
+  margin-bottom: var(--ct-space-5);
+  border-radius: var(--ct-radius-s);
+}
+
+.ct-skeleton-lines {
+  display: grid;
+}
+
+/* A line of text: the box of its line height, the grey only where the letters are. */
+.ct-skeleton-line {
+  width: 45%;
+  height: var(--ct-leading-m);
+  box-sizing: border-box;
+  border-block: var(--ct-space-1) solid transparent;
+  border-radius: var(--ct-radius-s);
+  background-clip: padding-box;
+}
+
+.ct-skeleton-line.is-short {
+  width: 28%;
+  height: var(--ct-leading-s);
+}
+
+.ct-skeleton[data-shape="text"] .ct-skeleton-line,
+.ct-skeleton[data-shape="page"] .ct-skeleton-line {
+  width: 100%;
+}
+
+.ct-skeleton[data-shape="page"] .ct-skeleton-line {
+  height: var(--ct-leading-l);
+}
+
+:is(.ct-skeleton[data-shape="text"], .ct-skeleton[data-shape="page"]) .ct-skeleton-piece:last-child:not(:first-child) {
+  width: 60%;
+}
+
+@keyframes ct-skeleton-breath {
+  50% {
+    opacity: 0.5;
+  }
+}

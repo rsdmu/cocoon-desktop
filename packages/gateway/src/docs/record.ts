@@ -1,0 +1,102 @@
+import type { Bilingual, CanvasDoc, ChangeSet, DocOrigin } from "@cocoon/shared";
+import type { Vault } from "../ports.js";
+import { createPacker, unpack, type Packed } from "./pack.js";
+import type { View } from "./view.js";
+
+export const UNDO_DEPTH = 100;
+const UNDO_KEPT_ON_DISK = 20;
+
+/** One state of the document. `label` says what made it. */
+export interface Version extends View {
+  id: string;
+  at: string;
+  label: Bilingual;
+  /** The suggestions whose acceptance made this state: undoing it puts them back to wait. */
+  settled?: { setId: string; changeIds: string[] };
+}
+
+/** What a suggestion was made on, to know later whether it still fits. */
+export interface Footing {
+  /** The target in the document as it stood. */
+  base: string | null;
+  /** The target once the earlier suggestions of the set are applied. */
+  working: string;
+  /** The earlier suggestion without which this one means nothing. */
+  needs?: string;
+}
+
+export interface Proposal {
+  set: ChangeSet;
+  footing: Record<string, Footing>;
+}
+
+export interface DocRecord {
+  id: string;
+  sessionId: string;
+  origin: DocOrigin;
+  sourcePath: string | null;
+  savedPath: string | null;
+  /** The print of each file as Cocoon last read or wrote it, by path. */
+  knownFiles: Record<string, string>;
+  revision: number;
+  savedRevision: number;
+  warnings: Bilingual[];
+  createdAt: string;
+  updatedAt: string;
+  /** The title follows the first heading until the person writes one. */
+  autoTitle: boolean;
+  closed: boolean;
+  present: Version;
+  undo: Version[];
+  redo: Version[];
+  proposals: Proposal[];
+  assets: Record<string, { name: string; mime: string }>;
+  hasSource: boolean;
+}
+
+type PackedVersion = Omit<Version, "content"> & { content: Packed };
+type StoredRecord = Omit<DocRecord, "present" | "undo" | "redo"> & {
+  pool: unknown[];
+  present: PackedVersion;
+  undo: PackedVersion[];
+  redo: PackedVersion[];
+};
+
+export function writeRecord(vault: Vault, record: DocRecord): void {
+  const { pool, pack } = createPacker();
+  const packed = (v: Version): PackedVersion => ({ ...v, content: pack(v.content) });
+  const stored: StoredRecord = {
+    ...record,
+    present: packed(record.present),
+    undo: record.undo.slice(-UNDO_KEPT_ON_DISK).map(packed),
+    redo: record.redo.slice(-UNDO_KEPT_ON_DISK).map(packed),
+    pool,
+  };
+  vault.write(`docs/${record.id}`, stored);
+}
+
+export function readRecord(vault: Vault, id: string): DocRecord | null {
+  const stored = vault.read<StoredRecord>(`docs/${id}`);
+  if (!stored) return null;
+  const { pool, ...rest } = stored;
+  const whole = (v: PackedVersion): Version => ({ ...v, content: unpack(v.content, pool) });
+  return { ...rest, present: whole(stored.present), undo: stored.undo.map(whole), redo: stored.redo.map(whole) };
+}
+
+export function toCanvas(r: DocRecord): CanvasDoc {
+  return {
+    id: r.id,
+    title: r.present.title,
+    origin: r.origin,
+    sourcePath: r.sourcePath,
+    savedPath: r.savedPath,
+    revision: r.revision,
+    savedRevision: r.savedRevision,
+    content: r.present.content,
+    warnings: r.warnings,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    canUndo: r.undo.length > 0,
+    canRedo: r.redo.length > 0,
+  };
+}

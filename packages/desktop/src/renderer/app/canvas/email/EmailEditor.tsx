@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react";
+import type { Change, DocOp, EmailContent } from "@cocoon/shared";
+import { Button, Icon, toast } from "@cocoon/kit";
+import { useT, when } from "../../../i18n/index.js";
+import { emailWords } from "../../../i18n/email.js";
+import { actions, useConnectors, useLocale, useMe } from "../../../client/store.js";
+import { hrefOf, tell, type EditorProps } from "../../areas.js";
+import { useZoom } from "../context.js";
+import { BlocksEditor } from "../text/BlocksEditor.js";
+import { AddressField } from "./AddressField.js";
+import { bodyFor, hasWords, nameOf, senderOf } from "./address.js";
+import "./EmailEditor.css";
+
+type Fields = { to?: string[]; cc?: string[]; subject?: string };
+
+export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProps) {
+  const t = useT(emailWords);
+  const { zoom } = useZoom();
+  const [copied, setCopied] = useState(false);
+  if (doc.content.kind !== "email") return null;
+  const email = doc.content.email;
+  // A copy to somebody is rare: its line comes when it is asked for.
+  const cc = copied || email.cc.length > 0;
+
+  // A failed write has already been said by the store.
+  const edit = (ops: DocOp[]) => void actions.edit(doc.id, ops).catch(() => undefined);
+  const set = (fields: Fields) => edit([{ op: "set_email", ...fields }]);
+  const fields = changeSets.flatMap((one) => one.changes.filter((c) => c.status === "pending" && c.op.op === "set_email").map((change) => ({ setId: one.id, change })));
+  const proposals = (name: keyof Fields) => fields
+    .filter(({ change }) => change.op.op === "set_email" && firstOf(change.op) === name)
+    .map(({ setId, change }) => <FieldProposal key={change.id} change={change} email={email} docId={doc.id} setId={setId} readOnly={readOnly} />);
+
+  return (
+    <div className="cv-mail">
+      <article className="cv-mail-sheet" aria-label={t("email")} style={{ zoom }}>
+        <input
+          className="cv-mail-subject" aria-label={t("subject")} value={email.subject} readOnly={readOnly} placeholder={readOnly ? t("noSubject") : t("subject")}
+          onChange={(e) => set({ subject: e.target.value })}
+        />
+        {proposals("subject")}
+        <div className="cv-mail-people">
+          <AddressField
+            label={t("to")} value={email.to} readOnly={readOnly} onChange={(to) => set({ to })}
+            end={!cc && !readOnly && <Button kind="plain" onPress={() => setCopied(true)}>{t("cc")}</Button>}
+          />
+          {proposals("to")}
+          {cc && <AddressField label={t("cc")} value={email.cc} readOnly={readOnly} autoFocus={copied} onChange={(cc) => set({ cc })} />}
+          {proposals("cc")}
+        </div>
+        <div className="cv-mail-body">
+          <BlocksEditor
+            compact docId={doc.id} sessionId={sessionId} blocks={email.blocks} onOps={edit} changeSets={changeSets}
+            readOnly={readOnly} label={t("body")} placeholder={t("body")}
+          />
+        </div>
+        {email.replyTo && <Received message={email.replyTo} />}
+        <Foot docId={doc.id} sessionId={sessionId} email={email} readOnly={readOnly} />
+      </article>
+    </div>
+  );
+}
+
+/** One proposal is drawn once, under the first field it changes. */
+const firstOf = (fields: Fields): keyof Fields => (fields.subject !== undefined ? "subject" : fields.to ? "to" : "cc");
+
+function FieldProposal({ change, email, docId, setId, readOnly }: { change: Change; email: EmailContent; docId: string; setId: string; readOnly: boolean }) {
+  const t = useT(emailWords);
+  const [busy, setBusy] = useState(false);
+  if (change.op.op !== "set_email") return null;
+  const op = change.op;
+  const settle = (choice: "accept" | "reject") => {
+    setBusy(true);
+    actions.settle(docId, setId, { [choice]: [change.id] }).catch(() => undefined).finally(() => setBusy(false));
+  };
+  const people = (list: string[]) => list.map(nameOf).join(", ") || t("none");
+  const lines: Array<{ name: string; now: string; after: string }> = [];
+  if (op.to) lines.push({ name: t("to"), now: people(email.to), after: people(op.to) });
+  if (op.cc) lines.push({ name: t("cc"), now: people(email.cc), after: people(op.cc) });
+  if (op.subject !== undefined) lines.push({ name: t("subject"), now: email.subject || t("noSubject"), after: op.subject });
+  return (
+    <section className="cv-mail-proposal" aria-label={t("proposed")}>
+      {lines.map((line) => (
+        <div key={line.name} className="cv-mail-diff">
+          {lines.length > 1 && <p className="cv-mail-diff-name">{line.name}</p>}
+          <p><span className="cv-mail-sr">{t("now")}: </span><del>{line.now}</del></p>
+          <p><span className="cv-mail-sr">{t("after")}: </span><ins>{line.after}</ins></p>
+        </div>
+      ))}
+      {change.reason && <p className="cv-mail-why">{change.reason}</p>}
+      {!readOnly && (
+        <div className="cv-mail-choice">
+          <Button icon="accept" busy={busy} onPress={() => settle("accept")}>{t("accept")}</Button>
+          <Button icon="reject" kind="plain" busy={busy} onPress={() => settle("reject")}>{t("reject")}</Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Received({ message }: { message: NonNullable<EmailContent["replyTo"]> }) {
+  const t = useT(emailWords);
+  const locale = useLocale();
+  const date = Number.isNaN(Date.parse(message.date)) ? message.date : when(locale, message.date);
+  return (
+    <details className="cv-mail-received">
+      <summary>
+        <Icon name="chevron-right" />
+        <span>{t("received", { from: message.from })}</span>
+        <time>{date}</time>
+      </summary>
+      <div>
+        <p className="cv-mail-received-subject">{message.subject || t("noSubject")}</p>
+        <p className="cv-mail-received-text">{message.text}</p>
+      </div>
+    </details>
+  );
+}
+
+function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId: string; email: EmailContent; readOnly: boolean }) {
+  const t = useT(emailWords);
+  const me = useMe();
+  const sender = senderOf(useConnectors());
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  // What was asked was about the email as it stood.
+  const written = JSON.stringify(email);
+  useEffect(() => setAsked(false), [written]);
+
+  const copy = async () => {
+    const { text, html } = bodyFor(email.blocks);
+    try {
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]);
+      } else await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      toast({ text: t("copyFailed"), tone: "danger" });
+    }
+  };
+  // It only asks: the approval in the conversation shows what leaves, from where, and has the last word.
+  const send = async (account: string) => {
+    setBusy(true);
+    try {
+      await actions.send(sessionId, { docId, text: t("ask", { account, to: [...email.to, ...email.cc].map(nameOf).join(", ") }) });
+      setAsked(true);
+      tell("side", "chat");
+    } catch {
+      // Said by the store.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <footer className="cv-mail-foot">
+      {sender && !readOnly && (
+        <Button kind="solid" icon="send" busy={busy} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => void send(sender.account ?? sender.name)}>
+          {t("send", { account: sender.name })}
+        </Button>
+      )}
+      <Button icon="copy" kind="plain" done={copied} past={t("copied")} onPress={() => void copy()}>{t("copy")}</Button>
+      {!sender && !readOnly && me.kind !== "phone" && <a href={hrefOf({ page: "connections" })}>{t("connect")}</a>}
+      <p role="status">{asked ? t("asked") : ""}</p>
+    </footer>
+  );
+}

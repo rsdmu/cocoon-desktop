@@ -1,0 +1,81 @@
+import { lines } from "../model/grammar.js";
+import type { Evidence, Kit, Lang, Recipe, Task } from "../types.js";
+import { briefOf, joined, notesOf, omissions, orderOf, pick, piecesOf, prepare, settle, show, step, write } from "./work.js";
+import { NOTE, SAY } from "./words.js";
+
+const CONFIRM: Record<Lang, string> = { en: "[to confirm]", fr: "[à confirmer]" };
+
+/** Every question of the sender gets its line: what the notes say, or « [to confirm] ». */
+async function answersFor(task: Task, evidence: Evidence, questions: string[], kit: Kit): Promise<string[]> {
+  if (!questions.length) return [];
+  const fr = task.out === "fr";
+  const list = questions.map((q, i) => `${i + 1}: ${q}`).join("\n");
+  const prompt = joined(
+    notesOf(evidence, task.out),
+    `${fr ? "Ce que veut dire la personne :" : "What the person wants to say:"} ${task.input.request}`,
+    `${fr ? "Questions reçues :" : "Questions received:"}\n${list}`,
+    fr
+      ? "Pour chaque question, écrivez la réponse de la personne en une ligne, seulement si elle est donnée plus haut. Sinon, écrivez NONE.\nExemple : « Le stationnement est-il gratuit? », rien là-dessus → NONE"
+      : "For each question, write the person's answer in one line, only if it is given above. If not, write NONE.\nExample: “Is parking free?”, nothing about it → NONE",
+  );
+  const rows = await pick(kit, task, "extract", prompt, lines(questions.map((_, i) => String(i + 1)), 220));
+  return questions.map((q, i) => {
+    const said = rows?.[i]?.text ?? "NONE";
+    return `${q} → ${/\bNONE\b/i.test(said) ? CONFIRM[task.out] : said}`;
+  });
+}
+
+/** « Subject: … » apart from the message, whatever the model put around it. */
+function subjectOf(text: string): { subject: string; body: string } {
+  const found = text.match(/^[\s*#]*(?:subject|objet)[ \u00a0]*\*{0,2}[ \u00a0]*:[ \u00a0]*\*{0,2}[ ]*(.+?)\**[ ]*$/im);
+  if (!found || found.index === undefined || !found[1]) return { subject: "", body: text.trim() };
+  return { subject: found[1].trim(), body: text.slice(found.index + found[0].length).trim() };
+}
+
+const isClosing = (line: string): boolean =>
+  /^(?:best(?: regards| wishes)?|kind regards|regards|sincerely|thanks|thank you|yours truly|cordialement|merci|bien à vous|au plaisir|salutations(?: distinguées)?)[\s,.!]*$/i.test(line.trim());
+
+/** Closes with the signature the person gave. Without one, no name is made up. */
+function signed(body: string, task: Task): string {
+  const kept = body.replace(/\n+\s*\[(?:your name|votre nom|ton nom|name|nom)[^\]]*\]\s*$/i, "").trimEnd();
+  const { signature } = task.input;
+  if (!signature) return kept;
+  const all = kept.split("\n");
+  const at = all.findLastIndex((line, i) => i >= all.length - 4 && isClosing(line));
+  const open = (at > 0 ? all.slice(0, at) : all).join("\n").trimEnd();
+  return `${open}\n\n${signature.closing}\n${signature.name}`;
+}
+
+export const email: Recipe = {
+  kinds: ["email", "reply"],
+  async run(task, kit) {
+    const evidence = await prepare(kit, task);
+    const fr = task.out === "fr";
+    const questions = task.kind === "reply" ? [...new Set(evidence.facts.filter((f) => (f.kind === "question" || f.kind === "request") && f.from === "source").map((f) => f.sentence.trim()))].slice(0, 6) : [];
+    const points = questions.length ? await step(kit, SAY.questions, () => answersFor(task, evidence, questions, kit)) : [];
+    const answers = points.length ? `${fr ? "Répondez à chaque question, avec ces réponses :" : "Answer each question, with these answers:"}\n${points.join("\n")}` : "";
+    const rule = fr
+      ? "Écrivez le courriel que la personne enverra elle-même, à la première personne. Première ligne : « Objet : » et l’objet. Puis une salutation, le message court, une formule de fin. Dites seulement ce qui est demandé ou noté : aucune raison, promesse, date ou nom de plus."
+      : "Write the email the person will send, in the first person. First line: “Subject:” and the subject. Then a greeting, a short message, a closing. Say only what is asked or noted: no added reason, promise, date or name.";
+    const prompt = joined(notesOf(evidence, task.out), orderOf(task), answers, rule);
+    const draft = await step(kit, SAY.writing, () => write(kit, task, { kind: "write", prompt, maxTokens: 480 }));
+    const { subject, body } = subjectOf(draft.text);
+
+    // The subject has its own field: the message is checked without it.
+    const plain: Task = { ...task, limits: task.limits.filter((l) => l.of !== "subject") };
+    const brief = briefOf(kit, plain, evidence, { questions });
+    const verdict = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: signed(body, task) }, brief));
+    const title = subject && !kit.checks.verify(subject, { ...brief, questions: [], task: { ...brief.task, limits: [], demands: [] } }).some((f) => f.severity === "critical") ? kit.checks.polish(subject, brief).trim() : await subjectFor(verdict.text, plain, kit);
+    const pieces = show(kit, piecesOf(verdict.text, verdict));
+    const notes = omissions(evidence);
+    if (verdict.text.includes(CONFIRM[task.out])) notes.push(NOTE.toConfirm);
+    return { kind: "email", subject: title, pieces, findings: verdict.findings, notes };
+  },
+};
+
+async function subjectFor(body: string, task: Task, kit: Kit): Promise<string> {
+  const fr = task.out === "fr";
+  const prompt = joined(body, fr ? "Écrivez l’objet de ce courriel, en huit mots au plus." : "Write the subject of this email, in eight words at most.");
+  const rows = await pick(kit, task, "write", prompt, lines([fr ? "Objet" : "Subject"], 90));
+  return rows?.[0]?.text.replace(/[.\s]+$/, "") ?? "";
+}

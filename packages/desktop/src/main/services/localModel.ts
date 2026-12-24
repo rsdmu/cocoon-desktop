@@ -1,0 +1,166 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createLlamaModel, loopbackTransport, profileFor, type LocalModel } from "@cocoon/harness";
+import type { AdapterBridge } from "../adapterBridge.js";
+import { ENGINE_ERRORS, GatewayError, type ModelPort } from "@cocoon/gateway";
+
+
+/** A small computer writes slowly: a long letter is allowed to take its time. */
+const TIMEOUT_MS = 10 * 60_000;
+
+function hasModelFile(folder: string, depth = 2): boolean {
+  try {
+    return fs.readdirSync(folder, { withFileTypes: true }).some((entry) => {
+      if (/\.gguf$/i.test(entry.name)) return true;
+      return depth > 0 && entry.isDirectory() && hasModelFile(path.join(folder, entry.name), depth - 1);
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** Takes out `<think>…</think>`, even when a tag arrives in pieces. */
+export class ThoughtFilter {
+  private held = "";
+  private inside = false;
+
+  push(text: string): string {
+    this.held += text;
+    let out = "";
+    for (;;) {
+      const tag = this.inside ? "</think>" : "<think>";
+      const at = this.held.indexOf(tag);
+      if (at >= 0) {
+        if (!this.inside) out += this.held.slice(0, at);
+        this.held = this.held.slice(at + tag.length);
+        this.inside = !this.inside;
+        continue;
+      }
+      let keep = 0;
+      for (let n = Math.min(tag.length - 1, this.held.length); n > 0 && !keep; n -= 1) if (tag.startsWith(this.held.slice(-n))) keep = n;
+      if (!this.inside) out += this.held.slice(0, this.held.length - keep);
+      this.held = this.held.slice(this.held.length - keep);
+      return out;
+    }
+  }
+
+  end(): string {
+    const rest = this.inside ? "" : this.held;
+    this.held = "";
+    return rest;
+  }
+}
+
+/** The model of this computer, kept warm by the bridge. It answers one request at a time. */
+export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
+  let queue: Promise<unknown> = Promise.resolve();
+  let warm = false;
+
+  const ready = (): boolean => {
+    if (warm) return true;
+    const named = process.env.COCOON_MODEL_PATH?.trim();
+    return Boolean(named && fs.existsSync(named)) || hasModelFile(bridge.paths.modelsDir) || hasModelFile(path.join(bridge.paths.dataDir, "models"));
+  };
+
+  const run = async (input: Parameters<ModelPort["generate"]>[0]): Promise<string> => {
+    const { requestId, signal } = input;
+    signal.throwIfAborted();
+    const cancel = () => bridge.cancel(requestId);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const session = await bridge.acquireWarmLlamaSession(requestId);
+      signal.throwIfAborted();
+      if (!session) {
+        warm = false;
+        throw ready() ? new GatewayError("model_failed", ENGINE_ERRORS.model_failed) : new GatewayError("model_missing", ENGINE_ERRORS.model_missing);
+      }
+      warm = true;
+      const thoughts = new ThoughtFilter();
+      let text = "";
+      const give = (words: string) => {
+        if (!words || signal.aborted) return;
+        text += words;
+        input.onDelta(words);
+      };
+      try {
+        const done = await session.runtime.streamChatCompletion({
+          messages: [{ role: "system", content: input.system }, ...input.messages],
+          maxTokens: Math.min(input.maxTokens ?? session.maxOutputTokens, session.maxOutputTokens),
+          ...(session.runtime.getActiveAdapter()?.id === "nanbeige-4.3" ? { chatTemplateKwargs: { enable_thinking: false } } : {}),
+          signal: session.signal,
+          timeoutMs: TIMEOUT_MS,
+          onToken: (delta) => give(thoughts.push(delta)),
+        });
+        give(thoughts.end());
+        return text || done.content.trim();
+      } finally {
+        session.release();
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof GatewayError) throw error;
+      throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      bridge.clearCancellation(requestId);
+    }
+  };
+
+  let calls = 0;
+  let strong: { key: string; model: LocalModel } | null = null;
+
+  /** The engine is held while `work` runs, so that it is neither stopped nor changed under it. */
+  const held = async <T>(signal: AbortSignal, work: (model: LocalModel, stop: AbortSignal) => Promise<T>): Promise<T | null> => {
+    signal.throwIfAborted();
+    const requestId = `harness-${(calls += 1)}`;
+    const cancel = () => bridge.cancel(requestId);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const session = await bridge.acquireWarmLlamaSession(requestId);
+      if (!session) return null;
+      warm = true;
+      try {
+        const { baseUrl, modelFilename, contextTokens } = await session.runtime.health();
+        if (!baseUrl || !modelFilename) return null;
+        const key = `${baseUrl} ${modelFilename} ${contextTokens}`;
+        if (strong?.key !== key) strong = { key, model: createLlamaModel({ transport: loopbackTransport(baseUrl), profile: profileFor(modelFilename, { contextTokens }) }) };
+        return await work(strong.model, AbortSignal.any([signal, session.signal]));
+      } finally {
+        session.release();
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      throw error instanceof GatewayError ? error : new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      bridge.clearCancellation(requestId);
+    }
+  };
+
+  return {
+    ready,
+    async local(signal) {
+      const first = await held(signal, async (model) => model);
+      if (!first) return null;
+      return {
+        profile: first.profile,
+        countTokens: (text) => first.countTokens(text),
+        estimateMs: (prompt, output) => first.estimateMs(prompt, output),
+        generate(request) {
+          const mine = queue.then(() => held(request.signal, (model, stop) => model.generate({ ...request, signal: stop })));
+          queue = mine.catch(() => undefined);
+          return mine.then((result) => {
+            if (!result) throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
+            return result;
+          });
+        },
+      };
+    },
+    generate(input) {
+      const mine = queue.then(() => run(input));
+      queue = mine.catch(() => undefined);
+      return mine;
+    },
+    dispose: () => bridge.dispose(),
+  };
+}

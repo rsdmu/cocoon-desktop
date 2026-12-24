@@ -1,0 +1,24 @@
+/* What only plugins have: exact words, commands, a form of their own. The rest is `extensions/`. */
+.pg-fresh { gap: var(--ct-space-3); }
+.pg-words {
+  max-height: 180px;
+  margin: 0;
+  overflow: auto;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  font-family: var(--ct-font-code);
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-s);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-words:focus-visible, .pg-link:focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); }
+.pg-guidance { white-space: pre-line; }
+.pg-link { justify-self: start; color: inherit; text-underline-offset: 3px; }
+.pg-commands .ct-row { padding-inline: 0; }
+
+.pg-settings, .pg-setting { display: grid; gap: var(--ct-space-4); }
+.pg-setting { gap: var(--ct-space-1); justify-items: start; }
+.pg-setting > :first-child { width: 100%; }
+.pg-path { display: grid; gap: var(--ct-space-2); }

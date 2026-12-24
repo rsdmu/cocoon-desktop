@@ -1,0 +1,142 @@
+.ct-panel-over {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ct-z-drawer);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--ct-scrim);
+  outline: none;
+  animation: ct-open-shade var(--ct-dur-2) var(--ct-ease);
+}
+
+/* The room of one bar of the canvas, above and below. */
+.ct-panel {
+  --bar: calc(2 * var(--ct-gut) + var(--ct-h) + 2 * var(--ct-space-1));
+  --top: var(--panel-top, var(--bar));
+  --bottom: var(--panel-bottom, var(--ct-gut));
+  position: fixed;
+  top: var(--top);
+  right: var(--ct-gut);
+  z-index: var(--ct-z-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--ct-w-panel), calc(100% - 2 * var(--ct-gut)));
+  max-height: calc(100% - var(--top) - var(--bottom));
+  overflow: hidden;
+  border-radius: var(--ct-radius-l);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-float);
+  color: var(--ct-ink);
+  font-family: var(--ct-font);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  outline: none;
+  animation: ct-panel-slide var(--ct-dur-3) var(--ct-ease);
+}
+
+.ct-panel-over .ct-panel { box-shadow: var(--ct-shadow-dialog); }
+/* With tabs it takes the whole height, so that it never jumps from one to the other. */
+.ct-panel-tall { height: calc(100% - var(--top) - var(--bottom)); }
+
+.ct-panel-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--ct-space-half);
+  box-sizing: border-box;
+  min-height: var(--ct-h-head);
+  padding: calc((var(--ct-h-head) - var(--ct-h)) / 2) var(--ct-space-2) calc((var(--ct-h-head) - var(--ct-h)) / 2) var(--ct-space-5);
+  border-bottom: 1px solid var(--ct-line);
+}
+
+.ct-panel-head-close { padding-left: var(--ct-space-2); }
+
+.ct-panel-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: calc((var(--ct-h) - var(--ct-leading-m)) / 2) 0;
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-m);
+  overflow-wrap: anywhere;
+}
+
+.ct-panel-of { color: var(--ct-ink-2); font-weight: var(--ct-weight); }
+.ct-panel-count { color: var(--ct-ink-3); font-weight: var(--ct-weight); font-variant-numeric: var(--ct-figures); }
+
+.ct-panel-head h2.ct-panel-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ct-panel-acts { display: flex; flex: none; margin-left: auto; }
+
+.ct-panel-body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--ct-space-5);
+  min-height: 0;
+  padding: var(--ct-space-5);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-line-strong) transparent;
+}
+
+.ct-panel-body > p { margin: 0; }
+
+.ct-panel-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ct-space-2);
+  padding: var(--ct-space-3);
+  border-top: 1px solid var(--ct-line);
+}
+
+@media (max-width: 760px) {
+  .ct-panel {
+    --top: calc(var(--ct-gut) + env(safe-area-inset-top));
+    --bottom: calc(var(--panel-sheet-bottom, var(--ct-gut)) + max(env(safe-area-inset-bottom), var(--ct-room-keyboard, 0px)));
+    top: auto;
+    right: var(--ct-gut);
+    bottom: var(--bottom);
+    left: var(--ct-gut);
+    width: auto;
+    height: auto;
+    max-height: min(60dvh, calc(100% - var(--top) - var(--bottom)));
+    animation-name: ct-open-up;
+  }
+
+  .ct-panel-tall { height: 60dvh; }
+
+  .ct-panel-over .ct-panel { max-height: min(85dvh, calc(100% - var(--top) - var(--bottom))); }
+
+  .ct-panel-foot > * { flex: 1 1 auto; }
+}
+
+.ct-panel-over[data-leaving],
+.ct-panel[data-leaving] {
+  pointer-events: none;
+  animation: ct-open-fade var(--ct-dur-1) var(--ct-ease-in) forwards;
+}
+
+.ct-panel-over[data-leaving] .ct-panel { animation: none; }
+
+@keyframes ct-panel-slide { from { opacity: 0; transform: translateX(12px); } }
+
+@media (forced-colors: active) {
+  .ct-panel { border: 1px solid CanvasText; }
+}

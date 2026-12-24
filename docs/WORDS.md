@@ -1,0 +1,34 @@
+# Words
+
+One name for one thing, everywhere a person reads. A new string uses these.
+
+| English | Français | Meaning |
+|---|---|---|
+| conversation | conversation | Messages with Cocoon, and the work made in them. Never « chat », « session ». |
+| work | travail | What is open beside the conversation. |
+| document · spreadsheet · slides · email | document · feuille de calcul · présentation · courriel | The kinds of work. One slide: diapositive. |
+| file | fichier | What is on the disk. |
+| source | source | A file or page Cocoon read, and shows only. |
+| draft | brouillon | Work that is in no file. |
+| change | modification | What Cocoon proposes in the work. Never « suggestion », « proposal ». |
+| accept · reject | accepter · refuser | The answer to a change. |
+| approval | autorisation | The yes before anything leaves the computer. |
+| allow · refuse | autoriser · refuser | The answer for a file, a device, a plugin or a sending. |
+| assistant | assistant | What writes and answers. Its technical name stands only in About. |
+| install | installer | To put the assistant on the computer. Never « set up », « prepare ». |
+| connection | connexion | Google, Microsoft or the web. |
+| turn on · turn off | activer · désactiver | For a connection, a plugin, a setting. |
+| sign in | se connecter | For an account. |
+| plugin | module | What adds commands and tools. |
+| device | appareil | A phone, a browser or the Word pane that has access. |
+| pane | volet | Cocoon inside Word. |
+| settings | réglages | Never « paramètres ». |
+| save · export | enregistrer · exporter | Into the file; into another format. |
+| delete · remove | supprimer · retirer | Gone for good; taken off a list. |
+| version · restore | version · rétablir | An earlier state, and the way back to it. |
+| calendar | agenda | |
+| row · column | ligne · colonne | In a table and a sheet. |
+| search | chercher | The field and the act. |
+
+Form: a label has one or two words, a button is a verb, an error says what happened and the one next act.
+French: vouvoiement; no space before ; ? !; a no-break space before : and inside « ».

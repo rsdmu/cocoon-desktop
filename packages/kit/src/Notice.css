@@ -1,0 +1,129 @@
+.ct-notice {
+  --tone: var(--ct-ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ct-space-1) var(--ct-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--ct-space-3);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ct-notice[data-tone="info"] {
+  --tone: var(--ct-info);
+}
+
+.ct-notice[data-tone="success"] {
+  --tone: var(--ct-success);
+}
+
+.ct-notice[data-tone="warning"] {
+  --tone: var(--ct-warning);
+}
+
+.ct-notice[data-tone="danger"] {
+  --tone: var(--ct-danger);
+}
+
+/* The icon stands in the middle of the first line. */
+.ct-notice-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--ct-leading-s);
+  color: var(--tone);
+}
+
+.ct-notice-told {
+  display: grid;
+  flex: 1 1 0;
+  gap: var(--ct-space-half);
+  min-width: min(60%, 200px);
+  overflow-wrap: anywhere;
+}
+
+/* Beside its act, the first line stands at the middle of the button. */
+.ct-notice.has-acts :is(.ct-notice-icon, .ct-notice-told) {
+  margin-top: calc((var(--ct-h-s) - var(--ct-leading-s)) / 2);
+}
+
+.ct-notice p {
+  margin: 0;
+}
+
+.ct-notice-title {
+  font-weight: var(--ct-weight-strong);
+}
+
+.ct-notice-title + .ct-notice-text {
+  color: var(--ct-ink-2);
+}
+
+.ct-notice-acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--ct-space-2);
+}
+
+.ct-notice-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ct-h-s);
+  height: var(--ct-h-s);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: var(--ct-ink-2);
+  cursor: pointer;
+}
+
+/* Without acts the row is one line of text: the cross reaches into the padding, not the height. */
+.ct-notice:not(.has-acts) .ct-notice-close {
+  margin: calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) calc(-1 * var(--ct-space-1h)) calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) 0;
+}
+
+.ct-notice-close:hover {
+  background: var(--ct-hover);
+  color: var(--ct-ink);
+}
+
+.ct-notice-close:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+/* On a phone the acts take a line of their own, under the words; the cross stays at the top. */
+@media (max-width: 480px) {
+  .ct-notice-acts {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .ct-notice.has-acts :is(.ct-notice-icon, .ct-notice-told) {
+    margin-top: 0;
+  }
+
+  .ct-notice-close,
+  .ct-notice:not(.has-acts) .ct-notice-close {
+    margin: calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) calc(-1 * var(--ct-space-3)) calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) 0;
+  }
+
+  .ct-notice:not([data-tone="plain"]) .ct-notice-acts {
+    margin: var(--ct-space-1) 0 0 calc(var(--ct-icon) + var(--ct-space-2));
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-notice {
+    border: 1px solid CanvasText;
+  }
+}

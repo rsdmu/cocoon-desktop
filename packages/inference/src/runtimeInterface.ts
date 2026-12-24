@@ -257,7 +257,7 @@ export interface BenchmarkReport {
 
 /**
  * Stable inference runtime abstraction decoupling Cocoon's desktop app, task coordinator,
- * and benchmark suite from any concrete local inference engine (`llama-server`, Goose, etc.).
+ * and benchmark suite from any concrete local inference engine (`llama-server` today).
  */
 export interface InferenceRuntime {
   readonly engineName: string;

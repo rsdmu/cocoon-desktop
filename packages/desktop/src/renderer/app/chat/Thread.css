@@ -1,0 +1,56 @@
+.ch-room {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ch-log {
+  flex: 1;
+  min-height: 0;
+  padding: var(--ct-space-5) var(--ct-space-5) 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* The thread holds its own place; the browser's anchor would fight it. */
+  overflow-anchor: none;
+  scrollbar-color: var(--ct-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.ch-log:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ch-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What is far is not laid out. The last ones always are: the end must be exact. */
+.ch-list > li:nth-last-child(n + 9) {
+  contain-intrinsic-size: auto 120px;
+  content-visibility: auto;
+}
+
+.ch-newest {
+  position: absolute;
+  bottom: var(--ct-space-2);
+  left: 50%;
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-float);
+  transform: translateX(-50%);
+}
+
+/* Said once, at the head of a conversation: the law asks for it, and honesty. */
+.ch-ai {
+  margin: 0 0 var(--ct-space-4);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-xs);
+}

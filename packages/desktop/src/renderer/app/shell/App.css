@@ -1,0 +1,270 @@
+/* The frame of the window. Its height is what is really seen: the keyboard of a phone takes its part. */
+.sh-app,
+.sh-door {
+  position: fixed;
+  top: var(--sh-from, 0px);
+  right: 0;
+  left: 0;
+  height: var(--sh-height, 100dvh);
+  overflow: hidden;
+  background: var(--ct-bg);
+  color: var(--ct-ink);
+}
+
+.sh-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sh-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.sh-main:focus,
+.sh-centre:focus,
+.sh-canvas:focus,
+.sh-chat:focus {
+  outline: none;
+}
+
+.sh-centre,
+.sh-door {
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+}
+
+.sh-door {
+  padding: var(--ct-space-6) var(--ct-space-4);
+  box-sizing: border-box;
+}
+
+.sh-centre {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  padding: var(--ct-space-4);
+  box-sizing: border-box;
+}
+
+/* A wait of a blink shows nothing: no flash between two pages. */
+.sh-late {
+  animation: sh-late var(--ct-dur-2) var(--ct-ease) 400ms backwards;
+}
+
+@keyframes sh-late {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.sh-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* First stop of the keyboard, seen only then. */
+.sh-skip {
+  position: absolute;
+  z-index: var(--ct-z-tip);
+  top: var(--ct-gut);
+  left: var(--ct-gut);
+  height: var(--ct-h);
+  padding: 0 var(--ct-pad);
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-tip);
+  color: var(--ct-on-tip);
+  font: inherit;
+  font-weight: var(--ct-weight-strong);
+}
+
+.sh-skip:not(:focus-visible) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+/* ── The bar of the pages ── */
+.sh-bar {
+  flex: none;
+}
+
+.sh-bar .ct-bar-start {
+  gap: var(--ct-space-5);
+}
+
+.sh-bar .ct-bar-end {
+  gap: var(--ct-space-half);
+}
+
+.sh-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ct-h);
+  border-radius: var(--ct-radius-s);
+  color: inherit;
+  text-decoration: none;
+}
+
+.sh-nav {
+  display: flex;
+  gap: var(--ct-space-half);
+}
+
+.sh-nav a {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ct-h);
+  padding: 0 var(--ct-pad-s);
+  border-radius: var(--ct-radius-s);
+  color: var(--ct-ink-2);
+  font-weight: var(--ct-weight-strong);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--ct-dur-1), background var(--ct-dur-1);
+}
+
+.sh-nav a:hover {
+  color: var(--ct-ink);
+}
+
+.sh-nav a[aria-current] {
+  background: var(--ct-press);
+  color: var(--ct-ink);
+}
+
+.sh-model {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--ct-h);
+  margin-right: var(--ct-space-1);
+  padding: 0 var(--ct-space-2);
+  border-radius: var(--ct-radius-s);
+  color: inherit;
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  font-variant-numeric: var(--ct-figures);
+  text-decoration: none;
+}
+
+.sh-model:hover {
+  background: var(--ct-hover);
+}
+
+.sh-home:focus-visible,
+.sh-nav a:focus-visible,
+.sh-model:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+/* ── The link ── */
+.sh-link p {
+  position: absolute;
+  z-index: var(--ct-z-toast);
+  bottom: calc(var(--ct-gut) + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--ct-gut));
+  margin: 0;
+  padding: var(--ct-space-1h) var(--ct-space-3);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-float);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Above the foot of a phone, or the field of the message. */
+.sh-app:has(.sh-foot) .sh-link p {
+  bottom: calc(var(--sh-foot) + 2 * var(--ct-gut) + env(safe-area-inset-bottom));
+}
+
+/* ── The digits of a phone that waits ── */
+.sh-code {
+  display: flex;
+  justify-content: center;
+  gap: var(--ct-space-2);
+  margin-block: var(--ct-space-2) var(--ct-space-4);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-2xl);
+  font-weight: var(--ct-weight-strong);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-2xl);
+}
+
+.sh-code span {
+  min-width: 44px;
+  padding-block: var(--ct-space-2);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  box-shadow: var(--ct-well-edge);
+  text-align: center;
+}
+
+/* ── The list of keys ── */
+.sh-keys {
+  display: grid;
+  gap: var(--ct-space-5);
+}
+
+.sh-keys h3 {
+  margin: 0 0 var(--ct-space-1);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-s);
+}
+
+.sh-keys dl {
+  margin: 0;
+}
+
+.sh-keys dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-4);
+  min-height: var(--ct-h);
+}
+
+.sh-keys dl > div + div {
+  border-top: 1px solid var(--ct-line);
+}
+
+.sh-keys dd {
+  flex: none;
+  margin: 0;
+}
+
+@media print {
+  .sh-app {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sh-link,
+  .sh-skip {
+    display: none;
+  }
+}

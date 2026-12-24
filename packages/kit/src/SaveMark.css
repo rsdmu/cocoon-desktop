@@ -1,0 +1,49 @@
+.ct-save {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ct-space-5);
+  height: var(--ct-h-s);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  white-space: nowrap;
+}
+
+.ct-save-sign {
+  display: inline-flex;
+}
+
+.ct-save.is-wrong {
+  color: var(--ct-danger);
+}
+
+.ct-save button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1h);
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--ct-space-2);
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ct-save button:hover {
+  background: var(--ct-hover);
+}
+
+.ct-save button[aria-disabled] {
+  background: none;
+  cursor: progress;
+}
+
+.ct-save button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}

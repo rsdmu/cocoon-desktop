@@ -8,28 +8,27 @@ import os
 import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import docx
-try:
-    import pymupdf as fitz  # PyMuPDF (preferred modern import name)
-except Exception:  # pragma: no cover - e.g., Windows host missing Visual C++ Redistributable
-    try:
-        import fitz  # type: ignore[no-redef]
-    except Exception:
-        fitz = None  # type: ignore[assignment]
 import openpyxl
 from pptx import Presentation
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
+from cocoon_adapters import pdf_text
 from cocoon_adapters._upstream import locate_upstream_paths
-from cocoon_policy.approvals import UntrustedDataGuard
+from cocoon_adapters.pdf_layout import Box, Line, Word, union
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import sha256_file
+from cocoon_policy.untrusted import UntrustedDataGuard
 
 MAX_OCR_PAGES_PER_BATCH = 10
 MIN_NATIVE_PDF_CHARS = 20
+MIN_PICTURE_CONFIDENCE = 60.0
+OCR_TIMEOUT_SECONDS = 90.0
 
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"})
 TEXT_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".eml", ".log"})
@@ -83,6 +82,30 @@ def resolve_tesseract_bin() -> str:
     raise OcrExecutionError("Tesseract binary was not found (checked COCOON_TESSERACT_BIN, bundled bin/, and PATH).")
 
 
+def _run_tesseract(
+    image_path: Path,
+    *,
+    lang: str,
+    tessdata_dir: str | Path | None,
+    timeout_seconds: float,
+    options: tuple[str, ...] = (),
+) -> str:
+    tesseract_bin = resolve_tesseract_bin()
+    resolved_tessdata = resolve_tessdata_dir(tessdata_dir)
+    _validate_tessdata_langs(resolved_tessdata, lang)
+    cmd = [tesseract_bin, str(image_path), "stdout", "--oem", "1", "--psm", "3"]
+    cmd += ["--tessdata-dir", str(resolved_tessdata), "-l", lang, *options]
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout_seconds, check=False
+        )
+    except subprocess.TimeoutExpired as error:
+        raise OcrExecutionError(f"Tesseract OCR took more than {timeout_seconds:.0f} seconds on one page.") from error
+    if proc.returncode != 0:
+        raise OcrExecutionError(f"Tesseract OCR failed (exit {proc.returncode}): {proc.stderr.strip()}")
+    return proc.stdout
+
+
 def run_tesseract_ocr(
     image_path: Path,
     *,
@@ -91,35 +114,7 @@ def run_tesseract_ocr(
     timeout_seconds: float = 45.0,
 ) -> str:
     """Run offline Tesseract OCR (`--oem 1`) against one image using bundled `tessdata_fast`."""
-    tesseract_bin = resolve_tesseract_bin()
-    resolved_tessdata = resolve_tessdata_dir(tessdata_dir)
-    _validate_tessdata_langs(resolved_tessdata, lang)
-
-    cmd = [
-        tesseract_bin,
-        str(image_path),
-        "stdout",
-        "--oem",
-        "1",
-        "--psm",
-        "3",
-        "--tessdata-dir",
-        str(resolved_tessdata),
-        "-l",
-        lang,
-    ]
-    proc = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        timeout=timeout_seconds,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise OcrExecutionError(
-            f"Tesseract OCR failed (exit {proc.returncode}): {proc.stderr.strip()}"
-        )
-    return proc.stdout
+    return _run_tesseract(image_path, lang=lang, tessdata_dir=tessdata_dir, timeout_seconds=timeout_seconds)
 
 
 def _text_to_lines(text: str, *, page_number: int | None = None, prefix: str | None = None) -> list[dict[str, Any]]:
@@ -138,6 +133,140 @@ def _text_to_lines(text: str, *, page_number: int | None = None, prefix: str | N
     return lines
 
 
+@dataclass
+class _OcrLine:
+    number: int
+    line: Line
+
+
+def _ocr_lines(
+    image_path: Path, scale: float, *, lang: str, tessdata_dir: Path | None, wanted: Callable[[Box, float], bool]
+) -> list[_OcrLine]:
+    """Tesseract's words with their boxes in points. Numbers count the blank line it leaves between paragraphs."""
+    table = _run_tesseract(
+        image_path,
+        lang=lang,
+        tessdata_dir=tessdata_dir,
+        timeout_seconds=OCR_TIMEOUT_SECONDS,
+        options=("-c", "tessedit_create_tsv=1"),
+    )
+    lines: list[_OcrLine] = []
+    number, paragraph, words = 0, None, []
+
+    def close() -> None:
+        if words:
+            text = " ".join(word.text for word in words)
+            lines.append(_OcrLine(number, Line(text, union(word.box for word in words), list(words))))
+            words.clear()
+
+    for row in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE):
+        if row["level"] == "4":
+            close()
+            here = (row["block_num"], row["par_num"])
+            number += 1 if paragraph in (None, here) else 2
+            paragraph = here
+        elif row["level"] == "5" and (row["text"] or "").strip():
+            left, top = int(row["left"]) / scale, int(row["top"]) / scale
+            box = (left, top, left + int(row["width"]) / scale, top + int(row["height"]) / scale)
+            if wanted(box, float(row["conf"])):
+                words.append(Word(row["text"].strip(), box, *box))
+    close()
+    return lines
+
+
+def _insert_by_place(lines: list[Line], block: list[Line]) -> None:
+    """Put a block before the first line that is lower on the page and shares its width."""
+    if not block:
+        return
+    left, top, right, _ = union(line.box for line in block)
+    at = next(
+        (i for i, ln in enumerate(lines) if ln.box[1] >= top and ln.box[0] < right and ln.box[2] > left), len(lines)
+    )
+    lines[at:at] = block
+
+
+def _page_result(number: int, method: str, lines: list[tuple[int, Line]], include_words: bool) -> dict[str, Any]:
+    out: list[dict[str, Any]] = []
+    for index, line in lines:
+        item: dict[str, Any] = {
+            "lineNumber": index,
+            "text": line.text,
+            "location": f"page {number}, line {index}",
+            "box": [round(value, 1) for value in line.box],
+        }
+        if include_words:
+            item["words"] = [{"text": w.text, "box": [round(v, 1) for v in w.box]} for w in line.words]
+        out.append(item)
+    return {
+        "pageNumber": number,
+        "method": method,
+        "lines": out,
+        "text": "\n".join(item["text"] for item in out),
+    }
+
+
+def _ocr_page(
+    document: Any, page: pdf_text.PdfPageText, *, lang: str, tessdata_dir: Path | None, include_words: bool
+) -> dict[str, Any] | None:
+    """Read the picture of a page and keep the text the page already has. None when the page is blank."""
+    native = [word.box for line in page.lines for word in line.words]
+    whole_page = page.characters < MIN_NATIVE_PDF_CHARS
+
+    def wanted(box: Box, confidence: float) -> bool:
+        if any(pdf_text.inside(box, own, margin=1.0) for own in native):
+            return False
+        # In a photo beside text, Tesseract sees letters that are not there: ask it to be sure.
+        return whole_page or (
+            confidence >= MIN_PICTURE_CONFIDENCE and any(pdf_text.inside(box, p) for p in page.unread_pictures)
+        )
+
+    with tempfile.TemporaryDirectory(prefix="cocoon-ocr-") as folder:
+        image = Path(folder) / "page.png"
+        scale = pdf_text.draw_page(document, page.number - 1, image)
+        if scale is None:
+            return None
+        found = _ocr_lines(image, scale, lang=lang, tessdata_dir=tessdata_dir, wanted=wanted)
+
+    if not page.lines:
+        return _page_result(page.number, "ocr", [(item.number, item.line) for item in found], include_words)
+    if whole_page:
+        merged = [item.line for item in found]
+        for line in page.lines:
+            _insert_by_place(merged, [line])
+    else:
+        merged = list(page.lines)
+        rest = [item.line for item in found if any(len(w.text) > 2 and w.text.isalnum() for w in item.line.words)]
+        for picture in page.unread_pictures:
+            _insert_by_place(merged, [line for line in rest if pdf_text.inside(line.box, picture)])
+            rest = [line for line in rest if not pdf_text.inside(line.box, picture)]
+    method = "hybrid_pdf_ocr" if len(merged) > len(page.lines) else "pdf_text"
+    return _page_result(page.number, method, list(enumerate(merged, start=1)), include_words)
+
+
+def _extract_pdf_text_only(canonical: Path, *, start_page: int) -> tuple[list[dict[str, Any]], int, int, bool, list[str]]:
+    """Without PDFium: the text pypdf finds, no boxes and no scanned pages."""
+    try:
+        reader = PdfReader(str(canonical))
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise pdf_text.PdfReadError(pdf_text.locked_message(canonical.name))
+        total_pages = len(reader.pages)
+        texts = [reader.pages[idx].extract_text() or "" for idx in range(start_page - 1, total_pages)]
+    except PyPdfError as error:
+        raise pdf_text.PdfReadError(pdf_text.damaged_message(canonical.name)) from error
+    pages_out: list[dict[str, Any]] = []
+    for page_num, text in enumerate(texts, start=start_page):
+        if len("".join(text.split())) < MIN_NATIVE_PDF_CHARS:
+            continue
+        lines = _text_to_lines(text, page_number=page_num)
+        joined = "\n".join(line["text"] for line in lines)
+        pages_out.append({"pageNumber": page_num, "method": "pdf_text", "lines": lines, "text": joined})
+    warnings = [
+        f"pypdfium2 is not installed: columns are not sorted and {len(texts) - len(pages_out)} page(s) "
+        'with little or no text were skipped. Install it with: pip install -e ".[dev]"'
+    ]
+    return pages_out, total_pages, 0, False, warnings
+
+
 def _extract_pdf(
     canonical: Path,
     *,
@@ -145,109 +274,59 @@ def _extract_pdf(
     max_ocr_pages: int,
     start_page: int,
     tessdata_dir: Path | None,
+    include_words: bool,
 ) -> tuple[list[dict[str, Any]], int, int, bool, list[str]]:
+    if not pdf_text.is_available():
+        return _extract_pdf_text_only(canonical, start_page=start_page)
+
     warnings: list[str] = []
     pages_out: list[dict[str, Any]] = []
+    unread_pictures: list[int] = []
     ocr_pages_done = 0
     truncated = False
 
-    if fitz is None:
-        reader = PdfReader(str(canonical))
-        total_pages = len(reader.pages)
-        first_idx = max(0, start_page - 1)
-        scanned_skipped = 0
-        for idx in range(first_idx, total_pages):
+    with pdf_text.open_pdf(canonical) as document:
+        total_pages = len(document)
+        for idx in range(start_page - 1, total_pages):
             page_num = idx + 1
-            pypdf_text = reader.pages[idx].extract_text() or ""
-            if len("".join(pypdf_text.split())) >= MIN_NATIVE_PDF_CHARS:
-                lines = _text_to_lines(pypdf_text, page_number=page_num)
-                pages_out.append(
-                    {
-                        "pageNumber": page_num,
-                        "method": "pdf_text",
-                        "lines": lines,
-                        "text": "\n".join(line["text"] for line in lines),
-                    }
-                )
-            else:
-                scanned_skipped += 1
-        if scanned_skipped:
-            warnings.append(
-                f"PyMuPDF native rasterizer unavailable ({scanned_skipped} scanned PDF page(s) skipped); "
-                "install the Visual C++ Redistributable on Windows to enable scanned PDF OCR."
-            )
-        return pages_out, total_pages, 0, False, warnings
-
-    doc = fitz.open(str(canonical))
-    try:
-        total_pages = len(doc)
-        first_idx = max(0, start_page - 1)
-        for idx in range(first_idx, total_pages):
-            page_num = idx + 1
-            page = doc.load_page(idx)
-            native_text = page.get_text("text") or ""
-            if len("".join(native_text.split())) >= MIN_NATIVE_PDF_CHARS:
-                lines = _text_to_lines(native_text, page_number=page_num)
-                pages_out.append(
-                    {
-                        "pageNumber": page_num,
-                        "method": "pdf_text",
-                        "lines": lines,
-                        "text": "\n".join(line["text"] for line in lines),
-                    }
-                )
+            try:
+                page = pdf_text.read_page(document, idx)
+            except RuntimeError:  # PDFium's own error: one bad page must not hide the others
+                warnings.append(f"Page {page_num} of {total_pages} is damaged and was skipped.")
                 continue
-
-            # Fallback to pypdf check before invoking OCR
-            if idx == 0 and total_pages <= 50:
-                try:
-                    reader = PdfReader(str(canonical))
-                    pypdf_text = reader.pages[idx].extract_text() or ""
-                    if len("".join(pypdf_text.split())) >= MIN_NATIVE_PDF_CHARS:
-                        lines = _text_to_lines(pypdf_text, page_number=page_num)
-                        pages_out.append(
-                            {
-                                "pageNumber": page_num,
-                                "method": "pdf_text",
-                                "lines": lines,
-                                "text": "\n".join(line["text"] for line in lines),
-                            }
-                        )
-                        continue
-                except Exception:
-                    pass
-
-            if ocr_pages_done >= max_ocr_pages:
+            has_text = page.characters >= MIN_NATIVE_PDF_CHARS or (page.only_text and bool(page.lines))
+            result = None
+            if not has_text and ocr_pages_done >= max_ocr_pages:
                 truncated = True
                 warnings.append(
                     f"OCR batch limit ({max_ocr_pages} pages) reached at page {page_num} of {total_pages}; "
                     f"call again with start_page={page_num} to process remaining scanned pages."
                 )
                 break
+            if not has_text or (page.unread_pictures and ocr_pages_done < max_ocr_pages):
+                try:
+                    result = _ocr_page(
+                        document, page, lang=lang, tessdata_dir=tessdata_dir, include_words=include_words
+                    )
+                    ocr_pages_done += result is not None
+                except OcrExecutionError:
+                    if not has_text:
+                        raise
+                    unread_pictures.append(page_num)
+            elif page.unread_pictures:
+                unread_pictures.append(page_num)
+            if result is None:
+                numbered = list(enumerate(page.lines, start=1))
+                result = _page_result(page_num, "pdf_text", numbered, include_words)
+            pages_out.append(result)
 
-            pix = page.get_pixmap(matrix=fitz.Matrix(250 / 72, 250 / 72), alpha=False)
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp_img:
-                tmp_path = Path(tmp_img.name)
-            try:
-                pix.save(str(tmp_path))
-                ocr_text = run_tesseract_ocr(tmp_path, lang=lang, tessdata_dir=tessdata_dir)
-            finally:
-                if tmp_path.exists():
-                    tmp_path.unlink()
-
-            ocr_pages_done += 1
-            lines = _text_to_lines(ocr_text, page_number=page_num)
-            pages_out.append(
-                {
-                    "pageNumber": page_num,
-                    "method": "ocr",
-                    "lines": lines,
-                    "text": "\n".join(line["text"] for line in lines),
-                }
-            )
-    finally:
-        doc.close()
-
+    if unread_pictures:
+        shown = ", ".join(str(number) for number in unread_pictures[:12])
+        more = f" and {len(unread_pictures) - 12} more" if len(unread_pictures) > 12 else ""
+        warnings.append(
+            f"The text of page(s) {shown}{more} was read, but not the pictures on them; "
+            f"call again with start_page={unread_pictures[0]} to read these."
+        )
     return pages_out, total_pages, ocr_pages_done, truncated, warnings
 
 
@@ -383,8 +462,13 @@ def extract_document(
     max_ocr_pages: int = MAX_OCR_PAGES_PER_BATCH,
     start_page: int = 1,
     tessdata_dir: str | Path | None = None,
+    include_words: bool = False,
 ) -> dict[str, Any]:
-    """Extract text with exact page/line citations and bounded offline EN/FR Tesseract OCR."""
+    """Extract text with exact page/line citations and bounded offline EN/FR Tesseract OCR.
+
+    Lines of a PDF carry `box` ([left, top, right, bottom] in points on the page as displayed);
+    `include_words` adds each word with its own box.
+    """
     canonical = policy.resolve_and_check(path, write=False)
     if not canonical.is_file():
         raise FileNotFoundError(f"Document not found: {canonical}")
@@ -411,12 +495,13 @@ def extract_document(
             max_ocr_pages=clamped_batch,
             start_page=max(1, int(start_page)),
             tessdata_dir=resolved_tessdata,
+            include_words=include_words,
         )
         warnings.extend(pdf_warnings)
-        methods_used = {p["method"] for p in pages}
+        methods_used = {p["method"] for p in pages if p["lines"]}
         if methods_used == {"ocr"}:
             method = "ocr"
-        elif "ocr" in methods_used:
+        elif methods_used & {"ocr", "hybrid_pdf_ocr"}:
             method = "hybrid_pdf_ocr"
         else:
             method = "pdf_text"

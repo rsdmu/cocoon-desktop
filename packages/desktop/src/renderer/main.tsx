@@ -1,13 +1,7 @@
-import React from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
-import "./styles.css";
+import "@cocoon/kit/fonts.css";
+import "@cocoon/kit/tokens.css";
+import "@cocoon/kit/base.css";
+import { Boot } from "./app/shell/Boot.js";
 
-const rootEl = document.getElementById("root");
-if (rootEl) {
-  createRoot(rootEl).render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
-  );
-}
+createRoot(document.getElementById("root")!).render(<Boot />);

@@ -5,19 +5,18 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cocoon-runtime"
 version = "0.2.0"
-description = "Cocoon local policy engine and typed document, OCR, search, email, and connector adapters"
+description = "Cocoon local policy engine and typed document, OCR, search and email adapters"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [
-    "cryptography>=41.0.0",
     "excel-mcp-server>=2.5.3,<3",
     "olefile>=0.47",
     "openpyxl>=3.1.5",
     "pillow>=11.0.0",
     "pydantic>=2.0.0",
     "pypdf>=5.0.0",
-    "PyMuPDF>=1.24.0,<2",
+    "pypdfium2==5.16.0",
     "python-docx>=1.1.2",
     "python-pptx>=1.0.0",
     "truststore>=0.10.0",

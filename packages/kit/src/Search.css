@@ -1,0 +1,85 @@
+.ct-search {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: var(--ct-h);
+  border: 1px solid var(--ct-line);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  color: var(--ct-ink);
+  outline: var(--ct-ring-forced);
+  transition:
+    border-color var(--ct-dur-1) var(--ct-ease),
+    background-color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-search:hover {
+  border-color: var(--ct-line-strong);
+}
+
+.ct-search:has(input:focus) {
+  border-color: var(--ct-focus);
+  background: var(--ct-surface);
+}
+
+.ct-search-glass {
+  display: flex;
+  flex: none;
+  padding-left: calc((var(--ct-h) - var(--ct-icon)) / 2 - 1px);
+  color: var(--ct-ink-2);
+  pointer-events: none;
+}
+
+.ct-search > input {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--ct-space-2);
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--ct-ink);
+  font-family: inherit;
+  font-size: var(--ct-text-field);
+  line-height: var(--ct-leading-m);
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.ct-search > input::placeholder {
+  color: var(--ct-ink-3);
+  opacity: 1;
+}
+
+.ct-search > input::-webkit-search-cancel-button,
+.ct-search > input::-webkit-search-decoration {
+  display: none;
+}
+
+.ct-search-act {
+  display: flex;
+  flex: none;
+  margin-right: -1px;
+}
+
+.ct-search-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .ct-search:has(input:focus) {
+    outline-color: Highlight;
+  }
+}

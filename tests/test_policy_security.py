@@ -2,21 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 
 import pytest
 
 from cocoon_policy import (
-    ApprovalBoundary,
-    ApprovalRequiredError,
-    CryptoStoreError,
-    EncryptedLocalStore,
     FileLockTimeoutError,
     FileWriteLock,
     LocalAuditLog,
@@ -26,7 +20,6 @@ from cocoon_policy import (
     RecoverableFileStore,
     StaleFileError,
     UntrustedDataGuard,
-    derive_key_from_passphrase,
 )
 
 
@@ -229,116 +222,8 @@ def test_recoverable_file_store_stale_check_backup_and_restore(tmp_path: Path) -
     assert entries[-1]["revisionId"] == restored.revision_id
 
 
-def test_encrypted_local_store_aes_gcm_roundtrip_and_tamper_detection(tmp_path: Path) -> None:
-    vault_path = tmp_path / "secrets.enc.json"
-    store = EncryptedLocalStore(vault_path, use_os_keyring=False)
-
-    secret_token = "oauth2-super-secret-refresh-token-987654321"
-    store.set_secret("google_workspace:oauth", {"refresh_token": secret_token, "scope": "readonly"})
-
-    # Plaintext token must NEVER appear on disk
-    raw_disk = vault_path.read_text(encoding="utf-8")
-    assert secret_token not in raw_disk
-    assert "AES-256-GCM" in raw_disk
-
-    # Re-open from disk and decrypt
-    reopened = EncryptedLocalStore(vault_path, use_os_keyring=False)
-    recovered = reopened.get_json("google_workspace:oauth")
-    assert recovered == {"refresh_token": secret_token, "scope": "readonly"}
-
-    # Tampering with ciphertext or swapping key name (AAD) must fail authentication
-    envelope = json.loads(raw_disk)
-    envelope["entries"]["swapped_name"] = envelope["entries"]["google_workspace:oauth"]
-    vault_path.write_text(json.dumps(envelope), encoding="utf-8")
-    with pytest.raises(CryptoStoreError):
-        reopened.get_secret("swapped_name")
-
-    # PBKDF2 key derivation check
-    k1 = derive_key_from_passphrase("correct horse battery staple", b"0123456789abcdef")
-    k2 = derive_key_from_passphrase("correct horse battery staple", b"0123456789abcdef")
-    assert len(k1) == 32 and k1 == k2
-
-
-def test_approval_boundary_untrusted_guard_and_privacy_safe_audit(tmp_path: Path) -> None:
+def test_untrusted_guard_and_privacy_safe_audit(tmp_path: Path) -> None:
     audit = LocalAuditLog(tmp_path / "audit.jsonl")
-    boundary = ApprovalBoundary(state_path=tmp_path / "approvals.json", audit_log=audit)
-
-    payload = {"to": ["alice@example.com"], "subject": "Q1 Budget", "body": "PRIVATE EMAIL BODY 42"}
-
-    # Missing approval raises ApprovalRequiredError with a PendingApprovalRequest
-    with pytest.raises(ApprovalRequiredError) as exc_info:
-        boundary.require_approval(
-            action_type="send_email",
-            connector_id="local",
-            payload=payload,
-            decision=None,
-            title="Send Q1 Budget",
-            summary="Send email to alice@example.com",
-            target_description="alice@example.com",
-        )
-    pending = exc_info.value.pending_request
-    assert pending is not None
-    assert pending.action_type == "send_email"
-
-    # Explicit denial keeps action blocked
-    denied = boundary.decide(pending.id, approved=False, reason="User cancelled")
-    with pytest.raises(ApprovalRequiredError):
-        boundary.require_approval(
-            action_type="send_email",
-            connector_id="local",
-            payload=payload,
-            decision=denied,
-            title="Send Q1 Budget",
-            summary="Send email",
-            target_description="alice@example.com",
-        )
-
-    # Create fresh request, approve, verify payload tampering is rejected, then succeed once
-    req2 = boundary.create_request(
-        action_type="send_email",
-        connector_id="local",
-        title="Send Q1 Budget",
-        summary="Send email to alice@example.com",
-        target_description="alice@example.com",
-        payload=payload,
-    )
-    approved = boundary.decide(req2.id, approved=True)
-
-    tampered_payload = {**payload, "to": ["attacker@evil.example"]}
-    with pytest.raises(ApprovalRequiredError):
-        boundary.require_approval(
-            action_type="send_email",
-            connector_id="local",
-            payload=tampered_payload,
-            decision=approved,
-            title="Send Q1 Budget",
-            summary="Send email",
-            target_description="attacker@evil.example",
-        )
-
-    # Exact payload succeeds once
-    verified = boundary.require_approval(
-        action_type="send_email",
-        connector_id="local",
-        payload=payload,
-        decision=approved,
-        title="Send Q1 Budget",
-        summary="Send email",
-        target_description="alice@example.com",
-    )
-    assert verified.approved is True
-
-    # Replay of the same token is strictly rejected
-    with pytest.raises(ApprovalRequiredError):
-        boundary.require_approval(
-            action_type="send_email",
-            connector_id="local",
-            payload=payload,
-            decision=approved,
-            title="Send Q1 Budget",
-            summary="Send email",
-            target_description="alice@example.com",
-        )
 
     # UntrustedDataGuard wraps and neutralizes closing tag spoofing + flags injection
     malicious = (
@@ -367,7 +252,6 @@ def test_approval_boundary_untrusted_guard_and_privacy_safe_audit(tmp_path: Path
         },
     )
     raw_log = audit.log_path.read_text(encoding="utf-8")
-    assert "PRIVATE EMAIL BODY 42" not in raw_log
     assert "SECRET_EMAIL_BODY_SHOULD_NOT_LOG" not in raw_log
     assert "SECRET_DOC_TEXT_SHOULD_NOT_LOG" not in raw_log
     assert "SECRET_TOKEN_SHOULD_NOT_LOG" not in raw_log

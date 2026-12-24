@@ -1,8 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { InitialAppState, TaskShortcut } from "@cocoon/shared";
+import type { TaskShortcut } from "@cocoon/shared";
 
-export type BundledExample = InitialAppState["examples"][number];
+export interface BundledExample {
+  id: string;
+  titleEn: string;
+  titleFr: string;
+  shortcut: TaskShortcut;
+  filePath: string;
+  suggestedPromptEn: string;
+  suggestedPromptFr: string;
+}
 
 interface ExampleDefinition {
   id: string;

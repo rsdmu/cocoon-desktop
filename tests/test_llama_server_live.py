@@ -18,6 +18,7 @@ INFERENCE_DIST_INDEX = REPO_ROOT / "packages" / "inference" / "dist" / "index.js
 ADAPTER_BRIDGE_DIST = (
     REPO_ROOT / "packages" / "desktop" / "dist" / "main" / "adapterBridge.js"
 )
+RUNTIME_PATHS_DIST = ADAPTER_BRIDGE_DIST.with_name("runtimePaths.js")
 MANIFEST_PATH = REPO_ROOT / "manifests" / "models.v1.json"
 MODELS_DIR = WORKSPACE_ROOT / "data" / "models"
 
@@ -64,14 +65,13 @@ def run_node_esm(
     return json.loads(lines[-1])
 
 
-def test_runtime_resolver_all_6_platforms_goose_bridge_and_desktop_diagnostics() -> None:
-    """Verify 6-platform llama-server resolution, Goose+llama-server loopback config, and AdapterBridge diagnostics."""
+def test_runtime_resolver_all_6_platforms_and_desktop_diagnostics() -> None:
+    """Verify 6-platform llama-server resolution and AdapterBridge diagnostics."""
     with tempfile.TemporaryDirectory(prefix="cocoon-resolver-test-") as tmp_dir:
         tmp = pathlib.Path(tmp_dir)
         ws = tmp / "workspace"
         res_dir = tmp / "packaged-resources"
         path_dir = tmp / "sys-path"
-        goose_root = tmp / "goose-llama"
         desktop_data = tmp / "desktop-data"
 
         platforms = [
@@ -96,17 +96,13 @@ def test_runtime_resolver_all_6_platforms_goose_bridge_and_desktop_diagnostics()
 
         script = f"""
 import fs from "node:fs";
-import {{ parse }} from "yaml";
 import {{
   SUPPORTED_RUNTIME_PLATFORMS,
   getLlamaServerBinaryName,
-  materializeGooseWithLlamaServerConfig,
   resolveLlamaServerBinary,
 }} from {json.dumps(INFERENCE_DIST_INDEX.as_uri())};
-import {{
-  AdapterBridge,
-  resolveRuntimePaths,
-}} from {json.dumps(ADAPTER_BRIDGE_DIST.as_uri())};
+import {{ AdapterBridge }} from {json.dumps(ADAPTER_BRIDGE_DIST.as_uri())};
+import {{ resolveRuntimePaths }} from {json.dumps(RUNTIME_PATHS_DIST.as_uri())};
 
 // 1. Recursive dev workspace resolution across all 6 platforms
 const workspaceResolved = {{}};
@@ -144,25 +140,7 @@ const fromPath = resolveLlamaServerBinary({{
 }});
 const hostStaged = resolveLlamaServerBinary();
 
-// 3. Goose + local loopback llama-server config materialization + non-loopback rejection
-const gooseLlama = materializeGooseWithLlamaServerConfig({{
-  goosePathRoot: {json.dumps(str(goose_root))},
-  llamaServerBaseUrl: "http://127.0.0.1:41999",
-  modelName: "Nanbeige4.3-3B-Q4_K_M.gguf",
-}});
-const parsedGooseYaml = parse(fs.readFileSync(gooseLlama.configPath, "utf8"));
-let remoteBlocked = false;
-try {{
-  materializeGooseWithLlamaServerConfig({{
-    goosePathRoot: {json.dumps(str(goose_root))},
-    llamaServerBaseUrl: "https://api.example.com",
-    modelName: "Nanbeige4.3-3B-Q4_K_M.gguf",
-  }});
-}} catch {{
-  remoteBlocked = true;
-}}
-
-// 4. Desktop resolveRuntimePaths manifestPath + AdapterBridge.getDiagnostics
+// 3. Desktop resolveRuntimePaths manifestPath + AdapterBridge.getDiagnostics
 const runtimePaths = resolveRuntimePaths({json.dumps(str(desktop_data))});
 const bridge = new AdapterBridge(runtimePaths);
 const diag = bridge.getDiagnostics("0.2.0", 3, true);
@@ -177,10 +155,6 @@ console.log(JSON.stringify({{
   fromResources,
   fromPath,
   hostStaged,
-  gooseLlamaEnv: gooseLlama.env,
-  gooseOpenAiBaseUrl: gooseLlama.openAiBaseUrl,
-  parsedGooseYaml,
-  remoteBlocked,
   manifestPath: runtimePaths.manifestPath,
   manifestExists: fs.existsSync(runtimePaths.manifestPath),
   diag,
@@ -203,16 +177,9 @@ console.log(JSON.stringify({{
         assert res["fromPath"]["source"] == "path"
         assert pathlib.Path(res["hostStaged"]["path"]).is_file()
 
-        assert res["gooseOpenAiBaseUrl"] == "http://127.0.0.1:41999/v1"
-        assert res["gooseLlamaEnv"]["GOOSE_TELEMETRY_OFF"] == "1"
-        assert res["gooseLlamaEnv"]["HF_HUB_OFFLINE"] == "1"
-        assert res["gooseLlamaEnv"]["OPENAI_API_BASE"] == "http://127.0.0.1:41999/v1"
-        assert res["parsedGooseYaml"]["GOOSE_TELEMETRY_ENABLED"] is False
-        assert res["parsedGooseYaml"]["extensions"]["developer"]["enabled"] is False
-        assert res["remoteBlocked"] is True
-
         assert res["manifestExists"] is True
         assert res["manifestPath"].endswith("manifests/models.v1.json")
+        assert res["diag"]["runtimeEngine"] == "llama.cpp (local)"
         assert res["diag"]["telemetryEnabled"] is False
         assert res["diag"]["offlineMode"] is True
         assert res["diag"]["tier"] in {"small", "medium", "large"}
@@ -236,6 +203,8 @@ import {{
   SingleModelGuard,
   SingleModelInvariantError,
   buildLlamaServerLaunchPlan,
+  computeBoundedThreads,
+  computeRamSafeContextCap,
 }} from {json.dumps(INFERENCE_DIST_INDEX.as_uri())};
 
 const qwenPlan = buildLlamaServerLaunchPlan({{
@@ -298,6 +267,9 @@ console.log(JSON.stringify({{
   preflightBlocked,
   preflightReason,
   secondModelBlocked,
+  threads: [1, 4, 8, 16].map(computeBoundedThreads),
+  contextCaps: [["large", 4], ["small", 8], ["large", 8], ["medium", 16], ["large", 16], ["large", 32]].map(([tier, ram]) =>
+    computeRamSafeContextCap(tier, ram)),
 }}));
 """
         res = run_node_esm(script, timeout=60)
@@ -327,6 +299,10 @@ console.log(JSON.stringify({{
         assert res["preflightBlocked"] is True
         assert "ram" in res["preflightReason"].lower()
         assert res["secondModelBlocked"] is True
+
+        # Two cores stay free for the person, and the context never starves the system
+        assert res["threads"] == [1, 2, 6, 8]
+        assert res["contextCaps"] == [4096, 8192, 4096, 12288, 8192, 16384]
 
 
 @pytest.mark.skipif(

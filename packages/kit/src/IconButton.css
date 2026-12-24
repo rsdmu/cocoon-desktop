@@ -1,0 +1,107 @@
+.ct-icon-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--ct-h);
+  height: var(--ct-h);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kit-corner, var(--ct-radius-s));
+  background: none;
+  color: var(--ct-ink);
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color var(--ct-dur-1) var(--ct-ease),
+    color var(--ct-dur-1) var(--ct-ease),
+    transform var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-icon-button-counted {
+  gap: var(--ct-space-1h);
+  width: auto;
+  min-width: var(--ct-h);
+  padding: 0 var(--ct-space-2);
+}
+
+.ct-icon-button-count {
+  font-size: var(--ct-text-s);
+  font-weight: var(--ct-weight-strong);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-s);
+}
+
+.ct-icon-button-danger {
+  color: var(--ct-danger);
+}
+
+.ct-icon-button-warning {
+  color: var(--ct-warning);
+}
+
+@media (hover: hover) {
+  .ct-icon-button:hover {
+    background: var(--ct-hover);
+  }
+}
+
+.ct-icon-button:active,
+.ct-icon-button[aria-pressed="true"],
+.ct-icon-button[aria-expanded="true"] {
+  background: var(--ct-press);
+}
+
+.ct-icon-button:active {
+  transform: scale(0.985);
+}
+
+.ct-icon-button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ct-icon-button-closed,
+.ct-icon-button-closed:hover,
+.ct-icon-button-closed:active {
+  background: none;
+  color: var(--ct-ink-off);
+  cursor: default;
+  transform: none;
+}
+
+.ct-icon-button-busy {
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-icon-button:active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-icon-button {
+    border: 1px solid;
+  }
+
+  .ct-icon-button-closed {
+    color: GrayText;
+  }
+
+  /* The ground that says « on » is not painted here. */
+  .ct-icon-button[aria-pressed="true"],
+  .ct-icon-button[aria-expanded="true"] {
+    border-width: 3px;
+  }
+}

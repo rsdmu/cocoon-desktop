@@ -2,8 +2,7 @@
  * Electron Forge packaging configuration for Cocoon (macOS Apple Silicon + staged resources).
  * Windows NSIS installers are built reproducibly via electron-builder.nsis.yml.
  *
- * Strictly offline-first: zero upstream Goose updater, zero telemetry hooks,
- * zero external runtime downloads.
+ * Strictly offline-first: no telemetry hooks, no external runtime downloads.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,39 +15,16 @@ const stageDir =
   process.env.COCOON_STAGE_DIR ??
   path.resolve(repoRoot, "packaging", "staging", `macos-arm64-${tier}`);
 
+/** What the staged folder holds, but for `app`, which Forge packs itself. Without a staged folder: what the checkout has. */
 function resolveExtraResources(): string[] {
-  const stagedNames = [
-    "bin",
-    "models",
-    "tessdata",
-    "examples",
-    "adapters",
-    "NOTICE",
-    "LICENSE",
-  ];
-
-  const resolved: string[] = [];
-  for (const name of stagedNames) {
-    const stagedPath = path.join(stageDir, name);
-    if (fs.existsSync(stagedPath)) {
-      resolved.push(stagedPath);
-      continue;
-    }
-
-    // Fallback to workspace assets for local packaging verification
-    if (name === "tessdata") {
-      resolved.push(path.join(__dirname, "assets", "tessdata"));
-    } else if (name === "examples") {
-      resolved.push(path.join(repoRoot, "examples"));
-    } else if (name === "LICENSE") {
-      resolved.push(path.join(repoRoot, "LICENSE"));
-    } else if (name === "NOTICE" && fs.existsSync(path.join(repoRoot, "NOTICE"))) {
-      resolved.push(path.join(repoRoot, "NOTICE"));
-    } else {
-      resolved.push(stagedPath);
-    }
+  if (fs.existsSync(stageDir)) {
+    return fs.readdirSync(stageDir).filter((name) => name !== "app").map((name) => path.join(stageDir, name));
   }
-  return resolved;
+  return [
+    path.join(__dirname, "assets", "tessdata"),
+    path.join(__dirname, "assets", "word"),
+    ...["plugins", "examples", "manifests", "LICENSE", "NOTICE"].map((name) => path.join(repoRoot, name)),
+  ].filter((source) => fs.existsSync(source));
 }
 
 export interface CocoonForgeMaker {

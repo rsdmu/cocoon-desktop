@@ -1,0 +1,72 @@
+.ct-drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--ct-space-6) var(--ct-space-4);
+  border: 1px solid var(--ct-line);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-sunken);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  text-align: center;
+  transition:
+    border-color var(--ct-dur-1) var(--ct-ease),
+    background-color var(--ct-dur-1) var(--ct-ease);
+}
+
+/* Dashed only while something is held over it. */
+.ct-drop.is-over {
+  border-style: dashed;
+  border-color: var(--ct-ink);
+  background: var(--ct-surface);
+}
+
+/* Under the hand that holds the files, the parts of the zone are one. */
+.ct-drop.is-over > * {
+  pointer-events: none;
+}
+
+.ct-drop p,
+.ct-drop ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.ct-drop-hint,
+.ct-drop-told {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+/* Empty, it takes no gap. */
+.ct-drop-told:empty {
+  position: absolute;
+}
+
+.ct-drop-told ul {
+  display: grid;
+  gap: var(--ct-space-1);
+  color: var(--ct-danger);
+  text-align: start;
+}
+
+.ct-drop-told li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-1h);
+}
+
+.ct-drop-told li > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ct-drop-told li > span {
+  min-width: 0;
+}

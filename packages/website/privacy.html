@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="What Cocoon keeps on your computer, what leaves it and when, how long, and how to delete it." data-i18n-content="privacyDescription" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy: what Cocoon keeps and what leaves</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151517'/%3E%3Cpath d='M21 11.5a7 7 0 1 0 0 9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./pages.css" />
+    <script>
+      // Before the first paint: the theme the person chose here, else the one of the system.
+      try {
+        var theme = localStorage.getItem("cocoon-site-theme");
+        if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+      } catch (_) {}
+    </script>
+  </head>
+  <body data-title="privacyDocTitle">
+    <a class="skip-link" href="#main-content" data-i18n="skipToMain">Skip to main content</a>
+
+    <header class="bar">
+      <div class="page bar-inner">
+        <a class="wordmark" href="./index.html" aria-label="Cocoon, home page" data-i18n-label="homeLabel">Cocoon</a>
+        <nav class="bar-nav" aria-label="Primary navigation" data-i18n-label="navLabel">
+          <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">What it does</a>
+          <a href="./download.html" data-i18n="navDownload">Download</a>
+          <a href="./help.html" data-i18n="navHelp">Help</a>
+        </nav>
+        <div class="bar-end">
+          <div class="segment" role="group" aria-label="Language" data-i18n-label="languageLabel">
+            <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+          </div>
+          <button type="button" id="theme-btn" class="icon-btn" aria-label="Dark theme" data-i18n-label="themeLabel" aria-pressed="false">
+            <svg class="icon icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M15.3 4.7l-1 1M5.7 14.3l-1 1" /></svg><svg class="icon icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="page inner" tabindex="-1">
+      <div class="inner-head">
+        <h1 data-i18n="privacyTitle">Privacy</h1>
+        <p class="lead" data-i18n="privacyLead">The Cocoon application and this site. December 24, 2026.</p>
+      </div>
+      <div class="help">
+        <nav class="toc" aria-label="Privacy topics" data-i18n-label="privacyTocLabel">
+          <a href="#short" data-i18n="privacyShortHeading">In short</a>
+          <a href="#responsible" data-i18n="privacyResponsibleHeading">Who is responsible</a>
+          <a href="#stays" data-i18n="privacyStaysHeading">What stays on your computer</a>
+          <a href="#leaves" data-i18n="privacyLeavesHeading">What leaves, and when</a>
+          <a href="#accounts" data-i18n="privacyAccountsHeading">Google and Microsoft</a>
+          <a href="#delete" data-i18n="privacyDeleteHeading">How long, and how to delete</a>
+          <a href="#decisions" data-i18n="privacyDecisionsHeading">Automated decisions</a>
+          <a href="#rights" data-i18n="privacyRightsHeading">Your rights</a>
+          <a href="#site" data-i18n="privacySiteHeading">This site</a>
+        </nav>
+        <div class="help-text">
+          <section id="short" aria-labelledby="short-heading">
+            <h2 id="short-heading" data-i18n="privacyShortHeading">In short</h2>
+            <ul>
+              <li data-i18n="privacyShort1">Your work stays on your computer. Cocoon Lab does not receive your files, conversations or emails.</li>
+              <li data-i18n="privacyShort2">No Cocoon account, no usage statistics, no crash reports, no advertising.</li>
+              <li data-i18n="privacyShort3">Cocoon sends a message or adds a file to your account only after you approve it.</li>
+            </ul>
+          </section>
+          <section id="responsible" aria-labelledby="responsible-heading">
+            <h2 id="responsible-heading" data-i18n="privacyResponsibleHeading">Who is responsible</h2>
+            <p data-i18n="privacyResponsible1">You decide what Cocoon works on. At work, your organization is responsible for the personal information it handles with Cocoon. Cocoon Lab does not hold it, cannot see it and does not process it for you.</p>
+            <p data-i18n="privacyResponsible2">Cocoon Lab, in Montréal, Québec, is responsible only for what you send it yourself, such as an email.</p>
+          </section>
+          <section id="stays" aria-labelledby="stays-heading">
+            <h2 id="stays-heading" data-i18n="privacyStaysHeading">What stays on your computer</h2>
+            <p data-i18n="privacyStays1">Conversations, working documents, settings and sign-in tokens are encrypted. The key is kept by your system when it offers a place for it; otherwise, in a file that only your computer account can read.</p>
+            <p data-i18n="privacyStays2">Three things are not encrypted by Cocoon: the files you save, the copies made before a file is replaced, and the list of allowed folders and saved files. Protect your computer with a password and disk encryption.</p>
+          </section>
+          <section id="leaves" aria-labelledby="leaves-heading">
+            <h2 id="leaves-heading" data-i18n="privacyLeavesHeading">What leaves, and when</h2>
+            <ul>
+              <li data-i18n="privacyLeaves1">Downloading the assistant: Hugging Face receives a download request.</li>
+              <li data-i18n="privacyLeaves2">Connecting an account: Google or Microsoft receives your sign-in, your searches, the items you ask for, and the messages and files you approve.</li>
+              <li data-i18n="privacyLeaves3">Reading a web page: the site you name receives a request, without cookies.</li>
+              <li data-i18n="privacyLeaves4">Opening the Word pane: Microsoft receives a request for its Office script, not your document.</li>
+              <li data-i18n="privacyLeaves5">Pairing a phone: your phone receives one conversation and its documents, on your network.</li>
+              <li data-i18n="privacyLeaves6">Writing, on Windows or Linux: Google may receive a request for a spelling dictionary, not your text.</li>
+              <li data-i18n="privacyLeaves7">Allowing a plugin: a program in a plugin can send data by itself. Allow only those you trust.</li>
+            </ul>
+            <p data-i18n="privacyLeaves8">These services see your IP address, as with any visit, and follow their own policies. They may process data outside Québec and Canada.</p>
+          </section>
+          <section id="accounts" aria-labelledby="accounts-heading">
+            <h2 id="accounts-heading" data-i18n="privacyAccountsHeading">Google and Microsoft</h2>
+            <p data-i18n="privacyAccounts1">Connections are off at first, then read-only. Cocoon reads emails, files and events only to do what you ask. What it reads is handled on your computer; passages may stay in the conversation, encrypted, until it is deleted.</p>
+            <p data-i18n="privacyAccounts2">Cocoon’s use and transfer of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements. Data from Google or Microsoft is not sold, is not used for advertising, and is not used to train AI models.</p>
+            <p data-i18n="privacyAccounts3">To end access, disconnect in Cocoon. Cocoon asks Google to cancel it. Microsoft gives no such means to this kind of application, so also remove Cocoon on Microsoft’s page.</p>
+            <ul>
+              <li><a href="https://developers.google.com/terms/api-services-user-data-policy" data-i18n="privacyAccounts4">Google’s policy</a></li>
+              <li><a href="https://myaccount.google.com/permissions" data-i18n="privacyAccounts5">Access to a Google account</a></li>
+              <li><a href="https://account.live.com/consent/Manage" data-i18n="privacyAccounts6">Access to a personal Microsoft account</a></li>
+              <li><a href="https://myapps.microsoft.com" data-i18n="privacyAccounts7">Access to a Microsoft work account</a></li>
+            </ul>
+          </section>
+          <section id="delete" aria-labelledby="delete-heading">
+            <h2 id="delete-heading" data-i18n="privacyDeleteHeading">How long, and how to delete</h2>
+            <ul>
+              <li data-i18n="privacyDelete1">Conversations and their working documents: 90 days without a change, unless you choose 0, 30 or 365 in Settings. You can delete them all at any time.</li>
+              <li data-i18n="privacyDelete2">Phone: access ends after 12 hours at most, or when the computer is locked.</li>
+              <li data-i18n="privacyDelete3">Copies of replaced files, and the values entered to set up a connection: until you delete Cocoon’s data folder.</li>
+              <li data-i18n="privacyDelete4">Uninstalling may leave that folder. To erase everything, also delete “cocoon-state” in the application data folder of your account. Files you saved elsewhere stay.</li>
+            </ul>
+          </section>
+          <section id="decisions" aria-labelledby="decisions-heading">
+            <h2 id="decisions-heading" data-i18n="privacyDecisionsHeading">Automated decisions</h2>
+            <p data-i18n="privacyDecisions1">Cocoon proposes text and changes; a person accepts or declines them. It is not made to decide about people. An organization that uses it to help with such a decision keeps its own duties to inform and to review.</p>
+          </section>
+          <section id="rights" aria-labelledby="rights-heading">
+            <h2 id="rights-heading" data-i18n="privacyRightsHeading">Your rights</h2>
+            <p data-i18n="privacyRights1">What Cocoon keeps is in your hands: you can read, correct, export and delete it on your computer. If an organization uses Cocoon with information about you, ask that organization.</p>
+            <p data-i18n="privacyRights2">For what you sent to Cocoon Lab, you can ask for access, correction or deletion, or withdraw your consent. The person with the highest authority at Cocoon Lab is responsible for the protection of personal information. You can also complain to the authority where you live.</p>
+            <ul>
+              <li><a href="mailto:rashid@cocoonlab.ai" data-i18n="privacyRights3">Write to rashid@cocoonlab.ai</a></li>
+              <li><a href="https://www.cai.gouv.qc.ca" data-i18n="privacyRights4">Commission d’accès à l’information (Québec)</a></li>
+              <li><a href="https://www.priv.gc.ca" data-i18n="privacyRights5">Privacy Commissioner of Canada</a></li>
+            </ul>
+          </section>
+          <section id="site" aria-labelledby="site-heading">
+            <h2 id="site-heading" data-i18n="privacySiteHeading">This site</h2>
+            <p data-i18n="privacySite1">It sets no cookies and does no tracking. Your browser keeps your language and theme. The host of the site and GitHub, where the installers and the source code are, receive ordinary connection data such as your IP address.</p>
+            <p data-i18n="privacySite2">A change to this notice is dated here. A new use of data will be announced before it begins.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="page foot-inner">
+        <p data-i18n="footerNote">Cocoon is free, open-source software under the Apache-2.0 licence. This site has no tracking.</p>
+        <nav aria-label="Footer navigation" data-i18n-label="footerLabel">
+          <ul>
+            <li><a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">Source code</a></li>
+            <li><a href="./download.html" data-i18n="footerReleases">Releases</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/blob/main/LICENSE" data-i18n="footerLicences">Licences</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/discussions" data-i18n="footerCommunity">Community</a></li>
+            <li><a href="./privacy.html" aria-current="page" data-i18n="footerPrivacy">Privacy &amp; Security</a></li>
+            <li><a href="./terms.html" data-i18n="footerTerms">Terms of use</a></li>
+            <li><a href="./accessibility.html" data-i18n="footerAccessibility">Accessibility</a></li>
+          </ul>
+        </nav>
+        <p class="foot-marks" data-i18n="footerMarks">Excel, Microsoft, Microsoft 365, PowerPoint, Windows and Word are trademarks of the Microsoft group of companies. Google Workspace is a trademark of Google LLC. Apple, Mac and macOS are trademarks of Apple Inc. Cocoon is not affiliated with or endorsed by these companies.</p>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

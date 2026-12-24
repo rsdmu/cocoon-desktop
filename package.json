@@ -2,8 +2,16 @@
   "name": "cocoon-workspace",
   "version": "0.2.0",
   "private": true,
-  "description": "Cocoon — Free, open-source, offline-first local AI companion for macOS, Windows, and Linux",
+  "description": "Cocoon: free, open-source assistant for office work that runs on your computer (macOS, Windows, Linux)",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git"
+  },
   "workspaces": [
     "packages/shared",
     "packages/hardware",
@@ -11,10 +19,13 @@
     "packages/model-adapters",
     "packages/inference",
     "packages/adapters/docx",
+    "packages/kit",
+    "packages/harness",
+    "packages/gateway",
     "packages/desktop"
   ],
   "scripts": {
-    "build": "npm run build --workspace=packages/shared && npm run build --workspace=packages/hardware && npm run build --workspace=packages/model-manager && npm run build --workspace=packages/model-adapters && npm run build --workspace=packages/inference && npm run build --workspace=packages/adapters/docx && npm run build --workspace=packages/desktop",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=packages/hardware && npm run build --workspace=packages/model-manager && npm run build --workspace=packages/model-adapters && npm run build --workspace=packages/inference && npm run build --workspace=packages/adapters/docx && npm run build --workspace=packages/harness && npm run build --workspace=packages/gateway && npm run build --workspace=packages/desktop",
     "build:shared": "npm run build --workspace=packages/shared",
     "build:hardware": "npm run build --workspace=packages/hardware",
     "build:model-manager": "npm run build --workspace=packages/model-manager",
@@ -32,7 +43,17 @@
     "test:updater": "node --test tests/test_updater_rollback.mjs",
     "test:all": "bash scripts/run_all_tests.sh",
     "website:dev": "python3 -m http.server 4173 --directory packages/website",
-    "notices:generate": "python3 packaging/generate_notices.py"
+    "notices:generate": "python3 packaging/generate_notices.py",
+    "build:harness": "npm run build --workspace=packages/harness",
+    "build:gateway": "npm run build --workspace=packages/gateway",
+    "start": "npm run start --workspace=packages/desktop",
+    "serve": "npm run serve --workspace=packages/desktop --",
+    "test:health": "node scripts/check_code_health.mjs",
+    "test:style": "node scripts/check_style_kit.mjs",
+    "test:harness": "node --test \"tests/harness/*.test.mjs\"",
+    "test:ui": "npm run test --workspace=packages/desktop",
+    "test:gateway": "node --test \"tests/gateway/*.test.mjs\"",
+    "test:e2e": "pytest tests/test_workspace_e2e.py"
   },
   "engines": {
     "node": ">=22.0.0"

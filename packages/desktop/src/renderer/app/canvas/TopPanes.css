@@ -1,0 +1,126 @@
+.cv-top {
+  position: absolute;
+  top: var(--ct-gut);
+  right: var(--ct-gut);
+  left: var(--ct-gut);
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ct-space-2);
+  pointer-events: none;
+}
+
+.cv-top-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The foot of a phone already has the way back. */
+.cv-canvas[data-phone] .cv-top-name > :first-child {
+  display: none;
+}
+
+.cv-canvas[data-phone] .cv-name {
+  padding-left: var(--ct-space-3);
+}
+
+.cv-top-acts {
+  flex: none;
+}
+
+.cv-name,
+.cv-name-field {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 280px;
+  height: var(--ct-h);
+  margin: 0;
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: var(--ct-ink);
+  font: inherit;
+  text-align: start;
+}
+
+.cv-name {
+  display: grid;
+  align-content: center;
+  padding: 0 var(--ct-space-2) 0 var(--ct-space-1h);
+}
+
+.cv-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-name-first {
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-s);
+}
+
+/* On glass the second line is `ink-2`: `ink-3` would be too pale over the work. */
+.cv-name-second {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  line-height: calc(var(--ct-leading-xs) - 1px);
+}
+
+button.cv-name {
+  cursor: text;
+}
+
+button.cv-name:hover {
+  background: var(--ct-hover);
+}
+
+button.cv-name:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.cv-name-field {
+  width: 240px;
+  padding: 0 var(--ct-space-1h);
+  background: var(--ct-surface);
+  font-size: var(--ct-text-field);
+  font-weight: var(--ct-weight-strong);
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.cv-save {
+  animation: cv-come var(--ct-dur-2) var(--ct-ease);
+}
+
+@keyframes cv-come {
+  from { opacity: 0; }
+}
+
+.cv-lost {
+  display: grid;
+  gap: var(--ct-space-1);
+  max-width: 320px;
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.cv-lost h2,
+.cv-lost ul {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  list-style: none;
+}
+
+.cv-lost h2 {
+  font-weight: var(--ct-weight-strong);
+}
+
+.cv-lost ul {
+  color: var(--ct-ink-2);
+}

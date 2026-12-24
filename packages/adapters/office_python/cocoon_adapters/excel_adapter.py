@@ -16,9 +16,9 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
 from cocoon_adapters._upstream import ExcelMcpHandle, load_excel_mcp
-from cocoon_policy.approvals import UntrustedDataGuard
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import RecoverableFileStore, sha256_file
+from cocoon_policy.untrusted import UntrustedDataGuard
 
 SUPPORTED_CHART_TYPES = frozenset({"bar", "column", "line", "pie"})
 

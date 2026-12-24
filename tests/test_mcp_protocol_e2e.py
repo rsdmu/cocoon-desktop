@@ -2,15 +2,15 @@
 
 Exercises BOTH Cocoon MCP servers over live stdin/stdout pipes:
 1. Node/TypeScript Word server: `node packages/adapters/docx/dist/mcpServer.js --roots <approved>`
-2. Python Office/OCR/Email/Connector server:
-   `python3 -m cocoon_adapters.mcp_server --state-dir <state> --tessdata-dir <tessdata> --disable-os-keyring`
+2. Python Office/OCR/Email server:
+   `python3 -m cocoon_adapters.mcp_server --state-dir <state> --tessdata-dir <tessdata>`
 
 Verifies:
 - Full MCP handshake: `initialize` -> `notifications/initialized` -> `ping` -> `tools/list` -> `tools/call`
 - Bounded tool description budget (`<= BOUNDED_RUNTIME_LIMITS.maxToolDescriptionChars == 12,000`)
 - Real live tool calls: `word_create`, `word_read`, `policy_grant` + `excel_create_or_edit` +
   `excel_evaluate_formulas`, `docs_extract_and_ocr` (real offline EN/FR Tesseract OCR),
-  `email_draft` + unapproved `email_send` rejection with `approval_required`
+  `email_draft`
 - Strict approved-folder rejection for paths outside `--roots` / `policy_grant` on both servers
 """
 
@@ -219,7 +219,6 @@ def _run_policy_grant_cli(state_dir: Path, target_dir: Path) -> dict[str, Any]:
             "policy_grant",
             "--state-dir",
             str(state_dir),
-            "--disable-os-keyring",
             "--input-json",
             json.dumps({"path": str(target_dir), "readOnly": False}),
         ],
@@ -329,7 +328,6 @@ def test_mcp_protocol_both_servers_live_stdio_e2e(tmp_path: Path) -> None:
             str(state_dir),
             "--tessdata-dir",
             str(BUNDLED_TESSDATA),
-            "--disable-os-keyring",
         ],
         cwd=REPO_ROOT,
         env=_python_subprocess_env(),
@@ -347,8 +345,6 @@ def test_mcp_protocol_both_servers_live_stdio_e2e(tmp_path: Path) -> None:
             "docs_index_folder",
             "docs_search",
             "email_draft",
-            "email_send",
-            "connector_status",
         ):
             assert required_tool in py_tool_names, f"Missing expected Python MCP tool: {required_tool}"
 
@@ -424,7 +420,6 @@ def test_mcp_protocol_both_servers_live_stdio_e2e(tmp_path: Path) -> None:
             assert "MCP-2026-991" in txt_data["plainText"]
             assert txt_data["pages"][0]["lines"][0]["location"].startswith("line ")
 
-        # email_draft + unapproved email_send (MUST reject with approval_required)
         draft_call = py_client.call_tool(
             "email_draft",
             {
@@ -438,12 +433,6 @@ def test_mcp_protocol_both_servers_live_stdio_e2e(tmp_path: Path) -> None:
         draft_data = _parse_tool_json(draft_call)
         assert draft_data["to"] == ["council@municipality.local"]
         assert draft_data["subject"] == "Q1 Offline Status"
-
-        unapproved_send = py_client.call_tool("email_send", {"draft": draft_data})
-        assert unapproved_send.get("isError") is True
-        send_err = _parse_tool_json(unapproved_send)
-        assert send_err["error"] == "approval_required"
-        assert send_err["pendingApproval"]["actionType"] == "send_email"
 
         # Unapproved path access outside granted folder MUST be rejected over Python MCP too
         denied_ocr = py_client.call_tool("docs_extract_and_ocr", {"path": str(outside_txt)})

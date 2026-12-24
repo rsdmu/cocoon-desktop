@@ -1,0 +1,131 @@
+.ct-segment {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: inline-flex;
+  gap: var(--ct-space-half);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+}
+
+.ct-segment::-webkit-scrollbar {
+  display: none;
+}
+
+.ct-segment-part {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-1h);
+  height: var(--ct-h);
+  margin: 0;
+  padding: 0 var(--ct-space-3);
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: var(--ct-ink-2);
+  font: inherit;
+  font-weight: var(--ct-weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-segment-part:hover,
+.ct-segment-part.is-shown {
+  color: var(--ct-ink);
+}
+
+.ct-segment-part[aria-disabled] {
+  color: var(--ct-ink-3);
+  cursor: default;
+}
+
+/* The strip clips what stands outside it: the ring is drawn inside the part. */
+.ct-segment-part:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ct-segment-count {
+  color: var(--ct-ink-3);
+  font-weight: var(--ct-weight);
+  font-variant-numeric: var(--ct-figures);
+}
+
+.ct-segment-part.is-shown .ct-segment-count {
+  color: var(--ct-ink-2);
+}
+
+/* The pill; until it is measured, the part shown carries its own ground. */
+.ct-segment-pill {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  height: var(--ct-h);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-press);
+  pointer-events: none;
+}
+
+.ct-segment-pill.is-gliding {
+  transition:
+    transform var(--ct-dur-2) var(--ct-ease),
+    width var(--ct-dur-2) var(--ct-ease);
+}
+
+.ct-segment:not(.is-measured) .ct-segment-part.is-shown {
+  background: var(--ct-press);
+}
+
+/* A choice stands in a well. */
+.ct-segment.is-radio {
+  --ct-segment-well: calc(var(--ct-space-1h) / 2);
+  gap: 0;
+  padding: var(--ct-segment-well);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  box-shadow: var(--ct-well-edge);
+}
+
+.ct-segment.is-radio :is(.ct-segment-part, .ct-segment-pill) {
+  height: calc(var(--ct-h) - 2 * var(--ct-segment-well));
+  border-radius: var(--ct-radius-xs);
+}
+
+.ct-segment.is-radio .ct-segment-pill {
+  top: var(--ct-segment-well);
+  background: var(--ct-pill);
+  box-shadow: var(--ct-pill-edge);
+}
+
+.ct-segment.is-radio:not(.is-measured) .ct-segment-part.is-shown {
+  background: var(--ct-pill);
+  box-shadow: var(--ct-pill-edge);
+}
+
+.ct-segment.is-full {
+  display: flex;
+  width: 100%;
+}
+
+.ct-segment.is-full .ct-segment-part {
+  flex: 1 0 0;
+  min-width: max-content;
+}
+
+@media (forced-colors: active) {
+  .ct-segment-part.is-shown {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

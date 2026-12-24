@@ -1,4 +1,4 @@
-"""Offline-first local email workflows + strict approval-gated sending."""
+"""Local email work: drafts, summaries, replies and .eml files. Nothing here can send."""
 
 from __future__ import annotations
 
@@ -9,18 +9,11 @@ from email.message import EmailMessage
 from email.policy import default as default_email_policy
 from email.utils import formatdate, make_msgid
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from cocoon_policy.approvals import (
-    ApprovalBoundary,
-    ApprovalDecision,
-    ConnectorId,
-    PendingApprovalRequest,
-    UntrustedDataGuard,
-)
-from cocoon_policy.audit import LocalAuditLog
 from cocoon_policy.paths import PathPolicy
-from cocoon_policy.revisions import RecoverableFileStore, sha256_bytes
+from cocoon_policy.revisions import RecoverableFileStore
+from cocoon_policy.untrusted import UntrustedDataGuard
 
 _ACTION_CUE_RE = re.compile(
     r"\b(please|merci de|veuillez|action|deadline|échéance|by\s+\w+|avant\s+le|confirm|confirmer|send|envoyer|approve|approuver)\b",
@@ -36,19 +29,6 @@ def _normalize_addresses(addresses: list[str] | str | None) -> list[str]:
     else:
         items = [str(part).strip() for part in addresses]
     return [addr for addr in items if addr]
-
-
-def _canonical_send_payload(draft: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "from": str(draft.get("from", "user@local.cocoon")),
-        "to": _normalize_addresses(draft.get("to")),
-        "cc": _normalize_addresses(draft.get("cc")),
-        "bcc": _normalize_addresses(draft.get("bcc")),
-        "subject": str(draft.get("subject", "")),
-        "body": str(draft.get("body", "")),
-        "inReplyTo": str(draft.get("inReplyTo", "")) or None,
-        "attachments": [str(a) for a in (draft.get("attachments") or [])],
-    }
 
 
 def _default_greeting_closing(locale: str, tone: str) -> tuple[str, str]:
@@ -329,85 +309,4 @@ def email_export_eml(
         "receipt": receipt.to_dict(),
         "emlPath": receipt.target_path,
         "byteCount": len(eml_bytes),
-    }
-
-
-def email_send_request(
-    draft: dict[str, Any],
-    *,
-    approval_boundary: ApprovalBoundary,
-    connector_id: ConnectorId = "local",
-) -> PendingApprovalRequest:
-    """Create a pending explicit-approval request bound to the exact email payload hash."""
-    payload = _canonical_send_payload(draft)
-    recipients = ", ".join(payload["to"]) or "(no recipients)"
-    preview = (
-        f"To: {recipients}\n"
-        f"Cc: {', '.join(payload['cc'])}\n"
-        f"Subject: {payload['subject']}\n\n"
-        f"{payload['body'][:400]}"
-    )
-    return approval_boundary.create_request(
-        action_type="send_email",
-        connector_id=connector_id,
-        title=f"Send email: {payload['subject'][:60]}",
-        summary=f"Send email to {recipients}",
-        target_description=recipients,
-        payload=payload,
-        payload_preview=preview,
-    )
-
-
-def email_execute_approved_send(
-    draft: dict[str, Any],
-    *,
-    decision: ApprovalDecision | None,
-    approval_boundary: ApprovalBoundary,
-    connector_id: ConnectorId = "local",
-    transport: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
-    audit_log: LocalAuditLog | None = None,
-) -> dict[str, Any]:
-    """Execute email sending ONLY when given a valid, single-use, payload-bound approval."""
-    payload = _canonical_send_payload(draft)
-    recipients = ", ".join(payload["to"]) or "(no recipients)"
-    approval_boundary.require_approval(
-        action_type="send_email",
-        connector_id=connector_id,
-        payload=payload,
-        decision=decision,
-        title=f"Send email: {payload['subject'][:60]}",
-        summary=f"Send email to {recipients}",
-        target_description=recipients,
-        payload_preview=f"To: {recipients}\nSubject: {payload['subject']}",
-    )
-
-    if transport is not None:
-        delivery = transport(payload)
-    else:
-        delivery = {
-            "status": "dispatched",
-            "connectorId": connector_id,
-            "messageSha256": sha256_bytes(build_rfc5322_bytes(draft)),
-        }
-
-    if audit_log is not None:
-        audit_log.record(
-            action="send_email",
-            safety_class="external_action",
-            decision="approved",
-            outcome="sent",
-            connector_id=connector_id,
-            target_sha256=sha256_bytes(build_rfc5322_bytes(draft)),
-            request_id=decision.request_id if decision else None,
-            reason="Email sent with explicit user approval",
-            metadata={
-                "recipient_count": len(payload["to"]) + len(payload["cc"]) + len(payload["bcc"]),
-                "attachment_count": len(payload["attachments"]),
-            },
-        )
-    return {
-        "sent": True,
-        "connectorId": connector_id,
-        "requestId": decision.request_id if decision else None,
-        "delivery": delivery,
     }

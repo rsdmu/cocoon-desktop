@@ -1,4 +1,4 @@
-"""JSON-RPC 2.0 stdio MCP server exposing Cocoon's typed Python document, email, and connector tools."""
+"""JSON-RPC 2.0 stdio MCP server exposing Cocoon's typed Python document and email tools."""
 
 from __future__ import annotations
 
@@ -9,11 +9,9 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-from cocoon_adapters.connectors import ConnectorRegistry
 from cocoon_adapters.docs_ocr import extract_document
 from cocoon_adapters.email_adapter import (
     email_draft,
-    email_execute_approved_send,
     email_export_eml,
     email_prepare_reply,
     email_rewrite,
@@ -26,9 +24,7 @@ from cocoon_adapters.excel_adapter import (
 )
 from cocoon_adapters.local_search import LocalSearchIndex
 from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
-from cocoon_policy.approvals import ApprovalBoundary, ApprovalDecision, ApprovalRequiredError
 from cocoon_policy.audit import LocalAuditLog
-from cocoon_policy.crypto_store import EncryptedLocalStore
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import RecoverableFileStore
 
@@ -44,13 +40,12 @@ def default_state_dir() -> Path:
 
 
 class AdapterRuntime:
-    """Shared local runtime wiring PathPolicy, RecoverableFileStore, Search, Approvals, and Connectors."""
+    """Shared local runtime wiring PathPolicy, RecoverableFileStore and Search."""
 
     def __init__(
         self,
         state_dir: str | Path | None = None,
         *,
-        use_os_keyring: bool = True,
         tessdata_dir: str | Path | None = None,
     ) -> None:
         self.state_dir = Path(state_dir).expanduser() if state_dir else default_state_dir()
@@ -64,25 +59,10 @@ class AdapterRuntime:
             state_dir=self.state_dir,
             audit_log=self.audit_log,
         )
-        self.approvals = ApprovalBoundary(
-            state_path=self.state_dir / "approvals.json",
-            audit_log=self.audit_log,
-        )
-        self.crypto = EncryptedLocalStore(
-            self.state_dir / "secrets.enc.json",
-            use_os_keyring=use_os_keyring,
-            allow_local_fallback=True,
-        )
         self.search_index = LocalSearchIndex(
             self.state_dir / "search_index.sqlite3",
             policy=self.policy,
             tessdata_dir=self.tessdata_dir,
-        )
-        self.connectors = ConnectorRegistry(
-            state_path=self.state_dir / "connectors.json",
-            crypto_store=self.crypto,
-            approval_boundary=self.approvals,
-            audit_log=self.audit_log,
         )
 
 
@@ -263,57 +243,6 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
-    {
-        "name": "email_send",
-        "description": "Send an email; strictly blocked unless presented with an explicit user approval decision.",
-        "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": True},
-        "inputSchema": {
-            "type": "object",
-            "required": ["draft"],
-            "properties": {
-                "draft": {"type": "object"},
-                "connectorId": {"type": "string", "default": "local"},
-                "decision": {"type": "object"},
-            },
-        },
-    },
-    {
-        "name": "connector_status",
-        "description": "List optional connector statuses (disconnected and read-only by default).",
-        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
-        "inputSchema": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "connector_read",
-        "description": "Read items from an explicitly connected optional connector.",
-        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True},
-        "inputSchema": {
-            "type": "object",
-            "required": ["connectorId", "toolName"],
-            "properties": {
-                "connectorId": {"type": "string"},
-                "toolName": {"type": "string"},
-                "params": {"type": "object"},
-            },
-        },
-    },
-    {
-        "name": "connector_external_action",
-        "description": "Execute an external connector write/upload/share/delete/submit; strictly approval-gated.",
-        "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": True},
-        "inputSchema": {
-            "type": "object",
-            "required": ["connectorId", "actionType", "toolName", "targetDescription", "payload"],
-            "properties": {
-                "connectorId": {"type": "string"},
-                "actionType": {"type": "string"},
-                "toolName": {"type": "string"},
-                "targetDescription": {"type": "string"},
-                "payload": {"type": "object"},
-                "decision": {"type": "object"},
-            },
-        },
-    },
 ]
 
 
@@ -393,38 +322,7 @@ class CocoonMcpServer:
                 store=runtime.store,
                 expected_sha256=a.get("expectedSha256"),
             ),
-            "email_send": self._call_email_send,
-            "connector_status": lambda _a: {"connectors": runtime.connectors.list_statuses()},
-            "connector_read": lambda a: runtime.connectors.execute_read(
-                str(a["connectorId"]),
-                tool_name=str(a["toolName"]),
-                params=a.get("params"),
-            ),
-            "connector_external_action": self._call_connector_external,
         }
-
-    def _call_email_send(self, args: dict[str, Any]) -> Any:
-        raw_decision = args.get("decision")
-        decision = ApprovalDecision.from_dict(raw_decision) if isinstance(raw_decision, dict) else None
-        return email_execute_approved_send(
-            args["draft"],
-            decision=decision,
-            approval_boundary=self.runtime.approvals,
-            connector_id=args.get("connectorId", "local"),
-            audit_log=self.runtime.audit_log,
-        )
-
-    def _call_connector_external(self, args: dict[str, Any]) -> Any:
-        raw_decision = args.get("decision")
-        decision = ApprovalDecision.from_dict(raw_decision) if isinstance(raw_decision, dict) else None
-        return self.runtime.connectors.execute_external_action(
-            str(args["connectorId"]),
-            action_type=args["actionType"],
-            tool_name=str(args["toolName"]),
-            target_description=str(args["targetDescription"]),
-            payload=dict(args.get("payload") or {}),
-            decision=decision,
-        )
 
     def handle_request(self, message: dict[str, Any]) -> dict[str, Any] | None:
         req_id = message.get("id")
@@ -465,21 +363,6 @@ class CocoonMcpServer:
                     "result": {
                         "content": [{"type": "text", "text": json.dumps(output, ensure_ascii=False)}],
                         "isError": False,
-                    },
-                }
-            except ApprovalRequiredError as exc:
-                err_payload: dict[str, Any] = {
-                    "error": "approval_required",
-                    "message": str(exc),
-                }
-                if exc.pending_request is not None:
-                    err_payload["pendingApproval"] = exc.pending_request.to_dict()
-                return {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "result": {
-                        "content": [{"type": "text", "text": json.dumps(err_payload, ensure_ascii=False)}],
-                        "isError": True,
                     },
                 }
             except (PolicyError, ValueError, FileNotFoundError, IndexError, KeyError) as exc:
@@ -524,15 +407,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Cocoon JSON-RPC 2.0 stdio MCP server")
     parser.add_argument("--state-dir", default=None, help="Private Cocoon state directory")
     parser.add_argument("--tessdata-dir", default=None, help="Override bundled tessdata directory")
-    parser.add_argument(
-        "--disable-os-keyring",
-        action="store_true",
-        help="Use 0o600 local key fallback instead of OS keychain (headless/testing)",
-    )
     args = parser.parse_args(argv)
     runtime = AdapterRuntime(
         state_dir=args.state_dir,
-        use_os_keyring=not args.disable_os_keyring,
         tessdata_dir=args.tessdata_dir,
     )
     CocoonMcpServer(runtime).serve_stdio()

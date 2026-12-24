@@ -1,0 +1,140 @@
+.ct-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ct-h-row);
+  padding: var(--ct-space-1h) var(--ct-space-3);
+  border-radius: var(--ct-radius-s);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  transition: background-color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-row-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ct-row-main {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.ct-row.is-pressed .ct-row-main {
+  outline: none;
+  cursor: pointer;
+}
+
+/* The press is the whole row, not only the words. */
+.ct-row.is-pressed .ct-row-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.ct-row.is-pressed:not(.is-closed):hover {
+  background: var(--ct-hover);
+}
+
+.ct-row.is-pressed:not(.is-closed):has(.ct-row-main:active),
+.ct-row.is-chosen,
+.ct-row.is-chosen:hover {
+  background: var(--ct-press);
+}
+
+/* On the row itself, over its ground and over the line between two rows. */
+.ct-row:has(> .ct-row-words > .ct-row-main:focus-visible) {
+  z-index: 1;
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ct-row-line {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ct-row.is-closed .ct-row-main {
+  color: var(--ct-ink-3);
+  cursor: default;
+}
+
+/* A word there lets the press through to the row; only a control takes it. */
+.ct-row-start,
+.ct-row-end,
+.ct-row-acts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-1);
+  pointer-events: none;
+}
+
+.ct-row :where(.ct-row-start, .ct-row-end, .ct-row-acts) :where(a, button, input, select, textarea, label) {
+  pointer-events: auto;
+}
+
+.ct-row-end {
+  gap: var(--ct-space-2);
+  max-width: 60%;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-s);
+}
+
+/* With a mouse they come when one looks at the row; their room is kept. A finger always has them. */
+@media (hover: hover) and (min-width: 761px) {
+  .ct-row-acts {
+    opacity: 0;
+    transition: opacity var(--ct-dur-1) var(--ct-ease);
+  }
+
+  .ct-row:hover .ct-row-acts,
+  .ct-row:focus-within .ct-row-acts,
+  .ct-row-acts:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
+}
+
+.ct-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ct-list > li {
+  min-width: 0;
+}
+
+.ct-list.is-lined > li + li {
+  border-top: 1px solid var(--ct-line);
+}
+
+@media (forced-colors: active) {
+  .ct-row.is-chosen {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

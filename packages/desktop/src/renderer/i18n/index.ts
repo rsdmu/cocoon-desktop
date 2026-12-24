@@ -1,14 +1,35 @@
-import type { LocaleCode } from "@cocoon/shared";
-import { en, type TranslationDictionary } from "./en";
-import { fr } from "./fr";
+import type { Bilingual, LocaleCode } from "@cocoon/shared";
+import { translate, type T, type Words } from "@cocoon/kit";
+import { useLocale } from "../client/store.js";
 
-export type { TranslationDictionary };
+export { translate, words } from "@cocoon/kit";
+export type { T } from "@cocoon/kit";
 
-const DICTIONARIES: Record<LocaleCode, TranslationDictionary> = {
-  en,
-  fr,
-};
+/** One dictionary a file: `i18n/<area>.ts`. */
+export function useT<K extends string>(area: Words<K>): T<K> {
+  return translate(area, useLocale());
+}
 
-export function getTranslations(locale: LocaleCode): TranslationDictionary {
-  return DICTIONARIES[locale] ?? en;
+/** Words that come from the gateway already carry both languages. */
+export function useSay(): (both: Bilingual) => string {
+  const locale = useLocale();
+  return (both) => both[locale];
+}
+
+/** « 3 changes », « 1 change », « 0 modification » : French counts zero as one. */
+export function plural(locale: LocaleCode, n: number, one: string, many: string): string {
+  const single = locale === "fr" ? n < 2 : n === 1;
+  return (single ? one : many).replace("{n}", new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA").format(n));
+}
+
+export function when(locale: LocaleCode, iso: string, now = Date.now()): string {
+  const tag = locale === "fr" ? "fr-CA" : "en-CA";
+  const then = new Date(iso);
+  const minutes = Math.round((now - then.getTime()) / 60000);
+  if (minutes < 1) return locale === "fr" ? "à l’instant" : "just now";
+  const relative = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
+  if (minutes < 60) return relative.format(-minutes, "minute");
+  if (minutes < 60 * 24) return relative.format(-Math.round(minutes / 60), "hour");
+  if (minutes < 60 * 24 * 7) return relative.format(-Math.round(minutes / 1440), "day");
+  return new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(then);
 }

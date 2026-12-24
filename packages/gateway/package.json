@@ -1,0 +1,31 @@
+{
+  "name": "@cocoon/gateway",
+  "version": "0.3.0",
+  "description": "The local gateway of Cocoon: conversations, documents, approvals, connections, plugins and devices over HTTP and events, behind typed ports",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "bugs": {
+    "url": "https://github.com/cocoonlab/cocoon/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "directory": "packages/gateway"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@cocoon/harness": "0.3.0",
+    "@cocoon/shared": "0.2.0",
+    "fflate": "0.8.4",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3"
+  }
+}

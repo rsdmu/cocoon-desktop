@@ -1,0 +1,41 @@
+/*
+ * The font of the interface: Geist, served by ourselves, one variable file, as published (its
+ * SIL OFL 1.1 licence stands beside it). Never the font of a plan, a sheet or a PDF: a drawing
+ * names its own and must not inherit this one.
+ *
+ * Until it has landed, « Geist stand-in » is a font every computer has, stretched to the widths
+ * and heights of Geist, so that no line moves when it arrives (measured on French and English
+ * text: Geist is 1.045 times as wide as Arial at 400, 1.070 at 500).
+ *
+ * The file has no U+202F, the narrow no-break space of French figures and « »: the browser takes
+ * it from the next font that has one. The section « Font » of the gallery shows it.
+ */
+@font-face {
+	font-family: 'Geist';
+	font-style: normal;
+	font-weight: 400 600;
+	font-display: swap;
+	src: url('/fonts/Geist-Variable.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Geist stand-in';
+	font-style: normal;
+	font-weight: 400;
+	src: local('Arial'), local('Liberation Sans'), local('Arimo');
+	size-adjust: 104.5%;
+	ascent-override: 96.2%;
+	descent-override: 28.2%;
+	line-gap-override: 0%;
+}
+
+@font-face {
+	font-family: 'Geist stand-in';
+	font-style: normal;
+	font-weight: 500 600;
+	src: local('Arial'), local('Liberation Sans'), local('Arimo');
+	size-adjust: 107%;
+	ascent-override: 93.9%;
+	descent-override: 27.6%;
+	line-gap-override: 0%;
+}

@@ -1,0 +1,173 @@
+.ch-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+}
+
+.ch-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Head ── */
+.ch-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-1);
+  height: var(--ct-h-head);
+  padding: 0 var(--ct-space-2) 0 var(--ct-space-3);
+  border-bottom: 1px solid var(--ct-line);
+}
+
+.ch-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-m);
+}
+
+.ch-name > *,
+.ch-name-field {
+  box-sizing: border-box;
+  min-height: var(--ct-h-s);
+  margin: 0;
+  padding: 0 var(--ct-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* A long name takes a second line before it is cut. */
+.ch-name > * {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  text-align: left;
+}
+
+.ch-name-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.ch-name > button {
+  cursor: text;
+}
+
+.ch-name > button:hover {
+  background: var(--ct-hover);
+}
+
+.ch-name > button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ch-name-field {
+  flex: 1;
+  min-width: 0;
+  border-color: var(--ct-focus);
+  outline: var(--ct-ring-forced);
+  background: var(--ct-surface);
+  font-size: var(--ct-text-field);
+  font-weight: var(--ct-weight-strong);
+}
+
+.ch-head-acts {
+  display: flex;
+  flex: none;
+  gap: var(--ct-space-half);
+}
+
+/* ── Foot, waiting, failed ── */
+.ch-dock {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--ct-space-1) var(--ct-space-3) var(--ct-space-3);
+}
+
+.ch-whole {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: var(--ct-space-5);
+}
+
+.ch-wait {
+  padding: var(--ct-space-5);
+}
+
+/* Alone in the window, the words keep a width that is good to read. */
+.ch-chat[data-place="alone"] :is(.ch-list, .ch-empty, .ch-dock) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+/* ── Nothing said yet ── */
+.ch-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--ct-space-2);
+  min-height: 100%;
+  padding-bottom: var(--ct-space-3);
+  box-sizing: border-box;
+}
+
+.ch-empty h3 {
+  margin: 0;
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-m);
+  overflow-wrap: anywhere;
+}
+
+.ch-empty ul {
+  margin: 0 calc(-1 * var(--ct-space-2));
+  padding: 0;
+  list-style: none;
+}
+
+.ch-empty button {
+  width: 100%;
+  min-height: var(--ct-h);
+  margin: 0;
+  padding: var(--ct-space-1h) var(--ct-space-2);
+  border: 0;
+  border-radius: var(--ct-radius-s);
+  background: none;
+  color: var(--ct-ink-2);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.ch-empty button:hover {
+  background: var(--ct-hover);
+  color: var(--ct-ink);
+}
+
+.ch-empty button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}

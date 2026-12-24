@@ -1,105 +1,51 @@
 #!/usr/bin/env python3
-"""Cocoon open-source license, provenance, SHA-256, and attribution audit script.
+"""Checks the licence of everything Cocoon ships. Exits 0 when all is right, 1 otherwise.
 
-Verifies:
-1. docs/MANIFESTS.json, manifests/models.v1.json, and docs/sbom.cdx.json use exclusively
-   permissive open-source licenses (Apache-2.0, MIT, BSD, ISC) for default models,
-   precision variants, PLE SSD shards, runtimes, and upstream modules, with ZERO
-   GPL/AGPL/LGPL/CC-BY-NC/Proprietary entries.
-2. All default models, variants, PLE shards, Goose release binaries, and all 6 pinned
-   llama.cpp b13171 runtime archives carry valid 64-char SHA-256 hashes, and
-   LookAtMyQuant appears ONLY under unresolvedAlternatives (never in defaults or SBOM).
-3. package-lock.json runtime (and dev) dependencies contain zero copyleft (GPL/AGPL)
-   or non-commercial (CC-BY-NC) obligations (properly resolving SPDX OR dual licenses).
-4. LICENSE and NOTICE exist and attribute Nanbeige4.3-3B, Inkling-2-Mini, Qwen4-35B-A3B,
-   Goose, llama.cpp b13171, safe-docx, excel-mcp-server, python-pptx, tesseract, and
-   tessdata_fast.
+1. docs/MANIFESTS.json and manifests/models.v1.json: permissive licences, whole SHA-256 sums, licence texts present.
+2. The JavaScript that ships, and the development packages (MIT-0 and data licences pass for those only).
+3. The Python that ships: every pin of the three bundlers, every requirement of pyproject.toml and every
+   import of our Python code must be in the inventory (`pythonPackages`), at the same version.
+4. OFL-1.1 passes for font files only. The fonts and PDF files the interface bundles are checked too.
+5. LGPL parts must be named one by one in ALLOWED_WEAK_COPYLEFT below and in `weakCopyleft`, with their source.
+6. NOTICE and docs/sbom.cdx.json must be exactly what packaging/generate_notices.py writes.
 
-Exits 0 on clean pass, 1 on any policy violation.
+`--runtime DIR` also opens a built runtime (python_env, lib, bin) and checks what is really inside.
+What this cannot see: libraries compiled inside a package that its own licence file does not name.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import email
+import hashlib
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
-SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-
-REQUIRED_PLATFORMS = (
-    "macos-arm64",
-    "macos-x64",
-    "windows-x64",
-    "windows-arm64",
-    "linux-x64",
-    "linux-arm64",
-)
-
-FORBIDDEN_LICENSE_TOKENS = (
-    "AGPL",
-    "GPL",
-    "LGPL",
-    "CC-BY-NC",
-    "PROPRIETARY",
-    "UNLICENSED",
-    "COMMERCIAL",
-)
-
-PERMISSIVE_SPDX_BASE = frozenset(
-    {
-        "APACHE-2.0",
-        "MIT",
-        "ISC",
-        "BSD",
-        "BSD-2-CLAUSE",
-        "BSD-3-CLAUSE",
-        "0BSD",
-        "ZLIB",
-        "CC0-1.0",
-        "BLUEOAK-1.0.0",
-        "CC-BY-4.0",
-        "UNLICENSE",
-        "PYTHON-2.0",
-        "PSF-2.0",
-    }
-)
-
-STRICT_MANIFEST_PERMISSIVE = frozenset(
-    {
-        "APACHE-2.0",
-        "MIT",
-        "ISC",
-        "BSD",
-        "BSD-2-CLAUSE",
-        "BSD-3-CLAUSE",
-    }
-)
-
+SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
+REQUIRED_PLATFORMS = ("macos-arm64", "macos-x64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
+FORBIDDEN_RE = re.compile(r"(?<![A-Z0-9])(AGPL|GPL|LGPL|MPL|EPL|EUPL|CDDL|SSPL|BUSL|CC-BY-NC|CC-BY-SA|PROPRIETARY|UNLICENSED|COMMERCIAL)(?![A-Z0-9])")
+MODEL_LICENSES = frozenset({"APACHE-2.0", "MIT", "ISC", "BSD-2-CLAUSE", "BSD-3-CLAUSE"})
+SHIPPED_LICENSES = MODEL_LICENSES | {"0BSD", "ZLIB", "PSF-2.0", "MIT-CMU", "CC0-1.0", "IJG", "LIBPNG-2.0", "LIBTIFF"}
+STRICT_MANIFEST_PERMISSIVE = MODEL_LICENSES
+DEV_LICENSES = SHIPPED_LICENSES | {"MIT-0", "BLUEOAK-1.0.0", "CC-BY-4.0", "PYTHON-2.0", "UNLICENSE"}
+FONT_LICENSES = frozenset({"OFL-1.1"})
+FONT_SUFFIXES = (".woff2", ".woff", ".ttf", ".otf")
+# LGPL allowed in these components only: replaceable, unchanged, source named in NOTICE.
+ALLOWED_WEAK_COPYLEFT = {"ffmpeg (in Electron)": "LGPL-2.1-or-later", "lxml": "LGPL-2.1-or-later"}
+VENDOR_LICENSES = frozenset({"LicenseRef-Microsoft-Visual-Cpp-Runtime"})
+# Copied as source files into python_runtime/, not installed by pip.
+SOURCE_COPIES = {"excel-mcp-server": "excel_mcp"}
+IMPORT_NAMES = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow"}
+# Used only when the person installed it: never in the bundle.
+OPTIONAL_IMPORTS = frozenset({"fastembed"})
+OUR_MODULES = frozenset({"cocoon_adapters", "cocoon_policy", "excel_mcp"})
+PDF_VIEWER = "packages/desktop/src/renderer/app/canvas/source/pdf.ts"
 EXCLUDED_ALTERNATIVE_KEYWORDS = ("lookatmyquant",)
-
-REQUIRED_NOTICE_TERMS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("Nanbeige4.3-3B (Apache-2.0)", re.compile(r"Nanbeige4\.3-3B[^\n]*[\s\S]{0,240}Apache-2\.0", re.IGNORECASE)),
-    ("Inkling-2-Mini (Apache-2.0)", re.compile(r"Inkling-2-Mini[^\n]*[\s\S]{0,240}Apache-2\.0", re.IGNORECASE)),
-    ("Qwen4-35B-A3B (Apache-2.0)", re.compile(r"Qwen4-35B-A3B[^\n]*[\s\S]{0,240}Apache-2\.0", re.IGNORECASE)),
-    ("Goose", re.compile(r"\bGoose\b", re.IGNORECASE)),
-    ("llama.cpp b13171", re.compile(r"llama\.cpp[^\n]*b13171", re.IGNORECASE)),
-    ("safe-docx", re.compile(r"safe-docx", re.IGNORECASE)),
-    ("excel-mcp-server", re.compile(r"excel-mcp-server", re.IGNORECASE)),
-    ("python-pptx", re.compile(r"python-pptx", re.IGNORECASE)),
-    ("tesseract", re.compile(r"\btesseract\b", re.IGNORECASE)),
-    ("tessdata_fast", re.compile(r"tessdata_fast", re.IGNORECASE)),
-)
-
-
-def _has_forbidden_token(text: str) -> str | None:
-    upper = text.upper()
-    for token in FORBIDDEN_LICENSE_TOKENS:
-        if re.search(rf"(?<![A-Z0-9]){re.escape(token)}(?![A-Z0-9])", upper):
-            return token
-    return None
 
 
 def _strip_outer_parens(expr: str) -> str:
@@ -149,225 +95,32 @@ def _split_top_level(expr: str, keyword: str) -> list[str]:
 
 
 def evaluate_spdx_expression(
-    expr: str,
-    *,
-    allowlist: frozenset[str],
-    allow_or_election: bool = True,
+    expr: str, *, allowlist: frozenset[str], allow_or_election: bool = True
 ) -> tuple[bool, str]:
-    """Evaluate an SPDX license expression against an allowlist."""
+    """Whether an SPDX expression is allowed, and why. With OR, one allowed branch is enough and is chosen."""
     cleaned = _strip_outer_parens(expr)
     if not cleaned:
-        return False, "empty license expression"
-
-    if not allow_or_election:
-        bad = _has_forbidden_token(cleaned)
-        if bad:
-            return False, f"forbidden license token {bad!r} in {expr!r}"
-
-    or_parts = _split_top_level(cleaned, "OR")
-    if len(or_parts) > 1:
-        elected: list[str] = []
-        for branch in or_parts:
-            ok, note = evaluate_spdx_expression(
-                branch, allowlist=allowlist, allow_or_election=allow_or_election
-            )
-            if ok:
-                elected.append(note)
-        if elected and allow_or_election:
-            return True, f"electing {elected[0]}"
-        return False, f"no permissive branch in OR expression {expr!r}"
-
-    and_parts = _split_top_level(cleaned, "AND")
-    if len(and_parts) > 1:
-        notes: list[str] = []
-        for branch in and_parts:
-            ok, note = evaluate_spdx_expression(
-                branch, allowlist=allowlist, allow_or_election=allow_or_election
-            )
+        return False, "no licence"
+    either = _split_top_level(cleaned, "OR")
+    if len(either) > 1:
+        results = [evaluate_spdx_expression(e, allowlist=allowlist, allow_or_election=allow_or_election) for e in either]
+        chosen = next((note for ok, note in results if ok), None)
+        if chosen and (allow_or_election or all(ok for ok, _ in results)):
+            return True, f"electing {chosen}"
+        return False, f"no allowed branch in {expr!r}"
+    every = _split_top_level(cleaned, "AND")
+    if len(every) > 1:
+        for part in every:
+            ok, note = evaluate_spdx_expression(part, allowlist=allowlist, allow_or_election=allow_or_election)
             if not ok:
-                return False, f"non-permissive AND clause {branch!r} ({note})"
-            notes.append(note)
-        return True, " AND ".join(notes)
-
-    if "/" in cleaned:
-        slash_parts = [p.strip() for p in cleaned.split("/") if p.strip()]
-        if len(slash_parts) > 1:
-            results = [
-                evaluate_spdx_expression(p, allowlist=allowlist, allow_or_election=allow_or_election)
-                for p in slash_parts
-            ]
-            if not allow_or_election and all(ok for ok, _ in results):
-                return True, " / ".join(n for _, n in results)
-            if allow_or_election and any(ok for ok, _ in results):
-                first = next(n for ok, n in results if ok)
-                return True, f"electing {first}"
-            return False, f"non-permissive dual license {expr!r}"
-
-    bad = _has_forbidden_token(cleaned)
-    if bad:
-        return False, f"forbidden license {bad!r} ({cleaned})"
-    normalized = cleaned.upper()
-    if normalized in allowlist:
+                return False, note
         return True, cleaned
-    return False, f"license {cleaned!r} is not in permissive allowlist"
-
-
-def audit_manifests(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
-    manifests_path = repo_root / "docs" / "MANIFESTS.json"
-    if not manifests_path.is_file():
-        violations.append(f"Missing required manifest file: {manifests_path}")
-        return {
-            "models": 0,
-            "auxiliaryShards": 0,
-            "releaseBinaries": 0,
-            "llamaRuntimes": 0,
-            "upstreamModules": 0,
-            "unresolvedAlternatives": 0,
-        }
-
-    data = json.loads(manifests_path.read_text(encoding="utf-8"))
-
-    # Project root license
-    root_lic = str(data.get("license", ""))
-    ok, note = evaluate_spdx_expression(
-        root_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-    )
-    if not ok:
-        violations.append(f"MANIFESTS.json project license violation: {note}")
-
-    # Foundation + Goose release binaries
-    foundation = data.get("foundation") or {}
-    foundation_blob = json.dumps(foundation).lower()
-    for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
-        if excluded_kw in foundation_blob:
-            violations.append(
-                f"Excluded alternative {excluded_kw!r} MUST NOT appear in MANIFESTS.json foundation."
-            )
-    f_lic = str(foundation.get("license", ""))
-    ok, note = evaluate_spdx_expression(
-        f_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-    )
-    if not ok:
-        violations.append(f"MANIFESTS.json foundation license violation: {note}")
-
-    release_binaries = foundation.get("releaseBinaries") or {}
-    if not release_binaries:
-        violations.append("MANIFESTS.json foundation.releaseBinaries is empty.")
-    for platform_key, info in release_binaries.items():
-        sha = str((info or {}).get("sha256", ""))
-        if not SHA256_RE.fullmatch(sha):
-            violations.append(
-                f"MANIFESTS.json foundation.releaseBinaries[{platform_key!r}] invalid SHA-256: {sha!r}"
-            )
-
-    # Pinned llama.cpp b13171 runtimes (all 6 platforms)
-    llama_rt = data.get("llamaCppRuntime") or {}
-    llama_platforms = llama_rt.get("platforms") or {}
-    if llama_rt.get("release") != "b13171":
-        violations.append(
-            f"MANIFESTS.json llamaCppRuntime.release must be 'b13171', got {llama_rt.get('release')!r}"
-        )
-    ok, note = evaluate_spdx_expression(
-        str(llama_rt.get("license", "")), allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-    )
-    if not ok:
-        violations.append(f"MANIFESTS.json llamaCppRuntime license violation: {note}")
-    for plat in REQUIRED_PLATFORMS:
-        p_info = llama_platforms.get(plat)
-        if not isinstance(p_info, dict):
-            violations.append(f"MANIFESTS.json llamaCppRuntime missing required platform {plat!r}")
-            continue
-        p_sha = str(p_info.get("sha256", ""))
-        if not SHA256_RE.fullmatch(p_sha):
-            violations.append(
-                f"MANIFESTS.json llamaCppRuntime.platforms[{plat!r}] invalid SHA-256: {p_sha!r}"
-            )
-
-    # Default models + auxiliary shards
-    models = data.get("models") or []
-    aux_count = 0
-    if not models:
-        violations.append("MANIFESTS.json models list is empty.")
-    for model in models:
-        m_name = str(model.get("filename") or model.get("repo") or "<unnamed>")
-        m_blob = json.dumps(model).lower()
-        for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
-            if excluded_kw in m_blob:
-                violations.append(
-                    f"Excluded alternative {excluded_kw!r} MUST NOT appear in MANIFESTS.json default models ({m_name})."
-                )
-        m_lic = str(model.get("license", ""))
-        ok, note = evaluate_spdx_expression(
-            m_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-        )
-        if not ok:
-            violations.append(f"MANIFESTS.json model {m_name!r} license violation: {note}")
-        sha = str(model.get("sha256", ""))
-        if not SHA256_RE.fullmatch(sha):
-            violations.append(f"MANIFESTS.json model {m_name!r} invalid SHA-256: {sha!r}")
-
-        for shard in model.get("auxiliaryShards") or []:
-            aux_count += 1
-            s_name = str(shard.get("filename") or "<unnamed-shard>")
-            s_lic = str(shard.get("license") or m_lic)
-            ok, note = evaluate_spdx_expression(
-                s_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-            )
-            if not ok:
-                violations.append(f"MANIFESTS.json auxiliary shard {s_name!r} license violation: {note}")
-            s_sha = str(shard.get("sha256", ""))
-            if not SHA256_RE.fullmatch(s_sha):
-                violations.append(f"MANIFESTS.json auxiliary shard {s_name!r} invalid SHA-256: {s_sha!r}")
-
-    # Upstream modules
-    modules = data.get("upstreamModules") or []
-    if not modules:
-        violations.append("MANIFESTS.json upstreamModules list is empty.")
-    for mod in modules:
-        mod_id = str(mod.get("id") or mod.get("package") or "<unnamed>")
-        mod_blob = json.dumps(mod).lower()
-        for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
-            if excluded_kw in mod_blob:
-                violations.append(
-                    f"Excluded alternative {excluded_kw!r} MUST NOT appear in MANIFESTS.json upstreamModules ({mod_id})."
-                )
-        mod_lic = str(mod.get("license", ""))
-        ok, note = evaluate_spdx_expression(
-            mod_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-        )
-        if not ok:
-            violations.append(f"MANIFESTS.json upstreamModule {mod_id!r} license violation: {note}")
-
-    # Excluded / unresolvedAlternatives must still exclude LookAtMyQuant
-    unresolved = data.get("unresolvedAlternatives") or []
-    unresolved_text = json.dumps(unresolved).lower()
-    for required_excluded in EXCLUDED_ALTERNATIVE_KEYWORDS:
-        if required_excluded not in unresolved_text:
-            violations.append(
-                f"MANIFESTS.json unresolvedAlternatives must explicitly document excluded alternative {required_excluded!r}."
-            )
-    for entry in unresolved:
-        name = str(entry.get("name", ""))
-        status = str(entry.get("status", "")).lower()
-        if any(kw in name.lower() for kw in EXCLUDED_ALTERNATIVE_KEYWORDS):
-            if "excluded" not in status and "blocked" not in status:
-                violations.append(
-                    f"MANIFESTS.json unresolvedAlternatives entry {name!r} must have excluded/blocked status (got {status!r})."
-                )
-
-    notes.append(
-        f"MANIFESTS.json: verified {len(models)} default models (+{aux_count} PLE shard), "
-        f"{len(llama_platforms)} llama.cpp b13171 runtimes, {len(release_binaries)} Goose binaries, "
-        f"{len(modules)} upstream modules, {len(unresolved)} unresolvedAlternatives."
-    )
-    return {
-        "models": len(models),
-        "auxiliaryShards": aux_count,
-        "releaseBinaries": len(release_binaries),
-        "llamaRuntimes": len(llama_platforms),
-        "upstreamModules": len(modules),
-        "unresolvedAlternatives": len(unresolved),
-    }
+    found = FORBIDDEN_RE.search(cleaned.upper())
+    if found:
+        return False, f"forbidden licence {cleaned!r}"
+    if cleaned.upper() in allowlist:
+        return True, cleaned
+    return False, f"licence {cleaned!r} is not in the allowed list"
 
 
 def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
@@ -511,245 +264,224 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     }
 
 
-def _extract_cdx_licenses(component: dict[str, Any]) -> list[str]:
-    found: list[str] = []
-    for entry in component.get("licenses") or []:
-        if not isinstance(entry, dict):
-            continue
-        if "expression" in entry and entry["expression"]:
-            found.append(str(entry["expression"]))
-        lic_obj = entry.get("license")
-        if isinstance(lic_obj, dict):
-            lic_val = lic_obj.get("id") or lic_obj.get("name")
-            if lic_val:
-                found.append(str(lic_val))
-    return found
+def _check(label: str, licence: str, allowed: frozenset[str], violations: list[str]) -> None:
+    ok, note = evaluate_spdx_expression(licence, allowlist=allowed)
+    if not ok:
+        violations.append(f"{label}: {note}")
 
 
-def audit_sbom(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
-    sbom_path = repo_root / "docs" / "sbom.cdx.json"
-    manifests_path = repo_root / "docs" / "MANIFESTS.json"
-    if not sbom_path.is_file():
-        violations.append(f"Missing required CycloneDX SBOM: {sbom_path}")
-        return {"components": 0, "models": 0}
+def _check_sha(label: str, value: Any, violations: list[str]) -> None:
+    if not SHA256_RE.fullmatch(str(value or "")):
+        violations.append(f"{label}: SHA-256 is not valid")
 
-    sbom = json.loads(sbom_path.read_text(encoding="utf-8"))
-    if sbom.get("bomFormat") != "CycloneDX":
-        violations.append(f"sbom.cdx.json bomFormat must be 'CycloneDX', got {sbom.get('bomFormat')!r}.")
 
-    meta_comp = (sbom.get("metadata") or {}).get("component") or {}
-    meta_lics = _extract_cdx_licenses(meta_comp)
-    if not meta_lics:
-        violations.append("sbom.cdx.json metadata.component is missing a license.")
-    for lic in meta_lics:
-        ok, note = evaluate_spdx_expression(
-            lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-        )
-        if not ok:
-            violations.append(f"sbom.cdx.json metadata.component license violation: {note}")
+def _check_component(name: str, licence: str, violations: list[str]) -> None:
+    """A shipped component. Its one declared LGPL part, if any, is set aside; the rest must be permissive."""
+    weak = ALLOWED_WEAK_COPYLEFT.get(name)
+    parts = [part for part in _split_top_level(licence, "AND") if part != weak]
+    if parts or not weak:
+        _check(name, " AND ".join(parts), SHIPPED_LICENSES, violations)
 
-    components = sbom.get("components") or []
-    if not components:
-        violations.append("sbom.cdx.json components list is empty.")
 
-    sbom_model_hashes: dict[str, set[str]] = {}
-    for comp in components:
-        name = str(comp.get("name") or "<unnamed>")
-        ctype = str(comp.get("type") or "")
-        comp_blob = json.dumps(comp).lower()
-        for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
-            if excluded_kw in comp_blob:
-                violations.append(
-                    f"Excluded alternative {excluded_kw!r} MUST NOT appear in sbom.cdx.json component {name!r}."
-                )
-        lics = _extract_cdx_licenses(comp)
-        if not lics:
-            violations.append(f"sbom.cdx.json component {name!r} has no declared license.")
-        for lic in lics:
-            ok, note = evaluate_spdx_expression(
-                lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-            )
-            if not ok:
-                violations.append(f"sbom.cdx.json component {name!r} license violation: {note}")
-
-        if ctype == "machine-learning-model":
-            sha_entries = [
-                str(h.get("content", ""))
-                for h in (comp.get("hashes") or [])
-                if str(h.get("alg", "")).upper() == "SHA-256"
-            ]
-            if not sha_entries or not SHA256_RE.fullmatch(sha_entries[0]):
-                violations.append(
-                    f"sbom.cdx.json model {name!r} missing valid 64-char SHA-256 hash: {sha_entries!r}"
-                )
-            else:
-                sbom_model_hashes.setdefault(name, set()).add(sha_entries[0].lower())
-
-    if manifests_path.is_file():
-        manifests = json.loads(manifests_path.read_text(encoding="utf-8"))
-        for model in manifests.get("models") or []:
-            fname = str(model.get("filename", ""))
-            m_sha = str(model.get("sha256", "")).lower()
-            if fname not in sbom_model_hashes:
-                violations.append(f"MANIFESTS.json model {fname!r} is missing from sbom.cdx.json.")
-            elif m_sha not in sbom_model_hashes[fname]:
-                violations.append(
-                    f"SHA-256 mismatch for {fname!r}: MANIFESTS={m_sha} vs SBOM={sbom_model_hashes[fname]}"
-                )
-            for shard in model.get("auxiliaryShards") or []:
-                s_name = str(shard.get("filename", ""))
-                s_sha = str(shard.get("sha256", "")).lower()
-                if s_name not in sbom_model_hashes or s_sha not in sbom_model_hashes[s_name]:
-                    violations.append(
-                        f"MANIFESTS.json auxiliary shard {s_name!r} missing or mismatched in sbom.cdx.json."
-                    )
-
-    total_model_entries = sum(len(v) for v in sbom_model_hashes.values())
-    notes.append(
-        f"sbom.cdx.json: verified {len(components)} components ({total_model_entries} ML model/shard artifacts with SHA-256)."
+def audit_manifest(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
+    _check("Cocoon", manifest.get("license", ""), MODEL_LICENSES, violations)
+    llama = manifest["llamaCppRuntime"]
+    _check("llama.cpp", llama["license"], SHIPPED_LICENSES, violations)
+    for platform in REQUIRED_PLATFORMS:
+        _check_sha(f"llama.cpp {platform}", (llama["platforms"].get(platform) or {}).get("sha256"), violations)
+    for model in manifest["models"]:
+        for item in (model, *(model.get("auxiliaryShards") or [])):
+            _check(item["filename"], item.get("license", ""), MODEL_LICENSES, violations)
+            _check_sha(item["filename"], item.get("sha256"), violations)
+    listed = [*manifest["upstreamModules"], *manifest["pythonPackages"], *manifest["nativeLibraries"]]
+    for item in listed:
+        name = str(item.get("package") or item["name"])
+        _check_component(name, item["license"], violations)
+        text = item.get("text")
+        if text and not (root / "packaging" / "licenses" / text).is_file():
+            violations.append(f"{name}: licence text {text} is missing")
+        if not text and item["license"] != "Apache-2.0" and "sharpyuv" not in name:
+            violations.append(f"{name}: no licence text")
+    declared = {item["component"]: item for item in manifest["weakCopyleft"]}
+    if {name: item["license"] for name, item in declared.items()} != ALLOWED_WEAK_COPYLEFT:
+        violations.append("weakCopyleft in docs/MANIFESTS.json and ALLOWED_WEAK_COPYLEFT differ")
+    violations.extend(f"{name}: no source address" for name, item in declared.items() if "https://" not in item.get("source", ""))
+    violations.extend(
+        f"{item['name']}: vendor licence not known" for item in manifest["vendorRedistributables"] if item["license"] not in VENDOR_LICENSES
     )
-    return {"components": len(components), "models": total_model_entries}
+    unresolved = json.dumps(manifest["unresolvedAlternatives"]).lower()
+    shipped = json.dumps({key: value for key, value in manifest.items() if key != "unresolvedAlternatives"}).lower()
+    for word in EXCLUDED_ALTERNATIVE_KEYWORDS:
+        if word in shipped or word not in unresolved:
+            violations.append(f"{word} must appear under unresolvedAlternatives only")
+    notes.append(f"docs/MANIFESTS.json: {len(manifest['models'])} models, {len(listed)} components, {len(declared)} LGPL parts named with their source")
 
 
-def audit_package_lock(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
-    lock_path = repo_root / "package-lock.json"
-    if not lock_path.is_file():
-        violations.append(f"Missing package-lock.json at {lock_path}")
-        return {"totalScanned": 0, "runtimeScanned": 0, "devScanned": 0, "dualLicenseElections": 0}
+def audit_fonts(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
+    known = {font["file"]: font for font in manifest["fonts"]}
+    seen = 0
+    for folder in ("packages/website/fonts", "packages/desktop/src/renderer/public/fonts"):
+        for path in sorted((root / folder).iterdir()):
+            if path.suffix not in FONT_SUFFIXES:
+                continue
+            seen += 1
+            font = known.get(path.name)
+            if font is None:
+                violations.append(f"{folder}/{path.name}: font not in docs/MANIFESTS.json")
+                continue
+            _check(path.name, font["license"], FONT_LICENSES, violations)
+            if hashlib.sha256(path.read_bytes()).hexdigest() != font["sha256"]:
+                violations.append(f"{folder}/{path.name}: SHA-256 differs from docs/MANIFESTS.json")
+            text = path.with_name(font["licenseFile"])
+            if not text.is_file() or "SIL OPEN FONT LICENSE Version 1.1" not in text.read_text(encoding="utf-8"):
+                violations.append(f"{folder}/{path.name}: its OFL text is not beside it")
+    viewer = root / PDF_VIEWER
+    if viewer.is_file() and re.search(r"standard_fonts/(\*(?!\.pfb\")|[^\"']*(ttf|Liberation))", viewer.read_text(encoding="utf-8")):
+        violations.append(f"{PDF_VIEWER}: bundles LiberationSans*.ttf from pdfjs-dist, which is under GPL-2.0 with exceptions")
+    notes.append(f"Fonts: {seen} files checked")
 
-    data = json.loads(lock_path.read_text(encoding="utf-8"))
-    packages = data.get("packages") or {}
 
-    runtime_scanned = 0
-    dev_scanned = 0
-    dual_elections = 0
+def audit_package_lock(root: Path, violations: list[str], notes: list[str]) -> None:
+    sys.path.insert(0, str(root / "packaging"))
+    import node_runtime
 
-    for pkg_path, meta in packages.items():
-        if not pkg_path or not isinstance(meta, dict):
+    lock = node_runtime.read_lock(root)
+    shipped = {p.lock_path: p for p in node_runtime.runtime_packages(lock) if not p.ours}
+    for path, package in shipped.items():
+        _check(f"npm {package.name}", package.license, SHIPPED_LICENSES, violations)
+    others = 0
+    for path, meta in lock.items():
+        if not path or meta.get("link") or path.startswith("packages/") and "node_modules" not in path or path in shipped:
             continue
-        if meta.get("link") or pkg_path.startswith("packages/") or pkg_path.startswith("node_modules/@cocoon/"):
-            continue
-
-        is_dev = bool(meta.get("dev", False))
-        if is_dev:
-            dev_scanned += 1
-        else:
-            runtime_scanned += 1
-
-        raw_license = meta.get("license")
-        if raw_license is None and isinstance(meta.get("licenses"), list):
-            parts = [
-                str(item.get("type") if isinstance(item, dict) else item)
-                for item in meta["licenses"]
-                if item
-            ]
-            raw_license = " AND ".join(parts) if parts else None
-
-        scope = "dev" if is_dev else "runtime"
-        if not raw_license:
-            if not is_dev:
-                violations.append(
-                    f"package-lock.json {scope} dependency {pkg_path!r} has missing license metadata."
-                )
-            continue
-
-        lic_str = str(raw_license).strip()
-        ok, resolution = evaluate_spdx_expression(
-            lic_str, allowlist=PERMISSIVE_SPDX_BASE, allow_or_election=True
-        )
-        if not ok:
-            violations.append(
-                f"package-lock.json {scope} dependency {pkg_path!r} disallowed license {lic_str!r}: {resolution}"
-            )
-        elif "electing" in resolution and _has_forbidden_token(lic_str):
-            dual_elections += 1
-            notes.append(
-                f"package-lock.json dual-licensed {scope} dep {pkg_path}: {lic_str} -> {resolution}"
-            )
-
-    total = runtime_scanned + dev_scanned
-    notes.append(
-        f"package-lock.json: scanned {total} third-party packages "
-        f"({runtime_scanned} runtime, {dev_scanned} dev, {dual_elections} permissive dual-license elections)."
-    )
-    return {
-        "totalScanned": total,
-        "runtimeScanned": runtime_scanned,
-        "devScanned": dev_scanned,
-        "dualLicenseElections": dual_elections,
-    }
+        others += 1
+        _check(f"npm {path} (development)", str(meta.get("license") or ""), DEV_LICENSES, violations)
+    notes.append(f"package-lock.json: {len(shipped)} packages ship, {others} are for development")
 
 
-def audit_notice_and_license(repo_root: Path, violations: list[str], notes: list[str]) -> dict[str, int]:
-    license_path = repo_root / "LICENSE"
-    notice_path = repo_root / "NOTICE"
-
-    if not license_path.is_file():
-        violations.append(f"Missing LICENSE file at {license_path}")
-    else:
-        lic_text = license_path.read_text(encoding="utf-8", errors="replace")
-        if "Apache License" not in lic_text or "Version 2.0" not in lic_text:
-            violations.append("LICENSE file does not contain the Apache License Version 2.0 text.")
-
-    matched = 0
-    if not notice_path.is_file():
-        violations.append(f"Missing NOTICE file at {notice_path}")
-    else:
-        notice_text = notice_path.read_text(encoding="utf-8", errors="replace")
-        for label, pattern in REQUIRED_NOTICE_TERMS:
-            if pattern.search(notice_text):
-                matched += 1
-            else:
-                violations.append(f"NOTICE file is missing required attribution for: {label}")
-
-    notes.append(
-        f"LICENSE & NOTICE: verified Apache-2.0 LICENSE and {matched}/{len(REQUIRED_NOTICE_TERMS)} required NOTICE attributions."
-    )
-    return {"noticeTermsMatched": matched, "noticeTermsRequired": len(REQUIRED_NOTICE_TERMS)}
+def _canonical(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def run_audit(repo_root: Path) -> dict[str, Any]:
+def _pins(path: Path) -> list[str]:
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        if any(isinstance(t, ast.Name) and t.id == "REQUIRED_PYTHON_PACKAGES" for t in targets):
+            return list(ast.literal_eval(node.value))
+    return []
+
+
+def _imports(root: Path) -> set[str]:
+    names: set[str] = set()
+    for folder in ("packages/adapters/office_python", "packages/policy"):
+        for path in (root / folder).rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Import):
+                    names.update(alias.name.split(".")[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                    names.add(node.module.split(".")[0])
+    return names - set(sys.stdlib_module_names) - OUR_MODULES - OPTIONAL_IMPORTS
+
+
+def audit_python(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
+    known = {_canonical(p["name"]): p["version"] for p in manifest["pythonPackages"]}
+    pins = 0
+    for system in ("macos", "linux", "windows"):
+        source = f"packaging/bundle_runtimes_{system}.py"
+        found = _pins(root / source)
+        if not found:
+            violations.append(f"{source}: REQUIRED_PYTHON_PACKAGES was not found")
+        for pin in found:
+            pins += 1
+            name, _, version = pin.partition("==")
+            if known.get(_canonical(name)) != version:
+                why = "is copied as source, pip would add packages nobody listed" if _canonical(name) in SOURCE_COPIES else "is not in pythonPackages at this version"
+                violations.append(f"{source}: {pin} {why}")
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    for requirement in project["dependencies"]:
+        name = _canonical(re.match(r"[A-Za-z0-9._-]+", requirement).group())
+        if name not in known and name not in SOURCE_COPIES:
+            violations.append(f"pyproject.toml: {name} is not in pythonPackages")
+    imports = _imports(root)
+    for module in sorted(imports):
+        if _canonical(IMPORT_NAMES.get(module, module)) not in known:
+            violations.append(f"Our Python code imports {module}, which is not in pythonPackages")
+    notes.append(f"Python: {pins} pins and {len(imports)} imported packages match an inventory of {len(known)}")
+
+
+def _declared_licence(meta: Any) -> str:
+    classifiers = [c for c in meta.get_all("Classifier", []) if c.startswith("License ::")]
+    return " ".join([meta["License-Expression"] or "", (meta["License"] or "")[:200], *classifiers])
+
+
+def audit_runtime(folder: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
+    """What a built runtime really holds: installed Python packages, vendored ones, shared libraries."""
+    known = {_canonical(p["name"]): p["version"] for p in manifest["pythonPackages"]}
+    packages = sorted(folder.rglob("*.dist-info/METADATA"))
+    for path in packages:
+        meta = email.message_from_string(path.read_text(encoding="utf-8", errors="replace"))
+        name = _canonical(meta["Name"])
+        if known.get(name) != meta["Version"]:
+            violations.append(f"Runtime: {name} {meta['Version']} is not in pythonPackages")
+        licence = _declared_licence(meta).upper()
+        if FORBIDDEN_RE.search(licence) or "GENERAL PUBLIC LICENSE" in licence or "AFFERO" in licence:
+            violations.append(f"Runtime: {name} declares {licence.strip()[:100]!r}")
+    violations.extend(f"Runtime: {path.relative_to(folder)} is under MPL-2.0" for path in folder.rglob("certifi") if path.is_dir())
+    allowed = [lib["file"] for lib in manifest["nativeLibraries"]]
+    allowed += [file.lower() for item in manifest["vendorRedistributables"] for file in item["files"]]
+    libraries = [p for name in ("lib", "bin") for p in sorted((folder / name).glob("*")) if re.search(r"\.(dylib|dll|so)(\.|$)", p.name)]
+    for path in libraries:
+        if not path.name.lower().startswith(tuple(allowed)):
+            violations.append(f"Runtime: library {path.name} is not in nativeLibraries")
+    if not packages and not libraries:
+        violations.append(f"Runtime: nothing to check in {folder}")
+    notes.append(f"Runtime {folder}: {len(packages)} Python packages and {len(libraries)} libraries opened")
+
+
+def audit_generated(root: Path, violations: list[str], notes: list[str]) -> None:
+    import generate_notices
+
+    licence = (root / "LICENSE").read_text(encoding="utf-8")
+    if "Apache License" not in licence or "END OF TERMS AND CONDITIONS" not in licence:
+        violations.append("LICENSE is not the whole Apache License 2.0")
+    if "Block, Inc." in licence:
+        violations.append("LICENSE names another project's owner")
+    for name, text in generate_notices.build_all(root).items():
+        path = root / name
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            violations.append(f"{name} is out of date: run npm run notices:generate")
+    notes.append("LICENSE is whole; NOTICE and docs/sbom.cdx.json match their sources")
+
+
+def run_audit(root: Path, runtime: Path | None = None) -> dict[str, Any]:
     violations: list[str] = []
     notes: list[str] = []
-    return {
-        "repoRoot": str(repo_root),
-        "manifests": audit_manifests(repo_root, violations, notes),
-        "modelsCatalog": audit_models_catalog(repo_root, violations, notes),
-        "sbom": audit_sbom(repo_root, violations, notes),
-        "packageLock": audit_package_lock(repo_root, violations, notes),
-        "noticeAndLicense": audit_notice_and_license(repo_root, violations, notes),
-        "notes": notes,
-        "violations": violations,
-        "ok": len(violations) == 0,
-    }
+    manifest = json.loads((root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
+    audit_manifest(root, manifest, violations, notes)
+    audit_models_catalog(root, violations, notes)
+    audit_fonts(root, manifest, violations, notes)
+    audit_package_lock(root, violations, notes)
+    audit_python(root, manifest, violations, notes)
+    if runtime:
+        audit_runtime(runtime, manifest, violations, notes)
+    audit_generated(root, violations, notes)
+    return {"notes": notes, "violations": violations, "ok": not violations}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Cocoon license, SBOM, SHA-256, and NOTICE auditor")
-    parser.add_argument(
-        "--repo-root",
-        default=str(Path(__file__).resolve().parent.parent),
-        help="Path to Cocoon repository root (defaults to parent of scripts/)",
-    )
-    parser.add_argument("--json", action="store_true", help="Emit JSON audit report")
+    parser = argparse.ArgumentParser(description="Checks the licence of everything Cocoon ships")
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--runtime", type=Path, help="A built runtime folder to open (python_env, lib, bin)")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-
-    report = run_audit(Path(args.repo_root).resolve())
+    report = run_audit(args.repo_root.resolve(), args.runtime)
     if args.json:
         print(json.dumps(report, indent=2))
-    else:
-        print("=== Cocoon License, Provenance & Attribution Audit ===")
-        for note in report["notes"]:
-            print(f"  [OK] {note}")
-        if report["violations"]:
-            print(f"\nFAIL: {len(report['violations'])} policy violation(s) found:", file=sys.stderr)
-            for item in report["violations"]:
-                print(f"  [VIOLATION] {item}", file=sys.stderr)
-        else:
-            print(
-                "PASS: All license, SHA-256, exclusion, models.v1.json, SBOM, package-lock, "
-                "LICENSE, and NOTICE checks passed."
-            )
+        return 0 if report["ok"] else 1
+    for note in report["notes"]:
+        print(f"  [checked] {note}")
+    for violation in report["violations"]:
+        print(f"  [VIOLATION] {violation}", file=sys.stderr)
+    print("PASS" if report["ok"] else f"FAIL: {len(report['violations'])} violation(s)")
     return 0 if report["ok"] else 1
 
 

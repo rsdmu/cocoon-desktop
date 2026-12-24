@@ -1,0 +1,190 @@
+import type { Bilingual, Block } from "@cocoon/shared";
+import { viewDocx, type Unit } from "./docxRead.js";
+import { newTable, syncTable } from "./docxTable.js";
+import { baseLook, pictureRun, setAlign, setKind, setRuns, type TextBlock } from "./docxWrite.js";
+import { warn } from "./words.js";
+import { append, child, detach, insertAfter, insertAt, isElement, xml, type XmlElement, type XmlNode } from "./xml.js";
+
+export type AssetSource = (assetId: string) => { mime: string; bytes: Buffer } | null;
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** The key order of a block that came back from a request is not ours. */
+const plain = (block: Block): unknown =>
+  Object.entries({ ...block, author: "" }).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
+const isText = (block: Block): block is TextBlock => block.type !== "table" && block.type !== "image";
+const kindOf = (b: Block): string =>
+  b.type === "heading" ? `h${b.level}` : b.type === "list_item" ? `l${b.ordered}${b.indent}` : b.type;
+
+/** The longest series that already stands in order: these do not move, the others go around them. */
+function steady(order: number[]): Set<number> {
+  const best: number[] = [];
+  const previous: number[] = [];
+  let top = -1;
+  order.forEach((value, i) => {
+    best[i] = 1;
+    previous[i] = -1;
+    for (let j = 0; j < i; j += 1) {
+      if (order[j] < value && best[j] + 1 > best[i]) {
+        best[i] = best[j] + 1;
+        previous[i] = j;
+      }
+    }
+    if (top < 0 || best[i] > best[top]) top = i;
+  });
+  const kept = new Set<number>();
+  for (let i = top; i >= 0; i = previous[i]) kept.add(order[i]);
+  return kept;
+}
+
+/**
+ * Makes a Word file say what the workspace says. Blocks are found again by their id; what did not
+ * change is not touched, so styles, headers, pictures and comments stay as they were.
+ */
+export function syncDocx(bytes: Buffer, key: string, blocks: Block[], asset: AssetSource, fresh = false): { bytes: Buffer; warnings: Bilingual[] } {
+  const { pack, units } = viewDocx(bytes, key);
+  if (fresh) for (const node of [...pack.body.children]) if (isElement(node) && node.name === "w:p") detach(node);
+  const byId = new Map(units.map((u) => [u.block.id, u]));
+  const warnings = new Set<Bilingual>();
+  // A table that became a paragraph, or the reverse, is a new piece in the old one's place.
+  const unitOf = (b: Block): Unit | null => {
+    const unit = byId.get(b.id);
+    return unit && (isText(b) ? isText(unit.block) : unit.block.type === b.type) ? unit : null;
+  };
+  const kept = new Set(blocks.map(unitOf).filter((u): u is Unit => u !== null));
+  const model = (b: Block): XmlElement | null => units.find((u) => !u.picture && kindOf(u.block) === kindOf(b))?.element ?? null;
+  const models = new Map(blocks.map((b) => [b, model(b)] as const));
+  const looks = new Map([...models].map(([b, m]) => [b, isText(b) ? baseLook(m) : ""]));
+
+  const elements = [...new Set(units.map((u) => u.element))];
+  const order = [...new Set(blocks.map((b) => unitOf(b)?.element).filter((e): e is XmlElement => Boolean(e)))];
+  const still = steady(order.map((e) => elements.indexOf(e)));
+  const first = units[0]?.element ?? null;
+  const start = first ? topOf(first, pack.body) : null;
+  const opening = start ? pack.body.children[pack.body.children.indexOf(start) - 1] ?? null : null;
+
+  const placed = new Set<XmlElement>();
+  const added = new Set<XmlElement>();
+  let last: XmlNode | null = opening;
+  const place = (element: XmlElement) => {
+    if (last) insertAfter(last === opening ? last : topOf(last, pack.body), element);
+    else insertAt(pack.body, 0, element);
+  };
+  for (const block of blocks) {
+    const unit = unitOf(block);
+    let element: XmlElement;
+    if (unit) {
+      element = unit.element;
+      if (placed.has(element)) {
+        change(unit, block);
+        continue;
+      }
+      if (!still.has(elements.indexOf(element))) {
+        place(element);
+        if (block.type === "table") added.add(element);
+      }
+      last = change(unit, block);
+    } else {
+      element = make(block);
+      place(element);
+      if (block.type === "table") added.add(element);
+      last = element;
+    }
+    placed.add(element);
+  }
+
+  /** Gives back the last piece it stands on: the caption when one was added. */
+  function change(unit: Unit, block: Block): XmlElement {
+    if (same(plain(unit.block), plain(block))) return unit.element;
+    if (block.type === "table") syncTable(unit.element, block.headers, block.rows);
+    else if (block.type === "image") describe(unit.picture!, block.alt);
+    else if (isText(unit.block)) {
+      if (kindOf(unit.block) !== kindOf(block)) setKind(pack, unit.element, block, models.get(block) ?? null);
+      else if (block.type === "paragraph") setAlign(unit.element, block.align);
+      if (!same(unit.block.runs, block.runs)) setRuns(unit.element, block.runs);
+    }
+    if (block.type !== "image" || !block.caption) return unit.element;
+    const words = caption(block.caption);
+    insertAfter(unit.element, words);
+    return words;
+  }
+
+  function make(block: Block): XmlElement {
+    if (block.type === "table") return newTable(block.headers, block.rows);
+    const paragraph = xml("<w:p/>");
+    if (block.type === "image") {
+      const file = asset(block.assetId);
+      if (file) append(paragraph, pictureRun(pack, file, block.alt));
+      else warnings.add(warn.imageLost);
+      if (!file || block.caption) {
+        if (file) append(paragraph, xml("<w:r><w:br/></w:r>"));
+        append(paragraph, ...captionRuns(block.caption || block.alt));
+      }
+      return paragraph;
+    }
+    setKind(pack, paragraph, block, models.get(block) ?? null);
+    setRuns(paragraph, block.runs, new Set(), looks.get(block));
+    return paragraph;
+  }
+
+  clean(units, kept);
+  finish(pack.body, added);
+  return { bytes: pack.save(), warnings: [...warnings] };
+}
+
+function captionRuns(text: string): [XmlElement] {
+  const holder = xml("<w:p/>");
+  setRuns(holder, [{ text, italic: true }]);
+  return [holder.children.find(isElement) ?? xml("<w:r/>")];
+}
+
+function caption(text: string): XmlElement {
+  const paragraph = xml("<w:p/>");
+  append(paragraph, ...captionRuns(text));
+  return paragraph;
+}
+
+function describe(picture: XmlNode, alt: string): void {
+  if (!isElement(picture)) return;
+  for (const node of picture.children) {
+    if (!isElement(node)) continue;
+    if (node.name === "wp:docPr") node.attrs = node.attrs.replace(/\sdescr\s*=\s*("[^"]*"|'[^']*')/, "") + ` descr="${xmlAttr(alt)}"`;
+    else describe(node, alt);
+  }
+}
+
+const xmlAttr = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/** The ancestor that stands directly in the body: a new piece never slips into a content control. */
+function topOf(node: XmlNode, body: XmlElement): XmlNode {
+  let at = node;
+  while (at.parent && at.parent !== body) at = at.parent;
+  return at;
+}
+
+/** Takes away what the person deleted. A paragraph that ends a section stays, empty. */
+function clean(units: Unit[], kept: Set<Unit>): void {
+  for (const element of new Set(units.map((u) => u.element))) {
+    const own = units.filter((u) => u.element === element);
+    const gone = own.filter((u) => !kept.has(u));
+    if (gone.length === 0) continue;
+    const props = child(element, "w:pPr");
+    if (gone.length === own.length && !(props && child(props, "w:sectPr"))) {
+      detach(element);
+      continue;
+    }
+    const pictures = new Set(gone.flatMap((u) => (u.picture ? [u.picture] : [])));
+    const words = own.find((u) => !u.picture);
+    if (words && !kept.has(words)) setRuns(element, [], pictures);
+    else for (const picture of pictures) detach(picture);
+  }
+}
+
+/** Word wants a paragraph after a table at the end of the text or before another table. */
+function finish(body: XmlElement, added: Set<XmlElement>): void {
+  for (const node of [...body.children]) {
+    if (!isElement(node) || !added.has(node)) continue;
+    const next = body.children.slice(body.children.indexOf(node) + 1).find(isElement);
+    if (!next || next.name === "w:tbl" || next.name === "w:sectPr") insertAfter(node, xml("<w:p/>"));
+  }
+  if (!body.children.some((n) => isElement(n) && n.name !== "w:sectPr")) insertAt(body, 0, xml("<w:p/>"));
+}

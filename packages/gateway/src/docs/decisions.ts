@@ -1,0 +1,60 @@
+import { GatewayError, type DocsPort, type SettingsPort } from "../ports.js";
+import type { Edits } from "./edits.js";
+import { buildProposal, choose, mark, refresh } from "./proposals.js";
+import { toCanvas } from "./record.js";
+import type { Records } from "./records.js";
+import { acceptedLabel, WORDS } from "./words.js";
+
+const MAX_PROPOSALS = 100;
+
+/** Cocoon proposes, the person decides. */
+export function createDecisions(
+  { find, store, tellSets }: Records,
+  { commit }: Edits,
+  settings: SettingsPort,
+): Pick<DocsPort, "propose" | "settle" | "changeSets"> {
+  return {
+    propose(input) {
+      const record = find(input.docId);
+      const proposal = buildProposal(record.present, record.revision, input, settings.get().locale);
+      if (proposal.set.changes.length === 0) return proposal.set; // Nothing to decide, nothing to keep.
+      record.proposals = [...record.proposals, proposal].slice(-MAX_PROPOSALS);
+      store(record);
+      tellSets([proposal.set]);
+      return proposal.set;
+    },
+
+    settle(docId, setId, choice, deviceId) {
+      const record = find(docId);
+      const proposal = record.proposals.find((p) => p.set.id === setId);
+      if (!proposal) throw new GatewayError("not_found", WORDS.setMissing);
+      if (typeof choice !== "object" || choice === null) throw new GatewayError("bad_request", WORDS.badRequest);
+      let result: ReturnType<typeof choose>;
+      try {
+        result = choose(proposal, record.present, choice);
+      } catch (error) {
+        if (error instanceof GatewayError && error.code === "stale") throw new GatewayError("stale", error.words, toCanvas(record));
+        throw error;
+      }
+      const { view, accepted, rejected } = result;
+      mark(record.proposals, setId, rejected, "rejected");
+      mark(record.proposals, setId, accepted, "accepted");
+      if (accepted.length > 0) {
+        const titled = proposal.set.changes.some((c) => accepted.includes(c.id) && c.op.op === "set_title");
+        if (titled) record.autoTitle = false;
+        commit(record, view, { deviceId, author: "cocoon" }, {
+          label: acceptedLabel(accepted.length),
+          settled: { setId, changeIds: accepted },
+          touched: [setId],
+        });
+      } else if (rejected.length > 0) {
+        const others = refresh(record.proposals, record.present).filter((s) => s.id !== setId);
+        store(record);
+        tellSets([proposal.set, ...others]);
+      }
+      return { doc: toCanvas(record), changeSet: proposal.set };
+    },
+
+    changeSets: (docId) => find(docId).proposals.map((p) => p.set),
+  };
+}

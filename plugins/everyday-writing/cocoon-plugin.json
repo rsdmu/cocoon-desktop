@@ -1,0 +1,151 @@
+{
+  "manifestVersion": 1,
+  "id": "everyday-writing",
+  "name": {
+    "en": "Everyday writing",
+    "fr": "Écriture de tous les jours"
+  },
+  "version": "1.0.0",
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "description": {
+    "en": "Shorten, simplify, correct or change the tone of a text. The facts stay the same.",
+    "fr": "Raccourcir, simplifier, corriger un texte ou en changer le ton. Les faits restent les mêmes."
+  },
+  "icon": "edit",
+  "commands": [
+    {
+      "id": "shorten",
+      "title": {
+        "en": "Shorten",
+        "fr": "Raccourcir"
+      },
+      "description": {
+        "en": "About half as long, with every fact that matters.",
+        "fr": "Environ deux fois plus court, avec tous les faits importants."
+      },
+      "prompt": {
+        "en": "Shorten this text to about half its length.\n\nRules:\n- Remove repetition and filler first.\n- Keep every decision, condition, amount and deadline.\n- Keep names, figures, dates and quotes exactly as written.\n- Keep the language of the text.\n- Add no new fact.\n- Output only the shortened text.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Raccourcir ce texte à environ la moitié de sa longueur.\n\nRègles :\n- Enlever d'abord les répétitions et le remplissage.\n- Garder chaque décision, condition, montant et échéance.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- Garder la langue du texte.\n- N'ajouter aucun fait.\n- Donner seulement le texte raccourci.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "slides",
+        "none"
+      ]
+    },
+    {
+      "id": "plain-language",
+      "title": {
+        "en": "Plain language",
+        "fr": "Langage clair"
+      },
+      "description": {
+        "en": "Short sentences and common words, easy to read once.",
+        "fr": "Des phrases courtes et des mots courants, faciles à lire du premier coup."
+      },
+      "prompt": {
+        "en": "Rewrite this text in plain language.\n\nRules:\n- Put the main point first.\n- One idea a sentence, 20 words at most. Use the active voice.\n- Replace jargon with common words. Explain a term that must stay.\n- Keep every condition and exception.\n- Keep names, figures, dates and quotes exactly as written.\n- Keep the language of the text.\n- Add no new fact.\n- Output only the rewritten text.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Réécrire ce texte en langage clair.\n\nRègles :\n- Mettre l'essentiel au début.\n- Une idée par phrase, 20 mots au plus. Employer la voix active.\n- Remplacer le jargon par des mots courants. Expliquer un terme qui doit rester.\n- Garder chaque condition et chaque exception.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- Garder la langue du texte.\n- N'ajouter aucun fait.\n- Donner seulement le texte réécrit.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "slides",
+        "none"
+      ]
+    },
+    {
+      "id": "friendlier",
+      "title": {
+        "en": "Friendlier",
+        "fr": "Plus chaleureux"
+      },
+      "description": {
+        "en": "A warmer tone, with the same message.",
+        "fr": "Un ton plus chaleureux, avec le même message."
+      },
+      "prompt": {
+        "en": "Rewrite this text in a warmer, polite tone.\n\nRules:\n- Keep the same message, even when it is a refusal.\n- Stay professional: no emoji, no exclamation mark, no flattery.\n- Keep about the same length.\n- Keep names, figures, dates and quotes exactly as written.\n- Keep the language of the text.\n- Add no new fact.\n- Output only the rewritten text.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Réécrire ce texte sur un ton plus chaleureux et poli.\n\nRègles :\n- Garder le même message, même si c'est un refus.\n- Rester professionnel : sans émoji, sans point d'exclamation, sans flatterie.\n- Garder à peu près la même longueur.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- Garder la langue du texte.\n- N'ajouter aucun fait.\n- Donner seulement le texte réécrit.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "none"
+      ]
+    },
+    {
+      "id": "more-formal",
+      "title": {
+        "en": "More formal",
+        "fr": "Plus soutenu"
+      },
+      "description": {
+        "en": "A professional tone, without heavy phrases.",
+        "fr": "Un ton professionnel, sans lourdeur."
+      },
+      "prompt": {
+        "en": "Rewrite this text in a formal, professional tone.\n\nRules:\n- Use full sentences, without slang or contractions.\n- In French, address the reader as \"vous\".\n- Stay simple: no old-fashioned or heavy phrases.\n- Keep names, figures, dates and quotes exactly as written.\n- Keep the language of the text.\n- Add no new fact.\n- Output only the rewritten text.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Réécrire ce texte dans un registre soutenu et professionnel.\n\nRègles :\n- Faire des phrases complètes, sans expressions familières.\n- En français, vouvoyer la personne.\n- Rester simple : pas de tournures lourdes ou vieillies.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- Garder la langue du texte.\n- N'ajouter aucun fait.\n- Donner seulement le texte réécrit.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "none"
+      ]
+    },
+    {
+      "id": "fix-spelling",
+      "title": {
+        "en": "Fix spelling and grammar",
+        "fr": "Corriger l'orthographe et la grammaire"
+      },
+      "description": {
+        "en": "Corrects mistakes and leaves the style alone.",
+        "fr": "Corrige les fautes sans toucher au style."
+      },
+      "prompt": {
+        "en": "Correct the spelling, grammar and punctuation of this text.\n\nRules:\n- Change only what is wrong. Do not rephrase.\n- In English, use Canadian spelling: colour, centre, licence (noun).\n- Keep the paragraphs, lists and line breaks.\n- Keep names, figures, dates and quotes exactly as written.\n- Keep the language of the text.\n- If nothing is wrong, return the text as it is.\n- Output only the corrected text.\n\nText (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Corriger l'orthographe, la grammaire et la ponctuation de ce texte.\n\nRègles :\n- Changer seulement ce qui est fautif. Ne pas reformuler.\n- En français, suivre l'usage du Québec : courriel, 18 h 30, 1 234,50 $.\n- Garder les paragraphes, les listes et les retours à la ligne.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- Garder la langue du texte.\n- S'il n'y a aucune faute, rendre le texte tel quel.\n- Donner seulement le texte corrigé.\n\nTexte (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "slides",
+        "none"
+      ]
+    },
+    {
+      "id": "bullets-to-paragraph",
+      "title": {
+        "en": "Bullet points to paragraph",
+        "fr": "Liste à puces en paragraphe"
+      },
+      "description": {
+        "en": "Turns a list of points into text that flows.",
+        "fr": "Transforme une liste de points en un texte suivi."
+      },
+      "prompt": {
+        "en": "Turn these bullet points into one clear paragraph.\n\nRules:\n- Use every point, in the same order.\n- Do not invent a cause or a link between two points.\n- Keep names, figures, dates and quotes exactly as written.\n- Keep the language of the text.\n- Add no new fact.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the paragraph.\n\nPoints (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Transformer ces points en un seul paragraphe clair.\n\nRègles :\n- Reprendre chaque point, dans le même ordre.\n- Ne pas inventer de cause ou de lien entre deux points.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- Garder la langue du texte.\n- N'ajouter aucun fait.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement le paragraphe.\n\nPoints (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "slides",
+        "none"
+      ]
+    }
+  ],
+  "guidance": {
+    "en": "When you write in English, use Canadian spelling. Prefer short, active sentences and common words.",
+    "fr": "En français, suivre l'usage du Québec et vouvoyer la personne. Préférer les phrases courtes, à la voix active, et les mots courants."
+  },
+  "permissions": {
+    "network": [],
+    "files": "none",
+    "externalActions": []
+  }
+}

@@ -1,0 +1,79 @@
+import { useRef } from "react";
+import { Icon, IconButton, Menu, Pixels, Tooltip, type MenuItem } from "@cocoon/kit";
+import { composerWords } from "../../../i18n/composer.js";
+import { useT } from "../../../i18n/index.js";
+
+interface AddProps {
+  /** The window has the system's own picker; else the browser's. */
+  nativePicker: boolean;
+  onPick: (kind: "file" | "folder") => void;
+  onFiles: (files: File[]) => void;
+  onSign: (sign: "@" | "/") => void;
+}
+
+interface SendProps {
+  /** An answer is coming: the send button stops it. */
+  running: boolean;
+  still: boolean;
+  stopping: boolean;
+  ready: boolean;
+  onStop: () => void;
+  sendKeys: string;
+  whyId?: string;
+}
+
+/** The one way to add to the words. « @ » and « / », written in the field, are the short way. */
+export function Add({ nativePicker, onPick, onFiles, onSign }: AddProps) {
+  const t = useT(composerWords);
+  const files = useRef<HTMLInputElement>(null);
+  const items: MenuItem[] = [
+    { id: "file", label: t("attachFiles"), icon: "file", onPress: () => (nativePicker ? onPick("file") : files.current?.click()) },
+    ...(nativePicker ? [{ id: "folder", label: t("attachFolder"), icon: "folder" as const, onPress: () => onPick("folder") }] : []),
+    { id: "mention", label: t("mention"), icon: "link", keys: "@", onPress: () => onSign("@") },
+    { id: "command", label: t("command"), icon: "puzzle", keys: "/", onPress: () => onSign("/") },
+  ];
+  return (
+    <span className="ch-add">
+      <Menu
+        label={t("attach")} side="top-start" items={items}
+        trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="add" label={t("attach")} onPress={onPress} expanded={expanded} />}
+      />
+      <input
+        ref={files} type="file" multiple hidden data-testid="composer-files"
+        onChange={(event) => {
+          onFiles(Array.from(event.target.files ?? []));
+          // The same file can be chosen again after it was removed.
+          event.target.value = "";
+        }}
+      />
+    </span>
+  );
+}
+
+/** The one solid act: it sends, and stops the answer that comes. */
+export function Send({ running, still, stopping, ready, onStop, sendKeys, whyId }: SendProps) {
+  const t = useT(composerWords);
+  const name = running ? t("stop") : t("send");
+  return (
+    <Tooltip text={name} keys={running ? undefined : sendKeys} side="top">
+      <button
+        type={running ? "button" : "submit"}
+        className="ch-send"
+        data-ready={ready || running || undefined}
+        data-still={still || stopping || undefined}
+        aria-label={stopping ? t("stopping") : name}
+        aria-disabled={running ? stopping || undefined : !ready || undefined}
+        aria-describedby={whyId}
+        onClick={(event) => {
+          if (!running) return;
+          // The answer can end during this very press: the button must not send then.
+          event.preventDefault();
+          if (!stopping) onStop();
+        }}
+        data-testid={running ? "composer-stop" : "composer-send"}
+      >
+        {still || stopping ? <Pixels /> : <Icon name={running ? "halt" : "send"} />}
+      </button>
+    </Tooltip>
+  );
+}

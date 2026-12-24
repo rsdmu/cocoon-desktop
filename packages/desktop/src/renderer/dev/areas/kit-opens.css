@@ -1,0 +1,4 @@
+.kit-opens { min-height: 100dvh; box-sizing: border-box; padding: var(--ct-gut); padding-right: calc(var(--ct-gut) + var(--ct-room-right, 0px)); background: var(--ct-canvas); color: var(--ct-ink); font-family: var(--ct-font); font-size: var(--ct-text-m); }
+.kit-opens-row { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); margin-bottom: var(--ct-space-5); }
+.kit-opens-rail { position: fixed; top: 180px; bottom: var(--ct-gut); left: var(--ct-gut); display: flex; flex-direction: column; }
+@media (max-width: 760px) { .kit-opens-rail { top: auto; right: var(--ct-gut); display: block; } }

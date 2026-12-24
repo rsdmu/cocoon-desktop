@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="The accessibility goal of Cocoon, what was checked, what was not, and how to report a barrier." data-i18n-content="accessibilityDescription" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Accessibility of Cocoon</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151517'/%3E%3Cpath d='M21 11.5a7 7 0 1 0 0 9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./pages.css" />
+    <script>
+      // Before the first paint: the theme the person chose here, else the one of the system.
+      try {
+        var theme = localStorage.getItem("cocoon-site-theme");
+        if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+      } catch (_) {}
+    </script>
+    <!-- Without the script, both languages are there. -->
+    <noscript><style>[data-locale][hidden] { display: block !important; }</style></noscript>
+  </head>
+  <body data-title="accessibilityDocTitle">
+    <a class="skip-link" href="#main-content" data-i18n="skipToMain">Skip to main content</a>
+
+    <header class="bar">
+      <div class="page bar-inner">
+        <a class="wordmark" href="./index.html" aria-label="Cocoon, home page" data-i18n-label="homeLabel">Cocoon</a>
+        <nav class="bar-nav" aria-label="Primary navigation" data-i18n-label="navLabel">
+          <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">What it does</a>
+          <a href="./download.html" data-i18n="navDownload">Download</a>
+          <a href="./help.html" data-i18n="navHelp">Help</a>
+        </nav>
+        <div class="bar-end">
+          <div class="segment" role="group" aria-label="Language" data-i18n-label="languageLabel">
+            <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+          </div>
+          <button type="button" id="theme-btn" class="icon-btn" aria-label="Dark theme" data-i18n-label="themeLabel" aria-pressed="false">
+            <svg class="icon icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M15.3 4.7l-1 1M5.7 14.3l-1 1" /></svg><svg class="icon icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="page inner" tabindex="-1">
+      <div lang="en" data-locale="en">
+        <div class="inner-head">
+          <h1>Accessibility</h1>
+          <p class="lead">We want everyone to be able to use Cocoon and this website. Our goal is level AA of the Web Content Accessibility Guidelines (WCAG) 2.2. We have not proved that we meet it, so we do not claim it. Statement of December 24, 2026.</p>
+        </div>
+        <div class="help">
+          <nav class="toc" aria-label="On this page">
+            <a href="#en-1">What we checked</a>
+            <a href="#en-2">What we have not checked</a>
+            <a href="#en-3">If something stands in your way</a>
+            <a href="#en-4">Which rules apply</a>
+          </nav>
+          <div class="help-text">
+            <section id="en-1" aria-labelledby="en-1-heading">
+              <h2 id="en-1-heading">What we checked</h2>
+              <p>On December 24, 2026, we ran automated checks in Chrome, at three widths (320, 768 and 1440 pixels), in light and dark:</p>
+              <ul>
+                <li>On this website, in English and French (the privacy page in light only): every control has a name, nothing is out of reach or needs sideways scrolling, targets are at least 24 pixels, text has a contrast of at least 4.5 to 1 (3 to 1 when large), and the place of the keyboard is visible.</li>
+                <li>On the main screens of the application, in English and with sample data: the same checks, except the place of the keyboard.</li>
+              </ul>
+              <p>Automated checks find only a part of the barriers.</p>
+            </section>
+            <section id="en-2" aria-labelledby="en-2-heading">
+              <h2 id="en-2-heading">What we have not checked</h2>
+              <ul>
+                <li>Use with a screen reader (VoiceOver, NVDA, JAWS or TalkBack) or by voice.</li>
+                <li>Use by people with disabilities, in an organized test.</li>
+                <li>The accessibility of the files that Cocoon saves, such as Word and PDF.</li>
+                <li>The Microsoft Word pane and Cocoon on a phone.</li>
+                <li>An independent audit. None has been done.</li>
+              </ul>
+            </section>
+            <section id="en-3" aria-labelledby="en-3-heading">
+              <h2 id="en-3-heading">If something stands in your way</h2>
+              <p>Write to <a href="mailto:rashid@cocoonlab.ai">rashid@cocoonlab.ai</a>, or open a public <a href="https://github.com/cocoonlab/cocoon/issues">issue</a>. Tell us what you wanted to do, on which page or screen, and with which system or assistive tool. You can write in English or French. If this website does not work for you, ask for its information in another form.</p>
+            </section>
+            <section id="en-4" aria-labelledby="en-4-heading">
+              <h2 id="en-4-heading">Which rules apply</h2>
+              <p>This is a voluntary statement by Cocoon Lab. An organization that provides Cocoon to its staff or to the public may have its own duties and should check them first.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div lang="fr" data-locale="fr" hidden>
+        <div class="inner-head">
+          <h1>Accessibilité</h1>
+          <p class="lead">Nous voulons que tout le monde puisse utiliser Cocoon et ce site. Notre but est le niveau AA des Règles pour l’accessibilité des contenus Web (WCAG) 2.2. Nous n’avons pas prouvé que nous l’atteignons : nous ne l’affirmons donc pas. Déclaration du 24 décembre 2026.</p>
+        </div>
+        <div class="help">
+          <nav class="toc" aria-label="Sur cette page">
+            <a href="#fr-1">Ce que nous avons vérifié</a>
+            <a href="#fr-2">Ce que nous n’avons pas vérifié</a>
+            <a href="#fr-3">Si quelque chose vous bloque</a>
+            <a href="#fr-4">Les règles qui s’appliquent</a>
+          </nav>
+          <div class="help-text">
+            <section id="fr-1" aria-labelledby="fr-1-heading">
+              <h2 id="fr-1-heading">Ce que nous avons vérifié</h2>
+              <p>Le 24 décembre 2026, nous avons fait des vérifications automatiques dans Chrome, à trois largeurs (320, 768 et 1440 pixels), en clair et en sombre :</p>
+              <ul>
+                <li>Sur ce site, en français et en anglais (la page de confidentialité en clair seulement) : chaque commande a un nom, rien n’est hors de portée ni n’oblige à défiler de côté, les cibles font au moins 24 pixels, le contraste du texte est d’au moins 4,5 pour 1 (3 pour 1 en grand), et la position du clavier est visible.</li>
+                <li>Dans les écrans principaux de l’application, en anglais et avec des données d’exemple : les mêmes vérifications, sauf la position du clavier.</li>
+              </ul>
+              <p>Les vérifications automatiques ne trouvent qu’une partie des obstacles.</p>
+            </section>
+            <section id="fr-2" aria-labelledby="fr-2-heading">
+              <h2 id="fr-2-heading">Ce que nous n’avons pas vérifié</h2>
+              <ul>
+                <li>L’utilisation avec un lecteur d’écran (VoiceOver, NVDA, JAWS ou TalkBack) ou par la voix.</li>
+                <li>L’utilisation par des personnes handicapées, lors d’un essai organisé.</li>
+                <li>L’accessibilité des fichiers que Cocoon enregistre, comme Word et PDF.</li>
+                <li>Le volet Microsoft Word et Cocoon sur un téléphone.</li>
+                <li>Un audit indépendant. Aucun n’a été fait.</li>
+              </ul>
+            </section>
+            <section id="fr-3" aria-labelledby="fr-3-heading">
+              <h2 id="fr-3-heading">Si quelque chose vous bloque</h2>
+              <p>Écrivez à <a href="mailto:rashid@cocoonlab.ai">rashid@cocoonlab.ai</a>, ou ouvrez un <a href="https://github.com/cocoonlab/cocoon/issues">signalement</a> public. Dites-nous ce que vous vouliez faire, sur quelle page ou quel écran, et avec quel système ou quelle aide technique. Vous pouvez écrire en français ou en anglais. Si ce site ne fonctionne pas pour vous, demandez son contenu sous une autre forme.</p>
+            </section>
+            <section id="fr-4" aria-labelledby="fr-4-heading">
+              <h2 id="fr-4-heading">Les règles qui s’appliquent</h2>
+              <p>Cette déclaration de Cocoon Lab est volontaire. Une organisation qui fournit Cocoon à son personnel ou au public peut avoir ses propres obligations et devrait d’abord les vérifier.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="page foot-inner">
+        <p data-i18n="footerNote">Cocoon is free, open-source software under the Apache-2.0 licence. This site has no tracking.</p>
+        <nav aria-label="Footer navigation" data-i18n-label="footerLabel">
+          <ul>
+            <li><a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">Source code</a></li>
+            <li><a href="./download.html" data-i18n="footerReleases">Releases</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/blob/main/LICENSE" data-i18n="footerLicences">Licences</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/discussions" data-i18n="footerCommunity">Community</a></li>
+            <li><a href="./privacy.html" data-i18n="footerPrivacy">Privacy &amp; Security</a></li>
+            <li><a href="./terms.html" data-i18n="footerTerms">Terms of use</a></li>
+            <li><a href="./accessibility.html" aria-current="page" data-i18n="footerAccessibility">Accessibility</a></li>
+          </ul>
+        </nav>
+        <p class="foot-marks" data-i18n="footerMarks">Excel, Microsoft, Microsoft 365, PowerPoint, Windows and Word are trademarks of the Microsoft group of companies. Google Workspace is a trademark of Google LLC. Apple, Mac and macOS are trademarks of Apple Inc. Cocoon is not affiliated with or endorsed by these companies.</p>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

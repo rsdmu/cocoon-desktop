@@ -1,0 +1,297 @@
+import type { LocalModel } from "@cocoon/harness";
+import type {
+  Approval,
+  AppState,
+  AskResult,
+  AskState,
+  Attachment,
+  Bilingual,
+  CanvasDoc,
+  ChangeSet,
+  ChatMessage,
+  Citation,
+  ClientKind,
+  Connector,
+  ConnectorId,
+  ConnectorItem,
+  Device,
+  DeviceScope,
+  DocContent,
+  DocKind,
+  DocOp,
+  ErrorCode,
+  ExportFormat,
+  FileGrant,
+  GatewayEvent,
+  HelloResult,
+  HistoryEntry,
+  HostAbilities,
+  PairingOffer,
+  Plugin,
+  PluginCommand,
+  RunStep,
+  SaveInput,
+  SaveResult,
+  SendMessageInput,
+  SessionDetail,
+  SessionSummary,
+  Settings,
+  UpdateStatus,
+  WordStatus,
+} from "@cocoon/shared";
+import type {
+  DiagnosticsInfo,
+  EditReceipt,
+  ModelReadinessStatus,
+  ModelSetupProgressEvent,
+} from "@cocoon/shared";
+
+/**
+ * The seams of the gateway. Each service is one module, made by a `create…` function that takes
+ * only the ports it needs. No module here imports electron: the window and the command line
+ * both compose the same services (`compose.ts`).
+ */
+
+/** An answer that is not a success. The router turns it into an `ApiError`. */
+export class GatewayError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    readonly words: Bilingual,
+    readonly doc?: CanvasDoc,
+  ) {
+    super(words.en);
+    this.name = "GatewayError";
+  }
+}
+
+export interface Bus {
+  emit(event: GatewayEvent): void;
+  on(listener: (event: GatewayEvent) => void): () => void;
+}
+
+/** Small JSON records, sealed on disk (AES-256-GCM), written atomically. Names are `folder/id`. */
+export interface Vault {
+  read<T>(name: string): T | null;
+  write(name: string, value: unknown): void;
+  remove(name: string): void;
+  list(folder: string): string[];
+  readBytes(name: string): Buffer | null;
+  writeBytes(name: string, bytes: Buffer): void;
+}
+
+/** Where the vault's key is kept. The window gives Electron's safeStorage; else a 0600 file. */
+export interface KeyKeeper {
+  masterKey(): Buffer;
+}
+
+/** What only the window can do. The command line answers `unsupported`. */
+export interface HostPort {
+  abilities(): HostAbilities;
+  pick(kind: "file" | "folder"): Promise<string[]>;
+  reveal(path: string): Promise<void>;
+  openExternal(url: string): Promise<void>;
+  /** HTML, already complete and without scripts → a PDF. */
+  printPdf(html: string): Promise<Buffer>;
+}
+
+export interface SettingsPort {
+  get(): Settings;
+  patch(values: Partial<Settings>): Settings;
+  reset(keys?: string[]): Settings;
+}
+
+export interface GrantsPort {
+  list(): FileGrant[];
+  grant(path: string, kind: "file" | "directory"): FileGrant;
+  revoke(id: string): void;
+  /** Throws `not_allowed` when the path is outside what the person granted. Returns the real path. */
+  assert(path: string, mode: "read" | "write"): string;
+  saveFolder(): string;
+}
+
+export interface SessionsPort {
+  list(query?: string): SessionSummary[];
+  create(input: { title?: string; origin: ClientKind }): SessionDetail;
+  get(id: string): SessionDetail;
+  patch(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): SessionSummary;
+  remove(id: string): void;
+  removeAll(): void;
+  /** Removes what is older than `keepHistoryDays`. Called at start and once a day. */
+  sweep(): void;
+  attachDoc(sessionId: string, docId: string): void;
+  detachDoc(sessionId: string, docId: string): void;
+  putMessage(message: ChatMessage): void;
+  getMessage(id: string): ChatMessage;
+  putChangeSet(changeSet: ChangeSet): void;
+  putApproval(approval: Approval): void;
+  sessionOfDoc(docId: string): string | null;
+}
+
+export interface OpenedFile {
+  title: string;
+  content: DocContent;
+  warnings: Bilingual[];
+  sourcePath: string | null;
+  sourceSha256: string | null;
+  assets?: Array<{ id: string; mime: string; bytes: Buffer }>;
+}
+
+/** Reads and writes real files: DOCX, XLSX, PPTX, EML, PDF, images, text. Uses the adapters. */
+export interface FilesPort {
+  open(path: string): Promise<OpenedFile>;
+  openUpload(name: string, bytes: Buffer): Promise<OpenedFile>;
+  /** Plain words of any file for the model, with places to cite. */
+  extract(path: string): Promise<{ text: string; citations: Citation[] }>;
+  searchFolders(query: string, folders: string[]): Promise<Citation[]>;
+  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr" }): Promise<{ bytes: Buffer; mime: string; fileName: string }>;
+  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null): Promise<EditReceipt>;
+  receipts(path: string): EditReceipt[];
+  restore(receipt: EditReceipt): Promise<EditReceipt>;
+}
+
+export interface DocsPort {
+  open(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string }): Promise<CanvasDoc>;
+  start(sessionId: string, input: { kind: DocKind; title?: string; content?: DocContent; author?: "user" | "cocoon" }): CanvasDoc;
+  fromWord(input: { sessionId: string; title: string; content: DocContent; docId?: string }): CanvasDoc;
+  get(id: string): CanvasDoc;
+  close(id: string, sessionId: string): void;
+  /** Throws `stale` with the current doc when `baseRevision` is not the live one. */
+  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }): CanvasDoc;
+  undo(id: string, deviceId: string): CanvasDoc;
+  redo(id: string, deviceId: string): CanvasDoc;
+  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }> }): ChangeSet;
+  settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }, deviceId: string): { doc: CanvasDoc; changeSet: ChangeSet };
+  changeSets(docId: string): ChangeSet[];
+  save(id: string, input: SaveInput): Promise<SaveResult>;
+  download(id: string, format: ExportFormat, marked: boolean): Promise<{ bytes: Buffer; mime: string; fileName: string }>;
+  history(id: string): HistoryEntry[];
+  restore(id: string, entryId: string): Promise<CanvasDoc>;
+  source(id: string): { bytes: Buffer; mime: string };
+  asset(id: string, assetId: string): { bytes: Buffer; mime: string };
+  putUpload(name: string, bytes: Buffer): { uploadId: string; name: string; size: number };
+  getUpload(uploadId: string): { name: string; bytes: Buffer };
+}
+
+/** Words in, words out. The local model behind it can change without the engine knowing. */
+export interface ModelPort {
+  ready(): boolean;
+  /** Throws `model_missing` or `model_failed`. */
+  generate(input: {
+    requestId: string;
+    system: string;
+    messages: Array<{ role: "user" | "assistant"; content: string }>;
+    maxTokens?: number;
+    signal: AbortSignal;
+    onDelta: (text: string) => void;
+  }): Promise<string>;
+  /** The same model with all its means, for the harness. Null or absent: it only takes words. */
+  local?(signal: AbortSignal): Promise<LocalModel | null>;
+  dispose(): Promise<void>;
+}
+
+export interface EnginePort {
+  send(sessionId: string, input: SendMessageInput, device: Device): { user: ChatMessage; assistant: ChatMessage };
+  stop(messageId: string): ChatMessage;
+  retry(messageId: string, device: Device): { user: ChatMessage; assistant: ChatMessage };
+}
+
+export interface ApprovalsPort {
+  /** Waits for the person. Resolves when decided or expired (10 minutes). Nothing is sent before. */
+  ask(input: Omit<Approval, "id" | "status" | "createdAt" | "expiresAt">): { approval: Approval; decided: Promise<Approval> };
+  decide(id: string, approved: boolean, reason?: string): Approval;
+  finish(id: string, ok: boolean, resultText?: string): Approval;
+}
+
+export interface ConnectorsPort {
+  list(): Connector[];
+  setup(id: ConnectorId, values: Record<string, string>): Connector;
+  connect(id: ConnectorId): Promise<Connector>;
+  cancel(id: ConnectorId): Connector;
+  disconnect(id: ConnectorId): Promise<Connector>;
+  patch(id: ConnectorId, values: { readOnly?: boolean; capabilities?: Record<string, boolean> }): Connector;
+  items(id: ConnectorId, query: string, kind?: string): Promise<ConnectorItem[]>;
+  /** The words of what was attached, to be read as untrusted data. */
+  read(attachment: Extract<Attachment, { kind: "connector" }>, signal: AbortSignal): Promise<{ text: string; citations: Citation[] }>;
+  /** Only called after an approval was given; checks it again. */
+  act(input: { connectorId: ConnectorId; approvalId: string; action: "send_email" | "upload_file"; payload: Record<string, unknown> }): Promise<{ resultText: string }>;
+  dispose(): Promise<void>;
+}
+
+export interface PluginsPort {
+  list(): Plugin[];
+  install(input: { path: string } | { uploadId: string }): Promise<Plugin>;
+  accept(id: string): Promise<Plugin>;
+  patch(id: string, values: { enabled?: boolean; settings?: Record<string, string | boolean>; tools?: Record<string, boolean> }): Promise<Plugin>;
+  remove(id: string): Promise<void>;
+  command(pluginId: string, commandId: string): PluginCommand;
+  guidance(locale: "en" | "fr"): string[];
+  /** The tools of the plugins that are on, for the engine. A tool that is not read-only asks first. */
+  tools(): Array<{ pluginId: string; name: string; description: string; readOnly: boolean; inputSchema: Record<string, unknown> }>;
+  call(pluginId: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ text: string; isError: boolean }>;
+  dispose(): Promise<void>;
+}
+
+export interface DevicesPort {
+  list(): Device[];
+  /** One-time key put after `#k=` in the address given to the window or the browser. */
+  issueKey(kind: ClientKind, name: string): string;
+  hello(key: string, kind: ClientKind, name: string): HelloResult;
+  ask(kind: ClientKind, name: string): AskResult;
+  askState(id: string, secret: string): AskState;
+  pair(sessionId: string, docId: string | null): Promise<PairingOffer>;
+  decide(id: string, approved: boolean): Device;
+  revoke(id: string): void;
+  /** Null when the token is unknown, revoked or expired. */
+  authenticate(token: string): Device | null;
+  seen(deviceId: string, online: boolean): void;
+  /** What a scoped device (a phone) may reach. */
+  allows(scope: DeviceScope, target: { sessionId?: string; docId?: string; write?: boolean; approve?: boolean; admin?: boolean }): boolean;
+}
+
+export interface WordPort {
+  status(): Promise<WordStatus>;
+  install(trustCertificate: boolean): Promise<WordStatus>;
+  remove(): Promise<WordStatus>;
+}
+
+export interface TlsPort {
+  /** PEM of the certificate for localhost (Word) or for this computer's addresses (phones). */
+  forLocalhost(): { key: string; cert: string; ca: string; fingerprint: string };
+  forNetwork(addresses: string[]): { key: string; cert: string; fingerprint: string };
+}
+
+export interface SystemPort {
+  model(): ModelReadinessStatus;
+  prepareModel(upgrade: boolean): void;
+  cancelModel(): ModelReadinessStatus;
+  rollbackModel(): Promise<ModelReadinessStatus>;
+  onModel(listener: (status: ModelReadinessStatus, progress: ModelSetupProgressEvent | null) => void): () => void;
+  diagnostics(): DiagnosticsInfo;
+  licences(): string;
+  updates(): UpdateStatus;
+  checkUpdate(uploadId: string): Promise<UpdateStatus>;
+  rollbackUpdate(): Promise<UpdateStatus>;
+  examples(): AppState["examples"];
+  examplePath(id: string): string;
+}
+
+export interface Services {
+  bus: Bus;
+  settings: SettingsPort;
+  grants: GrantsPort;
+  sessions: SessionsPort;
+  docs: DocsPort;
+  files: FilesPort;
+  engine: EnginePort;
+  approvals: ApprovalsPort;
+  connectors: ConnectorsPort;
+  plugins: PluginsPort;
+  devices: DevicesPort;
+  word: WordPort;
+  tls: TlsPort;
+  system: SystemPort;
+  host: HostPort;
+  version: string;
+}
+
+export type { RunStep };

@@ -1,0 +1,178 @@
+.ct-choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ct-h);
+  margin-inline: calc(-1 * var(--ct-space-1h));
+  padding: calc((var(--ct-h) - var(--ct-leading-m)) / 2) var(--ct-space-1h);
+  border-radius: var(--ct-radius-s);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  cursor: pointer;
+}
+
+.ct-choice-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ct-choice-hint {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+/* The input itself is the box; its sign is laid over it. */
+.ct-choice-mark {
+  position: relative;
+  display: grid;
+  flex: none;
+  align-items: center;
+  width: var(--ct-mark);
+  height: var(--ct-leading-m);
+}
+
+.ct-choice-mark > input {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: var(--ct-mark);
+  height: var(--ct-mark);
+  margin: 0;
+  border: 1px solid var(--ct-ink-3);
+  border-radius: var(--ct-radius-mark);
+  outline: none;
+  background: var(--ct-surface);
+  cursor: inherit;
+  appearance: none;
+  transition:
+    background-color var(--ct-dur-1) var(--ct-ease),
+    border-color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-choice.is-radio .ct-choice-mark > input {
+  border-radius: 50%;
+}
+
+.ct-choice:hover:not(.is-closed) .ct-choice-mark > input {
+  border-color: var(--ct-ink);
+}
+
+.ct-choice .ct-choice-mark > input:checked {
+  border-color: var(--ct-solid);
+  background: var(--ct-solid);
+}
+
+/* The control is the whole of it: so is its edge. */
+.ct-choice:has(input:focus-visible) {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ct-choice-drawn {
+  position: relative;
+  display: grid;
+  grid-area: 1 / 1;
+  place-items: center;
+  width: var(--ct-mark);
+  height: var(--ct-mark);
+  color: var(--ct-on-solid);
+  pointer-events: none;
+}
+
+.ct-choice.is-radio .ct-choice-drawn > i {
+  width: var(--ct-space-1h);
+  height: var(--ct-space-1h);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--ct-dur-1) var(--ct-ease),
+    transform var(--ct-dur-2) var(--ct-ease);
+}
+
+.ct-choice.is-radio.is-on .ct-choice-drawn > i {
+  opacity: 1;
+  transform: none;
+}
+
+/* The switch stands at the right end of its row. */
+.ct-choice.is-switch {
+  gap: var(--ct-space-4);
+}
+
+.ct-choice.is-switch .ct-choice-mark {
+  order: 1;
+}
+
+.ct-choice.is-switch :is(.ct-choice-mark, .ct-choice-drawn, input) {
+  width: var(--ct-switch-w);
+}
+
+.ct-choice.is-switch :is(.ct-choice-drawn, input) {
+  height: var(--ct-switch-h);
+}
+
+.ct-choice.is-switch .ct-choice-mark > input {
+  border: 0;
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-track);
+  box-shadow: var(--ct-track-edge);
+}
+
+.ct-choice.is-switch .ct-choice-mark > input:checked {
+  background: var(--ct-solid);
+  box-shadow: none;
+}
+
+.ct-choice.is-switch .ct-choice-drawn {
+  justify-items: start;
+}
+
+.ct-choice.is-switch .ct-choice-drawn > i {
+  width: calc(var(--ct-switch-h) - 2 * var(--ct-space-half));
+  height: calc(var(--ct-switch-h) - 2 * var(--ct-space-half));
+  margin-left: var(--ct-space-half);
+  border-radius: 50%;
+  background: var(--ct-knob);
+  box-shadow: var(--ct-shadow-knob);
+  transition:
+    transform var(--ct-dur-2) var(--ct-ease),
+    background-color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-choice.is-switch.is-on .ct-choice-drawn > i {
+  background: var(--ct-knob-on);
+  transform: translateX(calc(var(--ct-switch-w) - var(--ct-switch-h)));
+}
+
+/* Closed with its reason, or at work. */
+.ct-choice.is-closed,
+.ct-choice:has(input[aria-busy]) {
+  cursor: default;
+}
+
+.ct-choice.is-closed .ct-choice-label {
+  color: var(--ct-ink-3);
+}
+
+.ct-choice.is-closed .ct-choice-mark,
+.ct-choice:has(input[aria-busy]) .ct-choice-mark {
+  opacity: 0.5;
+}
+
+@media (forced-colors: active) {
+  .ct-choice .ct-choice-mark > input {
+    appearance: auto;
+  }
+
+  .ct-choice-drawn {
+    display: none;
+  }
+}

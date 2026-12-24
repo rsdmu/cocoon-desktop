@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { recipes } from "../../packages/harness/dist/recipes/index.js";
+import { understand } from "../../packages/harness/dist/understand/index.js";
+import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
+import { profileFor } from "../../packages/harness/dist/model/profiles.js";
+
+const notes = (...paragraphs) => [{ id: "n", name: "notes.txt", kind: "text", paragraphs }];
+const read = (request, more = {}) => understand({ request, ui: "en", sources: [], today: "2026-12-24", ...more });
+
+/** Answers in turn; the checks let everything through: they have their own tests. */
+function kitOf(...answers) {
+  const prompts = [];
+  const model = {
+    profile: profileFor("Nanbeige4.3-3B"),
+    countTokens: async (text) => Math.ceil(text.length / 3),
+    estimateMs: () => 0,
+    generate: async ({ messages }) => {
+      prompts.push(messages.at(-1).content);
+      return { text: answers.shift() ?? "", finish: "stop", usage: { prompt: 0, output: 0 } };
+    },
+  };
+  const checks = { polish: (t) => t, verify: () => [], settle: async (text) => ({ text, findings: [], status: "clean", rounds: 0 }) };
+  return { prompts, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
+}
+const run = (task, kit) => recipes.find((r) => r.kinds.includes(task.kind)).run(task, kit);
+
+test("a request says its kind, its language and its limits", () => {
+  const sources = notes("The garden opens on May 4. Bring gloves.");
+  const cases = [
+    ["Peux-tu traduire cette note en anglais?", "translate", "en"],
+    ["Écris en anglais une lettre de remerciement au conseil", "letter", "en"],
+    ["Summarize this in two sentences.", "summary", "en"],
+    ["When does the garden open?", "docqa", "en"],
+    ["Write an email to the supplier about the late order", "email", "en"],
+    ["Raccourcis ce texte", "shorten", "en"],
+  ];
+  for (const [request, kind, out] of cases) {
+    const task = read(request, { sources });
+    assert.deepEqual([task.kind, task.out], [kind, out], request);
+  }
+  assert.deepEqual(read("Summarize this in two sentences.", { sources }).limits, [{ of: "sentences", min: 2, max: 2 }]);
+  assert.deepEqual(read("Shorten this to under 100 words", { sources }).limits, [{ of: "words", max: 99 }]);
+  assert.deepEqual(read("Résume en trois courtes puces", { sources }).limits, [{ of: "bullets", min: 3, max: 3 }]);
+});
+
+test("every demand is counted, and what must stay out is known", () => {
+  const { demands } = read("Write to the shop and ask for a refund. Don’t mention the first order.", { sources: notes("x") });
+  assert.deepEqual(demands.map((d) => d.verb), ["do", "ask", "exclude"]);
+});
+
+test("a pasted text is material, not an order", () => {
+  const task = read("Correct this: The team are meeting on Monday at nine");
+  assert.equal(task.input.sources[0].paragraphs[0], "The team are meeting on Monday at nine");
+  assert.equal(task.input.request, "Correct this");
+});
+
+test("a follow-up keeps what was asked before", () => {
+  const first = read("Write an email to the club about the picnic", { sources: notes("Picnic on June 6.") });
+  const next = read("Add that I bring the salad", { previous: first });
+  assert.deepEqual([next.kind, next.demands.length, next.input.sources.length], ["email", 2, 1]);
+  const blocks = [{ id: "b1", kind: "paragraph", text: "The picnic is on June 6 at the park and everyone is welcome to come." }];
+  assert.equal(read("Shorter please", { previous: first, target: { blocks } }).kind, "shorten");
+  assert.deepEqual([read("Now in French", { previous: first, target: { blocks } })].map((t) => [t.kind, t.out])[0], ["translate", "fr"]);
+});
+
+test("an answer quotes the passage itself, and says when there is none", async () => {
+  const task = read("When does the garden open?", { sources: notes("The garden opens on May 4.", "Bring gloves.") });
+  const outcome = await run(task, kitOf("It opens on May 4 [1].").kit);
+  assert.equal(outcome.citations[0].quote, "The garden opens on May 4.");
+  assert.equal((await run(task, kitOf("NONE").kit)).text, "The documents do not say.");
+});
+
+test("a reply marks what the notes do not answer", async () => {
+  const task = read("Reply that I can come", { sources: [{ id: "m", name: "mail", kind: "mail", turns: [{ from: "Ana", text: "Can you come on Friday? Is parking free?" }] }] });
+  const { kit, prompts } = kitOf("1: Yes, I can come.\n2: NONE", "Subject: Friday\n\nHello Ana,\n\nI can come. Parking: [to confirm].");
+  const outcome = await run(task, kit);
+  assert.equal(outcome.subject, "Friday");
+  assert.match(prompts[1], /\[to confirm\]/);
+  assert.equal(outcome.notes.length, 1);
+});
+
+test("totals are made without the model, and no filled cell is written over", async () => {
+  const sources = [{ id: "s", name: "b.xlsx", kind: "sheet", sheets: [{ name: "Budget", rows: [["Item", "Cost"], ["Pens", "12"], ["Paper", "30"]] }] }];
+  const total = await run(read("Add the totals", { sources }), kitOf().kit);
+  assert.deepEqual(total.cells, [{ sheet: "Budget", ref: "B4", formula: "=SUM(B2:B3)" }]);
+  const task = read("Put a formula that doubles the cost", { sources });
+  assert.deepEqual((await run(task, kitOf("B2 =B3*2\nC2 =B2*2").kit)).cells, [{ sheet: "Budget", ref: "C2", formula: "=B2*2" }]);
+});

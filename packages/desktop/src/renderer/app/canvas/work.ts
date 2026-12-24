@@ -1,0 +1,116 @@
+import type { CanvasDoc, Change, ChangeSet, Citation, DocKind, DocOp, ExportFormat } from "@cocoon/shared";
+import type { IconName } from "@cocoon/kit";
+
+export type Place = { blockId?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; excerpt?: string };
+
+export const KIND_ICON: Record<DocKind, IconName> = {
+  text: "text-doc", sheet: "sheet", slides: "slides", email: "email", source: "scan",
+};
+
+/** The format a piece of work is saved in. A source is only read. */
+export const NATIVE_FORMAT: Record<DocKind, ExportFormat | null> = {
+  text: "docx", sheet: "xlsx", slides: "pptx", email: "eml", source: null,
+};
+
+export interface ExportChoice { id: string; format: ExportFormat; marked?: boolean }
+
+const EXPORTS: Record<DocKind, ExportChoice[]> = {
+  text: [
+    { id: "docx", format: "docx" },
+    { id: "pdf", format: "pdf" },
+    { id: "txt", format: "txt" },
+    { id: "md", format: "md" },
+  ],
+  sheet: [{ id: "xlsx", format: "xlsx" }, { id: "csv", format: "csv" }, { id: "pdf", format: "pdf" }],
+  slides: [{ id: "pptx", format: "pptx" }, { id: "pdf", format: "pdf" }],
+  email: [{ id: "eml", format: "eml" }, { id: "pdf", format: "pdf" }, { id: "txt", format: "txt" }],
+  source: [],
+};
+
+export const exportsOf = (kind: DocKind): ExportChoice[] => EXPORTS[kind];
+
+/** The format of the original, when what is here can be written back in it. */
+export function originalFormat(doc: CanvasDoc): ExportFormat | null {
+  const end = /\.([a-z]+)$/i.exec(doc.sourcePath ?? "")?.[1].toLowerCase();
+  return EXPORTS[doc.content.kind].find((way) => way.format === end && way.format !== "pdf")?.format ?? null;
+}
+
+export function fileNameOf(path: string): string {
+  return path.split(/[\\/]/).pop() || path;
+}
+
+/** The letters of a column: 0 is A, 26 is AA. */
+export function columnName(col: number): string {
+  let out = "";
+  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
+  return out;
+}
+
+/** Where a proposal stands in the work, for `tell("reveal")`. */
+export function placeOf(op: DocOp): Place {
+  switch (op.op) {
+    case "replace_block":
+    case "delete_block":
+    case "move_block":
+      return { blockId: op.blockId };
+    case "insert_block":
+      return { blockId: op.afterId ?? op.block.id };
+    case "set_cells": {
+      if (op.cells.length === 0) return {};
+      const rows = op.cells.map((c) => c.row);
+      const cols = op.cells.map((c) => c.col);
+      const from = `${columnName(Math.min(...cols))}${Math.min(...rows) + 1}`;
+      const to = `${columnName(Math.max(...cols))}${Math.max(...rows) + 1}`;
+      return { range: { sheetId: op.sheetId, a1: from === to ? from : `${from}:${to}` } };
+    }
+    case "insert_rows":
+    case "delete_rows":
+      return { range: { sheetId: op.sheetId, a1: `A${op.at + 1}` } };
+    case "insert_cols":
+    case "delete_cols":
+      return { range: { sheetId: op.sheetId, a1: `${columnName(op.at)}1` } };
+    case "rename_sheet":
+    case "delete_sheet":
+    case "set_charts":
+      return { range: { sheetId: op.sheetId, a1: "A1" } };
+    case "replace_slide":
+    case "delete_slide":
+    case "move_slide":
+      return { slideId: op.slideId };
+    case "insert_slide":
+      return { slideId: op.afterId ?? op.slide.id };
+    default:
+      return {};
+  }
+}
+
+/** « page 3, line 12 », « paragraph 5 », « Sheet1!B4 », « slide 2 »: where a source is quoted. */
+export function placeOfCitation(citation: Citation, doc: CanvasDoc): Place {
+  const { content } = doc;
+  const at = citation.location;
+  const number = (word: RegExp): number | null => {
+    const found = word.exec(at);
+    return found ? Number(found[1]) : null;
+  };
+  if (content.kind === "source") return { page: number(/page\s*(\d+)/i) ?? 1, excerpt: citation.excerpt };
+  if (content.kind === "slides") {
+    const slide = content.slides[(number(/(?:slide|diapositive|page)\s*(\d+)/i) ?? 1) - 1];
+    return slide ? { slideId: slide.id } : {};
+  }
+  if (content.kind === "sheet") {
+    const [, name, a1] = /^'?([^'!]+)'?!\$?([A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)/.exec(at) ?? [];
+    const sheet = content.sheets.find((one) => one.name === name) ?? content.sheets[0];
+    return sheet ? { range: { sheetId: sheet.id, a1: (a1 ?? "A1").replaceAll("$", "") } } : {};
+  }
+  const blocks = content.kind === "email" ? content.email.blocks : content.blocks;
+  const nth = number(/(?:paragraph|paragraphe)\s*(\d+)/i);
+  const block = nth === null ? undefined : blocks[nth - 1];
+  return block ? { blockId: block.id } : {};
+}
+
+export interface Waiting { set: ChangeSet; change: Change }
+
+/** The proposals that wait, in the order they were made. */
+export function waitingIn(sets: readonly ChangeSet[]): Waiting[] {
+  return sets.flatMap((set) => set.changes.filter((c) => c.status === "pending").map((change) => ({ set, change })));
+}

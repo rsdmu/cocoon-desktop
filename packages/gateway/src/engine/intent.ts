@@ -1,0 +1,130 @@
+import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
+import { fold } from "./language.js";
+
+/**
+ * What the person wants, decided by code: a small model is asked one simple thing at a time.
+ * `send` and `upload` are never read from a document, only from the person's own words.
+ */
+export type Job =
+  | "answer"
+  | "write"
+  | "edit_text"
+  | "new_sheet"
+  | "edit_sheet"
+  | "new_slides"
+  | "edit_slides"
+  | "new_email"
+  | "send"
+  | "upload";
+
+const POLITE = /^(?:(?:please|ok|okay|hi|hello|bonjour|cocoon|now|then|and|et|alors|maintenant|merci de|svp|s'il (?:te|vous) plait|(?:can|could|would|will) you|(?:peux|pourrais)[- ]tu|(?:pouvez|pourriez)[- ]vous|i (?:want|need|would like)(?: you)? to|je (?:veux|voudrais|souhaite)|j'aimerais|tu peux|vous pouvez)[\s,:.!]*)+/;
+
+const SEND = /^(?:send|envoie|envoies|envoyez|envoyer|expedie[rz]?)\b/;
+const SEND_THIS = /^(?:send|envoie|envoyez|envoyer|expedie[rz]?)(?:[- ](?:it|le|la|now|maintenant)|\s+(?:this|that|the|ce|cet|cette|le|la|mon|my)\s+(?:e-?mail|mail|message|courriel|reply|answer|reponse|draft|brouillon))?(?:\s+(?:now|maintenant|to|a|with|avec|from|using|via|please|svp)\b.*)?[\s.!]*$/;
+const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]?|mets|mettez|envoie|envoyez|send)\b.*\b(?:drive|onedrive|sharepoint)\b)/;
+
+const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|check|verifie[rz]?)\b/;
+const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
+const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureux)\b/;
+const MAKE = /\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b/;
+const REPLY = /\b(?:reply|respond|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b/;
+
+const N_EMAIL = /\b(?:e-?mail|mail|courriel|courriels)\b/;
+const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|diapos?|diapositives?|diaporama)\b/;
+const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
+const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
+const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
+const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
+
+export interface IntentInput {
+  text: string;
+  shortcut?: TaskShortcut;
+  selection?: Selection;
+  doc: CanvasDoc | null;
+  attachments: Attachment[];
+}
+
+export function plain(text: string): string {
+  return fold(text).trim().replace(POLITE, "").trim();
+}
+
+/** A request that ends in « ? » or starts like one, once the politeness is off. */
+function isQuestion(text: string): boolean {
+  const t = plain(text);
+  return QUESTION.test(t) || SUMMARY.test(t) || (/\?\s*$/.test(t) && t === fold(text).trim());
+}
+
+export function decideJob(input: IntentInput): Job {
+  const t = plain(input.text);
+  const kind: DocKind | null = input.doc?.content.kind ?? null;
+  const question = isQuestion(input.text);
+  const edits = EDIT.test(t);
+  const makes = MAKE.test(t);
+
+  if (UPLOAD.test(t)) return "upload";
+  if (SEND.test(t) && SEND_THIS.test(t)) return "send";
+  if (question && !REPLY.test(t)) return "answer";
+
+  if (N_SLIDES.test(t) && (makes || !kind) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
+  if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
+  if (N_SHEET.test(t) && makes && kind !== "sheet") return "new_sheet";
+
+  if (input.selection && (kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
+  if (N_DOC.test(t) && makes && !(edits && kind === "text")) return "write";
+
+  if (kind === "sheet" && (edits || makes || TOTAL.test(t))) return "edit_sheet";
+  if (kind === "slides" && (edits || makes)) return "edit_slides";
+  if ((kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
+
+  // A PDF or a scan is never changed: its new version is a new document.
+  if (kind === "source" && edits) return "write";
+
+  switch (input.shortcut) {
+    case "email":
+      return "new_email";
+    case "powerpoint":
+      return "new_slides";
+    case "excel":
+      return "new_sheet";
+    case "word":
+      return "write";
+    case "documents":
+      return "answer";
+  }
+  // « Translate this file » with nothing open: the file is opened on the left, then changed there.
+  const file = input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
+  if (file === "sheet" && (edits || TOTAL.test(t))) return "edit_sheet";
+  if (file === "slides" && edits) return "edit_slides";
+  if (file === "text" && edits) return "edit_text";
+  return makes ? "write" : "answer";
+}
+
+export function editableKind(attachment: Attachment): "text" | "sheet" | "slides" | null {
+  if (attachment.kind !== "file" && attachment.kind !== "upload") return null;
+  const ext = attachment.name.toLowerCase().split(".").pop() ?? "";
+  if (["xlsx", "xlsm", "csv"].includes(ext)) return "sheet";
+  if (ext === "pptx") return "slides";
+  return ["docx", "txt", "md"].includes(ext) ? "text" : null;
+}
+
+const INSERT = /\b(?:add|insert|continue|append|ajoute[rz]?|insere[rz]?|continue[rz]?|poursui\w*)\b/;
+const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[rz]?)\s+(?:this|that|these|the selection|it|ce|cet|cette|ces|la selection|le|ca)?\s*(?:paragraphs?|passages?|sections?|blocks?|lines?|sentences?|text|paragraphes?|blocs?|lignes?|texte)?[\s.!]*$/;
+const WHOLE = /\b(?:translate|proofread|simplify|shorten|shorter|condense|rewrite|rephrase|reword|improve|polish|correct|fix|formal|friendlier|warmer|clearer|simpler|longer|traduis\w*|traduire|corrige\w*|simplifi\w*|simple|raccourci\w*|court|courte|abreg\w*|condens\w*|reecri\w*|reformul\w*|amelior\w*|formel|formelle|clair|claire|chaleureux|allong\w*)\b/;
+const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sentence|intro\w*|conclusion|premier|premiere|deuxieme|troisieme|dernier|derniere|paragraphe|titre|phrase)\b/;
+
+/** How a change to a text is asked of the model. */
+export function editShape(text: string): "insert" | "delete" | "whole" | "points" {
+  const t = plain(text);
+  if (DELETE.test(t)) return "delete";
+  if (INSERT.test(t)) return "insert";
+  return WHOLE.test(t) && !PART.test(t) ? "whole" : "points";
+}
+
+export const wantsTotals = (text: string): "SUM" | "AVERAGE" | null => {
+  const t = plain(text);
+  if (!/\b(?:add|insert|calculate|compute|make|put|ajoute[rz]?|insere[rz]?|calcule[rz]?|fais|faites|mets|mettez)\b/.test(t)) return null;
+  // « by category », « of column B »: more than a line of totals, the model writes the formulas.
+  if (/\b(?:by|per|if|where|column [a-z]|par|si|colonne [a-z])\b/.test(t)) return null;
+  if (/\b(?:averages?|moyennes?)\b/.test(t)) return "AVERAGE";
+  return /\b(?:totals?|totaux|sums?|sommes?)\b/.test(t) ? "SUM" : null;
+};

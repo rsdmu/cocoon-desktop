@@ -2,8 +2,8 @@
 .SYNOPSIS
   Reproducible Windows (x64 or arm64) offline installer builder for Cocoon.
 .DESCRIPTION
-  Builds all 7 @cocoon/* workspace packages, stages the pinned llama.cpp b13171 Windows
-  CPU runtime (llama-server.exe + DLLs), manifests/models.v1.json, optional Goose v1.63.0,
+  Builds the workspace, stages the pinned llama.cpp b13171 Windows
+  CPU runtime (llama-server.exe + DLLs), manifests/models.v1.json,
   bundled Apache-2.0 GGUF tier model (and PLE SSD shard for Large), tessdata_fast EN/FR,
   Python/Node adapters, and assembles a portable ZIP and optional NSIS setup installer.
   Requires Windows 11 host; signs via Azure Trusted Signing / signtool when configured.
@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 $PkgJson = Get-Content (Join-Path $RepoRoot "package.json") -Raw | ConvertFrom-Json
 $AppVersion = $PkgJson.version
 
-Write-Host "==> Building all 7 Cocoon workspace packages ($Platform, $Tier)..."
+Write-Host "==> Building the Cocoon workspace ($Platform, $Tier)..."
 Push-Location $RepoRoot
 try {
   npm run build
@@ -64,68 +64,8 @@ try {
   Rename-Item (Join-Path $WinAppDir "electron.exe") "Cocoon.exe"
 
   $ResDir = Join-Path $WinAppDir "resources"
-  $AppRes = Join-Path $ResDir "app"
-  New-Item -ItemType Directory -Force -Path $AppRes | Out-Null
-  Copy-Item (Join-Path $RepoRoot "packages\desktop\package.json") (Join-Path $AppRes "package.json")
-  Copy-Item -Recurse (Join-Path $StageDir "app\packages\desktop\dist") (Join-Path $AppRes "dist")
-
-  # Bundle all 7 @cocoon/* workspace packages into resources\app\node_modules\@cocoon
-  $CocoonModulesDir = Join-Path $AppRes "node_modules\@cocoon"
-  New-Item -ItemType Directory -Force -Path $CocoonModulesDir | Out-Null
-  $WorkspaceMap = @{
-    "shared"         = "packages\shared"
-    "hardware"       = "packages\hardware"
-    "model-manager"  = "packages\model-manager"
-    "model-adapters" = "packages\model-adapters"
-    "inference"      = "packages\inference"
-    "adapter-docx"   = "packages\adapters\docx"
-  }
-  foreach ($entry in $WorkspaceMap.GetEnumerator()) {
-    Copy-Item -Recurse (Join-Path $RepoRoot $entry.Value) (Join-Path $CocoonModulesDir $entry.Key)
-  }
-
-  # Copy production third-party node_modules (excluding dev/build tooling)
-  $ExcludeNodeMods = @(
-    "@cocoon", "electron", "typescript", "vite", "@vitejs", "esbuild", "@esbuild",
-    "rollup", "@rollup", "@types", "react", "react-dom", "postcss", "lightningcss",
-    "@babel", "scheduler", "csstype", ".bin", ".package-lock.json"
-  )
-  $RootNodeMods = Join-Path $RepoRoot "node_modules"
-  $DstNodeMods = Join-Path $AppRes "node_modules"
-  foreach ($item in Get-ChildItem -Path $RootNodeMods) {
-    if ($ExcludeNodeMods -contains $item.Name -or $item.Name.StartsWith(".")) {
-      continue
-    }
-    $TargetMod = Join-Path $DstNodeMods $item.Name
-    if (-not (Test-Path $TargetMod)) {
-      Copy-Item -Recurse $item.FullName $TargetMod
-    }
-  }
-
-  $StageItems = @(
-    "bin",
-    "lib",
-    "python_env",
-    "manifests",
-    "models",
-    "tessdata",
-    "python_runtime",
-    "examples",
-    "LICENSE",
-    "NOTICE",
-    "MANIFESTS.json",
-    "bundle-manifest.json"
-  )
-  foreach ($item in $StageItems) {
-    $SrcPath = Join-Path $StageDir $item
-    if (Test-Path $SrcPath) {
-      Copy-Item -Recurse $SrcPath (Join-Path $ResDir $item)
-    }
-  }
-  $SbomPath = Join-Path $StageDir "sbom.cdx.json"
-  if (Test-Path $SbomPath) {
-    Copy-Item $SbomPath (Join-Path $ResDir "sbom.cdx.json")
-  }
+  # The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
+  Copy-Item -Recurse -Force (Join-Path $StageDir "*") $ResDir
 
   # Copy bundled Visual C++ Runtime DLLs from resources\bin next to Cocoon.exe when present
   $VcRuntimeDlls = @(
@@ -150,8 +90,6 @@ try {
       (Join-Path $WinAppDir "Cocoon.exe"),
       (Join-Path $ResDir "bin\llama-server.exe")
     )
-    $GooseExe = Join-Path $ResDir "bin\goose.exe"
-    if (Test-Path $GooseExe) { $ToSign += $GooseExe }
     $TesseractExe = Join-Path $ResDir "bin\tesseract.exe"
     if (Test-Path $TesseractExe) { $ToSign += $TesseractExe }
     $BundledPythonExe = Join-Path $ResDir "python_env\python.exe"

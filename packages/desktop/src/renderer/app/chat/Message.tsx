@@ -1,0 +1,156 @@
+import { memo, useEffect, useRef, useState } from "react";
+import type { Approval, Attachment, ChangeSet, ChatMessage, DocSummary, Selection } from "@cocoon/shared";
+import { Chip, IconButton, toast, type IconName } from "@cocoon/kit";
+import { useSay, useT } from "../../i18n/index.js";
+import { chatWords } from "../../i18n/chat.js";
+import { actions, usePlugins } from "../../client/store.js";
+import { ApprovalCard } from "../approvals/Approval.js";
+import { tell } from "../areas.js";
+import { ChangeCard, DocCard } from "./ChangeCard.js";
+import { Failure } from "./Failure.js";
+import { Markdown } from "./markdown.js";
+import { Sources } from "./Sources.js";
+import { StepsLine, StepsList } from "./StepsLine.js";
+import "./Message.css";
+
+export interface MessageProps {
+  message: ChatMessage;
+  changeSets: ChangeSet[];
+  approvals: Approval[];
+  docs: DocSummary[];
+  /** The work shown beside the conversation, if one is. */
+  inSight: string | null;
+  /** The request this answer is for: what « Edit my request » gives back. */
+  request: string;
+  last: boolean;
+  canEdit: boolean;
+}
+
+const ATTACHED: Record<Attachment["kind"], IconName> = { file: "file", folder: "folder", upload: "attach", connector: "plug", doc: "text-doc" };
+
+function CommandChip({ command }: { command: NonNullable<ChatMessage["command"]> }) {
+  const say = useSay();
+  const plugin = usePlugins().find((one) => one.id === command.pluginId);
+  const found = plugin?.manifest.commands?.find((one) => one.id === command.commandId);
+  return <li><Chip icon="slash" label={found ? say(found.title) : command.commandId} /></li>;
+}
+
+function short(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line;
+}
+
+const reveal = (selection: Selection) => {
+  tell("side", "canvas");
+  tell("reveal", { docId: selection.docId, blockId: selection.blockIds?.[0], range: selection.range, slideId: selection.slideId });
+};
+
+function Mine({ message }: { message: ChatMessage }) {
+  const t = useT(chatWords);
+  const { attachments, selection, command } = message;
+  return (
+    <>
+      {(attachments.length > 0 || selection || command) && (
+        <ul className="ch-tags ch-tags-mine" aria-label={t("attached")}>
+          {command && <CommandChip command={command} />}
+          {selection && (
+            <li><Chip icon="quote" label={t("selected", { text: short(selection.text) || selection.range?.a1 || "" })} onPress={() => reveal(selection)} /></li>
+          )}
+          {attachments.map((one, i) => <li key={i}><Chip icon={ATTACHED[one.kind]} label={one.name} /></li>)}
+        </ul>
+      )}
+      {message.text && <p className="ch-mine-text">{message.text}</p>}
+    </>
+  );
+}
+
+function CopyAct({ text }: { text: string }) {
+  const t = useT(chatWords);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // The Word pane or a browser can refuse the clipboard.
+      toast({ text: t("copyFailed"), tone: "warning" });
+    }
+  };
+  return (
+    <>
+      <IconButton icon={copied ? "check" : "copy"} label={copied ? t("copied") : t("copy")} onPress={copy} />
+      <span className="ch-read" role="status">{copied ? t("copied") : ""}</span>
+    </>
+  );
+}
+
+function Answer({ message, changeSets: allSets, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
+  const t = useT(chatWords);
+  const [again, setAgain] = useState(false);
+  const [told, setTold] = useState(false);
+  const { steps } = message;
+  const streaming = message.status === "streaming";
+  const failedStep = steps.some((step) => step.status === "failed");
+  // An answer tried again keeps its id: the proposals of the try before are not its own.
+  const changeSets = allSets.filter((set) => set.id === message.changeSetId);
+
+  const retry = () => {
+    if (again) return;
+    setAgain(true);
+    // The store says in a toast why it failed.
+    actions.retry(message.id).catch(() => undefined).finally(() => setAgain(false));
+  };
+  const waits = approvals.some((one) => one.status === "pending");
+  const mayRetry = last && canEdit && !streaming && !waits ? retry : undefined;
+  const nameOf = (id: string) => docs.find((one) => one.id === id)?.title || t("docMade");
+  // What is in sight, or shown whole by an approval, is not announced again.
+  const made = message.docId && message.docId !== inSight && !approvals.length && !changeSets.some((set) => set.docId === message.docId) ? message.docId : null;
+  // Once the words come they show the work themselves; an approval says that it waits.
+  const busyStep = steps.some((step) => step.status === "running" || step.status === "waiting");
+  const working = streaming && !waits && (!message.text || busyStep);
+  return (
+    <>
+      {message.text && <Markdown text={message.text} streaming={streaming} />}
+      {(working || (!streaming && failedStep)) && <StepsLine steps={steps} working={streaming} />}
+      <Sources sessionId={message.sessionId} citations={message.citations} />
+      {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
+      {changeSets.map((set) => <ChangeCard key={set.id} changeSet={set} name={set.docId === inSight ? undefined : nameOf(set.docId)} />)}
+      {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
+      {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
+      {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
+      {told && <StepsList steps={steps} />}
+      {!streaming && (message.text || message.status === "stopped") && (
+        <div className="ch-acts" data-last={last || undefined}>
+          {message.text && <CopyAct text={message.text} />}
+          {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
+          {steps.length > 0 && !failedStep && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
+        </div>
+      )}
+    </>
+  );
+}
+
+function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((one, i) => Object.is(one, b[i]));
+}
+
+/** Only the answer being written is drawn again when a word comes. */
+export const Message = memo(
+  function Message(props: MessageProps) {
+    const t = useT(chatWords);
+    const mine = props.message.role === "user";
+    return (
+      <li className="ch-message" data-mine={mine || undefined} data-message={props.message.id}>
+        <span className="ch-read">{t(mine ? "you" : "cocoon")}</span>
+        {mine ? <Mine message={props.message} /> : <Answer {...props} />}
+      </li>
+    );
+  },
+  (a, b) =>
+    a.message === b.message && a.docs === b.docs && a.inSight === b.inSight && a.request === b.request && a.last === b.last && a.canEdit === b.canEdit &&
+    sameList(a.changeSets, b.changeSets) && sameList(a.approvals, b.approvals),
+);

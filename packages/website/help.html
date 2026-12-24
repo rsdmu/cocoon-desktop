@@ -2,237 +2,131 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Plain-language help for Cocoon on Mac, Windows, and Linux: offline installation, your first task in 2 minutes, package sizes, privacy, undo, and optional connections."
-    />
-    <title>Help &amp; Quick Start — Cocoon</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b5e59'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='18' fill='white'%3EC%3C/text%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Install Cocoon, do a first task, choose a size, use the Word pane, a phone, connections and plugins, and stay in control of your files." data-i18n-content="helpDescription" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Help: install and use Cocoon</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151517'/%3E%3Cpath d='M21 11.5a7 7 0 1 0 0 9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./pages.css" />
+    <script>
+      // Before the first paint: the theme the person chose here, else the one of the system.
+      try {
+        var theme = localStorage.getItem("cocoon-site-theme");
+        if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+      } catch (_) {}
+    </script>
   </head>
-  <body>
-    <a class="skip-link" href="#main-content" data-i18n="skipToMain">
-      Skip to main content
-    </a>
+  <body data-title="helpDocTitle">
+    <a class="skip-link" href="#main-content" data-i18n="skipToMain">Skip to main content</a>
 
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand-link" href="./index.html" aria-label="Cocoon home">
-          <span class="brand-mark" aria-hidden="true">C</span>
-          <span>Cocoon</span>
-        </a>
-
-        <div class="nav-wrap">
-          <nav class="primary-nav" aria-label="Primary navigation">
-            <a href="./download.html" data-i18n="navDownload">Download</a>
-            <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">
-              What it does
-            </a>
-            <a href="./help.html" aria-current="page" data-i18n="navHelp">
-              Help
-            </a>
-          </nav>
-
-          <div class="lang-toggle" role="group" aria-label="Language">
-            <button
-              type="button"
-              class="lang-btn active"
-              data-lang="en"
-              aria-pressed="true"
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              class="lang-btn"
-              data-lang="fr"
-              aria-pressed="false"
-            >
-              FR
-            </button>
+    <header class="bar">
+      <div class="page bar-inner">
+        <a class="wordmark" href="./index.html" aria-label="Cocoon, home page" data-i18n-label="homeLabel">Cocoon</a>
+        <nav class="bar-nav" aria-label="Primary navigation" data-i18n-label="navLabel">
+          <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">What it does</a>
+          <a href="./download.html" data-i18n="navDownload">Download</a>
+          <a href="./help.html" aria-current="page" data-i18n="navHelp">Help</a>
+        </nav>
+        <div class="bar-end">
+          <div class="segment" role="group" aria-label="Language" data-i18n-label="languageLabel">
+            <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
           </div>
+          <button type="button" id="theme-btn" class="icon-btn" aria-label="Dark theme" data-i18n-label="themeLabel" aria-pressed="false">
+            <svg class="icon icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M15.3 4.7l-1 1M5.7 14.3l-1 1" /></svg><svg class="icon icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z" /></svg>
+          </button>
         </div>
       </div>
     </header>
 
-    <main id="main-content" class="container">
-      <section class="page-intro">
-        <h1 data-i18n="helpTitle">Cocoon Help &amp; Quick Start</h1>
-        <p class="page-lead" data-i18n="helpLead">
-          Plain-language guidance for installing offline on Mac, Windows, or
-          Linux, getting your first result in two minutes, and staying in
-          control of your files.
-        </p>
-
-        <nav class="help-toc" aria-label="Help topics">
-          <a href="#install" data-i18n="tocInstall">Installing offline</a>
-          <a href="#first-task" data-i18n="tocFirstTask">
-            First task in 2 minutes
-          </a>
-          <a href="#sizes" data-i18n="tocSizes">Small vs Medium vs Large</a>
-          <a href="#privacy" data-i18n="tocPrivacy">
-            Privacy &amp; file permissions
-          </a>
-          <a href="#undo" data-i18n="tocUndo">Recovering previous versions</a>
-          <a href="#connections" data-i18n="tocConnections">
-            Optional connections
-          </a>
+    <main id="main-content" class="page inner" tabindex="-1">
+      <div class="inner-head">
+        <h1 data-i18n="helpTitle">Help</h1>
+        <p class="lead" data-i18n="helpLead">Install Cocoon, get a first result, and stay in control of your files.</p>
+      </div>
+      <div class="help">
+        <nav class="toc" aria-label="Help topics" data-i18n-label="tocLabel">
+          <a href="#install" data-i18n="helpInstallHeading">Installing</a>
+          <a href="#first-task" data-i18n="helpFirstTaskHeading">Your first task</a>
+          <a href="#sizes" data-i18n="helpSizesHeading">Choosing a size</a>
+          <a href="#word" data-i18n="helpWordHeading">Cocoon in Microsoft Word</a>
+          <a href="#phone" data-i18n="helpPhoneHeading">Cocoon on your phone</a>
+          <a href="#connections" data-i18n="helpConnectionsHeading">Connections and plugins</a>
+          <a href="#privacy" data-i18n="helpPrivacyHeading">Privacy and your files</a>
+          <a href="#undo" data-i18n="helpUndoHeading">Going back to an earlier version</a>
         </nav>
-      </section>
-
-      <div class="help-stack">
-        <article id="install" class="help-card">
-          <h2 data-i18n="helpInstallHeading">
-            1. Installing offline on Mac, Windows &amp; Linux
-          </h2>
-          <ul>
-            <li data-i18n="helpInstallMac">
-              Mac (Apple Silicon &amp; Intel): Open the downloaded .dmg file and
-              drag Cocoon into Applications. No internet connection is required
-              after download.
-            </li>
-            <li data-i18n="helpInstallWin">
-              Windows (x64 &amp; ARM64): Run Cocoon-&lt;size&gt;-win32-&lt;arch&gt;-setup.exe.
-              It installs per-user without administrator privileges and leaves
-              your documents untouched on uninstall.
-            </li>
-            <li data-i18n="helpInstallLinux">
-              Linux (x64 &amp; ARM64): Extract Cocoon-&lt;size&gt;-linux-&lt;arch&gt;.tar.gz
-              and launch ./cocoon. You can also run packaging/install_or_update.py
-              to verify hardware and update local models independently of app
-              releases.
-            </li>
-          </ul>
-        </article>
-
-        <article id="first-task" class="help-card">
-          <h2 data-i18n="helpFirstTaskHeading">
-            2. Your first task in 2 minutes
-          </h2>
-          <ol>
-            <li data-i18n="helpFirstStep1">
-              Open Cocoon and select English or Français.
-            </li>
-            <li data-i18n="helpFirstStep2">
-              Click Try an example (or Choose files to select your own
-              document).
-            </li>
-            <li data-i18n="helpFirstStep3">
-              Review the non-destructive preview, citations, and any proposed
-              changes.
-            </li>
-            <li data-i18n="helpFirstStep4">
-              Click Save / Apply to write your finished file with an automatic
-              backup.
-            </li>
-          </ol>
-        </article>
-
-        <article id="sizes" class="help-card">
-          <h2 data-i18n="helpSizesHeading">
-            3. Choosing Small vs Medium vs Large
-          </h2>
-          <p data-i18n="helpSizesBody">
-            All three sizes include every Cocoon feature — Email, Word, Excel,
-            PowerPoint, PDF/OCR, and local search. Pick based on your computer's
-            memory; Cocoon automatically upgrades to higher precision whenever
-            extra RAM permits:
-          </p>
-          <ul>
-            <li data-i18n="helpSizeSmall">
-              Small (8 GB RAM): Fastest startup and smallest download for
-              everyday laptops (automatically upgrades precision on 12–14 GB
-              RAM).
-            </li>
-            <li data-i18n="helpSizeMedium">
-              Medium (16 GB RAM): Balanced reasoning for multi-file summaries,
-              spreadsheets, and longer reports (automatically upgrades precision
-              on 20–28 GB RAM).
-            </li>
-            <li data-i18n="helpSizeLarge">
-              Large (24 GB+ RAM): Highest local reasoning depth using lazy SSD
-              loading so the auxiliary lookup file streams from your SSD without
-              filling RAM (automatically upgrades precision on 32–48 GB+
-              workstations).
-            </li>
-          </ul>
-        </article>
-
-        <article id="privacy" class="help-card">
-          <h2 data-i18n="helpPrivacyHeading">
-            4. How privacy &amp; file permissions work
-          </h2>
-          <p data-i18n="helpPrivacyBody">
-            Cocoon is offline-first and includes zero telemetry, zero analytics,
-            and zero accounts. Cocoon can only read files you explicitly pick or
-            folders you explicitly allow, and you can revoke any folder in one
-            click.
-          </p>
-        </article>
-
-        <article id="undo" class="help-card">
-          <h2 data-i18n="helpUndoHeading">
-            5. Recovering previous file versions
-          </h2>
-          <p data-i18n="helpUndoBody">
-            Before Cocoon updates an existing file, it checks that the file has
-            not changed externally and saves a recoverable backup snapshot.
-            Click Undo (Restore previous version) right after saving to revert
-            cleanly.
-          </p>
-        </article>
-
-        <article id="connections" class="help-card">
-          <h2 data-i18n="helpConnectionsHeading">
-            6. Optional email &amp; cloud connections
-          </h2>
-          <p data-i18n="helpConnectionsBody">
-            Cocoon works completely offline without connecting any online
-            account. Optional Google Workspace, Microsoft 365, and Web Browser
-            connections start disconnected and read-only. Sending emails,
-            uploading, sharing, deleting, or submitting forms always pauses for
-            your explicit approval.
-          </p>
-        </article>
+        <div class="help-text">
+          <section id="install" aria-labelledby="install-heading">
+            <h2 id="install-heading" data-i18n="helpInstallHeading">Installing</h2>
+            <ul>
+              <li data-i18n="helpInstallMac">Mac (Apple Silicon &amp; Intel): open the .dmg file and drag Cocoon into Applications.</li>
+              <li data-i18n="helpInstallWin">Windows (x64 &amp; ARM64): run the setup file. It installs for your user only, without administrator rights.</li>
+              <li data-i18n="helpInstallLinux">Linux (x64 &amp; ARM64): extract the .tar.gz file and open the cocoon program inside.</li>
+            </ul>
+            <p data-i18n="helpInstallOffline">No connection is needed after the download.</p>
+          </section>
+          <section id="first-task" aria-labelledby="first-task-heading">
+            <h2 id="first-task-heading" data-i18n="helpFirstTaskHeading">Your first task</h2>
+            <ol>
+              <li data-i18n="helpFirstStep1">Open Cocoon and choose English or Français.</li>
+              <li data-i18n="helpFirstStep2">Choose a file, or try an example.</li>
+              <li data-i18n="helpFirstStep3">Say what you want in the conversation, at the right. The changes appear in the document, at the left.</li>
+              <li data-i18n="helpFirstStep4">Accept or decline each change, then save.</li>
+            </ol>
+          </section>
+          <section id="sizes" aria-labelledby="sizes-heading">
+            <h2 id="sizes-heading" data-i18n="helpSizesHeading">Choosing a size</h2>
+            <p data-i18n="helpSizesBody">All three sizes do the same tasks. Choose with the memory of your computer.</p>
+            <ul>
+              <li data-i18n="helpSizeSmall">Small (8 GB RAM): the smallest download, for most laptops.</li>
+              <li data-i18n="helpSizeMedium">Medium (16 GB RAM): for longer reports, spreadsheets and several files at once.</li>
+              <li data-i18n="helpSizeLarge">Large (24 GB+ RAM): for the most demanding work. It uses lazy SSD loading, which means that part of its data stays on the disk until it is needed.</li>
+            </ul>
+          </section>
+          <section id="word" aria-labelledby="word-heading">
+            <h2 id="word-heading" data-i18n="helpWordHeading">Cocoon in Microsoft Word</h2>
+            <p data-i18n="helpWordBody">In Cocoon, open Devices and follow the steps for Word. A pane then opens beside your document. Your text goes only to Cocoon on the same computer, which must be open. Word needs a connection to load Microsoft’s own add-in script. At work, your administrator may have to allow the pane.</p>
+          </section>
+          <section id="phone" aria-labelledby="phone-heading">
+            <h2 id="phone-heading" data-i18n="helpPhoneHeading">Cocoon on your phone</h2>
+            <p data-i18n="helpPhoneBody">In Cocoon, open Devices, pair a phone and scan the code with its camera. Check that both screens show the same four digits. The phone must be on the same network. It sees one conversation and cannot approve what leaves the computer.</p>
+          </section>
+          <section id="connections" aria-labelledby="connections-heading">
+            <h2 id="connections-heading" data-i18n="helpConnectionsHeading">Connections and plugins</h2>
+            <p data-i18n="helpConnectionsBody">Google Workspace, Microsoft 365, web pages and plugins are optional and off at first. A connection starts read-only. Sending, sharing, deleting or submitting always waits for your approval.</p>
+            <p data-i18n="helpConnectionsSetup">Google and Microsoft ask for setup values the first time. At work, your administrator registers Cocoon in your organization, approves what it may read, and gives you these values. At home, you can create them in your own Google or Microsoft account.</p>
+            <p data-i18n="helpGoogleData">Cocoon’s use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. It is never used for advertising or to train a model.</p>
+            <p data-i18n="helpPluginsBody">A plugin adds commands or tools. Cocoon shows what it may do before you turn it on. Install only plugins you trust.</p>
+          </section>
+          <section id="privacy" aria-labelledby="privacy-heading">
+            <h2 id="privacy-heading" data-i18n="helpPrivacyHeading">Privacy and your files</h2>
+            <p data-i18n="helpPrivacyBody">Cocoon has no account, no tracking and no usage statistics. It reads only the files you choose and the folders you allow. You can take a permission back at any time.</p>
+          </section>
+          <section id="undo" aria-labelledby="undo-heading">
+            <h2 id="undo-heading" data-i18n="helpUndoHeading">Going back to an earlier version</h2>
+            <p data-i18n="helpUndoBody">Before Cocoon changes a file, it checks that nobody else changed it and keeps a copy. You can restore that copy after you save.</p>
+          </section>
+        </div>
       </div>
     </main>
 
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <p data-i18n="footerNote">
-          Cocoon is free, open-source software released under Apache-2.0. Zero
-          tracking.
-        </p>
-
-        <nav aria-label="Footer navigation">
-          <ul class="footer-links">
-            <li>
-              <a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">
-                Source code
-              </a>
-            </li>
-            <li>
-              <a href="./download.html" data-i18n="footerReleases">Releases</a>
-            </li>
-            <li>
-              <a href="../LICENSE" data-i18n="footerLicences">Licences</a>
-            </li>
-            <li>
-              <a
-                href="https://github.com/cocoonlab/cocoon/discussions"
-                data-i18n="footerCommunity"
-              >
-                Community
-              </a>
-            </li>
-            <li>
-              <a href="./help.html#privacy" data-i18n="footerPrivacy">
-                Privacy &amp; Security
-              </a>
-            </li>
+    <footer class="foot">
+      <div class="page foot-inner">
+        <p data-i18n="footerNote">Cocoon is free, open-source software under the Apache-2.0 licence. This site has no tracking.</p>
+        <nav aria-label="Footer navigation" data-i18n-label="footerLabel">
+          <ul>
+            <li><a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">Source code</a></li>
+            <li><a href="./download.html" data-i18n="footerReleases">Releases</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/blob/main/LICENSE" data-i18n="footerLicences">Licences</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/discussions" data-i18n="footerCommunity">Community</a></li>
+            <li><a href="./privacy.html" data-i18n="footerPrivacy">Privacy &amp; Security</a></li>
+            <li><a href="./terms.html" data-i18n="footerTerms">Terms of use</a></li>
+            <li><a href="./accessibility.html" data-i18n="footerAccessibility">Accessibility</a></li>
           </ul>
         </nav>
+        <p class="foot-marks" data-i18n="footerMarks">Excel, Microsoft, Microsoft 365, PowerPoint, Windows and Word are trademarks of the Microsoft group of companies. Google Workspace is a trademark of Google LLC. Apple, Mac and macOS are trademarks of Apple Inc. Cocoon is not affiliated with or endorsed by these companies.</p>
       </div>
     </footer>
 

@@ -1,67 +1,10 @@
-import os from "node:os";
-import {
-  BOUNDED_RUNTIME_LIMITS,
-  MODEL_TIERS,
-  type DiagnosticsInfo,
-  type ModelTierSpec,
-  type TierId,
-} from "@cocoon/shared";
+import { BOUNDED_RUNTIME_LIMITS, type TierId } from "@cocoon/shared";
 
-export type ExecutionMode = "cpu" | "auto_gpu";
-
-export const GOOSE_RUNTIME_ENGINE = "goose-local-llamacpp";
-export const GOOSE_RUNTIME_VERSION = "1.63.0";
-export const LLAMA_SERVER_RUNTIME_ENGINE = "llama.cpp";
-export const LLAMA_SERVER_RUNTIME_VERSION = "b13171";
-export const MAX_LOADED_CONVERSATIONAL_MODELS = BOUNDED_RUNTIME_LIMITS.maxLoadedModels;
-export const AUTO_GPU_LAYERS = 99;
-export const CPU_ONLY_GPU_LAYERS = 0;
+const MAX_LOADED_CONVERSATIONAL_MODELS = BOUNDED_RUNTIME_LIMITS.maxLoadedModels;
 export const MIN_CONTEXT_TOKENS = 2048;
-export const MIN_INFERENCE_THREADS = 2;
-export const MAX_INFERENCE_THREADS = 8;
-export const RESERVED_OS_CORES = 2;
-export const DEFAULT_N_BATCH = 512;
-export const LOW_RAM_N_BATCH = 256;
-
-export interface HostHardwareProfile {
-  platform: NodeJS.Platform;
-  arch: string;
-  totalRamGb: number;
-  cpuCores: number;
-  gpuAccelerationSupported: boolean;
-}
-
-export interface RuntimeGuardOptions {
-  preferredExecutionMode?: ExecutionMode;
-  requestedContextTokens?: number;
-  requestedMaxOutputTokens?: number;
-  gpuAvailableOverride?: boolean;
-}
-
-export interface BoundedRuntimeSettings {
-  tier: TierId;
-  modelSpec: ModelTierSpec;
-  maxLoadedModels: 1;
-  contextSize: number;
-  maxOutputTokens: number;
-  nThreads: number;
-  executionMode: ExecutionMode;
-  nGpuLayers: number;
-  nBatch: number;
-  enableThinking: false;
-  warnings: string[];
-}
-
-export interface DiagnosticsBuildParams {
-  appVersion: string;
-  settings: BoundedRuntimeSettings;
-  hardware?: HostHardwareProfile;
-  modelLoaded: boolean;
-  offlineMode?: boolean;
-  approvedFolderCount?: number;
-  runtimeEngine?: string;
-  runtimeVersion?: string;
-}
+const MIN_INFERENCE_THREADS = 2;
+const MAX_INFERENCE_THREADS = 8;
+const RESERVED_OS_CORES = 2;
 
 export class SingleModelInvariantError extends Error {
   public readonly activeModelPath: string;
@@ -136,7 +79,7 @@ export class SingleModelGuard {
   }
 
   /**
-   * Reserves the single model slot for a long-lived server process (e.g., goose serve).
+   * Reserves the single model slot for a long-lived server process.
    */
   public bindPersistentModel(modelPath: string): void {
     const current = this.getActiveModelPath();
@@ -155,39 +98,6 @@ export class SingleModelGuard {
       this.activeModelPath = this.persistentModelPath;
     }
   }
-}
-
-/**
- * Determines whether the host natively supports GPU offload (Apple Silicon Metal)
- * or an explicitly confirmed GPU accelerator.
- */
-export function isDefaultGpuSupported(platform: NodeJS.Platform, arch: string): boolean {
-  return platform === "darwin" && arch === "arm64";
-}
-
-/**
- * Inspects host OS, architecture, RAM (GB), and logical CPU cores.
- */
-export function detectHostHardware(
-  overrides: Partial<HostHardwareProfile> = {},
-): HostHardwareProfile {
-  const platform = overrides.platform ?? process.platform;
-  const arch = overrides.arch ?? process.arch;
-  const totalRamGb =
-    overrides.totalRamGb ??
-    Math.round((os.totalmem() / (1024 * 1024 * 1024)) * 10) / 10;
-  const detectedCores = Math.max(1, os.cpus().length);
-  const cpuCores = Math.max(1, Math.floor(overrides.cpuCores ?? detectedCores));
-  const gpuAccelerationSupported =
-    overrides.gpuAccelerationSupported ?? isDefaultGpuSupported(platform, arch);
-
-  return {
-    platform,
-    arch,
-    totalRamGb,
-    cpuCores,
-    gpuAccelerationSupported,
-  };
 }
 
 /**
@@ -221,122 +131,4 @@ export function computeRamSafeContextCap(tier: TierId, totalRamGb: number): numb
     return tier === "large" ? 8192 : 12288;
   }
   return 16384;
-}
-
-/**
- * Recommends the best-fit Cocoon tier for the detected hardware RAM.
- */
-export function recommendTierForHardware(hardware: HostHardwareProfile): TierId {
-  if (hardware.totalRamGb >= 24) {
-    return "large";
-  }
-  if (hardware.totalRamGb >= 14) {
-    return "medium";
-  }
-  return "small";
-}
-
-/**
- * Computes bounded Goose local-inference settings for the given tier and host hardware.
- */
-export function computeBoundedRuntimeSettings(
-  tier: TierId,
-  hardware: HostHardwareProfile = detectHostHardware(),
-  options: RuntimeGuardOptions = {},
-): BoundedRuntimeSettings {
-  const modelSpec = MODEL_TIERS[tier];
-  const warnings: string[] = [];
-
-  if (hardware.totalRamGb < modelSpec.targetRamGb) {
-    warnings.push(
-      `Selected tier "${tier}" targets ${modelSpec.targetRamGb} GB RAM, ` +
-        `but host reports ${hardware.totalRamGb} GB; applying tighter context bounds.`,
-    );
-  }
-
-  const ramCap = computeRamSafeContextCap(tier, hardware.totalRamGb);
-  let contextSize = Math.min(modelSpec.defaultContextTokens, ramCap);
-  if (
-    typeof options.requestedContextTokens === "number" &&
-    Number.isFinite(options.requestedContextTokens)
-  ) {
-    contextSize = Math.min(contextSize, Math.floor(options.requestedContextTokens));
-  }
-  contextSize = Math.max(MIN_CONTEXT_TOKENS, contextSize);
-
-  const halfContext = Math.max(512, Math.floor(contextSize / 2));
-  let maxOutputTokens = Math.min(modelSpec.maxOutputTokens, halfContext);
-  if (
-    typeof options.requestedMaxOutputTokens === "number" &&
-    Number.isFinite(options.requestedMaxOutputTokens)
-  ) {
-    maxOutputTokens = Math.min(
-      maxOutputTokens,
-      Math.max(64, Math.floor(options.requestedMaxOutputTokens)),
-    );
-  }
-
-  const nThreads = computeBoundedThreads(hardware.cpuCores);
-  const preferredMode: ExecutionMode =
-    options.preferredExecutionMode ??
-    (hardware.gpuAccelerationSupported ? "auto_gpu" : "cpu");
-  const gpuAvailable =
-    options.gpuAvailableOverride ?? hardware.gpuAccelerationSupported;
-
-  let executionMode: ExecutionMode;
-  let nGpuLayers: number;
-  if (preferredMode === "auto_gpu" && gpuAvailable) {
-    executionMode = "auto_gpu";
-    nGpuLayers = AUTO_GPU_LAYERS;
-  } else {
-    executionMode = "cpu";
-    nGpuLayers = CPU_ONLY_GPU_LAYERS;
-    if (preferredMode === "auto_gpu" && !gpuAvailable) {
-      warnings.push(
-        `GPU offload requested on ${hardware.platform}/${hardware.arch}, ` +
-          "but no supported GPU backend was detected; falling back cleanly to CPU mode.",
-      );
-    }
-  }
-
-  const nBatch = hardware.totalRamGb < 8 ? LOW_RAM_N_BATCH : DEFAULT_N_BATCH;
-
-  return {
-    tier,
-    modelSpec,
-    maxLoadedModels: MAX_LOADED_CONVERSATIONAL_MODELS,
-    contextSize,
-    maxOutputTokens,
-    nThreads,
-    executionMode,
-    nGpuLayers,
-    nBatch,
-    enableThinking: false,
-    warnings,
-  };
-}
-
-/**
- * Builds the shared DiagnosticsInfo payload for UI & troubleshooting exports.
- */
-export function buildDiagnosticsInfo(params: DiagnosticsBuildParams): DiagnosticsInfo {
-  const hardware = params.hardware ?? detectHostHardware();
-  return {
-    appVersion: params.appVersion,
-    tier: params.settings.tier,
-    platform: hardware.platform,
-    arch: hardware.arch,
-    totalRamGb: hardware.totalRamGb,
-    cpuCores: hardware.cpuCores,
-    runtimeEngine: params.runtimeEngine ?? GOOSE_RUNTIME_ENGINE,
-    runtimeVersion: params.runtimeVersion ?? GOOSE_RUNTIME_VERSION,
-    modelFilename: params.settings.modelSpec.modelFilename,
-    modelLicense: params.settings.modelSpec.modelLicense,
-    modelLoaded: params.modelLoaded,
-    executionMode: params.settings.executionMode,
-    contextTokens: params.settings.contextSize,
-    offlineMode: params.offlineMode ?? true,
-    telemetryEnabled: false,
-    approvedFolderCount: params.approvedFolderCount ?? 0,
-  };
 }

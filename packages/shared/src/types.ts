@@ -1,6 +1,6 @@
 /**
  * Core shared domain types for Cocoon.
- * Used across Electron main/renderer, Goose inference orchestration, and MCP adapters.
+ * Used by the desktop, the local model packages and the document adapters.
  */
 
 export type LocaleCode = "en" | "fr";
@@ -21,11 +21,6 @@ export type TaskShortcut =
   | "excel"
   | "powerpoint"
   | "documents";
-
-export type ActionSafetyClass =
-  | "read_only"
-  | "local_write_recoverable"
-  | "external_action";
 
 export interface ModelTierSpec {
   id: TierId;
@@ -87,25 +82,6 @@ export interface EditReceipt {
   unsupportedWarnings: string[];
 }
 
-export interface PreviewArtifact {
-  kind: "text" | "email" | "docx" | "xlsx" | "pptx" | "search_results" | "diff";
-  title: string;
-  summary: string;
-  contentText: string;
-  diffText?: string;
-  proposedOutputPath?: string;
-  citations: Citation[];
-  unsupportedWarnings: string[];
-  emailDraft?: {
-    to: string[];
-    cc: string[];
-    subject: string;
-    body: string;
-    emlPath?: string;
-  };
-  pendingAction?: PendingApprovalRequest;
-}
-
 export interface PendingApprovalRequest {
   id: string;
   actionType: "send_email" | "upload_file" | "share_file" | "delete_file" | "browser_submit";
@@ -122,18 +98,6 @@ export interface ApprovalDecision {
   approved: boolean;
   decidedAt: string;
   reason?: string;
-}
-
-export interface ConnectorStatus {
-  id: "google_workspace" | "microsoft_365" | "browser";
-  nameEn: string;
-  nameFr: string;
-  connected: boolean;
-  readOnly: boolean;
-  accountHint?: string;
-  optional: true;
-  descriptionEn: string;
-  descriptionFr: string;
 }
 
 export interface DiagnosticsInfo {
@@ -153,46 +117,6 @@ export interface DiagnosticsInfo {
   offlineMode: boolean;
   telemetryEnabled: false;
   approvedFolderCount: number;
-}
-
-export interface TaskRequest {
-  id: string;
-  prompt: string;
-  shortcut?: TaskShortcut;
-  locale: LocaleCode;
-  selectedFiles: string[];
-  outputDirectory?: string;
-}
-
-export interface TaskResult {
-  requestId: string;
-  status: "completed" | "needs_approval" | "cancelled" | "error";
-  preview?: PreviewArtifact;
-  receipt?: EditReceipt;
-  errorMessage?: string;
-  durationMs: number;
-}
-
-export type TaskStreamPhase =
-  | "starting"
-  | "thinking"
-  | "streaming"
-  | "tool_call"
-  | "tool_result"
-  | "finalizing"
-  | "done"
-  | "error";
-
-export interface TaskStreamEvent {
-  requestId: string;
-  phase: TaskStreamPhase;
-  tokenDelta?: string;
-  accumulatedText?: string;
-  toolName?: string;
-  toolSummary?: string;
-  turnIndex?: number;
-  message?: string;
-  timestamp: string;
 }
 
 export interface ModelReadinessStatus {

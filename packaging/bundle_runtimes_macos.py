@@ -10,21 +10,18 @@ Eliminates host Homebrew / Conda / system Python requirements in packaged Cocoon
 from __future__ import annotations
 
 import argparse
-import os
 import pathlib
 import re
 import shutil
 import subprocess
-import sys
 
 REQUIRED_PYTHON_PACKAGES = [
-    "cryptography==41.0.7",
     "olefile==0.47",
     "openpyxl==3.1.5",
     "pillow==11.1.0",
     "pydantic==2.10.6",
     "pypdf==6.14.2",
-    "PyMuPDF==1.24.14",
+    "pypdfium2==5.16.0",
     "python-docx==1.1.2",
     "python-pptx==1.0.0",
 ]
@@ -218,8 +215,8 @@ def bundle_relocatable_python(out_root: pathlib.Path) -> dict:
         [
             str(py_bin),
             "-c",
-            "import sys, openpyxl, olefile, pydantic, docx, pptx, fitz, pypdf, PIL, cryptography; "
-            "print(sys.executable, openpyxl.__version__, pptx.__version__, fitz.__doc__[:20])",
+            "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, pypdf, PIL; "
+            "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
         ],
         env=verify_env,
     )

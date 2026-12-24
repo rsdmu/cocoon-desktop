@@ -3,11 +3,13 @@
 
 Checks:
   1. Required offline assets: LICENSE, NOTICE, MANIFESTS.json, manifests/models.v1.json,
-     tessdata_fast EN/FR, bundled examples, Python adapters/policy, compiled @cocoon/* packages.
+     tessdata_fast EN/FR, bundled examples, Python adapters/policy, the app with its two pages and the
+     node_modules it runs on, the bundled plugins and the Word manifest with its icons.
   2. Bundled llama-server b13171 binary presence and `--version` execution (on matching host OS/arch).
   3. Pinned GGUF model & lazy PLE SSD shard SHA-256 verification whenever staged.
   4. Live offline CPU inference (-ngl 0) through bundled llama-server b13171 (with proxy blackholed).
-  5. Offline OCR + saved .eml, .xlsx (formula eval), and .docx through bundled Python & Node adapters.
+  5. The browser entry (serve.js) starts from the bundle alone and gives its two pages.
+  6. Offline OCR + saved .eml, .xlsx (formula eval), and .docx through bundled Python & Node adapters.
 """
 
 from __future__ import annotations
@@ -23,7 +25,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -44,6 +48,29 @@ def _host_platform() -> str:
     if sys.platform == "win32":
         return "windows-arm64" if is_arm else "windows-x64"
     return "linux-arm64" if is_arm else "linux-x64"
+
+
+def _check_browser_entry(app_dir: pathlib.Path, node_cmd: list[str], env: dict[str, str], data_dir: pathlib.Path) -> None:
+    """Starts serve.js on a free port, with no model, and reads the two pages it gives."""
+    proc = subprocess.Popen(
+        [*node_cmd, str(app_dir / "dist" / "main" / "serve.js"), "--port", "0", "--data", str(data_dir), "--model", "scripted", "--no-open"],
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    watchdog = threading.Timer(60, proc.kill)
+    watchdog.start()
+    try:
+        line = proc.stdout.readline() if proc.stdout else ""
+        if not line:
+            raise RuntimeError(f"serve.js did not start: {proc.stderr.read()[:600] if proc.stderr else ''}")
+        origin = "http://{0.netloc}".format(urllib.parse.urlsplit(json.loads(line)["url"]))
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        for page in ("/", "/word.html"):
+            with opener.open(origin + page, timeout=10) as response:
+                assert b'id="root"' in response.read(), f"{page} is not the interface"
+    finally:
+        watchdog.cancel()
+        proc.terminate()
+        proc.communicate(timeout=15)
 
 
 def _free_port() -> int:
@@ -167,6 +194,19 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
         "examples/fr/avis-bibliotheque.docx",
         "python_runtime/cocoon_policy/__init__.py",
         "python_runtime/cocoon_adapters/__init__.py",
+        "app/package.json",
+        "app/dist/main/main.js",
+        "app/dist/main/serve.js",
+        "app/dist/main/preload.cjs",
+        "app/dist/renderer/index.html",
+        "app/dist/renderer/word.html",
+        "app/node_modules/@cocoon/adapter-docx/dist/mcpServer.js",
+        "app/node_modules/@cocoon/gateway/dist/index.js",
+        "app/node_modules/fflate/package.json",
+        "app/node_modules/qrcode-generator/package.json",
+        "plugins",
+        "word/manifest.xml",
+        *(f"word/icon-{size}.png" for size in (16, 32, 64, 80)),
     ]
     llama_bin_rel = f"bin/{meta.get('llamaServerBin', 'llama-server.exe' if is_win_target else 'llama-server')}"
     if meta.get("llamaRuntimeStaged", True):
@@ -221,6 +261,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
         "modelVerified": model_verified,
         "verifiedShards": verified_shards,
         "offlineInferenceVerified": False,
+        "browserEntryVerified": False,
         "offlineOcrVerified": False,
         "savedEmlVerified": False,
         "savedXlsxVerified": False,
@@ -253,8 +294,6 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 "HOME": str(tmp_root),
                 "TMPDIR": str(tmp_root),
                 "PYTHONNOUSERSITE": "1",
-                "GOOSE_TELEMETRY_OFF": "1",
-                "GOOSE_DISABLE_KEYRING": "1",
                 "HF_HUB_OFFLINE": "1",
                 "HTTP_PROXY": "http://127.0.0.1:9",
                 "HTTPS_PROXY": "http://127.0.0.1:9",
@@ -291,6 +330,12 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 results["offlineInferenceVerified"] = True
                 results["sampleOutput"] = generated_text
 
+            node_cmd = [str(electron_bin)] if electron_bin.is_file() else [shutil.which("node") or "node"]
+            node_env = {**offline_env, "ELECTRON_RUN_AS_NODE": "1"} if electron_bin.is_file() else offline_env
+            app_dir = bundle_resources / "app"
+            _check_browser_entry(app_dir, node_cmd, node_env, tmp_root / "browser-data")
+            results["browserEntryVerified"] = True
+
             # Verify bundled Python adapters: OCR + saved .eml + saved .xlsx (formula eval)
             cli_base = [
                 py_exec,
@@ -300,7 +345,6 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 str(tmp_root / "cocoon-data"),
                 "--tessdata-dir",
                 str(bundle_resources / "tessdata"),
-                "--disable-os-keyring",
             ]
 
             def run_py_cli(cmd: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -369,47 +413,28 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
             assert excel_eval["evaluated"]["Summary!B4"]["value"] == 4000, f"Unexpected sum: {excel_eval}"
             results["savedXlsxVerified"] = True
 
-            # Verify bundled @cocoon/adapter-docx (bundled node_modules in assembled apps,
-            # or workspace adapter fallback when verifying an unassembled raw staging directory)
-            bundled_docx_cli = (
-                bundle_resources / "app" / "node_modules" / "@cocoon" / "adapter-docx" / "dist" / "mcpServer.js"
+            # Verify the bundled Word adapter
+            out_docx = work_dir / "reopening-letter.docx"
+            docx_cli = app_dir / "node_modules" / "@cocoon" / "adapter-docx" / "dist" / "mcpServer.js"
+            docx_spec = {
+                "title": "Library Reopening Notice",
+                "blocks": [
+                    {"type": "heading", "level": 1, "text": "Library Reopening Notice"},
+                    {"type": "paragraph", "text": generated_text},
+                ],
+            }
+            docx_proc = subprocess.run(
+                [*node_cmd, str(docx_cli), "--cli", "word_create", "--roots", str(work_dir)],
+                input=json.dumps({"targetPath": str(out_docx), "spec": docx_spec}),
+                env=node_env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
             )
-            staged_docx_dist = bundle_resources / "app" / "packages" / "adapters" / "docx" / "dist" / "mcpServer.js"
-            repo_docx_cli = pathlib.Path(__file__).resolve().parent.parent / "packages" / "adapters" / "docx" / "dist" / "mcpServer.js"
-            if bundled_docx_cli.is_file():
-                docx_cli = bundled_docx_cli
-            elif staged_docx_dist.is_file() and repo_docx_cli.is_file():
-                docx_cli = repo_docx_cli
-            else:
-                docx_cli = None
-            if docx_cli is not None:
-                out_docx = work_dir / "reopening-letter.docx"
-                resolved_node = shutil.which("node") or "node"
-                node_cmd = [str(electron_bin)] if electron_bin.is_file() else [resolved_node]
-                node_env = {**offline_env, "ELECTRON_RUN_AS_NODE": "1"} if electron_bin.is_file() else offline_env
-                docx_proc = subprocess.run(
-                    [*node_cmd, str(docx_cli), "--cli", "word_create", "--roots", str(work_dir)],
-                    input=json.dumps(
-                        {
-                            "targetPath": str(out_docx),
-                            "spec": {
-                                "title": "Library Reopening Notice",
-                                "blocks": [
-                                    {"type": "heading", "level": 1, "text": "Library Reopening Notice"},
-                                    {"type": "paragraph", "text": generated_text},
-                                ],
-                            },
-                        }
-                    ),
-                    env=node_env,
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                    check=True,
-                )
-                docx_res = json.loads(docx_proc.stdout)
-                assert docx_res.get("ok") is True and out_docx.exists(), f"word_create failed: {docx_res}"
-                results["savedDocxVerified"] = True
+            docx_res = json.loads(docx_proc.stdout)
+            assert docx_res.get("ok") is True and out_docx.exists(), f"word_create failed: {docx_res}"
+            results["savedDocxVerified"] = True
 
             results["savedDocumentVerified"] = bool(
                 results["savedEmlVerified"] and results["savedXlsxVerified"]

@@ -1,0 +1,233 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Slide } from "@cocoon/shared";
+import { useT } from "../../../i18n/index.js";
+import { slidesWords } from "../../../i18n/slides.js";
+import { Chart } from "../sheet/Chart.js";
+import { Editable, placeCaret } from "./Editable.js";
+import "./SlideView.css";
+
+export type Fit = "fits" | "small" | "over";
+
+interface SlideViewProps {
+  slide: Slide;
+  /** Without it the slide is only shown. */
+  onChange?: (slide: Slide) => void;
+  /** What stands now, when this one is a proposal: the parts that differ are marked. */
+  against?: Slide;
+  onFit?: (fit: Fit) => void;
+  /** The cell that has the focus, for « remove this row ». */
+  onCell?: (row: number, col: number) => void;
+  className?: string;
+}
+
+/** The chart is drawn at this width, then scaled, so that its words follow the size of the slide. */
+const CHART_WIDTH = 640;
+const CHART_HEIGHT = 245;
+
+/** One slide, 16:9, in units of its own width: the same drawing in the strip, the editor and the full screen. */
+export function SlideView({ slide, onChange, against, onFit, onCell, className }: SlideViewProps) {
+  const t = useT(slidesWords);
+  const body = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<Fit>("fits");
+  const told = useRef(onFit);
+  told.current = onFit;
+
+  // Too much text goes one step smaller; if that is not enough, the editor says so.
+  useLayoutEffect(() => {
+    const box = body.current;
+    const page = root.current;
+    if (!box || !page) return;
+    const measure = () => {
+      const over = () => box.scrollHeight > box.clientHeight + 1 || page.scrollHeight > page.clientHeight + 1;
+      page.dataset.fit = "fits";
+      let next: Fit = "fits";
+      if (over()) {
+        page.dataset.fit = "small";
+        next = over() ? "over" : "small";
+      }
+      page.dataset.fit = next;
+      setFit(next);
+      told.current?.(next);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(page);
+    return () => watch.disconnect();
+  }, [slide]);
+
+  const edit = onChange ? (part: Partial<Slide>) => onChange({ ...slide, ...part, author: "user" }) : undefined;
+  const changed = (now: unknown, was: unknown) => (against && JSON.stringify(now) !== JSON.stringify(was) ? "cv-changed" : "");
+  const focusPart = (part: string, at = 0) =>
+    requestAnimationFrame(() => {
+      const el = root.current?.querySelector<HTMLElement>(`[data-part="${part}"]`);
+      if (el) placeCaret(el, at);
+    });
+
+  const cover = slide.layout === "title";
+  return (
+    <div ref={root} className={`cv-slide ${className ?? ""}`} data-layout={slide.layout} data-fit={fit}>
+      <Editable
+        className={`cv-slide-title ${changed(slide.title, against?.title)}`}
+        value={slide.title}
+        label={t("title")}
+        placeholder={t("titleHere")}
+        part="title"
+        onChange={edit && ((title) => edit({ title }))}
+        onKey={(e) => {
+          if (e.key !== "Enter" || !edit) return;
+          e.preventDefault();
+          if (cover && slide.bullets.length === 0) edit({ bullets: [""] });
+          focusPart("left-0");
+        }}
+      />
+      <div ref={body} className="cv-slide-body">
+        {(cover || slide.layout === "content" || slide.layout === "two_columns") && (
+          <Points
+            side="left" plain={cover} items={slide.bullets} was={against?.bullets}
+            onChange={edit && ((bullets) => edit({ bullets }))} focusPart={focusPart}
+          />
+        )}
+        {slide.layout === "two_columns" && (
+          <Points
+            side="right" items={slide.bulletsRight ?? [""]} was={against ? against.bulletsRight ?? [] : undefined}
+            onChange={edit && ((bulletsRight) => edit({ bulletsRight }))} focusPart={focusPart}
+          />
+        )}
+        {slide.layout === "table" && slide.table && (
+          <SlideTable table={slide.table} was={against?.table} marked={Boolean(against)} onChange={edit && ((table) => edit({ table }))} onCell={onCell} focusPart={focusPart} />
+        )}
+        {slide.layout === "chart" && slide.chart && (
+          <SlideChart slide={slide} className={changed(slide.chart, against?.chart)} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface PointsProps {
+  side: "left" | "right";
+  items: string[];
+  was?: string[];
+  plain?: boolean;
+  onChange?: (items: string[]) => void;
+  focusPart: (part: string, at?: number) => void;
+}
+
+function Points({ side, items, was, plain, onChange, focusPart }: PointsProps) {
+  const t = useT(slidesWords);
+  const replace = (at: number, remove: number, ...next: string[]) => {
+    const copy = [...items];
+    copy.splice(at, remove, ...next);
+    onChange?.(copy);
+  };
+  return (
+    <ul className="cv-points" data-plain={plain || undefined}>
+      {items.map((text, i) => (
+        // The place is the identity: a point has no id of its own.
+        <li key={i} className={was && !was.includes(text) ? "cv-changed" : undefined}>
+          <Editable
+            value={text}
+            label={t(plain ? "subtitle" : "point", { n: i + 1 })}
+            placeholder={t(plain ? "subtitleHere" : "pointHere")}
+            part={`${side}-${i}`}
+            onChange={onChange && ((value) => replace(i, 1, value))}
+            onLines={(lines, caret) => {
+              const first = text.slice(0, caret.at) + lines[0];
+              const last = lines[lines.length - 1];
+              replace(i, 1, first, ...lines.slice(1, -1), last + text.slice(caret.end));
+              focusPart(`${side}-${i + lines.length - 1}`, last.length);
+            }}
+            onKey={(e, caret) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                replace(i, 1, text.slice(0, caret.at), text.slice(caret.end));
+                focusPart(`${side}-${i + 1}`);
+              } else if (e.key === "Backspace" && caret.at === 0 && caret.end === 0 && i > 0) {
+                e.preventDefault();
+                replace(i - 1, 2, items[i - 1] + text);
+                focusPart(`${side}-${i - 1}`, items[i - 1].length);
+              } else if (e.key === "Delete" && caret.at === text.length && i < items.length - 1) {
+                e.preventDefault();
+                replace(i, 2, text + items[i + 1]);
+                focusPart(`${side}-${i}`, text.length);
+              } else if (e.key === "ArrowUp" && !e.altKey && caret.at === 0 && !e.shiftKey) {
+                e.preventDefault();
+                if (i > 0) focusPart(`${side}-${i - 1}`, items[i - 1].length);
+                else focusPart("title", Infinity);
+              } else if (e.key === "ArrowDown" && !e.altKey && caret.at === text.length && i < items.length - 1 && !e.shiftKey) {
+                e.preventDefault();
+                focusPart(`${side}-${i + 1}`);
+              }
+            }}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type TableData = NonNullable<Slide["table"]>;
+
+interface SlideTableProps {
+  table: TableData; was?: TableData; marked: boolean;
+  onChange?: (table: TableData) => void; onCell?: (row: number, col: number) => void;
+  focusPart: (part: string, at?: number) => void;
+}
+
+function SlideTable({ table, was, marked, onChange, onCell, focusPart }: SlideTableProps) {
+  const t = useT(slidesWords);
+  const cell = (row: number, col: number, text: string) => (
+    <Editable
+      value={text}
+      label={row < 0 ? t("header", { col: col + 1 }) : t("cell", { row: row + 1, col: col + 1 })}
+      part={`cell-${row}-${col}`}
+      onFocus={() => onCell?.(row, col)}
+      onChange={onChange && ((value) => {
+        const next: TableData = { headers: [...table.headers], rows: table.rows.map((r) => [...r]) };
+        if (row < 0) next.headers[col] = value;
+        else next.rows[row][col] = value;
+        onChange(next);
+      })}
+      onKey={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (row + 1 < table.rows.length) focusPart(`cell-${row + 1}-${col}`, Infinity);
+      }}
+    />
+  );
+  const mark = (now: string, before: string | undefined) => (marked && now !== before ? "cv-changed" : undefined);
+  return (
+    <table className="cv-slide-table">
+      <thead>
+        <tr>{table.headers.map((h, c) => <th key={c} scope="col" className={mark(h, was?.headers[c])}>{cell(-1, c, h)}</th>)}</tr>
+      </thead>
+      <tbody>
+        {table.rows.map((r, i) => (
+          <tr key={i}>{table.headers.map((_, c) => <td key={c} className={mark(r[c] ?? "", was?.rows[i]?.[c])}>{cell(i, c, r[c] ?? "")}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SlideChart({ slide, className }: { slide: Slide; className: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / CHART_WIDTH || 1));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const { type, labels, series } = slide.chart!;
+  return (
+    <div ref={box} className={`cv-slide-chart ${className}`}>
+      <div style={{ width: CHART_WIDTH, height: CHART_HEIGHT, transform: `scale(${scale})` }}>
+        <Chart type={type} labels={labels} series={series} title="" height={series.length > 1 || type === "pie" ? CHART_HEIGHT - 32 : CHART_HEIGHT} />
+      </div>
+    </div>
+  );
+}

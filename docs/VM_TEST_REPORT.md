@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-14  
 **Repository**: `https://github.com/rsdmu/cocoon-desktop`  
-**Runtime**: `llama.cpp b13171` (`llama-server`, MIT) + Goose `v1.63.0` (`Apache-2.0`)  
+**Runtime**: `llama.cpp b13171` (`llama-server`, MIT)  
 **Model Manifest**: [manifests/models.v1.json](../manifests/models.v1.json) (`2026.12.13-v1`, all tiers Apache-2.0)
 
 ## 1. Test Machine Matrix
@@ -58,7 +58,7 @@ Testing on clean GitHub Actions runners and clean Azure VMs exposed **8 real cro
 3. **Windows 8.3 Short-Path Canonicalization Mismatch (`4950e4f`)**: On Windows (`C:\Users\RUNNER~1\...`), Node's `fs.realpathSync()` preserved 8.3 short names while Python's `os.path.realpath()` expanded them, causing `PermissionStore` to drop valid local search citations. Standardized on `fs.realpathSync.native`, case-insensitive Windows path comparisons (`permissions.ts`, `workflowHelpers.ts`, `cocoon_policy/paths.py`), case-preserving `Path`/`PATH` env merging, and UTF-8 stdio reconfiguration.
 4. **Windows `select.select` Pipe Crash in Live MCP E2E (`cdb9992`)**: Windows `select.select()` raises `WinError 10038` on non-socket pipes. Replaced with a cross-platform daemon `threading.Thread` + `queue.Queue` reader in `tests/test_mcp_protocol_e2e.py`.
 5. **Firmware-Reserved RAM Threshold Misclassification (`cdb9992`)**: Real 8/16/32 GB machines lose 2–6% of reported RAM to BIOS/kernel/iGPU reservations (Azure 8 GB reported `7.75 GiB`, 16 GB reported `15.61 GiB` / `15.99 GB`, 32 GB reported `31.33 GiB`), falsely blocking Small on 8 GB and downgrading 16 GB hosts to Small. Added bounded `effectiveMinSystemRamGb()` tolerance in `@cocoon/hardware` and `packaging/install_or_update.py` while keeping strict real OS headroom enforcement (`availableHeadroomGb >= 1.5 GB`).
-6. **Clean Windows Missing VC++ Redistributable Breaking Unrelated Python Adapters (`2888528`)**: Fresh Windows Server 2022 lacked `vcruntime140_1.dll`, causing eager `import fitz` (`PyMuPDF`) inside `docs_ocr.py` to fail import for Excel/PPTX/Email adapters. Added a graceful `pypdf` fallback in `docs_ocr.py` and verified full suite with `vc_redist.x64.exe`.
+6. **Clean Windows Missing VC++ Redistributable Breaking Unrelated Python Adapters (`2888528`)**: Fresh Windows Server 2022 lacked `vcruntime140_1.dll`, so the PDF library used at the time failed to load inside `docs_ocr.py` and took the Excel/PPTX/Email adapters down with it. Added a graceful `pypdf` fallback in `docs_ocr.py` and verified full suite with `vc_redist.x64.exe`. That library was PyMuPDF; it left the product on 2026-12-24 because its AGPL-3.0 licence is not permissive, and `pypdfium2` (Apache-2.0/BSD-3-Clause) took its place.
 7. **Clean Windows Root CA Store Gap for HuggingFace Downloads (`5c64bec`)**: Fresh Windows Python `urllib` lacked HuggingFace's root CA until Schannel auto-update ran. Added MIT-licensed `truststore>=0.10.0` (OS-native Windows Schannel / macOS Security.framework TLS verification) to `pyproject.toml`, `packaging/install_or_update.py`, and `packaging/fetch_runtimes.py`.
 8. **Node 22 Undici 300-Second `UND_ERR_HEADERS_TIMEOUT` on CPU Inference (`d7fe336`)**: Long CPU-only reasoning completions (`Inkling-2-Mini`, >5 min) tripped Node undici's hardcoded 300s headers timeout despite a 600s request timeout. Added `packages/inference/src/loopbackHttp.ts` using native `node:http` with `AbortSignal` support, enabling `Inkling-2-Mini` to complete 727 tokens cleanly on 4-vCPU CPU.
 

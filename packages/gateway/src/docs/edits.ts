@@ -1,0 +1,79 @@
+import { newId, type Bilingual, type CanvasDoc } from "@cocoon/shared";
+import { ownTitle } from "./content.js";
+import { mark, refresh } from "./proposals.js";
+import { toCanvas, UNDO_DEPTH, type DocRecord, type Version } from "./record.js";
+import type { By, Records } from "./records.js";
+import type { View } from "./view.js";
+
+/** Edits closer than this, by the same hand on the same thing, are undone together. */
+const ONE_STEP_MS = 1500;
+
+/** The only way a live document changes: a new state, or a walk among the earlier ones. */
+export function createEdits({ find, store, tell, tellSets }: Records) {
+  /** The last edit of each document, to join the next one to it. */
+  const lastEdit = new WeakMap<DocRecord, { key: string; at: number }>();
+
+  /** What every change does at the end: numbers, suggestions, disk, then events. */
+  const finish = (record: DocRecord, by: By, touched: string[] = []): CanvasDoc => {
+    record.revision += 1;
+    record.updatedAt = new Date().toISOString();
+    if (record.autoTitle) {
+      const title = ownTitle(record.present.content);
+      if (title) record.present = { ...record.present, title };
+    }
+    const sets = new Set(refresh(record.proposals, record.present).map((s) => s.id));
+    for (const id of touched) sets.add(id);
+    store(record);
+    const doc = tell(record, by);
+    tellSets(record.proposals.filter((p) => sets.has(p.set.id)).map((p) => p.set));
+    return doc;
+  };
+
+  const commit = (
+    record: DocRecord,
+    view: View,
+    by: By,
+    step: { label: Bilingual; key?: string | null; settled?: Version["settled"]; touched?: string[] },
+  ): CanvasDoc => {
+    const now = Date.now();
+    const key = step.key ? `${by.author}:${by.deviceId}:${step.key}` : null;
+    const last = lastEdit.get(record);
+    const joins = key !== null && last?.key === key && now - last.at < ONE_STEP_MS;
+    if (joins) {
+      record.present = { ...record.present, ...view, at: new Date(now).toISOString() };
+    } else {
+      record.undo = [...record.undo, record.present].slice(-UNDO_DEPTH);
+      record.present = {
+        ...view,
+        id: newId("rev"),
+        at: new Date(now).toISOString(),
+        label: step.label,
+        ...(step.settled ? { settled: step.settled } : {}),
+      };
+    }
+    record.redo = [];
+    if (key) lastEdit.set(record, { key, at: now });
+    else lastEdit.delete(record);
+    return finish(record, by, step.touched);
+  };
+
+  /** Undo and redo: the same walk, each its way. A suggestion follows the state it made. */
+  const walk = (id: string, deviceId: string, way: "undo" | "redo"): CanvasDoc => {
+    const record = find(id);
+    const target = record[way].at(-1);
+    if (!target) return toCanvas(record);
+    const from = record.present;
+    const other = way === "undo" ? "redo" : "undo";
+    record[way] = record[way].slice(0, -1);
+    record[other] = [...record[other], from].slice(-UNDO_DEPTH);
+    record.present = target;
+    lastEdit.delete(record);
+    const settled = way === "undo" ? from.settled : target.settled;
+    if (settled) mark(record.proposals, settled.setId, settled.changeIds, way === "undo" ? "pending" : "accepted");
+    return finish(record, { deviceId, author: "user" }, settled ? [settled.setId] : []);
+  };
+
+  return { commit, walk };
+}
+
+export type Edits = ReturnType<typeof createEdits>;

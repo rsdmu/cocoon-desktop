@@ -10,11 +10,9 @@ from typing import Any, Callable
 from cocoon_adapters.docs_ocr import extract_document
 from cocoon_adapters.email_adapter import (
     email_draft,
-    email_execute_approved_send,
     email_export_eml,
     email_prepare_reply,
     email_rewrite,
-    email_send_request,
     email_summarize,
 )
 from cocoon_adapters.excel_adapter import (
@@ -22,16 +20,14 @@ from cocoon_adapters.excel_adapter import (
     excel_evaluate_formulas,
     excel_read,
 )
+from cocoon_adapters.excel_model import excel_read_model, excel_write_model
 from cocoon_adapters.mcp_server import AdapterRuntime
 from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
-from cocoon_policy.approvals import ApprovalDecision, ApprovalRequiredError
+from cocoon_adapters.pptx_model import pptx_read_model, pptx_write_model
 from cocoon_policy.paths import PolicyError
 
 
 def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], Any]]:
-    def _parse_decision(raw: Any) -> ApprovalDecision | None:
-        return ApprovalDecision.from_dict(raw) if isinstance(raw, dict) else None
-
     return {
         # Policy & revisions
         "policy_list_grants": lambda _a: {"grants": [g.to_dict() for g in rt.policy.list_grants()]},
@@ -45,11 +41,6 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
             "revisions": [r.to_dict() for r in rt.store.list_revisions(a.get("targetPath"))]
         },
         "revisions_restore": lambda a: rt.store.restore_revision(str(a["revisionId"])).to_dict(),
-        "approval_decide": lambda a: rt.approvals.decide(
-            str(a["requestId"]),
-            approved=bool(a["approved"]),
-            reason=a.get("reason"),
-        ).to_dict(),
         # Excel
         "excel_read": lambda a: excel_read(a["path"], policy=rt.policy),
         "excel_create_or_edit": lambda a: excel_create_or_edit(
@@ -60,6 +51,8 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
             expected_sha256=a.get("expectedSha256"),
         ),
         "excel_evaluate_formulas": lambda a: excel_evaluate_formulas(a["path"], policy=rt.policy),
+        "excel_read_model": lambda a: excel_read_model(a["path"], policy=rt.policy),
+        "excel_write_model": lambda a: excel_write_model(a["path"], a["spec"], policy=rt.policy),
         # PowerPoint
         "pptx_read": lambda a: pptx_read(a["path"], policy=rt.policy),
         "pptx_create_or_edit": lambda a: pptx_create_or_edit(
@@ -70,6 +63,8 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
             template_path=a.get("templatePath"),
             expected_sha256=a.get("expectedSha256"),
         ),
+        "pptx_read_model": lambda a: pptx_read_model(a["path"], policy=rt.policy),
+        "pptx_write_model": lambda a: pptx_write_model(a["path"], a["spec"], policy=rt.policy),
         # Docs, OCR & Search
         "docs_extract_and_ocr": lambda a: extract_document(
             a["path"],
@@ -125,48 +120,6 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
             store=rt.store,
             expected_sha256=a.get("expectedSha256"),
         ),
-        "email_send_request": lambda a: email_send_request(
-            a["draft"],
-            approval_boundary=rt.approvals,
-            connector_id=a.get("connectorId", "local"),
-        ).to_dict(),
-        "email_send": lambda a: email_execute_approved_send(
-            a["draft"],
-            decision=_parse_decision(a.get("decision")),
-            approval_boundary=rt.approvals,
-            connector_id=a.get("connectorId", "local"),
-            audit_log=rt.audit_log,
-        ),
-        # Connectors
-        "connector_list": lambda _a: {"connectors": rt.connectors.list_statuses()},
-        "connector_connect": lambda a: rt.connectors.connect(
-            str(a["connectorId"]),
-            credentials=a.get("credentials"),
-            account_hint=a.get("accountHint"),
-            read_only=bool(a.get("readOnly", True)),
-        ),
-        "connector_disconnect": lambda a: rt.connectors.disconnect(
-            str(a["connectorId"]),
-            purge_credentials=bool(a.get("purgeCredentials", True)),
-        ),
-        "connector_set_read_only": lambda a: rt.connectors.set_read_only(
-            str(a["connectorId"]),
-            bool(a["readOnly"]),
-        ),
-        "connector_launch_spec": lambda a: rt.connectors.build_launch_spec(str(a["connectorId"])),
-        "connector_read": lambda a: rt.connectors.execute_read(
-            str(a["connectorId"]),
-            tool_name=str(a["toolName"]),
-            params=a.get("params"),
-        ),
-        "connector_external_action": lambda a: rt.connectors.execute_external_action(
-            str(a["connectorId"]),
-            action_type=a["actionType"],
-            tool_name=str(a["toolName"]),
-            target_description=str(a["targetDescription"]),
-            payload=dict(a.get("payload") or {}),
-            decision=_parse_decision(a.get("decision")),
-        ),
     }
 
 
@@ -186,11 +139,6 @@ def dispatch_cli_command(
     try:
         result = handler(payload)
         return 0, {"ok": True, "result": result}
-    except ApprovalRequiredError as exc:
-        err: dict[str, Any] = {"code": "ApprovalRequiredError", "message": str(exc)}
-        if exc.pending_request is not None:
-            err["pendingApproval"] = exc.pending_request.to_dict()
-        return 3, {"ok": False, "error": err}
     except (PolicyError, ValueError, FileNotFoundError, IndexError, KeyError) as exc:
         return 1, {"ok": False, "error": {"code": type(exc).__name__, "message": str(exc)}}
 
@@ -208,11 +156,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--state-dir", default=None, help="Private Cocoon state directory")
     parser.add_argument("--tessdata-dir", default=None, help="Override bundled tessdata directory")
     parser.add_argument("--input-json", default=None, help="Inline JSON payload (otherwise read stdin)")
-    parser.add_argument(
-        "--disable-os-keyring",
-        action="store_true",
-        help="Use 0o600 local key fallback instead of OS keychain",
-    )
     args = parser.parse_args(argv)
 
     raw_input = args.input_json
@@ -234,7 +177,6 @@ def main(argv: list[str] | None = None) -> int:
 
     runtime = AdapterRuntime(
         state_dir=args.state_dir,
-        use_os_keyring=not args.disable_os_keyring,
         tessdata_dir=args.tessdata_dir,
     )
     exit_code, response = dispatch_cli_command(args.command, payload, runtime=runtime)

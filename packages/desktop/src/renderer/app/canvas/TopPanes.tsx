@@ -1,0 +1,171 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import type { CanvasDoc, DocSummary } from "@cocoon/shared";
+import { actions, useSettings } from "../../client/store.js";
+import { canvasWords } from "../../i18n/canvas.js";
+import { useSay, useT } from "../../i18n/index.js";
+import { Button, IconButton, Popover, type MenuItem } from "@cocoon/kit";
+import { go } from "../areas.js";
+import { DocTabs } from "./DocTabs.js";
+import { ExportMenu } from "./ExportMenu.js";
+import type { Saving } from "./useSaving.js";
+import { fileNameOf, originalFormat } from "./work.js";
+import "./TopPanes.css";
+
+interface NameProps { doc: CanvasDoc; readOnly: boolean }
+
+/** The name is pressed to be changed, in its own place. Enter keeps it, Escape gives the old one back. */
+function Name({ doc, readOnly }: NameProps) {
+  const t = useT(canvasWords);
+  const [draft, setDraft] = useState<string | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  const name = doc.title || t("untitled");
+  const path = doc.savedPath ?? doc.sourcePath;
+  const file = path ? fileNameOf(path) : "";
+  // The name of the file only when it is not the name of the work said twice.
+  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : t(doc.origin === "word" ? "where_word" : "where_draft");
+  const second = [where, readOnly && doc.content.kind !== "source" ? t("viewOnly") : ""].filter(Boolean).join(" · ");
+
+  useEffect(() => {
+    if (draft === null && back.current) {
+      back.current = false;
+      button.current?.focus();
+    }
+  }, [draft]);
+
+  const keep = () => {
+    if (draft === null) return;
+    const title = draft.trim();
+    setDraft(null);
+    if (title && title !== doc.title) void actions.edit(doc.id, [{ op: "set_title", title }]).catch(() => undefined);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    back.current = true;
+    if (event.key === "Enter") keep();
+    else setDraft(null);
+  };
+
+  if (draft !== null) {
+    return (
+      <input
+        className="cv-name-field"
+        aria-label={t("nameField")}
+        value={draft}
+        maxLength={200}
+        autoFocus
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onBlur={keep}
+        onKeyDown={onKeyDown}
+      />
+    );
+  }
+  const lines = (
+    <>
+      <span className="cv-name-first">{name}</span>
+      {second && <span className="cv-name-second">{second}</span>}
+    </>
+  );
+  if (readOnly) return <div className="cv-name" title={path ?? name}>{lines}</div>;
+  return (
+    <button ref={button} type="button" className="cv-name" title={path ?? name} aria-label={[t("rename", { name }), second].filter(Boolean).join(". ")} onClick={() => setDraft(doc.title)}>
+      {lines}
+    </button>
+  );
+}
+
+/** « Save » is there while something is in no file, and goes with a last word. The focus goes to « More » when it leaves. */
+function SaveAct({ doc, saving, tight, next }: { doc: CanvasDoc; saving: Saving; tight: boolean; next: RefObject<HTMLButtonElement | null> }) {
+  const t = useT(canvasWords);
+  const place = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const here = place.current;
+    const after = next.current;
+    return () => {
+      if (here?.contains(document.activeElement)) after?.focus();
+    };
+  }, [next]);
+  // The first save of an opened file never touches it, and the button says so.
+  const copies = doc.sourcePath !== null && !saving.again && !tight;
+  return (
+    <div ref={place} className="cv-save">
+      <Button kind="plain" busy={saving.busy} done={saving.done} past={t("saved")} onPress={saving.save} data-testid="cv-save">
+        {t(copies ? "saveCopy" : "save")}
+      </Button>
+    </div>
+  );
+}
+
+interface Props {
+  doc: CanvasDoc;
+  docs: DocSummary[];
+  saving: Saving;
+  readOnly: boolean;
+  canEdit: boolean;
+  /** Little room: redo goes in « More », and Save has one word. */
+  tight: boolean;
+  moreRef: RefObject<HTMLButtonElement | null>;
+  onHistory: () => void;
+  onZoom: () => void;
+  onChoose: (id: string) => void;
+  onNew: () => void;
+  onReveal: (path: string) => void;
+  onClose: () => void;
+}
+
+export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, moreRef, onHistory, onZoom, onChoose, onNew, onReveal, onClose }: Props) {
+  const t = useT(canvasWords);
+  const keys = useSettings().shortcuts;
+  const undo = () => void actions.undo(doc.id).catch(() => undefined);
+  const redo = () => void actions.redo(doc.id).catch(() => undefined);
+  const stepped = !readOnly && (doc.canUndo || doc.canRedo);
+
+  const before: MenuItem[] = [];
+  if (tight && stepped) before.push({ id: "redo", label: t("redo"), icon: "redo", keys: keys.redo, why: doc.canRedo ? undefined : t("noRedo"), onPress: redo });
+  if (!readOnly) {
+    before.push({ id: "as", label: t("saveCopyAs"), icon: "copy", onPress: () => saving.ask({ kind: "copy" }) });
+    if (originalFormat(doc)) before.push({ id: "over", label: t("saveOver"), icon: "file", onPress: () => saving.ask({ kind: "over" }) });
+  }
+  if (doc.content.kind !== "source") before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
+  if (!tight) before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
+
+  return (
+    <div className="cv-top">
+      <div className="cv-pane cv-top-name">
+        <IconButton icon="back" label={t("back")} onPress={() => go({ page: "home" })} />
+        <Name doc={doc} readOnly={readOnly} />
+        <DocTabs docs={docs} activeId={doc.id} onChoose={onChoose} />
+        <Lost key={doc.id} doc={doc} />
+      </div>
+      <div className="cv-pane cv-top-acts" role="toolbar" aria-label={t("region")}>
+        {stepped && <IconButton icon="undo" label={t("undo")} keys={keys.undo} why={doc.canUndo ? undefined : t("noUndo")} onPress={undo} />}
+        {stepped && !tight && <IconButton icon="redo" label={t("redo")} keys={keys.redo} why={doc.canRedo ? undefined : t("noRedo")} onPress={redo} />}
+        <ExportMenu doc={doc} saving={saving} before={before} canEdit={canEdit} moreRef={moreRef} onNew={onNew} onReveal={onReveal} onClose={onClose} />
+        {!readOnly && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} />}
+      </div>
+    </div>
+  );
+}
+
+/** What the opener could not keep: a sign beside the name, its list one press away. */
+function Lost({ doc }: { doc: CanvasDoc }) {
+  const t = useT(canvasWords);
+  const say = useSay();
+  const [open, setOpen] = useState(false);
+  const sign = useRef<HTMLButtonElement>(null);
+  if (doc.warnings.length === 0) return null;
+  const title = t(doc.warnings.length === 1 ? "warnTitleOne" : "warnTitle");
+  return (
+    <>
+      <IconButton ref={sign} icon="warning" tone="warning" label={title} expanded={open} onPress={() => setOpen((now) => !now)} data-testid="cv-lost" />
+      <Popover open={open} onClose={() => setOpen(false)} anchor={sign.current} label={title} className="cv-lost">
+        <h2>{title}</h2>
+        <ul>{doc.warnings.map((one) => <li key={one.en}>{say(one)}</li>)}</ul>
+      </Popover>
+    </>
+  );
+}

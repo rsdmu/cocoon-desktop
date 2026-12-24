@@ -1,0 +1,175 @@
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS, type AppState, type Settings, type UpdateStatus } from "@cocoon/shared";
+import { startStore } from "../../client/store.js";
+import type { CocoonClient } from "../../client/types.js";
+import { Toasts } from "@cocoon/kit";
+import type { SettingsSection } from "../areas.js";
+import { SettingsPage } from "./Settings.js";
+
+const model: AppState["model"] = {
+  ready: false, recommendedTier: "small", recommendedVariantId: "q4", activeTier: null, activeVariantId: null, activeQuantization: null,
+  installedModelPresent: false, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
+  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 120, totalRamGb: 16,
+};
+const updates: UpdateStatus = { currentVersion: "0.2.0", optIn: false, available: null, canRollback: false, previousVersion: null, lastCheckedAt: null };
+
+async function open(section: SettingsSection, given: { settings?: Partial<Settings>; app?: Partial<AppState>; client?: Partial<CocoonClient> } = {}) {
+  let settings: Settings = { ...DEFAULT_SETTINGS, ...given.settings };
+  const app: AppState = {
+    version: "0.2.0", settings, sessions: [], connectors: [], plugins: [], devices: [], examples: [], model,
+    grants: [{ id: "g1", path: "/Users/a/Contracts", kind: "directory", grantedAt: "2026-12-24T10:00:00Z", readOnly: false }],
+    me: { deviceId: "d", kind: "desktop", scope: { sessionId: null, docId: null, canEdit: true, canApprove: true } },
+    host: { nativePicker: true, pdf: true, reveal: true },
+    ...given.app,
+  };
+  const fake = {
+    state: vi.fn(async () => ({ ...app, settings })),
+    events: vi.fn(() => () => undefined),
+    patchSettings: vi.fn(async (values: Partial<Settings>) => (settings = { ...settings, ...values })),
+    resetSettings: vi.fn(async (keys: string[] = []) => {
+      const first = Object.fromEntries(keys.map((key) => [key, DEFAULT_SETTINGS[key as keyof Settings]]));
+      return (settings = { ...settings, ...first });
+    }),
+    deleteAllSessions: vi.fn(async () => undefined),
+    revokeGrant: vi.fn(async () => undefined),
+    pick: vi.fn(async () => ({ grants: app.grants, picked: ["/Users/a/Letters"] })),
+    grantPath: vi.fn(async (path: string) => ({ id: "g2", path, kind: "directory", grantedAt: "", readOnly: false })),
+    prepareModel: vi.fn(async () => undefined),
+    updates: vi.fn(async () => updates),
+    upload: vi.fn(async () => ({ uploadId: "u1", name: "m.json", size: 2 })),
+    checkUpdate: vi.fn(async () => ({ ...updates, available: { version: "0.3.0", notes: { en: "Faster.", fr: "Plus rapide." }, sizeBytes: 9e7 } })),
+    diagnostics: vi.fn(async () => ({
+      appVersion: "0.2.0", tier: "small", platform: "darwin", arch: "arm64", totalRamGb: 16, cpuCores: 8, runtimeEngine: "llama.cpp",
+      runtimeVersion: "b1", modelFilename: "Nanbeige4.3-3B-Q4_K_M.gguf", modelLicense: "Apache-2.0", modelLoaded: true, executionMode: "cpu",
+      contextTokens: 8192, offlineMode: true, telemetryEnabled: false, approvedFolderCount: 1,
+    })),
+    licences: vi.fn(async () => "Licence text"),
+    ...given.client,
+  };
+  await startStore(fake as unknown as CocoonClient);
+  render(<><SettingsPage section={section} /><Toasts /></>);
+  return { fake, now: () => settings };
+}
+
+// Many suites run at once on one computer: a slow answer is not a failure.
+configure({ asyncUtilTimeout: 8000 });
+vi.setConfig({ testTimeout: 20000 });
+afterEach(cleanup);
+
+describe("SettingsPage", () => {
+  it("saves a choice at once and says so", async () => {
+    const { fake } = await open("general");
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(fake.patchSettings).toHaveBeenCalledWith({ theme: "dark" });
+    expect(await screen.findByText("Saved")).toBeTruthy();
+  });
+
+  it("resets the settings, and undoes it", async () => {
+    const { fake, now } = await open("general", { settings: { theme: "dark", tone: "warm" } });
+    fireEvent.click(screen.getByText("Reset", { selector: ".st-more *" }).closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(now().theme).toBe("dark"));
+    expect(fake.resetSettings).toHaveBeenCalledWith(["locale", "theme", "textSize", "chatSide", "chatWidth", "tone", "terminology", "shortcuts"]);
+    await waitFor(() => expect(now().tone).toBe("warm"));
+  });
+
+  it("keeps a half written word, saves a whole one", async () => {
+    const { fake } = await open("writing");
+    fireEvent.click(screen.getByRole("button", { name: "Add a word" }));
+    const use = screen.getByRole("textbox", { name: "Use" });
+    fireEvent.change(use, { target: { value: "client" } });
+    fireEvent.blur(use);
+    expect(fake.patchSettings).not.toHaveBeenCalled();
+    const instead = screen.getByRole("textbox", { name: "Instead of" });
+    fireEvent.change(instead, { target: { value: "customer" } });
+    fireEvent.blur(instead);
+    expect(fake.patchSettings).toHaveBeenCalledWith({ terminology: [{ use: "client", insteadOf: "customer" }] });
+  });
+
+  it("saves the signature when the field is left", async () => {
+    const { fake } = await open("writing", { settings: { letterhead: { name: "Atelier", signature: "" } } });
+    const field = screen.getByRole("textbox", { name: "Signature" });
+    fireEvent.change(field, { target: { value: "A. Roy" } });
+    fireEvent.blur(field);
+    expect(fake.patchSettings).toHaveBeenCalledWith({ letterhead: { name: "Atelier", signature: "A. Roy" } });
+  });
+
+  it("chooses the save folder", async () => {
+    const { fake } = await open("general");
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ saveFolder: "/Users/a/Letters" }));
+  });
+
+  it("takes an access back", async () => {
+    const { fake } = await open("files");
+    fireEvent.click(screen.getByRole("button", { name: /Contracts/ }));
+    await waitFor(() => expect(fake.revokeGrant).toHaveBeenCalledWith("g1"));
+  });
+
+  it("asks for a path where there is no picker", async () => {
+    const { fake } = await open("files", { app: { host: { nativePicker: false, pdf: false, reveal: false } } });
+    fireEvent.click(screen.getByRole("button", { name: "Add a folder" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Folder path" }), { target: { value: " /tmp/x " } });
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(fake.grantPath).toHaveBeenCalledWith("/tmp/x", "folder"));
+  });
+
+  it("asks before it keeps conversations for less time, not for more", async () => {
+    const { fake } = await open("privacy");
+    const keep = screen.getByRole("combobox", { name: "Keep conversations" });
+    fireEvent.change(keep, { target: { value: "365" } });
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ keepHistoryDays: 365 }));
+    fireEvent.change(keep, { target: { value: "0" } });
+    expect(fake.patchSettings).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: 0 }));
+  });
+
+  it("changes a shortcut, tells a conflict, and swaps", async () => {
+    const { fake, now } = await open("shortcuts");
+    fireEvent.click(screen.getByRole("button", { name: /^Save:/ }));
+    fireEvent.keyDown(window, { key: "F8", code: "F8" });
+    await waitFor(() => expect(now().shortcuts.save).toBe("F8"));
+    fireEvent.click(screen.getByRole("button", { name: /^Search:/ }));
+    fireEvent.keyDown(window, { key: "F8", code: "F8" });
+    expect(await screen.findByText(/“Save”/)).toBeTruthy();
+    expect(fake.patchSettings).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Swap" }));
+    await waitFor(() => expect(now().shortcuts).toMatchObject({ search: "F8", save: "Mod+F" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset “Save”" }));
+    await waitFor(() => expect(now().shortcuts.save).toBe("Mod+S"));
+  });
+
+  it("installs the assistant without a technical name outside of the details", async () => {
+    const { fake } = await open("model");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Install \(/ })));
+    expect(fake.prepareModel).toHaveBeenCalled();
+    expect(document.body.textContent).not.toMatch(/llama|gguf|nanbeige|qwen/i);
+  });
+
+  it("checks an update file only once updates are allowed", async () => {
+    const { fake } = await open("updates");
+    fireEvent.click(await screen.findByRole("switch"));
+    const input = await waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!found) throw new Error("no file field");
+      return found;
+    });
+    fireEvent.change(input, { target: { files: [new File(["{}"], "m.json", { type: "application/json" })] } });
+    expect(await screen.findByText("Version 0.3.0 available")).toBeTruthy();
+    expect(fake.checkUpdate).toHaveBeenCalledWith("u1");
+  });
+
+  it("folds the technical names, and opens the legal texts", async () => {
+    await open("about");
+    await waitFor(() => expect(document.querySelector("details")?.textContent).toContain("Nanbeige4.3-3B"));
+    fireEvent.click(screen.getByRole("button", { name: "Licences" }));
+    expect(await within(await screen.findByRole("dialog")).findByText("Licence text")).toBeTruthy();
+  });
+
+  it("sends a phone back to the computer", async () => {
+    await open("general", { app: { me: { deviceId: "p", kind: "phone", scope: { sessionId: "s", docId: null, canEdit: false, canApprove: false } } } });
+    expect(screen.getByText("Use your computer")).toBeTruthy();
+  });
+});

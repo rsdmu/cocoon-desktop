@@ -1,0 +1,143 @@
+"""Every page at every width: in reach, named, readable."""
+
+from __future__ import annotations
+
+import pathlib
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from .person import Person
+from .server import ROOT, Cocoon
+
+MEASURE = pathlib.Path(__file__).with_name("measure.js").read_text("utf-8")
+TOKENS = ROOT / "packages/kit/src/tokens.css"
+PAGES = ["", "connections", "plugins", "devices", "settings/general", "settings/shortcuts", "settings/privacy", "settings/about"]
+WIDTHS = [320, 390, 768, 1024, 1440, 2560]
+
+
+def look(person: Person, where: str, touch: bool = False) -> list[str]:
+    # Two frames and the longest movement of a panel.
+    person.page.wait_for_timeout(300)
+    width = person.page.viewport_size["width"]
+    return [f"{where or 'home'} at {width}: {trouble}" for trouble in person.page.evaluate(MEASURE, {"touch": touch})]
+
+
+@pytest.mark.slow
+def test_pages_at_every_width(person: Person) -> None:
+    troubles: list[str] = []
+    for width in WIDTHS:
+        person.page.set_viewport_size({"width": width, "height": 800})
+        for page in PAGES:
+            person.visit(page)
+            expect(person.page.locator("h1").first).to_be_visible()
+            troubles += look(person, page)
+    assert not troubles, "\n".join(troubles)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("kind", ["Letter", "Sheet", "Slides"])
+def test_work_at_every_width(people, cocoon: Cocoon, kind: str) -> None:
+    # French has the longer words.
+    person: Person = people("fr")
+    person.begin(cocoon.url)
+    person.begin_work(kind)
+    expect(person.work).to_be_attached()
+    troubles: list[str] = []
+    for width in WIDTHS:
+        person.page.set_viewport_size({"width": width, "height": 800})
+        troubles += look(person, kind)
+    assert not troubles, "\n".join(troubles)
+
+
+@pytest.mark.slow
+def test_fingers(people, cocoon: Cocoon) -> None:
+    person: Person = people("fr", viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    person.begin(cocoon.url)
+    troubles: list[str] = []
+    for page in PAGES:
+        person.visit(page)
+        troubles += look(person, page, touch=True)
+    person.visit("")
+    person.begin_work("Letter")
+    expect(person.work).to_be_attached()
+    troubles += look(person, "text", touch=True)
+    assert not troubles, "\n".join(troubles)
+
+
+def test_focus_is_seen(person: Person) -> None:
+    page = person.page
+    unseen = []
+    for _ in range(14):
+        page.keyboard.press("Tab")
+        told = page.evaluate(
+            """() => { const node = document.activeElement;
+            if (!node || node === document.body) return null;
+            for (let at = node; at && at !== document.body; at = at.parentElement) {
+              const style = getComputedStyle(at);
+              if ((style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1) || (style.boxShadow !== 'none' && at === node)) return null;
+              if (at !== node && !at.matches(':focus-within')) break;
+            }
+            return node.outerHTML.slice(0, 120); }"""
+        )
+        if told:
+            unseen.append(told)
+    assert not unseen, "\n".join(unseen)
+
+
+# Contrast, from the tokens ---------------------------------------------------
+
+Colour = tuple[float, float, float, float]
+
+
+def _colour(value: str) -> Colour | None:
+    if match := re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", value, re.IGNORECASE):
+        text = match[1] if len(match[1]) == 6 else "".join(c * 2 for c in match[1])
+        return (*(int(text[i : i + 2], 16) for i in (0, 2, 4)), 1.0)  # type: ignore[return-value]
+    if match := re.fullmatch(r"rgb\((\d+) (\d+) (\d+) / ([\d.]+)\)", value):
+        return (float(match[1]), float(match[2]), float(match[3]), float(match[4]))
+    return None
+
+
+def _over(front: Colour, back: Colour) -> Colour:
+    alpha = front[3]
+    return (*(front[i] * alpha + back[i] * (1 - alpha) for i in range(3)), 1.0)  # type: ignore[return-value]
+
+
+def _light(colour: Colour) -> float:
+    parts = [(c / 255) / 12.92 if c / 255 <= 0.04045 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in colour[:3]]
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+
+def contrast(front: Colour, back: Colour) -> float:
+    high, low = sorted((_light(_over(front, back)), _light(back)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def tokens() -> dict[str, dict[str, Colour]]:
+    css = re.sub(r"/\*.*?\*/", "", TOKENS.read_text("utf-8"), flags=re.DOTALL)
+    themes: dict[str, dict[str, Colour]] = {"light": {}, "dark": {}}
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        theme = "dark" if "dark" in selector else "light"
+        for name, value in re.findall(r"--ct-([\w-]+):\s*([^;]+);", body):
+            if colour := _colour(value.strip()):
+                themes[theme].setdefault(name, colour)
+    themes["dark"] = {**themes["light"], **themes["dark"]}
+    return themes
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_words_are_readable(theme: str) -> None:
+    colours = tokens()[theme]
+    pairs = [(ink, ground) for ink in ("ink", "ink-2", "ink-3") for ground in ("bg", "canvas", "surface", "sunken")]
+    pairs += [(tone, ground) for tone in ("danger", "warning", "success", "info") for ground in ("bg", "surface", f"{tone}-soft")]
+    pairs += [("on-solid", "solid"), ("on-danger", "danger-solid"), ("on-tip", "tip"), ("ink", "accent-soft")]
+    weak = [f"{ink} on {ground}: {contrast(colours[ink], colours[ground]):.2f}" for ink, ground in pairs if contrast(colours[ink], colours[ground]) < 4.5]
+    # What is pressed or under the pointer lies over a ground.
+    for ink in ("ink", "ink-2"):
+        for laid in ("hover", "press"):
+            ground = _over(colours[laid], colours["bg"])
+            if contrast(colours[ink], ground) < 4.5:
+                weak.append(f"{ink} on {laid}: {contrast(colours[ink], ground):.2f}")
+    assert not weak, "\n".join(weak)

@@ -1,0 +1,166 @@
+import type { CanvasDoc, DocOp } from "@cocoon/shared";
+import { asClientError, clientWords } from "../say.js";
+import { ClientError, type CocoonClient } from "../types.js";
+import { applyToDoc, coalesce } from "./ops.js";
+import { rebase } from "./rebase.js";
+
+export interface LineEvents {
+  show(doc: CanvasDoc): void;
+  /** Ops that someone else's change has pushed out. */
+  lost(docId: string, ops: DocOp[]): void;
+  /** Refused for good: what waited has been dropped. */
+  failed(error: ClientError): void;
+  /** Nothing waits any more. */
+  empty(line: EditLine): void;
+}
+
+const GATHER_MS = 250;
+const FIRST_WAIT_MS = 1000;
+const LAST_WAIT_MS = 10_000;
+const TRIES = 3;
+
+/**
+ * What the person does by hand in one document: shown at once, sent behind. One request is on its
+ * way at a time; what is typed meanwhile waits, joined, and goes with the next one.
+ * The screen shows the last document of the gateway + what is on its way + what waits.
+ */
+export class EditLine {
+  private sending: DocOp[] = [];
+  private queue: DocOp[] = [];
+  /** Came while a request was on its way: looked at when it lands. */
+  private newer: CanvasDoc | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private wait = 0;
+  private running: Promise<void> | null = null;
+  private closed = false;
+  private readonly waiting: Array<{ done: (doc: CanvasDoc) => void; failed: (error: ClientError) => void }> = [];
+
+  constructor(
+    private server: CanvasDoc,
+    private readonly client: CocoonClient,
+    private readonly on: LineEvents,
+  ) {}
+
+  add(ops: DocOp[]): Promise<CanvasDoc> {
+    this.queue = ops.reduce(coalesce, this.queue);
+    this.show();
+    this.plan(this.wait || GATHER_MS);
+    return new Promise((done, failed) => this.waiting.push({ done, failed }));
+  }
+
+  /** A document from elsewhere while ops wait here. */
+  receive(doc: CanvasDoc): void {
+    if (doc.revision <= this.server.revision) return;
+    if (this.running) {
+      if (!this.newer || doc.revision > this.newer.revision) this.newer = doc;
+      return;
+    }
+    this.moveTo(doc, this.queue);
+    this.endIfEmpty();
+  }
+
+  /** Sends now, without the timer. */
+  hurry(): Promise<void> {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.running ??= this.send().finally(() => {
+      this.running = null;
+      if (this.queue.length) this.plan(this.wait);
+    });
+    return this.running;
+  }
+
+  /** Ends when everything has landed; throws when the link is off and something still waits. */
+  async drain(): Promise<void> {
+    await this.hurry();
+    if (this.queue.length) throw new ClientError("offline", clientWords.offline);
+  }
+
+  close(): void {
+    this.closed = true;
+    clearTimeout(this.timer);
+  }
+
+  private plan(delay: number): void {
+    if (this.timer !== undefined || this.running || this.closed) return;
+    this.timer = setTimeout(() => void this.hurry(), delay);
+  }
+
+  private show(): void {
+    const ops = [...this.sending, ...this.queue];
+    this.on.show(ops.length ? { ...applyToDoc(this.server, ops), canUndo: true, canRedo: false } : this.server);
+  }
+
+  private async send(): Promise<void> {
+    let stale = 0;
+    while (this.queue.length && !this.closed) {
+      this.sending = this.queue;
+      this.queue = [];
+      try {
+        this.land(await this.client.applyOps(this.server.id, this.server.revision, this.sending));
+        stale = 0;
+      } catch (cause) {
+        const error = asClientError(cause);
+        if (error.code === "offline" || error.code === "busy") return this.keep();
+        const now = error.code === "stale" ? await this.current(error.doc) : null;
+        if (!now) return this.drop(error);
+        stale += 1;
+        const ops = this.takeAll();
+        if (stale >= TRIES) this.on.lost(now.id, ops);
+        this.moveTo(now, stale >= TRIES ? [] : ops);
+      }
+    }
+    this.endIfEmpty();
+  }
+
+  private takeAll(): DocOp[] {
+    const ops = [...this.sending, ...this.queue];
+    this.sending = [];
+    this.queue = [];
+    return ops;
+  }
+
+  private land(doc: CanvasDoc): void {
+    this.sending = [];
+    this.wait = 0;
+    this.server = doc;
+    if (this.newer && this.newer.revision > doc.revision) this.moveTo(this.newer, this.queue);
+    else this.show();
+    this.newer = null;
+  }
+
+  private moveTo(doc: CanvasDoc, ops: DocOp[]): void {
+    const { kept, lost } = rebase(this.server, ops, doc);
+    this.server = doc;
+    this.queue = kept;
+    this.newer = null;
+    this.show();
+    if (lost.length) this.on.lost(doc.id, lost);
+  }
+
+  /** Nothing the person wrote is dropped for a lost link: it stays on the screen and goes again later. */
+  private keep(): void {
+    this.queue = this.takeAll();
+    this.wait = Math.min(Math.max(this.wait * 2, FIRST_WAIT_MS), LAST_WAIT_MS);
+  }
+
+  private drop(error: ClientError): void {
+    this.takeAll();
+    if (this.newer && this.newer.revision > this.server.revision) this.server = this.newer;
+    this.show();
+    this.on.empty(this);
+    this.on.failed(error);
+    for (const one of this.waiting.splice(0)) one.failed(error);
+  }
+
+  private async current(given?: CanvasDoc): Promise<CanvasDoc | null> {
+    const read = given ?? (await this.client.doc(this.server.id).catch(() => null));
+    return read && this.newer && this.newer.revision > read.revision ? this.newer : read;
+  }
+
+  private endIfEmpty(): void {
+    if (this.sending.length || this.queue.length) return;
+    this.on.empty(this);
+    for (const one of this.waiting.splice(0)) one.done(this.server);
+  }
+}

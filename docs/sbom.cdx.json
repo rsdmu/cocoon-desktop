@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:9603e485-2e7e-4ec6-acdc-968ff79572a9",
+  "serialNumber": "urn:uuid:8d7e9f5f-91c1-5c18-b0c3-0bd2a357f81d",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T05:10:45.821517+00:00",
+    "timestamp": "2026-12-24T00:00:00Z",
     "component": {
       "type": "application",
       "name": "Cocoon",
@@ -20,443 +20,6 @@
   },
   "components": [
     {
-      "type": "library",
-      "name": "aaif-goose/goose",
-      "version": "1.63.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright AAIF / Block, Inc.",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "foundation_binary_and_adapter"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Core agent runtime, ACP server, and optional local inference launcher"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "ggml-org/llama.cpp",
-      "version": "b13171",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "bundled_llama_server_b13171"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Cross-platform CPU-capable and optional GPU GGUF inference server (llama-server b13171) across macOS, Windows, and Linux"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@usejunior/docx-core & @usejunior/docx-compare",
-      "version": "0.27.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright 2026 OM Innovation AI Inc. (UseJunior)",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/docx"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "OOXML Word reading, tracked-change editing, and document comparison"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "excel-mcp-server",
-      "version": "2.5.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2025-2026 Haris Musa",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/excel_adapter.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Zero-Excel workbook editing and 479-function local formula calculation engine"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "python-pptx",
-      "version": "1.0.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2013 Steve Canny",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/pptx_adapter.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Template-based PowerPoint creation, editing, tables, pictures, and editable charts"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "tesseract-ocr/tesseract",
-      "version": "5.5.4 / 5.5.5",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright 2006 Google Inc. and Tesseract contributors (uses Leptonica BSD-2-Clause)",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/docs_ocr.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Offline local optical character recognition for scanned PDFs and images"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "tesseract-ocr/tessdata_fast",
-      "version": "2024-08-01 snapshot (eng.traineddata, fra.traineddata)",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Tesseract OCR / Google",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "bundled_assets_packages/desktop/assets/tessdata"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Fast 8-bit integer LSTM OCR language assets for English and French"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "pdfjs-dist",
-      "version": "6.5.438",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright 2012 Mozilla Foundation",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "reference_and_optional_viewer"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Reference PDF parsing and rendering architecture (paired with PyMuPDF/pypdf locally)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "docling-slim",
-      "version": "2.158.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright The Docling Contributors",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "optional_adapter_hook"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Optional rich layout ingestion hook (excluded heavy PyTorch weights from default bundle)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "fastembed",
-      "version": "0.9.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright 2024-2026 Qdrant Solutions GmbH",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/local_search.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Optional offline ONNX semantic embeddings (strict permissive-model allowlist)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "workspace-mcp",
-      "version": "2.10.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2025 Taylor Wilsdon",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Optional Google Workspace connector wrapped with read-only default and approval gates"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@softeria/ms-365-mcp-server",
-      "version": "0.0.0-development (upstream snapshot)",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2025 Softeria",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Optional Microsoft 365 Graph connector wrapped with read-only default and approval gates"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@playwright/mcp",
-      "version": "0.0.87",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright Microsoft Corporation",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Optional hardened browser automation connector (--isolated --headless --no-webmcp)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@modelcontextprotocol/sdk",
-      "version": "2.5.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0 / MIT"
-          }
-        }
-      ],
-      "copyright": "Model Context Protocol / Anthropic, PBC",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "protocol_reference"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "MCP wire protocol reference for typed stdio JSON-RPC tool servers"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "github.com/anchore/syft",
-      "version": "schema 16.1.13",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright Anchore, Inc.",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "packaging_sbom_workflow"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Release SBOM generation pipeline target (CycloneDX 1.5 JSON emitted by packaging/)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "github.com/google/osv-scanner/v2",
-      "version": "2.7.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "copyright": "Copyright Google LLC",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "packaging_audit_workflow"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Release dependency & SBOM vulnerability/license audit pipeline target"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "mlx",
-      "version": "upstream reference",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2023 Apple Inc.",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "reference_only"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp b13171)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "mlx-vlm",
-      "version": "upstream reference",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2025 Prince Canuma",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "reference_only"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Reference vision-language backend (deferred pending unified cross-platform qualification)"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "ggml-org/whisper.cpp",
-      "version": "upstream reference",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "properties": [
-        {
-          "name": "cocoon:integration",
-          "value": "reference_only"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "Reference offline voice transcription engine (deferred beyond core office tasks)"
-        }
-      ]
-    },
-    {
       "type": "application",
       "name": "llama-b13171-bin-macos-arm64.tar.gz",
       "version": "b13171",
@@ -467,6 +30,7 @@
           }
         }
       ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -476,15 +40,11 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "llama.cpp-runtime"
+          "value": "llama.cpp"
         },
         {
           "name": "cocoon:platform",
           "value": "macos-arm64"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "17281988"
         }
       ]
     },
@@ -499,6 +59,7 @@
           }
         }
       ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -508,15 +69,11 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "llama.cpp-runtime"
+          "value": "llama.cpp"
         },
         {
           "name": "cocoon:platform",
           "value": "macos-x64"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "12864698"
         }
       ]
     },
@@ -531,6 +88,7 @@
           }
         }
       ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -540,15 +98,11 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "llama.cpp-runtime"
+          "value": "llama.cpp"
         },
         {
           "name": "cocoon:platform",
           "value": "windows-x64"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "25741203"
         }
       ]
     },
@@ -563,6 +117,7 @@
           }
         }
       ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -572,15 +127,11 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "llama.cpp-runtime"
+          "value": "llama.cpp"
         },
         {
           "name": "cocoon:platform",
           "value": "windows-arm64"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "13681975"
         }
       ]
     },
@@ -595,6 +146,7 @@
           }
         }
       ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -604,15 +156,11 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "llama.cpp-runtime"
+          "value": "llama.cpp"
         },
         {
           "name": "cocoon:platform",
           "value": "linux-x64"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "23947989"
         }
       ]
     },
@@ -627,6 +175,7 @@
           }
         }
       ],
+      "copyright": "Copyright (c) 2023-2026 The ggml authors",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -636,15 +185,1188 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "llama.cpp-runtime"
+          "value": "llama.cpp"
         },
         {
           "name": "cocoon:platform",
           "value": "linux-arm64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tesseract-ocr/tesseract",
+      "version": "5.5.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2006 Google Inc. and Tesseract contributors",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Reads the text of scanned pages and pictures"
         },
         {
-          "name": "cocoon:size_bytes",
-          "value": "19460825"
+          "name": "cocoon:integration",
+          "value": "separate program in bin/"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tesseract-ocr/tessdata_fast",
+      "version": "eng, fra",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Tesseract OCR / Google",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "English and French reading data for Tesseract"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "files in tessdata/"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "excel-mcp-server",
+      "version": "2.5.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025-2026 Haris Musa",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Workbook formulas"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "source files in python_runtime/excel_mcp/"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "electron",
+      "version": "35.1.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc.",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Window of the app. Contains Chromium and Node.js, whose own notices are in LICENSES.chromium.html"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "app shell"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ffmpeg (in Electron)",
+      "version": "as built by Electron 35.1.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) the FFmpeg developers",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Sound and video of Chromium"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v35.1.5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "CPython",
+      "version": "3.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2001 Python Software Foundation",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Runs the document tools"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "python_env/"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist standard fonts (Foxit)",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright 2014 PDFium Authors",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Letters of PDFs that carry no font"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "inside app/dist/renderer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist character maps (Adobe)",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright 1990-2009 Adobe Systems Incorporated",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Tables of Asian letters"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "inside app/dist/renderer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist openjpeg.wasm",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "copyright": "See the licence text",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "JPEG 2000 pictures in PDFs"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "inside app/dist/renderer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist jbig2.wasm",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright 2014 The PDFium Authors",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Scans in PDFs"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "inside app/dist/renderer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist qcms_bg.wasm",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2009-2024 Mozilla Corporation; Copyright (C) 1998-2007 Marti Maria",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Colours in PDFs"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "inside app/dist/renderer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/annotated-types@0.8.0"
+    },
+    {
+      "type": "library",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/et-xmlfile@2.0.0"
+    },
+    {
+      "type": "library",
+      "name": "lxml",
+      "version": "6.2.1",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause AND MIT AND LGPL-2.1-or-later"
+        }
+      ],
+      "purl": "pkg:pypi/lxml@6.2.1"
+    },
+    {
+      "type": "library",
+      "name": "olefile",
+      "version": "0.47",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/olefile@0.47"
+    },
+    {
+      "type": "library",
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/openpyxl@3.1.5"
+    },
+    {
+      "type": "library",
+      "name": "pillow",
+      "version": "11.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT-CMU"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/pillow@11.1.0"
+    },
+    {
+      "type": "library",
+      "name": "pydantic",
+      "version": "2.10.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/pydantic@2.10.6"
+    },
+    {
+      "type": "library",
+      "name": "pydantic-core",
+      "version": "2.27.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/pydantic-core@2.27.2"
+    },
+    {
+      "type": "library",
+      "name": "pypdf",
+      "version": "6.14.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/pypdf@6.14.2"
+    },
+    {
+      "type": "library",
+      "name": "pypdfium2",
+      "version": "5.16.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause AND Apache-2.0"
+        }
+      ],
+      "purl": "pkg:pypi/pypdfium2@5.16.0"
+    },
+    {
+      "type": "library",
+      "name": "python-docx",
+      "version": "1.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/python-docx@1.1.2"
+    },
+    {
+      "type": "library",
+      "name": "python-pptx",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/python-pptx@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "truststore",
+      "version": "0.10.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/truststore@0.10.5"
+    },
+    {
+      "type": "library",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/typing-extensions@4.16.0"
+    },
+    {
+      "type": "library",
+      "name": "xlsxwriter",
+      "version": "3.3.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/xlsxwriter@3.3.7"
+    },
+    {
+      "type": "library",
+      "name": "tesseract",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "leptonica",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libarchive",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libb2",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC0-1.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "giflib",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libjpeg-turbo",
+      "version": "as built",
+      "licenses": [
+        {
+          "expression": "IJG AND BSD-3-Clause AND Zlib"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lz4",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "liblzma",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "OpenJPEG",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libpng",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "libpng-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libtiff",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "libtiff"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libwebp",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libwebp (sharpyuv)",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zstd",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "tesseract library"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Microsoft Visual C++ runtime",
+      "version": "as shipped by Microsoft",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Microsoft-Visual-Cpp-Runtime"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Microsoft Corporation",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "vendor redistributable"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Geist-Variable.woff2",
+      "version": "variable",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "copyright": "Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2ffebe993e969069a9789d15164b7715d42491b5835516c5e3b935d5f81b05f1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "font"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Outfit-Variable.woff2",
+      "version": "variable",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "copyright": "Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ed629d88c2db8ace1b3ac85fbf1fe0223d7272defaa817d1955100101966f0fb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "font"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@usejunior/docx-compare",
+      "version": "0.27.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40usejunior/docx-compare@0.27.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1e3e2f1ba1fcd76b052f6eeca03ed372ac31f582185988dbc0cb5e9f7864b68cc7b4c24e1915a19fcbced7f77ef5a88b19bca02aa64e53f9dd871bc91747cd83"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@usejunior/docx-core",
+      "version": "0.27.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40usejunior/docx-core@0.27.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "09f27ae9a4d13a272e62387ba5de170a2d20984c2f58a2bb5e7301d3e8f0a36fe0591cc336faf2fb7ab5a9dae17defc9921aa7ed8a810609d43a882f6e204e3b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@xmldom/xmldom",
+      "version": "0.9.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40xmldom/xmldom@0.9.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e405e3adc302953af23def4b819af2829075963eecd12f44d3e5be0076952805721da9da7caf3a88f4af1b9c47552a7f8c2f951f5517bb44c0126636efdc47ec"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "core-util-is",
+      "version": "1.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/core-util-is@1.0.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "65006f8b50dca49e060ea6a78ee719d878f7c043b9a590d2f3d0566e472bbddc64b09a2bc140c365a997f65745929f5ac369660432e090e6c40380d6349f4561"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fflate",
+      "version": "0.8.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/fflate@0.8.4",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "df5ccb8ce79426ab0fbc56de1f8d87b496d6b03d72ba8aa6c7caa406bdf8ac2ec56d66cdf11f30745c9da172dc4f6cccf8b8ce757671510e9eee572e6f9beea1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "immediate",
+      "version": "3.0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/immediate@3.0.6",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5d7385b72a838cd0c043155f631b85ee0f4897f21b5a69a5420d8c60a387f04c484f5aa0eb1738cf24b71da10401382cd5bb5fcf1ab5e5c894898ee08d25d119"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "inherits",
+      "version": "2.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "purl": "pkg:npm/inherits@2.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "93fbc6697e3f6256b75b3c8c0af4d039761e207bea38ab67a8176ecd31e9ce9419cc0b2428c859d8af849c189233dcc64a820578ca572b16b8758799210a9ec1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "isarray",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/isarray@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "54b82121634ce842d0ce8ef3c26720d0d99357258a623bc878cf37ca3a74c110d39949eb33aefc7d06dc281a3a9f6089105d2cce81bfff2b60f932a56bcf402d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jszip",
+      "version": "3.10.1",
+      "licenses": [
+        {
+          "expression": "(MIT OR GPL-3.0-or-later)"
+        }
+      ],
+      "purl": "pkg:npm/jszip@3.10.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c570ef79cc93a462eba85aef92b512a31c5f248e401fb53ccf1c6d55c969b14b4c0aae09436f742d8f005b973b1a09ebfd8fe82be6d031ba8adaa9ad937a4de2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lie",
+      "version": "3.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/lie@3.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "51a88c27379646512e8f302ec392e8918d4be5e70d41864a7e6c99f4bef00c76ffa797ad29ac5786884172bc341186f2f86fcd039daf452378377f5dc47008c1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pako",
+      "version": "1.0.11",
+      "licenses": [
+        {
+          "expression": "(MIT AND Zlib)"
+        }
+      ],
+      "purl": "pkg:npm/pako@1.0.11",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e212c1f0fcb8cd971ee6ce3277d5f3a29ab056fff218d855d4197c353982ab5efadc778adbe130553bfe95e19e2f5dc39e1db07dbaa8c153d70883b4cf8b5a63"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist",
+      "version": "6.5.438",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:npm/pdfjs-dist@6.5.438",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "be0f0fc35c7e0052b2e00303be1b9697970e615f1debdf14a0400da0516173bf61a970e7650aa7397a31c371c6f74ed61ce8352583af2e13fbe7a6e875d171a4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "process-nextick-args",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/process-nextick-args@2.0.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "de8b943a9421b60adb39ad7b27bfaec4e4e92136166863fbfc0868477f80fbfd5ef6c92bcde9468bf757cc4632bdbc6e6c417a5a7db2a6c7132a22891459f56a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "qrcode-generator",
+      "version": "2.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/qrcode-generator@2.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9994a23fa4676c7978c4bd80a791df9232e79b17ca70f5a959efdcfb95f10ae7ad11e9ea98d15fd451ff7ed5cf0ad146e7f4c3a1b8ec8f3eac48d2f44abf19f6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "react",
+      "version": "19.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/react@19.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "57c0159e63c8202896a467e6e862f3091fd6e455cb7211e8a78d16e275c199d94471e875eab08df0ef0b3569b96e1e57517f757e1ecaa40f96d1380c2a6813a5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "react-dom",
+      "version": "19.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/react-dom@19.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e06579b07146d1eff4003e17fb24b2e9425dde3565d6236c34776969dd2a840049d75b704b74d3067b1eaac2aeaca72c36a08415e18bdee2e954286920edd07d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "readable-stream",
+      "version": "2.3.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/readable-stream@2.3.8",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f29d00524e173838087b04a2d25f04a63b3e1159d688aecda03204194d07844efe67263c0f520c63ba1dbb9951ac55c683bd4bd79286f10acf9ae9b8e514ed74"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "safe-buffer",
+      "version": "5.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/safe-buffer@5.1.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "19dd94641243917958ec66c9c5fb04f3f9ef2a45045351b7f1cd6c88de903fa6bd3d3f4c98707c1a7a6c71298c252a05f0b388aedf2e77fc0fb688f2b381bafa"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "scheduler",
+      "version": "0.25.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/scheduler@0.25.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c4556ebb5d6387ec5c3bb24e00624d39795df3f4dc1072bfe028adb8151e51be61ab124b8fd62e7a6004baf9bd810ffea605d87db42ea8092262efaeed812c34"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "setimmediate",
+      "version": "1.0.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/setimmediate@1.0.5",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3004c9759a7cb0ba8397febc2df4266cff3328f2d0355e81219a0882bb1c14343e46cbcafc1c5e0d03a0cb128aa21d32ffc87706a5459c2a90fe077eade8885c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "string_decoder",
+      "version": "1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/string_decoder@1.1.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9ff4a19ef0e2e851db6d57ef8aba3e5a88e2173bfeb3c30f30705ccd578f7d4a4324bc282d3d21b759786300426e2f29240bde104767907c8fc933ff9b345fc2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "util-deprecate",
+      "version": "1.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/util-deprecate@1.0.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "10f0f9ab5b97c85c49a42acb9c27359c79eade039ae83641a1c008888d93692080ed5089d5424331a802cc891736c5187c3d5d68afff2d3110f318886eb1ed73"
         }
       ]
     },
@@ -685,126 +1407,6 @@
         {
           "name": "cocoon:size_bytes",
           "value": "2793675360"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
-      "version": "f0da1097633d",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "medium"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "gsq_rco_q2_k_xl"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "9792516224"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-      "version": "5ad37d0645bf",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "gsq_rco_iq3_xxs"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "15537914144"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
-      "version": "5ad37d0645bf",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "gsq_rco_iq3_xxs"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "ple_ssd"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "21760487616"
         }
       ]
     },
@@ -885,6 +1487,46 @@
         {
           "name": "cocoon:size_bytes",
           "value": "4434786912"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+      "version": "f0da1097633d",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "medium"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_q2_k_xl"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "9792516224"
         }
       ]
     },
@@ -1005,6 +1647,86 @@
         {
           "name": "cocoon:size_bytes",
           "value": "16610544608"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "version": "5ad37d0645bf",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_xxs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "15537914144"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
+      "version": "5ad37d0645bf",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "large"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "gsq_rco_iq3_xxs"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "ple_ssd"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "21760487616"
         }
       ]
     },

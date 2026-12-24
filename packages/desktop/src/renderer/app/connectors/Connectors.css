@@ -1,0 +1,43 @@
+/* The sign-in of a connection, its setup, and the picker of the composer. */
+.cx-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-4); }
+.cx-set { display: flex; align-items: center; gap: var(--ct-space-3); min-height: var(--ct-h); }
+.cx-set-name { flex: 1; min-width: 0; }
+
+.cx-code { position: relative; display: grid; justify-items: center; gap: var(--ct-space-3); padding: var(--ct-space-6) 0 var(--ct-space-4); text-align: center; }
+.cx-letters {
+  font-family: var(--ct-font-code);
+  font-size: calc(1.4 * var(--ct-text-2xl));
+  line-height: 1;
+  font-weight: var(--ct-weight-strong);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  user-select: all;
+}
+.cx-wait { display: flex; align-items: center; gap: var(--ct-space-3); color: var(--ct-ink-2); }
+.cx-wait > :last-child { margin-left: auto; }
+.cx-clock { font-variant-numeric: var(--ct-figures); }
+
+/* ── What is found ── */
+.cx-rows li + li { border-top: 1px solid var(--ct-line); }
+.cx-item { display: flex; gap: var(--ct-space-3); min-width: 0; width: 100%; }
+.cx-item-icon { flex: none; padding-top: var(--ct-space-half); color: var(--ct-ink-2); }
+.cx-item-words { position: relative; display: grid; flex: 1; min-width: 0; }
+.cx-item-title, .cx-item-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-item-line { display: flex; justify-content: space-between; gap: var(--ct-space-3); color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
+.cx-item-from { min-width: 0; }
+.cx-item-line time { flex: none; font-variant-numeric: var(--ct-figures); }
+.cx-address { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ct-space-2); }
+/* The button stands beside the field itself: under the label, above the hint. */
+.cx-address > :last-child { margin-top: calc(var(--ct-leading-s) + var(--ct-space-1h)); align-self: start; }
+
+.cx-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-4); }
+/* One height while the words change, so that nothing jumps under the pointer. */
+.cx-results { height: min(320px, 40vh); margin-inline: calc(-1 * var(--ct-space-2)); padding-inline: var(--ct-space-2); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.cx-rows li { padding: var(--ct-space-1) 0; }
+.cx-stale { opacity: 0.6; }
+.cx-none { display: grid; gap: var(--ct-space-1); padding: var(--ct-space-5) 0; text-align: center; }
+.cx-page-found { display: grid; gap: var(--ct-space-3); padding: var(--ct-space-4); border-radius: var(--ct-radius-m); box-shadow: var(--ct-well-edge); }
+.cx-chosen { margin-right: auto; color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
+.cx-picker :where(p, ul) { margin: 0; padding: 0; list-style: none; }
+/* The words of a plain act stand on the edge of the fields. */
+.cx-ask { margin-left: calc(-1 * var(--ct-pad)); }

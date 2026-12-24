@@ -1,0 +1,51 @@
+import type { LocaleCode } from "@cocoon/shared";
+import { toastError } from "../../client/say.js";
+import { actions, client, useLocale, useStore } from "../../client/store.js";
+import { homeWords } from "../../i18n/home.js";
+import { useT } from "../../i18n/index.js";
+import { Button, Segment } from "@cocoon/kit";
+import { gigabytes, isAtWork, isTight, sizeOf } from "./ModelSetup.js";
+
+const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français" }];
+
+/** The store already told the person when a setting was refused. */
+const finish = () => void actions.patchSettings({ onboarded: true }).catch(() => undefined);
+
+/** The first run is one screen: the language, what Cocoon promises, and the download it asks for. */
+export function Onboarding() {
+  const t = useT(homeWords);
+  const locale = useLocale();
+  const model = useStore((s) => s.app?.model ?? null);
+  const working = useStore((s) => isAtWork(s.modelProgress));
+  const size = model ? sizeOf(model, null) : 0;
+  // Home says how it goes, and what to do when the disk is too full for it.
+  const missing = model !== null && !model.ready && !working && !isTight(model, size);
+  const getAndFinish = () => {
+    client().prepareModel().catch(toastError);
+    finish();
+  };
+  return (
+    <div className="hm-first" data-testid="onboarding">
+      <header>
+        <h1>{t("welcome")}</h1>
+        <p>{t("promise")}</p>
+      </header>
+      <Segment
+        label={t("language")}
+        full
+        value={locale}
+        items={LANGUAGES}
+        onChange={(id) => void actions.patchSettings({ locale: id as LocaleCode }).catch(() => undefined)}
+      />
+      {missing ? (
+        <div className="hm-first-acts">
+          <Button kind="solid" size="l" full aria-describedby="hm-first-size" onPress={getAndFinish}>{t("getAndStart")}</Button>
+          <p id="hm-first-size">{size > 0 ? t("getSize", { size: gigabytes(locale, size) }) : t("getOnce")}</p>
+          <Button kind="plain" size="l" full onPress={finish}>{t("later")}</Button>
+        </div>
+      ) : (
+        <Button kind="solid" size="l" full onPress={finish}>{t("begin")}</Button>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,60 @@
+import { useId, useState, type ReactNode } from "react";
+import { IconButton } from "@cocoon/kit";
+import type { T } from "@cocoon/kit";
+import type { SheetWord } from "../../../i18n/sheet-editor.js";
+import type { FunctionHelp } from "./functions.js";
+import { readRange, type Range } from "./range.js";
+
+interface FormulaBarProps {
+  name: string;
+  t: T<SheetWord>;
+  editing: boolean;
+  help: { id: string; items: FunctionHelp[]; index: number } | null;
+  /** The field itself. */
+  children: ReactNode;
+  /** They give way to « enter » and « cancel » while something is typed. */
+  tools: ReactNode;
+  onGo: (range: Range) => void;
+  onAccept: () => void;
+  onCancel: () => void;
+  onFunction: (index: number) => void;
+}
+
+/** One line: the cell's name, what it holds, the tools; and the functions that fit what is being typed. */
+export function FormulaBar({ name, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
+  const [goTo, setGoTo] = useState<string | null>(null);
+  const nameId = useId();
+  return (
+    <div className="csh-formula">
+      <input
+        id={nameId} className="csh-name" aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off"
+        onFocus={(e) => { setGoTo(name); e.currentTarget.select(); }} onBlur={() => setGoTo(null)}
+        onChange={(e) => setGoTo(e.target.value.toUpperCase())}
+        onKeyDown={(e) => {
+          const range = e.key === "Enter" ? readRange(goTo ?? "") : null;
+          if (range) onGo(range);
+          if (e.key === "Escape") e.currentTarget.blur();
+        }}
+      />
+      {children}
+      {editing ? (
+        <div className="csh-tools">
+          <IconButton icon="close" label={t("cancel")} keys="Escape" onPress={onCancel} />
+          <IconButton icon="check" label={t("accept")} keys="Enter" onPress={onAccept} />
+        </div>
+      ) : tools}
+      {help && (
+        <ul id={help.id} className="csh-functions" role="listbox" aria-label={t("functions")}>
+          {help.items.map((item, i) => (
+            <li
+              key={item.name} id={`${help.id}-${i}`} role="option" aria-selected={i === help.index}
+              onPointerDown={(e) => { e.preventDefault(); onFunction(i); }}
+            >
+              <b>{item.name}</b><span>({item.args})</span><small>{item.line}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

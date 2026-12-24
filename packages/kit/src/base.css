@@ -1,0 +1,169 @@
+/* The ground every page stands on. Loaded once, after fonts.css and tokens.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* The tokens count in rem on a root of 15 px. In percent, so that the size a person chose in the
+   browser is followed: 93.75 % of 16 is 15. */
+html {
+  font-size: 93.75%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* The text size chosen in the settings: 17 and 19 px. */
+html.ct-text-large {
+  font-size: 106.25%;
+}
+
+html.ct-text-larger {
+  font-size: 118.75%;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ct-bg);
+  color: var(--ct-ink);
+  font-family: var(--ct-font);
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight);
+  line-height: var(--ct-leading-m);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+}
+
+#root {
+  height: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+dl,
+dd,
+pre {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: var(--ct-weight-strong);
+  text-wrap: balance;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+b,
+strong {
+  font-weight: var(--ct-weight-strong);
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+code,
+pre {
+  font-family: var(--ct-font-code);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+/* A place that takes the focus by script only (a title, a panel) shows no ring. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+::selection {
+  background: var(--ct-accent-soft);
+  color: var(--ct-ink);
+}
+
+::placeholder {
+  color: var(--ct-ink-3);
+  opacity: 1;
+}
+
+* {
+  scrollbar-color: var(--ct-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+/* Read out, not drawn. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media print {
+  body {
+    background: none;
+  }
+}

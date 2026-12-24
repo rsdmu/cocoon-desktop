@@ -1,0 +1,217 @@
+.ct-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+}
+
+.ct-field-label {
+  min-width: 0;
+  margin-bottom: var(--ct-space-1h);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  overflow-wrap: anywhere;
+}
+
+/* Read out, not drawn. */
+.ct-field.is-bare > .ct-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The box: the one edge, whatever stands in it. */
+.ct-field-box {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ct-h);
+  border: 1px solid var(--ct-line);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+  outline: var(--ct-ring-forced);
+  cursor: text;
+  transition:
+    border-color var(--ct-dur-1) var(--ct-ease),
+    background-color var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-field-box:hover {
+  border-color: var(--ct-line-strong);
+}
+
+.ct-field-box:has(:is(input, select, textarea):focus) {
+  border-color: var(--ct-focus);
+  background: var(--ct-surface);
+}
+
+.ct-field.is-wrong .ct-field-box {
+  border-color: var(--ct-danger);
+}
+
+/* Given to read, not to write. */
+.ct-field-box:has(> :is(input, textarea):read-only, > select:disabled) {
+  background: none;
+}
+
+/* The control: bare, on the whole of its box. */
+.ct-field-box > :is(input, select, textarea) {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--ct-h) - 2px);
+  margin: 0;
+  padding: 0 var(--ct-space-3);
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--ct-ink);
+  font-family: inherit;
+  font-size: var(--ct-text-field);
+  font-weight: var(--ct-weight);
+  line-height: var(--ct-leading-m);
+  appearance: none;
+}
+
+.ct-field-box > :is(input, textarea)::placeholder {
+  color: var(--ct-ink-3);
+  opacity: 1;
+}
+
+.ct-field-box > select:disabled {
+  color: var(--ct-ink-2);
+  opacity: 1;
+  cursor: default;
+}
+
+.ct-field-box > input[type="number"] {
+  font-variant-numeric: var(--ct-figures);
+  appearance: textfield;
+}
+
+.ct-field-box > input::-webkit-inner-spin-button,
+.ct-field-box > input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.ct-field-box > textarea {
+  display: block;
+  max-height: var(--ct-h-write);
+  padding-block: calc((var(--ct-h) - 2px - var(--ct-leading-m)) / 2);
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+
+.ct-field-box > select {
+  padding-right: calc(var(--ct-space-3) + var(--ct-icon) + var(--ct-space-1));
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* The list of a dark page, where the system draws it with the colours of its options. */
+.ct-field-box option {
+  background: var(--ct-surface);
+  color: var(--ct-ink);
+}
+
+.ct-field-arrow {
+  display: flex;
+  flex: none;
+  width: var(--ct-icon);
+  margin-left: calc(-1 * (var(--ct-space-3) + var(--ct-icon)));
+  margin-right: var(--ct-space-3);
+  color: var(--ct-ink-2);
+  pointer-events: none;
+}
+
+.ct-field-box > select:disabled + .ct-field-arrow {
+  visibility: hidden;
+}
+
+.ct-field-act {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: start;
+  height: calc(var(--ct-h) - 2px);
+  margin-right: -1px;
+  color: var(--ct-ink-2);
+}
+
+.ct-field-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-1);
+  padding-right: var(--ct-space-2);
+  color: var(--ct-ink-3);
+  white-space: nowrap;
+}
+
+/* What is told under it. */
+.ct-field-under {
+  min-width: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  overflow-wrap: anywhere;
+}
+
+.ct-field-under p {
+  margin: var(--ct-space-1h) 0 0;
+}
+
+.ct-field-wrong {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-1h);
+  color: var(--ct-danger);
+}
+
+.ct-field-wrong > :first-child {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ct-field-wrong > span {
+  min-width: 0;
+}
+
+/* The label at the left, as in a panel of settings. */
+@media (min-width: 481px) {
+  .ct-field.is-inline:not(.is-bare) {
+    grid-template-columns: var(--ct-w-label) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--ct-space-2);
+  }
+
+  .ct-field.is-inline:not(.is-bare) > .ct-field-label {
+    margin: 0;
+    padding-block: calc((var(--ct-h) - var(--ct-leading-s)) / 2);
+  }
+
+  .ct-field.is-inline:not(.is-bare) > .ct-field-under {
+    grid-column: 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-field-box:has(:is(input, select, textarea):focus) {
+    outline-color: Highlight;
+  }
+}

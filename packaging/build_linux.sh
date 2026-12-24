@@ -33,7 +33,7 @@ TARBALL_PATH="$DIST_DIR/${BUNDLE_NAME}.tar.gz"
 APP_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$REPO_ROOT/package.json")"
 
 if [[ "${COCOON_SKIP_BUILD:-0}" != "1" ]]; then
-  echo "==> Building all 7 Cocoon workspace packages..."
+  echo "==> Building the Cocoon workspace..."
   (cd "$REPO_ROOT" && npm run build)
 fi
 
@@ -62,11 +62,10 @@ python3 "$REPO_ROOT/packaging/stage_bundle.py" \
 echo "==> Assembling Linux ${ARCH} offline bundle..."
 mkdir -p "$DIST_DIR"
 rm -rf "$BUNDLE_DIR" "$TARBALL_PATH"
-mkdir -p "$BUNDLE_DIR/$BUNDLE_NAME/resources/app/node_modules/@cocoon"
+mkdir -p "$BUNDLE_DIR/$BUNDLE_NAME/resources"
 
 TARGET_ROOT="$BUNDLE_DIR/$BUNDLE_NAME"
 RES_DIR="$TARGET_ROOT/resources"
-APP_RES="$RES_DIR/app"
 
 # Include native Electron runtime if building on matching Linux host
 ELECTRON_BUNDLED="false"
@@ -74,54 +73,18 @@ HOST_ARCH="$(uname -m)"
 if [[ "$(uname -s)" == "Linux" ]]; then
   if { [[ "$ARCH" == "x64" && "$HOST_ARCH" == "x86_64" ]] || [[ "$ARCH" == "arm64" && ( "$HOST_ARCH" == "aarch64" || "$HOST_ARCH" == "arm64" ) ]]; } && [[ -d "$REPO_ROOT/node_modules/electron/dist" ]]; then
     cp -RP "$REPO_ROOT/node_modules/electron/dist" "$TARGET_ROOT/electron"
+    # Electron looks for `resources` beside its own binary, and calls itself packaged only under another name.
+    mv "$TARGET_ROOT/electron/electron" "$TARGET_ROOT/electron/cocoon"
+    rm -rf "$TARGET_ROOT/electron/resources"
+    ln -s ../resources "$TARGET_ROOT/electron/resources"
     ELECTRON_BUNDLED="true"
   fi
 fi
 
-cp "$REPO_ROOT/packages/desktop/package.json" "$APP_RES/package.json"
-if [[ -d "$STAGE_DIR/app/packages/desktop/dist" ]]; then
-  cp -RP "$STAGE_DIR/app/packages/desktop/dist" "$APP_RES/dist"
-fi
-
-# Bundle all 7 @cocoon/* workspace packages + production Node deps
-cp -RP "$REPO_ROOT/packages/shared" "$APP_RES/node_modules/@cocoon/shared"
-cp -RP "$REPO_ROOT/packages/hardware" "$APP_RES/node_modules/@cocoon/hardware"
-cp -RP "$REPO_ROOT/packages/model-manager" "$APP_RES/node_modules/@cocoon/model-manager"
-cp -RP "$REPO_ROOT/packages/model-adapters" "$APP_RES/node_modules/@cocoon/model-adapters"
-cp -RP "$REPO_ROOT/packages/inference" "$APP_RES/node_modules/@cocoon/inference"
-cp -RP "$REPO_ROOT/packages/adapters/docx" "$APP_RES/node_modules/@cocoon/adapter-docx"
-
-if [[ -d "$REPO_ROOT/node_modules" ]]; then
-  python3 - "$REPO_ROOT/node_modules" "$APP_RES/node_modules" <<'PY'
-import pathlib, shutil, sys
-src_nm, dst_nm = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-exclude = {
-    "@cocoon", "electron", "typescript", "vite", "@vitejs", "esbuild", "@esbuild",
-    "rollup", "@rollup", "@types", "react", "react-dom", "postcss", "lightningcss",
-    "@babel", "scheduler", "csstype", ".bin", ".package-lock.json",
-}
-for entry in src_nm.iterdir():
-    if entry.name in exclude or entry.name.startswith("."):
-        continue
-    target = dst_nm / entry.name
-    if target.exists():
-        continue
-    if entry.is_dir():
-        shutil.copytree(entry, target, symlinks=True)
-    else:
-        shutil.copy2(entry, target)
-PY
-fi
-
-# Copy runtime binaries (llama-server b13171 + .so* shared libs, self-contained python_env & lib), manifests, models, tessdata, adapters, legal notices
-for item in bin lib python_env manifests models tessdata python_runtime examples; do
-  if [[ -d "$STAGE_DIR/$item" ]]; then
-    cp -RP "$STAGE_DIR/$item" "$RES_DIR/$item"
-  fi
-done
+# The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
+cp -RP "$STAGE_DIR/." "$RES_DIR/"
 for file_item in LICENSE NOTICE MANIFESTS.json bundle-manifest.json sbom.cdx.json; do
   if [[ -f "$STAGE_DIR/$file_item" ]]; then
-    cp "$STAGE_DIR/$file_item" "$RES_DIR/$file_item"
     cp "$STAGE_DIR/$file_item" "$TARGET_ROOT/$file_item"
   fi
 done
@@ -137,10 +100,9 @@ export COCOON_TESSDATA_DIR="${ROOT_DIR}/resources/tessdata"
 if [[ -x "${ROOT_DIR}/resources/bin/tesseract" ]]; then
   export COCOON_TESSERACT_BIN="${ROOT_DIR}/resources/bin/tesseract"
 fi
-export GOOSE_TELEMETRY_OFF=1
 export HF_HUB_OFFLINE=1
-if [[ -x "${ROOT_DIR}/electron/electron" ]]; then
-  exec "${ROOT_DIR}/electron/electron" "${ROOT_DIR}/resources/app" "$@"
+if [[ -x "${ROOT_DIR}/electron/cocoon" ]]; then
+  exec "${ROOT_DIR}/electron/cocoon" "$@"
 elif command -v electron >/dev/null 2>&1; then
   exec electron "${ROOT_DIR}/resources/app" "$@"
 else

@@ -1,0 +1,371 @@
+/*
+ * The tokens of the kit: the only place of the chrome where a colour, a size of type, a corner,
+ * a shadow, a height, a duration or a font is written. A name says a role, never a number.
+ * The values are those of the direction the owner chose on 24 December 2026 (« Instrument »).
+ *
+ * A name a part misses is added here, with its role: the part never writes the value.
+ *
+ * How it is built
+ *  1. What has one value in both themes.
+ *  2. Light, on `:root` and on `.light` (a light part inside a dark page).
+ *  3. Dark, on `.dark`.
+ *  4. What reads another token: declared on all three, so that a dark part inside a light page
+ *     resolves it to its own theme.
+ *  5. A finger or a narrow window; reduced motion.
+ * No `light-dark()`: scripts read these names with `getPropertyValue` and would get its text.
+ */
+
+/* ───────── 1. The same in both themes ───────── */
+:root {
+	/* Type. In rem on a root of 15 px, so that a person's own text size is followed. */
+	--ct-font: 'Geist', 'Geist stand-in', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--ct-font-mark:
+		'Outfit', 'Geist', 'Geist stand-in', system-ui, sans-serif; /* the wordmark only */
+	--ct-font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--ct-text-xs: calc(12rem / 15); /* a caption, a count */
+	--ct-text-s: calc(13rem / 15); /* a label, a hint, a second line */
+	--ct-text-m: calc(14rem / 15); /* the text of the product */
+	--ct-text-field: var(--ct-text-m); /* what is typed; 16 px on a phone */
+	--ct-text-l: 1rem; /* a text to read: a brief, a report */
+	--ct-text-mark: calc(16rem / 15); /* the wordmark */
+	--ct-text-xl: calc(20rem / 15); /* the title of a block */
+	--ct-text-2xl: calc(26rem / 15); /* the title of a page */
+	--ct-leading-xs: calc(16rem / 15); /* the line height that goes with each size */
+	--ct-leading-s: calc(18rem / 15);
+	--ct-leading-m: calc(20rem / 15);
+	--ct-leading-l: calc(25rem / 15);
+	--ct-leading-mark: calc(20rem / 15);
+	--ct-leading-xl: calc(26rem / 15);
+	--ct-leading-2xl: calc(32rem / 15);
+	--ct-tracking-xl: -0.016em;
+	--ct-tracking-2xl: -0.022em;
+	--ct-figures: tabular-nums; /* `font-variant-numeric`: tables, metres, times, counts */
+	--ct-weight: 400;
+	--ct-weight-strong: 500;
+
+	/* Distances, on a grid of 4 px. Half and 1h only inside a control. */
+	--ct-space-half: 2px;
+	--ct-space-1: 4px;
+	--ct-space-1h: 6px;
+	--ct-space-2: 8px;
+	--ct-space-3: 12px;
+	--ct-space-4: 16px;
+	--ct-space-5: 20px;
+	--ct-space-6: 24px;
+	--ct-space-8: 32px;
+	--ct-space-12: 48px;
+
+	/* Heights. One control, 32; with a finger or on a phone, 44 (part 5 of this file).
+	   A size in the props of a part is a name: `s` and `m` are the one control, `l` is the control
+	   of a page that is one block alone (sign in, an empty page). */
+	--ct-h-s: 32px;
+	--ct-h: 32px;
+	--ct-h-l: 40px;
+	--ct-h-row: 52px; /* the least of a row, of a toast */
+	--ct-h-row-table: 44px; /* a row of a table: rules, people, the log */
+	--ct-h-head: 48px; /* the head of a panel, of a dialog */
+	--ct-h-bar: 60px; /* the head of a page, its foot */
+	--ct-h-piece: 40px; /* a piece of glass on a canvas: a control and 4 px round it */
+	--ct-pad-s: 12px; /* the sides of a control: a tab, a field */
+	--ct-pad: 14px; /* a button */
+	--ct-pad-l: 14px;
+	--ct-h-write: 120px; /* the most a field that grows takes before it scrolls */
+	--ct-h-rail-foot: 52px; /* the tool rail at the foot of a phone: a control and 4 px round it */
+	--ct-gut: 12px; /* from what floats to the edge of its canvas */
+
+	/* Corners. Concentric: a part 4 px inside another takes the size below. */
+	--ct-radius-xs: 6px; /* inside a control: a tag, a gliding pill, a tooltip */
+	--ct-radius-s: 8px; /* a control, a row of a menu */
+	--ct-radius-m: 12px; /* a card, a menu, a bar, a toast */
+	--ct-radius-l: 12px; /* a panel, a dialog */
+	--ct-radius-full: 999px;
+
+	/* Widths. */
+	--ct-w-panel: 360px;
+	--ct-w-dialog-s: 440px; /* a question */
+	--ct-w-dialog: 440px; /* a form */
+	--ct-w-dialog-l: 880px; /* a viewer */
+	--ct-w-menu: 208px; /* the least a menu takes */
+	--ct-w-toast: 360px; /* as wide as the panel: their edges meet */
+	--ct-w-tip: 280px; /* the most a tooltip takes before it breaks */
+	--ct-w-search: 260px; /* the search field, unfolded */
+
+	--ct-w-block: 340px; /* a page that is one centred block: sign in, an empty page */
+	--ct-w-page: 1280px;
+	--ct-w-act: 148px; /* the least of the solid act of a page: the icons beside it never move */
+	--ct-w-label: 120px; /* the label of a « label, value » row in a panel */
+	--ct-w-card: 240px; /* the least a card takes in a grid */
+
+	/* Small parts, one size each. */
+	--ct-mark: 18px; /* a check, a radio */
+	--ct-radius-mark: 5px;
+	--ct-switch-w: 34px;
+	--ct-switch-h: 20px;
+	--ct-dot: 6px; /* something waits; also the dot before a state */
+	--ct-thumb-s: 32px;
+	--ct-ratio-project: 16 / 10;
+
+	/* Icons. One stroke on a grid of 20, shown at 16: a line of 1.2 px on the screen. */
+	--ct-icon: 16px;
+	--ct-icon-l: 20px; /* only where the target is larger than 44 */
+	--ct-icon-stroke: 1.5;
+
+	/* Room taken at the edges of the window, written by the parts that take it: a panel, the
+	   keyboard of a phone, a bar at the foot. What floats keeps clear of it. */
+	--ct-room-right: 0px;
+	--ct-room-foot: 0px;
+	--ct-room-keyboard: 0px;
+
+	/* Layers. Inside one part, 1 to 9 stay free. */
+	--ct-z-sticky: 100;
+	--ct-z-bar: 200;
+	--ct-z-drawer: 1100;
+	--ct-z-dialog: 1300;
+	--ct-z-menu: 1400;
+	--ct-z-toast: 1500;
+	--ct-z-tip: 1600;
+
+	/* Motion: three durations, two curves, one hold, two loops. */
+	--ct-dur-1: 120ms; /* hover, press, a colour, everything that leaves */
+	--ct-dur-2: 180ms; /* what enters or changes place */
+	--ct-dur-3: 240ms; /* what opens or closes room, the check */
+	--ct-dur-hold: 900ms; /* hold to confirm; not shortened by reduced motion */
+	--ct-ease: cubic-bezier(0.2, 0, 0, 1); /* enter, move */
+	--ct-ease-in: cubic-bezier(0.4, 0, 1, 1); /* leave */
+	--ct-loop-pixels: 1200ms; /* the three pixels */
+	--ct-loop-breath: 2400ms; /* the slow breath of a skeleton */
+	--ct-loop: running; /* for `animation-play-state` */
+
+	/* Glass, for the small pieces over a canvas; never a panel, a menu, a dialog, a toast, and never
+	   glass in glass. On it only `ink` and `ink-2`; a red word or a count brings its own ground. */
+	--ct-glass-blur: blur(22px) saturate(1.5);
+
+	/* Focus. */
+	--ct-ring-width: 2px;
+	--ct-ring-offset: -2px; /* on the edge of the control itself, never round it */
+	--ct-ring-offset-solid: -4px; /* inside a solid button, in its own ink */
+}
+
+/* ───────── 2. Light ───────── */
+:root,
+.light {
+	color-scheme: light;
+
+	/* Grounds */
+	--ct-bg: #fcfcfc;
+	--ct-canvas: #f5f5f6; /* under a plan, a map, a photo */
+	--ct-surface: #ffffff;
+	--ct-sunken: #f6f6f7; /* a field, a well */
+	--ct-glass: rgb(255 255 255 / 0.88);
+	--ct-scrim: rgb(0 0 0 / 0.2);
+	--ct-hover: rgb(0 0 0 / 0.045); /* laid over any ground */
+	--ct-press: rgb(0 0 0 / 0.08); /* pressed, open, chosen */
+	--ct-pill: #ffffff; /* the gliding pill in a sunken segment */
+	--ct-track: #d0d0d4; /* a switch that is off */
+	--ct-knob: #ffffff;
+	--ct-knob-on: #ffffff; /* on the ink of a switch that is on */
+	--ct-tip: #17171a;
+	--ct-on-tip: #ffffff;
+
+	/* Ink */
+	--ct-ink: #17171a;
+	--ct-ink-2: #5a5a60; /* a label, a second line */
+	--ct-ink-3: #6d6d73; /* a placeholder, what is closed; not on glass, not on a pressed row */
+	--ct-ink-off: #b9b9bd; /* the icon of a closed act; never a text */
+
+	/* Lines */
+	--ct-line: rgb(0 0 0 / 0.08);
+	--ct-line-strong: rgb(0 0 0 / 0.17); /* the edge of a control */
+
+	/* The one solid act of a screen */
+	--ct-solid: #17171a;
+	--ct-solid-hover: #303034;
+	--ct-on-solid: #ffffff;
+	--ct-solid-hold: rgb(255 255 255 / 0.26); /* what fills it while it is held */
+
+	/* The act that destroys, solid */
+	--ct-danger-solid: #b32c16;
+	--ct-danger-solid-hover: #a12612;
+	--ct-danger-hold: rgb(255 255 255 / 0.26);
+	--ct-on-danger: #ffffff;
+
+	/* Signals. Always beside a word, a count or an icon. Soft = a ground for its own ink. */
+	--ct-accent: #2b6cd4; /* what is selected on a drawing; on its soft ground the text stays ink */
+	--ct-accent-soft: #dfeafc;
+	--ct-danger: #bf331c;
+	--ct-danger-soft: #fbece9;
+	--ct-warning: #935600;
+	--ct-warning-soft: #faf0df;
+	--ct-warning-mark: #e2950f; /* the square of « to check », never a text */
+	--ct-success: #1e774e;
+	--ct-success-soft: #e8f3ed;
+	--ct-info: #2f5f7a;
+	--ct-info-soft: #e9f0f4;
+	--ct-work: #f0701a; /* the works; never a text */
+
+	--ct-focus: #17171a;
+
+	/* Charts: one weight of colour, apart for every eye in this order; a name always stands beside. */
+	--ct-chart-1: #3f74c8;
+	--ct-chart-2: #c87f45;
+	--ct-chart-3: #23967c;
+	--ct-chart-4: #7f5fc4;
+	--ct-chart-5: #a8861f;
+	--ct-chart-6: #c4557a;
+
+	/* Shadows: what floats, what asks, and nothing else */
+	--ct-shadow-float:
+		0 0 0 1px rgb(0 0 0 / 0.055), 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px -8px rgb(0 0 0 / 0.13);
+	--ct-shadow-dialog:
+		0 0 0 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.05), 0 28px 64px -16px rgb(0 0 0 / 0.24);
+	--ct-shadow-under: 0 6px 20px -12px rgb(0 0 0 / 0.2); /* under a sheet, a photo */
+	--ct-shadow-pill: 0 1px 2px rgb(0 0 0 / 0.06); /* under a gliding pill */
+	--ct-shadow-knob: 0 1px 2px rgb(0 0 0 / 0.25); /* the knob of a switch */
+}
+
+/* ───────── 3. Dark ───────── */
+.dark {
+	color-scheme: dark;
+
+	--ct-bg: #131314;
+	--ct-canvas: #0f0f10;
+	--ct-surface: #1c1c1e;
+	--ct-sunken: #262628;
+	--ct-glass: rgb(30 30 32 / 0.86);
+	--ct-scrim: rgb(0 0 0 / 0.6);
+	--ct-hover: rgb(255 255 255 / 0.07);
+	--ct-press: rgb(255 255 255 / 0.12);
+	--ct-pill: #3a3a3e;
+	--ct-track: #47474c;
+	--ct-knob: #ffffff;
+	--ct-knob-on: #17171a;
+	--ct-tip: #f3f3f4;
+	--ct-on-tip: #17171a;
+
+	--ct-ink: #f3f3f4;
+	--ct-ink-2: #b0b0b6;
+	--ct-ink-3: #95959c;
+	--ct-ink-off: #58585e;
+
+	--ct-line: rgb(255 255 255 / 0.1);
+	--ct-line-strong: rgb(255 255 255 / 0.22);
+
+	--ct-solid: #f3f3f4;
+	--ct-solid-hover: #dcdce0;
+	--ct-on-solid: #151517;
+	--ct-solid-hold: rgb(0 0 0 / 0.2);
+
+	--ct-danger-solid: #b32c16;
+	--ct-danger-solid-hover: #a12612;
+	--ct-danger-hold: rgb(255 255 255 / 0.26);
+	--ct-on-danger: #ffffff;
+
+	--ct-accent: #77a8f7;
+	--ct-accent-soft: #22344f;
+	--ct-danger: #ff8d78;
+	--ct-danger-soft: #3b211c;
+	--ct-warning: #f0b45a;
+	--ct-warning-soft: #362a17;
+	--ct-warning-mark: #e2950f;
+	--ct-success: #62cb99;
+	--ct-success-soft: #1d3328;
+	--ct-info: #9cc4dc;
+	--ct-info-soft: #1e2d36;
+	--ct-work: #f0701a;
+
+	--ct-focus: #f3f3f4;
+
+	/* Charts: one weight of colour, apart for every eye in this order; a name always stands beside. */
+	--ct-chart-1: #5b8edb;
+	--ct-chart-2: #c87f45;
+	--ct-chart-3: #2b9b80;
+	--ct-chart-4: #8a6bd0;
+	--ct-chart-5: #a88a24;
+	--ct-chart-6: #cc6085;
+
+	--ct-shadow-float:
+		0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -8px rgb(0 0 0 / 0.6);
+	--ct-shadow-dialog:
+		0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.4), 0 28px 64px -16px rgb(0 0 0 / 0.8);
+	--ct-shadow-under: 0 6px 20px -12px rgb(0 0 0 / 0.2);
+	--ct-shadow-pill: 0 1px 2px rgb(0 0 0 / 0.06);
+	--ct-shadow-knob: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+/* Until the page has read which theme the person chose, a dark computer gets a dark ground: no white flash. */
+@media (prefers-color-scheme: dark) {
+	:root:not(.light, .dark) {
+		color-scheme: dark;
+		--ct-bg: #131314;
+		--ct-ink: #f3f3f4;
+		--ct-ink-2: #b0b0b6;
+	}
+}
+
+/* ───────── 4. What reads another token ───────── */
+:root,
+.light,
+.dark {
+	--ct-quiet-edge: inset 0 0 0 1px var(--ct-line-strong); /* the edge of a quiet button */
+	--ct-well-edge: inset 0 0 0 1px var(--ct-line); /* the edge of a well, a picture */
+	/* A sheet, a photo, the picture of a card; under the pointer only its line changes. */
+	--ct-shadow-sheet: 0 0 0 1px var(--ct-line), var(--ct-shadow-under);
+	--ct-shadow-sheet-hover: 0 0 0 1px var(--ct-line-strong), var(--ct-shadow-under);
+	--ct-shadow-sheet-on: 0 0 0 2px var(--ct-ink), var(--ct-shadow-under); /* selected */
+	--ct-track-edge: inset 0 0 0 1px var(--ct-ink-3); /* the edge of a switch that is off */
+	--ct-pill-edge: 0 0 0 1px var(--ct-line), var(--ct-shadow-pill);
+
+	/* Focus: one ink edge, on the control. A button, a link, a row: `outline: var(--ct-ring);
+	   outline-offset: var(--ct-ring-offset)`; a solid button: `-solid` on both.
+	   A field: `border-color: var(--ct-focus)`, nothing outside it, nothing thicker; keep
+	   `outline: var(--ct-ring-forced)` for forced colours. */
+	--ct-ring: var(--ct-ring-width) solid var(--ct-focus);
+	--ct-ring-solid: var(--ct-ring-width) solid var(--ct-on-solid);
+	--ct-ring-forced: var(--ct-ring-width) solid transparent;
+	--ct-on-ring: inset 0 0 0 1.5px var(--ct-ink); /* a tile that is chosen */
+}
+
+/* ───────── 5. A finger or a narrow window; reduced motion ───────── */
+/* A phone zooms the page when a field under 16 px takes the focus. */
+@media (pointer: coarse), (max-width: 760px) {
+	:root {
+		--ct-h-s: 44px;
+		--ct-h: 44px;
+		--ct-h-l: 44px;
+		--ct-h-piece: 52px;
+		--ct-text-field: max(16px, var(--ct-text-m));
+	}
+}
+
+@media (max-width: 760px) {
+	:root {
+		--ct-gut: 8px;
+	}
+}
+
+/* No blur in the browser, or a person who asks for less transparency: the pieces are opaque. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	:root,
+	.light,
+	.dark {
+		--ct-glass: var(--ct-surface);
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root,
+	.light,
+	.dark {
+		--ct-glass: var(--ct-surface);
+		--ct-glass-blur: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--ct-dur-1: 0ms;
+		--ct-dur-2: 0ms;
+		--ct-dur-3: 0ms;
+		--ct-loop: paused;
+	}
+}

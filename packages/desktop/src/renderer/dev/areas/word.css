@@ -1,0 +1,58 @@
+/* The harness: a Word drawn by hand at the left, the pane at the right. */
+.wd-dev {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  height: 100vh;
+}
+
+.wd-dev > div {
+  min-width: 0;
+  min-height: 0;
+}
+
+.wd-dev-page {
+  overflow: auto;
+  padding: var(--ct-space-8);
+  background: var(--ct-canvas);
+}
+
+.wd-dev-sheet {
+  max-width: 640px;
+  margin: var(--ct-space-4) auto;
+  padding: var(--ct-space-12);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-sheet);
+}
+
+.wd-dev-sheet > p {
+  margin-block: var(--ct-space-2);
+  min-height: var(--ct-leading-m);
+}
+
+.wd-dev-sheet [data-style^="Heading"] {
+  font-size: var(--ct-text-xl);
+  font-weight: var(--ct-weight-strong);
+}
+
+.wd-dev-sheet td {
+  padding: var(--ct-space-1) var(--ct-space-2);
+  border: 1px solid var(--ct-line-strong);
+}
+
+.wd-dev-sheet ins {
+  color: var(--ct-success);
+}
+
+.wd-dev-sheet del {
+  color: var(--ct-danger);
+}
+
+@media (max-width: 760px) {
+  .wd-dev {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wd-dev-page {
+    display: none;
+  }
+}

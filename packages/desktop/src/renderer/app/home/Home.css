@@ -1,0 +1,152 @@
+/* One column, one left edge: what is written, then what was done. */
+.hm-page {
+  width: min(680px, 100% - 2 * var(--ct-space-4));
+  margin-inline: auto;
+  padding-block: clamp(var(--ct-space-8), 14vh, 128px) var(--ct-space-12);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-6);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+}
+:is(.hm-page, .hm-first) :is(h1, h2, p) {
+  margin: 0;
+}
+:is(.hm-page, .hm-first) h1 {
+  font-size: var(--ct-text-2xl);
+  line-height: var(--ct-leading-2xl);
+  letter-spacing: var(--ct-tracking-2xl);
+  font-weight: var(--ct-weight-strong);
+  text-wrap: balance;
+}
+.hm-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hm-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-2);
+}
+/* Their words stand under the words of the field. */
+.hm-begin {
+  display: flex;
+  flex-wrap: wrap;
+}
+.hm-begin .ct-button {
+  padding-inline: var(--ct-space-3);
+  color: var(--ct-ink-2);
+}
+.hm-begin .ct-button:is(:hover, [aria-expanded="true"]) {
+  color: var(--ct-ink);
+}
+
+/* The conversations, or the examples until there is one. */
+.hm-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-1);
+  margin-top: var(--ct-space-4);
+}
+/* Its name stands over the icons of its rows. */
+.hm-section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-4);
+  min-height: var(--ct-h);
+  padding-left: var(--ct-space-3);
+}
+.hm-section h2 {
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  font-weight: var(--ct-weight-strong);
+  color: var(--ct-ink-2);
+}
+.hm-section .ct-search {
+  width: 200px;
+}
+.hm-section .ct-row-start {
+  color: var(--ct-ink-2);
+}
+.hm-row .ct-row-main:is(a) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-row .ct-row-end {
+  white-space: nowrap;
+}
+.hm-all {
+  justify-self: start;
+}
+/* With a mouse the acts take the place of the date, so that both end on the edge. */
+@media (hover: hover) and (min-width: 761px) {
+  .hm-row .ct-row-acts {
+    position: absolute;
+    right: var(--ct-space-2);
+  }
+  /* The field of the new name stops before them. */
+  .hm-row .hm-rename {
+    margin-right: var(--ct-space-8);
+  }
+  .hm-row .ct-row-end {
+    transition: opacity var(--ct-dur-1) var(--ct-ease);
+  }
+  .hm-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .ct-row-end {
+    opacity: 0;
+  }
+}
+
+/* The assistant on its way */
+.hm-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-4);
+}
+.hm-model > :first-child {
+  flex: 1 1 240px;
+}
+
+/* The first run */
+.hm-first {
+  width: min(var(--ct-w-block), 100% - 2 * var(--ct-space-4));
+  margin-inline: auto;
+  padding-block: clamp(var(--ct-space-8), 22vh, 208px) var(--ct-space-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-6);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+}
+.hm-first :is(header, .hm-first-acts) {
+  display: grid;
+  gap: var(--ct-space-2);
+}
+.hm-first p {
+  color: var(--ct-ink-2);
+  text-wrap: balance;
+}
+.hm-first-acts p {
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .hm-page {
+    padding-top: var(--ct-space-8);
+  }
+  .hm-row .ct-row-main:is(a) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}

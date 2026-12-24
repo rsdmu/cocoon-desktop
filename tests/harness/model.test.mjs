@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const at = (name) => import(`../../packages/harness/dist/model/${name}.js`);
+const { choice, sourceIds, lines, json, g, compile } = await at("grammar");
+const { createLlamaModel } = await at("client");
+const { createGuard } = await at("guard");
+const { profileFor } = await at("profiles");
+
+const signal = new AbortController().signal;
+const words = (text, finish = "stop") => [
+  ...text.match(/\S+\s*/g).map((content) => ({ choices: [{ delta: { content } }] })),
+  { choices: [{ delta: {}, finish_reason: finish }] },
+  { choices: [], usage: { prompt_tokens: 900, completion_tokens: 20 }, timings: { cache_n: 100, prompt_n: 800, prompt_ms: 1000, predicted_n: 20, predicted_ms: 1000 } },
+];
+function scripted(...answers) {
+  const bodies = [];
+  return {
+    bodies,
+    async post(path, body, { signal: stop, onFrame }) {
+      bodies.push(body);
+      const answer = answers[Math.min(bodies.length, answers.length) - 1];
+      if (answer instanceof Error) throw answer;
+      if (answer === "silence") return new Promise((_, reject) => stop.addEventListener("abort", () => reject(stop.reason)));
+      for (const frame of answer) { stop.throwIfAborted(); onFrame(frame); }
+    },
+  };
+}
+const ask = { messages: [{ role: "user", content: "Hello" }], kind: "extract", maxTokens: 50, signal };
+const LOOP = words("The caretaker checks the blue door today. ".repeat(12));
+
+test("shapes read what fits and refuse the rest", () => {
+  assert.equal(choice(["a", "b"]).parse(" b\n"), "b");
+  assert.equal(choice(["a"]).parse("none"), "none");
+  assert.equal(choice(["a"], { none: false }).parse("none"), undefined);
+  assert.deepEqual(sourceIds(["1", "2", "3"], 2).parse("1, 3"), ["1", "3"]);
+  assert.deepEqual(sourceIds(["1"], 2).parse("none"), []);
+  assert.equal(sourceIds(["1", "2"], 2).parse("4"), undefined);
+  const two = lines(["b1", "b2"], 20);
+  assert.deepEqual(two.parse("b1: Un : deux\nb2: Trois"), [{ id: "b1", text: "Un : deux" }, { id: "b2", text: "Trois" }]);
+  assert.equal(two.parse("b1: Un"), undefined, "a line is missing");
+  assert.equal(two.parse(`b1: ${"x".repeat(20)}\nb2: y`), undefined, "a line was cut");
+});
+
+test("JSON is checked again after the grammar", () => {
+  const shape = json({ type: "object", properties: { n: { type: "integer" }, tags: { type: "array", maxItems: 2, items: { type: "string", enum: ["x", "y"] } } } }, (value) => value, 50);
+  assert.deepEqual(shape.parse('{"n": 38, "tags": ["x"]}'), { n: 38, tags: ["x"] });
+  assert.equal(shape.parse('{"n": 38, "tags": ["z"]}'), undefined);
+  assert.equal(shape.parse('{"n": 38, "ta'), undefined);
+  assert.match(compile(g.lit('say "hi"\n')), /^root ::= "say \\"hi\\"\\n"$/);
+});
+
+test("the guard sees loops, not tables or drawings", () => {
+  assert.equal(createGuard().push("Please bring the signed form on Monday. ".repeat(4)), "loop");
+  assert.equal(createGuard().push("one two three four five six seven eight nine ten eleven twelve ".repeat(4)), "loop");
+  assert.equal(createGuard().push(`Start${" ".repeat(100)}`), "runaway");
+  assert.equal(createGuard().push("| a | b |\n|---|---|\n".repeat(20)), undefined);
+  assert.equal(createGuard().push("┌──────┐\n│      │\n".repeat(20)), undefined);
+});
+
+test("the body: no thoughts under a grammar, the form in words, usage and speed", async () => {
+  const transport = scripted(words("parking"));
+  const model = createLlamaModel({ transport, profile: profileFor("Qwen4-35B-A3B.gguf") });
+  const result = await model.generate({ ...ask, think: true, shape: choice(["parking"]) });
+  const [body] = transport.bodies;
+  assert.equal(result.text, "parking");
+  assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
+  assert.match(body.messages[0].content, /exactly one of these.*parking, none$/);
+  assert.deepEqual(result.usage, { prompt: 900, output: 20, cached: 100 });
+  assert.equal(model.estimateMs(800, 20), 2000);
+});
+
+test("a loop is tried once more, unless its words were shown", async () => {
+  const again = scripted(LOOP, words("All is well."));
+  assert.equal((await createLlamaModel({ transport: again, profile: profileFor("x") }).generate(ask)).text.trim(), "All is well.");
+  assert.equal(again.bodies[1].dry_multiplier, 0.5);
+  const shown = scripted(LOOP);
+  const result = await createLlamaModel({ transport: shown, profile: profileFor("x") }).generate({ ...ask, onDelta() {} });
+  assert.equal(result.finish, "loop");
+  assert.equal(shown.bodies.length, 1);
+});
+
+test("cut, silent, cancelled and broken answers are told apart", async () => {
+  const run = (answer, extra = {}) => createLlamaModel({ transport: scripted(answer), profile: profileFor("x"), silenceMs: 20 }).generate({ ...ask, ...extra });
+  assert.equal((await run(words("half", "length"))).finish, "length");
+  assert.equal((await run([{ choices: [{ delta: { content: "half" } }] }])).finish, "length", "the stream closed early");
+  assert.equal((await run("silence")).finish, "timeout");
+  assert.equal((await run("silence", { signal: AbortSignal.timeout(2) })).finish, "cancelled");
+  await assert.rejects(run(new Error("refused")), /refused/);
+  await assert.rejects(run([{ error: { code: 400, message: "too long" } }]), /too long/);
+});
+
+test("tokens are estimated when the server cannot count", async () => {
+  assert.equal(await createLlamaModel({ transport: scripted(new Error("no")), profile: profileFor("x") }).countTokens("abcdef"), 2);
+});

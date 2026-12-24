@@ -1,0 +1,137 @@
+/* Settled, it is one line of the conversation. Waiting, it is the one thing on the screen that stops you. */
+.ap-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  container-type: inline-size;
+}
+
+.ap-card[data-status="pending"] {
+  padding: var(--ct-space-5);
+  border: 1px solid var(--ct-ink);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-surface);
+}
+
+.ap-card:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ap-card :is(h3, p) {
+  margin: 0;
+}
+
+.ap-card h3 {
+  font-size: var(--ct-text-xl);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-xl);
+  letter-spacing: -0.01em;
+}
+
+.ap-facts {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--ct-space-1) var(--ct-space-4);
+  margin: 0;
+}
+
+.ap-facts > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.ap-facts dt {
+  color: var(--ct-ink-2);
+}
+
+.ap-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ap-preview {
+  max-height: 320px;
+  margin: 0;
+  padding: var(--ct-space-3) 0;
+  overflow: auto;
+  border-block: 1px solid var(--ct-line);
+  font: inherit;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+}
+
+.ap-preview:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+.ap-second,
+.ap-time {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ap-time {
+  color: var(--ct-warning);
+  font-variant-numeric: var(--ct-figures);
+}
+
+/* Yes and no weigh the same in size: only the ground tells which one acts. */
+.ap-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ct-space-2);
+}
+
+.ap-acts > * {
+  width: 100%;
+}
+
+.ap-outcome {
+  display: flex;
+  gap: var(--ct-space-2);
+  align-items: flex-start;
+}
+
+.ap-outcome .ap-second {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.ap-outcome > :first-child {
+  flex: none;
+  margin-top: var(--ct-space-half);
+}
+
+.ap-good {
+  color: var(--ct-success);
+}
+
+.ap-bad {
+  color: var(--ct-danger);
+}
+
+.ap-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@container (max-width: 220px) {
+  .ap-acts {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,35 @@
+/* The room is measured by the editor itself: beside the conversation, a wide window is still narrow. */
+.cv-slides {
+  position: absolute; inset: 0; overflow: auto;
+  box-sizing: border-box;
+  /* The four rooms are what floats over the work; the margins are the editor's own. */
+  padding: var(--cv-room-top, var(--ct-gut)) calc(var(--cv-room-right, 0px) + var(--ct-gut)) var(--cv-room-bottom, var(--ct-gut)) calc(var(--cv-room-left, 0px) + var(--ct-gut));
+  color: var(--ct-ink); font-size: var(--ct-text-m); line-height: var(--ct-leading-m);
+  scrollbar-width: thin; scrollbar-color: var(--ct-line-strong) transparent;
+  container: cv-slides / inline-size;
+}
+.cv-slides-room { display: flex; height: 100%; min-height: 420px; }
+.cv-strip { width: 148px; flex: none; }
+/* The slide takes all the room there is; what stands under it keeps one line. */
+.cv-stage { flex: 1; min-width: 0; min-height: 0; container-type: size; overflow: auto; display: grid; align-content: safe center; justify-content: safe center; padding: var(--ct-space-1) var(--ct-space-1) 0 var(--ct-space-6); scrollbar-width: thin; scrollbar-color: var(--ct-line-strong) transparent; }
+.cv-stage-in { width: calc(min(100cqw, (100cqh - 60px) * 16 / 9) * var(--zoom, 1)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); padding-bottom: var(--ct-space-1); }
+
+.cv-under { display: flex; align-items: flex-start; gap: var(--ct-space-1); }
+.cv-notes { flex: 1; min-width: 0; box-sizing: border-box; min-height: var(--ct-h); max-height: 40cqh; padding: calc((var(--ct-h) - var(--ct-leading-m)) / 2) 0; border: 0; outline: 0; resize: none; field-sizing: content; background: none; color: var(--ct-ink-2); font: inherit; font-size: var(--ct-text-field); }
+.cv-notes:focus { color: var(--ct-ink); box-shadow: 0 1px 0 var(--ct-focus); }
+.cv-notes::placeholder { color: var(--ct-ink-3); opacity: 1; }
+
+.cv-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2) var(--ct-space-3); }
+.cv-proposal p { margin: 0; }
+.cv-proposal-words { flex: 1 1 200px; font-weight: var(--ct-weight-strong); }
+.cv-proposal .cv-proposal-why { font-weight: var(--ct-weight); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
+.cv-proposal-acts { display: flex; gap: var(--ct-space-1); margin-inline-start: auto; }
+.cv-stage-slide[data-proposal="delete_slide"] .cv-slide > * { opacity: 0.45; }
+.cv-stage-slide[data-view="proposed"] .cv-slide,
+.cv-stage-slide[data-proposal="insert_slide"] .cv-slide { box-shadow: 0 0 0 1px var(--ct-success), var(--ct-shadow-under); }
+
+@container cv-slides (max-width: 720px) {
+  .cv-slides-room { flex-direction: column; }
+  .cv-strip { order: 2; width: auto; }
+  .cv-stage { padding-inline: var(--ct-space-half); }
+}

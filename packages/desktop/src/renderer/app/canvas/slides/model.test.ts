@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import type { ChangeSet, DocOp, Slide } from "@cocoon/shared";
+import { afterAt, copySlide, placesOf, readNumber, slideText, splitSlide, withLayout } from "./model.js";
+
+const slide = (id: string, more: Partial<Slide> = {}): Slide => ({ id, layout: "content", title: id, bullets: ["a", "b", "c"], notes: "", author: "source", ...more });
+const set = (...ops: DocOp[]): ChangeSet => ({
+  id: "set", docId: "d", sessionId: "s", messageId: "m", baseRevision: 1, summary: "", createdAt: "",
+  changes: ops.map((op, i) => ({ id: `c${i}`, op, before: "", after: "", status: "pending" as const })),
+});
+const names = { column: "Column", row: "Item" };
+
+describe("the strip", () => {
+  it("puts proposed slides where they would stand, in order", () => {
+    const places = placesOf([slide("1"), slide("2")], [set({ op: "insert_slide", afterId: "1", slide: slide("n1") }, { op: "insert_slide", afterId: "n1", slide: slide("n2") }, { op: "insert_slide", afterId: null, slide: slide("n0") }, { op: "delete_slide", slideId: "2" })]);
+    expect(places.map((p) => p.id)).toEqual(["n0", "1", "n1", "n2", "2"]);
+    expect(places.map((p) => p.number)).toEqual([null, 1, null, null, 2]);
+    expect(places[4].proposals).toHaveLength(1);
+  });
+  it("forgets what is settled, and keeps an insertion whose neighbour is gone", () => {
+    const settled = set({ op: "delete_slide", slideId: "1" });
+    settled.changes[0].status = "rejected";
+    expect(placesOf([slide("1")], [settled])[0].proposals).toHaveLength(0);
+    expect(placesOf([slide("1")], [set({ op: "insert_slide", afterId: "gone", slide: slide("n") })]).map((p) => p.id)).toEqual(["1", "n"]);
+  });
+  it("finds the neighbour for a new place", () => {
+    const slides = ["1", "2", "3"].map((id) => slide(id));
+    expect(afterAt(slides, "1", 2)).toBe("3");
+    expect(afterAt(slides, "3", 0)).toBeNull();
+    expect(afterAt(slides, "1", 1)).toBe("2");
+  });
+});
+
+describe("layouts", () => {
+  it("keeps every word from points to columns and back", () => {
+    const two = withLayout(slide("1"), "two_columns", names);
+    expect([two.bullets, two.bulletsRight]).toEqual([["a", "b"], ["c"]]);
+    const back = withLayout(two, "content", names);
+    expect(back.bullets).toEqual(["a", "b", "c"]);
+    expect(back.bulletsRight).toBeUndefined();
+  });
+  it("makes a table of the points, and a chart without invented figures", () => {
+    expect(withLayout(slide("1"), "table", names).table?.rows).toEqual([["a", ""], ["b", ""], ["c", ""]]);
+    expect(withLayout(slide("1"), "chart", names).chart).toMatchObject({ labels: ["a", "b", "c"], series: [{ values: [0, 0, 0] }] });
+  });
+  it("cuts a full slide in two and copies without sharing", () => {
+    const [one, two] = splitSlide(slide("1", { notes: "n" }))!;
+    expect([one.bullets, two.bullets, one.notes, two.notes]).toEqual([["a", "b"], ["c"], "n", ""]);
+    expect(two.id).not.toBe("1");
+    const from = slide("1");
+    copySlide(from).bullets.push("x");
+    expect(from.bullets).toHaveLength(3);
+  });
+});
+
+it("reads the numbers people write", () => {
+  expect(["12,5", "1 200", "1\u202f200,5", "-3", "", "x"].map(readNumber)).toEqual([12.5, 1200, 1200.5, -3, 0, null]);
+  expect(slideText(slide("T"))).toBe("T\na\nb\nc");
+});

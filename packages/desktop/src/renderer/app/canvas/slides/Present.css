@@ -1,0 +1,9 @@
+.cv-present { position: fixed; inset: 0; z-index: var(--ct-z-dialog); display: grid; place-items: center; background: var(--ct-surface); outline: 0; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; cursor: none; }
+.cv-present[data-awake] { cursor: default; }
+.cv-present-page { width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); }
+.cv-present-page .cv-slide { border-radius: 0; box-shadow: none; }
+.cv-present-pane { position: absolute; bottom: max(var(--ct-gut), env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; padding: var(--ct-space-1); border-radius: var(--ct-radius-m); background: var(--ct-glass); backdrop-filter: var(--ct-glass-blur); -webkit-backdrop-filter: var(--ct-glass-blur); box-shadow: var(--ct-shadow-float); opacity: 0; transition: opacity var(--ct-dur-2); }
+.cv-present[data-awake] .cv-present-pane, .cv-present-pane:focus-within { opacity: 1; }
+@media (hover: none) { .cv-present-pane { opacity: 1; } }
+.cv-present-count { min-width: 56px; text-align: center; font-size: var(--ct-text-s); font-variant-numeric: var(--ct-figures); color: var(--ct-ink-2); }
+.cv-present-line { width: 1px; height: 20px; margin: 0 var(--ct-space-1); background: var(--ct-line); }

@@ -1,0 +1,177 @@
+/*
+ * The canvas: the work fills it and scrolls under the glass; what floats stands `--ct-gut` from the
+ * edges of the room the shell leaves (`--cv-room-…`, the conversation, the foot of a phone).
+ */
+.cv-canvas {
+  /* The room of the shell, kept under another name: `.cv-work` gives the editor a larger one. */
+  --cv-out-top: var(--cv-room-top, 0px);
+  --cv-out-right: var(--cv-room-right, 0px);
+  --cv-out-bottom: var(--cv-room-bottom, 0px);
+  --cv-out-left: var(--cv-room-left, 0px);
+  /* A pane: a control and 4 px round it. */
+  --cv-pane-h: calc(var(--ct-h) + 2 * var(--ct-space-1));
+  /* Where what stands at the foot begins; over the rail on a phone. */
+  --cv-foot: var(--ct-gut);
+  --cv-side: 0px;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--ct-canvas);
+  color: var(--ct-ink);
+}
+
+.cv-canvas:not([data-phone]):has(.cv-rail:not(:empty)) {
+  --cv-side: calc(var(--cv-pane-h) + var(--ct-gut));
+}
+
+.cv-canvas[data-phone]:not([data-review]):has(.cv-rail:not(:empty)) {
+  --cv-foot: calc(var(--cv-pane-h) + 2 * var(--ct-gut));
+}
+
+.cv-work {
+  --cv-room-top: calc(var(--cv-out-top) + var(--cv-pane-h) + 2 * var(--ct-gut));
+  --cv-room-right: var(--cv-out-right);
+  --cv-room-bottom: calc(var(--cv-out-bottom) + var(--cv-foot) + var(--ct-gut));
+  --cv-room-left: calc(var(--cv-out-left) + var(--cv-side));
+  position: absolute;
+  inset: 0;
+}
+
+.cv-canvas[data-review] .cv-work,
+.cv-canvas:has(.cv-zoom) .cv-work {
+  --cv-room-bottom: calc(var(--cv-out-bottom) + var(--cv-foot) + var(--cv-pane-h) + var(--ct-gut));
+}
+
+/* Paper keeps the same margin from the rail as from the edges of the window. */
+.cv-canvas:not([data-phone]) .cv-desk {
+  padding-right: calc(var(--cv-room-right) + var(--ct-gut));
+  padding-left: calc(var(--cv-room-left) + var(--ct-gut));
+}
+
+/* What floats. It lets through every press that is not on a pane. */
+.cv-layer {
+  position: absolute;
+  inset: var(--cv-out-top) var(--cv-out-right) var(--cv-out-bottom) var(--cv-out-left);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cv-layer > *,
+.cv-top > * {
+  pointer-events: auto;
+}
+
+.cv-layer > .cv-top {
+  pointer-events: none;
+}
+
+.cv-pane {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-half);
+  box-sizing: border-box;
+  height: var(--cv-pane-h);
+  padding: var(--ct-space-1);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-glass);
+  box-shadow: var(--ct-shadow-float);
+  backdrop-filter: var(--ct-glass-blur);
+  -webkit-backdrop-filter: var(--ct-glass-blur);
+}
+
+.cv-line {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--ct-space-1);
+  background: var(--ct-line);
+}
+
+/* The rail draws its own glass; this only says where. */
+.cv-rail {
+  position: absolute;
+  top: calc(var(--cv-pane-h) + 2 * var(--ct-gut));
+  left: var(--ct-gut);
+  max-height: calc(100% - 2 * var(--cv-pane-h) - 4 * var(--ct-gut));
+  display: flex;
+}
+
+.cv-canvas[data-phone] .cv-rail {
+  top: auto;
+  right: var(--ct-gut);
+  bottom: var(--ct-gut);
+  max-height: none;
+  justify-content: center;
+}
+
+/* On a phone one bar at a time: the proposals first, then the tools. */
+.cv-canvas[data-phone][data-review] .cv-rail,
+.cv-rail:empty {
+  display: none;
+}
+
+/* Beside the conversation, not under it. */
+.cv-canvas .cv-history {
+  right: calc(var(--cv-out-right) + var(--ct-gut));
+}
+
+.cv-centre {
+  box-sizing: border-box;
+  display: grid;
+  height: 100%;
+  padding: var(--cv-out-top) var(--cv-out-right) var(--cv-out-bottom) var(--cv-out-left);
+  overflow: auto;
+  place-items: center;
+}
+
+.cv-wait {
+  width: min(100% - 2 * var(--ct-gut), 680px);
+}
+
+@media (forced-colors: active) {
+  .cv-pane {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* On paper, only the work: everything beside its line of ancestors goes, and they stop cutting it. */
+@media print {
+  body:has(.cv-work) :not(:has(.cv-work), .cv-work, .cv-work *) {
+    display: none !important;
+  }
+
+  html:has(.cv-work),
+  body:has(.cv-work),
+  body:has(.cv-work) :has(.cv-work),
+  body .cv-work {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    transform: none !important;
+  }
+
+  .cv-work {
+    --cv-room-top: 0px !important;
+    --cv-room-right: 0px !important;
+    --cv-room-bottom: 0px !important;
+    --cv-room-left: 0px !important;
+  }
+
+  /* The scrolled part of the editor lets all its pages out. */
+  .cv-work > *,
+  .cv-work > * > * {
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+}

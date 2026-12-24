@@ -1,0 +1,121 @@
+.ct-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: calc(var(--ct-leading-xs) + 2 * var(--ct-space-1));
+  border-radius: var(--ct-radius-xs);
+  box-shadow: var(--ct-quiet-edge);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-xs);
+  vertical-align: middle;
+}
+
+/* On its soft ground the accent keeps its text in ink. */
+.ct-chip[data-tone="accent"] {
+  background: var(--ct-accent-soft);
+  box-shadow: none;
+  color: var(--ct-ink);
+}
+
+.ct-chip[data-tone="success"] {
+  background: var(--ct-success-soft);
+  box-shadow: none;
+  color: var(--ct-success);
+}
+
+.ct-chip[data-tone="warning"] {
+  background: var(--ct-warning-soft);
+  box-shadow: none;
+  color: var(--ct-warning);
+}
+
+.ct-chip[data-tone="danger"] {
+  background: var(--ct-danger-soft);
+  box-shadow: none;
+  color: var(--ct-danger);
+}
+
+.ct-chip[data-tone="info"] {
+  background: var(--ct-info-soft);
+  box-shadow: none;
+  color: var(--ct-info);
+}
+
+.ct-chip-words {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1);
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--ct-space-2);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.ct-chip-words:has(+ .ct-chip-cross) {
+  padding-right: var(--ct-space-half);
+}
+
+.ct-chip-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-chip-cross {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--ct-leading-xs) + 2 * var(--ct-space-1));
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+}
+
+.ct-chip button {
+  cursor: pointer;
+}
+
+.ct-chip button:hover {
+  background: var(--ct-hover);
+  color: var(--ct-ink);
+}
+
+.ct-chip button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset);
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .ct-chip.is-live {
+    height: var(--ct-h);
+  }
+
+  .ct-chip.is-live .ct-chip-words {
+    padding-inline: var(--ct-space-3);
+  }
+
+  .ct-chip-cross {
+    width: var(--ct-h);
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-chip {
+    border: 1px solid CanvasText;
+  }
+}

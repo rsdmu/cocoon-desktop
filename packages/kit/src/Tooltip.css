@@ -1,0 +1,66 @@
+.ct-tip-for {
+  display: contents;
+}
+
+.ct-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--ct-z-tip);
+  display: flex;
+  align-items: baseline;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(var(--ct-w-tip), 100vw - 2 * var(--ct-space-2));
+  padding: var(--ct-space-1) var(--ct-space-2);
+  border-radius: var(--ct-radius-xs);
+  background: var(--ct-tip);
+  color: var(--ct-on-tip);
+  font-family: var(--ct-font);
+  font-size: var(--ct-text-xs);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-xs);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--ct-dur-1) var(--ct-ease),
+    visibility 0s var(--ct-dur-1);
+}
+
+.ct-tip-on {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-key {
+  flex: none;
+  color: var(--ct-ink-2);
+  font-family: inherit;
+  font-size: var(--ct-text-xs);
+  font-weight: var(--ct-weight);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-xs);
+  white-space: nowrap;
+}
+
+.ct-tip > .ct-key {
+  color: inherit;
+  opacity: 0.72;
+}
+
+@media print {
+  .ct-tip {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ct-tip {
+    border: 1px solid;
+  }
+}

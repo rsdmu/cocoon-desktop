@@ -1,15 +1,8 @@
-/* Cocoon Public Website — Zero-dependency offline-safe EN/FR localization & 6-platform manifest loader */
+/* Cocoon public website: EN/FR words, light and dark, and the downloads read from the manifest. No dependency, no outside request. */
 (function () {
   "use strict";
 
-  const ALL_PLATFORMS = [
-    "macos-arm64",
-    "macos-x64",
-    "windows-x64",
-    "windows-arm64",
-    "linux-x64",
-    "linux-arm64",
-  ];
+  const ALL_PLATFORMS = ["macos-arm64", "macos-x64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64"];
 
   const TRANSLATIONS = {
     en: {
@@ -17,266 +10,498 @@
       navDownload: "Download",
       navWhatItDoes: "What it does",
       navHelp: "Help",
+      navLabel: "Primary navigation",
+      languageLabel: "Language",
+      themeLabel: "Dark theme",
+      homeLabel: "Cocoon, home page",
+      footerLabel: "Footer navigation",
 
-      heroEyebrow: "Free & Open Source · Apache-2.0",
-      heroHeading: "Private, offline AI for everyday work on Mac, Windows, and Linux.",
-      heroLead:
-        "Free, open-source local AI for everyday work on Mac, Windows, and Linux — private, offline, no account or subscription.",
+      indexTitle: "Cocoon: free, open-source local AI for everyday work",
+      indexDescription: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. Your work on the left, the conversation on the right, everything on your computer.",
+      heroHeading: "Your work on the left. The conversation on the right. Everything on your computer.",
+      heroLead: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. It proposes, you decide. No account, no subscription.",
       heroCtaDefault: "Download Cocoon",
       heroCtaMac: "Download Cocoon for Mac",
       heroCtaWin: "Download Cocoon for Windows",
       heroCtaLinux: "Download Cocoon for Linux",
-      heroChooseSize: "Compare Small, Medium & Large",
-      heroSwitchOs: "Switch platform (Mac / Windows / Linux)",
-      trustOffline: "Works 100% offline",
-      trustNoAccount: "No account or subscription",
-      trustOpenSource: "Open source (Apache-2.0)",
-      trustReversible: "Preview & Undo before saving",
-      trustPlatforms: "Mac, Windows & Linux",
+      heroSwitchOs: "Other platforms and sizes",
+      releasePending: "Version {version} is being prepared. Its installers are not published yet.",
 
-      tasksHeading: "Everyday tasks, done privately on your computer",
-      tasksIntro:
-        "Cocoon opens your files only when you choose them, drafts clean results offline, and always lets you preview and undo changes.",
+      stillLabel: "Drawing of Cocoon. At the left, a letter in Word with two proposed changes, the old words crossed out and the new ones underlined. At the right, the conversation: the person asks to check the total against the budget, and Cocoon explains what it proposes and names its source.",
+      stillCaption: "Drawn for this page, with an invented letter.",
+      stillName: "Letter to the partners",
+      stillState: "Word · 2 changes to review",
+      stillSave: "Save",
+      stillDate: "June 3",
+      stillTitle: "Training day on June 18",
+      stillHello: "Hello,",
+      stillP1a: "Thank you for hosting our training day. ",
+      stillOld1: "We would like to take this opportunity to inform you that the doors will be opening at 8:30.",
+      stillNew1: "Doors open at 8:30.",
+      stillP2: "Here is the budget we agreed on.",
+      stillRoom: "Room",
+      stillMeals: "Meals",
+      stillMaterial: "Material",
+      stillTravel: "Travel",
+      stillTotal: "Total",
+      stillV1: "$1,200",
+      stillV2: "$2,450",
+      stillV3: "$650",
+      stillV4: "$1,100",
+      stillVOld: "$5,040",
+      stillVNew: "$5,400",
+      stillReview: "2 changes",
+      stillAccept: "Accept all",
+      stillDecline: "Decline",
+      stillPanel: "Conversation",
+      stillAsk: "Make the first paragraph shorter, and check the total against the budget.",
+      stillAnswer1: "I shortened the first paragraph.",
+      stillAnswer2: "The four lines of the budget add up to $5,400, not $5,040. I propose the correction in the table.",
+      stillAnswer3: "Nothing changes until you accept.",
+      stillSource: "Budget.xlsx, B2 to B5",
+      stillWrite: "Ask, or say what to change",
+
+      tasksHeading: "Five everyday tasks",
+      tasksIntro: "Cocoon opens only the files you choose. It proposes changes, and you accept or decline each one.",
       taskEmailTitle: "Email",
-      taskEmailDesc:
-        "Summarize long threads, draft clear replies, and export ready-to-send .eml files. Nothing is sent without your explicit approval.",
-      taskWordTitle: "Word documents (.docx)",
-      taskWordDesc:
-        "Draft letters and reports or revise existing Word files while preserving formatting, keeping a recoverable backup every time.",
-      taskExcelTitle: "Excel spreadsheets (.xlsx)",
-      taskExcelDesc:
-        "Inspect tables, check formulas, build clean charts, and create plain-language budget summaries without uploading financial data.",
-      taskPptTitle: "PowerPoint decks (.pptx)",
-      taskPptDesc:
-        "Create structured slides from templates, summarize briefings, and prepare speaking notes cleanly offline.",
-      taskDocsTitle: "PDF, scanned pages (OCR) & local search",
-      taskDocsDesc:
-        "Read PDFs and English/French scans offline and search approved folders with verifiable page and line citations.",
+      taskEmailDesc: "Summarize a long thread and draft a clear reply. Nothing is sent without your approval.",
+      taskWordTitle: "Word documents",
+      taskWordDesc: "Write a letter or a report, or revise an existing file and keep its formatting.",
+      taskExcelTitle: "Excel spreadsheets",
+      taskExcelDesc: "Check formulas, build a chart, summarize a budget. Totals are calculated with formulas.",
+      taskPptTitle: "PowerPoint presentations",
+      taskPptDesc: "Turn notes or a document into clear slides, with speaking notes.",
+      taskDocsTitle: "PDFs, scanned pages and search",
+      taskDocsDesc: "Read PDFs and scans in English and French, and search your folders. Answers name the page they come from.",
 
-      stepsHeading: "From download to finished work in four simple steps",
+      placesHeading: "Where you use it",
+      placesIntro: "Wherever you ask from, the work is done on your computer.",
+      placeWindowTitle: "In its window or your browser",
+      placeWindowDesc: "Open Cocoon as an application, or in a browser on the same computer.",
+      placeWordTitle: "In Microsoft Word",
+      placeWordDesc: "A pane beside your document. You keep writing in Word and ask Cocoon at the right.",
+      placePhoneTitle: "On your phone",
+      placePhoneDesc: "Pair a phone on the same network to follow one conversation. Approvals stay on the computer.",
+
+      optionalHeading: "Off until you turn it on",
+      optionalIntro: "Cocoon needs none of this to work. Before you turn something on, it shows what it may read and which sites it may reach.",
+      optionalConnections: "Connections",
+      optionalPlugins: "Plugins",
+      stateOff: "Off",
+      optGoogleDesc: "Read your email, files and calendar when you ask.",
+      optMicrosoftDesc: "Read your email, files and calendar when you ask.",
+      optBrowserTitle: "Web pages",
+      optBrowserDesc: "Read a page you name. Submitting anything waits for your approval.",
+      optPluginsTitle: "Commands and tools",
+      optPluginsDesc: "Add commands, a writing style or tools. You accept what each plugin may do first.",
+
+      privateHeading: "Your work stays on your computer unless you send it",
+      privateOfflineTitle: "Works offline",
+      privateOfflineDesc: "The assistant runs on your computer. Your files are not uploaded to be read.",
+      privateApprovalTitle: "You have the last word",
+      privateApprovalDesc: "If something is about to leave, Cocoon shows exactly what, and waits for your yes.",
+      privateBackupTitle: "You can go back",
+      privateBackupDesc: "Cocoon keeps a copy of a file before it changes it.",
+      privateFreeTitle: "Free and open source",
+      privateFreeDesc: "No account, no tracking. The source code is under the Apache-2.0 licence.",
+      offerHeading: "Free, with help if you want it",
+      offerFreeTitle: "Cocoon is free",
+      offerFreeDesc: "Every feature is included, at home and at work. No feature is behind a payment.",
+      offerServiceTitle: "Paid setup and maintenance",
+      offerServiceDesc: "Cocoon Lab can install, set up and maintain Cocoon on your organization’s computers. The work and its price are agreed in writing first.",
+      offerServiceAct: "Contact Cocoon Lab",
+      offerSupportTitle: "Supporting the project is optional",
+      offerSupportDesc: "It unlocks nothing and gives no tax receipt. This site takes no payment.",
+
+      stepsHeading: "From download to finished work",
       step1Title: "Download",
-      step1Desc:
-        "Pick Small (8 GB), Medium (16 GB), or Large (24 GB+) for Mac, Windows, or Linux — no registration or checkout.",
+      step1Desc: "Choose the size that suits the memory of your computer.",
       step2Title: "Install",
-      step2Desc:
-        "Run the offline installer or cross-platform installer CLI. Cocoon automatically picks the best precision for your RAM.",
+      step2Desc: "Everything is in the installer. After that, no connection is needed.",
       step3Title: "Pick a file or example",
-      step3Desc:
-        "Choose English or Français, open a document, or click a built-in example to try right away.",
+      step3Desc: "Open one of your documents, or try with an example.",
       step4Title: "Save your finished work",
-      step4Desc:
-        "Review the preview and citations, save with automatic backup, or undo in one click.",
+      step4Desc: "Review the changes, accept the ones you want, and save.",
 
       downloadTitle: "Download Cocoon",
-      downloadLead:
-        "Choose your platform (Mac, Windows, or Linux) and memory tier below. Every download is free, open-source, and works offline with no sign-up or hidden charges.",
-      allFeaturesBanner:
-        "All three sizes include every feature. No paywalls. Cocoon automatically selects higher precision when extra RAM permits, and Large (24 GB+ RAM) uses lazy SSD loading so it runs smoothly without needing 40+ GB of RAM.",
+      downloadDescription: "Cocoon for Mac, Windows and Linux in three sizes, for computers with 8, 16 or 24 GB of memory and more. Free and open source.",
+      downloadLead: "Choose your computer, then the size that suits its memory. No sign-up.",
+      platformHeading: "Your computer",
       platformMacArmTab: "Mac (Apple Silicon)",
-      platformMacIntelTab: "Mac (Intel x64)",
+      platformMacIntelTab: "Mac (Intel)",
       platformWinX64Tab: "Windows (x64)",
       platformWinArmTab: "Windows (ARM64)",
       platformLinuxX64Tab: "Linux (x64)",
       platformLinuxArmTab: "Linux (ARM64)",
-      hardwareNote:
-        "Build & qualification honesty: pinned runtime archives and Apache-2.0 model checksums are verified for all 6 platforms. Installer SHA-256 checksums are published only after each native host build finishes (never faked).",
-      specDownloadSize: "Estimated offline download",
-      specInstalledSize: "Installed disk space",
-      specTargetRam: "Recommended RAM",
-      specCpuCapable: "CPU-only capable",
+      pendingTitle: "Not published yet",
+      pendingBody: "The installers for this computer are still being prepared. The source code is available now.",
+      sourceAct: "Get the source code",
+      sizesHeading: "Sizes",
+      allFeaturesBanner: "All three sizes include every feature. No paywalls.",
+      sizeNoteSummary: "How a size adapts to your computer",
+      sizeNote: "Cocoon selects higher precision when extra RAM permits. Large (24 GB+ RAM) uses lazy SSD loading: part of its data is read from the disk when needed, so it takes less memory and more disk space.",
+      tierSmallDesc: "For letters, email and short documents.",
+      tierMediumDesc: "For longer reports, spreadsheets and several files at once.",
+      tierLargeDesc: "For the most demanding work. An SSD is strongly recommended.",
+      specDownloadSize: "Download, estimated",
+      specInstalledSize: "Disk space",
+      specTargetRam: "Memory",
+      specCpuCapable: "Works without a graphics card",
       specYes: "Yes",
-      checksumSummary: "Verify SHA-256 & build status",
-      downloadArtifactBtn: "Direct download",
-      verifyHeading: "How to verify your download or install from source",
-      verifyBody:
-        "After downloading, verify the SHA-256 checksum locally before installing, or use Cocoon's cross-platform installer CLI to automatically detect your RAM/SSD and download verified files with resumable SHA-256 checks.",
-      needHelpLink: "Read the 2-minute Quick Start guide →",
+      specNo: "No",
+      checksumSummary: "Checksums and build details",
+      downloadArtifactBtn: "Download",
+      verifyHeading: "Check your download",
+      verifyBody: "Compare the checksum of the file with the one published under its size. This command shows it:",
+      needHelpLink: "Installing and first steps",
 
-      helpTitle: "Cocoon Help & Quick Start",
-      helpLead:
-        "Plain-language guidance for installing offline on Mac, Windows, or Linux, getting your first result in two minutes, and staying in control of your files.",
-      tocInstall: "Installing offline",
-      tocFirstTask: "First task in 2 minutes",
-      tocSizes: "Small vs Medium vs Large",
-      tocPrivacy: "Privacy & file permissions",
-      tocUndo: "Recovering previous versions",
-      tocConnections: "Optional connections",
+      helpTitle: "Help",
+      helpDocTitle: "Help: install and use Cocoon",
+      helpDescription: "Install Cocoon, do a first task, choose a size, use the Word pane, a phone, connections and plugins, and stay in control of your files.",
+      helpLead: "Install Cocoon, get a first result, and stay in control of your files.",
+      tocLabel: "Help topics",
+      helpInstallHeading: "Installing",
+      helpInstallMac: "Mac (Apple Silicon & Intel): open the .dmg file and drag Cocoon into Applications.",
+      helpInstallWin: "Windows (x64 & ARM64): run the setup file. It installs for your user only, without administrator rights.",
+      helpInstallLinux: "Linux (x64 & ARM64): extract the .tar.gz file and open the cocoon program inside.",
+      helpInstallOffline: "No connection is needed after the download.",
+      helpFirstTaskHeading: "Your first task",
+      helpFirstStep1: "Open Cocoon and choose English or Français.",
+      helpFirstStep2: "Choose a file, or try an example.",
+      helpFirstStep3: "Say what you want in the conversation, at the right. The changes appear in the document, at the left.",
+      helpFirstStep4: "Accept or decline each change, then save.",
+      helpSizesHeading: "Choosing a size",
+      helpSizesBody: "All three sizes do the same tasks. Choose with the memory of your computer.",
+      helpSizeSmall: "Small (8 GB RAM): the smallest download, for most laptops.",
+      helpSizeMedium: "Medium (16 GB RAM): for longer reports, spreadsheets and several files at once.",
+      helpSizeLarge: "Large (24 GB+ RAM): for the most demanding work. It uses lazy SSD loading, which means that part of its data stays on the disk until it is needed.",
+      helpWordHeading: "Cocoon in Microsoft Word",
+      helpWordBody: "In Cocoon, open Devices and follow the steps for Word. A pane then opens beside your document. Your text goes only to Cocoon on the same computer, which must be open. Word needs a connection to load Microsoft’s own add-in script. At work, your administrator may have to allow the pane.",
+      helpPhoneHeading: "Cocoon on your phone",
+      helpPhoneBody: "In Cocoon, open Devices, pair a phone and scan the code with its camera. Check that both screens show the same four digits. The phone must be on the same network. It sees one conversation and cannot approve what leaves the computer.",
+      helpConnectionsHeading: "Connections and plugins",
+      helpConnectionsBody: "Google Workspace, Microsoft 365, web pages and plugins are optional and off at first. A connection starts read-only. Sending, sharing, deleting or submitting always waits for your approval.",
+      helpConnectionsSetup: "Google and Microsoft ask for setup values the first time. At work, your administrator registers Cocoon in your organization, approves what it may read, and gives you these values. At home, you can create them in your own Google or Microsoft account.",
+      helpGoogleData: "Cocoon’s use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. It is never used for advertising or to train a model.",
+      helpPluginsBody: "A plugin adds commands or tools. Cocoon shows what it may do before you turn it on. Install only plugins you trust.",
+      helpPrivacyHeading: "Privacy and your files",
+      helpPrivacyBody: "Cocoon has no account, no tracking and no usage statistics. It reads only the files you choose and the folders you allow. You can take a permission back at any time.",
+      helpUndoHeading: "Going back to an earlier version",
+      helpUndoBody: "Before Cocoon changes a file, it checks that nobody else changed it and keeps a copy. You can restore that copy after you save.",
 
-      helpInstallHeading: "1. Installing offline on Mac, Windows & Linux",
-      helpInstallMac:
-        "Mac (Apple Silicon & Intel): Open the downloaded .dmg file and drag Cocoon into Applications. No internet connection is required after download.",
-      helpInstallWin:
-        "Windows (x64 & ARM64): Run Cocoon-<size>-win32-<arch>-setup.exe. It installs per-user without administrator privileges and leaves your documents untouched on uninstall.",
-      helpInstallLinux:
-        "Linux (x64 & ARM64): Extract Cocoon-<size>-linux-<arch>.tar.gz and launch ./cocoon. You can also run packaging/install_or_update.py to verify hardware and update local models independently of app releases.",
-
-      helpFirstTaskHeading: "2. Your first task in 2 minutes",
-      helpFirstStep1: "Open Cocoon and select English or Français.",
-      helpFirstStep2: "Click Try an example (or Choose files to select your own document).",
-      helpFirstStep3: "Review the non-destructive preview, citations, and any proposed changes.",
-      helpFirstStep4: "Click Save / Apply to write your finished file with an automatic backup.",
-
-      helpSizesHeading: "3. Choosing Small vs Medium vs Large",
-      helpSizesBody:
-        "All three sizes include every Cocoon feature — Email, Word, Excel, PowerPoint, PDF/OCR, and local search. Pick based on your computer's memory; Cocoon automatically upgrades to higher precision whenever extra RAM permits:",
-      helpSizeSmall:
-        "Small (8 GB RAM): Fastest startup and smallest download for everyday laptops (automatically upgrades precision on 12–14 GB RAM).",
-      helpSizeMedium:
-        "Medium (16 GB RAM): Balanced reasoning for multi-file summaries, spreadsheets, and longer reports (automatically upgrades precision on 20–28 GB RAM).",
-      helpSizeLarge:
-        "Large (24 GB+ RAM): Highest local reasoning depth using lazy SSD loading so the auxiliary lookup file streams from your SSD without filling RAM (automatically upgrades precision on 32–48 GB+ workstations).",
-
-      helpPrivacyHeading: "4. How privacy & file permissions work",
-      helpPrivacyBody:
-        "Cocoon is offline-first and includes zero telemetry, zero analytics, and zero accounts. Cocoon can only read files you explicitly pick or folders you explicitly allow, and you can revoke any folder in one click.",
-
-      helpUndoHeading: "5. Recovering previous file versions",
-      helpUndoBody:
-        "Before Cocoon updates an existing file, it checks that the file has not changed externally and saves a recoverable backup snapshot. Click Undo (Restore previous version) right after saving to revert cleanly.",
-
-      helpConnectionsHeading: "6. Optional email & cloud connections",
-      helpConnectionsBody:
-        "Cocoon works completely offline without connecting any online account. Optional Google Workspace, Microsoft 365, and Web Browser connections start disconnected and read-only. Sending emails, uploading, sharing, deleting, or submitting forms always pauses for your explicit approval.",
+      privacyDocTitle: "Privacy: what Cocoon keeps and what leaves",
+      privacyDescription: "What Cocoon keeps on your computer, what leaves it and when, how long, and how to delete it.",
+      privacyTitle: "Privacy",
+      privacyLead: "The Cocoon application and this site. December 24, 2026.",
+      privacyTocLabel: "Privacy topics",
+      privacyShortHeading: "In short",
+      privacyShort1: "Your work stays on your computer. Cocoon Lab does not receive your files, conversations or emails.",
+      privacyShort2: "No Cocoon account, no usage statistics, no crash reports, no advertising.",
+      privacyShort3: "Cocoon sends a message or adds a file to your account only after you approve it.",
+      privacyResponsibleHeading: "Who is responsible",
+      privacyResponsible1: "You decide what Cocoon works on. At work, your organization is responsible for the personal information it handles with Cocoon. Cocoon Lab does not hold it, cannot see it and does not process it for you.",
+      privacyResponsible2: "Cocoon Lab, in Montréal, Québec, is responsible only for what you send it yourself, such as an email.",
+      privacyStaysHeading: "What stays on your computer",
+      privacyStays1: "Conversations, working documents, settings and sign-in tokens are encrypted. The key is kept by your system when it offers a place for it; otherwise, in a file that only your computer account can read.",
+      privacyStays2: "Three things are not encrypted by Cocoon: the files you save, the copies made before a file is replaced, and the list of allowed folders and saved files. Protect your computer with a password and disk encryption.",
+      privacyLeavesHeading: "What leaves, and when",
+      privacyLeaves1: "Downloading the assistant: Hugging Face receives a download request.",
+      privacyLeaves2: "Connecting an account: Google or Microsoft receives your sign-in, your searches, the items you ask for, and the messages and files you approve.",
+      privacyLeaves3: "Reading a web page: the site you name receives a request, without cookies.",
+      privacyLeaves4: "Opening the Word pane: Microsoft receives a request for its Office script, not your document.",
+      privacyLeaves5: "Pairing a phone: your phone receives one conversation and its documents, on your network.",
+      privacyLeaves6: "Writing, on Windows or Linux: Google may receive a request for a spelling dictionary, not your text.",
+      privacyLeaves7: "Allowing a plugin: a program in a plugin can send data by itself. Allow only those you trust.",
+      privacyLeaves8: "These services see your IP address, as with any visit, and follow their own policies. They may process data outside Québec and Canada.",
+      privacyAccountsHeading: "Google and Microsoft",
+      privacyAccounts1: "Connections are off at first, then read-only. Cocoon reads emails, files and events only to do what you ask. What it reads is handled on your computer; passages may stay in the conversation, encrypted, until it is deleted.",
+      privacyAccounts2: "Cocoon’s use and transfer of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements. Data from Google or Microsoft is not sold, is not used for advertising, and is not used to train AI models.",
+      privacyAccounts3: "To end access, disconnect in Cocoon. Cocoon asks Google to cancel it. Microsoft gives no such means to this kind of application, so also remove Cocoon on Microsoft’s page.",
+      privacyAccounts4: "Google’s policy",
+      privacyAccounts5: "Access to a Google account",
+      privacyAccounts6: "Access to a personal Microsoft account",
+      privacyAccounts7: "Access to a Microsoft work account",
+      privacyDeleteHeading: "How long, and how to delete",
+      privacyDelete1: "Conversations and their working documents: 90 days without a change, unless you choose 0, 30 or 365 in Settings. You can delete them all at any time.",
+      privacyDelete2: "Phone: access ends after 12 hours at most, or when the computer is locked.",
+      privacyDelete3: "Copies of replaced files, and the values entered to set up a connection: until you delete Cocoon’s data folder.",
+      privacyDelete4: "Uninstalling may leave that folder. To erase everything, also delete “cocoon-state” in the application data folder of your account. Files you saved elsewhere stay.",
+      privacyDecisionsHeading: "Automated decisions",
+      privacyDecisions1: "Cocoon proposes text and changes; a person accepts or declines them. It is not made to decide about people. An organization that uses it to help with such a decision keeps its own duties to inform and to review.",
+      privacyRightsHeading: "Your rights",
+      privacyRights1: "What Cocoon keeps is in your hands: you can read, correct, export and delete it on your computer. If an organization uses Cocoon with information about you, ask that organization.",
+      privacyRights2: "For what you sent to Cocoon Lab, you can ask for access, correction or deletion, or withdraw your consent. The person with the highest authority at Cocoon Lab is responsible for the protection of personal information. You can also complain to the authority where you live.",
+      privacyRights3: "Write to rashid@cocoonlab.ai",
+      privacyRights4: "Commission d’accès à l’information (Québec)",
+      privacyRights5: "Privacy Commissioner of Canada",
+      privacySiteHeading: "This site",
+      privacySite1: "It sets no cookies and does no tracking. Your browser keeps your language and theme. The host of the site and GitHub, where the installers and the source code are, receive ordinary connection data such as your IP address.",
+      privacySite2: "A change to this notice is dated here. A new use of data will be announced before it begins.",
 
       footerSource: "Source code",
       footerReleases: "Releases",
       footerLicences: "Licences",
       footerCommunity: "Community",
       footerPrivacy: "Privacy & Security",
-      footerNote: "Cocoon is free, open-source software released under Apache-2.0. Zero tracking.",
+      footerTerms: "Terms of use",
+      footerAccessibility: "Accessibility",
+
+      termsDocTitle: "Using Cocoon",
+      termsDescription: "What you can expect from Cocoon: your rights, the limits of an AI assistant, warranty and responsibility.",
+      accessibilityDocTitle: "Accessibility of Cocoon",
+      accessibilityDescription: "The accessibility goal of Cocoon, what was checked, what was not, and how to report a barrier.",
+
+      footerNote: "Cocoon is free, open-source software under the Apache-2.0 licence. This site has no tracking.",
+      footerMarks: "Excel, Microsoft, Microsoft 365, PowerPoint, Windows and Word are trademarks of the Microsoft group of companies. Google Workspace is a trademark of Google LLC. Apple, Mac and macOS are trademarks of Apple Inc. Cocoon is not affiliated with or endorsed by these companies.",
     },
     fr: {
       skipToMain: "Aller au contenu principal",
       navDownload: "Télécharger",
       navWhatItDoes: "Ce que fait Cocoon",
       navHelp: "Aide",
+      navLabel: "Navigation principale",
+      languageLabel: "Langue",
+      themeLabel: "Thème sombre",
+      homeLabel: "Cocoon, page d’accueil",
+      footerLabel: "Navigation de pied de page",
 
-      heroEyebrow: "Gratuit et libre · Apache-2.0",
-      heroHeading: "L'IA locale et privée pour le travail quotidien sur Mac, Windows et Linux.",
-      heroLead:
-        "IA locale gratuite et libre pour le travail quotidien sur Mac, Windows et Linux — privée, hors ligne, sans compte ni abonnement.",
+      indexTitle: "Cocoon : IA locale, gratuite et libre pour le travail quotidien",
+      indexDescription: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Votre travail à gauche, la conversation à droite, tout sur votre ordinateur.",
+      heroHeading: "Votre travail à gauche. La conversation à droite. Tout sur votre ordinateur.",
+      heroLead: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Cocoon propose, vous décidez. Sans compte ni abonnement.",
       heroCtaDefault: "Télécharger Cocoon",
       heroCtaMac: "Télécharger Cocoon pour Mac",
       heroCtaWin: "Télécharger Cocoon pour Windows",
       heroCtaLinux: "Télécharger Cocoon pour Linux",
-      heroChooseSize: "Comparer Petit, Moyen et Grand",
-      heroSwitchOs: "Changer de plateforme (Mac / Windows / Linux)",
-      trustOffline: "Fonctionne 100 % hors ligne",
-      trustNoAccount: "Sans compte ni abonnement",
-      trustOpenSource: "Logiciel libre (Apache-2.0)",
-      trustReversible: "Aperçu et annulation avant enregistrement",
-      trustPlatforms: "Mac, Windows et Linux",
+      heroSwitchOs: "Autres plateformes et formats",
+      releasePending: "La version {version} est en préparation. Ses installateurs ne sont pas encore publiés.",
 
-      tasksHeading: "Les tâches du quotidien, traitées en toute confidentialité sur votre ordinateur",
-      tasksIntro:
-        "Cocoon lit uniquement les fichiers que vous choisissez, prépare des résultats clairs hors ligne et permet toujours de prévisualiser et d'annuler.",
+      stillLabel: "Dessin de Cocoon. À gauche, une lettre Word avec deux modifications proposées, les anciens mots barrés et les nouveaux soulignés. À droite, la conversation : la personne demande de vérifier le total d’après le budget, et Cocoon explique ce qu’il propose et nomme sa source.",
+      stillCaption: "Dessiné pour cette page, avec une lettre inventée.",
+      stillName: "Lettre aux partenaires",
+      stillState: "Word · 2 modifications à revoir",
+      stillSave: "Enregistrer",
+      stillDate: "Le 3 juin",
+      stillTitle: "Journée de formation du 18 juin",
+      stillHello: "Bonjour,",
+      stillP1a: "Merci d’accueillir notre journée de formation. ",
+      stillOld1: "Nous profitons de l’occasion pour vous informer que l’ouverture des portes se fera à 8 h 30.",
+      stillNew1: "Les portes ouvrent à 8 h 30.",
+      stillP2: "Voici le budget convenu.",
+      stillRoom: "Salle",
+      stillMeals: "Repas",
+      stillMaterial: "Matériel",
+      stillTravel: "Déplacements",
+      stillTotal: "Total",
+      stillV1: "1 200 $",
+      stillV2: "2 450 $",
+      stillV3: "650 $",
+      stillV4: "1 100 $",
+      stillVOld: "5 040 $",
+      stillVNew: "5 400 $",
+      stillReview: "2 modifications",
+      stillAccept: "Tout accepter",
+      stillDecline: "Refuser",
+      stillPanel: "Conversation",
+      stillAsk: "Raccourcissez le premier paragraphe et vérifiez le total d’après le budget.",
+      stillAnswer1: "J’ai raccourci le premier paragraphe.",
+      stillAnswer2: "Les quatre lignes du budget donnent 5 400 $, et non 5 040 $. Je propose la correction dans le tableau.",
+      stillAnswer3: "Rien ne change avant votre accord.",
+      stillSource: "Budget.xlsx, B2 à B5",
+      stillWrite: "Posez une question ou dites quoi changer",
+
+      tasksHeading: "Cinq tâches de tous les jours",
+      tasksIntro: "Cocoon ouvre seulement les fichiers que vous choisissez. Il propose des modifications, et vous acceptez ou refusez chacune.",
       taskEmailTitle: "Courriel",
-      taskEmailDesc:
-        "Résumez de longs fils, rédigez des réponses claires et exportez des fichiers .eml prêts à envoyer. Rien n'est envoyé sans votre approbation explicite.",
-      taskWordTitle: "Documents Word (.docx)",
-      taskWordDesc:
-        "Rédigez des lettres et rapports ou révisez des fichiers Word existants en préservant la mise en forme, avec sauvegarde récupérable à chaque modification.",
-      taskExcelTitle: "Chiffriers Excel (.xlsx)",
-      taskExcelDesc:
-        "Inspectez vos tableaux, vérifiez les formules, créez des graphiques et résumez un budget sans jamais envoyer vos données financières en ligne.",
-      taskPptTitle: "Présentations PowerPoint (.pptx)",
-      taskPptDesc:
-        "Créez des diapositives structurées à partir de modèles, résumez un dossier et préparez vos notes d'allocution hors ligne.",
-      taskDocsTitle: "PDF, pages numérisées (OCR) et recherche locale",
-      taskDocsDesc:
-        "Lisez des PDF et des documents numérisés en français ou en anglais hors ligne et recherchez vos dossiers autorisés avec citations de page et de ligne.",
+      taskEmailDesc: "Résumez un long échange et préparez une réponse claire. Rien n’est envoyé sans votre approbation.",
+      taskWordTitle: "Documents Word",
+      taskWordDesc: "Rédigez une lettre ou un rapport, ou révisez un fichier existant en gardant sa mise en forme.",
+      taskExcelTitle: "Chiffriers Excel",
+      taskExcelDesc: "Vérifiez des formules, créez un graphique, résumez un budget. Les totaux sont calculés par des formules.",
+      taskPptTitle: "Présentations PowerPoint",
+      taskPptDesc: "Transformez des notes ou un document en diapositives claires, avec des notes d’allocution.",
+      taskDocsTitle: "PDF, pages numérisées et recherche",
+      taskDocsDesc: "Lisez des PDF et des pages numérisées en français et en anglais, et cherchez dans vos dossiers. Les réponses nomment la page d’où elles viennent.",
 
-      stepsHeading: "Du téléchargement au document final en quatre étapes simples",
+      placesHeading: "Où l’utiliser",
+      placesIntro: "Quel que soit l’appareil, le travail se fait sur votre ordinateur.",
+      placeWindowTitle: "Dans sa fenêtre ou votre navigateur",
+      placeWindowDesc: "Ouvrez Cocoon comme application, ou dans un navigateur du même ordinateur.",
+      placeWordTitle: "Dans Microsoft Word",
+      placeWordDesc: "Un volet à côté de votre document. Vous écrivez dans Word et demandez à Cocoon, à droite.",
+      placePhoneTitle: "Sur votre téléphone",
+      placePhoneDesc: "Jumelez un téléphone du même réseau pour suivre une conversation. Les approbations restent sur l’ordinateur.",
+
+      optionalHeading: "Désactivé tant que vous ne l’activez pas",
+      optionalIntro: "Cocoon n’a besoin de rien de cela pour fonctionner. Avant l’activation, il montre ce qui peut être lu et les sites qui peuvent être joints.",
+      optionalConnections: "Connexions",
+      optionalPlugins: "Modules",
+      stateOff: "Désactivé",
+      optGoogleDesc: "Lire vos courriels, fichiers et agenda quand vous le demandez.",
+      optMicrosoftDesc: "Lire vos courriels, fichiers et agenda quand vous le demandez.",
+      optBrowserTitle: "Pages Web",
+      optBrowserDesc: "Lire une page que vous nommez. Tout envoi attend votre approbation.",
+      optPluginsTitle: "Commandes et outils",
+      optPluginsDesc: "Ajoutez des commandes, un style d’écriture ou des outils. Vous acceptez d’abord ce que chaque module peut faire.",
+
+      privateHeading: "Votre travail reste sur votre ordinateur, sauf si vous l’envoyez",
+      privateOfflineTitle: "Fonctionne hors ligne",
+      privateOfflineDesc: "L’assistant fonctionne sur votre ordinateur. Vos fichiers ne sont pas téléversés pour être lus.",
+      privateApprovalTitle: "Vous avez le dernier mot",
+      privateApprovalDesc: "Si quelque chose doit sortir, Cocoon montre exactement quoi et attend votre accord.",
+      privateBackupTitle: "Vous pouvez revenir en arrière",
+      privateBackupDesc: "Cocoon garde une copie d’un fichier avant de le modifier.",
+      privateFreeTitle: "Gratuit et libre",
+      privateFreeDesc: "Sans compte ni suivi. Le code source est sous licence Apache-2.0.",
+      offerHeading: "Gratuit, avec de l’aide si vous en voulez",
+      offerFreeTitle: "Cocoon est gratuit",
+      offerFreeDesc: "Toutes les fonctions sont incluses, à la maison comme au travail. Aucune n’est payante.",
+      offerServiceTitle: "Installation et entretien payants",
+      offerServiceDesc: "Cocoon Lab peut installer, configurer et entretenir Cocoon sur les ordinateurs de votre organisation. Le travail et son prix sont d’abord convenus par écrit.",
+      offerServiceAct: "Écrire à Cocoon Lab",
+      offerSupportTitle: "Soutenir le projet est facultatif",
+      offerSupportDesc: "Votre soutien ne débloque rien et ne donne droit à aucun reçu fiscal. Ce site n’accepte aucun paiement.",
+
+      stepsHeading: "Du téléchargement au travail terminé",
       step1Title: "Télécharger",
-      step1Desc:
-        "Choisissez Petit (8 Go), Moyen (16 Go) ou Grand (24 Go+) pour Mac, Windows ou Linux — sans inscription ni paiement.",
+      step1Desc: "Choisissez le format qui convient à la mémoire de votre ordinateur.",
       step2Title: "Installer",
-      step2Desc:
-        "Lancez l'installateur hors ligne ou l'outil en ligne de commande multiplateforme. Cocoon choisit automatiquement la précision adaptée à votre RAM.",
+      step2Desc: "Tout est dans l’installateur. Ensuite, aucune connexion n’est nécessaire.",
       step3Title: "Choisir un fichier ou un exemple",
-      step3Desc:
-        "Sélectionnez Français ou English, ouvrez un document ou cliquez sur un exemple intégré.",
+      step3Desc: "Ouvrez un de vos documents, ou essayez avec un exemple.",
       step4Title: "Enregistrer votre travail",
-      step4Desc:
-        "Vérifiez l'aperçu et les citations, enregistrez avec copie de sauvegarde ou annulez en un clic.",
+      step4Desc: "Revoyez les modifications, acceptez celles que vous voulez et enregistrez.",
 
       downloadTitle: "Télécharger Cocoon",
-      downloadLead:
-        "Choisissez votre plateforme (Mac, Windows ou Linux) et le format adapté à votre mémoire vive. Chaque téléchargement est gratuit, libre et hors ligne, sans inscription ni frais cachés.",
-      allFeaturesBanner:
-        "Les trois formats incluent toutes les fonctionnalités. Aucun mur payant. Cocoon choisit automatiquement une précision supérieure lorsque la RAM disponible le permet, et Grand (24 Go+ RAM) utilise le chargement paresseux depuis SSD.",
+      downloadDescription: "Cocoon pour Mac, Windows et Linux en trois formats, pour les ordinateurs de 8, 16 ou 24 Go de mémoire et plus. Gratuit et libre.",
+      downloadLead: "Choisissez votre ordinateur, puis le format qui convient à sa mémoire. Sans inscription.",
+      platformHeading: "Votre ordinateur",
       platformMacArmTab: "Mac (Apple Silicon)",
-      platformMacIntelTab: "Mac (Intel x64)",
+      platformMacIntelTab: "Mac (Intel)",
       platformWinX64Tab: "Windows (x64)",
       platformWinArmTab: "Windows (ARM64)",
       platformLinuxX64Tab: "Linux (x64)",
       platformLinuxArmTab: "Linux (ARM64)",
-      hardwareNote:
-        "Transparence de compilation et qualification : les empreintes SHA-256 du moteur et des modèles Apache-2.0 sont vérifiées pour les 6 plateformes. Les empreintes d'installateurs ne sont publiées qu'après compilation native (jamais simulées).",
-      specDownloadSize: "Téléchargement hors ligne estimé",
-      specInstalledSize: "Espace disque installé",
-      specTargetRam: "Mémoire vive recommandée",
-      specCpuCapable: "Fonctionne sur CPU seul",
+      pendingTitle: "Pas encore publié",
+      pendingBody: "Les installateurs pour cet ordinateur sont encore en préparation. Le code source est disponible dès maintenant.",
+      sourceAct: "Obtenir le code source",
+      sizesHeading: "Formats",
+      allFeaturesBanner: "Les trois formats incluent toutes les fonctions. Rien n’est payant.",
+      sizeNoteSummary: "Comment un format s’adapte à votre ordinateur",
+      sizeNote: "Cocoon choisit une précision supérieure quand la mémoire le permet. Grand (24 Go de mémoire et plus) lit une partie de ses données sur le disque SSD au besoin : il prend moins de mémoire et plus d’espace disque.",
+      tierSmallDesc: "Pour les lettres, les courriels et les documents courts.",
+      tierMediumDesc: "Pour les longs rapports, les chiffriers et plusieurs fichiers à la fois.",
+      tierLargeDesc: "Pour le travail le plus exigeant. Un disque SSD est fortement recommandé.",
+      specDownloadSize: "Téléchargement, estimé",
+      specInstalledSize: "Espace disque",
+      specTargetRam: "Mémoire",
+      specCpuCapable: "Fonctionne sans carte graphique",
       specYes: "Oui",
-      checksumSummary: "Vérifier SHA-256 et état de compilation",
-      downloadArtifactBtn: "Téléchargement direct",
-      verifyHeading: "Vérifier votre téléchargement ou installer depuis les sources",
-      verifyBody:
-        "Après le téléchargement, vérifiez l'empreinte SHA-256 localement avant l'installation, ou utilisez l'outil multiplateforme Cocoon pour détecter votre RAM/SSD et télécharger des fichiers vérifiés avec reprise.",
-      needHelpLink: "Lire le guide de démarrage en 2 minutes →",
+      specNo: "Non",
+      checksumSummary: "Empreintes et détails techniques",
+      downloadArtifactBtn: "Télécharger",
+      verifyHeading: "Vérifier votre téléchargement",
+      verifyBody: "Comparez l’empreinte du fichier avec celle publiée sous son format. Cette commande l’affiche :",
+      needHelpLink: "Installation et premiers pas",
 
-      helpTitle: "Aide et démarrage rapide Cocoon",
-      helpLead:
-        "Explications simples pour installer hors ligne sur Mac, Windows ou Linux, obtenir votre premier résultat en deux minutes et garder le plein contrôle sur vos fichiers.",
-      tocInstall: "Installation hors ligne",
-      tocFirstTask: "Première tâche en 2 min",
-      tocSizes: "Petit, Moyen ou Grand",
-      tocPrivacy: "Confidentialité et accès",
-      tocUndo: "Rétablir une version",
-      tocConnections: "Connexions facultatives",
-
-      helpInstallHeading: "1. Installer Cocoon hors ligne sur Mac, Windows et Linux",
-      helpInstallMac:
-        "Mac (Apple Silicon et Intel) : ouvrez le fichier .dmg téléchargé et glissez Cocoon dans Applications. Aucune connexion Internet n'est requise ensuite.",
-      helpInstallWin:
-        "Windows (x64 et ARM64) : lancez Cocoon-<format>-win32-<arch>-setup.exe. L'installation se fait pour votre compte sans droits administrateur et conserve vos documents à la désinstallation.",
-      helpInstallLinux:
-        "Linux (x64 et ARM64) : extrayez Cocoon-<format>-linux-<arch>.tar.gz et lancez ./cocoon. Vous pouvez aussi utiliser packaging/install_or_update.py pour vérifier votre matériel et mettre à jour les modèles indépendamment de l'application.",
-
-      helpFirstTaskHeading: "2. Votre première tâche en 2 minutes",
+      helpTitle: "Aide",
+      helpDocTitle: "Aide : installer et utiliser Cocoon",
+      helpDescription: "Installer Cocoon, faire une première tâche, choisir un format, utiliser le volet Word, un téléphone, les connexions et les modules, et garder le contrôle de vos fichiers.",
+      helpLead: "Installez Cocoon, obtenez un premier résultat et gardez le contrôle de vos fichiers.",
+      tocLabel: "Sujets d’aide",
+      helpInstallHeading: "Installation",
+      helpInstallMac: "Mac (Apple Silicon et Intel) : ouvrez le fichier .dmg et glissez Cocoon dans Applications.",
+      helpInstallWin: "Windows (x64 et ARM64) : lancez le fichier d’installation. Il installe Cocoon pour votre compte seulement, sans droits d’administrateur.",
+      helpInstallLinux: "Linux (x64 et ARM64) : extrayez le fichier .tar.gz et ouvrez le programme cocoon qu’il contient.",
+      helpInstallOffline: "Aucune connexion n’est nécessaire après le téléchargement.",
+      helpFirstTaskHeading: "Votre première tâche",
       helpFirstStep1: "Ouvrez Cocoon et choisissez Français ou English.",
-      helpFirstStep2: "Cliquez sur Essayer un exemple (ou Choisir des fichiers pour ouvrir votre propre document).",
-      helpFirstStep3: "Consultez l'aperçu non destructif, les citations et les modifications proposées.",
-      helpFirstStep4: "Cliquez sur Enregistrer / Appliquer pour enregistrer avec sauvegarde automatique.",
+      helpFirstStep2: "Choisissez un fichier, ou essayez un exemple.",
+      helpFirstStep3: "Dites ce que vous voulez dans la conversation, à droite. Les modifications apparaissent dans le document, à gauche.",
+      helpFirstStep4: "Acceptez ou refusez chaque modification, puis enregistrez.",
+      helpSizesHeading: "Choisir un format",
+      helpSizesBody: "Les trois formats font les mêmes tâches. Choisissez selon la mémoire de votre ordinateur.",
+      helpSizeSmall: "Petit (8 Go de mémoire) : le plus petit téléchargement, pour la plupart des portables.",
+      helpSizeMedium: "Moyen (16 Go de mémoire) : pour les longs rapports, les chiffriers et plusieurs fichiers à la fois.",
+      helpSizeLarge: "Grand (24 Go de mémoire et plus) : pour le travail le plus exigeant. Une partie de ses données reste sur le disque SSD jusqu’à ce qu’elle soit utile.",
+      helpWordHeading: "Cocoon dans Microsoft Word",
+      helpWordBody: "Dans Cocoon, ouvrez Appareils et suivez les étapes pour Word. Un volet s’ouvre ensuite à côté de votre document. Votre texte va seulement à Cocoon, sur le même ordinateur, qui doit être ouvert. Word a besoin d’une connexion pour charger le script de compléments de Microsoft. Au travail, votre administrateur devra peut-être autoriser le volet.",
+      helpPhoneHeading: "Cocoon sur votre téléphone",
+      helpPhoneBody: "Dans Cocoon, ouvrez Appareils, jumelez un téléphone et balayez le code avec sa caméra. Vérifiez que les deux écrans montrent les quatre mêmes chiffres. Le téléphone doit être sur le même réseau. Il voit une seule conversation et ne peut pas approuver ce qui sort de l’ordinateur.",
+      helpConnectionsHeading: "Connexions et modules",
+      helpConnectionsBody: "Google Workspace, Microsoft 365, les pages Web et les modules sont facultatifs et désactivés au départ. Une connexion commence en lecture seule. Envoyer, partager, supprimer ou soumettre attend toujours votre approbation.",
+      helpConnectionsSetup: "Google et Microsoft demandent des valeurs de configuration la première fois. Au travail, votre administrateur inscrit Cocoon dans votre organisation, approuve ce qu’il peut lire et vous donne ces valeurs. À la maison, vous pouvez les créer dans votre propre compte Google ou Microsoft.",
+      helpGoogleData: "L’utilisation par Cocoon des renseignements reçus des API de Google respecte la Google API Services User Data Policy, y compris ses exigences d’utilisation limitée (Limited Use). Ils ne servent jamais à la publicité ni à l’entraînement d’un modèle.",
+      helpPluginsBody: "Un module ajoute des commandes ou des outils. Cocoon montre ce qu’il peut faire avant que vous l’activiez. Installez seulement les modules auxquels vous faites confiance.",
+      helpPrivacyHeading: "Confidentialité et vos fichiers",
+      helpPrivacyBody: "Cocoon n’a ni compte, ni suivi, ni statistiques d’utilisation. Il lit seulement les fichiers que vous choisissez et les dossiers que vous autorisez. Vous pouvez retirer une autorisation à tout moment.",
+      helpUndoHeading: "Revenir à une version précédente",
+      helpUndoBody: "Avant de modifier un fichier, Cocoon vérifie que personne d’autre ne l’a changé et en garde une copie. Vous pouvez rétablir cette copie après l’enregistrement.",
 
-      helpSizesHeading: "3. Choisir entre Petit, Moyen et Grand",
-      helpSizesBody:
-        "Les trois formats offrent exactement les mêmes fonctionnalités — Courriel, Word, Excel, PowerPoint, PDF/OCR et recherche locale. Choisissez selon la mémoire de votre ordinateur ; Cocoon passe automatiquement à une précision supérieure lorsque la RAM le permet :",
-      helpSizeSmall:
-        "Petit (8 Go RAM) : démarrage le plus rapide et téléchargement léger pour portables courants (précision augmentée automatiquement sur 12–14 Go de RAM).",
-      helpSizeMedium:
-        "Moyen (16 Go RAM) : équilibre idéal pour résumés multi-fichiers, chiffriers et rapports détaillés (précision augmentée automatiquement sur 20–28 Go de RAM).",
-      helpSizeLarge:
-        "Grand (24 Go+ RAM) : analyse locale la plus approfondie avec chargement paresseux depuis SSD afin que le fichier auxiliaire soit lu à la demande sans saturer la RAM (précision accrue sur postes 32–48 Go+).",
-
-      helpPrivacyHeading: "4. Confidentialité et autorisations de fichiers",
-      helpPrivacyBody:
-        "Cocoon fonctionne hors ligne par défaut sans télémétrie, sans analytique et sans compte. Cocoon ne peut lire que les fichiers que vous sélectionnez ou les dossiers que vous autorisez explicitement, révocables en un clic.",
-
-      helpUndoHeading: "5. Rétablir une version précédente d'un fichier",
-      helpUndoBody:
-        "Avant de modifier un fichier existant, Cocoon vérifie qu'il n'a pas changé entre-temps et crée une sauvegarde récupérable. Cliquez sur Annuler (Rétablir la version précédente) pour revenir immédiatement à l'état antérieur.",
-
-      helpConnectionsHeading: "6. Connexions courriel et infonuagiques facultatives",
-      helpConnectionsBody:
-        "Cocoon fonctionne entièrement hors ligne sans aucun compte externe. Les connexions facultatives Google Workspace, Microsoft 365 et Navigateur Web sont désactivées et en lecture seule par défaut. Tout envoi, téléversement, partage, suppression ou soumission exige votre approbation explicite.",
+      privacyDocTitle: "Confidentialité : ce que Cocoon garde et ce qui sort",
+      privacyDescription: "Ce que Cocoon garde sur votre ordinateur, ce qui en sort et quand, combien de temps, et comment le supprimer.",
+      privacyTitle: "Confidentialité",
+      privacyLead: "L’application Cocoon et ce site. 24 décembre 2026.",
+      privacyTocLabel: "Sujets de confidentialité",
+      privacyShortHeading: "En bref",
+      privacyShort1: "Votre travail reste sur votre ordinateur. Cocoon Lab ne reçoit ni vos fichiers, ni vos conversations, ni vos courriels.",
+      privacyShort2: "Aucun compte Cocoon, aucune statistique d’utilisation, aucun rapport de panne, aucune publicité.",
+      privacyShort3: "Cocoon envoie un message ou ajoute un fichier à votre compte seulement après votre accord.",
+      privacyResponsibleHeading: "Qui est responsable",
+      privacyResponsible1: "Vous décidez de ce que Cocoon traite. Au travail, votre organisation est responsable des renseignements personnels qu’elle traite avec Cocoon. Cocoon Lab ne les détient pas, ne peut pas les voir et ne les traite pas pour vous.",
+      privacyResponsible2: "Cocoon Lab, à Montréal, au Québec, est responsable seulement de ce que vous lui envoyez vous-même, comme un courriel.",
+      privacyStaysHeading: "Ce qui reste sur votre ordinateur",
+      privacyStays1: "Les conversations, les documents de travail, les paramètres et les jetons de connexion sont chiffrés. La clé est gardée par votre système s’il offre un endroit pour elle; sinon, dans un fichier que seul votre compte d’ordinateur peut lire.",
+      privacyStays2: "Trois choses ne sont pas chiffrées par Cocoon : les fichiers que vous enregistrez, les copies faites avant de remplacer un fichier, et la liste des dossiers autorisés et des fichiers enregistrés. Protégez votre ordinateur par un mot de passe et le chiffrement du disque.",
+      privacyLeavesHeading: "Ce qui sort, et quand",
+      privacyLeaves1: "Téléchargement de l’assistant : Hugging Face reçoit une demande de téléchargement.",
+      privacyLeaves2: "Connexion d’un compte : Google ou Microsoft reçoit votre connexion, vos recherches, les éléments demandés, ainsi que les messages et les fichiers que vous approuvez.",
+      privacyLeaves3: "Lecture d’une page Web : le site que vous nommez reçoit une demande, sans témoins.",
+      privacyLeaves4: "Ouverture du volet Word : Microsoft reçoit une demande de son script Office, pas votre document.",
+      privacyLeaves5: "Jumelage d’un téléphone : votre téléphone reçoit une conversation et ses documents, sur votre réseau.",
+      privacyLeaves6: "Écriture, sous Windows ou Linux : Google peut recevoir une demande de dictionnaire d’orthographe, pas votre texte.",
+      privacyLeaves7: "Autorisation d’un module : le programme d’un module peut envoyer des données lui-même. Autorisez seulement ceux en qui vous avez confiance.",
+      privacyLeaves8: "Ces services voient votre adresse IP, comme à toute visite, et suivent leurs propres politiques. Ils peuvent traiter des données hors du Québec et du Canada.",
+      privacyAccountsHeading: "Google et Microsoft",
+      privacyAccounts1: "Les connexions sont désactivées au départ, puis en lecture seule. Cocoon lit les courriels, les fichiers et les événements seulement pour faire ce que vous demandez. Ce qu’il lit est traité sur votre ordinateur; des passages peuvent rester dans la conversation, chiffrés, jusqu’à sa suppression.",
+      privacyAccounts2: "L’utilisation et le transfert par Cocoon des informations reçues des API de Google respectent la politique sur les données des utilisateurs des services d’API de Google, y compris les exigences d’utilisation limitée. Les données de Google ou de Microsoft ne sont pas vendues, ne servent pas à la publicité et ne servent pas à entraîner des modèles d’IA.",
+      privacyAccounts3: "Pour mettre fin à l’accès, déconnectez le compte dans Cocoon. Cocoon demande à Google de l’annuler. Microsoft n’offre pas ce moyen à ce type d’application : retirez donc aussi Cocoon sur la page de Microsoft.",
+      privacyAccounts4: "Politique de Google",
+      privacyAccounts5: "Accès à un compte Google",
+      privacyAccounts6: "Accès à un compte Microsoft personnel",
+      privacyAccounts7: "Accès à un compte Microsoft professionnel",
+      privacyDeleteHeading: "Combien de temps, et comment supprimer",
+      privacyDelete1: "Conversations et leurs documents de travail : 90 jours sans modification, sauf si vous choisissez 0, 30 ou 365 dans les paramètres. Vous pouvez tout supprimer à tout moment.",
+      privacyDelete2: "Téléphone : l’accès se termine après 12 heures au plus, ou quand l’ordinateur est verrouillé.",
+      privacyDelete3: "Copies des fichiers remplacés, et valeurs entrées pour configurer une connexion : jusqu’à ce que vous supprimiez le dossier de données de Cocoon.",
+      privacyDelete4: "La désinstallation peut laisser ce dossier. Pour tout effacer, supprimez aussi « cocoon-state » dans le dossier de données d’application de votre compte. Les fichiers enregistrés ailleurs restent.",
+      privacyDecisionsHeading: "Décisions automatisées",
+      privacyDecisions1: "Cocoon propose des textes et des modifications; une personne les accepte ou les refuse. Il n’est pas fait pour décider du sort de personnes. Une organisation qui s’en sert pour préparer une telle décision garde ses propres obligations d’informer et de réviser.",
+      privacyRightsHeading: "Vos droits",
+      privacyRights1: "Ce que Cocoon garde est entre vos mains : vous pouvez le lire, le corriger, l’exporter et le supprimer sur votre ordinateur. Si une organisation utilise Cocoon avec des renseignements sur vous, adressez-vous à elle.",
+      privacyRights2: "Pour ce que vous avez envoyé à Cocoon Lab, vous pouvez demander l’accès, la rectification ou la suppression, ou retirer votre consentement. La personne ayant la plus haute autorité chez Cocoon Lab est responsable de la protection des renseignements personnels. Vous pouvez aussi porter plainte à l’autorité de votre lieu de résidence.",
+      privacyRights3: "Écrire à rashid@cocoonlab.ai",
+      privacyRights4: "Commission d’accès à l’information (Québec)",
+      privacyRights5: "Commissariat à la protection de la vie privée du Canada",
+      privacySiteHeading: "Ce site",
+      privacySite1: "Il ne dépose aucun témoin et ne fait aucun suivi. Votre navigateur garde votre langue et votre thème. L’hébergeur du site et GitHub, où se trouvent les programmes d’installation et le code source, reçoivent des données de connexion ordinaires, comme votre adresse IP.",
+      privacySite2: "Toute modification de cet avis est datée ici. Une nouvelle utilisation de données sera annoncée avant de commencer.",
 
       footerSource: "Code source",
       footerReleases: "Versions",
       footerLicences: "Licences",
       footerCommunity: "Communauté",
       footerPrivacy: "Confidentialité et sécurité",
-      footerNote: "Cocoon est un logiciel libre sous licence Apache-2.0. Aucun suivi.",
+      footerTerms: "Conditions d’utilisation",
+      footerAccessibility: "Accessibilité",
+
+      termsDocTitle: "Utiliser Cocoon",
+      termsDescription: "À quoi vous attendre de Cocoon : vos droits, les limites d’un assistant d’IA, la garantie et la responsabilité.",
+      accessibilityDocTitle: "Accessibilité de Cocoon",
+      accessibilityDescription: "Le but de Cocoon en accessibilité, ce qui a été vérifié, ce qui ne l’a pas été, et comment signaler un obstacle.",
+
+      footerNote: "Cocoon est un logiciel gratuit et libre sous licence Apache-2.0. Ce site ne fait aucun suivi.",
+      footerMarks: "Excel, Microsoft, Microsoft 365, PowerPoint, Windows et Word sont des marques du groupe Microsoft. Google Workspace est une marque de Google LLC. Apple, Mac et macOS sont des marques d’Apple Inc. Cocoon n’est ni affilié à ces entreprises ni approuvé par elles.",
     },
   };
 
@@ -333,45 +558,57 @@
     };
   }
 
-  // Offline file:// fallback synchronized with release-manifest.json
+  // For a page opened from the disk, where the manifest cannot be fetched. Same values as release-manifest.json.
   const FALLBACK_MANIFEST = {
     version: "0.2.0",
     platforms: {
       "macos-arm64": {
-        verifyCommand: "shasum -a 256 <filename>",
+        minimumOsEn: "macOS 14 Sonoma or newer on Apple Silicon (M1, M2, M3, M4)",
+        minimumOsFr: "macOS 14 Sonoma ou plus récent sur Apple Silicon (M1, M2, M3, M4)",
         runtimeArchiveSha256: "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
         buildStatusLabelEn: "Runtime & offline staging verified on Apple Silicon; v0.2.0 signed DMG pending release host build",
         buildStatusLabelFr: "Moteur et empaquetage hors ligne vérifiés sur Apple Silicon ; DMG signé v0.2.0 en attente de compilation finale",
+        verifyCommand: "shasum -a 256 <filename>",
       },
       "macos-x64": {
-        verifyCommand: "shasum -a 256 <filename>",
+        minimumOsEn: "macOS 13 Ventura or newer on Intel 64-bit Mac (CPU runtime)",
+        minimumOsFr: "macOS 13 Ventura ou plus récent sur Mac Intel 64 bits (CPU)",
         runtimeArchiveSha256: "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
         buildStatusLabelEn: "Pending native Intel macOS x64 host build & qualification",
         buildStatusLabelFr: "En attente de compilation et qualification natives Mac Intel x64",
+        verifyCommand: "shasum -a 256 <filename>",
       },
       "windows-x64": {
-        verifyCommand: "Get-FileHash <filename> -Algorithm SHA256",
+        minimumOsEn: "Windows 11 64-bit (x64 AVX2/CPU fallback) — per-user installer",
+        minimumOsFr: "Windows 11 64 bits (x64 AVX2/repli CPU) — installateur par utilisateur",
         runtimeArchiveSha256: "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
         buildStatusLabelEn: "Pending native Windows x64 host build",
         buildStatusLabelFr: "En attente de compilation native Windows x64",
+        verifyCommand: "Get-FileHash <filename> -Algorithm SHA256",
       },
       "windows-arm64": {
-        verifyCommand: "Get-FileHash <filename> -Algorithm SHA256",
+        minimumOsEn: "Windows 11 ARM64 (CPU runtime) — per-user installer",
+        minimumOsFr: "Windows 11 ARM64 (CPU) — installateur par utilisateur",
         runtimeArchiveSha256: "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98",
         buildStatusLabelEn: "Pending native Windows ARM64 host build & qualification",
         buildStatusLabelFr: "En attente de compilation et qualification natives Windows ARM64",
+        verifyCommand: "Get-FileHash <filename> -Algorithm SHA256",
       },
       "linux-x64": {
-        verifyCommand: "sha256sum <filename>",
+        minimumOsEn: "Ubuntu 22.04+ / Debian / Fedora (x86_64 CPU runtime, portable .tar.gz)",
+        minimumOsFr: "Ubuntu 22.04+ / Debian / Fedora (CPU x86_64, archive portable .tar.gz)",
         runtimeArchiveSha256: "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
         buildStatusLabelEn: "Pending native Linux x64 host build & qualification",
         buildStatusLabelFr: "En attente de compilation et qualification natives Linux x64",
+        verifyCommand: "sha256sum <filename>",
       },
       "linux-arm64": {
-        verifyCommand: "sha256sum <filename>",
+        minimumOsEn: "Ubuntu 22.04+ / Debian / Fedora (aarch64 CPU runtime, portable .tar.gz)",
+        minimumOsFr: "Ubuntu 22.04+ / Debian / Fedora (CPU aarch64, archive portable .tar.gz)",
         runtimeArchiveSha256: "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
         buildStatusLabelEn: "Pending native Linux ARM64 host build & qualification",
         buildStatusLabelFr: "En attente de compilation et qualification natives Linux ARM64",
+        verifyCommand: "sha256sum <filename>",
       },
     },
     tiers: [
@@ -383,15 +620,8 @@
         ramBadgeEn: "8 GB RAM",
         ramBadgeFr: "8 Go RAM",
         cpuOnlyCapable: true,
-        supportsLazyPleSsd: false,
-        summaryEn:
-          "Fast everyday drafting, summaries, and office documents on 8 GB computers. Automatically selects higher precision when 12–14 GB RAM is available.",
-        summaryFr:
-          "Rédaction rapide, résumés et documents bureautiques sur ordinateurs 8 Go. Choisit automatiquement une précision supérieure sur 12–14 Go de RAM.",
-        testedHardwareEn:
-          "CPU-only verified on Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4.2 GB runtime RAM); Intel Mac, Windows, and Linux host builds pending native hardware qualification.",
-        testedHardwareFr:
-          "Vérifié sur CPU Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4,2 Go RAM) ; Mac Intel, Windows et Linux en attente de qualification matérielle native.",
+        testedHardwareEn: "CPU-only verified on Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4.2 GB runtime RAM); Intel Mac, Windows, and Linux host builds pending native hardware qualification.",
+        testedHardwareFr: "Vérifié sur CPU Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4,2 Go RAM) ; Mac Intel, Windows et Linux en attente de qualification matérielle native.",
         modelSha256: "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
         pleSha256: null,
         artifacts: makeFallbackArtifacts("small", 3_120_000_000, 3_480_000_000),
@@ -404,15 +634,8 @@
         ramBadgeEn: "16 GB RAM",
         ramBadgeFr: "16 Go RAM",
         cpuOnlyCapable: true,
-        supportsLazyPleSsd: false,
-        summaryEn:
-          "Balanced local reasoning for complex reports, multi-file search, and spreadsheets on 16 GB computers. Automatically upgrades precision when 20–28 GB RAM permits.",
-        summaryFr:
-          "Raisonnement local équilibré pour rapports complexes, recherche multi-fichiers et chiffriers sur 16 Go. Passe automatiquement à une précision supérieure sur 20–28 Go.",
-        testedHardwareEn:
-          "Designed for 16 GB RAM computers (~11.4 GB runtime RAM, Inkling-2-Mini Apache-2.0); cross-platform host installer qualification in progress.",
-        testedHardwareFr:
-          "Conçu pour ordinateurs 16 Go de RAM (~11,4 Go en exécution, Inkling-2-Mini Apache-2.0) ; qualification multiplateforme des installateurs en cours.",
+        testedHardwareEn: "Designed for 16 GB RAM computers (~11.4 GB runtime RAM, Inkling-2-Mini Apache-2.0); cross-platform host installer qualification in progress.",
+        testedHardwareFr: "Conçu pour ordinateurs 16 Go de RAM (~11,4 Go en exécution, Inkling-2-Mini Apache-2.0) ; qualification multiplateforme des installateurs en cours.",
         modelSha256: "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
         pleSha256: null,
         artifacts: makeFallbackArtifacts("medium", 10_120_000_000, 10_480_000_000),
@@ -425,15 +648,8 @@
         ramBadgeEn: "24 GB+ RAM",
         ramBadgeFr: "24 Go+ RAM",
         cpuOnlyCapable: true,
-        supportsLazyPleSsd: true,
-        summaryEn:
-          "Highest local reasoning quality on 24 GB+ RAM machines using lazy SSD loading (~17.5 GB active RAM). Automatically upgrades precision on 32–48 GB+ systems.",
-        summaryFr:
-          "Meilleure qualité d'analyse locale sur machines 24 Go+ grâce au chargement paresseux depuis SSD (~17,5 Go RAM actifs). Précision accrue automatiquement sur 32–48 Go+.",
-        testedHardwareEn:
-          "SSD strongly recommended for lazy SSD lookup shard loading (Qwen4-35B-A3B Apache-2.0); cross-platform host installer qualification in progress.",
-        testedHardwareFr:
-          "SSD fortement recommandé pour le chargement paresseux du fichier auxiliaire (Qwen4-35B-A3B Apache-2.0) ; qualification multiplateforme en cours.",
+        testedHardwareEn: "SSD strongly recommended for lazy SSD lookup shard loading (Qwen4-35B-A3B Apache-2.0); cross-platform host installer qualification in progress.",
+        testedHardwareFr: "SSD fortement recommandé pour le chargement paresseux du fichier auxiliaire (Qwen4-35B-A3B Apache-2.0) ; qualification multiplateforme en cours.",
         modelSha256: "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
         pleSha256: "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
         artifacts: makeFallbackArtifacts("large", 15_870_000_000, 37_980_000_000),
@@ -441,231 +657,215 @@
     ],
   };
 
+  function readSaved(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function save(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (_) {
+      // Without storage the choice lasts as long as the page.
+    }
+  }
+
+  /** The computer in use, or null on a phone or a tablet: Cocoon is not installed there. */
   function detectPlatform() {
     const ua = (navigator.userAgent || "").toLowerCase();
-    const plat = (navigator.platform || "").toLowerCase();
-    const isArm = ua.includes("arm") || ua.includes("aarch64") || plat.includes("arm");
-    if (ua.includes("win") || plat.includes("win")) {
-      return isArm ? "windows-arm64" : "windows-x64";
-    }
-    if (ua.includes("linux") && !ua.includes("android")) {
-      return isArm ? "linux-arm64" : "linux-x64";
-    }
+    if (/android|iphone|ipad|ipod/.test(ua)) return null;
+    const isArm = /\barm64\b|aarch64/.test(ua);
+    if (ua.includes("windows")) return isArm ? "windows-arm64" : "windows-x64";
+    if (ua.includes("linux")) return isArm ? "linux-arm64" : "linux-x64";
     return "macos-arm64";
   }
 
-  function formatGigabytes(bytes, locale) {
+  function firstLocale() {
+    const saved = readSaved("cocoon-site-locale");
+    if (saved === "fr" || saved === "en") return saved;
+    return (navigator.language || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
+  }
+
+  const detected = detectPlatform();
+  let locale = firstLocale();
+  let platform = detected || "macos-arm64";
+  let manifest = FALLBACK_MANIFEST;
+
+  const words = () => TRANSLATIONS[locale];
+  /** The text of a manifest entry in the language of the page: `nameEn`, `nameFr`. */
+  const local = (entry, name) => entry[name + (locale === "fr" ? "Fr" : "En")] || "";
+
+  function formatGigabytes(bytes) {
     const gb = (bytes / 1e9).toFixed(2);
-    return locale === "fr" ? `${gb.replace(".", ",")} Go` : `${gb} GB`;
+    return locale === "fr" ? `${gb.replace(".", ",")}\u00a0Go` : `${gb} GB`;
   }
 
-  function getSavedLocale() {
-    try {
-      const saved = window.localStorage.getItem("cocoon-site-locale");
-      if (saved === "fr" || saved === "en") return saved;
-    } catch (_) {
-      // Ignore storage errors
-    }
-    const navLang = (navigator.language || "en").toLowerCase();
-    return navLang.startsWith("fr") ? "fr" : "en";
+  /** An installer exists once its own build has given a checksum; until then its link would lead nowhere. */
+  function isPublished(artifact) {
+    return Boolean(artifact && artifact.sha256) && !String(artifact.buildStatus || "").startsWith("pending_");
   }
 
-  let currentLocale = getSavedLocale();
-  let currentPlatform = detectPlatform();
-  let activeManifest = FALLBACK_MANIFEST;
+  function setText(root, selector, text) {
+    const el = root.querySelector(selector);
+    if (el) el.textContent = text;
+  }
 
   function applyTranslations() {
-    const dict = TRANSLATIONS[currentLocale] || TRANSLATIONS.en;
-    document.documentElement.lang = currentLocale;
-
+    const dict = words();
+    document.documentElement.lang = locale;
+    document.title = dict[document.body.dataset.title];
     document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
-        el.textContent = dict[key];
-      }
+      el.textContent = dict[el.dataset.i18n];
     });
-
+    document.querySelectorAll("[data-i18n-label]").forEach((el) => {
+      el.setAttribute("aria-label", dict[el.dataset.i18nLabel]);
+    });
+    document.querySelectorAll("[data-i18n-content]").forEach((el) => {
+      el.setAttribute("content", dict[el.dataset.i18nContent]);
+    });
+    // Pages of long text hold both languages; one is shown.
+    document.querySelectorAll("[data-locale]").forEach((el) => {
+      el.hidden = el.dataset.locale !== locale;
+    });
     document.querySelectorAll(".lang-btn").forEach((btn) => {
-      const lang = btn.getAttribute("data-lang");
-      const active = lang === currentLocale;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
+      btn.setAttribute("aria-pressed", String(btn.dataset.lang === locale));
     });
-
-    updateHomeCta();
-    renderDownloadCards();
+    render();
   }
 
-  function updateHomeCta() {
+  function render() {
+    renderHome();
+    renderDownloads();
+  }
+
+  function renderHome() {
     const cta = document.getElementById("hero-download-cta");
     if (!cta) return;
-    const dict = TRANSLATIONS[currentLocale] || TRANSLATIONS.en;
-    if (currentPlatform.startsWith("windows-")) {
-      cta.textContent = dict.heroCtaWin;
-    } else if (currentPlatform.startsWith("linux-")) {
-      cta.textContent = dict.heroCtaLinux;
-    } else {
-      cta.textContent = dict.heroCtaMac;
+    const dict = words();
+    if (detected) {
+      const system = detected.split("-")[0];
+      cta.textContent = { macos: dict.heroCtaMac, windows: dict.heroCtaWin, linux: dict.heroCtaLinux }[system];
+      cta.setAttribute("href", `./download.html#${detected}`);
     }
-    cta.setAttribute("href", `download.html#${currentPlatform}`);
+    const note = document.getElementById("release-note");
+    note.hidden = manifest.tiers.some((tier) => Object.values(tier.artifacts).some(isPublished));
+    note.textContent = dict.releasePending.replace("{version}", manifest.version);
   }
 
-  function renderDownloadCards() {
+  function checksumLines(tier, artifact, platformInfo) {
+    const lines = [artifact.filename];
+    lines.push(isPublished(artifact) ? `Installer SHA-256: ${artifact.sha256}` : local(platformInfo, "buildStatusLabel"));
+    if (tier.modelSha256) lines.push(`Model SHA-256: ${tier.modelSha256}`);
+    if (tier.pleSha256) lines.push(`SSD data SHA-256: ${tier.pleSha256}`);
+    if (platformInfo.runtimeArchiveSha256) lines.push(`Runtime SHA-256: ${platformInfo.runtimeArchiveSha256}`);
+    return lines.join("\n");
+  }
+
+  function renderTier(card, tier, platformInfo) {
+    const dict = words();
+    const artifact = tier.artifacts[platform];
+    const published = isPublished(artifact);
+    const memory = `${tier.targetRamGb}${locale === "fr" ? "\u00a0Go" : " GB"}${tier.id === "large" ? "+" : ""}`;
+    setText(card, "[data-tier-name]", local(tier, "name"));
+    setText(card, "[data-tier-ram]", local(tier, "ramBadge"));
+    setText(card, "[data-tier-download-size]", formatGigabytes(artifact.downloadBytes));
+    setText(card, "[data-tier-installed-size]", formatGigabytes(artifact.installedBytes));
+    setText(card, "[data-tier-ram-spec]", memory);
+    setText(card, "[data-tier-cpu]", tier.cpuOnlyCapable ? dict.specYes : dict.specNo);
+    setText(card, "[data-tier-hardware]", local(tier, "testedHardware"));
+    setText(card, "[data-tier-sha256]", checksumLines(tier, artifact, platformInfo));
+
+    const link = card.querySelector("[data-tier-download-link]");
+    link.hidden = !published;
+    link.setAttribute("href", artifact.downloadUrl);
+    link.setAttribute("download", artifact.filename);
+    link.textContent = `${dict.downloadArtifactBtn} (${local(tier, "name")})`;
+    card.querySelector("[data-tier-pending]").hidden = published;
+  }
+
+  function renderDownloads() {
     const container = document.getElementById("tier-cards-container");
-    if (!container || !activeManifest) return;
-    const dict = TRANSLATIONS[currentLocale] || TRANSLATIONS.en;
-    const platMeta = (activeManifest.platforms || {})[currentPlatform] || {};
-
-    document.querySelectorAll(".tab-btn").forEach((tab) => {
-      const plat = tab.getAttribute("data-platform");
-      tab.setAttribute("aria-selected", String(plat === currentPlatform));
+    if (!container) return;
+    const platformInfo = manifest.platforms[platform];
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.platform === platform));
     });
-
-    const verifyCmdEl = document.getElementById("verify-command-code");
-    if (verifyCmdEl && platMeta.verifyCommand) {
-      verifyCmdEl.textContent = platMeta.verifyCommand;
-    }
-
-    const statusNoteEl = document.getElementById("platform-status-note");
-    if (statusNoteEl && platMeta.buildStatusLabelEn) {
-      const statusMsg = currentLocale === "fr" ? platMeta.buildStatusLabelFr : platMeta.buildStatusLabelEn;
-      const prefix = currentLocale === "fr" ? "État de la plateforme : " : "Platform status: ";
-      statusNoteEl.textContent = `${prefix}${statusMsg}`;
-    }
-
+    setText(document, "#platform-requirement", local(platformInfo, "minimumOs"));
+    setText(document, "#verify-command-code", platformInfo.verifyCommand);
+    setText(document, "#platform-status-note", local(platformInfo, "buildStatusLabel"));
+    document.getElementById("platform-pending").hidden = manifest.tiers.some((tier) =>
+      isPublished(tier.artifacts[platform]),
+    );
     container.querySelectorAll("[data-tier-card]").forEach((card) => {
-      const tierId = card.getAttribute("data-tier-card");
-      const tier = activeManifest.tiers.find((t) => t.id === tierId);
-      if (!tier) return;
-      const artifact = (tier.artifacts || {})[currentPlatform];
-      if (!artifact) return;
-
-      const titleEl = card.querySelector("[data-tier-name]");
-      const ramEl = card.querySelector("[data-tier-ram]");
-      const summaryEl = card.querySelector("[data-tier-summary]");
-      const dlSizeEl = card.querySelector("[data-tier-download-size]");
-      const instSizeEl = card.querySelector("[data-tier-installed-size]");
-      const ramSpecEl = card.querySelector("[data-tier-ram-spec]");
-      const cpuEl = card.querySelector("[data-tier-cpu]");
-      const hwEl = card.querySelector("[data-tier-hardware]");
-      const shaEl = card.querySelector("[data-tier-sha256]");
-      const linkEl = card.querySelector("[data-tier-download-link]");
-
-      if (titleEl) titleEl.textContent = currentLocale === "fr" ? tier.nameFr : tier.nameEn;
-      if (ramEl) {
-        ramEl.textContent =
-          currentLocale === "fr"
-            ? tier.ramBadgeFr || `${tier.targetRamGb} Go RAM`
-            : tier.ramBadgeEn || `${tier.targetRamGb} GB RAM`;
-      }
-      if (summaryEl) {
-        summaryEl.textContent = currentLocale === "fr" ? tier.summaryFr : tier.summaryEn;
-      }
-      if (dlSizeEl) dlSizeEl.textContent = formatGigabytes(artifact.downloadBytes, currentLocale);
-      if (instSizeEl) instSizeEl.textContent = formatGigabytes(artifact.installedBytes, currentLocale);
-      if (ramSpecEl) {
-        const suffix = tier.id === "large" ? "+" : "";
-        ramSpecEl.textContent =
-          currentLocale === "fr" ? `${tier.targetRamGb} Go${suffix}` : `${tier.targetRamGb} GB${suffix}`;
-      }
-      if (cpuEl) cpuEl.textContent = tier.cpuOnlyCapable ? dict.specYes : "—";
-      if (hwEl) {
-        hwEl.textContent =
-          currentLocale === "fr" ? tier.testedHardwareFr : tier.testedHardwareEn;
-      }
-      if (shaEl) {
-        const fallbackPending =
-          currentLocale === "fr"
-            ? platMeta.buildStatusLabelFr || "En attente de compilation native"
-            : platMeta.buildStatusLabelEn || "Pending native host build";
-        const installerLine = artifact.sha256
-          ? `Installer SHA-256: ${artifact.sha256}${artifact.signingStatus === "unsigned_adhoc" ? " (unsigned local build)" : ""}`
-          : fallbackPending;
-        const lines = [artifact.filename, installerLine];
-        if (tier.modelSha256) {
-          lines.push(`Model SHA-256 (Apache-2.0): ${tier.modelSha256}`);
-        }
-        if (tier.pleSha256) {
-          lines.push(`Lazy SSD PLE Shard SHA-256: ${tier.pleSha256}`);
-        }
-        if (platMeta.runtimeArchiveSha256) {
-          lines.push(`llama.cpp b13171 Archive SHA-256: ${platMeta.runtimeArchiveSha256}`);
-        }
-        shaEl.textContent = lines.join("\n");
-      }
-      if (linkEl) {
-        linkEl.setAttribute("href", artifact.downloadUrl);
-        linkEl.setAttribute("download", artifact.filename);
-        linkEl.textContent = `${dict.downloadArtifactBtn} (${artifact.filename})`;
-      }
+      const tier = manifest.tiers.find((entry) => entry.id === card.dataset.tierCard);
+      if (tier) renderTier(card, tier, platformInfo);
     });
   }
 
   function loadManifest() {
-    if (typeof window.fetch !== "function") return;
+    if (window.location.protocol === "file:") return;
     fetch("./release-manifest.json")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && Array.isArray(data.tiers)) {
-          activeManifest = data;
-          renderDownloadCards();
-        }
+        if (!data || !Array.isArray(data.tiers) || !data.platforms) return;
+        manifest = data;
+        render();
       })
       .catch(() => {
-        // Offline file:// fallback already loaded
+        // The values written in this file stay on the page.
       });
   }
 
-  function init() {
-    const hashPlat = (window.location.hash || "").replace(/^#/, "");
-    if (ALL_PLATFORMS.includes(hashPlat)) {
-      currentPlatform = hashPlat;
-    }
+  function platformFromHash() {
+    const wanted = window.location.hash.slice(1);
+    if (ALL_PLATFORMS.includes(wanted)) platform = wanted;
+  }
 
+  function setUpTheme() {
+    const btn = document.getElementById("theme-btn");
+    const root = document.documentElement;
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const isDark = () => root.classList.contains("dark") || (system.matches && !root.classList.contains("light"));
+    const show = () => btn.setAttribute("aria-pressed", String(isDark()));
+    btn.addEventListener("click", () => {
+      const next = isDark() ? "light" : "dark";
+      root.classList.remove("light", "dark");
+      root.classList.add(next);
+      save("cocoon-site-theme", next);
+      show();
+    });
+    system.addEventListener("change", show);
+    show();
+  }
+
+  function init() {
+    platformFromHash();
+    window.addEventListener("hashchange", () => {
+      platformFromHash();
+      render();
+    });
     document.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const lang = btn.getAttribute("data-lang");
-        if (lang === "en" || lang === "fr") {
-          currentLocale = lang;
-          try {
-            window.localStorage.setItem("cocoon-site-locale", lang);
-          } catch (_) {
-            // Ignore storage errors
-          }
-          applyTranslations();
-        }
+        locale = btn.dataset.lang;
+        save("cocoon-site-locale", locale);
+        applyTranslations();
       });
     });
-
-    const overrideBtn = document.getElementById("hero-os-override");
-    if (overrideBtn) {
-      const cycle = ["macos-arm64", "windows-x64", "linux-x64"];
-      overrideBtn.addEventListener("click", () => {
-        const idx = cycle.indexOf(currentPlatform);
-        currentPlatform = cycle[(idx + 1) % cycle.length];
-        updateHomeCta();
-      });
-    }
-
-    document.querySelectorAll(".tab-btn").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        const plat = tab.getAttribute("data-platform");
-        if (plat && ALL_PLATFORMS.includes(plat)) {
-          currentPlatform = plat;
-          renderDownloadCards();
-        }
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        platform = btn.dataset.platform;
+        window.history.replaceState(null, "", `#${platform}`);
+        renderDownloads();
       });
     });
-
+    setUpTheme();
     applyTranslations();
     loadManifest();
   }
 
-  if (typeof window !== "undefined" && typeof document !== "undefined") {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", init);
-    } else {
-      init();
-    }
-  }
+  // The script is deferred: the page is already there.
+  init();
 })();

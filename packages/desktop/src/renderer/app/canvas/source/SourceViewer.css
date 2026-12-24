@@ -1,0 +1,154 @@
+/* Its own layers: nothing of the pages rises over the panes of the frame. */
+.cv-src { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: var(--ct-canvas); }
+
+.cv-src-scroll {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  padding:
+    calc(var(--cv-room-top, var(--ct-gut)) + var(--ct-space-1))
+    max(var(--ct-gut), var(--cv-room-right, 0px) + var(--ct-space-2))
+    calc(var(--cv-room-bottom, var(--ct-gut)) + var(--ct-space-2))
+    max(var(--ct-gut), var(--cv-room-left, 0px) + var(--ct-space-2));
+}
+.cv-src-scroll:focus { outline: none; }
+.cv-src-scroll:focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); }
+.cv-src-scroll > .ct-state { min-height: 100%; }
+
+.cv-src-column { position: relative; }
+
+/* Paper is white by night too: `.light` on the sheet keeps the marks right on it. */
+.cv-src-sheet { position: absolute; isolation: isolate; background: var(--ct-surface); box-shadow: var(--ct-shadow-sheet); }
+.cv-src-sheet[data-edge] { outline: 2px solid var(--ct-accent); outline-offset: 2px; }
+.cv-src-sheet > img { position: absolute; top: 50%; left: 50%; max-width: none; }
+
+.cv-src-picture,
+.cv-src-marks { position: absolute; inset: 0; }
+.cv-src-picture > canvas { display: block; width: 100%; height: 100%; }
+.cv-src-marks { pointer-events: none; }
+/* Tints, not a blend: a blend under the panes of glass made them vanish until the next paint. */
+.cv-src-marks > i { position: absolute; background: color-mix(in srgb, var(--ct-warning-mark) 22%, transparent); box-shadow: 0 1px 0 var(--ct-warning-mark); }
+.cv-src-marks > i[data-current] { background: color-mix(in srgb, var(--ct-accent) 20%, transparent); box-shadow: 0 2px 0 var(--ct-accent); }
+
+/* The words that are selected, laid over the picture and not seen: the sizes are those of pdf.js. */
+.cv-src-words {
+  --min-font-size: 1;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+.cv-src-words :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.cv-src-words > span {
+  z-index: 1;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
+.cv-src-words ::selection { background: color-mix(in srgb, var(--ct-accent) 28%, transparent); }
+.cv-src-words br::selection { background: transparent; }
+.cv-src-end { position: absolute; inset: 100% 0 0; cursor: default; -webkit-user-select: none; user-select: none; }
+.cv-src-words.is-selecting > .cv-src-end { top: 0; }
+
+/* The text alone, on one sheet to read. */
+.cv-src-text {
+  box-sizing: border-box;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--ct-space-8) clamp(var(--ct-space-5), 8%, var(--ct-space-12));
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-sheet);
+  color: var(--ct-ink);
+}
+.cv-src-text > section {
+  padding: var(--ct-space-5) 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+  scroll-margin-top: var(--ct-space-2);
+}
+.cv-src-text > section + section { border-top: 1px solid var(--ct-line); }
+.cv-src-text > section[data-edge] { box-shadow: -2px 0 0 var(--ct-accent); padding-inline-start: var(--ct-space-3); }
+.cv-src-text header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-1) var(--ct-space-4); }
+.cv-src-text h3 { margin: 0; font-size: var(--ct-text-s); line-height: var(--ct-leading-s); font-weight: var(--ct-weight-strong); color: var(--ct-ink-2); }
+.cv-src-text p { margin: var(--ct-space-3) 0 0; font-size: var(--ct-text-l); line-height: var(--ct-leading-l); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-src-text p.cv-src-none { color: var(--ct-ink-2); }
+.cv-src-text mark { background: var(--ct-warning-soft); color: inherit; box-shadow: 0 1px 0 var(--ct-warning-mark); }
+.cv-src-text mark[data-current] { background: var(--ct-accent-soft); box-shadow: 0 2px 0 var(--ct-accent); }
+
+/* A small pane of glass at the foot, level with the zoom. It sleeps while one reads. */
+.cv-src-bar {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(max(var(--cv-out-bottom, 0px), var(--ct-room-keyboard, 0px)) + var(--cv-foot, var(--ct-gut)));
+  left: calc((100% + max(var(--ct-gut), var(--cv-room-left, 0px)) - max(var(--ct-gut), var(--cv-room-right, 0px))) / 2);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-half);
+  height: var(--ct-h-piece);
+  max-width: calc(100% - max(var(--ct-gut), var(--cv-room-left, 0px)) - max(var(--ct-gut), var(--cv-room-right, 0px)));
+  padding: var(--ct-space-1);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-glass);
+  box-shadow: var(--ct-shadow-float);
+  -webkit-backdrop-filter: var(--ct-glass-blur);
+  backdrop-filter: var(--ct-glass-blur);
+}
+.cv-src-bar:not([data-awake], .is-find, :hover, :focus-within, :has([aria-expanded="true"])) { opacity: 0; pointer-events: none; }
+.cv-src-bar { transition: opacity var(--ct-dur-2); }
+.cv-src-bar > * { flex: none; }
+
+.cv-src-number { display: flex; align-items: center; gap: var(--ct-space-1h); padding-inline-end: var(--ct-space-1); color: var(--ct-ink-2); font-size: var(--ct-text-s); font-variant-numeric: var(--ct-figures); white-space: nowrap; }
+.cv-src-number > input {
+  box-sizing: content-box;
+  height: calc(var(--ct-h) - 6px);
+  min-width: 2ch;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink);
+  font: inherit;
+  font-size: var(--ct-text-field);
+  text-align: end;
+}
+.cv-src-number > input:hover { background: var(--ct-hover); }
+.cv-src-number > input:focus { border-color: var(--ct-focus); outline: var(--ct-ring-forced); }
+
+.cv-src-bar.is-find { width: 460px; }
+.cv-src-bar.is-find > .ct-search { flex: 1 1 0; min-width: 0; width: auto; }
+.cv-src-count { padding: 0 var(--ct-space-2); color: var(--ct-ink-2); font-size: var(--ct-text-s); font-variant-numeric: var(--ct-figures); white-space: nowrap; }
+
+.cv-src-ask {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: var(--ct-space-1);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-float);
+  white-space: nowrap;
+}
+
+.cv-src-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

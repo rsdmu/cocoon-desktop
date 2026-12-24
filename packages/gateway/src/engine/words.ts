@@ -1,0 +1,104 @@
+import type { Bilingual, ErrorCode, LocaleCode } from "@cocoon/shared";
+
+/** Everything the engine says by itself. The narrow no-break space goes inside « ». */
+const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "«\u202f").replace(/ »/g, "\u202f»") });
+
+export const STEP = {
+  reading: (name: string) => b(`Reading ${name}`, `Lecture de ${name}`),
+  searching: (name: string) => b(`Searching ${name}`, `Recherche dans ${name}`),
+  connector: (name: string) => b(`Reading from ${name}`, `Lecture depuis ${name}`),
+  thinking: b("Thinking", "Réflexion"),
+  writing: b("Writing", "Rédaction"),
+  editing: (name: string) => b(`Preparing changes to ${name}`, `Préparation des modifications de ${name}`),
+  calculating: b("Checking the formulas", "Vérification des formules"),
+  tool: (name: string) => b(`Using ${name}`, `Utilisation de ${name}`),
+  approval: b("Waiting for your approval", "En attente de votre accord"),
+  sending: b("Sending the email", "Envoi du courriel"),
+  uploading: b("Uploading the file", "Téléversement du fichier"),
+};
+
+export const ERR: Partial<Record<ErrorCode, Bilingual>> & Record<"model_missing" | "model_failed" | "internal" | "busy", Bilingual> = {
+  model_missing: b(
+    "The assistant is not ready on this computer yet. Prepare it in Settings, then try again.",
+    "L’assistant n’est pas encore prêt sur cet ordinateur. Préparez-le dans les réglages, puis réessayez.",
+  ),
+  model_failed: b("The assistant stopped before the end. Try again.", "L’assistant s’est arrêté avant la fin. Réessayez."),
+  internal: b("Something went wrong on this computer. Try again.", "Un problème est survenu sur cet ordinateur. Réessayez."),
+  busy: b("Cocoon is still answering in this conversation. Stop it or wait.", "Cocoon répond encore dans cette conversation. Arrêtez-le ou patientez."),
+};
+
+export const BAD = {
+  empty: b("Write a request first.", "Écrivez d’abord une demande."),
+  long: b("This request is too long. Attach the text as a file.", "Cette demande est trop longue. Joignez le texte dans un fichier."),
+  shape: b("This request could not be read.", "Cette demande n’a pas pu être lue."),
+  attachments: b("Attach at most 20 items.", "Joignez au plus 20 éléments."),
+  phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
+  retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
+};
+
+type Say = (l: LocaleCode, ...args: string[]) => string;
+const s = (en: (...a: string[]) => string, fr: (...a: string[]) => string): Say => (l, ...a) => {
+  const pair = b(en(...a), fr(...a));
+  return pair[l];
+};
+
+export const SAY = {
+  wrote: s((t) => `I wrote “${t}”. It is on the left, ready for you to read and change.`, (t) => `J’ai rédigé « ${t} ». Le document est à gauche, prêt à lire et à modifier.`),
+  wroteEmail: s((t) => `I drafted the email “${t}”. Nothing is sent until you say so.`, (t) => `J’ai préparé le courriel « ${t} ». Rien n’est envoyé sans votre accord.`),
+  wroteSlides: s((n, t) => `I made ${n} slides: “${t}”. They are on the left.`, (n, t) => `J’ai préparé ${n} diapositives : « ${t} ». Elles sont à gauche.`),
+  wroteSheet: s((t) => `I made the sheet “${t}”. The totals are formulas.`, (t) => `J’ai préparé la feuille « ${t} ». Les totaux sont des formules.`),
+  leftEmpty: s((n) => `I left ${n} amounts empty: they were not in your request or your files.`, (n) => `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`),
+  proposedOne: s(() => "I propose one change. Accept or reject it on the left.", () => "Je propose une modification. Acceptez-la ou refusez-la à gauche."),
+  proposed: s((n) => `I propose ${n} changes. Accept or reject them on the left.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les à gauche.`),
+  noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
+  badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
+  noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),
+  leftOut: s((t) => `${t} is long: I read only the parts closest to your request.`, (t) => `${t} est long : je n’ai lu que les parties les plus proches de votre demande.`),
+  leftOutEdit: s((t) => `${t} is long: I did not reach the end of it.`, (t) => `${t} est long : je ne suis pas allé jusqu’à la fin.`),
+  notAllowed: s((t) => `I could not read ${t}: Cocoon does not have access to it. Give access, then ask again.`, (t) => `Je n’ai pas pu lire ${t} : Cocoon n’y a pas accès. Donnez l’accès, puis redemandez.`),
+  unread: s((t) => `I could not read ${t}.`, (t) => `Je n’ai pas pu lire ${t}.`),
+  connectorOff: s((t) => `I could not read ${t}: the connection is off. Turn it on in Connections.`, (t) => `Je n’ai pas pu lire ${t} : la connexion est désactivée. Activez-la dans Connexions.`),
+  nothingFound: s(() => "I found nothing about this in the folders you allowed.", () => "Je n’ai rien trouvé à ce sujet dans les dossiers autorisés."),
+  noFolder: s(() => "Cocoon has no folder to search yet. Allow a folder, or attach a file.", () => "Cocoon n’a encore aucun dossier où chercher. Autorisez un dossier ou joignez un fichier."),
+  empty: s(() => "I have no answer to give. Say it another way, or attach the document it is about.", () => "Je n’ai pas de réponse à donner. Reformulez, ou joignez le document concerné."),
+  stopped: s(() => "Stopped", () => "Arrêté"),
+  noEmail: s(() => "There is no email to send here. Ask me to write one first.", () => "Il n’y a pas de courriel à envoyer ici. Demandez-moi d’abord d’en rédiger un."),
+  noDocUpload: s(() => "There is no document to upload here. Open or write one first.", () => "Il n’y a pas de document à téléverser ici. Ouvrez-en un ou rédigez-le d’abord."),
+  noRecipient: s(() => "This email has no valid address yet. Fill in “To”, then ask me again.", () => "Ce courriel n’a pas encore d’adresse valide. Remplissez « À », puis redemandez-moi."),
+  sendOff: s(
+    () => "Sending is off. Turn on Google Workspace or Microsoft 365 in Connections and allow it to send. Or save the email as an .eml file and open it in your mail app.",
+    () => "L’envoi est désactivé. Activez Google Workspace ou Microsoft 365 dans Connexions et autorisez l’envoi. Vous pouvez aussi enregistrer le courriel en fichier .eml et l’ouvrir dans votre logiciel de messagerie.",
+  ),
+  uploadOff: s(
+    () => "Uploading is off. Turn on Google Workspace or Microsoft 365 in Connections and allow it to add files. You can still save the document on this computer.",
+    () => "Le téléversement est désactivé. Activez Google Workspace ou Microsoft 365 dans Connexions et autorisez l’ajout de fichiers. Vous pouvez toujours enregistrer le document sur cet ordinateur.",
+  ),
+  askSend: s((a, t) => `The email to ${a} is ready to leave with ${t}. Check it, then approve.`, (a, t) => `Le courriel à ${a} est prêt à partir avec ${t}. Vérifiez-le, puis donnez votre accord.`),
+  askUpload: s((f, t) => `${f} is ready to go to ${t}. Check it, then approve.`, (f, t) => `${f} est prêt à être téléversé vers ${t}. Vérifiez, puis donnez votre accord.`),
+  sent: s((a) => `Sent to ${a}.`, (a) => `Envoyé à ${a}.`),
+  uploaded: s((f, t) => `${f} is now in ${t}.`, (f, t) => `${f} est maintenant dans ${t}.`),
+  denied: s(() => "Nothing left this computer.", () => "Rien n’a quitté cet ordinateur."),
+  expired: s(() => "The approval expired. Nothing left this computer.", () => "La demande d’accord a expiré. Rien n’a quitté cet ordinateur."),
+  sendFailed: s((t) => `It was not sent. ${t}`, (t) => `L’envoi a échoué. ${t}`),
+  uploadFailed: s((t) => `It was not uploaded. ${t}`, (t) => `Le téléversement a échoué. ${t}`),
+};
+
+export const FACT = {
+  from: b("From", "De"),
+  to: b("To", "À"),
+  cc: b("Cc", "Cc"),
+  subject: b("Subject", "Objet"),
+  message: b("Message", "Message"),
+  file: b("File", "Fichier"),
+  size: b("Size", "Taille"),
+  destination: b("Destination", "Destination"),
+  plugin: b("Plugin", "Module"),
+  action: b("Action", "Action"),
+};
+
+export const UNTITLED = {
+  document: b("New document", "Nouveau document"),
+  email: b("New email", "Nouveau courriel"),
+  slides: b("New presentation", "Nouvelle présentation"),
+  sheet: b("New sheet", "Nouvelle feuille"),
+};

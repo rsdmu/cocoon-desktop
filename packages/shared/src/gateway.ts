@@ -1,0 +1,214 @@
+import type { DiagnosticsInfo, FileGrant, LocaleCode, ModelReadinessStatus, ModelSetupProgressEvent } from "./types.js";
+import type {
+  Approval,
+  CanvasDoc,
+  ChangeSet,
+  ChatMessage,
+  ClientKind,
+  Connector,
+  Device,
+  DeviceScope,
+  Plugin,
+  RunStep,
+  SessionSummary,
+  Settings,
+} from "./workspace.js";
+
+/**
+ * The local gateway: HTTP + server-sent events on 127.0.0.1, the only way from a screen to the work.
+ *
+ * Every /api route but the three marked « open » wants `Authorization: Bearer <token>`.
+ * Requests with a foreign Host or Origin are refused before anything is read.
+ * JSON in, JSON out. An error is an `ApiError` with its HTTP status.
+ */
+export const GATEWAY = {
+  port: 47610,
+  /** HTTPS on localhost, for the Word pane only. */
+  wordPort: 47611,
+  /** HTTPS on the local network, closed unless a phone is being paired or is connected. */
+  phonePort: 47612,
+} as const;
+
+/**
+ * Routes. `:x` is a path parameter; → is the answer.
+ *
+ * open   POST   /api/hello                {key, kind, name}         → HelloResult        one-time key from the URL's #k=
+ * open   POST   /api/devices/ask          {kind, name}              → AskResult          Word pane, no key: waits for a yes on the desktop
+ * open   POST   /api/devices/ask/:id      {secret}                  → AskState           polled every second
+ *        GET    /api/state                                          → AppState
+ *        GET    /api/events                                         → text/event-stream of GatewayEvent (fetch + bearer)
+ *
+ *        GET    /api/sessions?q=                                    → SessionSummary[]
+ *        POST   /api/sessions             {title?}                  → SessionDetail
+ *        GET    /api/sessions/:id                                   → SessionDetail
+ *        PATCH  /api/sessions/:id         {title?, pinned?, activeDocId?} → SessionSummary
+ *        DELETE /api/sessions/:id                                   → 204
+ *        DELETE /api/sessions                                       → 204               deletes the whole history
+ *        POST   /api/sessions/:id/messages  SendMessageInput        → {user, assistant: ChatMessage}   202, the rest by events
+ *        POST   /api/messages/:id/stop                              → ChatMessage
+ *        POST   /api/messages/:id/retry                             → {user, assistant}
+ *
+ *        POST   /api/sessions/:id/docs    {path} | {uploadId} | {kind, title?} | {exampleId} → CanvasDoc   open or start
+ *        GET    /api/docs/:id                                       → CanvasDoc
+ *        DELETE /api/docs/:id?session=                              → 204               closes it; no file is touched
+ *        POST   /api/docs/:id/ops         {baseRevision, ops: DocOp[]} → CanvasDoc | 409 stale with `doc`
+ *        POST   /api/docs/:id/undo | /redo                          → CanvasDoc
+ *        POST   /api/docs/:id/changes/:setId  {accept?: string[]|"all", reject?: string[]|"all"} → {doc, changeSet}
+ *        POST   /api/docs/:id/save        SaveInput                 → SaveResult
+ *        GET    /api/docs/:id/download?format=&marked=              → the file
+ *        GET    /api/docs/:id/history                               → HistoryEntry[]
+ *        POST   /api/docs/:id/restore     {entryId}                 → CanvasDoc
+ *        GET    /api/docs/:id/source                                → the bytes of a `source` doc (PDF, image)
+ *        GET    /api/docs/:id/assets/:assetId                       → an image of a text doc
+ *        POST   /api/docs/word            {sessionId, title, blocks, host}  → CanvasDoc  the document open in Word, sent by the pane
+ *        POST   /api/uploads?name=        raw bytes                 → {uploadId, name, size}
+ *
+ *        POST   /api/approvals/:id        {approved, reason?}       → Approval
+ *
+ *        GET    /api/grants                                         → FileGrant[]
+ *        POST   /api/grants               {kind: "file"|"folder"}   → {grants: FileGrant[], picked: string[]}  native picker, desktop only (501 `unsupported` elsewhere)
+ *        POST   /api/grants/path          {path, kind}              → FileGrant          typed path, this computer only
+ *        DELETE /api/grants/:id                                     → 204
+ *        POST   /api/reveal               {path}                    → 204                shows the file in its folder
+ *
+ *        GET    /api/connectors                                     → Connector[]
+ *        PUT    /api/connectors/:id/setup {values: Record<string,string>} → Connector
+ *        POST   /api/connectors/:id/connect                         → Connector          state becomes `signing_in` or `on`
+ *        POST   /api/connectors/:id/cancel                          → Connector
+ *        POST   /api/connectors/:id/disconnect                      → Connector          revokes and forgets the tokens
+ *        PATCH  /api/connectors/:id       {readOnly?, capabilities?: Record<string, boolean>} → Connector
+ *        GET    /api/connectors/:id/items?q=&kind=                  → ConnectorItem[]
+ *
+ *        GET    /api/plugins                                        → Plugin[]
+ *        POST   /api/plugins              {path} | {uploadId}       → Plugin             state `review`
+ *        POST   /api/plugins/:id/accept                             → Plugin             the permissions as shown
+ *        PATCH  /api/plugins/:id          {enabled?, settings?, tools?: Record<string, boolean>} → Plugin
+ *        DELETE /api/plugins/:id                                    → 204
+ *
+ *        GET    /api/devices                                        → Device[]
+ *        POST   /api/devices/pair         {sessionId, docId?}       → PairingOffer       opens the phone listener
+ *        POST   /api/devices/:id/decide   {approved}                → Device
+ *        DELETE /api/devices/:id                                    → 204                revokes at once
+ *        GET    /api/word                                           → WordStatus
+ *        POST   /api/word/install         {trustCertificate: boolean} → WordStatus
+ *        POST   /api/word/remove                                    → WordStatus
+ *
+ *        GET    /api/settings                                       → Settings
+ *        PATCH  /api/settings             Partial<Settings>         → Settings
+ *        POST   /api/settings/reset       {keys?: string[]}         → Settings
+ *        GET    /api/model                                          → ModelReadinessStatus
+ *        POST   /api/model/prepare        {upgrade?}                → 202
+ *        POST   /api/model/cancel | /rollback                       → ModelReadinessStatus
+ *        GET    /api/diagnostics                                    → DiagnosticsInfo
+ *        GET    /api/licences                                       → {text}
+ *        GET    /api/updates                                        → UpdateStatus
+ *        POST   /api/updates/check        {uploadId}                → UpdateStatus       a manifest from a file, offline
+ *        POST   /api/updates/rollback                               → UpdateStatus
+ */
+export interface HelloResult {
+  token: string;
+  device: Device;
+}
+
+export interface AskResult {
+  id: string;
+  secret: string;
+  code: string;
+}
+
+export type AskState = { status: "waiting" } | { status: "refused" } | ({ status: "accepted" } & HelloResult);
+
+export interface Example {
+  id: string;
+  title: { en: string; fr: string };
+  prompt: { en: string; fr: string };
+  shortcut: "email" | "word" | "excel" | "powerpoint" | "documents";
+}
+
+export interface HostAbilities {
+  /** The window can open the system's own file picker. */
+  nativePicker: boolean;
+  /** The window can write a PDF by itself; else the browser prints it. */
+  pdf: boolean;
+  reveal: boolean;
+}
+
+export interface AppState {
+  version: string;
+  settings: Settings;
+  sessions: SessionSummary[];
+  connectors: Connector[];
+  plugins: Plugin[];
+  devices: Device[];
+  grants: FileGrant[];
+  examples: Example[];
+  model: ModelReadinessStatus;
+  /** Who is asking: this client. */
+  me: { deviceId: string; kind: ClientKind; scope: DeviceScope };
+  host: HostAbilities;
+}
+
+export interface UpdateStatus {
+  currentVersion: string;
+  optIn: boolean;
+  available: { version: string; notes: { en: string; fr: string }; sizeBytes: number } | null;
+  canRollback: boolean;
+  previousVersion: string | null;
+  lastCheckedAt: string | null;
+}
+
+export type GatewayEvent =
+  | { type: "hello"; at: string }
+  | { type: "ping"; at: string }
+  | { type: "session"; session: SessionSummary }
+  | { type: "session_deleted"; sessionId: string }
+  /** The whole message, on creation and at its end. */
+  | { type: "message"; message: ChatMessage }
+  /** Words as they come. `offset` is the length before them: a gap means « read it again ». */
+  | { type: "delta"; sessionId: string; messageId: string; offset: number; text: string }
+  | { type: "step"; sessionId: string; messageId: string; step: RunStep }
+  | { type: "doc"; sessionId: string; doc: CanvasDoc; by: { deviceId: string; author: "user" | "cocoon" } }
+  | { type: "doc_closed"; sessionId: string; docId: string }
+  | { type: "changes"; sessionId: string; changeSet: ChangeSet }
+  | { type: "approval"; approval: Approval }
+  | { type: "connector"; connector: Connector }
+  | { type: "plugin"; plugin: Plugin }
+  | { type: "plugin_deleted"; pluginId: string }
+  | { type: "device"; device: Device }
+  | { type: "settings"; settings: Settings }
+  | { type: "grants"; grants: FileGrant[] }
+  | { type: "model"; status: ModelReadinessStatus; progress: ModelSetupProgressEvent | null };
+
+export type GatewayEventType = GatewayEvent["type"];
+
+export const DEFAULT_SETTINGS: Settings = {
+  locale: "en",
+  theme: "system",
+  textSize: "normal",
+  chatSide: "right",
+  chatWidth: 0.36,
+  tone: "neutral",
+  terminology: [],
+  letterhead: { name: "", signature: "" },
+  saveFolder: "",
+  exportStyle: "clean",
+  keepHistoryDays: 90,
+  shortcuts: {
+    send: "Enter",
+    newSession: "Mod+N",
+    open: "Mod+O",
+    save: "Mod+S",
+    undo: "Mod+Z",
+    redo: "Mod+Shift+Z",
+    acceptChange: "Mod+Enter",
+    rejectChange: "Mod+Backspace",
+    focusChat: "Mod+J",
+    focusCanvas: "Mod+K",
+    search: "Mod+F",
+  },
+  updatesOptIn: false,
+  onboarded: false,
+};
+
+export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];
+export type { DiagnosticsInfo };

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="What you can expect from Cocoon: your rights, the limits of an AI assistant, warranty and responsibility." data-i18n-content="termsDescription" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Using Cocoon</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151517'/%3E%3Cpath d='M21 11.5a7 7 0 1 0 0 9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./pages.css" />
+    <script>
+      // Before the first paint: the theme the person chose here, else the one of the system.
+      try {
+        var theme = localStorage.getItem("cocoon-site-theme");
+        if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+      } catch (_) {}
+    </script>
+    <!-- Without the script, both languages are there. -->
+    <noscript><style>[data-locale][hidden] { display: block !important; }</style></noscript>
+  </head>
+  <body data-title="termsDocTitle">
+    <a class="skip-link" href="#main-content" data-i18n="skipToMain">Skip to main content</a>
+
+    <header class="bar">
+      <div class="page bar-inner">
+        <a class="wordmark" href="./index.html" aria-label="Cocoon, home page" data-i18n-label="homeLabel">Cocoon</a>
+        <nav class="bar-nav" aria-label="Primary navigation" data-i18n-label="navLabel">
+          <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">What it does</a>
+          <a href="./download.html" data-i18n="navDownload">Download</a>
+          <a href="./help.html" data-i18n="navHelp">Help</a>
+        </nav>
+        <div class="bar-end">
+          <div class="segment" role="group" aria-label="Language" data-i18n-label="languageLabel">
+            <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+          </div>
+          <button type="button" id="theme-btn" class="icon-btn" aria-label="Dark theme" data-i18n-label="themeLabel" aria-pressed="false">
+            <svg class="icon icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M15.3 4.7l-1 1M5.7 14.3l-1 1" /></svg><svg class="icon icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="page inner" tabindex="-1">
+      <div lang="en" data-locale="en">
+        <div class="inner-head">
+          <h1>Using Cocoon</h1>
+          <p class="lead">Cocoon is free software from Cocoon Lab, in Québec, Canada. This page says what you can expect from it. Cocoon Lab asks you to sign nothing. In force on December 24, 2026.</p>
+        </div>
+        <div class="help">
+          <nav class="toc" aria-label="On this page">
+            <a href="#en-1">Your rights</a>
+            <a href="#en-2">An AI assistant</a>
+            <a href="#en-3">Advice and decisions</a>
+            <a href="#en-4">Text you publish</a>
+            <a href="#en-5">Other services</a>
+            <a href="#en-6">Young people</a>
+            <a href="#en-7">Warranty and responsibility</a>
+            <a href="#en-8">Changes and questions</a>
+          </nav>
+          <div class="help-text">
+            <section id="en-1" aria-labelledby="en-1-heading">
+              <h2 id="en-1-heading">Your rights</h2>
+              <p>Cocoon is under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. You may use, copy, change and share it under that licence. The models and other parts it uses have their own licences, listed in Settings, under About. Your documents, and what you write with Cocoon, stay yours as far as the law allows. Cocoon Lab claims no right in them.</p>
+              <p>The balanced assistant uses the model Inkling-2-Mini, by Thinking Machines Lab. If you install or use it, you must follow its maker’s <a href="https://thinkingmachines.ai/model-acceptable-use-policy/">acceptable use policy</a>. It forbids, among other things, illegal acts, fraud, harassment, and presenting AI text as written by a person.</p>
+            </section>
+            <section id="en-2" aria-labelledby="en-2-heading">
+              <h2 id="en-2-heading">An AI assistant</h2>
+              <p>The assistant is a computer program, not a person. It can be wrong, leave things out, or invent a name, a number or a source, in a confident tone. Before you send, sign, pay or publish, check the figures, names, dates and sources. You decide on each change it proposes.</p>
+            </section>
+            <section id="en-3" aria-labelledby="en-3-heading">
+              <h2 id="en-3-heading">Advice and decisions</h2>
+              <p>Cocoon does not give legal, medical, tax, accounting or engineering advice. For those, ask a professional.</p>
+              <p>Do not let Cocoon alone decide about a person: hiring, a grade, a benefit, a loan, a permit. A person must review the file and make the decision. The law may also require you to tell the person concerned.</p>
+            </section>
+            <section id="en-4" aria-labelledby="en-4-heading">
+              <h2 id="en-4-heading">Text you publish</h2>
+              <p>Some laws and organizations require you to say when text was made with AI. Follow the rules where you live and work. Files saved by Cocoon carry no notice that AI helped, so add one when it is needed.</p>
+            </section>
+            <section id="en-5" aria-labelledby="en-5-heading">
+              <h2 id="en-5-heading">Other services</h2>
+              <p>Google, Microsoft and plugins are optional. When you connect one, its own terms apply. You are responsible for what you approve to be sent.</p>
+            </section>
+            <section id="en-6" aria-labelledby="en-6-heading">
+              <h2 id="en-6-heading">Young people</h2>
+              <p>Cocoon is made for office work, not for children. A parent or guardian decides whether a minor uses it.</p>
+            </section>
+            <section id="en-7" aria-labelledby="en-7-heading">
+              <h2 id="en-7-heading">Warranty and responsibility</h2>
+              <p>Cocoon is free and provided "as is", without warranty, as sections 7 and 8 of the licence say. We do not promise that it will suit every need, be free of errors, or be supported or updated. Keep copies of important files.</p>
+              <p>These limits apply only as far as the law allows. In Québec, for example, no one can exclude responsibility for bodily or moral injury, or for intentional or gross fault, and the Consumer Protection Act gives consumers rights that a text like this one cannot remove. You keep all the rights that the law gives you where you live.</p>
+            </section>
+            <section id="en-8" aria-labelledby="en-8-heading">
+              <h2 id="en-8-heading">Changes and questions</h2>
+              <p>If this page changes, its date changes, and earlier versions stay in the public <a href="https://github.com/cocoonlab/cocoon">history of the project</a>. Ask a question in its <a href="https://github.com/cocoonlab/cocoon/issues">issues</a>, which are public: leave out personal information.</p>
+              <p>The English and French versions have equal value.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div lang="fr" data-locale="fr" hidden>
+        <div class="inner-head">
+          <h1>Utiliser Cocoon</h1>
+          <p class="lead">Cocoon est un logiciel libre et gratuit de Cocoon Lab, au Québec (Canada). Voici à quoi vous attendre. Cocoon Lab ne vous demande rien à signer. En vigueur le 24 décembre 2026.</p>
+        </div>
+        <div class="help">
+          <nav class="toc" aria-label="Sur cette page">
+            <a href="#fr-1">Vos droits</a>
+            <a href="#fr-2">Un assistant d’IA</a>
+            <a href="#fr-3">Conseils et décisions</a>
+            <a href="#fr-4">Les textes que vous publiez</a>
+            <a href="#fr-5">Les autres services</a>
+            <a href="#fr-6">Les jeunes</a>
+            <a href="#fr-7">Garantie et responsabilité</a>
+            <a href="#fr-8">Changements et questions</a>
+          </nav>
+          <div class="help-text">
+            <section id="fr-1" aria-labelledby="fr-1-heading">
+              <h2 id="fr-1-heading">Vos droits</h2>
+              <p>Cocoon est sous <a href="https://www.apache.org/licenses/LICENSE-2.0">licence Apache 2.0</a> (texte officiel en anglais). Vous pouvez l’utiliser, le copier, le modifier et le partager selon cette licence. Les modèles et les autres composants ont leurs propres licences, présentées dans Réglages, sous À propos. Vos documents, et ce que vous écrivez avec Cocoon, restent à vous dans la mesure prévue par la loi. Cocoon Lab n’y réclame aucun droit.</p>
+              <p>L’assistant équilibré utilise le modèle Inkling-2-Mini, de Thinking Machines Lab. Si vous l’installez ou l’utilisez, vous devez suivre la <a href="https://thinkingmachines.ai/model-acceptable-use-policy/">politique d’utilisation acceptable</a> de son auteur (en anglais). Elle interdit notamment les actes illégaux, la fraude, le harcèlement et de présenter un texte d’IA comme écrit par une personne.</p>
+            </section>
+            <section id="fr-2" aria-labelledby="fr-2-heading">
+              <h2 id="fr-2-heading">Un assistant d’IA</h2>
+              <p>L’assistant est un programme informatique, pas une personne. Il peut se tromper, oublier un élément ou inventer un nom, un chiffre ou une source, sur un ton assuré. Avant d’envoyer, de signer, de payer ou de publier, vérifiez les chiffres, les noms, les dates et les sources. Vous décidez de chaque modification proposée.</p>
+            </section>
+            <section id="fr-3" aria-labelledby="fr-3-heading">
+              <h2 id="fr-3-heading">Conseils et décisions</h2>
+              <p>Cocoon ne donne pas de conseils juridiques, médicaux, fiscaux, comptables ou d’ingénierie. Consultez un professionnel.</p>
+              <p>Ne laissez pas Cocoon décider seul au sujet d’une personne : embauche, note, prestation, prêt, permis. Une personne doit étudier le dossier et décider. La loi peut aussi vous obliger à informer la personne concernée.</p>
+            </section>
+            <section id="fr-4" aria-labelledby="fr-4-heading">
+              <h2 id="fr-4-heading">Les textes que vous publiez</h2>
+              <p>Certaines lois et organisations obligent à indiquer qu’un texte a été fait avec l’IA. Les fichiers enregistrés par Cocoon ne portent aucune mention de l’aide de l’IA : ajoutez-en une au besoin.</p>
+            </section>
+            <section id="fr-5" aria-labelledby="fr-5-heading">
+              <h2 id="fr-5-heading">Les autres services</h2>
+              <p>Google, Microsoft et les modules sont facultatifs. Si vous en connectez un, ses propres conditions s’appliquent. Vous êtes responsable des envois que vous approuvez.</p>
+            </section>
+            <section id="fr-6" aria-labelledby="fr-6-heading">
+              <h2 id="fr-6-heading">Les jeunes</h2>
+              <p>Cocoon est fait pour le travail de bureau, pas pour les enfants. Un parent ou un tuteur décide si une personne mineure l’utilise.</p>
+            </section>
+            <section id="fr-7" aria-labelledby="fr-7-heading">
+              <h2 id="fr-7-heading">Garantie et responsabilité</h2>
+              <p>Cocoon est gratuit et fourni « tel quel », sans garantie, comme le disent les articles 7 et 8 de la licence. Nous ne promettons pas qu’il conviendra à tous les besoins, sera sans erreur, ni sera soutenu ou mis à jour. Gardez des copies de vos fichiers.</p>
+              <p>Ces limites s’appliquent seulement dans la mesure permise par la loi. Au Québec, par exemple, nul ne peut exclure sa responsabilité pour un préjudice corporel ou moral, ni pour une faute intentionnelle ou lourde, et la Loi sur la protection du consommateur donne des droits qu’un texte comme celui-ci ne peut pas retirer. Vous gardez tous vos droits prévus par la loi.</p>
+            </section>
+            <section id="fr-8" aria-labelledby="fr-8-heading">
+              <h2 id="fr-8-heading">Changements et questions</h2>
+              <p>Si cette page change, sa date change, et les versions précédentes restent dans l’<a href="https://github.com/cocoonlab/cocoon">historique public du projet</a>. Vos questions vont dans les <a href="https://github.com/cocoonlab/cocoon/issues">signalements</a>, qui sont publics : n’y mettez aucun renseignement personnel.</p>
+              <p>Les versions française et anglaise ont la même valeur.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="page foot-inner">
+        <p data-i18n="footerNote">Cocoon is free, open-source software under the Apache-2.0 licence. This site has no tracking.</p>
+        <nav aria-label="Footer navigation" data-i18n-label="footerLabel">
+          <ul>
+            <li><a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">Source code</a></li>
+            <li><a href="./download.html" data-i18n="footerReleases">Releases</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/blob/main/LICENSE" data-i18n="footerLicences">Licences</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/discussions" data-i18n="footerCommunity">Community</a></li>
+            <li><a href="./privacy.html" data-i18n="footerPrivacy">Privacy &amp; Security</a></li>
+            <li><a href="./terms.html" aria-current="page" data-i18n="footerTerms">Terms of use</a></li>
+            <li><a href="./accessibility.html" data-i18n="footerAccessibility">Accessibility</a></li>
+          </ul>
+        </nav>
+        <p class="foot-marks" data-i18n="footerMarks">Excel, Microsoft, Microsoft 365, PowerPoint, Windows and Word are trademarks of the Microsoft group of companies. Google Workspace is a trademark of Google LLC. Apple, Mac and macOS are trademarks of Apple Inc. Cocoon is not affiliated with or endorsed by these companies.</p>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "manifestVersion": 1,
+  "id": "reference",
+  "name": { "en": "Reference", "fr": "Référence" },
+  "version": "1.0.0",
+  "description": { "en": "A plugin for the tests.", "fr": "Un module pour les tests." },
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "commands": [
+    {
+      "id": "shorten",
+      "title": { "en": "Shorten", "fr": "Raccourcir" },
+      "description": { "en": "Makes it shorter.", "fr": "Rend le texte plus court." },
+      "prompt": { "en": "Shorten: {{input}}", "fr": "Raccourcis : {{input}}" },
+      "appliesTo": ["text", "email", "none"]
+    }
+  ],
+  "guidance": { "en": "Write short sentences.", "fr": "Écris des phrases courtes." },
+  "mcpServers": {
+    "main": {
+      "command": "node",
+      "args": ["${pluginDir}/server.mjs"],
+      "env": { "MODE": "${setting.mode}", "TOKEN": "${setting.token}", "STATE_FILE": "${setting.state}" }
+    }
+  },
+  "settings": [
+    { "key": "mode", "label": { "en": "Mode", "fr": "Mode" }, "type": "text", "default": "normal" },
+    { "key": "token", "label": { "en": "Key", "fr": "Clé" }, "type": "secret" },
+    { "key": "state", "label": { "en": "State file", "fr": "Fichier d’état" }, "type": "text" }
+  ],
+  "permissions": { "network": [], "files": "none", "externalActions": [] }
+}

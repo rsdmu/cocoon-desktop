@@ -1,0 +1,22 @@
+"""The whole of Cocoon as a person uses it: the real gateway, a scripted assistant, a real browser.
+
+The journeys live in tests/e2e, one file a subject. They need `npm run build` in packages/desktop.
+Quick ones only: `pytest tests/test_workspace_e2e.py -m "not slow"`.
+`COCOON_SCREENSHOT_DIR=<folder>` keeps a picture of the last screen of each.
+"""
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+pytest.register_assert_rewrite(
+    "e2e.server", "e2e.person", "e2e.journey_start", "e2e.journey_text", "e2e.journey_office",
+    "e2e.journey_sources", "e2e.journey_links", "e2e.journey_layout",
+)
+
+from e2e.fixtures import browser, cocoon, locale, people, person  # noqa: E402, F401
+from e2e.journey_layout import *  # noqa: E402, F403
+from e2e.journey_links import *  # noqa: E402, F403
+from e2e.journey_office import *  # noqa: E402, F403
+from e2e.journey_sources import *  # noqa: E402, F403
+from e2e.journey_start import *  # noqa: E402, F403
+from e2e.journey_text import *  # noqa: E402, F403

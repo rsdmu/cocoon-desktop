@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CanvasDoc, ChangeSet, DocOp, Slide } from "@cocoon/shared";
+import { toast } from "@cocoon/kit";
+import { useT } from "../../../i18n/index.js";
+import { slidesWords } from "../../../i18n/slides.js";
+import { actions, setSelection } from "../../../client/store.js";
+import { hear } from "../../areas.js";
+import { afterAt, blankSlide, copySlide, placesOf, slideText, splitSlide, withLayout, type Layout, type Place } from "./model.js";
+
+/** Which slide is shown, and what is done to the slides. The drawing is elsewhere. */
+export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
+  const t = useT(slidesWords);
+  const slides = useMemo(() => (doc.content.kind === "slides" ? doc.content.slides : []), [doc.content]);
+  const places = useMemo(() => placesOf(slides, changeSets), [slides, changeSets]);
+  const [picked, pick] = useState(() => places[0]?.id ?? "");
+  const [said, say] = useState("");
+
+  // The slide that was shown is gone: the one that took its place is shown.
+  const lastAt = useRef(0);
+  const found = places.findIndex((p) => p.id === picked);
+  const at = found >= 0 ? found : Math.min(lastAt.current, places.length - 1);
+  lastAt.current = Math.max(0, at);
+  const place = places[at] as Place | undefined;
+
+  useEffect(() => hear("reveal", (to) => { if (to.docId === doc.id && to.slideId) pick(to.slideId); }), [doc.id]);
+  const id = place?.id;
+  const words = place && !place.added ? slideText(place.slide) : null;
+  useEffect(() => {
+    setSelection(id && words !== null ? { docId: doc.id, slideId: id, text: words } : null);
+  }, [doc.id, id, words]);
+  useEffect(() => () => setSelection(null), []);
+
+  // A failed write has already been said by the store.
+  const edit = (...ops: DocOp[]) => void actions.edit(doc.id, ops).catch(() => undefined);
+  const insert = (afterId: string | null, slide: Slide) => {
+    edit({ op: "insert_slide", afterId, slide });
+    pick(slide.id);
+  };
+  const write = (next: Slide) => edit({ op: "replace_slide", slideId: next.id, slide: next });
+
+  return {
+    slides, places, place, at, said, pick, write,
+    add() {
+      // After a proposed slide, the new one goes after the last one that is really there.
+      const after = places.slice(0, at + 1).reverse().find((p) => !p.added)?.id ?? null;
+      insert(after, blankSlide(slides.length ? "content" : "title"));
+    },
+    copy(from: string) {
+      const slide = slides.find((s) => s.id === from);
+      if (!slide) return;
+      insert(from, copySlide(slide));
+      say(t("copied"));
+    },
+    move(which: string, to: number) {
+      edit({ op: "move_slide", slideId: which, afterId: afterAt(slides, which, to) });
+      pick(which);
+      say(t("moved", { n: to + 1, all: slides.length }));
+    },
+    remove(which: string) {
+      const from = slides.findIndex((s) => s.id === which);
+      const gone = slides[from];
+      if (!gone) return;
+      const after = slides[from - 1]?.id ?? null;
+      if (which === id) pick(places[at + 1]?.id ?? places[at - 1]?.id ?? "");
+      edit({ op: "delete_slide", slideId: which });
+      // Put back as it was, even when other things were done since.
+      toast({ text: t("deleted"), stay: false, act: { label: t("undo"), onPress: () => insert(after, gone) } });
+    },
+    layout(which: string, layout: Layout) {
+      const from = slides.find((s) => s.id === which);
+      if (from && from.layout !== layout) write(withLayout(from, layout, { column: t("column"), row: t("row") }));
+    },
+    split(slide: Slide) {
+      const halves = splitSlide(slide);
+      if (halves) edit({ op: "replace_slide", slideId: slide.id, slide: halves[0] }, { op: "insert_slide", afterId: slide.id, slide: halves[1] });
+    },
+  };
+}
+
+export type Deck = ReturnType<typeof useDeck>;

@@ -1,0 +1,29 @@
+.cv-ask {
+  display: grid;
+  gap: var(--ct-space-3);
+}
+
+.cv-ask p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-ask-second {
+  color: var(--ct-ink-2);
+}
+
+/* The button stands beside the field, under the label. */
+.cv-ask-folder {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-2);
+}
+
+.cv-ask-folder > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.cv-ask-folder > :last-child:not(:first-child) {
+  margin-top: calc(var(--ct-leading-s) + var(--ct-space-1h));
+}

@@ -1,0 +1,22 @@
+.cv-new {
+  display: grid;
+  gap: var(--ct-space-5);
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  margin: auto;
+  padding: var(--ct-space-6) var(--ct-space-5);
+}
+
+.cv-new[data-bare] {
+  width: 100%;
+  padding: 0;
+}
+
+.cv-new h1 {
+  margin: 0;
+  font-size: var(--ct-text-2xl);
+  font-weight: var(--ct-weight-strong);
+  letter-spacing: var(--ct-tracking-2xl);
+  line-height: var(--ct-leading-2xl);
+  text-wrap: balance;
+}

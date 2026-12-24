@@ -1,0 +1,43 @@
+name: Translation / Traduction
+description: A word or sentence is wrong or unnatural. Un mot ou une phrase est inexact ou peu naturel.
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. **Do not paste a private document, email, name or password.** Use an invented example.
+        Cette page est publique. **Ne collez pas de document privé, de courriel, de nom ni de mot de passe.** Utilisez un exemple inventé.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language / Langue
+      options:
+        - Français
+        - English
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where is it? / Où est-ce ?
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What it says now / Ce qui est écrit
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What it should say, and why / Ce qui devrait être écrit, et pourquoi
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private information / Renseignements privés
+      options:
+        - label: Nothing private is in this text or its images. / Rien de privé dans ce texte ni dans ses images.
+          required: true

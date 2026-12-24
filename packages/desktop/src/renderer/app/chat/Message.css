@@ -1,0 +1,324 @@
+/* The room under a message is its own: its acts show there, and nothing moves. */
+.ch-message {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  min-width: 0;
+  padding-bottom: calc(var(--ct-h-s) + var(--ct-space-2));
+}
+
+.ch-message[data-mine] {
+  align-items: flex-end;
+  gap: var(--ct-space-2);
+  padding-bottom: var(--ct-space-5);
+}
+
+.ch-mine-text {
+  box-sizing: border-box;
+  max-width: 85%;
+  margin: 0;
+  padding: 10px var(--ct-pad);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-press);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ── Chips ── */
+.ch-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-1h);
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ch-tags > li {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ch-tags-mine {
+  justify-content: flex-end;
+  max-width: 85%;
+}
+
+.ch-more {
+  min-height: calc(var(--ct-leading-xs) + 2 * var(--ct-space-1));
+  margin: 0;
+  padding: 0 var(--ct-space-2);
+  border: 0;
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--ct-text-xs);
+  line-height: var(--ct-leading-xs);
+}
+
+.ch-more:hover {
+  background: var(--ct-hover);
+  color: var(--ct-ink);
+}
+
+/* ── What happens now ── */
+.ch-steps {
+  display: grid;
+  gap: var(--ct-space-2);
+  width: 100%;
+}
+
+.ch-steps-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--ct-leading-xl);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink-2);
+  font: inherit;
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  text-align: left;
+}
+
+button.ch-steps-line {
+  cursor: pointer;
+}
+
+button.ch-steps-line:hover {
+  color: var(--ct-ink);
+}
+
+:is(.ch-steps-line, .ch-more):focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: 2px;
+}
+
+.ch-steps-now {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ch-steps-all {
+  width: 100%;
+}
+
+/* ── The work an answer made, or would change: one line, one act ── */
+.ch-work {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  width: 100%;
+  min-height: var(--ct-h);
+}
+
+.ch-work p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ct-ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* ── Its end ── */
+.ch-stopped {
+  margin: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+/* Out of sight until one comes near, by pointer, keyboard or a tap. With a finger, the last answer keeps them. */
+.ch-acts {
+  position: absolute;
+  bottom: var(--ct-space-1);
+  /* The icon, not its button, stands on the edge of the words. */
+  left: calc((var(--ct-icon) - var(--ct-h-s)) / 2);
+  display: flex;
+  color: var(--ct-ink-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ct-dur-1) var(--ct-ease);
+}
+
+.ch-message:is(:hover, :focus-within) > .ch-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .ch-acts[data-last] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.ch-message .ct-notice {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.ch-setup {
+  display: grid;
+  gap: var(--ct-space-3);
+  justify-items: start;
+}
+
+.ch-message :is(.ct-notice, .ch-setup) p {
+  margin: 0;
+}
+
+/* ── The words of an answer ── */
+.ch-md {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-3);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ch-md :is(p, h3, ul, ol, blockquote, pre, hr) {
+  margin: 0;
+}
+
+.ch-md p,
+.ch-md li {
+  white-space: pre-line;
+}
+
+.ch-md h3 {
+  font-size: var(--ct-text-m);
+  font-weight: var(--ct-weight-strong);
+  line-height: var(--ct-leading-m);
+}
+
+/* A letter does not raise its voice: the stress is kept for those who listen, not drawn. */
+.ch-md strong {
+  font-weight: inherit;
+}
+
+.ch-md :is(ul, ol) {
+  padding-left: var(--ct-space-5);
+}
+
+.ch-md ul {
+  list-style: disc;
+}
+
+.ch-md ol {
+  list-style: decimal;
+}
+
+.ch-md li + li,
+.ch-md li > :is(ul, ol) {
+  margin-top: var(--ct-space-1);
+}
+
+.ch-md li::marker {
+  color: var(--ct-ink-2);
+  font-variant-numeric: var(--ct-figures);
+}
+
+.ch-md blockquote {
+  display: grid;
+  gap: var(--ct-space-2);
+  padding-left: var(--ct-space-3);
+  border-left: 1px solid var(--ct-line-strong);
+  color: var(--ct-ink-2);
+}
+
+.ch-md code {
+  padding: 1px var(--ct-space-1);
+  border-radius: var(--ct-space-1);
+  background: var(--ct-sunken);
+  font-family: var(--ct-font-code);
+  font-size: var(--ct-text-s);
+}
+
+.ch-md pre {
+  padding: var(--ct-space-3);
+  overflow-x: auto;
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-sunken);
+}
+
+.ch-md pre code {
+  padding: 0;
+  background: none;
+  line-height: var(--ct-leading-s);
+}
+
+.ch-md hr {
+  height: 1px;
+  border: 0;
+  background: var(--ct-line);
+}
+
+.ch-md a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ct-ink-3);
+  text-underline-offset: 3px;
+}
+
+.ch-md a:hover {
+  text-decoration-color: currentcolor;
+}
+
+.ch-md :is(a, pre, .ch-md-table):focus-visible {
+  outline: var(--ct-ring);
+}
+
+.ch-md-host {
+  color: var(--ct-ink-2);
+}
+
+.ch-md-table {
+  overflow-x: auto;
+}
+
+.ch-md table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ct-text-s);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-s);
+  overflow-wrap: normal;
+}
+
+.ch-md :is(th, td) {
+  padding: var(--ct-space-2) var(--ct-space-3) var(--ct-space-2) 0;
+  border-bottom: 1px solid var(--ct-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ch-md :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.ch-md th {
+  color: var(--ct-ink-2);
+  font-weight: var(--ct-weight-strong);
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  button.ch-steps-line,
+  .ch-more {
+    min-height: var(--ct-h);
+  }
+}

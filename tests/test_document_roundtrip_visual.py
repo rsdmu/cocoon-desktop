@@ -9,7 +9,7 @@ Covers all everyday document formats supported by Cocoon:
 3. PowerPoint (.pptx): template-based pptx_create_or_edit (title, bullets, PNG picture,
    table, editable bar + pie charts) -> OOXML ZIP chart/embedding/media parts ->
    replace_data (chartIndex: 0) -> python-pptx cross-read -> recoverable restore.
-4. PDF & EN/FR OCR visual round-trip: 2-page bilingual PyMuPDF PDF -> 200 DPI PNG visual
+4. PDF & EN/FR OCR visual round-trip: 2-page bilingual PDF -> 200 DPI PNG visual
    render + Pillow non-blank geometry check -> 2-page scanned PDF -> offline Tesseract OCR
    (eng+fra with bundled tessdata) via docs_extract_and_ocr -> >90% EN & FR recall + exact
    page/line citations.
@@ -28,8 +28,8 @@ from pathlib import Path
 from typing import Any
 
 import docx
-import fitz
 import openpyxl
+import pypdfium2 as pdfium
 import pytest
 from openpyxl.chart import BarChart, LineChart, PieChart
 from PIL import Image, ImageDraw, ImageOps
@@ -39,6 +39,7 @@ from cocoon_adapters.docs_ocr import extract_document
 from cocoon_adapters.excel_adapter import excel_create_or_edit, excel_evaluate_formulas
 from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
 from cocoon_policy import PathPolicy, RecoverableFileStore, StaleFileError
+from pdf_files import PdfMaker, stacked
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCX_MCP_SERVER = REPO_ROOT / "packages" / "adapters" / "docx" / "dist" / "mcpServer.js"
@@ -673,35 +674,23 @@ def test_pdf_visual_render_and_bilingual_en_fr_tesseract_ocr_roundtrip(tmp_path:
         "Confidentialité totale des dossiers citoyens garantie.",
     ]
 
-    # 1. Generate 2-page bilingual PDF via PyMuPDF
+    # 1. Generate 2-page bilingual PDF
     born_digital_pdf = approved / "bilingual_briefing.pdf"
-    doc = fitz.open()
+    maker = PdfMaker(font_file)
     for page_lines in (en_lines, fr_lines):
-        page = doc.new_page(width=612, height=792)
-        if font_file:
-            page.insert_font(fontname="F0", fontfile=font_file)
-            font_name = "F0"
-        else:
-            font_name = "helv"
-        y = 80
-        for line in page_lines:
-            page.insert_text((60, y), line, fontname=font_name, fontsize=15)
-            y += 34
-    doc.save(str(born_digital_pdf))
-    doc.close()
+        maker.page(stacked(page_lines, left=60, top=80, step=34), size=15)
+    maker.save(born_digital_pdf)
 
     # 2. Visually render each page to 200 DPI PNG (>=150 DPI) and verify non-blank pixel geometry via Pillow
     dpi = 200
     rendered_pngs: list[Path] = []
-    src_doc = fitz.open(str(born_digital_pdf))
-    scanned_doc = fitz.open()
+    src_doc = pdfium.PdfDocument(str(born_digital_pdf))
+    scanned = PdfMaker()
     try:
         assert len(src_doc) == 2
         for idx in range(len(src_doc)):
-            page = src_doc.load_page(idx)
-            pix = page.get_pixmap(matrix=fitz.Matrix(dpi / 72.0, dpi / 72.0), alpha=False)
             png_out = approved / f"rendered_page_{idx + 1}.png"
-            pix.save(str(png_out))
+            src_doc[idx].render(scale=dpi / 72.0).to_pil().save(png_out)
             rendered_pngs.append(png_out)
 
             with Image.open(png_out) as im:
@@ -717,19 +706,17 @@ def test_pdf_visual_render_and_bilingual_en_fr_tesseract_ocr_roundtrip(tmp_path:
                 ink_ratio = dark_pixels / (im.width * im.height)
                 assert 0.005 < ink_ratio < 0.35, f"Unexpected ink ratio {ink_ratio:.4f} on page {idx + 1}"
 
-            scan_page = scanned_doc.new_page(width=612, height=792)
-            scan_page.insert_image(scan_page.rect, filename=str(png_out))
+            scanned.page(pictures=[(png_out, (0, 0, 612, 792))])
     finally:
         src_doc.close()
 
     scanned_pdf = approved / "bilingual_scanned_200dpi.pdf"
-    scanned_doc.save(str(scanned_pdf))
-    scanned_doc.close()
+    scanned.save(scanned_pdf)
 
     # Confirm scanned PDF has zero embedded native text so OCR is genuinely exercised
-    check_scan = fitz.open(str(scanned_pdf))
+    check_scan = pdfium.PdfDocument(str(scanned_pdf))
     try:
-        assert all((check_scan.load_page(i).get_text("text") or "").strip() == "" for i in range(2))
+        assert all(check_scan[i].get_textpage().count_chars() == 0 for i in range(2))
     finally:
         check_scan.close()
 

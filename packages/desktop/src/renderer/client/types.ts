@@ -1,0 +1,98 @@
+import type {
+  Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ConnectorId,
+  ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult,
+  HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, SaveInput, SaveResult, SendMessageInput, SessionDetail,
+  SessionSummary, Settings, UpdateStatus, WordStatus, Block, Bilingual, ErrorCode,
+} from "@cocoon/shared";
+
+/** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
+export interface CocoonClient {
+  hello(key: string, kind: ClientKind, name: string): Promise<HelloResult>;
+  ask(kind: ClientKind, name: string): Promise<AskResult>;
+  askState(id: string, secret: string): Promise<AskState>;
+  state(): Promise<AppState>;
+  /** Stays open, comes back by itself, and calls `onGap` when events may have been missed. */
+  events(onEvent: (event: GatewayEvent) => void, onLink: (state: "on" | "off") => void, onGap: () => void): () => void;
+
+  sessions(query?: string): Promise<SessionSummary[]>;
+  createSession(title?: string): Promise<SessionDetail>;
+  session(id: string): Promise<SessionDetail>;
+  patchSession(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): Promise<SessionSummary>;
+  deleteSession(id: string): Promise<void>;
+  deleteAllSessions(): Promise<void>;
+  send(sessionId: string, input: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
+  stop(messageId: string): Promise<ChatMessage>;
+  retry(messageId: string): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
+
+  openDoc(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string } | { kind: DocKind; title?: string }): Promise<CanvasDoc>;
+  doc(id: string): Promise<CanvasDoc>;
+  closeDoc(id: string, sessionId: string): Promise<void>;
+  applyOps(id: string, baseRevision: number, ops: DocOp[]): Promise<CanvasDoc>;
+  undo(id: string): Promise<CanvasDoc>;
+  redo(id: string): Promise<CanvasDoc>;
+  settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }): Promise<{ doc: CanvasDoc; changeSet: ChangeSet }>;
+  save(docId: string, input: SaveInput): Promise<SaveResult>;
+  /** Fetches with the token, then gives the browser a file to keep. */
+  download(docId: string, format: ExportFormat, marked?: boolean): Promise<void>;
+  history(docId: string): Promise<HistoryEntry[]>;
+  restore(docId: string, entryId: string): Promise<CanvasDoc>;
+  /** An object URL of the source or of an image; the caller revokes it. */
+  sourceUrl(docId: string): Promise<string>;
+  assetUrl(docId: string, assetId: string): Promise<string>;
+  sendWordDoc(input: { sessionId: string; title: string; blocks: Block[]; docId?: string }): Promise<CanvasDoc>;
+  upload(file: File, onProgress?: (part: number) => void): Promise<{ uploadId: string; name: string; size: number }>;
+
+  decide(approvalId: string, approved: boolean, reason?: string): Promise<Approval>;
+
+  pick(kind: "file" | "folder"): Promise<{ grants: FileGrant[]; picked: string[] }>;
+  grantPath(path: string, kind: "file" | "folder"): Promise<FileGrant>;
+  revokeGrant(id: string): Promise<void>;
+  reveal(path: string): Promise<void>;
+
+  connectors(): Promise<Connector[]>;
+  setupConnector(id: ConnectorId, values: Record<string, string>): Promise<Connector>;
+  connect(id: ConnectorId): Promise<Connector>;
+  cancelConnect(id: ConnectorId): Promise<Connector>;
+  disconnect(id: ConnectorId): Promise<Connector>;
+  patchConnector(id: ConnectorId, values: { readOnly?: boolean; capabilities?: Record<string, boolean> }): Promise<Connector>;
+  connectorItems(id: ConnectorId, query: string, kind?: string): Promise<ConnectorItem[]>;
+
+  plugins(): Promise<Plugin[]>;
+  installPlugin(input: { path: string } | { uploadId: string }): Promise<Plugin>;
+  acceptPlugin(id: string): Promise<Plugin>;
+  patchPlugin(id: string, values: { enabled?: boolean; settings?: Record<string, string | boolean>; tools?: Record<string, boolean> }): Promise<Plugin>;
+  removePlugin(id: string): Promise<void>;
+
+  devices(): Promise<Device[]>;
+  pairPhone(sessionId: string, docId?: string | null): Promise<PairingOffer>;
+  decideDevice(id: string, approved: boolean): Promise<Device>;
+  revokeDevice(id: string): Promise<void>;
+  word(): Promise<WordStatus>;
+  installWord(trustCertificate: boolean): Promise<WordStatus>;
+  removeWord(): Promise<WordStatus>;
+
+  settings(): Promise<Settings>;
+  patchSettings(values: Partial<Settings>): Promise<Settings>;
+  resetSettings(keys?: string[]): Promise<Settings>;
+  model(): Promise<ModelReadinessStatus>;
+  prepareModel(upgrade?: boolean): Promise<void>;
+  cancelModel(): Promise<ModelReadinessStatus>;
+  rollbackModel(): Promise<ModelReadinessStatus>;
+  diagnostics(): Promise<DiagnosticsInfo>;
+  licences(): Promise<string>;
+  updates(): Promise<UpdateStatus>;
+  checkUpdate(uploadId: string): Promise<UpdateStatus>;
+  rollbackUpdate(): Promise<UpdateStatus>;
+}
+
+/** Thrown by every method above. `words` can be shown as they are. */
+export class ClientError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    readonly words: Bilingual,
+    readonly doc?: CanvasDoc,
+  ) {
+    super(words.en);
+    this.name = "ClientError";
+  }
+}

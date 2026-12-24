@@ -1,0 +1,47 @@
+/* The grid: heads that stay, cells laid by their place, and what is drawn over them. Its lines are there to be followed, not seen. */
+.csh-grid { --csh-line: color-mix(in srgb, var(--ct-line) 60%, transparent); position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; cursor: cell; user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; font-size: calc(var(--ct-text-s) * var(--csh-zoom, 1)); font-variant-numeric: var(--ct-figures); }
+/* The active cell shows the focus, not the edge of the whole grid. */
+.csh-grid:focus-visible { outline: none; }
+.csh-grid-all { position: relative; }
+.csh-heads { position: sticky; top: 0; z-index: 3; background: var(--ct-surface); color: var(--ct-ink-3); font-size: 0.92em; box-shadow: 0 1px 0 var(--ct-line); }
+.csh-corner { position: sticky; left: 0; z-index: 2; height: 100%; background: var(--ct-surface); }
+.csh-colhead { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; cursor: default; }
+.csh-colhead[data-on], .csh-rowhead[data-on] { color: var(--ct-ink); font-weight: var(--ct-weight-strong); }
+.csh-colgrip { position: absolute; top: 0; bottom: 0; right: -4px; z-index: 1; width: 8px; cursor: col-resize; touch-action: none; }
+.csh-colgrip:hover { border-inline: 3px solid transparent; background: var(--ct-ink); background-clip: padding-box; }
+.csh-row { position: absolute; left: 0; }
+.csh-rowhead { position: sticky; left: 0; z-index: 2; display: grid; place-items: center; width: 52px; height: 100%; background: var(--ct-surface); color: var(--ct-ink-3); font-size: 0.92em; box-shadow: 1px 0 0 var(--csh-line); cursor: default; }
+.csh-cell { position: absolute; top: 0; bottom: 0; margin-left: 52px; display: flex; align-items: center; gap: var(--ct-space-1h); padding: 0 var(--ct-space-2); overflow: hidden; white-space: pre; box-shadow: inset -1px -1px 0 var(--csh-line); }
+.csh-cell[data-end] { justify-content: flex-end; }
+.csh-cell[data-bold] { font-weight: var(--ct-weight-strong); }
+.csh-cell[data-error] { color: var(--ct-danger); }
+.csh-cell[data-proposed] { background: var(--ct-accent-soft); color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-accent); }
+.csh-cell del { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ct-ink-2); }
+.csh-cell ins { flex: none; font-weight: var(--ct-weight-strong); text-decoration: none; }
+
+.csh-over { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.csh-over > * { position: absolute; }
+.csh-range { background: var(--ct-hover); box-shadow: inset 0 0 0 1px var(--ct-ink-2); }
+.csh-active { box-shadow: inset 0 0 0 1px var(--ct-ink-2); }
+.csh-grid:focus-within .csh-active { box-shadow: inset 0 0 0 2px var(--ct-ink); }
+.csh-fillto { border: 1px dashed var(--ct-ink); }
+.csh-flash { box-shadow: inset 0 0 0 2px var(--ct-accent); animation: csh-flash 1600ms var(--ct-ease-in) both; }
+@keyframes csh-flash { to { opacity: 0; } }
+.csh-ref { border: 2px solid var(--ct-accent); }
+.csh-ref[data-n="2"] { border: 2px dashed var(--ct-ink); }
+.csh-ref[data-n="3"] { border: 2px dotted var(--ct-warning); }
+.csh-ref[data-n="4"] { border: 4px double var(--ct-success); }
+.csh-ref span, .csh-tip { border-radius: var(--ct-radius-xs); background: var(--ct-tip); color: var(--ct-on-tip); font-size: var(--ct-text-xs); line-height: var(--ct-leading-xs); }
+.csh-ref span { position: absolute; right: 0; bottom: 100%; padding: 0 var(--ct-space-1); }
+.csh-tip { width: max-content; max-width: var(--ct-w-tip); padding: var(--ct-space-1) var(--ct-space-2); }
+.csh-handle { width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 2px; background: var(--ct-ink); box-shadow: 0 0 0 1.5px var(--ct-surface); pointer-events: auto; cursor: crosshair; touch-action: none; }
+.csh-handle::after { content: ""; position: absolute; inset: -5px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .csh-handle { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: var(--ct-radius-full); }
+  .csh-handle::after { inset: -15px; }
+  .csh-colgrip { right: -12px; width: 24px; }
+}
+.csh-under { pointer-events: auto; cursor: default; }
+.csh-editcell { display: flex; pointer-events: auto; background: var(--ct-surface); box-shadow: 0 0 0 2px var(--ct-ink), var(--ct-shadow-float); }
+.csh-editor { flex: 1; min-width: 0; max-width: 480px; height: 100%; padding: 0 var(--ct-space-2); border: 0; outline: none; background: none; field-sizing: content; }
+@media (prefers-reduced-motion: reduce) { .csh-flash { animation: none; } }

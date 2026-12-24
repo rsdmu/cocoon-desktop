@@ -1,0 +1,77 @@
+import type { TaskInput, TaskKind } from "../types.js";
+import { countWords, ORDER, plain } from "./words.js";
+import { sentencesOf } from "./demands.js";
+
+const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|according|qui|que (?:dit|disent|donne\w*|faut|peut|se passe|veut)|qu'est-ce|quoi|quand|ou|pourquoi|comment|combien|quel\w*|est-ce|est-il|y a-t-il|a quoi|a quelle|find|cherche\w*|trouve\w*)\b/;
+
+/** « In French, which… » and « Les emplois ont-ils augmenté? » ask as much as « Which… ». */
+const isQuestion = (sentence: string): boolean => {
+  const text = plain(sentence).replace(/^(?:in|en) (?:english|french|anglais|francais),? /, "");
+  return QUESTION.test(text) || (/\?["»”]?$/.test(text) && /\w-(?:t-)?(?:il|elle|ils|elles|on)\b/.test(text));
+};
+
+/** One line for each clue. The heavier the clue, the less it can mean something else. */
+const CLUES: ReadonlyArray<readonly [TaskKind, number, RegExp]> = [
+  ["translate", 6, /\b(?:translat\w+|tradui\w*|traduction)\b/],
+  ["translate", 5, /\b(?:put|turn|render|mets|mettre|passe|rends|rendre) (?:this|it|that|ca|cela|ceci|ce|cet|cette|le|la)\b.{0,20}\b(?:in(?:to)?|en) (?:english|french|anglais|francais)\b/],
+  ["translate", 6, /\b(?:english|french) version\b|\bversion (?:anglaise|francaise)\b/],
+  ["summary", 5, /\b(?:summar\w+|sum up|condense\w*|recap\w*|resum\w+|synthese|tl;?dr|key points|points? cles?)\b/],
+  ["summary", 5, /\b(?:boil (?:this|it) down|pull out|essentiel|ressortir|takeaways)\b/],
+  ["summary", 2, /\b(?:brief for|breve|bullets|puces)\b/],
+  ["reply", 5, /\b(?:reply|respond|answer (?:him|her|them|this|the|that)|repond(?:s|ez|re)?|(?:une|la|ma) reponse (?:a|au|aux))\b/],
+  ["email", 4, /\b(?:e-?mails?|courriels?)\b/],
+  ["email", 5, /\b(?:write to|ecri(?:s|re|vez) (?:en \w+ )?(?:a|au|aux))\b/],
+  ["email", 3, /^(?:relance\w*|follow up|decline\w*|draft an? (?:inquiry|invitation|follow-up))\b|\b(?:relancer|decliner) /],
+  ["email", 2, /\b(?:follow-up|petit mot|inquiry|apology)\b/],
+  ["email", 4, /\b(?:write|draft|prepare\w*|redige\w*|ecri\w+)\b.{0,24}\b(?:messages?|invitations?|apology|confirmation)\b/],
+  ["letter", 5, /\b(?:letters?|lettres?)\b/],
+  ["report", 5, /\b(?:report|rapport|compte[- ]rendu|minutes|proces-verbal|memo|note de service|proposal|proposition)\b/],
+  ["report", 4, /\b(?:prepare\w*|write|draft|redige\w*|ecris|fais)\b.{0,24}\b(?:notes?|briefing|bilan|paragraph\w*|texte)\b/],
+  ["slides", 6, /\b(?:slides|slide ?show|deck|powerpoint|pptx?|diapos|diapositives|diaporama)\b/],
+  ["docqa", 3, /\b(?:cite\w*|passages?|sources?)\b/],
+  ["sheet", 6, /\b(?:spreadsheet|excel|xlsx|formulas?|formules?|feuille de calcul|tableur|chiffrier)\b/],
+  ["shorten", 5, /\b(?:shorten|shorter|cut (?:it|this) down|raccourci\w*|plus courte?|abreg\w*)\b/],
+  ["simplify", 5, /\b(?:simplif\w*|simpler|plain language|plus simple|langage clair|vulgaris\w*)\b/],
+  ["correct", 5, /\b(?:proofread|correct|fix|corrige\w*|spelling|typos?|orthographe|fautes)\b/],
+  ["rewrite", 4, /\b(?:rewrite|rephrase|reword|reecri\w*|reformul\w*|refais|adapt\w*|polish|amelior\w*|improve)\b/],
+  ["rewrite", 3, /\b(?:make (?:this|it|that)|turn this|break this|from this|rends|rendre|mettre|friendlier|warmer|clearer|catch\w+|accroch\w*|formel\w*|formal)\b/],
+];
+
+const WHOLE: ReadonlySet<TaskKind> = new Set(["email", "letter", "report", "summary", "slides"]);
+
+export interface Ranked { kind: TaskKind; score: number }
+
+/** Every kind with a clue, best first. */
+export function rankKinds(input: TaskInput): Ranked[] {
+  const text = plain(input.request);
+  const scores = new Map<TaskKind, number>();
+  const add = (kind: TaskKind, n: number): void => void scores.set(kind, (scores.get(kind) ?? 0) + n);
+  for (const [kind, weight, pattern] of CLUES) {
+    const at = text.search(pattern);
+    // The act named first is the act; what comes later is often its object: « translate this letter ».
+    if (at >= 0) add(kind, weight + (at < 12 ? 2 : 0));
+  }
+  const material = input.sources.length > 0 || Boolean(input.target);
+  const asks = sentencesOf(input.request).some(isQuestion);
+  if (asks) add(material ? "docqa" : "ask", 5);
+  if (input.sources.some((s) => s.kind === "sheet") && /\b(?:totals?|totaux|somme|sum|average|moyenne|column|colonne)\b/.test(text) && !asks) add("sheet", 5);
+  if (input.target && !asks) {
+    add("rewrite", 1);
+    // « Make this email warmer » changes the open text; it does not write a new one.
+    for (const kind of WHOLE) if (/\b(?:this|the|ce|cet|cette|le|la)\b/.test(text) && scores.has(kind) && kind !== "summary") add(kind, -3);
+  }
+  if (scores.has("reply") && !material) add("email", 6);
+  return [...scores].map(([kind, score]) => ({ kind, score })).sort((a, b) => b.score - a.score);
+}
+
+export function pickKind(input: TaskInput): { kind: TaskKind; sure: number } {
+  if (input.hint) return { kind: input.hint, sure: 1 };
+  const [first, second] = rankKinds(input);
+  if (!first || first.score <= 1) {
+    // Notes and an order without a known verb: « Smooth out my wording ». Something is to be written from them.
+    const orders = sentencesOf(input.request).some((sentence) => ORDER.test(plain(sentence)));
+    const kind = input.target || (input.sources.length && orders) ? "rewrite" : input.sources.length ? "docqa" : "ask";
+    return { kind, sure: input.sources.length && !input.target ? 0.1 : countWords(input.request) < 4 ? 0.2 : 0.6 };
+  }
+  return { kind: first.kind, sure: Math.max(0, Math.min(1, (first.score - (second?.score ?? 0)) / first.score)) };
+}

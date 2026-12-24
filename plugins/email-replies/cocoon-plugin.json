@@ -1,0 +1,124 @@
+{
+  "manifestVersion": 1,
+  "id": "email-replies",
+  "name": {
+    "en": "Email replies",
+    "fr": "Réponses aux courriels"
+  },
+  "version": "1.0.0",
+  "author": "Cocoon",
+  "license": "Apache-2.0",
+  "description": {
+    "en": "Accept, decline, ask, follow up or summarize a thread. You send the email yourself.",
+    "fr": "Accepter, refuser, demander, relancer ou résumer un échange. Vous envoyez le courriel vous-même."
+  },
+  "icon": "email",
+  "commands": [
+    {
+      "id": "accept",
+      "title": {
+        "en": "Accept",
+        "fr": "Accepter"
+      },
+      "description": {
+        "en": "Says yes and repeats what was agreed.",
+        "fr": "Dit oui et reprend ce qui est convenu."
+      },
+      "prompt": {
+        "en": "Write a short reply that accepts the request in this email.\n\nRules:\n- Say yes in the first sentence.\n- Repeat the date, time, place or amount agreed, exactly as written.\n- Promise nothing more than what is asked.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Greet the person by name if it is known. End with [Name] for the signature.\n- Answer in the language of the email received.\n- Output only the reply, ready to send.\n\nEmail received and what to say (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Écrire une courte réponse qui accepte la demande de ce courriel.\n\nRègles :\n- Dire oui dès la première phrase.\n- Reprendre la date, l'heure, le lieu ou le montant convenu, exactement comme il est écrit.\n- Ne rien promettre de plus que ce qui est demandé.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Saluer la personne par son nom s'il est connu. Finir par [Nom] pour la signature.\n- Répondre dans la langue du courriel reçu.\n- Donner seulement la réponse, prête à envoyer.\n\nCourriel reçu et ce qu'il faut dire (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "none"
+      ]
+    },
+    {
+      "id": "decline",
+      "title": {
+        "en": "Decline politely",
+        "fr": "Refuser poliment"
+      },
+      "description": {
+        "en": "A clear and kind no.",
+        "fr": "Un non clair et courtois."
+      },
+      "prompt": {
+        "en": "Write a short reply that politely declines the request in this email.\n\nRules:\n- Thank the person, then say no clearly.\n- Give a reason only if one is given. Never invent one.\n- Offer another option only if one is given.\n- Six sentences at most.\n- Greet the person by name if it is known. End with [Name] for the signature.\n- Answer in the language of the email received.\n- Output only the reply, ready to send.\n\nEmail received and what to say (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Écrire une courte réponse qui refuse poliment la demande de ce courriel.\n\nRègles :\n- Remercier la personne, puis dire non clairement.\n- Donner une raison seulement si elle est fournie. Ne jamais en inventer.\n- Proposer une autre solution seulement si elle est fournie.\n- Six phrases au plus.\n- Saluer la personne par son nom s'il est connu. Finir par [Nom] pour la signature.\n- Répondre dans la langue du courriel reçu.\n- Donner seulement la réponse, prête à envoyer.\n\nCourriel reçu et ce qu'il faut dire (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "none"
+      ]
+    },
+    {
+      "id": "ask-missing-facts",
+      "title": {
+        "en": "Ask for missing facts",
+        "fr": "Demander les renseignements manquants"
+      },
+      "description": {
+        "en": "Asks only for what is needed to go ahead.",
+        "fr": "Demande seulement ce qu'il faut pour avancer."
+      },
+      "prompt": {
+        "en": "Write a short reply that asks for the facts missing from this email.\n\nRules:\n- Ask only for what is needed to handle the request: five questions at most, numbered.\n- Do not ask for something the email already says.\n- Never ask for a password, a card number or a social insurance number.\n- Greet the person by name if it is known. End with [Name] for the signature.\n- Answer in the language of the email received.\n- Output only the reply, ready to send.\n\nEmail received and what to say (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Écrire une courte réponse qui demande les renseignements qui manquent dans ce courriel.\n\nRègles :\n- Demander seulement ce qu'il faut pour traiter la demande : cinq questions au plus, numérotées.\n- Ne pas demander ce que le courriel dit déjà.\n- Ne jamais demander un mot de passe, un numéro de carte ou un numéro d'assurance sociale.\n- Saluer la personne par son nom s'il est connu. Finir par [Nom] pour la signature.\n- Répondre dans la langue du courriel reçu.\n- Donner seulement la réponse, prête à envoyer.\n\nCourriel reçu et ce qu'il faut dire (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "none"
+      ]
+    },
+    {
+      "id": "follow-up",
+      "title": {
+        "en": "Follow up",
+        "fr": "Relancer"
+      },
+      "description": {
+        "en": "A polite reminder about an email with no answer.",
+        "fr": "Un rappel poli pour un courriel resté sans réponse."
+      },
+      "prompt": {
+        "en": "Write a short, polite follow-up to this email, which has had no answer.\n\nRules:\n- Recall the subject and the date of the first message.\n- Say in one sentence what is expected, and by when.\n- Do not blame the person.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Greet the person by name if it is known. End with [Name] for the signature.\n- Keep the language of the first email.\n- Output only the follow-up, ready to send.\n\nEmail sent (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Écrire une courte relance polie pour ce courriel resté sans réponse.\n\nRègles :\n- Rappeler le sujet et la date du premier message.\n- Dire en une phrase ce qui est attendu, et pour quand.\n- Ne pas faire de reproche.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Saluer la personne par son nom s'il est connu. Finir par [Nom] pour la signature.\n- Garder la langue du premier courriel.\n- Donner seulement la relance, prête à envoyer.\n\nCourriel envoyé (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "none"
+      ]
+    },
+    {
+      "id": "summarize-thread",
+      "title": {
+        "en": "Summarize the thread",
+        "fr": "Résumer l'échange"
+      },
+      "description": {
+        "en": "What was decided, what is open and who must answer.",
+        "fr": "Ce qui est décidé, ce qui reste ouvert et qui doit répondre."
+      },
+      "prompt": {
+        "en": "Summarize this email thread in English.\n\nRules:\n- Use these headings: In short, Decided, Still open, Next step.\n- Under each one, three short points at most. If there is nothing, write None.\n- Say who said or must do each thing.\n- When two emails disagree, keep the most recent one and say so.\n- Keep names, figures, dates and quotes exactly as written.\n- If a needed fact is missing, write [to confirm] in its place. Never guess.\n- Output only the summary.\n\nThread (if empty, use the selected text, then the open document):\n{{input}}",
+        "fr": "Résumer cet échange de courriels en français.\n\nRègles :\n- Employer ces titres : En bref, Décidé, À régler, Prochaine étape.\n- Sous chacun, trois points courts au plus. S'il n'y a rien, écrire Aucun.\n- Dire qui a dit ou doit faire chaque chose.\n- Si deux courriels se contredisent, garder le plus récent et le dire.\n- Garder les noms, les chiffres, les dates et les citations exactement comme ils sont.\n- S'il manque un fait nécessaire, écrire [à confirmer] à sa place. Ne jamais deviner.\n- Donner seulement le résumé.\n\nÉchange (si rien n'est écrit, prendre le texte sélectionné, puis le document ouvert) :\n{{input}}"
+      },
+      "appliesTo": [
+        "text",
+        "email",
+        "source",
+        "none"
+      ]
+    }
+  ],
+  "permissions": {
+    "network": [],
+    "files": "none",
+    "externalActions": []
+  }
+}

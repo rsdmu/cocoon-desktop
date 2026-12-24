@@ -32,7 +32,6 @@ echo "=== 9. Updater, Rollback, Streaming, Unified Registry & Desktop Tool-Loop 
 node --test tests/test_updater_rollback.mjs
 node --test tests/test_streaming_and_tool_loop.mjs
 node --test tests/test_registry_sync.mjs
-node --test tests/test_desktop_live_tool_loop.mjs
 
 echo "=== 10. Python Runtime Bundlers, Policy, Office, Round-Trip Visual, MCP, Live llama-server b13171, Live GUI & E2E Tests ==="
 pytest tests/ -v

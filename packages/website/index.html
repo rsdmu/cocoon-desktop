@@ -2,249 +2,216 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Cocoon — Free, open-source local AI for everyday work on Mac, Windows, and Linux. Private, offline, no account or subscription."
-    />
-    <title>Cocoon — Free, open-source offline AI for Mac, Windows &amp; Linux</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b5e59'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='18' fill='white'%3EC%3C/text%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Free, open-source local AI for everyday work on Mac, Windows, and Linux. Your work on the left, the conversation on the right, everything on your computer." data-i18n-content="indexDescription" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Cocoon: free, open-source local AI for everyday work</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151517'/%3E%3Cpath d='M21 11.5a7 7 0 1 0 0 9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./pages.css" />
+    <script>
+      // Before the first paint: the theme the person chose here, else the one of the system.
+      try {
+        var theme = localStorage.getItem("cocoon-site-theme");
+        if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+      } catch (_) {}
+    </script>
   </head>
-  <body>
-    <a class="skip-link" href="#main-content" data-i18n="skipToMain">
-      Skip to main content
-    </a>
+  <body data-title="indexTitle">
+    <a class="skip-link" href="#main-content" data-i18n="skipToMain">Skip to main content</a>
 
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand-link" href="./index.html" aria-label="Cocoon home">
-          <span class="brand-mark" aria-hidden="true">C</span>
-          <span>Cocoon</span>
-        </a>
-
-        <div class="nav-wrap">
-          <nav class="primary-nav" aria-label="Primary navigation">
-            <a href="./download.html" data-i18n="navDownload">Download</a>
-            <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">
-              What it does
-            </a>
-            <a href="./help.html" data-i18n="navHelp">Help</a>
-          </nav>
-
-          <div class="lang-toggle" role="group" aria-label="Language">
-            <button
-              type="button"
-              class="lang-btn active"
-              data-lang="en"
-              aria-pressed="true"
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              class="lang-btn"
-              data-lang="fr"
-              aria-pressed="false"
-            >
-              FR
-            </button>
+    <header class="bar">
+      <div class="page bar-inner">
+        <a class="wordmark" href="./index.html" aria-label="Cocoon, home page" data-i18n-label="homeLabel">Cocoon</a>
+        <nav class="bar-nav" aria-label="Primary navigation" data-i18n-label="navLabel">
+          <a href="./index.html#what-it-does" data-i18n="navWhatItDoes">What it does</a>
+          <a href="./download.html" data-i18n="navDownload">Download</a>
+          <a href="./help.html" data-i18n="navHelp">Help</a>
+        </nav>
+        <div class="bar-end">
+          <div class="segment" role="group" aria-label="Language" data-i18n-label="languageLabel">
+            <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
           </div>
+          <button type="button" id="theme-btn" class="icon-btn" aria-label="Dark theme" data-i18n-label="themeLabel" aria-pressed="false">
+            <svg class="icon icon-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M15.3 4.7l-1 1M5.7 14.3l-1 1" /></svg><svg class="icon icon-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z" /></svg>
+          </button>
         </div>
       </div>
     </header>
 
-    <main id="main-content">
-      <section class="hero">
-        <div class="container">
-          <div class="hero-card">
-            <span class="hero-eyebrow" data-i18n="heroEyebrow">
-              Free &amp; Open Source · Apache-2.0
-            </span>
-            <h1 data-i18n="heroHeading">
-              Private, offline AI for everyday work on Mac, Windows, and Linux.
-            </h1>
-            <p class="hero-lead" data-i18n="heroLead">
-              Free, open-source local AI for everyday work on Mac, Windows, and
-              Linux — private, offline, no account or subscription.
-            </p>
+    <main id="main-content" tabindex="-1">
+      <section class="page hero">
+        <h1 data-i18n="heroHeading">Your work on the left. The conversation on the right. Everything on your computer.</h1>
+        <p class="lead" data-i18n="heroLead">Free, open-source local AI for everyday work on Mac, Windows, and Linux. It proposes, you decide. No account, no subscription.</p>
+        <div class="acts">
+          <a id="hero-download-cta" class="btn solid" href="./download.html" data-i18n="heroCtaDefault">Download Cocoon</a>
+          <a id="hero-os-override" class="btn plain" href="./download.html" data-i18n="heroSwitchOs">Other platforms and sizes</a>
+        </div>
+        <p id="release-note" class="note" hidden></p>
+      </section>
 
-            <div class="cta-row">
-              <a
-                id="hero-download-cta"
-                class="btn btn-primary"
-                href="./download.html"
-                data-i18n="heroCtaDefault"
-              >
-                Download Cocoon
-              </a>
-              <a
-                class="btn btn-secondary"
-                href="./download.html"
-                data-i18n="heroChooseSize"
-              >
-                Compare Small, Medium &amp; Large
-              </a>
+      <div class="page">
+        <figure class="shot">
+          <!-- The product, drawn: a picture for the eye, its label for the ear. -->
+          <div class="still" role="img" aria-label="Drawing of Cocoon. At the left, a letter in Word with two proposed changes, the old words crossed out and the new ones underlined. At the right, the conversation: the person asks to check the total against the budget, and Cocoon explains what it proposes and names its source." data-i18n-label="stillLabel">
+            <div class="s-pane s-name">
+              <span class="s-ic"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M12 5l-5 5 5 5" /></svg></span>
+              <span class="s-title"><b data-i18n="stillName">Letter to the partners</b><small data-i18n="stillState">Word · 2 changes to review</small></span>
             </div>
-
-            <div class="os-override">
-              <button
-                id="hero-os-override"
-                type="button"
-                class="os-switch-btn"
-                data-i18n="heroSwitchOs"
-              >
-                Switch platform (Mac / Windows / Linux)
-              </button>
+            <div class="s-pane s-acts">
+              <span class="s-ic"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7 4 3 8l4 4M3 8h9.5a4.5 4.5 0 0 1 0 9H8" /></svg></span>
+              <span class="s-ic"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7L3.5 7.25M3.5 3.5v3.75h3.75M10 6.5V10l2.5 1.5" /></svg></span>
+              <span class="s-btn s-solid" data-i18n="stillSave">Save</span>
             </div>
-
-            <ul class="trust-list">
-              <li data-i18n="trustOffline">Works 100% offline</li>
-              <li data-i18n="trustNoAccount">No account or subscription</li>
-              <li data-i18n="trustOpenSource">Open source (Apache-2.0)</li>
-              <li data-i18n="trustReversible">Preview &amp; Undo before saving</li>
-              <li data-i18n="trustPlatforms">Mac, Windows &amp; Linux</li>
-            </ul>
+            <div class="s-work">
+              <div class="s-sheet">
+                <span class="s-date" data-i18n="stillDate">June 3</span>
+                <b data-i18n="stillTitle">Training day on June 18</b>
+                <span data-i18n="stillHello">Hello,</span>
+                <span><span data-i18n="stillP1a">Thank you for hosting our training day. </span><del data-i18n="stillOld1">We would like to take this opportunity to inform you that the doors will be opening at 8:30.</del> <ins data-i18n="stillNew1">Doors open at 8:30.</ins></span>
+                <span data-i18n="stillP2">Here is the budget we agreed on.</span>
+                <span class="s-table">
+                  <span class="s-row"><span data-i18n="stillRoom">Room</span><span class="s-num" data-i18n="stillV1">$1,200</span></span>
+                  <span class="s-row"><span data-i18n="stillMeals">Meals</span><span class="s-num" data-i18n="stillV2">$2,450</span></span>
+                  <span class="s-row"><span data-i18n="stillMaterial">Material</span><span class="s-num" data-i18n="stillV3">$650</span></span>
+                  <span class="s-row"><span data-i18n="stillTravel">Travel</span><span class="s-num" data-i18n="stillV4">$1,100</span></span>
+                  <span class="s-row s-total"><span data-i18n="stillTotal">Total</span><span class="s-num"><del data-i18n="stillVOld">$5,040</del> <ins data-i18n="stillVNew">$5,400</ins></span></span>
+                </span>
+              </div>
+            </div>
+            <div class="s-pane s-review">
+              <span class="s-count" data-i18n="stillReview">2 changes</span>
+              <span class="s-hair"></span>
+              <span class="s-btn" data-i18n="stillDecline">Decline</span>
+              <span class="s-btn" data-i18n="stillAccept">Accept all</span>
+            </div>
+            <div class="s-panel">
+              <div class="s-head"><b data-i18n="stillPanel">Conversation</b><span class="s-ic"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5 5 15" /></svg></span></div>
+              <div class="s-body">
+                <span class="s-ask" data-i18n="stillAsk">Make the first paragraph shorter, and check the total against the budget.</span>
+                <span data-i18n="stillAnswer1">I shortened the first paragraph.</span>
+                <span data-i18n="stillAnswer2">The four lines of the budget add up to $5,400, not $5,040. I propose the correction in the table.</span>
+                <span class="s-chip" data-i18n="stillSource">Budget.xlsx, B2 to B5</span>
+                <span data-i18n="stillAnswer3">Nothing changes until you accept.</span>
+              </div>
+              <div class="s-write">
+                <span data-i18n="stillWrite">Ask, or say what to change</span>
+                <div class="s-tools"><span class="s-ic"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 4v12M4 10h12" /></svg></span><span class="s-send"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 16.5V4M5 9l5-5 5 5" /></svg></span></div>
+              </div>
+            </div>
           </div>
+          <figcaption data-i18n="stillCaption">Drawn for this page, with an invented letter.</figcaption>
+        </figure>
+      </div>
+
+      <section id="what-it-does" class="page band">
+        <div class="band-head">
+          <h2 data-i18n="tasksHeading">Five everyday tasks</h2>
+          <p data-i18n="tasksIntro">Cocoon opens only the files you choose. It proposes changes, and you accept or decline each one.</p>
+        </div>
+        <ul class="rows">
+          <li><h3 data-i18n="taskEmailTitle">Email</h3><p data-i18n="taskEmailDesc">Summarize a long thread and draft a clear reply. Nothing is sent without your approval.</p></li>
+          <li><h3 data-i18n="taskWordTitle">Word documents</h3><p data-i18n="taskWordDesc">Write a letter or a report, or revise an existing file and keep its formatting.</p></li>
+          <li><h3 data-i18n="taskExcelTitle">Excel spreadsheets</h3><p data-i18n="taskExcelDesc">Check formulas, build a chart, summarize a budget. Totals are calculated with formulas.</p></li>
+          <li><h3 data-i18n="taskPptTitle">PowerPoint presentations</h3><p data-i18n="taskPptDesc">Turn notes or a document into clear slides, with speaking notes.</p></li>
+          <li><h3 data-i18n="taskDocsTitle">PDFs, scanned pages and search</h3><p data-i18n="taskDocsDesc">Read PDFs and scans in English and French, and search your folders. Answers name the page they come from.</p></li>
+        </ul>
+      </section>
+
+      <section class="page stack">
+        <div class="stack-head">
+          <h2 data-i18n="placesHeading">Where you use it</h2>
+          <p data-i18n="placesIntro">Wherever you ask from, the work is done on your computer.</p>
+        </div>
+        <ul class="places">
+          <li>
+            <div class="mini m-window" aria-hidden="true"><span class="m-paper"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="m-talk"><i class="m-me"></i><i></i><i></i><i></i><i class="m-box"></i></span></div>
+            <h3 data-i18n="placeWindowTitle">In its window or your browser</h3>
+            <p data-i18n="placeWindowDesc">Open Cocoon as an application, or in a browser on the same computer.</p>
+          </li>
+          <li>
+            <div class="mini m-word" aria-hidden="true"><span class="m-ribbon"></span><span class="m-paper"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="m-talk"><i class="m-me"></i><i></i><i></i><i></i><i class="m-box"></i></span></div>
+            <h3 data-i18n="placeWordTitle">In Microsoft Word</h3>
+            <p data-i18n="placeWordDesc">A pane beside your document. You keep writing in Word and ask Cocoon at the right.</p>
+          </li>
+          <li>
+            <div class="mini m-phone" aria-hidden="true"><span class="m-frame"><span class="m-talk"><i class="m-me"></i><i></i><i></i><i></i><i class="m-box"></i></span></span></div>
+            <h3 data-i18n="placePhoneTitle">On your phone</h3>
+            <p data-i18n="placePhoneDesc">Pair a phone on the same network to follow one conversation. Approvals stay on the computer.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="page band">
+        <div class="band-head">
+          <h2 data-i18n="optionalHeading">Off until you turn it on</h2>
+          <p data-i18n="optionalIntro">Cocoon needs none of this to work. Before you turn something on, it shows what it may read and which sites it may reach.</p>
+        </div>
+        <div class="options">
+          <h3 data-i18n="optionalConnections">Connections</h3>
+          <ul>
+            <li><div><h4>Google Workspace</h4><p data-i18n="optGoogleDesc">Read your email, files and calendar when you ask.</p></div><span class="off"><span data-i18n="stateOff">Off</span><span class="switch" aria-hidden="true"></span></span></li>
+            <li><div><h4>Microsoft 365</h4><p data-i18n="optMicrosoftDesc">Read your email, files and calendar when you ask.</p></div><span class="off"><span data-i18n="stateOff">Off</span><span class="switch" aria-hidden="true"></span></span></li>
+            <li><div><h4 data-i18n="optBrowserTitle">Web pages</h4><p data-i18n="optBrowserDesc">Read a page you name. Submitting anything waits for your approval.</p></div><span class="off"><span data-i18n="stateOff">Off</span><span class="switch" aria-hidden="true"></span></span></li>
+          </ul>
+          <h3 data-i18n="optionalPlugins">Plugins</h3>
+          <ul>
+            <li><div><h4 data-i18n="optPluginsTitle">Commands and tools</h4><p data-i18n="optPluginsDesc">Add commands, a writing style or tools. You accept what each plugin may do first.</p></div><span class="off"><span data-i18n="stateOff">Off</span><span class="switch" aria-hidden="true"></span></span></li>
+          </ul>
         </div>
       </section>
 
-      <section id="what-it-does" class="section">
-        <div class="container">
-          <h2 data-i18n="tasksHeading">
-            Everyday tasks, done privately on your computer
-          </h2>
-          <p class="section-intro" data-i18n="tasksIntro">
-            Cocoon opens your files only when you choose them, drafts clean
-            results offline, and always lets you preview and undo changes.
-          </p>
-
-          <div class="card-grid">
-            <article class="feature-card">
-              <h3 data-i18n="taskEmailTitle">Email</h3>
-              <p data-i18n="taskEmailDesc">
-                Summarize long threads, draft clear replies, and export
-                ready-to-send .eml files. Nothing is sent without your explicit
-                approval.
-              </p>
-            </article>
-
-            <article class="feature-card">
-              <h3 data-i18n="taskWordTitle">Word documents (.docx)</h3>
-              <p data-i18n="taskWordDesc">
-                Draft letters and reports or revise existing Word files while
-                preserving formatting, keeping a recoverable backup every time.
-              </p>
-            </article>
-
-            <article class="feature-card">
-              <h3 data-i18n="taskExcelTitle">Excel spreadsheets (.xlsx)</h3>
-              <p data-i18n="taskExcelDesc">
-                Inspect tables, check formulas, build clean charts, and create
-                plain-language budget summaries without uploading financial data.
-              </p>
-            </article>
-
-            <article class="feature-card">
-              <h3 data-i18n="taskPptTitle">PowerPoint decks (.pptx)</h3>
-              <p data-i18n="taskPptDesc">
-                Create structured slides from templates, summarize briefings,
-                and prepare speaking notes cleanly offline.
-              </p>
-            </article>
-
-            <article class="feature-card">
-              <h3 data-i18n="taskDocsTitle">
-                PDF, scanned pages (OCR) &amp; local search
-              </h3>
-              <p data-i18n="taskDocsDesc">
-                Read PDFs and English/French scans offline and search approved
-                folders with verifiable page and line citations.
-              </p>
-            </article>
-          </div>
+      <section class="page band">
+        <div class="band-head">
+          <h2 data-i18n="privateHeading">Your work stays on your computer unless you send it</h2>
         </div>
+        <ul class="rows">
+          <li><h3 data-i18n="privateOfflineTitle">Works offline</h3><p data-i18n="privateOfflineDesc">The assistant runs on your computer. Your files are not uploaded to be read.</p></li>
+          <li><h3 data-i18n="privateApprovalTitle">You have the last word</h3><p data-i18n="privateApprovalDesc">If something is about to leave, Cocoon shows exactly what, and waits for your yes.</p></li>
+          <li><h3 data-i18n="privateBackupTitle">You can go back</h3><p data-i18n="privateBackupDesc">Cocoon keeps a copy of a file before it changes it.</p></li>
+          <li><h3 data-i18n="privateFreeTitle">Free and open source</h3><p data-i18n="privateFreeDesc">No account, no tracking. The source code is under the Apache-2.0 licence.</p></li>
+        </ul>
       </section>
 
-      <section class="section" aria-labelledby="journey-heading">
-        <div class="container">
-          <h2 id="journey-heading" data-i18n="stepsHeading">
-            From download to finished work in four simple steps
-          </h2>
+      <section class="page stack">
+        <div class="stack-head"><h2 data-i18n="stepsHeading">From download to finished work</h2></div>
+        <ol class="steps">
+          <li><h3 data-i18n="step1Title">Download</h3><p data-i18n="step1Desc">Choose the size that suits the memory of your computer.</p></li>
+          <li><h3 data-i18n="step2Title">Install</h3><p data-i18n="step2Desc">Everything is in the installer. After that, no connection is needed.</p></li>
+          <li><h3 data-i18n="step3Title">Pick a file or example</h3><p data-i18n="step3Desc">Open one of your documents, or try with an example.</p></li>
+          <li><h3 data-i18n="step4Title">Save your finished work</h3><p data-i18n="step4Desc">Review the changes, accept the ones you want, and save.</p></li>
+        </ol>
+      </section>
 
-          <ol class="steps-grid">
-            <li class="step-card">
-              <span class="step-number" aria-hidden="true">1</span>
-              <h3 data-i18n="step1Title">Download</h3>
-              <p data-i18n="step1Desc">
-                Pick Small (8 GB), Medium (16 GB), or Large (24 GB+) for Mac,
-                Windows, or Linux — no registration or checkout.
-              </p>
-            </li>
-            <li class="step-card">
-              <span class="step-number" aria-hidden="true">2</span>
-              <h3 data-i18n="step2Title">Install</h3>
-              <p data-i18n="step2Desc">
-                Run the offline installer or cross-platform installer CLI.
-                Cocoon automatically picks the best precision for your RAM.
-              </p>
-            </li>
-            <li class="step-card">
-              <span class="step-number" aria-hidden="true">3</span>
-              <h3 data-i18n="step3Title">Pick a file or example</h3>
-              <p data-i18n="step3Desc">
-                Choose English or Français, open a document, or click a built-in
-                example to try right away.
-              </p>
-            </li>
-            <li class="step-card">
-              <span class="step-number" aria-hidden="true">4</span>
-              <h3 data-i18n="step4Title">Save your finished work</h3>
-              <p data-i18n="step4Desc">
-                Review the preview and citations, save with automatic backup, or
-                undo in one click.
-              </p>
-            </li>
-          </ol>
+      <section class="page band" id="offer">
+        <div class="band-head">
+          <h2 data-i18n="offerHeading">Free, with help if you want it</h2>
         </div>
+        <ul class="rows">
+          <li><h3 data-i18n="offerFreeTitle">Cocoon is free</h3><p data-i18n="offerFreeDesc">Every feature is included, at home and at work. No feature is behind a payment.</p></li>
+          <li><h3 data-i18n="offerServiceTitle">Paid setup and maintenance</h3><p><span data-i18n="offerServiceDesc">Cocoon Lab can install, set up and maintain Cocoon on your organization’s computers. The work and its price are agreed in writing first.</span> <a href="https://cocoonlab.ai/contact/" data-i18n="offerServiceAct">Contact Cocoon Lab</a></p></li>
+          <li><h3 data-i18n="offerSupportTitle">Supporting the project is optional</h3><p data-i18n="offerSupportDesc">It unlocks nothing and gives no tax receipt. This site takes no payment.</p></li>
+        </ul>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <p data-i18n="footerNote">
-          Cocoon is free, open-source software released under Apache-2.0. Zero
-          tracking.
-        </p>
-
-        <nav aria-label="Footer navigation">
-          <ul class="footer-links">
-            <li>
-              <a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">
-                Source code
-              </a>
-            </li>
-            <li>
-              <a href="./download.html" data-i18n="footerReleases">Releases</a>
-            </li>
-            <li>
-              <a href="../LICENSE" data-i18n="footerLicences">Licences</a>
-            </li>
-            <li>
-              <a
-                href="https://github.com/cocoonlab/cocoon/discussions"
-                data-i18n="footerCommunity"
-              >
-                Community
-              </a>
-            </li>
-            <li>
-              <a href="./help.html#privacy" data-i18n="footerPrivacy">
-                Privacy &amp; Security
-              </a>
-            </li>
+    <footer class="foot">
+      <div class="page foot-inner">
+        <p data-i18n="footerNote">Cocoon is free, open-source software under the Apache-2.0 licence. This site has no tracking.</p>
+        <nav aria-label="Footer navigation" data-i18n-label="footerLabel">
+          <ul>
+            <li><a href="https://github.com/cocoonlab/cocoon" data-i18n="footerSource">Source code</a></li>
+            <li><a href="./download.html" data-i18n="footerReleases">Releases</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/blob/main/LICENSE" data-i18n="footerLicences">Licences</a></li>
+            <li><a href="https://github.com/cocoonlab/cocoon/discussions" data-i18n="footerCommunity">Community</a></li>
+            <li><a href="./privacy.html" data-i18n="footerPrivacy">Privacy &amp; Security</a></li>
+            <li><a href="./terms.html" data-i18n="footerTerms">Terms of use</a></li>
+            <li><a href="./accessibility.html" data-i18n="footerAccessibility">Accessibility</a></li>
           </ul>
         </nav>
+        <p class="foot-marks" data-i18n="footerMarks">Excel, Microsoft, Microsoft 365, PowerPoint, Windows and Word are trademarks of the Microsoft group of companies. Google Workspace is a trademark of Google LLC. Apple, Mac and macOS are trademarks of Apple Inc. Cocoon is not affiliated with or endorsed by these companies.</p>
       </div>
     </footer>
 

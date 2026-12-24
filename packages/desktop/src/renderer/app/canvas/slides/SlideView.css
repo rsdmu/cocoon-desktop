@@ -1,0 +1,74 @@
+/* A slide measures everything by its own width (cqw), so a thumbnail is the slide, only smaller. */
+.cv-slide {
+  --step: 1;
+  container-type: size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--ct-surface);
+  color: var(--ct-ink);
+  border-radius: var(--ct-radius-xs);
+  box-shadow: var(--ct-shadow-sheet);
+  text-align: start;
+}
+.cv-slide[data-fit="small"],
+.cv-slide[data-fit="over"] { --step: 0.8; }
+
+/* One set of margins (7), one size of title, one start for the body: slides follow one another without a jump. */
+.cv-slide { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.cv-slide-title {
+  align-self: start;
+  margin: 6cqw 7cqw 0;
+  min-height: 9cqw;
+  max-width: 72cqw;
+  font-size: calc(4cqw * var(--step));
+  line-height: 1.12;
+  font-weight: var(--ct-weight-strong);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.cv-slide-body {
+  margin: 3cqw 7cqw 5cqw;
+  min-width: 0;
+  overflow: hidden;
+  font-size: calc(2.5cqw * var(--step));
+  line-height: 1.35;
+}
+
+/* The cover: the title at the head, the one rule of the deck and what it is about at the foot. */
+.cv-slide[data-layout="title"] { grid-template-rows: minmax(0, 1fr) auto; }
+.cv-slide[data-layout="title"] > .cv-slide-title { max-width: 80cqw; font-size: calc(7.6cqw * var(--step)); line-height: 1.02; letter-spacing: -0.04em; }
+.cv-slide[data-layout="title"] > .cv-slide-body { margin-bottom: 4.6cqw; padding-top: 1.8cqw; border-top: 0.25cqw solid var(--ct-ink); font-size: calc(2.2cqw * var(--step)); }
+
+/* Points: the title in the narrow column, what it says in the wide one. */
+.cv-slide[data-layout="content"] { grid-template: minmax(0, 1fr) / 38% minmax(0, 1fr); }
+.cv-slide[data-layout="content"] > .cv-slide-title { margin-inline-end: 3cqw; }
+.cv-slide[data-layout="content"] > .cv-slide-body { margin: 6cqw 7cqw 5cqw 0; font-size: calc(2.8cqw * var(--step)); }
+
+.cv-slide[data-layout="two_columns"] > .cv-slide-body { display: grid; grid-template-columns: 1fr 1fr; gap: 4cqw; }
+
+/* Each point stands under its own hairline; the first starts level with the title. */
+.cv-points { margin: 0; padding: 0; list-style: none; min-width: 0; }
+.cv-points > li { padding: 0.62em 0 0.72em; border-top: 0.1cqw solid var(--ct-line-strong); }
+.cv-slide[data-layout="content"] .cv-points > li:first-child { padding-top: 0; border-top: 0; }
+.cv-points[data-plain] > li { padding: 0; border: 0; }
+
+.cv-words { min-height: 1.2em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cv-words-edit { outline: 0; cursor: text; border-radius: 0.4cqw; transition: background var(--ct-dur-1); }
+.cv-words-edit:hover { background: var(--ct-hover); }
+.cv-words-edit:focus { background: none; box-shadow: 0 0 0 1px var(--ct-focus); }
+@media (forced-colors: active) { .cv-words-edit:focus { outline: 1px solid; } }
+.cv-words-edit[data-empty]::before { content: attr(data-placeholder); color: var(--ct-ink-3); pointer-events: none; }
+
+.cv-slide-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.92em; font-variant-numeric: var(--ct-figures); }
+.cv-slide-table th,
+.cv-slide-table td { padding: 0.62em 1.5cqw 0.72em 0; text-align: start; vertical-align: top; border-bottom: 0.1cqw solid var(--ct-line-strong); font-weight: var(--ct-weight); }
+.cv-slide-table th { padding-top: 0; font-size: 0.74em; color: var(--ct-ink-2); border-bottom-color: var(--ct-ink); }
+.cv-slide-table td:first-child { font-weight: var(--ct-weight-strong); }
+
+.cv-slide-chart { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.cv-slide-chart > div { position: absolute; transform-origin: 0 0; }
+
+/* What a proposal changes: a ground and a line at its side, under the word « Proposed ». */
+.cv-changed { background: var(--ct-success-soft); box-shadow: -0.5cqw 0 0 var(--ct-success-soft), -0.8cqw 0 0 var(--ct-success); }

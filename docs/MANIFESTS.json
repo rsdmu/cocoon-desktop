@@ -3,28 +3,8 @@
   "project": "Cocoon",
   "version": "0.2.0",
   "license": "Apache-2.0",
-  "generatedDate": "2026-12-14",
+  "generatedDate": "2026-12-24",
   "modelManifestRef": "manifests/models.v1.json",
-  "foundation": {
-    "name": "Goose",
-    "upstreamRepo": "https://github.com/aaif-goose/goose",
-    "version": "1.63.0",
-    "license": "Apache-2.0",
-    "copyright": "Copyright AAIF / Block, Inc. and Goose contributors",
-    "localInferenceCrate": "oi-kit-local-inference (llama-cpp-2 =0.1.146)",
-    "releaseBinaries": {
-      "macos-arm64": {
-        "asset": "goose-aarch64-apple-darwin.tar.bz2",
-        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-aarch64-apple-darwin.tar.bz2",
-        "sha256": "3214239bc516c2b4ce91b9362d3d9cc39368e61e0aafe841e8182244abf5761e"
-      },
-      "windows-x64": {
-        "asset": "goose-x86_64-pc-windows-msvc.zip",
-        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-x86_64-pc-windows-msvc.zip",
-        "sha256": "240be9523efb0ff7464435117fe97d96858ef52731aa6b96e81c50bb61809a3f"
-      }
-    }
-  },
   "llamaCppRuntime": {
     "name": "llama.cpp",
     "upstreamRepo": "https://github.com/ggml-org/llama.cpp",
@@ -123,7 +103,13 @@
       "license": "Apache-2.0",
       "cpuCapable": true,
       "supportsLazyPleSsd": false,
-      "status": "default"
+      "status": "default",
+      "additionalTerms": {
+        "name": "Thinking Machines Model Acceptable Use Policy",
+        "url": "https://thinkingmachines.ai/model-acceptable-use-policy/",
+        "dated": "2026-07-15",
+        "note": "Applies on top of Apache-2.0 to anyone who downloads or uses the weights, and makes whoever passes them on responsible for the use others make of them."
+      }
     },
     {
       "tier": "large",
@@ -155,6 +141,33 @@
       ]
     }
   ],
+  "fonts": [
+    {
+      "name": "Geist",
+      "file": "Geist-Variable.woff2",
+      "sha256": "2ffebe993e969069a9789d15164b7715d42491b5835516c5e3b935d5f81b05f1",
+      "license": "OFL-1.1",
+      "licenseFile": "Geist.OFL.txt",
+      "copyright": "Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)"
+    },
+    {
+      "name": "Outfit",
+      "file": "Outfit-Variable.woff2",
+      "sha256": "ed629d88c2db8ace1b3ac85fbf1fe0223d7272defaa817d1955100101966f0fb",
+      "license": "OFL-1.1",
+      "licenseFile": "Outfit.OFL.txt",
+      "copyright": "Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)"
+    }
+  ],
+  "loadedFromVendor": [
+    {
+      "name": "Office.js",
+      "url": "https://officeapis.public.onecdn.static.microsoft/1/office.js",
+      "copyright": "Copyright (c) Microsoft Corporation",
+      "loadedBy": "the Microsoft Word pane only",
+      "reason": "Microsoft keeps this file on its own server. Cocoon never ships a copy, and the window, the browser and the phone never load it."
+    }
+  ],
   "unresolvedAlternatives": [
     {
       "name": "LookAtMyQuant custom GGUF builds",
@@ -169,194 +182,321 @@
   ],
   "upstreamModules": [
     {
-      "id": "goose",
-      "sourceDir": "repos/goose-main",
-      "package": "aaif-goose/goose",
-      "version": "1.63.0",
+      "id": "tesseract",
+      "package": "tesseract-ocr/tesseract",
+      "version": "5.5.5",
       "license": "Apache-2.0",
-      "copyright": "Copyright AAIF / Block, Inc.",
-      "role": "Core agent runtime, ACP server, and optional local inference launcher",
-      "integration": "foundation_binary_and_adapter"
+      "copyright": "Copyright 2006 Google Inc. and Tesseract contributors",
+      "role": "Reads the text of scanned pages and pictures",
+      "integration": "separate program in bin/"
     },
     {
-      "id": "llama.cpp",
-      "sourceDir": "repos/llama.cpp-master",
-      "package": "ggml-org/llama.cpp",
-      "version": "b13171",
-      "license": "MIT",
-      "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "role": "Cross-platform CPU-capable and optional GPU GGUF inference server (llama-server b13171) across macOS, Windows, and Linux",
-      "integration": "bundled_llama_server_b13171"
-    },
-    {
-      "id": "safe-docx",
-      "sourceDir": "repos/safe-docx-main",
-      "package": "@usejunior/docx-core & @usejunior/docx-compare",
-      "version": "0.27.0",
+      "id": "tessdata_fast",
+      "package": "tesseract-ocr/tessdata_fast",
+      "version": "eng, fra",
       "license": "Apache-2.0",
-      "copyright": "Copyright 2026 OM Innovation AI Inc. (UseJunior)",
-      "role": "OOXML Word reading, tracked-change editing, and document comparison",
-      "integration": "explicit_adapter_packages/adapters/docx"
+      "copyright": "Tesseract OCR / Google",
+      "role": "English and French reading data for Tesseract",
+      "integration": "files in tessdata/"
     },
     {
       "id": "excel-mcp-server",
-      "sourceDir": "repos/excel-mcp-server-main",
       "package": "excel-mcp-server",
       "version": "2.5.3",
       "license": "MIT",
       "copyright": "Copyright (c) 2025-2026 Haris Musa",
-      "role": "Zero-Excel workbook editing and 479-function local formula calculation engine",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/excel_adapter.py"
+      "role": "Workbook formulas",
+      "integration": "source files in python_runtime/excel_mcp/",
+      "text": "excel-mcp-server.txt"
     },
     {
-      "id": "python-pptx",
-      "sourceDir": "repos/python-pptx-master",
-      "package": "python-pptx",
-      "version": "1.0.2",
+      "id": "electron",
+      "package": "electron",
+      "version": "35.1.5",
       "license": "MIT",
-      "copyright": "Copyright (c) 2013 Steve Canny",
-      "role": "Template-based PowerPoint creation, editing, tables, pictures, and editable charts",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/pptx_adapter.py"
+      "copyright": "Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc.",
+      "role": "Window of the app. Contains Chromium and Node.js, whose own notices are in LICENSES.chromium.html",
+      "integration": "app shell",
+      "text": "electron.txt"
     },
     {
-      "id": "tesseract",
-      "sourceDir": "repos/tesseract-main",
-      "package": "tesseract-ocr/tesseract",
-      "version": "5.5.4 / 5.5.5",
-      "license": "Apache-2.0",
-      "copyright": "Copyright 2006 Google Inc. and Tesseract contributors (uses Leptonica BSD-2-Clause)",
-      "role": "Offline local optical character recognition for scanned PDFs and images",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/docs_ocr.py"
+      "id": "ffmpeg",
+      "package": "ffmpeg (in Electron)",
+      "version": "as built by Electron 35.1.5",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright (c) the FFmpeg developers",
+      "role": "Sound and video of Chromium",
+      "integration": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v35.1.5",
+      "text": "LGPL-2.1.txt"
     },
     {
-      "id": "tessdata_fast",
-      "sourceDir": "repos/tessdata_fast-main",
-      "package": "tesseract-ocr/tessdata_fast",
-      "version": "2024-08-01 snapshot (eng.traineddata, fra.traineddata)",
-      "license": "Apache-2.0",
-      "copyright": "Tesseract OCR / Google",
-      "role": "Fast 8-bit integer LSTM OCR language assets for English and French",
-      "integration": "bundled_assets_packages/desktop/assets/tessdata"
+      "id": "python",
+      "package": "CPython",
+      "version": "3.11",
+      "license": "PSF-2.0",
+      "copyright": "Copyright (c) 2001 Python Software Foundation",
+      "role": "Runs the document tools",
+      "integration": "python_env/",
+      "text": "python.txt"
     },
     {
-      "id": "pdf.js",
-      "sourceDir": "repos/pdf.js-master",
-      "package": "pdfjs-dist",
+      "id": "pdfjs-foxit-fonts",
+      "package": "pdfjs-dist standard fonts (Foxit)",
       "version": "6.5.438",
-      "license": "Apache-2.0",
-      "copyright": "Copyright 2012 Mozilla Foundation",
-      "role": "Reference PDF parsing and rendering architecture (paired with PyMuPDF/pypdf locally)",
-      "integration": "reference_and_optional_viewer"
+      "license": "BSD-3-Clause",
+      "copyright": "Copyright 2014 PDFium Authors",
+      "role": "Letters of PDFs that carry no font",
+      "integration": "inside app/dist/renderer",
+      "text": "pdfjs-foxit-fonts.txt"
     },
     {
-      "id": "docling",
-      "sourceDir": "repos/docling-main",
-      "package": "docling-slim",
-      "version": "2.158.0",
+      "id": "pdfjs-cmaps",
+      "package": "pdfjs-dist character maps (Adobe)",
+      "version": "6.5.438",
+      "license": "BSD-3-Clause",
+      "copyright": "Copyright 1990-2009 Adobe Systems Incorporated",
+      "role": "Tables of Asian letters",
+      "integration": "inside app/dist/renderer",
+      "text": "pdfjs-cmaps.txt"
+    },
+    {
+      "id": "pdfjs-openjpeg",
+      "package": "pdfjs-dist openjpeg.wasm",
+      "version": "6.5.438",
+      "license": "BSD-2-Clause",
+      "copyright": "See the licence text",
+      "role": "JPEG 2000 pictures in PDFs",
+      "integration": "inside app/dist/renderer",
+      "text": "pdfjs-openjpeg.txt"
+    },
+    {
+      "id": "pdfjs-jbig2",
+      "package": "pdfjs-dist jbig2.wasm",
+      "version": "6.5.438",
+      "license": "BSD-3-Clause",
+      "copyright": "Copyright 2014 The PDFium Authors",
+      "role": "Scans in PDFs",
+      "integration": "inside app/dist/renderer",
+      "text": "pdfjs-jbig2.txt"
+    },
+    {
+      "id": "pdfjs-qcms",
+      "package": "pdfjs-dist qcms_bg.wasm",
+      "version": "6.5.438",
       "license": "MIT",
-      "copyright": "Copyright The Docling Contributors",
-      "role": "Optional rich layout ingestion hook (excluded heavy PyTorch weights from default bundle)",
-      "integration": "optional_adapter_hook"
-    },
+      "copyright": "Copyright (C) 2009-2024 Mozilla Corporation; Copyright (C) 1998-2007 Marti Maria",
+      "role": "Colours in PDFs",
+      "integration": "inside app/dist/renderer",
+      "text": "pdfjs-qcms.txt"
+    }
+  ],
+  "pythonPackages": [
     {
-      "id": "fastembed",
-      "sourceDir": "repos/fastembed-main",
-      "package": "fastembed",
-      "version": "0.9.1",
-      "license": "Apache-2.0",
-      "copyright": "Copyright 2024-2026 Qdrant Solutions GmbH",
-      "role": "Optional offline ONNX semantic embeddings (strict permissive-model allowlist)",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/local_search.py"
-    },
-    {
-      "id": "google_workspace_mcp",
-      "sourceDir": "repos/google_workspace_mcp-main",
-      "package": "workspace-mcp",
-      "version": "2.10.1",
+      "name": "annotated-types",
+      "version": "0.8.0",
       "license": "MIT",
-      "copyright": "Copyright (c) 2025 Taylor Wilsdon",
-      "role": "Optional Google Workspace connector wrapped with read-only default and approval gates",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+      "text": "python-annotated-types.txt"
     },
     {
-      "id": "ms-365-mcp-server",
-      "sourceDir": "repos/ms-365-mcp-server-main",
-      "package": "@softeria/ms-365-mcp-server",
-      "version": "0.0.0-development (upstream snapshot)",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
       "license": "MIT",
-      "copyright": "Copyright (c) 2025 Softeria",
-      "role": "Optional Microsoft 365 Graph connector wrapped with read-only default and approval gates",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+      "text": "python-et-xmlfile.txt"
     },
     {
-      "id": "playwright-mcp",
-      "sourceDir": "repos/playwright-mcp-main",
-      "package": "@playwright/mcp",
-      "version": "0.0.87",
-      "license": "Apache-2.0",
-      "copyright": "Copyright Microsoft Corporation",
-      "role": "Optional hardened browser automation connector (--isolated --headless --no-webmcp)",
-      "integration": "explicit_adapter_packages/adapters/office_python/cocoon_adapters/connectors.py"
+      "name": "lxml",
+      "version": "6.2.1",
+      "license": "BSD-3-Clause AND MIT AND LGPL-2.1-or-later",
+      "text": "python-lxml.txt"
     },
     {
-      "id": "typescript-sdk",
-      "sourceDir": "repos/typescript-sdk-main",
-      "package": "@modelcontextprotocol/sdk",
-      "version": "2.5.0",
-      "license": "Apache-2.0 / MIT",
-      "copyright": "Model Context Protocol / Anthropic, PBC",
-      "role": "MCP wire protocol reference for typed stdio JSON-RPC tool servers",
-      "integration": "protocol_reference"
+      "name": "olefile",
+      "version": "0.47",
+      "license": "BSD-2-Clause",
+      "text": "python-olefile.txt"
     },
     {
-      "id": "syft",
-      "sourceDir": "repos/syft-main",
-      "package": "github.com/anchore/syft",
-      "version": "schema 16.1.13",
-      "license": "Apache-2.0",
-      "copyright": "Copyright Anchore, Inc.",
-      "role": "Release SBOM generation pipeline target (CycloneDX 1.5 JSON emitted by packaging/)",
-      "integration": "packaging_sbom_workflow"
-    },
-    {
-      "id": "osv-scanner",
-      "sourceDir": "repos/osv-scanner-main",
-      "package": "github.com/google/osv-scanner/v2",
-      "version": "2.7.1",
-      "license": "Apache-2.0",
-      "copyright": "Copyright Google LLC",
-      "role": "Release dependency & SBOM vulnerability/license audit pipeline target",
-      "integration": "packaging_audit_workflow"
-    },
-    {
-      "id": "mlx",
-      "sourceDir": "repos/mlx-main",
-      "package": "mlx",
-      "version": "upstream reference",
+      "name": "openpyxl",
+      "version": "3.1.5",
       "license": "MIT",
-      "copyright": "Copyright (c) 2023 Apple Inc.",
-      "role": "Reference Apple Silicon backend (default Cocoon builds use unified llama.cpp b13171)",
-      "integration": "reference_only"
+      "text": "python-openpyxl.txt"
     },
     {
-      "id": "mlx-vlm",
-      "sourceDir": "repos/mlx-vlm-main",
-      "package": "mlx-vlm",
-      "version": "upstream reference",
-      "license": "MIT",
-      "copyright": "Copyright (c) 2025 Prince Canuma",
-      "role": "Reference vision-language backend (deferred pending unified cross-platform qualification)",
-      "integration": "reference_only"
+      "name": "pillow",
+      "version": "11.1.0",
+      "license": "MIT-CMU",
+      "text": "python-pillow.txt"
     },
     {
-      "id": "whisper.cpp",
-      "sourceDir": "repos/whisper.cpp-master",
-      "package": "ggml-org/whisper.cpp",
-      "version": "upstream reference",
+      "name": "pydantic",
+      "version": "2.10.6",
       "license": "MIT",
-      "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "role": "Reference offline voice transcription engine (deferred beyond core office tasks)",
-      "integration": "reference_only"
+      "text": "python-pydantic.txt"
+    },
+    {
+      "name": "pydantic-core",
+      "version": "2.27.2",
+      "license": "MIT",
+      "text": "python-pydantic-core.txt"
+    },
+    {
+      "name": "pypdf",
+      "version": "6.14.2",
+      "license": "BSD-3-Clause",
+      "text": "python-pypdf.txt"
+    },
+    {
+      "name": "pypdfium2",
+      "version": "5.16.0",
+      "license": "BSD-3-Clause AND Apache-2.0",
+      "text": "python-pypdfium2.txt"
+    },
+    {
+      "name": "python-docx",
+      "version": "1.1.2",
+      "license": "MIT",
+      "text": "python-python-docx.txt"
+    },
+    {
+      "name": "python-pptx",
+      "version": "1.0.0",
+      "license": "MIT",
+      "text": "python-python-pptx.txt"
+    },
+    {
+      "name": "truststore",
+      "version": "0.10.5",
+      "license": "MIT",
+      "text": "python-truststore.txt"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "text": "python-typing-extensions.txt"
+    },
+    {
+      "name": "xlsxwriter",
+      "version": "3.3.7",
+      "license": "BSD-2-Clause",
+      "text": "python-xlsxwriter.txt"
+    }
+  ],
+  "nativeLibraries": [
+    {
+      "name": "tesseract",
+      "file": "libtesseract",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "leptonica",
+      "file": "libleptonica",
+      "license": "BSD-2-Clause",
+      "text": "native-leptonica.txt"
+    },
+    {
+      "name": "libarchive",
+      "file": "libarchive",
+      "license": "BSD-2-Clause",
+      "text": "native-libarchive.txt"
+    },
+    {
+      "name": "libb2",
+      "file": "libb2",
+      "license": "CC0-1.0",
+      "text": "native-libb2.txt"
+    },
+    {
+      "name": "giflib",
+      "file": "libgif",
+      "license": "MIT",
+      "text": "native-giflib.txt"
+    },
+    {
+      "name": "libjpeg-turbo",
+      "file": "libjpeg",
+      "license": "IJG AND BSD-3-Clause AND Zlib",
+      "text": "native-jpeg-turbo.txt"
+    },
+    {
+      "name": "lz4",
+      "file": "liblz4",
+      "license": "BSD-2-Clause",
+      "text": "native-lz4.txt"
+    },
+    {
+      "name": "liblzma",
+      "file": "liblzma",
+      "license": "0BSD",
+      "text": "native-xz.txt"
+    },
+    {
+      "name": "OpenJPEG",
+      "file": "libopenjp2",
+      "license": "BSD-2-Clause",
+      "text": "native-openjpeg.txt"
+    },
+    {
+      "name": "libpng",
+      "file": "libpng16",
+      "license": "libpng-2.0",
+      "text": "native-libpng.txt"
+    },
+    {
+      "name": "libtiff",
+      "file": "libtiff",
+      "license": "libtiff",
+      "text": "native-libtiff.txt"
+    },
+    {
+      "name": "libwebp",
+      "file": "libwebp",
+      "license": "BSD-3-Clause",
+      "text": "native-webp.txt"
+    },
+    {
+      "name": "libwebp (sharpyuv)",
+      "file": "libsharpyuv",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "zstd",
+      "file": "libzstd",
+      "license": "BSD-3-Clause",
+      "text": "native-zstd.txt"
+    }
+  ],
+  "weakCopyleft": [
+    {
+      "component": "ffmpeg (in Electron)",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/electron/electron/tree/v35.1.5",
+      "why": "A separate shared library that comes with Electron. Cocoon does not change it, and anyone may replace it."
+    },
+    {
+      "component": "lxml",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://ftp.gnu.org/pub/gnu/libiconv/ and https://github.com/lxml/lxml",
+      "why": "The official lxml wheels contain GNU libiconv. Cocoon ships them unchanged as separate modules, and anyone may rebuild or replace them."
+    }
+  ],
+  "vendorRedistributables": [
+    {
+      "name": "Microsoft Visual C++ runtime",
+      "files": [
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "msvcp140.dll",
+        "concrt140.dll",
+        "vcomp140.dll"
+      ],
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ],
+      "license": "LicenseRef-Microsoft-Visual-Cpp-Runtime",
+      "copyright": "Copyright (c) Microsoft Corporation",
+      "terms": "https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution"
     }
   ]
 }

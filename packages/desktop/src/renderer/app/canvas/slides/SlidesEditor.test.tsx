@@ -1,0 +1,124 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CanvasDoc, ChangeSet, DocOp, Slide } from "@cocoon/shared";
+import { tell } from "../../areas.js";
+
+const store = vi.hoisted(() => ({ edit: vi.fn(), settle: vi.fn(), setSelection: vi.fn() }));
+vi.mock("../../../client/store.js", () => ({ actions: { edit: store.edit, settle: store.settle }, setSelection: store.setSelection, useLocale: () => "en", useSettings: () => ({ locale: "en" }) }));
+vi.setConfig({ testTimeout: 30_000 });
+const { SlidesEditor } = await import("./SlidesEditor.js");
+
+const slide = (id: string, more: Partial<Slide> = {}): Slide => ({ id, layout: "content", title: `Title ${id}`, bullets: ["first", "second"], notes: "", author: "source", ...more });
+const docOf = (slides: Slide[]): CanvasDoc => ({
+  id: "d", title: "Deck", origin: "draft", sourcePath: null, savedPath: null, revision: 1, savedRevision: 0, content: { kind: "slides", slides },
+  warnings: [], createdAt: "", updatedAt: "", canUndo: false, canRedo: false,
+});
+const setOf = (...ops: DocOp[]): ChangeSet => ({ id: "set", docId: "d", sessionId: "s", messageId: "m", baseRevision: 1, summary: "", createdAt: "", changes: ops.map((op, i) => ({ id: `c${i}`, op, before: "", after: "", reason: "Clearer", status: "pending" as const })) });
+
+/** Applies the few ops these tests make, as the store would. */
+function Held({ first, sets = [], readOnly = false }: { first: Slide[]; sets?: ChangeSet[]; readOnly?: boolean }) {
+  const [slides, setSlides] = useState(first);
+  store.edit.mockImplementation((_: string, ops: DocOp[]) => {
+    setSlides((now) => ops.reduce((list, op) => {
+      if (op.op === "replace_slide") return list.map((s) => (s.id === op.slideId ? op.slide : s));
+      if (op.op === "delete_slide") return list.filter((s) => s.id !== op.slideId);
+      const put = (rest: Slide[], after: string | null, one: Slide) => { const at = after === null ? 0 : rest.findIndex((s) => s.id === after) + 1; return [...rest.slice(0, at), one, ...rest.slice(at)]; };
+      if (op.op === "insert_slide") return put(list, op.afterId, op.slide);
+      if (op.op === "move_slide") return put(list.filter((s) => s.id !== op.slideId), op.afterId, list.find((s) => s.id === op.slideId)!);
+      return list;
+    }, now));
+    return Promise.resolve();
+  });
+  return <SlidesEditor doc={docOf(slides)} sessionId="s" changeSets={sets} readOnly={readOnly} />;
+}
+const thumbs = () => within(screen.getByRole("navigation", { name: "Slides" })).getAllByRole("button", { name: /^(Slide \d|New slide)/ });
+const lastOps = (): DocOp[] => store.edit.mock.calls.at(-1)![1];
+
+beforeEach(() => { store.edit.mockReset(); store.settle.mockReset().mockResolvedValue({}); });
+afterEach(cleanup);
+
+describe("SlidesEditor", () => {
+  it("writes the title in place and cuts a point with Enter, joins it with Backspace", async () => {
+    render(<Held first={[slide("1")]} />);
+    const title = screen.getByRole("textbox", { name: "Title of the slide" });
+    title.textContent = "New";
+    fireEvent.input(title);
+    expect(lastOps()).toMatchObject([{ op: "replace_slide", slide: { title: "New", author: "user" } }]);
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Point 2" }), { key: "Enter" });
+    expect(lastOps()).toMatchObject([{ slide: { bullets: ["first", "second", ""] } }]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Point 3" })));
+    fireEvent.keyDown(document.activeElement!, { key: "Backspace" });
+    expect(lastOps()).toMatchObject([{ slide: { bullets: ["first", "second"] } }]);
+  });
+
+  it("moves with Alt and an arrow, chooses with an arrow, and says it", () => {
+    render(<Held first={[slide("1"), slide("2"), slide("3")]} />);
+    fireEvent.keyDown(thumbs()[0], { key: "ArrowDown", altKey: true });
+    expect(lastOps()).toEqual([{ op: "move_slide", slideId: "1", afterId: "2" }]);
+    expect(screen.getByText("Slide moved to place 2 of 3.")).toBeTruthy();
+    fireEvent.keyDown(thumbs()[1], { key: "ArrowDown" });
+    expect(thumbs()[2].getAttribute("aria-current")).toBe("true");
+  });
+
+  it("deletes from the strip and shows the next slide", () => {
+    render(<Held first={[slide("1"), slide("2")]} />);
+    fireEvent.keyDown(thumbs()[0], { key: "Delete" });
+    expect(lastOps()).toEqual([{ op: "delete_slide", slideId: "1" }]);
+    expect(thumbs()).toHaveLength(1);
+    expect(thumbs()[0].getAttribute("aria-current")).toBe("true");
+  });
+
+  it("shows a proposal before and after, and settles only that one", () => {
+    const next = slide("1", { title: "Better" });
+    render(<Held first={[slide("1"), slide("2")]} sets={[setOf({ op: "replace_slide", slideId: "1", slide: next }, { op: "delete_slide", slideId: "2" })]} />);
+    const box = screen.getByRole("region", { name: "Proposal" });
+    expect(within(box).getByText("Clearer")).toBeTruthy();
+    const stage = document.querySelector(".cv-stage-slide")!;
+    expect(stage.textContent).toContain("Better");
+    expect(stage.querySelectorAll(".cv-changed")).toHaveLength(1);
+    fireEvent.click(within(box).getByText("Now"));
+    expect(document.querySelector(".cv-stage-slide")!.textContent).toContain("Title 1");
+    fireEvent.click(within(box).getByRole("button", { name: "Accept" }));
+    expect(store.settle).toHaveBeenCalledWith("d", "set", { accept: ["c0"] });
+    expect(thumbs()[1].getAttribute("aria-label")).toContain("Delete");
+  });
+
+  it("goes to the slide it is asked to reveal", () => {
+    render(<Held first={[slide("1"), slide("2")]} />);
+    act(() => tell("reveal", { docId: "d", slideId: "2" }));
+    expect(thumbs()[1].getAttribute("aria-current")).toBe("true");
+    expect(store.setSelection).toHaveBeenLastCalledWith(expect.objectContaining({ slideId: "2" }));
+  });
+
+  it("presents without the notes: arrows, then Escape", () => {
+    render(<Held first={[slide("1", { notes: "secret" }), slide("2")]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Present" }));
+    const show = screen.getByRole("dialog", { name: "Presentation" });
+    expect(show.textContent).not.toContain("secret");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(show.textContent).toContain("Title 2");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(thumbs()[1].getAttribute("aria-current")).toBe("true");
+  });
+
+  it("edits the figures of a chart, and refuses what is not a number", () => {
+    render(<Held first={[slide("1", { layout: "chart", chart: { type: "bar", labels: ["A"], series: [{ name: "Sales", values: [1] }] } })]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Figures" }));
+    const cell = screen.getByRole("textbox", { name: "Sales, A" });
+    fireEvent.change(cell, { target: { value: "12,5" } });
+    expect(lastOps()).toMatchObject([{ slide: { chart: { series: [{ values: [12.5] }] } } }]);
+    const calls = store.edit.mock.calls.length;
+    fireEvent.change(cell, { target: { value: "abc" } });
+    expect(store.edit.mock.calls.length).toBe(calls);
+    expect(cell.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("only shows when the person may not write", () => {
+    render(<Held first={[slide("1")]} readOnly />);
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Add a slide" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Present" })).toBeTruthy();
+  });
+});

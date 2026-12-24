@@ -1,31 +1,9 @@
 export {
-  AUTO_GPU_LAYERS,
-  CPU_ONLY_GPU_LAYERS,
-  DEFAULT_N_BATCH,
-  GOOSE_RUNTIME_ENGINE,
-  GOOSE_RUNTIME_VERSION,
-  LLAMA_SERVER_RUNTIME_ENGINE,
-  LLAMA_SERVER_RUNTIME_VERSION,
-  LOW_RAM_N_BATCH,
-  MAX_INFERENCE_THREADS,
-  MAX_LOADED_CONVERSATIONAL_MODELS,
   MIN_CONTEXT_TOKENS,
-  MIN_INFERENCE_THREADS,
-  RESERVED_OS_CORES,
   SingleModelGuard,
   SingleModelInvariantError,
-  buildDiagnosticsInfo,
-  computeBoundedRuntimeSettings,
   computeBoundedThreads,
   computeRamSafeContextCap,
-  detectHostHardware,
-  isDefaultGpuSupported,
-  recommendTierForHardware,
-  type BoundedRuntimeSettings,
-  type DiagnosticsBuildParams,
-  type ExecutionMode,
-  type HostHardwareProfile,
-  type RuntimeGuardOptions,
 } from "./runtimeGuard.js";
 
 export type {
@@ -79,22 +57,6 @@ export {
 } from "./loopbackHttp.js";
 
 export {
-  DEFAULT_AGENT_MAX_TURNS,
-  HARD_AGENT_MAX_TURNS,
-  runLocalAgentToolLoop,
-  type AgentApprovalRequiredAction,
-  type AgentApprovalRequiredOutcome,
-  type AgentPreviewProposalOutcome,
-  type AgentToolExecutionOutcome,
-  type AgentToolResultOutcome,
-  type AgentToolTranscriptEntry,
-  type LocalAgentLoopStatus,
-  type LocalAgentToolLoopOptions,
-  type LocalAgentToolLoopResult,
-  type ProposedToolAction,
-} from "./agentLoop.js";
-
-export {
   LLAMA_SERVER_ENGINE_NAME,
   LLAMA_SERVER_ENGINE_VERSION,
   LlamaServerRuntime,
@@ -110,50 +72,3 @@ export {
   runRuntimeBenchmark,
   type BenchmarkRunOptions,
 } from "./benchmarkRunner.js";
-
-export {
-  DISABLED_GOOSE_PLATFORM_EXTENSIONS,
-  buildGooseConfigDocument,
-  buildGooseSpawnEnv,
-  generateServerSecretKey,
-  materializeGooseConfig,
-  materializeGooseWithLlamaServerConfig,
-  type GooseConfigDocument,
-  type GooseConfigOptions,
-  type GooseExtensionConfigEntry,
-  type GooseLlamaServerConfigDocument,
-  type GooseLlamaServerConfigOptions,
-  type GooseLocalModelSettingsEntry,
-  type GoosePlatformExtensionEntry,
-  type GooseSamplingSettings,
-  type GooseStdioExtensionEntry,
-  type MaterializedGooseEnvironment,
-  type MaterializedGooseLlamaServerEnvironment,
-  type StdioMcpAdapterSpec,
-} from "./gooseConfig.js";
-
-export {
-  AcpHttpError,
-  GooseAcpClient,
-  type AcpClientOptions,
-  type AcpCreateSessionOptions,
-  type AcpCreateSessionResult,
-  type AcpInitializeResult,
-  type AcpSendPromptOptions,
-  type AcpSendPromptResult,
-  type HealthCheckResult,
-} from "./acpClient.js";
-
-export {
-  GooseRuntimeController,
-  resolveGooseBinaryPath,
-  resolveModelPath,
-  stripGooseOutputChrome,
-  type GooseControllerOptions,
-  type GooseServerHandle,
-  type ResolveBinaryOptions,
-  type ResolveModelOptions,
-  type RunPromptOptions,
-  type RunPromptResult,
-  type StartServerOptions,
-} from "./gooseLauncher.js";

@@ -1,0 +1,194 @@
+// Fake services and raw sockets for http.test.mjs.
+import http from "node:http";
+import https from "node:https";
+import net from "node:net";
+import { load } from "./_dist.mjs";
+
+const { GatewayError } = await load("gateway/ports.js");
+
+export const DESK = "desk-token-0123456789abcdef";
+export const WEB = "browser-token-0123456789abcdef";
+export const PHONE = "phone-token-0123456789abcdef";
+export const ONE_DOC = "onedoc-token-0123456789abcdef";
+export const WAITING = "waiting-token-0123456789abcdef";
+
+export const device = (id, kind, scope) => ({ id, kind, name: id, status: "offline", code: "1234", scope, createdAt: "", lastSeenAt: "", expiresAt: null });
+export const everything = { sessionId: null, docId: null, canEdit: true, canApprove: true };
+const onPhone = (sessionId, docId) => ({ sessionId, docId, canEdit: true, canApprove: false });
+export const doc = (id, more = {}) => ({ id, title: id, revision: 3, sourcePath: `/Users/me/${id}.docx`, savedPath: null, content: { kind: "text", blocks: [] }, ...more });
+export const summary = (id, docs) => ({ id, title: id, activeDocId: docs[0] ?? null, docs: docs.map((d) => ({ id: d, title: d, sourcePath: `/Users/me/${d}.docx` })) });
+export const SETTINGS = {
+  locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, chatSide: "left",
+  letterhead: { name: "PRIVATE", signature: "PRIVATE" }, terminology: [{ use: "PRIVATE", insteadOf: "x" }], saveFolder: "/PRIVATE",
+};
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Every call is noted, so that a refused request can be shown to have reached nothing. */
+export function fakes() {
+  const calls = [];
+  const note = (name, value) => (...args) => {
+    calls.push([name, ...args]);
+    return typeof value === "function" ? value(...args) : value;
+  };
+  const group = (name, answers) => Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, note(`${name}.${key}`, value)]));
+  const listeners = new Set();
+  const people = new Map([
+    [DESK, device("d_desk", "desktop", everything)],
+    [WEB, device("d_web", "browser", everything)],
+    [PHONE, device("d_phone", "phone", onPhone("s_1", null))],
+    [ONE_DOC, device("d_one", "phone", onPhone("s_1", "doc_1"))],
+    [WAITING, { ...device("d_wait", "phone", onPhone("", null)), status: "waiting" }],
+  ]);
+  const home = { doc_1: "s_1", doc_2: "s_1", doc_9: "s_2" };
+  const all = [summary("s_1", ["doc_2", "doc_1"]), summary("s_2", ["doc_9"])];
+  const find = (id) => all.find((session) => session.id === id);
+  const same = (id) => doc(id);
+  const services = {
+    version: "1.2.3",
+    bus: { emit: (event) => [...listeners].forEach((l) => l(event)), on: (l) => (listeners.add(l), () => listeners.delete(l)) },
+    settings: group("settings", { get: SETTINGS, patch: (v) => v, reset: (keys) => ({ keys }) }),
+    grants: group("grants", { list: [{ id: "g_1", path: "/PRIVATE" }], grant: (p, kind) => ({ id: "g_2", path: p, kind }), revoke: undefined, assert: (p) => p }),
+    sessions: {
+      ...group("sessions", {
+        list: all,
+        create: (input) => ({ ...summary("s_3", []), ...input }),
+        get: (id) => ({ ...find(id), messages: [], approvals: [], changeSets: [{ id: "c1", docId: "doc_1" }, { id: "c2", docId: "doc_2" }] }),
+        patch: (id, values) => ({ ...find(id), ...values }),
+        remove: undefined,
+        removeAll: undefined,
+      }),
+      getMessage: (id) => ({ id, sessionId: id === "m_1" ? "s_1" : "s_2" }),
+      sessionOfDoc: (id) => home[id] ?? null,
+    },
+    docs: group("docs", {
+      open: () => doc("doc_1"),
+      start: () => doc("doc_1"),
+      fromWord: () => doc("doc_1"),
+      get: same,
+      close: undefined,
+      apply(id, base) {
+        if (base !== 3) throw new GatewayError("stale", { en: "Changed since.", fr: "Modifié depuis." }, doc(id));
+        return doc(id, { revision: 4 });
+      },
+      undo: same,
+      redo: same,
+      settle: (id) => ({ doc: doc(id), changeSet: { id: "c1" } }),
+      save: (id) => ({ receipt: {}, fileName: "a.docx", doc: doc(id) }),
+      download: () => ({ bytes: Buffer.from("PK"), mime: "application/zip", fileName: 'Été "1"\r\n(a/b).docx' }),
+      history: () => [{ id: "h_rev", kind: "revision" }, { id: "h_file", kind: "file" }],
+      restore: same,
+      source: () => ({ bytes: Buffer.from("%PDF"), mime: "application/pdf" }),
+      asset: () => ({ bytes: Buffer.from("x"), mime: "text/html\r\nX-Bad: 1" }),
+      putUpload: (name, bytes) => ({ uploadId: "u_1", name, size: bytes.length }),
+    }),
+    engine: group("engine", { send: {}, stop: {}, retry: {} }),
+    approvals: group("approvals", { decide: {} }),
+    connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),
+    plugins: group("plugins", { list: [{ id: "p", settingsValues: { key: "PRIVATE" } }], install: {}, accept: {}, patch: {}, remove: undefined }),
+    devices: {
+      ...group("devices", {
+        hello(key) {
+          if (key !== "right") throw new GatewayError("not_signed_in", { en: "Old key.", fr: "Ancienne clé." });
+          return { token: DESK };
+        },
+        ask: { id: "a_1", secret: "s", code: "1234" },
+        askState: { status: "waiting" },
+        pair: {},
+        decide: {},
+        revoke: undefined,
+        seen: undefined,
+      }),
+      list: () => [...people.values()],
+      authenticate: (token) => people.get(token) ?? null,
+      allows(scope, target) {
+        if ((target.write && !scope.canEdit) || (target.approve && !scope.canApprove)) return false;
+        if (scope.sessionId === null) return true;
+        if (scope.sessionId === "" || target.admin || target.sessionId !== scope.sessionId) return false;
+        return target.docId === undefined || scope.docId === null || target.docId === scope.docId;
+      },
+    },
+    word: group("word", { status: {}, install: {}, remove: {} }),
+    system: {
+      ...group("system", {
+        prepareModel: undefined,
+        cancelModel: {},
+        rollbackModel: {},
+        diagnostics() {
+          throw new Error("secret /Users/me/file at Object.<anonymous>");
+        },
+        checkUpdate: {},
+        rollbackUpdate: {},
+      }),
+      model: () => ({ ready: true }),
+      licences: () => "MIT",
+      updates: () => ({ currentVersion: "1.2.3" }),
+      examples: () => [{ id: "e" }],
+    },
+    host: { abilities: () => ({ nativePicker: true, pdf: true, reveal: true }), ...group("host", { pick: ["/a/b"], reveal: undefined }) },
+  };
+  return { services, calls, people, listeners };
+}
+
+export const freePort = () =>
+  new Promise((resolve) => {
+    const probe = net.createServer().listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+
+/** One raw request, so that Host and Origin are exactly what the test says. */
+export function ask(port, method, target, { token = DESK, json, bytes, headers = {}, tls = false } = {}) {
+  const payload = json === undefined ? bytes : Buffer.from(JSON.stringify(json));
+  return new Promise((resolve, reject) => {
+    const req = (tls ? https : http).request(
+      {
+        host: "127.0.0.1", port, method, path: target, agent: false, rejectUnauthorized: false,
+        headers: {
+          ...(tls ? { Host: `localhost:${port}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(json === undefined ? {} : { "Content-Type": "application/json" }),
+          ...(payload ? { "Content-Length": payload.length } : {}),
+          ...headers,
+        },
+      },
+      (res) => {
+        const parts = [];
+        res.on("data", (part) => parts.push(part));
+        res.on("end", () => {
+          const text = Buffer.concat(parts).toString();
+          const isJson = res.headers["content-type"]?.startsWith("application/json");
+          resolve({ status: res.statusCode, headers: res.headers, text, body: isJson && text ? JSON.parse(text) : null });
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end(payload);
+  });
+}
+
+/** An open event stream. `until` waits for an event that fits. */
+export function listen(port, token) {
+  const events = [];
+  return new Promise((resolve, reject) => {
+    const req = http.get({ host: "127.0.0.1", port, path: "/api/events", agent: false, headers: { Authorization: `Bearer ${token}` } }, (res) => {
+      let text = "";
+      const closed = new Promise((done) => res.on("close", done));
+      res.on("error", () => {});
+      res.on("data", (part) => {
+        text += part;
+        for (let end; (end = text.indexOf("\n\n")) >= 0; text = text.slice(end + 2)) events.push(JSON.parse(text.slice(6, end)));
+      });
+      const until = async (fits) => {
+        for (let i = 0; i < 300; i += 1) {
+          const found = events.find(fits);
+          if (found) return found;
+          await pause(10);
+        }
+        throw new Error("no such event");
+      };
+      resolve({ res, events, until, closed, end: () => req.destroy() });
+    });
+    req.on("error", reject);
+  });
+}

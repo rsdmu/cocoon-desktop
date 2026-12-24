@@ -1,0 +1,64 @@
+import path from "node:path";
+import type { AdapterBridge } from "../../adapterBridge.js";
+import type { LocalBackupManager } from "../../localBackup.js";
+import type { PermissionStore } from "../../permissions.js";
+import type { FilesPort, GrantsPort, HostPort, SettingsPort, Vault } from "@cocoon/gateway";
+import { citationsOf, wordsOf } from "./extract.js";
+import { createMaker } from "./make.js";
+import { createOffice } from "./office.js";
+import { createOpener } from "./open.js";
+import { createSaver } from "./save.js";
+import { searchFolders } from "./search.js";
+import { createStash, sha256, type Stash } from "./stash.js";
+
+interface FilesDeps {
+  bridge: AdapterBridge;
+  grants: GrantsPort;
+  permissions: PermissionStore;
+  backups: LocalBackupManager;
+  settings: SettingsPort;
+  host: HostPort;
+  vault: Vault;
+  dataDir: string;
+}
+
+/** What the composition also needs: originals leave with the last document that names them. */
+interface Files extends FilesPort {
+  forget: Stash["forget"];
+}
+
+/** Real files, both ways: `open.ts` reads them, `make.ts` makes their bytes, `save.ts` writes them. */
+export function createFiles({ bridge, grants, permissions, backups, settings, host, vault, dataDir }: FilesDeps): Files {
+  const stash = createStash(dataDir, vault);
+  const office = createOffice(bridge, stash);
+  const { open, parse, readGranted } = createOpener({ grants, stash, office });
+  const make = createMaker({ stash, office, host, settings, readGranted });
+
+  return {
+    ...createSaver({ grants, permissions, backups, settings, make }),
+    forget: stash.forget,
+    open: (file) => open(file, true),
+    receipts(file) {
+      const kept = backups.kept();
+      return permissions.listRevisions(file).map((r) => (kept.has(r.revisionId) ? r : { ...r, backupPath: null }));
+    },
+    searchFolders: (query, folders) => searchFolders(grants, office, query, folders),
+
+    async openUpload(name, bytes) {
+      const clean = path.basename(name.replace(/\\/g, "/"));
+      return { title: path.basename(clean, path.extname(clean)), ...(await parse(clean, bytes, true)), sourcePath: null, sourceSha256: sha256(bytes) };
+    },
+
+    async extract(file) {
+      const opened = await open(file, false);
+      const places = wordsOf(opened.content);
+      const text = places.map((p) => (opened.content.kind === "text" ? p.text : `[${p.location}]\n${p.text}`)).join("\n\n");
+      return { text, citations: citationsOf(places, opened.sourcePath!, path.basename(opened.sourcePath!)) };
+    },
+
+    async render(doc, format, options) {
+      const { bytes, mime, fileName } = await make(doc, format, options.marked ?? false, options.locale);
+      return { bytes, mime, fileName };
+    },
+  };
+}

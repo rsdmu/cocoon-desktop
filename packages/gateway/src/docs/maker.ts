@@ -1,0 +1,71 @@
+import { newId, type Bilingual, type CanvasDoc, type DocContent, type DocOrigin } from "@cocoon/shared";
+import type { OpenedFile, SessionsPort, SettingsPort, Vault } from "../ports.js";
+import { ownTitle } from "./content.js";
+import type { DocRecord } from "./record.js";
+import type { By, Records } from "./records.js";
+import { untitled } from "./words.js";
+
+interface NewDocument {
+  content: DocContent;
+  /** Null: the document names itself. */
+  title: string | null;
+  origin: DocOrigin;
+  label: Bilingual;
+  by: By;
+  /** True when these words already stand in a file or in Word. */
+  saved: boolean;
+  file?: OpenedFile;
+  /** The bytes of a PDF or an image, to show it as it is. */
+  source?: Buffer;
+}
+
+export type Make = (sessionId: string, input: NewDocument) => CanvasDoc;
+
+export function createMaker(deps: { vault: Vault; sessions: SessionsPort; settings: SettingsPort; records: Records }): Make {
+  const { vault, sessions, settings } = deps;
+  const { find, store, adopt, purge, tell } = deps.records;
+
+  return (sessionId, input) => {
+      const { content, file, source } = input;
+      const id = newId("d");
+      const at = new Date().toISOString();
+      const assets: DocRecord["assets"] = {};
+      for (const [index, asset] of (file?.assets ?? []).entries()) {
+        const name = `docassets/${id}-${index}`;
+        vault.writeBytes(name, asset.bytes);
+        assets[asset.id] = { name, mime: asset.mime };
+      }
+      if (source) vault.writeBytes(`docsource/${id}`, source);
+      const title = input.title || ownTitle(content) || untitled(content.kind, settings.get().locale);
+      const sourcePath = file?.sourcePath ?? null;
+      store({
+        id,
+        sessionId,
+        origin: input.origin,
+        sourcePath,
+        savedPath: null,
+        knownFiles: sourcePath && file?.sourceSha256 ? { [sourcePath]: file.sourceSha256 } : {},
+        revision: 1,
+        savedRevision: input.saved ? 1 : 0,
+        warnings: file?.warnings ?? [],
+        createdAt: at,
+        updatedAt: at,
+        autoTitle: !input.title,
+        closed: false,
+        present: { id: newId("rev"), at, label: input.label, title, content, layout: {} },
+        undo: [],
+        redo: [],
+        proposals: [],
+        assets,
+        hasSource: source !== undefined,
+      });
+      try {
+        adopt(sessionId, id);
+        sessions.attachDoc(sessionId, id);
+      } catch (error) {
+        purge(id);
+        throw error;
+      }
+      return tell(find(id), input.by);
+  };
+}

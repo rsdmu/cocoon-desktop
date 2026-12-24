@@ -1,0 +1,83 @@
+import type { Connector, ModelReadinessStatus, Plugin, Settings } from "@cocoon/shared";
+import type { WordsInbox } from "./deltas.js";
+import type { Edits } from "./edits/index.js";
+import {
+  dropDevice, dropDoc, dropPlugin, dropSession, putApp, putApproval, putChangeSet, putConnector, putDetail, putDevice, putMessage,
+  putPlugin, putSession,
+} from "./reduce.js";
+import { update } from "./state.js";
+import type { CocoonClient } from "./types.js";
+
+type Method = (...args: never[]) => Promise<unknown>;
+
+/**
+ * The client, whose answers also enter the store: an area never has to put them there, and does not
+ * depend on an event that may come later. `alive` says whether this store is still the one of the page.
+ */
+export function listening(raw: CocoonClient, edits: Edits, words: WordsInbox, alive: () => boolean): CocoonClient {
+  const heard = Object.create(raw) as CocoonClient;
+  const table = heard as unknown as Record<string, Method>;
+  const source = raw as unknown as Record<string, Method>;
+  /** `before` waits for what the person typed: a save or an undo must see it. */
+  const wrap = <K extends keyof CocoonClient>(
+    name: K,
+    keep: (answer: Awaited<ReturnType<Extract<CocoonClient[K], Method>>>, args: Parameters<Extract<CocoonClient[K], Method>>) => void,
+    before?: (args: Parameters<Extract<CocoonClient[K], Method>>) => Promise<void>,
+  ): void => {
+    table[name] = async (...args) => {
+      if (before) await before(args as never);
+      const answer = await source[name].apply(raw, args);
+      if (alive()) keep(answer as never, args as never);
+      return answer;
+    };
+  };
+  const drainDoc = ([docId]: readonly unknown[]) => edits.drain(docId as string);
+
+  wrap("createSession", (detail) => update((s) => putDetail(s, detail)));
+  wrap("session", (detail) => {
+    // Words still waiting for a frame belong to the text held now, not to the one just read.
+    words.flush();
+    update((s) => putDetail(s, detail));
+  });
+  wrap("patchSession", (session) => update((s) => putSession(s, session)));
+  wrap("deleteSession", (_, [id]) => update((s) => dropSession(s, id)));
+  wrap("deleteAllSessions", () => update((s) => ({ ...putApp(s, { sessions: [] }), details: {}, docs: {}, changeSets: {} })));
+  wrap("stop", (message) => update((s) => putMessage(s, message)));
+  wrap("openDoc", (doc) => edits.receive(doc));
+  wrap("doc", (doc) => edits.receive(doc));
+  wrap("closeDoc", (_, [id]) => update((s) => dropDoc(s, id)), drainDoc);
+  wrap("undo", (doc) => edits.receive(doc), drainDoc);
+  wrap("redo", (doc) => edits.receive(doc), drainDoc);
+  wrap("restore", (doc) => edits.receive(doc), drainDoc);
+  wrap("download", () => undefined, drainDoc);
+  wrap("history", () => undefined, drainDoc);
+  wrap("save", ({ doc }) => edits.receive(doc), drainDoc);
+  wrap("settle", ({ doc, changeSet }) => {
+    edits.receive(doc);
+    update((s) => putChangeSet(s, changeSet));
+  }, drainDoc);
+  wrap("sendWordDoc", (doc) => edits.receive(doc));
+  wrap("decide", (approval) => update((s) => putApproval(s, approval)));
+  wrap("pick", ({ grants }) => update((s) => putApp(s, { grants })));
+  wrap("grantPath", (grant) => update((s) => putApp(s, { grants: [...(s.app?.grants ?? []).filter((g) => g.id !== grant.id), grant] })));
+  wrap("revokeGrant", (_, [id]) => update((s) => putApp(s, { grants: (s.app?.grants ?? []).filter((g) => g.id !== id) })));
+  wrap("connectors", (connectors) => update((s) => putApp(s, { connectors })));
+  for (const name of ["setupConnector", "connect", "cancelConnect", "disconnect", "patchConnector"] as const) {
+    wrap(name, (connector: Connector) => update((s) => putConnector(s, connector)));
+  }
+  wrap("plugins", (plugins) => update((s) => putApp(s, { plugins })));
+  for (const name of ["installPlugin", "acceptPlugin", "patchPlugin"] as const) {
+    wrap(name, (plugin: Plugin) => update((s) => putPlugin(s, plugin)));
+  }
+  wrap("removePlugin", (_, [id]) => update((s) => dropPlugin(s, id)));
+  wrap("devices", (devices) => update((s) => putApp(s, { devices })));
+  wrap("decideDevice", (device) => update((s) => putDevice(s, device)));
+  wrap("revokeDevice", (_, [id]) => update((s) => dropDevice(s, id)));
+  for (const name of ["settings", "patchSettings", "resetSettings"] as const) {
+    wrap(name, (settings: Settings) => update((s) => putApp(s, { settings })));
+  }
+  for (const name of ["model", "cancelModel", "rollbackModel"] as const) {
+    wrap(name, (model: ModelReadinessStatus) => update((s) => putApp(s, { model })));
+  }
+  return heard;
+}

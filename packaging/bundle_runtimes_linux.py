@@ -26,14 +26,12 @@ import sys
 from typing import Any, Callable
 
 REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
-    "cryptography==41.0.7",
-    "excel-mcp-server==2.5.3",
     "olefile==0.47",
     "openpyxl==3.1.5",
     "pillow==11.1.0",
     "pydantic==2.10.6",
     "pypdf==6.14.2",
-    "PyMuPDF==1.24.14",
+    "pypdfium2==5.16.0",
     "python-docx==1.1.2",
     "python-pptx==1.0.0",
     "truststore==0.10.5",
@@ -301,8 +299,8 @@ def verify_linux_runtime(out_root: pathlib.Path, skip_tesseract: bool = False) -
         *sterile_prefix,
         str(out_root / "python_env" / "bin" / "python3"),
         "-c",
-        "import sys, openpyxl, olefile, pydantic, docx, pptx, fitz, pypdf, PIL, cryptography, truststore; "
-        "print(sys.executable, openpyxl.__version__, pptx.__version__, fitz.__doc__[:20])",
+        "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, pypdf, PIL, truststore; "
+        "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
     ])
     result: dict[str, Any] = {"verified": True, "skipped": False, "pythonImports": py_check.stdout.strip()}
     if not skip_tesseract:

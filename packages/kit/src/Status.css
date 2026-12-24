@@ -1,0 +1,43 @@
+.ct-status {
+  --tone: var(--ct-ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1h);
+  min-width: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ct-status[data-tone="work"] {
+  --tone: var(--ct-work);
+}
+
+.ct-status[data-tone="info"] {
+  --tone: var(--ct-info);
+}
+
+.ct-status[data-tone="success"] {
+  --tone: var(--ct-success);
+}
+
+.ct-status[data-tone="warning"] {
+  --tone: var(--ct-warning-mark);
+}
+
+.ct-status[data-tone="danger"] {
+  --tone: var(--ct-danger);
+}
+
+.ct-status-square {
+  flex: none;
+  width: var(--ct-dot);
+  height: var(--ct-dot);
+  background: var(--tone);
+}
+
+@media (forced-colors: active) {
+  .ct-status-square {
+    forced-color-adjust: none;
+  }
+}

@@ -1,0 +1,51 @@
+# Data map
+
+What Cocoon stores, what leaves the computer, and where the code does it. Read from the code on December 24, 2026. The notice ([EN](PRIVACY.en.md), [FR](PRIVACY.fr.md)) says nothing that is not here. A change to one of these paths changes this file and the notice.
+
+« Data folder »: `cocoon-state` in the application data folder of the person's account (`packages/desktop/src/main/main.ts`).
+« Sealed »: AES-256-GCM, one file a record (`packages/gateway/src/vault.ts`). The key is wrapped by the system: Keychain, DPAPI or Secret Service (`services/hostElectron.ts`, `createSafeKeeper`). Without a system store, and always when Cocoon is started without its window (`serve.ts`), the key is a file that only the person's account can read (`keeper.ts`).
+
+## On the computer
+
+| What | Where | Protected | Kept |
+|---|---|---|---|
+| Conversations, proposed changes, approvals | `vault/sessions` | Sealed | 90 days by default; 0, 30, 90 or 365 (`sessions/retention.ts`), or until deleted |
+| Working documents, their versions, pictures, originals | `vault` (`docs`, `docsource`, `originals`…) | Sealed | With their conversation |
+| Settings, letterhead, signature | `vault/app` | Sealed | Until changed |
+| Account address, sign-in tokens, setup values | `vault/connectors` | Sealed | Tokens and address: until disconnected. Setup values: stay after disconnecting |
+| Devices with access | `vault` | Sealed; only a SHA-256 of the token | Phone 12 h at most; browser 12 h and Word 90 days after last use |
+| Certificate keys for Word and phones | `vault/tls` | Sealed | Renewed by Cocoon |
+| Copies made before a file is replaced | `backups/` | **Not sealed** | **No limit** |
+| Allowed files and folders, list of saves (paths, dates, fingerprints) | Permission file in the data folder | **Not sealed** | Permission: until removed. List of saves: no limit |
+| Files saved by the person | The folder they choose; `Documents/Cocoon` by default | As that folder | The person decides |
+| Files given through a browser | Memory, then a private temporary folder | Account only | 1 hour (`docs/uploads.ts`) |
+| Working copies during one act | `files/work` | Account only | Deleted after the act, and at the next start |
+| Records that no longer open | `vault/*.damaged` | Sealed | No limit |
+| Assistant files, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |
+
+Cocoon writes no log file and has no usage statistics and no crash report. Uninstalling on Windows leaves the data folder (`electron-builder.nsis.yml`, `deleteAppDataOnUninstall: false`).
+
+## Leaving the computer
+
+| When | To | What | Asked first |
+|---|---|---|---|
+| The assistant's files are downloaded | huggingface.co and its delivery servers | An ordinary download request, with the IP address. No work content | The person starts it |
+| Sign-in | Google or Microsoft | Setup values, permissions asked, sign-in | The person starts it, on the provider's page |
+| Search or read through a connection | Google or Microsoft | The search words, the item asked for | The connection is on and the person asks |
+| Send an email, add a file | Google or Microsoft | The message or the file | Each time, with an approval that shows it |
+| Access is renewed | Google or Microsoft | The renewal token | No; part of the connection |
+| A web page is read | The site named, and those it redirects to | The address, the IP address, the name « Cocoon ». No cookie | The person gives the address |
+| The Word pane opens | Microsoft (`officeapis.public.onecdn.static.microsoft`) | A request for Microsoft's Office script, with the IP address | Installing the pane |
+| A phone is paired | The phone, on the local network, encrypted | One conversation and its documents | Same four digits, then a yes |
+| Spelling is checked, Windows and Linux | A Google delivery server, by default in Electron | A request for a dictionary, with the IP address. Not the text | **No** |
+| A plugin runs a program | Whatever that program contacts | Whatever that program sends; Cocoon cannot prevent it | The person allows the plugin |
+
+Nothing goes to Cocoon Lab. Updates are read from a file the person chooses; Cocoon does not look for them online (`services/system/updates.ts`).
+
+## Gaps to close in the code
+
+1. `packages/desktop/src/main/main.ts:115`: the window leaves Electron's spell checker on, so Windows and Linux may fetch a dictionary from Google without asking.
+2. `packages/desktop/src/main/localBackup.ts:98`: copies are not sealed, have no time limit, and stay after « Delete all conversations ».
+3. `packages/desktop/electron-builder.nsis.yml:52`: data stays after uninstalling, and no act in the app erases everything. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
+4. `packages/gateway/src/connectors/account.ts` (`forget`): the client secret stays after disconnecting.
+5. No link to the privacy notice in the app. Google asks for one, easy to find.

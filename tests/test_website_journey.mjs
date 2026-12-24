@@ -32,7 +32,7 @@ function extractTranslationDicts(appJsSource) {
 
 describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free Journey & Accessibility", () => {
   it("contains all required static files and well-formed HTML5 landmarks", () => {
-    for (const file of [...HTML_PAGES, "styles.css", "app.js", "release-manifest.json"]) {
+    for (const file of [...HTML_PAGES, "styles.css", "pages.css", "app.js", "release-manifest.json"]) {
       const content = readWebsiteFile(file);
       assert.ok(content.trim().length > 0, `${file} must not be empty`);
     }

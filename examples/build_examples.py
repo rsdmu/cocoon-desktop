@@ -3,14 +3,38 @@
 
 from __future__ import annotations
 
+import ctypes
 import pathlib
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from docx import Document
-import fitz  # PyMuPDF
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from pptx.util import Inches
+
+
+def write_pdf(target: pathlib.Path, text: str, *, size: float = 12, leading: float = 16.5) -> None:
+    """One A4 page of plain text in Helvetica, starting 56 pt from the left and 72 pt from the top."""
+    width, height = 595, 842
+    document = pdfium.PdfDocument.new()
+    page = document.new_page(width, height)
+    for index, line in enumerate(text.split("\n")):
+        if not line:
+            continue
+        item = pdfium_c.FPDFPageObj_NewTextObj(document, b"Helvetica", size)
+        encoded = (line + "\0").encode("utf-16-le")
+        units = (ctypes.c_ushort * (len(encoded) // 2)).from_buffer_copy(encoded)
+        if not pdfium_c.FPDFText_SetText(item, units):
+            raise RuntimeError(f"Could not write: {line}")
+        pdfium_c.FPDFPageObj_Transform(item, 1, 0, 0, 1, 56, height - 72 - index * leading)
+        pdfium_c.FPDFPage_InsertObject(page, item)
+    page.gen_content()
+    page.close()
+    document.save(str(target))
+    document.close()
 
 
 def build_en_examples(out: pathlib.Path) -> None:
@@ -78,20 +102,15 @@ def build_en_examples(out: pathlib.Path) -> None:
     prs.save(out / "projects-briefing.pptx")
 
     # 4. Born-digital PDF
-    pdf = fitz.open()
-    page = pdf.new_page()
-    page.insert_text(
-        (56, 72),
+    write_pdf(
+        out / "facility-report.pdf",
         "FACILITY MAINTENANCE REPORT 2026\n\n"
         "Section 1: Heating Upgrade\n"
         "The north wing heat pump reduced winter electricity demand by 38 percent.\n"
         "Inspection certificate #HM-402 was signed on February 24, 2026.\n\n"
         "Section 2: Accessibility Audit\n"
         "All exterior ramps meet the 1:12 slope standard. Tactile signage is complete.",
-        fontsize=12,
     )
-    pdf.save(out / "facility-report.pdf")
-    pdf.close()
 
     # 5. Scanned PNG for offline OCR testing
     img = Image.new("RGB", (900, 320), "white")
@@ -145,19 +164,14 @@ def build_fr_examples(out: pathlib.Path) -> None:
     ws.append(["Total", "=SUM(B2:B4)", "=SUM(C2:C4)", "=SUM(D2:D4)"])
     wb.save(out / "budget-trimestriel.xlsx")
 
-    pdf = fitz.open()
-    page = pdf.new_page()
-    page.insert_text(
-        (56, 72),
+    write_pdf(
+        out / "rapport-entretien.pdf",
         "RAPPORT D'ENTRETIEN 2026\n\n"
         "Article 1 : Efficacité énergétique\n"
         "La thermopompe de l'aile nord a réduit la consommation hivernale de 38 pour cent.\n\n"
         "Article 2 : Accessibilité\n"
         "Toutes les rampes extérieures respectent la pente réglementaire de 1:12.",
-        fontsize=12,
     )
-    pdf.save(out / "rapport-entretien.pdf")
-    pdf.close()
 
     img = Image.new("RGB", (900, 280), "white")
     draw = ImageDraw.Draw(img)
