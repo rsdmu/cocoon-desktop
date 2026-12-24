@@ -464,6 +464,34 @@ describe("what leaves the computer", () => {
       assert.match(m.text, /\.eml/);
     }
   });
+  it("sends to the people meant, not to the sender's own address nor to those in copy", async () => {
+    const own = "me@example.org", doc = ["marie@example.org"];
+    for (const [text, to, cc = ["zoe@example.org"], bcc] of [
+      ["Send this email with me@example.org", doc],
+      ["Envoyez ce courriel avec ME@example.org", doc],
+      ["Send this email from other@example.org", doc],
+      ["Send this email to marie@example.org, copy zoe@example.org", doc],
+      ["Send this email to ana@example.org and bo@example.org with me@example.org", ["ana@example.org", "bo@example.org"]],
+      ["Send this email ana@example.org", ["ana@example.org"]],
+      ["Send this email to me@example.org", [own]],
+      ["Envoyez ce courriel à Zoé <zoe@example.org>", ["zoe@example.org"], []],
+      ["Send this email, cc bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel à ana@example.org, en copie à bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Send this email, bcc bo@example.org", doc, ["zoe@example.org"], ["bo@example.org"]],
+    ]) {
+      const box = setup({ connectors: [google()] });
+      const content = mail();
+      content.email.cc = ["Zoé <zoe@example.org>"];
+      box.start(content);
+      const { assistant } = box.engine.send(box.session.id, { text }, device);
+      const { approval } = await next(box.bus, (e) => e.type === "approval");
+      const end = box.ended(assistant.id);
+      setTimeout(() => box.approvals.decide(approval.id, true), 5);
+      await end;
+      const { payload } = box.acted[0];
+      assert.deepEqual([payload.to, payload.cc, payload.bcc], [to, cc, bcc], text);
+    }
+  });
   it("asks for an address first", async () => {
     const box = setup({ connectors: [google()] });
     box.start(mail(["Marie"]));

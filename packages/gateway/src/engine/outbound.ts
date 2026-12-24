@@ -2,7 +2,7 @@ import { blockText, type Approval, type CanvasDoc, type Connector, type ExportFo
 import { approvalFacts } from "../connectors/approval.js";
 import { GatewayError } from "../ports.js";
 import { fold } from "./language.js";
-import { addressesIn } from "./material.js";
+import { ADDRESSES, addressesIn } from "./material.js";
 import { check, orStop, type Run } from "./run.js";
 import { FACT, SAY, STEP } from "./words.js";
 
@@ -24,18 +24,51 @@ function connectorFor(run: Run, action: Action): Connector | null {
 
 const bodyOf = (doc: CanvasDoc): string => (doc.content.kind === "email" ? doc.content.email.blocks.map((b) => (b.type === "list_item" ? `- ${blockText(b)}` : blockText(b))).join("\n\n") : "");
 
+const ROLES = [["bcc", "bcc|cci"], ["cc", "cc|en copie(?: à)?|in copy(?: to)?|copying"], ["from", "from|depuis"], ["with", "with|using|avec|via"], ["to", "to|à|aux?"]] as const;
+type Role = (typeof ROLES)[number][0];
+/** The last such word before an address, with no other address or comma between. */
+const ROLE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ROLES.map(([, words]) => `(${words})`).join("|")})(?![\\p{L}\\p{N}])(?=[^,;@]*$)`, "giu");
+const SAME_LIST = /^[\s,;<>"]*(?:(?:and|et|&)[\s<"]*)?$/i;
+
+/**
+ * Who the request names, and in which place. « With marie@… » is the account that sends: an address of
+ * the person's own, or one already in copy, is a recipient only after a clear « to ».
+ */
+function namedIn(text: string, known: string[]): Record<"to" | "cc" | "bcc", string[]> {
+  const named = { to: [] as string[], cc: [] as string[], bcc: [] as string[] };
+  let end = 0;
+  let role: Role | undefined;
+  for (const found of text.matchAll(ADDRESSES)) {
+    const [address] = found;
+    const gap = text.slice(end, found.index);
+    if (!end || !SAME_LIST.test(gap)) role = ROLES[[...gap.matchAll(ROLE)].at(-1)?.slice(1).findIndex(Boolean) ?? -1]?.[0];
+    end = found.index + address.length;
+    if (role === "to" || role === "cc" || role === "bcc") named[role].push(address);
+    else if (role !== "from" && !known.some((one) => one.toLowerCase() === address.toLowerCase())) named.to.push(address);
+  }
+  return named;
+}
+
+/** Each address once, in the first of the lists that has it. */
+function once(...lists: string[][]): string[][] {
+  const seen = new Set<string>();
+  return lists.map((list) => list.filter((one) => !seen.has(one.toLowerCase()) && seen.add(one.toLowerCase())));
+}
+
 export async function sendEmail(run: Run): Promise<void> {
   const { live, locale, doc } = run;
   if (doc?.content.kind !== "email") return live.note(SAY.noEmail(locale));
   live.message.docId = doc.id;
   const { email } = doc.content;
-  const named = addressesIn(run.input.text);
-  const to = named.length ? named : email.to.map((t) => addressesIn(t)[0] ?? "").filter(Boolean);
+  const read = (list: string[]): string[] => list.map((one) => addressesIn(one)[0] ?? one.trim()).filter(Boolean);
+  const own = run.deps.connectors.list().flatMap((c) => (c.account ? addressesIn(c.account) : []));
+  const named = namedIn(run.input.text, [...own, ...read(email.cc)]);
+  const [to = [], cc = [], bcc = []] = once(named.to.length ? named.to : email.to.flatMap((t) => addressesIn(t).slice(0, 1)), [...read(email.cc), ...named.cc], named.bcc);
   // An address that cannot be read must not be dropped in silence.
-  if (!to.length || (!named.length && to.length < email.to.length)) return live.note(SAY.noRecipient(locale));
+  if (!to.length || (!named.to.length && email.to.some((t) => !addressesIn(t).length))) return live.note(SAY.noRecipient(locale));
   const connector = connectorFor(run, "send_email");
   if (!connector) return live.note(SAY.sendOff(locale));
-  const payload = { to, cc: email.cc, subject: email.subject, body: bodyOf(doc) };
+  const payload = { to, cc, ...(bcc.length ? { bcc } : {}), subject: email.subject, body: bodyOf(doc) };
   await approveAndAct(run, connector, "send_email", payload, {
     title: SAY.askSend(locale, to.join(", "), connector.name),
     target: to.join(", "),
