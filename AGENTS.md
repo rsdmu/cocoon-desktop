@@ -43,6 +43,20 @@ Areas of the app do not import each other's insides: they speak through `app/are
 
 **A model.** See [docs/EXTENDING.md](docs/EXTENDING.md).
 
+## Python
+
+Office files, PDFs and text recognition run in Python 3.11 or newer. Keep its packages in the checkout's own `.venv` (git ignores it), never in a shared Python: the versions Cocoon needs can break other projects. Each worktree needs its own.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"
+
+COCOON_PYTHON_BIN="$PWD/.venv/bin/python3" npm start     # the app uses this Python
+PATH="$PWD/.venv/bin:$PATH" npm run test:python          # so do the tests
+```
+
+Without `COCOON_PYTHON_BIN`, a development build uses the bundled Python if there is one, else the `python3` on your `PATH`. On Windows the folder is `.venv\Scripts` and the program `python.exe`.
+
 ## Commands
 
 ```bash
