@@ -1,7 +1,8 @@
 import type { Evidence, Finding, GenerateResult, Kit, Lang, Piece, Recipe, Task, TermHit, Verdict } from "../types.js";
+import { lines } from "../model/grammar.js";
 import { countWords } from "../understand/words.js";
 import { stretchesOf } from "./blocks.js";
-import { briefOf, findingsOf, joined, keysOf, limitsLine, omissions, piece, prepare, roomFor, settle, show, step, termsLine, write } from "./work.js";
+import { briefOf, findingsOf, joined, keysOf, limitsLine, omissions, pick, piece, prepare, roomFor, settle, show, step, termsLine, write } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
 /** One or two short sentences: enough to understand, too little to forget one. */
@@ -28,7 +29,23 @@ function promptFor(unit: string, around: { all: string; before: string }, terms:
   return joined(context, demands, before, joined(rule, termsLine({ terms }, task.out)).replace(/\n\n/g, "\n"), `${fr ? "Phrase :" : "Sentence:"} ${unit}`);
 }
 
-interface Translated { text: string; pairs: Array<{ source: string; draft: string }>; findings: Finding[]; flagged: boolean }
+const TOGETHER = { units: 8, chars: 1200 };
+
+/** Every sentence in one call, a numbered line for each: they are understood together, and none runs on into the next. */
+async function linesOf(units: string[], terms: TermHit[], task: Task, kit: Kit): Promise<string[] | undefined> {
+  if (units.length > TOGETHER.units || units.join("").length > TOGETHER.chars || units.some((u) => u.includes("\n"))) return undefined;
+  const fr = task.out === "fr";
+  const ids = units.map((_, i) => String(i + 1));
+  const rule = fr
+    ? "Traduisez chaque ligne en français du Québec, avec des mots naturels et le ton demandé. Gardez les chiffres, les unités, les négations et les conditions. Écrivez une ligne pour chaque numéro, et rien d’autre."
+    : "Translate each line into Canadian English, in natural words and the tone asked for. Keep figures, units, negations and conditions. Write one line for each number, and nothing else.";
+  const prompt = joined(`${fr ? "Demande de la personne :" : "The person's request:"} ${task.input.request}`, units.map((u, i) => `${ids[i]}: ${u}`).join("\n"), [rule, termsLine({ terms }, task.out)].filter(Boolean).join("\n"));
+  const marks = ["*", "`"].filter((mark) => !units.some((u) => u.includes(mark))).join("");
+  const rows = await pick(kit, task, "translate", prompt, lines(ids, Math.max(...units.map((u) => u.length)) * 2 + 80, marks));
+  return rows?.map((row) => row.text);
+}
+
+interface Translated { text: string; pairs: Array<{ source: string; draft: string }>; findings: Finding[]; flagged: boolean; /** Translated as one text: nothing to smooth. */ whole?: boolean }
 
 async function translated(task: Task, text: string, evidence: Evidence, kit: Kit): Promise<Translated> {
   const from = kit.evidence.detect(text);
@@ -38,10 +55,14 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
   const findings: Finding[] = [];
   let flagged = false;
   const inside: Task = { ...task, limits: [], demands: [] };
-  for (const unit of unitsOf(text, kit)) {
+  const units = unitsOf(text, kit);
+  const together = await linesOf(units, kit.evidence.terms(text, from, task.out, task.input.terms ?? []), task, kit);
+  for (const [i, unit] of units.entries()) {
     const terms = kit.evidence.terms(unit, from, task.out, task.input.terms ?? []);
     const prompt = promptFor(unit, { all: text, before: pairs.at(-1)?.draft ?? "" }, terms, task);
-    const draft = await write(kit, task, { kind: "translate", prompt, maxTokens: roomFor(unit, 2), inPlaceOf: unit });
+    const draft: Pick<GenerateResult, "text" | "finish"> = together
+      ? { text: together[i]!, finish: "stop" }
+      : await write(kit, task, { kind: "translate", prompt, maxTokens: roomFor(unit, 2), inPlaceOf: unit });
     const source = kit.evidence.facts(unit, from, "source");
     const brief = briefOf(kit, inside, evidence, { required: keysOf(source), terms, pairs: [{ source: unit, draft: draft.text.trim() }] });
     brief.facts = [...brief.facts, ...source];
@@ -50,7 +71,7 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
     findings.push(...verdict.findings);
     flagged ||= verdict.status === "unverified";
   }
-  return { text: pairs.map((p) => p.draft).join(" "), pairs, findings, flagged };
+  return { text: pairs.map((p) => p.draft).join(" "), pairs, findings, flagged, whole: Boolean(together) };
 }
 
 const weight = (findings: Finding[]): number => findings.reduce((n, f) => n + (f.severity === "critical" ? 100 : f.severity === "major" ? 10 : 1), 0);
@@ -89,7 +110,7 @@ export const translate: Recipe = {
     const texts: Translated[] = [];
     for (const [i, stretch] of stretches.entries()) {
       let done = await step(kit, stretches.length > 1 ? part(i + 1, stretches.length) : SAY.translating, () => translated(task, stretch.text, evidence, kit));
-      if (done.pairs.length > 2 && task.input.target) done = await step(kit, SAY.smoothing, () => smoothed({ ...task, limits: [] }, stretch.text, done, evidence, kit));
+      if (!done.whole && done.pairs.length > 2 && task.input.target) done = await step(kit, SAY.smoothing, () => smoothed({ ...task, limits: [] }, stretch.text, done, evidence, kit));
       texts.push(done);
       if (task.input.target && done.pairs.length) pieces.push(...show(kit, [piece(done.text, verdictOf(done), stretch.kind, stretch.blockId ? { blockId: stretch.blockId } : {})]));
     }
@@ -98,7 +119,7 @@ export const translate: Recipe = {
     const source = stretches.map((s) => s.text).join("\n\n");
     let whole: Translated = { text: texts.map((t) => t.text).join("\n\n"), pairs: texts.flatMap((t) => t.pairs), findings: texts.flatMap((t) => t.findings), flagged: texts.some((t) => t.flagged) };
     const shaped = task.limits.some((l) => l.of !== "subject");
-    if (shaped || (whole.pairs.length > 2 && countWords(source) < 250)) whole = await step(kit, SAY.smoothing, () => smoothed(task, source, whole, evidence, kit));
+    if (shaped || (texts.some((t) => !t.whole) && whole.pairs.length > 2 && countWords(source) < 250)) whole = await step(kit, SAY.smoothing, () => smoothed(task, source, whole, evidence, kit));
     kit.io.emit({ type: "delta", text: whole.text });
     return { kind: "answer", text: whole.text, citations: [], findings: whole.findings, notes };
   },

@@ -90,7 +90,7 @@ export function briefOf(kit: Kit, task: Task, evidence: Evidence, more: Partial<
   };
 }
 
-export const settle = (kit: Kit, draft: GenerateResult, brief: Brief): Promise<Verdict> =>
+export const settle = (kit: Kit, draft: Pick<GenerateResult, "text" | "finish">, brief: Brief): Promise<Verdict> =>
   kit.checks.settle(draft.text, brief, draft.finish, { model: kit.model, signal: kit.io.signal });
 
 const same = (a: Passage, b: Passage): boolean => a.doc === b.doc;

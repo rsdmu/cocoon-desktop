@@ -105,7 +105,17 @@ test("a general request keeps the file it came with", async () => {
 });
 
 test("a translated sentence and a mended one are asked for as one bare line", async () => {
-  const { kit, shapes } = kitOf("Ne pas ouvrir.");
+  const { kit, shapes } = kitOf("no line", "no line", "Ne pas ouvrir.");
   await run(read("Translate into French", { sources: notes("Do not open.") }), kit);
-  assert.ok(shapes.length && shapes.every((s) => /root ::= \[\^/.test(s?.grammar ?? "")));
+  assert.ok(shapes.slice(2).length && shapes.slice(2).every((s) => /root ::= \[\^/.test(s?.grammar ?? "")));
+});
+
+test("the sentences of a text are translated together, one numbered line for each", async () => {
+  const text = "The gate opens at seven every single morning of the week. Please do not block the ramp with your bicycle at any time.";
+  const good = kitOf("1: La barrière ouvre à sept heures.\n2: Ne bloquez pas la rampe.");
+  const outcome = await run(read("Translate into French", { sources: notes(text) }), good.kit);
+  assert.equal(outcome.text, "La barrière ouvre à sept heures. Ne bloquez pas la rampe.");
+  assert.equal(good.prompts.length, 1);
+  const lost = kitOf("1: La barrière ouvre.", "1: La barrière ouvre.", "La barrière ouvre à sept heures.", "Ne bloquez pas la rampe.");
+  assert.equal((await run(read("Translate into French", { sources: notes(text) }), lost.kit)).text, "La barrière ouvre à sept heures. Ne bloquez pas la rampe.", "a line is missing: one by one");
 });

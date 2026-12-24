@@ -42,7 +42,7 @@ export const g = {
     return { gbnf: `(${one.gbnf}${rest})${min === 0 ? "?" : ""}`, rules: { ...one.rules, ...next.rules } };
   },
   /** One line of text that says something: it cannot start with a space. */
-  line: (maxChars: number): G => named({ gbnf: `[^ \\t\\r\\n] [^\\r\\n]{0,${bounded(maxChars - 1)}}`, rules: {} }),
+  line: (maxChars: number, never = ""): G => named({ gbnf: `[^ \\t\\r\\n${never}] [^\\r\\n${never}]{0,${bounded(maxChars - 1)}}`, rules: {} }),
   int: (maxDigits: number): G => named({ gbnf: `"-"? [0-9]{1,${bounded(maxDigits)}}`, rules: {} }),
 };
 
@@ -86,12 +86,12 @@ export function sourceIds(ids: readonly string[], max: number): Shape<string[]> 
   };
 }
 
-/** `id: text`, one line for every id, in order: none can be forgotten, none can be added. */
-export function lines(ids: readonly string[], maxChars: number): Shape<Array<{ id: string; text: string }>> {
+/** `id: text`, one line for every id, in order: none can be forgotten, none can be added. `never`: marks that cannot be written. */
+export function lines(ids: readonly string[], maxChars: number, never = ""): Shape<Array<{ id: string; text: string }>> {
   const all = unique(ids);
   if (!all.length) throw new RangeError("Lines need at least one id");
   const limit = bounded(maxChars);
-  const line = g.line(limit);
+  const line = g.line(limit, never);
   return {
     grammar: compile(g.seq(...all.flatMap((id, index) => [`${index ? "\n" : ""}${id}: `, line]))),
     parse(text) {
