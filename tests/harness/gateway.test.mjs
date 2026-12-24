@@ -35,3 +35,11 @@ it("a stop ends the wait at once", async () => {
   setTimeout(() => stop.abort(), 20);
   await assert.rejects(waiting);
 });
+it("a harness that gives up leaves a trace, without a word of the person", async (t) => {
+  const said = t.mock.method(console, "error", () => {});
+  const refuse = async () => { throw Object.assign(new Error("refused: Write an email to Paul"), { name: "TransportError", status: 500 }); };
+  assert.equal(await viaHarness(run(async () => ({ ...model, generate: refuse })), { sources: [], hint: "email" }), null);
+  const line = said.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
+  assert.match(line, /gave up.*TransportError 500 gateway\.test\.mjs:\d+/);
+  assert.doesNotMatch(line, /Paul|refused/);
+});

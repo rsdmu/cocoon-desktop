@@ -40,6 +40,13 @@ function guidance(run: Run): string[] {
   }
 }
 
+/** What went wrong, without its message: that could hold the person's words. */
+function traceOf(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  const frame = /^ {4}at .*?([^\\/\s()]+:\d+:\d+)\)?$/m.exec(error.stack ?? "")?.[1];
+  return [error.name, "status" in error ? error.status : undefined, frame].filter(Boolean).join(" ");
+}
+
 export interface Work {
   sources: Source[];
   hint?: TaskKind;
@@ -82,7 +89,10 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
         else steps.set(event.id, live.step("write", event.say));
         if (!step && event.state !== "running") live.mark(steps.get(event.id)!, event.state);
       },
-    }).catch(() => null),
+    }).catch((error: unknown) => {
+      if (!run.signal.aborted) console.error(`[gateway] the harness gave up, the simple way is used: ${traceOf(error)}`);
+      return null;
+    }),
   );
   check(run);
   if (!result || !holdsWords(result.outcome)) return null;
