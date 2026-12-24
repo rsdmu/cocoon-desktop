@@ -336,12 +336,17 @@ class LocalSearchIndex:
         skipped_unchanged = 0
         chunk_count = 0
         warnings: list[str] = []
+        unreadable: list[str] = []
 
         with self._connect() as conn:
             for file_path in discovered_files:
                 canonical_file = self._policy.resolve_and_check(file_path, write=False)
-                file_sha = sha256_file(canonical_file)
-                mtime_ns = canonical_file.stat().st_mtime_ns
+                try:
+                    file_sha = sha256_file(canonical_file)
+                    mtime_ns = canonical_file.stat().st_mtime_ns
+                except OSError:  # moved, or not to be read, since the folder was listed
+                    unreadable.append(canonical_file.name)
+                    continue
                 row = conn.execute(
                     "SELECT sha256, mtime_ns FROM documents WHERE source_path = ?",
                     (str(canonical_file),),
@@ -350,13 +355,22 @@ class LocalSearchIndex:
                     skipped_unchanged += 1
                     continue
 
-                extracted = extract_document(
-                    canonical_file,
-                    policy=self._policy,
-                    lang=lang,
-                    max_ocr_pages=max_ocr_pages,
-                    tessdata_dir=self._tessdata_dir,
-                )
+                try:
+                    extracted = extract_document(
+                        canonical_file,
+                        policy=self._policy,
+                        lang=lang,
+                        max_ocr_pages=max_ocr_pages,
+                        tessdata_dir=self._tessdata_dir,
+                    )
+                except Exception as error:  # each format has its own errors; one bad file must not hide the others
+                    unreadable.append(canonical_file.name)
+                    warnings.append(f"{canonical_file.name} was not read: {error}")
+                    # What an older version of the file said is no longer true.
+                    conn.execute("DELETE FROM chunks WHERE source_path = ?", (str(canonical_file),))
+                    conn.execute("DELETE FROM documents WHERE source_path = ?", (str(canonical_file),))
+                    conn.commit()
+                    continue
                 warnings.extend(extracted["unsupportedWarnings"])
                 chunks = _chunk_pages(extracted["pages"], max_chars=MAX_CHUNK_CHARS)
                 embeddings = self._embed_texts([c["text"] for c in chunks])
@@ -399,12 +413,14 @@ class LocalSearchIndex:
                     )
                     chunk_count += 1
                 indexed_count += 1
+                # Kept file by file: a large folder that is stopped goes on from here the next time.
+                conn.commit()
 
             # Prune removed files under this root
             prefix = str(canonical_root) + os.sep
             existing_rows = conn.execute(
-                "SELECT source_path FROM documents WHERE source_path LIKE ?",
-                (prefix + "%",),
+                "SELECT source_path FROM documents WHERE substr(source_path, 1, ?) = ?",
+                (len(prefix), prefix),
             ).fetchall()
             present_set = {str(self._policy.resolve_and_check(p, write=False)) for p in discovered_files}
             for row in existing_rows:
@@ -419,6 +435,7 @@ class LocalSearchIndex:
             "skippedUnchanged": skipped_unchanged,
             "chunksWritten": chunk_count,
             "hybridEmbeddingsActive": self.hybrid_embeddings_active,
+            "unreadableFiles": unreadable,
             "unsupportedWarnings": warnings,
         }
 

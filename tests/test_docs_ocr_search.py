@@ -303,3 +303,58 @@ def test_pdf_locked_damaged_and_blank_say_so(tmp_path: Path) -> None:
 
     blank = extract_document(PdfMaker().page().save(approved / "blank.pdf"), policy=policy)
     assert blank["plainText"] == "" and blank["ocrPagesProcessed"] == 0
+
+
+def test_a_locked_or_damaged_file_does_not_hide_the_others(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    (approved / "a-damaged.pdf").write_bytes(b"this is not a PDF")
+    (approved / "b-damaged.docx").write_bytes(b"this is not a Word file")
+    (approved / "c-empty.pdf").write_bytes(b"")
+    writer = PdfWriter(clone_from=PdfReader(str(_create_born_digital_pdf(tmp_path / "plain.pdf"))))
+    writer.encrypt("secret-for-test", algorithm="RC4-128")
+    writer.write(str(approved / "d-locked.pdf"))
+    (approved / "e-good.txt").write_text("The boiler was inspected in March.", encoding="utf-8")
+    index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
+
+    report = index.index_folder(approved)
+
+    assert report["unreadableFiles"] == ["a-damaged.pdf", "b-damaged.docx", "c-empty.pdf", "d-locked.pdf"]
+    assert [r["fileName"] for r in index.search("boiler")["results"]] == ["e-good.txt"]
+
+    # A file that no longer opens stops answering with its old words.
+    (approved / "e-good.txt").rename(approved / "e-good.pdf")
+    assert index.index_folder(approved)["unreadableFiles"][-1] == "e-good.pdf"
+    assert index.search("boiler")["results"] == []
+
+
+def test_a_stopped_indexing_keeps_what_was_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    for name in ("a", "b"):
+        (approved / f"{name}.txt").write_text(f"Notes about topic {name}.", encoding="utf-8")
+    real = extract_document
+
+    def stopped(path: Path, **options: object) -> dict[str, object]:
+        if path.name == "b.txt":
+            raise KeyboardInterrupt
+        return real(path, **options)
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", stopped)
+    index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
+    with pytest.raises(KeyboardInterrupt):
+        index.index_folder(approved)
+    monkeypatch.undo()
+
+    report = index.index_folder(approved)
+    assert (report["skippedUnchanged"], report["indexedFiles"]) == (1, 1)
+
+
+def test_a_folder_with_a_sign_of_sql_in_its_name_keeps_to_itself(tmp_path: Path) -> None:
+    policy = PathPolicy()
+    for name in ("my_files", "myXfiles"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "note.txt").write_text(f"The lantern is in {name}.", encoding="utf-8")
+        policy.grant(tmp_path / name, read_only=True)
+    index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
+    index.index_folder(tmp_path / "myXfiles")
+    index.index_folder(tmp_path / "my_files")
+    assert len(index.search("lantern")["results"]) == 2
