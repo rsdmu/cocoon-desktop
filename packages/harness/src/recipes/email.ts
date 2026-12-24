@@ -33,18 +33,39 @@ function subjectOf(text: string): { subject: string; body: string } {
 }
 
 const isClosing = (line: string): boolean =>
-  /^(?:best(?: regards| wishes)?|kind regards|regards|sincerely|thanks|thank you|yours truly|cordialement|merci|bien à vous|au plaisir|salutations(?: distinguées)?)[\s,.!]*$/i.test(line.trim());
+  /^(?:best(?: regards| wishes)?|(?:kind|warm) regards|regards|sincerely|thanks|thank you|yours truly|(?:bien |très )?cordialement|merci|bien à vous|au plaisir|salutations(?: distinguées)?)[\s,.!]*$/i.test(line.trim());
+
+const NAME_WORD = /^(?:\p{Lu}[\p{L}'’.-]*|de|du|des|la|le|les|of|the|and|et|&)$/u;
+
+/** A name and nothing else: a few words with a capital, no figure, no end of sentence. */
+function isName(line: string): boolean {
+  const words = line.replace(/[*_]/g, "").replace(/,\s*$/, "").trim().split(/[\s,]+/);
+  return words.length <= 6 && !/[.!?:;]\s*$/.test(line) && words.every((w) => NAME_WORD.test(w)) && /^\p{Lu}/u.test(words[0]!);
+}
+
+/** Takes the made-up name off the end. A sentence is never taken off: a missing one is not seen, a wrong name is. */
+function unnamed(text: string, given: string): string {
+  const known = given.toLowerCase();
+  const isKnown = (line: string): boolean => line.replace(/[*_]/g, "").split(",").some((part) => part.trim() && known.includes(part.trim().toLowerCase().replace(/\.$/, "")));
+  const all = text.replace(/,[ \t]*Cocoon[.*_ \t]*$/, (found) => (isKnown("Cocoon") ? found : ",")).split("\n");
+  const closing = all.findLastIndex((line, i) => i >= all.length - 5 && isClosing(line));
+  let end = all.length;
+  while (end > 0) {
+    const line = all[end - 1]!;
+    const own = /^[\s*_]*cocoon[\s*_.]*$/i.test(line);
+    if (line.trim() && (isKnown(line) || isClosing(line) || !(own || (closing >= 0 && end - 1 > closing && isName(line))))) break;
+    end -= 1;
+  }
+  return all.slice(0, end).join("\n").trimEnd();
+}
 
 /** Closes with the signature the person gave. Without one, only a name that stands in their words or their notes is kept. */
 function signed(body: string, task: Task, given: string): string {
   const kept = body.replace(/\n+\s*\[(?:your name|votre nom|ton nom|name|nom)[^\]]*\]\s*$/i, "").trimEnd();
   const { signature } = task.input;
+  if (!signature) return unnamed(kept, given);
   const all = kept.split("\n");
-  const at = all.findLastIndex((line, i) => i >= all.length - 5 && isClosing(line));
-  if (!signature) {
-    const known = given.toLowerCase();
-    return at < 0 ? kept : all.filter((line, i) => i <= at || !line.trim() || known.includes(line.replace(/[*_,.]/g, "").trim().toLowerCase())).join("\n").trimEnd();
-  }
+  const at = all.findLastIndex((line, i) => i >= all.length - 4 && isClosing(line));
   const open = (at > 0 ? all.slice(0, at) : all).join("\n").trimEnd();
   return `${open}\n\n${signature.closing}\n${signature.name}`;
 }

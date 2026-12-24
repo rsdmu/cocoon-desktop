@@ -103,10 +103,19 @@ test("a general request keeps the file it came with", async () => {
   assert.match(prompts[0], /roof leaks/);
 });
 
-test("without a signature, only a name the person or the notes gave closes an email", async () => {
-  const body = (name) => `Subject: Key\n\nHello,\n\nThe key is ready.\n\nBest regards,\n${name}`;
-  const last = async (name) => (await run(read("Write an email: the key is ready. I am Paul Roy.", { hint: "email" }), kitOf(body(name)).kit)).pieces.at(-1).text;
-  assert.match(await last("Cocoon"), /Best regards,?$/);
-  assert.match(await last("The Office of Québec"), /Best regards,?$/);
-  assert.match(await last("Paul Roy"), /Paul Roy$/);
+test("without a signature, a made-up name goes from the end of an email and no sentence does", async () => {
+  const ends = async (end) => (await run(read("Write an email: the key is ready. I am Paul Roy.", { hint: "email" }), kitOf(`Subject: Key\n\nHello,\n\nThe key is ready.\n\n${end}`).kit)).pieces.map((p) => p.text).join("\n").split("ready.\n")[1];
+  for (const [end, kept] of [
+    ["Best regards,\nCocoon", "Best regards,"],
+    ["Best regards,\nThe Office of Québec", "Best regards,"],
+    ["Best regards,\nAna Lee\nCity Library", "Best regards,"],
+    ["Bien cordialement,\n\nCocoon", "Bien cordialement,"],
+    ["Warm regards, Cocoon", "Warm regards,"],
+    ["See you soon,\nCocoon", "See you soon,"],
+    ["Merci!\nBonne journée,\nCocoon", "Merci!\nBonne journée,"],
+    ["Best regards,\nPaul Roy", "Best regards,\nPaul Roy"],
+    ["Best regards,\nPaul Roy, Library Director", "Best regards,\nPaul Roy, Library Director"],
+    ["Thank you.\nIt is at the desk until 5 p.m.\nPlease bring the old one.", "Thank you.\nIt is at the desk until 5 p.m.\nPlease bring the old one."],
+    ["Best regards,\nP.S. The office closes at noon on Friday.", "Best regards,\nP.S. The office closes at noon on Friday."],
+  ]) assert.equal(await ends(end), kept, end);
 });
