@@ -1,0 +1,165 @@
+"""What leaves the computer: the card shows all of it, and only a yes given in time lets it go."""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import io
+import re
+import zipfile
+
+import pytest
+from playwright.sync_api import Locator, expect
+
+from .person import LONG, Person
+from .server import Cocoon
+
+TO = "paul@example.com"
+SETUP = ("test-client-1234.apps.googleusercontent.com", "test-value-not-a-secret")
+
+
+def connect(person: Person) -> None:
+    """Signs in to the false Google, and lets Cocoon prepare emails and files."""
+    page = person.page
+    person.visit("connections/google_workspace")
+    panel = page.get_by_role("region", name="Google Workspace").or_(page.get_by_role("complementary", name="Google Workspace"))
+    for field, value in zip((panel.get_by_role("textbox").first, panel.locator("input[type='password']")), SETUP):
+        field.fill(value)
+    person.button("connector.setupSave", panel).click()
+    person.button("connector.signIn", panel).click()
+    prepare = panel.get_by_role("switch", name=person.t("connector.prepare"))
+    expect(prepare).not_to_be_checked(timeout=LONG)
+    prepare.click(force=True)
+    expect(prepare).to_be_checked(timeout=LONG)
+
+
+def card(person: Person) -> Locator:
+    return person.page.get_by_test_id("approval")
+
+
+def allow(person: Person, waiting: Locator, en: str, fr: str) -> None:
+    waiting.get_by_role("button", name=person.pick(en, fr), exact=True).click()
+
+
+def write_email(person: Person, subject: str, words: str) -> Locator:
+    page = person.page
+    person.visit("")
+    person.begin_work("Email")
+    to = person.work.get_by_role("textbox", name=re.compile(f"^{person.t('email.to')}")).or_(person.work.get_by_role("combobox", name=re.compile(f"^{person.t('email.to')}")))
+    to.first.fill(TO)
+    page.keyboard.press("Enter")
+    person.work.get_by_role("textbox", name=re.compile(f"^{person.t('email.subject')}")).fill(subject)
+    body = person.work.locator("[contenteditable='true']").last
+    body.click()
+    page.keyboard.type(words)
+    return body
+
+
+def ask_to_send(person: Person) -> Locator:
+    person.button("email.send", person.work, account="Google Workspace").click()
+    waiting = card(person).last
+    expect(waiting.get_by_role("button", name=person.t("approval.deny"))).to_be_visible(timeout=LONG)
+    return waiting
+
+
+def letter(cocoon: Cocoon) -> email.message.EmailMessage:
+    """The one email that left, as Google received it."""
+    left = cocoon.left()
+    assert [kind for kind, _ in left] == ["email"], left
+    return email.message_from_bytes(left[0][1], policy=email.policy.default)
+
+
+@pytest.mark.account
+def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
+    connect(person)
+    body = write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
+    waiting = ask_to_send(person)
+    for words in (TO, "Rencontre", "Bonjour Paul, à mardi.", "Google Workspace · marie@example.com"):
+        expect(waiting).to_contain_text(words)
+    # The account that sends is not a recipient.
+    expect(waiting.locator("dd").first).to_have_text(TO)
+    # The email changes while its card waits: what was shown is what leaves.
+    body.click()
+    person.page.keyboard.press("End")
+    person.page.keyboard.type(" Ajout tardif.")
+    expect(body).to_contain_text("Ajout tardif.")
+    expect(waiting).not_to_contain_text("Ajout tardif.")
+    # The card also outlives the page.
+    person.page.reload()
+    expect(waiting).to_contain_text("Bonjour Paul, à mardi.")
+    assert cocoon.left() == [], "It left before the yes"
+    allow(person, waiting, "Send", "Envoyer")
+    expect(waiting).to_have_attribute("data-status", "done", timeout=LONG)
+    sent = letter(cocoon)
+    assert sent["To"] == TO and not sent["Cc"] and not sent["Bcc"], str(sent)
+    assert sent["Subject"] == "Rencontre"
+    text = sent.get_body(("plain",)).get_content()
+    assert "Bonjour Paul, à mardi." in text and "Ajout tardif" not in text
+    expect(waiting.get_by_role("button")).to_have_count(0)
+
+
+@pytest.mark.account
+def test_refuse_and_nothing_leaves(person: Person, cocoon: Cocoon) -> None:
+    connect(person)
+    write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
+    refused = ask_to_send(person)
+    person.button("approval.deny", refused).click()
+    expect(refused).to_have_attribute("data-status", "denied")
+    person.see(person.t("approval.deniedLine"))
+    person.answered()
+    # Asked again, it needs another yes.
+    asked = ask_to_send(person)
+    expect(card(person)).to_have_count(2)
+    expect(asked).to_have_attribute("data-status", "pending")
+    person.page.wait_for_timeout(500)
+    assert cocoon.left() == []
+
+
+@pytest.mark.account
+def test_a_late_yes_sends_nothing(person: Person, cocoon: Cocoon) -> None:
+    """The computer slept: its clock says it is too late, the page does not know it yet."""
+    connect(person)
+    write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
+    waiting = ask_to_send(person)
+    cocoon.wait_eleven_minutes()
+    # The refusal of the gateway is the point: the browser writes it in its console.
+    person.link_is_cut = True
+    allow(person, waiting, "Send", "Envoyer")
+    expect(waiting).to_have_attribute("data-status", "expired", timeout=LONG)
+    expect(waiting.get_by_role("button")).to_have_count(0)
+    person.see(person.t("approval.expiredLine"))
+    assert cocoon.left() == []
+
+
+@pytest.mark.account
+def test_a_card_closes_with_its_time(person: Person, cocoon: Cocoon) -> None:
+    person.page.clock.install()
+    connect(person)
+    write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
+    waiting = ask_to_send(person)
+    expect(waiting.get_by_role("timer")).to_have_count(0)
+    person.page.clock.fast_forward("09:00")
+    expect(waiting.get_by_role("timer")).to_be_visible()
+    person.page.clock.fast_forward("01:30")
+    expect(waiting).to_have_attribute("data-status", "expired")
+    expect(waiting.get_by_role("button")).to_have_count(0)
+    assert cocoon.left() == []
+
+
+@pytest.mark.account
+def test_upload_after_a_yes(person: Person, cocoon: Cocoon) -> None:
+    connect(person)
+    person.visit("")
+    person.begin_work("Letter")
+    person.work.locator("[contenteditable='true']").first.click()
+    person.page.keyboard.type("La bibliothèque ouvre lundi.")
+    person.ask(person.pick("Upload this document to Google Drive", "Téléversez ce document dans Google Drive"))
+    waiting = card(person)
+    expect(waiting).to_contain_text(".docx", timeout=LONG)
+    assert cocoon.left() == [], "It left before the yes"
+    allow(person, waiting, "Upload", "Téléverser")
+    expect(waiting).to_have_attribute("data-status", "done", timeout=LONG)
+    [(kind, raw)] = cocoon.left()
+    assert kind == "file"
+    file = zipfile.ZipFile(io.BytesIO(raw[raw.index(b"PK\x03\x04"):]))
+    assert "La bibliothèque ouvre lundi." in re.sub("<[^>]+>", "", file.read("word/document.xml").decode())

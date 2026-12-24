@@ -47,6 +47,18 @@ describe("ApprovalCard", () => {
     expect(decide).toHaveBeenCalledWith("ap", true);
   });
 
+  it("shows the same words once, and hides none", () => {
+    const label = (en: string) => ({ en, fr: en });
+    const facts = [{ label: label("Message"), value: "Hello Marie" }, { label: label("Destination"), value: "Google (me@example.org)" }, { label: label("Subject"), value: "Lease" }];
+    render(<ApprovalCard approval={approval({ facts })} />);
+    const shown = screen.getByTestId("approval").textContent!;
+    for (const words of ["Hello Marie", "me@example.org", "Lease", "marie@example.org"]) expect(shown.split(words)).toHaveLength(2);
+    cleanup();
+    // Another account than the one connected now is said as it came.
+    render(<ApprovalCard approval={approval({ facts: [{ label: label("Destination"), value: "Google (other@example.org)" }] })} />);
+    expect(screen.getByTestId("approval").textContent).toContain("other@example.org");
+  });
+
   it("lets a phone see and not decide", async () => {
     await start(false);
     render(<ApprovalCard approval={approval()} />);

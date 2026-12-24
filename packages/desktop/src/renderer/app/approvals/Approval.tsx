@@ -93,7 +93,12 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   // What the facts already give is not said twice.
   const missing = (value: string | undefined) => (value && !approval.facts.some((fact) => fact.value.includes(value)) ? value : "");
   const target = missing(approval.targetDescription);
-  const through = connector && [connector.name, missing(connector.account)].filter(Boolean).join(" · ");
+  const through = connector && [connector.name, connector.account].filter(Boolean).join(" · ");
+  // The same words are shown once: a message in its own place, a file name on its line, the account beside « Through ».
+  const mail = approval.actionType === "send_email";
+  const account = connector && (connector.account ? `${connector.name} (${connector.account})` : connector.name);
+  const facts = approval.facts.filter(({ value }) => value !== account && !(mail && value === approval.payloadPreview));
+  const preview = facts.some(({ value }) => value === approval.payloadPreview) ? "" : approval.payloadPreview;
   return (
     <section
       ref={card}
@@ -112,10 +117,10 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
           <h3 id={`${id}-title`}>{words.ask}</h3>
           <dl id={`${id}-facts`} className="ap-facts" aria-label={t("leaves")}>
             {target && <div><dt>{t("to")}</dt><dd>{target}</dd></div>}
-            {approval.facts.map((fact, i) => <div key={i}><dt>{say(fact.label)}</dt><dd>{fact.value}</dd></div>)}
+            {facts.map((fact, i) => <div key={i}><dt>{say(fact.label)}</dt><dd>{fact.value}</dd></div>)}
             {through && <div><dt>{t("through")}</dt><dd>{through}</dd></div>}
           </dl>
-          {approval.payloadPreview && <pre className="ap-preview" tabIndex={0} role="region" aria-label={t("preview")}>{approval.payloadPreview}</pre>}
+          {preview && <pre className="ap-preview" tabIndex={0} role="region" aria-label={t("preview")}>{preview}</pre>}
         </>
       )}
 
