@@ -91,6 +91,14 @@ export const fail = {
     new GatewayError("internal", w("The file could not be written. Your work is still here.", "Le fichier n’a pas pu être écrit. Votre travail est toujours ici.")),
   noBackup: () =>
     new GatewayError("not_found", w("There is no earlier version of this file.", "Il n’y a pas de version antérieure de ce fichier.")),
+  notFoundNorRead: (names: string[]) => {
+    const list = names.slice(0, 5).join(", ");
+    const more = names.length - 5;
+    return new GatewayError("unsupported", w(
+      `I found nothing about this in the files I could read. I could not read ${list}${more > 0 ? ` and ${more} more` : ""}: the answer may be there.`,
+      `Je n’ai rien trouvé à ce sujet dans les fichiers que j’ai pu lire. Je n’ai pas pu lire ${list}${more > 0 ? ` et ${more} de plus` : ""} : la réponse s’y trouve peut-être.`,
+    ));
+  },
   searchFailed: () =>
     new GatewayError("internal", w("The search did not work. Try again.", "La recherche n’a pas fonctionné. Réessayez.")),
 };

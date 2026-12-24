@@ -62,7 +62,9 @@ function fromExtract(found: { text: string; citations: Citation[] }, base: { sou
   return passagesOf(found.text, base, place(locale).paragraph);
 }
 
-function problem(run: Run, name: string, error: unknown): string {
+function problem(run: Run, name: string, error: unknown, searched: boolean): string {
+  // A search says itself which files it could not read.
+  if (searched && error instanceof GatewayError && error.code === "unsupported") return error.words[run.locale];
   if (error instanceof GatewayError && error.code === "not_allowed") return SAY.notAllowed(run.locale, name);
   if (error instanceof GatewayError && (error.code === "connector_off" || error.code === "not_signed_in")) return SAY.connectorOff(run.locale, name);
   return SAY.unread(run.locale, name);
@@ -139,7 +141,7 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
       run.live.mark(step, found.length || task.kind === "search" ? "done" : "failed");
     } catch (error) {
       if (error instanceof Aborted) throw error;
-      const sentence = problem(run, task.name, error);
+      const sentence = problem(run, task.name, error, task.kind === "search");
       out.problems.push(sentence);
       run.live.mark(step, "failed", sentence);
     }

@@ -10,10 +10,13 @@ export async function searchFolders(grants: GrantsPort, office: Office, query: s
   if (!words || !folders.length) return [];
   const real = folders.map((f) => grants.assert(f, "read"));
   const inside = (file: string) => real.some((f) => file === f || file.startsWith(f.endsWith(path.sep) ? f : f + path.sep));
+  const unread: string[] = [];
+  let shown: Citation[];
   try {
     for (const folder of real) {
       await office.run("policy_grant", { path: folder, kind: "directory", readOnly: true });
-      await office.run("docs_index_folder", { folderPath: folder, lang: "eng+fra", maxOcrPages: 10, recursive: true });
+      const report = await office.run<{ unreadableFiles?: string[] }>("docs_index_folder", { folderPath: folder, lang: "eng+fra", maxOcrPages: 10, recursive: true });
+      unread.push(...(report.unreadableFiles ?? []));
     }
     // The index also holds folders of earlier searches, so ask for more than what is shown.
     const { results } = await office.run<{ results: Citation[] }>("docs_search", { query: words, limit: 100 });
@@ -25,8 +28,11 @@ export async function searchFolders(grants: GrantsPort, office: Office, query: s
         return false;
       }
     };
-    return results.filter((r) => inside(r.sourcePath) && allowed(r.sourcePath)).slice(0, 12);
+    shown = results.filter((r) => inside(r.sourcePath) && allowed(r.sourcePath)).slice(0, 12);
   } catch (error) {
     throw isRefusal(error) ? error : fail.searchFailed();
   }
+  // « Nothing about this » would be false: the answer may be in a file that was not read.
+  if (!shown.length && unread.length) throw fail.notFoundNorRead(unread);
+  return shown;
 }
