@@ -1,7 +1,7 @@
 import type { Brief, ChecksPort, Finding, Finish, LocalModel, Shape, Span, TaskKind, Verdict } from "../types.js";
 import type { Reader } from "./index.js";
 import { cleared, isDoubt } from "./judge.js";
-import { inPlaceOf } from "../model/grammar.js";
+import { inPlaceOf, noAddedMarks } from "../model/grammar.js";
 import { agrees, placed } from "./match.js";
 import { finding, holding, overlap, place, stems } from "./text.js";
 import { typography } from "./typography.js";
@@ -27,6 +27,8 @@ const splice = (text: string, span: Span, by: string): string => text.slice(0, s
 class Settling {
   private readonly verdicts = new Map<string, boolean>();
   private asked = 0;
+  /** Words of the draft as it came: what every later text is held against. */
+  words = 0;
   private readonly started = Date.now();
   constructor(private readonly parts: Parts, private readonly model: LocalModel, private readonly signal: AbortSignal) {}
 
@@ -136,7 +138,7 @@ async function whole(run: Settling, now: State, parts: Parts, round: number): Pr
   const room = now.brief.sources.reduce((n, s) => n + s.text.length, 0);
   const { maxInputTokens, maxOutputTokens } = run.limits;
   if (await run.count(system + content) > maxInputTokens) return null;
-  const reply = await run.ask(system, content, Math.min(maxOutputTokens, Math.ceil(Math.max(now.text.length, Math.min(room, 3000)) / 2) + 120), round);
+  const reply = await run.ask(system, content, Math.min(maxOutputTokens, Math.ceil(Math.max(now.text.length, Math.min(room, 3000)) / 2) + 120), round, noAddedMarks(now.text));
   if (reply.finish !== "stop" || !reply.text) return null;
   const text = parts.polish(reply.text, now.brief);
   let { pairs } = now.brief;
@@ -149,8 +151,17 @@ async function whole(run: Settling, now: State, parts: Parts, round: number): Pr
   return run.state(text, { ...now.brief, ...(pairs ? { pairs } : {}) });
 }
 
+const wordsIn = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+
+/** An empty text has no fault: without this, « Revised text: » wins against a real answer. */
+function gutted(run: Settling, next: State, now: State): boolean {
+  const asked = now.cut || now.findings.some((f) => f.check === "length");
+  return wordsIn(next.text) < Math.min(run.words * (asked ? 0.2 : 0.5), wordsIn(now.text));
+}
+
 /** Better means fewer and lighter findings, and not one critical finding that was not there. */
-function better(next: State, now: State, target?: Finding): boolean {
+function better(run: Settling, next: State, now: State, target?: Finding): boolean {
+  if (gutted(run, next, now)) return false;
   if (score(next.findings) >= score(now.findings) || critical(next.findings) > critical(now.findings)) return false;
   const before = new Set(now.findings.map(name));
   return !next.findings.some((f) => (f.severity === "critical" && !before.has(name(f))) || (target && name(f) === name(target)));
@@ -165,7 +176,7 @@ async function removeFalse(run: Settling, now: State, parts: Parts): Promise<Sta
     const span = bad?.span && holding(spans, bad.span);
     if (!span || spans.length < 3) return now;
     const next = await run.state(parts.polish(splice(now.text, span, "").replace(/ {2,}/g, " ").replace(/\n[ \t]*(?:[-*•]|\d+[.)])[ \t]*(?=\n|$)/g, ""), now.brief), now.brief, now.cut);
-    if (!better(next, now)) return now;
+    if (!better(run, next, now)) return now;
     const gone = finding("removed", "minor", "tell", { en: `A sentence was removed. ${bad!.note.en}`, fr: `Une phrase a été retirée. ${bad!.note.fr}` });
     now = { ...next, findings: [...next.findings, gone] };
   }
@@ -190,7 +201,7 @@ async function trim(run: Settling, now: State, parts: Parts): Promise<State> {
     text = splice(text, least, "").replace(/ {2,}/g, " ").replace(/\n[ \t]*(?:[-*•]|\d+[.)])[ \t]*(?=\n|$)/g, "").replace(/\n +/g, "\n").trim();
   }
   const next = await run.state(text, now.brief, now.cut);
-  return better(next, now) ? next : now;
+  return score(next.findings) < score(now.findings) && critical(next.findings) <= critical(now.findings) ? next : now;
 }
 
 const FINISH: Partial<Record<Finish, Finding>> = {
@@ -207,7 +218,7 @@ async function round(run: Settling, start: State, parts: Parts, n: number, onRep
   if (now.findings.some((f) => serious(f) && f.remedy === "resample") || (wrong.length > 2 && wrong.length > sentences * 0.4)) {
     onRepair?.({ en: "Revising the text", fr: "Révision du texte" });
     const next = await whole(run, now, parts, n);
-    if (next && better(next, now)) now = await byCode(run, next, parts.polish);
+    if (next && better(run, next, now)) now = await byCode(run, next, parts.polish);
   }
   const tried = new Set<string>();
   for (let i = 0; i < PER_ROUND && !run.late; i++) {
@@ -216,7 +227,7 @@ async function round(run: Settling, start: State, parts: Parts, n: number, onRep
     tried.add(name(target));
     onRepair?.({ en: "Correcting a sentence", fr: "Correction d’une phrase" });
     const next = await oneSentence(run, now, target, parts, n);
-    if (next && better(next, now, target)) now = next;
+    if (next && better(run, next, now, target)) now = next;
   }
   return now;
 }
@@ -226,6 +237,7 @@ export async function settle(draft: string, brief: Brief, finish: Finish, tools:
   const run = new Settling(parts, tools.model, tools.signal);
   const pairs = brief.pairs?.map((p) => ({ ...p, draft: typography(p.draft, brief.task.out).trim() }));
   const text = parts.polish(draft, brief);
+  run.words = wordsIn(text);
   const own = pairs ? { ...brief, pairs } : brief;
   const cut = FINISH[finish];
   let now: State = { text, brief: own, findings: [], ...(cut ? { cut } : {}) };
