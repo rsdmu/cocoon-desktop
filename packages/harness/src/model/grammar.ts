@@ -110,7 +110,8 @@ export function lines(ids: readonly string[], maxChars: number, never = ""): Sha
   };
 }
 
-const LABEL = /^(?:(?:here is|voici) [^:]{0,80}|(?:translation|traduction|corrected sentence|corrected text|phrase corrigée|texte corrigé|answer|réponse)[^:]{0,60}?)\s?:\s+/i;
+/** Only labels that speak of the work: « Voici l’horaire : » is part of a text. */
+const LABEL = /^(?:(?:here is|voici) )?(?:(?:the|la|le|your|votre) )?(?:translation|traduction|translated (?:sentence|text)|corrected (?:sentence|text|version)|(?:phrase|texte|version) (?:corrigée?|traduite?|demandée?))[^:.]{0,30}?\s?:\s+/i;
 const MARKS = ["*", "`", "#", ">", "(", "«", "“", '"'];
 
 /**
@@ -126,7 +127,7 @@ export function inPlaceOf(old: string, out: "en" | "fr"): Shape<string> {
     grammar: compile({ gbnf: `[^ \\t\\r\\n${set(first)}] [^\\r\\n${set(never)}]{0,${limit - 1}}`, rules: {} }),
     parse(answer) {
       const line = answer.trim();
-      const bare = LABEL.test(old) ? line : line.replace(LABEL, "");
+      const bare = old.includes(":") ? line : line.replace(LABEL, "");
       return bare && !bare.includes("\n") && [...line].length < limit ? bare : undefined;
     },
     maxTokens: tokensFor(limit),

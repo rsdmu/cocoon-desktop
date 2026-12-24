@@ -5,15 +5,27 @@ import { stretchesOf } from "./blocks.js";
 import { briefOf, findingsOf, joined, keysOf, limitsLine, omissions, pick, piece, prepare, roomFor, settle, show, step, termsLine, write } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
-/** One or two short sentences: enough to understand, too little to forget one. */
-function unitsOf(text: string, kit: Kit): string[] {
-  const units: string[] = [];
-  for (const sentence of kit.evidence.sentences(text).map((s) => s.trim()).filter(Boolean)) {
-    const last = units.at(-1);
-    if (last && countWords(last) < 6 && countWords(sentence) < 25) units[units.length - 1] = `${last} ${sentence}`;
-    else units.push(sentence);
+/** One or two short sentences: enough to understand, too little to forget one. `lead`: what stands before it, kept as it is. */
+interface Unit { lead: string; text: string }
+
+const LIST_MARK = /^\s*(?:\d{1,3}[.)]|[a-z]\)|[-*•–])\s+/i;
+
+/** Line by line, so that a list stays a list. A line cut in the middle of a sentence is put back together first. */
+function unitsOf(text: string, kit: Kit): Unit[] {
+  const units: Unit[] = [];
+  let gap = "";
+  for (const line of text.replace(/([^\s.!?:;])[ \t]*\n(?=\p{Ll})/gu, "$1 ").split("\n")) {
+    const mark = LIST_MARK.exec(line)?.[0] ?? "";
+    let lead = gap + mark;
+    let last: Unit | undefined;
+    for (const sentence of kit.evidence.sentences(line.slice(mark.length)).map((s) => s.trim()).filter(Boolean)) {
+      if (last && countWords(last.text) < 6 && countWords(sentence) < 25) last.text = `${last.text} ${sentence}`;
+      else units.push(last = { lead, text: sentence });
+      lead = " ";
+    }
+    gap = last ? "\n" : `${gap}\n`;
   }
-  return units.length ? units : [text];
+  return units.length ? units : [{ lead: "", text }];
 }
 
 const EXAMPLE: Record<Lang, string> = { fr: "Exemple : Do not freeze. → Ne pas congeler.", en: "Example: Ne pas congeler. → Do not freeze." };
@@ -37,8 +49,8 @@ async function linesOf(units: string[], terms: TermHit[], task: Task, kit: Kit):
   const fr = task.out === "fr";
   const ids = units.map((_, i) => String(i + 1));
   const rule = fr
-    ? "Traduisez chaque ligne en français du Québec, avec des mots naturels et le ton demandé. Gardez les chiffres, les unités, les négations et les conditions. Écrivez une ligne pour chaque numéro, et rien d’autre."
-    : "Translate each line into Canadian English, in natural words and the tone asked for. Keep figures, units, negations and conditions. Write one line for each number, and nothing else.";
+    ? "Traduisez chaque ligne en français, avec des mots naturels et le ton demandé. Gardez les chiffres, les unités, les négations et les conditions. Écrivez une ligne pour chaque numéro, et rien d’autre."
+    : "Translate each line into English, in natural words and the tone asked for. Keep figures, units, negations and conditions. Write one line for each number, and nothing else.";
   const prompt = joined(`${fr ? "Demande de la personne :" : "The person's request:"} ${task.input.request}`, units.map((u, i) => `${ids[i]}: ${u}`).join("\n"), [rule, termsLine({ terms }, task.out)].filter(Boolean).join("\n"));
   const marks = ["*", "`"].filter((mark) => !units.some((u) => u.includes(mark))).join("");
   const rows = await pick(kit, task, "translate", prompt, lines(ids, Math.max(...units.map((u) => u.length)) * 2 + 80, marks));
@@ -56,8 +68,8 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
   let flagged = false;
   const inside: Task = { ...task, limits: [], demands: [] };
   const units = unitsOf(text, kit);
-  const together = await linesOf(units, kit.evidence.terms(text, from, task.out, task.input.terms ?? []), task, kit);
-  for (const [i, unit] of units.entries()) {
+  const together = await linesOf(units.map((u) => u.text), kit.evidence.terms(text, from, task.out, task.input.terms ?? []), task, kit);
+  for (const [i, { text: unit }] of units.entries()) {
     const terms = kit.evidence.terms(unit, from, task.out, task.input.terms ?? []);
     const prompt = promptFor(unit, { all: text, before: pairs.at(-1)?.draft ?? "" }, terms, task);
     const draft: Pick<GenerateResult, "text" | "finish"> = together
@@ -71,7 +83,7 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
     findings.push(...verdict.findings);
     flagged ||= verdict.status === "unverified";
   }
-  return { text: pairs.map((p) => p.draft).join(" "), pairs, findings, flagged, whole: Boolean(together) };
+  return { text: pairs.map((p, i) => units[i]!.lead + p.draft).join(""), pairs, findings, flagged, whole: Boolean(together) };
 }
 
 const weight = (findings: Finding[]): number => findings.reduce((n, f) => n + (f.severity === "critical" ? 100 : f.severity === "major" ? 10 : 1), 0);

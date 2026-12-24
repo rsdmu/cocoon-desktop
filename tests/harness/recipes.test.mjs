@@ -119,3 +119,11 @@ test("the sentences of a text are translated together, one numbered line for eac
   const lost = kitOf("1: La barrière ouvre.", "1: La barrière ouvre.", "La barrière ouvre à sept heures.", "Ne bloquez pas la rampe.");
   assert.equal((await run(read("Translate into French", { sources: notes(text) }), lost.kit)).text, "La barrière ouvre à sept heures. Ne bloquez pas la rampe.", "a line is missing: one by one");
 });
+
+test("a translated list keeps its lines and its marks", async () => {
+  const text = "1. The gate opens at seven every morning.\n2. Please keep the ramp free for the wheelchairs\nand the strollers.\n\n- Dogs stay outside the fence.";
+  const { kit, prompts } = kitOf("1: La barrière ouvre à sept heures.\n2: Gardez la rampe libre.\n3: Les chiens restent dehors.");
+  const outcome = await run(read("Translate into French", { sources: notes(text) }), kit);
+  assert.equal(outcome.text, "1. La barrière ouvre à sept heures.\n2. Gardez la rampe libre.\n\n- Les chiens restent dehors.");
+  assert.match(prompts[0], /2: Please keep the ramp free for the wheelchairs and the strollers\./);
+});
