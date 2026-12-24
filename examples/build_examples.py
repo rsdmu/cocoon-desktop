@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import pathlib
+from email.message import EmailMessage
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
@@ -184,6 +185,39 @@ def build_fr_examples(out: pathlib.Path) -> None:
         font=font,
     )
     img.save(out / "facture-numerisee.png")
+
+    write_fr_briefing(out / "bilan-projets.pptx")
+    write_fr_inquiry(out / "demande-citoyenne.eml")
+
+
+def write_fr_briefing(target: pathlib.Path) -> None:
+    prs = Presentation()
+    title = prs.slides.add_slide(prs.slide_layouts[0])
+    title.shapes.title.text = "Bilan des projets communautaires, 2e trimestre"
+    title.placeholders[1].text = "Préparé sur cet ordinateur avec Cocoon"
+    facts = prs.slides.add_slide(prs.slide_layouts[1])
+    facts.shapes.title.text = "Faits saillants du budget"
+    body = facts.placeholders[1].text_frame
+    body.text = "Budget total prévu : 41 700 $"
+    body.add_paragraph().text = "Dépenses à ce jour : 40 350 $ (1 350 $ sous le budget)"
+    body.add_paragraph().text = "Réouverture de la bibliothèque prévue le 18 mars"
+    prs.save(target)
+
+
+def write_fr_inquiry(target: pathlib.Path) -> None:
+    message = EmailMessage()
+    message["From"] = "claire.martin@example.org"
+    message["To"] = "info@bureau-communautaire.example.org"
+    message["Subject"] = "Question sur les heures du soir de la bibliothèque"
+    message["Date"] = "Fri, 11 Dec 2026 09:15:00 -0500"
+    message.set_content(
+        "Bonjour,\n\n"
+        "Pourriez-vous me dire à partir de quand la bibliothèque sera ouverte le soir, et si\n"
+        "les postes de travail calmes sont accessibles en fauteuil roulant?\n\n"
+        "Merci,\nClaire Martin\n",
+        cte="8bit",
+    )
+    target.write_bytes(message.as_bytes())
 
 
 def build_municipal_pack(out: pathlib.Path) -> None:

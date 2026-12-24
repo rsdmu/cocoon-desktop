@@ -14,7 +14,7 @@ A box is ticked only with proof: a link to the run, the file or the setting. Sta
 **Safe**
 - [ ] Whole journey tested with the network blocked, on a clean machine, for each installer
 - [ ] No unapproved action, data leak or destructive edit in any test. One is enough to stop the release
-- [ ] Electron moved to a supported version (35 has had no security fix since 2 September 2025) and the sandbox retested
+- [ ] Electron (45.8.2 today) still receives security fixes on the day of the release, and the sandbox retested with it
 - [ ] Update tried with a tampered file, an interruption and a rollback, on 8 GB of memory
 - [ ] Updates signed, with key rotation. Today they are only checked by SHA-256
 - [ ] No known vulnerability of medium severity or higher left open for more than 60 days
