@@ -1,4 +1,5 @@
 import type { Both, Brief, Evidence, Fact, FactKind, Finding, GenerateResult, Kit, Lang, Message, Passage, Piece, PieceKind, Shape, SourceInput, StepKind, Task, TaskKind, Verdict } from "../types.js";
+import { inPlaceOf } from "../model/grammar.js";
 import { OPEN_TEXT } from "../types.js";
 import { SAY } from "./words.js";
 
@@ -21,14 +22,16 @@ function systemOf(task: Task): string {
   return lines.join("\n");
 }
 
-export interface Ask { kind: StepKind; prompt: string; maxTokens: number; stream?: boolean }
+export interface Ask { kind: StepKind; prompt: string; maxTokens: number; stream?: boolean; /** One line that replaces this one, with nothing around it. */ inPlaceOf?: string }
 
 const messages = (task: Task, prompt: string): Message[] => [{ role: "system", content: systemOf(task) }, { role: "user", content: prompt }];
 
-export function write(kit: Kit, task: Task, ask: Ask): Promise<GenerateResult> {
+export async function write(kit: Kit, task: Task, ask: Ask): Promise<GenerateResult> {
   const maxTokens = Math.min(ask.maxTokens, kit.model.profile.maxOutputTokens);
   const onDelta = ask.stream ? (text: string): void => kit.io.emit({ type: "delta", text }) : undefined;
-  return kit.model.generate({ messages: messages(task, ask.prompt), kind: ask.kind, maxTokens, signal: kit.io.signal, ...(onDelta ? { onDelta } : {}) });
+  const shape = ask.inPlaceOf && !ask.inPlaceOf.trim().includes("\n") ? inPlaceOf(ask.inPlaceOf, task.out) : undefined;
+  const result = await kit.model.generate({ messages: messages(task, ask.prompt), kind: ask.kind, maxTokens, signal: kit.io.signal, ...(onDelta ? { onDelta } : {}), ...(shape ? { shape } : {}) });
+  return shape ? { ...result, text: shape.parse(result.text) ?? result.text } : result;
 }
 
 /** A step whose form is fixed. An unfinished or unreadable answer is tried once more, then given up. */
@@ -87,7 +90,7 @@ export function briefOf(kit: Kit, task: Task, evidence: Evidence, more: Partial<
   };
 }
 
-export const settle = (kit: Kit, draft: GenerateResult, brief: Brief): Promise<Verdict> =>
+export const settle = (kit: Kit, draft: Pick<GenerateResult, "text" | "finish">, brief: Brief): Promise<Verdict> =>
   kit.checks.settle(draft.text, brief, draft.finish, { model: kit.model, signal: kit.io.signal });
 
 const same = (a: Passage, b: Passage): boolean => a.doc === b.doc;

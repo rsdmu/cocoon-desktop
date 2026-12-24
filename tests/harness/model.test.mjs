@@ -93,3 +93,19 @@ test("cut, silent, cancelled and broken answers are told apart", async () => {
 test("tokens are estimated when the server cannot count", async () => {
   assert.equal(await createLlamaModel({ transport: scripted(new Error("no")), profile: profileFor("x") }).countTokens("abcdef"), 2);
 });
+
+test("a line put in the place of another brings nothing around it", async () => {
+  const { inPlaceOf } = await at("grammar");
+  const shape = inPlaceOf("The shed key is under the mat.", "fr");
+  assert.equal(shape.parse("Traduction en français : La clé du cabanon est sous le tapis."), "La clé du cabanon est sous le tapis.");
+  assert.equal(shape.parse("Voici la phrase demandée : La clé est là."), "La clé est là.");
+  assert.equal(shape.parse("La clé est là.\nNote : fidèle."), undefined);
+  assert.equal(shape.parse("Heures : 9 h à 17 h"), "Heures : 9 h à 17 h", "a colon of the text itself stays");
+  for (const said of ["Voici l’horaire : la salle ouvre à midi.", "Voici la liste : pommes et pain.", "Réponse : 4 heures"]) assert.equal(shape.parse(said), said, "words of the text are not a label");
+  assert.equal(inPlaceOf("Below is the translation: hello.", "fr").parse("Voici la traduction : bonjour."), "Voici la traduction : bonjour.");
+  const [start, rest] = shape.grammar.match(/\[\^.*?[^\\]\]/g);
+  for (const mark of ["*", "«", '\\"', "#", "("]) assert.ok(start.includes(mark), mark);
+  assert.ok(rest.includes("*") && !rest.includes("«"), "quotation marks may come inside");
+  const [quote, bold] = inPlaceOf("« **Fermé** »", "en").grammar.match(/\[\^.*?[^\\]\]/g);
+  assert.ok(!quote.includes("«") && !bold.includes("*"), "what the old line had is allowed");
+});
