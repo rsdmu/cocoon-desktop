@@ -7,6 +7,26 @@ const LEAD = new RegExp(`^[*_#\\s]*(?:(?:sure|certainly|of course|absolutely|bie
 const TAIL = new RegExp(`^[*_(\\s]*(?:(?:let me know|feel free|would you like|do you want|if you(?:'d like| want| need))\\b[^\\n]*\\b(?:adjust|chang|tweak|revis|shorter|longer|tone|another version|translate|expand|refin|modif)|(?:n'hesitez pas|dites-moi|faites-moi savoir|voulez-vous|souhaitez-vous|si vous (?:voulez|souhaitez))\\b[^\\n]*\\b(?:ajust|modifi|version|ton\\b|raccourc|allong|tradui|adapt)|(?:note|remarque|nb|changes made|key changes|modifications apportees|changements)\\b[^\\n]{0,40}:[^\\n]*(?:\\bi (?:have |'ve )?(?:kept|chang|preserv|remov|made|us)|j'ai |$)|(?:i (?:have |'ve )?(?:kept|preserved|rewritten|translated|shortened|simplified)|j'ai (?:conserve|garde|preserve|reformule|traduit|raccourci|simplifie))\\b)`);
 const PROTOCOL = /^\s*(?:(?:REPLACE|INSERT|DELETE|CELL)\b[ \t]+[\w\-:!#]+.*|<\/?(?:source|document|passage|output|answer|draft|text)[^>\n]*>)\s*$/gm;
 
+/** The model starts again under its own work: what stands above was already whole. */
+const AGAIN = /^[*_#\s]*(?:corrected|corrected (?:sentence|version|answer|text)|final (?:answer|version)|answer|phrase corrigee|(?:version|reponse) (?:corrigee|finale)|reponse)[*_\s]*:/;
+/** It speaks of its orders, or of the passages as such: « only passage [1] is cited as instructed ». */
+const ORDERS = /\b(?:constraints? (?:is |are )?met|as instructed|as requested in the instructions|consignes? respectees?|comme demande dans les consignes)\b|\b(?:documented|stated|mentioned|cited|indique|mentionne|documente)[a-z]* (?:in|dans|by|par) (?:the |le )?passages? \[\d/;
+
+function withoutRestart(text: string, theirs: (part: string) => boolean): string {
+  const lines = text.split("\n");
+  const at = lines.findIndex((line, i) => i > 0 && AGAIN.test(fold(line)) && !theirs(line));
+  const head = at < 0 ? text : lines.slice(0, at).join("\n").trim();
+  return head || text;
+}
+
+function withoutOrders(text: string, theirs: (part: string) => boolean): string {
+  const kept = text.split("\n").map((line) => {
+    if (!ORDERS.test(fold(line)) || theirs(line)) return line;
+    return line.split(/(?<=[.!?][)*_]*)\s+/).filter((sentence) => !ORDERS.test(fold(sentence))).join(" ");
+  }).join("\n").trim();
+  return kept || text;
+}
+
 const introduces = (line: string): boolean => /[a-z]/.test(line) && LEAD.test(line);
 
 /** What the model says around the work: thinking, markers, « Here is the draft: », offers to change it. */
@@ -21,6 +41,7 @@ export function stripLeftovers(draft: string, brief: Brief): string {
     && !(brief.task.kind === "translate" && own.some((s) => /(?:^|\n)\s*(?:here|voici|below)/.test(s)))) text = text.slice(first.length).trim();
   const fenced = /^```[\w-]*\n([\s\S]*?)\n?```\s*$/.exec(text);
   if (fenced) text = fenced[1].trim();
+  text = withoutOrders(withoutRestart(text, theirs), theirs);
   for (let i = 0; i < 3 && paragraphs.length > 1; i++) {
     const cut = Math.max(text.lastIndexOf("\n\n"), text.lastIndexOf("\n---"));
     if (cut < 1) break;

@@ -54,6 +54,11 @@ test("what stands around the work goes, what belongs to it stays", () => {
   assert.equal(checks.polish("<think>hm</think>Here is the email:\n\nHi Ana,\n\nLunch is at noon.\n\nLet me know if you have questions.\n\n---\nLet me know if you'd like me to adjust the tone.", b), "Hi Ana,\n\nLunch is at noon.\n\nLet me know if you have questions.");
   assert.equal(checks.polish("Here is the plan for Monday: we meet at the office.", b), "Here is the plan for Monday: we meet at the office.");
   assert.equal(checks.polish("```\nHi Ana\n```", b), "Hi Ana");
+  assert.equal(
+    checks.polish("The pump cut demand by 38 percent [1]. This change is documented in passage [1].\n\n**Corrected sentence:** [1] [1]\n\n**Answer:**\nThe pump cut demand.\n\n*(Three-sentence constraint met; only passage [1] is cited as instructed.)*", b),
+    "The pump cut demand by 38 percent [1].",
+  );
+  assert.equal(checks.polish("Answer: we meet at noon.", b), "Answer: we meet at noon.");
 });
 
 test("figures: new, lost, of another currency", () => {
