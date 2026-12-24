@@ -5,7 +5,7 @@ import { giveAnswer, sayDoubts, viaHarness } from "./harness.js";
 import { editShape, plain, wantsTotals } from "./intent.js";
 import { clip, tokens } from "./language.js";
 import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
-import { addressesIn, gather, type Material } from "./material.js";
+import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, system, type Run } from "./run.js";
@@ -193,7 +193,7 @@ async function editChecked(run: Run, doc: CanvasDoc, blocks: Block[], targets: n
   });
   if (!outcome) return false;
   if (outcome.kind !== "edit") {
-    giveAnswer(run, outcome, material.sources);
+    giveAnswer(run, outcome, material.sources, docSource(doc, run.locale));
     return true;
   }
   const edits = outcome.pieces.flatMap((piece) => {

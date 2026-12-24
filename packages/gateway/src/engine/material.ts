@@ -50,7 +50,7 @@ function passagesOfContent(content: DocContent, base: { sourcePath: string; file
   }
 }
 
-function docSource(doc: CanvasDoc, locale: LocaleCode): Source {
+export function docSource(doc: CanvasDoc, locale: LocaleCode): Source {
   return { name: doc.title, passages: passagesOfContent(doc.content, { sourcePath: doc.sourcePath ?? `doc:${doc.id}`, fileName: doc.title }, locale) };
 }
 
