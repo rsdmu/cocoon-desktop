@@ -1,5 +1,5 @@
 import type { Outcome } from "@cocoon/harness";
-import { type Block, type EmailContent } from "@cocoon/shared";
+import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
 import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
@@ -188,10 +188,18 @@ export async function writeSlides(run: Run): Promise<void> {
   let title = "";
   const draft = new Draft(run, undefined, (part) => ({ kind: "slides", slides: "slide" in part ? [part.slide] : [] }));
   const filter = new CitationFilter(prompt.passages);
+  // A title page waits for a slide that says something: a deck of titles is not a deck.
+  let cover: Slide | null = null;
   const add = (line: string) => {
-    const slide = slideOf(line.replace(/ ?\[\d{1,3}\]/g, ""), draft.count === 0);
+    const slide = slideOf(line.replace(/ ?\[\d{1,3}\]/g, ""), draft.count === 0 && !cover);
     if (!slide || draft.count >= 20) return;
-    title ||= slide.title;
+    if (!slide.bullets.length) {
+      if (!draft.count) cover ??= slide;
+      return;
+    }
+    if (cover) draft.add({ slide: cover });
+    title ||= cover?.title ?? slide.title;
+    cover = null;
     draft.add({ slide });
   };
   const lines = new LineProtocol();
@@ -202,6 +210,11 @@ export async function writeSlides(run: Run): Promise<void> {
   take(lines.push(filter.end()));
   take(lines.end());
   if (!draft.doc) for (const line of slidesFromMarkdown(full)) add(line);
+  if (!draft.doc) {
+    cover = null;
+    const outcome = await viaHarness(run, { sources: material.sources, hint: "slides" });
+    if (outcome?.kind === "slides") for (const s of outcome.slides) add([s.title, ...s.bullets].map((part) => part.replace(/\|/g, "/")).join(" | "));
+  }
   run.live.mark(step, "done");
   if (!draft.doc) return run.live.note(SAY.empty(run.locale));
   cite(run, filter.used);

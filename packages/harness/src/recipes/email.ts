@@ -35,13 +35,16 @@ function subjectOf(text: string): { subject: string; body: string } {
 const isClosing = (line: string): boolean =>
   /^(?:best(?: regards| wishes)?|kind regards|regards|sincerely|thanks|thank you|yours truly|cordialement|merci|bien à vous|au plaisir|salutations(?: distinguées)?)[\s,.!]*$/i.test(line.trim());
 
-/** Closes with the signature the person gave. Without one, no name is made up. */
-function signed(body: string, task: Task): string {
+/** Closes with the signature the person gave. Without one, only a name that stands in their words or their notes is kept. */
+function signed(body: string, task: Task, given: string): string {
   const kept = body.replace(/\n+\s*\[(?:your name|votre nom|ton nom|name|nom)[^\]]*\]\s*$/i, "").trimEnd();
   const { signature } = task.input;
-  if (!signature) return kept;
   const all = kept.split("\n");
-  const at = all.findLastIndex((line, i) => i >= all.length - 4 && isClosing(line));
+  const at = all.findLastIndex((line, i) => i >= all.length - 5 && isClosing(line));
+  if (!signature) {
+    const known = given.toLowerCase();
+    return at < 0 ? kept : all.filter((line, i) => i <= at || !line.trim() || known.includes(line.replace(/[*_,.]/g, "").trim().toLowerCase())).join("\n").trimEnd();
+  }
   const open = (at > 0 ? all.slice(0, at) : all).join("\n").trimEnd();
   return `${open}\n\n${signature.closing}\n${signature.name}`;
 }
@@ -64,7 +67,7 @@ export const email: Recipe = {
     // The subject has its own field: the message is checked without it.
     const plain: Task = { ...task, limits: task.limits.filter((l) => l.of !== "subject") };
     const brief = briefOf(kit, plain, evidence, { questions });
-    const verdict = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: signed(body, task) }, brief));
+    const verdict = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: signed(body, task, [task.input.request, ...evidence.passages.map((p) => p.text)].join("\n")) }, brief));
     const title = subject && !kit.checks.verify(subject, { ...brief, questions: [], task: { ...brief.task, limits: [], demands: [] } }).some((f) => f.severity === "critical") ? kit.checks.polish(subject, brief).trim() : await subjectFor(verdict.text, plain, kit);
     const pieces = show(kit, piecesOf(verdict.text, verdict));
     const notes = omissions(evidence);

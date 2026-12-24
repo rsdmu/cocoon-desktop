@@ -102,3 +102,11 @@ test("a general request keeps the file it came with", async () => {
   await run(read("Any thoughts?", { sources: notes("The roof leaks."), hint: "ask" }), kit);
   assert.match(prompts[0], /roof leaks/);
 });
+
+test("without a signature, only a name the person or the notes gave closes an email", async () => {
+  const body = (name) => `Subject: Key\n\nHello,\n\nThe key is ready.\n\nBest regards,\n${name}`;
+  const last = async (name) => (await run(read("Write an email: the key is ready. I am Paul Roy.", { hint: "email" }), kitOf(body(name)).kit)).pieces.at(-1).text;
+  assert.match(await last("Cocoon"), /Best regards,?$/);
+  assert.match(await last("The Office of Québec"), /Best regards,?$/);
+  assert.match(await last("Paul Roy"), /Paul Roy$/);
+});
