@@ -501,13 +501,15 @@ describe("tools of plugins", () => {
 
 describe("the life of an answer", () => {
   it("stops at once and keeps the words", async () => {
-    const box = setup({ model: createScriptedModel({ wordMs: 15 }) });
+    const scripted = createScriptedModel({ wordMs: 15 });
+    let told;
+    const box = setup({ model: { ...scripted, generate: (ask) => { told = ask.signal; return scripted.generate(ask); } } });
     const { assistant } = box.engine.send(box.session.id, { text: "Hello there" }, device);
     await next(box.bus, (e) => e.type === "delta");
     assert.throws(() => box.engine.send(box.session.id, { text: "Again" }, device), (e) => e.code === "busy");
-    const at = Date.now();
     const m = box.engine.stop(assistant.id);
-    assert.ok(Date.now() - at < 200);
+    // Not a time: `stop` also saves to disk, and a slow disk is not a late stop.
+    assert.equal(told.aborted, true);
     assert.equal(m.status, "stopped");
     assert.ok(m.text.length > 0);
     await new Promise((r) => setTimeout(r, 80));
