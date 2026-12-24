@@ -191,6 +191,13 @@ describe("the keys", () => {
     expect(press("s")).toBe(true);
     const stop = answerCommands((command) => command === "undo");
     expect(press("z")).toBe(true);
+    const over = document.body.appendChild(document.createElement("div"));
+    over.setAttribute("role", "alertdialog");
+    over.setAttribute("aria-modal", "false");
+    expect(press("z"), "an approval that waits in the conversation").toBe(true);
+    over.setAttribute("aria-modal", "true");
+    expect(press("z"), "a dialog over the page").toBe(false);
+    over.remove();
     stop();
   });
 });

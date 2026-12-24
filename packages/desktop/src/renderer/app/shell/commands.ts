@@ -29,8 +29,8 @@ export function runCommand(command: Command): boolean {
 const writing = (at: EventTarget | null) =>
   at instanceof HTMLElement && (at.isContentEditable || at.matches("input, textarea, select, [role='textbox']"));
 
-/** Under an open question nothing may move. */
-const asking = () => !!document.querySelector("[role='dialog'][aria-modal='true'], [role='alertdialog']");
+/** Under an open dialog nothing may move. An approval that waits in the conversation closes nothing: one may still save. */
+const asking = () => !!document.querySelector("[aria-modal='true']");
 
 /** What a page or an editor already answered is left alone; so are the keys of a word being composed. */
 export function pressed(event: KeyboardEvent, shortcuts: Settings["shortcuts"]): void {
