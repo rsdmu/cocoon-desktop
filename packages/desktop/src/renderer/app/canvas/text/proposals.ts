@@ -4,28 +4,27 @@ import { isText, MARKS, type Mark } from "./model.js";
 export interface Proposal { setId: string; change: Change }
 export type Item =
   /** A block that stands, with the proposal that would change or remove it. */
-  | { kind: "block"; block: Block; proposal?: Proposal; stale?: Proposal }
+  | { kind: "block"; block: Block; proposal?: Proposal }
   /** A block that would be added here. */
   | { kind: "new"; block: Block; proposal: Proposal };
 
-/** The proposals laid on the text, in the order they would be applied. */
+/** The proposals laid on the text, in the order they would be applied. One that no longer fits is counted in the conversation, not here. */
 export function layOut(blocks: Block[], sets: ChangeSet[]): Item[] {
   const items: Item[] = blocks.map((block) => ({ kind: "block", block }));
   const find = (id: string) => items.findIndex((item) => item.block.id === id);
   for (const set of sets) {
     for (const change of set.changes) {
       const { op, status } = change;
-      if (status !== "pending" && status !== "stale") continue;
+      if (status !== "pending") continue;
       const proposal = { setId: set.id, change };
       if (op.op === "insert_block") {
-        if (find(op.block.id) >= 0 || status === "stale") continue;
+        if (find(op.block.id) >= 0) continue;
         const at = op.afterId === null ? 0 : find(op.afterId) + 1;
         items.splice(op.afterId !== null && at === 0 ? items.length : at, 0, { kind: "new", block: op.block, proposal });
       } else if (op.op === "replace_block" || op.op === "delete_block" || op.op === "move_block") {
         const item = items[find(op.blockId)];
         if (item?.kind !== "block") continue;
-        if (status === "stale") item.stale ??= proposal;
-        else item.proposal ??= proposal;
+        item.proposal ??= proposal;
       }
     }
   }

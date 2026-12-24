@@ -94,12 +94,9 @@ export function ReviewBar({ doc, sets }: { doc: CanvasDoc; sets: ChangeSet[] }) 
     running.current = true;
     setBusy(verb);
     try {
-      let stale = 0;
-      for (const set of new Set(waiting.map((one) => one.set))) {
-        const ids = waitingIn([set]).map((one) => one.change.id);
-        const { changeSet } = await actions.settle(doc.id, set.id, { [verb]: "all" });
-        stale += countOf(changeSet, ids, "stale");
-      }
+      const ids = waiting.map((one) => one.change.id);
+      const settled = await actions.settleAll(doc.id, [...new Set(waiting.map((one) => one.set.id))], verb);
+      const stale = settled.reduce((n, set) => n + countOf(set, ids, "stale"), 0);
       // The page shows it, and « Undo » stands over it: only a reader needs the words.
       setSaid(t(verb === "accept" ? "acceptedMany" : "rejectedMany"));
       tellStale(stale);

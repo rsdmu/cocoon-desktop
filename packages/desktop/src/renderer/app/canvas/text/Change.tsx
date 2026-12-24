@@ -87,20 +87,3 @@ export function ChangeView({ docId, block, kind, n, held, proposal, after, canSe
     </div>
   );
 }
-
-/** The person changed the words first: the proposal can only be read, and put away. */
-export function StaleView({ docId, proposal, acts, canSettle }: { docId: string; proposal: Proposal; acts: BlockActs; canSettle: boolean }) {
-  const t = useT(textWords);
-  const [open, setOpen] = useState(false);
-  const { op } = proposal.change;
-  return (
-    <div className="cv-change" role="group" aria-label={t("stale")} contentEditable={false} suppressContentEditableWarning data-own="">
-      {open && op.op === "replace_block" ? <ins className="cv-added"><StaticBlock docId={docId} block={op.block} /></ins> : null}
-      <p className="cv-p-note">
-        <span>{t("stale")}</span>
-        {op.op === "replace_block" ? <button type="button" className="cv-p-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "staleHide" : "staleShow")}</button> : null}
-        {canSettle ? <button type="button" className="cv-p-more" onClick={() => acts.dismiss(proposal)}>{t("dismiss")}</button> : null}
-      </p>
-    </div>
-  );
-}

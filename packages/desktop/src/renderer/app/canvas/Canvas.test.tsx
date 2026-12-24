@@ -168,6 +168,28 @@ describe("Proposals", () => {
     expect(screen.queryByTestId("cv-review")).toBeNull();
   });
 
+  it("of several requests are one act: one undo takes all of them back, even after other edits", async () => {
+    const fake = await scene({ changes: [change("1")] });
+    const at = (n: number, words: string) => {
+      const doc = text({ revision: n });
+      return { ...doc, content: { kind: "text", blocks: [{ id: "b1", type: "paragraph", runs: [{ text: words }], author: "source" }] } } as CanvasDoc;
+    };
+    const set = (id: string) => ({ id, docId: "d1", sessionId: "c1", messageId: "m1", baseRevision: 1, summary: "", changes: [], createdAt: "" }) as ChangeSet;
+    fake.settle.mockResolvedValueOnce({ doc: at(3, "one"), changeSet: set("s1") }).mockResolvedValueOnce({ doc: at(4, "two"), changeSet: set("s2") });
+    await actions.settleAll("d1", ["s1", "s2"], "accept");
+    // Something else is written, then taken back: it is a step of its own.
+    fake.applyOps.mockResolvedValueOnce(at(5, "three"));
+    await actions.edit("d1", [{ op: "set_title", title: "x" }]);
+    fake.undo.mockResolvedValueOnce(at(6, "two")).mockResolvedValueOnce(at(7, "one")).mockResolvedValueOnce(at(8, "Hello"));
+    await actions.undo("d1");
+    expect(fake.undo).toHaveBeenCalledTimes(1);
+    await actions.undo("d1");
+    expect(fake.undo).toHaveBeenCalledTimes(3);
+    fake.redo.mockResolvedValueOnce(at(9, "one")).mockResolvedValueOnce(at(10, "two"));
+    await actions.redo("d1");
+    expect(fake.redo).toHaveBeenCalledTimes(2);
+  });
+
   it("are not offered to someone who may only look", async () => {
     await scene({ changes: [change("1")], canEdit: false });
     expect(screen.getByTestId("editor").textContent).toBe("d1 read");

@@ -1,6 +1,6 @@
 import {
   newId,
-  type CanvasDoc, type ChatMessage, type DocOp, type GatewayEvent, type SendMessageInput, type SessionDetail, type Settings,
+  type CanvasDoc, type ChangeSet, type ChatMessage, type DocOp, type GatewayEvent, type SendMessageInput, type SessionDetail, type Settings,
 } from "@cocoon/shared";
 import { createChoices, type Choices } from "./choices.js";
 import { createWords, type WordsInbox } from "./deltas.js";
@@ -9,6 +9,7 @@ import { listening } from "./listening.js";
 import { LOCAL, addMessage, dropMessage, dropSession, putApp, putMessage, reduce, sortSessions } from "./reduce.js";
 import { asClientError, toastError } from "./say.js";
 import { emptyState, getState, selectionCell, stateCell, update } from "./state.js";
+import { createTogether, type Together } from "./together.js";
 import type { CocoonClient } from "./types.js";
 
 export * from "./hooks.js";
@@ -24,6 +25,7 @@ interface Running {
   edits: Edits;
   words: WordsInbox;
   choices: Choices;
+  together: Together;
   /** Reading a document twice at the same time serves no one. */
   reading: Map<string, Promise<CanvasDoc>>;
   close: () => void;
@@ -68,7 +70,7 @@ export async function startStore(raw: CocoonClient): Promise<void> {
     window.removeEventListener("pageshow", seen);
     window.removeEventListener("pagehide", left);
   };
-  const mine: Running = { client: listening(raw, { edits, words, choices }, () => running === mine), edits, words, choices, reading: new Map(), close };
+  const mine: Running = { client: listening(raw, { edits, words, choices }, () => running === mine), edits, words, choices, together: createTogether(), reading: new Map(), close };
   running = mine;
   try {
     const app = await raw.state();
@@ -170,6 +172,40 @@ async function sendNow(sessionId: string, input: SendMessageInput): Promise<{ us
   }
 }
 
+async function walk(docId: string, way: "undo" | "redo"): Promise<CanvasDoc> {
+  const { client: to, edits, together } = now();
+  // What is typed goes first: the act is known by the text the gateway holds.
+  await edits.drain(docId);
+  const steps = together.steps(getState().docs[docId], way);
+  let doc = await to[way](docId);
+  for (let n = 1; n < steps; n += 1) doc = await to[way](docId);
+  return doc;
+}
+
+/** Every proposal that waits in these sets, in one act: one undo takes all of it back. */
+async function settleSets(docId: string, setIds: string[], verb: "accept" | "reject"): Promise<ChangeSet[]> {
+  const { client: to, edits, together } = now();
+  await edits.drain(docId);
+  const before = getState().docs[docId];
+  const settled: ChangeSet[] = [];
+  let doc = before;
+  let steps = 0;
+  try {
+    for (const id of setIds) {
+      const held = doc;
+      const answer = await to.settle(docId, id, { [verb]: "all" });
+      doc = answer.doc;
+      settled.push(answer.changeSet);
+      // A set accepted is a step of undo; one refused, or no longer fitting, moves nothing.
+      if (verb === "accept" && doc.revision !== held?.revision) steps += 1;
+    }
+  } finally {
+    // Stopped halfway, what was done is still one act.
+    if (before && doc) together.keep(before, doc, steps);
+  }
+  return settled;
+}
+
 export const actions = {
   openSession: (id: string): Promise<SessionDetail> => quiet(said(readSession(id))),
   newSession: (title?: string): Promise<SessionDetail> => quiet(said(client().createSession(title))),
@@ -184,10 +220,11 @@ export const actions = {
     }))),
   /** Shown at once. The promise ends when the gateway has it; a failure has already been said. */
   edit: (docId: string, ops: DocOp[]): Promise<CanvasDoc> => now().edits.edit(docId, ops),
-  undo: (docId: string): Promise<CanvasDoc> => quiet(said(client().undo(docId))),
-  redo: (docId: string): Promise<CanvasDoc> => quiet(said(client().redo(docId))),
+  undo: (docId: string): Promise<CanvasDoc> => quiet(said(walk(docId, "undo"))),
+  redo: (docId: string): Promise<CanvasDoc> => quiet(said(walk(docId, "redo"))),
   settle: (docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }) =>
     quiet(said(client().settle(docId, setId, choice))),
+  settleAll: (docId: string, setIds: string[], verb: "accept" | "reject"): Promise<ChangeSet[]> => quiet(said(settleSets(docId, setIds, verb))),
   patchSettings(values: Partial<Settings>): Promise<Settings> {
     const { client: to, choices } = now();
     return quiet(said(choices.make(values, () => to.patchSettings(values))));

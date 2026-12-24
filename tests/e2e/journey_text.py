@@ -83,6 +83,35 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     assert source.read_bytes() == before, "The original was touched"
 
 
+def test_accept_all_is_one_undo(person: Person) -> None:
+    """Two requests leave two sets of proposals: they are accepted in one act, and taken back in one."""
+    person.open_file(ROOT / LETTERS[person.locale])
+    review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
+    first = paper(person).inner_text()
+    person.ask(person.pick("Shorten this letter", "Raccourcissez cette lettre"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    one = review.inner_text()
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    expect(review).not_to_have_text(one, use_inner_text=True, timeout=LONG)
+    person.answered()
+    waiting = paper(person).inner_text()
+    count = review.inner_text()
+    person.button("canvas.acceptAll", review).click()
+    expect(review).to_have_count(0)
+    accepted = paper(person).inner_text()
+    assert accepted not in (first, waiting)
+    assert person.pick("Ask Cocoon again", "Redemandez à Cocoon") not in accepted
+    undo, redo = (person.button(f"canvas.{one}", person.work).first for one in ("undo", "redo"))
+    undo.click()
+    expect(review).to_have_text(count, use_inner_text=True)
+    expect(paper(person)).to_have_text(waiting, use_inner_text=True)
+    expect(undo).to_be_disabled()
+    redo.click()
+    expect(review).to_have_count(0)
+    expect(paper(person)).to_have_text(accepted, use_inner_text=True)
+
+
 def test_write_by_hand_while_an_answer_comes(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")

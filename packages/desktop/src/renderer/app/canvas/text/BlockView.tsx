@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef } from "react";
 import { blockText, type Block } from "@cocoon/shared";
-import { ChangeView, StaleView } from "./Change.js";
+import { ChangeView } from "./Change.js";
 import type { EditorCore } from "./core.js";
 import { syncRuns } from "./dom.js";
 import { ImageView } from "./ImageView.js";
@@ -16,7 +16,6 @@ export interface BlockActs {
   /** Out of a table or an image, to the words above or under it. */
   leave: (blockId: string, by: 1 | -1) => void;
   settle: (proposal: Proposal, yes: boolean) => void;
-  dismiss: (proposal: Proposal) => void;
 }
 
 interface Props {
@@ -27,7 +26,6 @@ interface Props {
   lang?: string;
   holder?: string;
   proposal?: Proposal;
-  stale?: Proposal;
   /** The person writes in it: its words stay theirs, the proposal stands under them. */
   held: boolean;
   /** The words of the block it would go after, when it would move. */
@@ -39,7 +37,7 @@ interface Props {
 
 /** One block. Drawn again only when its own words, its proposal or its number change. */
 export const BlockView = memo(function BlockView(props: Props) {
-  const { block, kind, proposal, stale, held, lang, after, readOnly, canSettle, acts, docId, n, holder } = props;
+  const { block, kind, proposal, held, lang, after, readOnly, canSettle, acts, docId, n, holder } = props;
   // What moves, and what is being written, keeps its own words.
   const shown = proposal && proposal.change.op.op !== "move_block" && !held;
   const change = proposal ? <ChangeView docId={docId} block={block} kind={kind} n={n} proposal={proposal} held={held} after={after} canSettle={canSettle} acts={acts} /> : null;
@@ -60,7 +58,6 @@ export const BlockView = memo(function BlockView(props: Props) {
     >
       {own}
       {change && !shown ? <div contentEditable={false} suppressContentEditableWarning>{change}</div> : null}
-      {stale && !proposal ? <StaleView docId={docId} proposal={stale} acts={acts} canSettle={canSettle} /> : null}
     </div>
   );
 });

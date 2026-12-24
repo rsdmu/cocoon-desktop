@@ -11,7 +11,7 @@ import { quoted } from "./dom.js";
 import { attachInput, enter } from "./input.js";
 import { blockLanguage, languageOf } from "./language.js";
 import { caret, emptyParagraph, indexOf, isText, lengthOf } from "./model.js";
-import { layOut, type Item, type Proposal } from "./proposals.js";
+import { layOut, type Item } from "./proposals.js";
 import type { BlocksEditorProps } from "./props.js";
 import { Rail } from "./Rail.js";
 import { SelectionBar } from "./SelectionBar.js";
@@ -37,7 +37,6 @@ export function BlocksEditor(props: BlocksEditorProps) {
   const [said, setSaid] = useState("");
   const [pointing, setPointing] = useState(false);
   const [within, setWithin] = useState(false);
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   core.onOps = onOps;
 
   useLayoutEffect(() => {
@@ -72,9 +71,8 @@ export function BlocksEditor(props: BlocksEditorProps) {
   useSelectionOutside(core, docId, tools, within);
   useReveal(root, docId);
 
-  const acts = useActs(core, root, docId, setSaid, setGone);
-  const live = useMemo(() => changeSets.map((set) => (set.changes.some((c) => gone.has(c.id)) ? { ...set, changes: set.changes.filter((c) => !gone.has(c.id)) } : set)), [changeSets, gone]);
-  const items = useMemo(() => layOut(blocks, live), [blocks, live]);
+  const acts = useActs(core, root, docId, setSaid);
+  const items = useMemo(() => layOut(blocks, changeSets), [blocks, changeSets]);
   const held = useHeld(core, items, tools.blockIds, within);
   const numbers = useMemo(() => numbering(items), [items]);
   const lang = languageOf(blocks, locale);
@@ -121,7 +119,7 @@ export function BlocksEditor(props: BlocksEditorProps) {
               key={block.id}
               docId={docId} block={block} kind={item.kind} n={numbers.get(block.id)}
               lang={blockLanguage(block, lang)} holder={blank ? (placeholder ?? t("placeholder")) : undefined}
-              proposal={proposal} stale={item.kind === "block" ? item.stale : undefined} held={held === block.id}
+              proposal={proposal} held={held === block.id}
               after={move ? firstWords(blocks[indexOf(blocks, move)]) : undefined}
               readOnly={readOnly} canSettle={!readOnly} acts={acts}
             />
@@ -143,7 +141,7 @@ export function BlocksEditor(props: BlocksEditorProps) {
   );
 }
 
-function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, docId: string, say: (text: string) => void, setGone: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>): BlockActs {
+function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, docId: string, say: (text: string) => void): BlockActs {
   const t = useT(textWords);
   const words = useRef(t);
   words.current = t;
@@ -159,7 +157,6 @@ function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, do
       const at = by > 0 ? i + 1 : i;
       core.commit({ blocks: [...blocks.slice(0, at), line, ...blocks.slice(at)], sel: caret(line.id, 0) }, { step: true });
     };
-    const drop = (proposal: Proposal) => setGone((was) => new Set(was).add(proposal.change.id));
     return {
       core,
       leave,
@@ -186,12 +183,8 @@ function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, do
           });
         }, () => undefined);
       },
-      dismiss: (proposal) => {
-        drop(proposal);
-        void actions.settle(docId, proposal.setId, { reject: [proposal.change.id] }).catch(() => undefined);
-      },
     };
-  }, [core, root, docId, say, setGone]);
+  }, [core, root, docId, say]);
 }
 
 /** The composer knows what is selected; the words stay lit while it is written in. */

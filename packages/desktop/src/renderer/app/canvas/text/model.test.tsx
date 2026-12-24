@@ -154,7 +154,6 @@ describe("the proposals", () => {
     ] } as unknown as ChangeSet;
     const items = layOut([p("a", "1"), p("b", "2")], [set]);
     expect(items.map((i) => [i.block.id, i.kind, i.proposal?.change.id])).toEqual([["a", "block", undefined], ["n", "new", "1"], ["m", "new", "2"], ["b", "block", undefined]]);
-    expect(items[3]).toMatchObject({ stale: { change: { id: "3" } } });
   });
 });
 
