@@ -34,28 +34,36 @@ def test_a_used_key_opens_nothing(person: Person, people, cocoon: Cocoon) -> Non
     expect(stranger.composer).to_have_count(0)
 
 
+def advanced(person: Person) -> None:
+    """The settings, with what is changed less often open."""
+    person.visit("settings")
+    person.page.get_by_text(person.t("settings.advanced"), exact=True).click()
+
+
 def test_settings(person: Person) -> None:
     page = person.page
     person.visit("settings/shortcuts")
-    keys = page.get_by_role("button", name=re.compile("^" + re.escape(person.t("settings.sc_newSession")) + r"\s*:"))
+    keys = page.locator("[data-act='newSession'] .st-key-set")
     first = keys.inner_text()
     keys.click()
     page.keyboard.press("Alt+Shift+KeyY")
-    expect(keys).not_to_have_text(first)
-    person.button("settings.reset").click()
-    expect(keys).to_have_text(first)
+    expect(keys).not_to_have_text(re.compile(f"^{re.escape(first)}$|^{re.escape(person.t('settings.pressKeys'))}$"))
 
     size = "parseFloat(getComputedStyle(document.body).fontSize)"
     before = page.evaluate(size)
     ground = page.evaluate("getComputedStyle(document.body).backgroundColor")
-    # Last: this one puts the language back too.
-    person.visit("settings/general")
+    person.visit("settings")
     page.get_by_role("radiogroup", name=person.t("settings.theme")).get_by_role("radio", name=person.t("settings.themeDark")).check(force=True)
-    page.wait_for_function("was => getComputedStyle(document.body).backgroundColor !== was", arg=ground)
+    person.until("was => getComputedStyle(document.body).backgroundColor !== was", ground)
     page.get_by_role("radiogroup", name=person.t("settings.textSize")).get_by_role("radio", name=person.t("settings.sizeLarger")).check(force=True)
-    page.wait_for_function(f"was => {size} > was", arg=before)
+    person.until(f"was => {size} > was", before)
+
+    advanced(person)
     person.button("settings.reset").click()
-    page.wait_for_function(f"was => {size} === was", arg=before)
+    person.until(f"was => {size} === was", before)
+    expect(page.locator("html")).to_have_attribute("lang", re.compile(f"^{person.locale}"))
+    person.visit("settings/shortcuts")
+    expect(keys).to_have_text(first)
 
 
 def test_delete_all_conversations(person: Person) -> None:
@@ -64,8 +72,8 @@ def test_delete_all_conversations(person: Person) -> None:
     expect(person.work.locator("[contenteditable='true']").first).to_be_visible()
     person.visit("")
     expect(page.get_by_test_id("conversation")).to_have_count(1)
-    person.visit("settings/privacy")
-    person.button("settings.deleteAll").click(delay=1300)
+    advanced(person)
+    person.hold(person.button("settings.delete"))
     person.see(person.t("settings.deleted"))
     person.visit("")
     expect(page.get_by_test_id("conversation")).to_have_count(0)

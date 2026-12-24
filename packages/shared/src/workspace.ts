@@ -394,7 +394,10 @@ export interface Device {
   status: "waiting" | "connected" | "offline" | "revoked";
   /** The same four digits on both screens. */
   code: string;
+  /** What it may reach now: nothing while it waits. */
   scope: DeviceScope;
+  /** While it waits: what it gets with a yes. Only shown, never checked. */
+  asks?: DeviceScope;
   createdAt: string;
   lastSeenAt: string;
   expiresAt: string | null;

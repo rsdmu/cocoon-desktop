@@ -254,7 +254,7 @@ test("in a sheet, rows that move make the suggestions on them stale", () => {
   const { docs, session, propose, statuses } = setup();
   const sheet = { id: "s1", name: "A", charts: [], rows: [[{ value: 1 }], [{ value: 2 }]] };
   const doc = docs.start(session, { kind: "sheet", content: { kind: "sheet", sheets: [sheet] } });
-  assert.equal(doc.title, "Classeur sans titre");
+  assert.equal(doc.title, "Feuille de calcul sans titre");
   const cells = (row, cell) => ({ op: "set_cells", sheetId: "s1", cells: [{ row, col: 0, cell }] });
   const total = propose(doc.id, cells(2, { value: null, formula: "=SUM(A1:A2)" }));
   const rows = propose(doc.id, { op: "insert_rows", sheetId: "s1", at: 0, count: 1 }, cells(0, { value: "Titre" }));
@@ -333,7 +333,7 @@ test("save writes, keeps what was typed meanwhile unsaved, and refuses a file ch
   await docs.save(doc.id, { format: "txt", mode: "overwrite" });
   assert.equal(fs.readFileSync(target, "utf8"), "trois");
   fs.writeFileSync(target, "ailleurs");
-  await assert.rejects(docs.save(doc.id, { format: "txt", mode: "overwrite" }), (e) => code("stale")(e) && /another program/.test(e.words.en));
+  await assert.rejects(docs.save(doc.id, { format: "txt", mode: "overwrite" }), (e) => code("stale")(e) && /another program/i.test(e.words.en));
   assert.equal(fs.readFileSync(target, "utf8"), "ailleurs");
   await docs.save(doc.id, { format: "docx", mode: "overwrite" });
   assert.equal(files.saves.at(-1).input.mode, "copy", "another format never goes over the source");

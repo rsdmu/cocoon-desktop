@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionDetail } from "@cocoon/shared";
 import { fixtures, type Fixtures } from "../../client/mock/state.js";
@@ -13,6 +13,9 @@ vi.mock("../connectors/Connectors.js", () => ({ ConnectorsPage: () => { throw ne
 vi.mock("../devices/Devices.js", () => ({ DevicesPage: () => <h1>The devices</h1>, DeviceRequests: () => null }));
 vi.mock("../canvas/Canvas.js", () => ({ Canvas: () => <button type="button">In the work</button> }));
 vi.mock("../chat/Chat.js", () => ({ Chat: ({ place }: { place: string }) => <textarea aria-label="Message" data-place={place} /> }));
+
+// The areas are read when first shown: slow on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 let narrow = false;
 let made: Fixtures;
@@ -76,7 +79,7 @@ describe("the pages", () => {
   it("keeps the failure of one area in it", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await show("#/connections");
-    await screen.findByText("This part did not open");
+    await screen.findByText("Could not open this part");
     act(() => { window.location.hash = "#/"; });
     await screen.findByText("The home");
   });

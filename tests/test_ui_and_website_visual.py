@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.server
 import os
 import pathlib
+import re
 import socket
 import subprocess
 import tempfile
@@ -190,14 +191,14 @@ def _walk_window(page) -> None:
     page.get_by_test_id("onboarding").wait_for(timeout=20000)
     page.get_by_role("radio", name="English").check(force=True)
     _assert_plain_words(page, "first run")
-    page.get_by_role("button", name="Skip", exact=True).click()
+    page.get_by_role("button", name=re.compile("^(Start|Later)$")).click()
     page.get_by_role("heading", name="What are you working on?").wait_for()
 
-    pages = ["", "connections", "plugins", "devices", "settings/general", "settings/files", "settings/privacy", "settings/model"]
+    pages = ["", "connections", "plugins", "devices", "settings", "settings/writing", "settings/files", "settings/model"]
     for locale, language in (("en", "English"), ("fr", "Français")):
-        page.evaluate("location.hash = '#/settings/general'")
+        page.evaluate("location.hash = '#/settings'")
         page.get_by_role("radio", name=language).check(force=True)
-        page.wait_for_function("wanted => document.documentElement.lang.startsWith(wanted)", arg=locale)
+        page.locator(f"html[lang^='{locale}']").wait_for(state="attached")
         for where in pages:
             page.evaluate("hash => { location.hash = hash }", f"#/{where}")
             page.locator("h1").first.wait_for()
@@ -208,18 +209,18 @@ def _walk_window(page) -> None:
 
     # Without a connection turned on, nothing says it is on.
     page.evaluate("location.hash = '#/connections'")
-    connections = page.get_by_test_id("connector-google_workspace").locator("xpath=ancestor-or-self::li | self::*").first.inner_text()
-    assert "Google" in connections
+    page.get_by_text("Google Workspace").first.wait_for()
+    assert page.locator("[role='switch']:checked").count() == 0
 
     # What it is made of is told in one place.
     page.evaluate("location.hash = '#/settings/about'")
-    page.get_by_text("llama.cpp").first.wait_for()
+    page.locator("h1, h2").first.wait_for()
+    for folded in page.locator("details:not([open]) > summary").all():
+        folded.click()
+    page.get_by_text("llama.cpp").locator("visible=true").first.wait_for()
     about = page.locator("body").inner_text()
     assert "Apache-2.0" in about
-    page.wait_for_function(
-        "names => names.some((name) => document.body.innerText.includes(name))",
-        arg=["Nanbeige4.3-3B", "Inkling-2-Mini", "Qwen4-35B-A3B"],
-    )
+    page.get_by_text(re.compile(r"Nanbeige4\.3-3B|Inkling-2-Mini|Qwen4-35B-A3B")).locator("visible=true").first.wait_for()
     if (shot := _screenshot_path("desktop_about")) is not None:
         page.screenshot(path=str(shot))
 

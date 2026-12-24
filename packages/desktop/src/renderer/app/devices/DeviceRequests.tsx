@@ -58,7 +58,7 @@ function Ask({ device, more }: { device: Device; more: number }) {
         <p className="dv-strong">{device.name}</p>
         <Code code={device.code} />
         <p className="dv-second">{t("askCompare")}</p>
-        <Reach scope={device.scope} />
+        <Reach scope={device.asks ?? device.scope} />
         {act.wrong && <Notice tone="danger">{act.wrong}</Notice>}
         {more > 0 && <p className="dv-caption" aria-live="polite">{t("askMore", { n: more })}</p>}
       </div>

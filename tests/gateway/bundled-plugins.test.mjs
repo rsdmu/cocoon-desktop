@@ -39,7 +39,7 @@ for (const id of ids) {
     assert.deepEqual(m.permissions, { network: [], files: "none", externalActions: [] });
     assert.ok(m.commands?.length || Object.keys(m.mcpServers ?? {}).length, "the plugin does nothing");
 
-    const props = readFileSync(path.join(repoRoot, "packages/desktop/src/renderer/kit/props.ts"), "utf8");
+    const props = readFileSync(path.join(repoRoot, "packages/kit/src/props.ts"), "utf8");
     const icons = props.slice(props.indexOf("export type IconName"), props.indexOf("export interface IconProps"));
     assert.ok(icons.includes(`"${m.icon}"`), `unknown icon ${m.icon}`);
 

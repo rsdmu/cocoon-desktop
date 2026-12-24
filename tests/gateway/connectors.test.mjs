@@ -262,7 +262,7 @@ describe("sign-in with Google", () => {
     connectors.setup(G, GOOGLE_SETUP);
     await connectors.connect(G);
     await until(() => one(G).state === "failed");
-    assert.match(one(G).error.en, /too long/);
+    assert.match(one(G).error.en, /Time ran out/);
     const { signIn } = await connectors.connect(G);
     assert.equal(connectors.cancel(G).state, "off");
     await wait(20);
@@ -300,7 +300,7 @@ describe("sign-in with Microsoft", () => {
     world.deviceLife = 0.05;
     await connectors.connect(M);
     await until(() => one(M).state === "failed");
-    assert.match(one(M).error.en, /too long/);
+    assert.match(one(M).error.en, /Time ran out/);
     world.device = "unknown";
     assert.match((await connectors.connect(M)).error.en, /setup values/);
   });

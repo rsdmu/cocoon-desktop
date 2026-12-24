@@ -20,7 +20,7 @@ def test_a_source_opens_its_page(person: Person) -> None:
     person.answered()
     sources = person.talk.get_by_role("list", name=person.t("chat.sources")).last
     sources.get_by_role("button").first.click()
-    expect(person.work.locator("mark, [data-mark], .cv-mark").first).to_be_visible()
+    expect(person.work.locator(".cv-src-marks > *").first).to_be_visible()
 
 
 @pytest.mark.slow

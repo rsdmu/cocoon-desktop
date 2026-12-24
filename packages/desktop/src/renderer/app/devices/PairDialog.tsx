@@ -28,7 +28,7 @@ function usePhone(sessionId: string) {
   const devices = useDevices();
   const [phone, setPhone] = useState<Device | null>(null);
   const [answer, setAnswer] = useState<"allowed" | "refused" | null>(null);
-  const waiting = devices.find((one) => one.kind === "phone" && one.status === "waiting" && one.scope.sessionId === sessionId);
+  const waiting = devices.find((one) => one.kind === "phone" && one.status === "waiting" && (one.asks ?? one.scope).sessionId === sessionId);
   useEffect(() => {
     if (!phone && waiting) setPhone(waiting);
   }, [phone, waiting]);
@@ -147,7 +147,7 @@ function Pairing({ onClose, sessionId }: PairDialogProps) {
             <p className="dv-strong">{phone.name}</p>
             <Code code={phone.code} />
             <p className="dv-second">{t("askCompare")}</p>
-            <Reach scope={phone.scope} />
+            <Reach scope={phone.asks ?? phone.scope} />
             {act.wrong && <Notice tone="danger">{act.wrong}</Notice>}
           </div>
         ) : state.is === "wait" ? (

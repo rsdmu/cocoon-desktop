@@ -77,7 +77,7 @@ describe("the text editor", { timeout: 60_000 }, () => {
     expect(document.querySelectorAll("ins").length).toBeGreaterThan(0);
     expect(document.querySelectorAll("del").length).toBeGreaterThan(0);
     const settle = vi.spyOn(actions, "settle");
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept this change" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
     expect(settle).toHaveBeenCalledWith(ID, "cs_letter", { accept: ["c1"] });
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Change accepted"));
     expect(blocks().find((b) => b.id === "b_intro")).toMatchObject({ author: "cocoon" });
@@ -105,6 +105,6 @@ describe("the text editor", { timeout: 60_000 }, () => {
   it("only shows when nothing can be changed", () => {
     render(<Page readOnly />);
     expect(document.querySelector('[contenteditable="true"]')).toBeNull();
-    expect(screen.queryByRole("button", { name: "Accept this change" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 });

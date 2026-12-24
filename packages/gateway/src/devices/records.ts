@@ -47,7 +47,11 @@ export interface Records {
   flush(): void;
 }
 
-export const copyOf = (entry: Entry): Device => ({ ...entry.device, scope: { ...entry.device.scope } });
+export const copyOf = (entry: Entry): Device => ({
+  ...entry.device,
+  scope: { ...entry.device.scope },
+  ...(entry.device.asks ? { asks: { ...entry.device.asks } } : {}),
+});
 
 export function createRecords(deps: { vault: Vault; bus: Bus; now: () => number; onEnd: (entry: Entry) => void }): Records {
   const { vault, bus, now, onEnd } = deps;
@@ -80,10 +84,10 @@ export function createRecords(deps: { vault: Vault; bus: Bus; now: () => number;
     },
     add({ kind, name, scope, waitsUntil }) {
       const at = iso(now());
-      const state: Pick<Device, "status" | "scope" | "expiresAt"> =
+      const state: Pick<Device, "status" | "scope" | "asks" | "expiresAt"> =
         waitsUntil === null
           ? { status: "connected", scope, expiresAt: expiry(kind) }
-          : { status: "waiting", scope: NOTHING, expiresAt: iso(waitsUntil) };
+          : { status: "waiting", scope: NOTHING, asks: scope, expiresAt: iso(waitsUntil) };
       const device: Device = { id: newId("dev"), kind, name, code: newCode(), createdAt: at, lastSeenAt: at, ...state };
       const entry: Entry = { device, tokenHash: null, scope, waitsUntil, writtenAt: 0 };
       entries.set(device.id, entry);
@@ -92,6 +96,7 @@ export function createRecords(deps: { vault: Vault; bus: Bus; now: () => number;
     accept(entry) {
       const { device, scope } = entry;
       entry.waitsUntil = null;
+      delete device.asks;
       Object.assign(device, { status: "connected", scope, lastSeenAt: iso(now()), expiresAt: expiry(device.kind) });
     },
     giveToken(entry) {

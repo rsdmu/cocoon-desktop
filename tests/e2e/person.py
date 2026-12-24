@@ -134,6 +134,23 @@ class Person:
         self.page.wait_for_url(re.compile("#/s/"), timeout=LONG)
         expect(self.work).to_be_visible(timeout=LONG)
 
+    def hold(self, button: Locator) -> None:
+        """Keeps it pressed, as asked for what cannot be undone."""
+        button.scroll_into_view_if_needed()
+        button.hover()
+        self.page.wait_for_timeout(300)
+        self.page.mouse.down()
+        self.page.wait_for_timeout(1500)
+        self.page.mouse.up()
+
+    def until(self, script: str, *args: object) -> None:
+        """Waits for a function of the page to say yes. The page refuses `eval`, so it is asked again from here."""
+        for _ in range(int(WAIT / 100)):
+            if self.page.evaluate(script, *args):
+                return
+            self.page.wait_for_timeout(100)
+        raise AssertionError(f"Never true: {script}")
+
     def save_copy(self) -> None:
         """Saves with the one solid act of the work, whichever name it has now."""
         name = re.compile(f"^({re.escape(self.t('canvas.save'))}|{re.escape(self.t('canvas.saveCopy'))})$")

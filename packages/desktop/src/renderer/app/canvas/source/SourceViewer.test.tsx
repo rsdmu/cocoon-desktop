@@ -50,7 +50,7 @@ afterEach(() => {
 
 async function openText() {
   const all = open();
-  fireEvent.click(await screen.findByRole("button", { name: "Show the text" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Show text" }));
   await screen.findByText("Page 1 of 2");
   return all;
 }
@@ -58,7 +58,7 @@ async function openText() {
 describe("SourceViewer", () => {
   it("says that a PDF is locked, and frees the address when it leaves", async () => {
     const { unmount } = open();
-    await screen.findByText("This PDF is protected by a password");
+    await screen.findByText("This PDF needs a password");
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:one");
     expect(reader.destroy).toHaveBeenCalled();
@@ -67,21 +67,21 @@ describe("SourceViewer", () => {
   it("says that a file is damaged, without offering a text it does not have", async () => {
     reader.outcome = new Error("bad");
     open([{ number: 1, text: " ", ocr: false }]);
-    await screen.findByText("This file cannot be shown");
-    expect(screen.queryByRole("button", { name: "Show the text" })).toBeNull();
+    await screen.findByText("Could not show this file");
+    expect(screen.queryByRole("button", { name: "Show text" })).toBeNull();
   });
 
   it("tries again when the file could not be reached", async () => {
     store.sourceUrl.mockRejectedValueOnce(new Error("off"));
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    await screen.findByText("This PDF is protected by a password");
+    await screen.findByText("This PDF needs a password");
     expect(store.sourceUrl).toHaveBeenCalledTimes(2);
   });
 
   it("shows the text found, and warns only where it was read by OCR", async () => {
     await openText();
-    expect(screen.getAllByText("Read by OCR, check important figures")).toHaveLength(1);
+    expect(screen.getAllByText("Text read from an image. Check the figures.")).toHaveLength(1);
   });
 
   it("searches with Mod+F, counts, and goes round", async () => {
@@ -100,13 +100,13 @@ describe("SourceViewer", () => {
   it("goes to the words of a source and says so; without them, to the page", async () => {
     const { container } = await openText();
     act(() => tell("reveal", { docId: "d1", page: 2, excerpt: "total 1482,50 $" }));
-    await screen.findByText("Page 2. The words quoted are highlighted.");
+    await screen.findByText("Page 2. Quoted words highlighted.");
     expect(container.querySelector("mark[data-current]")?.textContent).toBe("Total 1 482,50 $");
     act(() => tell("reveal", { docId: "d1", page: 1 }));
-    await screen.findByText("Page 1. The source is on this page.");
+    await screen.findByText("Page 1.");
     expect(container.querySelector("[data-page='1']")?.hasAttribute("data-edge")).toBe(true);
     act(() => tell("reveal", { docId: "other", page: 2 }));
-    expect(screen.getByText("Page 1. The source is on this page.")).toBeTruthy();
+    expect(screen.getByText("Page 1.")).toBeTruthy();
   });
 
   it("gives the words selected to the conversation", async () => {
@@ -119,6 +119,6 @@ describe("SourceViewer", () => {
       document.dispatchEvent(new Event("selectionchange"));
     });
     expect(store.setSelection).toHaveBeenLastCalledWith({ docId: "d1", text: "First page about the roof." });
-    expect(await screen.findByRole("button", { name: "Ask about this" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Ask Cocoon" })).toBeTruthy();
   });
 });

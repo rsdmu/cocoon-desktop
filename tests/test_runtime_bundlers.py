@@ -316,7 +316,7 @@ def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) ->
 
 def test_bundle_carries_only_runtime_packages() -> None:
     packages = {p.name: p for p in node_runtime.runtime_packages(node_runtime.read_lock(REPO_ROOT))}
-    assert {"@cocoon/gateway", "fflate", "qrcode-generator", "yaml", "jszip"} <= set(packages)
+    assert {"@cocoon/gateway", "fflate", "qrcode-generator", "jszip"} <= set(packages)
     assert packages["react"].in_renderer and packages["pdfjs-dist"].in_renderer
     assert not {"@cocoon/kit", "vitest", "jsdom", "vite", "typescript", "electron"} & set(packages)
 

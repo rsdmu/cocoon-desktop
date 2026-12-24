@@ -34,7 +34,12 @@
     const box = node.getBoundingClientRect();
     if ((box.left < -1 || box.right > wide + 1) && !slides(node)) found.push(`outside the window: ${show(node)} ${Math.round(box.left)}–${Math.round(box.right)}`);
     // A radio or a switch is pressed by its whole label; a link inside a sentence is as high as its line.
-    const target = (node.labels?.[0] ?? node).getBoundingClientRect();
+    // The words of a row carry its press over the whole of it, with an `::after`.
+    const spread = getComputedStyle(node, "::after").position === "absolute" && getComputedStyle(node, "::after").inset === "0px";
+    // A field is its box, a part of a segment is as high as its frame.
+    const frame = node.closest(".ct-field-box, .ct-segment") ?? node.labels?.[0] ?? (spread ? node.offsetParent : null);
+    const target = (frame ?? node).getBoundingClientRect();
+    if (node.isContentEditable) continue; // a page to write on, not a button
     const inSentence = node.tagName === "A" && getComputedStyle(node).display === "inline";
     if (!inSentence && Math.min(Math.max(target.width, box.width), Math.max(target.height, box.height)) < least - 0.5) {
       found.push(`smaller than ${least} px: ${show(node)} ${Math.round(target.width)}×${Math.round(target.height)}`);

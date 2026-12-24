@@ -21,7 +21,7 @@ def turn_on(person: Person, switch: Locator) -> None:
     switch.click(force=True)
     allow = person.page.get_by_test_id("plugin-allow")
     if allow.count():
-        allow.click(delay=1300)
+        person.hold(allow)
     expect(switch).to_be_checked(timeout=LONG)
 
 

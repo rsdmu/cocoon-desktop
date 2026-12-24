@@ -182,7 +182,7 @@ describe("pages", () => {
   it("gives strict headers, and Office only to the Word page", async () => {
     const { headers } = await ask(port, "GET", "/", { token: null });
     const csp = headers["content-security-policy"];
-    for (const part of ["default-src 'none'", "script-src 'self' 'wasm-unsafe-eval';", "connect-src 'self';", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(part), part);
+    for (const part of ["default-src 'none'", "script-src 'self' 'wasm-unsafe-eval';", "connect-src 'self' blob:;", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(part), part);
     assert.doesNotMatch(csp, /https:/);
     assert.equal(headers["x-content-type-options"], "nosniff");
     assert.equal(headers["referrer-policy"], "no-referrer");

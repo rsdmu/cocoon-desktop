@@ -41,7 +41,7 @@ afterEach(cleanup);
 describe("SlidesEditor", () => {
   it("writes the title in place and cuts a point with Enter, joins it with Backspace", async () => {
     render(<Held first={[slide("1")]} />);
-    const title = screen.getByRole("textbox", { name: "Title of the slide" });
+    const title = screen.getByRole("textbox", { name: "Slide title" });
     title.textContent = "New";
     fireEvent.input(title);
     expect(lastOps()).toMatchObject([{ op: "replace_slide", slide: { title: "New", author: "user" } }]);
@@ -56,7 +56,7 @@ describe("SlidesEditor", () => {
     render(<Held first={[slide("1"), slide("2"), slide("3")]} />);
     fireEvent.keyDown(thumbs()[0], { key: "ArrowDown", altKey: true });
     expect(lastOps()).toEqual([{ op: "move_slide", slideId: "1", afterId: "2" }]);
-    expect(screen.getByText("Slide moved to place 2 of 3.")).toBeTruthy();
+    expect(screen.getByText("Slide moved: 2 of 3.")).toBeTruthy();
     fireEvent.keyDown(thumbs()[1], { key: "ArrowDown" });
     expect(thumbs()[2].getAttribute("aria-current")).toBe("true");
   });
@@ -72,7 +72,7 @@ describe("SlidesEditor", () => {
   it("shows a proposal before and after, and settles only that one", () => {
     const next = slide("1", { title: "Better" });
     render(<Held first={[slide("1"), slide("2")]} sets={[setOf({ op: "replace_slide", slideId: "1", slide: next }, { op: "delete_slide", slideId: "2" })]} />);
-    const box = screen.getByRole("region", { name: "Proposal" });
+    const box = screen.getByRole("region", { name: "Change" });
     expect(within(box).getByText("Clearer")).toBeTruthy();
     const stage = document.querySelector(".cv-stage-slide")!;
     expect(stage.textContent).toContain("Better");

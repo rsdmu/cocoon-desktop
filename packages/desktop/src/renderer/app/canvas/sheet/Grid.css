@@ -1,5 +1,5 @@
 /* The grid: heads that stay, cells laid by their place, and what is drawn over them. Its lines are there to be followed, not seen. */
-.csh-grid { --csh-line: color-mix(in srgb, var(--ct-line) 60%, transparent); position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; cursor: cell; user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; font-size: calc(var(--ct-text-s) * var(--csh-zoom, 1)); font-variant-numeric: var(--ct-figures); }
+.csh-grid { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; cursor: cell; user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; font-size: calc(var(--ct-text-s) * var(--csh-zoom, 1)); font-variant-numeric: var(--ct-figures); }
 /* The active cell shows the focus, not the edge of the whole grid. */
 .csh-grid:focus-visible { outline: none; }
 .csh-grid-all { position: relative; }
@@ -10,8 +10,8 @@
 .csh-colgrip { position: absolute; top: 0; bottom: 0; right: -4px; z-index: 1; width: 8px; cursor: col-resize; touch-action: none; }
 .csh-colgrip:hover { border-inline: 3px solid transparent; background: var(--ct-ink); background-clip: padding-box; }
 .csh-row { position: absolute; left: 0; }
-.csh-rowhead { position: sticky; left: 0; z-index: 2; display: grid; place-items: center; width: 52px; height: 100%; background: var(--ct-surface); color: var(--ct-ink-3); font-size: 0.92em; box-shadow: 1px 0 0 var(--csh-line); cursor: default; }
-.csh-cell { position: absolute; top: 0; bottom: 0; margin-left: 52px; display: flex; align-items: center; gap: var(--ct-space-1h); padding: 0 var(--ct-space-2); overflow: hidden; white-space: pre; box-shadow: inset -1px -1px 0 var(--csh-line); }
+.csh-rowhead { position: sticky; left: 0; z-index: 2; display: grid; place-items: center; width: 52px; height: 100%; background: var(--ct-surface); color: var(--ct-ink-3); font-size: 0.92em; box-shadow: 1px 0 0 var(--ct-line); cursor: default; }
+.csh-cell { position: absolute; top: 0; bottom: 0; margin-left: 52px; display: flex; align-items: center; gap: var(--ct-space-1h); padding: 0 var(--ct-space-2); overflow: hidden; white-space: pre; box-shadow: inset -1px -1px 0 var(--ct-line); }
 .csh-cell[data-end] { justify-content: flex-end; }
 .csh-cell[data-bold] { font-weight: var(--ct-weight-strong); }
 .csh-cell[data-error] { color: var(--ct-danger); }

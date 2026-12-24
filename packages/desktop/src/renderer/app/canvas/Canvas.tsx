@@ -81,6 +81,8 @@ function useCitations(session: SessionDetail, onReady: { current: Map<string, Pl
       const held = now.docs.find((one) =>
         source.kind === "file" ? one.sourcePath === source.path || docs[one.id]?.savedPath === source.path : one.id === source.id,
       );
+      // A document closed since has no way back: its words are shown instead.
+      if (!held && source.kind === "doc") return toast({ text: `« ${citation.excerpt} »` });
       try {
         const from = source.kind === "file" ? { path: source.path } : { uploadId: source.id };
         const doc = held ? (docs[held.id] ?? (await client().doc(held.id))) : await client().openDoc(now.id, from);

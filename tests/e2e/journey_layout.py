@@ -13,7 +13,7 @@ from .server import ROOT, Cocoon
 
 MEASURE = pathlib.Path(__file__).with_name("measure.js").read_text("utf-8")
 TOKENS = ROOT / "packages/kit/src/tokens.css"
-PAGES = ["", "connections", "plugins", "devices", "settings/general", "settings/shortcuts", "settings/privacy", "settings/about"]
+PAGES = ["", "connections", "plugins", "devices", "settings", "settings/writing", "settings/files", "settings/shortcuts", "settings/model", "settings/about"]
 WIDTHS = [320, 390, 768, 1024, 1440, 2560]
 
 
@@ -61,7 +61,10 @@ def test_fingers(people, cocoon: Cocoon) -> None:
         troubles += look(person, page, touch=True)
     person.visit("")
     person.begin_work("Letter")
-    expect(person.work).to_be_attached()
+    expect(person.composer).to_be_visible()
+    troubles += look(person, "conversation", touch=True)
+    person.page.get_by_role("radio", name=person.t("shell.work")).or_(person.button("shell.work")).first.click(force=True)
+    expect(person.work).to_be_visible()
     troubles += look(person, "text", touch=True)
     assert not troubles, "\n".join(troubles)
 

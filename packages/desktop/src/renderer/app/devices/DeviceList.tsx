@@ -30,7 +30,7 @@ function Request({ device }: { device: Device }) {
         </div>
         <Code code={device.code} />
       </div>
-      <Reach scope={device.scope} />
+      <Reach scope={device.asks ?? device.scope} />
       {act.wrong && <Notice tone="danger">{act.wrong}</Notice>}
       <div className="dv-acts">
         <Button busy={act.busy === "refuse"} onPress={() => void decide(false)}>{t("refuse")}</Button>
@@ -56,7 +56,7 @@ function One({ device }: { device: Device }) {
   const t = useT(devicesWords);
   const locale = useLocale();
   const act = useAct();
-  const session = useStore((s) => s.app?.sessions.find((one) => one.id === device.scope.sessionId));
+  const session = useStore((s) => s.app?.sessions.find((one) => one.id === (device.asks ?? device.scope).sessionId));
   const revoke = async () => {
     const done = await act.run("revoke", async () => {
       await client().revokeDevice(device.id);
@@ -65,7 +65,7 @@ function One({ device }: { device: Device }) {
     if (done) toast({ text: t("revoked", { name: device.name }) });
   };
   const facts = [
-    !device.scope.sessionId ? t("canSeeAll") : session ? t("canSeeOne", { title: session.title }) : t("goneSession"),
+    !(device.asks ?? device.scope).sessionId ? t("canSeeAll") : session ? t("canSeeOne", { title: session.title }) : t("goneSession"),
     device.status === "connected" ? t("on") : t("seen", { when: when(locale, device.lastSeenAt) }),
     ...(device.expiresAt ? [t("ends", { when: until(locale, device.expiresAt) })] : []),
   ];

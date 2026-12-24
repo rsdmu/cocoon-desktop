@@ -89,21 +89,21 @@
 
 /* A choice stands in a well. */
 .ct-segment.is-radio {
-  --ct-segment-well: calc(var(--ct-space-1h) / 2);
+  --segment-well: calc(var(--ct-space-1h) / 2);
   gap: 0;
-  padding: var(--ct-segment-well);
+  padding: var(--segment-well);
   border-radius: var(--ct-radius-s);
   background: var(--ct-sunken);
   box-shadow: var(--ct-well-edge);
 }
 
 .ct-segment.is-radio :is(.ct-segment-part, .ct-segment-pill) {
-  height: calc(var(--ct-h) - 2 * var(--ct-segment-well));
+  height: calc(var(--ct-h) - 2 * var(--segment-well));
   border-radius: var(--ct-radius-xs);
 }
 
 .ct-segment.is-radio .ct-segment-pill {
-  top: var(--ct-segment-well);
+  top: var(--segment-well);
   background: var(--ct-pill);
   box-shadow: var(--ct-pill-edge);
 }

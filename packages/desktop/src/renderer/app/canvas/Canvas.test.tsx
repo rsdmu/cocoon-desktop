@@ -109,7 +109,7 @@ describe("Saving", () => {
     await choose(/Replace the original/);
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Letter.docx");
-    expect(dialog.textContent).toContain("backup");
+    expect(dialog.textContent).toContain("The present file stays in History");
     expect(fake.save).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(fake.save).toHaveBeenCalledWith("d1", { mode: "overwrite", path: "/Users/a/Letter.docx", format: "docx" }));
@@ -185,11 +185,11 @@ describe("The frame", () => {
   it("renames in place, and Escape gives the old name back", async () => {
     const fake = await scene();
     press(/Rename: Letter/);
-    fireEvent.change(screen.getByLabelText("Name of the work"), { target: { value: "Other" } });
-    fireEvent.keyDown(screen.getByLabelText("Name of the work"), { key: "Escape" });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Other" } });
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Escape" });
     press(/Rename: Letter/);
-    fireEvent.change(screen.getByLabelText("Name of the work"), { target: { value: "Offer" } });
-    fireEvent.keyDown(screen.getByLabelText("Name of the work"), { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Offer" } });
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Enter" });
     await screen.findByRole("button", { name: /Rename: Offer/ });
     await waitFor(() => expect(fake.applyOps).toHaveBeenCalledWith("d1", 2, [{ op: "set_title", title: "Offer" }]));
   });
@@ -218,10 +218,10 @@ describe("The frame", () => {
     const fake = await scene();
     const seen = vi.fn();
     const stop = hear("reveal", seen);
-    await act(async () => tell("citation", { sessionId: "c1", citation: { sourcePath: "/Users/a/Report.pdf", fileName: "Report.pdf", location: "page 3, line 12", excerpt: "" } }));
+    await act(async () => tell("citation", { sessionId: "c1", citation: { sourcePath: "/Users/a/Report.pdf", fileName: "Report.pdf", location: "page 3, line 12", excerpt: "the roof" } }));
     await waitFor(() => expect(screen.getByTestId("editor").textContent).toBe("d2"));
     expect(fake.openDoc).toHaveBeenCalledWith("c1", { path: "/Users/a/Report.pdf" });
-    await waitFor(() => expect(seen).toHaveBeenCalledWith({ docId: "d2", page: 3 }));
+    await waitFor(() => expect(seen).toHaveBeenCalledWith({ docId: "d2", page: 3, excerpt: "the roof" }));
     stop();
   });
 
