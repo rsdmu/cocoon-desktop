@@ -30,7 +30,7 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
     titleFr: "Répondre à un courriel",
     shortcut: "email",
     relPathEn: "en/citizen-inquiry.eml",
-    relPathFr: "en/citizen-inquiry.eml",
+    relPathFr: "fr/demande-citoyenne.eml",
     suggestedPromptEn:
       "Summarize this email and draft a polite, concise reply confirming our opening hours and next steps.",
     suggestedPromptFr:
@@ -66,7 +66,7 @@ const EXAMPLE_DEFINITIONS: readonly ExampleDefinition[] = [
     titleFr: "Résumer une présentation",
     shortcut: "powerpoint",
     relPathEn: "en/projects-briefing.pptx",
-    relPathFr: "en/projects-briefing.pptx",
+    relPathFr: "fr/bilan-projets.pptx",
     suggestedPromptEn:
       "Summarize the main milestones from this slide deck and draft speaking notes for a 5-minute update.",
     suggestedPromptFr:

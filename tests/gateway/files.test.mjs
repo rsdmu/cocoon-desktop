@@ -327,6 +327,20 @@ describe("Saving", () => {
 });
 
 describe("Reading for the assistant", () => {
+  it("opens each example in the language of the person", async () => {
+    const { loadBundledExamples } = await load("examplesLoader.js");
+    for (const lang of ["en", "fr"]) {
+      for (const { filePath } of loadBundledExamples(examples, lang)) {
+        assert.equal(path.dirname(filePath), path.join(examples, lang));
+        assert.ok(fs.existsSync(filePath), filePath);
+      }
+    }
+    const mail = await files.extract(path.join(examples, "fr/demande-citoyenne.eml"));
+    assert.match(mail.text, /Question sur les heures du soir de la bibliothèque[\s\S]*accessibles en fauteuil roulant/);
+    const deck = await files.extract(path.join(examples, "fr/bilan-projets.pptx"));
+    assert.match(deck.text, /Dépenses à ce jour/);
+  });
+
   it("gives the words and where they are", async () => {
     const budget = await files.extract(path.join(examples, "fr/budget-trimestriel.xlsx"));
     assert.ok(budget.citations.some((c) => c.location === "Budget!A2:D2" && c.excerpt.includes("Chauffage")));
