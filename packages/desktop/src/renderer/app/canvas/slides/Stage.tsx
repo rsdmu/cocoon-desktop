@@ -4,7 +4,7 @@ import { Segment } from "@cocoon/kit";
 import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
 import { choose, useChosen } from "../chosen.js";
-import type { Place } from "./model.js";
+import { onlyNotes, proposalOf, type Place } from "./model.js";
 import { SlideView, type Fit } from "./SlideView.js";
 
 interface StageProps {
@@ -17,18 +17,19 @@ export function Stage({ place, slides, readOnly, onChange, onFit, onCell }: Stag
   const t = useT(slidesWords);
   const [view, setView] = useState<"now" | "proposed">("proposed");
   const chosen = useChosen();
-  const proposal = place.proposals.find((one) => one.change.id === chosen) ?? place.proposals[0];
+  const proposal = proposalOf(place, chosen);
   // The words at the foot decide on what is seen: to come to a slide is to choose its change.
   const id = proposal?.change.id;
   useEffect(() => {
     if (id && !readOnly) choose(id);
   }, [id, readOnly]);
   const op = proposal?.change.op;
-  const next = op?.op === "replace_slide" ? op.slide : null;
+  // Notes stand under the slide, and show both by themselves: the slide has no « before » then.
+  const next = op?.op === "replace_slide" && !onlyNotes(place.slide, op.slide) ? op.slide : null;
   const shown = next && view === "proposed" ? next : null;
 
   let line = "";
-  if (op?.op === "replace_slide") line = t("pReplace");
+  if (op?.op === "replace_slide") line = t(onlyNotes(place.slide, op.slide) ? "notesChanged" : "pReplace");
   else if (op?.op === "insert_slide") line = t("pInsert");
   else if (op?.op === "delete_slide") line = t("pDelete");
   else if (op?.op === "move_slide") {

@@ -3,9 +3,11 @@ import { Button, Menu, Notice, State } from "@cocoon/kit";
 import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
 import type { EditorProps } from "../../areas.js";
+import { useChosen } from "../chosen.js";
 import { useZoom } from "../context.js";
 import { ChartData } from "./ChartData.js";
-import { splitSlide, type Place } from "./model.js";
+import { proposalOf, splitSlide, type Place } from "./model.js";
+import { Notes } from "./Notes.js";
 import { Present } from "./Present.js";
 import type { Fit } from "./SlideView.js";
 import { Stage } from "./Stage.js";
@@ -58,6 +60,8 @@ function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
   const t = useT(slidesWords);
   const { slide } = place;
   const mine = !readOnly && !place.added;
+  const op = proposalOf(place, useChosen())?.change.op;
+  const next = op?.op === "replace_slide" ? op.slide : null;
   const chart = mine && slide.layout === "chart" ? slide.chart : undefined;
   const [fit, setFit] = useState<Fit>("fits");
   const [cell, setCell] = useState<CellAt>(null);
@@ -73,9 +77,7 @@ function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
         <Notice tone="warning" acts={mine && splitSlide(slide) ? <Button onPress={() => deck.split(slide)}>{t("split")}</Button> : undefined}>{t("full")}</Notice>
       )}
       <div className="cv-under">
-        {mine || slide.notes
-          ? <textarea className="cv-notes" rows={1} aria-label={t("notes")} placeholder={t("notes")} value={slide.notes} readOnly={!mine} onChange={(e) => deck.write({ ...slide, notes: e.target.value })} />
-          : <span className="cv-notes" />}
+        <Notes slide={slide} next={next} onChange={mine ? deck.write : undefined} />
         {mine && slide.layout === "table" && (
           <Menu
             label={t("layout_table")} side="bottom-end" items={tableActs(slide, cell, setCell, deck.write, t)}
