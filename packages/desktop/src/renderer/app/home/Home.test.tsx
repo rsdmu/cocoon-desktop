@@ -269,6 +269,12 @@ describe("Onboarding", () => {
     await screen.findByText("Bienvenue dans Cocoon");
     fireEvent.click(screen.getByRole("radio", { name: "English" }));
     await screen.findByText("Welcome to Cocoon");
+    // The page comes back, as after a refused save: what was chosen stays.
+    cleanup();
+    fake.patchSettings.mockClear();
+    await open({}, { onboarded: false });
+    await screen.findByText("Welcome to Cocoon");
+    expect(fake.patchSettings).not.toHaveBeenCalled();
     language.mockRestore();
   });
 
