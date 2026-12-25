@@ -77,6 +77,11 @@ describe("a new deck", () => {
     const model = saying("SLIDE: Bees\nSLIDE: In all | 300 bees [1]");
     await setup({ model, ...input }).ask("Make slides about our gardens", { attachments });
     assert.match(asked(model), /\[1\] Worked out from all 3 rows of bees:\\nBees: total 300;/);
+    // The table was attached to the question before.
+    const later = setup({ model, ...input });
+    await later.ask("What is in this table?", { attachments });
+    await later.ask("Now make slides about these gardens");
+    assert.match(asked(model), /Worked out from all 3 rows of bees:\\nBees: total 300;/);
     const other = saying("Three.");
     await setup({ model: other, ...input }).ask("How many gardens are there?", { attachments });
     assert.doesNotMatch(asked(other), /Worked out/);

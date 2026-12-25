@@ -1,0 +1,92 @@
+import { leaning, type LocalModel } from "@cocoon/harness";
+import { clip, fold, stem, words } from "./language.js";
+import { saidOf } from "./orders.js";
+
+const set = (list: string): ReadonlySet<string> => new Set(list.split(" "));
+/** Words that say which help is wanted, or name a part of any text: they do not tell what the request is about. */
+const HELP = set(
+  "the against one two three four five an and or is are was were be been am has have had do does did can could may might must should will would shall this that these those it its he she him her his they them their there we us our you your me my mine who whom whose what which when where why how much many if so then than but not no yes for from to into in on at by of with without about over under as up out off here now again also too just only please " +
+  "le la les un une deux trois quatre cinq des du de et ou est sont etait ce cet cette ces ca cela ceci il elle ils elles on nous vous je tu me te se moi toi lui leur leurs mon ma mes ton ta tes son sa ses notre nos votre vos qui que quoi quel quelle quels quelles quand comment pourquoi ou combien si alors donc mais pas ne ni oui non pour dans avec sans sur sous par au aux en y a plus moins tout tous toute toutes tres bien aussi encore maintenant svp stp plait faut avoir etre " +
+  "write make give get put turn tell show list explain translate summarize summarise draft add say ask asking want need like happen anything something anyone someone thing one ones email letter message note text document file table reminder summary sentence paragraph line title word point main short shorter long longer simple simpler polite politely french english first last next name number amount total date all any each every other same more less most least very sure right wrong " +
+  "ecris ecrivez ecrire fais faites faire donne donnez dis dites demande demander montre explique expliquez traduis traduisez traduire resume resumez redige redigez ajoute ajoutez mentionne liste courriel lettre mot note texte document fichier tableau rappel phrase paragraphe ligne titre point court courte long longue simple poli poliment francais anglais premier premiere dernier derniere prochain prochaine nom numero montant total date chaque autre meme quelque chose quelqu qu est peux peut veux dois doit sommes propose raconte",
+);
+/** They stand in almost every file: sharing one says nothing. */
+const TIME = set("minute minutes hour hours day days week weeks month months year years today tomorrow night morning monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december heure heures jour jours semaine semaines mois an ans annee annees demain soir matin lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre");
+const REFERS = /^(?:and|but|so|or|also|what about|how about|et|mais|donc|alors|ou|aussi)\b|\b(?:it|its|this|these|those|which (?:one|of)|lequel|laquelle|lesquel(?:le)?s|ca|cela|ceci|celui|celle|ceux|celles)\b|\bthat(?=[\s.!?]*$|'s\b| (?:in|is|as|to|into|for|one|part|and|now|again)\b)|\b(?:reply|respond|response|reponds?|repondre|reponse)\b|[a-z]-(?:le|la|les|en)\b|\bc'est (?!quoi\b)/;
+/** « Add a title », « garde l'invitation »: of what was just written. */
+const GOES_ON = /(?:^|[.!?,;:] *|\b(?:you|to|and|just|then|actually|tu|vous|la|le|les|et|puis|en|plutot) )(?:add|remove|take (?:out|off)|delete|cut|trim|shorten|keep|drop|leave out|replace|change|rewrite|rephrase|reword|redo|start with|begin with|end with|close with|split|merge|cite|quote|ajoute|retire|enleve|supprime|garde|conserve|coupe|raccourci|ramene|reprend|refai|remplace|change|reformule|commence|termine|mets|separe|precise|cite)[a-z]*\b/;
+/** « They » is somebody of before when nobody was named yet: not in « write to my sister that she… ». */
+const SOMEONE = /\b(?:he|she|him|her|they|them|their|(?<!fait-|faut-|s'|-t-)(?:il|elle|ils|elles)(?! (?:faut|y a|fait)\b)|leur)\b/;
+const MAY_I = /\b(?:can|may|must|should|could|am|are) (?:i|we)\b|\bdo (?:i|we) (?:have|need) to\b|\b(?:puis-je|peut-on|dois-je|doit-on|est-ce qu(?:e je|'on|e nous) (?:peux|peut|dois|doit|pouvons|devons))\b/;
+const DEFINES = /^(?:what(?:'s| is| are) an? |define |c'est quoi |qu'est-ce qu(?:e c'est qu')?'?une? )/;
+const A_THING = /\b(?:an?|une?|des|some) (?:\S+ )?\S+[\s.!]*$/;
+const QUOTED = /[«“"][^»”"]+[»”"]/;
+
+const about = (text: string): string[] => words(text).filter((word) => (word.length > 1 || /\d/.test(word)) && !HELP.has(word) && !HELP.has(stem(word)));
+const root = (word: string): string => (/\d/.test(word) ? word : stem(word).slice(0, 5));
+const rootsOf = (text: string): Set<string> => new Set(about(text).filter((word) => !TIME.has(word) && !/^\d{1,2}$/.test(word)).map(root));
+
+/** « Write to Lise », and Lise is in the file. */
+const namesOf = (text: string): string[] => (text.match(/(?<=\S\s+)\p{Lu}[\p{L}-]+/gu) ?? []).flatMap(about);
+
+/** « Thank you », « undo that »: nothing has to be read for these. */
+export const needsReading = (request: string): boolean => !["talk", "command"].includes(saidOf(request));
+
+/**
+ * Is a request about the files of before in the conversation? « And in December? » is; « write to my sister » is not,
+ * and files it does not need would only lead the model away. `open` is the draft on the left: « it » is then the draft.
+ */
+export function isAbout(request: string, files: string, open: string | null): boolean {
+  const text = fold(request).trim();
+  const own = about(text);
+  const known = rootsOf(files);
+  const shared = own.filter((word) => known.has(root(word)));
+  if (open !== null) {
+    const there = rootsOf(open);
+    return shared.some((word) => !there.has(root(word)));
+  }
+  if ((shared.length && (shared.length * 3 >= own.length || new Set(shared.map(root)).size > 1)) || namesOf(request).some((name) => known.has(root(name)))) return true;
+  if (QUOTED.test(text) || DEFINES.test(text)) return false;
+  if (REFERS.test(text) || GOES_ON.test(text) || MAY_I.test(text)) return true;
+  const someone = SOMEONE.exec(text);
+  if (someone && !about(text.slice(0, someone.index)).length) return true;
+  return own.length === 0 || (own.length === 1 && (text.endsWith("?") || !A_THING.test(text)));
+}
+
+/** Does a request go on with what was said just before? If not, the task of before is over. */
+export const goesOn = (request: string, said: string): boolean => needsReading(request) && isAbout(request, said, null);
+
+export interface Before {
+  /** What stands in the files of before. */
+  files: string;
+  /** What the person wrote just before. */
+  asked: string;
+  /** The words of the draft that is open. */
+  draft: string | null;
+  request: string;
+}
+
+const INVOICE = "Bell Garage, invoice 881, 3 June. Oil change 64 $. Two tyres 310 $. Paid by card.";
+const NOTICE = "Avis de la ville : l’eau sera coupée le 4 mai, de 9 h à midi, rue Cartier.";
+const RULES = "Rowing club. Open from May to October, every morning. A guest pays 8 $. Children wear a vest.";
+/** Shown to the model before the real one. */
+const SHOWN: ReadonlyArray<[Before, "file" | "other"]> = [
+  [{ files: INVOICE, asked: "What did the tyres cost?", draft: null, request: "and the oil?" }, "file"],
+  [{ files: INVOICE, asked: "What did the tyres cost?", draft: null, request: "how do I boil an egg?" }, "other"],
+  [{ files: NOTICE, asked: "C’est quel jour ?", draft: null, request: "Écris un mot aux locataires pour les prévenir" }, "file"],
+  [{ files: NOTICE, asked: "C’est quel jour ?", draft: null, request: "Écris une annonce pour vendre mon vélo" }, "other"],
+  [{ files: RULES, asked: "When does it open?", draft: null, request: "is my cousin allowed in?" }, "file"],
+  [{ files: RULES, asked: "When does it open?", draft: null, request: "12 times 45" }, "other"],
+  [{ files: RULES, asked: "When does it open?", draft: "Dear club, I would like to join you.", request: "say when I can come, from their hours" }, "file"],
+  [{ files: RULES, asked: "When does it open?", draft: "Dear club, I would like to join you.", request: "a little more polite please" }, "other"],
+  [{ files: NOTICE, asked: "C’est quel jour ?", draft: null, request: "redis-le avec des mots plus faciles" }, "file"],
+  [{ files: INVOICE, asked: "how do I boil an egg?", draft: null, request: "and potatoes?" }, "other"],
+  [{ files: RULES, asked: "12 times 45", draft: null, request: "what do the children have to wear?" }, "file"],
+  [{ files: INVOICE, asked: "What did the tyres cost?", draft: null, request: "great, thanks a lot" }, "other"],
+];
+const one = ({ files, asked, draft, request }: Before, answer: string): string =>
+  `File: “${clip(files, 700)}”\nMessage before: “${clip(asked, 200)}”${draft === null ? "" : `\nDraft they write now: “${clip(draft, 200)}”`}\nNew message: “${clip(request, 400)}”\nAnswer${answer}`;
+
+/** 0 to 1: how much the model leans to « this message is about the file ». */
+export const needsFiles = (model: LocalModel, before: Before, signal: AbortSignal): Promise<number> =>
+  leaning(model, `A person gave a file to their assistant. Now they write a new message. Does the assistant have to look in the file again to do what the new message asks, or is it about something else?\n\n${SHOWN.map(([shown, answer]) => one(shown, `: ${answer}`)).join("\n\n")}\n\n${one(before, " with file or other:")}`, ["file", "other"], signal);

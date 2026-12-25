@@ -11,6 +11,10 @@ export const FORMAT = {
     en: "Answer in a few short sentences. After each fact taken from the data, write its number, like [1]. Use only the numbers shown. If the data does not hold the answer, say so.",
     fr: "Répondez en quelques phrases courtes. Après chaque fait tiré des données, écrivez son numéro, comme [1]. N’utilisez que les numéros affichés. Si les données ne contiennent pas la réponse, dites-le.",
   },
+  talk: {
+    en: "Answer in a few short sentences, from what you know. This message needs no file: do not speak of files, data or sources, and do not go back on your earlier answers.",
+    fr: "Répondez en quelques phrases courtes, avec ce que vous savez. Ce message n’a besoin d’aucun fichier : ne parlez ni de fichiers, ni de données, ni de sources, et ne revenez pas sur vos réponses précédentes.",
+  },
   write: {
     en: "Write only the document, in Markdown. First line: # and the title. Do not invent names, dates or amounts: write [to fill in] instead. No comment before or after.",
     fr: "Écrivez seulement le document, en Markdown. Première ligne : # et le titre. N’inventez ni nom, ni date, ni montant : écrivez [à compléter]. Aucun commentaire avant ou après.",
@@ -80,8 +84,9 @@ export interface SystemInput {
 /** In a conversation, only what is asked for is in the other language: the person may not read it. */
 function languageLine({ locale, format, translating, abroad }: SystemInput): string {
   const fr = locale === "fr";
-  if (abroad?.alone && format !== "answer") return fr ? `Écrivez en ${abroad.fr}.` : `Write in ${abroad.en}.`;
-  if (translating || (abroad && format !== "answer")) return fr ? "Écrivez dans la langue demandée." : "Write in the language that is asked for.";
+  const talks = format === "answer" || format === "talk";
+  if (abroad?.alone && !talks) return fr ? `Écrivez en ${abroad.fr}.` : `Write in ${abroad.en}.`;
+  if (translating || (abroad && !talks)) return fr ? "Écrivez dans la langue demandée." : "Write in the language that is asked for.";
   const usual = fr ? "Écrivez en français du Québec, au « vous »." : "Write in English.";
   if (!abroad) return usual;
   return `${usual} ${fr ? `Seul le texte demandé en ${abroad.fr} est en ${abroad.fr}.` : `Only the text that is asked for in ${abroad.en} is in ${abroad.en}.`}`;
