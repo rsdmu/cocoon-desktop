@@ -217,6 +217,9 @@ describe("a line added on a small model", () => {
     for (const [answer, subject] of [["Rink closed on Tuesday — subject as requested.", "Rink closed on Tuesday"], ["Patinoire fermée mardi (objet conforme)", "Patinoire fermée mardi"], ["Patinoire - fermée mardi – tel que demandé", "Patinoire - fermée mardi"], ["Rink closed – bring your skates home", "Rink closed – bring your skates home"], ["Subject as requested", "Subject as requested"]]) assert.deepEqual((await add(mail(""), "Add a subject line", answer)).ops, [["set_email", null, subject]], answer);
     const lost = { kind: "email", email: { to: [], cc: [], subject: "", blocks: [p("x1", "Bonjour,"), p("x2", "Avez-vous vu mon parapluie ? Objet perdu lundi.")] } };
     assert.deepEqual((await add(lost, "Ajoute un objet", "Parapluie – objet perdu lundi")).ops, [["set_email", null, "Parapluie – objet perdu lundi"]]);
+    const bill = { kind: "email", email: { to: [], cc: [], subject: "", blocks: [p("x1", "Bonjour,"), p("x2", "Comme demandé, voici la facture de mars.")] } };
+    assert.deepEqual((await add(bill, "Ajoute un objet", "Facture de mars – comme demandé")).ops, [["set_email", null, "Facture de mars – comme demandé"]]);
+    assert.deepEqual((await add(mail(""), "Add a subject line", "(as requested)")).ops, []);
     for (const [answer, title] of [["**Rink hours**\n\nThe rink is closed.", "Rink hours"], ["# Title: Rink hours", "Rink hours"], ["Titre : Heures de la patinoire", "Heures de la patinoire"], ["Title race: who skates first", "Title race: who skates first"]]) {
       const box = setup({ model: saying(answer) });
       const { id } = box.start({ kind: "text", blocks: [p("x1", "The rink is closed.")] });

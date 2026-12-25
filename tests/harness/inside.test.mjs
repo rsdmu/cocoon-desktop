@@ -12,6 +12,7 @@ test("a sentence too many that speaks of nothing in the paragraph goes", () => {
     assert.equal(noMore(`${more} ${good}`, old, "Make it warmer"), good);
   }
   assert.equal(noMore(`${good} We thank you! What a lovely month!`, old, "Make it warmer"), good, "two of them");
+  assert.equal(noMore("The pool is empty on Friday. We thank you! What a lovely month!", old, "Make it warmer"), "The pool is empty on Friday. What a lovely month!", "one too many: one goes");
 });
 
 test("what looks like it and is not too much stays", () => {

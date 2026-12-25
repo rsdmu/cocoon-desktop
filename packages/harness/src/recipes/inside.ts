@@ -48,5 +48,5 @@ export function noMore(draft: string, text: string, request: string): string {
   const about = (words: string): string[] => contentWords(words).map((word) => stem(word, lang));
   const known = new Set([...about(text), ...about(request)]);
   let extra = ABOUT_THESE.test(fold(request)) ? 0 : all.length - sentences(text).length;
-  return all.filter((one) => extra <= 0 || about(one).some((word) => known.has(word)) || (extra -= 1) < 0).join(" ");
+  return all.filter((one) => about(one).some((word) => known.has(word)) || (extra -= 1) < 0).join(" ");
 }

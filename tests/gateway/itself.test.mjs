@@ -45,6 +45,9 @@ describe("words that the request holds", () => {
       ["The pool closes on September 13", ["b3", wordsOf(letter[2]).replace("September 6", "September 13")]],
       ["Pool now opens on June 9", ["b3", wordsOf(letter[2]).replace("June 2", "June 9")]],
       ["We now have 16 lockers", ["b4", "We have 16 lockers."]],
+      // Longer than the old one, in the same paragraph; of another month.
+      ["The big hall now costs $1,095 and the small hall now costs $140", ["b2", wordsOf(letter[1]).replace("$80", "$1,095").replace("$35", "$140")]],
+      ["The pool opens on July 9", ["b3", wordsOf(letter[2]).replace("June 2", "July 9")]],
     ]) assert.deepEqual(seen(letter, request), changes, request);
     for (const [request, from, to] of [["La grande salle coûte maintenant 95 $", "80 $", "95 $"], ["Il reste maintenant 12 casiers", "14", "12"], ["Le retour est à 18 h", "17 h", "18 h"]]) {
       const [[id, text]] = seen(lettre, request);
@@ -56,9 +59,13 @@ describe("words that the request holds", () => {
       // Of another hall, of something the letter does not speak of, of two at once.
       "The old hall now costs $60", "The secretary earns $95", "We sold 200 tickets", "It closes at 8 p.m. now",
       // Said to be wrong, said already, or something more to do.
-      "The big hall does not cost $95", "The pool opens on September 6", "The pool opens on June 9, and make it shorter", "The pool opens on June 9 in the rain, call me", "The big hall now costs $95 or $96", "Set the lockers to 16", "The pool is now closed",
+      "The big hall does not cost $95", "The pool opens on September 6", "The pool opens on June 9, and make it shorter", "The pool opens on June 9 in the rain, call me", "The big hall now costs $95 or $96", "Set the lockers to 16", "The pool is now closed", "Does the big hall cost $95?", "The big hall now costs $95, the big hall now costs $96",
     ]) assert.equal(seen(letter, request), null, request);
     assert.equal(seen(lettre, "La petite salle coûte maintenant 40 $"), null, "« la petite, 35 $ » does not say of what");
+    assert.equal(seen(B("Everybody likes the big hall. The small hall costs $35."), "The big hall now costs $95"), null, "the sentence before speaks of another");
+    assert.equal(seen(B("The tent costs $45."), "Now $50"), null, "of what?");
+    assert.equal(seen(B("The hall has two gates."), "The hall now has 3 gates"), null, "a number in letters may be no number");
+    assert.equal(seen(B("The pool opens on June 2, 2027."), "The pool now opens on June 9, 2027")[0][1], "The pool opens on June 9, 2027.");
     assert.equal(seen(B("The meeting is on Tuesday, June 2."), "The meeting is now on June 9"), null, "June 9 is no Tuesday");
     assert.equal(seen(B("The tent costs $40.", "The boat costs $40."), "The tent now costs $50"), null, "the same figure twice");
     assert.equal(seen(B("Tickets cost $12 for adults, $8 for students and $5 for children."), "Tickets for students now cost $9")[0][1], "Tickets cost $12 for adults, $9 for students and $5 for children.");
@@ -69,7 +76,7 @@ describe("words that the request holds", () => {
     for (const request of ["Signe de la part de Léo Dubé plutôt", "Signe-la au nom de Léo Dubé"]) assert.deepEqual(seen(lettre, request), [["b5", "Léo Dubé"]], request);
     assert.deepEqual(seen(lettre, "signe Marie de la Tour"), [["b5", "Marie de la Tour"]]);
     for (const request of ["Sign it from Leo Wright and add his phone", "Make it warmer and sign it from Leo Wright", "Sign it from Leo Wright, 418-555-0100", "sign as the secretary", "Who will sign it?"]) assert.equal(seen(letter, request), null, request);
-    for (const blocks of [B("The hall is free."), B("The hall is free.", "Regards,"), B("The hall is free.", "Regards,", "Ana Roy, secretary since 2019.")]) assert.equal(seen(blocks, "Sign it from Leo Wright"), null);
+    for (const blocks of [B("The hall is free."), B("Ana Roy", "The hall is free."), B("The hall is free.", "Regards,"), B("The hall is free.", "Regards,", "Ana Roy, secretary since 2019.")]) assert.equal(seen(blocks, "Sign it from Leo Wright"), null);
     const bold = [...letter.slice(0, 5), { ...letter[5], runs: [{ text: "Ana Roy", bold: true }] }];
     assert.deepEqual(ofItself(bold, "Sign it from Leo Wright")[0].op.block.runs, [{ text: "Leo Wright", bold: true }]);
   });
