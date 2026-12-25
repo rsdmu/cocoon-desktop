@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import pathlib
@@ -14,6 +15,7 @@ from urllib.parse import urlsplit
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIST = ROOT / "packages" / "desktop" / "dist"
 SERVE = DIST / "main" / "serve.js"
+WITH_ACCOUNT = pathlib.Path(__file__).with_name("account.mjs")
 
 
 def missing() -> str | None:
@@ -26,7 +28,8 @@ def missing() -> str | None:
 class Cocoon:
     """One gateway with its data. `stop` then `start` is a restart: same data, same address."""
 
-    def __init__(self, folder: pathlib.Path) -> None:
+    def __init__(self, folder: pathlib.Path, program: pathlib.Path = SERVE) -> None:
+        self.program = program
         self.folder = folder
         # A home of its own: nothing is ever read or written in the one of the person who runs the tests.
         self.home = folder / "home"
@@ -50,8 +53,8 @@ class Cocoon:
         env.pop("COCOON_DATA_DIR", None)
         with self._log.open("a", encoding="utf-8") as log:
             self._process = subprocess.Popen(
-                ["node", str(SERVE), "--port", str(self.port), "--data", str(self.folder / "data"), "--model", "scripted", "--no-open"],
-                cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
+                ["node", str(self.program), "--port", str(self.port), "--data", str(self.folder / "data"), "--model", "scripted", "--no-open"],
+                cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
             )
         self.url = self._read_url(self._process)
         self.port = urlsplit(self.url).port or 0
@@ -88,6 +91,18 @@ class Cocoon:
             self._process.kill()
             self._process.wait()
         self._process = None
+
+    def left(self) -> list[tuple[str, bytes]]:
+        """With `WITH_ACCOUNT`: all that left this computer, each with its kind, in the order it went."""
+        file = self.folder / "left.jsonl"
+        lines = file.read_text("utf-8").splitlines() if file.exists() else []
+        return [(one["kind"], base64.urlsafe_b64decode(one["raw"] + "===")) for one in map(json.loads, lines)]
+
+    def wait_eleven_minutes(self) -> None:
+        """With `WITH_ACCOUNT`: the clock of the gateway jumps, as after a sleep of the computer."""
+        assert self._process and self._process.stdin
+        self._process.stdin.write("late\n")
+        self._process.stdin.flush()
 
     def saved(self, suffix: str) -> pathlib.Path:
         """The newest file of that kind in the folder where Cocoon saves, by default beside its data."""

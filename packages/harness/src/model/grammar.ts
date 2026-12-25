@@ -42,7 +42,7 @@ export const g = {
     return { gbnf: `(${one.gbnf}${rest})${min === 0 ? "?" : ""}`, rules: { ...one.rules, ...next.rules } };
   },
   /** One line of text that says something: it cannot start with a space. */
-  line: (maxChars: number): G => named({ gbnf: `[^ \\t\\r\\n] [^\\r\\n]{0,${bounded(maxChars - 1)}}`, rules: {} }),
+  line: (maxChars: number, never = ""): G => named({ gbnf: `[^ \\t\\r\\n${never}] [^\\r\\n${never}]{0,${bounded(maxChars - 1)}}`, rules: {} }),
   int: (maxDigits: number): G => named({ gbnf: `"-"? [0-9]{1,${bounded(maxDigits)}}`, rules: {} }),
 };
 
@@ -86,12 +86,12 @@ export function sourceIds(ids: readonly string[], max: number): Shape<string[]> 
   };
 }
 
-/** `id: text`, one line for every id, in order: none can be forgotten, none can be added. */
-export function lines(ids: readonly string[], maxChars: number): Shape<Array<{ id: string; text: string }>> {
+/** `id: text`, one line for every id, in order: none can be forgotten, none can be added. `never`: marks that cannot be written. */
+export function lines(ids: readonly string[], maxChars: number, never = ""): Shape<Array<{ id: string; text: string }>> {
   const all = unique(ids);
   if (!all.length) throw new RangeError("Lines need at least one id");
   const limit = bounded(maxChars);
-  const line = g.line(limit);
+  const line = g.line(limit, never);
   return {
     grammar: compile(g.seq(...all.flatMap((id, index) => [`${index ? "\n" : ""}${id}: `, line]))),
     parse(text) {
@@ -107,6 +107,31 @@ export function lines(ids: readonly string[], maxChars: number): Shape<Array<{ i
         : undefined;
     },
     maxTokens: tokensFor(all.reduce((sum, id) => sum + id.length + 3 + limit, 0)),
+  };
+}
+
+/** Only labels that speak of the work: « Voici l’horaire : » is part of a text. */
+const LABEL = /^(?:(?:here is|voici) )?(?:(?:the|la|le|your|votre) )?(?:translation|traduction|translated (?:sentence|text)|corrected (?:sentence|text|version)|(?:phrase|texte|version) (?:corrigée?|traduite?|demandée?))[^:.]{0,30}?\s?:\s+/i;
+const MARKS = ["*", "`", "#", ">", "(", "«", "“", '"'];
+
+/**
+ * One line that takes the place of another, and nothing around it. A small model asked for a sentence
+ * likes to add bold, quotation marks and a report; the marks the old line did not have cannot be written.
+ */
+export function inPlaceOf(old: string, out: "en" | "fr"): Shape<string> {
+  const never = ["*", "`"].filter((mark) => !old.includes(mark)).join("");
+  const first = MARKS.filter((mark) => !old.trimStart().startsWith(mark)).join("");
+  const limit = bounded(Math.max(120, old.length * 2.5));
+  const set = (marks: string): string => marks.replace(/"/g, '\\"');
+  return {
+    grammar: compile({ gbnf: `[^ \\t\\r\\n${set(first)}] [^\\r\\n${set(never)}]{0,${limit - 1}}`, rules: {} }),
+    parse(answer) {
+      const line = answer.trim();
+      const bare = old.includes(":") ? line : line.replace(LABEL, "");
+      return bare && !bare.includes("\n") && [...line].length < limit ? bare : undefined;
+    },
+    maxTokens: tokensFor(limit),
+    ask: out === "fr" ? "Répondez par ce texte seul, sur une ligne, sans titre, sans guillemets ajoutés et sans commentaire." : "Reply with that text alone, on one line, with no title, no added quotation marks and no comment.",
   };
 }
 

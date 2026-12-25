@@ -2,6 +2,7 @@ import type { Brief, Check, Fact, Finding, Lang, Span, TaskKind } from "../types
 import type { Reader } from "./index.js";
 import { agrees, isExact, ledger, placed, spelled, type Placed } from "./match.js";
 import { allSources, finding, fold, holding, overlap, place, stems } from "./text.js";
+import { worked } from "./worked.js";
 
 const CITED: TaskKind[] = ["docqa"];
 const SIGN: Record<string, string> = { $: "$", CAD: "$", USD: "$", EUR: "€", GBP: "£" };
@@ -25,8 +26,10 @@ function mend(draft: Fact, facts: Fact[], lang: Lang): { fix: string; expected: 
 
 function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
+  const spans = place(draft, reader.sentences(draft));
   return placed(reader, draft, brief.task.out).flatMap(({ fact, span }) => {
-    if (facts.some((f) => agrees(fact, f))) return [];
+    const around = holding(spans, span) ?? span;
+    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end))) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);

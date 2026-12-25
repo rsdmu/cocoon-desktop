@@ -59,7 +59,8 @@ describe("EmailEditor", () => {
     store.connectors = [google];
     show();
     fireEvent.click(screen.getByRole("button", { name: /Send with Google/ }));
-    expect(store.send).toHaveBeenCalledWith("s", { docId: "d", text: "Send this email with me@x.ca, to anne@x.ca." });
+    // No address: the gateway would take it for a recipient.
+    expect(store.send).toHaveBeenCalledWith("s", { docId: "d", text: "Send this email with Google." });
     await waitFor(() => expect(screen.getByText(/Nothing leaves before you allow it/)).toBeTruthy());
   });
   it("folds the message it answers and cannot be written in when it may not", () => {

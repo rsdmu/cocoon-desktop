@@ -5,6 +5,8 @@ import { keywords, stem, tokens, words } from "./language.js";
 export interface Passage {
   text: string;
   citation: Citation;
+  /** Where each short paragraph read together begins in the text. */
+  starts?: Array<{ at: number; location: string }>;
 }
 
 export interface Source {
@@ -63,19 +65,21 @@ const PIECE = 700;
 export function passagesOf(text: string, base: Omit<Citation, "location" | "excerpt">, where: (n: number) => string): Passage[] {
   const out: Passage[] = [];
   let held = "";
-  let start = 1;
+  let starts: Array<{ at: number; location: string }> = [];
   let n = 0;
   const push = () => {
-    if (held.trim()) out.push({ text: held.trim(), citation: { ...base, location: where(start), excerpt: held.trim().slice(0, 280) } });
+    if (held) out.push({ text: held, citation: { ...base, location: starts[0]!.location, excerpt: held.slice(0, 280) }, starts });
     held = "";
+    starts = [];
   };
   for (const paragraph of text.replace(/\r\n?/g, "\n").split(/\n{2,}|\n(?=\S)/)) {
     if (!paragraph.trim()) continue;
     n += 1;
     for (const part of cutLong(paragraph.trim())) {
       if (held && held.length + part.length > PIECE) push();
-      if (!held) start = n;
-      held += (held ? "\n" : "") + part;
+      if (held) held += "\n";
+      starts.push({ at: held.length, location: where(n) });
+      held += part;
     }
   }
   push();

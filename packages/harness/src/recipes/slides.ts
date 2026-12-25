@@ -32,7 +32,7 @@ export const slides: Recipe = {
     const prompt = joined(notesOf(evidence, task.out), orderOf(task), [rule, termsLine(evidence, task.out)].filter(Boolean).join("\n"));
     const text = (await step(kit, SAY.writing, () => pick(kit, task, "write", prompt, deck))) ?? "";
     const brief = briefOf(kit, { ...task, limits: [] }, evidence);
-    const settled = text ? await step(kit, SAY.checking, () => settle(kit, { text, finish: "stop", usage: { prompt: 0, output: 0 } }, brief)) : null;
+    const settled = text ? await step(kit, SAY.checking, () => settle(kit, { text, finish: "stop" }, brief)) : null;
     // A repair that broke the layout is worth less than the slides it came from.
     const mended = read(settled?.text ?? "");
     const made = mended.length ? mended : read(text);

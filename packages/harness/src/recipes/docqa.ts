@@ -23,17 +23,33 @@ async function chosen(task: Task, evidence: Evidence, kit: Kit): Promise<number[
   return kept.length ? kept : all;
 }
 
+/** Up to this length a passage is shown whole: an excerpt cut too short proves nothing. */
+const SHOWN_WHOLE = 400;
+
+/** The part of a passage that holds what was said: its figures first, then its words. Always one piece, copied as it is. */
+function excerpt(passage: string, said: string, kit: Kit): string {
+  if (passage.length <= SHOWN_WHOLE) return passage.trim();
+  const figures = new Set(said.replace(/\[\d+\]/g, "").match(/\d+(?:[.,:\u00a0]\d+)*/g) ?? []);
+  const words = bag(said);
+  const parts = kit.evidence.sentences(passage).map((s) => ({ s, score: overlap(bag(s), words) }));
+  const best = Math.max(...parts.map((p) => p.score));
+  const held = parts.filter(({ s, score }) => score === best || (s.match(/\d+(?:[.,:\u00a0]\d+)*/g) ?? []).some((n) => figures.has(n)));
+  const [first, last] = [held[0], held.at(-1)];
+  if (!first || !last) return passage.trim();
+  const start = passage.indexOf(first.s);
+  return passage.slice(start, passage.indexOf(last.s, start) + last.s.length).trim();
+}
+
 /** Quotes are copied by code from the passage, never by the model. */
 function cited(text: string, passages: Passage[], kit: Kit): { text: string; citations: Citations } {
   const citations: Citations = [];
-  const cite = (n: number, sentence: string): void => {
+  const cite = (n: number, said: string): void => {
     const passage = passages[n - 1];
-    if (!passage || citations.some((c) => c.n === n)) return;
-    const words = bag(sentence);
-    const quote = kit.evidence.sentences(passage.text).map((s) => ({ s, score: overlap(bag(s), words) })).sort((a, b) => b.score - a.score)[0]?.s ?? passage.text;
-    citations.push({ n, passage, quote: quote.trim() });
+    if (passage) citations.push({ n, passage, quote: excerpt(passage.text, said, kit) });
   };
-  for (const sentence of kit.evidence.sentences(text)) for (const [, n] of sentence.matchAll(/\[(\d{1,2})\]/g)) cite(Number(n), sentence);
+  const said = new Map<number, string>();
+  for (const sentence of kit.evidence.sentences(text)) for (const [, n] of sentence.matchAll(/\[(\d{1,2})\]/g)) said.set(Number(n), `${said.get(Number(n)) ?? ""} ${sentence}`);
+  for (const [n, sentences] of said) cite(n, sentences);
   if (citations.length || !passages.length) return { text, citations };
   // No number written: the one passage that holds the words of the answer.
   const words = bag(text);
@@ -55,8 +71,8 @@ export const docqa: Recipe = {
     const fr = task.out === "fr";
     const only = ids.length < evidence.passages.length ? (fr ? `Servez-vous des passages ${ids.map((n) => `[${n}]`).join(", ")}.` : `Use passages ${ids.map((n) => `[${n}]`).join(", ")}.`) : "";
     const rule = fr
-      ? "Répondez d’abord à la question, en trois phrases au plus, avec les passages seulement. Après chaque fait, écrivez le numéro de son passage, comme [1]. Si les passages ne répondent pas, écrivez seulement : NONE"
-      : "Answer the question first, in three sentences at most, from the passages only. After each fact, write the number of its passage, like [1]. If the passages do not answer, write only: NONE";
+      ? "Répondez d’abord à la question, en trois phrases au plus, avec les passages seulement. Après chaque fait, écrivez le numéro de son passage, comme [1]. Si les passages ne répondent pas, dites-le en une phrase, puis donnez ce qu’ils disent de plus proche, avec son numéro. S’ils parlent de tout autre chose, écrivez seulement : NONE"
+      : "Answer the question first, in three sentences at most, from the passages only. After each fact, write the number of its passage, like [1]. If the passages do not answer, say so in one sentence, then give the closest thing they do say, with its number. If they are about something else entirely, write only: NONE";
     const several = task.demands.length > 1 ? (fr ? "Répondez à chaque point de la question." : "Answer every point of the question.") : "";
     const prompt = joined(evidence.prompt, `Question${fr ? " " : ""}: ${task.input.request}`, [rule, only, several, limitsLine(task)].filter(Boolean).join("\n"));
     const draft = await step(kit, SAY.answering, () => write(kit, task, { kind: "write", prompt, maxTokens: 320 }));

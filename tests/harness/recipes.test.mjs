@@ -10,18 +10,19 @@ const read = (request, more = {}) => understand({ request, ui: "en", sources: []
 
 /** Answers in turn; the checks let everything through: they have their own tests. */
 function kitOf(...answers) {
-  const prompts = [];
+  const prompts = [], shapes = [];
   const model = {
     profile: profileFor("Nanbeige4.3-3B"),
     countTokens: async (text) => Math.ceil(text.length / 3),
     estimateMs: () => 0,
-    generate: async ({ messages }) => {
+    generate: async ({ messages, shape }) => {
+      shapes.push(shape);
       prompts.push(messages.at(-1).content);
       return { text: answers.shift() ?? "", finish: "stop", usage: { prompt: 0, output: 0 } };
     },
   };
   const checks = { polish: (t) => t, verify: () => [], settle: async (text) => ({ text, findings: [], status: "clean", rounds: 0 }) };
-  return { prompts, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
+  return { prompts, shapes, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
 }
 const run = (task, kit) => recipes.find((r) => r.kinds.includes(task.kind)).run(task, kit);
 
@@ -101,4 +102,63 @@ test("a general request keeps the file it came with", async () => {
   const { kit, prompts } = kitOf("Fine.");
   await run(read("Any thoughts?", { sources: notes("The roof leaks."), hint: "ask" }), kit);
   assert.match(prompts[0], /roof leaks/);
+});
+
+test("without a signature, a made-up name goes from the end of an email and no sentence does", async () => {
+  const ends = async (end) => (await run(read("Write an email: the key is ready. I am Paul Roy.", { hint: "email" }), kitOf(`Subject: Key\n\nHello,\n\nThe key is ready.\n\n${end}`).kit)).pieces.map((p) => p.text).join("\n").split("ready.\n")[1];
+  for (const [end, kept] of [
+    ["Best regards,\nCocoon", "Best regards,"],
+    ["Best regards,\nThe Office of Québec", "Best regards,"],
+    ["Best regards,\nAna Lee\nCity Library", "Best regards,"],
+    ["Bien cordialement,\n\nCocoon", "Bien cordialement,"],
+    ["Warm regards, Cocoon", "Warm regards,"],
+    ["See you soon,\nCocoon", "See you soon,"],
+    ["Merci!\nBonne journée,\nCocoon", "Merci!\nBonne journée,"],
+    ["Best regards,\nPaul Roy", "Best regards,\nPaul Roy"],
+    ["Best regards,\nPaul Roy, Library Director", "Best regards,\nPaul Roy, Library Director"],
+    ["Thank you.\nIt is at the desk until 5 p.m.\nPlease bring the old one.", "Thank you.\nIt is at the desk until 5 p.m.\nPlease bring the old one."],
+    ["Best regards,\nP.S. The office closes at noon on Friday.", "Best regards,\nP.S. The office closes at noon on Friday."],
+  ]) assert.equal(await ends(end), kept, end);
+});
+
+test("a translated sentence and a mended one are asked for as one bare line", async () => {
+  const { kit, shapes } = kitOf("no line", "no line", "Ne pas ouvrir.");
+  await run(read("Translate into French", { sources: notes("Do not open.") }), kit);
+  assert.ok(shapes.slice(2).length && shapes.slice(2).every((s) => /root ::= \[\^/.test(s?.grammar ?? "")));
+});
+
+test("the sentences of a text are translated together, one numbered line for each", async () => {
+  const text = "The gate opens at seven every single morning of the week. Please do not block the ramp with your bicycle at any time.";
+  const good = kitOf("1: La barrière ouvre à sept heures.\n2: Ne bloquez pas la rampe.");
+  const outcome = await run(read("Translate into French", { sources: notes(text) }), good.kit);
+  assert.equal(outcome.text, "La barrière ouvre à sept heures. Ne bloquez pas la rampe.");
+  assert.equal(good.prompts.length, 1);
+  const lost = kitOf("1: La barrière ouvre.", "1: La barrière ouvre.", "La barrière ouvre à sept heures.", "Ne bloquez pas la rampe.");
+  assert.equal((await run(read("Translate into French", { sources: notes(text) }), lost.kit)).text, "La barrière ouvre à sept heures. Ne bloquez pas la rampe.", "a line is missing: one by one");
+});
+
+test("a translated list keeps its lines and its marks", async () => {
+  const text = "1. The gate opens at seven every morning.\n2. Please keep the ramp free for the wheelchairs\nand the strollers.\n\n- Dogs stay outside the fence.";
+  const { kit, prompts } = kitOf("1: La barrière ouvre à sept heures.\n2: Gardez la rampe libre.\n3: Les chiens restent dehors.");
+  const outcome = await run(read("Translate into French", { sources: notes(text) }), kit);
+  assert.equal(outcome.text, "1. La barrière ouvre à sept heures.\n2. Gardez la rampe libre.\n\n- Les chiens restent dehors.");
+  assert.match(prompts[0], /2: Please keep the ramp free for the wheelchairs and the strollers\./);
+});
+
+test("the excerpt of a source holds the figures said, not only its closest sentence", async () => {
+  const short = "The rink index stood at 164.2 for all goods. For skates it stood at 195.3.";
+  const one = await run(read("What was the index for skates? Cite it.", { sources: notes(short) }), kitOf("The rink index for skates, not all goods, was 195.3 [1].").kit);
+  assert.equal(one.citations[0].quote, short);
+  const filler = "The committee thanked the volunteers for their patience during the long winter season at the rink. ".repeat(5);
+  const long = `${filler}The index stood at 164.2 for all goods. For skates it stood at 195.3. ${filler}`;
+  const two = await run(read("What was the index for skates? Cite it.", { sources: notes(long) }), kitOf("The index for skates was 195.3 [1]. For all goods the index stood at 164.2 [1].").kit);
+  assert.equal(two.citations[0].quote, "The index stood at 164.2 for all goods. For skates it stood at 195.3.");
+});
+
+test("a summary is not asked to say what the text lacks", async () => {
+  for (const request of ["Summarize this", "Résume ce texte"]) {
+    const { kit, prompts } = kitOf("Eighty orders came in June.");
+    await run(read(request, { sources: notes("Eighty orders came in June."), hint: "summary" }), kit);
+    assert.doesNotMatch(prompts.at(-1), /still to be set|reste à préciser/);
+  }
 });

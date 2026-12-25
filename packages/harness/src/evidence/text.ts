@@ -49,7 +49,7 @@ export function sentences(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     let start = 0;
-    for (const match of line.matchAll(/[.!?…]+(?:\s?»|["”’)\]])*(?:\s?\[\d+\])*(?=\s+["“«([\-–—]*\s?[\p{Lu}\d])/gu)) {
+    for (const match of line.matchAll(/[.!?…]+(?:\s?»|["”’)\]])*(?:\s?\[\d+\])*(?=\s+(?!\[\d)["“«([\-–—]*\s?[\p{Lu}\d])/gu)) {
       const end = match.index + match[0].length;
       if (match[0] === "." && ABBREVIATION.test(line.slice(start, end))) continue;
       const piece = line.slice(start, end).trim();

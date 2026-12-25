@@ -130,7 +130,7 @@ export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlac
         acts={
           <>
             <Button kind="plain" onPress={() => setRemoving(false)}>{t("keep")}</Button>
-            <Button kind="danger" busy={busy} onPress={() => void remove()}>{t("removeYes")}</Button>
+            <Button kind="danger" busy={busy} hold={{ how: t("removeHold"), again: t("removeAgain") }} onPress={() => void remove()}>{t("removeYes")}</Button>
           </>
         }
       >
