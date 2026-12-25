@@ -20,6 +20,12 @@ const id = (n: number): string => `d${n + 1}`;
  */
 const NOT_YET: ReadonlySet<TaskKind> = new Set<TaskKind>(["letter", "report"]);
 
+/**
+ * Large works the simple way: with the harness it was not better, 42 usable against 45 of 100 cases
+ * read blind (24 December 2026). Take it out of here only after a measure on cases nobody has seen.
+ */
+const SIMPLE_WAY: ReadonlySet<string> = new Set(["qwen4"]);
+
 /** Whether there is a word in it: an empty result is no result. */
 function holdsWords(outcome: Outcome): boolean {
   if (outcome.kind === "answer") return outcome.text.trim() !== "";
@@ -40,6 +46,13 @@ function guidance(run: Run): string[] {
   }
 }
 
+/** What went wrong, without its message: that could hold the person's words. */
+function traceOf(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  const frame = /^ {4}at .*?([^\\/\s()]+:\d+:\d+)\)?$/m.exec(error.stack ?? "")?.[1];
+  return [error.name, "status" in error ? error.status : undefined, frame].filter(Boolean).join(" ");
+}
+
 export interface Work {
   sources: Source[];
   hint?: TaskKind;
@@ -48,12 +61,12 @@ export interface Work {
 
 /**
  * The harness does the work and what it returns was checked. Null: this model can only take
- * words, or the harness did not come to a result; the caller does it the simple way.
+ * words, it is left to the simple way, or the harness came to no result. The caller then does the work.
  */
 export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> {
   if (work.hint && NOT_YET.has(work.hint)) return null;
   const model = await orStop(run.signal, modelOf(run));
-  if (!model) return null;
+  if (!model || SIMPLE_WAY.has(model.profile.family)) return null;
   const { settings, live, session } = run;
   const steps = new Map<string, RunStep>();
   const previous = last.get(session.id);
@@ -82,7 +95,10 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
         else steps.set(event.id, live.step("write", event.say));
         if (!step && event.state !== "running") live.mark(steps.get(event.id)!, event.state);
       },
-    }).catch(() => null),
+    }).catch((error: unknown) => {
+      if (!run.signal.aborted) console.error(`[gateway] the harness gave up, the simple way is used: ${traceOf(error)}`);
+      return null;
+    }),
   );
   check(run);
   if (!result || !holdsWords(result.outcome)) return null;
