@@ -58,7 +58,7 @@ export const homeWords = words({
     modelCancel: "Stop",
 
     welcome: "Welcome to Cocoon",
-    promise: "Your work stays on this computer, and nothing changes without your approval.",
+    promise: "What you do here stays on this computer, and nothing changes without your approval.",
     getAndStart: "Install and start",
     getSize: "About {size}, once. Then it works without internet.",
     getOnce: "Once. Then it works without internet.",
@@ -122,7 +122,7 @@ export const homeWords = words({
     modelCancel: "Arrêter",
 
     welcome: "Bienvenue dans Cocoon",
-    promise: "Votre travail reste sur cet ordinateur, et rien ne change sans votre autorisation.",
+    promise: "Ce que vous faites ici reste sur cet ordinateur, et rien ne change sans votre autorisation.",
     getAndStart: "Installer et commencer",
     getSize: "Environ {size}, une seule fois. Il fonctionne ensuite sans Internet.",
     getOnce: "Une seule fois. Il fonctionne ensuite sans Internet.",

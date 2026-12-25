@@ -146,7 +146,7 @@ describe("PairDialog", () => {
     await screen.findByRole("img", { name: "Code 4 7 1 2" });
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     press("Allow");
-    await screen.findByText(/can open this conversation/);
+    await screen.findByText(/can open these requests/);
   });
   it("offers a new code when the time is over or it failed", async () => {
     const pairPhone = vi.fn(async () => offer({ expiresAt: day(-1) }));
