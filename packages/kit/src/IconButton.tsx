@@ -42,7 +42,7 @@ export function IconButton(props: IconButtonProps) {
       data-testid={props["data-testid"]}
       onClick={press}
     >
-      {busy ? <Pixels /> : <Icon name={icon} />}
+      {busy ? <Pixels /> : <Icon name={icon} size="l" />}
       {figure && <span className="ct-icon-button-count" aria-hidden="true">{figure}</span>}
       {closed && <span className="unseen" id={id}>{why}</span>}
     </button>

@@ -87,15 +87,12 @@
   font-variant-numeric: var(--ct-figures);
 }
 
-/* Yes and no weigh the same in size: only the ground tells which one acts. */
+/* Side by side on the edge where every question is decided; only the pixels tell which one acts. */
 .ap-acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--ct-space-2);
-}
-
-.ap-acts > * {
-  width: 100%;
 }
 
 .ap-outcome {
@@ -128,10 +125,4 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-@container (max-width: 220px) {
-  .ap-acts {
-    grid-template-columns: 1fr;
-  }
 }

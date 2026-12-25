@@ -7,8 +7,19 @@
   max-width: 100%;
 }
 
+/* A word has no sides of its own: it stands on the edge of its page, and apart from what is before it.
+   Between two words there is room for the unseen sides of both, so that neither covers the other. */
+.ct-icon-button + .ct-act {
+  margin-inline-start: var(--ct-pad-word);
+}
+
+.ct-act + .ct-act {
+  margin-inline-start: calc(2 * var(--ct-pad-word));
+}
+
 .ct-act-full {
   display: flex;
+  justify-content: flex-start;
   width: 100%;
 }
 
@@ -24,22 +35,21 @@
   --height: var(--ct-h);
   position: relative;
   display: inline-flex;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  min-width: var(--ct-space-6);
   max-width: 100%;
-  min-width: var(--height);
   min-height: var(--height);
   margin: 0;
-  padding: 0 var(--ct-pad);
-  overflow: hidden;
+  padding: 0;
   border: 0;
-  border-radius: var(--kit-corner, var(--ct-radius-s));
+  border-radius: var(--ct-radius-xs);
   background: none;
   color: var(--ct-ink);
   font-family: inherit;
-  font-size: var(--ct-text-m);
+  font-size: var(--ct-text-l);
   font-weight: var(--ct-weight-strong);
   line-height: var(--ct-leading-m);
   text-align: center;
@@ -50,120 +60,47 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition:
-    background-color var(--ct-dur-1) var(--ct-ease),
-    color var(--ct-dur-1) var(--ct-ease),
-    transform var(--ct-dur-1) var(--ct-ease);
+  transition: color var(--ct-dur-1) var(--ct-ease);
+}
+
+/* What a finger or a pointer can miss is wider than the word. */
+.ct-button::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--ct-pad-word));
 }
 
 .ct-button-l {
   --height: var(--ct-h-l);
-  padding-inline: var(--ct-pad-l);
 }
 
-.ct-button-quiet {
-  background: var(--ct-surface);
-  box-shadow: var(--ct-quiet-edge);
-}
-
-.ct-button-solid {
-  background: var(--ct-solid);
-  color: var(--ct-on-solid);
+.ct-button-quiet,
+.ct-button-plain {
+  color: var(--ct-ink-2);
+  font-weight: inherit;
 }
 
 .ct-button-danger {
-  background: var(--ct-danger-solid);
-  color: var(--ct-on-danger);
-}
-
-@media (hover: hover) {
-  .ct-button-quiet:hover {
-    background: var(--ct-sunken);
-  }
-
-  .ct-button-plain:hover {
-    background: var(--ct-hover);
-  }
-
-  .ct-button-solid:hover {
-    background: var(--ct-solid-hover);
-  }
-
-  .ct-button-danger:hover {
-    background: var(--ct-danger-solid-hover);
-  }
-}
-
-.ct-button:active:not(.ct-button-closed, .ct-button-busy) {
-  transform: scale(0.985);
-}
-
-.ct-button-plain:active:not(.ct-button-closed, .ct-button-busy),
-.ct-button-plain[aria-expanded="true"],
-.ct-button-quiet[aria-expanded="true"] {
-  background: var(--ct-press);
-}
-
-.ct-button:focus-visible {
-  outline: var(--ct-ring);
-  outline-offset: var(--ct-ring-offset);
-}
-
-.ct-button-solid:focus-visible,
-.ct-button-danger:focus-visible {
-  outline: var(--ct-ring-solid);
-  outline-offset: var(--ct-ring-offset-solid);
-}
-
-.ct-button-danger:focus-visible {
-  outline-color: var(--ct-on-danger);
-}
-
-.ct-button.ct-button-closed,
-.ct-button.ct-button-closed:hover {
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
-  color: var(--ct-ink-3);
-  cursor: default;
-}
-
-.ct-button-plain.ct-button-closed,
-.ct-button-plain.ct-button-closed:hover {
-  background: none;
-  box-shadow: none;
-}
-
-.ct-button-closed:focus-visible {
-  outline: var(--ct-ring);
-  outline-offset: var(--ct-ring-offset);
-}
-
-.ct-button-busy {
-  cursor: progress;
+  color: var(--ct-danger);
 }
 
 /* Every face stands in the same cell: the widest one gives the width, and it never jumps. */
 .ct-button-faces {
-  position: relative;
-  z-index: 1;
   display: grid;
   min-width: 0;
 }
 
 .ct-button-face {
+  position: relative;
   display: inline-flex;
   grid-area: 1 / 1;
   align-items: center;
   justify-content: center;
+  justify-self: center;
   gap: var(--ct-space-2);
   min-width: 0;
   padding-block: var(--ct-space-1);
   text-wrap: balance;
-}
-
-/* An icon has air of its own: its line, not its box, stands on the padding. */
-.ct-button-face > .ct-icon:first-child {
-  margin-inline-start: -2px;
 }
 
 .ct-button-off,
@@ -175,76 +112,117 @@
   font-variant-numeric: var(--ct-figures);
 }
 
-/* The wait, under the words: three pixels, or a line of them as long as what is done. */
+/* Under the word: a row of pixels, and what fills it. */
+.ct-button-face::before,
+.ct-button-face::after,
 .ct-button-work {
+  content: "";
   position: absolute;
-  inset: auto var(--ct-space-2) 3px;
-  display: flex;
-  justify-content: center;
-  gap: var(--ct-space-half);
+  inset: auto 0 calc(-1 * var(--ct-space-half));
+  height: var(--ct-pixel);
+  pointer-events: none;
 }
 
-.ct-button-work > i {
-  width: 3px;
-  height: 3px;
+.ct-button-face::after {
+  background: var(--ct-pixels);
+  opacity: 0;
+  transition: opacity var(--ct-dur-1) var(--ct-ease);
+}
+
+.ct-button-face::before {
   background: currentColor;
-  opacity: 0.25;
-  animation: ct-button-wait var(--ct-loop-pixels) steps(1) infinite;
-  animation-play-state: var(--ct-loop);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  transition: transform var(--ct-dur-2) var(--ct-ease);
 }
 
-.ct-button-work > i:nth-child(2) {
-  animation-delay: calc(var(--ct-loop-pixels) / 6);
+.ct-button-solid .ct-button-face::after,
+.ct-button-danger .ct-button-face::after,
+.ct-button[aria-expanded="true"] .ct-button-face::after {
+  opacity: 1;
 }
 
-.ct-button-work > i:nth-child(3) {
-  animation-delay: calc(var(--ct-loop-pixels) / 3);
-}
-
-@keyframes ct-button-wait {
-  0% {
-    opacity: 1;
+@media (hover: hover) {
+  .ct-button:is(.ct-button-quiet, .ct-button-plain):hover {
+    color: var(--ct-ink);
   }
-  33% {
-    opacity: 0.5;
+
+  .ct-button:is(.ct-button-quiet, .ct-button-plain):hover .ct-button-face::after {
+    opacity: 0.4;
   }
-  50% {
-    opacity: 0.25;
+
+  .ct-button:is(.ct-button-solid, .ct-button-danger):not(.ct-button-hold, .ct-button-busy, .ct-button-closed):hover .ct-button-face::before {
+    transform: none;
   }
 }
 
-.ct-button-fill {
-  flex: 1;
-  height: 2px;
-  margin-bottom: 1px;
-  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px);
+.ct-button:active:not(.ct-button-closed, .ct-button-busy, .ct-button-hold) {
+  color: var(--ct-ink-3);
+}
+
+.ct-button[aria-expanded="true"] {
+  color: var(--ct-ink);
+}
+
+.ct-button:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset-word);
+}
+
+/* The hold fills the row, from the left; quick to go back. */
+.ct-button.ct-button-hold .ct-button-face::after {
+  opacity: 1;
+}
+
+.ct-button-held .ct-button-face::before {
+  transform: none;
+  transition: transform var(--ct-dur-hold) linear;
+}
+
+.ct-button.ct-button-closed,
+.ct-button.ct-button-closed:is(:hover, :active) {
+  color: var(--ct-ink-3);
+  cursor: default;
+}
+
+.ct-button.ct-button-closed .ct-button-face::after,
+.ct-button.ct-button-busy .ct-button-face::after {
+  opacity: 0;
+}
+
+.ct-button-busy {
+  cursor: progress;
+}
+
+/* Done: the past word, in green, with nothing left to press for a moment. */
+.ct-button .ct-button-past {
+  color: var(--ct-success);
+}
+
+.ct-button .ct-button-past::before,
+.ct-button .ct-button-past::after {
+  content: none;
+}
+
+/* The wait: the row runs, or is as long as what is done. */
+.ct-button-work {
+  background: var(--ct-pixels);
+  animation: ct-button-run var(--ct-loop-pixels) steps(12) infinite;
+}
+
+.ct-button-work-known {
+  animation: none;
   clip-path: inset(0 calc(100% - var(--done) * 100%) 0 0);
   transition: clip-path var(--ct-dur-2) linear;
 }
 
-/* The hold, from the left, under the words; quick to go back. */
-.ct-button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--ct-press);
-  transform: scaleX(0);
-  transform-origin: 0 0;
-  transition: transform var(--ct-dur-2) var(--ct-ease);
-  pointer-events: none;
-}
-
-.ct-button-solid::before {
-  background: var(--ct-solid-hold);
-}
-
-.ct-button-danger::before {
-  background: var(--ct-danger-hold);
-}
-
-.ct-button-held::before {
-  transform: none;
-  transition: transform var(--ct-dur-hold) linear;
+@keyframes ct-button-run {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 
 @media (max-width: 760px) {
@@ -260,8 +238,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* Three blocks, one every 300 ms; and the measure as a figure. */
-  .ct-button-held::before {
+  .ct-button-held .ct-button-face::before {
     transition-timing-function: steps(3);
+  }
+
+  .ct-button-work:not(.ct-button-work-known) {
+    animation: none;
+    opacity: 0.5;
   }
 
   .ct-button-measured > .ct-button-words {
@@ -271,14 +254,23 @@
   .ct-button-measured > .ct-button-percent {
     visibility: visible;
   }
-
-  .ct-button:active:not(.ct-button-closed, .ct-button-busy) {
-    transform: none;
-  }
 }
 
+/* Forced colours paint no ground: the row becomes a line of the page's own ink. */
 @media (forced-colors: active) {
-  .ct-button {
-    border: 1px solid;
+  .ct-button-face::before,
+  .ct-button-work {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .ct-button:not(.ct-button-closed) .ct-button-face::after {
+    height: 0;
+    border-bottom: var(--ct-pixel) dotted ButtonText;
+    opacity: 1;
+  }
+
+  .ct-button.ct-button-closed {
+    color: GrayText;
   }
 }

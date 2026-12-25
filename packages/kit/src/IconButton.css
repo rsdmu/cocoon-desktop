@@ -12,9 +12,9 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--kit-corner, var(--ct-radius-s));
+  border-radius: var(--ct-radius-xs);
   background: none;
-  color: var(--ct-ink);
+  color: var(--ct-ink-2);
   font-family: inherit;
   cursor: pointer;
   -webkit-touch-callout: none;
@@ -22,10 +22,7 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  transition:
-    background-color var(--ct-dur-1) var(--ct-ease),
-    color var(--ct-dur-1) var(--ct-ease),
-    transform var(--ct-dur-1) var(--ct-ease);
+  transition: color var(--ct-dur-1) var(--ct-ease);
 }
 
 .ct-icon-button-counted {
@@ -50,20 +47,34 @@
   color: var(--ct-warning);
 }
 
+/* Chosen or open: its own ink, on three pixels. */
+.ct-icon-button::after {
+  content: "";
+  position: absolute;
+  inset: auto auto var(--ct-space-half) calc(50% - 2.5 * var(--ct-pixel));
+  width: calc(5 * var(--ct-pixel));
+  height: var(--ct-pixel);
+  background: var(--ct-pixels);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ct-icon-button:is([aria-pressed="true"], [aria-expanded="true"])::after {
+  opacity: 1;
+}
+
+.ct-icon-button:not(.ct-icon-button-danger, .ct-icon-button-warning):is([aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--ct-ink);
+}
+
 @media (hover: hover) {
-  .ct-icon-button:hover {
-    background: var(--ct-hover);
+  .ct-icon-button:not(.ct-icon-button-danger, .ct-icon-button-warning):hover {
+    color: var(--ct-ink);
   }
 }
 
-.ct-icon-button:active,
-.ct-icon-button[aria-pressed="true"],
-.ct-icon-button[aria-expanded="true"] {
-  background: var(--ct-press);
-}
-
-.ct-icon-button:active {
-  transform: scale(0.985);
+.ct-icon-button:not(.ct-icon-button-closed):active {
+  color: var(--ct-ink-3);
 }
 
 .ct-icon-button:focus-visible {
@@ -71,23 +82,14 @@
   outline-offset: var(--ct-ring-offset);
 }
 
-.ct-icon-button-closed,
-.ct-icon-button-closed:hover,
-.ct-icon-button-closed:active {
-  background: none;
+.ct-icon-button.ct-icon-button-closed,
+.ct-icon-button.ct-icon-button-closed:is(:hover, :active) {
   color: var(--ct-ink-off);
   cursor: default;
-  transform: none;
 }
 
 .ct-icon-button-busy {
   cursor: progress;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ct-icon-button:active {
-    transform: none;
-  }
 }
 
 @media (forced-colors: active) {

@@ -8,7 +8,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from .person import Person
+from .journey_text import LETTERS
+from .person import LONG, Person
 from .server import ROOT, Cocoon
 
 MEASURE = pathlib.Path(__file__).with_name("measure.js").read_text("utf-8")
@@ -69,17 +70,34 @@ def test_fingers(people, cocoon: Cocoon) -> None:
     assert not troubles, "\n".join(troubles)
 
 
+def test_each_press_is_its_own(person: Person) -> None:
+    """Beside « Reject » is not « Accept »: measured where a change waits, and where all is quiet."""
+    person.open_file(ROOT / LETTERS[person.locale])
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    expect(person.page.get_by_test_id("cv-review")).to_be_visible(timeout=LONG)
+    person.answered()
+    troubles: list[str] = []
+    for width in (1440, 1024, 390):
+        person.page.set_viewport_size({"width": width, "height": 800})
+        troubles += look(person, "changes")
+    assert not troubles, "\n".join(troubles)
+
+
 def test_focus_is_seen(person: Person) -> None:
     page = person.page
     unseen = []
     for _ in range(14):
         page.keyboard.press("Tab")
+        page.wait_for_timeout(150)  # the colours have settled
         told = page.evaluate(
             """() => { const node = document.activeElement;
             if (!node || node === document.body) return null;
             for (let at = node; at && at !== document.body; at = at.parentElement) {
               const style = getComputedStyle(at);
               if ((style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1) || (style.boxShadow !== 'none' && at === node)) return null;
+              // The line one writes on: its pixels are at full ink with the focus, at half without.
+              const line = getComputedStyle(at, '::after');
+              if (at.querySelector(':scope > textarea') && line.backgroundImage !== 'none' && line.opacity === '1') return null;
               if (at !== node && !at.matches(':focus-within')) break;
             }
             return node.outerHTML.slice(0, 120); }"""
@@ -135,7 +153,7 @@ def test_words_are_readable(theme: str) -> None:
     colours = tokens()[theme]
     pairs = [(ink, ground) for ink in ("ink", "ink-2", "ink-3") for ground in ("bg", "canvas", "surface", "sunken")]
     pairs += [(tone, ground) for tone in ("danger", "warning", "success", "info") for ground in ("bg", "surface", f"{tone}-soft")]
-    pairs += [("on-solid", "solid"), ("on-danger", "danger-solid"), ("on-tip", "tip"), ("ink", "accent-soft")]
+    pairs += [("on-solid", "solid"), ("on-tip", "tip"), ("ink", "accent-soft")]
     weak = [f"{ink} on {ground}: {contrast(colours[ink], colours[ground]):.2f}" for ink, ground in pairs if contrast(colours[ink], colours[ground]) < 4.5]
     # What is pressed or under the pointer lies over a ground.
     for ink in ("ink", "ink-2"):

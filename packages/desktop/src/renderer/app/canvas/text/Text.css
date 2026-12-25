@@ -386,6 +386,7 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 .cv-p-more {
+  min-height: var(--ct-space-6);
   padding: 0;
   border: 0;
   background: none;

@@ -43,9 +43,10 @@ function Face({ on, className = "", children }: { on: boolean; className?: strin
 }
 
 /**
- * A press with words. One `solid` a screen. `why` closes it and stands before it, in words; when
- * the page already says the reason, give its id as `aria-describedby` and it is not written twice.
- * At work it keeps its width, its words and the focus, and takes no second press.
+ * A decision: its word on a row of pixels, never a box. `solid` is the main one, one a screen: its
+ * pixels always show, and fill when it is pointed at or held. `why` closes it and stands before it,
+ * in words; when the page already says the reason, give its id as `aria-describedby` and it is not
+ * written twice. At work it keeps its width, its words and the focus, and takes no second press.
  */
 export function Button(props: ButtonProps) {
   const { children, kind = "quiet", size = "m", icon, busy = false, progress = null, done = false, past, why, hold, onPress } = props;
@@ -74,7 +75,7 @@ export function Button(props: ButtonProps) {
   const shared = {
     id,
     autoFocus,
-    className: ["ct-button", `ct-button-${kind}`, size === "l" && "ct-button-l", closed && "ct-button-closed", busy && "ct-button-busy", held === "down" && "ct-button-held"].filter(Boolean).join(" "),
+    className: ["ct-button", `ct-button-${kind}`, size === "l" && "ct-button-l", hold && "ct-button-hold", closed && "ct-button-closed", busy && "ct-button-busy", held === "down" && "ct-button-held"].filter(Boolean).join(" "),
     "aria-disabled": closed || busy ? true : undefined,
     "aria-busy": busy || undefined,
     "aria-describedby": given ?? (beside ? `${made}-why` : undefined),
@@ -84,31 +85,24 @@ export function Button(props: ButtonProps) {
     onClick: press,
   };
   const inside = (
-    <>
-      <span className={measured ? "ct-button-faces ct-button-measured" : "ct-button-faces"}>
-        <Face on={face === "act"} className="ct-button-words">
-          {icon && <Icon name={icon} />}
-          {children}
+    <span className={measured ? "ct-button-faces ct-button-measured" : "ct-button-faces"}>
+      <Face on={face === "act"} className="ct-button-words">
+        {icon && <Icon name={icon} />}
+        {children}
+        {busy && <span className={measured ? "ct-button-work ct-button-work-known" : "ct-button-work"} style={measured ? ({ "--done": most } as CSSProperties) : undefined} />}
+      </Face>
+      {past && (
+        <Face on={face === "past"} className="ct-button-past">
+          {past}
         </Face>
-        {past && (
-          <Face on={face === "past"}>
-            <Icon key={String(face === "past")} name="check" draw={face === "past"} />
-            {past}
-          </Face>
-        )}
-        {hold && <Face on={face === "again"}>{hold.again}</Face>}
-        {measured && (
-          <span className="ct-button-face ct-button-percent" aria-hidden="true">
-            {new Intl.NumberFormat(pageLocale(), { style: "percent" }).format(most)}
-          </span>
-        )}
-      </span>
-      {busy && (
-        <span className="ct-button-work" aria-hidden="true">
-          {measured ? <span className="ct-button-fill" style={{ "--done": most } as CSSProperties} /> : <><i /><i /><i /></>}
+      )}
+      {hold && <Face on={face === "again"}>{hold.again}</Face>}
+      {measured && (
+        <span className="ct-button-face ct-button-percent" aria-hidden="true">
+          {new Intl.NumberFormat(pageLocale(), { style: "percent" }).format(most)}
         </span>
       )}
-    </>
+    </span>
   );
 
   return (

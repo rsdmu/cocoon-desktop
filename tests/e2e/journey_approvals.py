@@ -11,6 +11,7 @@ import zipfile
 import pytest
 from playwright.sync_api import Locator, expect
 
+from .journey_layout import look
 from .person import LONG, Person
 from .server import Cocoon
 
@@ -78,6 +79,10 @@ def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
         expect(waiting).to_contain_text(words)
     # The account that sends is not a recipient.
     expect(waiting.locator("dd").first).to_have_text(TO)
+    for width in (390, 1440):
+        person.page.set_viewport_size({"width": width, "height": 900})
+        waiting.scroll_into_view_if_needed()
+        assert not (troubles := look(person, "send")), "\n".join(troubles)
     # The email changes while its card waits: what was shown is what leaves.
     body.click()
     person.page.keyboard.press("End")
