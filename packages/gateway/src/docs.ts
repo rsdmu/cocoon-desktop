@@ -51,7 +51,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
     ...createSaving({ vault, files, grants, records, edits }),
 
     start(sessionId, { kind, title, content, author = "user" }) {
-      const own = content ?? emptyContent(kind);
+      const own = content ?? emptyContent(kind, settings.get().locale);
       checkContent(own);
       if (own.kind !== kind || kind === "source") throw bad();
       if (title !== undefined && typeof title !== "string") throw bad();
