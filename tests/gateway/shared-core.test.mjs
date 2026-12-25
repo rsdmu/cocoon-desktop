@@ -82,11 +82,26 @@ describe("calculation", () => {
       "=INDEX(A1:A4,MATCH(MAX(B1:B4),B1:B4,0))": "Raisin", "=INDEX(A1:B4,2,2)": 20, "=INDEX(A1:A4,9)": "#REF!", '=MATCH("z",A1:A4,0)': "#N/A", "=MATCH(25,B1:B4)": 2, "=INDEX(A1:C1,2)": 10,
       "=MOD(-0.25,1)": 0.75, "=MOD(7,3)": 1, "=MOD(1,0)": "#DIV/0!", "=INT(-1.5)": -2, "=INT(0.1+0.2)": 0, "=DATE(2026,14,1)": "2027-02-01",
       "=WEEKDAY(C4)": 5, "=WEEKDAY(C4,2)": 4, "=IFS(B1>50,1,B1>5,2)": 2, "=IFS(B1>50,1)": "#N/A", "=ISBLANK(C3)": true, "=ISBLANK(C1)": false, "=ISNUMBER(B1)": true, "=ISNUMBER(A1)": false,
+      "=LARGE(B1:B4,2)": 30, "=SMALL(B1:B4,2)": 20, "=LARGE(B1:B4,9)": "#NUM!", "=LARGE(C4:C4,1)": "2026-12-24", "=RANK(B3,B1:B4)": 2, "=RANK(B1,B1:B4,1)": 1, "=RANK(5,B1:B4)": "#N/A",
+      '=IFNA(MATCH("z",A1:A4,0),"-")': "-", '=IFNA(1/0,"-")': "#DIV/0!", "=ISTEXT(A1)": true, "=ISTEXT(C4)": false, "=N(A1)": 0, "=N(B2)": 20, "=N(C3)": 0, "=N(TRUE)": 1,
+      "=ROW(B3)": 3, '=XLOOKUP("raisin",A1:A4,B1:B4)': 40, '=XLOOKUP("Kiwi",A1:A4,B1:B4)': "#N/A", '=XLOOKUP("Kiwi",A1:A4,B1:B4,"none")': "none",
+      '=XLOOKUP(20,B1:B4,A1:A4,"",0)': "Poires", '=XLOOKUP(25,B1:B4,A1:A4,"",-1)': "#VALUE!", '=XLOOKUP(20,B1:B4,A1:A3)': "#VALUE!", '=XLOOKUP("a",A1:C1,A2:C2)': "b",
+      '=MID("Pommes",2,3)': "omm", '=MID("a",0,1)': "#VALUE!", '=SUBSTITUTE("a-b-c","-"," ")': "a b c", '=SUBSTITUTE("a","","x")': "a", '=PROPER("rue DE L\'éTÉ")': "Rue De L'Été",
+      '=DAYS("2027-01-03",C4)': 10, "=EDATE(C4,2)": "2027-02-24", '=EDATE("2026-12-31",2)': "2027-02-28", '=EDATE("2027-03-31",-1)': "2027-02-28",
     };
     for (const [f, v] of Object.entries(cases)) assert.equal(calc(f, grid), v, f);
     assert.match(calc("=TODAY()"), /^\d{4}-\d\d-\d\d$/);
     const tested = `${Object.keys(cases).join(" ")} TODAY(`;
     for (const name of SUPPORTED_FUNCTIONS) assert.ok(tested.includes(`${name}(`), name);
+  });
+  test("a row knows its number, wherever it is", () => {
+    const [s] = recalculate([sheet([["Rank"], ["=ROW()-1"], ["=ROW()-1"], ["=ROW(A4)"], ["=SUM(A2:A4)"]])]);
+    assert.deepEqual(s.rows.map((r) => r[0].value), ["Rank", 1, 2, 4, 7]);
+  });
+  test("a star or a question mark in what is searched is itself, except where Excel says otherwise", () => {
+    const grid = [["Bolt", 5], ["B*", 6], ["Nut?", 7], ["Nuts", 8]];
+    assert.deepEqual(['=XLOOKUP("b*",A1:A4,B1:B4)', '=XLOOKUP("nut?",A1:A4,B1:B4)', '=XLOOKUP("N*",A1:A4,B1:B4,"none")'].map((f) => calc(f, grid)), [6, 7, "none"]);
+    assert.equal(calc('=MATCH("n*",A1:A4,0)', grid), 3);
   });
   test("dates", () => {
     const grid = [["2026-12-24", "2027-01-03"]];
