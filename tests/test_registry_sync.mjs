@@ -212,6 +212,17 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal(afterInstall.canRollback, false);
     assert.equal(sha256(fs.readFileSync(path.join(dataDir, "models", artifacts.smallV1.filename))), artifacts.smallV1.sha256);
 
+    // The files are there; what decides is whether the engine would start.
+    const on = (totalRamGb, freeDiskGb = 50) => new ModelLifecycleService({
+      dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
+      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
+    }).getStatus();
+    const [weak, sold8, full] = [on(4), on(7.75), on(8, 0.2)];
+    assert.deepEqual([weak, sold8, full].map((s) => [s.installedModelPresent, s.ready]), [[true, false], [true, true], [true, false]]);
+    assert.ok(weak.warningsEn.some((w) => /needs a computer with 8 GB of memory\. This one has 4\.0 GB/.test(w)));
+    assert.ok(weak.warningsFr.some((w) => /demande un ordinateur avec 8 Go de mémoire\. Celui-ci en a 4,0 :/.test(w)));
+    assert.ok(![...sold8.warningsEn, ...full.warningsEn].some((w) => /of memory/.test(w)));
+
     const service14Gb = new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
       hardwareOverrides: { totalRamGb: 14, freeRamGb: 10, storage: { isSsd: true, freeDiskGb: 50 } },
@@ -227,6 +238,8 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal(afterUpgrade.canUpgradePrecision, false);
     assert.equal(afterUpgrade.canRollback, true);
     assert.equal(afterUpgrade.rollbackCount, 1);
+    // The better version asks for more than the first one did.
+    assert.deepEqual([on(8).ready, on(8).warningsEn.some((w) => /a computer with 12 GB/.test(w))], [false, true]);
 
     const rbEvents = [];
     const afterRollback = await service14Gb.rollbackLocalModel((ev) => rbEvents.push(ev));

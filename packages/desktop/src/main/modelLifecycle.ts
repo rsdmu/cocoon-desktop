@@ -193,10 +193,13 @@ export class ModelLifecycleService {
       warningsFr.push(`Espace de stockage faible (${hardware.storage.freeDiskGb.toFixed(1)} Go disponibles). Libérez de l'espace avant de configurer l'assistant local.`);
     }
 
-    const minSmallRam = effectiveMinSystemRamGb(manifest.tiers.small.minSystemRamGb);
-    if (hardware.totalRamGb < minSmallRam || (!rec.memoryCheck.fits && rec.memoryCheck.blockingReason?.includes("RAM"))) {
-      warningsEn.push(`This computer has ${hardware.totalRamGb.toFixed(1)} GB of memory, which is below the recommended minimum. Local responses may be slower.`);
-      warningsFr.push(`Cet ordinateur dispose de ${hardware.totalRamGb.toFixed(1)} Go de mémoire, ce qui est inférieur au minimum recommandé. Les réponses locales peuvent être plus lentes.`);
+    // What is installed is held against this computer the way the engine does before it starts.
+    const active = installed.tier && manifest.tiers[installed.tier].variants.find((v) => v.id === installed.variantId);
+    const starts = !active || checkMemoryFit(hardware, active, { alreadyInstalledOnDisk: true }).fits;
+    const needs = active ? active.minSystemRamGb : manifest.tiers.small.minSystemRamGb;
+    if (hardware.totalRamGb < effectiveMinSystemRamGb(needs)) {
+      warningsEn.push(`The local assistant needs a computer with ${needs} GB of memory. This one has ${hardware.totalRamGb.toFixed(1)} GB, so it cannot start here.`);
+      warningsFr.push(`L'assistant local demande un ordinateur avec ${needs} Go de mémoire. Celui-ci en a ${hardware.totalRamGb.toFixed(1).replace(".", ",")} : il ne peut pas démarrer ici.`);
     }
 
     if (!installed.present) {
@@ -208,7 +211,7 @@ export class ModelLifecycleService {
     }
 
     return {
-      ready: installed.present && runtimePresent,
+      ready: installed.present && runtimePresent && starts,
       recommendedTier: rec.tier, recommendedVariantId: rec.variantId,
       activeTier: installed.tier, activeVariantId: installed.variantId, activeQuantization: installed.quantization,
       installedModelPresent: installed.present, runtimePresent,
