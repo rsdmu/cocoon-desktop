@@ -306,7 +306,7 @@ def _write_model_cell(
         if formula != now.get("formula"):
             is_safe, reason = _check_formula_safety(formula, sheet_names, handle)
             if not is_safe:
-                raise UnsafeExcelFormulaError(reason or f"Unsafe formula rejected: {formula}")
+                raise UnsafeExcelFormulaError(f"{ws.title}!{cell.coordinate}: {reason}")
             cell.value = _for_file(formula)
     elif "formula" in now or want.get("value") != now.get("value"):
         value = want.get("value")

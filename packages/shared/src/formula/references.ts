@@ -1,4 +1,4 @@
-import { MAX_COLS, MAX_ROWS, type Point, type Ref, writeRef } from "./address.js";
+import { MAX_COLS, MAX_ROWS, type Point, type Ref, sheetPrefix, writeRef } from "./address.js";
 import { FRENCH, type Token, tokenize } from "./parse.js";
 import { LITERALS } from "./values.js";
 
@@ -18,6 +18,15 @@ export function normalizeFormula(formula: string): string {
     if (next?.t === "op" && next.v === "(") return FRENCH[tok.v] ?? tok.v;
     return LITERALS[tok.v] === undefined ? null : LITERALS[tok.v] ? "TRUE" : "FALSE";
   });
+}
+
+/** « =Sheet 1!A1 » becomes « ='Sheet 1'!A1 »: a file wants the marks, a person does not think of them. Only for sheets that are there. */
+export function quoteSheets(formula: string, sheets: readonly string[]): string {
+  const marked = sheets.filter((name) => sheetPrefix(name).startsWith("'"));
+  if (!marked.length || !formula.includes("!")) return formula;
+  const names = marked.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const seen = new RegExp(`"(?:[^"]|"")*"|(?<![\\p{L}\\p{N}_.])(${names})!`, "giu");
+  return formula.replace(seen, (all, name?: string) => (name === undefined ? all : sheetPrefix(marked.find((one) => sameName(one, name)) ?? name)));
 }
 
 function rewrite(formula: string, tokens: Token[], change: (tok: Token, next?: Token) => string | null): string {

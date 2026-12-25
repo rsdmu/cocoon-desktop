@@ -85,8 +85,11 @@ export const fail = {
     new GatewayError("bad_request", w("There is no file to replace yet. Save a copy.", "Il n’y a pas encore de fichier à remplacer. Enregistrez une copie.")),
   wrongEnding: (format: string) =>
     new GatewayError("bad_request", w(`The file name must end in .${format}.`, `Le nom du fichier doit se terminer par .${format}.`)),
-  badFormula: () =>
-    new GatewayError("not_allowed", w("A formula reaches outside the file. Remove it, then save.", "Une formule cherche des données hors du fichier. Retirez-la, puis enregistrez.")),
+  badFormula: ([sheet = "", cell = ""]: string[] = []) =>
+    new GatewayError("not_allowed", w(
+      `The formula in cell ${cell} of “${sheet}” looks outside this file, or at a sheet that is not there. Correct it, then save.`,
+      `La formule de la cellule ${cell} de « ${sheet} » cherche hors du fichier, ou dans une feuille qui n’existe pas. Corrigez-la, puis enregistrez.`,
+    )),
   notWritten: () =>
     new GatewayError("internal", w("The file could not be written. Your work is still here.", "Le fichier n’a pas pu être écrit. Votre travail est toujours ici.")),
   noBackup: () =>

@@ -57,8 +57,8 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
   const python = async <T>(command: string, payload: Record<string, unknown>): Promise<T> => {
     const id = `files-${crypto.randomUUID()}`;
     const out = await bridge.runPythonAdapter(id, command, payload);
-    const json = out.json as { ok?: boolean; result?: T; error?: { code?: string } } | undefined;
-    if (!out.ok || !json?.result) throw new AdapterError(json?.error?.code ?? "AdapterFailed", out.stderr || "The adapter did not answer.");
+    const json = out.json as { ok?: boolean; result?: T; error?: { code?: string; message?: string } } | undefined;
+    if (!out.ok || !json?.result) throw new AdapterError(json?.error?.code ?? "AdapterFailed", json?.error?.message ?? (out.stderr || "The adapter did not answer."));
     return json.result;
   };
   /** The adapters refuse any place that was not granted: they get this private folder, once. */
@@ -142,7 +142,7 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
         sheets: sheets.map((s) => ({ name: s.name, sourceIndex: indexIn(source, s.id), rows: s.rows, widths: (s.columnWidths ?? []).map((w) => (w ? toCharacters(w) : null)), charts: s.charts.map(({ id: _id, ...c }) => c) })),
       };
       return writing(".xlsx", (file, folder) => run("excel_write_model", { path: file, spec: { ...spec, sourcePath: placed(folder, source, ".xlsx") } })).catch((error: unknown) => {
-        if (error instanceof AdapterError && error.code === "UnsafeExcelFormulaError") throw fail.badFormula();
+        if (error instanceof AdapterError && error.code === "UnsafeExcelFormulaError") throw fail.badFormula(/^(.+)!([A-Z]+\d+): /.exec(error.message)?.slice(1));
         throw error;
       });
     },
