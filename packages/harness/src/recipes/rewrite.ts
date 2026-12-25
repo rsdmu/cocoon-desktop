@@ -79,7 +79,7 @@ export const rewrite: Recipe = {
   kinds: ["rewrite", "shorten", "simplify", "correct"],
   async run(task, kit) {
     const stretches = stretchesOf(task);
-    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], citations: [], findings: [], notes: [] };
+    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], empty: true, citations: [], findings: [], notes: [] };
     const evidence = await prepare(kit, task);
     const notes = omissions(evidence);
     const all = wordsOf(stretches);

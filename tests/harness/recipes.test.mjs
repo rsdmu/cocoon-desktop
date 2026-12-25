@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recipes } from "../../packages/harness/dist/recipes/index.js";
 import { understand } from "../../packages/harness/dist/understand/index.js";
+import { asksOtherLanguage } from "../../packages/harness/dist/understand/language.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 
@@ -54,6 +55,36 @@ test("a pasted text is material, not an order", () => {
   const task = read("Correct this: The team are meeting on Monday at nine");
   assert.equal(task.input.sources[0].paragraphs[0], "The team are meeting on Monday at nine");
   assert.equal(task.input.request, "Correct this");
+});
+
+test("a text between marks is the text to work on, and it is new work", () => {
+  const before = read("How much is the rink?", { sources: notes("The rink is 28 dollars.") });
+  const cases = [
+    ["Please translate « good night » into French", "translate", "fr", "good night"],
+    ["Traduction de « bonne nuit » en anglais", "translate", "en", "bonne nuit"],
+    ["Corrige la phrase “Les chat dort”.", "correct", "fr", "Les chat dort"],
+    ['Make this simpler: "Remit the sum forthwith."', "simplify", "en", "Remit the sum forthwith."],
+  ];
+  for (const previous of [undefined, before]) for (const [request, kind, out, text] of cases) {
+    const task = read(request, { previous });
+    assert.deepEqual([task.kind, task.out, task.input.sources.map((s) => s.paragraphs), task.keep], [kind, out, [[text]], []], request);
+    assert.doesNotMatch(task.input.request, new RegExp(text.replace(/\W/g, "\\$&")));
+  }
+  // A name or a detail between marks belongs to the order.
+  for (const request of ["Rewrite it for « Blue House »", "Make it warmer and add « See you there »", "Remove the sentence « See you there »", "Rewrite « Monday » as « Tuesday »"]) {
+    const task = read(request, { previous: before });
+    assert.deepEqual(task.input.sources, before.input.sources, request);
+    assert.ok(task.keep.length, request);
+  }
+  // In an open text or beside a file, the text is there already.
+  assert.equal(read("Translate « good night » into French", { sources: notes("Bring gloves.") }).input.sources[0].id, "n");
+});
+
+test("a third language is known by its place in the request", () => {
+  const yes = ["Translate this into Spanish", "Traduis la note en portugais", "Traduis-la vers l’arabe", "Write to Ana in Italian.", "Give it in French and Spanish", "Traduis en anglais et espagnol", "En anglais et en allemand, s’il te plaît", "Put it into simple German for my aunt"];
+  const no = ["Translate this into French", "Write to Spanish customers", "Write a letter to Italian suppliers", "Translate the part in Spanish into English", "Traduis la partie en espagnol en français", "Keep the name in Spanish and translate the rest into French", "Book the Greek restaurant", "Résume la note"];
+  for (const request of yes) assert.equal(asksOtherLanguage(request), true, request);
+  for (const request of no) assert.equal(asksOtherLanguage(request), false, request);
 });
 
 test("a follow-up keeps what was asked before", () => {

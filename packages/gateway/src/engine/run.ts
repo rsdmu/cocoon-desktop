@@ -1,3 +1,4 @@
+import { asksOtherLanguage } from "@cocoon/harness";
 import type { CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
 import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
@@ -64,7 +65,7 @@ export function system(run: Run, format: Format, extra: { tools?: string[]; tran
     // A broken plugin must not take the answer down with it.
   }
   const today = new Intl.DateTimeFormat(run.locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "long" }).format(new Date());
-  return systemPrompt({ locale: run.locale, settings: run.settings, guidance, format, today, ...extra });
+  return systemPrompt({ locale: run.locale, settings: run.settings, guidance, format, today, abroad: asksOtherLanguage(run.request), ...extra });
 }
 
 type Turn = { role: "user" | "assistant"; content: string };

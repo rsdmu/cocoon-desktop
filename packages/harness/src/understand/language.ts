@@ -31,6 +31,20 @@ export function askedLanguage(request: string): Lang | null {
   return en > fr ? "en" : "fr";
 }
 
+const OTHERS = "spanish|portuguese|italian|german|dutch|swedish|polish|russian|ukrainian|romanian|greek|turkish|arabic|persian|farsi|hebrew|hindi|urdu|punjabi|tamil|tagalog|vietnamese|chinese|mandarin|cantonese|japanese|korean|creole|espagnol|portugais|italien|allemand|neerlandais|suedois|polonais|russe|ukrainien|roumain|grec|turc|arabe|persan|hebreu|ourdou|pendjabi|tamoul|vietnamien|chinois|cantonais|japonais|coreen";
+const FIRST = "(?:(?:english|french|anglais|francais)(?:,| and| or| et| ou) (?:(?:in|into|en) )?)?";
+/** « to Spanish clients » says who reads, not the language: in English the name ends its clause. */
+const ENDS = "(?= *(?:$|[^a-z ]|(?:and|or|for|so|then|please|but|with|from|the|this|my|an?)\\b))";
+const TO_OTHER = new RegExp(`\\b(?:in|into|to) (?:(?:casual|short|formal|simple|plain|mexican) )?${FIRST}(?:${OTHERS})\\b${ENDS}|\\b(?:en|vers l[e']) ?${FIRST}(?:${OTHERS})\\b`, "g");
+
+/** The work is wanted in a language that is neither English nor French. Nothing here can check one. */
+export function asksOtherLanguage(request: string): boolean {
+  const text = fold(request).replace(ABOUT_A_PART, " ");
+  const at = [...text.matchAll(TO_OTHER)].at(-1)?.index ?? -1;
+  // « Translate the note in Spanish into English »: the last one named is the goal.
+  return at >= 0 && at >= Math.max(text.search(TO_EN), text.search(TO_FR));
+}
+
 export function textOfInput(input: TaskInput): string {
   if (input.target) return input.target.blocks.map((block) => block.text).join("\n");
   return input.sources

@@ -36,6 +36,23 @@ it("Large is left to the simple way, without a request to it or a step on the sc
   assert.equal(await viaHarness(one, { sources: [], hint: "email" }), null);
   assert.deepEqual([asked, one.steps], [0, []]);
 });
+it("a third language is left to the simple way, and « shorter » then speaks of that text", async () => {
+  const asks = (request, messages = [], id = "third") => {
+    const one = run(async () => model);
+    Object.assign(one, { request, session: { id, messages }, device: { scope: {} } });
+    Object.assign(one.live, { message: { id: "now" } });
+    return viaHarness(one, { sources: [] });
+  };
+  assert.equal((await asks("Write an email to Paul: the meeting is on Friday")).kind, "email");
+  assert.equal(await asks("Now in Spanish"), null);
+  const said = [{ id: "a", role: "user", text: "Now in Spanish" }, { id: "b", role: "assistant", text: "La reunión es el viernes.", status: "complete" }, { id: "c", role: "user", text: "Make it shorter" }, { id: "now", role: "assistant", text: "" }];
+  for (const request of ["Make it shorter", "Translate it into French", "Summarize it"]) {
+    assert.equal(await asks(request, said), null, request);
+    // Nothing was said before: the person is told that a text is missing, and pastes it.
+    assert.equal((await asks(request, [], request)).empty, true, request);
+    assert.equal(await asks("The rink opens at nine.", said, request), null, request);
+  }
+});
 it("a harness that gives up leaves a trace, without a word of the person", async (t) => {
   const said = t.mock.method(console, "error", () => {});
   const refuse = async () => { throw Object.assign(new Error("refused: Write an email to Paul"), { name: "TransportError", status: 500 }); };
