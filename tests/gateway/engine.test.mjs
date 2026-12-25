@@ -341,6 +341,15 @@ describe("new work", () => {
     const { slides } = other.docs.get((await other.ask("Make slides about safety")).docId).content;
     assert.deepEqual(slides.map((s) => [s.title, s.bullets.length]), [["Safety", 2], ["Next", 1]]);
   });
+  it("never announces a deck without words in it", async () => {
+    const empty = setup({ model: saying("SLIDE: SLIDE 1 — Titre\nSLIDE: Accueil\nSLIDE: SLIDE 2 — Titre\nSLIDE: Suite") });
+    const m = await empty.ask("Make slides about safety");
+    assert.equal(m.docId, undefined);
+    assert.doesNotMatch(m.text, /slides:/);
+    const covered = setup({ model: saying("SLIDE: Safety week\nSLIDE: Helmets | Wear one | Check it") });
+    const { slides } = covered.docs.get((await covered.ask("Make slides about safety")).docId).content;
+    assert.deepEqual(slides.map((s) => [s.title, s.layout]), [["Safety week", "title"], ["Helmets", "content"]]);
+  });
   it("a new sheet has formulas for totals and no invented amount", async () => {
     const box = setup({ model: saying("# Budget\n| Item | Amount |\n|---|---|\n| Rent | 1200 |\n| Food | 999 |\n| Total | 2199 |") });
     const m = await box.ask("Create a budget with rent 1200 and food");
@@ -375,6 +384,30 @@ describe("changes are proposals", () => {
     const doc = box.start(letter);
     await box.ask("Rewrite this", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
     assert.match(box.docs.changeSets(doc.id)[0].changes[0].after, /is on Tuesday\. It will/);
+  });
+  it("a table leaves a text only when the request names it, and is read when the request concerns it", async () => {
+    const dates = { id: "b_table", type: "table", headers: ["Visit", "Date"], rows: [["Bees", "May 4"]], author: "user" };
+    const notice = { kind: "text", blocks: [letter.blocks[0], dates, letter.blocks[2]] };
+    for (const [request, reads, deletes] of [
+      ["Make this letter shorter", false, false],
+      ["Rends cette lettre plus chaleureuse", false, false],
+      ["Translate this document to French", true, false],
+      ["Remove the second paragraph about the visit", true, false],
+      ["Corrige les fautes", true, false],
+      ["Correct the spelling in this document", true, false],
+      ["Make the table shorter", true, true],
+      ["Make this letter shorter and remove the table", true, true],
+      ["Raccourcis la lettre et enlève le tableau", true, true],
+      ["Rewrite this letter without the table", true, true],
+    ]) {
+      const model = saying("REPLACE b1: Hello Marie.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
+      const box = setup({ model });
+      const doc = box.start(notice);
+      await box.ask(request);
+      const { changes } = box.docs.changeSets(doc.id)[0];
+      assert.equal(JSON.stringify(model.calls[0]).includes("May 4"), reads, request);
+      assert.equal(changes.length, deletes ? 3 : 2, request);
+    }
   });
   it("translates every block, asking again for what was skipped", async () => {
     const model = saying("REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau est ouvert.", "Merci.");
@@ -462,6 +495,41 @@ describe("what leaves the computer", () => {
       const m = await box.ask("Envoyez ce courriel");
       assert.match(m.text, /Connexions/);
       assert.match(m.text, /\.eml/);
+    }
+  });
+  it("sends to the people meant, not to the sender's own address nor to those in copy", async () => {
+    const own = "me@example.org", doc = ["marie@example.org"];
+    for (const [text, to, cc = ["zoe@example.org"], bcc] of [
+      ["Send this email with me@example.org", doc],
+      ["Envoyez ce courriel avec ME@example.org", doc],
+      ["Send this email from other@example.org", doc],
+      ["Send this email to marie@example.org, copy zoe@example.org", doc],
+      ["Send this email to ana@example.org and bo@example.org with me@example.org", ["ana@example.org", "bo@example.org"]],
+      ["Send this email ana@example.org", ["ana@example.org"]],
+      ["Send this email to me@example.org", [own]],
+      ["Envoyez ce courriel à Zoé <zoe@example.org>", ["zoe@example.org"], []],
+      ["Send this email, cc bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel à ana@example.org, en copie à bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Send this email with a copy to bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel avec copie à bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel à ana@example.org avec copie conforme à bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Send this email with bo@example.org and al@example.org in cc", doc, ["zoe@example.org", "bo@example.org", "al@example.org"]],
+      ["Envoyez ce courriel à ana@example.org en copie bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel depuis me@example.org", doc],
+      ["Envoyez ce courriel aux adresses ana@example.org et bo@example.org", ["ana@example.org", "bo@example.org"]],
+      ["Send this email, bcc bo@example.org", doc, ["zoe@example.org"], ["bo@example.org"]],
+    ]) {
+      const box = setup({ connectors: [google()] });
+      const content = mail();
+      content.email.cc = ["Zoé <zoe@example.org>"];
+      box.start(content);
+      const { assistant } = box.engine.send(box.session.id, { text }, device);
+      const { approval } = await next(box.bus, (e) => e.type === "approval");
+      const end = box.ended(assistant.id);
+      setTimeout(() => box.approvals.decide(approval.id, true), 5);
+      await end;
+      const { payload } = box.acted[0];
+      assert.deepEqual([payload.to, payload.cc, payload.bcc], [to, cc, bcc], text);
     }
   });
   it("asks for an address first", async () => {

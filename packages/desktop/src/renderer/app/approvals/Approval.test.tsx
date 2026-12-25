@@ -47,6 +47,31 @@ describe("ApprovalCard", () => {
     expect(decide).toHaveBeenCalledWith("ap", true);
   });
 
+  it("shows the same words once, and hides none", () => {
+    const label = (en: string) => ({ en, fr: en });
+    const facts = [{ label: label("Message"), value: "Hello Marie" }, { label: label("Destination"), value: "Google (me@example.org)" }, { label: label("Subject"), value: "Lease" }];
+    render(<ApprovalCard approval={approval({ facts })} />);
+    const shown = screen.getByTestId("approval").textContent!;
+    for (const words of ["Hello Marie", "me@example.org", "Lease", "marie@example.org"]) expect(shown.split(words)).toHaveLength(2);
+    cleanup();
+    // A subject that says the same as the message is still a subject.
+    render(<ApprovalCard approval={approval({ facts: [{ label: label("Subject"), value: "Hello Marie" }, facts[0]] })} />);
+    expect(screen.getByText("Subject").nextElementSibling!.textContent).toBe("Hello Marie");
+    expect(screen.getByRole("region").textContent).toBe("Hello Marie");
+    cleanup();
+    // The name of a file stays, its fingerprint is not for reading. A plugin's own lines all stay.
+    const file = [{ label: label("File"), value: "Lease.docx" }, { label: label("File fingerprint"), value: "f14c" }];
+    for (const [actionType, hidden] of [["upload_file", true], ["share_file", false]] as const) {
+      render(<ApprovalCard approval={approval({ actionType, payloadPreview: "Lease.docx", facts: file })} />);
+      expect(screen.getByTestId("approval").textContent).toContain("Lease.docx");
+      expect(screen.queryByText("f14c") === null).toBe(hidden);
+      cleanup();
+    }
+    // Another account than the one connected now is said as it came.
+    render(<ApprovalCard approval={approval({ facts: [{ label: label("Destination"), value: "Google (other@example.org)" }] })} />);
+    expect(screen.getByTestId("approval").textContent).toContain("other@example.org");
+  });
+
   it("lets a phone see and not decide", async () => {
     await start(false);
     render(<ApprovalCard approval={approval()} />);

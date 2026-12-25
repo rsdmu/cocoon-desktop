@@ -143,11 +143,12 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
       toast({ text: t("copyFailed"), tone: "danger" });
     }
   };
+  // It names no address: one that is written here would be taken for a recipient, the person's own too.
   // It only asks: the approval in the conversation shows what leaves, from where, and has the last word.
   const send = async (account: string) => {
     setBusy(true);
     try {
-      await actions.send(sessionId, { docId, text: t("ask", { account, to: [...email.to, ...email.cc].map(nameOf).join(", ") }) });
+      await actions.send(sessionId, { docId, text: t("ask", { account }) });
       setAsked(true);
       tell("side", "chat");
     } catch {
@@ -160,7 +161,7 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
   return (
     <footer className="cv-mail-foot">
       {sender && !readOnly && (
-        <Button kind="solid" icon="send" busy={busy} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => void send(sender.account ?? sender.name)}>
+        <Button kind="solid" icon="send" busy={busy} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => void send(sender.name)}>
           {t("send", { account: sender.name })}
         </Button>
       )}

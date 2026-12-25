@@ -158,7 +158,10 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material.sources, material.problems);
 
-  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? written : [];
+  // « Shorter », « warmer » speak of the sentences. A table is read with them when it is named, translated or corrected.
+  const asked = plain(run.request);
+  const sentences = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
+  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
   if (targets.length) return rewriteAll(run, doc, blocks, targets, material.problems);
 
@@ -172,7 +175,8 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   run.live.mark(step, "done");
   const parser = new LineProtocol();
   const acts = [...parser.push(full).acts, ...parser.end().acts].filter((a) => !("id" in a) || !/^b\d/.test(a.id) || keep.includes(Number(a.id.slice(1)) - 1));
-  propose(run, doc, blockEdits(blocks, acts), [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
+  const safe = acts.filter((a) => !(a.act === "delete" && blocks[Number(a.id.slice(1)) - 1]?.type === "table" && !TABLE.test(asked)));
+  propose(run, doc, blockEdits(blocks, safe), [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
 }
 
 const KIND: Record<string, "heading" | "paragraph" | "list_item" | "quote"> = { heading: "heading", list_item: "list_item", quote: "quote" };
@@ -244,12 +248,15 @@ function ordinalIn(text: string, blocks: Block[]): number | null {
   return paragraphs[found[1]] ?? null;
 }
 
+const TABLE = /\b(?:tables?|tableaux?)\b/;
+const CORRECT = /\b(?:correct\w*|proofread\w*|fix\w*|spelling|typos?|corrige\w*|fautes?|orthographe)\b/;
 const TRANSLATE = /\b(?:translat\w*|tradui\w*|traduction)\b/;
 
 /** The same thing done to every block, a few at a time: a whole document fits in no small model. */
 async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], problems: string[]): Promise<void> {
   const step = run.live.step("write", STEP.editing(doc.title));
   const translating = TRANSLATE.test(plain(run.request));
+  const named = TABLE.test(plain(run.request));
   const part = targets.length === 1 ? run.input.selection?.text : undefined;
   const chunks: number[][] = [];
   let size = 0;
@@ -278,7 +285,7 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
     const full = await generate(run, system(run, "blocks", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, chunk.map((i) => label(blocks[i]!, i)).join("\n"))]) }]);
     const parser = new LineProtocol();
     const acts = [...parser.push(full).acts, ...parser.end().acts];
-    for (const i of chunk) edits.set(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}`).map(untitle)));
+    for (const i of chunk) edits.set(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}` && !(a.act === "delete" && blocks[i]!.type === "table" && !named)).map(untitle)));
     // A translation with holes is no translation: what the model skipped is asked again, alone.
     const missing = chunk.filter((i) => !edits.get(i)?.length);
     if (translating || missing.length === chunk.length) for (const i of missing) await one(i);
