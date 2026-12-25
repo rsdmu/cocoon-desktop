@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Bilingual, CanvasDoc, DocContent, ExportFormat } from "@cocoon/shared";
-import type { HostPort, Images, SettingsPort } from "@cocoon/gateway";
+import type { HostPort, Images, Rendered, SettingsPort } from "@cocoon/gateway";
 import { newMark, signChanges } from "./docxAuthors.js";
 import { viewDocx } from "./docxRead.js";
 import { syncDocx } from "./docxSync.js";
@@ -14,12 +14,6 @@ import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
 import { fail, warn } from "./words.js";
 
 /** From the work on the left to the bytes of a file. */
-export interface Rendered {
-  bytes: Buffer;
-  mime: string;
-  fileName: string;
-  warnings: Bilingual[];
-}
 export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images) => Promise<Rendered>;
 
 /** A name that every system accepts, with the accents of the title. */

@@ -12,7 +12,7 @@ export class Reply {
   constructor(
     readonly status: number,
     readonly json?: unknown,
-    readonly file?: { bytes: Buffer; mime: string; name?: string },
+    readonly file?: { bytes: Buffer; mime: string; name?: string; warnings?: string[] },
   ) {}
 }
 export const noContent = new Reply(204);
@@ -121,9 +121,10 @@ function send(res: ServerResponse, answer: unknown): void {
   res.setTimeout(SEND_TIME, () => res.destroy());
   const reply = answer instanceof Reply ? answer : new Reply(200, answer);
   if (reply.file) {
-    const { bytes, mime, name } = reply.file;
+    const { bytes, mime, name, warnings = [] } = reply.file;
     const headers: Record<string, string | number> = { ...DATA_HEADERS, "Content-Type": safeMime(mime), "Content-Length": bytes.length };
     if (name !== undefined) headers["Content-Disposition"] = disposition(name);
+    if (warnings.length) headers["X-Cocoon-Warnings"] = encodeURIComponent(JSON.stringify(warnings));
     res.writeHead(reply.status, headers).end(bytes);
     return;
   }

@@ -139,8 +139,9 @@ export const docRoutes: Route[] = [
   scoped("GET", "/api/docs/:id/download", async ({ services, guard, param, query }) => {
     guard.doc(param("id"));
     const marked = ["1", "true"].includes(query.get("marked") ?? "");
+    const { locale } = services.settings.get();
     const file = await services.docs.download(param("id"), oneOf(query.get("format"), FORMATS), marked);
-    return new Reply(200, undefined, { bytes: file.bytes, mime: file.mime, name: file.fileName });
+    return new Reply(200, undefined, { bytes: file.bytes, mime: file.mime, name: file.fileName, warnings: file.warnings.map((one) => one[locale]) });
   }),
   scoped("GET", "/api/docs/:id/history", ({ services, guard, param }) => {
     guard.doc(param("id"));
