@@ -169,7 +169,7 @@ export interface ListProps extends Placed { label: string; children: ReactNode; 
 
 export interface ChipProps extends Placed { label: string; icon?: IconName; tone?: "plain" | "accent" | "success" | "warning" | "danger" | "info"; onRemove?: () => void; removeLabel?: string; onPress?: () => void; "data-testid"?: string }
 
-export interface NoticeProps extends Placed { tone?: "plain" | "info" | "success" | "warning" | "danger"; title?: string; children?: ReactNode; acts?: ReactNode; onClose?: () => void; closeLabel?: string; "data-testid"?: string }
+export interface NoticeProps extends Placed { tone?: "plain" | "info" | "success" | "warning" | "danger"; title?: string; children?: ReactNode; acts?: ReactNode; "data-testid"?: string }
 
 /** A whole place that is empty, waits or failed. `scene` draws nothing any more: do not write it. */
 export interface StateProps extends Placed { kind: "empty" | "wait" | "failed"; title: string; line?: ReactNode; acts?: ReactNode; scene?: "desk" | "search" | "plug" | "none" }

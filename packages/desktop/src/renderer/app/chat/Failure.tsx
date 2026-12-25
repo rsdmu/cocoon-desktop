@@ -23,7 +23,7 @@ function NoAssistant({ onRetry }: { onRetry?: () => void }) {
   const ready = useModel().status?.ready;
   const phone = useMe().kind === "phone";
   if (!ready && !phone) return <ModelSetup />;
-  const again = ready && onRetry ? <Button onPress={onRetry}>{t("tryAgain")}</Button> : undefined;
+  const again = ready && onRetry ? <Button kind="solid" onPress={onRetry}>{t("tryAgain")}</Button> : undefined;
   return (
     <Notice title={t(ready ? "setUpDone" : "failedModelMissing")} acts={again}>
       {ready ? null : t("setUpOnComputer")}
@@ -42,12 +42,12 @@ export function Failure({ error, request, onRetry }: { error: NonNullable<ChatMe
   if (code === "model_missing") return <NoAssistant onRetry={onRetry} />;
 
   const acts: ReactNode[] = [];
-  if (code === "connector_off" && hasPages) acts.push(<Button key="go" onPress={() => go({ page: "connections" })}>{t("connections")}</Button>);
-  if (code === "not_allowed" && hasPages) acts.push(<Button key="go" onPress={() => go({ page: "settings", section: "files" })}>{t("fileAccess")}</Button>);
+  if (code === "connector_off" && hasPages) acts.push(<Button key="go" kind="solid" onPress={() => go({ page: "connections" })}>{t("connections")}</Button>);
+  if (code === "not_allowed" && hasPages) acts.push(<Button key="go" kind="solid" onPress={() => go({ page: "settings", section: "files" })}>{t("fileAccess")}</Button>);
   if (code === "too_large" || code === "bad_request" || code === "unsupported") {
-    acts.push(<Button key="edit" onPress={() => tell("compose", { text: request, focus: true })}>{t("editRequest")}</Button>);
+    acts.push(<Button key="edit" kind="solid" onPress={() => tell("compose", { text: request, focus: true })}>{t("editRequest")}</Button>);
   } else if (onRetry) {
-    acts.push(<Button key="again" kind={acts.length ? "plain" : "quiet"} icon="retry" onPress={onRetry}>{t("tryAgain")}</Button>);
+    acts.push(<Button key="again" kind={acts.length ? "plain" : "solid"} onPress={onRetry}>{t("tryAgain")}</Button>);
   }
   return (
     <Notice tone="warning" title={t(TITLES[code] ?? "failedOther")} acts={acts.length ? acts : undefined}>

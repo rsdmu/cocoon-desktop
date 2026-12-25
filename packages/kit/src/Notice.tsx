@@ -8,7 +8,7 @@ const ICON: Record<NonNullable<NoticeProps["tone"]>, IconName | null> = {
 };
 
 /** What must be told where it is acted on: one sentence, then what cures it. Never cut, never a hover. */
-export function Notice({ tone = "plain", title, children, acts, onClose, closeLabel, className, style, ...rest }: NoticeProps) {
+export function Notice({ tone = "plain", title, children, acts, className, style, ...rest }: NoticeProps) {
   const icon = ICON[tone];
   return (
     <div
@@ -24,11 +24,6 @@ export function Notice({ tone = "plain", title, children, acts, onClose, closeLa
         {children ? <div className="ct-notice-text">{children}</div> : null}
       </div>
       {acts ? <div className="ct-notice-acts">{acts}</div> : null}
-      {onClose ? (
-        <button type="button" className="ct-notice-close" aria-label={closeLabel ?? title} onClick={onClose}>
-          <Icon name="close" />
-        </button>
-      ) : null}
     </div>
   );
 }

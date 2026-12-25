@@ -42,7 +42,7 @@ export function ConnectorPanel({ connector, onClose, onLeave }: PanelProps) {
         {/* What the content shows by itself is only read out. */}
         <h3 className={plain.has(stage) || connector.signIn?.code ? "ex-heard" : "ex-title"} ref={heading} tabIndex={-1}>{title}</h3>
         <p className="ex-heard" role="status">{heard}</p>
-        {trouble && <Notice tone="danger" title={trouble.title} onClose={acts.clearError}>{trouble.line}</Notice>}
+        {trouble && <Notice tone="danger">{trouble}</Notice>}
         <Stage connector={connector} stage={stage} acts={acts} onLeave={onLeave} onSetup={setSetup} />
       </div>
     </Panel>
