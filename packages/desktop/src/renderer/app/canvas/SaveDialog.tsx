@@ -118,7 +118,7 @@ function CopyDialog({ doc, saving }: { doc: CanvasDoc; saving: Saving }) {
             hint={folder.trim() ? undefined : t("folderHint")}
             onEnter={save}
           />
-          {picker && <Button icon="folder" onPress={choose}>{t("chooseFolder")}</Button>}
+          {picker && <Button onPress={choose}>{t("chooseFolder")}</Button>}
         </div>
         {text && <Choice as="switch" label={t("marked")} hint={t("markedHint")} checked={marked} onChange={setMarked} />}
       </div>

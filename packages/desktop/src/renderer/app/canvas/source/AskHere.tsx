@@ -80,7 +80,6 @@ export function AskHere({ docId, root }: { docId: string; root: RefObject<HTMLEl
     <div ref={button} className="cv-src-ask" style={at} onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}>
       <Button
         kind="plain"
-        icon="chat"
         onPress={() => {
           setAt(null);
           tell("compose", { text: "", focus: true });

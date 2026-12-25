@@ -431,9 +431,6 @@ export interface Settings {
   locale: LocaleCode;
   theme: "system" | "light" | "dark";
   textSize: "normal" | "large" | "larger";
-  /** Which side the conversation stands on, and how wide it is, 0.25 to 0.6 of the window. */
-  chatSide: "right" | "left";
-  chatWidth: number;
   tone: "neutral" | "warm" | "formal" | "plain";
   /** Words to use, and those they replace. */
   terminology: Array<{ use: string; insteadOf: string }>;

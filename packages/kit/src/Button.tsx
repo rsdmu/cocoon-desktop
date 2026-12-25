@@ -1,6 +1,5 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { ButtonProps } from "./props.js";
-import { Icon } from "./Icon.js";
 import { useHold } from "./behaviour/hold.js";
 import { pageLocale } from "./behaviour/keys.js";
 import "./Button.css";
@@ -49,7 +48,7 @@ function Face({ on, className = "", children }: { on: boolean; className?: strin
  * written twice. At work it keeps its width, its words and the focus, and takes no second press.
  */
 export function Button(props: ButtonProps) {
-  const { children, kind = "quiet", size = "m", icon, busy = false, progress = null, done = false, past, why, hold, onPress } = props;
+  const { children, kind = "quiet", size = "m", busy = false, progress = null, done = false, past, why, hold, onPress } = props;
   const { href, type = "button", full, id, autoFocus, className, style, ref } = props;
   const node = useRef<HTMLButtonElement>(null);
   useImperativeHandle(ref, () => node.current as HTMLButtonElement, [href === undefined]);
@@ -87,7 +86,6 @@ export function Button(props: ButtonProps) {
   const inside = (
     <span className={measured ? "ct-button-faces ct-button-measured" : "ct-button-faces"}>
       <Face on={face === "act"} className="ct-button-words">
-        {icon && <Icon name={icon} />}
         {children}
         {busy && <span className={measured ? "ct-button-work ct-button-work-known" : "ct-button-work"} style={measured ? ({ "--done": most } as CSSProperties) : undefined} />}
       </Face>
