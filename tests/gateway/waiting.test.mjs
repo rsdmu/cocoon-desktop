@@ -114,6 +114,21 @@ describe("a request made while a change waits", () => {
     assert.equal(texts(box.docs.get(doc.id))[0], "Rosa, the plumber comes at 11.");
   });
 
+  it("what the person refused by hand since does not wait again, however far back « undo that » goes", async () => {
+    const box = setup({ model: saying("REPLACE b1: Rosa, the plumber comes at 11.\nREPLACE b2: Leave the key with Max.", "INSERT AFTER b2: See you.", "INSERT AFTER b1: He is on time.") });
+    const doc = box.start(note());
+    await box.ask("Change 9 to 11 and the pot to Max");
+    await box.ask("Add a last line");
+    const m = await box.ask("Add a sentence after the first paragraph");
+    const last = box.docs.changeSets(doc.id).find((set) => set.id === m.changeSetId);
+    box.docs.settle(doc.id, last.id, { reject: [last.changes.find((c) => /at 11/.test(c.after)).id] }, device.id);
+    const waits = () => box.docs.changeSets(doc.id).flatMap((set) => set.changes.filter((c) => c.status === "pending").map((c) => c.after));
+    await box.ask("Undo that");
+    assert.deepEqual(waits(), ["Leave the key with Max.", "See you."]);
+    await box.ask("Undo that");
+    assert.deepEqual(waits(), ["Leave the key with Max."]);
+  });
+
   it("the open document, given again as an attachment, is read with what waits", async () => {
     const model = saying("REPLACE b1: Rosa, the plumber comes at 11.", "At 11.");
     const box = setup({ model });
