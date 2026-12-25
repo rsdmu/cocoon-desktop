@@ -137,16 +137,15 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     const after = keepFocus();
     try {
       let stale = 0;
-      // Each set accepted is one step of undo.
+      // Each set decided is one step of undo, taken or refused.
       let steps = 0;
       for (const set of new Set(waiting.map((one) => one.set))) {
         const ids = waitingIn([set]).map((one) => one.change.id);
         const { changeSet } = await actions.settle(doc.id, set.id, { [verb]: "all" });
         stale += countOf(changeSet, ids, "stale");
-        if (countOf(changeSet, ids, "accepted") > 0) steps += 1;
+        if (countOf(changeSet, ids, verb === "accept" ? "accepted" : "rejected") > 0) steps += 1;
       }
-      if (verb === "reject") toast({ text: t("rejectedMany") });
-      else if (steps > 0) toast({ text: t("acceptedMany"), tone: "success", act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps) }, stay: false });
+      if (steps > 0) toast({ text: t(verb === "accept" ? "acceptedMany" : "rejectedMany"), tone: verb === "accept" ? "success" : undefined, act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps) }, stay: false });
       tellStale(stale);
       after();
     } catch {
