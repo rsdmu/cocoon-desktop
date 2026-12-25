@@ -116,7 +116,11 @@ function citationOf(sources: Source[], passage: Read, quote: string, open?: Sour
   if (!source) return null;
   const at = passage.place.kind === "paragraph" ? source.passages[passage.place.n - 1] : undefined;
   const found = at && (at.text.includes(quote) || at.text.includes(passage.text)) ? at : source.passages.find((p) => p.text.includes(quote) || p.text.includes(passage.text));
-  return found ? { ...found.citation, excerpt: quote || passage.text } : null;
+  if (!found) return null;
+  const from = Math.max(0, found.text.indexOf(quote || passage.text));
+  // Short paragraphs are read together: the place shown is that of the words quoted.
+  const location = found.starts?.findLast((s) => s.at <= from)?.location ?? found.citation.location;
+  return { ...found.citation, location, excerpt: quote || passage.text };
 }
 
 /** An answer on the right. Any other result is given as words when it comes where an answer was due. */

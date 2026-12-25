@@ -60,8 +60,8 @@ export const summary: Recipe = {
 
     const fr = task.out === "fr";
     const rule = fr
-      ? "Commencez par l’essentiel. Dites les décisions, les responsables et les échéances qui sont dans le texte. Ne parlez pas de ce que le texte ne dit pas. N’ajoutez ni avis, ni calcul, ni tableau, ni commentaire. Une information remplacée par une plus récente ne compte plus."
-      : "Start with what matters most. Give the decisions, the people in charge and the deadlines that are in the text. Do not speak of what the text does not say. Add no opinion, no calculation, no table, no comment. Something replaced by a later update no longer counts.";
+      ? "Commencez par l’essentiel. Dites seulement ce que dit le texte, et rien sur ce qui n’y est pas. N’ajoutez ni avis, ni calcul, ni tableau, ni commentaire. Une information remplacée par une plus récente ne compte plus."
+      : "Start with what matters most. Say only what the text says, and nothing about what it lacks. Add no opinion, no calculation, no table, no comment. Something replaced by a later update no longer counts.";
     const size = task.limits.length ? limitsLine(task) : fr ? "Longueur : au plus cinq phrases courtes." : "Length: at most five short sentences.";
     const prompt = joined(materialFor(task, evidence, list), orderOf({ ...task, limits: [] }), [rule, termsLine(evidence, task.out), size].filter(Boolean).join("\n"));
     const draft: GenerateResult = await step(kit, SAY.writing, () => write(kit, task, { kind: "write", prompt, maxTokens: 420 }));

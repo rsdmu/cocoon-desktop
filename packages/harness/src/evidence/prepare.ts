@@ -116,7 +116,8 @@ export async function prepare({ question, task, budget }: Parameters<EvidencePor
   const from = text.trim() ? detect(text) : asked;
   const omitted = omissions(docs, entries, kept);
   const sameLanguage = docs.every((d) => d.lang === asked);
-  const nothing = searches && !computed.length && found === 0 && sameLanguage && !embedder && !ABOUT_ALL.test(fold(question)) && !mayAnswer(question, [...ledger.values()].flat());
+  // Only a text too long to be read whole is judged by its words; else the model reads it and says so itself.
+  const nothing = searches && omitted.length > 0 && !computed.length && found === 0 && sameLanguage && !embedder && !ABOUT_ALL.test(fold(question)) && !mayAnswer(question, [...ledger.values()].flat());
   return {
     prompt: [written(docs, passages), block].filter(Boolean).join("\n\n"),
     passages,

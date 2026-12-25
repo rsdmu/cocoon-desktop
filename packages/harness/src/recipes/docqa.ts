@@ -71,8 +71,8 @@ export const docqa: Recipe = {
     const fr = task.out === "fr";
     const only = ids.length < evidence.passages.length ? (fr ? `Servez-vous des passages ${ids.map((n) => `[${n}]`).join(", ")}.` : `Use passages ${ids.map((n) => `[${n}]`).join(", ")}.`) : "";
     const rule = fr
-      ? "Répondez d’abord à la question, en trois phrases au plus, avec les passages seulement. Après chaque fait, écrivez le numéro de son passage, comme [1]. Si les passages ne répondent pas, écrivez seulement : NONE"
-      : "Answer the question first, in three sentences at most, from the passages only. After each fact, write the number of its passage, like [1]. If the passages do not answer, write only: NONE";
+      ? "Répondez d’abord à la question, en trois phrases au plus, avec les passages seulement. Après chaque fait, écrivez le numéro de son passage, comme [1]. Si les passages ne répondent pas, dites-le en une phrase, puis donnez ce qu’ils disent de plus proche, avec son numéro. S’ils parlent de tout autre chose, écrivez seulement : NONE"
+      : "Answer the question first, in three sentences at most, from the passages only. After each fact, write the number of its passage, like [1]. If the passages do not answer, say so in one sentence, then give the closest thing they do say, with its number. If they are about something else entirely, write only: NONE";
     const several = task.demands.length > 1 ? (fr ? "Répondez à chaque point de la question." : "Answer every point of the question.") : "";
     const prompt = joined(evidence.prompt, `Question${fr ? " " : ""}: ${task.input.request}`, [rule, only, several, limitsLine(task)].filter(Boolean).join("\n"));
     const draft = await step(kit, SAY.answering, () => write(kit, task, { kind: "write", prompt, maxTokens: 320 }));
