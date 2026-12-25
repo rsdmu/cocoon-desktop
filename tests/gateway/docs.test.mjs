@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { emptyContent } from "../../packages/shared/dist/index.js";
 import { load } from "./_dist.mjs";
 
 const { createDocs } = await load("gateway/docs.js");
@@ -269,6 +270,12 @@ test("some accepted, some rejected; a second set on the same block becomes stale
   assert.deepEqual(words(done.doc), ["ONE", "two"]);
   assert.deepEqual(statuses(doc.id, set.id), ["accepted", "rejected"]);
   assert.deepEqual(statuses(doc.id, old.id), ["stale"]);
+});
+
+test("the first sheet of a new spreadsheet has its name in the language of the person", () => {
+  const { docs, session } = setup();
+  assert.equal(docs.start(session, { kind: "sheet" }).content.sheets[0].name, "Feuille 1");
+  assert.equal(emptyContent("sheet").sheets[0].name, "Sheet 1");
 });
 
 test("in a sheet, rows that move make the suggestions on them stale", () => {
