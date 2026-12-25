@@ -166,6 +166,31 @@ def _size(shape: Any, default: float) -> float:
     return next((r.font.size.pt for p in shape.text_frame.paragraphs for r in p.runs if r.font.size), default)
 
 
+def _points_size(slide: Any, box: Any) -> float:
+    """The size that points are drawn in: their own, else that of the layout, else that of the master."""
+    if not box.is_placeholder:
+        return _size(box, 18)
+    index = box.placeholder_format.idx
+    layout = next((s for s in slide.slide_layout.placeholders if s.placeholder_format.idx == index), None)
+    styles = [shape._element.find(".//" + qn("a:lstStyle")) for shape in (box, layout) if shape is not None]
+    styles.append(slide.slide_layout.slide_master._element.find(".//" + qn("p:bodyStyle")))
+    first = f"{qn('a:lvl1pPr')}/{qn('a:defRPr')}"
+    found = [style.find(first) for style in styles if style is not None]
+    return _size(box, next((int(one.get("sz")) / 100 for one in found if one is not None and one.get("sz")), 18))
+
+
+def _in_the_box(slide: Any, box: Any, was: list[str]) -> None:
+    """Points that go out of their box are drawn smaller, unless they went out of it before the change."""
+    own, now = _points_size(slide, box), _lines(box)
+    width, high = box.width / 914400 - (0.6 if box.is_placeholder else 0.2), box.height / 914400 - 0.1
+
+    def fits(points: list[str], size: float) -> bool:
+        return _tall(points, width, size) + len(points) * 0.2 * size / 72 <= high
+
+    if not fits(now, own) and fits(was, own):
+        _set_size(box.text_frame, min(own, next((size for size in (28, 24, 20, 18, 16, 14, 12, 11) if fits(now, size)), 10)))
+
+
 def _row_heights(table: Any, size: float, margin: float) -> list[float]:
     """A row is never lower than its text, whatever height it is given."""
     widths = [max(0.3, column.width / 914400 - 0.2) for column in table.columns]
@@ -315,6 +340,8 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: floa
             for extra in full[2:]:  # the right column was read from several boxes
                 _set_lines(extra, [])
         _set_lines(spare, lines)
+        if not drawn:
+            _in_the_box(slide, spare, current)
     changed = {key for key in ("bullets", "table", "chart") if want.get(key) != now.get(key)}
     made = {
         "table": "table" in changed and _set_table(slide, want.get("table"), wide, top),

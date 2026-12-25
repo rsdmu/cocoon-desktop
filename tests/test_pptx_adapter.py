@@ -274,6 +274,8 @@ def test_points_stand_above_a_table_or_a_chart(tmp_path: Path, points: list[str]
     assert boxes[-1][1] <= deck.slide_height
     if drawn == "table":
         assert next(s for s in deck.slides[0].shapes if s.has_table).table.rows[1].height == Inches(0.42), "a short table has air"
+    own = [_size(s.text_frame.paragraphs[0], 18) for s in deck.slides[0].shapes if s.has_text_frame and s.text_frame.text in ("One", "One\nTwo\nThree")]
+    assert all(size == 18 for size in own), "a few points keep their size"
 
 
 def _size(paragraph: object, usual: float) -> float:
@@ -451,3 +453,64 @@ def test_many_points_leave_a_chart_that_can_be_read(tmp_path: Path) -> None:
     pptx_write_model(path, {"slides": [{"title": "Visits", "layout": "chart", "bullets": ["The hall opens to all visitors on Monday, " * 3] * 7, "notes": "", "chart": CHART}]}, policy=policy)
     points_end, top, end = _ends(Presentation(str(path)))
     assert points_end <= top <= end - 2.3
+
+
+def _box_ends(slide: object, usual: float) -> list[tuple[float, float]]:
+    """Where the words of each box of points end, and where the box does, in inches."""
+    out = []
+    for box in (s for s in slide.shapes if s.has_text_frame and s.text_frame.text and s.shape_id != slide.shapes.title.shape_id):
+        sizes = [_size(p, usual) for p in box.text_frame.paragraphs]
+        lines = [_lines(p, box.width - Inches(0.375), size) for p, size in zip(box.text_frame.paragraphs, sizes)]
+        words = sum(n * size * 1.2 / 72 + 0.2 * size / 72 for n, size in zip(lines, sizes))
+        out.append((box.top / 914400 + 0.05 + words, (box.top + box.height) / 914400))
+    return out
+
+
+@pytest.mark.parametrize(
+    ("layout", "count", "long", "least"),
+    [("content", 1, 160, 32), ("content", 3, 20, 32), ("content", 3, 120, 28), ("content", 8, 20, 28), ("content", 8, 120, 16), ("content", 8, 160, 16),
+     ("two_columns", 1, 160, 28), ("two_columns", 3, 20, 28), ("two_columns", 3, 120, 20), ("two_columns", 8, 20, 28), ("two_columns", 8, 120, 11)],
+)
+def test_long_points_stay_in_their_box(tmp_path: Path, layout: str, count: int, long: int, least: float) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    points = [("The hall opens to all visitors on Monday. " * 4)[:long].strip() for _ in range(count)]
+    path = work / "deck.pptx"
+    right = {"bulletsRight": points} if layout == "two_columns" else {}
+    pptx_write_model(path, {"slides": [{"title": "Visits", "layout": layout, "bullets": points, "notes": "", **right}]}, policy=policy)
+    slide = Presentation(str(path)).slides[0]
+    usual = 28 if right else 32
+    boxes = _box_ends(slide, usual)
+    assert len(boxes) == (2 if right else 1) and all(words <= box for words, box in boxes)
+    assert [_size(s.text_frame.paragraphs[0], usual) for s in slide.placeholders if s.placeholder_format.idx in (1, 2)] == [least] * len(boxes)
+
+
+def test_points_of_the_person_get_smaller_only_when_the_change_makes_them_too_long(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    deck = Presentation()
+    line = "The hall opens to all visitors on Monday"
+    for count in (3, 9):
+        slide = deck.slides.add_slide(deck.slide_layouts[1])
+        slide.shapes.title.text = "Visits"
+        slide.placeholders[1].text = "\n".join([line] * count)
+    # The layout of this deck has letters of its own.
+    small = deck.slides.add_slide(deck.slide_layouts[3])
+    small.shapes.title.text = "Visits"
+    small.placeholders[1].text = "\n".join(["Open"] * 5)
+    deck.slide_layouts[3].placeholders[1]._element.find(".//" + qn("a:lvl1pPr")).find(qn("a:defRPr")).set("sz", "1600")
+    for size in (None, Pt(9)):
+        loose = deck.slides.add_slide(deck.slide_layouts[5])
+        loose.shapes.title.text = "Visits"
+        frame = loose.shapes.add_textbox(Inches(1), Inches(2), Inches(6), Inches(2)).text_frame
+        frame.text = "Open"
+        frame.paragraphs[0].runs[0].font.size = size
+    source, path = work / "source.pptx", work / "deck.pptx"
+    deck.save(str(source))
+    slides = [{**slide, "sourceIndex": i} for i, slide in enumerate(pptx_read_model(source, policy=policy)["slides"])]
+    slides[0]["bullets"] = [line] * 7
+    slides[1]["bullets"] = [line] * 10
+    slides[2]["bullets"] = ["Open"] * 8
+    slides[3]["bullets"] = slides[4]["bullets"] = ["Open"] * 14
+    pptx_write_model(path, {"sourcePath": str(source), "slides": slides}, policy=policy)
+    boxes = [next(s for s in slide.shapes if s.has_text_frame and s.text_frame.text not in ("", "Visits")) for slide in Presentation(str(path)).slides]
+    # Seven are too many; the second was too full before; the third has small letters; a loose box has those of 18, or its own.
+    assert [_size(box.text_frame.paragraphs[0], 0) for box in boxes] == [28, 0, 0, 10, 9]
