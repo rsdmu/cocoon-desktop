@@ -22,8 +22,8 @@ export function play(locale: LocaleCode, doc: CanvasDoc | null, request: string)
     return {
       steps: [think, { kind: "write", label: both("Wrote a first version", "Rédaction d’une première version") }], changes, summary: "",
       words: t(
-        `Here is a first version, on the left. I started from your words: “${short(request)}”.\n\nTell me who will read it, and I will adjust the tone. You can also change it by hand.`,
-        `Voici une première version, à gauche. Je suis parti de vos mots : « ${short(request)} ».\n\nDites-moi à qui elle s’adresse et j’ajusterai le ton. Vous pouvez aussi la modifier à la main.`,
+        `Here is a first version. I started from your words: “${short(request)}”.\n\nTell me who will read it, and I will adjust the tone. You can also change it by hand.`,
+        `Voici une première version. Je suis parti de vos mots : « ${short(request)} ».\n\nDites-moi à qui elle s’adresse et j’ajusterai le ton. Vous pouvez aussi la modifier à la main.`,
       ),
     };
   }
@@ -37,8 +37,8 @@ export function play(locale: LocaleCode, doc: CanvasDoc | null, request: string)
     steps: [read, think, write], changes,
     summary: t("Small corrections", "Petites corrections"),
     words: t(
-      `I propose ${changes.length === 1 ? "one change" : `${changes.length} changes`}. ${changes.length === 1 ? "It is" : "They are"} marked in the work on the left, with the reason beside. Nothing changes until you accept.`,
-      `Je propose ${changes.length === 1 ? "un changement" : `${changes.length} changements`}. ${changes.length === 1 ? "Il est marqué" : "Ils sont marqués"} dans le travail à gauche, avec la raison à côté. Rien ne change avant que vous acceptiez.`,
+      `I propose ${changes.length === 1 ? "one change" : `${changes.length} changes`}. ${changes.length === 1 ? "It is" : "They are"} marked in the document, each with its reason. Nothing changes until you accept.`,
+      `Je propose ${changes.length === 1 ? "un changement" : `${changes.length} changements`}. ${changes.length === 1 ? "Il est marqué" : "Ils sont marqués"} dans le document, avec la raison. Rien ne change avant que vous acceptiez.`,
     ),
   };
 }
