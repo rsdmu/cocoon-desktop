@@ -135,12 +135,36 @@ function blockEdits(blocks: Block[], acts: Directive[]): Edit[] {
   return edits;
 }
 
+const ANNOUNCED = /\b(?:to|par|pour|en)\b|:/i;
+
+/**
+ * The subject that a request gives: « change the subject to Visit », or alone on the line below. Cut piece by piece:
+ * one rule for all of it would try every way to share out a long run of spaces.
+ */
+function subjectIn(request: string): string | null {
+  const lines = request.split(/[\n\r\u2028\u2029]/).map((line) => line.trim()).filter(Boolean);
+  const after = (line = ""): string | null => {
+    const named = /\b(?:subject|objet)\b/i.exec(line);
+    return named && line.slice(named.index + named[0].length);
+  };
+  let given = lines.at(-1) ?? "";
+  if (!/(?:\b(?:to|par|pour|en)|:)$/i.test(after(lines.at(-2)) ?? "")) {
+    const rest = after(given);
+    const word = rest === null ? null : ANNOUNCED.exec(rest);
+    if (!word) return null;
+    given = rest!.slice(word.index + word[0].length).trim();
+  }
+  // « to: Visit », « to the following: Visit ». In small letters: « This: a test » is a subject.
+  given = given.replace(/^(?:(?:the )?following|(?:le )?suivant|this|read|ceci|celui-ci)?\s*:/, "").trim();
+  return given.replace(/^["“«]/, "").replace(/["”»]$/, "").trim() || null;
+}
+
 /** « change the subject to … », « add marie@… in cc »: code does it, word for word. */
 function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
   if (doc.content.kind !== "email") return null;
   const { email } = doc.content;
-  const subject = /\b(?:subject|objet)\b.*?(?:\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*["“«]?\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
-  if (subject && !/\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i.test(subject[1]!)) return [{ op: { op: "set_email", subject: clip(subject[1]!, 200) } }];
+  const subject = subjectIn(run.input.text);
+  if (subject && !/\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i.test(subject)) return [{ op: { op: "set_email", subject: clip(subject, 200) } }];
   const people = addressesIn(run.input.text);
   if (!people.length || !/\b(?:add|put|ajoute[rz]?|mets|mettez)\b/.test(plain(run.input.text))) return null;
   const field = /\bcc\b/i.test(run.input.text) ? "cc" : "to";

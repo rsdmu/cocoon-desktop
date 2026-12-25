@@ -482,6 +482,40 @@ describe("changes are proposals", () => {
     const { op } = box.docs.changeSets(doc.id)[0].changes[0];
     assert.deepEqual([op.slideId, op.slide.title, op.slide.notes], ["s_b", "Better title", "n"]);
   });
+  it("takes the subject of an email word for word, without the colon that announces it", async () => {
+    for (const [text, want] of [
+      ["Change the subject to: Rencontre", "Rencontre"], ["Change l’objet pour : Rencontre", "Rencontre"], ["Change l’objet pour\u00a0: «\u00a0Rencontre de mai\u00a0»", "Rencontre de mai"],
+      ["Change the subject to the following: Rink hours", "Rink hours"], ["Remplace l’objet par le suivant : Horaire", "Horaire"], ["Change the subject: Rink hours", "Rink hours"],
+      // Its own colon and its own words stay.
+      ["Change the subject to Re: Visit", "Re: Visit"], ["Change the subject to: Reminder: bring boots", "Reminder: bring boots"], ["Change the subject to \"This Friday\"", "This Friday"],
+      ["Change the subject to Following up", "Following up"], ["Change l’objet pour Rencontre à 14:30", "Rencontre à 14:30"],
+      ["Change the subject to Read: the minutes", "Read: the minutes"], ["Change the subject to This: a test", "This: a test"], ["Change the subject to this: a test", "a test"],
+      ["Change the subject to:\n\nRink hours\n", "Rink hours"], ["Change the subject to the following:\r\n“Rink hours”", "Rink hours"],
+    ]) {
+      const model = saying("");
+      const box = setup({ model });
+      const doc = box.start(mail());
+      await box.ask(text, { docId: doc.id });
+      assert.deepEqual(box.docs.changeSets(doc.id)[0]?.changes.map((c) => c.op), [{ op: "set_email", subject: want }], text);
+      assert.equal(model.calls.length, 0, "code does it");
+    }
+  });
+  it("a request as long as allowed, with long runs in it, holds nothing up", async () => {
+    const fill = (start, run, end) => start + run.repeat(Math.floor((20_000 - start.length - end.length) / run.length)) + end;
+    for (const [text, want] of [
+      [fill("Change the subject to: ", " ", "Skating"), "Skating"], [fill("Change the subject to: ", " ", "Skating\n\nThanks"), null], [fill("Change l’objet pour :", "\u00a0\n", "Patinage"), "Patinage"],
+      [fill("Change the subject", " ", "to Skating"), "Skating"], [fill("Change the ", "subject ", "to Skating"), "Skating"],
+      [fill("Change the subject to ", "to ", "x\ny"), null], [fill("Change the subject to ", ": ", "x\ny"), null], [fill("Change the subject to ", "« ", "x\ny"), null],
+    ]) {
+      const box = setup({ model: saying("REPLACE b1: See you.") });
+      const doc = box.start(mail());
+      const from = performance.now();
+      await box.ask(text, { docId: doc.id });
+      const took = performance.now() - from;
+      assert.ok(took < 1000, `${Math.round(took)} ms for ${JSON.stringify(text.slice(0, 40))}`);
+      if (want) assert.equal(box.docs.changeSets(doc.id)[0].changes[0].op.subject, want);
+    }
+  });
 });
 
 describe("what leaves the computer", () => {
