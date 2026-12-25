@@ -2,6 +2,7 @@ import { sourceIds } from "../model/grammar.js";
 import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } from "../types.js";
 import { countWords } from "../understand/words.js";
 import { grouped, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
+import { inOneLine, inside } from "./inside.js";
 import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
@@ -26,10 +27,11 @@ function ruleOf(task: Task, target: string): string {
 const BLANK = /^\W*\[[^\]]*\]\W*$/;
 /** Fewer words than this say one thing: a greeting, an address, « Regards, », a point of a list. */
 const LEAST: Partial<Record<TaskKind, number>> = { shorten: 12, simplify: 6, correct: 2 };
+const TONE_LEAST = 4;
 
 /** What there is to change in an open text. Asked to shorten « [your name] », a small model talks about it, and that would be read as the new text. */
 function worked(task: Task, stretches: Stretch[]): Stretch[] {
-  const least = LEAST[task.kind];
+  const least = LEAST[task.kind] ?? (WHOLE_STYLE.test(task.input.request) ? TONE_LEAST : 0);
   if (!least) return stretches;
   const kept = stretches.filter((s) => !BLANK.test(s.text) && countWords(s.text) >= least);
   return kept.length ? kept : stretches;
@@ -68,12 +70,18 @@ async function changed(task: Task, text: string, all: number, evidence: Evidence
   const limits: Task["limits"] = share.limit ? [...kept.filter((l) => l.of !== "words"), { of: "words", max: share.limit }] : kept;
   const mine: Task = { ...task, limits };
   const prompt = joined(fence(task, text), task.kind === "correct" ? "" : orderOf({ ...mine, limits: share.limit ? [] : mine.limits }), ruleOf(task, share.line));
-  const draft = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(text) });
+  const line = Boolean(task.input.target) && inOneLine(text, task.input.request);
+  const draft = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(text), ...(line ? { inPlaceOf: text } : {}) });
+  // The paragraph as it was is better than a remark on it, or the half of one.
+  const asItWas: Verdict = { text, findings: [], status: "usable", rounds: 0 };
+  const first = line ? inside(draft.text, text, task.input.request) : draft.text;
+  if (first === null || (line && draft.finish !== "stop")) return asItWas;
   // What the person asks to leave out may be a figure: then a missing fact is no fault.
   const brief = briefOf(kit, mine, evidence, { required: leavesOut ? [] : keysOf(source) });
   if (!brief.sources.some((s) => s.text === text)) brief.sources.push({ n: brief.sources.length, text });
   brief.facts = [...brief.facts, ...source];
-  const verdict = await settle(kit, draft, brief);
+  const verdict = await settle(kit, { ...draft, text: first }, brief);
+  if (line && inside(verdict.text, text, task.input.request) === null) return asItWas;
   // A correction that rewrites is not a correction: the first text is safer.
   if (task.kind === "correct" && drift(text, verdict.text) > 0.35) return { ...verdict, text, findings: [], status: "usable" };
   return verdict;

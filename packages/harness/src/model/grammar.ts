@@ -111,7 +111,7 @@ export function lines(ids: readonly string[], maxChars: number, never = ""): Sha
 }
 
 /** Only labels that speak of the work: « Voici l’horaire : » is part of a text. */
-const LABEL = /^(?:(?:here is|voici) )?(?:(?:the|la|le|your|votre) )?(?:translation|traduction|translated (?:sentence|text)|corrected (?:sentence|text|version)|(?:phrase|texte|version) (?:corrigée?|traduite?|demandée?))[^:.]{0,30}?\s?:\s+/i;
+const LABEL = /^(?:(?:here is|voici) )?(?:(?:the|la|le|your|votre) )?(?:translation|traduction|translated (?:sentence|text)|(?:corrected|revised|rewritten|new) (?:sentence|text|version)|(?:phrase|texte|version) (?:corrigée?|traduite?|demandée?|révisée?|réécrite?|reformulée?)|nouveau texte|nouvelle version)[^:.]{0,30}?\s?:\s+/i;
 const MARKS = ["*", "`", "#", ">", "(", "«", "“", '"'];
 
 /**

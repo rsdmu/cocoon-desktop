@@ -8,7 +8,7 @@ import { fold } from "../understand/words.js";
  * rest stays: what is left too much is seen and deleted, what is missing may be sent.
  */
 
-const LAST = "best(?: regards| wishes)?|(?:kind|warm|warmest) regards|regards|(?:yours )?sincerely|yours (?:truly|faithfully)|(?:bien |tres )?cordialement|bien a vous|salutations(?: distinguees)?";
+export const LAST = "best(?: regards| wishes)?|(?:kind|warm|warmest) regards|regards|(?:yours )?sincerely|yours (?:truly|faithfully)|(?:bien |tres )?cordialement|bien a vous|salutations(?: distinguees)?";
 /** Words that stand alone on their line only at the end of a message. « Thank you, » does with its comma. */
 const ENDS = new RegExp(`^(?:(?:${LAST})[ ,.!]*|(?:thanks|thank you|merci) *, *)$`);
 /** « Veuillez agréer, Madame, mes salutations distinguées. » */

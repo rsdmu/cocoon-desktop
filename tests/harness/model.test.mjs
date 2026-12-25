@@ -112,6 +112,7 @@ test("a line put in the place of another brings nothing around it", async () => 
   const shape = inPlaceOf("The shed key is under the mat.", "fr");
   assert.equal(shape.parse("Traduction en français : La clé du cabanon est sous le tapis."), "La clé du cabanon est sous le tapis.");
   assert.equal(shape.parse("Voici la phrase demandée : La clé est là."), "La clé est là.");
+  for (const label of ["Revised text:", "Here is the rewritten version:", "**Texte réécrit** :".replace(/\*/g, ""), "Nouvelle version :"]) assert.equal(shape.parse(`${label} La clé est là.`), "La clé est là.", label);
   assert.equal(shape.parse("La clé est là.\nNote : fidèle."), undefined);
   assert.equal(shape.parse("Heures : 9 h à 17 h"), "Heures : 9 h à 17 h", "a colon of the text itself stays");
   for (const said of ["Voici l’horaire : la salle ouvre à midi.", "Voici la liste : pommes et pain.", "Réponse : 4 heures"]) assert.equal(shape.parse(said), said, "words of the text are not a label");

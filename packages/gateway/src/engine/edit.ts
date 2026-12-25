@@ -2,6 +2,7 @@ import { isClosing } from "@cocoon/harness";
 import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide, type TextRun } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { isPreamble, slideOf, textOf } from "./draft.js";
+import { onlyNew } from "./givenBack.js";
 import { giveAnswer, isLarge, sayDoubts, viaHarness } from "./harness.js";
 import { editShape, plain, wantsTotals } from "./intent.js";
 import { clip, tokens, words } from "./language.js";
@@ -264,7 +265,12 @@ async function addText(run: Run, doc: CanvasDoc, blocks: Block[], picked: number
   const parser = new LineProtocol();
   const acts = [...parser.push(full).acts, ...parser.end().acts].filter((a) => a.act === "insert");
   const text = cleanPassage(acts.length ? acts.map((a) => ("text" in a ? a.text : "")).join("\n\n") : full).replace(/ ?\[\d{1,3}\]/g, "");
-  propose(run, doc, inserted(blocks[after]?.id ?? null, title && text.trim() ? `# ${stripMarks(text.trim().split("\n")[0]!.replace(/^#+\s*/, ""))}` : text), problems);
+  if (title && text.trim()) return propose(run, doc, inserted(null, `# ${stripMarks(text.trim().split("\n")[0]!.replace(/^#+\s*/, ""))}`), problems);
+  const back = onlyNew(lines, text, run.request);
+  // The place it had in the text given back, unless the person said where.
+  const place = back?.after != null && !picked.length && near === null ? Math.min(back.after, after) : after;
+  const point = back?.text && blocks[place]?.type === "list_item" ? "- " : "";
+  propose(run, doc, inserted(blocks[place]?.id ?? null, back ? `${point}${back.text}` : text), problems);
 }
 
 const A_TITLE = /^\S+ (?:(?:a|an|the|un|le|me|moi)[ -])*(?:\w+ )?(?:title|titre)\b/;
