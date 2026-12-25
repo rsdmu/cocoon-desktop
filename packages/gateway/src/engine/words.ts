@@ -33,6 +33,7 @@ export const BAD = {
   shape: b("This request could not be read.", "Cette demande n’a pas pu être lue."),
   attachments: b("Attach at most 20 items.", "Joignez au plus 20 éléments."),
   phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
+  computer: b("Do this on the computer.", "Faites-le sur l’ordinateur."),
   retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
 };
 

@@ -732,6 +732,58 @@ describe("the life of an answer", () => {
   });
 });
 
+describe("a phone tied to one document", () => {
+  const plum = { kind: "text", blocks: [p("b_plum", "The plum jam is sold on Tuesday.")] };
+  const pear = { kind: "text", blocks: [p("b_pear", "The pear cake is a secret.")] };
+  const pair = (...answers) => {
+    const box = setup({ model: saying(...answers) });
+    const own = box.start(plum, "Jam");
+    const other = box.start(pear, "Cake");
+    const phone = { id: "ph", kind: "phone", scope: { sessionId: box.session.id, docId: own.id, canEdit: true, canApprove: false } };
+    const refused = (work) => assert.throws(work, (e) => e.code === "not_allowed");
+    return { ...box, own, other, phone, refused, heard: () => JSON.stringify(box.model.calls) };
+  };
+  it("works on its own document whatever is open on the computer, and when it tries again", async () => {
+    const box = pair("It is sold on Tuesday.");
+    assert.equal(box.sessions.get(box.session.id).activeDocId, box.other.id);
+    const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
+    await box.ended(assistant.id);
+    const again = box.engine.retry(assistant.id, box.phone);
+    await box.ended(again.assistant.id);
+    assert.equal(box.model.calls.length, 2);
+    assert.match(box.heard(), /plum jam/);
+    assert.doesNotMatch(box.heard(), /pear cake/);
+    await box.ask("What does this document say?");
+    assert.match(box.heard(), /pear cake/, "the computer still asks about what is open there");
+  });
+  it("is refused another document, asked for or left in a request of the computer", async () => {
+    const box = pair("A cake.");
+    const selection = { docId: box.other.id, text: "" };
+    for (const more of [{ docId: box.other.id }, { selection }, { docId: box.own.id, selection }]) box.refused(() => box.engine.send(box.session.id, { text: "What does it say?", ...more }, box.phone));
+    const asked = await box.ask("What does it say?", { docId: box.other.id });
+    box.refused(() => box.engine.retry(asked.id, box.phone));
+    box.refused(() => box.engine.send(box.session.id, { text: "the move", command: { pluginId: "p", commandId: "brief" } }, box.phone));
+    assert.equal(box.sessions.getMessage(asked.id).text, asked.text, "the answer of the computer is still there");
+  });
+  it("does not give up the changes proposed on another document", async () => {
+    const box = pair("x");
+    const set = box.docs.propose({ docId: box.other.id, sessionId: box.session.id, messageId: "m_x", summary: "x", ops: [{ op: { op: "replace_block", blockId: "b_pear", block: p("b_pear", "A pear cake.") } }] });
+    const now = new Date().toISOString();
+    const base = { sessionId: box.session.id, createdAt: now, status: "done", steps: [], citations: [], attachments: [] };
+    box.sessions.putMessage({ ...base, id: "m_u", role: "user", text: "Make it shorter" });
+    box.sessions.putMessage({ ...base, id: "m_x", role: "assistant", text: "Done.", docId: box.other.id, changeSetId: set.id });
+    box.refused(() => box.engine.retry("m_x", box.phone));
+    assert.deepEqual(box.sessions.get(box.session.id).changeSets.find((s) => s.id === set.id).changes.map((c) => c.status), ["pending"]);
+  });
+  it("has nothing to read once its document is closed", async () => {
+    const box = pair("Nothing is open.");
+    box.docs.close(box.own.id, box.session.id);
+    const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
+    await box.ended(assistant.id);
+    assert.doesNotMatch(box.heard(), /plum jam|pear cake/);
+  });
+});
+
 describe("the local model", () => {
   const bridge = (session, dir) => ({ paths: { modelsDir: dir, dataDir: dir }, cancelled: [], cancel(id) { this.cancelled.push(id); }, clearCancellation() {}, acquireWarmLlamaSession: async () => session, dispose: async () => undefined });
   const input = (more = {}) => ({ requestId: "r", system: "s", messages: [{ role: "user", content: "u" }], signal: new AbortController().signal, onDelta: () => undefined, ...more });
