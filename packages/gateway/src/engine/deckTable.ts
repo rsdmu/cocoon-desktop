@@ -1,9 +1,26 @@
 import type { Slide } from "@cocoon/shared";
 import { fold } from "./language.js";
+import { stripMarks } from "./markdown.js";
 
 /** The ROW lines of a slide as a table, however the model laid them out. */
 const MAX_ROWS = 14;
 const MAX_COLUMNS = 6;
+
+/** The cells of each row, the empty ones too: « ROW: | Mon | Tue » has an empty corner, « ROW: | Mon | Tue | » only its bars. */
+export function cutRows(lines: string[]): string[][] {
+  const rows = lines.map((line) => line.split(/(?<!\\)\|/).map((cell) => stripMarks(cell.replace(/\\\|/g, "|").trim())));
+  const wide = (some: string[][]): number => Math.max(0, ...some.map((row) => row.length));
+  const starts = (row: string[]): boolean => row.length > 1 && row[0] === "";
+  const ends = (row: string[]): boolean => row.length > 1 && row.at(-1) === "";
+  if (rows.every(starts)) for (const row of rows) row.shift();
+  if (rows.every(ends)) for (const row of rows) row.pop();
+  // Bars around some of the rows only: without them, these are still as wide as the others.
+  const [bars, bare] = [wide(rows.filter((row) => !(starts(row) && ends(row)))), wide(rows.filter((row) => !ends(row)))];
+  return rows.map((row) => {
+    if (starts(row) && ends(row) && row.length - 2 >= bars) return row.slice(1, -1);
+    return ends(row) && row.length - 1 >= bare ? row.slice(0, -1) : row;
+  });
+}
 
 const isFigure = (cell: string): boolean => /^[\s$€(~≈+−–-]*\d/.test(cell);
 const isBlank = (cell: string): boolean => !/[^\s—–-]/.test(cell);
@@ -77,15 +94,23 @@ function remarks(rows: string[][]): string[] {
 function tableOf(rows: string[][]): Slide["table"] | undefined {
   const lines = rows.filter((row) => row.some(Boolean) && !row.every((cell) => /^[\s:-]*$/.test(cell)));
   if (lines.length < 2) return undefined;
-  const columns = Math.min(MAX_COLUMNS, Math.max(...lines.map((row) => row.length)));
-  const even = lines.slice(0, MAX_ROWS + 1).map((row) => Array.from({ length: columns }, (_, c) => row[c] ?? ""));
+  // A week and its hours make eight columns. One long row among short ones does not: its last words share a cell.
+  const columns = Math.max(lines[0]!.length, Math.min(MAX_COLUMNS, Math.max(...lines.map((row) => row.length))));
+  const even = lines.map((row) => Array.from({ length: columns }, (_, c) => (c === columns - 1 ? row.slice(c).filter(Boolean).join(" / ") : (row[c] ?? ""))));
   return columns < 2 ? undefined : { headers: even[0]!, rows: even.slice(1) };
 }
 
+/** Twenty prices do not stand on one slide: as many tables as it takes, of the same length when there may be more slides. */
+export function partsOf(table: NonNullable<Slide["table"]>, even: boolean): Array<NonNullable<Slide["table"]>> {
+  const { headers, rows } = table;
+  const size = even ? Math.ceil(rows.length / Math.ceil(rows.length / MAX_ROWS)) : MAX_ROWS;
+  return Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => ({ headers, rows: rows.slice(i * size, (i + 1) * size) }));
+}
+
 /** Rows parted by an empty line: a second table when it has other columns, or titles of its own over its figures. */
-export function tablesIn(rows: string[][], starts: number[]): string[][][] {
-  // Each line is a whole table: « ROW: Who | Brings | Ann | A pie | Bo | A kettle ».
-  if (rows.every(columnsIn)) return rows.map((row) => [row]);
+export function tablesIn(rows: string[][], starts: number[], split: boolean): string[][][] {
+  // Each line is a whole table: « ROW: Who | Brings | Ann | A pie | Bo | A kettle ». Without more slides, the second one is said in words.
+  if (rows.every(columnsIn)) return split ? rows.map((row) => [row]) : [rows];
   const out: string[][][] = [];
   const cuts = [0, ...starts.filter((at) => at > 0 && at < rows.length), rows.length];
   for (const [i, from] of cuts.slice(0, -1).entries()) {
@@ -128,13 +153,13 @@ export function ownName({ table, chart }: Pick<Slide, "table" | "chart">): strin
  * « Prices | Item | Price », then the table with these titles: what a point says word for word is in the table or the
  * chart already. A point that says the name of a bar in full gives it to the bar.
  */
-export function unrepeated(slide: Slide): Slide {
+export function unrepeated(slide: Slide, stays: (point: string) => boolean): Slide {
   const { table, chart, bullets } = slide;
   const key = (text: string): string => fold(text).replace(/[\s:.]+$/, "").trim();
   const names = [...(table ? [...table.headers, ...table.rows.map((row) => row[0]!)] : []), ...(chart?.labels ?? [])].map(key).filter(Boolean);
-  const again = bullets.filter((point) => names.includes(key(point)));
+  const again = bullets.filter((point) => names.includes(key(point)) && !stays(point));
   if (!again.length) return slide;
-  const full = new Map((chart?.labels ?? []).flatMap((label) => bullets.filter((point) => !/\d/.test(point) && countOf(point) <= 6 && key(point).startsWith(`${key(label)} `)).slice(0, 1).map((point) => [label, point] as const)));
+  const full = new Map((chart?.labels ?? []).flatMap((label) => bullets.filter((point) => !stays(point) && !/\d/.test(point) && countOf(point) <= 6 && key(point).startsWith(`${key(label)} `)).slice(0, 1).map((point) => [label, point] as const)));
   return {
     ...slide,
     bullets: bullets.filter((point) => !again.includes(point) && ![...full.values()].includes(point)),

@@ -1,20 +1,19 @@
-// The lines a model writes for slides: tables, charts, notes, calculations, and a deck written anew.
+// The lines a model writes for slides: tables, charts, notes and calculations.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 
-const { DeckReader, asksChart, asksNotes, deckEdits, deckLines, slideFrom } = await load("gateway/engine/deck.js");
+const { DeckReader, asksChart, asksNotes } = await load("gateway/engine/deck.js");
 const { countAsked, slideCount } = await load("gateway/engine/deckCount.js");
 const { ofGiven, ofItsLine, workedOut } = await load("gateway/engine/deckFigures.js");
 const { dollarsIn, numbersIn } = await load("gateway/engine/sheets.js");
-const { wholeDeck } = await load("gateway/engine/intent.js");
 
 function read(text, { given = "", locale = "en", size = 5, ...options } = {}) {
   const deck = new DeckReader(numbersIn(given), locale, options);
   const slides = [];
   for (let at = 0; at < text.length; at += size) slides.push(...deck.push(text.slice(at, at + size)));
   slides.push(...deck.end());
-  return { slides, unsure: deck.unsure };
+  return { slides, unsure: deck.unsure, over: deck.over, leftOut: deck.leftOut(), spoken: deck.spoken(slides) };
 }
 
 describe("slides as a model writes them", () => {
@@ -54,6 +53,27 @@ SLIDE: Thank you | See you soon`,
     const points = read("SLIDE: Joindre l’école | Ligne : 418 555-0100 | Notes : à l’accueil | Rangée: B | a = b", { locale: "fr" }).slides[0];
     assert.deepEqual(points.bullets, ["Ligne : 418 555-0100", "Notes : à l’accueil", "Rangée: B", "a = b"]);
     assert.deepEqual(read("SLIDE: Rule | ROW: Area | x = y | z").slides[0].bullets, ["Area : x = y : z"]);
+  });
+
+  it("a table without its corner keeps its columns when a bar ends that row only", () => {
+    const { slides } = read("SLIDE: Shifts\nROW: | Mon | Tue |\nROW: 8 h | Ann | Bo\nROW: 9 h | Cy | Di");
+    assert.deepEqual(slides[0].table, { headers: ["", "Mon", "Tue"], rows: [["8 h", "Ann", "Bo"], ["9 h", "Cy", "Di"]] });
+  });
+
+  it("what is said on a slide after the deck finds its slide by the lines written; « Slide 1 » on a slide is a point", () => {
+    const { slides, spoken } = read("SLIDE:\nSLIDE: Bees | Two hives\nSLIDE: Honey | 12 jars\n\nSlide 3\n- Show a jar");
+    assert.deepEqual([slides.map((s) => s.title), spoken.map((op) => [op.slide.title, op.slide.notes])], [["Bees", "Honey"], [["Honey", "Show a jar"]]]);
+    assert.deepEqual(read("SLIDE: Order\nSlide 1\n- Blue").slides[0].bullets, ["Slide 1", "Blue"]);
+    assert.deepEqual(read("SLIDE: Order | Point: blue first | Point : green").slides[0].bullets, ["Blue first", "Point : green"]);
+  });
+
+  it("a long table stays beside a chart of its first half, and a title page gives its points a slide of their own", () => {
+    const rows = (n, one) => Array.from({ length: n }, (_, i) => one(i + 1)).join("");
+    const letter = (n) => String.fromCharCode(64 + n);
+    const { slides } = read(`SLIDE: Prices\nROW: Tool | Price${rows(20, (n) => `\nROW: Tool ${letter(n)} | ${100 + n}`)}\nCHART: bar | Price${rows(10, (n) => ` | Tool ${letter(n)} = ${100 + n}`)}`, { given: Array.from({ length: 20 }, (_, i) => 101 + i).join(" "), split: true });
+    assert.equal(slides.flatMap((s) => s.table?.rows ?? []).length, 20);
+    const cover = read(`SLIDE: The shed | Our tools\nROW: Tools of the shed | Price${rows(20, (n) => `\nROW: Tool ${n} | $${n}`)}`, { cover: true, split: true }).slides;
+    assert.deepEqual(cover.map((s) => s.title), ["The shed", "Tools of the shed", "Tools of the shed (continued)"]);
   });
 
   it("a line that says it is a point is one", () => {
@@ -135,7 +155,7 @@ SLIDE: Thank you | See you soon`,
       ["Rules", "content", 6, ""], ["Rules (continued)", "table", 0, "Bell,Meaning"], ["Bye", "content", 1, ""],
     ]);
     assert.deepEqual(read(text, { split: true, notes: true }).slides.map((s) => s.notes).filter(Boolean), ["Read them aloud."], "the notes stay with the points");
-    assert.deepEqual(seen({}).map((s) => s.slice(0, 3)), [["Our camp", "table", 2], ["Rules", "table", 4], ["Bye", "content", 1]]);
+    assert.deepEqual(seen({}).map((s) => s.slice(0, 3)), [["Our camp", "table", 2], ["Rules", "table", 5], ["Bye", "content", 1]]);
     assert.equal(new Set(read(text, { split: true }).slides.map((s) => s.id)).size, 6);
     const short = read("SLIDE: Horaire du quai | Un | Deux | Trois | Quatre | Cinq\nROW: Jour | Heure\nROW: Lundi | 9 h\n\nROW: Bateau | Prix\nROW: Canot | 16 $\n", { locale: "en", split: true }).slides;
     assert.deepEqual(short.map((s) => [s.title, s.bullets.length, s.layout]), [["Horaire du quai", 5, "table"], ["Horaire du quai (suite)", 0, "table"]], "five points and a short table have room");
@@ -148,6 +168,77 @@ SLIDE: Thank you | See you soon`,
     assert.deepEqual(drawn.map((s) => [s.layout, s.bullets.length]), [["content", 5], ["chart", 0]]);
   });
 
+  it("a long table goes on, on the next slide; without one more, what is left out is known", () => {
+    const rows = Array.from({ length: 20 }, (_, i) => `ROW: Tool ${i + 1} | $${i + 1}`).join("\n");
+    const text = `SLIDE: Our tools\nROW: Tool | Price\n${rows}`;
+    const sizes = (slides) => slides.map((s) => [s.title, s.table.headers.join(), s.table.rows.length, s.table.rows[0][0]]);
+    assert.deepEqual(sizes(read(text, { split: true }).slides), [["Our tools", "Tool,Price", 10, "Tool 1"], ["Our tools (continued)", "Tool,Price", 10, "Tool 11"]]);
+    const { slides, over } = read(text);
+    assert.deepEqual([sizes(slides), sizes(over.map((o) => o.slide)), over[0].after === slides[0].id], [[["Our tools", "Tool,Price", 14, "Tool 1"]], [["Our tools (continued)", "Tool,Price", 6, "Tool 15"]], true]);
+    const named = read(`SLIDE: The shed\nROW: Tools of the shed | Price\n${rows}`, { split: true, cover: true }).slides;
+    assert.deepEqual(named.map((s) => s.title), ["The shed", "Tools of the shed (continued)"]);
+    const points = `SLIDE: Rules | ${Array.from({ length: 11 }, (_, i) => `Rule ${i + 1}`).join(" | ")}`;
+    assert.deepEqual(read(points, { split: true }).slides.map((s) => [s.title, s.bullets.length]), [["Rules", 6], ["Rules (continued)", 5]]);
+    assert.deepEqual([read(points).slides[0].bullets.length, read(points).over[0].slide.bullets], [8, ["Rule 9", "Rule 10", "Rule 11"]]);
+    const months = `SLIDE: Days\nCHART: line | Visits | ${Array.from({ length: 31 }, (_, i) => `${i + 1} = ${i}`).join(" | ")}`;
+    assert.equal(read(months).slides[0].chart.labels.length, 31);
+  });
+
+  it("a second table or a chart without a slide of its own is not lost either", () => {
+    const text = "SLIDE: Camp\nROW: Week | Theme\nROW: First | Boats\nROW: Second | Stars\n\nROW: Group | Age | Fee\nROW: Otters | 7 | $90\nROW: Loons | 9 | $95\nCHART: bar | Campers | 2024 = 31 | 2025 = 44";
+    const { slides, over } = read(text, { given: "31 44" });
+    assert.deepEqual(slides.map((s) => s.table.headers.join()), ["Week,Theme"]);
+    assert.deepEqual(over.map(({ slide }) => slide.table?.headers.join() ?? slide.chart.labels.join()), ["2024,2025", "Group,Age,Fee"]);
+    assert.deepEqual(over.map(({ after }) => after), [slides[0].id, over[0].slide.id], "one after the other");
+    const asked = read(text, { given: "31 44", chart: true });
+    assert.deepEqual([asked.slides[0].layout, asked.over.map((o) => o.slide.layout)], ["chart", ["table", "table"]], "the chart was asked for");
+  });
+
+  it("a chart on the line of the slide is one without the word, and a pie does not hold its own total", () => {
+    const chart = (text) => read(`SLIDE: The boats | ${text}`, { given: "18 22 40" }).slides[0];
+    const { bullets, chart: drawn } = chart("Since May | pie | Canoe = 18 | Raft = 22 | Total = 40");
+    assert.deepEqual([bullets, drawn], [["Since May"], { type: "pie", labels: ["Canoe", "Raft"], series: [{ name: "The boats", values: [18, 22] }] }]);
+    assert.deepEqual(chart("bar | Fee | Canoe = 18 | All = 40").chart.labels, ["Canoe", "All"]);
+    assert.deepEqual(chart("Bar | Open late | Tea = 2").bullets, ["Bar", "Open late", "Tea = 2"], "one value is no chart");
+    assert.deepEqual(read("SLIDE: Fees\nCHART: bar | Fee | Canoe = 18 | Total = 40").slides[0].chart.labels, ["Canoe", "Total"]);
+  });
+
+  it("a second table on one line is one, after an empty line", () => {
+    const text = "SLIDE: The dock\n\nROW: Boat | Fee | Seats | ROW: Canoe | $18 | 2 | ROW: Raft | $22 | 4\n\nROW: Day | Hours | ROW: Monday | 9 to 1 | ROW: Friday | 5 to 8";
+    assert.deepEqual(read(text, { split: true }).slides.map((s) => s.table.rows.length), [2, 2]);
+  });
+
+  it("what is written for the person who speaks, slide by slide after the deck, is no point", () => {
+    const deck = "SLIDE: The dock\n\nSLIDE: Fees | Canoe $18\n\nSLIDE: Hours | From 9 to 5\n\nNotes for you\n\n";
+    const { slides, spoken } = read(`${deck}Slide 2\n- Say the price twice.\n- Then wait.\n\nSlide 3:\nLook at the clock.\n\nSlide 1\nBreathe.`);
+    assert.deepEqual(slides.map((s) => s.bullets.length), [0, 1, 1]);
+    assert.deepEqual(spoken.map((op) => [op.slide.title, op.slide.notes]), [["The dock", "Breathe."], ["Fees", "Say the price twice.\nThen wait."], ["Hours", "Look at the clock."]]);
+    const more = read("SLIDE: The dock\n\nSLIDE: Fees | Canoe $18\n\nSlide 4\n- The hours\n- From 9 to 5").slides;
+    assert.deepEqual(more.at(-1).bullets, ["Canoe $18", "The hours", "From 9 to 5"], "a slide that is not there yet has no notes");
+    assert.deepEqual(read("SLIDE: Two ways | One\n\nSlide 1\n\nSLIDE: More | Two").slides.map((s) => s.bullets), [["One"], ["Two"]]);
+  });
+
+  it("the line of a table that its chart leaves out is known, a total is not", () => {
+    const text = (chart) => `SLIDE: Costs\nROW: Item | Cost\nROW: Rope | $5\nROW: Paint | $9\nROW: Nails | $2\nROW: Brushes | free\nROW: Total | $16\nSLIDE: In a chart\nCHART: bar | Cost | ${chart}`;
+    assert.deepEqual(read(text("Rope = 5 | Paint = 9"), { split: true }).leftOut, ["Cost (Nails)"]);
+    assert.deepEqual(read(text("Rope = 5 | Paint = 9 | Nails = 2"), { split: true }).leftOut, []);
+    assert.deepEqual(read(text("May = 5 | June = 9"), { split: true }).leftOut, [], "another table");
+  });
+
+  it("an empty cell keeps its place, the bars around a row are no cells", () => {
+    const table = (rows) => { const { headers, rows: all } = read(`SLIDE: Week\n${rows}`, { split: true }).slides[0].table; return [headers, ...all].map((row) => row.join(";")); };
+    const week = [";Mon;Tue", "8 h;Ann;", "9 h;;Bo"];
+    assert.deepEqual(table("ROW:  | Mon | Tue\nROW: 8 h | Ann | \nROW: 9 h |  | Bo"), week);
+    assert.deepEqual(table("|  | Mon | Tue |\n|---|---|---|\n| 8 h | Ann |  |\n| 9 h |  | Bo |"), week);
+    assert.deepEqual(table("ROW: |  | Mon | Tue |\nROW: 8 h | Ann | \nROW: 9 h |  | Bo"), week, "bars around the titles only");
+    assert.deepEqual(table("ROW: | Mon | Tue\nROW: 8 h | Ann\nROW: 9 h |  | Bo"), week, "a cell that is not written at all");
+    assert.deepEqual(table("ROW: Day | Who | \nROW: Mon | Ann | \nROW: Tue | Bo | "), ["Day;Who", "Mon;Ann", "Tue;Bo"], "a bar at every end");
+    assert.deepEqual(table("ROW: Day | Who\nROW: Mon | Ann |\nROW: Tue | Bo"), ["Day;Who", "Mon;Ann", "Tue;Bo"], "a bar at one end");
+    assert.deepEqual(table("ROW: Day | Who | Sign here\nROW: Mon | Ann | \nROW: Tue | Bo | "), ["Day;Who;Sign here", "Mon;Ann;", "Tue;Bo;"], "a column to fill in");
+    assert.deepEqual(table("ROW:  | Mon | Tue | Wed | Thu | Fri | Sat | Sun\nROW: 8 h | a | b | c | d | e | f | g"), [";Mon;Tue;Wed;Thu;Fri;Sat;Sun", "8 h;a;b;c;d;e;f;g"]);
+    assert.deepEqual(table("ROW: Day | Who\nROW: Mon | Ann\nROW: Tue | Bo | 3 | 4 | 5 | 6 | 7 | 8 | 9").at(-1), "Tue;Bo;3;4;5;6 / 7 / 8 / 9", "one row too long");
+  });
+
   it("an empty line inside a table does not part it", () => {
     const tables = (rows) => read(`SLIDE: Stock of the shop\n${rows}`, { split: true }).slides.map((s) => s.table.rows.length);
     assert.deepEqual(tables("ROW: Item | Qty\n\nROW: Tea | 2\nROW: Milk | 4"), [2], "titles alone");
@@ -158,6 +249,11 @@ SLIDE: Thank you | See you soon`,
     assert.deepEqual(tables("ROW: Item | Qty\n\nROW: Tea | None\nROW: Milk | 4"), [2], "titles alone, then words");
     assert.deepEqual(tables("ROW: Item | Shelf\nROW: Tea | Top\n\nROW: Item | Qty\nROW: Tea | 2"), [1, 1], "titles over figures");
     assert.deepEqual(tables("ROW: Item | Shelf\nROW: Tea | Top\n\nROW: Who | Day | Place\nROW: Ann | Monday | Dock"), [1, 1], "other columns");
+  });
+
+  it("the number of a part is no amount, and an arrow between equal figures is one only after a calculation", () => {
+    const { table, bullets } = read("SLIDE: Parts | Ratio 3 → 3\nROW: Part | Weight\nROW: 10025 | 1250.5\nROW: 88.5 | 900").slides[0];
+    assert.deepEqual([bullets, table.rows.map((r) => r[0])], [["Ratio 3 → 3"], ["10025", "88.5"]]);
   });
 
   it("the figures of a column are written alike, in the language of the slide", () => {
@@ -423,50 +519,5 @@ SLIDE: Thank you | See you soon`,
     assert.equal(both("ROW: May | 31\nROW: June | 40").layout, "chart");
     assert.equal(both("ROW: May | 31\nROW: June | 40\nROW: Price | $12").layout, "table");
     assert.equal(read("SLIDE: S | a point\nCHART: bar | Visits | May = many").slides[0].layout, "content");
-  });
-});
-
-const slide = (id, title, bullets, more = {}) => ({ id, layout: "content", title, bullets, notes: "", author: "user", ...more });
-
-describe("slides that change", () => {
-  const table = { headers: ["Day", "Hour"], rows: [["Monday", "9:00"]] };
-
-  it("are shown with their table and chart, as they are written", () => {
-    const chart = { type: "bar", labels: ["May", "June"], series: [{ name: "Visits", values: [31, 40] }, { name: "Sales", values: [5, 6.5] }] };
-    const one = slide("s1", "Hours | days", ["Open"], { layout: "table", table });
-    assert.deepEqual(deckLines(one), ["Hours   days | Open", "ROW: Day | Hour", "ROW: Monday | 9:00"]);
-    const [again] = read(`SLIDE: ${deckLines(slide("s2", "Year", [], { layout: "chart", chart })).join("\n")}`).slides;
-    assert.deepEqual(again.chart, chart);
-  });
-
-  it("keep the table, the chart and the notes the model does not speak of", () => {
-    const old = slide("s1", "Hours", ["Open"], { layout: "table", table, notes: "Say it slowly" });
-    const kept = slideFrom("Our hours | Open all week", new Set(), "en", old);
-    assert.deepEqual([kept.id, kept.layout, kept.table, kept.notes, kept.title], ["s1", "table", table, "Say it slowly", "Our hours"]);
-    const other = slideFrom("Our hours\nROW: Day | Hour\nROW: Monday | 10:00\nNOTES: new", new Set(), "en", old);
-    assert.deepEqual([other.table.rows, other.notes], [[["Monday", "10:00"]], "Say it slowly"]);
-    assert.deepEqual(slideFrom("Our hours\nOpen all week\n- Closed in July", new Set(), "en").bullets, ["Open all week", "Closed in July"]);
-  });
-
-  it("a deck written anew proposes only what differs", () => {
-    const old = [slide("a", "Bees", [], { layout: "title" }), slide("b", "Prices", ["$5"]), slide("c", "Hours", ["9 to 5"], { notes: "n" }), slide("d", "Team", ["Zoé"]), slide("e", "Thanks", ["Bye"])];
-    const anew = (list) => deckEdits(old, list).map((op) => [op.op, op.slideId ?? op.afterId, op.slide?.title]);
-    const fresh = (title, bullets = ["x"]) => ({ ...slide(`n_${title}`, title, bullets), author: "cocoon" });
-    assert.deepEqual(anew(old.map((s) => ({ ...s, id: `n${s.id}`, notes: "" }))), []);
-    assert.deepEqual(anew([fresh("Bees", []), fresh("Prices", ["$5"]), fresh("Hours and team", ["9 to 5", "Zoé"]), fresh("Thanks", ["Bye"])]), [["replace_slide", "c", "Hours and team"], ["delete_slide", "d", undefined]]);
-    assert.deepEqual(anew([fresh("Bees", []), fresh("Prices", ["$5"]), fresh("Rules"), fresh("Hours", ["9 to 5"]), fresh("Team", ["Zoé"]), fresh("Thanks", ["Bye"]), fresh("Map")]), [["insert_slide", "b", "Rules"], ["insert_slide", "e", "Map"]]);
-    const translated = deckEdits(old, ["Abeilles", "Prix", "Heures", "Équipe", "Merci"].map((t, i) => ({ ...old[i], id: `n${i}`, title: t, notes: "" })));
-    assert.deepEqual(translated.map((op) => [op.slideId, op.slide.title, op.slide.notes, op.slide.layout]), [["a", "Abeilles", "", "title"], ["b", "Prix", "", "content"], ["c", "Heures", "n", "content"], ["d", "Équipe", "", "content"], ["e", "Merci", "", "content"]]);
-  });
-
-  it("tells a request on the whole deck from one on a slide", () => {
-    for (const [text, whole] of [
-      ["Put it in French, please", true],
-      ["Make it 6 slides", true],
-      ["Refais toutes les diapos en plus simple", true],
-      ["Add two slides on safety", false],
-      ["Put the prices on one slide and leave the rest", false],
-      ["Change the date on the second slide", false],
-    ]) assert.equal(wholeDeck(text), whole, text);
   });
 });

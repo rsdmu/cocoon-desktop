@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 
-const { countWanted, towards } = await load("gateway/engine/deckCount.js");
+const { countAsked, countWanted, saysOver, towards } = await load("gateway/engine/deckCount.js");
 const { applyDocOps } = await import("@cocoon/shared");
 
 const slide = (id, bullets = 2, more = {}) => ({ id, layout: "content", title: `About ${id}`, bullets: Array.from({ length: bullets }, (_, i) => `${id} ${i + 1}`), notes: "", author: "cocoon", ...more });
@@ -21,6 +21,38 @@ describe("the number of slides that was asked for", () => {
   it("is read when it is one number, and not about", () => {
     const asked = ["Make 5 slides on bees", "six slides at most", "Fais 8 diapos au plus", "about 5 slides", "5 slides, or 6 slides", "1 slide", "4 slides plus a title"].map(countWanted);
     assert.deepEqual(asked, [{ slides: 5, most: false }, { slides: 6, most: true }, { slides: 8, most: true }, null, null, null, null]);
+  });
+  it("between two numbers, there is room for one more", () => {
+    for (const text of ["between 4 and 6 slides", "4 to 6 slides", "4-6 slides", "entre quatre et six diapos", "five or six slides"]) assert.deepEqual([countWanted(text), countAsked(text)], [null, false], text);
+    assert.deepEqual(["A deck of 12-15 minutes, 6 slides", "Slides for Ann and me, 6 slides"].map((text) => countWanted(text)?.slides), [6, 6]);
+  });
+  it("too few: what had no room comes first, and what still has none is said", () => {
+    const more = (id, after, own) => ({ after, slide: slide(id, 0, { title: `${id} (continued)`, ...own }) });
+    const over = [more("p", "b", { table }), more("q", "p", { chart }), more("r", "gone", { bullets: ["x", "y"] })];
+    let now = [slide("a"), slide("b"), slide("c")];
+    for (let ops = towards(now, { slides: 4, most: true }, over); ops.length; ops = towards(now, { slides: 4, most: true }, over)) now = applyDocOps({ kind: "slides", slides: now }, ops).slides;
+    assert.deepEqual(now.map((s) => s.id), ["a", "b", "p", "c"]);
+    assert.equal(saysOver(over, "en"), "q (a chart); r (2 points)");
+    assert.equal(saysOver([more("p", "b", { table: { ...table, rows: [["Bus", "$4"]] } })], "fr"), "p (un tableau de 1 ligne)");
+    assert.equal(towards(now, { slides: 6, most: true }, over).length, 1);
+    assert.deepEqual(over.map((o) => o.slide.id), ["r"], "a slide that is not there has nothing after it");
+  });
+  it("a few points without room come after all the rest, and go back on their slide when its chart has left it", () => {
+    const over = [{ after: "b", slide: slide("p", 1) }];
+    const deck = [slide("a"), slide("b", 4, { layout: "chart", chart }), slide("c", 6)];
+    let now = deck;
+    const count = { slides: 4, most: false };
+    for (let ops = towards(now, count, over); ops.length; ops = towards(now, count, over)) now = applyDocOps({ kind: "slides", slides: now }, ops).slides;
+    assert.deepEqual(now.map((s) => [s.title, s.bullets.length, s.layout]), [["About a", 2, "content"], ["About b", 5, "content"], ["Monthly visits", 0, "chart"], ["About c", 6, "content"]]);
+    assert.equal(over.length, 0);
+    const words = [{ after: "c", slide: slide("p", 3) }];
+    assert.deepEqual(towards([slide("a"), slide("c", 6)], { slides: 3, most: true }, words).map((op) => op.op), ["insert_slide"], "too many for the slide");
+    const full = [{ after: "b", slide: slide("p", 1) }];
+    assert.deepEqual([towards(deck, { slides: 3, most: true }, full), full.length], [[], 1], "no room at all");
+    const [next] = towards(deck, { slides: 4, most: true }, [...full, { after: "b", slide: slide("t", 0, { layout: "table", table }) }]);
+    assert.equal(next.slide.id, "t", "a table before a few points");
+    const sides = [slide("a"), slide("b", 1, { layout: "two_columns", bulletsRight: ["x"] })];
+    assert.deepEqual(towards(sides, { slides: 2, most: true }, full), [], "two columns take no more");
   });
   it("too many: the two shortest that follow each other stand side by side", () => {
     const deck = [slide("a", 1), slide("b", 4), slide("c", 3), slide("d", 2), slide("e", 5)];
@@ -50,6 +82,7 @@ describe("the number of slides that was asked for", () => {
   it("too few, and nothing with a name of its own: they stay", () => {
     const stays = (one) => assert.deepEqual(fit([slide("a"), one], { slides: 3, most: false }), [slide("a"), one]);
     stays(slide("b", 1, { layout: "chart", chart }));
+    stays(slide("b", 2, { title: "Monthly visits", layout: "chart", chart }));
     stays(slide("b", 2, { layout: "chart", chart: { ...chart, series: [{ name: "Visits", values: [3, 4] }] } }));
     stays(slide("b", 2, { layout: "chart", chart: { ...chart, series: [{ name: "Series 1", values: [3, 4] }] } }));
     stays(slide("b", 2, { layout: "chart", chart: { ...chart, series: [...chart.series, { name: "Monthly sales", values: [5, 6] }] } }));

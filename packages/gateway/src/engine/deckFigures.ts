@@ -93,7 +93,7 @@ const SAME_AGAIN = /(?<![^\s|])([^\s|→][^|→]*?)\s*→\s*\1(?=\s*(?:\||$))/g;
 export function workedOut(text: string, locale: LocaleCode, dollars: ReadonlySet<number> = new Set()): string {
   const once = shares(text.replace(/\{\s*=\s*\{+([^{}]+)\}+/g, "{=$1}")).replace(SAID_TWICE, onlyOnce)
     .replace(SAID_BEFORE, (all, words: string, formula: string) => (numbersIn(words).has(worked(bare(formula)) ?? NaN) ? words : all));
-  return cents(grouped(once).replace(/(\$\s*)?\{\s*=\s*([^{}]+?)\s*\}(\s*[%$])?/g, (all, before: string | undefined, formula: string, after: string | undefined) => {
+  const shown = cents(grouped(once).replace(/(\$\s*)?\{\s*=\s*([^{}]+?)\s*\}(\s*[%$])?/g, (all, before: string | undefined, formula: string, after: string | undefined) => {
     const value = worked(bare(formula));
     if (value === null) return all.replace(/[{}=]/g, "");
     const unsaid = !/[$€]|dollar|\bCAD\b/i.test(once) && !after && inDollars(bare(formula), dollars);
@@ -104,19 +104,20 @@ export function workedOut(text: string, locale: LocaleCode, dollars: ReadonlySet
     const shown = new Intl.NumberFormat(speaks === "fr" ? "fr-CA" : "en-CA", { maximumFractionDigits: digits, minimumFractionDigits: money ? digits : 0 }).format(value);
     if (unsaid) return locale === "fr" ? `${shown}\u00a0$` : `$${shown}`;
     return `${before ?? ""}${shown}${after ?? ""}`;
-  }).replace(SAME_AGAIN, "$1"));
+  }));
+  return once.includes("{") ? shown.replace(SAME_AGAIN, "$1") : shown;
 }
 
-/** An order, a year or a telephone is no amount. */
-const NAMES = /\b(?:no|n°|id|ref\w*|codes?|num(?:ber|ero)?|order|commande|years?|annees?|tel\w*|phone|poste|room|local|unit)\b|#/;
+/** An order, a part, a year or a telephone is no amount. */
+const NAMES = /\b(?:no|n°|id|parts?|pieces?|skus?|serials?|series?|models?|modeles?|accounts?|comptes?|dossiers?|files?|members?|membres?|zip|postal\w*|ref\w*|codes?|num(?:ber|ero)?|order|commande|years?|annees?|tel\w*|phone|poste|room|local|unit)\b|#/;
 const isAmount = (cell: string): boolean => /[.,]/.test(cell) || (Math.abs(Number(cell)) >= 1000 && !/^(?:19|20)\d\d$/.test(cell));
 
 /** « 3127 » over « 2468.5 »: the figures of a column are written alike, as people write them in that language. */
-export function alike(table: NonNullable<Slide["table"]>, locale: LocaleCode): NonNullable<Slide["table"]> {
+export function alike(table: NonNullable<Slide["table"]>, locale: LocaleCode, stays: (cell: string) => boolean): NonNullable<Slide["table"]> {
   const rows = table.rows.map((row) => [...row]);
   for (const c of table.headers.keys()) {
     const numbers = rows.filter((row) => /\d/.test(row[c] ?? ""));
-    if (NAMES.test(fold(table.headers[c]!)) || !numbers.every((row) => /^-?\d+(?:[.,]\d{1,2})?$/.test(row[c]!)) || !numbers.some((row) => isAmount(row[c]!))) continue;
+    if (NAMES.test(fold(table.headers[c]!)) || numbers.some((row) => stays(row[c]!)) || !numbers.every((row) => /^-?\d+(?:[.,]\d{1,2})?$/.test(row[c]!)) || !numbers.some((row) => isAmount(row[c]!))) continue;
     const digits = Math.max(...numbers.map((row) => /[.,](\d+)$/.exec(row[c]!)?.[1]!.length ?? 0));
     const shown = new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA", { minimumFractionDigits: digits && /\$/.test(table.headers[c]!) ? 2 : digits, maximumFractionDigits: 2 });
     for (const row of numbers) row[c] = shown.format(Number(row[c]!.replace(",", ".")));

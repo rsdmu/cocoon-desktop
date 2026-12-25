@@ -21,6 +21,9 @@ describe("a new deck", () => {
     assert.equal(spoken.docs.get(kept.docId).content.slides[1].notes, "Thank the team.");
     assert.match(asked(spoken.model), /one line « NOTES: »/);
     assert.doesNotMatch(asked(box.model), /NOTES/);
+    const after = setup({ model: saying("SLIDE: Bees\nSLIDE: Visits | More in June\n\nSlide 2\n- Thank the team.") });
+    const told = await after.ask("Make slides about the bees, with speaker notes");
+    assert.deepEqual(after.docs.get(told.docId).content.slides.map((s) => [s.bullets.length, s.notes]), [[0, ""], [1, "Thank the team."]]);
     // What is left of an amount comes from the line of the same name.
     const net = setup({ model: saying("SLIDE: The year\nSLIDE: Left\nCHART: bar | Dollars | Fair = 180 | Raffle = 75") });
     assert.doesNotMatch((await net.ask("Make slides on what is left, with a chart.\nFair: 300 in, 120 out\nRaffle: 95 in, 20 out")).text, /not in your files/);
@@ -49,6 +52,22 @@ describe("a new deck", () => {
     } } });
     const kept = await taken.ask("Make 3 slides about the bees");
     assert.deepEqual(taken.docs.get(kept.docId).content.slides.map((s) => s.title), ["In May", "In June", "In July", "End"]);
+  });
+
+  it("says what had no room in the number of slides that was asked for, and what a chart leaves out", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => `ROW: Tool ${i + 1} | $${i + 1}`).join("\n");
+    const deck = `SLIDE: The shed | Our tools\nSLIDE: Prices\nROW: Tool | Price\n${rows}\n`;
+    const ask = async (request) => { const box = setup({ model: saying(deck) }); const m = await box.ask(request); return [box.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), m.text]; };
+    const [two, said] = await ask("Make 2 slides with the prices of our tools");
+    assert.deepEqual(two, [0, 14]);
+    assert.match(said, /This had no room in the number of slides you asked for: Prices \(a table of 6 rows\)\./);
+    for (const [request, sizes] of [["Make 3 slides with the prices of our tools", [0, 14, 6]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
+      const [all, text] = await ask(request);
+      assert.deepEqual(all, sizes);
+      assert.doesNotMatch(text, /no room/);
+    }
+    const part = setup({ model: saying("SLIDE: Fees | New\nROW: Boat | Fee\nROW: Raft | $22\nROW: Tern | $18\nROW: Skua | $30\nCHART: bar | Fee | Raft = 22 | Tern = 18") });
+    assert.match((await part.ask("Make slides on our fees, with a chart: raft 22, tern 18, skua 30")).text, /not in its chart: Fee \(Skua\)/);
   });
 
   it("has the totals of an attached table, worked out over every row; an answer about it is asked as before", async () => {
@@ -84,6 +103,40 @@ describe("a deck that is open", () => {
     assert.deepEqual([ops[1].slide.table.rows, ops[1].slide.notes], [[["Lundi", "9 h"]], "Smile"]);
     assert.match(asked(model), /ROW: Monday \| 9:00/);
     assert.match(m.text, /notes are not changed/);
+  });
+
+  it("a request on one slide leaves the others alone; a perfect copy of the deck changes nothing", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => [`Tool ${i + 1}`, `$${i + 1}`]);
+    const shed = { kind: "slides", slides: [slide("s_a", "The shed", { bullets: Array.from({ length: 11 }, (_, i) => `Rule ${i + 1}`) }), slide("s_b", "Prices", { layout: "table", table: { headers: ["Tool", "Price"], rows } })] };
+    const copy = (more) => shed.slides.map((s, i) => `${more ? `REPLACE s${i + 1}:` : "SLIDE:"} ${s.title}${s.bullets.map((b) => ` | ${b}`).join("")}${s.table ? [s.table.headers, ...s.table.rows].map((r) => `\nROW: ${r.join(" | ")}`).join("") : ""}`).join("\n");
+    for (const [request, whole] of [["Correct the spelling on every slide", true], ["Mets la diapositive 2 en français", false], ["Make the price slide simpler", false], ["Delete the last two slides", false]]) {
+      const model = saying(copy(!whole));
+      const box = setup({ model });
+      const doc = box.start(shed);
+      await box.ask(request);
+      assert.deepEqual(box.docs.changeSets(doc.id), [], request);
+      assert.equal(/\[s2\] Prices/.test(asked(model)), !whole, request);
+    }
+    const box = setup({ model: saying(copy(true).split("\n").slice(1).join("\n").replace("Prices", "Prices of 2026")) });
+    const doc = box.start(shed);
+    await box.ask("Change the title of the second slide to « Prices of 2026 »");
+    const [set] = box.docs.changeSets(doc.id);
+    assert.deepEqual(set.changes.map((c) => [c.op.slideId, c.op.slide.title, c.op.slide.table.rows.length]), [["s_b", "Prices of 2026", 20]]);
+  });
+
+  it("says which slides lose a table, and puts two new slides in the order they were written", async () => {
+    const box = setup({ model: saying("SLIDE: Our bees in short | Open on Monday") });
+    box.start(deck);
+    assert.match((await box.ask("Make it one slide, everything is too long")).text, /lose their table or their chart: Hours\./);
+    const asked = setup({ model: saying("REPLACE s2: Hours | Open") });
+    asked.start(deck);
+    assert.doesNotMatch((await asked.ask("Remove the table from the second slide")).text, /lose/, "it was to go");
+    const more = setup({ model: saying("INSERT AFTER s2: One | a\nINSERT AFTER s2: Two | b") });
+    const doc = more.start(deck);
+    await more.ask("Add two slides after the second one");
+    const set = more.docs.changeSets(doc.id)[0];
+    more.docs.settle(doc.id, set.id, { accept: "all" }, "dev");
+    assert.deepEqual(more.docs.get(doc.id).content.slides.map((s) => s.title), ["The bees", "Hours", "One", "Two", "Bye"]);
   });
 
   for (const [words, job, whole] of [

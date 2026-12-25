@@ -65,13 +65,12 @@ export class Draft {
 }
 
 /** « title | point | point » as a slide; the first of a deck is its title page. */
-export function slideOf(line: string, first: boolean, old?: Slide): Slide | null {
-  const parts = cellsOf(line).map((p) => p.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+export function slideOf(line: string, first: boolean, most = 8): Slide | null {
+  const parts = cellsOf(line).map((p) => p.replace(/^[-•*]\s*/, "").replace(/^(?:Point|Bullet): (\S)/, (_, first: string) => first.toUpperCase()).trim()).filter(Boolean);
   // « SLIDE 1 — Title »: the form copied, not a title.
   const title = parts.shift()?.replace(/^(?:slide|diapo\w*)\s*\d+\s*(?:[:.–—-]\s*|$)/i, "").replace(/^(?:title|titre)\s*(?::\s*|$)/i, "");
   if (!title) return null;
-  const bullets = parts.slice(0, 8);
-  if (old) return { ...old, title, bullets, author: "cocoon" };
+  const bullets = parts.slice(0, most);
   return { id: newId("s"), layout: first && bullets.length <= 2 ? "title" : "content", title, bullets, notes: "", author: "cocoon" };
 }
 

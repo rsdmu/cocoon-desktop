@@ -1,9 +1,9 @@
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
 import { alike, bare, commas, inDollars, ofGiven, ofItsLine, worked, workedOut, written, yearly } from "./deckFigures.js";
-import { capital, ownName, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
+import { capital, cutRows, ownName, partsOf, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
 import { slideOf } from "./draft.js";
 import { fold, languageOf } from "./language.js";
-import { cellsOf, stripMarks } from "./markdown.js";
+import { stripMarks } from "./markdown.js";
 import { numbersIn } from "./sheets.js";
 
 /**
@@ -14,7 +14,7 @@ import { numbersIn } from "./sheets.js";
 type Chart = NonNullable<Slide["chart"]>;
 type Kind = "slide" | "row" | "chart" | "notes" | "point";
 
-const LEAD = /^[\s>*`#•-]*/;
+export const LEAD = /^[\s>*`#•-]*/;
 /** « SLIDE: Prices | ROW: Group | Price »: all on one line. In capitals only: « Ligne : 418 555-0100 » is a point. */
 const JOINED = /\s*\|\s*(?=\**(?:ROW|LIGNE|RANG[ÉE]E|CHART|GRAPH|GRAPHIQUE|NOTES?|POINT|PUCE|BULLET)\s*\d*\s*:)/;
 const LINES: Array<[Kind, RegExp]> = [
@@ -27,14 +27,18 @@ const LINES: Array<[Kind, RegExp]> = [
 ];
 const TYPES: Array<[Chart["type"], RegExp]> = [["line", /^(?:line|ligne|lignes|courbe)s?$/], ["pie", /^(?:pie|secteurs?|camembert|tarte|circulaire)$/], ["bar", /^(?:bars?|columns?|barres?|colonnes?|histogramme)$/]];
 
+/** « SLIDE: Costs | pie | Rope = 5 | Paint = 9 »: a chart that is not said to be one. */
+const UNSAID = /\|\s*((?:bars?|line|pie|barres?|courbe|secteurs?|camembert)\s*\|(?:[^|=]*\|)?(?:[^|={]+=[^|]*(?:\||$)){2}.*)$/i;
+/** « Slide 3 » alone on its line, after the slides: what follows is for the person who speaks. */
+const ASIDE = /^(?:slide|diapo(?:sitive)?)\s*(\d{1,2})\s*[:.–—-]?$/i;
+
 /** « SLIDE: Pay | ROW below », « CHART below shows the months »: where the table is, said to nobody. */
 const POINTER = /^(?:ROWS?|LIGNES?|CHART|GRAPH(?:IQUE)?)\s+(?:below|above|follows?|ci-dess(?:ous|us)|qui suit|suivantes?)(?:\s+(?:shows?|gives?|montre|donne|presente)\b[^\d]*)?\W*$/;
 
 const MAX_POINTS = 8;
-/** A slide holds so many lines, points and rows together, and a chart takes the place of six. */
-const ROOM = 10;
-const CHART_ROOM = 6;
-const MAX_LABELS = 24;
+/** A slide holds so many lines, points and rows together, and a chart takes the place of seven. */
+const ROOM = 11;
+const CHART_ROOM = 7;
 
 interface Point {
   value: number;
@@ -74,10 +78,11 @@ function follows(values: number[], sure: boolean[], i: number, given: Set<number
   return others.some((a, k) => others.slice(k + 1).some((b) => same(a + b) || same(Math.abs(a - b))));
 }
 
-function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: string): { chart: Chart; unsure: string[]; said: string[] } | null {
-  const all = line.split(/(?<!\\)\|/).map((p) => p.trim()).filter(Boolean);
-  const type = TYPES.find(([, word]) => word.test(fold(all[0] ?? "")))?.[0];
-  if (type) all.shift();
+function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: string, title: string, before?: Before): { chart: Chart; unsure: string[]; said: string[] } | null {
+  const cells = line.split(/(?<!\\)\|/).map((p) => p.trim()).filter(Boolean);
+  const type = TYPES.find(([, word]) => word.test(fold(cells[0] ?? "")))?.[0];
+  // The whole is no part of itself.
+  const all = cells.slice(type ? 1 : 0).filter((p) => type !== "pie" || before || !(TOTAL.test(fold(p)) && p.includes("=")));
   // « {=…} » holds an equals sign too: the first one of the part is the one that counts.
   const isValue = (p: string): boolean => /^[^={]+=/.test(p);
   const values = all.filter(isValue);
@@ -90,7 +95,7 @@ function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: st
   const labels: string[] = [];
   const rows: number[][] = [];
   const sure: boolean[][] = [];
-  for (const part of values.slice(0, MAX_LABELS)) {
+  for (const part of values) {
     const at = part.indexOf("=");
     const label = stripMarks(part.slice(0, at).trim());
     const typed = part.slice(at + 1).trim();
@@ -103,7 +108,7 @@ function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: st
   }
   const count = Math.min(...rows.map((r) => r.length));
   if (labels.length < 2 || count < 1) return null;
-  const series = Array.from({ length: count }, (_, i) => ({ name: (count === 1 ? names.join(", ") : names[i]) || (locale === "fr" ? `Série ${i + 1}` : `Series ${i + 1}`), values: rows.map((r) => r[i]!) }));
+  const series = Array.from({ length: count }, (_, i) => ({ name: (count === 1 ? names.join(", ") || title : names[i]) || (locale === "fr" ? `Série ${i + 1}` : `Series ${i + 1}`), values: rows.map((r) => r[i]!) }));
   series.forEach((one, s) => yearly(one.values, given).forEach((year, i) => (sure[i]![s] ||= year || ofItsLine(labels[i]!, one.values[i]!, words))));
   const unsure = labels.flatMap((label, i) => {
     const wrong = series.filter((one, s) => !sure[i]![s] && !follows(one.values, sure.map((row) => row[s]!), i, given));
@@ -111,14 +116,16 @@ function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: st
   });
   // Shares that make more than a whole are not parts of one: several answers were possible.
   const whole = series[0]!.values.reduce((a, b) => a + b, 0);
+  const was = (text: string): string => before?.texts.get(text) ?? text;
   const parted = type === "pie" && count === 1 && series[0]!.values.every((v) => v >= 0) && !(percent && Math.abs(whole - 100) > 2);
-  return { chart: { type: type === "pie" && !parted ? "bar" : (type ?? "bar"), labels, series }, unsure, said };
+  const chart = { type: type === "pie" && !parted && !before ? "bar" as const : (type ?? "bar"), labels: labels.map(was), series: series.map((one) => ({ ...one, name: was(one.name) })) };
+  return { chart, unsure, said };
 }
 
 /** What the columns of a table add up to, when each figure in them was given: a chart may show it. */
-function sumsOf(table: Slide["table"] | undefined, given: Set<number>, locale: LocaleCode): number[] {
-  return (table?.headers ?? []).flatMap((_, c) => {
-    const column = table!.rows.filter((row) => !/^\W*(?:sub-?|sous-)?tota(?:l|ls|ux)\b/.test(fold(row[0] ?? ""))).map((row) => pointOf(row[c] ?? "", given, locale, false));
+function sumsOf(table: Table, given: Set<number>, locale: LocaleCode): number[] {
+  return table.headers.flatMap((_, c) => {
+    const column = table.rows.filter((row) => !TOTAL.test(fold(row[0] ?? ""))).map((row) => pointOf(row[c] ?? "", given, locale, false));
     return column.every((p) => p?.sure) ? [Math.round(column.reduce((all, p) => all + p!.value, 0) * 100) / 100] : [];
   });
 }
@@ -129,15 +136,38 @@ function shorter(point: string): string[] {
   return all.length > 2 && all.every((one) => one.split(/\s+/).length > 2) ? all.map((one) => one.replace(/(?<!\.)\.$/, "")) : [point];
 }
 
+type Table = NonNullable<Slide["table"]>;
 type Drawing = Pick<Slide, "table" | "chart">;
+const TOTAL = /^\W*(?:sub-?|sous-)?tota(?:l|ls|ux)\b/;
 
 interface Open {
   line: string;
-  rows: string[][];
+  rows: string[];
   /** The rows that came after an empty line: a second table may start there. */
   starts: number[];
   charts: string[];
   notes: string[];
+}
+
+/** The deck that is being changed, by the lines it was shown in: what is given back word for word is what it was. */
+export interface Before {
+  tables: ReadonlyMap<string, NonNullable<Slide["table"]>>;
+  charts: ReadonlyMap<string, Chart>;
+  /** The texts of its slides, as they were. */
+  texts: ReadonlyMap<string, string>;
+  /** The numbers of columns of its tables. */
+  wides: ReadonlySet<number>;
+  /** One of its slides has a table and a chart. */
+  both: boolean;
+}
+
+/** Lines as one key: the spaces between words say nothing. */
+export const keyOf = (lines: string[]): string => lines.map((line) => line.replace(/\s+/g, " ").trim()).join("\n");
+
+/** What had no room in the number of slides that was asked for: a slide of its own, after another. */
+export interface Over {
+  after: string;
+  slide: Slide;
 }
 
 export interface DeckOptions {
@@ -153,11 +183,20 @@ export interface DeckOptions {
   words?: string;
   /** What has no room on its slide gets the next one. Not when the person said how many slides there are. */
   split?: boolean;
+  before?: Before;
+  /** The slides of the person hold as much as they like: no table and no list is parted. */
+  free?: boolean;
 }
 
 export class DeckReader {
   /** Values of charts that nobody gave. */
   readonly unsure: string[] = [];
+  /** What had no room, when the number of slides was said. */
+  readonly over: Over[] = [];
+  private readonly ids: string[] = [];
+  private readonly asides = new Map<number, string[]>();
+  private aside = 0;
+  private readonly drawings: Drawing[] = [];
   private line = "";
   private open: Open | null = null;
   private readonly given: Set<number>;
@@ -197,7 +236,13 @@ export class DeckReader {
   }
 
   private takeAll(raw: string, out: Slide[]): void {
-    for (const part of raw.split(JOINED)) this.take(part, out);
+    const parts: string[] = [];
+    // « NOTE: bring a hat » was a point of the slide before.
+    for (const part of raw.split(JOINED)) if (parts.length && this.knows(part.split("|")[0]!)) parts.push(`${parts.pop()} | ${part}`); else parts.push(part);
+    for (const part of parts) {
+      this.take(part, out);
+      this.empty = false;
+    }
     this.empty = !raw.trim();
     if (this.empty) this.held = this.open && { line: this.open.line, rows: this.open.rows.length, charts: this.open.charts.length };
   }
@@ -214,23 +259,30 @@ export class DeckReader {
     // « ## Slide 1: Safety » is a heading of Markdown, its points come on the next lines.
     const heading = /^\s*#/.test(raw) && !raw.includes("|");
     const [kind, words] = heading ? [null, ""] : read(line);
+    const about = this.open && this.empty ? Number(ASIDE.exec(line)?.[1]) : 0;
+    if (about && about <= this.ids.length + 1) this.aside = about;
+    else if (kind === "slide") this.aside = 0;
+    else if (this.aside && line) this.asides.set(this.aside, [...(this.asides.get(this.aside) ?? []), stripMarks(this.said(words))]);
+    if (this.aside) return;
     if (kind === "slide") {
       if (this.open && this.empty) this.spaced = true;
       const above = this.ahead();
       this.close(out);
-      this.open = { line: words, ...above, starts: [], notes: [] };
+      const [, chart] = (!this.options.before && UNSAID.exec(words)) || [];
+      if (chart) above.charts.push(chart);
+      this.open = { line: chart ? words.slice(0, -chart.length).replace(/\|\s*$/, "") : words, ...above, starts: [], notes: [] };
     } else if (!this.open) return;
     if (this.empty && kind !== "slide") this.open.starts.push(this.open.rows.length);
     if (kind === "slide") this.last = kind;
-    else if (kind === "row") this.open.rows.push(...rowsOf(this.cells(words)));
+    else if (kind === "row") this.open.rows.push(words);
     else if (kind === "chart") this.open.charts.push(words);
     else if (kind === "notes") this.open.notes.push(words);
     else if (kind === "point") this.point(words);
-    else if (/^\s*\|.*\|\s*$/.test(raw)) this.open.rows.push(this.cells(raw.trim().replace(/^\||\|$/g, "")));
+    else if (/^\s*\|.*\|\s*$/.test(raw)) this.open.rows.push(raw);
     // Under a slide or its chart, « | point | point » and plain words go on with the slide.
     else if ((this.last === "slide" || this.last === "chart") && !heading && /^\s*\|?\s*\S/.test(raw) && !/^\s*(?:```|\d+[.)]\s)/.test(raw)) for (const one of line.replace(/^\|\s*/, "").split(/\s*\|\s*/).filter(Boolean)) this.point(one);
     // « ROW: » is often written before the first row only.
-    else if (this.last === "row" && line.includes("|") && !heading && !/^\s*[-*•]\s/.test(raw)) this.open.rows.push(this.cells(line));
+    else if (this.last === "row" && line.includes("|") && !heading && !/^\s*[-*•]\s/.test(raw)) this.open.rows.push(line);
     else if (this.last === "notes" && line && !/^```/.test(raw.trim())) this.open.notes.push(line);
     else if (/^\s*(?:[-*•]|\d+[.)])\s+\S/.test(raw)) this.point(line.replace(/^\d+[.)]\s+/, ""));
     if (kind || (!line && this.last !== "row")) this.last = kind;
@@ -240,12 +292,36 @@ export class DeckReader {
     this.open!.line += ` | ${words.replace(/\|/g, "/")}`;
   }
 
-  private cells(line: string): string[] {
-    return cellsOf(line).map((cell) => this.said(cell));
+  /** A text of the deck that is changed. */
+  private readonly knows = (text: string): boolean => this.options.before?.texts.has(text.trim()) ?? false;
+  private readonly was = (text: string): string => this.options.before?.texts.get(text.trim()) ?? text;
+
+  /** The tables of the open slide, a long one in parts, and what its rows say that is no row of one. */
+  private tables({ rows: lines, starts: at }: Open): { tables: Table[][]; said: string[] } {
+    const { before, split } = this.options;
+    const kept = before?.tables.get(keyOf(lines));
+    if (kept) return { tables: [[kept]], said: [] };
+    const [rows, starts]: [string[][], number[]] = [[], []];
+    for (const [i, cells] of cutRows(lines).entries()) {
+      if (at.includes(i)) starts.push(rows.length);
+      rows.push(...rowsOf(cells.map((cell) => this.said(cell))));
+    }
+    const even = rows.filter((row) => !row.every((cell) => /^:?-{2,}:?$/.test(cell)));
+    const wide = even[0]?.length ?? 0;
+    // As many cells in every row as in a table of the deck: it is that one, with other words.
+    if (even.length > 1 && before?.wides.has(wide) && even.every((row) => row.length === wide)) return { tables: [[{ headers: even[0]!, rows: even.slice(1) }]], said: [] };
+    const read = tablesIn(rows, starts, split ?? false).map(tableFrom);
+    const tables = read.flatMap((one) => one.table ?? []);
+    for (const table of tables) {
+      this.drawings.push({ table });
+      for (const sum of sumsOf(table, this.given, this.locale)) this.given.add(sum);
+    }
+    return { tables: tables.map((table) => (this.options.free ? [table] : partsOf(table, split ?? false))), said: read.flatMap((one) => one.said) };
   }
 
   /** The figures of the open slide, in the language of its words: the deck may not be in that of the person. */
   private said(text: string): string {
+    if (this.knows(text)) return this.was(text);
     const speaks = languageOf(this.open?.line ?? "", this.locale);
     const shown = commas(workedOut(text, speaks, this.dollars), speaks);
     // What is worked out from given figures is given from there on, and in dollars when they are.
@@ -262,82 +338,102 @@ export class DeckReader {
   private close(out: Slide[]): void {
     const { open } = this;
     if (!open) return;
+    const { before, free, split } = this.options;
     const speaks = languageOf(open.line, this.locale);
-    const [rows = [], ...others] = this.options.split ? tablesIn(open.rows, open.starts) : [open.rows];
-    const read = tableFrom(rows);
-    let { table } = read;
-    for (const sum of sumsOf(table, this.given, this.locale)) this.given.add(sum);
-    // Two charts and no SLIDE between them: each gets its slide, when there may be one more.
-    const drawn = open.charts.flatMap((line) => chartOf(line, this.given, this.locale, this.options.words ?? "") ?? []).slice(0, this.options.split ? undefined : 1);
-    const points = [...drawn.flatMap((one) => one.said).map((one) => this.said(stripMarks(one))), ...read.said];
-    const slide = slideOf([...open.line.split("|").filter((one, i) => !i || !POINTER.test(one.trim())).map((one) => this.said(one)), ...points].join(" | "), this.cover);
+    const read = this.tables(open);
+    let [own = [], ...later] = read.tables;
+    const drawn = open.charts.flatMap((line) => {
+      const same = before?.charts.get(keyOf([line]));
+      return same ? { chart: same, unsure: [], said: [] } : (chartOf(line, this.given, this.locale, this.options.words ?? "", stripMarks(open.line.split("|")[0]!).trim(), before) ?? []);
+    });
+    const line = open.line.split("|").filter((one, i) => !i || this.knows(one) || !POINTER.test(one.trim())).map((one) => (this.knows(one) ? one : this.said(one)));
+    const slide = slideOf([...line, ...drawn.flatMap((one) => one.said).map((one) => this.said(stripMarks(one))), ...read.said].join(" | "), this.cover, Infinity);
     const notes = this.options.notes === false ? "" : open.notes.map((n) => stripMarks(this.said(n))).filter(Boolean).join("\n").slice(0, 2000);
     this.open = null;
-    if (!slide) return;
+    if (!slide) return void this.ids.push("");
     let charts = drawn.map((one) => one.chart);
-    // One slide draws one of the two. A table that says no more than the chart goes.
-    if (table && charts.length) {
+    this.drawings.push(...charts.map((chart) => ({ chart })));
+    // One slide draws one of the two. The one that says no more than the other goes.
+    const both = Boolean(before?.both && own.length && charts.length);
+    if (own.length && charts.length && !both) {
       const inChart = new Set(charts.flatMap((one) => one.series.flatMap((s) => s.values)));
-      const figures = table.rows.flatMap((row) => row.flatMap((one) => [...numbersIn(one)]));
-      if ((figures.length > 0 && figures.every((n) => inChart.has(n))) || (this.wantsChart && !this.options.split)) table = undefined;
-      else if (!this.options.split || (!this.wantsChart && [...inChart].every((n) => figures.includes(n)))) charts = [];
+      const figures = own.flatMap((table) => table.rows).flatMap((row) => row.flatMap((one) => [...numbersIn(one)]));
+      if (figures.length > 0 && figures.every((n) => inChart.has(n))) own = [];
+      else if (!this.wantsChart && [...inChart].every((n) => figures.includes(n))) charts = [];
     }
-    if (charts.length) {
-      this.unsure.push(...drawn.flatMap((one) => one.unsure));
-      this.wantsChart = false;
-    }
-    const all: Drawing[] = [...(table ? [{ table }] : []), ...charts.map((chart) => ({ chart })), ...others.map((one) => ({ table: tableFrom(one).table })).filter((one) => one.table)];
-    const [first, ...rest] = all.map((one) => (one.table ? { table: alike(one.table, speaks) } : one));
-    const { table: ownTable, chart: ownChart, ...words } = unrepeated({ ...slide, id: slide.id || newId("s"), notes, ...first });
-    out.push(...this.laid(words, first ? [ownTable ? { table: ownTable } : { chart: ownChart }, ...rest] : [], speaks));
+    if (charts.length) this.unsure.push(...drawn.flatMap((one) => one.unsure));
+    const table = (one: Table): Drawing => ({ table: alike(one, speaks, this.knows) });
+    const [tables, chartsOf, others] = [own.map(table), charts.map((chart): Drawing => ({ chart })), later.flat().map(table)];
+    // The chart that was asked for goes first, when there is room for one of the two only.
+    const all = !split && !free && this.wantsChart ? [...chartsOf, ...tables, ...others] : [...tables, ...chartsOf, ...others];
+    if (charts.length) this.wantsChart = false;
+    const { table: ownTable, chart: ownChart, ...words } = unrepeated({ ...slide, title: this.was(slide.title), bullets: slide.bullets.map(this.was), id: newId("s"), notes, ...all[0] }, this.knows);
+    if (all.length) all[0] = ownTable ? { table: ownTable } : { chart: ownChart };
+    if (both) all[0] = { ...all[0], ...all.splice(tables.length, 1)[0] };
+    const [first, ...next] = this.laid(words, all, speaks);
+    out.push(first!);
+    this.ids.push(first!.id);
+    if (split || free) out.push(...next);
+    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: one }));
     this.cover = false;
   }
 
-  /** The slide with what it draws; what has no room there comes on the next ones. */
+  /** The slide with what it draws, then what has no room there. */
   private laid(slide: Slide, drawings: Drawing[], speaks: LocaleCode): Slide[] {
     const [first, ...others] = drawings;
-    if (!first) return [{ ...slide, bullets: (slide.bullets.length < 3 ? slide.bullets.flatMap(shorter) : slide.bullets).slice(0, MAX_POINTS) }];
-    const room = Math.max(3, ROOM - (first.table ? first.table.rows.length + 1 : CHART_ROOM));
+    const go = (title: string): string => `${title} (${speaks === "fr" ? "suite" : "continued"})`;
+    const { split, free } = this.options;
+    const points = (from: Slide, most: number): Slide[] => {
+      const { bullets } = from;
+      if (free || bullets.length <= most) return [from];
+      const size = split ? Math.ceil(bullets.length / Math.ceil(bullets.length / MAX_POINTS)) : most;
+      const rest = Array.from({ length: Math.ceil((bullets.length - size) / MAX_POINTS) }, (_, i) => bullets.slice(size + i * MAX_POINTS, size + (i + 1) * MAX_POINTS));
+      return [{ ...from, bullets: bullets.slice(0, size) }, ...rest.map((some) => ({ id: newId("s"), layout: "content" as const, title: go(from.title), bullets: some, notes: "", author: "cocoon" as const }))];
+    };
+    if (!first) return points({ ...slide, bullets: slide.bullets.length < 3 ? slide.bullets.flatMap((one) => (this.knows(one) ? [one] : shorter(one))) : slide.bullets }, MAX_POINTS);
     const drawn = (from: Slide, one: Drawing): Slide => ({ ...from, ...one, layout: one.table ? "table" : "chart" });
+    const named = new Set<string>();
     const next = (one: Drawing): Slide => {
       // After the title page: « Payday, Hours, Late entry », what the table speaks of.
       const name = ownName(one) || capital(one.table ? one.table.rows.map((row) => row[0]).filter(Boolean).join(", ") : one.chart!.series[0]!.name);
-      return drawn({ ...slide, id: newId("s"), title: this.cover && name && name.length <= 60 ? name : `${slide.title} (${speaks === "fr" ? "suite" : "continued"})`, bullets: [], notes: "" }, one);
+      const own = this.cover && name && name.length <= 60 ? name : "";
+      const title = own && !named.has(own) ? own : go(own || slide.title);
+      named.add(own);
+      return drawn({ ...slide, id: newId("s"), title, bullets: [], notes: "" }, one);
     };
-    if (this.options.split && slide.bullets.length > (this.cover ? 0 : room)) return [{ ...slide, bullets: slide.bullets.slice(0, MAX_POINTS) }, ...drawings.map(next)];
-    return [drawn({ ...slide, bullets: slide.bullets.slice(0, room) }, first), ...others.map(next)];
+    const room = Math.max(3, ROOM - (first.table ? first.table.rows.length + 1 : CHART_ROOM));
+    if (split && slide.bullets.length > (this.cover ? 0 : room)) return [...points(slide, MAX_POINTS), ...drawings.map(next)];
+    named.add(ownName(first));
+    const [on, ...rest] = points(slide, room);
+    return [drawn(on!, first), ...rest, ...others.map(next)];
+  }
+
+  /** What was written for the person who speaks after the deck, under « Slide 3 »: the notes of that slide. */
+  spoken(slides: Slide[]): DocOp[] {
+    return slides.flatMap((slide) => {
+      const words = this.asides.get(this.ids.indexOf(slide.id) + 1)?.join("\n");
+      return words && !slide.notes ? [{ op: "replace_slide", slideId: slide.id, slide: { ...slide, notes: words.slice(0, 2000) } }] : [];
+    });
+  }
+
+  /** « Visits: July, August »: what a table of the deck has and its chart leaves out. */
+  leftOut(): string[] {
+    const name = (text: string): string => fold(text).trim();
+    return this.drawings.flatMap(({ chart }) => {
+      const labels = new Set(chart?.labels.map(name));
+      const table = chart && this.drawings.find((one) => one.table && one.table.rows.filter((row) => labels.has(name(row[0]!))).length === labels.size)?.table;
+      const missing = table?.rows.filter((row) => !labels.has(name(row[0]!)) && !TOTAL.test(name(row[0]!)) && row.slice(1).some((cell) => /\d/.test(cell))).map((row) => row[0]!) ?? [];
+      return missing.length ? [`${chart!.series.map((one) => one.name).join(", ")} (${missing.join(", ")})`] : [];
+    });
   }
 }
 
-function read(line: string): [Kind, string] | [null, string] {
+export function read(line: string): [Kind, string] | [null, string] {
   for (const [kind, pattern] of LINES) {
     const m = pattern.exec(line);
     if (m) return [kind, m[1]!.trim()];
   }
   return [null, line];
-}
-
-/** A slide as the lines above, for the model to read and write again. */
-export function deckLines(slide: Slide): string[] {
-  const flat = (text: string): string => text.replace(/[|\n]/g, " ").trim();
-  return [
-    [slide.title, ...slide.bullets, ...(slide.bulletsRight ?? [])].map(flat).join(" | "),
-    ...(slide.table ? [slide.table.headers, ...slide.table.rows].map((row) => `ROW: ${row.map(flat).join(" | ")}`) : []),
-    ...(slide.chart ? [`CHART: ${slide.chart.type} | ${slide.chart.series.map((s) => flat(s.name).replace(/[;,]/g, " ")).join("; ")} | ${slide.chart.labels.map((label, i) => `${flat(label)} = ${slide.chart!.series.map((s) => String(s.values[i] ?? "")).join("; ")}`).join(" | ")}`] : []),
-  ];
-}
-
-/** One slide as a model gives it for a change. What it does not speak of, a table or a chart, stays; the notes always do. */
-export function slideFrom(text: string, given: Set<number>, locale: LocaleCode, old?: Slide, dollars: ReadonlySet<number> = new Set()): Slide | null {
-  const [first = "", ...rest] = text.replace(/ ?\[\d{1,3}\]/g, "").split("\n");
-  const lines = rest.map((line) => (!line.trim() || read(line.replace(LEAD, ""))[0] || /^\s*(?:[-*•]|\||\d+[.)]\s)/.test(line) ? line : `- ${line}`));
-  const reader = new DeckReader(given, locale, { dollars });
-  const [slide] = [...reader.push([`SLIDE: ${first}`, ...lines, ""].join("\n")), ...reader.end()];
-  if (!slide) return null;
-  if (!old) return slide;
-  const drawn = slide.table || slide.chart ? {} : { ...(old.table ? { table: old.table } : {}), ...(old.chart ? { chart: old.chart } : {}) };
-  const layout = "table" in drawn || "chart" in drawn || (old.layout === "title" && slide.layout === "content") ? old.layout : slide.layout;
-  return { ...slide, ...drawn, layout, id: old.id, notes: old.notes };
 }
 
 const SPOKEN = new RegExp([
@@ -352,47 +448,3 @@ export const asksNotes = (request: string): boolean => SPOKEN.test(fold(request)
 /** « With a chart », not « without charts » nor « an org chart ». */
 export const asksChart = (request: string): boolean =>
   /(?<!\b(?:no|without|not|sans|pas de|aucun|org|flow|organization|organizational) (?:any |a |des )?)\b(?:charts?|graphs?|graphiques?|histogram(?:me)?s?|camemberts?)\b/.test(fold(request));
-
-const same = (a: Slide, b: Slide): boolean => {
-  const says = ({ title, bullets, bulletsRight, table, chart }: Slide): string => JSON.stringify([title, bullets, bulletsRight ?? [], table ?? null, chart ?? null]);
-  return says(a) === says(b);
-};
-
-/** A deck written anew over the old one: a slide that did not move keeps its place, and only what differs is proposed. */
-export function deckEdits(old: Slide[], written: Slide[]): DocOp[] {
-  const title = (slide: Slide): string => fold(slide.title).trim();
-  // The slides that keep their title, in the same order, are the marks between which the others are paired.
-  const marks: Array<[number, number]> = [];
-  let from = 0;
-  written.forEach((slide, j) => {
-    const i = old.findIndex((o, k) => k >= from && title(o) === title(slide));
-    if (i < 0) return;
-    marks.push([i, j]);
-    from = i + 1;
-  });
-  const ops: DocOp[] = [];
-  let [i, j] = [0, 0];
-  let last: string | null = null;
-  for (const [markOld, markNew] of [...marks, [old.length, written.length] as [number, number]]) {
-    for (; i < markOld || j < markNew; ) {
-      const [was, now] = [i < markOld ? old[i] : undefined, j < markNew ? written[j] : undefined];
-      if (was && now) ops.push(...changed(was, now));
-      else if (was) ops.push({ op: "delete_slide", slideId: was.id });
-      else if (now) ops.push({ op: "insert_slide", afterId: last, slide: now });
-      if (now) last = was?.id ?? now.id;
-      if (was) i += 1;
-      if (now) j += 1;
-    }
-    if (markOld < old.length) {
-      ops.push(...changed(old[markOld]!, written[markNew]!));
-      last = old[markOld]!.id;
-      [i, j] = [markOld + 1, markNew + 1];
-    }
-  }
-  return ops;
-}
-
-function changed(was: Slide, now: Slide): DocOp[] {
-  const slide: Slide = { ...now, id: was.id, notes: was.notes, layout: was.layout === "title" && now.layout === "content" ? "title" : now.layout };
-  return same(was, slide) ? [] : [{ op: "replace_slide", slideId: was.id, slide }];
-}

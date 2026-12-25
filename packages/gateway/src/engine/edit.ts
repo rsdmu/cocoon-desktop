@@ -1,9 +1,10 @@
 import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide, type TextRun } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
-import { DeckReader, asksNotes, deckEdits, deckLines, slideFrom } from "./deck.js";
+import { DeckReader, asksNotes } from "./deck.js";
+import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout } from "./deckChange.js";
 import { isPreamble, textOf } from "./draft.js";
 import { giveAnswer, sayDoubts, viaHarness } from "./harness.js";
-import { editShape, plain, wantsTotals, wholeDeck } from "./intent.js";
+import { editShape, plain, someSlides, wantsTotals, wholeDeck } from "./intent.js";
 import { clip, tokens } from "./language.js";
 import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
@@ -317,19 +318,24 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   const lines = slides.map(slideLine);
   const deck = slides.map((slide) => `SLIDE: ${deckLines(slide).join("\n")}`).join("\n");
   const words = [run.request, deck, ...material.sources.flatMap((s) => s.passages.map((p) => p.text))].join("\n");
-  const [given, dollars] = [numbersIn(words), dollarsIn(words)];
+  const [given, dollars, before] = [numbersIn(words), dollarsIn(words), beforeOf(slides)];
+  const without = wantsWithout(run.request);
+  const suggest = (ops: DocOp[], notes: string[]): void => {
+    const gone = without ? [] : drawingsGone(slides, ops);
+    propose(run, doc, ops.map((op) => ({ op })), [...material.problems, ...notes, ...(gone.length ? [SAY.drawingsGone(run.locale, gone.join("; "))] : [])]);
+  };
   const step = run.live.step("write", STEP.editing(doc.title));
 
   // « In English », « bring it down to five »: the whole deck is written again, and only what differs is proposed.
   const anew = system(run, "slides", { translating });
-  if (at < 0 && (shape === "whole" || wholeDeck(run.request)) && tokens(deck) * 2 < roomFor(anew, run.request)) {
+  if (at < 0 && !someSlides(run.request) && (shape === "whole" || wholeDeck(run.request)) && tokens(deck) * 2 < roomFor(anew, run.request)) {
     const numbered = numberSources(material.sources, run.request, Math.floor(roomFor(anew, run.request, deck) * 0.6));
-    const reader = new DeckReader(given, run.locale, { cover: true, notes: asksNotes(run.request), dollars, split: false });
+    const reader = new DeckReader(given, run.locale, { cover: true, notes: asksNotes(run.request), dollars, before, free: true });
     const text = await generate(run, anew, [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, deck), numbered.prompt]) }]);
     const written = [...reader.push(text.replace(/ ?\[\d{1,3}\]/g, "")), ...reader.end()];
     run.live.mark(step, "done");
     const stay = written.length > 0 && slides.some((s) => s.notes) ? [SAY.notesStay(run.locale)] : [];
-    return propose(run, doc, written.length ? deckEdits(slides, written).map((op) => ({ op })) : [], [...material.problems, ...stay]);
+    return suggest(written.length ? deckEdits(slides, written, without) : [], stay);
   }
 
   const systemText = system(run, "slideEdits", { translating });
@@ -343,27 +349,32 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   let acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]);
   // One slide was asked for and the model gave only its new line.
   if (only && !run.cut && !acts.some((a) => "id" in a)) acts = [{ act: "replace", id: `s${at + 1}`, text: acts[0]?.act === "slide" ? acts[0].text : cleanPassage(full) }];
-  const edits: Edit[] = [];
+  const ops: DocOp[] = [];
+  const tails = new Map<string | null, string | null>();
+  const lastOf = (added: DocOp[]): string | undefined => added.flatMap((op) => (op.op === "insert_slide" ? [op.slide.id] : [])).at(-1);
   let last: string | null = (at >= 0 ? slides[at] : slides.at(-1))?.id ?? null;
   for (const act of acts) {
     if (act.act === "slide") {
-      const slide = slideFrom(act.text, given, run.locale, undefined, dollars);
-      if (slide) edits.push({ op: { op: "insert_slide", afterId: last, slide } });
-      if (slide) last = slide.id;
+      const added = slideEdits(act.text, given, run.locale, { dollars, before, after: last });
+      ops.push(...added);
+      last = lastOf(added) ?? last;
       continue;
     }
     if (act.act !== "replace" && act.act !== "insert" && act.act !== "delete") continue;
     const index = act.id === "end" || act.id === "fin" ? slides.length - 1 : act.id === "start" ? 0 : Number(act.id.slice(1)) - 1;
     const old = act.id.startsWith("b") ? undefined : slides[index];
     if (act.act !== "insert" && (!old || !keep.includes(index))) continue;
-    if (act.act === "delete") edits.push({ op: { op: "delete_slide", slideId: old!.id } });
+    if (act.act === "delete") ops.push({ op: "delete_slide", slideId: old!.id });
+    else if (act.act === "replace") ops.push(...slideEdits(act.text, given, run.locale, { dollars, before, without, old: old! }));
     else {
-      const slide = slideFrom(act.text, given, run.locale, act.act === "replace" ? old : undefined, dollars);
-      if (!slide) continue;
-      edits.push(act.act === "replace" ? { op: { op: "replace_slide", slideId: old!.id, slide } } : { op: { op: "insert_slide", afterId: act.before ? (slides[index - 1]?.id ?? null) : (old?.id ?? last), slide } });
+      // Two slides put after the same one stand in the order they were written in.
+      const place = act.before ? (slides[index - 1]?.id ?? null) : (old?.id ?? last);
+      const added = slideEdits(act.text, given, run.locale, { dollars, before, after: tails.get(place) ?? place });
+      ops.push(...added);
+      tails.set(place, lastOf(added) ?? tails.get(place) ?? place);
     }
   }
-  propose(run, doc, edits, [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
+  suggest(ops, cut ? [SAY.leftOut(run.locale, doc.title)] : []);
 }
 
 export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {

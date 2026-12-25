@@ -288,10 +288,19 @@ const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sente
 const COUNT_OF_SLIDES = /\b(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|deux|trois|quatre|cinq|sept|huit|neuf|dix)\s+(?:slides?|diapos?|diapositives?)\b/;
 const SAME_DECK = /\b(?:same|whole|entire|all|every|too long|memes?|toute?s?|chaque|trop long(?:ue)?)\b/;
 const IN_LANGUAGE = /\b(?:translat\w*|tradui\w*|in (?:english|french)|en (?:anglais|francais))\b/;
+const ORDINAL = "(?:first|second|third|fourth|fifth|sixth|last|next|previous|premieres?|deuxiemes?|secondes?|troisiemes?|quatriemes?|cinquiemes?|sixiemes?|dernieres?|prochaines?|precedentes?)";
+const A_SLIDE = "(?:slide|diapo(?:sitive)?)";
+/** « Slide 3 », « the last two slides », « the budget slide »: those, and not the others. */
+const SOME_SLIDES = new RegExp([
+  `\\b${A_SLIDE}s? (?:no\\.? ?|n° ?|number |numero |#)?\\d`,
+  `\\b${ORDINAL} (?:\\w+ )?${A_SLIDE}s?\\b`,
+  `\\b(?:the|la|this|that|cette) (?:(?!every|each|all|whole|entire|same|one|single|per|chaque|toute|meme|une|seule|slide)[\\w'-]+ ){0,3}${A_SLIDE}\\b(?! (?:deck|show))`,
+].join("|"));
+export const someSlides = (text: string): boolean => SOME_SLIDES.test(plain(text).replace(/\s+/g, " "));
 /** « In English, same slides », « bring it down to 5 slides »: every slide is concerned. */
 export function wholeDeck(text: string): boolean {
   const t = plain(text);
-  return IN_LANGUAGE.test(t) || ((COUNT_OF_SLIDES.test(t) || SAME_DECK.test(t)) && !INSERT.test(t) && !/\b(?:rest|others?|reste|autres)\b/.test(t));
+  return !someSlides(text) && (IN_LANGUAGE.test(t) || ((COUNT_OF_SLIDES.test(t) || SAME_DECK.test(t)) && !INSERT.test(t) && !/\b(?:rest|others?|reste|autres)\b/.test(t)));
 }
 /** The deck itself is named, or pointed at, and it is wanted shorter, in so many slides or in the other language. */
 const DECK_ANEW = (t: string): boolean => /\b(?:too|trop) (?:long|short|court)|\b(?:same|memes?) (?:slides?|deck|diapos?\w*)/.test(t) || COUNT_OF_SLIDES.test(t) || (IN_LANGUAGE.test(t) && (N_SLIDES.test(t) || /^(?:(?:and|now|et|maintenant),? )*(?:in|en) \w+\b|\b(?:it|this|that|them|everything|ca|cela|tout)\b/.test(t)));

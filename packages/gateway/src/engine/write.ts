@@ -2,7 +2,7 @@ import type { Outcome } from "@cocoon/harness";
 import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
 import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
-import { countAsked, countWanted, slideCount, towards } from "./deckCount.js";
+import { countAsked, countWanted, saysOver, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
 import { fold } from "./language.js";
@@ -219,11 +219,15 @@ export async function writeSlides(run: Run): Promise<void> {
     if (outcome?.kind === "slides") fromLines(outcome.slides.map((s) => [s.title, ...s.bullets].map((part) => part.replace(/\|/g, "/")).join(" | ")));
   }
   const wanted = countWanted(run.request);
-  if (wanted) draft.rework((slides) => towards(slides, wanted));
+  if (spoken) draft.rework((slides) => deck.spoken(slides));
+  if (wanted) draft.rework((slides) => towards(slides, wanted, deck.over));
   run.live.mark(step, "done");
   if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);
   run.live.note(SAY.wroteSlides(run.locale, String(draft.count), title));
+  if (deck.over.length) run.live.note(SAY.noRoom(run.locale, saysOver(deck.over, run.locale)));
+  const partial = deck.leftOut();
+  if (partial.length) run.live.note(SAY.chartPart(run.locale, partial.join("; ")));
   if (deck.unsure.length) run.live.note(SAY.unsureChart(run.locale, deck.unsure.slice(0, 6).join("; ")));
   closing(run, material, prompt.cut);
 }

@@ -1,13 +1,14 @@
 import { newId, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
+import type { Over } from "./deck.js";
 import { ownName } from "./deckTable.js";
 import { fold } from "./language.js";
 
 /** The number of slides a person asks for, and a deck of that number. */
 const NUMBERS = ["", "", "two|deux", "three|trois", "four|quatre", "five|cinq", "six", "seven|sept", "eight|huit", "nine|neuf", "ten|dix"];
-const COUNTED = new RegExp(`(?<![-–])\\b(\\d{1,2}|${NUMBERS.filter(Boolean).join("|")})[\\s-]+(?:slides?|diapos?|diapositives?)\\b`, "g");
+const COUNTED = new RegExp(`\\b(\\d{1,2}|${NUMBERS.filter(Boolean).join("|")})[\\s-]+(?:slides?|diapos?|diapositives?)\\b`, "g");
 const MOST_BEFORE = /\b(?:max(?:imum)?(?: of| de)?|at most|up to|(?:no|not) more than|au plus|pas plus de|jusqu'a)$/;
 const MOST_AFTER = /^[\s,(]*(?:max|at most|or (?:less|fewer)|tops|au (?:plus|max)|ou moins)/;
-const LOOSE = /\b(?:about|around|roughly|environ|autour de|\d+ (?:to|or|a|ou))$/;
+const LOOSE = new RegExp(`\\b(?:about|around|roughly|environ|autour de|(?:\\d+|${NUMBERS.filter(Boolean).join("|")}) ?(?:to|or|and|a|ou|et|-|–))$`);
 
 export interface Count {
   slides: number;
@@ -40,6 +41,17 @@ export function countAsked(request: string): boolean {
   return [...text.matchAll(COUNTED)].some((m) => !LOOSE.test(text.slice(0, m.index).trimEnd()));
 }
 
+/** « Prices (continued) »: a table of 6 rows. What was left out for lack of slides, for the person. */
+export function saysOver(over: Over[], locale: LocaleCode): string {
+  const fr = locale === "fr";
+  const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
+  return over.map(({ slide: { title, table, chart, bullets } }) => {
+    const what = table ? (fr ? `un tableau de ${many(table.rows.length, "ligne", "lignes")}` : `a table of ${many(table.rows.length, "row", "rows")}`)
+      : chart ? (fr ? "un graphique" : "a chart") : many(bullets.length, "point", "points");
+    return `${title.replace(/ \((?:suite|continued)\)$/, "")} (${what})`;
+  }).join("; ");
+}
+
 const MAX_TITLE = 70;
 const plain = (slide: Slide): boolean => !slide.table && !slide.chart && !slide.bulletsRight && slide.bullets.length > 0 && slide.bullets.length <= 5;
 
@@ -63,7 +75,7 @@ function joined(slides: Slide[]): DocOp[] {
 function parted(slides: Slide[]): DocOp[] {
   const all = slides.slice(1).flatMap((slide) => {
     const name = ownName(slide);
-    return name && slide.bullets.length > 1 ? [{ slide, name }] : [];
+    return name && name !== slide.title && slide.bullets.length > 1 ? [{ slide, name }] : [];
   });
   const { slide, name } = all.find((one) => one.slide.chart) ?? all[0] ?? {};
   if (!slide || !name) return [];
@@ -74,8 +86,36 @@ function parted(slides: Slide[]): DocOp[] {
   ];
 }
 
+const drawn = (slide: Slide): boolean => Boolean(slide.table ?? slide.chart);
+const MAX_POINTS = 8;
+
+/** Points that had no room beside a table or a chart: back on their slide when it draws nothing any more. */
+function back(slides: Slide[], over: Over[]): DocOp[] {
+  for (const [i, { after, slide }] of over.entries()) {
+    const own = slides.find((one) => one.id === after);
+    if (!own || drawn(slide) || drawn(own) || own.bulletsRight || own.bullets.length + slide.bullets.length > MAX_POINTS) continue;
+    over.splice(i, 1);
+    return [{ op: "replace_slide", slideId: own.id, slide: { ...own, bullets: [...own.bullets, ...slide.bullets] } }];
+  }
+  return [];
+}
+
+/** What had no room gets a slide of its own. */
+function added(slides: Slide[], over: Over[], fits: (slide: Slide) => boolean): DocOp[] {
+  const at = over.findIndex(({ after, slide }) => fits(slide) && slides.some((one) => one.id === after));
+  const [next] = at < 0 ? [] : over.splice(at, 1);
+  return next ? [{ op: "insert_slide", afterId: next.after, slide: next.slide }] : [];
+}
+
 /** One step towards the number that was asked for; nothing when it is there, or cannot be reached without loss. */
-export function towards(slides: Slide[], { slides: wanted, most }: Count): DocOp[] {
+export function towards(slides: Slide[], { slides: wanted, most }: Count, over: Over[] = []): DocOp[] {
+  const again = back(slides, over);
+  if (again.length || slides.length === wanted) return again;
   if (slides.length > wanted) return joined(slides);
-  return slides.length < wanted && !most ? parted(slides) : [];
+  // A table or a chart that had no room comes first, a few points last.
+  for (const step of [() => added(slides, over, drawn), () => (most ? [] : parted(slides)), () => added(slides, over, () => true)]) {
+    const ops = step();
+    if (ops.length) return ops;
+  }
+  return [];
 }
