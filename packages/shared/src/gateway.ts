@@ -55,7 +55,7 @@ export const GATEWAY = {
  *        POST   /api/docs/:id/undo | /redo                          → CanvasDoc
  *        POST   /api/docs/:id/changes/:setId  {accept?: string[]|"all", reject?: string[]|"all"} → {doc, changeSet}
  *        POST   /api/docs/:id/save        SaveInput                 → SaveResult
- *        GET    /api/docs/:id/download?format=&marked=              → the file
+ *        GET    /api/docs/:id/download?format=&marked=              → the file; `X-Cocoon-Warnings` when it lost something: encodeURIComponent of a JSON string[]
  *        GET    /api/docs/:id/history                               → HistoryEntry[]
  *        POST   /api/docs/:id/restore     {entryId}                 → CanvasDoc
  *        GET    /api/docs/:id/source                                → the bytes of a `source` doc (PDF, image)
