@@ -119,7 +119,7 @@ describe("a conversation", () => {
 
   it("says when it is gone", async () => {
     await show("#/s/s_nowhere");
-    await screen.findByText("Could not open this conversation");
+    await screen.findByText("Could not open it");
   });
 
   it("goes from the document to the request and back with one key", async () => {

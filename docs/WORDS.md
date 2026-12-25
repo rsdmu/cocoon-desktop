@@ -4,13 +4,12 @@ One name for one thing, everywhere a person reads. A new string uses these.
 
 | English | Français | Meaning |
 |---|---|---|
-| conversation | conversation | Messages with Cocoon, and the work made in them. Never « chat », « session ». |
-| work | travail | What is open beside the conversation. |
-| document · spreadsheet · slides · email | document · feuille de calcul · présentation · courriel | The kinds of work. One slide: diapositive. |
+| request | demande | What one asks Cocoon. One page holds the requests and the documents made with them; it has the name of its document, else of its first request. Never « conversation », « chat », « session ». |
+| document · spreadsheet · slides · email | document · feuille de calcul · présentation · courriel | What one opens: say which, else « document ». Never « work ». One slide: diapositive. |
 | file | fichier | What is on the disk. |
 | source | source | A file or page Cocoon read, and shows only. |
-| draft | brouillon | Work that is in no file. |
-| change | modification | What Cocoon proposes in the work. Never « suggestion », « proposal ». |
+| draft | brouillon | A document that is in no file. |
+| change | modification | What Cocoon proposes in the document. Never « suggestion », « proposal ». |
 | accept · reject | accepter · refuser | The answer to a change. |
 | approval | autorisation | The yes before anything leaves the computer. |
 | allow · refuse | autoriser · refuser | The answer for a file, a device or a plugin. |

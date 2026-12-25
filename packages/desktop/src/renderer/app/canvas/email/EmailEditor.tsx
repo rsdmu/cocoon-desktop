@@ -118,7 +118,7 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-  const { asking, begin } = useQuestion(sessionId);
+  const { asking, sent, begin } = useQuestion(sessionId, docId);
 
   const copy = async () => {
     const { text, html } = bodyFor(email.blocks);
@@ -141,8 +141,8 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
       <span className="cv-mail-sr" role="status">{copied ? t("copied") : ""}</span>
       {!sender && !readOnly && me.kind !== "phone" && <Button kind="plain" href={hrefOf({ page: "connections" })}>{t("connect")}</Button>}
       {sender && !readOnly && asking !== "asked" && (
-        <Button kind="solid" busy={asking === "coming"} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => send(sender.name)}>
-          {t("send")}
+        <Button kind={sent ? "plain" : "solid"} busy={asking === "coming"} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => send(sender.name)}>
+          {t(sent ? "sendAgain" : "send")}
         </Button>
       )}
     </footer>
@@ -152,7 +152,7 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
 type Asking = "no" | "coming" | "asked";
 
 /** « Send » opens a question, and one at a time: from the press until it is answered there is no second press. */
-function useQuestion(sessionId: string): { asking: Asking; begin: (sent: ReturnType<typeof actions.send>) => void } {
+function useQuestion(sessionId: string, docId: string): { asking: Asking; /** This email has left already. */ sent: boolean; begin: (sent: ReturnType<typeof actions.send>) => void } {
   const detail = useSession(sessionId);
   const [answerId, setAnswerId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -160,6 +160,7 @@ function useQuestion(sessionId: string): { asking: Asking; begin: (sent: ReturnT
   const left = useTimeLeft(waiting?.expiresAt ?? "", waiting !== undefined);
   const asked = waiting !== undefined && left > 0;
   const preparing = answerId !== null && detail?.messages.some((one) => one.id === answerId && one.status === "streaming");
+  const sent = detail?.approvals.some((one) => one.status === "done" && one.actionType === "send_email" && detail.messages.some((answer) => answer.id === one.messageId && answer.docId === docId)) ?? false;
   const mine = useRef(false);
 
   // The word that was pressed goes when the question comes: the keyboard goes to the question, never to one of its words.
@@ -169,11 +170,11 @@ function useQuestion(sessionId: string): { asking: Asking; begin: (sent: ReturnT
     if (document.activeElement === document.body) document.querySelector<HTMLElement>(".ap-card[data-asks]")?.focus({ preventScroll: true });
   }, [asked]);
 
-  const begin = (sent: ReturnType<typeof actions.send>) => {
+  const begin = (asked: ReturnType<typeof actions.send>) => {
     mine.current = true;
     setSending(true);
     // A refusal is said by the store.
-    sent.then(({ assistant }) => setAnswerId(assistant.id)).catch(() => { mine.current = false; }).finally(() => setSending(false));
+    asked.then(({ assistant }) => setAnswerId(assistant.id)).catch(() => { mine.current = false; }).finally(() => setSending(false));
   };
-  return { asking: asked ? "asked" : sending || preparing ? "coming" : "no", begin };
+  return { asking: asked ? "asked" : sending || preparing ? "coming" : "no", sent, begin };
 }
