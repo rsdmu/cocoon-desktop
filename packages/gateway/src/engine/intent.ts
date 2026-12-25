@@ -51,6 +51,7 @@ const N_EMAIL = /\b(?:e-?mail|mail|courriel|courriels)\b/;
 const N_DECK = /\b(?:slide ?show|deck|presentation|powerpoint|pptx?|diaporama)\b/;
 const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|diapos?|diapositives?|diaporama)\b/;
 const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
+const N_WORKBOOK = /\b(?:spreadsheet|excel|xlsx|workbook|feuille de calcul|classeur|tableur|chiffrier)\b/;
 const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
 const ON_PAPER = /\b(?:letters?|lettres?|memos?|note de service|cards?|cartes?|posters?|affiches?|signs?|flyers?)\b/;
 /** What stands in rows and columns, when nothing says in which program. */
@@ -190,7 +191,9 @@ export function decideJob(input: IntentInput): Job {
 
   if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !(NEW.test(t) && N_DECK.test(t)))) return "new_slides";
   if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || email || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
-  if (N_SHEET.test(t) && makes && kind !== "sheet") return "new_sheet";
+  // « Put the budget and the steps on the same slide »: said of the deck, not of a file of numbers.
+  const inDeck = kind === "slides" && N_SLIDES.test(t) && !N_WORKBOOK.test(t);
+  if (N_SHEET.test(t) && makes && kind !== "sheet" && !inDeck) return "new_sheet";
   // With a sheet attached, a table beside the data is worked out from the data itself.
   if (table || (!kind && !N_DOC.test(t) && MAKE_TABLE.test(t))) return file === "sheet" ? "edit_sheet" : "new_sheet";
 
@@ -204,7 +207,7 @@ export function decideJob(input: IntentInput): Job {
   if (named || (N_DOC.test(t) && makes && !(edits && kind === "text"))) return "write";
 
   if (kind === "sheet" && (edits || makes || TOTAL.test(t))) return "edit_sheet";
-  if (kind === "slides" && (edits || makes)) return "edit_slides";
+  if (kind === "slides" && (edits || makes || DECK_ANEW(t))) return "edit_slides";
   if ((kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
 
   // A PDF or a scan is never changed: its new version is a new document.
@@ -284,6 +287,25 @@ const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sente
 
 /** « Mention that the hall is heated », « dis-lui que… », « end by asking who comes »: one thing more, and nothing goes. */
 const ONE_MORE = /^(?!.*\b(?:instead|rather than|not|plutot|au lieu|a la place|pas)\b)(?:(?:mention|say (?:that|we|i|he|she|they|the|my|our|thanks|thank you|sorry)|tell (?:him|her|them|everyone)|ask (?:him|her|them)|thank (?:him|her|them)|remind (?:him|her|them))\b|(?:mentionn|precis|rajout|gliss)(?:e|es|er|ez)\b|(?:dis|dites|demande[rz]?|rappelle[rz]?)[- ](?:lui|leur)\b|(?:end|finish|close) by\b|(?:termine[rz]?|fini[st]|finissez|conclu[st]?) en\b)/;
+const COUNT_OF_SLIDES = /\b(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|deux|trois|quatre|cinq|sept|huit|neuf|dix)\s+(?:slides?|diapos?|diapositives?)\b/;
+const SAME_DECK = /\b(?:same|whole|entire|all|every|too long|memes?|toute?s?|chaque|trop long(?:ue)?)\b/;
+const IN_LANGUAGE = /\b(?:translat\w*|tradui\w*|in (?:english|french)|en (?:anglais|francais))\b/;
+const ORDINAL = "(?:first|second|third|fourth|fifth|sixth|last|next|previous|premieres?|deuxiemes?|secondes?|troisiemes?|quatriemes?|cinquiemes?|sixiemes?|dernieres?|prochaines?|precedentes?)";
+const A_SLIDE = "(?:slide|diapo(?:sitive)?)";
+/** « Slide 3 », « the last two slides », « the budget slide »: those, and not the others. */
+const SOME_SLIDES = new RegExp([
+  `\\b${A_SLIDE}s? (?:no\\.? ?|n° ?|number |numero |#)?\\d`,
+  `\\b${ORDINAL} (?:\\w+ )?${A_SLIDE}s?\\b`,
+  `\\b(?:the|la|this|that|cette) (?:(?!every|each|all|whole|entire|same|one|single|per|chaque|toute|meme|une|seule|slide)[\\w'-]+ ){0,3}${A_SLIDE}\\b(?! (?:deck|show))`,
+].join("|"));
+export const someSlides = (text: string): boolean => SOME_SLIDES.test(plain(text).replace(/\s+/g, " "));
+/** « In English, same slides », « bring it down to 5 slides »: every slide is concerned. */
+export function wholeDeck(text: string): boolean {
+  const t = plain(text);
+  return !someSlides(text) && (IN_LANGUAGE.test(t) || ((COUNT_OF_SLIDES.test(t) || SAME_DECK.test(t)) && !INSERT.test(t) && !/\b(?:rest|others?|reste|autres)\b/.test(t)));
+}
+/** The deck itself is named, or pointed at, and it is wanted shorter, in so many slides or in the other language. */
+const DECK_ANEW = (t: string): boolean => /\b(?:too|trop) (?:long|short|court)|\b(?:same|memes?) (?:slides?|deck|diapos?\w*)/.test(t) || COUNT_OF_SLIDES.test(t) || (IN_LANGUAGE.test(t) && (N_SLIDES.test(t) || /^(?:(?:and|now|et|maintenant),? )*(?:in|en) \w+\b|\b(?:it|this|that|them|everything|ca|cela|tout)\b/.test(t)));
 
 /** How a change to a text is asked of the model. */
 export function editShape(text: string): "insert" | "delete" | "whole" | "points" {
