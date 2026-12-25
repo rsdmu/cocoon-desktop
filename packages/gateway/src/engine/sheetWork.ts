@@ -272,6 +272,11 @@ export class SheetWork {
     return out;
   }
 
+  /** The sheets as they are after the work, for one that nobody has seen yet. */
+  result(): Sheet[] {
+    return this.sheets.map((s) => ({ ...s, rows: s.rows.map((row, r) => row.map((cell, c) => this.dressed(s.id, r, c) ?? cell)) }));
+  }
+
   /** A share is shown in %, and a long fraction with two decimals: 0.278, not 0.277777777778. */
   private dressed(id: string, row: number, col: number): Cell | undefined {
     const cell = this.at(id, row, col);

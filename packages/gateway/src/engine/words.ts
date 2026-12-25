@@ -55,6 +55,7 @@ export const SAY = {
   noColour: s(() => "Cells cannot be coloured here yet: I marked them with a word.", () => "Les cellules ne peuvent pas encore être colorées ici : je les ai marquées par un mot."),
   /** For the model, not the person. */
   wrongFormulas: s((t) => `These formulas give an error. Write only these lines again, corrected:\n${t}`, (t) => `Ces formules donnent une erreur. Récrivez seulement ces lignes, corrigées :\n${t}`),
+  missingCells: s((t) => `In this sheet, these cells were left empty: nobody gave the number, or the formula gives an error.\n${t}\nWrite one CELL line for each one that can be worked out from the data, as a formula, like CELL B3: =42-4. Write nothing for the others.`, (t) => `Dans cette feuille, ces cellules sont restées vides : personne n’a donné le nombre, ou la formule donne une erreur.\n${t}\nÉcrivez une ligne CELL pour chacune qui se calcule à partir des données, comme formule, par exemple CELL B3: =42-4. N’écrivez rien pour les autres.`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),
   leftOut: s((t) => `${t} is long: I read only the parts closest to your request.`, (t) => `${t} est long : je n’ai lu que les parties les plus proches de votre demande.`),
   leftOutEdit: s((t) => `${t} is long: I did not reach the end of it.`, (t) => `${t} est long : je ne suis pas allé jusqu’à la fin.`),

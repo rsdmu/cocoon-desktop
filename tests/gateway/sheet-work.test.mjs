@@ -4,6 +4,7 @@ import { load } from "./_dist.mjs";
 
 const { SheetWork, edgesOf, figures, sheetActs } = await load("gateway/engine/sheetWork.js");
 const { numbersIn } = await load("gateway/engine/sheets.js");
+const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { wantsTotals } = await load("gateway/engine/intent.js");
 const { applyDocOps } = await import("@cocoon/shared");
 
@@ -96,6 +97,59 @@ describe("work on a sheet that is there", () => {
   });
   it("says where the table ends", () => {
     assert.equal(edgesOf(shop()[0], "en"), "Last filled row: 5. First free column: D.");
+  });
+});
+
+describe("a new sheet from the table a model writes", () => {
+  const make = (text, given, locale = "en") => sheetFromTable(text, "Sheet", numbersIn(given), locale);
+  const quote = `# Garage quote
+| Item | Quantity | Price | Amount |
+|---|---|---|---|
+| **Parts** | | | |
+| Filter | 2 | $15.50 | =B*C |
+| Oil | =6-1 | $8 | =[Quantity]*[Price] |
+| Parts total | | | =SUM(D) |
+| **Work** | | | |
+| Hours | 3 | $90 | =B*C |
+| Work total | | | =SUM(D) |
+| **Subtotal** | | | =[Parts total]+[Work total] |
+| Tax | | | =[Subtotal]*5% |
+| **Total with tax** | | | =[Subtotal]+[Tax] |
+
+Good for 30 days.
+The tires ($400) are not counted.`;
+  it("finds the addresses the model did not have to count", () => {
+    const { sheet, empty, wrong } = make(quote, "2 filters 15.50, 6 oils at 8 but one is ours, 3 hours at 90, tax 5 %, 30 days");
+    const amount = (r) => sheet.rows[r][3];
+    assert.deepEqual([empty, wrong], [[], []]);
+    assert.equal(amount(3).value, 40);
+    assert.deepEqual([amount(4).formula, amount(4).value], ["=SUM(D3:D4)", 71]);
+    assert.deepEqual([amount(7).formula, amount(7).value], ["=SUM(D7:D7)", 270]);
+    assert.deepEqual([amount(8).value, amount(9).value, amount(10).value], [341, 17.05, 358.05]);
+    assert.deepEqual([amount(10).format, amount(10).bold, sheet.rows[3][1].formula], ["currency", true, "=6-1"]);
+  });
+  it("keeps the notes under the table, but not one with a figure nobody gave", () => {
+    const { sheet } = make(quote, "2 filters 15.50, 6 oils at 8 but one is ours, 3 hours at 90, tax 5 %, 30 days");
+    assert.deepEqual(sheet.rows.slice(11).map((r) => r[0]?.value), [undefined, "Good for 30 days."]);
+  });
+  it("a result in place of a formula is left empty and told, even inside a formula", () => {
+    const { sheet, empty } = make("| Item | Amount |\n|---|---|\n| Rent | 700 |\n| Food | 312 |\n| Bus | =1012*2 |\n| Tax | =[Rent]*1.05 |", "rent 700, up 5 %");
+    assert.deepEqual(empty.map((w) => [w.ref, w.formula]), [["B3", "312"], ["B4", "=1012*2"]]);
+    assert.equal(sheet.rows[4][1].value, 735);
+  });
+  it("adds totals of parts, not the parts twice", () => {
+    const { sheet } = make("| Item | Cost |\n|---|---|\n| Ann | 4 |\n| Subtotal | =SUM(B) |\n| Bob | 9 |\n| Subtotal | =SUM(B) |\n| Grand total | =SUM(B) |", "4 9");
+    assert.deepEqual(sheet.rows.map((r) => r[1].value), ["Cost", 4, 4, 9, 9, 13]);
+  });
+  it("reads real addresses, words in quotes and French formulas as they are", () => {
+    const { sheet } = make('| Poste | Prix | Avis |\n|---|---|---|\n| Bail | 100 | =SI(B2>50;"A et B";"C") |\n| Taxe | =B2*9,975% | =B |\n| Total | =SOMME(B) | |', "100 et 50 et 9,975 %", "fr");
+    assert.equal(sheet.rows[1][2].value, "A et B");
+    assert.deepEqual([sheet.rows[2][1].value, sheet.rows[2][2].value], [9.975, 9.975]);
+    assert.equal(sheet.rows[3][1].value, 109.975);
+  });
+  it("a name that is nowhere is told, not guessed", () => {
+    const { wrong } = make("| Item | Cost |\n|---|---|\n| Ann | 4 |\n| Net | =[Gross]-1 |", "4");
+    assert.deepEqual(wrong.map((w) => w.ref), ["B3"]);
   });
 });
 

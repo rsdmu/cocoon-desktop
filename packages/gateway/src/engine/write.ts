@@ -1,6 +1,6 @@
 import type { Outcome } from "@cocoon/harness";
-import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
-import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
+import { parseA1, toA1, type Slide, type Block, type EmailContent } from "@cocoon/shared";
+import { CitationFilter, fence, numberSources, type Passage, type Source } from "./context.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
 import { fold } from "./language.js";
@@ -9,7 +9,9 @@ import { addressesIn, gather, senderOf, type Material } from "./material.js";
 import { userPrompt, type Format } from "./prompt.js";
 import { LineProtocol } from "./protocol.js";
 import { cite, generate, history, roomFor, system, type Run } from "./run.js";
-import { numbersIn, sheetFromTable } from "./sheets.js";
+import { numbersIn, sheetText } from "./sheets.js";
+import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
+import { SheetWork, sheetActs } from "./sheetWork.js";
 import { SAY, STEP, UNTITLED } from "./words.js";
 
 const ABOUT_OPEN = /\b(?:this|it|that|these|open|current|above|ce|cet|cette|ces|ouvert|ouverte|ci-dessus|ceci|cela)\b/;
@@ -233,13 +235,33 @@ export async function writeSheet(run: Run): Promise<void> {
   const given = numbersIn([run.request, ...prompt.passages.map((p) => p.text)].join("\n"));
   const heading = /^#{1,3}\s+(.+)$/m.exec(full)?.[1];
   const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[run.locale];
-  const made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*\|)/g, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, run.locale);
+  let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, run.locale);
+  if (made && (made.empty.length || made.wrong.length)) made = await repaired(run, made, given, prompt.messages);
   run.live.mark(checking, made ? "done" : "failed");
   if (!made) return run.live.note(SAY.empty(run.locale));
-  new Draft(run, title, () => ({ kind: "sheet", sheets: [made.sheet] })).open({ kind: "sheet", sheets: [made.sheet] }, title);
+  const content = { kind: "sheet" as const, sheets: [made.sheet] };
+  new Draft(run, title, () => content).open(content, title);
   run.live.note(SAY.wroteSheet(run.locale, title));
-  if (made.empty) run.live.note(SAY.leftEmpty(run.locale, String(made.empty)));
-  if (made.refused) run.live.note(SAY.badFormula(run.locale, String(made.refused)));
+  if (made.empty.length) run.live.note(SAY.leftEmpty(run.locale, String(made.empty.length)));
+  if (made.wrong.length) run.live.note(SAY.badFormula(run.locale, String(made.wrong.length)));
   closing(run, material, prompt.cut);
 }
 
+/** The cells left out are asked for once more, alone, with the sheet in view: 19 becomes =23-4, or stays empty. */
+async function repaired(run: Run, made: MadeSheet, given: Set<number>, asked: Array<{ role: "user" | "assistant"; content: string }>): Promise<MadeSheet> {
+  const systemText = system(run, "cells");
+  const lines = [...made.empty.map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
+  const view = sheetText(made.sheet, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
+  const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(run.locale, lines.join("\n"))}` }]);
+  const work = new SheetWork([made.sheet], made.sheet, given, run.locale);
+  const open = new Set([...made.empty, ...made.wrong].map((w) => w.ref));
+  work.run(sheetActs(full).filter((act) => act.act === "cell" && open.has(toA1(act.at.startRow, act.at.startCol))));
+  work.settle();
+  const [sheet] = work.result();
+  const still = ({ ref }: { ref: string }): boolean => {
+    const at = parseA1(ref)!;
+    const cell = sheet!.rows[at.startRow]?.[at.startCol];
+    return !cell || (cell.value === null && !cell.formula);
+  };
+  return { sheet: sheet!, empty: made.empty.filter(still), wrong: made.wrong.filter(still) };
+}

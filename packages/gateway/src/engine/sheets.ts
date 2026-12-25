@@ -1,8 +1,5 @@
 import {
   columnName,
-  newId,
-  normalizeFormula,
-  parseInput,
   recalculate,
   toA1,
   type Cell,
@@ -13,7 +10,6 @@ import {
 } from "@cocoon/shared";
 import { clip, fold, tokens } from "./language.js";
 import { choose, type Passage } from "./context.js";
-import { blocksOf } from "./markdown.js";
 
 export interface Edit {
   op: DocOp;
@@ -139,60 +135,24 @@ export function numbersIn(text: string): Set<number> {
   for (const raw of text.match(/\d(?:[\d\s\u00a0\u202f.,]*\d)?/g) ?? []) {
     const packed = raw.replace(/[\s\u00a0\u202f]/g, "");
     for (const one of [packed.replace(/,/g, ""), packed.replace(/\./g, "").replace(",", "."), packed.replace(",", ".")]) if (Number.isFinite(Number(one))) out.add(Number(one));
-    for (const part of raw.split(/[\s\u00a0\u202f]+/)) if (Number.isFinite(Number(part.replace(",", ".")))) out.add(Number(part.replace(",", ".")));
+    // « 15.50, 6 cans »: two numbers, and the comma belongs to the sentence.
+    for (const part of raw.split(/[\s\u00a0\u202f]+/).map((one) => one.replace(/[.,]+$/, ""))) if (part && Number.isFinite(Number(part.replace(",", ".")))) out.add(Number(part.replace(",", ".")));
   }
   return out;
 }
 
+/** Figures of the calendar, of percentages and of rounding: a formula may use them without being told. */
+const COMMON = new Set([...Array.from({ length: 13 }, (_, i) => i), 0.5, 24, 30, 31, 52, 60, 100, 365, 1000, 1440, 3600]);
+
+/** A figure somebody gave. In a formula, each figure written in it: « =1394.90 » is a result in disguise. */
 export function known(cell: Cell, given: Set<number>): boolean {
-  if (typeof cell.value !== "number" || cell.formula) return true;
-  return given.has(cell.value) || given.has(Math.round(cell.value * 1e6) / 1e4);
-}
-
-const TOTAL_LABEL = /^(?:sub-?total|sous-total|grand total|totals?|totaux)\b/;
-export const isTotal = (row: Cell[]): boolean => TOTAL_LABEL.test(fold(String(row.find((c) => !isEmpty(c))?.value ?? "")));
-
-/** A table in Markdown (or CSV lines) → a sheet. Totals become formulas, unknown amounts stay empty. */
-export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode): { sheet: Sheet; empty: number; refused: number } | null {
-  const table = blocksOf(text).find((b) => b.type === "table");
-  let grid: string[][];
-  if (table?.type === "table") grid = [table.headers, ...table.rows];
-  else {
-    const separator = /\t/.test(text) ? /\t/ : /;/.test(text) ? /;/ : /\s\|\s|,(?=\S)/;
-    grid = text.split("\n").filter((l) => separator.test(l) && !/^\s*```/.test(l)).map((l) => l.split(separator).map((c) => c.trim()));
+  const gave = (n: number): boolean => given.has(n) || given.has(Math.round(n * 1e6) / 1e4);
+  if (cell.formula) {
+    const bare = cell.formula.replace(/"[^"]*"|'[^']*'!|\$?[A-Za-z]{1,3}\$?\d+/g, " ");
+    return (bare.match(/(?<![\w.])\d+(?:\.\d+)?/g) ?? []).map(Number).every((n) => COMMON.has(n) || gave(n) || gave(Math.round((n - 1) * 1e6) / 1e6));
   }
-  if (grid.length < 2 || grid[0]!.length < 2) return null;
-  let empty = 0;
-  const rows: Cell[][] = grid.slice(0, 500).map((line, r) =>
-    line.slice(0, 50).map((typed, c): Cell => {
-      if (r === 0) return { value: typed || null, bold: true, author: "cocoon" };
-      const cell = typed.startsWith("=") ? { value: null, formula: normalizeFormula(typed) } : parseInput(typed, locale);
-      const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
-      if (TOTAL_LABEL.test(fold(String(line[0]))) && c > 0 && typeof cell.value === "number") return { value: null, author: "cocoon" };
-      if (!ordinal && !known(cell, given)) {
-        empty += 1;
-        return { value: null, author: "cocoon", ...(cell.format ? { format: cell.format } : {}) };
-      }
-      return { ...cell, author: "cocoon" };
-    }),
-  );
-  rows.forEach((row, r) => {
-    if (r < 2 || !TOTAL_LABEL.test(fold(String(row[0]?.value ?? "")))) return;
-    const columns = grid[0]!.length;
-    for (let c = 1; c < columns; c += 1) {
-      if (row[c]?.formula) continue;
-      const above = rows.slice(1, r).map((line) => line[c]);
-      // An amount left empty on purpose still belongs to the sum: it counts once it is filled in.
-      if (above.some((cell) => typeof cell?.value === "string") || !above.some((cell) => isNumber(cell) || cell?.value === null)) continue;
-      while (row.length <= c) row.push({ value: null, author: "cocoon" });
-      row[c] = { value: null, formula: `=SUM(${toA1(1, c)}:${toA1(r - 1, c)})`, bold: true, author: "cocoon" };
-    }
-  });
-  const sheet: Sheet = { id: newId("sh"), name, rows, charts: [] };
-  const wanted = rows.flatMap((row, r) => row.map((cell, c) => ({ row: r, col: c, cell })));
-  const checked = checkCells([sheet], sheet, wanted);
-  const kept = new Set(checked.cells.map((p) => `${p.row}:${p.col}`));
-  sheet.rows = rows.map((row, r) => row.map((cell, c) => (kept.has(`${r}:${c}`) ? cell : { value: null, author: "cocoon" })));
-  return { sheet: recalculate([sheet])[0]!, empty, refused: checked.refused };
+  return typeof cell.value !== "number" || gave(cell.value);
 }
 
+export const TOTAL_LABEL = /^(?:sub-?total|sous-total|grand total|totals?|totaux)\b/;
+export const isTotal = (row: Cell[]): boolean => TOTAL_LABEL.test(fold(String(row.find((c) => !isEmpty(c))?.value ?? "")));
