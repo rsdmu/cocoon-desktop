@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+
+import { LlamaServerRuntime, SingleModelGuard, SingleModelInvariantError } from "../packages/inference/dist/index.js";
+
+/** Stands in for llama-server: writes down each launch, cannot use a GPU, and answers /health. */
+const FAKE_SERVER = `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const value = (name) => args[args.indexOf(name) + 1];
+require("node:fs").appendFileSync("launches.log", process.pid + " " + value("-ngl") + "\\n");
+if (value("-ngl") !== "0") {
+  console.error("no GPU here");
+  process.exit(1);
+}
+require("node:http").createServer((_, res) => res.end("{}")).listen(Number(value("--port")), value("--host"));
+`;
+
+const HARDWARE = {
+  totalRamGb: 16,
+  gpu: { available: true, backend: "metal", name: "Test GPU", unifiedMemory: true, vramGb: 12 },
+  storage: { freeDiskGb: 100 },
+};
+
+const isAlive = (pid) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+
+// Windows cannot start a script as if it were a program.
+describe("One model at a time", { skip: process.platform === "win32" }, () => {
+  let dir;
+  let guard;
+  let runtime;
+
+  const launches = () =>
+    fs.readFileSync(path.join(dir, "launches.log"), "utf8").trim().split("\n").filter(Boolean)
+      .map((line) => ({ pid: Number(line.split(" ")[0]), gpuLayers: Number(line.split(" ")[1]) }));
+  const options = (model, more = {}) => ({
+    binaryPath: path.join(dir, "llama-server"),
+    modelPath: path.join(dir, model),
+    hardwareOverrides: HARDWARE,
+    skipHardwareHostProbes: true,
+    startupTimeoutMs: 20_000,
+    env: { PATH: process.env.PATH },
+    ...more,
+  });
+
+  before(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-one-model-"));
+    fs.writeFileSync(path.join(dir, "llama-server"), FAKE_SERVER, { mode: 0o755 });
+    for (const model of ["a.gguf", "b.gguf"]) fs.writeFileSync(path.join(dir, model), "model");
+  });
+  beforeEach(() => {
+    fs.writeFileSync(path.join(dir, "launches.log"), "");
+    guard = new SingleModelGuard();
+    runtime = new LlamaServerRuntime({ modelGuard: guard });
+  });
+  afterEach(async () => {
+    await runtime.stop();
+    for (const { pid } of launches()) if (isAlive(pid)) process.kill(pid, "SIGKILL");
+  });
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it("keeps the place of a model that fell back to the CPU, until it stops", async () => {
+    const health = await runtime.start(options("a.gguf"));
+    assert.equal(health.cpuFallbackTriggered, true);
+    assert.deepEqual(launches().map((one) => one.gpuLayers > 0), [true, false]);
+
+    const other = new LlamaServerRuntime({ modelGuard: guard });
+    try {
+      await assert.rejects(other.start(options("b.gguf")), SingleModelInvariantError);
+      await assert.rejects(runtime.start(options("b.gguf")), SingleModelInvariantError);
+      assert.equal(launches().length, 2);
+
+      await runtime.stop();
+      assert.equal((await other.start(options("b.gguf", { forceCpu: true }))).status, "ready");
+    } finally {
+      await other.stop();
+    }
+  });
+
+  it("gives the place back when the running server dies", async () => {
+    const { pid } = await runtime.start(options("a.gguf", { forceCpu: true }));
+    process.kill(pid, "SIGKILL");
+    for (let i = 0; i < 100 && runtime.isRunning(); i++) await wait(20);
+    assert.equal(guard.getActiveModelPath(), null);
+    assert.equal((await runtime.start(options("b.gguf", { forceCpu: true }))).status, "ready");
+  });
+});

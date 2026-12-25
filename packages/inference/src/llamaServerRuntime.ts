@@ -286,10 +286,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
     child.once("exit", () => {
       if (this.childProcess === child) {
         this.childProcess = null;
+        // While starting, the place stays taken: start() may try again on the CPU, and frees it if it gives up.
         if (this.status === "ready") {
           this.status = "stopped";
+          this.modelGuard.releasePersistentModel(launchContext.modelPath);
         }
-        this.modelGuard.releasePersistentModel(launchContext.modelPath);
       }
     });
 
