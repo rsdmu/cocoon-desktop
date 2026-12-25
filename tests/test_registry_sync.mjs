@@ -219,7 +219,8 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
       hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
     }).getStatus();
     const [weak, sold8, full] = [on(4), on(7.75), on(8, 0.2)];
-    assert.deepEqual([weak, sold8, full].map((s) => [s.installedModelPresent, s.ready]), [[true, false], [true, true], [true, false]]);
+    assert.deepEqual([weak, sold8, full].map((s) => [s.installedModelPresent, s.ready]), [[true, false], [true, true], [true, true]]);
+    assert.ok(full.warningsEn.some((w) => /Low available storage/.test(w)));
 
     const service14Gb = new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  checkMemoryFit, detectHardware, selectTierAndVariant,
+  checkMemoryFit, detectHardware, effectiveMinSystemRamGb, selectTierAndVariant,
   type HardwareOverrides, type HardwareProfile,
 } from "@cocoon/hardware";
 import {
@@ -193,9 +193,9 @@ export class ModelLifecycleService {
       warningsFr.push(`Espace de stockage faible (${hardware.storage.freeDiskGb.toFixed(1)} Go disponibles). Libérez de l'espace avant de configurer l'assistant local.`);
     }
 
-    // What is installed is held against this computer the way the engine does before it starts.
+    // The engine refuses a computer with too little memory. A full disk is a warning only: it can change while Cocoon is open.
     const active = installed.tier && manifest.tiers[installed.tier].variants.find((v) => v.id === installed.variantId);
-    const starts = !active || checkMemoryFit(hardware, active, { alreadyInstalledOnDisk: true }).fits;
+    const starts = !active || hardware.totalRamGb >= effectiveMinSystemRamGb(active.minSystemRamGb);
 
     if (!installed.present) {
       warningsEn.push("Local assistant files are not installed yet. Set up the local assistant to work offline on this computer.");
