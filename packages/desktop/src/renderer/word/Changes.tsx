@@ -58,10 +58,13 @@ export function ChangeDock({ link, waiting, shown, onShow }: { link: Link; waiti
     acted.current = false;
   }, [change.id]);
 
+  const goTo = (one: Change) => {
+    link.goTo(one).then((found) => found || toast({ text: t("goToLost"), tone: "warning" }), toastError);
+  };
   const step = (by: number) => {
     const next = waiting[(at + by + waiting.length) % waiting.length];
     onShow(next.change.id);
-    link.goTo(next.change).then((found) => found || toast({ text: t("goToLost"), tone: "warning" }), toastError);
+    goTo(next.change);
   };
   const settle = (choice: "accept" | "reject") => {
     acted.current = true;
@@ -74,6 +77,7 @@ export function ChangeDock({ link, waiting, shown, onShow }: { link: Link; waiti
     <section className="wd-dock" aria-labelledby="wd-change">
       <header className="wd-dock-head">
         <h2 id="wd-change" ref={title} tabIndex={-1}>{t(OP_WORDS[change.op.op] ?? "otherOp")}</h2>
+        <IconButton icon="eye" label={t("goTo")} onPress={() => goTo(change)} />
         {waiting.length > 1 && (
           <>
             <IconButton icon="chevron-up" label={t("previous")} onPress={() => step(-1)} />
