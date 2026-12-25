@@ -1,4 +1,4 @@
-/* One box: what goes with the words, then the words between what one adds and the one solid act. */
+/* A line to write on, no box: what goes with the words, then the words over a row of pixels. */
 .ch-composer {
   position: relative;
   display: flex;
@@ -7,19 +7,14 @@
   box-sizing: border-box;
   min-width: 0;
   margin: 0;
-  padding: var(--ct-space-2);
-  border: 1px solid var(--ct-line-strong);
-  border-radius: var(--ct-radius-m);
-  outline: var(--ct-ring-forced);
-  background: var(--ct-surface);
   color: var(--ct-ink);
-  font-size: var(--ct-text-m);
+  font-size: var(--ct-text-l);
   line-height: var(--ct-leading-m);
-  transition: border-color var(--ct-dur-1) var(--ct-ease);
 }
 
-.ch-composer:has(textarea:focus) {
-  border-color: var(--ct-focus);
+.ch-composer[data-place="alone"] {
+  --ct-text-field: var(--ct-text-xl);
+  line-height: var(--ct-leading-xl);
 }
 
 .ch-composer textarea {
@@ -29,7 +24,7 @@
   min-height: var(--ct-h-s);
   max-height: var(--ct-h-write);
   margin: 0;
-  padding: calc((var(--ct-h-s) - var(--ct-leading-m)) / 2) var(--ct-space-1);
+  padding: calc((var(--ct-h-s) - 1lh) / 2) var(--ct-space-1);
   overflow: auto;
   border: 0;
   border-radius: 0;
@@ -38,7 +33,7 @@
   box-shadow: none;
   color: inherit;
   font: inherit;
-  font-size: var(--ct-text-field);
+  font-size: max(var(--ct-text-field), var(--ct-text-l));
   resize: none;
   scrollbar-width: thin;
 }
@@ -97,9 +92,31 @@
 
 /* ── One line that grows: what one adds, the words, the one solid act ── */
 .ch-write {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: var(--ct-space-1);
+  padding-bottom: var(--ct-space-2);
+}
+
+/* Where one writes: the pixels turn to full ink when the field has the focus. */
+.ch-write::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--ct-pixel);
+  background: var(--ct-pixels);
+  opacity: 0.5;
+  pointer-events: none;
+  transition: opacity var(--ct-dur-1) var(--ct-ease);
+}
+
+.ch-composer:is(:focus-within, [data-over]) .ch-write::after {
+  opacity: 1;
+}
+
+.ch-composer[data-place="alone"] .ch-write {
+  padding-bottom: var(--ct-space-3);
 }
 
 .ch-add {
@@ -132,29 +149,23 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
+  border-radius: var(--ct-radius-xs);
+  background: none;
   color: var(--ct-ink-off);
   cursor: default;
+  transition: color var(--ct-dur-1) var(--ct-ease);
 }
 
 .ch-send[data-ready] {
-  background: var(--ct-solid);
-  color: var(--ct-on-solid);
+  color: var(--ct-ink);
   cursor: pointer;
 }
 
-.ch-send[data-ready]:hover {
-  background: var(--ct-solid-hover);
-}
-
 .ch-send[data-ready]:active {
-  transform: scale(0.985);
+  color: var(--ct-ink-3);
 }
 
 .ch-send[data-still] {
-  background: var(--ct-sunken);
-  box-shadow: none;
   color: var(--ct-ink);
   cursor: progress;
 }
@@ -164,27 +175,16 @@
   outline-offset: var(--ct-ring-offset);
 }
 
-.ch-send[data-ready]:focus-visible {
-  outline: var(--ct-ring-solid);
-  outline-offset: var(--ct-ring-offset-solid);
-}
-
-/* ── Files held over the box ── */
+/* ── Files held over the line ── */
 .ch-drop {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  border-radius: inherit;
-  background: var(--ct-surface);
+  background: var(--ct-bg);
   color: var(--ct-ink);
   font-weight: var(--ct-weight-strong);
   pointer-events: none;
-}
-
-.ch-composer[data-over] {
-  border-style: dashed;
-  border-color: var(--ct-focus);
 }
 
 /* ── The list under the caret ── */
@@ -277,7 +277,11 @@ div.ch-suggest {
     outline: 1px solid Highlight;
   }
 
-  .ch-send {
-    border: 1px solid ButtonText;
+  .ch-write {
+    border-bottom: 1px solid ButtonText;
+  }
+
+  .ch-write:focus-within {
+    border-bottom: var(--ct-pixel) solid Highlight;
   }
 }

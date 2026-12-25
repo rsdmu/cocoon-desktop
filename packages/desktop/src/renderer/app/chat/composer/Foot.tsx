@@ -50,7 +50,7 @@ export function Add({ nativePicker, onPick, onFiles, onSign }: AddProps) {
   );
 }
 
-/** The one solid act: it sends, and stops the answer that comes. */
+/** An icon at the end of the line: it sends, and stops the answer that comes. */
 export function Send({ running, still, stopping, ready, onStop, sendKeys, whyId }: SendProps) {
   const t = useT(composerWords);
   const name = running ? t("stop") : t("send");
@@ -72,7 +72,7 @@ export function Send({ running, still, stopping, ready, onStop, sendKeys, whyId 
         }}
         data-testid={running ? "composer-stop" : "composer-send"}
       >
-        {still || stopping ? <Pixels /> : <Icon name={running ? "halt" : "send"} />}
+        {still || stopping ? <Pixels /> : <Icon name={running ? "halt" : "send"} size="l" />}
       </button>
     </Tooltip>
   );

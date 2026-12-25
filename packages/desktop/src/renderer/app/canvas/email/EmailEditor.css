@@ -16,7 +16,7 @@
 .cv-mail-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: var(--ct-space-2); align-items: start; cursor: text; }
 .cv-mail-row > label { color: var(--ct-ink-2); line-height: var(--ct-h); }
 .cv-mail-names { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-1); min-width: 0; min-height: var(--ct-h); }
-.cv-mail-row > button { margin-inline-end: calc(var(--ct-pad) * -1); color: var(--ct-ink-2); }
+.cv-mail-row > button { color: var(--ct-ink-2); }
 .cv-mail-names input { flex: 1 1 32px; min-width: 32px; height: var(--ct-h); padding: 0; border: 0; outline: 0; background: none; color: var(--ct-ink); font: inherit; font-size: var(--ct-text-field); }
 .cv-mail-chip { display: inline-flex; max-width: calc(100% - 40px); min-width: 0; }
 .cv-mail-wrong { grid-column: 2 / -1; margin: 0 0 var(--ct-space-1); color: var(--ct-danger); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }

@@ -9,6 +9,11 @@
   animation: cv-rise var(--ct-dur-2) var(--ct-ease);
 }
 
+/* A word stands a little off the edge of its glass. */
+.cv-review.cv-review {
+  padding-inline: var(--ct-space-3);
+}
+
 .cv-review-count {
   min-width: 40px;
   color: var(--ct-ink);
