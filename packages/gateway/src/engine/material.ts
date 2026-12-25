@@ -2,14 +2,16 @@ import {
   blockText,
   type Attachment,
   type CanvasDoc,
+  type ChatMessage,
   type Citation,
   type DocContent,
   type LocaleCode,
 } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
-import { passagesOf, type Passage, type Source } from "./context.js";
+import { choose, passagesOf, type Passage, type Source } from "./context.js";
+import { needsFiles, needsReading, isAbout } from "./filesBefore.js";
 import { fold, keywords } from "./language.js";
-import { Aborted, check, orStop, type Run } from "./run.js";
+import { Aborted, check, orStop, teller, type Run } from "./run.js";
 import { sheetPassages } from "./sheets.js";
 import { SAY, STEP } from "./words.js";
 
@@ -110,31 +112,73 @@ async function search(run: Run, folders: string[]): Promise<Source[]> {
 
 const KEPT_FILES = 5;
 
+interface Kept {
+  file: Attachment;
+  /** What is known of it without asking a connected account or searching a folder again. */
+  text: string;
+  sources: Source[] | null;
+}
+
+async function keep(run: Run, file: Attachment, answer: ChatMessage | undefined): Promise<Kept> {
+  if (file.kind === "connector" || file.kind === "folder") return { file, text: [file.name, answer?.text ?? "", ...(answer?.citations ?? []).map((c) => c.excerpt)].join("\n"), sources: null };
+  try {
+    const sources = await orStop(run.signal, read(run, file));
+    return { file, text: sources.flatMap((s) => [s.name, ...s.passages.map((p) => p.text)]).join("\n"), sources };
+  } catch (error) {
+    if (error instanceof Aborted) throw error;
+    // It is read again, as a step that fails, only when the request needs it.
+    return { file, text: file.name, sources: null };
+  }
+}
+
+/** What the model sees of the files to decide, in tokens: their beginning, and what is closest to the request. */
+const GLIMPSE = 260;
+/** The model is seldom in doubt, and rather leaves a file aside: a small lean to the file is enough to read it. */
+const LEANS = 0.2;
+
+/** « And in December? » is about the files of before; « write to my sister » is not. */
+async function isAboutThem(run: Run, kept: Kept[], asked: string): Promise<boolean> {
+  const open = run.doc ? docSource(run.doc, run.locale).passages.map((p) => p.text).join("\n") : null;
+  const files = kept.map((one) => one.text).join("\n");
+  const byWords = (): boolean => isAbout(run.request, files, open);
+  const model = await teller(run);
+  if (!model) return byWords();
+  const lines = files.split("\n").filter((line) => line.trim());
+  const shown = choose(lines, run.request, GLIMPSE).keep.map((i) => lines[i]).join("\n");
+  const lean = await orStop(run.signal, needsFiles(model, { files: shown, asked, draft: open, request: run.request }, run.signal).catch(() => null));
+  check(run);
+  return lean === null ? byWords() : lean > LEANS;
+}
+
 /**
- * What the person attached before in this conversation, the last first: « and in December? » asks
- * about the same file. Not when a file is open on the left: that one is what is spoken of.
+ * What the person attached before in this conversation, the last first. Not when a file is open on the left: that
+ * one is what is spoken of.
  */
-function attachedBefore(run: Run): Attachment[] {
+async function attachedBefore(run: Run): Promise<Kept[]> {
   if (run.doc && run.doc.origin !== "draft") return [];
   // An older question asked again knows nothing of what came after it.
-  const before = run.session.messages.slice(0, run.session.messages.findIndex((m) => m.id === run.live.message.id));
-  const seen = new Set<string>();
-  return before.toReversed().flatMap((m) => m.attachments).filter((a) => {
-    // A phone reads what was sent to the conversation, never a path of the computer.
-    if (run.device.kind === "phone" && a.kind !== "upload") return false;
-    const key = JSON.stringify(a);
-    return !seen.has(key) && Boolean(seen.add(key));
-  }).slice(0, KEPT_FILES);
+  const messages = run.session.messages.slice(0, run.session.messages.findIndex((m) => m.id === run.live.message.id));
+  const found = new Map<string, { file: Attachment; answer: ChatMessage | undefined }>();
+  for (const [i, message] of [...messages.entries()].toReversed()) {
+    for (const file of message.attachments) {
+      // A phone reads what was sent to the conversation, never a path of the computer.
+      if (found.size >= KEPT_FILES || (run.device.kind === "phone" && file.kind !== "upload")) continue;
+      found.set(JSON.stringify(file), { file, answer: messages[i + 1] });
+    }
+  }
+  if (!found.size || !needsReading(run.request)) return [];
+  const kept = await Promise.all([...found.values()].map(({ file, answer }) => keep(run, file, answer)));
+  const asked = messages.slice(0, -1).findLast((message) => message.role === "user")?.text ?? "";
+  return (await isAboutThem(run, kept, asked)) ? kept : [];
 }
 
 /** Each thing read is a step the person sees; a refusal is a failed step and a plain sentence. */
 export async function gather(run: Run, options: { doc?: boolean; folders?: boolean } = {}): Promise<Material> {
-  const out: Material = { sources: [], problems: [] };
   const tasks: Array<{ name: string; kind: "read" | "search" | "connector"; label: ReturnType<typeof STEP.reading>; work: () => Promise<Source[]> }> = [];
   const own = run.input.attachments ?? [];
-  const attachments = own.length || options.folders ? own : attachedBefore(run);
-  // A file of before that is gone shows as a failed step: it does not stop a request that may not need it.
-  const tell = (sentence: string) => void (attachments === own && out.problems.push(sentence));
+  const kept = own.length || options.folders ? [] : await attachedBefore(run);
+  const out: Material = { sources: [], problems: [] };
+  const attachments = own.length ? own : kept.map((one) => one.file);
   if (options.doc && run.doc && !attachments.some((a) => a.kind === "doc" && a.docId === run.doc!.id)) {
     const doc = run.doc;
     tasks.push({ name: doc.title, kind: "read", label: STEP.reading(doc.title), work: async () => [docSource(doc, run.locale)] });
@@ -142,7 +186,7 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
   for (const a of attachments) {
     const kind = a.kind === "folder" ? "search" : a.kind === "connector" ? "connector" : "read";
     const label = kind === "search" ? STEP.searching(a.name) : kind === "connector" ? STEP.connector(a.name) : STEP.reading(a.name);
-    tasks.push({ name: a.name, kind, label, work: () => read(run, a) });
+    tasks.push({ name: a.name, kind, label, work: async () => kept.find((one) => one.file === a)?.sources ?? read(run, a) });
   }
   if (options.folders && !attachments.length) {
     const folders = run.deps.grants.list().filter((g) => g.kind === "directory");
@@ -158,13 +202,13 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
     try {
       const sources = await orStop(run.signal, task.work());
       const found = sources.filter((s) => s.passages.length);
-      if (!found.length) tell(task.kind === "search" ? SAY.nothingFound(run.locale) : SAY.unread(run.locale, task.name));
+      if (!found.length) out.problems.push(task.kind === "search" ? SAY.nothingFound(run.locale) : SAY.unread(run.locale, task.name));
       out.sources.push(...found);
       run.live.mark(step, found.length || task.kind === "search" ? "done" : "failed");
     } catch (error) {
       if (error instanceof Aborted) throw error;
       const sentence = problem(run, task.name, error, task.kind === "search");
-      tell(sentence);
+      out.problems.push(sentence);
       run.live.mark(step, "failed", sentence);
     }
   }

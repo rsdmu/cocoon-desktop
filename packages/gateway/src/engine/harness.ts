@@ -57,6 +57,8 @@ export interface Work {
   sources: Source[];
   hint?: TaskKind;
   target?: TaskInput["target"];
+  /** The request has nothing to do with the last one: that task is not continued. */
+  apart?: boolean;
 }
 
 /**
@@ -69,7 +71,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
   if (!model || SIMPLE_WAY.has(model.profile.family)) return null;
   const { settings, live, session } = run;
   const steps = new Map<string, RunStep>();
-  const previous = last.get(session.id);
+  const previous = work.apart ? undefined : last.get(session.id);
   const input: TaskInput = {
     request: run.request,
     ui: run.locale,
