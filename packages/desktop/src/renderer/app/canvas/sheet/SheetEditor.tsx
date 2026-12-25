@@ -14,7 +14,7 @@ import { FormulaBar } from "./FormulaBar.js";
 import { Grid, type GridHandle } from "./Grid.js";
 import { pendingOf, previewOf, proposedCells } from "./pending.js";
 import { ProposalUnder } from "./Proposals.js";
-import { at, cellAt, isOne, rangeName, rangeOf, usedSize, type Sel } from "./range.js";
+import { at, cellAt, isOne, rangeName, rangeOf, usedSize, type Range, type Sel } from "./range.js";
 import { SheetFoot } from "./SheetFoot.js";
 import { newSheet } from "./SheetTabs.js";
 import { SheetTools } from "./SheetTools.js";
@@ -92,11 +92,11 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
     onBlocked: () => toast({ text: t("pasteBlocked", { keys: showKeys("Mod+V") }), tone: "warning" }),
   });
   const acts = useCellActs({ sheet, sel, locale, readOnly, t, clipboard, edit, select, commit: draft.commit, focus, onDraft: (text) => begin("edit", text), onChart: setChart });
+  const tell = (r: Range) => setSaid(isOne(r) ? "" : t("selected", { range: rangeName(r) }));
   const choose = (next: Sel) => {
     draft.commit();
     select(next);
-    const r = rangeOf(next);
-    setSaid(isOne(r) ? "" : t("selected", { range: rangeName(r) }));
+    tell(rangeOf(next));
   };
   const onKeyDown = useGridKeys({
     sheet, sel, rows, cols, readOnly, page: () => grid.current?.page() ?? 20,
@@ -126,7 +126,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
       <div className="csh-paper" style={{ "--csh-zoom": zoom } as CSSProperties}>
         <FormulaBar
           name={toA1(row, col)} colour={active?.fill && t(`fill_${active.fill}`)} t={t} editing={editing} help={draft.help} onFunction={draft.take} onCancel={draft.cancel}
-          onAccept={() => draft.accept(narrow ? 1 : 0, 0)} onGo={(r) => { draft.commit(); goTo(sheet.id, r); focus(); }}
+          onAccept={() => draft.accept(narrow ? 1 : 0, 0)} onGo={(r) => { draft.commit(); goTo(sheet.id, r); tell(r); focus(); }}
           tools={!readOnly && (
             <SheetTools t={t} range={range} active={active} narrow={narrow} locale={locale} onBold={acts.bold} onFormat={acts.format} onSum={acts.sum} onChart={acts.chart} onAct={acts.act} />
           )}

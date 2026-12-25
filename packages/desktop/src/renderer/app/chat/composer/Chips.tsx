@@ -25,7 +25,7 @@ export function Chips({ command, selection, items, still, onDropCommand, onDropS
   if (!command && !selection && !items.length) return null;
 
   const about = selection && (selection.range
-    ? t("aboutRange", { range: selection.range.a1 })
+    ? t(selection.range.a1.includes(":") ? "aboutRange" : "aboutCell", { range: selection.range.a1 })
     : selection.text.trim() ? t("about", { text: excerpt(selection.text) }) : t("aboutSlide"));
 
   return (
