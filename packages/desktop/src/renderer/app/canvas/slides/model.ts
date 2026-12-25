@@ -96,26 +96,6 @@ export function onlyNotes(now: Slide, next: Slide): boolean {
   return next.notes !== now.notes && parts.every((part) => JSON.stringify(now[part]) === JSON.stringify(next[part]));
 }
 
-/** Cuts a slide that is too full in two; the notes stay with the first. */
-export function splitSlide(slide: Slide): [Slide, Slide] | null {
-  if (slide.layout === "content" && slide.bullets.length > 1) {
-    const half = Math.ceil(slide.bullets.length / 2);
-    return [
-      { ...slide, bullets: slide.bullets.slice(0, half), author: "user" },
-      { ...copySlide(slide), bullets: slide.bullets.slice(half), notes: "" },
-    ];
-  }
-  if (slide.layout === "table" && slide.table && slide.table.rows.length > 1) {
-    const { headers, rows } = slide.table;
-    const half = Math.ceil(rows.length / 2);
-    return [
-      { ...slide, table: { headers, rows: rows.slice(0, half) }, author: "user" },
-      { ...copySlide(slide), table: { headers: [...headers], rows: rows.slice(half) }, bullets: [], notes: "" },
-    ];
-  }
-  return null;
-}
-
 /** The `afterId` that puts a slide at a place, counted without the slide itself. */
 export function afterAt(slides: readonly Slide[], id: string, to: number): string | null {
   const others = slides.filter((s) => s.id !== id);
