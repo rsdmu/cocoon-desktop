@@ -93,7 +93,9 @@ button.cv-name:focus-visible {
   outline-offset: var(--ct-ring-offset);
 }
 
+/* The unseen side of the word stays off the icon before it. */
 .cv-save {
+  margin-inline-start: var(--ct-pad-word);
   animation: cv-come var(--ct-dur-2) var(--ct-ease);
 }
 

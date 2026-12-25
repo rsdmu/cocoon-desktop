@@ -7,9 +7,14 @@
   max-width: 100%;
 }
 
-/* A word has no sides of its own: it stands on the edge of its page, and apart from what is before it. */
-:is(.ct-act, .ct-icon-button) + .ct-act {
+/* A word has no sides of its own: it stands on the edge of its page, and apart from what is before it.
+   Between two words there is room for the unseen sides of both, so that neither covers the other. */
+.ct-icon-button + .ct-act {
   margin-inline-start: var(--ct-pad-word);
+}
+
+.ct-act + .ct-act {
+  margin-inline-start: calc(2 * var(--ct-pad-word));
 }
 
 .ct-act-full {
@@ -34,6 +39,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  min-width: var(--ct-space-6);
   max-width: 100%;
   min-height: var(--height);
   margin: 0;
@@ -175,7 +181,7 @@
 
 .ct-button.ct-button-closed,
 .ct-button.ct-button-closed:is(:hover, :active) {
-  color: var(--ct-ink-off);
+  color: var(--ct-ink-3);
   cursor: default;
 }
 

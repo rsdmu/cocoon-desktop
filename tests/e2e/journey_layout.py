@@ -8,7 +8,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from .person import Person
+from .journey_text import LETTERS
+from .person import LONG, Person
 from .server import ROOT, Cocoon
 
 MEASURE = pathlib.Path(__file__).with_name("measure.js").read_text("utf-8")
@@ -66,6 +67,19 @@ def test_fingers(people, cocoon: Cocoon) -> None:
     person.page.get_by_role("radio", name=person.t("shell.work")).or_(person.button("shell.work")).first.click(force=True)
     expect(person.work).to_be_visible()
     troubles += look(person, "text", touch=True)
+    assert not troubles, "\n".join(troubles)
+
+
+def test_each_press_is_its_own(person: Person) -> None:
+    """Beside « Reject » is not « Accept »: measured where a change waits, and where all is quiet."""
+    person.open_file(ROOT / LETTERS[person.locale])
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    expect(person.page.get_by_test_id("cv-review")).to_be_visible(timeout=LONG)
+    person.answered()
+    troubles: list[str] = []
+    for width in (1440, 1024, 390):
+        person.page.set_viewport_size({"width": width, "height": 800})
+        troubles += look(person, "changes")
     assert not troubles, "\n".join(troubles)
 
 

@@ -175,7 +175,7 @@
 	--ct-ink: #17171a;
 	--ct-ink-2: #5a5a60; /* a label, a second line */
 	--ct-ink-3: #6d6d73; /* a placeholder, what is closed; not on glass, not on a pressed row */
-	--ct-ink-off: #b9b9bd; /* a closed act, its icon or its word; its reason stands beside in ink-2 */
+	--ct-ink-off: #b9b9bd; /* the icon of a closed act; never a text */
 
 	/* Lines */
 	--ct-line: rgb(0 0 0 / 0.08);
