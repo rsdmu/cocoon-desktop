@@ -85,7 +85,8 @@ function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
           />
         )}
         {chart && <Button kind="plain" aria-expanded={figures} onPress={() => setFigures(!figures)}>{t("figures")}</Button>}
-        {deck.slides.length > 0 && <Button kind="solid" icon="play" onPress={onPresent}>{t("present")}</Button>}
+        {/* One main word on the page: while a change waits, it is « Accept ». */}
+        {deck.slides.length > 0 && <Button kind={op && !readOnly ? "plain" : "solid"} onPress={onPresent}>{t("present")}</Button>}
       </div>
       {chart && figures && <ChartData chart={chart} onChange={(next) => deck.write({ ...slide, chart: next, author: "user" })} />}
     </>
