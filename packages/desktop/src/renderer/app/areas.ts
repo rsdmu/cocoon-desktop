@@ -6,10 +6,10 @@ import type { CanvasDoc, ChangeSet, Citation, ConnectorId } from "@cocoon/shared
  *
  *  app/shell/App.tsx          App                                      shell: routes, header, split, theme, shortcuts
  *  app/home/Home.tsx          Home                                     start, conversations, first run (`Onboarding`), files and folders
- *  app/chat/Chat.tsx          Chat {sessionId, place}                  thread, steps, sources, composer
+ *  app/chat/Chat.tsx          Chat {sessionId, place, …}               thread, steps, sources, composer
  *  app/chat/Composer.tsx      Composer {sessionId, place, onSent}      sessionId null: it makes the conversation on the first message
  *  app/approvals/Approval.tsx ApprovalCard {approval, compact?}        what leaves the computer, and the yes or no
- *  app/canvas/Canvas.tsx      Canvas {sessionId}                       the frame of the work: tabs, title, save, export, history, review bar
+ *  app/canvas/Canvas.tsx      Canvas {sessionId, …}                    the document and its bar: tabs, title, tools, save, export, history
  *  app/canvas/text/TextEditor.tsx      TextEditor(EditorProps)
  *  app/canvas/sheet/SheetEditor.tsx    SheetEditor(EditorProps)
  *  app/canvas/slides/SlidesEditor.tsx  SlidesEditor(EditorProps)
@@ -29,7 +29,8 @@ export interface EditorProps {
   readOnly: boolean;
 }
 
-export type ChatPlace = "beside" | "alone" | "word";
+/** `foot`: under the document it is about. */
+export type ChatPlace = "foot" | "alone" | "word";
 
 /** Hash routes, so that the same page works from the window, a browser and Word. */
 export type Route =
@@ -88,8 +89,6 @@ interface AreaEvents {
   reveal: { docId: string; blockId?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; /** The words quoted, to find them on that page of a source. */ excerpt?: string };
   /** Words put in the composer: an example, a command, « ask about this ». */
   compose: { text: string; focus?: boolean; /** The command `text` names, when it is known: the composer can take it as chosen. */ command?: { pluginId: string; commandId: string } };
-  /** On a phone or a narrow window: which side is shown. */
-  side: "chat" | "canvas";
 }
 
 const target = new EventTarget();

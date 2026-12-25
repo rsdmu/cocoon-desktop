@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { actions, client, useMe, useSettings, useStore } from "../../client/store.js";
+import { useCallback, useEffect, useState } from "react";
+import { client, useMe, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
-import { Button, IconButton, State, useNarrow, useRoomRight } from "@cocoon/kit";
+import { Button, State } from "@cocoon/kit";
 import { go, type Route } from "../areas.js";
 import { area } from "./Boundary.js";
-import { useHiddenChange } from "./changed.js";
 import { DropZone } from "./DropZone.js";
-import { Handle, within } from "./Handle.js";
 import { PageBar } from "./PageBar.js";
-import { Sides } from "./Sides.js";
-import { useSides } from "./useSides.js";
+import { usePage } from "./usePage.js";
 import "./Workspace.css";
 
 const Canvas = area(async () => (await import("../canvas/Canvas.js")).Canvas);
@@ -47,21 +44,10 @@ function NotOpen({ failed, onAgain }: { failed: boolean; onAgain: () => void }) 
   );
 }
 
-/** The width follows the hand at once, and is kept in the settings when it is let go. */
-function useShare() {
-  const kept = useSettings().chatWidth;
-  const [moving, setMoving] = useState<number | null>(null);
-  const keep = (next: number) => {
-    setMoving(null);
-    actions.patchSettings({ chatWidth: next }).catch(() => undefined);
-  };
-  return { share: within(moving ?? kept, window.innerWidth), moving: moving !== null, move: setMoving, keep };
-}
-
 export function Workspace({ sessionId, route }: { sessionId: string; route: Route }) {
   const { known, failed, read } = useOpening(sessionId);
   const home = useMe().kind !== "phone";
-  if (known) return <Sided sessionId={sessionId} route={route} home={home} />;
+  if (known) return <Page sessionId={sessionId} />;
   return (
     <div className="sh-page">
       {home && <PageBar route={route} />}
@@ -70,55 +56,23 @@ export function Workspace({ sessionId, route }: { sessionId: string; route: Rout
   );
 }
 
-/** One tree for the three shapes: neither side is ever made again, so no draft and no place is lost. */
-function Sided({ sessionId, route, home }: { sessionId: string; route: Route; home: boolean }) {
+/** One tree with a document or without: the request is never made again, so no draft and no place is lost. */
+function Page({ sessionId }: { sessionId: string }) {
   const t = useT(shellWords);
-  const { chatSide, shortcuts } = useSettings();
-  const narrow = useNarrow();
   // One plain fact and not the session: its words change many times a second.
   const hasWork = useStore(({ details: { [sessionId]: session } }) => !!session && (session.activeDocId !== null || session.docs.length > 0));
-  const { open, side, chat, canvas, opener, showChat, showCanvas } = useSides(hasWork, narrow);
-  const { share, moving, move, keep } = useShare();
-  const moved = useHiddenChange(sessionId, side);
-
-  const mode = !hasWork ? "alone" : narrow ? "one" : "beside";
-  useRoomRight(chat, mode === "beside" && open && chatSide === "right");
+  const { earlier, setEarlier, foot, page } = usePage(hasWork);
+  const [decisions, setDecisions] = useState<HTMLElement | null>(null);
   return (
-    <div
-      className="sh-work"
-      data-mode={mode}
-      data-chat={chatSide}
-      data-open={open || undefined}
-      data-side={side}
-      data-moving={moving || undefined}
-      style={{ "--sh-share": share } as CSSProperties}
-    >
-      {mode === "alone" && home && <PageBar route={route} />}
+    <div className="sh-work" data-mode={hasWork ? "document" : "alone"}>
       {hasWork && (
-        <main ref={canvas} className="sh-canvas" id="main" tabIndex={-1} aria-label={t("work")} inert={mode === "one" && side !== "canvas"}>
-          <Canvas sessionId={sessionId} />
+        <main ref={page} className="sh-canvas" id="main" tabIndex={-1} aria-label={t("document")}>
+          <Canvas sessionId={sessionId} decisions={decisions} earlier={earlier} onEarlier={() => setEarlier(!earlier)} />
         </main>
       )}
-      {mode === "beside" && open && (
-        <div className="sh-edge"><Handle side={chatSide} share={share} onMove={move} onKeep={keep} /></div>
-      )}
-      <section
-        key="chat"
-        ref={chat}
-        className="sh-chat"
-        id={hasWork ? undefined : "main"}
-        aria-label={t("conversation")}
-        tabIndex={-1}
-        inert={mode === "one" ? side !== "chat" : mode === "beside" && !open}
-      >
-        <Chat sessionId={sessionId} place={hasWork ? "beside" : "alone"} />
+      <section key="chat" ref={foot} className="sh-chat" id={hasWork ? undefined : "main"} aria-label={t("requests")} tabIndex={-1}>
+        <Chat sessionId={sessionId} place={hasWork ? "foot" : "alone"} earlier={earlier} decisions={setDecisions} />
       </section>
-      {mode === "beside" && !open && (
-        <span className="sh-bring">
-          <IconButton ref={opener} icon="chat" label={t("showChat")} keys={shortcuts.focusChat} onPress={() => showChat(true)} />
-        </span>
-      )}
-      {mode === "one" && <Sides side={side} moved={moved} home={home} onSide={(next) => (next === "chat" ? showChat(false) : showCanvas(false))} />}
       <DropZone sessionId={sessionId} />
     </div>
   );

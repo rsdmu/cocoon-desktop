@@ -26,13 +26,20 @@ def test_ask_for_a_letter(person: Person, cocoon: Cocoon) -> None:
     person.ask(person.pick("Write a letter to residents about the library", "Rédigez une lettre aux résidents sur la bibliothèque"))
     expect(paper(person)).to_be_visible(timeout=LONG)
     person.answered()
-    # The conversation stands at the right of the work.
-    work, talk = paper(person).bounding_box(), person.composer.bounding_box()
-    assert work and talk and talk["x"] >= work["x"] + work["width"]
-    # What was done is told, step by step.
+    # One page: the next request is written under the letter, inside its column.
+    work, line = paper(person).bounding_box(), person.composer.bounding_box()
+    assert work and line and line["y"] >= work["y"] + work["height"]
+    assert line["x"] >= work["x"] and line["x"] + line["width"] <= work["x"] + work["width"]
+    # What was asked is one press away, and what was done is told, step by step.
+    asked = person.talk.get_by_text(re.compile("^(Write a letter to residents|Rédigez une lettre aux résidents)")).last
+    expect(asked).to_be_hidden()
+    person.button("canvas.earlier", person.work).click()
+    expect(asked).to_be_visible()
     person.talk.get_by_text(re.compile("^(I wrote|J’ai (écrit|rédigé))")).last.hover()
     person.button("chat.stepsDone", person.talk).last.click()
     expect(person.talk.get_by_role("list", name=person.t("chat.stepsDone")).get_by_role("listitem").first).to_be_visible()
+    person.button("canvas.earlier", person.work).click()
+    expect(asked).to_be_hidden()
     shown = paper(person).inner_text().strip()
     assert len(shown.split()) > 10
     person.save_copy()
@@ -65,11 +72,11 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     expect(review).to_be_visible(timeout=LONG)
     person.answered()
     original = words_of(source)
-    expect(review).to_contain_text(re.compile(r"\d"))
+    waiting = review.text_content()
     person.button("canvas.accept", review).click()
-    expect(person.talk.get_by_text(re.compile("1 (accepted|acceptée)"))).to_be_visible()
+    expect(review.filter(has_text=waiting)).to_have_count(0)
     while person.button("canvas.reject", review).count():
-        left = review.inner_text()
+        left = review.text_content()
         person.button("canvas.reject", review).click()
         expect(review.filter(has_text=left)).to_have_count(0)
     accepted = paper(person).inner_text()

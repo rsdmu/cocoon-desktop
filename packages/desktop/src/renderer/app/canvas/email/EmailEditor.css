@@ -1,12 +1,12 @@
 .cv-mail {
   position: absolute; inset: 0; overflow: auto; box-sizing: border-box;
   /* The four rooms are what floats over the work; the margins are the editor's own. */
-  padding: var(--cv-room-top, var(--ct-gut)) calc(var(--cv-room-right, 0px) + var(--ct-gut)) var(--cv-room-bottom, var(--ct-gut)) calc(var(--cv-room-left, 0px) + var(--ct-gut));
+  padding: var(--cv-room-top, var(--ct-gut)) 0 var(--cv-room-bottom, var(--ct-gut));
   color: var(--ct-ink); font-size: var(--ct-text-m); line-height: var(--ct-leading-m);
   scrollbar-width: thin; scrollbar-color: var(--ct-line-strong) transparent;
   container: cv-mail / inline-size;
 }
-.cv-mail-sheet { max-width: 720px; margin: var(--ct-space-1) auto var(--ct-space-8); padding: var(--ct-space-8) var(--ct-space-12) var(--ct-space-6); background: var(--ct-surface); border-radius: var(--ct-radius-xs); box-shadow: var(--ct-shadow-sheet); }
+.cv-mail-sheet { box-sizing: border-box; max-width: var(--ct-w-read); margin: 0 auto; padding: 0 var(--ct-space-5) var(--ct-space-6); }
 
 /* What it is about, then to whom, then the words: as it is read. */
 .cv-mail-subject { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ct-ink); font: inherit; font-size: var(--ct-text-xl); line-height: var(--ct-leading-xl); font-weight: var(--ct-weight-strong); letter-spacing: var(--ct-tracking-xl); text-overflow: ellipsis; }

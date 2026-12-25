@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CanvasDoc, Change, ChangeSet } from "@cocoon/shared";
 import { actions } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
@@ -22,24 +23,8 @@ async function undoSteps(docId: string, steps: number): Promise<void> {
   }
 }
 
-/** What is told at the foot of the page stands over the bar, never on it. */
-function keepFootFree(bar: HTMLElement | null) {
-  if (!bar) return;
-  const { style } = document.documentElement;
-  const measure = () => style.setProperty("--ct-room-foot", `${Math.round(window.innerHeight - bar.getBoundingClientRect().top)}px`);
-  measure();
-  window.addEventListener("resize", measure);
-  return () => {
-    window.removeEventListener("resize", measure);
-    style.removeProperty("--ct-room-foot");
-  };
-}
-
-/**
- * While proposals wait on this work: where they are, and all of them at once. One alone is settled
- * where it stands in the page, or by the keys.
- */
-export function ReviewBar({ doc, sets }: { doc: CanvasDoc; sets: ChangeSet[] }) {
+/** While proposals wait on this document: where they are, the one shown, and all of them at once. */
+export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSet[]; /** Where it is drawn. */ place: HTMLElement | null }) {
   const t = useT(canvasWords);
   const waiting = useMemo(() => waitingIn(sets), [sets]);
   const [at, setAt] = useState(0);
@@ -132,27 +117,30 @@ export function ReviewBar({ doc, sets }: { doc: CanvasDoc; sets: ChangeSet[] }) 
     [current, settle],
   );
 
+  const one = total === 1;
   return (
     <>
       <p className="unseen" role="status">{said}</p>
-      {current && (
-        <div ref={keepFootFree} className="cv-pane cv-review" role="toolbar" aria-label={t("review")} data-testid="cv-review">
-          {total === 1 ? (
-            <Button kind="plain" onPress={() => step(0)}>{t("reviewOne")}</Button>
-          ) : (
+      {current && place && createPortal(
+        <div className="cv-review" role="toolbar" aria-label={t("review")} data-testid="cv-review">
+          {!one && (
             <>
-              <IconButton icon="chevron-up" label={t("previous")} onPress={() => step(-1)} />
-              <span className="cv-review-count">
-                <span aria-hidden="true">{`${index + 1} / ${total}`}</span>
-                <span className="unseen">{t("reviewAt", { n: index + 1, total })}</span>
+              <span className="cv-review-at">
+                <IconButton icon="chevron-up" label={t("previous")} onPress={() => step(-1)} />
+                <span className="cv-review-count">
+                  <span aria-hidden="true">{`${index + 1} / ${total}`}</span>
+                  <span className="unseen">{t("reviewAt", { n: index + 1, total })}</span>
+                </span>
+                <IconButton icon="chevron-down" label={t("next")} onPress={() => step(1)} />
               </span>
-              <IconButton icon="chevron-down" label={t("next")} onPress={() => step(1)} />
+              <Button kind="plain" onPress={() => void settleAll("reject")}>{t("rejectAll")}</Button>
+              <Button kind="plain" onPress={() => void settleAll("accept")}>{t("acceptAll")}</Button>
             </>
           )}
-          <span className="cv-line" aria-hidden="true" />
-          <Button kind="plain" busy={busy === "reject"} onPress={() => void settleAll("reject")}>{t(total === 1 ? "reject" : "rejectAll")}</Button>
-          <Button kind="solid" busy={busy === "accept"} onPress={() => void settleAll("accept")}>{t(total === 1 ? "accept" : "acceptAll")}</Button>
-        </div>
+          <Button kind="plain" busy={busy === "reject"} onPress={() => void (one ? settleAll("reject") : settle("reject"))}>{t("reject")}</Button>
+          <Button kind="solid" busy={busy === "accept"} onPress={() => void (one ? settleAll("accept") : settle("accept"))}>{t("accept")}</Button>
+        </div>,
+        place,
       )}
     </>
   );

@@ -12,6 +12,8 @@ interface Props {
   saving: Saving;
   /** What is done to the work itself, first in the menu. */
   before: MenuItem[];
+  /** What is done to all of it, the requests too: last. */
+  whole: MenuItem[];
   canEdit: boolean;
   moreRef: RefObject<HTMLButtonElement | null>;
   onNew: () => void;
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** « More »: every other way out of the work. */
-export function ExportMenu({ doc, saving, before, canEdit, moreRef, onNew, onReveal, onClose }: Props) {
+export function ExportMenu({ doc, saving, before, whole, canEdit, moreRef, onNew, onReveal, onClose }: Props) {
   const t = useT(canvasWords);
   const canReveal = useStore((s) => s.app?.host.reveal ?? false);
   const path = doc.savedPath ?? doc.sourcePath;
@@ -48,6 +50,7 @@ export function ExportMenu({ doc, saving, before, canEdit, moreRef, onNew, onRev
       { id: "close", label: t("close"), icon: "close", onPress: onClose },
     );
   }
+  if (whole.length) items.push({ id: "l3", kind: "line" }, ...whole);
   return (
     <Menu
       label={t("more")}

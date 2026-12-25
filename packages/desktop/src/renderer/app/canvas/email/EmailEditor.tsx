@@ -150,7 +150,6 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
     try {
       await actions.send(sessionId, { docId, text: t("ask", { account }) });
       setAsked(true);
-      tell("side", "chat");
     } catch {
       // Said by the store.
     } finally {

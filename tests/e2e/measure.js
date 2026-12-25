@@ -48,6 +48,12 @@
 
   // A press goes to what is under it: no control covers another, and between two decisions each owns its own side.
   const words = [];
+  /** What scrolls passes under what stands still: that is not covered, it is scrolled. */
+  const frameOf = (node) => {
+    let at = node.parentElement;
+    while (at && !(/auto|scroll/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
+    return at;
+  };
   const at = (x, y) => document.elementFromPoint(x, y)?.closest(controls);
   for (const node of document.querySelectorAll(controls)) {
     if (!seen(node) || node.isContentEditable) continue;
@@ -57,7 +63,7 @@
     if (!node.matches(".ct-button, .ct-icon-button")) continue;
     for (let x = box.left + 1; x < box.right; x += 1) {
       const over = at(x, y);
-      if (over && over !== node && !over.contains(node) && !node.contains(over)) {
+      if (over && over !== node && frameOf(over) === frameOf(node) && !over.contains(node) && !node.contains(over)) {
         found.push(`covered at ${Math.round(x - box.left)} of ${Math.round(box.width)} px: ${show(node)} by ${show(over)}`);
         break;
       }

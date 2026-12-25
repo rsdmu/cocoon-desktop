@@ -131,8 +131,11 @@ def test_refuse_and_nothing_leaves(person: Person, cocoon: Cocoon) -> None:
     connect(person)
     write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
     refused = ask_to_send(person)
+    # The question is alone at the foot: nothing else can be asked before it is answered.
+    expect(person.composer).to_be_hidden()
     person.button("approval.deny", refused).click()
     expect(refused).to_have_attribute("data-status", "denied")
+    expect(person.composer).to_be_visible()
     person.see(person.t("approval.deniedLine"))
     person.answered()
     # Asked again, it needs another yes.

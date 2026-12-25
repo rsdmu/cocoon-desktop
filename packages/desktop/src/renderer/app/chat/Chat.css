@@ -24,9 +24,8 @@
   flex: none;
   align-items: center;
   gap: var(--ct-space-1);
-  height: var(--ct-h-head);
-  padding: 0 var(--ct-space-2) 0 var(--ct-space-3);
-  border-bottom: 1px solid var(--ct-line);
+  height: var(--ct-h-bar);
+  padding: 0 var(--ct-pad-bar);
 }
 
 .ch-name {
@@ -101,7 +100,93 @@
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--ct-space-1) var(--ct-space-3) var(--ct-space-3);
+  padding: var(--ct-space-1) var(--ct-space-5) max(var(--ct-space-5), env(safe-area-inset-bottom));
+}
+
+/* Cocoon asks for a yes to what cannot be taken back: only that is to answer. */
+.ch-chat:has(.ch-message[data-asks]) .ch-dock {
+  display: none;
+}
+
+/* What Cocoon says, and beside it what is to decide. */
+.ch-now {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ch-now > .ch-room {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ch-decide {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.ch-decide:empty {
+  display: none;
+}
+
+/* ── The foot of a document ── */
+.ch-chat[data-place="foot"] {
+  height: auto;
+  padding-top: var(--ct-space-2);
+}
+
+.ch-chat[data-place="foot"] :is(.ch-now, .ch-dock) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ct-w-read);
+  margin-inline: auto;
+}
+
+.ch-chat[data-place="foot"] .ch-now {
+  gap: 0 var(--ct-space-6);
+  padding-inline: var(--ct-space-5);
+}
+
+.ch-chat[data-place="foot"] .ch-log {
+  max-height: 32dvh;
+  padding: var(--ct-space-1h) 0;
+}
+
+.ch-chat[data-place="foot"][data-earlier] .ch-log {
+  max-height: 52dvh;
+}
+
+/* Closed, the last answer and what still waits for a yes. */
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-list > li:not(:last-child, [data-asks]) {
+  display: none;
+}
+
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-log:has(.ch-list > li:last-child[data-settled]):not(:has([data-asks])) {
+  display: none;
+}
+
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message {
+  gap: var(--ct-space-1);
+  padding-bottom: 0;
+}
+
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message .ch-acts {
+  display: none;
+}
+
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-md {
+  color: var(--ct-ink-2);
+}
+
+@media (max-width: 760px) {
+  .ch-chat[data-place="foot"] .ch-now {
+    flex-direction: column;
+  }
+
+  .ch-chat[data-place="foot"] .ch-now > .ch-room {
+    flex: 0 1 auto;
+  }
 }
 
 .ch-whole {
@@ -116,10 +201,10 @@
 }
 
 /* Alone in the window, the words keep a width that is good to read. */
-.ch-chat[data-place="alone"] :is(.ch-list, .ch-empty, .ch-dock) {
+.ch-chat[data-place="alone"] :is(.ch-list, .ch-empty, .ch-ai, .ch-dock > *) {
   box-sizing: border-box;
   width: 100%;
-  max-width: 720px;
+  max-width: calc(var(--ct-w-read) - 2 * var(--ct-space-5));
   margin-inline: auto;
 }
 
@@ -130,7 +215,6 @@
   justify-content: flex-end;
   gap: var(--ct-space-2);
   min-height: 100%;
-  padding-bottom: var(--ct-space-3);
   box-sizing: border-box;
 }
 
@@ -143,18 +227,20 @@
 }
 
 .ch-empty ul {
-  margin: 0 calc(-1 * var(--ct-space-2));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ct-space-6);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .ch-empty button {
-  width: 100%;
   min-height: var(--ct-h);
   margin: 0;
-  padding: var(--ct-space-1h) var(--ct-space-2);
+  padding: 0;
   border: 0;
-  border-radius: var(--ct-radius-s);
+  border-radius: var(--ct-radius-xs);
   background: none;
   color: var(--ct-ink-2);
   cursor: pointer;
@@ -163,11 +249,33 @@
 }
 
 .ch-empty button:hover {
-  background: var(--ct-hover);
   color: var(--ct-ink);
 }
 
 .ch-empty button:focus-visible {
   outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset-word);
+}
+
+/* Under a document: one line, that slides when the window is narrow. */
+.ch-chat[data-place="foot"] .ch-empty {
+  min-height: 0;
+}
+
+.ch-chat[data-place="foot"] .ch-empty h3 {
+  display: none;
+}
+
+.ch-chat[data-place="foot"] .ch-empty ul {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ch-chat[data-place="foot"] .ch-empty li {
+  flex: none;
+}
+
+.ch-chat[data-place="foot"] .ch-empty button:focus-visible {
   outline-offset: var(--ct-ring-offset);
 }

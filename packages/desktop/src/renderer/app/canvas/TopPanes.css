@@ -1,33 +1,28 @@
+/* The bar of the document: where one is at the left, what one can do at the right. No ground, no line. */
 .cv-top {
-  position: absolute;
-  top: var(--ct-gut);
-  right: var(--ct-gut);
-  left: var(--ct-gut);
+  position: relative;
   z-index: 2;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ct-space-2);
-  pointer-events: none;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-1);
+  box-sizing: border-box;
+  min-height: var(--ct-h-bar);
+  padding: env(safe-area-inset-top) var(--ct-space-5) 0 var(--ct-pad-bar);
 }
 
 .cv-top-name {
-  flex: 0 1 auto;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
   min-width: 0;
 }
 
-/* The foot of a phone already has the way back. */
-.cv-canvas[data-phone] .cv-top-name > :first-child {
-  display: none;
-}
-
-.cv-canvas[data-phone] .cv-name {
-  padding-left: var(--ct-space-3);
-}
-
-.cv-top-acts.cv-top-acts {
+.cv-top-acts {
+  display: flex;
   flex: none;
-  padding-inline-end: var(--ct-space-3);
+  align-items: center;
+  gap: var(--ct-space-1);
 }
 
 .cv-name,
