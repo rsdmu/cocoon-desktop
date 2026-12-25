@@ -39,7 +39,8 @@ export class MarkdownWriter {
       this.put(decoded);
       return;
     }
-    const words = decoded.replace(/[ \t\n\f]+/g, " ");
+    // A space that stands alone is left as it is: to replace each by itself takes seconds on a page made of them.
+    const words = decoded.replace(/[\t\n\f][ \t\n\f]*| [ \t\n\f]+/g, " ");
     const trimmed = words.trim();
     if (!trimmed) {
       if (words) this.space = true;

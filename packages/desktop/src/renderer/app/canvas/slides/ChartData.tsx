@@ -22,7 +22,7 @@ export function ChartData({ chart, onChange }: { chart: ChartValue; onChange: (c
         <h3>{t("chartData")}</h3>
         <Segment
           label={t("chartType")} value={chart.type} onChange={(type) => onChange({ ...chart, type: type as ChartValue["type"] })}
-          items={[{ id: "bar", label: t("bar"), icon: "chart-bar" }, { id: "line", label: t("line"), icon: "chart-line" }, { id: "pie", label: t("pie"), icon: "chart-pie" }]}
+          items={[{ id: "bar", label: t("bar") }, { id: "line", label: t("line") }, { id: "pie", label: t("pie") }]}
         />
       </div>
       <div className="cv-chartdata-scroll">
@@ -67,9 +67,9 @@ export function ChartData({ chart, onChange }: { chart: ChartValue; onChange: (c
         </table>
       </div>
       <div className="cv-chartdata-foot">
-        <Button icon="add" kind="plain" onPress={() => onChange({ ...chart, labels: [...labels, `${t("row")} ${labels.length + 1}`], series: values((list) => [...list, 0]) })}>{t("addItem")}</Button>
+        <Button kind="plain" onPress={() => onChange({ ...chart, labels: [...labels, `${t("row")} ${labels.length + 1}`], series: values((list) => [...list, 0]) })}>{t("addItem")}</Button>
         {chart.type !== "pie" && series.length < 6 && (
-          <Button icon="add" kind="plain" onPress={() => onChange({ ...chart, series: [...series, { name: `${t("column")} ${series.length + 1}`, values: labels.map(() => 0) }] })}>{t("addSeries")}</Button>
+          <Button kind="plain" onPress={() => onChange({ ...chart, series: [...series, { name: `${t("column")} ${series.length + 1}`, values: labels.map(() => 0) }] })}>{t("addSeries")}</Button>
         )}
         {chart.type === "pie" && series.length > 1 && <p>{t("pieFirst")}</p>}
       </div>
