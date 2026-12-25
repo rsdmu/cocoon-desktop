@@ -16,7 +16,7 @@ const { GatewayError } = await load("gateway/ports.js");
 const { createEngine } = await load("gateway/engine/index.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
-const { decideJob, jobWithFiles } = await load("gateway/engine/intent.js");
+const { decideJob, doubtOf, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
 const { checkApproval, parsePayload } = await load("gateway/connectors/approval.js");
@@ -142,6 +142,7 @@ describe("the job is decided by code", () => {
   const sheet = { content: budget };
   const text = { content: letter };
   const email = { content: mail() };
+  const deck = { content: { kind: "slides", slides: [] } };
   for (const [words, doc, job, more] of [
     ["Write a letter to Marie about the move", null, "write"],
     ["Rédigez une lettre à Marie au sujet du déménagement", null, "write"],
@@ -241,9 +242,55 @@ describe("the job is decided by code", () => {
     ["Could we have a title on this?", text, "edit_text"],
     ["I’d like a table of the costs at the end", text, "edit_text"],
     ["Don’t sign it with my full name", email, "edit_text"],
+    ["Make a new slide for the sponsors", deck, "edit_slides"],
+    // Still something to be told, or nothing at all.
+    ["C’est à combien, la salle", sheet, "answer"],
+    ["count the ones from Laval for me", sheet, "answer"],
+    ["I don’t get where this total comes from", sheet, "answer"],
+    ["Sais-tu si ça se dit encore", text, "answer"],
+    ["Wow, c’est exactement ça", text, "answer"],
+    ["Thank you so much, I’ll print it at the library", text, "answer"],
+    ["Ton avis là-dessus ? Ne change rien", email, "answer"],
+    ["Is ten minutes enough for all this", deck, "answer"],
+    // Something beside what is open.
+    ["Draft an invitation for the people on this list", sheet, "write"],
+    ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
+    ["Write a separate notice for the lobby", text, "write"],
+    ["Make a second table under the first one", text, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
+  const open = "Guests at the hall: Ada, Marc. The office is on the second floor. Bus 95. Le montant est de 1 200 $.";
+  const doubt = (text, doc, shortcut) => doubtOf(decideJob({ text, doc, attachments: [], shortcut }), { text, doc, attachments: [], shortcut }, open);
+  for (const [words, doc, job] of [
+    // An order with any verb, a fact that changed or a fault, said of what is open: the model is asked.
+    ["Alphabetize the guests", sheet, "edit_sheet"],
+    ["Refais les additions avec douze personnes", sheet, "edit_sheet"],
+    ["Could you round these to the nearest dollar?", sheet, "edit_sheet"],
+    ["The bus is 105, not 95", sheet, "edit_sheet"],
+    ["Which rows are empty? Grey them out", sheet, "edit_sheet"],
+    ["Mind the accents in the second paragraph", text, "edit_text"],
+    ["Our office moved to the third floor", text, "edit_text"],
+    ["Vouvoie-les partout", text, "edit_text"],
+    ["Il y a un zéro de trop dans le montant", text, "edit_text"],
+    ["Greet her by her first name", email, "edit_text"],
+    ["Est-ce que tu pourrais signer « Équipe des loisirs » ?", email, "edit_text"],
+    ["Break slide 4 in two", deck, "edit_slides"],
+    ["Aère un peu la troisième. Est-ce que ça tient encore dans dix minutes ?", deck, "edit_slides"],
+    ["Open with a joke", email, "edit_text"],
+    ["Print the names in capitals", sheet, "edit_sheet"],
+    ["Stop at the third paragraph, the rest is noise", text, "edit_text"],
+  ]) it(`${words} → in doubt, ${job}`, () => assert.equal(doubt(words, doc), job));
+  for (const [words, doc] of [
+    // What the program does itself.
+    ["undo", text], ["Annule la dernière modification", sheet], ["print two copies please", text], ["Enregistre ça en PDF", email], ["ferme le fichier", deck], ["hold on a sec", text], ["Go back", sheet],
+    // Words are wanted, not a change.
+    ["Walk me through the fees", sheet], ["Parle-nous du bail", text], ["Critique mon plan", deck], ["Define arrears", text], ["Fouille dans mes papiers pour le reçu", text], ["Suggest a few names for the club", email], ["Signale les passages flous", text],
+    // A person talking.
+    ["My sister just had a baby", text], ["J’ai mal dormi", email], ["We won the game last night!", sheet],
+    // The file must stay as it is, or a tool was chosen.
+    ["Leave the sheet alone and count to ten", sheet], ["Thin it out", text, "documents"],
+  ]) it(`${words} → no doubt, an answer`, () => assert.equal(doubt(words, doc, ...(words === "Thin it out" ? ["documents"] : [])), null));
   for (const [words, name, job] of [
     ["Write to the plumber and ask for a new date", "notes.txt", "new_email"],
     ["Écris au concierge pour lui demander une clé", "notes.txt", "new_email"],
@@ -638,6 +685,58 @@ describe("a document never gives orders", () => {
     box.engine.send(box.session.id, { text: "Summarize this file", attachments: [{ kind: "file", path: "/ok/a.txt", name: "a.txt" }] }, device);
     await next(box.bus, (e) => e.type === "approval");
     assert.equal(box.called.length, 0);
+  });
+});
+
+describe("a request with no verb that code knows", () => {
+  /** A model that leans to a change by `p` when it is asked. What it writes after is a change only when a change was asked of it. */
+  const judge = (p, family = "qwen4") => {
+    const asked = [];
+    const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
+    return { ...saying("REPLACE b1: Thin."), asked, local: async () => local };
+  };
+  const open = async (model) => {
+    const box = setup({ model });
+    return { box, doc: box.start(letter) };
+  };
+  it("changes the document when the model leans well to it, and answers when it does not", async () => {
+    for (const [p, changes] of [[0.9, true], [0.6, false], [0.1, false]]) {
+      const model = judge(p);
+      const { box, doc } = await open(model);
+      const m = await box.ask("Thin it out", { docId: doc.id });
+      assert.equal(model.asked.length, 1);
+      assert.match(model.asked[0], /Open: text\. Message: “Thin it out”\nAnswer with change or reply:$/);
+      assert.equal(Boolean(m.changeSetId), changes, `p = ${p}`);
+    }
+  });
+  it("shows the model what each of the two words means before it is asked", async () => {
+    const model = judge(0.9);
+    const { box, doc } = await open(model);
+    await box.ask("Thin it out", { docId: doc.id });
+    const answers = [...model.asked[0].matchAll(/^Answer: (change|reply)$/gm)].map((m) => m[1]);
+    assert.equal(answers.filter((one) => one === "change").length, answers.length / 2);
+    assert.ok(answers.length >= 8);
+  });
+  for (const family of ["nanbeige", "inkling"]) it(`answers without asking the model that cannot tell, ${family}`, async () => {
+    const model = judge(1, family);
+    const { box, doc } = await open(model);
+    const m = await box.ask("Thin it out", { docId: doc.id });
+    assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);
+    assert.equal(m.changeSetId, undefined);
+    assert.ok((await box.ask("Make it shorter", { docId: doc.id })).changeSetId, "a verb that code knows is no doubt");
+  });
+  it("answers when the question to the model fails", async () => {
+    const model = { ...judge(0.9), local: async () => ({ profile: { family: "qwen4" }, generate: async () => { throw new Error("refused"); } }) };
+    const { box, doc } = await open(model);
+    const m = await box.ask("Thin it out", { docId: doc.id });
+    assert.equal(m.status, "done");
+    assert.equal(m.changeSetId, undefined);
+  });
+  it("does not ask when code knows", async () => {
+    const model = judge(0.9);
+    const { box, doc } = await open(model);
+    for (const words of ["Undo that", "What does it say?", "Shorten the first paragraph"]) await box.ask(words, { docId: doc.id });
+    assert.equal(model.asked.length, 0);
   });
 });
 
