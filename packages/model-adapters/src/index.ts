@@ -25,14 +25,17 @@ export {
   buildCommonLlamaServerArgs,
   buildOpenAiChatPayload,
   createGenericAdapter,
-  extractEmbeddedToolCalls,
-  extractReasoningBlocks,
   genericAdapter,
-  normalizeOpenAiCompletionResponse,
   type BuildPayloadOptions,
   type CommonServerArgsOptions,
   type LocalizedSpecialtyPrompt,
 } from "./genericAdapter.js";
+
+export {
+  extractEmbeddedToolCalls,
+  extractReasoningBlocks,
+  normalizeOpenAiCompletionResponse,
+} from "./completionResponse.js";
 
 export {
   NANBEIGE_ADAPTER_ID,

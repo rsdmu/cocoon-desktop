@@ -12,7 +12,12 @@ import { BAD, ERR, SAY, STEP } from "./words.js";
 import { writeEmail, writeSheet, writeSlides, writeText } from "./write.js";
 
 
-export function createEngine(deps: EngineDeps): EnginePort {
+export interface Engine extends EnginePort {
+  /** Stops every answer, as the person would: quitting is not a failure, and nothing asks for the model again. */
+  dispose(): void;
+}
+
+export function createEngine(deps: EngineDeps): Engine {
   const { sessions, docs, plugins, settings, bus } = deps;
   /** One answer at a time in a conversation. */
   const running = new Map<string, { live: Live; abort: AbortController }>();
@@ -75,11 +80,10 @@ export function createEngine(deps: EngineDeps): EnginePort {
     });
   }
 
-  function fail(live: Live, error: unknown): void {
-    if (live.closed) return;
-    const known = error instanceof GatewayError;
-    live.message.error = known ? { code: error.code, message: error.words } : { code: "internal", message: ERR.internal };
-    live.close(error instanceof Aborted ? "stopped" : "failed");
+  function halt(sessionId: string, { live, abort }: { live: Live; abort: AbortController }): void {
+    live.close("stopped", SAY.stopped(settings.get().locale));
+    abort.abort();
+    running.delete(sessionId);
   }
 
   const free = (sessionId: string): void => {
@@ -120,9 +124,7 @@ export function createEngine(deps: EngineDeps): EnginePort {
     stop(messageId) {
       for (const [sessionId, run] of running) {
         if (run.live.message.id !== messageId) continue;
-        run.live.close("stopped", SAY.stopped(settings.get().locale));
-        run.abort.abort();
-        running.delete(sessionId);
+        halt(sessionId, run);
         return structuredClone(run.live.message);
       }
       return sessions.getMessage(messageId);
@@ -158,7 +160,18 @@ export function createEngine(deps: EngineDeps): EnginePort {
       begin(sessions.get(sessionId), input, device, assistant);
       return { user, assistant: answerNow };
     },
+
+    dispose() {
+      for (const [sessionId, run] of running) halt(sessionId, run);
+    },
   };
+}
+
+function fail(live: Live, error: unknown): void {
+  if (live.closed) return;
+  const known = error instanceof GatewayError;
+  live.message.error = known ? { code: error.code, message: error.words } : { code: "internal", message: ERR.internal };
+  live.close(error instanceof Aborted ? "stopped" : "failed");
 }
 
 const blank = (id: string, sessionId: string, createdAt: string): ChatMessage => ({
