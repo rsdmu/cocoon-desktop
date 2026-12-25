@@ -25,6 +25,7 @@ export const TALK = [
   said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
   said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
   said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1" }),
+  said("m_doubt", "user", "a change of ONE"), said("m_reply", "assistant", "said NOTHING of it"), said("m_change", "assistant", "changed ONE", { docId: "doc_1" }),
 ];
 export const SETTINGS = {
   locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, exportStyle: "marked",

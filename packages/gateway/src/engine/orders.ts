@@ -8,7 +8,7 @@ import { fold } from "./language.js";
 export type Said = "order" | "question" | "tell" | "command" | "wish" | "fact" | "talk";
 
 /** Politeness before a verb: « could you », « j'aimerais que tu ». */
-const PLEASE = /^(?:(?:please|pls|plz|also|then|and|but|so|now|ok|okay|hi|hello|hey|yes|no|oh|actually|svp|stp|s'il (?:te|vous) plait|bonjour|salut|allo|oui|non|et|puis|pis|mais|donc|alors|maintenant|aussi|en fait|finalement|(?:can|could|would|will|can't|couldn't) (?:you|u|we)(?: please| maybe| just| also)?|(?:do|would) you mind|(?:est-ce que )?(?:tu|vous) (?:peux|peut|pourrais|pouvez|pourriez|veux|voudrais|voulez)|(?:peux|peut|pourrais|veux|voudrais)[- ]tu|(?:pouvez|pourriez|voulez|voudriez)[- ]vous|(?:i|we)(?:'d| would) like (?:you )?to|(?:i|we) (?:want|need) (?:you )?to|(?:just|maybe|simply)|(?:il )?(?:faut|faudrait|faudra)|(?:me|nous|m')(?= ?\w))(?:[\s,:!.]+|(?<=')))+/;
+export const PLEASE = /^(?:(?:please|pls|plz|also|then|and|but|so|now|ok|okay|hi|hello|hey|yes|no|oh|actually|svp|stp|s'il (?:te|vous) plait|bonjour|salut|allo|oui|non|et|puis|pis|mais|donc|alors|maintenant|aussi|en fait|finalement|(?:can|could|would|will|can't|couldn't) (?:you|u|we)(?: please| maybe| just| also)?|(?:do|would) you mind|(?:est-ce que )?(?:tu|vous) (?:peux|peut|pourrais|pouvez|pourriez|veux|voudrais|voulez)|(?:peux|peut|pourrais|veux|voudrais)[- ]tu|(?:pouvez|pourriez|voulez|voudriez)[- ]vous|(?:i|we)(?:'d| would) like (?:you )?to|(?:i|we) (?:want|need) (?:you )?to|(?:just|maybe|simply)|(?:il )?(?:faut|faudrait|faudra)|(?:me|nous|m')(?= ?\w))(?:[\s,:!.]+|(?<=')))+/;
 
 /** What starts a sentence that gives a fact or a feeling, not an order. */
 const SUBJECT = /^(?:i|we|you|he|she|it|they|this|that|these|those|there|the|an?|my|our|your|his|her|their|its|some|every|everyone|everybody|nobody|no one|one|people|je|j'|tu|t'|il|elle|on|nous|vous|ils|elles|ce|c'|ca|cela|ceci|cet|cette|ces|le|la|les|l'|une?|des|du|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leurs?|y (?:a|en)|il y a|chaque|tout le monde|personne)(?:\b|(?<='))/;
@@ -26,7 +26,9 @@ const COMMANDS = /^(?:(?:undo|redo|cancel|revert|print|save|export|download|shar
 /** The same, with more words around it: « print it before I lose it », « go back to the earlier version », « go to slide 4 ». */
 const ITSELF = String.raw`(?:it|this|everything|le|la|les|l'|ca|cela|ceci|tout|(?:(?:the|this|my|le|la|l'|ce|cet|cette|mon|ma) ?)?(?:file|document|doc|spreadsheet|deck|slides|presentation|e-?mail|letter|fichier|tableur|diapos?|diaporama|courriel|lettre))`;
 const COMMANDS_LONG: readonly RegExp[] = [
-  /^(?:undo|redo|roll ?back|zoom|scroll|defile[rz]?)\b/,
+  /^(?:zoom|scroll|defile[rz]?)\b/,
+  // « Undo that and make it shorter » is more than going back.
+  /^(?:undo|redo|roll ?back)\b(?!.*\b(?:and|then|but|et|puis|pis|mais)\b)/,
   /^(?:(?:go|come|switch|change) back|(?:put|take|bring) (?:it|this|that|everything) back|return|revert|restore|reviens|revenez|retourne[rz]?|remet(?:s|tez)|restaure[rz]?)\b.{0,20}\b(?:(?:previous|earlier|original|old|last|first) (?:version|one|draft|text)|the (?:original|way it was)|(?:ancienne|derniere|premiere) version|version (?:d'avant|precedente|originale|initiale|anterieure)|l'original|comme (?:c'etait|avant))\b/,
   new RegExp(String.raw`^(?:print|save|export|download|share|back up|imprime|enregistre|sauvegarde|exporte|telecharge|partage)[rz]?(?:ez)?[- ]${ITSELF}(?=[\s,.!]*$|\s*,|\s+(?:as|to|on|in|for|with|before|after|now|please|and|en|sur|dans|pour|avec|au?|aux|avant|apres|et|svp|stp)\b)`),
   /^(?:stop|pause|wait|hold on|cancel|arrete[rz]?|attend[sz]?|annule[rz]?)(?:[- ](?:it|that|there|ca|la|tout|un peu|(?:a|one|une) (?:minute|moment|sec\w*)))?\s*,/,

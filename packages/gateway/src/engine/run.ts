@@ -33,6 +33,8 @@ export interface Run {
   doc: CanvasDoc | null;
   /** The model stopped at its limit in its last answer: the end is missing, and the person is told. */
   cut?: boolean;
+  /** The answer was given in doubt: its request may have asked to change the document. */
+  mayChange?: boolean;
 }
 
 /** All that goes to the model stays under this: the smallest has 8192 in all, 2048 of them for its answer. */

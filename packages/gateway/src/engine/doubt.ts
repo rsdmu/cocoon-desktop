@@ -30,16 +30,21 @@ const SURE = 0.7;
  */
 const CAN_TELL: ReadonlySet<string> = new Set(["qwen4"]);
 
-/** The change that a request without a known verb asks for, by the model's word; null when it wants an answer. */
+/**
+ * The change that a request without a known verb asks for, by the model's word; null when it wants an answer.
+ * An answer given in doubt lets the person say that it was a change.
+ */
 export async function asksForChange(run: Run, input: IntentInput): Promise<Job | null> {
   if (!run.doc) return null;
   const open = docSource(run.doc, run.locale).passages.map((p) => p.text).join("\n");
   const maybe = doubtOf("answer", input, open);
   const model = maybe && (await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null)));
+  run.mayChange = maybe !== null;
   if (!model || !CAN_TELL.has(model.profile.family)) return null;
   const question = `A person has a document open and writes a message to their assistant. Either the assistant must change the open document, or it must only reply.\n\n${EXAMPLES}\n\n${one(run.doc.content.kind, clip(input.text, 600), " with change or reply:")}`;
   // A question that fails costs the person nothing: they get the answer.
   const sure = await orStop(run.signal, leaning(model, question, ["change", "reply"], run.signal).catch(() => 0));
   check(run);
-  return sure > SURE ? maybe : null;
+  run.mayChange = sure <= SURE;
+  return run.mayChange ? null : maybe;
 }

@@ -61,6 +61,11 @@ export function put<T extends { id: string }>(items: T[], item: T): T | null {
 export function settle(data: Stored): boolean {
   let changed = false;
   for (const message of data.messages) {
+    // Its request is no longer in memory with the document it was about.
+    if (message.mayChange) {
+      changed = true;
+      delete message.mayChange;
+    }
     if (message.status !== "streaming") continue;
     changed = true;
     message.status = "stopped";
