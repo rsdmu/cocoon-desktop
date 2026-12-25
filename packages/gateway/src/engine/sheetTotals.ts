@@ -1,14 +1,14 @@
 import { recalculate, toA1, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { fold } from "./language.js";
-import { rowsOf, tableAt } from "./sheetRows.js";
+import { rowsOf, tableAt, type Table } from "./sheetRows.js";
 import { isEmpty, isNumber, width, type Edit, type Placed } from "./sheets.js";
 
 /**
  * Totals written by code: under each column of numbers (or those named), or in the « Total » row
  * that is there and empty. No model is trusted with the addresses.
  */
-export function sumsFor(sheet: Sheet, fn: "SUM" | "AVERAGE", locale: LocaleCode, only?: { columns: number[]; end: number | null }): Placed[] {
-  const table = only?.columns.length ? tableAt(sheet, { startRow: 0, endRow: sheet.rows.length - 1, startCol: Math.min(...only.columns), endCol: Math.max(...only.columns) }) : { from: 0, to: width(sheet) };
+export function sumsFor(sheet: Sheet, fn: "SUM" | "AVERAGE", locale: LocaleCode, only?: { columns: number[]; end: number | null; table?: Table }): Placed[] {
+  const table = only?.table ?? (only?.columns.length ? tableAt(sheet, { startRow: 0, endRow: sheet.rows.length - 1, startCol: Math.min(...only.columns), endCol: Math.max(...only.columns) }) : { from: 0, to: width(sheet) });
   const own = (row: Cell[]): Cell[] => row.slice(table.from, table.to + 1);
   // Named columns are those of one table: its total stands under it, and not under the notes or a longer table beside.
   const room = only && only.end !== null && own(sheet.rows[only.end + 1] ?? []).every(isEmpty) ? only.end : undefined;

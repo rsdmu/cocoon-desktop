@@ -4,7 +4,7 @@ import { load } from "./_dist.mjs";
 
 const { mended, sheetActs } = await load("gateway/engine/sheetActs.js");
 const { SheetWork } = await load("gateway/engine/sheetWork.js");
-const { figures, known, numbersIn } = await load("gateway/engine/sheets.js");
+const { dollarsIn, figures, known, numbersIn } = await load("gateway/engine/sheets.js");
 const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { forEachRow, joined } = await load("gateway/engine/sheetRows.js");
 const { applyDocOps } = await import("@cocoon/shared");
@@ -169,6 +169,18 @@ describe("the table of a new sheet, as a model counts it", () => {
   it("a date written as a calculation is a date", () => {
     const made = make("| Week | Start |\n|---|---|\n| 1 | =DATE(2031,2,3) |", "from February 3, 2031");
     assert.deepEqual(made.sheet.rows[1][1], { value: "2031-02-03", format: "date", author: "cocoon" });
+  });
+  it("a sum by name reads the whole column on every row", () => {
+    const sums = (line) => column(after([["Boat", "Fee"], ["Gull", 5], ["Tern", 7], ["Gull", 9]], line).values[0], 2).slice(1);
+    assert.deepEqual(sums("FILL C2:C4: =SUMIF($A$2:$A$4,A2,B2)"), [14, 7, 14]);
+    assert.deepEqual(sums("FILL C2:C4: =AVERAGEIF(A$2:A$4, A2, $B2)"), [7, 7, 7]);
+    assert.deepEqual(sums("FILL C2:C4: =SUMIF($A$2:$A$4,A2,$B$2:$B$4)"), [14, 7, 14]);
+  });
+  it("what was given in dollars is in dollars, and what comes from it too", () => {
+    const words = "14 hours at $52, 3 tents at 1 250,50 $, 45 pegs at $45, 2 flags at 7 $, a bill of $1,300";
+    assert.deepEqual([...dollarsIn(words)], [52, 1250.5, 7, 1300]);
+    const made = sheetFromTable(regatta("| Work | 14 | 52 | =B*C |\n| Tents | 3 | 1250.50 | =B*C |\n| Pegs | 45 | 45 | |\n| Total | | | =SUM(D) |"), "Sheet", numbersIn(words), "en", dollarsIn(words));
+    assert.deepEqual(made.sheet.rows.slice(1).map((r) => r.map((c) => c.format ?? null)), [[null, null, "currency", "currency"], [null, null, "currency", "currency"], [null, null, null, null], [null, null, null, "currency"]]);
   });
   it("a part of one among numbers is a number, a day or a page is not", () => {
     const made = make("| Name | Days | Due |\n|---|---|---|\n| Ines | 1 | =B2*60 |\n| Omar | 1/3 | =B3*60 |\n| Paul | 1 1/2 | =B4*60 |", "1 day at 60");

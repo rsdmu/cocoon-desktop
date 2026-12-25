@@ -82,6 +82,15 @@ export function numbersIn(text: string): Set<number> {
   return out;
 }
 
+const AMOUNT = "\\d{1,3}(?:[ \u00a0\u202f]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)*";
+const DOLLARS = new RegExp(`\\$\\s?(?:${AMOUNT})|(?<![\\d.,])(?:${AMOUNT})\\s?\\$`, "g");
+/** The numbers that were only ever given in dollars: « $52 an hour » is, « 14 hours » is not, and « 45 boxes at $45 » is both. */
+export function dollarsIn(text: string): Set<number> {
+  const plain = numbersIn(text.replace(DOLLARS, " | "));
+  const all = (text.match(DOLLARS) ?? []).map((one) => one.replace(/[$\s\u00a0\u202f]/g, ""));
+  return new Set(all.map((one) => Number(/,\d{1,2}$/.test(one) ? one.replace(/\./g, "").replace(",", ".") : one.replace(/,/g, ""))).filter((n) => !plain.has(n)));
+}
+
 /** Every figure of a sheet, in its words and its formulas too; a date is no figure. */
 export const figures = (sheets: Sheet[]): string =>
   sheets.flatMap((s) => s.rows.flatMap((r) => r.flatMap((c) => [c?.formula?.replace(REFERENCE, " ") ?? "", /^\d{4}-\d\d-\d\d/.test(String(c?.value ?? "")) ? "" : String(c?.value ?? "")]))).filter((one) => /\d/.test(one)).join("\n");

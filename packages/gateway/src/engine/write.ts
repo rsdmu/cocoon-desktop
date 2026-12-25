@@ -9,7 +9,7 @@ import { addressesIn, gather, senderOf, type Material } from "./material.js";
 import { userPrompt, type Format } from "./prompt.js";
 import { LineProtocol } from "./protocol.js";
 import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
-import { numbersIn, sheetText } from "./sheets.js";
+import { dollarsIn, numbersIn, sheetText } from "./sheets.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
 import { sheetActs } from "./sheetActs.js";
 import { SheetWork } from "./sheetWork.js";
@@ -234,10 +234,11 @@ export async function writeSheet(run: Run): Promise<void> {
   const full = wholeOnes(run, (await generate(run, prompt.system, prompt.messages)).split("\n")).join("\n");
   run.live.mark(step, "done");
   const checking = run.live.step("tool", STEP.calculating);
-  const given = numbersIn([run.request, ...prompt.passages.map((p) => p.text)].join("\n"));
+  const words = [run.request, ...prompt.passages.map((p) => p.text)].join("\n");
+  const given = numbersIn(words);
   const heading = /^#{1,3}\s+(.+)$/m.exec(full)?.[1];
   const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[run.locale];
-  let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, run.locale);
+  let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, run.locale, dollarsIn(words));
   if (made && (made.empty.length || made.wrong.length)) made = await repaired(run, made, given, prompt.messages);
   run.live.mark(checking, made ? "done" : "failed");
   // No table came: what was written instead is still an answer.

@@ -1,7 +1,7 @@
 import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, recalculate, shiftFormula, toA1, type A1Range, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { fold } from "./language.js";
 import type { Key, SheetAct } from "./sheetActs.js";
-import { cellsIn, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, rowsNamed, rowsOf, tableAt, titlesOver, unreadBeside, unreadIn, type Table } from "./sheetRows.js";
+import { cellsIn, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, nothingYet, rowsNamed, rowsOf, smallTable, tableAt, titlesOver, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
 import { sumsFor } from "./sheetTotals.js";
 import { isEmpty, unknownIn, width, type Edit, type Placed } from "./sheets.js";
 import { LINE } from "./words.js";
@@ -59,14 +59,27 @@ export class SheetWork {
       case "sort": return this.sort(sheet, act.at, act.keys);
       case "copy": return this.copy(sheet, act);
       case "total": {
-        const cells = sumsFor(sheet, "SUM", this.locale, act);
+        const cells = sumsFor(sheet, "SUM", this.locale, { ...act, ...this.added(sheet, act.columns) });
         return cells.length > 0 && this.put(sheet, cells);
       }
     }
   }
 
+  /** The small table that this answer has just put beside a long one: its total goes right under it. */
+  private added(sheet: Sheet, columns: number[]): { table: Table; end: number } | null {
+    const was = this.before.find((s) => s.id === sheet.id);
+    const isNew = (col: number): boolean => was !== undefined && was.rows.every((row) => isEmpty(row[col]));
+    if (!columns.length || !columns.every(isNew)) return null;
+    const to = Math.max(...columns);
+    let from = Math.min(...columns);
+    while (from > 0 && isNew(from - 1)) from -= 1;
+    const rows = sheet.rows.map((_, r) => r).filter((r) => sheet.rows[r]!.slice(from, to + 1).some((c) => !isEmpty(c)));
+    const table = smallTable(sheet, { startRow: rows[0]! + 1, endRow: rows.at(-1)!, startCol: from, endCol: to });
+    return table && { table, end: rows.at(-1)! };
+  }
+
   private read(at: A1Range, value: string): Cell | null {
-    const cell = value.startsWith("=") ? { value: null, formula: normalizeFormula(value) } : parseInput(value, this.locale);
+    const cell = value.startsWith("=") ? { value: null, formula: wholeSums(normalizeFormula(value)) } : parseInput(value, this.locale);
     const [unknown] = unknownIn(cell, this.given);
     if (unknown === undefined) return { ...cell, author: "cocoon" };
     this.refuse(toA1(at.startRow, at.startCol), value, LINE.notGiven(this.locale, String(unknown)));
@@ -130,7 +143,7 @@ export class SheetWork {
 
   /** The rows of one table move whole, with their colours; a table beside it, the titles and the totals stay. */
   private sort(sheet: Sheet, at: A1Range, keys: Key[]): boolean {
-    const table = tableAt(sheet, at);
+    const table = smallTable(sheet, at) ?? tableAt(sheet, at);
     const rows = rowsOf(sheet, at, table);
     if (!keys.length || rows.length < 2 || keys.some((k) => k.col < table.from || k.col > table.to)) return false;
     const order = [...rows].sort(this.by(sheet, keys));
@@ -154,7 +167,7 @@ export class SheetWork {
     if (written === undefined) return null;
     const free = width(sheet) + 1;
     const own = (r: number): string => forRow(test, written, r);
-    const probe = { ...sheet, rows: sheet.rows.map((row, r) => (rows.includes(r) ? [...Array.from({ length: free }, (_, c) => row[c] ?? { value: null }), { value: null, formula: own(r) }] : row)) };
+    const probe = { ...sheet, rows: sheet.rows.map((row, r) => (rows.includes(r) ? [...Array.from({ length: free }, (_, c) => row[c] ?? { value: null }), { value: null, formula: nothingYet(sheet, own(r)) }] : row)) };
     const tried = recalculate(this.sheets.map((s) => (s.id === sheet.id ? probe : s))).find((s) => s.id === sheet.id)!;
     if (rows.some((r) => tried.rows[r]?.[free]?.error)) return null;
     return rows.filter((r) => {
@@ -228,7 +241,10 @@ export class SheetWork {
    */
   settle(): Wrong[] {
     const wrong = [...this.told];
-    for (const { sheet, places, filled } of [...this.done]) {
+    // « FILL G2:H9 », then « FILL H2:H9 »: a cell belongs to the last line that wrote it.
+    const last = new Map(this.done.flatMap(({ sheet, places }) => places.map((p) => [`${sheet} ${p.row}:${p.col}`, p] as const)));
+    for (const { sheet, places: all, filled } of [...this.done]) {
+      const places = all.filter((p) => last.get(`${sheet} ${p.row}:${p.col}`) === p);
       const bad = places.filter((p) => p.cell?.formula && this.at(sheet, p.row, p.col)?.error);
       if (!bad.length) continue;
       const mine = this.sheets.find((s) => s.id === sheet)!;

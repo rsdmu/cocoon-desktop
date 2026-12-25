@@ -163,7 +163,7 @@ function namedFigures(cell: Cell, sheet: Sheet, given: Set<number>): Cell | null
   return cell.formula && formula !== cell.formula && !unknownIn(named, given).length ? named : null;
 }
 
-export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode): MadeSheet | null {
+export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode, dollars = new Set<number>()): MadeSheet | null {
   const grid = gridOf(text);
   if (!grid) return null;
   const names = new Names(grid);
@@ -175,7 +175,8 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
       const plain = fraction(grid, typed.trim().replace(/^\*\*(.*)\*\*$/, "$1"), c).replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
-      const look = { ...(cell.format ? { format: cell.format } : {}), ...(bold ? { bold } : {}) };
+      const format = cell.format ?? (typeof cell.value === "number" && dollars.has(Math.abs(cell.value)) ? "currency" as const : undefined);
+      const look = { ...(format ? { format } : {}), ...(bold ? { bold } : {}) };
       if (PLAIN_TOTAL.test(fold(line[0] ?? "")) && c > 0 && typeof cell.value === "number") return { value: null, author: "cocoon", ...look };
       if (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? "")))) {
         lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });

@@ -24,6 +24,30 @@ function after(sheets, lines) {
 }
 const column = (sheet, c) => sheet.rows.map((r) => r[c]?.value ?? null);
 
+describe("a small table right beside a long one", () => {
+  const trips = (...beside) => book(["Day", "Boat", "Fee"], ...["Gull", "Tern", "Gull", "Skua", "Gull", "Tern", "Loon", "Gull", "Tern"].map((boat, i) => [i + 1, boat, 5]), ...beside);
+  const count = 'CELL D1: Boat\nCELL E1: Trips\nCELL D2: Loon\nCELL D3: Tern\nCELL D4: Gull\nFILL E2:E4: =COUNTIF($B$2:$B$10,D2)\n';
+  it("is sorted alone, and its total stands right under it", () => {
+    const once = after(trips(), `${count}TOTAL E\nSORT D2:E4 BY E DESC`);
+    assert.deepEqual([column(once.now[0], 3).slice(0, 6), column(once.now[0], 4).slice(0, 6)], [["Boat", "Gull", "Tern", "Loon", "Total", null], ["Trips", 4, 3, 1, 8, null]]);
+    assert.deepEqual([column(once.now[0], 0), once.extents], [["Day", 1, 2, 3, 4, 5, 6, 7, 8, 9], ["D2:E4"]]);
+  });
+  it("is not taken for one when it is a part of the table", () => {
+    const names = (r) => r.values[0].slice(1).map((row) => row[0]);
+    const whole = [["Name", "Paid", "Fee"], ["Theo", 1, 5], ["Bea", 2, 6], ["Cy", 3, 7]];
+    const taxed = after(book(...whole, [null, "Tax", 2], [null, "Fees", 1], [null, "Total", 21]), "SORT A2:B4 BY A");
+    assert.deepEqual(taxed.values[0].slice(1, 4), [["Bea", 2, 6], ["Cy", 3, 7], ["Theo", 1, 5]], "the amounts under it do not part a table");
+    assert.deepEqual(names(after(trips(), "SORT B2:C4 BY B")).slice(0, 3), [1, 3, 2], "the first rows of a longer table move whole");
+    assert.deepEqual(names(after(trips(), "SORT B2:B4 BY B")).slice(0, 3), [1, 3, 2], "one column is no table");
+    const paid = book(["Name", "Fee", "Due"], ...["Theo", "Bea", "Cy", "Dee", "Eli", "Flo", "Gus", "Hal"].map((n) => [n, 5, 5]));
+    const added = after(paid, "CELL D1: Paid\nCELL E1: Left\nFILL D2:D9: =B2\nFILL E2:E9: =C2-D2\nTOTAL D:E");
+    assert.deepEqual(added.values[0][9], [null, null, "Total", 40, 0], "new columns as long as the table have their total under it");
+    const some = trips().map((s) => ({ ...s, rows: s.rows.map((r, i) => [...r, cell(["Tip", 3, 1, 2][i] ?? null), cell(["Extra", 1, 1, 1][i] ?? null)]) }));
+    assert.deepEqual(after(some, "TOTAL D:E").values[0][10], [null, null, "Total", 6, 3], "columns that are not full yet were there before");
+    assert.deepEqual(names(after(some.map((s) => ({ ...s, rows: s.rows.map((r) => r.slice(0, 4)) })), "SORT D2:D4 BY D")).slice(0, 3), [2, 3, 1], "and one of them is sorted with its rows");
+  });
+});
+
 describe("the rows that belong together", () => {
   it("a colour, a bold name and a format move with their row", () => {
     const { now } = after(book(["Name", "State"], [{ value: "Theo", fill: "green" }, { value: "open", fill: "green" }], [{ value: "Bea", bold: true }, "open"], ["Cy", { value: null, fill: "yellow" }]), "SORT A2:B4 BY A");
@@ -72,7 +96,15 @@ describe("the rows that belong together", () => {
     assert.deepEqual(after(book(...rows), "TOTAL B").unread, ["B3 (around 25)"]);
     assert.deepEqual(after(book(["Item", "Cost"], ["Rug", "about 7"], ["Lamp", 6], ["Desk", 8]), "TOTAL B").unread, ["B2 (about 7)"]);
     assert.deepEqual(after(book(["Item", "2025 cost"], ["Lamp", 6], ["Desk", 8]), "TOTAL B").unread, [], "a title with a year is a title");
+    const shifts = book(["Boat", "Out", "Back", "Fee"], ["Gull", "08:00", "10:30", 4], ["Tern", "09:00", null, 4], ["Skua", "09:15", "11:00", 4], ["Loon", "noon", "13:00", 4], ["Ibis", "10:00", "11:00", 4]);
+    const both = after(shifts, 'FILL E2:F6: =IF(C2="","",(C2-B2)*24)\nFILL F2:F6: =IF(C2="","",(C2-B2)*24)*D2');
+    assert.deepEqual(both.now[0].rows.slice(1).map((r) => [r[4].value, r[5].value]), [[2.5, 10], ["", ""], [1.75, 7], ["", ""], [1, 4]], "the second line keeps its own formula where a row lacks an hour");
+    assert.deepEqual(both.unread, ["B5 (noon)"], "an hour is read, a word is not");
+    const days = after(book(["Boat", "Out", "Back"], ["Gull", "2031-05-02", "2031-05-04"], ["Tern", "2031-05-03", "soon"], ["Skua", "2031-05-03", "2031-05-06"]), "FILL D2:D4: =C2-B2");
+    assert.deepEqual([column(days.now[0], 3).slice(1), days.unread], [[2, "", 3], ["C3 (soon)"]]);
     assert.deepEqual(after(book(["Item", "A", "B"], ["Lamp", 6, 2], ["Desk", 8, 0], ["Rug", 9, 3]), "FILL D2:D4: =B2/C2").unread, ["D3 (#DIV/0!)"]);
+    const gains = after(book(["Boat", "Was", "Now"], ["Gull", 10, 14], ["Tern", 10, null], ["Skua", 10, 11]), 'CELL D1: Gain\nFILL D2:D4: =IF(C2="","",C2/B2-1)\nCOPY A1:D4 TO Up WHERE =D2>20%\nCOPY A1:D4 TO Not WHERE =NOT(D2>=20%)');
+    assert.deepEqual(gains.now.slice(1).map((s) => column(s, 0)), [["Boat", "Gull"], ["Boat", "Tern", "Skua"]], "what shows nothing yet is not more than a number");
     const [sheet] = book(...rows);
     assert.deepEqual(totalsFor(sheet, "SUM", "en").flatMap((e) => e.op.cells).flatMap((c) => unreadIn(sheet, c.cell.formula ?? "", false)), ["B3 (around 25)"], "totals without a model");
   });

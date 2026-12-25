@@ -19,6 +19,19 @@ export function tableAt(sheet: Sheet, at: A1Range): Table {
   return { from, to };
 }
 
+/**
+ * A small table right beside a long one, « F2:H6 » where A to E go on for twenty rows: its own columns.
+ * The amounts under a table (tax, total) are fewer than its rows, and are no reason to part them.
+ */
+export function smallTable(sheet: Sheet, at: A1Range): Table | null {
+  const own = { from: at.startCol, to: at.endCol };
+  // One column that is not full yet is a part of the table.
+  if (own.from === own.to) return null;
+  const under = sheet.rows.map((_, r) => r).slice(at.endRow + 1);
+  const beside = under.filter((r) => sheet.rows[r]!.some((cell, col) => (col < own.from || col > own.to) && !isEmpty(cell)));
+  return beside.length > at.endRow - at.startRow + 2 && under.every((r) => !filled(sheet.rows[r], own).length || isTotal(sheet, r, own)) ? own : null;
+}
+
 const AFTER = "(?:[ :]*$|[ ]*[(:-]|[ ]+(?:before|after|with|without|incl|excl|avant|apres|avec|sans|ht|ttc|general|due?|owing|\\d{4})\\b)";
 const PLAIN_TOTAL = new RegExp(`^\\W*(?:sub-?total|sous-total|grand total|totals?|totaux)${AFTER}`);
 const TOTAL_LABEL = /^(?:sub-?total|sous-total|grand total|totals?|totaux)\b/;
@@ -143,18 +156,32 @@ export const rowsNamed = (formula: string): number[] =>
 
 export const forRow = (formula: string, written: number, row: number): string => shiftFormula(formula, row - written, 0);
 
+/** « SUMIF($C$2:$C$16,C2,D2) »: a spreadsheet adds as many cells as were looked at, and copied down it would start lower each time. */
+export const wholeSums = (formula: string): string =>
+  formula.replace(/\b((?:SUM|AVERAGE)IF\(\s*\$?[A-Z]{1,2}\$?(\d{1,5}):\$?[A-Z]{1,2}\$?(\d{1,5})\s*,[^,()]*,\s*)\$?([A-Z]{1,2})\$?(\d{1,5})(?=\s*\))/g,
+    (_all, start: string, first: string, last: string, col: string, row: string) => `${start}$${col}$${row}:$${col}$${Number(row) + Number(last) - Number(first)}`);
+
 const told = (sheet: Sheet, row: number, col: number): string => `${toA1(row, col)} (${String(sheet.rows[row]![col]!.value).slice(0, 40)})`;
 
 /** « About 30 » where a figure is needed: the calculation goes on without it, so the person must know. */
 export function unreadIn(sheet: Sheet, formula: string, failed: boolean): string[] {
   const areas = failed ? [formula] : [...formula.matchAll(/\b(?:SUM|SOMME|AVERAGE|MOYENNE|MIN|MAX)\(([^()]*)\)/gi)].map((m) => m[1]!);
-  const found = areas.flatMap(cellsIn).filter(({ row, col }) => isText(sheet.rows[row]?.[col]));
+  // « 08:00 » and « 2026-03-12 » are read as they are.
+  const found = areas.flatMap(cellsIn).filter(({ row, col }) => isText(sheet.rows[row]?.[col]) && !/^\s*(?:\d{1,2}:\d\d(?::\d\d)?|\d{4}-\d\d-\d\d)\s*$/.test(String(sheet.rows[row]![col]!.value)));
   // A sum starts at the first number: the words with a figure just above it were left out.
   if (!failed) for (const { row, col } of areas.flatMap((area) => cellsIn(area).slice(0, 1))) {
     for (let up = row - 1; up > 0 && isText(sheet.rows[up]?.[col]) && /\d/.test(String(sheet.rows[up]![col]!.value)) && !isEmpty(sheet.rows[up - 1]?.[col]); up -= 1) found.push({ row: up, col });
   }
   return [...new Set(found.map(({ row, col }) => told(sheet, row, col)))];
 }
+
+/** « H4>10% » where the formula in H4 shows nothing yet: a spreadsheet finds that larger than any number, and nobody means it. */
+export const nothingYet = (sheet: Sheet, test: string): string =>
+  test.replace(/(?<![\w$!.:])(\$?[A-Z]{1,2}\$?\d{1,5})\s*>=?\s*-?[\d.]+%?/g, (all, ref: string) => {
+    const at = parseA1(ref.replace(/\$/g, ""));
+    const cell = at ? sheet.rows[at.startRow]?.[at.startCol] : undefined;
+    return cell?.value === "" ? "FALSE" : all;
+  });
 
 /** Rows whose words are held against a number, « =C2>15 »: a spreadsheet finds words larger than any number. */
 export function unreadBeside(sheet: Sheet, test: string): string[] {
