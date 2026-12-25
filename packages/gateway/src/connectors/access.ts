@@ -1,4 +1,5 @@
 import type { Bilingual, ConnectorState } from "@cocoon/shared";
+import type { Trouble } from "./signIn.js";
 import type { ConnectorRecord } from "./store.js";
 import type { CapabilitySpec, Provider, Tokens } from "./types.js";
 
@@ -35,9 +36,9 @@ export const isReady = (provider: Provider, at: ConnectorRecord): boolean =>
 export function statusOf(
   provider: Provider,
   at: ConnectorRecord,
-  now: { signingIn: boolean; problem: Bilingual | null },
+  now: { signingIn: boolean; problem: Trouble | null },
 ): { state: ConnectorState; error?: Bilingual } {
-  const { problem } = now;
+  const problem = now.problem?.words;
   if (now.signingIn) return { state: "signing_in" };
   if (!isReady(provider, at)) return { state: "needs_setup" };
   if (at.tokens) {
@@ -47,6 +48,6 @@ export function statusOf(
     return { state: "on", ...(problem ? { error: problem } : {}) };
   }
   if (at.signInEnded) return { state: "expired", error: problem ?? signInAgain(provider.name) };
-  return problem ? { state: "failed", error: problem } : { state: "off" };
+  return { state: now.problem?.failed ? "failed" : "off", ...(problem ? { error: problem } : {}) };
 }
 

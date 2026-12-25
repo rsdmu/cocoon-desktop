@@ -4,11 +4,16 @@ import { wordsOf } from "./http.js";
 import { Cancelled } from "./oauth.js";
 import type { AuthContext, Provider, SignIn, Tokens } from "./types.js";
 
+/** What went wrong with the account. A disconnect the provider did not confirm is no failure: the account is off. */
+export interface Trouble {
+  words: Bilingual;
+  failed: boolean;
+}
+
 export interface SignInDesk {
   current(): SignIn | null;
-  /** Why the last sign-in did not work. */
-  problem(): Bilingual | null;
-  setProblem(words: Bilingual | null): void;
+  problem(): Trouble | null;
+  setProblem(trouble: Trouble | null): void;
   start(scopes: string[]): Promise<void>;
   cancel(): void;
 }
@@ -25,17 +30,17 @@ export function createSignInDesk(input: {
   const { auth } = input.provider;
   let flow: SignIn | null = null;
   let starting: Promise<void> | null = null;
-  let problem: Bilingual | null = null;
+  let problem: Trouble | null = null;
   /** Grows when a sign-in that is still starting is given up. */
   let attempts = 0;
 
   async function finish(which: SignIn, scopes: string[]): Promise<void> {
     const stillWanted = (): boolean => flow === which;
-    let trouble: Bilingual | null = null;
+    let trouble: Trouble | null = null;
     try {
       await input.accept(await which.done, scopes, stillWanted);
     } catch (error) {
-      trouble = error instanceof Cancelled ? null : wordsOf(error);
+      trouble = error instanceof Cancelled ? null : { words: wordsOf(error), failed: true };
     }
     if (!stillWanted()) return;
     flow = null;
@@ -51,7 +56,7 @@ export function createSignInDesk(input: {
     } catch (error) {
       // Wrong setup values stay on the page as a problem. A cut network is only said once.
       if (!(error instanceof GatewayError) || error.code !== "bad_request") throw error;
-      problem = error.words;
+      problem = { words: error.words, failed: true };
       input.changed();
       return;
     }
@@ -68,8 +73,8 @@ export function createSignInDesk(input: {
   return {
     current: () => flow,
     problem: () => problem,
-    setProblem(words) {
-      problem = words;
+    setProblem(trouble) {
+      problem = trouble;
     },
     async start(scopes) {
       if (flow) return;
