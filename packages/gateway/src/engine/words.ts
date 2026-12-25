@@ -24,7 +24,7 @@ export const ERR: Partial<Record<ErrorCode, Bilingual>> & Record<"model_missing"
   ),
   model_failed: b("The assistant stopped before the end. Try again.", "L’assistant s’est arrêté avant la fin. Réessayez."),
   internal: b("Something went wrong on this computer. Try again.", "Un problème est survenu sur cet ordinateur. Réessayez."),
-  busy: b("Cocoon is still answering in this conversation. Stop it or wait.", "Cocoon répond encore dans cette conversation. Arrêtez-le ou patientez."),
+  busy: b("Cocoon is still answering this request. Stop it or wait.", "Cocoon répond encore à cette demande. Arrêtez-le ou patientez."),
 };
 
 export const BAD = {

@@ -27,7 +27,7 @@ export function createSessions({
   dispose(): void;
 } {
   const store = createStore(vault);
-  const view = createView({ bus, settings, docSummary });
+  const view = createView({ bus, docSummary });
   const { dropOrphan, ...retention } = createRetention({ store, bus, settings, dropDoc });
 
   return {
@@ -75,7 +75,7 @@ export function createSessions({
       if (title !== undefined && typeof title !== "string") throw bad("The title must be text.", "Le titre doit être du texte.");
       if (pinned !== undefined && typeof pinned !== "boolean") throw bad("Pinned is yes or no.", "Épinglé : oui ou non.");
       if (activeDocId !== undefined && activeDocId !== null && !data.docIds.includes(activeDocId)) {
-        throw bad("This document is not open in this conversation.", "Ce document n’est pas ouvert dans cette conversation.");
+        throw bad("This document does not belong to this request.", "Ce document ne fait pas partie de cette demande.");
       }
       if (title !== undefined) {
         const given = oneLine(title).slice(0, 200);

@@ -15,6 +15,8 @@ import re
 import shutil
 import subprocess
 
+from lean_python import make_lean
+
 REQUIRED_PYTHON_PACKAGES = [
     "olefile==0.47",
     "openpyxl==3.1.5",
@@ -203,11 +205,7 @@ def bundle_relocatable_python(out_root: pathlib.Path) -> dict:
             ]
         )
 
-    # Remove bytecode caches & pip/test bloat to keep offline bundle lean
-    for junk in ["__pycache__", "test", "tests", "idlelib", "tkinter", "turtle.py", "turtledemo"]:
-        for found in py_env.rglob(junk):
-            if found.is_dir():
-                shutil.rmtree(found, ignore_errors=True)
+    make_lean(py_env)
 
     # Verify with completely stripped PATH=/usr/bin:/bin (zero Conda/Homebrew!)
     verify_env = {"PATH": "/usr/bin:/bin", "HOME": "/tmp", "PYTHONNOUSERSITE": "1"}

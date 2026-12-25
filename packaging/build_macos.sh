@@ -77,6 +77,8 @@ RESOURCES="$APP_PATH/Contents/Resources"
 rm -rf "$RESOURCES/default_app.asar" "$RESOURCES/app"
 # The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
 cp -RP "$STAGE_DIR/." "$RESOURCES/"
+# Electron.app does not hold the licences of Chromium: they stand beside it.
+cp "$REPO_ROOT/node_modules/electron/dist/LICENSES.chromium.html" "$RESOURCES/"
 
 # Update Info.plist branding & Cocoon bundle identifier
 PLIST="$APP_PATH/Contents/Info.plist"

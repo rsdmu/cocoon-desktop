@@ -101,6 +101,8 @@
 .st-key { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-h-row); }
 .st-key-name { flex: 1; min-width: 0; }
 .st-key-set {
+  /* One key is a small word: what a finger or a pointer meets is not. */
+  min-width: var(--ct-h);
   min-height: var(--ct-h);
   padding: 0;
   border: 0;
@@ -109,6 +111,7 @@
   color: var(--ct-ink-2);
   font: inherit;
   font-variant-numeric: var(--ct-figures);
+  text-align: end;
   white-space: nowrap;
   cursor: pointer;
 }
