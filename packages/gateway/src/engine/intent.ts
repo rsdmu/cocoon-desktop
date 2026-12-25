@@ -1,4 +1,4 @@
-import { understand, type TaskKind } from "@cocoon/harness";
+import { understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
 import { isAbout, saidOf } from "./orders.js";
@@ -52,6 +52,7 @@ const N_DECK = /\b(?:slide ?show|deck|presentation|powerpoint|pptx?|diaporama)\b
 const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|diapos?|diapositives?|diaporama)\b/;
 const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
 const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
+const ON_PAPER = /\b(?:letters?|lettres?|memos?|note de service|cards?|cartes?|posters?|affiches?|signs?|flyers?)\b/;
 /** What stands in rows and columns, when nothing says in which program. */
 const N_TABLE = /\b(?:tables?|tableaux?|horaires?|schedules?|timetables?|rosters?|inventory|inventaires?|grids?|grilles?|trackers?|(?<!\b(?:flow|org|organi[sz]ation|organizational)[- ])charts?)\b/;
 /** « A weekly plan in a table »: the thing is named by what it holds. */
@@ -164,6 +165,8 @@ export function decideJob(input: IntentInput): Job {
 
   if (UPLOAD.test(t)) return "upload";
   if (SEND.test(t) && SEND_THIS.test(t)) return "send";
+  // « Tell Marie I am late »: only a message can reach her. « Write to the bank, a formal letter » says which kind.
+  if (!kind && !input.shortcut && writesToSomeone(input.text) && !(makes && ON_PAPER.test(t))) return "new_email";
   // « I need the budget by Friday. I want to know what is left »: the thing named comes before the question.
   const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
   const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);

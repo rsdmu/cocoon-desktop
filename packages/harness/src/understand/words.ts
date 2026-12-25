@@ -1,6 +1,9 @@
-/** Lower case without accents, straight apostrophes: what every pattern of this folder reads. */
-export const fold = (text: string): string =>
-  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").replace(/[\u00a0\u202f]/g, " ").toLowerCase();
+/** Without accents, with straight apostrophes and plain spaces. */
+export const unaccented = (text: string): string =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").replace(/[\u00a0\u202f]/g, " ");
+
+/** The same in lower case: what every pattern of this folder reads. */
+export const fold = (text: string): string => unaccented(text).toLowerCase();
 
 export const countWords = (text: string): number => (text.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) ?? []).length;
 

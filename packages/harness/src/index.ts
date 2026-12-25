@@ -8,4 +8,5 @@ export { createEvidence } from "./evidence/index.js";
 export { createChecks } from "./check/index.js";
 export { leaning } from "./check/judge.js";
 export { understand } from "./understand/index.js";
+export { writesToSomeone } from "./understand/someone.js";
 export { recipes } from "./recipes/index.js";

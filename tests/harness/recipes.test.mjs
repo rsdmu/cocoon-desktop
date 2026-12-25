@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recipes } from "../../packages/harness/dist/recipes/index.js";
 import { understand } from "../../packages/harness/dist/understand/index.js";
+import { writesToSomeone } from "../../packages/harness/dist/understand/someone.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 
@@ -43,6 +44,21 @@ test("a request says its kind, its language and its limits", () => {
   assert.deepEqual(read("Summarize this in two sentences.", { sources }).limits, [{ of: "sentences", min: 2, max: 2 }]);
   assert.deepEqual(read("Shorten this to under 100 words", { sources }).limits, [{ of: "words", max: 99 }]);
   assert.deepEqual(read("Résume en trois courtes puces", { sources }).limits, [{ of: "bullets", min: 3, max: 3 }]);
+});
+
+test("words for somebody else are a message; words for the person are not", () => {
+  const yes = [
+    "Tell my landlord the tap leaks", "ask marie if noon works", "Could you let the neighbours know the lift is out?", "The picnic is off. Remind the families.", "Send a thank-you note to Ana", "Send Luc a quick update on the roof", "Apologize to the Millers for the noise", "Write in French to Mr. Roy", "Write a short reminder for the choir",
+    "Peux-tu avertir les parents que l’autobus est en retard ?", "Dis à luc que j’arrive", "Écris en anglais au gérant", "Envoie à Julie un petit mot de félicitations", "Relance le garage pour la facture", "Fais savoir à l’équipe que le bureau est fermé", "Prépare un message pour Mme Côté",
+  ];
+  const no = [
+    "Tell me about the notice", "Tell the story of the club", "Ask yourself what matters", "Let me know what is missing", "Invite list for the picnic", "Contact info of the bank", "Thank you", "Write to the point", "How do I tell my landlord that I am leaving?", "Send it to Paul", "What did you tell Ana?", "Message of the day",
+    "Dis-moi la date", "Rappelle les faits en deux lignes", "Écris à la fin que tout est payé", "Demande de congé", "Quand dire aux parents que c’est annulé ?", "Avise-moi si c’est faux",
+  ];
+  assert.deepEqual([yes.filter((text) => !writesToSomeone(text)), no.filter(writesToSomeone)], [[], []]);
+  assert.equal(read("Tell the parents the picnic moves inside", { sources: notes("Picnic on June 6.") }).kind, "email");
+  // Beside an open text it may be a change to that text.
+  assert.notEqual(read("Tell the parents the picnic moves inside", { target: { blocks: [{ id: "b1", text: "Dear parents, see you at the picnic.", kind: "paragraph" }] } }).kind, "email");
 });
 
 test("every demand is counted, and what must stay out is known", () => {
