@@ -115,7 +115,7 @@ export const translate: Recipe = {
   kinds: ["translate"],
   async run(task, kit) {
     const stretches = stretchesOf(task);
-    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], citations: [], findings: [], notes: [] };
+    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], empty: true, citations: [], findings: [], notes: [] };
     const evidence = await prepare(kit, task);
     const notes = omissions(evidence);
     const pieces: Piece[] = [];

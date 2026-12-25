@@ -234,7 +234,7 @@ export type PieceKind = "heading" | "paragraph" | "list_item" | "quote";
 export interface Piece { id: string; blockId?: string; kind: PieceKind; level?: number; ordered?: boolean; text: string; state: "draft" | "checked" | "flagged"; findings: Finding[] }
 
 export type Outcome =
-  | { kind: "answer"; text: string; citations: Array<{ n: number; passage: Passage; quote: string }>; findings: Finding[]; notes: Both[] }
+  | { kind: "answer"; text: string; /** There was no text to work on. */ empty?: true; citations: Array<{ n: number; passage: Passage; quote: string }>; findings: Finding[]; notes: Both[] }
   | { kind: "document"; title: string; pieces: Piece[]; findings: Finding[]; notes: Both[] }
   | { kind: "email"; subject: string; pieces: Piece[]; findings: Finding[]; notes: Both[] }
   | { kind: "edit"; pieces: Piece[]; findings: Finding[]; notes: Both[] }

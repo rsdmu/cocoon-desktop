@@ -1,5 +1,6 @@
-import type { Lang, TaskInput, TaskKind } from "../types.js";
-import { fold } from "./words.js";
+import type { Both, Lang, TaskInput, TaskKind } from "../types.js";
+import { languagesOfTheWork, NAMES, OTHERS } from "./named.js";
+import { fold, plain } from "./words.js";
 
 const FR = new Set("le la les un une des du de et est sont ce cette ces mon ma mes votre vos notre nos au aux pour dans avec sur que qui quoi quand comment je tu il elle nous vous ils elles pas ne plus fais faites peux courriel ecris redige traduis".split(" "));
 const EN = new Set("the a an and is are this that these those my your our to for in with on what who when how why i you he she we they not more do does make can could please write draft of it".split(" "));
@@ -15,13 +16,12 @@ export function languageOf(text: string, fallback: Lang): Lang {
   return fr === en ? fallback : fr > en ? "fr" : "en";
 }
 
+export type Abroad = Both & { rare: boolean; alone: boolean };
+
 const TO_EN = /\b(?:in|into|to|an?|short|brief) (?:(?:casual|short|formal|simple|plain|canadian) ){0,2}english\b|\ben anglais\b|\bvers l'anglais\b|\benglish[- ]speaking\b|\banglophones?\b|\benglish (?:version|translation|bulletin|email|letter|report|summary|note)\b/;
 const TO_FR = /\b(?:in|into|to|an?|short|brief) (?:(?:casual|short|formal|simple|plain|quebec|canadian) ){0,2}french\b|\ben francais\b|\bvers le francais\b|\bfrench[- ]speaking\b|\bfrancophones?\b|\bfrench (?:version|translation|bulletin|email|letter|report|summary|note)\b/;
-/** « Retain the trail name in French » is about one name, not about the answer. */
-const ABOUT_A_PART = /\b(?:keep|retain|leave|garde\w*|conserve\w*|laisse\w*)\b[^.!?\n]*/g;
-
 export function askedLanguage(request: string): Lang | null {
-  const text = fold(request).replace(ABOUT_A_PART, " ");
+  const text = languagesOfTheWork(request);
   const en = text.search(TO_EN);
   const fr = text.search(TO_FR);
   if (en < 0 && fr < 0) return null;
@@ -29,6 +29,28 @@ export function askedLanguage(request: string): Lang | null {
   if (fr < 0) return "en";
   // « from English into French », « du français en anglais »: the last one named is the goal.
   return en > fr ? "en" : "fr";
+}
+
+const FIRST = "(?:(?:english|french|anglais|francais)(?:,| and| or| et| ou) (?:(?:in|into|en) )?)?";
+/** « to Spanish clients » says who reads, not the language: in English the name ends its clause. */
+const ENDS = "(?= *(?:$|[^a-z ]|(?:and|or|for|to|about|on|at|by|as|if|so|then|please|but|because|since|when|before|after|today|tomorrow|tonight|he|she|we|they|i|with|from|that|the|this|my|an?|now|too|also|only|instead|say\\w*|tell\\w*|ask\\w*|invit\\w*|thank\\w*)\\b))";
+const TO_OTHER = new RegExp(`\\b(?:in|into|to) (?:(?:casual|short|formal|simple|plain|mexican|brazilian|haitian) )?${FIRST}${NAMES}\\b${ENDS}|\\b(?:en|vers l[e']) ?${FIRST}${NAMES}\\b`, "g");
+
+/** « In Spanish and English ». */
+const AS_WELL = new RegExp(`${NAMES}(?: *[,&/]| (?:and|or|et|ou)) *(?:(?:in|en) )?(?:english|french|anglais|francais)\\b`);
+/** « Spanish please », « a Spanish version »: no « in » is needed. */
+const ALONE = new RegExp(`^(?:now |and |the same in )*${NAMES}(?: version| translation)?(?: please| svp| s'il (?:te|vous) plait)?[ .!?]*$|\\ban? ${NAMES} (?:version|translation)\\b`);
+
+/** The language the work is wanted in, when it is neither English nor French. `alone`: neither of these is named as well. */
+export function otherLanguage(request: string): Abroad | null {
+  const text = languagesOfTheWork(request);
+  const last = [...text.matchAll(TO_OTHER)].at(-1);
+  // « Translate the note in Spanish into English »: the last one named is the goal.
+  if (last && !AS_WELL.test(text) && last.index < Math.max(text.search(TO_EN), text.search(TO_FR))) return null;
+  const found = last ?? plain(text).match(ALONE);
+  const name = found?.[1] ?? found?.[2];
+  const language = name && OTHERS.find(({ en, fr }) => fold(en) === name || fold(fr) === name);
+  return language ? { ...language, alone: !TO_EN.test(text) && !TO_FR.test(text) && !AS_WELL.test(text) } : null;
 }
 
 export function textOfInput(input: TaskInput): string {

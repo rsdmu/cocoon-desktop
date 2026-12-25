@@ -50,7 +50,7 @@ export const summary: Recipe = {
   kinds: ["summary"],
   async run(task, kit) {
     const stretches = stretchesOf(task);
-    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], citations: [], findings: [], notes: [] };
+    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], empty: true, citations: [], findings: [], notes: [] };
     const evidence = await prepare(kit, task);
     const long = wordsOf(stretches) > 450;
     const parts = long ? grouped(stretches, 350).map((group) => group.map((s) => s.text).join("\n")) : [];

@@ -122,7 +122,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
     return ended(assistant.id);
   };
   const start = (content, title = "Work") => docs.start(session.id, { kind: content.kind, title, content });
-  return { bus, settings, sessions, docs, approvals, engine, events, session, ask, ended, start, acted, called, model };
+  return { bus, settings, sessions, docs, files, approvals, engine, events, session, ask, ended, start, acted, called, model };
 }
 
 export const next = (bus, test) => new Promise((resolve) => { const off = bus.on((e) => { if (test(e)) { off(); resolve(e); } }); });
