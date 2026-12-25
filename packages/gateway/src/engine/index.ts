@@ -224,7 +224,7 @@ function askedBy(messages: ChatMessage[], id: string): { user: ChatMessage; firs
 function giveUp(docs: EngineDeps["docs"], { docId, changeSetId }: ChatMessage, device: Device): void {
   if (!docId || !changeSetId) return;
   try {
-    docs.settle(docId, changeSetId, { reject: "all" }, device.id);
+    docs.withdraw(docId, changeSetId, device.id);
   } catch {
     // The document is gone or everything was settled: nothing waits any more.
   }
