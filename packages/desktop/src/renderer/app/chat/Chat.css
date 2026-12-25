@@ -104,7 +104,7 @@
 }
 
 /* Cocoon asks for a yes to what cannot be taken back: only that is to answer. */
-.ch-chat:has(.ch-message[data-asks]) .ch-dock {
+.ch-chat:has(.ap-card[data-asks]) .ch-dock {
   display: none;
 }
 
@@ -157,12 +157,22 @@
   max-height: 52dvh;
 }
 
-/* Closed, the last answer and what still waits for a yes. */
-.ch-chat[data-place="foot"]:not([data-earlier]) .ch-list > li:not(:last-child, [data-asks]) {
+/* A question is never cut: it is whole, or its message slides inside it. */
+.ch-chat[data-place="foot"] .ch-log:has(.ap-card[data-status="pending"]) {
+  max-height: calc(100dvh - 2 * var(--ct-h-bar));
+}
+
+/* It says all there is to say: what stands above it would only push it away. */
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message:has(.ap-card[data-status="pending"]) > :not(.ap-card, :has(.ap-card)) {
   display: none;
 }
 
-.ch-chat[data-place="foot"]:not([data-earlier]) .ch-log:has(.ch-list > li:last-child[data-settled]):not(:has([data-asks])) {
+/* Closed, the last answer and what still waits for a yes. */
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-list > li:not(:last-child, :has(.ap-card[data-status="pending"])) {
+  display: none;
+}
+
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-log:has(.ch-list > li:last-child[data-settled]):not(:has(.ap-card[data-status="pending"])) {
   display: none;
 }
 

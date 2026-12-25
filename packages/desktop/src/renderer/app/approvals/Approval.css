@@ -12,7 +12,11 @@
   container-type: inline-size;
 }
 
+/* Whom, what and the yes or no are in sight together, whatever the length: only the message slides. */
 .ap-card[data-status="pending"] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 3 * var(--ct-h-bar));
   padding: var(--ct-space-5);
   border: 1px solid var(--ct-ink);
   border-radius: var(--ct-radius-m);
@@ -33,6 +37,22 @@
   font-weight: var(--ct-weight-strong);
   line-height: var(--ct-leading-xl);
   letter-spacing: -0.01em;
+}
+
+.ap-card[data-status="pending"] > * {
+  flex: none;
+}
+
+.ap-card[data-status="pending"] > .ap-preview {
+  flex: 0 1 auto;
+  min-height: calc(2 * var(--ct-leading-m) + 2 * var(--ct-space-3));
+}
+
+/* A hundred recipients slide too, once the message is as small as it gets. */
+.ap-card[data-status="pending"] > .ap-facts {
+  flex: 0 0.001 auto;
+  min-height: calc(3 * var(--ct-leading-m));
+  overflow: auto;
 }
 
 .ap-facts {
