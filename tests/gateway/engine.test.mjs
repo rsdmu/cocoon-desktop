@@ -482,6 +482,22 @@ describe("changes are proposals", () => {
     const { op } = box.docs.changeSets(doc.id)[0].changes[0];
     assert.deepEqual([op.slideId, op.slide.title, op.slide.notes], ["s_b", "Better title", "n"]);
   });
+  it("takes the subject of an email word for word, without the colon that announces it", async () => {
+    for (const [text, want] of [
+      ["Change the subject to: Rencontre", "Rencontre"], ["Change l’objet pour : Rencontre", "Rencontre"], ["Change l’objet pour\u00a0: «\u00a0Rencontre de mai\u00a0»", "Rencontre de mai"],
+      ["Change the subject to the following: Rink hours", "Rink hours"], ["Remplace l’objet par le suivant : Horaire", "Horaire"], ["Change the subject: Rink hours", "Rink hours"],
+      // Its own colon and its own words stay.
+      ["Change the subject to Re: Visit", "Re: Visit"], ["Change the subject to: Reminder: bring boots", "Reminder: bring boots"], ["Change the subject to \"This Friday\"", "This Friday"],
+      ["Change the subject to Following up", "Following up"], ["Change l’objet pour Rencontre à 14:30", "Rencontre à 14:30"],
+    ]) {
+      const model = saying("");
+      const box = setup({ model });
+      const doc = box.start(mail());
+      await box.ask(text, { docId: doc.id });
+      assert.deepEqual(box.docs.changeSets(doc.id)[0]?.changes.map((c) => c.op), [{ op: "set_email", subject: want }], text);
+      assert.equal(model.calls.length, 0, "code does it");
+    }
+  });
 });
 
 describe("what leaves the computer", () => {

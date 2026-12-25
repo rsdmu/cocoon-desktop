@@ -139,7 +139,8 @@ function blockEdits(blocks: Block[], acts: Directive[]): Edit[] {
 function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
   if (doc.content.kind !== "email") return null;
   const { email } = doc.content;
-  const subject = /\b(?:subject|objet)\b.*?(?:\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*["“«]?\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
+  // « to: Visit », « to the following: Visit »: the subject is what comes after the colon.
+  const subject = /\b(?:subject|objet)\b.*?(?:\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*(?:(?:this|read|(?:the )?following|ceci|celui-ci|(?:le )?suivant)?\s*:)?\s*["“«]?\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
   if (subject && !/\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i.test(subject[1]!)) return [{ op: { op: "set_email", subject: clip(subject[1]!, 200) } }];
   const people = addressesIn(run.input.text);
   if (!people.length || !/\b(?:add|put|ajoute[rz]?|mets|mettez)\b/.test(plain(run.input.text))) return null;
