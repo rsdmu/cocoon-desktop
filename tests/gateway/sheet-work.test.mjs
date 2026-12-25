@@ -147,6 +147,20 @@ The tires ($400) are not counted.`;
     assert.deepEqual([sheet.rows[2][1].value, sheet.rows[2][2].value], [9.975, 9.975]);
     assert.equal(sheet.rows[3][1].value, 109.975);
   });
+  it("a total row adds amounts and quantities, never prices for one, rates or shares", () => {
+    const totals = (head, line) => make(`| ${head} |\n|${"---|".repeat(head.split("|").length)}\n| Lamp | ${line} |\n| Desk | ${line} |\n| Total | | | |`, "2 30 5").sheet.rows[3].map((c) => c.value);
+    assert.deepEqual(totals("Item | Quantity | Unit price | Amount", "2 | 30 | =B*C"), ["Total", 4, null, 120]);
+    assert.deepEqual(totals("Article | Quantité | Prix | Valeur", "2 | 30 | =B*C"), ["Total", 4, null, 120]);
+    assert.deepEqual(totals("Article | Taux | Part % | Montant", "5 | 2 | 30"), ["Total", null, null, 60]);
+    assert.deepEqual(totals("Item | Boxes | Price | Paid", "2 | 30 | 5"), ["Total", 4, 60, 10], "a price nothing multiplies is an amount");
+    assert.deepEqual(totals("Personne | Repas | Tarifs payés | Unités", "2 | 30 | 5"), ["Total", 4, 60, 10]);
+  });
+  it("a sum written in a sentence under the table is worked out", () => {
+    const last = (note, locale) => make(`| Item | Cost |\n|---|---|\n| Ann | 4 |\n\n${note}`, "4 plots at 35, 1000 left", locale).sheet.rows.at(-1)[0].value;
+    assert.equal(last("Four plots are free, worth =4*35 in all."), "Four plots are free, worth 140 in all.");
+    assert.equal(last("Cela vaut =1000*35 $.", "fr").replace(/\s/g, " "), "Cela vaut 35 000 $.");
+    assert.equal(last("Paid = 4, left = 1000."), "Paid = 4, left = 1000.");
+  });
   it("a name that is nowhere is told, not guessed", () => {
     const { wrong } = make("| Item | Cost |\n|---|---|\n| Ann | 4 |\n| Net | =[Gross]-1 |", "4");
     assert.deepEqual(wrong.map((w) => w.ref), ["B3"]);

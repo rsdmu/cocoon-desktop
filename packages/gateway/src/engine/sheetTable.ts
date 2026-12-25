@@ -81,6 +81,15 @@ function gridOf(text: string): string[][] | null {
   return grid.length < 2 || grid[0]!.length < 2 ? null : grid.slice(0, 500).map((line) => line.slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1")));
 }
 
+/** « their value is =4*35 »: in a sentence, the result. */
+function workedOut(note: string, locale: LocaleCode): string {
+  return note.replace(/=\s*(\d+(?:\.\d+)?(?:\s*[-+*/]\s*\d+(?:\.\d+)?)+)/g, (all, sum: string) => {
+    const [done] = recalculate([{ id: "note", name: "note", charts: [], rows: [[{ value: null, formula: `=${sum}` }]] }]);
+    const value = done!.rows[0]![0]!.value;
+    return typeof value === "number" ? value.toLocaleString(locale === "fr" ? "fr-CA" : "en-CA", { maximumFractionDigits: 2 }) : all;
+  });
+}
+
 /** The lines under the table: what the reader must know. One that holds a figure nobody gave is left out. */
 function notesOf(text: string, given: Set<number>): string[] {
   const after = text.split("\n").slice(text.split("\n").findLastIndex((l) => /^\s*\|.*\|\s*$/.test(l)) + 1);
@@ -112,7 +121,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   );
   sumTotals(rows, grid[0]!.length);
   const width = grid[0]!.length;
-  const notes = notesOf(text, given);
+  const notes = notesOf(text, given).map((note) => workedOut(note, locale));
   if (notes.length) rows.push([], ...notes.map((value): Cell[] => [{ value, author: "cocoon" }]));
   const sheet: Sheet = { id: newId("sh"), name, rows, charts: [] };
   const [tried] = recalculate([sheet]);
@@ -124,12 +133,22 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
 
 const PLAIN_TOTAL = /^\W*(?:sub-?total|sous-total|grand total|totals?|totaux|total general)\W*$/;
 
+/** Rates and shares are never added up; a price is not, when another column multiplies it. */
+const EACH = /(?<![a-z])(?:unit|unite|unitaire|each|chacun|rate|taux|tarif|per|percent|pourcent\w*|marg\w*)(?![a-z])|%/;
+const PRICE = /(?<![a-z])(?:prices?|prix|costs?|couts?)(?![a-z])/;
+function addsUp(rows: Cell[][], c: number): boolean {
+  const title = fold(String(rows[0]?.[c]?.value ?? ""));
+  const letter = toA1(0, c).replace(/\d+$/, "");
+  const factor = new RegExp(`(?<![A-Z])${letter}\\d+\\s*\\*|\\*\\s*${letter}\\d+`);
+  return !EACH.test(title) && !(PRICE.test(title) && rows.some((row) => row.some((cell) => cell?.formula && factor.test(cell.formula))));
+}
+
 /** A total row without a formula gets one from code. */
 function sumTotals(rows: Cell[][], columns: number): void {
   rows.forEach((row, r) => {
     if (r < 2 || !PLAIN_TOTAL.test(fold(String(row[0]?.value ?? "")))) return;
     for (let c = 1; c < columns; c += 1) {
-      if (row[c]?.formula) continue;
+      if (row[c]?.formula || !addsUp(rows, c)) continue;
       const above = rows.slice(1, r).map((line) => line[c]);
       // An amount left empty on purpose still belongs to the sum: it counts once it is filled in.
       if (above.some((cell) => typeof cell?.value === "string") || !above.some((cell) => isNumber(cell) || cell?.value === null)) continue;
