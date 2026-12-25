@@ -163,6 +163,34 @@
   white-space: nowrap;
 }
 
+/* A choice on its line, whose name stands beside it: the word and its arrow, no box. */
+.ct-field.is-bare > .ct-field-box:has(> select) {
+  border-color: transparent;
+  background: none;
+}
+
+.ct-field.is-bare > .ct-field-box:has(> select:focus-visible) {
+  border-color: var(--ct-focus);
+}
+
+.ct-field.is-bare > .ct-field-box > select {
+  padding-left: var(--ct-pad-word);
+  padding-right: calc(var(--ct-icon) + var(--ct-space-1));
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-m);
+  text-align: end;
+  text-align-last: end;
+}
+
+.ct-field.is-bare > .ct-field-box > select:hover {
+  color: var(--ct-ink);
+}
+
+.ct-field.is-bare > .ct-field-box > select + .ct-field-arrow {
+  margin-left: calc(-1 * var(--ct-icon));
+  margin-right: 0;
+}
+
 /* What is told under it. */
 .ct-field-under {
   min-width: 0;
