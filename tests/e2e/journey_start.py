@@ -102,7 +102,7 @@ def test_an_error_stays_on_its_page(people, cocoon: Cocoon, locale: str, tmp_pat
     damaged = tmp_path / "damaged.pdf"
     damaged.write_bytes(b"%PDF-1.7 broken")
     with page.expect_file_chooser() as chooser:
-        page.get_by_test_id("open-file").click()
+        person.press_open()
     chooser.value.set_files(damaged)
     told = page.locator(".ct-toast")
     expect(told).to_have_count(1, timeout=LONG)

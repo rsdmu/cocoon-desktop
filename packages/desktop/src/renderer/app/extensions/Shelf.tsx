@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Choice, List, Pixels, Row, Search } from "@cocoon/kit";
+import { Choice, IconButton, List, Pixels, Row, Search } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { extensionWords } from "../../i18n/extensions.js";
+import { shellWords } from "../../i18n/shell.js";
+import { go } from "../areas.js";
 import "./Extensions.css";
 
 /** One thing that can be turned on: a name, one line, a switch. */
@@ -42,6 +44,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 /** The page of one kind of extension. Connections and plugins are this page with their own groups. */
 export function Shelf({ title, act, groups, chosen, kind, onOpen, onTurn, children }: ShelfProps) {
   const t = useT(extensionWords);
+  const shell = useT(shellWords);
   const [query, setQuery] = useState("");
   const asked = plain(query.trim()).split(/\s+/);
   const count = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -50,7 +53,11 @@ export function Shelf({ title, act, groups, chosen, kind, onOpen, onTurn, childr
     .filter((group) => group.items.length > 0);
   return (
     <div className="ex-page" data-testid={`${kind}s-page`}>
-      <header className="ex-top"><h1>{title}</h1>{act}</header>
+      <header className="ex-top">
+        <IconButton icon="back" label={shell("settings")} onPress={() => go({ page: "settings" })} />
+        <h1>{title}</h1>
+        {act}
+      </header>
       {count >= SEARCH_FROM ? <Search label={t("search")} placeholder={t("search")} value={query} onChange={setQuery} /> : null}
       {count > 0 && shown.length === 0 ? <p className="ex-quiet" role="status">{t("nothing", { query: query.trim() })}</p> : null}
       {shown.map((group) => (

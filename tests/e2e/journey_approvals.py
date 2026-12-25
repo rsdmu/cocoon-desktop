@@ -154,6 +154,8 @@ def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
     text = sent.get_body(("plain",)).get_content()
     assert "Bonjour Paul, à mardi." in text and "Ajout tardif" not in text
     expect(waiting.get_by_role("button")).to_have_count(0)
+    expect(person.button("email.sendAgain", person.work)).to_be_visible()
+    expect(person.button("email.send", person.work)).to_have_count(0)
 
 
 @pytest.mark.account

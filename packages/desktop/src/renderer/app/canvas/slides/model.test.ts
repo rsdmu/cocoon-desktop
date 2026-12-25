@@ -42,6 +42,31 @@ describe("layouts", () => {
     expect(withLayout(slide("1"), "table", names).table?.rows).toEqual([["a", ""], ["b", ""], ["c", ""]]);
     expect(withLayout(slide("1"), "chart", names).chart).toMatchObject({ labels: ["a", "b", "c"], series: [{ values: [0, 0, 0] }] });
   });
+  it("says the points once, and gives them back", () => {
+    for (const layout of ["table", "chart"] as const) {
+      const drawn = withLayout(slide("1"), layout, names);
+      expect(drawn.bullets).toEqual([]);
+      expect(withLayout(drawn, "content", names).bullets).toEqual(["a", "b", "c"]);
+      // There and back again: still said once.
+      expect(withLayout(withLayout(drawn, "content", names), layout, names).bullets).toEqual([]);
+      const blank = withLayout(slide("2", { bullets: [""] }), layout, names);
+      expect(withLayout(blank, "content", names).bullets).toEqual([""]);
+    }
+    // Whatever the way: by a title, or by two columns.
+    for (const by of ["title", "two_columns"] as const) {
+      const on = withLayout(withLayout(slide("1"), "table", names), by, names);
+      expect(on.bullets).toEqual(["a", "b", "c"]);
+      expect(withLayout(on, "content", names).bullets).toEqual(["a", "b", "c"]);
+      expect(withLayout(on, "table", names).bullets).toEqual([]);
+    }
+    expect(withLayout(slide("3", { bullets: [""] }), "title", names).bullets).toEqual([]);
+    expect(withLayout(withLayout(slide("1"), "table", names), "chart", names).chart?.labels).toEqual(["a", "b", "c"]);
+  });
+  it("keeps the points of a table with the first half, and reads them", () => {
+    const full = slide("1", { layout: "table", bullets: ["Paid late"], table: { headers: ["Who"], rows: [["Ann"], ["Bo"]] } });
+    expect(splitSlide(full)!.map((one) => one.bullets)).toEqual([["Paid late"], []]);
+    expect(slideText(full)).toBe("1\nWho\nAnn\nBo\nPaid late");
+  });
   it("cuts a full slide in two and copies without sharing", () => {
     const [one, two] = splitSlide(slide("1", { notes: "n" }))!;
     expect([one.bullets, two.bullets, one.notes, two.notes]).toEqual([["a", "b"], ["c"], "n", ""]);

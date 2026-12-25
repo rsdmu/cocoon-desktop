@@ -1,11 +1,11 @@
 import type { Settings } from "@cocoon/shared";
-import { Button, Field, Segment } from "@cocoon/kit";
+import { Button, Field, IconButton, Segment } from "@cocoon/kit";
 import { client, useModel, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
 import { Advanced } from "./Advanced.js";
 import { KeepLine } from "./Keep.js";
-import { PathDialog, usePicker } from "./Paths.js";
+import { PathDialog, nameOf, usePicker } from "./Paths.js";
 import { Go, Line, Section } from "./Section.js";
 import { useAttempt, useSaver } from "./saving.js";
 
@@ -66,12 +66,15 @@ export function Main({ settings }: { settings: Settings }) {
           />
         </Line>
         <KeepLine kept={settings.keepHistoryDays} onSave={saver.save} />
-        <Line name={t("saveFolder")} line={<span className="st-path">{settings.saveFolder || t("saveFolderNone")}</span>}>
+        <Line name={t("saveFolder")} line={settings.saveFolder ? <span className="st-path" title={settings.saveFolder}>{nameOf(settings.saveFolder)}</span> : t("saveFolderNone")}>
           {reveal && settings.saveFolder ? (
-            <Button kind="plain" onPress={() => void attempt(() => client().reveal(settings.saveFolder))}>{t("show")}</Button>
+            <IconButton icon="folder" label={t("show")} onPress={() => void attempt(() => client().reveal(settings.saveFolder))} />
           ) : null}
           <Button busy={picker.busy === "save"} onPress={() => void picker.choose("save")}>{t("change")}</Button>
         </Line>
+        <Go name={t("connections")} to={{ page: "connections" }} />
+        <Go name={t("plugins")} to={{ page: "plugins" }} />
+        <Go name={t("devices")} to={{ page: "devices" }} />
         <Go name={t("writing")} to="writing" />
         <Go name={t("model")} value={status ? t(working ? "working" : status.ready ? "ready" : "notReady") : null} to="model" />
         <Go name={t("about")} value={version} to="about" />

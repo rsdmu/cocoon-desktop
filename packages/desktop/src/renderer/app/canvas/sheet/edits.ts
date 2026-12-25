@@ -8,10 +8,10 @@ export const setCells = (sheetId: string, cells: CellEdit[]): DocOp => ({ op: "s
 
 /** What a person typed, with the look the cell already had. */
 export function typed(old: Cell | undefined, text: string, locale: LocaleCode): Cell | null {
-  if (text === "") return old && (old.format || old.bold) ? { value: null, format: old.format, bold: old.bold, author: "user" } : null;
+  if (text === "") return old && (old.format || old.bold || old.fill) ? { value: null, format: old.format, bold: old.bold, ...(old.fill ? { fill: old.fill } : {}), author: "user" } : null;
   const read = parseInput(text, locale);
   const format = read.format && read.format !== "general" ? read.format : old?.format;
-  return { ...read, ...(format ? { format } : {}), ...(old?.bold ? { bold: true } : {}), author: "user" };
+  return { ...read, ...(format ? { format } : {}), ...(old?.bold ? { bold: true } : {}), ...(old?.fill ? { fill: old.fill } : {}), author: "user" };
 }
 
 /** As `typed`; a formula on amounts of money gives an amount of money. */

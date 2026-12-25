@@ -27,17 +27,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.hm-start {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ct-space-2);
-}
-.hm-begin {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--ct-space-3);
-}
-
 /* The conversations, or the examples until there is one. */
 .hm-section {
   display: grid;
@@ -45,26 +34,30 @@
   gap: var(--ct-space-1);
   margin-top: var(--ct-space-4);
 }
-/* Its name stands over the icons of its rows. */
-.hm-section > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ct-space-4);
-  min-height: var(--ct-h);
-  padding-left: var(--ct-space-3);
-}
-.hm-section h2 {
+.hm-section h2:not(.hm-read) {
   font-size: var(--ct-text-s);
   line-height: var(--ct-leading-s);
   font-weight: var(--ct-weight-strong);
   color: var(--ct-ink-2);
 }
-.hm-section .ct-search {
-  width: 200px;
+/* The names stand on the edge of the title; the ground of a row hangs in the margin. */
+.hm-section > .ct-list {
+  margin-inline: calc(-1 * var(--ct-space-3));
 }
-.hm-section .ct-row-start {
+.hm-search .ct-search {
+  width: 100%;
+}
+.hm-none {
   color: var(--ct-ink-2);
+}
+/* The one that is about to go. */
+.hm-row.hm-leaving,
+.hm-row.hm-leaving:hover {
+  background: var(--ct-press);
+}
+.hm-leaving .ct-row-main {
+  color: var(--ct-danger);
+  text-decoration: line-through;
 }
 .hm-row .ct-row-main:is(a) {
   overflow: hidden;
@@ -93,6 +86,42 @@
   .hm-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .ct-row-end {
     opacity: 0;
   }
+}
+
+/* Asked at the foot of the page, on the column of the page. */
+.hm-ask {
+  position: fixed;
+  z-index: var(--ct-z-bar);
+  inset: auto 0 0;
+  padding: var(--ct-space-4) var(--ct-space-4) calc(var(--ct-space-6) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ct-line);
+  background: var(--ct-bg);
+  outline: none;
+}
+.hm-ask-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-2) var(--ct-space-4);
+  width: min(680px, 100%);
+  margin-inline: auto;
+}
+.hm-ask p {
+  flex: 1 1 280px;
+  overflow-wrap: anywhere;
+}
+.hm-ask p span {
+  color: var(--ct-ink-2);
+}
+.hm-ask-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-2);
+  margin-inline-start: auto;
+}
+.hm-page:has(.hm-ask) {
+  padding-bottom: calc(3 * var(--ct-space-12));
 }
 
 /* The assistant on its way */

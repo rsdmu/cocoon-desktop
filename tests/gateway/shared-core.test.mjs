@@ -310,6 +310,10 @@ describe("applyDocOps", () => {
   test("proposals in words", () => {
     const set = (row, cell) => ({ op: "set_cells", sheetId: "S", cells: [{ row, col: 1, cell }] });
     assert.deepEqual(describeOp(book, set(0, c(5))), { before: "B1: 1", after: "B1: 5" });
+    // A colour alone is a change that can be read, on a figure and on an empty cell.
+    assert.deepEqual(describeOp(book, set(0, { value: 1, fill: "red" })), { before: "B1: 1", after: "B1: 1, red" });
+    assert.deepEqual(describeOp(book, set(0, { value: 1, fill: "yellow" }), "fr"), { before: "B1 : 1", after: "B1 : 1, jaune" });
+    assert.deepEqual(describeOp(book, set(8, { value: null, fill: "green" }), "fr"), { before: "B9 :", after: "B9 : vert" });
     assert.deepEqual(describeOp(book, set(3, c("=MAX(B1:B3)"))), { before: "B4: 6 (=SUM(B1:B3))", after: "B4: 3 (=MAX(B1:B3))" });
     assert.deepEqual(describeOp(book, { op: "delete_rows", sheetId: "S", at: 0, count: 2 }), { before: "1:2\nJan\t1\nFeb\t2", after: "" });
     assert.deepEqual(describeOp(doc, { op: "move_block", blockId: "a", afterId: "b" }), { before: "A", after: "B\nA" });
@@ -422,7 +426,7 @@ describe("untrusted JSON", () => {
   test("keeps known fields only", () => {
     const [op] = parseDocOps([{ op: "replace_block", blockId: "a", evil: 1, block: { ...p("a", "x\u0000y"), onclick: "z" } }]);
     assert.deepEqual(op, { op: "replace_block", blockId: "a", block: p("a", "xy") });
-    const cell = { value: 1, formula: "=A1", format: "currency", bold: true, author: "user" };
+    const cell = { value: 1, formula: "=A1", format: "currency", bold: true, fill: "red", author: "user" };
     assert.deepEqual(parseDocOps([{ op: "set_cells", sheetId: "s", cells: [{ row: 0, col: 0, cell }, { row: 0, col: 1, cell: null }] }])[0].cells[0].cell, cell);
     assert.equal(parseDocOps([{ op: "add_sheet", sheet: sheet([[1]]) }, { op: "set_email", to: ["a"] }, { op: "delete_rows", sheetId: "s", at: 0, count: 1 }]).length, 3);
     for (const kind of ["text", "sheet", "slides", "email", "source"]) assert.deepEqual(parseContent(emptyContent(kind)), emptyContent(kind));
@@ -430,7 +434,7 @@ describe("untrusted JSON", () => {
   test("refuses", () => {
     const cells = (item) => [{ op: "set_cells", sheetId: "s", cells: [item] }];
     const bad = [null, {}, [null], [{ op: "nope" }], [{ op: "__proto__" }], [{ op: "delete_block" }], [{ op: "delete_block", blockId: "../x" }], [{ op: "insert_block", block: p("a", "") }],
-      cells({ row: -1, col: 0, cell: null }), cells({ row: 0, col: 0, cell: { value: NaN } }), cells({ row: 0, col: 0, cell: { value: 1, formula: "A1" } }),
+      cells({ row: -1, col: 0, cell: null }), cells({ row: 0, col: 0, cell: { value: NaN } }), cells({ row: 0, col: 0, cell: { value: 1, formula: "A1" } }), cells({ row: 0, col: 0, cell: { value: 1, fill: "#ff0000" } }),
       [{ op: "rename_sheet", sheetId: "s", name: "a/b" }], [{ op: "insert_rows", sheetId: "s", at: 0, count: 0 }]];
     for (const input of bad) throws(() => parseDocOps(input), "invalid");
     throws(() => parseBlocks([p("a", ""), p("a", "")]), "duplicate");

@@ -12,13 +12,14 @@
 .csh-field { flex: 1; min-width: 0; padding: 0 var(--ct-space-2); font-variant-numeric: var(--ct-figures); text-overflow: ellipsis; }
 .csh-name:hover, .csh-field:hover { background: var(--ct-hover); }
 .csh-name:focus, .csh-field:focus { border-color: var(--ct-focus); background: var(--ct-surface); }
-.csh-functions { position: absolute; top: calc(100% + var(--ct-space-1)); left: var(--ct-space-2); z-index: 4; width: min(100% - 2 * var(--ct-space-2), 520px); max-height: 320px; overflow: auto; padding: var(--ct-space-1); border-radius: var(--ct-radius-m); background: var(--ct-surface); box-shadow: var(--ct-shadow-dialog); }
-.csh-functions li { display: flex; align-items: center; gap: var(--ct-space-1); min-height: var(--ct-h); padding: 0 var(--ct-space-2); border-radius: var(--ct-radius-s); cursor: pointer; white-space: nowrap; }
+.csh-functions { position: absolute; top: calc(100% + var(--ct-space-1)); left: var(--ct-space-2); z-index: 4; width: min(100% - 2 * var(--ct-space-2), 420px); max-height: min(320px, 100cqh - var(--ct-h-bar)); overflow: auto; padding: var(--ct-space-1); border-radius: var(--ct-radius-m); background: var(--ct-surface); box-shadow: var(--ct-shadow-dialog); }
+.csh-functions li { padding: var(--ct-space-1h) var(--ct-space-2); border-radius: var(--ct-radius-s); line-height: var(--ct-leading-s); cursor: pointer; }
 .csh-functions li[aria-selected="true"], .csh-functions li:hover { background: var(--ct-press); }
-.csh-functions span, .csh-functions small { overflow: hidden; color: var(--ct-ink-2); font-size: var(--ct-text-s); text-overflow: ellipsis; }
-.csh-functions small { margin-left: auto; padding-left: var(--ct-space-4); }
+.csh-functions span, .csh-functions small { color: var(--ct-ink-2); font-size: var(--ct-text-s); }
+.csh-functions span { margin-left: var(--ct-space-1); }
+.csh-functions small { display: block; }
 
-.csh-paper { container-type: inline-size; position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-top: 1px solid var(--ct-line); background: var(--ct-bg); }
+.csh-paper { container-type: size; position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-top: 1px solid var(--ct-line); background: var(--ct-bg); }
 .csh-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--ct-line); }
 @container (min-width: 960px) { .csh-body { flex-direction: row; } }
 .csh-blank { position: absolute; top: 45%; left: 50%; z-index: 2; width: min(80%, 320px); transform: translate(-50%, -50%); padding: var(--ct-space-2); background: var(--ct-surface); color: var(--ct-ink-2); text-align: center; pointer-events: none; }
@@ -36,6 +37,8 @@
 .csh-sums dt { color: var(--ct-ink-2); }
 .csh-sums dd { margin-right: var(--ct-space-2); }
 .csh-sums dd:last-child { margin-right: 0; }
+/* On a phone the name of the sheet comes before the average. */
+@media (max-width: 760px) { .csh-sums :nth-child(n + 3) { display: none; } .csh-sums dd { margin-right: 0; } }
 
 /* The zoom, when it is asked for, lies at the end of the line of the tabs: the sheet keeps its height. */
 .csh-sheet { padding-bottom: var(--ct-space-1); }

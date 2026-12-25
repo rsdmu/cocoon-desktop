@@ -4,6 +4,9 @@ import { composerWords } from "../../../i18n/composer.js";
 import { useT } from "../../../i18n/index.js";
 
 interface AddProps {
+  /** On home, before what one adds: the ways to begin. */
+  begin?: MenuItem[];
+  busy?: boolean;
   /** The window has the system's own picker; else the browser's. */
   nativePicker: boolean;
   onPick: (kind: "file" | "folder") => void;
@@ -23,20 +26,22 @@ interface SendProps {
 }
 
 /** The one way to add to the words. « @ » and « / », written in the field, are the short way. */
-export function Add({ nativePicker, onPick, onFiles, onSign }: AddProps) {
+export function Add({ begin, busy, nativePicker, onPick, onFiles, onSign }: AddProps) {
   const t = useT(composerWords);
   const files = useRef<HTMLInputElement>(null);
   const items: MenuItem[] = [
+    ...(begin ? [...begin, { id: "then", kind: "line" as const }] : []),
     { id: "file", label: t("attachFiles"), icon: "file", onPress: () => (nativePicker ? onPick("file") : files.current?.click()) },
     ...(nativePicker ? [{ id: "folder", label: t("attachFolder"), icon: "folder" as const, onPress: () => onPick("folder") }] : []),
-    { id: "mention", label: t("mention"), icon: "link", keys: "@", onPress: () => onSign("@") },
-    { id: "command", label: t("command"), icon: "puzzle", keys: "/", onPress: () => onSign("/") },
+    { id: "mention", label: t(begin ? "groupAccounts" : "mention"), icon: "link", keys: "@", onPress: () => onSign("@") },
+    // A command is about a document: on home there is none yet.
+    ...(begin ? [] : [{ id: "command", label: t("command"), icon: "puzzle" as const, keys: "/", onPress: () => onSign("/") }]),
   ];
   return (
     <span className="ch-add">
       <Menu
-        label={t("attach")} side="top-start" items={items}
-        trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="add" label={t("attach")} onPress={onPress} expanded={expanded} />}
+        label={t("attach")} side={begin ? "bottom-start" : "top-start"} items={items}
+        trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="add" label={t("attach")} busy={busy} onPress={onPress} expanded={expanded} />}
       />
       <input
         ref={files} type="file" multiple hidden data-testid="composer-files"
