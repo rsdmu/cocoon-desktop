@@ -1,6 +1,6 @@
 import { emptyContent } from "@cocoon/shared";
 import { GatewayError, type Bus, type DocsPort, type FilesPort, type GrantsPort, type SessionsPort, type SettingsPort, type Vault } from "./ports.js";
-import { adoptImages, readAsset } from "./docs/assets.js";
+import { adoptImages, imagesOf, readAsset } from "./docs/assets.js";
 import { createDecisions } from "./docs/decisions.js";
 import { createEdits } from "./docs/edits.js";
 import { createMaker } from "./docs/maker.js";
@@ -102,7 +102,8 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
 
     async download(id, format, marked) {
       checkFormat(format);
-      return files.render(toCanvas(find(id)), format, { marked, locale: settings.get().locale });
+      const record = find(id);
+      return files.render(toCanvas(record), format, { marked, locale: settings.get().locale, images: imagesOf(vault, record) });
     },
 
     source(id) {

@@ -28,6 +28,7 @@ export const warn = {
   csvOneSheet: w("Only the first sheet is in a CSV file.", "Un fichier CSV ne contient que la première feuille."),
   sourceGone: w("The original file could not be used. A new file was made, without the original styles.", "Le fichier d’origine n’a pas pu être utilisé. Un nouveau fichier a été créé, sans les styles d’origine."),
   imageLost: w("A picture could not be added. Its description is there instead.", "Une image n’a pas pu être ajoutée. Sa description la remplace."),
+  webp: w("A WebP picture is in the file. Word 2019 and older do not show this format.", "Une image WebP est dans le fichier. Word 2019 et les versions plus anciennes n’affichent pas ce format."),
   notMarked: w("There is no original Word file to compare with. The changes are not marked.", "Il n’y a pas de fichier Word d’origine à comparer. Les changements ne sont pas marqués."),
 } as const;
 

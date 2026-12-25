@@ -83,6 +83,7 @@ export const SAY = {
     () => "Uploading is off. Turn on Google Workspace or Microsoft 365 in Connections and allow it to add files. You can still save the document on this computer.",
     () => "Le téléversement est désactivé. Activez Google Workspace ou Microsoft 365 dans Connexions et autorisez l’ajout de fichiers. Vous pouvez toujours enregistrer le document sur cet ordinateur.",
   ),
+  picturesStay: s(() => "The pictures of this email will not leave with it: this connection sends the words only. To send them, save the email as an .eml file.", () => "Les images de ce courriel ne partiront pas : cette connexion n’envoie que les mots. Pour les envoyer, enregistrez le courriel en fichier .eml."),
   askSend: s((a, t) => `The email to ${a} is ready to leave with ${t}. Check it, then approve.`, (a, t) => `Le courriel à ${a} est prêt à partir avec ${t}. Vérifiez-le, puis donnez votre accord.`),
   askUpload: s((f, t) => `${f} is ready to go to ${t}. Check it, then approve.`, (f, t) => `${f} est prêt à être téléversé vers ${t}. Vérifiez, puis donnez votre accord.`),
   sent: s((a) => `Sent to ${a}.`, (a) => `Envoyé à ${a}.`),
