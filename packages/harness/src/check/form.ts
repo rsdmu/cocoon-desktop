@@ -73,8 +73,8 @@ function lengths(reader: Reader, draft: string, brief: Brief): Finding[] {
     if (limit.of === "subject") return [];
     const n = measure(reader, draft, limit.of);
     const [en, fr] = NAMES[limit.of];
-    if (limit.max !== undefined && n > limit.max) return [finding("length", "major", "resample", { en: `Keep it to at most ${limit.max} ${en}; there are ${n}.`, fr: `Au plus ${limit.max} ${fr}; il y en a ${n}.` })];
-    if (limit.min !== undefined && n < limit.min) return [finding("length", "major", "resample", { en: `Write at least ${limit.min} ${en}; there are ${n}.`, fr: `Au moins ${limit.min} ${fr}; il y en a ${n}.` })];
+    if (limit.max !== undefined && n > limit.max) return [finding("length", "major", "resample", { en: `Length aimed for: at most ${limit.max} ${en}. This text has ${n}.`, fr: `Longueur visée : ${limit.max} ${fr} au plus. Ce texte en a ${n}.` })];
+    if (limit.min !== undefined && n < limit.min) return [finding("length", "major", "resample", { en: `Length aimed for: at least ${limit.min} ${en}. This text has ${n}.`, fr: `Longueur visée : ${limit.min} ${fr} au moins. Ce texte en a ${n}.` })];
     return [];
   });
 }
