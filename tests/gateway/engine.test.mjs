@@ -341,6 +341,15 @@ describe("new work", () => {
     const { slides } = other.docs.get((await other.ask("Make slides about safety")).docId).content;
     assert.deepEqual(slides.map((s) => [s.title, s.bullets.length]), [["Safety", 2], ["Next", 1]]);
   });
+  it("never announces a deck without words in it", async () => {
+    const empty = setup({ model: saying("SLIDE: SLIDE 1 — Titre\nSLIDE: Accueil\nSLIDE: SLIDE 2 — Titre\nSLIDE: Suite") });
+    const m = await empty.ask("Make slides about safety");
+    assert.equal(m.docId, undefined);
+    assert.doesNotMatch(m.text, /slides:/);
+    const covered = setup({ model: saying("SLIDE: Safety week\nSLIDE: Helmets | Wear one | Check it") });
+    const { slides } = covered.docs.get((await covered.ask("Make slides about safety")).docId).content;
+    assert.deepEqual(slides.map((s) => [s.title, s.layout]), [["Safety week", "title"], ["Helmets", "content"]]);
+  });
   it("a new sheet has formulas for totals and no invented amount", async () => {
     const box = setup({ model: saying("# Budget\n| Item | Amount |\n|---|---|\n| Rent | 1200 |\n| Food | 999 |\n| Total | 2199 |") });
     const m = await box.ask("Create a budget with rent 1200 and food");

@@ -55,7 +55,8 @@ export class Draft {
 /** « title | point | point » as a slide; the first of a deck is its title page. */
 export function slideOf(line: string, first: boolean, old?: Slide): Slide | null {
   const parts = cellsOf(line).map((p) => p.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
-  const title = parts.shift()?.replace(/^(?:title|titre)\s*:\s*/i, "");
+  // « SLIDE 1 — Title »: the form copied, not a title.
+  const title = parts.shift()?.replace(/^(?:slide|diapo\w*)\s*\d+\s*(?:[:.–—-]\s*|$)/i, "").replace(/^(?:title|titre)\s*(?::\s*|$)/i, "");
   if (!title) return null;
   const bullets = parts.slice(0, 8);
   if (old) return { ...old, title, bullets, author: "cocoon" };
