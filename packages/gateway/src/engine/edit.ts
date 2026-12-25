@@ -10,6 +10,7 @@ import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, system, type Run } from "./run.js";
 import { numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { unreadIn } from "./sheetRows.js";
 import { SheetWork, edgesOf, figures, sheetActs } from "./sheetWork.js";
 import { SAY, STEP } from "./words.js";
 
@@ -361,7 +362,8 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
     const step = run.live.step("tool", STEP.calculating);
     const edits = totalsFor(sheet, totals, run.locale);
     run.live.mark(step, "done");
-    return propose(run, doc, edits, edits.length ? [] : [SAY.noNumbers(run.locale)]);
+    const unread = edits.flatMap(({ op }) => (op.op === "set_cells" ? op.cells.flatMap((c) => unreadIn(sheet, c.cell?.formula ?? "", false)) : []));
+    return propose(run, doc, edits, edits.length ? notCounted(run, unread) : [SAY.noNumbers(run.locale)]);
   }
   const material = await gather(run);
   const step = run.live.step("write", STEP.editing(doc.title));
@@ -389,10 +391,17 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   const { work } = made;
   propose(run, doc, work.edits(), [
     ...(work.refused ? [SAY.badFormula(run.locale, String(work.refused))] : []),
-    ...(COLOUR.test(plain(run.request)) ? [SAY.noColour(run.locale)] : []),
+    ...notCounted(run, work.unread()),
+    ...work.copies.map((name) => SAY.copied(run.locale, name)),
+    ...(asksColour(run.request) ? [SAY.noColour(run.locale)] : []),
     ...material.problems,
     ...(view.cut || numbered.cut.length ? [SAY.leftOut(run.locale, doc.title)] : []),
   ]);
 }
 
-const COLOUR = /\b(?:colou?rs?|red|green|yellow|orange|highlight\w*|couleurs?|colori\w*|rouges?|verts?|vertes?|jaunes?|surlign\w*)\b/;
+const notCounted = (run: Run, unread: string[]): string[] => (unread.length ? [SAY.notRead(run.locale, unread.slice(0, 8).join(", ") + (unread.length > 8 ? "…" : ""))] : []);
+
+const INK = "(?:red|green|yellow|orange|blue|pink|rouges?|verte?s?|jaunes?|bleue?s?|roses?)";
+const PAINTS = new RegExp(`(?:^|[.,;!?]\\s*|\\b(?:and|then|et|puis|please|you|to|peux-tu|pouvez-vous|de)\\s+)(?:highlight|colou?r|surlign|colori|color)\\w*\\b|\\b(?:mark|show|put|make|turn|flag|paint|set|have|want|mets?|mettre|mettez|marque[rz]?|affiche[rz]?|veux|voudrais)\\b[^.!?]*\\b(?:in|en) ${INK}\\b|\\b(?:make|turn|paint)\\b[^.!?]*\\b${INK}(?=\\s*(?:$|[.,;!?)]|and\\b|if\\b|when\\b|where\\b|please\\b))`);
+/** « Mark the late ones in red », and not « the price of the red lamp ». */
+export const asksColour = (request: string): boolean => PAINTS.test(plain(request));

@@ -2,7 +2,8 @@ import { newId, parseA1, parseInput, recalculate, toA1, type Cell, type LocaleCo
 import { isPreamble } from "./draft.js";
 import { fold } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
-import { TOTAL_LABEL, isEmpty, isNumber, known, numbersIn } from "./sheets.js";
+import { saysTotal } from "./sheetRows.js";
+import { isEmpty, isNumber, known, numbersIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
 
 /**
@@ -45,7 +46,8 @@ class Names {
   }
 
   private isSum(r: number, c: number): boolean {
-    return TOTAL_LABEL.test(fold(this.label(r))) || /^=\s*(?:SUM|SOMME)\(/i.test(this.grid[r]![c] ?? "");
+    const written = this.grid[r]![c] ?? "";
+    return saysTotal(this.label(r), written.trim().startsWith("=")) || /^=\s*(?:SUM|SOMME)\(/i.test(written);
   }
 
   private label(r: number): string {
@@ -108,7 +110,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   const rows: Cell[][] = grid.map((line, r) =>
     line.map((typed, c): Cell => {
       if (r === 0) return { value: stripMarks(typed) || null, bold: true, author: "cocoon" };
-      const bold = /^\*\*.*\*\*$/.test(typed.trim()) || TOTAL_LABEL.test(fold(line[0] ?? ""));
+      const bold = /^\*\*.*\*\*$/.test(typed.trim()) || saysTotal(line[0] ?? "", line.slice(1).some((one) => one.trim().startsWith("=")));
       const plain = typed.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(ONE_FIGURE, "$1");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);

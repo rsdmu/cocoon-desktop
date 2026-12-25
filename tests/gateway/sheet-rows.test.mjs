@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { load } from "./_dist.mjs";
+
+const { SheetWork, figures, sheetActs } = await load("gateway/engine/sheetWork.js");
+const { numbersIn, totalsFor } = await load("gateway/engine/sheets.js");
+const { unreadIn } = await load("gateway/engine/sheetRows.js");
+const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
+const { asksColour } = await load("gateway/engine/edit.js");
+const { applyDocOps } = await import("@cocoon/shared");
+
+const cell = (value) => (value && typeof value === "object" ? value : { value });
+const book = (...rows) => [{ id: "s1", name: "Shop", charts: [], rows: rows.map((r) => r.map(cell)) }];
+/** The sheets once every proposal is accepted, and what the person is told. */
+function after(sheets, lines) {
+  const work = new SheetWork(sheets, sheets[0], numbersIn(figures(sheets)), "en");
+  work.run(sheetActs(lines));
+  work.settle();
+  const unread = work.unread();
+  const { sheets: now } = applyDocOps({ kind: "sheet", sheets }, work.edits().map((e) => e.op));
+  return { now, unread, refused: work.refused, copies: work.copies, values: now.map((s) => s.rows.map((r) => r.map((c) => c.value))) };
+}
+const column = (sheet, c) => sheet.rows.map((r) => r[c]?.value ?? null);
+
+describe("the rows that belong together", () => {
+  it("a colour, a bold name and a format move with their row", () => {
+    const { now } = after(book(["Name", "State"], [{ value: "Theo", fill: "green" }, { value: "open", fill: "green" }], [{ value: "Bea", bold: true }, "open"], ["Cy", { value: null, fill: "yellow" }]), "SORT A2:B4 BY A");
+    assert.deepEqual(now[0].rows.slice(1).map((r) => [r[0].value, r[0].fill, Boolean(r[0].bold), r[1].fill]), [["Bea", undefined, true, undefined], ["Cy", undefined, false, "yellow"], ["Theo", "green", false, "green"]]);
+  });
+  it("sorting one table leaves the one beside it, and widens a range that cuts its own", () => {
+    const rows = [["Client", "City", null, "Zone", "Fee"], ["Oak", "Laval", null, "North", 5], ["Elm", "Gaspé", null, "South", 9], ["Ash", "Alma", null, "East", 7]];
+    const { values: [v] } = after(book(...rows), "SORT A2:A4 BY A");
+    assert.deepEqual(v.map((r) => r.slice(0, 2)), [["Client", "City"], ["Ash", "Alma"], ["Elm", "Gaspé"], ["Oak", "Laval"]]);
+    assert.deepEqual(v.map((r) => r.slice(3)), rows.map((r) => r.slice(3)));
+    assert.equal(after(book(...rows), "SORT A2:B4 BY E").refused, 1, "a key of the other table");
+  });
+  it("a table under another one is not mixed with it", () => {
+    const rows = [["Client", "Due"], ["Oak", 30], ["Elm", 10], [], ["Zone", "Fee"], ["North", 5], ["East", 2]];
+    assert.deepEqual(column(after(book(...rows), "SORT A2:B40 BY B").now[0], 0), ["Client", "Elm", "Oak", null, "Zone", "North", "East"]);
+    assert.deepEqual(column(after(book(...rows), "FILL C2:C40: =B2*2").now[0], 2), [null, 60, 20, null, null, null, null]);
+  });
+  it("a client whose name starts like a total is a client; a total is a total whatever its words", () => {
+    const rows = [["Client", "State", "Due"], ["Total Fitness", "Late", 40], ["Birch", "Paid", 10], ["Totaux Boutique", "Late", 25]];
+    const { values } = after(book(...rows), 'COPY A1:C4 TO Late WHERE =B2="Late" SORT BY A\nSORT A2:C4 BY C');
+    assert.deepEqual(values[1].map((r) => r[0]), ["Client", "Total Fitness", "Totaux Boutique"]);
+    assert.deepEqual(column({ rows: values[0].map((r) => r.map(cell)) }, 0), ["Client", "Birch", "Totaux Boutique", "Total Fitness"]);
+    for (const label of ["Total", "Total:", "TOTAL (before tax)", "Sous-total", "Total des ventes"]) {
+      const { values: [v] } = after(book(["Item", "Due"], ["Oak", 30], ["Elm", 10], [label, 40]), "SORT A2:B4 BY A");
+      assert.deepEqual(v.map((r) => r[0]), ["Item", "Elm", "Oak", label]);
+    }
+  });
+  it("a new table with such a client adds everybody up", () => {
+    const { sheet } = sheetFromTable("| Client | Due |\n|---|---|\n| Oak | 30 |\n| Total Fitness | 40 |\n| Elm | 10 |\n| Total | =SUM(B) |", "S", numbersIn("30 40 10"), "en");
+    assert.equal(sheet.rows[4][1].value, 80);
+    assert.equal(sheet.rows[2][0].bold, undefined);
+  });
+  it("a condition with « $ » is read row by row, and one that no row changes is refused", () => {
+    const rows = [["Client", "State", "Due", null, 20], ["Oak", "Late", 30], ["Elm", "Paid", 10], ["Ash", "Late", 5]];
+    const names = (where) => after(book(...rows), `COPY A1:C4 TO Pick WHERE ${where}`).values[1]?.slice(1).map((r) => r[0]);
+    assert.deepEqual(names('=$B$2="Late"'), ["Oak", "Ash"]);
+    assert.deepEqual(names("=C2>$E$1"), ["Oak"], "an amount beside the table keeps its place");
+    assert.deepEqual(names("=$E$1<C2"), ["Oak"]);
+    assert.equal(names("=$E$1>5"), undefined);
+  });
+  it("an amount in words is told with its place, and one that is not there yet is not", () => {
+    const rows = [["Item", "Cost", "Qty"], ["Lamp", 6, 2], ["Rug", "around 25", 1], ["Vase", null, 3], ["Desk", 8, 1], ["Sofa", 9, 1], ["Chair", 4, 2]];
+    const { unread, now } = after(book(...rows), "FILL D2:D7: =B2*C2\nTOTAL D");
+    assert.deepEqual(unread, ["B3 (around 25)"]);
+    assert.deepEqual(column(now[0], 3).map((v) => v || null), [null, 12, null, null, 8, 9, 8, 37]);
+    assert.deepEqual(after(book(...rows), "TOTAL B").unread, ["B3 (around 25)"]);
+    assert.deepEqual(after(book(["Item", "Cost"], ["Rug", "about 7"], ["Lamp", 6], ["Desk", 8]), "TOTAL B").unread, ["B2 (about 7)"]);
+    assert.deepEqual(after(book(["Item", "2025 cost"], ["Lamp", 6], ["Desk", 8]), "TOTAL B").unread, [], "a title with a year is a title");
+    assert.deepEqual(after(book(["Item", "A", "B"], ["Lamp", 6, 2], ["Desk", 8, 0], ["Rug", 9, 3]), "FILL D2:D4: =B2/C2").unread, ["D3 (#DIV/0!)"]);
+    const [sheet] = book(...rows);
+    assert.deepEqual(totalsFor(sheet, "SUM", "en").flatMap((e) => e.op.cells).flatMap((c) => unreadIn(sheet, c.cell.formula ?? "", false)), ["B3 (around 25)"], "totals without a model");
+  });
+  it("words are not larger than a number: the row is told, not chosen", () => {
+    const { values, unread } = after(book(["Client", "Due"], ["Oak", 30], ["Elm", "maybe 5"], ["Ash", 5]), "COPY A1:B4 TO Big WHERE =B2>15");
+    assert.deepEqual(values[1].map((r) => r[0]), ["Client", "Oak"]);
+    assert.deepEqual(unread, ["B3 (maybe 5)"]);
+  });
+  it("one look for a column: a subtraction is never a share, a division is one on every row or on none", () => {
+    const rows = [["Item", "Cost", "Price"], ["Lamp", 1.125, 2.5], ["Rug", 1.333, 3], ["Vase", 3, 4]];
+    const looks = (lines) => after(book(...rows), lines).now[0].rows.slice(1).map((r) => r[3].format);
+    assert.deepEqual(looks("CELL D1: Margin\nFILL D2:D4: =C2-B2"), ["number", "number", "number"]);
+    assert.deepEqual(looks("CELL D1: Margin\nFILL D2:D4: =(C2-B2)/C2"), ["percent", "percent", "percent"]);
+    assert.deepEqual(looks("CELL D1: Margin\nFILL D2:D4: =C2/(B2-1)"), ["number", "number", "number"]);
+  });
+  it("a formula of the person keeps its look when its row moves", () => {
+    const { now } = after(book(["Item", "Ratio"], ["Rug", { value: 1 / 3, formula: "=1/3" }], ["Lamp", { value: 1 / 7, formula: "=1/7" }]), "SORT A2:B3 BY A");
+    assert.deepEqual(now[0].rows.slice(1).map((r) => [r[0].value, r[1].format]), [["Lamp", undefined], ["Rug", undefined]]);
+  });
+  it("a column stops at the end of its table: nothing is written beside a note", () => {
+    for (const gap of [[], [[]]]) {
+      const { now } = after(book(["Item", "Cost"], ["Lamp", 6], ["Rug", 30], ...gap, ["Delivery is not in these costs"]), "FILL C2:C40: =B2*2");
+      assert.deepEqual(column(now[0], 2).filter((v) => v !== null), [12, 60]);
+    }
+    const note = "Delivery is not in these costs";
+    assert.deepEqual(column(after(book(["Item", "Cost"], ["Rug", 30], ["Lamp", 6], [], [note]), "SORT A2:B40 BY A").now[0], 0), ["Item", "Lamp", "Rug", null, note]);
+    const names = after(book(["Name"], ["Ann"], ["Bo"], ["Cy"]), "FILL B2:B40: to call").now[0];
+    assert.deepEqual(column(names, 1), [null, "to call", "to call", "to call"], "a list of one column is a table");
+  });
+  it("a new tab is said to be a copy", () => {
+    assert.deepEqual(after(book(["Client", "Due"], ["Oak", 30], ["Elm", 10]), "COPY A1:B3 TO Large WHERE =B2>20").copies, ["Large"]);
+  });
+  it("a colour is an act only when a colour is asked for", () => {
+    for (const yes of ["Highlight the unpaid ones", "mark overdue invoices in red", "Can you colour the rows that are done?", "mets les retards en rouge", "Surligne les montants de plus de 100", "make the empty cells yellow"]) assert.equal(asksColour(yes), true, yes);
+    for (const no of ["raise the green chair to 40", "ajoute deux caisses de vin blanc et rouge à 18", "Add a column for the colour of each car", "sort by colour", "remplace la peinture verte par la bleue"]) assert.equal(asksColour(no), false, no);
+  });
+});

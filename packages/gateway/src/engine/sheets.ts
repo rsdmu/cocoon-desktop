@@ -153,6 +153,3 @@ export function known(cell: Cell, given: Set<number>): boolean {
   }
   return typeof cell.value !== "number" || gave(cell.value);
 }
-
-export const TOTAL_LABEL = /^(?:sub-?total|sous-total|grand total|totals?|totaux)\b/;
-export const isTotal = (row: Cell[]): boolean => TOTAL_LABEL.test(fold(String(row.find((c) => !isEmpty(c))?.value ?? "")));
