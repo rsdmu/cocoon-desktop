@@ -58,6 +58,25 @@
   }
 }
 
+/* A question of Cocoon has the whole of a low window: the work waits behind it, where it was. */
+@media (max-height: 520px) {
+  .sh-work:has(.sh-chat .ap-card[data-status="pending"]) > .sh-canvas {
+    visibility: hidden;
+  }
+
+  .sh-work[data-mode="document"] > .sh-chat:has(.ap-card[data-status="pending"]) {
+    position: absolute;
+    z-index: var(--ct-z-sticky);
+    inset: 0;
+    overflow: auto;
+    background: var(--ct-bg);
+  }
+
+  [data-window="mac"] .sh-work[data-mode="document"] > .sh-chat:has(.ap-card[data-status="pending"]) {
+    top: 28px;
+  }
+}
+
 @media print {
   .sh-work {
     height: auto;
