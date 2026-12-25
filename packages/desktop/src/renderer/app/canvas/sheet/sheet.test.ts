@@ -8,6 +8,7 @@ import { clear, clipOf, editText, entered, fill, pasteClip, pasteText, sumRange,
 import { functionName, functionsFor } from "./functions.js";
 import { pendingOf, proposedCells } from "./pending.js";
 import { jump, rangeName, readRange, sums } from "./range.js";
+import { chartLayout } from "./chartLayout.js";
 import { indexAt, offsets, reach, shown } from "./window.js";
 
 const v = (value: Cell["value"], rest: Partial<Cell> = {}): Cell => ({ value, ...rest });
@@ -33,6 +34,19 @@ describe("ranges", () => {
   });
   it("adds numbers and leaves errors out", () => {
     expect(sums(budget, box("B1:C4"))).toEqual({ count: 8, numbers: 5, sum: 63, average: 12.6 });
+  });
+});
+
+describe("values on the bars", () => {
+  const short = (v: number) => `${Math.round(v / 100) / 10}k`;
+  const at = (width: number, values: number[]) => chartLayout("bar", width, 240, values.map(String), [{ name: "a", values }], short, String);
+  it("are exact where there is room, and never the same for two that differ", () => {
+    expect(at(700, [1200, 1237]).mark(1237)).toBe("1237");
+    expect(at(64, [1200, 1237]).mark(1237)).toBe("1237");
+    expect(at(50, [1200, 1237]).valued).toBe(false);
+    expect(at(60, [120000, 130000]).valued).toBe(false);
+    expect(at(90, [1200000, 1300000]).valued).toBe(true);
+    expect(at(90, [1200000, 1300000]).mark(1200000)).toBe("1200k");
   });
 });
 

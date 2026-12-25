@@ -69,7 +69,7 @@ export function Chart({ type, labels, series, title, height = 240 }: ChartProps)
   };
 
   const at = active !== null && active < count ? active : null;
-  const layout = type === "pie" || empty ? null : chartLayout(type, width, height, labels, shown, (v) => short.format(v));
+  const layout = type === "pie" || empty ? null : chartLayout(type, width, height, labels, shown, (v) => short.format(v), (v) => full.format(v));
   const legend = layout && shown.length > 1 && !layout.named;
   return (
     <figure className="csh-chart">
