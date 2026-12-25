@@ -1,5 +1,5 @@
 import { useCallback, useId, useImperativeHandle, useLayoutEffect, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { columnName, toA1, type LocaleCode, type Sheet } from "@cocoon/shared";
+import { columnName, toA1, type CellFill, type LocaleCode, type Sheet } from "@cocoon/shared";
 import type { T } from "@cocoon/kit";
 import { errorWord, type SheetWord } from "../../../i18n/sheet-editor.js";
 import type { Reference } from "./draft.js";
@@ -66,6 +66,7 @@ export function Grid(p: GridProps) {
   }, [head.row, head.col, whole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sayError = useCallback((error: string) => t(errorWord(error)), [t]);
+  const sayFill = useCallback((fill: CellFill | undefined) => t(fill ? `fill_${fill}` : "fill_none"), [t]);
   const say = useCallback(
     (name: string, before: string, after: string) => t("instead", { name, before: before || t("nothing"), after: after || t("nothing") }),
     [t],
@@ -80,7 +81,7 @@ export function Grid(p: GridProps) {
       <GridRow
         key={row} row={row} cells={sheet.rows[row]} below={sheet.rows[row + 1]} top={rowHeight * (row + 1)} height={rowHeight} width={width}
         edges={edges} colFrom={colFrom} colTo={colTo} selFrom={on ? range.left : -1} selTo={on ? range.right : -1}
-        proposed={p.proposed.get(row)} locale={p.locale} gridId={id} say={say} sayError={sayError}
+        proposed={p.proposed.get(row)} locale={p.locale} gridId={id} say={say} sayError={sayError} sayFill={sayFill}
       />,
     );
   }
