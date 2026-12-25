@@ -7,6 +7,9 @@ export const LAYOUTS: Layout[] = ["title", "content", "two_columns", "table", "c
 export interface Proposal { setId: string; change: Change }
 
 /** A place in the strip: a slide that is there, or one that Cocoon would add. */
+/** Of the proposals for a slide, the one chosen, else the first. */
+export const proposalOf = (place: Place, chosen: string | null) => place.proposals.find((one) => one.change.id === chosen) ?? place.proposals[0];
+
 export interface Place { id: string; slide: Slide; number: number | null; proposals: Proposal[]; added: boolean }
 
 function pendingSlides(sets: readonly ChangeSet[]): Proposal[] {
@@ -85,6 +88,12 @@ export function withLayout(slide: Slide, layout: Layout, names: { column: string
   // Said by the lines already: not said again beside them.
   if ((layout === "table" || layout === "chart") && linesOf(next).join("\n") === points.join("\n")) next.bullets = [];
   return next;
+}
+
+/** Does the proposal leave the slide itself as it is? */
+export function onlyNotes(now: Slide, next: Slide): boolean {
+  const parts = (Object.keys({ ...now, ...next }) as Array<keyof Slide>).filter((part) => part !== "notes" && part !== "author");
+  return next.notes !== now.notes && parts.every((part) => JSON.stringify(now[part]) === JSON.stringify(next[part]));
 }
 
 /** Cuts a slide that is too full in two; the notes stay with the first. */

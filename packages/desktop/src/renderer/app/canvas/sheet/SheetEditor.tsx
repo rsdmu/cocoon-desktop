@@ -125,7 +125,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
     <div ref={root} className="csh-sheet">
       <div className="csh-paper" style={{ "--csh-zoom": zoom } as CSSProperties}>
         <FormulaBar
-          name={toA1(row, col)} t={t} editing={editing} help={draft.help} onFunction={draft.take} onCancel={draft.cancel}
+          name={toA1(row, col)} colour={active?.fill && t(`fill_${active.fill}`)} t={t} editing={editing} help={draft.help} onFunction={draft.take} onCancel={draft.cancel}
           onAccept={() => draft.accept(narrow ? 1 : 0, 0)} onGo={(r) => { draft.commit(); goTo(sheet.id, r); focus(); }}
           tools={!readOnly && (
             <SheetTools t={t} range={range} active={active} narrow={narrow} locale={locale} onBold={acts.bold} onFormat={acts.format} onSum={acts.sum} onChart={acts.chart} onAct={acts.act} />

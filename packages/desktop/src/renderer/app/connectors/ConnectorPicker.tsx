@@ -100,7 +100,6 @@ function ItemPicker({ connectorId, name, chosen, onChosen, onClose }: PickProps 
     <div className="cx-picker" onKeyDown={walkRows}>
       <Search autoFocus label={t("tryLabel", { name })} placeholder={t("searchHint")} value={query} onChange={setQuery} found={found.phase === "done" ? countOf("found", locale, found.items.length) : undefined} />
       <Segment
-        full
         label={t("kinds")}
         value={kind}
         onChange={setKind}

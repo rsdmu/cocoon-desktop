@@ -9,7 +9,7 @@ import { writeMail } from "./mail.js";
 import { isRefusal, type Office } from "./office.js";
 import type { Opener } from "./open.js";
 import { printPage } from "./page.js";
-import { readText, writeCsv, writeMarkdown, writeText } from "./plain.js";
+import { decode, readText, writeCsv, writeMarkdown, writeText } from "./plain.js";
 import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
 import { fail, warn } from "./words.js";
 
@@ -100,7 +100,8 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
       }
       if (content.kind === "sheet") {
         const first = content.sheets[0] ?? { id: "empty", name: "", rows: [], charts: [] };
-        return done(writeCsv(first), content.sheets.length > 1 ? [warn.csvOneSheet] : []);
+        const source = originalOf(doc, [first.id], ".csv");
+        return done(writeCsv(first, source ? decode(source.bytes).text : undefined), content.sheets.length > 1 ? [warn.csvOneSheet] : []);
       }
       if (content.kind === "slides" && format === "pptx") {
         return done(await office.writeSlides(content.slides, originalOf(doc, content.slides.map((s) => s.id), ".pptx")));

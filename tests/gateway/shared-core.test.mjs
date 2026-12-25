@@ -310,6 +310,10 @@ describe("applyDocOps", () => {
   test("proposals in words", () => {
     const set = (row, cell) => ({ op: "set_cells", sheetId: "S", cells: [{ row, col: 1, cell }] });
     assert.deepEqual(describeOp(book, set(0, c(5))), { before: "B1: 1", after: "B1: 5" });
+    // A colour alone is a change that can be read, on a figure and on an empty cell.
+    assert.deepEqual(describeOp(book, set(0, { value: 1, fill: "red" })), { before: "B1: 1", after: "B1: 1, red" });
+    assert.deepEqual(describeOp(book, set(0, { value: 1, fill: "yellow" }), "fr"), { before: "B1 : 1", after: "B1 : 1, jaune" });
+    assert.deepEqual(describeOp(book, set(8, { value: null, fill: "green" }), "fr"), { before: "B9 :", after: "B9 : vert" });
     assert.deepEqual(describeOp(book, set(3, c("=MAX(B1:B3)"))), { before: "B4: 6 (=SUM(B1:B3))", after: "B4: 3 (=MAX(B1:B3))" });
     assert.deepEqual(describeOp(book, { op: "delete_rows", sheetId: "S", at: 0, count: 2 }), { before: "1:2\nJan\t1\nFeb\t2", after: "" });
     assert.deepEqual(describeOp(doc, { op: "move_block", blockId: "a", afterId: "b" }), { before: "A", after: "B\nA" });

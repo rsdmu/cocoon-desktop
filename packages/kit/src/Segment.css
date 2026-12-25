@@ -1,11 +1,11 @@
 .ct-segment {
   position: relative;
-  isolation: isolate;
   box-sizing: border-box;
   display: inline-flex;
-  gap: var(--ct-space-half);
   min-width: 0;
-  max-width: 100%;
+  /* The words, not their unseen sides, stand on the edges of the page. */
+  max-width: calc(100% + 2 * var(--ct-pad-word));
+  margin-inline: calc(-1 * var(--ct-pad-word));
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -19,6 +19,7 @@
 }
 
 .ct-segment-part {
+  position: relative;
   box-sizing: border-box;
   display: inline-flex;
   flex: none;
@@ -27,7 +28,7 @@
   gap: var(--ct-space-1h);
   height: var(--ct-h);
   margin: 0;
-  padding: 0 var(--ct-space-3);
+  padding: 0 var(--ct-pad-word);
   border: 0;
   border-radius: var(--ct-radius-s);
   background: none;
@@ -65,62 +66,31 @@
   color: var(--ct-ink-2);
 }
 
-/* The pill; until it is measured, the part shown carries its own ground. */
-.ct-segment-pill {
+/* The row of pixels under the word chosen, quieter than under a decision; until it is measured, the word carries its own. */
+.ct-segment-pill,
+.ct-segment:not(.is-measured) .ct-segment-part.is-shown::after {
+  content: "";
   position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 0;
-  height: var(--ct-h);
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-press);
+  bottom: var(--ct-space-half);
+  height: var(--ct-pixel);
+  background: var(--ct-pixels);
   pointer-events: none;
+}
+
+.ct-segment-pill {
+  left: var(--ct-pad-word);
+  color: var(--ct-ink-3);
+}
+
+.ct-segment:not(.is-measured) .ct-segment-part.is-shown::after {
+  color: var(--ct-ink-3);
+  inset-inline: var(--ct-pad-word);
 }
 
 .ct-segment-pill.is-gliding {
   transition:
     transform var(--ct-dur-2) var(--ct-ease),
     width var(--ct-dur-2) var(--ct-ease);
-}
-
-.ct-segment:not(.is-measured) .ct-segment-part.is-shown {
-  background: var(--ct-press);
-}
-
-/* A choice stands in a well. */
-.ct-segment.is-radio {
-  --segment-well: calc(var(--ct-space-1h) / 2);
-  gap: 0;
-  padding: var(--segment-well);
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
-}
-
-.ct-segment.is-radio :is(.ct-segment-part, .ct-segment-pill) {
-  height: calc(var(--ct-h) - 2 * var(--segment-well));
-  border-radius: var(--ct-radius-xs);
-}
-
-.ct-segment.is-radio .ct-segment-pill {
-  top: var(--segment-well);
-  background: var(--ct-pill);
-  box-shadow: var(--ct-pill-edge);
-}
-
-.ct-segment.is-radio:not(.is-measured) .ct-segment-part.is-shown {
-  background: var(--ct-pill);
-  box-shadow: var(--ct-pill-edge);
-}
-
-.ct-segment.is-full {
-  display: flex;
-  width: 100%;
-}
-
-.ct-segment.is-full .ct-segment-part {
-  flex: 1 0 0;
-  min-width: max-content;
 }
 
 @media (forced-colors: active) {

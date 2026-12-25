@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Vault } from "@cocoon/gateway";
 
-/** An office file exactly as it was opened. */
+/** A file exactly as it was opened. */
 export interface Original {
   key: string;
   bytes: Buffer;
@@ -28,7 +28,7 @@ export interface Stash {
 const FOLDER = "originals";
 const KEY = /^[sa]([0-9a-f]{16})_/;
 const KEYS = /"[sa]([0-9a-f]{16})_/g;
-const ORIGINAL = /^([0-9a-f]{16})\.(docx|xlsx|pptx)$/;
+const ORIGINAL = /^([0-9a-f]{16})\.(docx|xlsx|pptx|csv)$/;
 
 export const keyOf = (id: string): string | null => KEY.exec(id)?.[1] ?? null;
 export const sha256 = (bytes: Uint8Array): string => crypto.createHash("sha256").update(bytes).digest("hex");

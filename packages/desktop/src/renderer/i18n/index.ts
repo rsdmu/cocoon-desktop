@@ -5,6 +5,9 @@ import { useLocale } from "../client/store.js";
 export { translate, words } from "@cocoon/kit";
 export type { T } from "@cocoon/kit";
 
+/** The language of the computer: before the settings are there, and on the first run. */
+export const ownLocale = (): LocaleCode => (navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
+
 /** One dictionary a file: `i18n/<area>.ts`. */
 export function useT<K extends string>(area: Words<K>): T<K> {
   return translate(area, useLocale());

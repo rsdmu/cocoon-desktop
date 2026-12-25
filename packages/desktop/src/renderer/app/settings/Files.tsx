@@ -4,12 +4,11 @@ import { Button, Icon, IconButton, List, Row, toast } from "@cocoon/kit";
 import { client, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
-import { PathDialog, usePicker } from "./Paths.js";
+import { PathDialog, nameOf, usePicker } from "./Paths.js";
 import { Group, Section } from "./Section.js";
 import { useAttempt } from "./saving.js";
 
 const NONE: FileGrant[] = [];
-const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
 /** What Cocoon may open, and the way to take it back. */
 export function Files() {
