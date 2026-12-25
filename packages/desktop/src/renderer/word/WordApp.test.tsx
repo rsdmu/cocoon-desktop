@@ -31,15 +31,18 @@ describe("WordApp", () => {
     vi.unstubAllGlobals();
   });
 
+  const reload = vi.fn();
   function open(mock = new MockClient("en", "full", {}, 0)) {
     const connect = () => mock;
-    render(<WordApp connect={connect} session={memorySession()} everyMs={5} retryMs={5} />);
+    render(<WordApp connect={connect} session={memorySession()} everyMs={5} retryMs={5} reload={reload} />);
     return mock;
   }
 
   it("says when Office did not load", async () => {
     open();
     expect(await screen.findByText("Word could not load this pane")).toBeTruthy();
+    press("Try again");
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   /** Signed in, with what one request brought. */
@@ -121,5 +124,27 @@ describe("WordApp", () => {
     mock.askState = answer;
     press("Ask again");
     await screen.findByRole("button", { name: "New request" }, { timeout: 5000 });
+  });
+
+  it("reads the document again when it could not at first", { timeout: 30_000 }, async () => {
+    const fake = createFakeWord([p("Notice"), p("The lift is out of order.")]);
+    for (const [name, value] of Object.entries(host(fake))) vi.stubGlobal(name, value);
+    const mock = new MockClient("en", "full", {}, 0);
+    const state = mock.state.bind(mock);
+    mock.state = () => Promise.reject(new Error("not now"));
+    open(mock);
+    await screen.findByText("Could not read your document", {}, { timeout: 5000 });
+    mock.state = state;
+    press("Try again");
+    await screen.findByRole("button", { name: "New request" }, { timeout: 5000 });
+  });
+
+  it("says when it is behind the document, and catches up on a press", { timeout: 30_000 }, async () => {
+    const { fake } = await asked();
+    fake.fail(1);
+    press("New request");
+    await screen.findByText("Not up to date", {}, { timeout: 5000 });
+    press("Try again");
+    await waitFor(() => expect(screen.queryByText("Not up to date")).toBeNull());
   });
 });
