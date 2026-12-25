@@ -48,6 +48,7 @@ describe("another language", () => {
     assert.match(text, WARNED);
     assert.equal(box.docs.get(docId).content.email.subject, "Viernes");
     assert.doesNotMatch((await setup({ model: large(email) }).ask(asked)).text, WARNED);
+    assert.match((await setup({ model: large(email) }).ask("Write an email to Luc in Welsh: see you on Friday")).text, /someone who knows Welsh/);
     assert.doesNotMatch((await setup({ model: small("") }).ask(asked)).text, WARNED);
     assert.doesNotMatch((await setup({ model: small("Fine.") }).ask("What does paella mean?")).text, WARNED);
     const open = setup({ model: small("Nada.") });

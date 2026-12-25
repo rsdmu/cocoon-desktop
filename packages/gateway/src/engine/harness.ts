@@ -38,11 +38,11 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
-/** The language of the work, when it is one that this model writes poorly. Large writes many as well as English. */
+/** The language of the work, when it is one that this model writes poorly. Large writes the common ones as well as English. */
 export async function weakLanguage(run: Run): Promise<Bilingual | undefined> {
   const abroad = otherLanguage(run.request);
   const model = abroad && (await orStop(run.signal, modelOf(run)));
-  return model && !SIMPLE_WAY.has(model.profile.family) ? abroad : undefined;
+  return model && (abroad.rare || !SIMPLE_WAY.has(model.profile.family)) ? abroad : undefined;
 }
 
 function guidance(run: Run): string[] {
