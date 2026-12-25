@@ -24,29 +24,35 @@ function connectorFor(run: Run, action: Action): Connector | null {
 
 const bodyOf = (doc: CanvasDoc): string => (doc.content.kind === "email" ? doc.content.email.blocks.map((b) => (b.type === "list_item" ? `- ${blockText(b)}` : blockText(b))).join("\n\n") : "");
 
-const ROLES = [["bcc", "bcc|cci"], ["cc", "cc|en copie(?: à)?|in copy(?: to)?|copying"], ["from", "from|depuis"], ["with", "with|using|avec|via"], ["to", "to|à|aux?"]] as const;
+const ROLES = [["bcc", "bcc|cci"], ["cc", "cc|copying|cop(?:y|ie)(?: conforme)?(?: to| à)?"], ["from", "from|depuis"], ["with", "with|using|avec|via"], ["to", "to|à|aux?"]] as const;
 type Role = (typeof ROLES)[number][0];
 /** The last such word before an address, with no other address or comma between. */
 const ROLE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ROLES.map(([, words]) => `(${words})`).join("|")})(?![\\p{L}\\p{N}])(?=[^,;@]*$)`, "giu");
 const SAME_LIST = /^[\s,;<>"]*(?:(?:and|et|&)[\s<"]*)?$/i;
+/** « bo@… in cc »: the word comes after. Not « marie@…, en copie à bo@… », where it speaks of the next one. */
+const AFTER = /^[>"\s,]*(?:in|as|en)\s+(?:(bcc|cci)|cc|cop(?:y|ie))\b(?!\s*(?::|à|to\b|\S*@))/i;
 
 /**
  * Who the request names, and in which place. « With marie@… » is the account that sends: an address of
  * the person's own, or one already in copy, is a recipient only after a clear « to ».
  */
 function namedIn(text: string, known: string[]): Record<"to" | "cc" | "bcc", string[]> {
-  const named = { to: [] as string[], cc: [] as string[], bcc: [] as string[] };
+  const lists: Array<{ role: Role | undefined; people: string[] }> = [];
   let end = 0;
-  let role: Role | undefined;
-  for (const found of text.matchAll(ADDRESSES)) {
-    const [address] = found;
-    const gap = text.slice(end, found.index);
-    if (!end || !SAME_LIST.test(gap)) role = ROLES[[...gap.matchAll(ROLE)].at(-1)?.slice(1).findIndex(Boolean) ?? -1]?.[0];
-    end = found.index + address.length;
-    if (role === "to" || role === "cc" || role === "bcc") named[role].push(address);
-    else if (role !== "from" && !known.some((one) => one.toLowerCase() === address.toLowerCase())) named.to.push(address);
+  for (const { 0: address, index } of text.matchAll(ADDRESSES)) {
+    const gap = text.slice(end, index);
+    const same = end > 0 && SAME_LIST.test(gap) ? lists.at(-1) : undefined;
+    const list = same ?? { role: ROLES[[...gap.matchAll(ROLE)].at(-1)?.slice(1).findIndex(Boolean) ?? -1]?.[0], people: [] };
+    if (!same) lists.push(list);
+    list.people.push(address);
+    end = index + address.length;
+    const after = AFTER.exec(text.slice(end));
+    if (after) list.role = after[1] ? "bcc" : "cc";
   }
-  return named;
+  const isKnown = (address: string): boolean => known.some((one) => one.toLowerCase() === address.toLowerCase());
+  const of = (role: Role): string[] => lists.filter((l) => l.role === role).flatMap((l) => l.people);
+  const unsaid = lists.filter((l) => l.role === "with" || !l.role).flatMap((l) => l.people).filter((one) => !isKnown(one));
+  return { to: [...of("to"), ...unsaid], cc: of("cc"), bcc: of("bcc") };
 }
 
 /** Each address once, in the first of the lists that has it. */

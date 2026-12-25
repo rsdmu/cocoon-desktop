@@ -477,6 +477,13 @@ describe("what leaves the computer", () => {
       ["Envoyez ce courriel à Zoé <zoe@example.org>", ["zoe@example.org"], []],
       ["Send this email, cc bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
       ["Envoyez ce courriel à ana@example.org, en copie à bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Send this email with a copy to bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel avec copie à bo@example.org", doc, ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel à ana@example.org avec copie conforme à bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Send this email with bo@example.org and al@example.org in cc", doc, ["zoe@example.org", "bo@example.org", "al@example.org"]],
+      ["Envoyez ce courriel à ana@example.org en copie bo@example.org", ["ana@example.org"], ["zoe@example.org", "bo@example.org"]],
+      ["Envoyez ce courriel depuis me@example.org", doc],
+      ["Envoyez ce courriel aux adresses ana@example.org et bo@example.org", ["ana@example.org", "bo@example.org"]],
       ["Send this email, bcc bo@example.org", doc, ["zoe@example.org"], ["bo@example.org"]],
     ]) {
       const box = setup({ connectors: [google()] });
