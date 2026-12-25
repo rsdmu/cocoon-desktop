@@ -71,11 +71,18 @@ def letter(cocoon: Cocoon) -> email.message.EmailMessage:
 
 
 @pytest.mark.account
-def test_the_question_is_whole(person: Person) -> None:
-    """Whom, what and the two words are in sight together, without a scroll, however long the message."""
+@pytest.mark.parametrize("others", [0, 40])
+def test_the_question_is_whole(person: Person, others: int) -> None:
+    """Whom, what and the two words are in sight together, without a scroll, however long the message and the list."""
     connect(person)
     write_email(person, "Rencontre", "Bonjour Paul, voici une phrase de plus pour vous. " * 14)
+    if others:
+        to = person.work.get_by_role("textbox", name=re.compile(f"^{person.t('email.to')}")).or_(person.work.get_by_role("combobox", name=re.compile(f"^{person.t('email.to')}")))
+        to.first.fill(", ".join(f"voisin{number}@example.com" for number in range(others)))
+        person.page.keyboard.press("Enter")
     waiting = ask_to_send(person)
+    if others:
+        expect(waiting.locator("dd").first).to_contain_text(f"voisin{others - 1}@example.com")
     expect(waiting.locator(".ap-preview")).to_contain_text("une phrase de plus")
     hidden: list[str] = []
     for width, height in ((1440, 900), (1440, 600), (390, 844), (390, 600)):
