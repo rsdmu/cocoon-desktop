@@ -20,9 +20,12 @@ cd cocoon
 npm install
 npm run build
 
-# Install Python policy, office adapters, and test dependencies in editable mode
-python3 -m pip install -e ".[dev]"
+# Python policy, office adapters and test dependencies, in an environment of this folder
+python3.11 -m venv .venv
+.venv/bin/pip install -e ".[dev]"        # Windows: .venv\Scripts\pip install -e ".[dev]"
 ```
+
+Cocoon started from this folder uses `.venv` by itself. For the Python tests and the `python3` commands below, run `source .venv/bin/activate` first (Windows: `.venv\Scripts\activate`). To use another Python, set `COCOON_PYTHON_BIN`.
 
 
 ## 3. Fetch Pinned Cross-Platform `llama.cpp b13171` Runtimes

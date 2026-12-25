@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import { actions, setSelection, useLocale, useSelection } from "../../../client/store.js";
 import { textWords } from "../../../i18n/text-editor.js";
 import { useT } from "../../../i18n/index.js";
-import { useNarrow } from "@cocoon/kit";
 import { hear, tell } from "../../areas.js";
 import { BlockView, firstWords, type BlockActs } from "./BlockView.js";
 import { EditorCore } from "./core.js";
@@ -26,7 +25,6 @@ export function BlocksEditor(props: BlocksEditorProps) {
   const { docId, blocks: given, onOps, changeSets, readOnly, label, compact = false, sessionId, placeholder } = props;
   const t = useT(textWords);
   const locale = useLocale();
-  const narrow = useNarrow();
   const keysId = useId();
   const [core] = useState(() => new EditorCore(given));
   const root = useRef<HTMLDivElement>(null);
@@ -86,7 +84,6 @@ export function BlocksEditor(props: BlocksEditorProps) {
     setSelection(selection);
     if (now && sessionId) void actions.send(sessionId, { text, selection, docId }).catch(() => undefined);
     else tell("compose", { text, focus: true });
-    if (narrow) tell("side", "chat");
   };
 
   const left = (to: Node | null) => {

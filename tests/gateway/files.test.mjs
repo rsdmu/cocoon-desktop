@@ -15,6 +15,8 @@ const { resolveRuntimePaths } = await load("runtimePaths.js");
 const { LocalBackupManager } = await load("localBackup.js");
 const { PermissionStore } = await load("permissions.js");
 
+const { recalculate } = await import("@cocoon/shared");
+
 const examples = path.join(repoRoot, "examples");
 const sha = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 const run = (text, more = {}) => ({ text, ...more });
@@ -22,7 +24,7 @@ const paragraph = (id, text, more = {}) => ({ id, type: "paragraph", runs: [run(
 const code = (wanted) => (error) => error instanceof GatewayError && error.code === wanted && Boolean(error.words.en && error.words.fr);
 const documentXml = (bytes) => strFromU8(unzipSync(bytes)["word/document.xml"]);
 
-let root, out, files, printed, pdf, locale, permissions;
+let python, root, out, files, printed, pdf, locale, permissions;
 
 const docOf = (opened, more = {}) => ({
   id: "d1", title: opened.title, origin: "file", sourcePath: opened.sourcePath, savedPath: null, revision: 1, savedRevision: 0,
@@ -41,11 +43,13 @@ before(() => {
   fs.mkdirSync(out);
   pdf = true;
   locale = "en";
+  const paths = resolveRuntimePaths(dataDir);
+  python = paths.pythonBin;
   permissions = new PermissionStore(dataDir, [examples]);
   permissions.grantPath(out, "directory");
   const vault = createVault({ dir: path.join(dataDir, "vault"), keeper: { masterKey: () => Buffer.alloc(32, 7) } });
   files = createFiles({
-    bridge: new AdapterBridge(resolveRuntimePaths(dataDir)),
+    bridge: new AdapterBridge(paths),
     permissions,
     backups: new LocalBackupManager(dataDir, vault),
     settings: { get: () => ({ locale, keepHistoryDays: 90, letterhead: { name: "", signature: "" } }) },
@@ -186,6 +190,43 @@ describe("Excel and CSV", () => {
       assert.equal(second.rows[0][2].formula, "=SUM(1,2)");
     });
   }
+
+  it("the newer functions work in Excel too, and words that look like them stay", async () => {
+    const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }]];
+    const { receipt, again } = await saveCopy(draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows, charts: [] }] }), "xlsx");
+    const xml = strFromU8(unzipSync(fs.readFileSync(receipt.targetPath))["xl/worksheets/sheet1.xml"]).replace(/&gt;/g, ">");
+    assert.deepEqual([...xml.matchAll(/<f>(.*?)<\/f>/g)].map((m) => m[1]), ['_xlfn.IFS(A1>2,"IFS(x)",TRUE,"no")', "_xlfn.MAXIFS(A1:A1,A1:A1,3)", "SUMIFS(A1:A1,A1:A1,3)"]);
+    assert.deepEqual(again.content.sheets[0].rows.slice(1).map((r) => r[0].formula), rows.slice(1).map((r) => r[0].formula));
+  });
+
+  it("a function Cocoon does not know keeps the prefix Excel needs, and a sheet its name", async () => {
+    const script = "import openpyxl,sys\nb=openpyxl.Workbook(); s=b.active\nfor r,f in enumerate(['=_xlfn.XLOOKUP(1,A1:A3,B1:B3)', '=_xlfn.TEXTJOIN(\"-\",TRUE,A1:A3)', '=_xlfn.CONCAT(A1,\"_xlfn.IFS(\")', \"='IFS(x)'!A1\"], 1): s.cell(r,3).value=f\nb.create_sheet('IFS(x)')['A1']=5\nb.save(sys.argv[1])";
+    const file = path.join(out, "Fonctions.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    assert.equal(doc.content.sheets[0].rows[2][2].formula, '=CONCAT(A1,"_xlfn.IFS(")');
+    // Every formula is written again, one line lower.
+    doc.content.sheets[0].rows.unshift([{ value: "Title" }]);
+    const { receipt } = await saveCopy(doc, "xlsx");
+    const xml = strFromU8(unzipSync(fs.readFileSync(receipt.targetPath))["xl/worksheets/sheet1.xml"]).replace(/&quot;/g, '"');
+    assert.deepEqual([...xml.matchAll(/<f>(.*?)<\/f>/g)].map((m) => m[1]), ["_xlfn.XLOOKUP(1,A1:A3,B1:B3)", '_xlfn.TEXTJOIN("-",TRUE,A1:A3)', '_xlfn.CONCAT(A1,"_xlfn.IFS(")', "'IFS(x)'!A1"]);
+  });
+  it("hours of an Excel file add up, and an hour typed here is an hour in Excel", async () => {
+    const script = "import openpyxl,sys,datetime as d\nb=openpyxl.Workbook(); s=b.active\nfor r,v in enumerate([d.time(8,0), d.time(9,30,15), d.timedelta(hours=26,minutes=30)], 1): s.cell(r,1).value=v\ns['A4']='=SUM(A1:A3)*24'; s['B1']='12:00'\nb.save(sys.argv[1])";
+    const file = path.join(out, "Heures.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    const { rows } = doc.content.sheets[0];
+    assert.deepEqual(rows.slice(0, 3).map((r) => r[0].value), ["08:00", "09:30:15", "26:30"]);
+    assert.equal(recalculate(doc.content.sheets)[0].rows[3][0].value.toFixed(3), "44.004");
+    rows[0][0] = { value: "7:45" };
+    rows[1][1] = { value: "30:00" };
+    rows[2][1] = { value: "ratio 3:10" };
+    const { receipt, again } = await saveCopy(doc, "xlsx");
+    assert.deepEqual(again.content.sheets[0].rows.slice(0, 3).map((r) => r.map((c) => c.value)), [["07:45", "12:00"], ["09:30:15", "30:00"], ["26:30", "ratio 3:10"]]);
+    const kinds = spawnSync(python, ["-c", "import openpyxl,sys; s=openpyxl.load_workbook(sys.argv[1]).active; print([[c.data_type, c.number_format] for c in (s['A1'], s['B1'], s['B2'], s['B3'])])", receipt.targetPath], { encoding: "utf8" }).stdout;
+    assert.equal(kinds.trim(), "[['d', 'h:mm'], ['s', 'General'], ['d', '[h]:mm'], ['s', 'General']]");
+  });
 
   it("refuses a formula that reaches outside", async () => {
     const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows: [[{ value: null, formula: '=WEBSERVICE("https://x.org")' }]], charts: [] }] });

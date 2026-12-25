@@ -28,7 +28,7 @@ export function Rail({ core, tools }: Props) {
   const narrow = useNarrow();
   const file = useRef<HTMLInputElement>(null);
   const pane = useRef<HTMLDivElement>(null);
-  useRoving(pane, { axis: narrow ? "horizontal" : "vertical" });
+  useRoving(pane, { axis: "horizontal" });
   if (!slot) return null;
 
   const table = () => actAt(core, () => insertBlocks(core.blocks, core.sel!, [
@@ -47,7 +47,7 @@ export function Rail({ core, tools }: Props) {
 
   return createPortal(
     // A press on a tool leaves the caret where it is; the keyboard still reaches every tool.
-    <div ref={pane} data-anchor-edge="" className="cv-glass cv-tools" role="toolbar" aria-label={t("tools")} aria-orientation={narrow ? "horizontal" : "vertical"} onMouseDown={(event) => event.preventDefault()}>
+    <div ref={pane} data-anchor-edge="" className="cv-glass cv-tools" role="toolbar" aria-label={t("tools")} aria-orientation="horizontal" onMouseDown={(event) => event.preventDefault()}>
       <StyleMenu core={core} tools={tools} side={narrow ? "top-start" : "bottom-start"}
         trigger={({ name, ...own }) => <IconButton {...own} icon="heading" label={`${t("style")}, ${name}`} />} />
       {narrow && !tools.collapsed && !tools.inCell ? <Marks core={core} tools={tools} /> : (

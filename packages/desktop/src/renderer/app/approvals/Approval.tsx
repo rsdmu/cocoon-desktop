@@ -115,6 +115,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
       ref={card}
       className="ap-card"
       data-status={status}
+      data-asks={(pending && me.scope.canApprove) || undefined}
       data-testid="approval"
       role={pending ? "alertdialog" : "group"}
       aria-modal={pending ? false : undefined}

@@ -73,7 +73,7 @@ export function Setup({ connector, acts, onSaved, onCancel }: { connector: Conne
       </form>
       {refused
         ? <Field as="area" readOnly label={t("adminText")} value={message} onChange={() => undefined} />
-        : <div className="cx-ask"><CopyButton kind="plain" text={message} label={t("adminCopy")} onRefused={() => setRefused(true)} /></div>}
+        : <div><CopyButton kind="plain" text={message} label={t("adminCopy")} onRefused={() => setRefused(true)} /></div>}
     </>
   );
 }

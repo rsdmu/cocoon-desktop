@@ -104,7 +104,6 @@
 
   .ct-dialog-card { width: 100%; max-height: min(100%, 85dvh); animation-name: ct-open-up; }
   .ct-dialog-l { height: 100%; max-height: 100%; }
-  .ct-dialog-foot > * { flex: 1 1 auto; }
 }
 
 .ct-dialog[data-leaving] {

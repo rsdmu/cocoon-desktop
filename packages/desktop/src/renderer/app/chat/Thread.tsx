@@ -36,7 +36,7 @@ function useFinished(messages: ChatMessage[]): string {
 
 const NONE: never[] = [];
 
-export function Thread({ detail, inSight, canEdit, empty }: { detail: SessionDetail; inSight: string | null; canEdit: boolean; empty: ReactNode }) {
+export function Thread({ detail, all, inSight, canEdit, empty }: { detail: SessionDetail; /** False: only the end is shown, under a document. */ all: boolean; inSight: string | null; canEdit: boolean; empty: ReactNode }) {
   const t = useT(chatWords);
   const { messages, docs, id } = detail;
   const log = useRef<HTMLDivElement>(null);
@@ -63,7 +63,7 @@ export function Thread({ detail, inSight, canEdit, empty }: { detail: SessionDet
 
   // One's own words are always shown; an answer never pulls the page from what is being read.
   const mineId = [...messages].reverse().find((m) => m.role === "user")?.id;
-  useLayoutEffect(toEnd, [id, mineId]);
+  useLayoutEffect(toEnd, [id, mineId, all]);
   const news = `${end?.id}:${end?.text.length}:${end?.steps.length}:${end?.status}:${detail.approvals.length}:${detail.changeSets.length}`;
   const seenNews = useRef(news);
   useLayoutEffect(() => {
@@ -104,7 +104,7 @@ export function Thread({ detail, inSight, canEdit, empty }: { detail: SessionDet
   return (
     <div className="ch-room">
       <div ref={log} className="ch-log" role="region" aria-label={t("thread")} tabIndex={0} onScroll={onScroll}>
-        <p className="ch-ai">{t("aiLine")}</p>
+        {(all || messages.length <= 2) && <p className="ch-ai">{t("aiLine")}</p>}
         {messages.length === 0 ? empty : (
           <ol ref={list} className="ch-list">
             {messages.map((message, i) => {

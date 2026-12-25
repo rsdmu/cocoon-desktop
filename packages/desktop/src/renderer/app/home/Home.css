@@ -32,17 +32,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ct-space-2);
 }
-/* Their words stand under the words of the field. */
 .hm-begin {
   display: flex;
   flex-wrap: wrap;
-}
-.hm-begin .ct-button {
-  padding-inline: var(--ct-space-3);
-  color: var(--ct-ink-2);
-}
-.hm-begin .ct-button:is(:hover, [aria-expanded="true"]) {
-  color: var(--ct-ink);
+  gap: 0 var(--ct-space-3);
 }
 
 /* The conversations, or the examples until there is one. */

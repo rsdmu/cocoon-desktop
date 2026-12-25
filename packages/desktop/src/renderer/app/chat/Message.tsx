@@ -18,7 +18,7 @@ export interface MessageProps {
   changeSets: ChangeSet[];
   approvals: Approval[];
   docs: DocSummary[];
-  /** The work shown beside the conversation, if one is. */
+  /** The document on the page, if one is. */
   inSight: string | null;
   /** The request this answer is for: what « Edit my request » gives back. */
   request: string;
@@ -41,7 +41,6 @@ function short(text: string): string {
 }
 
 const reveal = (selection: Selection) => {
-  tell("side", "canvas");
   tell("reveal", { docId: selection.docId, blockId: selection.blockIds?.[0], range: selection.range, slideId: selection.slideId });
 };
 
@@ -51,7 +50,7 @@ function Mine({ message }: { message: ChatMessage }) {
   return (
     <>
       {(attachments.length > 0 || selection || command) && (
-        <ul className="ch-tags ch-tags-mine" aria-label={t("attached")}>
+        <ul className="ch-tags" aria-label={t("attached")}>
           {command && <CommandChip command={command} />}
           {selection && (
             <li><Chip icon="quote" label={t("selected", { text: short(selection.text) || selection.range?.a1 || "" })} onPress={() => reveal(selection)} /></li>
@@ -97,6 +96,8 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
   const failedStep = steps.some((step) => step.status === "failed");
   // An answer tried again keeps its id: the proposals of the try before are not its own.
   const changeSets = allSets.filter((set) => set.id === message.changeSetId);
+  // Those of the document in sight are read, and decided, in it.
+  const elsewhere = changeSets.filter((set) => set.docId !== inSight);
 
   const retry = () => {
     if (again) return;
@@ -118,7 +119,7 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
       {(working || (!streaming && failedStep)) && <StepsLine steps={steps} working={streaming} />}
       <Sources sessionId={message.sessionId} citations={message.citations} />
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
-      {changeSets.map((set) => <ChangeCard key={set.id} changeSet={set} name={set.docId === inSight ? undefined : nameOf(set.docId)} />)}
+      {elsewhere.map((set) => <ChangeCard key={set.id} changeSet={set} name={nameOf(set.docId)} />)}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
@@ -143,8 +144,11 @@ export const Message = memo(
   function Message(props: MessageProps) {
     const t = useT(chatWords);
     const mine = props.message.role === "user";
+    // Decided in the document, it says nothing more: « Accept or reject it » would be false.
+    const own = props.changeSets.filter((set) => set.id === props.message.changeSetId);
+    const settled = own.length > 0 && own.every((set) => set.docId === props.inSight && set.changes.every((one) => one.status !== "pending"));
     return (
-      <li className="ch-message" data-mine={mine || undefined} data-message={props.message.id}>
+      <li className="ch-message" data-mine={mine || undefined} data-settled={settled || undefined} data-status={props.message.status} data-message={props.message.id}>
         <span className="ch-read">{t(mine ? "you" : "cocoon")}</span>
         {mine ? <Mine message={props.message} /> : <Answer {...props} />}
       </li>

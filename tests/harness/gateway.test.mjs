@@ -30,6 +30,20 @@ it("a full model works through the harness, with steps in words", async () => {
   assert.ok(outcome.pieces.some((p) => p.text.includes("Friday")));
   assert.ok(one.steps.every((s) => s.en && s.fr));
 });
+it("Large is left to the simple way, without a request to it or a step on the screen", async () => {
+  let asked = 0;
+  const one = run(async () => ({ ...model, profile: profileFor("Qwen4-35B-A3B-UD-IQ3_XXS.gguf"), generate: async () => ((asked += 1), model.generate()) }));
+  assert.equal(await viaHarness(one, { sources: [], hint: "email" }), null);
+  assert.deepEqual([asked, one.steps], [0, []]);
+});
+it("a harness that gives up leaves a trace, without a word of the person", async (t) => {
+  const said = t.mock.method(console, "error", () => {});
+  const refuse = async () => { throw Object.assign(new Error("refused: Write an email to Paul"), { name: "TransportError", status: 500 }); };
+  assert.equal(await viaHarness(run(async () => ({ ...model, generate: refuse })), { sources: [], hint: "email" }), null);
+  const line = said.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
+  assert.match(line, /gave up.*TransportError 500 gateway\.test\.mjs:\d+/);
+  assert.doesNotMatch(line, /Paul|refused/);
+});
 it("a stop ends the wait at once", async () => {
   const stop = new AbortController();
   const waiting = viaHarness(run(async () => ({ ...model, generate: () => new Promise(() => {}) }), stop.signal), { sources: [], hint: "email" });

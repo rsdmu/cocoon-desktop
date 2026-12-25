@@ -11,6 +11,7 @@ You need Node 22, and Python 3.11 for office files and text recognition.
 ```bash
 npm ci
 npm run build
+python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                        # office files, OCR, Python tests
 npm run serve -- --model scripted              # the interface, no model needed
 ```

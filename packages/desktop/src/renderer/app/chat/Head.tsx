@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { SessionDetail } from "@cocoon/shared";
-import { Button, Dialog, IconButton, Menu, useNarrow, type MenuItem } from "@cocoon/kit";
+import { IconButton, Menu } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { toastError } from "../../client/say.js";
-import { actions, client, useMe } from "../../client/store.js";
-import { PairDialog } from "../devices/Devices.js";
+import { client, useMe } from "../../client/store.js";
 import { go, type ChatPlace } from "../areas.js";
-import { runCommand } from "../shell/commands.js";
+import { useWholeActs } from "./acts.js";
 
 const MAX_NAME = 120;
 
@@ -70,72 +69,28 @@ function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; wri
   );
 }
 
+/** The head of a page that is only words: the way back, its name, « More ». */
 export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlace }) {
   const t = useT(chatWords);
   const me = useMe();
   const [writing, setWriting] = useState(false);
-  const [pairing, setPairing] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const tuck = useRef<HTMLButtonElement>(null);
-  const narrow = useNarrow();
-  /** A phone was given one conversation: it cannot name, make or delete one. */
+  /** A phone was given one conversation: it cannot name it, and has no home. */
   const whole = me.scope.sessionId === null;
-  const pages = whole && place !== "word";
-
-  const collapse = () => {
-    // The shell puts the conversation away when the focus is in it, and Safari does not focus a pressed button.
-    tuck.current?.focus();
-    runCommand("focusChat");
-  };
-  const remove = async () => {
-    setBusy(true);
-    try {
-      await client().deleteSession(detail.id);
-      setRemoving(false);
-      if (place !== "word") go({ page: "home" });
-    } catch (error) {
-      toastError(error);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const items: MenuItem[] = [
-    ...(pages ? [{ id: "new", label: t("newSession"), icon: "add" as const, onPress: () => void actions.newSession().then((made) => go({ page: "session", sessionId: made.id }), () => undefined) }] : []),
-    { id: "rename", label: t("rename"), icon: "edit", onPress: () => setWriting(true) },
-    ...(pages ? [{ id: "pair", label: t("pair"), icon: "phone" as const, onPress: () => setPairing(true) }] : []),
-    ...(pages ? [{ id: "line", kind: "line" as const }, { id: "remove", label: t("remove"), icon: "delete" as const, danger: true, onPress: () => setRemoving(true) }] : []),
-  ];
+  const pages = place !== "word";
+  const { items, asked } = useWholeActs(detail.id, pages);
   return (
     <header className="ch-head">
+      {pages && whole && <IconButton icon="back" label={t("back")} onPress={() => go({ page: "home" })} />}
       <Name detail={detail} writing={writing} setWriting={setWriting} may={whole} />
-      <div className="ch-head-acts">
-        {whole && (
-          <Menu
-            label={t("menu")}
-            side="bottom-end"
-            items={items}
-            trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="more" label={t("more")} expanded={expanded} onPress={onPress} />}
-          />
-        )}
-        {/* On a phone the switch of the shell does it. */}
-        {place === "beside" && !narrow && <IconButton ref={tuck} icon="collapse" label={t("collapse")} onPress={collapse} />}
-      </div>
-      <PairDialog open={pairing} onClose={() => setPairing(false)} sessionId={detail.id} />
-      <Dialog
-        open={removing}
-        onClose={() => setRemoving(false)}
-        title={t("removeTitle")}
-        size="s"
-        acts={
-          <>
-            <Button kind="plain" onPress={() => setRemoving(false)}>{t("keep")}</Button>
-            <Button kind="danger" busy={busy} hold={{ how: t("removeHold"), again: t("removeAgain") }} onPress={() => void remove()}>{t("removeYes")}</Button>
-          </>
-        }
-      >
-        <p>{t("removeLine")}</p>
-      </Dialog>
+      {whole && (
+        <Menu
+          label={t("menu")}
+          side="bottom-end"
+          items={[{ id: "rename", label: t("rename"), icon: "edit", onPress: () => setWriting(true) }, ...items]}
+          trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="more" label={t("more")} expanded={expanded} onPress={onPress} />}
+        />
+      )}
+      {asked}
     </header>
   );
 }

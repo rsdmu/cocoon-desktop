@@ -2,7 +2,8 @@ import { words } from "./index.js";
 
 export const canvasWords = words({
   en: {
-    region: "Your work",
+    region: "Document",
+    earlier: "Earlier requests",
     back: "Home",
     rename: "Rename: {name}",
     nameField: "Name",
@@ -72,7 +73,6 @@ export const canvasWords = words({
     zoomOut: "Zoom out",
     zoomReset: "Actual size",
     review: "Changes",
-    reviewOne: "1 change",
     reviewAt: "{n} of {total}",
     previous: "Previous change",
     next: "Next change",
@@ -116,7 +116,8 @@ export const canvasWords = words({
     sourceFailed: "Could not open this source",
   },
   fr: {
-    region: "Votre travail",
+    region: "Document",
+    earlier: "Demandes précédentes",
     back: "Accueil",
     rename: "Renommer : {name}",
     nameField: "Nom",
@@ -186,7 +187,6 @@ export const canvasWords = words({
     zoomOut: "Réduire",
     zoomReset: "Taille réelle",
     review: "Modifications",
-    reviewOne: "1 modification",
     reviewAt: "{n} sur {total}",
     previous: "Modification précédente",
     next: "Modification suivante",

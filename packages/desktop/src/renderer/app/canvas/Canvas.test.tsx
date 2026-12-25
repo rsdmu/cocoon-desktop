@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, type AppState, type CanvasDoc, type Change, type ChangeSet, type SessionDetail } from "@cocoon/shared";
@@ -71,9 +72,15 @@ async function scene({ doc: over, changes = [], canEdit = true, pdf = true }: Sc
   };
   await startStore(fake as unknown as CocoonClient);
   await actions.openSession("c1");
-  render(<><Canvas sessionId="c1" /><Toasts /></>);
+  render(<><Page /><Toasts /></>);
   await screen.findByTestId("editor");
   return fake;
+}
+
+/** The page gives a place, at its foot, to what is decided. */
+function Page() {
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+  return <><Canvas sessionId="c1" decisions={place} earlier={false} onEarlier={() => undefined} /><div ref={setPlace} /></>;
 }
 
 beforeEach(() => {
@@ -169,6 +176,20 @@ describe("Proposals", () => {
     const toast = screen.getByText("All changes accepted").closest("li, [class*='toast']") as HTMLElement;
     fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(fake.undo).toHaveBeenCalledTimes(1));
+  });
+
+  it("decides the one that is shown by its own word", async () => {
+    const fake = await scene({ changes: [change("1"), change("2")] });
+    press("Next change");
+    press("Reject");
+    await waitFor(() => expect(fake.settle).toHaveBeenCalledWith("d1", "s1", { reject: ["2"] }));
+  });
+
+  it("puts Save away while they wait", async () => {
+    await scene({ changes: [change("1")] });
+    expect(screen.queryByTestId("cv-save")).toBeNull();
+    press("Accept");
+    await screen.findByTestId("cv-save");
   });
 
   it("are not offered to someone who may only look", async () => {
