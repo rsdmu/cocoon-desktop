@@ -32,8 +32,8 @@ describe("a sentence with a document open", () => {
 });
 
 it("thanks alone get a word back at once; a request with a thank you in it is still a request", async () => {
-  const yes = ["Thanks!", "ok great, thank you so much 🙏", "Perfect. Many thanks, Cocoon!", "Thank you for your help, that's all.", "merci", "Super, merci beaucoup !", "C’est parfait, merci pour tout.", "Je vous remercie."];
-  const no = ["No thanks", "non merci", "thank Luc for me", "Thanks, now make it shorter", "merci de corriger les fautes", "Thank you card for my nurse", "Merci à toute l’équipe pour hier", "great", "How do I say thank you?"];
+  const yes = ["Thanks!", "ok great, thank you so much 🙏", "Perfect. Many thanks, Cocoon!", "Thank you for your help, that's all.", "merci", "Super, merci beaucoup !", "C’est parfait, merci pour tout.", "Je vous remercie.", "Thanks in advance", "Merci à toi !"];
+  const no = ["No thanks", "non merci", "thank Luc for me", "Thanks, now make it shorter", "merci de corriger les fautes", "Thank you card for my nurse", "Merci à toute l’équipe pour hier", "great", "How do I say thank you?", "yes, thank you", "oui merci", "Thanks 改成法语", "merci, на русском"];
   assert.deepEqual([yes.filter((text) => !isThanks(text)), no.filter(isThanks)], [[], []]);
 
   const box = setup({ model: saying("A card for her.") });
@@ -45,4 +45,17 @@ it("thanks alone get a word back at once; a request with a thank you in it is st
   await box.ask("Thank you!", { shortcut: "email" });
   await box.ask("Merci", { attachments: [{ kind: "file", path: "/ok/card.txt", name: "card.txt" }] });
   assert.equal(box.model.calls.length, 2);
+});
+
+it("thanks after a question of Cocoon are an answer to it: the model reads them", async () => {
+  for (const [asked, said] of [["Here is the note. Shall I add the date?", "Good, thanks"], ["C’est fait.\n\nVoulez-vous aussi une version anglaise ? Elle serait courte.", "Bien, merci"], ["Here it is. **Do you want a copy?**", "ok thanks"]]) {
+    const { ask, model } = setup({ model: saying(asked, "Done.") });
+    await ask("What does the note say about the hall?");
+    assert.deepEqual([(await ask(said)).text, model.calls.length], ["Done.", 2], said);
+  }
+  // A question further up was not the last word.
+  const { ask, model } = setup({ model: saying("Which hall do you mean?", "The blue one? Yes.\n\nIt opens at nine.") });
+  await ask("When does it open?");
+  await ask("The blue one");
+  assert.deepEqual([(await ask("ok thanks")).text, model.calls.length], ["You’re welcome.", 2]);
 });

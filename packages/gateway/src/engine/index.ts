@@ -230,11 +230,18 @@ function giveUp(docs: EngineDeps["docs"], { docId, changeSetId }: ChatMessage, d
 const MAKES = new Set<Job>(["write", "new_email", "new_slides", "new_sheet"]);
 const NEEDS: Partial<Record<Job, "text" | "sheet" | "slides">> = { edit_text: "text", edit_sheet: "sheet", edit_slides: "slides" };
 
+/** « Shall I make it shorter? » « Good, thanks. »: the thanks are then a yes or a no. */
+function justAsked({ session, live }: Run): boolean {
+  const before = session.messages.slice(0, session.messages.findIndex((m) => m.id === live.message.id));
+  const last = before.findLast((m) => m.role === "assistant")?.text.trim() ?? "";
+  return /[?？]/.test(last.slice(last.lastIndexOf("\n") + 1));
+}
+
 async function work(run: Run): Promise<void> {
   const { deps, input } = run;
   if (stepBack(run)) return;
   // A small model answers thanks with everything it knows of the last file.
-  if (!input.shortcut && !input.attachments?.length && isThanks(run.request)) return run.live.say(SAY.welcome(run.locale));
+  if (!input.shortcut && !input.attachments?.length && isThanks(run.request) && !justAsked(run)) return run.live.say(SAY.welcome(run.locale));
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
   let job = input.changes && run.doc ? changeOf(run.doc.content.kind) : decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.

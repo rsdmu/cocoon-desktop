@@ -61,10 +61,10 @@ function sentence(words: string): Said {
   return /\?\s*$/.test(words) && !polite ? "question" : "order";
 }
 
-const THANKS = /^(?:(?:oh|ah|wow|ok|okay|yes|oui|great|good|nice|perfect|excellent|awesome|cool|lovely|wonderful|super|parfait|genial|(?:tres )?bien|(?:that's|it's|this is|c'est) (?:great|perfect|good|parfait|beau|bon|super)) )*(?:(?:many|mille|un grand|a big) )?(?:thanks|thank you|thx|merci|je (?:te|vous) remercie)(?: (?:so much|very much|a lot|again|beaucoup|bien|infiniment|encore|cocoon|(?:for|pour) (?:everything|this|that|all|tout|ca|cela|(?:your|the|votre|ton) (?:help|aide)|l'aide)|(?:that's|c'est) (?:all|it|tout|perfect|parfait)))*$/;
+const THANKS = /^(?:(?:oh|ah|wow|ok|okay|great|good|nice|perfect|excellent|awesome|cool|lovely|wonderful|super|parfait|genial|(?:tres )?bien|(?:that's|it's|this is|c'est) (?:great|perfect|good|parfait|beau|bon|super)) )*(?:(?:many|mille|un grand|a big) )?(?:thanks|thank (?:you|u)|thx|merci|je (?:te|vous) remercie)(?: (?:so much|very much|a lot|again|beaucoup|bien|infiniment|encore|cocoon|in advance|d'avance|a (?:toi|vous)|(?:for|pour) (?:everything|this|that|all|tout|ca|cela|(?:your|the|votre|ton) (?:help|aide)|l'aide)|(?:that's|c'est) (?:all|it|tout|perfect|parfait)))*$/;
 
 /** Thanks and nothing more. « No thanks » and « thank Luc for me » are something else. */
-export const isThanks = (text: string): boolean => THANKS.test(fold(text).replace(/[^a-z0-9']+/g, " ").trim());
+export const isThanks = (text: string): boolean => THANKS.test(fold(text).replace(/[^\p{L}\p{N}']+/gu, " ").trim());
 
 /** What a message wants of the open document: an « order » or a « fact » may change it, a « wish » is for a thing. */
 export function saidOf(text: string): Said {
