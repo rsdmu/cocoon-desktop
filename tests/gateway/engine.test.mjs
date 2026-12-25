@@ -224,6 +224,23 @@ describe("the job is decided by code", () => {
     ["I want to know why the schedule was changed", text, "answer"],
     ["I’d like a summary of this in two lines", text, "answer"],
     ["Can I get the deposit back?", text, "answer"],
+    // In doubt, an answer: something to find in the open text is no change to it.
+    ["We need the phone number they gave", text, "answer"],
+    ["Il nous faut la date limite", text, "answer"],
+    ["J’aimerais les grandes lignes", text, "answer"],
+    ["Il me faut une liste des dates", text, "answer"],
+    ["Il manque quelque chose, selon toi ?", text, "answer"],
+    ["Don’t they owe us money?", text, "answer"],
+    ["Don’t panic, I have until Friday", text, "answer"],
+    ["Ne t’en fais pas", text, "answer"],
+    ["This needs to reach them on Monday", text, "answer"],
+    ["I’d like the ending warmer", text, "edit_text"],
+    ["Je voudrais le ton moins sec", text, "edit_text"],
+    ["We need this in French", text, "edit_text"],
+    ["It needs to be less formal", text, "edit_text"],
+    ["Could we have a title on this?", text, "edit_text"],
+    ["I’d like a table of the costs at the end", text, "edit_text"],
+    ["Don’t sign it with my full name", email, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
