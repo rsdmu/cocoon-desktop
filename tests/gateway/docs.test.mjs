@@ -68,7 +68,7 @@ function fakeFiles() {
     },
     receipts: (target) => receipts.filter((r) => r.targetPath === target),
     restore: async (r) => write(r.targetPath, fs.readFileSync(r.backupPath)),
-    render: async (doc, format, options) => ({ bytes: Buffer.from(format), mime: "x/y", fileName: `${doc.title}.${format}`, options }),
+    render: async (doc, format, options) => ({ bytes: Buffer.from(format), mime: "x/y", fileName: `${doc.title}.${format}`, warnings: [], options }),
   };
   return files;
 }

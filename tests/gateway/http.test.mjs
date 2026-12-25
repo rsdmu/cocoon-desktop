@@ -270,6 +270,9 @@ describe("routes", () => {
     const res = await ask(port, "GET", "/api/docs/doc_1/download?format=docx&marked=1");
     assert.deepEqual(calls.at(-1), ["docs.download", "doc_1", "docx", true]);
     assert.equal(res.headers["content-disposition"], `attachment; filename="Ete _1___(a_b).docx"; filename*=UTF-8''%C3%89t%C3%A9%20%221%22__%28a_b%29.docx`);
+    assert.equal(res.headers["x-cocoon-warnings"], undefined);
+    const short = await ask(port, "GET", "/api/docs/doc_1/download?format=txt");
+    assert.deepEqual(JSON.parse(decodeURIComponent(short.headers["x-cocoon-warnings"])), ["L’image\r\nmanque."]);
     const asset = await ask(port, "GET", "/api/docs/doc_1/assets/img_1");
     assert.equal(asset.headers["content-type"], "application/octet-stream");
     assert.equal(asset.headers["x-bad"], undefined);

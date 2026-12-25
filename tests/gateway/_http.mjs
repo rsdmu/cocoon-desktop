@@ -88,7 +88,7 @@ export function fakes() {
       redo: same,
       settle: (id) => ({ doc: doc(id), changeSet: { id: "c1" } }),
       save: (id) => ({ receipt: {}, fileName: "a.docx", doc: doc(id) }),
-      download: () => ({ bytes: Buffer.from("PK"), mime: "application/zip", fileName: 'Été "1"\r\n(a/b).docx' }),
+      download: (_id, format) => ({ bytes: Buffer.from("PK"), mime: "application/zip", fileName: 'Été "1"\r\n(a/b).docx', warnings: format === "txt" ? [{ en: "No image.", fr: "L’image\r\nmanque." }] : [] }),
       history: () => [{ id: "h_rev", kind: "revision" }, { id: "h_file", kind: "file" }],
       restore: same,
       source: () => ({ bytes: Buffer.from("%PDF"), mime: "application/pdf" }),
