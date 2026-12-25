@@ -79,6 +79,18 @@ def test_two_requests_in_a_row(person: Person) -> None:
     assert page.evaluate("window.gone") == 0
     expect(page.locator(".ct-toast")).to_have_count(0)
     expect(person.talk.get_by_text(person.pick("rejected", "refusée"))).to_have_count(0)
+    # « Undo that » takes back the second only: the first waits again, and what was refused stays refused.
+    second = waiting.first.inner_text()
+    person.ask(person.pick("Undo that", "Annule ça"))
+    again = person.pick("waits for your yes again", "attend de nouveau votre accord")
+    expect(person.talk.locator("p", has_text=again)).to_be_visible(timeout=LONG)
+    person.answered()
+    expect(waiting).to_have_count(many - 1)
+    assert waiting.first.inner_text() != second
+    assert page.evaluate("window.gone") == 0
+    person.ask(person.pick("Make this letter shorter", "Rendez cette lettre plus courte"))
+    expect(waiting.first).to_have_text(second, use_inner_text=True, timeout=LONG)
+    person.answered()
     person.button("canvas.acceptAll", review).click()
     expect(review).to_have_count(0)
     after = paper(person).inner_text()

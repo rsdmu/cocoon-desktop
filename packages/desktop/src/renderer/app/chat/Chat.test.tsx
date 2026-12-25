@@ -34,7 +34,7 @@ const session = (messages: ChatMessage[], more: Partial<SessionDetail> = {}): Se
 let emit: (event: GatewayEvent) => void;
 const fake = { session: vi.fn(), retry: vi.fn(), send: vi.fn(), patchSession: vi.fn(), deleteSession: vi.fn(), prepareModel: vi.fn() };
 
-async function open(detail: SessionDetail, more: Partial<AppState> = {}) {
+async function open(detail: SessionDetail, more: Partial<AppState> = {}, place: "alone" | "foot" = "alone") {
   fake.session.mockResolvedValue(detail);
   const state = {
     version: "1", settings: DEFAULT_SETTINGS, sessions: [], devices: [], examples: [], connectors: [], plugins: [], grants: [],
@@ -42,7 +42,7 @@ async function open(detail: SessionDetail, more: Partial<AppState> = {}) {
     host: { nativePicker: false, pdf: false, reveal: false }, ...more,
   } as unknown as AppState;
   await startStore({ ...fake, state: async () => state, events: (on: typeof emit) => ((emit = on), () => undefined) } as unknown as CocoonClient);
-  const view = render(<Chat sessionId="s" place="alone" />);
+  const view = render(<Chat sessionId="s" place={place} />);
   await waitFor(() => expect(document.querySelector(".ch-log")).not.toBeNull());
   return view;
 }
@@ -109,6 +109,25 @@ describe("Chat", () => {
     await open(session(answer, { changeSets: [taken(3)] }));
     expect(screen.queryByText(/Lease 2026/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+  });
+
+  it("tells once, under the last answer that names it, a proposal that waits again", async () => {
+    await open(session(
+      [say("a1", "assistant", "First", { changeSetId: "c", docId: "d" }), say("u2", "user", "Undo that"), say("a2", "assistant", "It waits again", { changeSetId: "c", docId: "d" })],
+      { changeSets: [changes] },
+    ));
+    const line = screen.getByText("3 changes proposed · 1 accepted · Lease 2026");
+    expect(line.closest("[data-message]")?.getAttribute("data-message")).toBe("a2");
+  });
+
+  it("counts as settled every answer whose proposal is decided in the document in sight", async () => {
+    const answers = [say("a1", "assistant", "First", { changeSetId: "c", docId: "d" }), say("a2", "assistant", "It waits again", { changeSetId: "c", docId: "d" })];
+    const settled = () => [...document.querySelectorAll("[data-settled]")].map((one) => one.getAttribute("data-message"));
+    await open(session(answers, { activeDocId: "d", changeSets: [changes] }), {}, "foot");
+    expect(settled()).toEqual([]);
+    cleanup();
+    await open(session(answers, { activeDocId: "d", changeSets: [{ ...changes, changes: changes.changes.map((one) => ({ ...one, status: "accepted" as const })) }] }), {}, "foot");
+    expect(settled()).toEqual(["a1", "a2"]);
   });
 
   it("gives the next act for the reason of a failure", async () => {
