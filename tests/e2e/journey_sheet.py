@@ -147,6 +147,15 @@ def test_a_place_is_reached_by_its_name(person: Person) -> None:
     person.page.keyboard.type("7")
     person.page.keyboard.press("Enter")
     expect(cell(person, "ALL50000")).to_have_text("7")
+    # The whole name is read in the box.
+    assert box.evaluate("(el) => el.scrollWidth <= el.clientWidth")
+    # A block that would run over it is not pasted, and one is told why.
+    go(person, "A1:B1")
+    person.page.keyboard.press("ControlOrMeta+c")
+    go(person, "ALL50000")
+    person.page.keyboard.press("ControlOrMeta+v")
+    expect(person.page.locator(".ct-toast")).to_contain_text(person.t("sheet.cellPast", cell="ALL50000"))
+    expect(cell(person, "ALL50000")).to_have_text("7")
     # Nothing comes after it: Enter and the arrows stay.
     for key in ("ArrowDown", "ArrowRight"):
         person.page.keyboard.press(key)

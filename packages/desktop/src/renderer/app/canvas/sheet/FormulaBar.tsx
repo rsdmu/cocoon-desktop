@@ -33,7 +33,7 @@ export function FormulaBar({ name, colour, t, editing, help, children, tools, on
   return (
     <div className="csh-formula">
       <input
-        id={nameId} className="csh-name" aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off" aria-invalid={lost !== null || undefined}
+        id={nameId} className="csh-name" data-long={(goTo ?? name).length > 5 || undefined} aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off" aria-invalid={lost !== null || undefined}
         onFocus={(e) => { setGoTo(name); e.currentTarget.select(); }} onBlur={() => { setGoTo(null); setLost(null); }}
         onChange={(e) => { setGoTo(e.target.value.toUpperCase()); setLost(null); }}
         onKeyDown={(e) => {

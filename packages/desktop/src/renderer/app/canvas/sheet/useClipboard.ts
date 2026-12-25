@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { cellText, type DocOp, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { readTsv, toTsv } from "./clipboard.js";
 import { clear, clipOf, pasteClip, pasteText, setCells, type CellEdit, type Clip } from "./edits.js";
-import { cellAt, usedSize, type Range } from "./range.js";
+import { cellAt, fits, usedSize, type Range } from "./range.js";
 
 interface Options {
   sheet: Sheet;
@@ -14,6 +14,8 @@ interface Options {
   here: () => boolean;
   onEdit: (ops: DocOp[]) => void;
   onPasted: (range: Range) => void;
+  /** It would run over the last cell a sheet can hold: nothing is written. */
+  onPast: () => void;
   onCopied: (range: Range) => void;
   /** The browser does not give what was copied. */
   onBlocked: () => void;
@@ -63,11 +65,12 @@ export function useClipboard(options: Options) {
   };
 
   const put = (raw: string) => {
-    const { sheet, sheets, range, locale, readOnly, onEdit, onPasted } = latest.current;
+    const { sheet, sheets, range, locale, readOnly, onEdit, onPasted, onPast } = latest.current;
     const text = raw.replace(/\r\n?/g, "\n");
     const own = clip.current?.text === text || clip.current?.text === text.replace(/\n$/, "") ? clip.current : null;
     if (readOnly || (text === "" && !own)) return;
     const laid = own ? pasteClip(own, range) : pasteText(sheet, readTsv(text), range, locale);
+    if (!fits(laid.range)) return onPast();
     onEdit(own ? moveOps(own, laid.cells, sheets, sheet.id) : [setCells(sheet.id, laid.cells)]);
     if (own?.cut) clip.current = null;
     onPasted(laid.range);
