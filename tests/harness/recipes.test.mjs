@@ -144,3 +144,21 @@ test("a translated list keeps its lines and its marks", async () => {
   assert.equal(outcome.text, "1. La barrière ouvre à sept heures.\n2. Gardez la rampe libre.\n\n- Les chiens restent dehors.");
   assert.match(prompts[0], /2: Please keep the ramp free for the wheelchairs and the strollers\./);
 });
+
+test("the excerpt of a source holds the figures said, not only its closest sentence", async () => {
+  const short = "The rink index stood at 164.2 for all goods. For skates it stood at 195.3.";
+  const one = await run(read("What was the index for skates? Cite it.", { sources: notes(short) }), kitOf("The rink index for skates, not all goods, was 195.3 [1].").kit);
+  assert.equal(one.citations[0].quote, short);
+  const filler = "The committee thanked the volunteers for their patience during the long winter season at the rink. ".repeat(5);
+  const long = `${filler}The index stood at 164.2 for all goods. For skates it stood at 195.3. ${filler}`;
+  const two = await run(read("What was the index for skates? Cite it.", { sources: notes(long) }), kitOf("The index for skates was 195.3 [1]. For all goods the index stood at 164.2 [1].").kit);
+  assert.equal(two.citations[0].quote, "The index stood at 164.2 for all goods. For skates it stood at 195.3.");
+});
+
+test("a summary is not asked to say what the text lacks", async () => {
+  for (const request of ["Summarize this", "Résume ce texte"]) {
+    const { kit, prompts } = kitOf("Eighty orders came in June.");
+    await run(read(request, { sources: notes("Eighty orders came in June."), hint: "summary" }), kit);
+    assert.doesNotMatch(prompts.at(-1), /still to be set|reste à préciser/);
+  }
+});

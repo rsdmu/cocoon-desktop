@@ -9,7 +9,7 @@ const evidence = createEvidence();
 const checks = createChecks(evidence);
 
 /** The task of the last answer of a conversation: « shorter » continues it. Never on the disk. */
-const last = new Map<string, Task>();
+const last = new Map<string, { task: Task; sources: Source[] }>();
 const KEPT = 50;
 
 const id = (n: number): string => `d${n + 1}`;
@@ -66,7 +66,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
     tone: settings.tone,
     terms: settings.terminology.filter((t) => t.use),
     guidance: guidance(run),
-    ...(previous ? { previous } : {}),
+    ...(previous ? { previous: previous.task } : {}),
     today: new Date().toLocaleDateString("en-CA"),
   };
   const harness = createHarness({ model, evidence, checks, recipes });
@@ -88,7 +88,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
   if (!result || !holdsWords(result.outcome)) return null;
   const { task, outcome } = result;
   last.delete(session.id);
-  last.set(session.id, task);
+  last.set(session.id, { task, sources: work.sources.length ? work.sources : (previous?.sources ?? []) });
   if (last.size > KEPT) last.delete(last.keys().next().value!);
   return outcome;
 }
@@ -116,11 +116,17 @@ function citationOf(sources: Source[], passage: Read, quote: string, open?: Sour
   if (!source) return null;
   const at = passage.place.kind === "paragraph" ? source.passages[passage.place.n - 1] : undefined;
   const found = at && (at.text.includes(quote) || at.text.includes(passage.text)) ? at : source.passages.find((p) => p.text.includes(quote) || p.text.includes(passage.text));
-  return found ? { ...found.citation, excerpt: quote || passage.text } : null;
+  if (!found) return null;
+  const from = Math.max(0, found.text.indexOf(quote || passage.text));
+  // Short paragraphs are read together: the place shown is that of the words quoted.
+  const location = found.starts?.findLast((s) => s.at <= from)?.location ?? found.citation.location;
+  return { ...found.citation, location, excerpt: quote || passage.text };
 }
 
 /** An answer on the right. Any other result is given as words when it comes where an answer was due. */
-export function giveAnswer(run: Run, outcome: Outcome, sources: Source[], open?: Source): void {
+export function giveAnswer(run: Run, outcome: Outcome, given: Source[], open?: Source): void {
+  // A second question brings no file: it is answered from those of the first.
+  const sources = given.length ? given : (last.get(run.session.id)?.sources ?? []);
   if (outcome.kind === "answer") {
     // The numbers in the words follow the list of citations, from 1.
     const kept = outcome.citations.flatMap((c) => {
@@ -132,6 +138,6 @@ export function giveAnswer(run: Run, outcome: Outcome, sources: Source[], open?:
     cite(run, order.map((n) => kept.find((k) => k.n === n)!.citation));
   } else if (outcome.kind === "cells") run.live.say(outcome.cells.map((c) => `${c.sheet}!${c.ref} ${c.formula}`).join("\n"));
   else if (outcome.kind === "slides") run.live.say([outcome.title, ...outcome.slides.map((s) => [`**${s.title}**`, ...s.bullets.map((b) => `- ${b}`)].join("\n"))].join("\n\n"));
-  else run.live.say([outcome.kind === "email" ? outcome.subject : outcome.kind === "document" ? outcome.title : "", ...outcome.pieces.map((p) => p.text)].filter(Boolean).join("\n\n"));
+  else run.live.say([outcome.kind === "email" ? outcome.subject : outcome.kind === "document" && outcome.pieces[0]?.text !== outcome.title ? outcome.title : "", ...outcome.pieces.map((p) => p.text)].filter(Boolean).join("\n\n"));
   sayDoubts(run, outcome);
 }

@@ -126,3 +126,88 @@ test("a lost « not » is put to the judge, then mended", async () => {
   const avoid = brief("translate", "fr", "Do not freeze.", { terms: [{ source: "freeze", use: "congeler", avoid: ["refroidir"] }] });
   assert.equal((await settle("Ne pas refroidir.", avoid, model([]))).text, "Ne pas congeler.");
 });
+
+test("a difference worked out from two figures of the sources is an answer, not an invention", () => {
+  const source = "The rink sold 36.8 thousand passes in 2022 and 35.0 thousand in 2024.";
+  assert.ok(!ids("Sales are still 1.8 thousand below 2022.", brief("docqa", "en", source)).includes("new-fact"));
+  assert.ok(ids("Sales are still 1.9 thousand below 2022.", brief("docqa", "en", source)).includes("new-fact"));
+  assert.ok(ids("Sales are still 1.8 thousand below 2022.", brief("summary", "en", source)).includes("new-fact"), "nobody asked a summary to count");
+});
+
+test("a source number after « p.m. » stays in its sentence", () => {
+  assert.deepEqual(evidence.sentences("The rink sheet says 9:10 p.m. [1] while the bus sheet says 9:25 p.m. [2]. Nobody corrected it."), ["The rink sheet says 9:10 p.m. [1] while the bus sheet says 9:25 p.m. [2].", "Nobody corrected it."]);
+});
+
+test("a sentence brought back by the last repair is not said twice", async () => {
+  const b = brief("email", "en", "The hall has 38 reserved seats. Lunch is at noon in the hall.");
+  const v = await settle("Lunch is at noon in the hall. The hall has 20 reserved seats.", b, model(["The hall has 55 reserved seats.", "Lunch is at noon in the hall."]));
+  assert.equal(v.text.match(/Lunch/g).length, 1);
+  assert.ok(!v.findings.some((f) => /repeated/.test(f.note.en)));
+});
+
+const invented = (draft, source, kind = "docqa", out = "en", request) => {
+  const b = brief(kind, out, source);
+  if (request) b.sources.unshift({ n: 0, text: request });
+  return ids(draft, b).includes("new-fact");
+};
+
+test("so many at such a price, whoever says how many", () => {
+  const price = "The library charges $3 for each lost card, up to eight cards.";
+  assert.ok(!invented("You owe $12 for the four cards [1].", price, "docqa", "en", "I lost four cards. What do I owe?"));
+  assert.ok(invented("You owe $13 for the four cards [1].", price, "docqa", "en", "I lost four cards. What do I owe?"));
+  assert.ok(!invented("Vous devez 12 $ pour les quatre cartes [1].", "La bibliothèque demande 3 $ par carte perdue.", "docqa", "fr", "J’ai perdu quatre cartes."));
+});
+
+test("what is left once two figures are taken from a third", () => {
+  const parts = "Buses carried 41.2 thousand riders and ferries 6.5 thousand. The whole network carried 47.9 thousand.";
+  const ask = "Reconcile these figures and flag the difference.";
+  assert.ok(!invented("That leaves 200 riders unexplained [1].", parts, "docqa", "en", ask));
+  assert.ok(invented("That leaves 300 riders unexplained [1].", parts, "docqa", "en", ask));
+  assert.ok(invented("That leaves 200 riders unexplained [1].", parts), "three figures only when the question asks for it");
+  assert.ok(!invented("With the $30 credit, $90 would remain.", "Hall $120. Credit $30.", "email"));
+  assert.ok(invented("With the $30 credit, $95 would remain.", "Hall $120. Credit $30.", "email"));
+});
+
+test("dollars are not taken from people, nor years from anything", () => {
+  assert.ok(invented("It comes to $70.", "The hall costs $50 and holds 20 people.", "email"));
+  assert.ok(invented("Some 1,980 people came.", "In 2020, 40 people came.", "docqa"));
+});
+
+test("a fall may be said without its minus sign, a rise may not", () => {
+  const table = "Ferry traffic changed by −1.4% from May.";
+  assert.ok(!invented("Ferry traffic fell 1.4% [1].", table));
+  assert.ok(!invented("Le trafic a reculé de 1,4 % [1].", "Le trafic a varié de −1,4 % depuis mai.", "docqa", "fr"));
+  assert.ok(invented("Ferry traffic rose 1.4% [1].", table));
+});
+
+test("a figure of a table « in millions » may be said in full", () => {
+  const table = "Farm receipts, in millions of dollars. Oats 1,310. Rye 212.";
+  assert.ok(!invented("Oats brought in $1,310 million [1].", table));
+  assert.ok(invented("Oats brought in $1,310 billion [1].", table));
+  assert.ok(invented("Oats brought in $1,310 million [1].", "Oats 1,310. Rye 212."));
+});
+
+test("a repair that says the next sentence again is refused, whatever its source number", async () => {
+  const b = brief("docqa", "en", "The hall has 38 reserved seats. Lunch is at noon in the hall.");
+  b.sources.push({ n: 2, text: "Notice: lunch is at noon in the hall." });
+  const v = await settle("The hall has 55 reserved seats [1]. Lunch is at noon in the hall [1].", b, model(["Lunch is at noon in the hall [2].", "Lunch is at noon in the hall [2]."]));
+  assert.equal(v.text.match(/Lunch/g).length, 1);
+  // Two sentences built alike are two sentences.
+  const like = await settle("The hall opens at 9 a.m. [1]. The gym has 55 seats [1].", brief("docqa", "en", "The hall has 38 seats. The gym has 38 seats. The hall opens at 9 a.m."), model(["The gym has 38 seats [1]."]));
+  assert.match(like.text, /The hall opens at 9 a\.m\. \[1\]\. The gym has 38 seats \[1\]\./);
+});
+
+const HALL = {
+  en: "The hall costs $450 a day. The deposit is $45 and the projector $50. It has 80 seats and 12 tables. Cancel 14 days before and 50% is kept; 6 days before, 15%. The kitchen is $120 and cleaning $35.",
+  fr: "La salle coûte 450 $ pour la journée. Le dépôt est de 45 $ et le projecteur de 50 $. Elle compte 80 places et 12 tables. Annulez 14 jours avant et 50 % est gardé; 6 jours avant, 15 %. La cuisine est à 120 $ et le ménage à 35 $.",
+};
+
+test("a sum that nobody calls a sum is an invention, whatever figures it can be made of", () => {
+  for (const wrong of ["The deposit is $95 [1].", "The hall seats 92 people [1].", "The deposit is 65% [1].", "A cancellation within 20 days costs 50% [1]."]) assert.ok(invented(wrong, HALL.en), wrong);
+  for (const wrong of ["Le dépôt est de 95 $ [1].", "La salle a 92 places [1].", "Le dépôt est de 65 % [1].", "Une annulation dans les 20 jours coûte 50 % [1]."]) assert.ok(invented(wrong, HALL.fr, "docqa", "fr"), wrong);
+  assert.ok(invented("In total the hall has 92 seats [1].", HALL.en), "seats and tables are not added");
+  assert.ok(!invented("The deposit and the projector come to $95 in total [1].", HALL.en));
+  assert.ok(!invented("Le dépôt et le projecteur font 95 $ en tout [1].", HALL.fr, "docqa", "fr"));
+  const passed = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => !invented(`The deposit is $${n} [1].`, HALL.en));
+  assert.ok(passed.length <= 10, `${passed.length} amounts of 200 let through`);
+});

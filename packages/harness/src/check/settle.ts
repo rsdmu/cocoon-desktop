@@ -3,7 +3,7 @@ import type { Reader } from "./index.js";
 import { cleared, isDoubt } from "./judge.js";
 import { inPlaceOf } from "../model/grammar.js";
 import { agrees, placed } from "./match.js";
-import { finding, holding, overlap, place, stems } from "./text.js";
+import { finding, fold, holding, overlap, place, stems } from "./text.js";
 import { typography } from "./typography.js";
 
 type Tools = Parameters<ChecksPort["settle"]>[3];
@@ -96,6 +96,9 @@ function support(reader: Reader, now: State, sentence: string, wanted: string): 
     .sort((a, b) => b.near - a.near).slice(0, 5).sort((a, b) => a.i - b.i).map((s) => s.text).join("\n");
 }
 
+/** Two sentences that differ only by their source number say the same. */
+const uncited = (sentence: string): string => fold(sentence.replace(/\s*\[\d+\]/g, "")).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 const LINE_MARK = /^\s*(?:(?:[-*•]|\d+[.)])\s+|#+\s+)/;
 
 async function oneSentence(run: Settling, now: State, target: Finding, parts: Parts, round: number): Promise<State | null> {
@@ -123,6 +126,8 @@ async function oneSentence(run: Settling, now: State, target: Finding, parts: Pa
   if (!/^[«“"]/.test(old.slice(mark.length))) fresh = fresh.replace(/^[«“"][\s\u00a0]*([^«»“”"]*?)[\s\u00a0]*[»”"]$/, "$1");
   if (cites && !/\[\d+\]/.test(fresh)) fresh = fresh.replace(/([.!?…]*)$/, `${cites}$1`);
   if (!fresh || mark + fresh === old) return null;
+  // Out of ideas, a model says the sentence beside it again.
+  if (spans.some((s, i) => i !== at && uncited(now.text.slice(s.start, s.end)) === uncited(fresh))) return null;
   const pairs = now.brief.pairs?.map((p) => (p.draft.includes(old) ? { ...p, draft: p.draft.replace(old, () => mark + fresh) } : old.includes(p.draft) && p.draft ? { ...p, draft: mark + fresh } : p));
   return run.state(splice(now.text, span, mark + fresh), { ...now.brief, ...(pairs ? { pairs } : {}) }, now.cut);
 }
@@ -236,7 +241,8 @@ export async function settle(draft: string, brief: Brief, finish: Finish, tools:
       rounds++;
       now = await round(run, now, parts, rounds, tools.onRepair);
     }
-    now = await trim(run, await removeFalse(run, now, parts), parts);
+    // A repair can bring back a sentence that was already there: code has the last word.
+    now = await byCode(run, await trim(run, await removeFalse(run, now, parts), parts), parts.polish);
   } catch (error) {
     if (tools.signal.aborted) throw error;
     // The model failed while mending: the draft stands, with everything code can see in it.
