@@ -12,16 +12,23 @@ import {
   SingleModelInvariantError,
 } from "../packages/inference/dist/index.js";
 
-/** Stands in for llama-server: writes down each launch, cannot use a GPU, and answers /health. */
+/**
+ * Stands in for llama-server: writes down each launch, cannot use a GPU, and answers /health.
+ * A model named gpu-loads or cpu-loads never finishes loading there.
+ */
 const FAKE_SERVER = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 const value = (name) => args[args.indexOf(name) + 1];
 require("node:fs").appendFileSync("launches.log", process.pid + " " + value("-ngl") + "\\n");
-if (value("-ngl") !== "0") {
+const onGpu = value("-ngl") !== "0";
+const loading = value("-m").endsWith(onGpu ? "gpu-loads.gguf" : "cpu-loads.gguf");
+if (onGpu && !loading) {
   console.error("no GPU here");
   process.exit(1);
 }
-require("node:http").createServer((_, res) => res.end("{}")).listen(Number(value("--port")), value("--host"));
+require("node:http")
+  .createServer((_, res) => res.writeHead(loading ? 503 : 200).end("{}"))
+  .listen(Number(value("--port")), value("--host"));
 `;
 
 const HARDWARE = {
@@ -56,11 +63,15 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     env: { PATH: process.env.PATH },
     ...more,
   });
+  const launched = async (count) => {
+    for (let i = 0; i < 250 && launches().length < count; i++) await wait(20);
+    assert.equal(launches().length, count);
+  };
 
   before(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-one-model-"));
     fs.writeFileSync(path.join(dir, "llama-server"), FAKE_SERVER, { mode: 0o755 });
-    for (const model of ["a.gguf", "b.gguf"]) fs.writeFileSync(path.join(dir, model), "model");
+    for (const model of ["a.gguf", "b.gguf", "gpu-loads.gguf", "cpu-loads.gguf"]) fs.writeFileSync(path.join(dir, model), "model");
   });
   beforeEach(() => {
     fs.writeFileSync(path.join(dir, "launches.log"), "");
@@ -121,4 +132,31 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     assert.equal(health.status, "error");
     assert.match(health.lastError, /RAM/);
   });
+
+  for (const [when, model, count] of [["the GPU launch", "gpu-loads.gguf", 1], ["the CPU retry", "cpu-loads.gguf", 2]]) {
+    it(`ends the start when it is stopped during ${when}`, async () => {
+      const starting = assert.rejects(runtime.start(options(model)), /start cancelled/);
+      await launched(count);
+      await runtime.stop();
+      await starting;
+
+      assert.equal(launches().length, count);
+      assert.equal(launches().some(({ pid }) => isAlive(pid)), false);
+      assert.equal((await runtime.health()).status, "stopped");
+      assert.equal(guard.getActiveModelPath(), null);
+    });
+
+    it(`starts again right after a stop during ${when}`, async () => {
+      const starting = assert.rejects(runtime.start(options(model)), /start cancelled/);
+      await launched(count);
+      const stopping = runtime.stop();
+      const { pid } = await runtime.start(options("a.gguf", { forceCpu: true }));
+      await Promise.all([starting, stopping]);
+
+      const health = await runtime.health();
+      assert.deepEqual([health.status, health.pid], ["ready", pid]);
+      assert.equal(path.basename(guard.getActiveModelPath()), "a.gguf");
+      assert.deepEqual(launches().filter((one) => isAlive(one.pid)).map((one) => one.pid), [pid]);
+    });
+  }
 });

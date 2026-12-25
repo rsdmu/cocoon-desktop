@@ -91,6 +91,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
   private warnings: string[] = [];
   private lastError: string | undefined;
   private activeRequestAbort: AbortController | null = null;
+  /** Raised by stop() for every start that is still on its way. */
+  private startsAbort = new AbortController();
+  /** The last stop, which a new start waits for. */
+  private ending: Promise<void> = Promise.resolve();
   private stderrTail: string[] = [];
 
   constructor(options: LlamaServerRuntimeOptions = {}) {
@@ -137,9 +141,12 @@ export class LlamaServerRuntime implements InferenceRuntime {
   }
 
   public async start(options: RuntimeStartOptions = {}): Promise<RuntimeHealth> {
+    const { signal } = this.startsAbort;
+    await this.ending;
     const merged: RuntimeStartOptions = { ...this.defaultStartOptions, ...options };
     const host = assertLoopbackHost(merged.host ?? "127.0.0.1");
     const initialPort = merged.port ?? (await findEphemeralLoopbackPort(host));
+    signal.throwIfAborted();
     const plan = buildLlamaServerLaunchPlan(merged, this.adapterRegistry, initialPort);
 
     // If already running the exact same model and mode, return live health idempotently.
@@ -153,7 +160,9 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     // If restarting the same model with a different execution mode, stop cleanly first.
     if (this.isRunning() && this.activePlan?.model.modelPath === plan.model.modelPath) {
-      await this.stop();
+      this.ending = this.endServer();
+      await this.ending;
+      signal.throwIfAborted();
     }
 
     // Enforce automatic pre-flight memory & storage check BEFORE binding or spawning.
@@ -190,15 +199,21 @@ export class LlamaServerRuntime implements InferenceRuntime {
         args: plan.args,
         spawnEnv,
         startupTimeoutMs,
+        signal,
       });
-      return this.health();
+      const health = await this.health();
+      signal.throwIfAborted();
+      return health;
     } catch (gpuErr) {
+      // stop() puts everything back itself, and a new start may already be using it.
+      signal.throwIfAborted();
       const failureReason =
         gpuErr instanceof Error ? gpuErr.message : String(gpuErr);
 
       // Automatic CPU fallback when GPU/Metal launch fails or OOMs.
       if (plan.launchContext.executionMode === "gpu" && merged.forceCpu !== true) {
         const cpuPort = await findEphemeralLoopbackPort(host);
+        signal.throwIfAborted();
         const cpuContext: ModelLaunchContext = {
           ...plan.launchContext,
           executionMode: "cpu",
@@ -224,14 +239,18 @@ export class LlamaServerRuntime implements InferenceRuntime {
             args: cpuArgs,
             spawnEnv,
             startupTimeoutMs,
+            signal,
           });
           this.activePlan = {
             ...plan,
             launchContext: cpuContext,
             args: cpuArgs,
           };
-          return this.health();
+          const health = await this.health();
+          signal.throwIfAborted();
+          return health;
         } catch (cpuErr) {
+          signal.throwIfAborted();
           const cpuMsg = cpuErr instanceof Error ? cpuErr.message : String(cpuErr);
           this.status = "error";
           this.lastError = `GPU launch failed (${failureReason}); CPU fallback also failed (${cpuMsg})`;
@@ -253,8 +272,9 @@ export class LlamaServerRuntime implements InferenceRuntime {
     args: string[];
     spawnEnv: Record<string, string>;
     startupTimeoutMs: number;
+    signal: AbortSignal;
   }): Promise<void> {
-    const { binaryPath, launchContext, args, spawnEnv, startupTimeoutMs } = params;
+    const { binaryPath, launchContext, args, spawnEnv, startupTimeoutMs, signal } = params;
     const startedAt = Date.now();
     this.stderrTail = [];
 
@@ -301,6 +321,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
     const healthUrl = `${this.baseUrl}/health`;
 
     while (Date.now() < deadline) {
+      if (signal.aborted) {
+        await terminateProcess(child);
+        throw signal.reason;
+      }
       if (spawnError) {
         await terminateProcess(child);
         this.childProcess = null;
@@ -319,7 +343,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
           method: "GET",
           signal: AbortSignal.timeout(1_500),
         });
-        if (resp.status === 200) {
+        if (resp.status === 200 && !signal.aborted) {
           this.status = "ready";
           this.startupLatencyMs = Date.now() - startedAt;
           return;
@@ -332,6 +356,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
     }
 
     await terminateProcess(child);
+    signal.throwIfAborted();
     this.childProcess = null;
     const snippet = this.stderrTail.join("").trim().slice(-800);
     throw new Error(
@@ -339,7 +364,14 @@ export class LlamaServerRuntime implements InferenceRuntime {
     );
   }
 
-  public async stop(): Promise<void> {
+  public stop(): Promise<void> {
+    this.startsAbort.abort(new Error("llama-server start cancelled."));
+    this.startsAbort = new AbortController();
+    this.ending = this.ending.then(() => this.endServer());
+    return this.ending;
+  }
+
+  private async endServer(): Promise<void> {
     this.cancelActiveRequest();
     const proc = this.childProcess;
     const modelPath = this.activePlan?.model.modelPath;
