@@ -1,3 +1,4 @@
+import type { Change } from "@cocoon/shared";
 import { GatewayError, type DocsPort, type SettingsPort } from "../ports.js";
 import type { Edits } from "./edits.js";
 import { buildProposal, choose, mark, refresh } from "./proposals.js";
@@ -9,14 +10,22 @@ const MAX_PROPOSALS = 100;
 
 const waitingIn = ({ set }: Proposal): string[] => set.changes.filter((change) => change.status === "pending").map((change) => change.id);
 
-/** What a set had taken the place of waits again, as far as it still fits the text. */
-function bringBack({ proposals, present }: DocRecord, instead: Replaced[]): Replaced[] {
-  for (const { setId, changeIds } of instead) mark(proposals, setId, changeIds, "pending");
-  refresh(proposals, present);
-  return instead.flatMap(({ setId, changeIds }) => {
+/** A set that takes another in says its changes again as they were: the same words in the same place. */
+const said = ({ op }: Change): string => JSON.stringify(op);
+/** What the person refused by hand in a set. */
+const refusedIn = ({ set }: Proposal): Set<string> => new Set(set.changes.filter((change) => change.status === "rejected").map(said));
+
+/** What a set had taken the place of waits again, as far as it still fits the text and nobody refused it since. */
+function bringBack({ proposals, present }: DocRecord, instead: Replaced[], refused: Set<string>): Replaced[] {
+  const all = instead.flatMap(({ setId, changeIds }) => {
     const proposal = proposals.find((one) => one.set.id === setId);
-    const back = proposal ? waitingIn(proposal).filter((id) => changeIds.includes(id)) : [];
-    mark(proposals, setId, changeIds.filter((id) => !back.includes(id)), "replaced");
+    return proposal ? [{ proposal, setId, changes: proposal.set.changes.filter((change) => changeIds.includes(change.id)) }] : [];
+  });
+  for (const { setId, changes } of all) for (const change of changes) mark(proposals, setId, [change.id], refused.has(said(change)) ? "rejected" : "pending");
+  refresh(proposals, present);
+  return all.flatMap(({ proposal, setId, changes }) => {
+    const back = waitingIn(proposal).filter((id) => changes.some((change) => change.id === id));
+    mark(proposals, setId, changes.filter((change) => !back.includes(change.id) && !refused.has(said(change))).map((change) => change.id), "replaced");
     return back.length ? [{ setId, changeIds: back }] : [];
   });
 }
@@ -81,8 +90,9 @@ export function createDecisions(
       const proposal = proposalOf(record, setId);
       const { rejected } = choose(proposal, record.present, { reject: "all" });
       if (!rejected.length) return null;
+      const refused = refusedIn(proposal);
       mark(record.proposals, setId, rejected, "rejected");
-      const back = bringBack(record, proposal.instead ?? []);
+      const back = bringBack(record, proposal.instead ?? [], refused);
       commit(record, record.present, { deviceId, author: "user" }, {
         label: refusedLabel(rejected.length),
         settled: { setId, changeIds: [], refused: rejected, ...(back.length ? { back } : {}) },

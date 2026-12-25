@@ -83,6 +83,12 @@ export function stepBack({ input, doc, device, deps: { docs }, session, live, lo
     }
     return true;
   }
+  // « Shorter », and nothing was found to change, or the email was sent: going back would undo an older change without a word.
+  const idle = last?.docId === doc.id && !last.changeSetId && last.createdAt > doc.createdAt && !device.scope.docId;
+  if (idle && way === "undo" && times === 1) {
+    live.say(SAY.nothingDone(locale));
+    return true;
+  }
   let done = 0;
   for (let { revision } = doc; done < (times === "all" ? MOST : times); done += 1) {
     const next = docs[way](doc.id, device.id).revision;
