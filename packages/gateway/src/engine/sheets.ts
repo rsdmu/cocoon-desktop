@@ -168,7 +168,7 @@ export function cellEdits(sheets: Sheet[], fallback: Sheet, acts: Directive[], g
     const above = sheet.rows[at.startRow - 1]?.[at.startCol];
     const format = cell.format ?? old?.format ?? (cell.formula ? above?.format : undefined);
     const list = bySheet.get(sheet) ?? [];
-    const placed: Placed = { row: at.startRow, col: at.startCol, cell: { ...cell, author: "cocoon", ...(format ? { format } : {}) } };
+    const placed: Placed = { row: at.startRow, col: at.startCol, cell: { ...cell, author: "cocoon", ...(format ? { format } : {}), ...(old?.bold ? { bold: true } : {}), ...(old?.fill ? { fill: old.fill } : {}) } };
     bySheet.set(sheet, [...list.filter((p) => p.row !== placed.row || p.col !== placed.col), placed].slice(0, 500));
   }
   const edits: Edit[] = [];

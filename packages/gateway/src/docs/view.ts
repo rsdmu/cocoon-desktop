@@ -32,9 +32,9 @@ const sheetOf = (content: DocContent, id: string): Sheet | undefined =>
 
 /** What a person sees as the content of a cell; an empty one is the same as a missing one. */
 function cellState(cell: Cell | undefined): unknown {
-  if (!cell || (cell.value === null && !cell.formula)) return null;
+  if (!cell || (cell.value === null && !cell.formula && !cell.fill)) return null;
   // The value of a formula follows other cells: only the formula says if this one was changed.
-  return cell.formula ? { formula: cell.formula, format: cell.format, bold: cell.bold } : cell;
+  return cell.formula ? { formula: cell.formula, format: cell.format, bold: cell.bold, fill: cell.fill } : cell;
 }
 
 function itemState(items: Array<{ id: string }>, id: string, afterId?: string | null): string | null {
