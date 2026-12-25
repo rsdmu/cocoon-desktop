@@ -1,81 +1,13 @@
 import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, recalculate, shiftFormula, toA1, type A1Range, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { fold } from "./language.js";
-import { parseLine } from "./protocol.js";
-import { cellsIn, forEachRow, forRow, guessed, rowsNamed, rowsOf, tableAt, titlesOver, unreadBeside, unreadIn, type Table } from "./sheetRows.js";
-import { isEmpty, isNumber, known, sumsFor, width, type Edit, type Placed } from "./sheets.js";
+import type { Key, SheetAct } from "./sheetActs.js";
+import { cellsIn, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, rowsNamed, rowsOf, tableAt, titlesOver, unreadBeside, unreadIn, type Table } from "./sheetRows.js";
+import { sumsFor } from "./sheetTotals.js";
+import { isEmpty, unknownIn, width, type Edit, type Placed } from "./sheets.js";
+import { LINE } from "./words.js";
 
-/**
- * Work on a sheet that is there. The model says what to do in a line; code copies a formula down,
- * sorts, picks the rows of a new tab, adds up. No model is trusted with twenty addresses in a row.
- */
-export type SheetAct =
-  | { act: "cell"; sheet: string | null; at: A1Range; value: string }
-  | { act: "fill"; sheet: string | null; at: A1Range; value: string }
-  | { act: "sort"; sheet: string | null; at: A1Range; keys: Key[] }
-  | { act: "total"; sheet: string | null; columns: number[] }
-  | { act: "copy"; sheet: string | null; at: A1Range; name: string; where: string | null; keys: Key[] };
-
-interface Key { col: number; down: boolean }
-
-/** A formula that gives an error, told to the model once so that it can write it again. */
+/** A line that does not work, told to the model once so that it can write it again. */
 export interface Wrong { ref: string; formula: string; error: string }
-
-const SHEET = String.raw`(?:'?([^'!:=]{1,64}?)'?!)?`;
-const AREA = String.raw`\$?([A-Z]{1,2}\$?\d{1,5}(?:\s*(?::|TO|À)\s*\$?[A-Z]{1,2}\$?\d{1,5})?)`;
-const LEAD = /^[\s>*`#•-]*/;
-const FILL = new RegExp(String.raw`^(?:FILL|REMPLIR|REMPLISSEZ)\s+${SHEET}${AREA}\s*(?::|WITH:?|AVEC:?|(?==))\s*(.+)$`, "i");
-/** « FILL I2:I7 » with its formula on the next line. */
-const FORMULA_BELOW = /^([\s>*`#•-]*(?:FILL|REMPLIR|REMPLISSEZ|CELL|CELLULE)\b[^\n=]*\d)[\s*`:]*\n[\s`]*(?==)/gim;
-const ADDRESS = /^\$?[A-Z]{1,2}\$?\d+\s*:?$/;
-const SORT = new RegExp(String.raw`^(?:SORT|TRIER|TRIEZ)\s+${SHEET}${AREA}\s+(?:BY|PAR)\s*:?\s+(.+)$`, "i");
-const TOTAL = new RegExp(String.raw`^TOTAL\s*:?\s+${SHEET}((?:[A-Z]{1,2}\s*(?:,|and|et|AND|&)?\s*){1,12})$`);
-const COPY = new RegExp(String.raw`^(?:COPY|COPIER|COPIEZ)\s+${SHEET}${AREA}\s+(?:TO|VERS|DANS)\s+(.+?)(?:\s+(?:WHERE|IF|SI|OÙ)\s*:?\s+(=?.+?))?(?:\s+(?:SORT(?:ED)?\s+BY|TRI(?:ER|É)?\s+PAR)\s*:?\s+(.+))?$`, "i");
-
-const areaOf = (raw: string): A1Range | null => parseA1(raw.replace(/\s*(?::|\bTO\b|À)\s*/i, ":").replace(/\$/g, "").toUpperCase());
-
-function keysOf(raw: string): Key[] {
-  return raw.split(/,|;|\bthen\b|\bpuis\b|\band\b|\bet\b/i).flatMap((part) => {
-    const m = /^\s*(?:column|colonne)?\s*([A-Z]{1,2})\b(.*)$/.exec(part.replace(/`/g, ""));
-    const at = m && parseA1(`${m[1]}1`);
-    return at ? [{ col: at.startCol, down: /desc|décr|decr|z-a|largest|newest|plus (?:grand|récent)/i.test(m![2]!) }] : [];
-  });
-}
-
-export function sheetActs(full: string): SheetAct[] {
-  const out: SheetAct[] = [];
-  for (const raw of full.replace(FORMULA_BELOW, "$1: ").split("\n")) {
-    const line = raw.replace(LEAD, "").replace(/\*\*/g, "").replace(/[`\s]+$/, "");
-    let m = FILL.exec(line);
-    let at = m && areaOf(m[2]!);
-    // « FILL I2:I7 » with nothing after it: the last address is not what to write.
-    if (m && ADDRESS.test(m[3]!)) continue;
-    if (m && at) {
-      out.push({ act: "fill", sheet: m[1] ?? null, at, value: m[3]!.replace(/^`/, "") });
-      continue;
-    }
-    m = SORT.exec(line);
-    at = m && areaOf(m[2]!);
-    if (m && at) {
-      out.push({ act: "sort", sheet: m[1] ?? null, at, keys: keysOf(m[3]!) });
-      continue;
-    }
-    m = TOTAL.exec(line);
-    if (m) {
-      out.push({ act: "total", sheet: m[1] ?? null, columns: keysOf(m[2]!.replace(/\b(?:and|et|AND)\b|&|\s+/g, ",")).map((k) => k.col) });
-      continue;
-    }
-    m = COPY.exec(line);
-    at = m && areaOf(m[2]!);
-    if (m && at) {
-      out.push({ act: "copy", sheet: m[1] ?? null, at, name: m[3]!.replace(/^["'«“\s]+|["'»”\s]+$/g, ""), where: m[4] ?? null, keys: m[5] ? keysOf(m[5]) : [] });
-      continue;
-    }
-    const cell = parseLine(raw);
-    at = cell?.act === "cell" ? parseA1(cell.ref) : null;
-    if (cell?.act === "cell" && at) out.push({ act: "cell", sheet: cell.sheet, at, value: cell.value.replace(/^`|`$/g, "").replace(/^"(.*)"$/, "$1") });
-  }
-  return out;
-}
 
 /** What one line of the model changed, before the whole is calculated. */
 interface Done { sheet: string; places: Placed[]; filled: boolean }
@@ -85,7 +17,9 @@ export class SheetWork {
   private readonly done: Done[] = [];
   private readonly made = new Set<string>();
   private sorted = false;
+  /** The new tab that a total without a name is for; empty when it could not be made. */
   private latest: string | null = null;
+  private readonly told: Wrong[] = [];
   private readonly skipped = new Set<string>();
   refused = 0;
   /** New tabs with some of the rows: they hold values, and the person is told. */
@@ -93,7 +27,8 @@ export class SheetWork {
   /** The rows and columns that were sorted, when the table was not sure. */
   readonly extents: string[] = [];
 
-  constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode) {
+  /** `insisted`: the cells that the model was told about already, and writes again. */
+  constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode, private readonly insisted: ReadonlySet<string> = new Set()) {
     this.sheets = before;
   }
 
@@ -107,7 +42,14 @@ export class SheetWork {
 
   private named(name: string | null, afterCopy: boolean): Sheet | undefined {
     if (name) return this.sheets.find((s) => fold(s.name) === fold(name.trim()));
-    return this.sheets.find((s) => s.id === (afterCopy && this.latest ? this.latest : this.home.id));
+    // The total of a tab that could not be made is not for the list it was made from.
+    return this.sheets.find((s) => s.id === (afterCopy ? this.latest ?? this.home.id : this.home.id));
+  }
+
+  /** Not done, and the model is told why. */
+  private refuse(ref: string, formula: string, error: string): false {
+    this.told.push({ ref, formula, error });
+    return false;
   }
 
   private take(sheet: Sheet, act: SheetAct): boolean {
@@ -117,21 +59,27 @@ export class SheetWork {
       case "sort": return this.sort(sheet, act.at, act.keys);
       case "copy": return this.copy(sheet, act);
       case "total": {
-        const cells = sumsFor(sheet, "SUM", this.locale, act.columns.length ? act.columns : undefined);
+        const cells = sumsFor(sheet, "SUM", this.locale, act);
         return cells.length > 0 && this.put(sheet, cells);
       }
     }
   }
 
-  private read(value: string): Cell | null {
+  private read(at: A1Range, value: string): Cell | null {
     const cell = value.startsWith("=") ? { value: null, formula: normalizeFormula(value) } : parseInput(value, this.locale);
-    return known(cell, this.given) ? { ...cell, author: "cocoon" } : null;
+    const [unknown] = unknownIn(cell, this.given);
+    if (unknown === undefined) return { ...cell, author: "cocoon" };
+    this.refuse(toA1(at.startRow, at.startCol), value, LINE.notGiven(this.locale, String(unknown)));
+    return null;
   }
 
-  private cell(sheet: Sheet, { startRow: row, startCol: col }: A1Range, value: string): boolean {
-    const cell = this.read(value);
+  private cell(sheet: Sheet, at: A1Range, value: string): boolean {
+    const { startRow: row, startCol: col } = at;
+    const cell = this.read(at, value);
     if (!cell || row > sheet.rows.length + 50 || col > width(sheet) + 20) return false;
     const old = sheet.rows[row]?.[col];
+    // The amount of a person, written over the name of their team: the column is not the right one.
+    if (typeof cell.value === "number" && !this.insisted.has(toA1(row, col)) && mostlyWords(sheet, row, col)) return this.refuse(toA1(row, col), value, LINE.holdsWords(this.locale, String(old!.value)));
     const format = cell.format ?? old?.format ?? (cell.formula ? sheet.rows[row - 1]?.[col]?.format : undefined);
     const title = row === 0 ? sheet.rows[0]?.some((c) => c.bold) : old?.bold;
     return this.put(sheet, [{ row, col, cell: { ...cell, ...(format ? { format } : {}), ...(title ? { bold: true } : {}), ...(old?.fill ? { fill: old.fill } : {}) } }]);
@@ -139,7 +87,10 @@ export class SheetWork {
 
   /** The formula of the first row, copied down as in a spreadsheet, to the end of the table it reads. */
   private fill(sheet: Sheet, at: A1Range, value: string): boolean {
-    const cell = this.read(value);
+    if (!value) return this.goDown(sheet, at);
+    // « FILL D9: =D7+D8 », written for the total row: it is for that cell, not for what stands under the table.
+    if (at.startRow === at.endRow && isTotal(sheet, at.startRow, tableAt(sheet, at))) return this.cell(sheet, at, value);
+    const cell = this.read(at, value);
     if (!cell || at.startCol > width(sheet) + 20) return false;
     let own = this.beside(sheet, at, cell.formula ?? "", at.startRow);
     const formula = cell.formula && !rowsNamed(cell.formula).length ? forEachRow(cell.formula, own.rows, own.table) : cell.formula;
@@ -156,6 +107,16 @@ export class SheetWork {
         places.push({ row, col, cell: { ...cell, ...(formula ? { formula: shiftFormula(formula, row - written, col - at.startCol) } : {}), ...(format ? { format } : {}), ...(line[col]?.fill ? { fill: line[col]!.fill } : {}) } });
       }
     }
+    return places.length > 0 && this.put(sheet, places, true);
+  }
+
+  /** « FILL I2:J7 » alone: the formulas of its first row go down, as with the handle of a spreadsheet. */
+  private goDown(sheet: Sheet, at: A1Range): boolean {
+    const row = sheet.rows[at.startRow] ?? [];
+    const places = Array.from({ length: at.endCol - at.startCol + 1 }, (_, i) => at.startCol + i).flatMap((col): Placed[] => {
+      const { formula, value: _value, error: _error, ...look } = row[col] ?? { value: null };
+      return formula ? Array.from({ length: at.endRow - at.startRow }, (_, i) => ({ row: at.startRow + 1 + i, col, cell: { value: null, formula: shiftFormula(formula, i + 1, 0), ...look } })) : [];
+    });
     return places.length > 0 && this.put(sheet, places, true);
   }
 
@@ -187,7 +148,7 @@ export class SheetWork {
 
   /** The rows that answer a condition, or null when it does not work out. The model writes it for the first row it names. */
   private rowsWhere(sheet: Sheet, at: A1Range, rows: number[], where: string): number[] | null {
-    const test = forEachRow(normalizeFormula(where.startsWith("=") ? where : `=${where}`), rows, tableAt(sheet, at));
+    const test = forEachRow(normalizeFormula(`=${joined(where.replace(/^=/, ""))}`), rows, tableAt(sheet, at));
     const [written] = rowsNamed(test);
     // The same answer for every row is no choice.
     if (written === undefined) return null;
@@ -206,12 +167,13 @@ export class SheetWork {
   /** A new tab with the title row and the rows that answer the condition, counted by code. */
   private copy(sheet: Sheet, { at, name, where, keys }: Extract<SheetAct, { act: "copy" }>): boolean {
     const title = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim();
+    this.latest = "";
     if (!title || this.sheets.some((s) => fold(s.name) === fold(title))) return false;
     const table = tableAt(sheet, at);
     const all = rowsOf(sheet, at, table);
     const first = all[0];
     let rows = where ? this.rowsWhere(sheet, at, all, where) : all;
-    if (first === undefined || !rows) return false;
+    if (first === undefined || !rows) return first !== undefined && this.refuse(`COPY ${toA1(at.startRow, at.startCol)}:${toA1(at.endRow, at.endCol)} TO ${name} WHERE`, where ?? "", LINE.noTest(this.locale));
     if (keys.length) rows = [...rows].sort(this.by(sheet, keys));
     const line = (r: number): Cell[] => Array.from({ length: at.endCol - at.startCol + 1 }, (_, i) => {
       const { formula: _formula, error: _error, ...cell } = sheet.rows[r]?.[at.startCol + i] ?? { value: null };
@@ -265,7 +227,7 @@ export class SheetWork {
    * any other formula with an error is taken out, and told.
    */
   settle(): Wrong[] {
-    const wrong: Wrong[] = [];
+    const wrong = [...this.told];
     for (const { sheet, places, filled } of [...this.done]) {
       const bad = places.filter((p) => p.cell?.formula && this.at(sheet, p.row, p.col)?.error);
       if (!bad.length) continue;
@@ -355,5 +317,3 @@ export function edgesOf(sheet: Sheet, locale: LocaleCode): string {
   const free = columnName(width(sheet));
   return locale === "fr" ? `Dernière ligne remplie : ${last}. Première colonne libre : ${free}.` : `Last filled row: ${last}. First free column: ${free}.`;
 }
-
-export const figures = (sheets: Sheet[]): string => sheets.flatMap((s) => s.rows.flatMap((r) => r.flatMap((c) => (isNumber(c) && typeof c.value === "number" ? [String(c.value)] : [])))).join("\n");

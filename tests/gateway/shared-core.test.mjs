@@ -82,6 +82,7 @@ describe("calculation", () => {
       "=INDEX(A1:A4,MATCH(MAX(B1:B4),B1:B4,0))": "Raisin", "=INDEX(A1:B4,2,2)": 20, "=INDEX(A1:A4,9)": "#REF!", '=MATCH("z",A1:A4,0)': "#N/A", "=MATCH(25,B1:B4)": 2, "=INDEX(A1:C1,2)": 10,
       "=MOD(-0.25,1)": 0.75, "=MOD(7,3)": 1, "=MOD(1,0)": "#DIV/0!", "=INT(-1.5)": -2, "=INT(0.1+0.2)": 0, "=DATE(2026,14,1)": "2027-02-01",
       "=WEEKDAY(C4)": 5, "=WEEKDAY(C4,2)": 4, "=IFS(B1>50,1,B1>5,2)": 2, "=IFS(B1>50,1)": "#N/A", "=ISBLANK(C3)": true, "=ISBLANK(C1)": false, "=ISNUMBER(B1)": true, "=ISNUMBER(A1)": false,
+      "=COUNTBLANK(C1:C4)": 1, "=COUNTBLANK(A1:C9)": 16,
       "=LARGE(B1:B4,2)": 30, "=SMALL(B1:B4,2)": 20, "=LARGE(B1:B4,9)": "#NUM!", "=LARGE(C4:C4,1)": "2026-12-24", "=RANK(B3,B1:B4)": 2, "=RANK(B1,B1:B4,1)": 1, "=RANK(5,B1:B4)": "#N/A",
       '=IFNA(MATCH("z",A1:A4,0),"-")': "-", '=IFNA(1/0,"-")': "#DIV/0!", "=ISTEXT(A1)": true, "=ISTEXT(C4)": false, "=N(A1)": 0, "=N(B2)": 20, "=N(C3)": 0, "=N(TRUE)": 1,
       "=ROW(B3)": 3, '=XLOOKUP("raisin",A1:A4,B1:B4)': 40, '=XLOOKUP("Kiwi",A1:A4,B1:B4)': "#N/A", '=XLOOKUP("Kiwi",A1:A4,B1:B4,"none")': "none",

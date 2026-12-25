@@ -48,17 +48,17 @@ export const SAY = {
   wroteEmail: s((t) => `I drafted the email “${t}”. Nothing is sent until you say so.`, (t) => `J’ai préparé le courriel « ${t} ». Rien n’est envoyé sans votre accord.`),
   wroteSlides: s((n, t) => `I made ${n} slides: “${t}”.`, (n, t) => `J’ai préparé ${n} diapositives : « ${t} ».`),
   wroteSheet: s((t) => `I made the sheet “${t}”. The totals are formulas.`, (t) => `J’ai préparé la feuille « ${t} ». Les totaux sont des formules.`),
-  leftEmpty: s((n) => `I left ${n} amounts empty: they were not in your request or your files.`, (n) => `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`),
+  leftEmpty: s((n) => (n === "1" ? "I left one amount empty: it was not in your request or your files." : `I left ${n} amounts empty: they were not in your request or your files.`), (n) => (n === "1" ? "J’ai laissé un montant vide : il n’était ni dans votre demande ni dans vos fichiers." : `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`)),
   proposedOne: s(() => "I propose one change. Accept or reject it.", () => "Je propose une modification. Acceptez-la ou refusez-la."),
   proposed: s((n) => `I propose ${n} changes. Accept or reject them.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les.`),
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
-  badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
+  badFormula: s((n) => (n === "1" ? "I left out one thing I could not check." : `I left out ${n} things I could not check.`), (n) => (n === "1" ? "J’ai écarté un élément que je n’ai pas pu vérifier." : `J’ai écarté ${n} éléments que je n’ai pas pu vérifier.`)),
   notRead: s((list) => `Not counted, because there is no number I can read: ${list}.`, (list) => `Non compté, faute d’un nombre que je peux lire : ${list}.`),
   sorted: s((area) => `I sorted the cells ${area} and nothing else.`, (area) => `J’ai trié les cellules ${area} et rien d’autre.`),
   copied: s((t) => `The tab “${t}” is a copy of the values: it does not follow the first sheet.`, (t) => `L’onglet « ${t} » est une copie des valeurs : il ne suit pas la première feuille.`),
   noColour: s(() => "Cells cannot be coloured here yet: I marked them with a word.", () => "Les cellules ne peuvent pas encore être colorées ici : je les ai marquées par un mot."),
   /** For the model, not the person. */
-  wrongFormulas: s((t) => `These formulas give an error. Write only these lines again, corrected:\n${t}`, (t) => `Ces formules donnent une erreur. Récrivez seulement ces lignes, corrigées :\n${t}`),
+  wrongLines: s((t) => `These lines do not work. Write only these lines again, corrected, in the same form; leave out one that cannot be corrected:\n${t}`, (t) => `Ces lignes ne fonctionnent pas. Récrivez seulement ces lignes, corrigées, sous la même forme ; laissez de côté celle qui ne peut pas l’être :\n${t}`),
   missingCells: s((t) => `In this sheet, these cells were left empty: nobody gave the number, or the formula gives an error.\n${t}\nWrite one CELL line for each one that can be worked out from the data, as a formula, like CELL B3: =42-4. Write nothing for the others.`, (t) => `Dans cette feuille, ces cellules sont restées vides : personne n’a donné le nombre, ou la formule donne une erreur.\n${t}\nÉcrivez une ligne CELL pour chacune qui se calcule à partir des données, comme formule, par exemple CELL B3: =42-4. N’écrivez rien pour les autres.`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),
   leftOut: s((t) => `${t} is long: I read only the parts closest to your request.`, (t) => `${t} est long : je n’ai lu que les parties les plus proches de votre demande.`),
@@ -91,6 +91,13 @@ export const SAY = {
   expired: s(() => "The approval expired. Nothing left this computer.", () => "La demande d’accord a expiré. Rien n’a quitté cet ordinateur."),
   sendFailed: s((t) => `It was not sent. ${t}`, (t) => `L’envoi a échoué. ${t}`),
   uploadFailed: s((t) => `It was not uploaded. ${t}`, (t) => `Le téléversement a échoué. ${t}`),
+};
+
+/** Why a line of the model does not work, said to the model. */
+export const LINE = {
+  notGiven: s((n) => `nobody gave ${n}: write the calculation from the cells`, (n) => `personne n’a donné ${n} : écrivez le calcul à partir des cellules`),
+  holdsWords: s((t) => `this cell holds “${t}”: is it the right column?`, (t) => `cette cellule contient « ${t} » : est-ce la bonne colonne ?`),
+  noTest: s(() => "this condition does not calculate: write it for the first row of data, like =AND(B2=\"Late\",C2>0)", () => "cette condition ne se calcule pas : écrivez-la pour la première ligne de données, comme =AND(B2=\"En retard\",C2>0)"),
 };
 
 export const FACT = {

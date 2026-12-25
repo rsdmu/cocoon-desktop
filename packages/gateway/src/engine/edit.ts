@@ -9,9 +9,11 @@ import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
-import { numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { mended, sheetActs, type SheetAct } from "./sheetActs.js";
+import { figures, numbersIn, sheetFor, sheetText, type Edit } from "./sheets.js";
 import { unreadIn } from "./sheetRows.js";
-import { SheetWork, edgesOf, figures, sheetActs } from "./sheetWork.js";
+import { totalsFor } from "./sheetTotals.js";
+import { SheetWork, edgesOf, type Wrong } from "./sheetWork.js";
 import { SAY, STEP } from "./words.js";
 
 const CHUNK_TOKENS = 700;
@@ -379,17 +381,18 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   const given = numbersIn([run.request, figures(sheets), ...numbered.passages.map((p) => p.text)].join("\n"));
   const asked = userPrompt(run.locale, run.request, [fence(doc.title, view.text), edgesOf(sheet, run.locale), numbered.prompt, picked]);
   let cut = false;
-  const attempt = async (messages: Array<{ role: "user" | "assistant"; content: string }>, before: string) => {
+  const attempt = async (messages: Array<{ role: "user" | "assistant"; content: string }>, first: { acts: SheetAct[]; wrong: Wrong[] } = { acts: [], wrong: [] }) => {
     const full = wholeOnes(run, (await generate(run, systemText, messages)).split("\n")).join("\n");
     cut ||= run.cut === true;
-    const work = new SheetWork(sheets, sheet, given, run.locale);
-    work.run(sheetActs(`${before}\n${full}`));
-    return { full, work, wrong: work.settle() };
+    const acts = mended(first.acts, sheetActs(full));
+    const work = new SheetWork(sheets, sheet, given, run.locale, new Set(first.wrong.map((w) => w.ref)));
+    work.run(acts);
+    return { full, acts, work, wrong: work.settle() };
   };
-  let made = await attempt([{ role: "user", content: asked }], "");
-  // An error is told once, with the formula that gives it: only the faulty lines are written again.
+  let made = await attempt([{ role: "user", content: asked }]);
+  // What does not work is told once, with the reason: only the faulty lines are written again.
   if (made.wrong.length) {
-    const again = await attempt([{ role: "user", content: asked }, { role: "assistant", content: made.full }, { role: "user", content: SAY.wrongFormulas(run.locale, made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`).join("\n")) }], made.full);
+    const again = await attempt([{ role: "user", content: asked }, { role: "assistant", content: made.full }, { role: "user", content: SAY.wrongLines(run.locale, made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`).join("\n")) }], made);
     if (again.work.refused < made.work.refused) made = again;
   }
   run.live.mark(step, "done");

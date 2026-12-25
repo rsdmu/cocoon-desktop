@@ -11,7 +11,8 @@ import { LineProtocol } from "./protocol.js";
 import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { numbersIn, sheetText } from "./sheets.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
-import { SheetWork, sheetActs } from "./sheetWork.js";
+import { sheetActs } from "./sheetActs.js";
+import { SheetWork } from "./sheetWork.js";
 import { SAY, STEP, UNTITLED } from "./words.js";
 
 const ABOUT_OPEN = /\b(?:this|it|that|these|open|current|above|ce|cet|cette|ces|ouvert|ouverte|ci-dessus|ceci|cela)\b/;
@@ -246,6 +247,7 @@ export async function writeSheet(run: Run): Promise<void> {
   run.live.note(SAY.wroteSheet(run.locale, title));
   if (made.empty.length) run.live.note(SAY.leftEmpty(run.locale, String(made.empty.length)));
   if (made.wrong.length) run.live.note(SAY.badFormula(run.locale, String(made.wrong.length)));
+  if (made.said.length) run.live.note(made.said.map((line) => `- ${line}`).join("\n"));
   closing(run, material, prompt.cut);
 }
 
@@ -265,5 +267,5 @@ async function repaired(run: Run, made: MadeSheet, given: Set<number>, asked: Ar
     const cell = sheet!.rows[at.startRow]?.[at.startCol];
     return !cell || (cell.value === null && !cell.formula);
   };
-  return { sheet: sheet!, empty: made.empty.filter(still), wrong: made.wrong.filter(still) };
+  return { ...made, sheet: sheet!, empty: made.empty.filter(still), wrong: made.wrong.filter(still) };
 }

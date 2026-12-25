@@ -1,6 +1,5 @@
 import {
   columnName,
-  recalculate,
   toA1,
   type Cell,
   type DocOp,
@@ -69,65 +68,7 @@ export function sheetFor(sheets: Sheet[], selection: Selection | undefined, text
   );
 }
 
-/**
- * Totals written by code: under each column of numbers (or those named), or in the « Total » row
- * that is there and empty. No model is trusted with the addresses.
- */
-export function sumsFor(sheet: Sheet, fn: "SUM" | "AVERAGE", locale: LocaleCode, only?: number[]): Placed[] {
-  const last = sheet.rows.findLastIndex((row) => row.some((c) => !isEmpty(c)));
-  if (last < 1) return [];
-  const label = fn === "SUM" ? "Total" : locale === "fr" ? "Moyenne" : "Average";
-  const named = sheet.rows.findIndex((row) => row.some((c) => typeof c?.value === "string" && /^(?:grand )?(?:totals?|totaux|total general|average|moyennes?)\s*:?$/.test(fold(c.value).trim())));
-  const target = named > 0 && sheet.rows[named]!.some((c) => fold(String(c?.value ?? "")).startsWith(fold(label).slice(0, 5))) ? named : named > 0 ? Math.max(last + 1, named + 1) : last + 1;
-  const end = named > 0 ? Math.min(named, target) - 1 : last;
-  const cells: Placed[] = [];
-  for (let col = 0; col < width(sheet); col += 1) {
-    if (only && !only.includes(col)) continue;
-    let first = -1;
-    let bottom = -1;
-    let count = 0;
-    for (let row = 0; row <= end; row += 1) {
-      if (!isNumber(sheet.rows[row]?.[col])) continue;
-      if (first < 0) first = row;
-      bottom = row;
-      count += 1;
-    }
-    const title = fold(String(sheet.rows[Math.max(0, first - 1)]?.[col]?.value ?? ""));
-    if (count < 2 || (!only && /^(?:year|annee|date|id|no|numero|#|code|month|mois)\b/.test(title)) || !isEmpty(sheet.rows[target]?.[col])) continue;
-    const format = sheet.rows[bottom]?.[col]?.format;
-    cells.push({ row: target, col, cell: { value: null, formula: `=${fn}(${toA1(first, col)}:${toA1(bottom, col)})`, bold: true, author: "cocoon", ...(format ? { format } : {}) } });
-  }
-  if (!cells.length) return [];
-  const free = cells[0]!.col - 1;
-  if (target !== named && free >= 0 && isEmpty(sheet.rows[target]?.[free])) cells.unshift({ row: target, col: free, cell: { value: label, bold: true, author: "cocoon" } });
-  return cells;
-}
-
-export function totalsFor(sheet: Sheet, fn: "SUM" | "AVERAGE", locale: LocaleCode): Edit[] {
-  return checkCells([sheet], sheet, sumsFor(sheet, fn, locale)).cells.map((c) => ({ op: { op: "set_cells", sheetId: sheet.id, cells: [c] } }));
-}
-
 export type Placed = { row: number; col: number; cell: Cell | null };
-
-/** Keeps the formulas that calculate; one that ends in an error of its own is refused. */
-function checkCells(sheets: Sheet[], sheet: Sheet, wanted: Placed[]): { cells: Placed[]; refused: number } {
-  const rows = sheet.rows.map((row) => [...row]);
-  for (const { row, col, cell } of wanted) {
-    while (rows.length <= row) rows.push([]);
-    const line = rows[row]!;
-    while (line.length <= col) line.push({ value: null });
-    line[col] = cell ?? { value: null };
-  }
-  const done = recalculate(sheets.map((s) => (s.id === sheet.id ? { ...sheet, rows } : s))).find((s) => s.id === sheet.id)!;
-  const cells: Placed[] = [];
-  let refused = 0;
-  for (const placed of wanted) {
-    const result = done.rows[placed.row]?.[placed.col];
-    if (placed.cell?.formula && (!result || result.error)) refused += 1;
-    else cells.push(placed.cell?.formula && result ? { ...placed, cell: result } : placed);
-  }
-  return { cells, refused };
-}
 
 /** Every number the person or a file gave, written the same way: « 1 200,50 $ » is 1200.5. */
 export function numbersIn(text: string): Set<number> {
@@ -141,15 +82,26 @@ export function numbersIn(text: string): Set<number> {
   return out;
 }
 
+/** Every figure of a sheet, in its words and its formulas too; a date is no figure. */
+export const figures = (sheets: Sheet[]): string =>
+  sheets.flatMap((s) => s.rows.flatMap((r) => r.flatMap((c) => [c?.formula?.replace(REFERENCE, " ") ?? "", /^\d{4}-\d\d-\d\d/.test(String(c?.value ?? "")) ? "" : String(c?.value ?? "")]))).filter((one) => /\d/.test(one)).join("\n");
+
+const REFERENCE = /"[^"]*"|'[^']*'!|\$?[A-Za-z]{1,3}\$?\d+/g;
+
 /** Figures of the calendar, of percentages and of rounding: a formula may use them without being told. */
 const COMMON = new Set([...Array.from({ length: 13 }, (_, i) => i), 0.5, 24, 30, 31, 52, 60, 100, 365, 1000, 1440, 3600]);
 
-/** A figure somebody gave. In a formula, each figure written in it: « =1394.90 » is a result in disguise. */
-export function known(cell: Cell, given: Set<number>): boolean {
+/** The figures of a value that nobody gave. In a formula, each figure written in it: « =1394.90 » is a result in disguise. */
+export function unknownIn(cell: Cell, given: Set<number>): number[] {
   const gave = (n: number): boolean => given.has(n) || given.has(Math.round(n * 1e6) / 1e4);
-  if (cell.formula) {
-    const bare = cell.formula.replace(/"[^"]*"|'[^']*'!|\$?[A-Za-z]{1,3}\$?\d+/g, " ");
-    return (bare.match(/(?<![\w.])\d+(?:\.\d+)?/g) ?? []).map(Number).every((n) => COMMON.has(n) || gave(n) || gave(Math.round((n - 1) * 1e6) / 1e6));
-  }
-  return typeof cell.value !== "number" || gave(cell.value);
+  // A payment of 500 is taken away: the same figure, with its sign.
+  if (!cell.formula) return typeof cell.value === "number" && !gave(Math.abs(cell.value)) ? [cell.value] : [];
+  // A day of the calendar is no amount, and « /16 » is a number of shares.
+  const bare = cell.formula.replace(/\bDATE\(\s*\d{4}\s*,\s*\d{1,2}\s*,\s*\d{1,2}\s*\)/gi, " ").replace(REFERENCE, " ");
+  return [...bare.matchAll(/(\/\s*)?(?<![\w.])(\d+(?:\.\d+)?)/g)].flatMap(([, by, written]) => {
+    const n = Number(written);
+    return COMMON.has(n) || (by && Number.isInteger(n) && n <= 100) || gave(n) || gave(Math.round((n - 1) * 1e6) / 1e6) ? [] : [n];
+  });
 }
+
+export const known = (cell: Cell, given: Set<number>): boolean => !unknownIn(cell, given).length;

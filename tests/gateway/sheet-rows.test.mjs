@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 
-const { SheetWork, figures, sheetActs } = await load("gateway/engine/sheetWork.js");
-const { numbersIn, totalsFor } = await load("gateway/engine/sheets.js");
+const { sheetActs } = await load("gateway/engine/sheetActs.js");
+const { SheetWork } = await load("gateway/engine/sheetWork.js");
+const { figures, numbersIn } = await load("gateway/engine/sheets.js");
+const { totalsFor } = await load("gateway/engine/sheetTotals.js");
 const { unreadIn } = await load("gateway/engine/sheetRows.js");
 const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { asksColour } = await load("gateway/engine/edit.js");

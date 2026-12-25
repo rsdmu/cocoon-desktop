@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./_dist.mjs";
 
-const { SheetWork, sheetActs } = await load("gateway/engine/sheetWork.js");
+const { sheetActs } = await load("gateway/engine/sheetActs.js");
+const { SheetWork } = await load("gateway/engine/sheetWork.js");
 const { numbersIn } = await load("gateway/engine/sheets.js");
 
 describe("a cell Cocoon changes", () => {

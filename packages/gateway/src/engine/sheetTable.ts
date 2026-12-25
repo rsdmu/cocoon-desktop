@@ -3,7 +3,7 @@ import { isPreamble } from "./draft.js";
 import { fold } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
 import { saysTotal } from "./sheetRows.js";
-import { isEmpty, isNumber, known, numbersIn } from "./sheets.js";
+import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
 
 /**
@@ -16,6 +16,8 @@ export interface MadeSheet {
   empty: Wrong[];
   /** Formulas that do not calculate, left out. */
   wrong: Wrong[];
+  /** What the person must know, and the readers of the sheet must not. */
+  said: string[];
 }
 
 const COLUMN = "(?<![\\p{L}\\p{N}_$.!'\\]])";
@@ -82,7 +84,50 @@ function gridOf(text: string): string[][] | null {
   const table = blocksOf(text).find((b) => b.type === "table");
   const separator = /\t/.test(text) ? /\t/ : /;/.test(text) ? /;/ : /\s\|\s|,(?=\S)/;
   const grid = table?.type === "table" ? [table.headers, ...table.rows] : text.split("\n").filter((l) => separator.test(l) && !/^\s*```/.test(l)).map((l) => l.split(separator).map((c) => c.trim()));
-  return grid.length < 2 || grid[0]!.length < 2 ? null : grid.slice(0, 500).map((line) => line.slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1")));
+  if (grid.length < 2 || grid[0]!.length < 2) return null;
+  return recounted(grid.slice(0, 500).map((line) => fitted(line, grid[0]!.length).slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1"))));
+}
+
+/** Ten empty cells for nine columns: one too many, and the total in the last one stands under its title again. */
+function fitted(line: string[], columns: number): string[] {
+  let out = line;
+  while (out.length > columns) {
+    const last = out.findLastIndex((cell) => cell.trim());
+    const spare = last === out.length - 1 ? last - 1 : out.length - 1;
+    if (spare < 1 || out[spare]!.trim()) break;
+    out = out.filter((_, i) => i !== spare);
+  }
+  return out;
+}
+
+const REF = /(?<![\w$!.])([A-Z])(\d{1,3})(?![\w(])/g;
+/** The cells that a formula multiplies, when it names two or more of one row and none of its own column. */
+function rowRead(formula: string, col: number): { row: number; cols: number[] } | null {
+  if (!formula.trim().startsWith("=") || /[:"!]/.test(formula) || !formula.includes("*")) return null;
+  const refs = [...formula.matchAll(REF)].map((m) => ({ col: m[1]!.charCodeAt(0) - 65, row: Number(m[2]) - 1 }));
+  return refs.length > 1 && refs.every((ref) => ref.row === refs[0]!.row && ref.col !== col) ? { row: refs[0]!.row, cols: refs.map((ref) => ref.col) } : null;
+}
+
+/**
+ * A model counts its rows without the total row it wrote: from there on, « =B5*C5 » stands in row 6.
+ * When every line after a total is off by the same count, the addresses are moved by that count.
+ */
+function recounted(grid: string[][]): string[][] {
+  const read = grid.flatMap((line, row) => line.flatMap((cell, col) => {
+    const at = rowRead(cell, col);
+    return at ? [{ row, off: row - at.row, nothing: at.cols.every((c) => !grid[at.row]?.[c]?.trim()) }] : [];
+  }));
+  const first = read.find(({ off }) => off !== 0);
+  const after = read.filter(({ row }) => first && row >= first.row);
+  if (!first || first.off < 1 || after.some(({ off }) => off !== first.off) || (after.length < 2 && !first.nothing)) return grid;
+  const total = (line: string[]): boolean => saysTotal(line.find((cell) => cell.trim()) ?? "", line.some((cell) => cell.trim().startsWith("=")));
+  const breaks = grid.flatMap((line, row) => (row > 0 && row < first.row && (total(line) || line.slice(1).every((cell) => !cell.trim())) ? [row] : []));
+  const from = breaks.at(-1);
+  if (from === undefined || breaks.length < first.off) return grid;
+  // The total itself is known by the number of the row before it; the title of a part is not known at all.
+  const least = from - first.off + (total(grid[from]!) ? 0 : 1);
+  const moved = (formula: string): string => formula.replace(/"[^"]*"|(?<![\w$!.])(\$?[A-Z]\$?)(\d{1,3})(?![\w(])/g, (all, letter?: string, row?: string) => (letter && Number(row) - 1 >= least ? `${letter}${Number(row) + first.off}` : all));
+  return grid.map((line, row) => (row > from ? line.map((cell) => (cell.trim().startsWith("=") ? moved(cell) : cell)) : line));
 }
 
 /** « their value is =4*35 »: in a sentence, the result. */
@@ -94,30 +139,46 @@ function workedOut(note: string, locale: LocaleCode): string {
   });
 }
 
-/** The lines under the table: what the reader must know. One that holds a figure nobody gave is left out. */
-function notesOf(text: string, given: Set<number>): string[] {
+/** The lines under the table. After « --- », those for the person who asked, and not for the readers of the sheet. */
+function notesOf(text: string, given: Set<number>): { readers: string[]; person: string[] } {
   const after = text.split("\n").slice(text.split("\n").findLastIndex((l) => /^\s*\|.*\|\s*$/.test(l)) + 1);
-  return after.map((l) => stripMarks(l.replace(/^[\s>*•-]+/, "")).trim())
-    .filter((l) => l && l.length <= 240 && !/^(?:```|#|\|)/.test(l) && !isPreamble(l) && [...(l.match(/\d+(?:[.,]\d+)?/g) ?? [])].every((n) => [...numbersIn(n)].some((v) => given.has(v))))
+  const cut = after.findIndex((l) => /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(l));
+  // A line that holds a figure nobody gave is left out.
+  const kept = (lines: string[]): string[] => lines.map((l) => stripMarks(l.replace(/^[\s>*•-]+/, "")).trim())
+    .filter((l) => l && l.length <= 240 && !/^(?:```|#|\|)|^[^.]{1,30}:$/.test(l) && !isPreamble(l) && [...(l.match(/\d+(?:[.,]\d+)?/g) ?? [])].every((n) => [...numbersIn(n)].some((v) => given.has(v))))
     .slice(0, 6);
+  return cut < 0 ? { readers: kept(after), person: [] } : { readers: kept(after.slice(0, cut)), person: kept(after.slice(cut + 1)) };
+}
+
+/** « =1280*3/16 » where the total of the sheet is 1280: the figure is no invention, and the cell that holds it is named. */
+function namedFigures(cell: Cell, sheet: Sheet, given: Set<number>): Cell | null {
+  let formula = cell.formula ?? "";
+  for (const n of unknownIn(cell, given)) {
+    const places = sheet.rows.flatMap((row, r) => row.flatMap((one, c) => (one.formula && typeof one.value === "number" && Math.abs(one.value - n) < 0.005 ? [{ at: toA1(r, c), total: saysTotal(String(row[0]?.value ?? ""), true) }] : [])));
+    const found = places.find(({ total }) => total) ?? places[0];
+    if (!found) return null;
+    formula = formula.replace(new RegExp(`(?<![\\w.$])${String(n).replace(".", "\\.")}0*(?![\\w.])`, "g"), found.at.replace(/^([A-Z]+)(\d+)$/, "$$$1$$$2"));
+  }
+  const named = { ...cell, formula };
+  return cell.formula && formula !== cell.formula && !unknownIn(named, given).length ? named : null;
 }
 
 export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode): MadeSheet | null {
   const grid = gridOf(text);
   if (!grid) return null;
   const names = new Names(grid);
-  const empty: Wrong[] = [];
+  const lost: Array<Wrong & { cell: Cell }> = [];
   const rows: Cell[][] = grid.map((line, r) =>
     line.map((typed, c): Cell => {
       if (r === 0) return { value: stripMarks(typed) || null, bold: true, author: "cocoon" };
       const bold = /^\*\*.*\*\*$/.test(typed.trim()) || saysTotal(line[0] ?? "", line.slice(1).some((one) => one.trim().startsWith("=")));
-      const plain = typed.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(ONE_FIGURE, "$1");
+      const plain = typed.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
       const look = { ...(cell.format ? { format: cell.format } : {}), ...(bold ? { bold } : {}) };
       if (PLAIN_TOTAL.test(fold(line[0] ?? "")) && c > 0 && typeof cell.value === "number") return { value: null, author: "cocoon", ...look };
-      if (!ordinal && !known(cell, given)) {
-        empty.push({ ref: toA1(r, c), formula: plain, error: "" });
+      if (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? "")))) {
+        lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });
         return { value: null, author: "cocoon", ...look };
       }
       return { ...cell, ...look, author: "cocoon" };
@@ -126,15 +187,27 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   flatAmounts(rows);
   sumTotals(rows, grid[0]!.length);
   const width = grid[0]!.length;
-  const notes = notesOf(text, given).map((note) => workedOut(note, locale));
-  if (notes.length) rows.push([], ...notes.map((value): Cell[] => [{ value, author: "cocoon" }]));
+  const { readers, person } = notesOf(text, given);
+  if (readers.length) rows.push([], ...readers.map((note): Cell[] => [{ value: workedOut(note, locale), author: "cocoon" }]));
   const sheet: Sheet = { id: newId("sh"), name, rows, charts: [] };
+  const [before] = recalculate([sheet]);
+  const empty = lost.flatMap(({ cell, ...one }) => {
+    const { startRow, startCol } = parseA1(one.ref)!;
+    const named = namedFigures(cell, before!, given);
+    if (named) rows[startRow]![startCol] = named;
+    return named ? [] : [one];
+  });
   const [tried] = recalculate([sheet]);
   const wrong = tried!.rows.flatMap((row, r) => row.flatMap((cell, c) => (cell.formula && cell.error && c < width ? [{ ref: toA1(r, c), formula: cell.formula, error: cell.error }] : [])));
   const bad = new Set(wrong.map((w) => w.ref));
   sheet.rows = rows.map((row, r) => row.map((cell, c) => (bad.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
-  return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong };
+  return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong, said: person.map((note) => workedOut(note, locale)) };
 }
+
+/** One hose, one delivery: nobody says « 1 », and it is no invention. */
+const QUANTITY = /(?<![a-z])(?:qty|qte|quantit\w*|units?|unites?|number|nombre|nb|count|how many|combien)(?![a-z])/;
+/** « =DATE(2027,1,4) »: a date, not a calculation. */
+const ONE_DATE = /^=\s*DATE\(\s*(\d{4})\s*[,;]\s*(\d{1,2})\s*[,;]\s*(\d{1,2})\s*\)$/i;
 
 /** « =40 », « =35-0 »: a figure, not a calculation. */
 const ONE_FIGURE = /^=\s*(-?\d+(?:\.\d+)?)(?:\s*[-+]\s*0|\s*[*/]\s*1)?$/;

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 
-const { SheetWork, edgesOf, figures, sheetActs } = await load("gateway/engine/sheetWork.js");
-const { numbersIn } = await load("gateway/engine/sheets.js");
+const { mended, sheetActs } = await load("gateway/engine/sheetActs.js");
+const { SheetWork, edgesOf } = await load("gateway/engine/sheetWork.js");
+const { figures, numbersIn } = await load("gateway/engine/sheets.js");
 const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { wantsTotals } = await load("gateway/engine/intent.js");
 const { applyDocOps } = await import("@cocoon/shared");
@@ -30,9 +31,9 @@ describe("the lines a model writes for a sheet", () => {
     assert.deepEqual([acts[5].sheet, acts[5].columns], ["Late", [1, 2]]);
     assert.deepEqual([acts[6].name, acts[6].where, acts[6].keys.length], ["Late", "=C2>15", 1]);
   });
-  it("a formula on the next line belongs to its cells, and an address alone is not something to write", () => {
+  it("a formula on the next line belongs to its cells, and an address alone goes down from its first row", () => {
     const acts = sheetActs("FILL H2:H4\n=B2*2\nCELL A9:\n`=SUM(B2:B4)`\nFILL J2:J4\n\nFILL K2:K4:");
-    assert.deepEqual(acts.map((a) => [a.act, a.at.startCol, a.value]), [["fill", 7, "=B2*2"], ["cell", 0, "=SUM(B2:B4)"]]);
+    assert.deepEqual(acts.map((a) => [a.act, a.at.startCol, a.value]), [["fill", 7, "=B2*2"], ["cell", 0, "=SUM(B2:B4)"], ["fill", 9, ""], ["fill", 10, ""]]);
   });
   it("in French too", () => {
     const acts = sheetActs("REMPLIR D2:D5 : =C2-B2\nTRIER A2:C5 PAR C décroissant puis A\nCOPIER A1:C5 VERS En retard SI =C2>15 TRIER PAR A");

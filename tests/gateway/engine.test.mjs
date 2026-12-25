@@ -428,7 +428,7 @@ describe("new work", () => {
     assert.equal(rows[2][1].value, null);
     assert.equal(rows[3][1].formula, "=SUM(B2:B3)");
     assert.equal(rows[3][1].value, 1200);
-    assert.match(m.text, /1 amounts? empty/);
+    assert.match(m.text, /one amount empty/);
   });
   it("a number worked out by the model is asked for as a calculation", async () => {
     const model = saying("# Seats\n| Item | Seats |\n|---|---|\n| Free | 17 |\n| Rows | 8 |", "CELL B2: =20-3\nCELL B3: 1");
@@ -437,7 +437,7 @@ describe("new work", () => {
     const { rows } = box.docs.get(m.docId).content.sheets[0];
     assert.deepEqual([rows[1][1].value, rows[1][1].formula], [17, "=20-3"]);
     assert.match(model.calls[1].messages.at(-1).content, /B2: 17/);
-    assert.match(m.text, /1 amounts? empty/);
+    assert.match(m.text, /one amount empty/);
   });
   it("runs the command of a plugin", async () => {
     const box = setup();
@@ -529,7 +529,7 @@ describe("changes are proposals", () => {
     const { changes } = box.docs.changeSets(doc.id)[0];
     assert.equal(changes.length, 1);
     assert.equal(changes[0].op.cells[0].cell.formula, "=C4-B4");
-    assert.match(m.text, /2 cells/);
+    assert.match(m.text, /2 things/);
   });
   it("asks once more for the formula that fails, and only for it", async () => {
     const model = saying("CELL D1: Change\nFILL D2:D4: =DELTA(C2,B2)", "FILL D2:D4: =C2-B2");

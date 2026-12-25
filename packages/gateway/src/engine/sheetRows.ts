@@ -30,8 +30,8 @@ export function saysTotal(label: string, adds: boolean): boolean {
   return PLAIN_TOTAL.test(words) || (adds && TOTAL_LABEL.test(words));
 }
 
-function isTotal(sheet: Sheet, r: number, table: Table): boolean {
-  const row = sheet.rows[r]!;
+export function isTotal(sheet: Sheet, r: number, table: Table): boolean {
+  const row = sheet.rows[r] ?? [];
   const cells = filled(row, table);
   const label = cells[0]?.value;
   if (typeof label !== "string") return false;
@@ -84,6 +84,28 @@ export function rowsOf(sheet: Sheet, at: A1Range, table: Table): number[] {
   return rows;
 }
 
+/** Words stand in this cell, and in most of its column under the titles. */
+export function mostlyWords(sheet: Sheet, row: number, col: number): boolean {
+  if (row === 0 || !isText(sheet.rows[row]?.[col])) return false;
+  const others = sheet.rows.slice(1).filter((_, r) => r + 1 !== row).map((line) => line[col]).filter((c) => !isEmpty(c));
+  return others.length > 1 && others.filter(isText).length * 2 > others.length;
+}
+
+/** « A2="x" AND B2>5 »: said between two tests, in a formula it goes before them. */
+export function joined(test: string): string {
+  for (const [word, name] of [["OR|OU", "OR"], ["AND|ET", "AND"]] as const) {
+    const parts = [""];
+    let depth = 0;
+    for (const piece of test.match(new RegExp(`"[^"]*"|[()]|\\s(?:${word})\\s+|[^"()\\s]+|\\s+|"`, "gi")) ?? []) {
+      depth += piece === "(" ? 1 : piece === ")" ? -1 : 0;
+      if (depth === 0 && new RegExp(`^\\s(?:${word})\\s+$`, "i").test(piece)) parts.push("");
+      else parts[parts.length - 1] += piece;
+    }
+    if (parts.length > 1 && parts.every((part) => part.trim())) return `${name}(${parts.map((part) => joined(part.trim())).join(",")})`;
+  }
+  return test;
+}
+
 /** What was taken for the table was a guess: something stands beside it, in it or under it, or its titles are not sure. */
 export function guessed(sheet: Sheet, at: A1Range, table: Table, rows: number[]): boolean {
   const [first] = rows;
@@ -106,9 +128,9 @@ export function cellsIn(formula: string): Array<{ row: number; col: number }> {
   });
 }
 
-/** Written for one row and given to all: « $B$2 » is the cell of that row, « $F$1 » beside the table is not. */
+/** Written for one row and given to all: « $B$2 » is the cell of that row, « $F$1 » beside the table and « $B$2:$B$9 » are not. */
 export function forEachRow(formula: string, rows: number[], table: Table): string {
-  return formula.replace(/"[^"]*"|('[^']*'!|[\p{L}\w.]+!)?(\$?)([A-Z]{1,2})\$(\d{1,5})(?![\w(:])/gu, (all, sheet: string | undefined, dollar: string | undefined, letters: string | undefined, row: string | undefined) => {
+  return formula.replace(/"[^"]*"|(?<![:\w$])('[^']*'!|[\p{L}\w.]+!)?(\$?)([A-Z]{1,2})\$(\d{1,5})(?![\w(:])/gu, (all, sheet: string | undefined, dollar: string | undefined, letters: string | undefined, row: string | undefined) => {
     if (!letters || sheet) return all;
     const { startCol: col } = parseA1(`${letters}1`)!;
     return col >= table.from && col <= table.to && rows.includes(Number(row) - 1) ? `${dollar}${letters}${row}` : all;
