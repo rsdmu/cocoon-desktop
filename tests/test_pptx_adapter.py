@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import zipfile
+from math import ceil
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
 from pptx import Presentation
+from pptx.oxml.ns import qn
+from pptx.util import Inches, Pt
 
 from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
+from cocoon_adapters.pptx_model import pptx_read_model, pptx_write_model
 from cocoon_policy import (
     PathAccessDeniedError,
     PathPolicy,
@@ -247,3 +251,203 @@ def test_pptx_warns_on_unsupported_chart_type_and_denies_unapproved_paths(tmp_pa
             policy=policy,
             store=store,
         )
+
+
+@pytest.mark.parametrize(
+    ("points", "drawn"),
+    [(["One", "Two", "Three", "Four", "Five", "Six", "Seven"][:n], drawn) for drawn, most in (("table", 7), ("chart", 4)) for n in (0, 1, 3, most)],
+)
+def test_points_stand_above_a_table_or_a_chart(tmp_path: Path, points: list[str], drawn: str) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    part = {
+        "table": {"headers": ["Day", "Hour"], "rows": [["Monday", "9:00"], ["Friday", "10:00"]]},
+        "chart": {"type": "bar", "labels": ["May", "June"], "series": [{"name": "Visits", "values": [31, 40]}]},
+    }[drawn]
+    want = {"title": "Visits", "layout": drawn, "bullets": points, "notes": "", drawn: part}
+    path = work / "deck.pptx"
+    pptx_write_model(path, {"slides": [want]}, policy=policy)
+    again = pptx_read_model(path, policy=policy)["slides"][0]
+    assert (again["bullets"], again[drawn]["type" if drawn == "chart" else "rows"]) == (points, part["type" if drawn == "chart" else "rows"])
+    deck = Presentation(str(path))
+    boxes = sorted((s.top, s.top + s.height) for s in deck.slides[0].shapes)
+    assert all(end <= start for (_, end), (start, _) in zip(boxes, boxes[1:]))
+    assert boxes[-1][1] <= deck.slide_height
+    if drawn == "table":
+        assert next(s for s in deck.slides[0].shapes if s.has_table).table.rows[1].height == Inches(0.42), "a short table has air"
+
+
+def _size(paragraph: object, usual: float) -> float:
+    """PowerPoint reads the size on the words, or at the end of an empty paragraph, and not the one of the paragraph."""
+    end = paragraph._p.find(qn("a:endParaRPr"))
+    empty = int(end.get("sz", usual * 100)) / 100 if end is not None and not paragraph.runs else usual
+    return next((r.font.size.pt for r in paragraph.runs if r.font.size), empty)
+
+
+def _lines(paragraph: object, width: int, size: float) -> int:
+    return max(1, ceil(len(paragraph.text) * size * 0.5 / 72 / (width / 914400 - 0.2)))
+
+
+def _ends(deck: Presentation, index: int = 0) -> tuple[float, float, float]:
+    """Where the points end, where the table or the chart starts and where it ends, in inches: by the words, not by the boxes."""
+    slide = deck.slides[index]
+    drawn = next(s for s in slide.shapes if s.has_table or s.has_chart)
+    points = 0.0
+    for box in (s for s in slide.shapes if s.has_text_frame and s.text_frame.text and s.shape_id != slide.shapes.title.shape_id):
+        points = box.top / 914400 + 0.05
+        for p in box.text_frame.paragraphs:
+            size = _size(p, 28 if box.is_placeholder else 18)
+            points += _lines(p, box.width, size) * size * 1.2 / 72
+    top = drawn.top / 914400
+    if drawn.has_chart:
+        return points, top, top + drawn.height / 914400
+
+    def tall(cell: object, width: int) -> float:
+        # Measured in a viewer: a row of one line at 14 points takes 0.36 inch, whatever height is declared.
+        p = cell.text_frame.paragraphs[0]
+        return _lines(p, width, _size(p, 18)) * _size(p, 18) * 1.23 / 72 + (cell.margin_top + cell.margin_bottom) / 914400 + 0.02
+
+    return points, top, top + sum(max(tall(c, column.width) for c, column in zip(row.cells, drawn.table.columns)) for row in drawn.table.rows)
+
+
+CHART = {"type": "bar", "labels": ["May", "June"], "series": [{"name": "Visits", "values": [31, 40]}]}
+
+
+def _hours(count: int, words: str = "10:00") -> dict:
+    return {"headers": ["Day", "Hour"], "rows": [[f"Day {n + 1}", words if n % 4 else ""] for n in range(count)]}
+
+
+@pytest.mark.parametrize("long", [40, 120])
+@pytest.mark.parametrize("count", [0, 1, 3])
+@pytest.mark.parametrize(
+    "drawn",
+    [{"table": _hours(14)}, {"table": _hours(14, "")}, {"table": _hours(20)}, {"table": _hours(8, "from ten in the morning until the last visitor has gone home, every week of the summer")}, {"chart": CHART}],
+)
+def test_long_points_and_many_rows_stay_on_the_page(tmp_path: Path, long: int, count: int, drawn: dict) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    points = [("The hall opens to all visitors on Monday. " * 4)[:long].strip() for _ in range(count)]
+    path = work / "deck.pptx"
+    pptx_write_model(path, {"slides": [{"title": "Visits", "layout": next(iter(drawn)), "bullets": points, "notes": "", **drawn}]}, policy=policy)
+    deck = Presentation(str(path))
+    points_end, top, end = _ends(deck)
+    assert points_end <= top
+    assert end <= 7.3
+    if "table" in drawn and len(drawn["table"]["rows"]) == 14:
+        # Not by smaller margins, which some viewers do not follow.
+        cell = next(s for s in deck.slides[0].shapes if s.has_table).table.cell(1, 0)
+        assert (cell.margin_top, _size(cell.text_frame.paragraphs[0], 18) >= 10) == (Inches(0.05), True)
+
+
+def test_a_saved_deck_that_grows_stays_on_the_page_and_the_rest_does_not_move(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    first, second = work / "one.pptx", work / "two.pptx"
+    base = {"title": "Visits", "notes": ""}
+    slides = [
+        {**base, "layout": "table", "bullets": ["Open"], "table": _hours(6)},
+        {**base, "layout": "chart", "bullets": ["Open"], "chart": CHART},
+        {**base, "layout": "table", "bullets": ["Open"], "table": _hours(6)},
+    ]
+    pptx_write_model(first, {"slides": slides}, policy=policy)
+    longer = ["The hall opens to all visitors on Monday, " * 3] * 3
+    want = [{**slides[0], "table": _hours(18)}, {**slides[1], "bullets": longer}, {**slides[2], "bullets": ["Closed"], "table": _hours(5)}]
+    pptx_write_model(second, {"sourcePath": str(first), "slides": [{**s, "sourceIndex": i} for i, s in enumerate(want)]}, policy=policy)
+    before, after = Presentation(str(first)), Presentation(str(second))
+    for index in (0, 1):
+        points_end, top, end = _ends(after, index)
+        assert points_end <= top
+        assert end <= 7.5
+    place = [[(s.top, s.height if not s.has_table else 0, _size(s.table.cell(0, 0).text_frame.paragraphs[0], 18) if s.has_table else 0) for s in d.slides[2].shapes] for d in (before, after)]
+    assert place[0] == place[1]
+
+
+def _of_the_person(path: Path, box: tuple[float, float, float], rows: int = 3, layout: int = 5, size: int | None = None, high: float = 7.5) -> None:
+    """A deck made in PowerPoint: a box of words where the person put it, and a table at two inches."""
+    deck = Presentation()
+    deck.slide_height = Inches(high)
+    slide = deck.slides.add_slide(deck.slide_layouts[layout])
+    slide.shapes.title.text = "Visits"
+    if layout == 1:
+        slide.placeholders[1].text = "Open"
+    elif box[2]:
+        run = slide.shapes.add_textbox(*(Inches(n) for n in box), Inches(0.4)).text_frame.paragraphs[0].add_run()
+        run.text = "Open"
+        run.font.size = Pt(size) if size else None
+    if rows:
+        table = slide.shapes.add_table(rows, 2, Inches(4), Inches(2), Inches(5), Inches(1)).table
+        for row in table.rows:
+            for cell in row.cells:
+                cell.text = "Friday"
+                cell.text_frame.paragraphs[0].runs[0].font.size = Pt(size) if size else None
+    deck.save(str(path))
+
+
+def _changed(tmp_path: Path, change: dict, **own: object) -> Presentation:
+    work, policy, _ = _setup_env(tmp_path)
+    source, target = work / "one.pptx", work / "two.pptx"
+    _of_the_person(source, **own)
+    now = pptx_read_model(source, policy=policy)["slides"][0]
+    pptx_write_model(target, {"sourcePath": str(source), "slides": [{**now, **change, "sourceIndex": 0}]}, policy=policy)
+    return Presentation(str(target))
+
+
+SIX = ["Open every day of the week"] * 6
+
+
+@pytest.mark.parametrize(
+    ("box", "bullets", "moves"),
+    [
+        ((0.5, 1.8, 3), SIX, False),  # beside the table
+        ((4, 4, 5), SIX, False),  # under it
+        ((4, 1.8, 5), ["Shut"], False),  # as near as it was
+        ((4, 1.5, 5), SIX[:2], True),
+    ],
+)
+def test_the_table_of_the_person_moves_only_when_the_new_points_cover_it(tmp_path: Path, box: tuple, bullets: list[str], moves: bool) -> None:
+    deck = _changed(tmp_path, {"bullets": bullets}, box=box, size=20)
+    shapes = list(deck.slides[0].shapes)
+    assert (shapes[2].top > Inches(2)) == moves
+    # There is room for the letters as they are.
+    assert [_size(s.text_frame.paragraphs[0], 18) for s in (shapes[1], shapes[2].table.cell(1, 1))] == [20, 20]
+
+
+def test_the_letters_of_the_person_only_get_smaller_and_only_for_new_rows(tmp_path: Path) -> None:
+    def size(deck: Presentation) -> float:
+        return _size(next(s for s in deck.slides[0].shapes if s.has_table).table.cell(1, 0).text_frame.paragraphs[0], 18)
+
+    none = (0, 0, 0)
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    # It ran off the page before, and one cell changes: that is how the person wants it.
+    long = {"headers": ["Friday", "Friday"], "rows": [["Friday", "Monday"], *[["Friday", "Friday"]] * 23]}
+    assert size(_changed(tmp_path / "a", {"table": long}, box=none, rows=25)) == 18
+    assert size(_changed(tmp_path / "b", {"table": long}, box=none, rows=6, size=8)) <= 8
+
+
+@pytest.mark.parametrize(
+    ("own", "bullets"),
+    [
+        ({"layout": 1}, SIX[:2]),  # the words of the slide itself, that filled the page
+        ({"layout": 0}, []),  # the title is in the middle
+        ({"layout": 5, "high": 5.625}, []),
+        ({"layout": 5, "box": (0.5, 1.6, 9), "size": 14}, ["Open"]),
+    ],
+)
+def test_a_table_put_on_a_slide_of_the_person(tmp_path: Path, own: dict, bullets: list[str]) -> None:
+    deck = _changed(tmp_path, {"bullets": bullets, "table": _hours(12)}, **{"box": (0, 0, 0), "rows": 0, **own})
+    points_end, top, end = _ends(deck)
+    assert points_end <= top < 4
+    assert end <= deck.slide_height / 914400
+    title = deck.slides[0].shapes.title
+    assert own["layout"] == 0 or title.top + title.height <= Inches(top)
+    if "size" in own:
+        assert _size(deck.slides[0].shapes[1].text_frame.paragraphs[0], 18) == 14
+    elif bullets:
+        words, table = (next(s for s in deck.slides[0].shapes if has(s)) for has in (lambda s: s.has_text_frame and "Open" in s.text_frame.text, lambda s: s.has_table))
+        assert (words.left, words.width) == (Inches(0.5), Inches(9))
+        assert words.top + words.height <= table.top
+
+
+def test_many_points_leave_a_chart_that_can_be_read(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    path = work / "deck.pptx"
+    pptx_write_model(path, {"slides": [{"title": "Visits", "layout": "chart", "bullets": ["The hall opens to all visitors on Monday, " * 3] * 7, "notes": "", "chart": CHART}]}, policy=policy)
+    points_end, top, end = _ends(Presentation(str(path)))
+    assert points_end <= top <= end - 2.3
