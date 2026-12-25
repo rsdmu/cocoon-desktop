@@ -1,6 +1,7 @@
 /* A slide measures everything by its own width (cqw), so a thumbnail is the slide, only smaller. */
 .cv-slide {
   --step: 1;
+  --squeeze: 1;
   container-type: size;
   position: relative;
   width: 100%;
@@ -13,7 +14,7 @@
   text-align: start;
 }
 .cv-slide[data-fit="small"],
-.cv-slide[data-fit="over"] { --step: 0.8; }
+.cv-slide[data-fit="over"] { --step: calc(0.8 * var(--squeeze)); }
 
 /* One set of margins (7), one size of title, one start for the body: slides follow one another without a jump. */
 .cv-slide { display: grid; grid-template-rows: auto minmax(0, 1fr); }
@@ -73,8 +74,8 @@
 .cv-slide[data-text="18-12"] { --points: 18; --cells: 12; }
 .cv-slide[data-text="16-12"] { --points: 16; --cells: 12; }
 .cv-slide[data-text] > .cv-slide-title { min-height: 0; }
-.cv-slide[data-text] > .cv-slide-body { margin-block: 2.4cqw 3.5cqw; font-size: calc(var(--points) * 100cqw / 960); line-height: 1.25; }
-.cv-slide[data-text] .cv-slide-table { font-size: calc(var(--cells) * 100cqw / 960); }
+.cv-slide[data-text] > .cv-slide-body { margin-block: 2.4cqw 3.5cqw; font-size: calc(var(--points) * var(--squeeze) * 100cqw / 960); line-height: 1.25; }
+.cv-slide[data-text] .cv-slide-table { font-size: calc(var(--cells) * var(--squeeze) * 100cqw / 960); }
 .cv-slide[data-text] :is(th, td) { padding-block: 0.34em 0.4em; }
 .cv-slide[data-text] th { padding-top: 0; font-size: 0.8em; }
 .cv-slide[data-text$="12"] th { font-size: 0.9em; }

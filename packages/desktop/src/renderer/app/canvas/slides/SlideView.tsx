@@ -20,6 +20,8 @@ interface SlideViewProps {
   /** The cell that has the focus, for « remove this row ». */
   onCell?: (row: number, col: number) => void;
   className?: string;
+  /** Shown to a room: what is still too full gets smaller until all of it is read, since nobody can be told there. */
+  whole?: boolean;
 }
 
 /** A slide with a table: closer lines first, then the sizes of the saved file, points and cells; no smaller than what is read from a chair. */
@@ -38,7 +40,7 @@ const BESIDE_HEIGHT = 300;
 const LEAST_HEIGHT = 110;
 
 /** One slide, 16:9, in units of its own width: the same drawing in the strip, the editor and the full screen. */
-export function SlideView({ slide, onChange, against, onFit, onCell, className }: SlideViewProps) {
+export function SlideView({ slide, onChange, against, onFit, onCell, className, whole }: SlideViewProps) {
   const t = useT(slidesWords);
   const body = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -56,6 +58,7 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
     const measure = () => {
       const over = () => box.scrollHeight > box.clientHeight + 1 || page.scrollHeight > page.clientHeight + 1;
       delete page.dataset.text;
+      page.style.removeProperty("--squeeze");
       page.dataset.fit = "fits";
       let next: Fit = "fits";
       let text: string | undefined;
@@ -66,6 +69,7 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
           page.dataset.text = text = size;
         }
         if (over()) page.dataset.fit = next = "over";
+        for (let part = 95; whole && part >= 30 && over(); part -= 5) page.style.setProperty("--squeeze", String(part / 100));
       }
       setFit({ fit: next, text });
       told.current?.(next);
@@ -75,7 +79,7 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
     const watch = new ResizeObserver(measure);
     watch.observe(page);
     return () => watch.disconnect();
-  }, [slide, tabled]);
+  }, [slide, tabled, whole]);
 
   const edit = onChange ? (part: Partial<Slide>) => onChange({ ...slide, ...part, author: "user" }) : undefined;
   const changed = (now: unknown, was: unknown) => (against && JSON.stringify(now) !== JSON.stringify(was) ? "cv-changed" : "");
