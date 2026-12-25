@@ -57,11 +57,13 @@ export function useSaving(doc: CanvasDoc): Saving {
         const path = result.receipt.targetPath;
         setDone(true);
         ask(null);
+        // What the file could not take is said with its name, and stays until it is read.
+        const lost = result.receipt.unsupportedWarnings;
         toast({
-          text: t("savedAs", { file: result.fileName }),
-          tone: "success",
+          text: lost.length ? `${t("savedAs", { file: result.fileName })}. ${lost.join(" ")}` : t("savedAs", { file: result.fileName }),
+          tone: lost.length ? "warning" : "success",
           act: host?.reveal ? { label: t("reveal"), onPress: () => void client().reveal(path).catch(() => undefined) } : undefined,
-          stay: false,
+          stay: lost.length > 0,
         });
         return true;
       } catch (error) {

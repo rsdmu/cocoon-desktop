@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import base64
 import re
 
 import docx
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from playwright.sync_api import Locator, expect
 
-from .journey_remove import choose
-from .journey_text import paper
+from .journey_remove import DOT, choose
+from .journey_text import paper, words_of
 from .person import LONG, Person
 from .server import Cocoon
 
@@ -270,6 +271,48 @@ def test_a_table_is_made_and_filled(person: Person, cocoon: Cocoon) -> None:
     assert [[one.text for one in row.cells] for row in file.tables[0].rows] == [
         ["Jour", "", "Heure", "", "Lieu"], ["Mardi", "", "9 h", "", ""], [""] * 5, ["Jeudi", "", "10 h", "", ""], [""] * 5, [""] * 5,
     ]
+
+
+def test_an_image_is_added_and_described(person: Person, cocoon: Cocoon, tmp_path) -> None:
+    dot = tmp_path / "point.png"
+    dot.write_bytes(base64.b64decode(DOT))
+    begin(person, "Avant")
+    with person.page.expect_file_chooser() as chooser:
+        person.button("text.image", rail(person)).click()
+    chooser.value.set_files(dot)
+    image = person.work.locator(".cv-image-stop")
+    expect(image.locator("img")).to_be_visible(timeout=LONG)
+    image.click()
+    field = lambda key: person.work.get_by_role("textbox", name=person.t(f"text.{key}"), exact=True)  # noqa: E731
+    field("alt").fill("Un point rouge")
+    field("caption").fill("Le point")
+    person.save_copy()
+    file = cocoon.saved(".docx")
+    book = docx.Document(str(file))
+    assert len(book.inline_shapes) == 1
+    assert book.inline_shapes[0]._inline.docPr.get("descr") == "Un point rouge"
+    assert "Le point" in words_of(file)
+
+
+def test_a_webp_goes_in_as_a_png(person: Person, cocoon: Cocoon, tmp_path) -> None:
+    """Older versions of Word show an empty frame for a WebP."""
+    drawn = person.page.evaluate(
+        """() => { const one = document.createElement("canvas"); one.width = 40; one.height = 20;
+        one.getContext("2d").fillRect(0, 0, 40, 20); return one.toDataURL("image/webp").split(",")[1]; }"""
+    )
+    photo = tmp_path / "photo.webp"
+    photo.write_bytes(base64.b64decode(drawn))
+    assert photo.read_bytes()[8:12] == b"WEBP"
+    begin(person, "Avant")
+    with person.page.expect_file_chooser() as chooser:
+        person.button("text.image", rail(person)).click()
+    chooser.value.set_files(photo)
+    expect(person.work.locator(".cv-image-stop img")).to_be_visible(timeout=LONG)
+    person.save_copy()
+    book = docx.Document(str(cocoon.saved(".docx")))
+    [picture] = [part for part in book.part.package.iter_parts() if "/media/" in part.partname]
+    assert picture.content_type == "image/png" and picture.blob.startswith(b"\x89PNG")
+    assert (picture.image.px_width, picture.image.px_height) == (40, 20)
 
 
 def test_a_passage_is_shortened_from_the_bar(person: Person) -> None:

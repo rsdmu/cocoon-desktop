@@ -91,7 +91,7 @@ export class OfficeWork extends Office {
   ): Promise<CanvasDoc> {
     return this.reply(() => {
       const detail = this.detail(sessionId);
-      if ("kind" in input) return this.newDoc(detail, input.title ?? this.held.ctx.t("Untitled", "Sans titre"), emptyContent(input.kind));
+      if ("kind" in input) return this.newDoc(detail, input.title ?? this.held.ctx.t("Untitled", "Sans titre"), emptyContent(input.kind, this.locale));
       const name = "path" in input ? input.path.split("/").pop()! : "uploadId" in input ? (this.uploads.get(input.uploadId) ?? "") : "";
       const model = "exampleId" in input ? EXAMPLES[input.exampleId] : modelFor(name);
       const from = fixtures(this.locale).docs.find((one) => one.id === model)
