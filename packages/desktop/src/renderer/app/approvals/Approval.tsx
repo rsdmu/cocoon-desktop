@@ -98,6 +98,8 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   const target = missing(approval.targetDescription);
   const sends = approval.actionType === "send_email";
   const names = connector ? [connector.name, connector.account] : [];
+  // Without the gateway neither answer can be given.
+  const closed = link === "off" ? t("offline") : undefined;
   const through = (sends ? names.reverse() : names).filter(Boolean).join(" · ");
   const { facts, preview } = shownOf(approval, connector);
   return (
@@ -128,11 +130,11 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
 
       {pending && me.scope.canApprove && (
         <>
-          <p className="ap-second">{link === "off" ? t("offline") : words.after}</p>
+          <p className="ap-second">{closed ?? words.after}</p>
           {left <= PRESSING_MS && <p className="ap-time" role="timer">{t("timeLeft", { time: timeWords(left, locale) })}</p>}
           <div className="ap-acts">
-            <Button busy={busy === "no"} onPress={() => decide(false)}>{words.no}</Button>
-            <Button kind={approval.actionType === "delete_file" ? "danger" : "solid"} busy={busy === "yes"} why={link === "off" ? t("offline") : undefined} onPress={() => decide(true)}>{words.act}</Button>
+            <Button busy={busy === "no"} why={closed} onPress={() => decide(false)}>{words.no}</Button>
+            <Button kind={approval.actionType === "delete_file" ? "danger" : "solid"} busy={busy === "yes"} why={closed} onPress={() => decide(true)}>{words.act}</Button>
           </div>
         </>
       )}

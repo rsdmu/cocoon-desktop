@@ -32,6 +32,14 @@ function isSeen(entry: IntersectionObserverEntry): boolean {
   return entry.isIntersecting && seen.height >= Math.min(height * 0.6, most) && seen.width >= width * 0.4;
 }
 
+/** The same, asked at once: a busy computer tells late what is seen. Its middle and most of its height are on top. */
+function isSeenNow(id: string): boolean {
+  return drawingsOf(id).some((one) => {
+    const { left, top, width, height } = one.getBoundingClientRect();
+    return width > 0 && height > 0 && [0.2, 0.5, 0.8].every((part) => one.contains(document.elementFromPoint?.(left + width / 2, top + height * part) ?? null));
+  });
+}
+
 /** Whether a drawing of this change stands in the part of the document one sees, at this moment. */
 function useInSight(id: string | undefined): boolean {
   const [sight, setSight] = useState<{ id?: string; is: boolean }>({ is: false });
@@ -104,8 +112,9 @@ export function useSight(docId: string, change: Change | undefined): Sight {
     waiting.current = window.setTimeout(() => { if (!drawingsOf(change.id).length) setLost(change.id); }, DRAWN_MS);
   }, [docId, change]);
   const check = useCallback(() => {
-    if (!may) show();
-    return may;
-  }, [may, show]);
+    const yes = may || (id !== undefined && isSeenNow(id));
+    if (!yes) show();
+    return yes;
+  }, [may, id, show]);
   return { offered, told, check, show };
 }
