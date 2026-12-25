@@ -128,6 +128,29 @@ def test_a_phone_put_off_waits_for_an_answer(person: Person, people) -> None:
     stays_out(person, phone)
 
 
+def test_an_older_code_opens_nothing(person: Person, people) -> None:
+    """The code shown last is the only one that works: an address seen or copied before lets nobody ask."""
+    person.begin_work("Letter")
+    person.visit("devices")
+    person.button("devices.connect").first.click()
+    person.dialog.get_by_text(person.t("devices.pairMore")).click(timeout=LONG)
+    field = person.dialog.get_by_role("textbox", name=person.t("devices.pairAddress"))
+    expect(field).to_have_value(re.compile("^https://"), timeout=LONG)
+    address = field.input_value()
+    person.page.keyboard.press("Escape")
+    expect(person.page.get_by_role("dialog")).to_have_count(0)
+    person.button("devices.connect").first.click()
+    person.dialog.get_by_text(person.t("devices.pairMore")).click(timeout=LONG)
+    expect(field).to_have_value(re.compile("^https://"), timeout=LONG)
+    assert field.input_value() != address
+    phone: Person = people(person.locale, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, ignore_https_errors=True)
+    phone.link_is_cut = True
+    phone.open(address)
+    phone.see(phone.t("shell.signedOutTitle"), timeout=LONG)
+    expect(phone.composer).to_have_count(0)
+    expect(person.button("devices.allow")).to_have_count(0)
+
+
 def test_a_plugin_comes_and_goes(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
     page = person.page
     folder = tmp_path / "reference"
