@@ -133,11 +133,15 @@ test("under its last words an email holds a name and a postscript, and nothing e
     ["Cordialement,\n\n[Signature / Service des loisirs]", "Cordialement,"],
     ["See you at the desk.\n\n**[First and last name]**", "See you at the desk."],
     ["Best regards,\n\n---\n\n**Remarks:**\n- Tone: polite.\n- Nothing was added.", "Best regards,"],
-    ["**Cordialement,**\n\nCordialement, Write an email: the key is ready.", "**Cordialement,**"],
+    ["**Cordialement,**\n\nCordialement, Write an email to the members: the key is ready.", "**Cordialement,**"],
+    ["Cordialement,\n\nCordialement, Voici une phrase corrigée pour le courriel", "Cordialement,"],
+    ["Regards,\n\nRegards, Paul Roy", "Regards,\nPaul Roy"],
+    ["Regards,\n\nRegards,", "Regards,"],
+    ["Regards,\n[Name]\n\nP.S. The desk closes at noon.", "Regards,\nP.S. The desk closes at noon."],
     ["Thank you,\nPaul Roy\nDesk manager\n\nHere is a shorter one:\nHello, the key is ready.", "Thank you,\nPaul Roy\nDesk manager"],
     ["Regards,\nThe Member", "Regards,"],
-    ["Regards,\nthe key is ready", "Regards,"],
-    ["Regards,\nPaul Roy\nThe key is ready.", "Regards,\nPaul Roy"],
+    ["Regards,\nPaul Roy\nWrite an email to the members: the key is", "Regards,\nPaul Roy"],
+    ["Regards,\n\nRegards, the key is ready. I am Paul Roy", "Regards,"],
     ["Sincerely,\nAna Lee\n\nP.-S. The desk closes at noon.", "Sincerely,\nP.-S. The desk closes at noon."],
     ["**Closing:** See you soon.\n\nFormule de fin :\n\nBest regards,", "See you soon.\nBest regards,"],
     // What looks like an end and is none.
@@ -151,8 +155,38 @@ test("under its last words an email holds a name and a postscript, and nothing e
   const doubt = (start, end) => ({ check: "new-name", severity: "major", remedy: "tell", note: { en: "Who?", fr: "Qui ?" }, span: { start, end } });
   kit.checks.settle = async () => ({ text: "Hello Zoe,\n\nRegards,\nAna", findings: [doubt(6, 9), doubt(21, 24)], status: "usable", rounds: 2 });
   assert.deepEqual((await run(read(order, { hint: "email" }), kit)).findings.map((f) => f.span.start), [6], "a doubt about words that are gone is gone");
-  assert.equal(await write("Regards,\nAna\n\nPS: The desk closes at noon.\n\nNote: polite.", { signature }), "Kindly,\nP. Roy\nPS: The desk closes at noon.");
+  assert.equal(await write("Regards,\nAna", { signature }), "Kindly,\nP. Roy");
   assert.equal(await write("See you soon.", { signature }), "See you soon.\nKindly,\nP. Roy");
+});
+
+test("under the last words of an email, what may have been asked for stays", async () => {
+  const en = "Hello Zoe,\n\nThe pool opens at nine and the towels are free.\n\nRegards,\nSam Hill";
+  const fr = "Bonjour Zoe,\n\nLa piscine ouvre à neuf heures et les serviettes sont gratuites.\n\nCordialement,\nSam Hill";
+  const short = "Hi Zoe,\n\nPool at nine, free towels!\n\nThanks,\nSam Hill";
+  const me = "I am Sam Hill, reach me at 418-555-0199 or sam@hill.example";
+  const written = async (request, text) => (await run(read(request, { hint: "email" }), kitOf(`Subject: Pool\n\n${text}`).kit)).pieces.map((p) => p.text).join("\n");
+  const flat = (text) => text.replace(/\n+/g, "\n").replace(/^- /gm, "");
+  for (const [request, text] of [
+    ["Write to Zoe about the pool, in English and then in French. I am Sam Hill", `${en}\n\n---\n\n${fr}`],
+    ["Un courriel bilingue à Zoe sur la piscine, signé Sam Hill", `${fr}\n\n${en}`],
+    // Nobody asked for the second language here: in doubt it stays.
+    ["Write to Zoe about the pool. I am Sam Hill", `${en}\n\n${fr}`],
+    ["Write two versions to Zoe about the pool, one stiff, one light. I am Sam Hill", `${en}\n\nLight version:\n\n${short}`],
+    [`Write to Zoe about the pool. ${me}`, `${en}\nPhone: 418-555-0199\nsam@hill.example`],
+    ["Écris à Zoe pour la piscine. Je suis Sam Hill, 418 555-0199", `${fr}\nTél. : 418 555-0199`],
+    ["Écris à Zoe pour la piscine et joins le plan. Je suis Sam Hill", `${fr}\n\nP. J. : plan`],
+    ["Write to Zoe about the pool, copy Al. I am Sam Hill", `${en}\n\ncc: Al\nEncl.: map`],
+    ["Write to Zoe about the pool. I am Sam Hill", `${en}\n\nNote: the towels stay at the pool.`],
+    ["Write to Zoe about the pool, and the same to Omar. I am Sam Hill", `${en}\n\n${en.replace("Zoe", "Omar")}`],
+    [`Write to Zoe about the pool. ${me}`, `${en}\n\nNote: for any request, write to sam@hill.example`],
+    ["Write to Zoe about the pool, with the hours under my name, Sam Hill", `${en}\n\nOpen every day.\n\nFree for members.\n\nSummer Hours\n\nNine to five.`],
+    ["I am Sam Hill. Write to Zoe about the pool, and put at the bottom: the changing rooms close at noon", `${en}\n\nThe changing rooms close at noon`],
+  ]) assert.equal(await written(request, text), flat(text), request);
+  assert.equal(await written(`Write to Zoe about the pool. ${me}`, `${en}\n\nRegards, reach me at 418-555-0199 or sam@hill.example`), `${flat(en)}\nreach me at 418-555-0199 or sam@hill.example`);
+  // The same email a second time, and what led to it.
+  for (const lead of ["", "---\n\n", "Subject: Pool\n\n"]) assert.equal(await written("Write to Zoe about the pool. I am Sam Hill", `${en}\n\n${lead}${short}`), flat(en), lead);
+  // Remarks between two languages go, the second language stays.
+  assert.equal(await written("Un courriel bilingue à Zoe sur la piscine, signé Sam Hill", `${fr}\n\n**Remarques :**\n\n- Ton : poli.\n\n${en}`), `${flat(fr)}\n${flat(en)}`);
 });
 
 test("a translated sentence and a mended one are asked for as one bare line", async () => {
