@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -27,7 +28,7 @@ if (onGpu && !loading) {
   process.exit(1);
 }
 require("node:http")
-  .createServer((_, res) => res.writeHead(loading ? 503 : 200).end("{}"))
+  .createServer((_, res) => res.writeHead(loading ? 503 : 200).end(JSON.stringify({ model_path: value("-m") })))
   .listen(Number(value("--port")), value("--host"));
 `;
 
@@ -100,6 +101,57 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     } finally {
       await other.stop();
     }
+  });
+
+  describe("a server whose Cocoon was killed", () => {
+    /** What the next Cocoon finds: the server of this one, and its note with the changes given. */
+    const leave = async (change) => {
+      const stateDir = fs.mkdtempSync(path.join(dir, "state-"));
+      const note = path.join(stateDir, "engine-running.json");
+      const first = new LlamaServerRuntime();
+      const { pid } = await first.start(options("a.gguf", { stateDir }));
+      fs.writeFileSync(note, JSON.stringify({ ...JSON.parse(fs.readFileSync(note, "utf8")), ...change }));
+      return { pid, note, stateDir, first };
+    };
+    const dead = () => spawnSync(process.execPath, ["-e", ""]).pid;
+
+    it("is ended before the next one starts", async () => {
+      const { pid, stateDir } = await leave({ owner: dead() });
+      const next = await runtime.start(options("b.gguf", { stateDir }));
+      assert.equal(isAlive(pid), false);
+      assert.equal(isAlive(next.pid), true);
+    });
+    it("is ended even when the next one does not fit in memory", async () => {
+      const { pid, stateDir } = await leave({ owner: dead() });
+      const tiny = { ...HARDWARE, totalRamGb: 0.001, storage: { freeDiskGb: 0 }, gpu: { available: false } };
+      await assert.rejects(runtime.start(options("b.gguf", { stateDir, hardwareOverrides: tiny })), MemoryPreflightError);
+      assert.equal(isAlive(pid), false);
+    });
+    it("is left alone while its Cocoon lives, or when its place was taken by something else", async () => {
+      for (const change of [{ owner: process.ppid }, { owner: dead(), model: "/elsewhere/a.gguf" }, { owner: dead(), port: 9 }]) {
+        const { pid, stateDir, first } = await leave(change);
+        await runtime.start(options("b.gguf", { stateDir }));
+        assert.equal(isAlive(pid), true, JSON.stringify(change));
+        await runtime.stop();
+        await first.stop();
+      }
+    });
+    it("leaves no note when it is stopped, and a note that cannot be read stops nothing", async () => {
+      const { note, stateDir, first } = await leave({});
+      await first.stop();
+      assert.equal(fs.existsSync(note), false);
+      for (const words of ["", "null", '{"pid":0,"port":1,"owner":0,"model":"x"}']) {
+        fs.writeFileSync(note, words);
+        await runtime.start(options("a.gguf", { stateDir }));
+        await runtime.stop();
+      }
+    });
+    it("keeps the note of the server that came after", async () => {
+      const { note, stateDir, first } = await leave({});
+      const next = await runtime.start(options("b.gguf", { stateDir }));
+      await first.stop();
+      assert.equal(JSON.parse(fs.readFileSync(note, "utf8")).pid, next.pid);
+    });
   });
 
   it("starts again after a stop that failed", async () => {
