@@ -55,7 +55,7 @@ export function SignIn({ connector, acts }: { connector: Connector; acts: Connec
           <span className="ex-quiet">{t("pageAt", { host: hostOf(url) ?? "" })}</span>
         </div>
       )}
-      <Button kind={code ? "solid" : "quiet"} icon="external" full onPress={start}>{t(code ? "copyAndOpen" : "openAgain")}</Button>
+      <Button kind={code ? "solid" : "quiet"} full onPress={start}>{t(code ? "copyAndOpen" : "openAgain")}</Button>
       <div className="cx-wait">
         <Pixels label={t("waiting")} />
         <span className="cx-clock">{clock(seconds)}</span>
