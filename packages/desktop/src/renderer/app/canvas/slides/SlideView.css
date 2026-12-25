@@ -67,6 +67,12 @@
 .cv-slide-table th { padding-top: 0; font-size: 0.74em; color: var(--ct-ink-2); border-bottom-color: var(--ct-ink); }
 .cv-slide-table td:first-child { font-weight: var(--ct-weight-strong); }
 
+/* What the figures say: over a table, whose lines need the width; beside a chart. */
+.cv-slide[data-beside][data-layout="table"] .cv-points { margin-bottom: 2cqw; }
+.cv-slide[data-beside][data-layout="table"] .cv-points > li { padding: 0 0 0.4em; border: 0; }
+.cv-slide[data-beside][data-layout="chart"] > .cv-slide-body { display: grid; grid-template: minmax(0, 1fr) / 30% minmax(0, 1fr); gap: 4cqw; }
+.cv-slide[data-beside][data-layout="chart"] .cv-points > li:first-child { padding-top: 0; border-top: 0; }
+
 .cv-slide-chart { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .cv-slide-chart > div { position: absolute; transform-origin: 0 0; }
 
