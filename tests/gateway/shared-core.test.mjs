@@ -98,6 +98,11 @@ describe("calculation", () => {
     const [s] = recalculate([sheet([["Rank"], ["=ROW()-1"], ["=ROW()-1"], ["=ROW(A4)"], ["=SUM(A2:A4)"]])]);
     assert.deepEqual(s.rows.map((r) => r[0].value), ["Rank", 1, 2, 4, 7]);
   });
+  test("a star or a question mark in what is searched is itself, except where Excel says otherwise", () => {
+    const grid = [["Bolt", 5], ["B*", 6], ["Nut?", 7], ["Nuts", 8]];
+    assert.deepEqual(['=XLOOKUP("b*",A1:A4,B1:B4)', '=XLOOKUP("nut?",A1:A4,B1:B4)', '=XLOOKUP("N*",A1:A4,B1:B4,"none")'].map((f) => calc(f, grid)), [6, 7, "none"]);
+    assert.equal(calc('=MATCH("n*",A1:A4,0)', grid), 3);
+  });
   test("dates", () => {
     const grid = [["2026-12-24", "2027-01-03"]];
     assert.equal(calc("=A1+30", grid), "2027-01-23");

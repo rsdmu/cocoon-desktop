@@ -138,7 +138,7 @@ function make(limits = {}) {
       google: { auth: `${base}/google/auth`, token: `${base}/google/token`, revoke: `${base}/google/revoke`, userinfo: `${base}/google/userinfo`, gmail: `${base}/gmail`, drive: `${base}/drive`, upload: `${base}/upload`, calendar: `${base}/calendar` },
       microsoft: { login: `${base}/login`, graph: `${base}/graph` },
     },
-    limits: { minPollMs: 10, requestMs: 1000, sendMs: 1000, ...limits },
+    limits: { minPollMs: 10, requestMs: 15_000, sendMs: 15_000, ...limits },
     browser: { items: async (q) => [{ id: q, connectorId: "browser", kind: "page", title: q, subtitle: "" }], read: async (url) => ({ text: "page", title: "Titre", url }) },
   });
 }

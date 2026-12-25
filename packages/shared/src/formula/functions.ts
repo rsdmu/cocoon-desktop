@@ -169,21 +169,24 @@ function matchingAll(args: Node[], m: Machine, target: Area | null): { list: num
 
 const ifs = (end: (list: number[]) => number): Fn => (args, m) => end(matchingAll(args.slice(1), m, m.area(args[0]!) ?? fail("#VALUE!")).list);
 
-/** The place, from 1, of a value in a row or a column. */
-function match(args: Node[], m: Machine): Value {
-  const wanted = m.value(args[0]!);
-  if (wanted instanceof FormulaError) throw wanted;
-  const area = m.area(args[1]!) ?? fail("#VALUE!");
+/** The place, from 0, of a value in a row or a column, or -1. `wild`: « * » and « ? » stand for other letters. */
+function placeOf(wanted: Value, area: Area, how: number, wild: boolean, m: Machine): number {
   const { startRow, endRow, startCol, endCol } = area.range;
   if (startRow !== endRow && startCol !== endCol) fail("#N/A");
-  const how = args[2] ? asNumber(m.value(args[2])) : 1;
-  const pattern = how === 0 && typeof wanted === "string" && /[*?]/.test(wanted) ? wanted.toLowerCase() : null;
+  const pattern = wild && how === 0 && typeof wanted === "string" && /[*?]/.test(wanted) ? wanted.toLowerCase() : null;
   let found = -1;
   m.each(area, (v, row, col) => {
     if (v === null || v instanceof FormulaError || (typeof v !== typeof wanted && !((isDate(v) || isTime(v)) && typeof wanted === "number"))) return;
     const side = pattern !== null && typeof v === "string" ? (glob(v.toLowerCase(), pattern) ? 0 : 1) : compare(v, wanted);
     if (how === 0 ? found < 0 && side === 0 : how > 0 ? side <= 0 : side >= 0) found = Math.max(row, col);
   });
+  return found;
+}
+
+function match(args: Node[], m: Machine): Value {
+  const wanted = m.value(args[0]!);
+  if (wanted instanceof FormulaError) throw wanted;
+  const found = placeOf(wanted, m.area(args[1]!) ?? fail("#VALUE!"), args[2] ? asNumber(m.value(args[2])) : 1, true, m);
   return found < 0 ? fail("#N/A") : found + 1;
 }
 
@@ -264,10 +267,12 @@ function find(args: Node[], m: Machine): Value {
   const [keys, values] = [m.area(args[1]!) ?? fail("#VALUE!"), m.area(args[2]!) ?? fail("#VALUE!")];
   const [of, to] = [keys, values].map(({ range }) => [range.endRow - range.startRow, range.endCol - range.startCol]) as [number[], number[]];
   if (of.join() !== to.join() || (args[4] && asNumber(m.value(args[4])) !== 0)) fail("#VALUE!");
-  const place = m.value({ k: "call", name: "MATCH", args: [args[0]!, args[1]!, { k: "lit", v: 0 }] });
-  if (typeof place !== "number") return place instanceof FormulaError && place.code === "#N/A" && args[3] ? m.value(args[3]) : place;
+  const wanted = m.value(args[0]!);
+  if (wanted instanceof FormulaError) throw wanted;
+  const place = placeOf(wanted, keys, 0, false, m);
+  if (place < 0) return args[3] ? m.value(args[3]) : fail("#N/A");
   const down = of[0]! > 0;
-  return m.read(values, values.range.startRow + (down ? place - 1 : 0), values.range.startCol + (down ? 0 : place - 1));
+  return m.read(values, values.range.startRow + (down ? place : 0), values.range.startCol + (down ? 0 : place));
 }
 
 function monthsLater(args: Node[], m: Machine): Value {
