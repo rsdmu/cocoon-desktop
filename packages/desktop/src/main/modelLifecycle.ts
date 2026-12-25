@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  checkMemoryFit, detectHardware, effectiveMinSystemRamGb, selectTierAndVariant,
+  checkMemoryFit, detectHardware, selectTierAndVariant,
   type HardwareOverrides, type HardwareProfile,
 } from "@cocoon/hardware";
 import {
@@ -196,11 +196,6 @@ export class ModelLifecycleService {
     // What is installed is held against this computer the way the engine does before it starts.
     const active = installed.tier && manifest.tiers[installed.tier].variants.find((v) => v.id === installed.variantId);
     const starts = !active || checkMemoryFit(hardware, active, { alreadyInstalledOnDisk: true }).fits;
-    const needs = active ? active.minSystemRamGb : manifest.tiers.small.minSystemRamGb;
-    if (hardware.totalRamGb < effectiveMinSystemRamGb(needs)) {
-      warningsEn.push(`The local assistant needs a computer with ${needs} GB of memory. This one has ${hardware.totalRamGb.toFixed(1)} GB, so it cannot start here.`);
-      warningsFr.push(`L'assistant local demande un ordinateur avec ${needs} Go de mémoire. Celui-ci en a ${hardware.totalRamGb.toFixed(1).replace(".", ",")} : il ne peut pas démarrer ici.`);
-    }
 
     if (!installed.present) {
       warningsEn.push("Local assistant files are not installed yet. Set up the local assistant to work offline on this computer.");
