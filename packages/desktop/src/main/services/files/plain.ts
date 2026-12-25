@@ -187,19 +187,36 @@ export function readCsv(text: string, name: string, key: string): Sheet {
 }
 
 const GROUP = "[ \\u00a0\\u202f]";
-/** How a column writes its amounts: « 9 600,00 » or « 9,600.00 », with or without a dollar sign. */
+/**
+ * How a column writes its amounts: « 9 600,00 » or « $9,600.00 ». `sign` is what only that language
+ * writes: « 1,250 » is a thousand and more in English and a little over one in French.
+ */
 const AMOUNTS = {
-  fr: { all: new RegExp(`^-?(?:0|[1-9]\\d{0,2}(?:${GROUP}?\\d{3})*)(?:,\\d{1,2})?(?:${GROUP}?\\$)?$`), sign: /,\d{1,2}(?:\D|$)|\d\s?\$$/ },
-  en: { all: /^-?\$?(?:0|[1-9]\d{0,2}(?:,?\d{3})*)(?:\.\d+)?$/, sign: /,\d{3}|\.\d|^-?\$/ },
+  fr: { all: new RegExp(`^-?(?:0|[1-9]\\d{0,2}(?:${GROUP}?\\d{3})*)(?:,\\d{2})?(?:${GROUP}?\\$)?$`), sign: /,\d{2}(?:\D|$)|\d\s?\$$/ },
+  en: { all: /^-?\$?(?:0|[1-9]\d{0,2}(?:,?\d{3})*)(?:\.\d+)?$/, sign: /,\d{3},|\.\d|^-?\$/ },
 } as const;
+type Written = keyof typeof AMOUNTS;
 
-/** A comma inside puts an amount in quotes, and it came as words. A whole column written the same way is read as numbers. */
+/**
+ * A comma inside puts an amount in quotes, and it came as words. A whole column written the same way
+ * is read as numbers. One that could be either language follows the others of the file, or stays words.
+ */
 function readAmounts(rows: Cell[][]): void {
   const width = Math.max(0, ...rows.map((r) => r.length));
-  for (let c = 0; c < width; c += 1) {
-    const cells = rows.slice(1).flatMap((r) => (r[c] && r[c].value !== null && String(r[c].value).trim() ? [r[c]] : []));
-    const words = cells.map((cell) => cell.value).filter((v): v is string => typeof v === "string").map((v) => v.trim());
-    const style = (["fr", "en"] as const).find((l) => words.length && words.every((w) => AMOUNTS[l].all.test(w)) && words.some((w) => AMOUNTS[l].sign.test(w)));
+  const columns = Array.from({ length: width }, (_, c) => {
+    const cells = rows.flatMap((r, i) => {
+      const said = String(r[c]?.value ?? "").trim();
+      // The first line is a title, unless it is an amount too: « 2025 » is a title, « 9 600,00 » is not.
+      const title = i === 0 && (/^\d*$/.test(said) || !(AMOUNTS.fr.all.test(said) || AMOUNTS.en.all.test(said)));
+      return said && !title ? [r[c]!] : [];
+    });
+    const words = cells.flatMap(({ value }) => (typeof value === "string" ? [value.trim()] : []));
+    const can = (["fr", "en"] as const).filter((l) => words.length && words.every((w) => AMOUNTS[l].all.test(w)));
+    return { cells, can, sure: can.find((l) => words.some((w) => AMOUNTS[l].sign.test(w))), grouped: words.some((w) => /,\d{3}/.test(w)) };
+  });
+  const spoken = new Set<Written>(columns.flatMap(({ sure }) => sure ?? []));
+  for (const { cells, can, sure, grouped } of columns) {
+    const style = sure ?? (grouped && spoken.size === 1 ? can.find((l) => spoken.has(l)) : undefined);
     if (style) for (const cell of cells) if (typeof cell.value === "string") Object.assign(cell, parseInput(cell.value, style));
   }
 }
