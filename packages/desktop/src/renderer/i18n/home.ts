@@ -47,7 +47,10 @@ export const homeWords = words({
 
     modelTitle: "The assistant is not installed",
     modelSpace: "It takes {size}, and {free} is left. Free up some space.",
-    modelWeak: "This computer has {has} of memory. Under {needs}, answers may be very slow or fail.",
+    modelFull: "The disk is almost full",
+    modelFullLine: "The assistant needs a little room to start. Free up some space.",
+    modelNever: "The assistant cannot run here",
+    modelWeak: "Cocoon needs {needs} of memory. This computer has {has}.",
     modelBroken: "A part of Cocoon is missing. Run its installer again.",
     modelGet: "Install",
     modelProgress: "Downloading",
@@ -56,7 +59,7 @@ export const homeWords = words({
     modelVerifying: "Checking the download",
     modelActivating: "Almost ready",
     modelFailed: "Download stopped",
-    modelFailedLine: "Check your connection, then try again. It resumes where it stopped.",
+    modelFailedLine: "Check your connection and free space, then try again. It resumes where it stopped.",
     modelCancel: "Stop",
 
     welcome: "Welcome to Cocoon",
@@ -113,7 +116,10 @@ export const homeWords = words({
 
     modelTitle: "L’assistant n’est pas installé",
     modelSpace: "Il prend {size}, et il reste {free}. Libérez de l’espace.",
-    modelWeak: "Cet ordinateur a {has} de mémoire. Sous {needs}, les réponses peuvent être très lentes ou échouer.",
+    modelFull: "Le disque est presque plein",
+    modelFullLine: "L’assistant demande un peu de place pour démarrer. Libérez de l’espace.",
+    modelNever: "L’assistant ne peut pas fonctionner ici",
+    modelWeak: "Cocoon demande {needs} de mémoire. Cet ordinateur en a {has}.",
     modelBroken: "Une partie de Cocoon est absente. Relancez son installation.",
     modelGet: "Installer",
     modelProgress: "Téléchargement",
@@ -122,7 +128,7 @@ export const homeWords = words({
     modelVerifying: "Vérification du téléchargement",
     modelActivating: "Presque prêt",
     modelFailed: "Téléchargement arrêté",
-    modelFailedLine: "Vérifiez votre connexion, puis réessayez. Il reprendra où il s’est arrêté.",
+    modelFailedLine: "Vérifiez votre connexion et l’espace libre, puis réessayez. Il reprendra où il s’est arrêté.",
     modelCancel: "Arrêter",
 
     welcome: "Bienvenue dans Cocoon",

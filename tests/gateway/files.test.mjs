@@ -237,10 +237,10 @@ describe("Excel and CSV", () => {
   });
 
   it("the newer functions work in Excel too, and words that look like them stay", async () => {
-    const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }]];
+    const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=IFNA(XLOOKUP(3,A1:A1,A1:A1),DAYS(A1,A1))" }]];
     const { receipt, again } = await saveCopy(draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows, charts: [] }] }), "xlsx");
     const xml = strFromU8(unzipSync(fs.readFileSync(receipt.targetPath))["xl/worksheets/sheet1.xml"]).replace(/&gt;/g, ">");
-    assert.deepEqual([...xml.matchAll(/<f>(.*?)<\/f>/g)].map((m) => m[1]), ['_xlfn.IFS(A1>2,"IFS(x)",TRUE,"no")', "_xlfn.MAXIFS(A1:A1,A1:A1,3)", "SUMIFS(A1:A1,A1:A1,3)"]);
+    assert.deepEqual([...xml.matchAll(/<f>(.*?)<\/f>/g)].map((m) => m[1]), ['_xlfn.IFS(A1>2,"IFS(x)",TRUE,"no")', "_xlfn.MAXIFS(A1:A1,A1:A1,3)", "SUMIFS(A1:A1,A1:A1,3)", "_xlfn.IFNA(_xlfn.XLOOKUP(3,A1:A1,A1:A1),_xlfn.DAYS(A1,A1))"]);
     assert.deepEqual(again.content.sheets[0].rows.slice(1).map((r) => r[0].formula), rows.slice(1).map((r) => r[0].formula));
   });
 

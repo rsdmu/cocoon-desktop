@@ -40,12 +40,22 @@ export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 &
 /** What answers is not there, though its files are: only the installer of Cocoon brings it back, no download does. */
 export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadinessStatus) => installedModelPresent && !runtimePresent;
 
-/** A computer sold with 8 GB says a little less: its own parts keep some. */
+/** Under it the engine refuses to start. A computer sold with 8 GB says a little less: its own parts keep some. */
 const LEAST_GB = MODEL_TIERS.small.targetRamGb;
 export const isWeak = ({ totalRamGb }: ModelReadinessStatus) => totalRamGb > 0 && totalRamGb < LEAST_GB - 0.5;
-/** Said before the download, not after: the person may keep their gigabytes. */
-export const weakWords = (t: Say, model: ModelReadinessStatus, locale: LocaleCode) =>
-  t("modelWeak", { has: gigabytes(locale, Math.round(model.totalRamGb) * GIGA), needs: gigabytes(locale, LEAST_GB * GIGA) });
+/** The files are there, and the engine asks for a little room to start. */
+const START_GB = 0.5;
+const isFull = ({ installedModelPresent, freeDiskGb }: ModelReadinessStatus) => installedModelPresent && freeDiskGb < START_GB;
+
+/** Why no download would help. Nothing when one would. */
+function dead(t: Say, model: ModelReadinessStatus, locale: LocaleCode): { title: string; why: string } | null {
+  if (isWeak(model)) {
+    const has = gigabytes(locale, Math.round(model.totalRamGb) * GIGA);
+    return { title: t("modelNever"), why: t("modelWeak", { has, needs: gigabytes(locale, LEAST_GB * GIGA) }) };
+  }
+  if (isBroken(model)) return { title: t("modelTitle"), why: t("modelBroken") };
+  return isFull(model) ? { title: t("modelFull"), why: t("modelFullLine") } : null;
+}
 
 /** Says what is missing and its size, and downloads it when the person asks. Nothing when it is ready and nothing comes. */
 export function ModelSetup() {
@@ -76,12 +86,13 @@ export function ModelSetup() {
   }
 
   if (model.ready) return null;
-  if (isBroken(model)) {
+  const end = dead(t, model, locale);
+  if (end) {
     return (
       <div className="hm-model" data-testid="model-missing">
         <div>
-          <h2>{t("modelTitle")}</h2>
-          <p>{t("modelBroken")}</p>
+          <h2>{end.title}</h2>
+          <p>{end.why}</p>
         </div>
       </div>
     );
@@ -96,7 +107,6 @@ export function ModelSetup() {
       <div role={failed ? "alert" : undefined}>
         <h2>{failed ? t("modelFailed") : t("modelTitle")}</h2>
         <p id="hm-model-why">{noRoom ?? (failed ? t("modelFailedLine") : size > 0 ? t("getSize", { size: amount }) : t("getOnce"))}</p>
-        {!noRoom && isWeak(model) && <p>{weakWords(t, model, locale)}</p>}
       </div>
       <Button kind="solid" busy={asked} why={noRoom} aria-describedby="hm-model-why" onPress={() => run(() => client().prepareModel())}>
         {failed ? t("retry") : t("modelGet")}

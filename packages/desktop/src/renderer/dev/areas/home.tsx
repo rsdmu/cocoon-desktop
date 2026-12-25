@@ -4,7 +4,7 @@ import { getState, update } from "../../client/state.js";
 import { Home } from "../../app/home/Home.js";
 import { Toasts } from "@cocoon/kit";
 
-/** /dev/index.html?area=home&state=first | first-missing | first-tight | empty | missing | checking | downloading | verifying | failed | tight | weak | broken | first-weak | offline */
+/** /dev/index.html?area=home&state=first | first-missing | first-tight | empty | missing | checking | downloading | verifying | failed | tight | weak | broken | full | first-weak | offline */
 const progress = (phase: ModelSetupProgressEvent["phase"]): ModelSetupProgressEvent => ({
   operation: "install", phase, bytesDownloaded: 1.2e9, totalBytes: 2.8e9, percent: 43, messageEn: "", messageFr: "",
 });
@@ -28,7 +28,7 @@ export function arrange(state: string | null): void {
       settings: { ...app.settings, onboarded: !first },
       sessions: state === "empty" || first ? [] : app.sessions,
       grants: state === "empty" || first ? [] : app.grants,
-      model: { ...app.model, ready, installedModelPresent: ready || state === "broken", runtimePresent: state !== "broken", totalRamGb: state?.endsWith("weak") ? 3.8 : app.model.totalRamGb, freeDiskGb: state?.endsWith("tight") ? 1.4 : app.model.freeDiskGb },
+      model: { ...app.model, ready, installedModelPresent: ready || state === "broken" || state === "full", runtimePresent: state !== "broken", totalRamGb: state?.endsWith("weak") ? 3.8 : app.model.totalRamGb, freeDiskGb: state === "full" ? 0.2 : state?.endsWith("tight") ? 1.4 : app.model.freeDiskGb },
     },
   }));
 }

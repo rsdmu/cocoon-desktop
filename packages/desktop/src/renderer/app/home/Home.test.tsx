@@ -244,18 +244,17 @@ describe("Home", () => {
     expect(screen.queryByTestId("model-progress")).toBeNull();
   });
 
-  it("says before the download that the memory is too small, and still lets one choose", async () => {
+  it("offers no download when the memory is too small for any answer", async () => {
     await open({ model: { ...model, ready: false, totalRamGb: 3.8 } });
-    expect(screen.getByTestId("model-missing").textContent).toMatch(/has 4 GB of memory.*8 GB/);
-    press("Install");
-    expect(fake.prepareModel).toHaveBeenCalled();
+    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 8 GB of memory.*has 4 GB/);
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
     cleanup();
     // One sold with 8 GB says a little less.
     await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
     expect(screen.getByTestId("model-missing").textContent).not.toMatch(/memory/);
     cleanup();
     await open({ model: { ...model, ready: false, totalRamGb: 3.8 } }, { onboarded: false });
-    expect(screen.getByTestId("onboarding").textContent).toMatch(/has 4 GB of memory/);
+    expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
   });
 
   it("offers no download when it is Cocoon itself that misses a part", async () => {
@@ -265,6 +264,12 @@ describe("Home", () => {
     cleanup();
     await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: false } }, { onboarded: false });
     expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
+  });
+
+  it("asks for room, not for a download, when the files are there and the disk is full", async () => {
+    await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: true, freeDiskGb: 0.2 } });
+    expect(screen.getByTestId("model-missing").textContent).toContain("Free up some space");
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
   });
 
   it("does not download what the disk cannot hold", async () => {
