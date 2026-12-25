@@ -31,9 +31,11 @@ export interface Run {
   /** The person's words, or the instruction of the command with them inside. */
   request: string;
   doc: CanvasDoc | null;
+  /** The model stopped at its limit: the person is told that the work has no end. */
+  cut?: boolean;
 }
 
-/** All that goes to the model, its answer apart, stays under this: the smallest has 8192 in all. */
+/** All that goes to the model stays under this: the smallest has 8192 in all, 2048 of them for its answer. */
 const INPUT_TOKENS = 5800;
 
 export class Aborted extends Error {}
@@ -94,8 +96,10 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
       requestId: `${run.live.message.id}-${requests}`,
       system: systemText,
       messages,
-      maxTokens: 2048,
       signal,
+      onCut: () => {
+        run.cut = true;
+      },
       onDelta: (text) => {
         if (signal.aborted || !text) return;
         heard += text;

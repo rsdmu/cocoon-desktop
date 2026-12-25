@@ -722,6 +722,13 @@ describe("the life of an answer", () => {
     assert.deepEqual([failed.status, failed.error.code], ["failed", "internal"]);
     assert.doesNotMatch(failed.error.message.en, /boom/);
   });
+  it("says that the work stops before its end when the model was cut", async () => {
+    const scripted = saying("Bonjour Marie.");
+    const cutting = { ...scripted, generate: async (ask) => { const text = await scripted.generate(ask); ask.onCut(); return text; } };
+    assert.match((await setup({ model: cutting }).ask("Comment écrire à une cliente ?")).text, /^Bonjour Marie\.\s+.*avant la fin/s);
+    assert.match((await setup({ model: cutting }).ask("Write a letter to Marie")).text, /stops before its end/);
+    assert.doesNotMatch((await setup({ model: scripted }).ask("Write a letter to Marie")).text, /stops before/);
+  });
   it("refuses a request of the wrong shape", () => {
     const box = setup();
     for (const bad of [null, { text: "" }, { text: 3 }, { text: "x", attachments: [{ kind: "file" }] }, { text: "x", shortcut: "rm" }, { text: "x", docId: "d_other" }]) {
@@ -759,5 +766,29 @@ describe("the local model", () => {
     assert.equal(heard, "Bonjour");
     assert.equal(model.ready(), true);
     assert.equal(new ThoughtFilter().push("a < b"), "a < b");
+  });
+  it("answers without its thoughts when they took all the room, and says when it was cut", async () => {
+    const asked = [];
+    const turns = (...replies) => ({
+      getActiveAdapter: () => ({ id: "x" }),
+      async streamChatCompletion(request) {
+        asked.push([request.maxTokens, request.reasoningEffort]);
+        const [content, finishReason] = replies.shift();
+        if (content) request.onToken(content);
+        return { content: content.replace(/<think>.*/, ""), finishReason };
+      },
+    });
+    const run = async (...replies) => {
+      asked.length = 0;
+      let cut = 0;
+      const model = createLocalModel({ bridge: bridge({ runtime: turns(...replies), maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
+      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked.length];
+    };
+    assert.deepEqual(await run(["", "length"], ["Bonjour", "stop"]), ["Bonjour", 0, 2]);
+    assert.deepEqual(asked, [[4096, undefined], [4096, "off"]]);
+    assert.deepEqual(await run(["<think>hm", "length"], ["Bonjour", "stop"]), ["Bonjour", 0, 2]);
+    assert.deepEqual(await run(["Bon", "length"]), ["Bon", 1, 1]);
+    assert.deepEqual(await run(["Bonjour", "stop"]), ["Bonjour", 0, 1]);
+    assert.deepEqual(await run(["", "stop"]), ["", 0, 1]);
   });
 });

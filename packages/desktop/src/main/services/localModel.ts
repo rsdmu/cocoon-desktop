@@ -46,6 +46,7 @@ export class ThoughtFilter {
   end(): string {
     const rest = this.inside ? "" : this.held;
     this.held = "";
+    this.inside = false;
     return rest;
   }
 }
@@ -122,15 +123,23 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         input.onDelta(words);
       };
       try {
-        const done = await session.runtime.streamChatCompletion({
+        const ask = (think: boolean) => session.runtime.streamChatCompletion({
           messages: [{ role: "system", content: input.system }, ...input.messages],
-          maxTokens: Math.min(input.maxTokens ?? session.maxOutputTokens, session.maxOutputTokens),
-          ...(session.runtime.getActiveAdapter()?.id === "nanbeige-4.3" ? { chatTemplateKwargs: { enable_thinking: false } } : {}),
+          maxTokens: session.maxOutputTokens,
+          ...(think ? {} : { reasoningEffort: "off" as const, chatTemplateKwargs: { enable_thinking: false } }),
           signal: session.signal,
           timeoutMs: TIMEOUT_MS,
           onToken: (delta) => give(thoughts.push(delta)),
         });
+        const thinks = session.runtime.getActiveAdapter()?.id !== "nanbeige-4.3";
+        let done = await ask(thinks);
         give(thoughts.end());
+        // All the room went to its thoughts, and nothing was said: it answers without them.
+        if (thinks && done.finishReason === "length" && !(text || done.content).trim()) {
+          done = await ask(false);
+          give(thoughts.end());
+        }
+        if (done.finishReason === "length") input.onCut?.();
         return text || done.content.trim();
       } finally {
         session.release();

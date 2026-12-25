@@ -11,7 +11,6 @@ import { checkInput } from "./validate.js";
 import { BAD, ERR, SAY, STEP } from "./words.js";
 import { writeEmail, writeSheet, writeSlides, writeText } from "./write.js";
 
-
 export interface Engine extends EnginePort {
   /** Stops every answer, as the person would: quitting is not a failure, and nothing asks for the model again. */
   dispose(): void;
@@ -72,7 +71,7 @@ export function createEngine(deps: EngineDeps): Engine {
         if (running.get(session.id)?.live === live) running.delete(session.id);
       };
       work(run).then(
-        () => (free(), live.close("done")),
+        () => (sayCut(run), free(), live.close("done")),
         (error: unknown) => (free(), fail(live, error)),
       ).catch(() => {
         // The record could not be kept (disk full, conversation deleted): nothing is left to tell.
@@ -165,6 +164,10 @@ export function createEngine(deps: EngineDeps): Engine {
       for (const [sessionId, run] of running) halt(sessionId, run);
     },
   };
+}
+
+function sayCut(run: Run): void {
+  if (run.cut) run.live.note(SAY.cut(run.locale));
 }
 
 function fail(live: Live, error: unknown): void {
