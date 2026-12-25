@@ -1,36 +1,21 @@
 .cv-review {
-  position: absolute;
-  bottom: var(--cv-foot);
-  left: 50%;
-  z-index: 2;
-  width: max-content;
-  max-width: calc(100% - 2 * var(--ct-gut));
-  transform: translateX(-50%);
-  animation: cv-rise var(--ct-dur-2) var(--ct-ease);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ct-space-3);
 }
 
-/* A word stands a little off the edge of its glass. */
-.cv-review.cv-review {
-  padding-inline: var(--ct-space-3);
+.cv-review-at {
+  display: flex;
+  align-items: center;
 }
 
 .cv-review-count {
   min-width: 40px;
-  color: var(--ct-ink);
+  color: var(--ct-ink-2);
   font-size: var(--ct-text-s);
   font-variant-numeric: tabular-nums;
   line-height: var(--ct-leading-s);
   text-align: center;
   white-space: nowrap;
-}
-
-.cv-review > * {
-  flex: none;
-}
-
-@keyframes cv-rise {
-  from {
-    opacity: 0;
-    transform: translate(-50%, var(--ct-space-2));
-  }
 }

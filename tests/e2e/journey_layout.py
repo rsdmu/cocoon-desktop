@@ -64,7 +64,6 @@ def test_fingers(people, cocoon: Cocoon) -> None:
     person.begin_work("Letter")
     expect(person.composer).to_be_visible()
     troubles += look(person, "conversation", touch=True)
-    person.page.get_by_role("radio", name=person.t("shell.work")).or_(person.button("shell.work")).first.click(force=True)
     expect(person.work).to_be_visible()
     troubles += look(person, "text", touch=True)
     assert not troubles, "\n".join(troubles)

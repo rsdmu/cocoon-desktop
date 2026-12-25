@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Button, Skeleton, State, useNarrow } from "@cocoon/kit";
+import { useCallback, useEffect, useState, type Ref } from "react";
+import { Button, Skeleton, State } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { actions, useMe, useSession } from "../../client/store.js";
@@ -10,12 +10,20 @@ import { Head } from "./Head.js";
 import { Thread } from "./Thread.js";
 import "./Chat.css";
 
-/** The inside of the conversation's panel: its head, the thread, the composer at the foot. */
-export function Chat({ sessionId, place }: { sessionId: string; place: ChatPlace }) {
+interface ChatProps {
+  sessionId: string;
+  place: ChatPlace;
+  /** Under a document: every request before is shown, not only the last answer. */
+  earlier?: boolean;
+  /** Where the document puts what is to decide, beside what Cocoon says of it. */
+  decisions?: Ref<HTMLDivElement>;
+}
+
+/** What is asked and answered: a page of its own, or the foot of the document. */
+export function Chat({ sessionId, place, earlier = false, decisions }: ChatProps) {
   const t = useT(chatWords);
   const detail = useSession(sessionId);
   const me = useMe();
-  const narrow = useNarrow();
   const [failed, setFailed] = useState<string | null>(null);
 
   const open = useCallback(() => {
@@ -38,9 +46,12 @@ export function Chat({ sessionId, place }: { sessionId: string; place: ChatPlace
     );
   }
   return (
-    <div className="ch-chat" data-place={place}>
-      <Head key={`head-${sessionId}`} detail={detail} place={place} />
-      <Thread key={sessionId} detail={detail} inSight={place === "beside" && !narrow ? detail.activeDocId : null} canEdit={me.scope.canEdit} empty={<Empty detail={detail} />} />
+    <div className="ch-chat" data-place={place} data-earlier={earlier || undefined}>
+      {place !== "foot" && <Head key={`head-${sessionId}`} detail={detail} place={place} />}
+      <div className="ch-now">
+        <Thread key={sessionId} detail={detail} all={place !== "foot" || earlier} inSight={place === "foot" ? detail.activeDocId : null} canEdit={me.scope.canEdit} empty={<Empty detail={detail} />} />
+        <div ref={decisions} className="ch-decide" />
+      </div>
       {me.scope.canEdit && <div className="ch-dock"><Composer sessionId={sessionId} place={place} onSent={noop} /></div>}
     </div>
   );

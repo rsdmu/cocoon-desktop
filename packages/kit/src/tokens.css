@@ -67,6 +67,7 @@
 	--ct-h-bar: 60px; /* the head of a page, its foot */
 	--ct-h-piece: 40px; /* a piece of glass on a canvas: a control and 4 px round it */
 	--ct-pad-s: 12px; /* the sides of a control: a tab, a field */
+	--ct-pad-bar: 14px; /* the sides of the bar of a page: its first icon stands on 20 */
 	--ct-pad: 14px; /* a button */
 	--ct-pad-word: 8px; /* the room at the sides of a decision, a word without a box */
 	--ct-h-write: 120px; /* the most a field that grows takes before it scrolls */
@@ -91,6 +92,7 @@
 	--ct-w-search: 260px; /* the search field, unfolded */
 
 	--ct-w-block: 340px; /* a page that is one centred block: sign in, an empty page */
+	--ct-w-read: 720px; /* a text and its margins: the document, the words, the request stand on one edge */
 	--ct-w-page: 1280px;
 	--ct-w-act: 148px; /* the least of the solid act of a page: the icons beside it never move */
 	--ct-w-label: 120px; /* the label of a « label, value » row in a panel */

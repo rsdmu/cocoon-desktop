@@ -61,7 +61,7 @@ export function useAttempt(): <R>(act: () => Promise<R>) => Promise<R | undefine
   );
 }
 
-const RESETS: Array<keyof Settings> = ["theme", "textSize", "chatSide", "chatWidth", "tone", "terminology", "shortcuts"];
+const RESETS: Array<keyof Settings> = ["theme", "textSize", "tone", "terminology", "shortcuts"];
 
 /** Puts the first values back, and offers the present ones again. */
 export function useReset(settings: Settings): () => Promise<void> {
