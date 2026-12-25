@@ -2,11 +2,12 @@ import { sourceIds } from "../model/grammar.js";
 import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } from "../types.js";
 import { countWords } from "../understand/words.js";
 import { grouped, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
+import { isClosing, isGreeting } from "./ending.js";
 import { inOneLine, inside } from "./inside.js";
 import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
-const WHOLE_STYLE = /\b(?:tone|ton|formal|formel\w*|warm\w*|friendl\w*|clear\w*|polish|improve|am[ée]lior\w*|clair\w*|chaleureu\w*|rewrite|r[ée][ée]cri\w*|reformul\w*|rephrase|reword|tutoie\w*|vouvoie\w*)\b/i;
+const WHOLE_STYLE = /\b(?:tone|ton|formal|formel\w*|warm\w*|friendl\w*|clear\w*|polish|improve|am[ée]lior\w*|clair\w*|chaleureu\w*|rewrite|r[ée][ée]cri\w*|reformul\w*|rephrase|reword|tutoie\w*|vouvoie\w*|firm\w*|plus ferme|polite\w*|polie?|softer|douce?|casual|professional\w*|professionnel\w*)\b/i;
 
 function ruleOf(task: Task, target: string): string {
   const fr = task.out === "fr";
@@ -33,7 +34,7 @@ const TONE_LEAST = 4;
 function worked(task: Task, stretches: Stretch[]): Stretch[] {
   const least = LEAST[task.kind] ?? (WHOLE_STYLE.test(task.input.request) ? TONE_LEAST : 0);
   if (!least) return stretches;
-  const kept = stretches.filter((s) => !BLANK.test(s.text) && countWords(s.text) >= least);
+  const kept = stretches.filter(({ text }) => !BLANK.test(text) && countWords(text) >= least && (task.kind === "correct" || !(isGreeting(text) || isClosing(text))));
   return kept.length ? kept : stretches;
 }
 

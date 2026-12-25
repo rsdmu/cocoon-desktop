@@ -253,6 +253,11 @@ test("a paragraph of an open letter is asked for alone, and stays as it was when
   const mended = kitOf(good);
   mended.kit.checks.settle = async () => ({ text: "There is no original text to correct.", findings: [], status: "clean", rounds: 1 });
   assert.deepEqual((await run(read("Make it warmer", { target }), mended.kit)).pieces, []);
+  // The order itself in the place of the paragraph, and not words that only look like it.
+  const firm = "Make the note firmer, but keep it polite.";
+  assert.deepEqual((await warm("Neighbours, make the note firmer, but keep it polite: no one comes in.", firm)).texts, []);
+  assert.deepEqual((await warm("The office is closed on Friday. Please keep out of the room.", firm)).texts.length, 1);
+  assert.deepEqual((await warm("We heat the office on Friday to make it warmer.")).texts, ["We heat the office on Friday to make it warmer."]);
   // Good words that look like these stay.
   const one = (text) => ({ blocks: [target.blocks[0], { id: "b1", kind: "paragraph", text }] });
   const kept = "Dear neighbours, come and read the original text of the lease at the desk, it is free.";
@@ -263,6 +268,14 @@ test("a paragraph of an open letter is asked for alone, and stays as it was when
   assert.deepEqual((await warm(`${good} Best regards, Lou`, undefined, "stop", one(`${old} Best regards,`))).texts, [`${good} Best regards, Lou`]);
   assert.deepEqual((await warm(`${good} Best regards,`, undefined, "stop", one(`${old} Best regards,`))).texts, [`${good} Best regards,`]);
   assert.deepEqual(await warm(`${good}\nThe door as well.`, undefined, "stop", one(`${old}\nThe door too.`)), { texts: [`${good}\nThe door as well.`], asked: 1, shaped: false });
+  // The first and the last words have no tone of their own, however long; a spelling mistake they may have.
+  const around = ["Dear members of the garden committee,", old, "En attendant, la salle reste fermée.", "Au plaisir de vous voir en juin,", "En attendant votre réponse,", "En vous remerciant de votre aide,", "Hoping to see you there,", "Thanking you in advance,", "Hello to all who came to the garden", "Looking forward to the whole summer,", "Veuillez agréer, Madame, mes salutations distinguées.", "Dear readers, the garden is open to all."];
+  const letter = { blocks: around.map((text, i) => ({ id: `a${i}`, kind: "paragraph", text })) };
+  for (const [request, asked] of [...["Make it firmer", "Rends-la plus ferme", "Make it more polite", "Fais ça plus poli", "Make it softer", "Rends-la plus douce", "Make it more casual", "Make it sound professional", "Rends ça plus professionnel"].map((one) => [one, 4]), ["Correct the spelling", around.length]]) {
+    const { kit, prompts } = kitOf(...around.map(() => good));
+    await run(read(request, { target: letter }), kit);
+    assert.deepEqual([prompts.length, ...[around[2], around.at(-1), "Hello to all who came to the garden"].map((text) => prompts.some((prompt) => prompt.includes(text)))], [asked, true, true, true], request);
+  }
   // A name is changed when it is what the person speaks of.
   const named = kitOf("3", "Omar Haddad");
   assert.deepEqual((await run(read("Put Omar Haddad in the place of Lou Marsh", { target }), named.kit)).pieces.map((p) => [p.blockId, p.text]), [["b2", "Omar Haddad"]]);

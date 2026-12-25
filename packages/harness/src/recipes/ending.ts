@@ -13,8 +13,12 @@ export const LAST = "best(?: regards| wishes)?|(?:kind|warm|warmest) regards|reg
 const ENDS = new RegExp(`^(?:(?:${LAST})[ ,.!]*|(?:thanks|thank you|merci) *, *)$`);
 /** « Veuillez agréer, Madame, mes salutations distinguées. » */
 const IN_FULL = "(?:veuillez|recevez|agreez|je vous prie|nous vous prions)\\b.*\\b(?:salutations|sentiments|consideration)\\b.*";
-export const isClosing = (line: string): boolean => new RegExp(`^(?:${LAST}|thanks|thank you|merci|au plaisir|${IN_FULL})[ ,.!]*$`).test(plain(line));
+/** « Au plaisir de vous voir cet été, », « Looking forward to Sunday, »: the comma tells that a name follows. */
+const TO_COME = "(?:au plaisir|dans l'attente|en attendant|en vous remerciant|looking forward|hoping|thanking you)\\b[^.!?]{0,60},";
+export const isClosing = (line: string): boolean => new RegExp(`^(?:${LAST}|thanks|thank you|merci|au plaisir|${TO_COME}|${IN_FULL})[ ,.!]*$`).test(plain(line).replace(/’/g, "'"));
 const GREETS = /^(?:hello|hi|hey|dear|good (?:morning|afternoon|evening)|to whom|bonjour|bonsoir|salut|chere?s?|madame|monsieur|mesdames|messieurs)\b[^.!?]{0,60}$/;
+/** « Dear members of the board, » alone on its line. */
+export const isGreeting = (line: string): boolean => /[,:]\s*$/.test(line) && GREETS.test(plain(line));
 /** The words of the order, copied in front of the part they ask for. */
 const LABEL = /^[ *_]*(?:closing|greeting|salutation|formule de fin)[ \u00a0*_]*:[ *_]*\n*/gim;
 /** « **Remarks:** », « Note on the request: … », « Added line: »: about the work, not for the reader. */

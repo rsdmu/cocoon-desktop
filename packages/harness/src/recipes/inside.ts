@@ -1,4 +1,4 @@
-import { fold } from "../understand/words.js";
+import { countWords, fold } from "../understand/words.js";
 import { LAST } from "./ending.js";
 
 /**
@@ -22,7 +22,10 @@ export function inside(draft: string, text: string, request: string): string | n
   const line = draft.trim().normalize("NFC");
   const [now, old, asked] = [fold(line), fold(text.trim()), fold(request)];
   const talk = TALKS.exec(now)?.[0];
-  if (!line || line.includes("\n") || (talk && !old.includes(talk) && !asked.includes(talk))) return null;
+  const order = asked.replace(/[\s.!]+$/, "");
+  // « Madame, rends la lettre plus ferme. »: the order itself, in the place of the paragraph.
+  const echo = countWords(order) > 4 && now.includes(order);
+  if (!line || line.includes("\n") || echo || (talk && !old.includes(talk) && !asked.includes(talk))) return null;
   if (ABOUT_THESE.test(asked)) return line;
   // The folded text is as long as the other: the same places are cut.
   const from = HELLO.test(old) ? 0 : (HELLO.exec(now)?.[0].length ?? 0);

@@ -138,7 +138,7 @@ describe("a line added on a small model", () => {
     for (const [request, after] of [["Add that the snack bar stays open", "b4"], ["Ajoute une phrase sur le casse-croûte à la fin", "b4"], ["Add a P.S. on the snack bar", "b6"], ["Add my phone number", "b6"], ["Add a line after the first paragraph", "b1"], ["Add a line at the top", null]]) {
       assert.deepEqual((await add(mail(), request, said)).ops, [["insert_block", after, said]], request);
     }
-    for (const [last, after] of [["Yours faithfully,", "x2"], ["Veuillez agréer, Madame, mes salutations distinguées.", "x2"], ["Thank you.", "x2"], ["We remain open in June.", "x3"]]) {
+    for (const [last, after] of [["Yours faithfully,", "x2"], ["Veuillez agréer, Madame, mes salutations distinguées.", "x2"], ["Thank you.", "x2"], ["Au plaisir de vous revoir dimanche,", "x2"], ["Dans l’attente de votre réponse,", "x2"], ["Looking forward to Sunday, we remain open.", "x3"], ["We remain open in June.", "x3"]]) {
       const content = { kind: "text", blocks: ["Dear Ana,", "The hall is free.", last].map((text, i) => p(`x${i + 1}`, text)) };
       assert.deepEqual((await add(content, "Add that parking is free", said)).ops, [["insert_block", after, said]], last);
     }
@@ -192,10 +192,12 @@ describe("a line added on a small model", () => {
       assert.deepEqual(ops, [["set_email", null, "Rink closed on Tuesday"]], request);
       assert.match(system, /only the subject|seulement l’objet/);
     }
-    const box = setup({ model: saying("**Rink hours**\n\nThe rink is closed.") });
-    const { id } = box.start({ kind: "text", blocks: [p("x1", "The rink is closed.")] });
-    await box.ask("Add a short title", { docId: id });
-    const [{ op }] = box.docs.changeSets(id).at(-1).changes;
-    assert.deepEqual([op.afterId, op.block.type, op.block.runs], [null, "heading", [{ text: "Rink hours" }]]);
+    for (const [answer, title] of [["**Rink hours**\n\nThe rink is closed.", "Rink hours"], ["# Title: Rink hours", "Rink hours"], ["Titre : Heures de la patinoire", "Heures de la patinoire"], ["Title race: who skates first", "Title race: who skates first"]]) {
+      const box = setup({ model: saying(answer) });
+      const { id } = box.start({ kind: "text", blocks: [p("x1", "The rink is closed.")] });
+      await box.ask("Add a short title", { docId: id });
+      const [{ op }] = box.docs.changeSets(id).at(-1).changes;
+      assert.deepEqual([op.afterId, op.block.type, op.block.runs], [null, "heading", [{ text: title }]]);
+    }
   });
 });

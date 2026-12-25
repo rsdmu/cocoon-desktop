@@ -28,6 +28,10 @@ describe("an order about the words of the open text", () => {
     every(["The potluck is on Saturday, not on Sunday", "C’est la salle verte, pas la blue", "The code is 4401 and not 4410", "Bring a dish for eight instead of six"]);
     none(["My brother lives in Laval, not in Longueuil", "I am tired, not sad"]);
   });
+  it("a figure of the text that is « now » another one", () => {
+    every(["The door code is now 4408", "Le potluck commence maintenant à 17 h", "Finalement, le potluck est dans la salle 2", "Désormais le code est 4408", "Dorénavant, le code sera 4408"]);
+    none(["The bus now costs $4", "I now have 3 dishes for the potluck", "J’ai maintenant 3 plats pour le potluck", "It is now 4 o’clock", "The door code is hard now", "Is the door code now 4408?", "The potluck was fun, 12 of us came"]);
+  });
   it("a question, a thing to be told, a command, small talk or a refusal changes nothing", () => {
     none(["Tell me who comes", "Remind me what the code is", "Did we mention the hall?", "Dis-moi si c’est clair", "Précise-moi ce que tu veux dire", "What should it say?", "Print it", "Undo that", "Thanks, it reads well", "Coupe pas la phrase sur le code, dis-moi à quoi elle sert", "Save the file", "Say something funny", "What a day, my car broke down", "Ask me later"]);
   });

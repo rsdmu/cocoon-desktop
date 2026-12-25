@@ -94,3 +94,22 @@ export function blocksOf(text: string, author: Author = "cocoon"): Block[] {
   const reader = new MarkdownReader(author);
   return [...reader.push(text), ...reader.end()];
 }
+
+/** Changes the words from `start` to `end` and keeps the look of what stands around. */
+export function replaceRange(runs: TextRun[], start: number, end: number, text: string): TextRun[] {
+  const out: TextRun[] = [];
+  let at = 0;
+  let placed = false;
+  for (const run of runs) {
+    const from = at;
+    at += run.text.length;
+    if (from < start) out.push({ ...run, text: run.text.slice(0, start - from) });
+    if (!placed && at > start) {
+      out.push({ ...run, text });
+      placed = true;
+    }
+    if (at > end) out.push({ ...run, text: run.text.slice(Math.max(0, end - from)) });
+  }
+  if (!placed) out.push({ text });
+  return out.filter((r) => r.text);
+}

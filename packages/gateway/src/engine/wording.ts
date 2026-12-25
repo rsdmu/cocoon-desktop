@@ -1,4 +1,4 @@
-import { fold } from "./language.js";
+import { fold, keywords } from "./language.js";
 import { PLEASE, sentence, sentencesOf } from "./orders.js";
 
 /**
@@ -39,12 +39,16 @@ const TO_READER = new RegExp(`^(?:(?:tell|remind|thank) ${READER}|(?:dis|dites|r
 /** After a fact and a comma, only what names the text or its reader: « I'm leaving, sign it from Omar », « je la connais peu, vouvoie-la ». */
 const POINTS_AT_IT = /^\S+[- ](?:it|this|him|her|them|le|la|les|lui|leur)\b/;
 
+/** « The large plots now cost $45 »: what the text speaks of is no longer as it says. */
+const NO_LONGER = /^(?!.*\b(?:i|je|j'\w+)\b).*\b(?:now|maintenant|desormais|finalement|dorenavant)\b/;
+
 /** The words of a « not »: « the window is in the kitchen, not in the bedroom ». */
 const NOT_THIS = /,? (?:and |et )?(?:not|pas|plutot que|instead of|au lieu d[e'])(?: (?:in|on|at|for|the|an?|dans|sur|pour|de|du|des|la|le|les|une?|l'))* ?([\p{L}\d][\p{L}\d'-]*)[\s.!]*$/u;
 
 /** Whether the request changes the open letter or email, beyond doubt. `open` is its text. */
 export function changesWording(request: string, open: string): boolean {
   const known = ` ${fold(open).replace(/[^\p{L}\d]+/gu, " ")} `;
+  const about = new Set(keywords(open));
   return sentencesOf(request).some((one) => {
     const said = sentence(one);
     const bare = one.replace(PLEASE, "");
@@ -52,6 +56,7 @@ export function changesWording(request: string, open: string): boolean {
     if (said !== "order" && said !== "fact" && !((said === "question" || said === "talk") && TO_READER.test(bare))) return false;
     const [first = "", ...more] = bare.split(/, /).map((part) => part.trim());
     if (ORDER.test(first) || SHOULD_SAY.test(first) || TOO.test(first)) return true;
+    if (/\d/.test(one) && NO_LONGER.test(one) && keywords(first).some((word) => about.has(word))) return true;
     if (more.some((part) => ORDER.test(part) && POINTS_AT_IT.test(part))) return true;
     const wrong = NOT_THIS.exec(one)?.[1];
     return wrong !== undefined && known.includes(` ${wrong} `);
