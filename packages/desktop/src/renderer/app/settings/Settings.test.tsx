@@ -117,7 +117,7 @@ describe("SettingsPage", () => {
 
   it("asks before it keeps conversations for less time, not for more", async () => {
     const { fake } = await open("privacy");
-    const keep = screen.getByRole("combobox", { name: "Keep conversations" });
+    const keep = screen.getByRole("combobox", { name: "Keep requests and drafts" });
     fireEvent.change(keep, { target: { value: "365" } });
     await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ keepHistoryDays: 365 }));
     fireEvent.change(keep, { target: { value: "0" } });
