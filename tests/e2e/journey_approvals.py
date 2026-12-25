@@ -99,6 +99,29 @@ def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
 
 
 @pytest.mark.account
+def test_what_has_left_is_said_for_good(person: Person, cocoon: Cocoon) -> None:
+    """The reply to the yes comes after the news that the email left: the card must not go back."""
+    page = person.page
+    connect(person)
+    write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
+    waiting = ask_to_send(person)
+    late: list[object] = []
+
+    def hold(route) -> None:
+        late.append((route, route.fetch()))
+
+    page.route("**/api/approvals/*", hold)
+    allow(person, waiting, "Send", "Envoyer")
+    expect(waiting).to_have_attribute("data-status", "done", timeout=LONG)
+    [(route, answer)] = late
+    assert answer.json()["status"] == "approved"
+    route.fulfill(response=answer)
+    page.wait_for_timeout(800)
+    expect(waiting).to_have_attribute("data-status", "done")
+    letter(cocoon)
+
+
+@pytest.mark.account
 def test_refuse_and_nothing_leaves(person: Person, cocoon: Cocoon) -> None:
     connect(person)
     write_email(person, "Rencontre", "Bonjour Paul, à mardi.")

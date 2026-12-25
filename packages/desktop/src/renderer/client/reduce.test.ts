@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Device } from "@cocoon/shared";
-import { reduce } from "./reduce.js";
+import type { Approval, Device, SessionDetail } from "@cocoon/shared";
+import { putDetail, reduce } from "./reduce.js";
 import type { StoreState } from "./state.js";
 
 const nothing = { sessionId: "", docId: null, canEdit: false, canApprove: false };
@@ -12,5 +12,24 @@ describe("a device event", () => {
   it("gives this phone what it was allowed, and changes nothing for another", () => {
     expect(reduce(state, { type: "device", device: phone }).app?.me.scope).toEqual(allowed);
     expect(reduce(state, { type: "device", device: { ...phone, id: "dev_other" } }).app?.me.scope).toEqual(nothing);
+  });
+});
+
+describe("an approval", () => {
+  const at = (status: Approval["status"]) => ({ id: "a", sessionId: "s_1", status }) as Approval;
+  const talk = (status: Approval["status"]) => ({ id: "s_1", messages: [], changeSets: [], approvals: [at(status)] }) as unknown as SessionDetail;
+  const open = (status: Approval["status"]) => ({ app: { sessions: [] }, details: { s_1: talk(status) }, docs: {}, changeSets: {} }) as unknown as StoreState;
+  const now = (state: StoreState) => state.details.s_1.approvals[0].status;
+
+  it("goes forward only, whatever comes late", () => {
+    expect(now(reduce(open("pending"), { type: "approval", approval: at("approved") }))).toBe("approved");
+    expect(now(reduce(open("approved"), { type: "approval", approval: at("done") }))).toBe("done");
+    expect(now(reduce(open("approved"), { type: "approval", approval: at("pending") }))).toBe("approved");
+    for (const end of ["done", "failed", "denied", "expired"] as const) {
+      for (const late of ["pending", "approved"] as const) {
+        expect(now(reduce(open(end), { type: "approval", approval: at(late) }))).toBe(end);
+        expect(now(putDetail(open(end), talk(late)))).toBe(end);
+      }
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Approval, LocaleCode } from "@cocoon/shared";
+import type { Approval, Connector, LocaleCode } from "@cocoon/shared";
 import { Button, Icon, Pixels } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { actWords, approvalWords } from "../../i18n/approvals.js";
@@ -36,6 +36,21 @@ function mayTakeFocus(card: HTMLElement): boolean {
   if (!(at instanceof HTMLElement) || at === document.body || !card.closest(".ch-chat")?.contains(at)) return false;
   const typed = at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement ? at.value : at.isContentEditable ? at.textContent : "";
   return !typed?.trim();
+}
+
+/**
+ * The lines of the card. One is left out only by its name, and only when its words stand elsewhere on
+ * the card: the message in its own place, the account beside « Through ». The fingerprint of a file is
+ * for the gateway, which checks it: nobody reads it. A plugin names its own lines, so all of them stay.
+ */
+function shownOf({ actionType, facts, payloadPreview }: Approval, connector: Connector | undefined) {
+  if (actionType !== "send_email" && actionType !== "upload_file") return { facts, preview: payloadPreview };
+  const account = connector && (connector.account ? `${connector.name} (${connector.account})` : connector.name);
+  const same = (name: string, words: string | undefined) => facts.some(({ label, value }) => label.en === name && value === words);
+  const out = new Set(["File fingerprint"]);
+  if (same("Message", payloadPreview)) out.add("Message");
+  if (same("Destination", account)) out.add("Destination");
+  return { facts: facts.filter(({ label }) => !out.has(label.en)), preview: same("File", payloadPreview) ? "" : payloadPreview };
 }
 
 /** How it ended: one line, and what it means for the person. */
@@ -94,11 +109,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   const missing = (value: string | undefined) => (value && !approval.facts.some((fact) => fact.value.includes(value)) ? value : "");
   const target = missing(approval.targetDescription);
   const through = connector && [connector.name, connector.account].filter(Boolean).join(" · ");
-  // The same words are shown once: a message in its own place, a file name on its line, the account beside « Through ».
-  const mail = approval.actionType === "send_email";
-  const account = connector && (connector.account ? `${connector.name} (${connector.account})` : connector.name);
-  const facts = approval.facts.filter(({ value }) => value !== account && !(mail && value === approval.payloadPreview));
-  const preview = facts.some(({ value }) => value === approval.payloadPreview) ? "" : approval.payloadPreview;
+  const { facts, preview } = shownOf(approval, connector);
   return (
     <section
       ref={card}
