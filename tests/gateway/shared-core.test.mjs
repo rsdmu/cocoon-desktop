@@ -76,6 +76,12 @@ describe("calculation", () => {
       "=LEFT(A1,3)": "Pom", "=RIGHT(A1,2)": "es", "=LEN(A1)": 6, "=UPPER(A1)": "POMMES", '=LOWER("É")': "é", '=TRIM("  a   b ")': "a b",
       "=YEAR(C4)": 2026, "=MONTH(C4)": 12, "=DAY(C4)": 24, '=VLOOKUP("Raisin",A1:B4,2,FALSE)': 40, "=VLOOKUP(25,B1:B4,1)": 20,
       '=VLOOKUP("x",A1:B4,2,FALSE)': "#N/A", "=PRODUCT(B1:B2)": 200, "=MEDIAN(B1:B4)": 25, "=ROUND(2.345,2)": 2.35, "=ROUNDUP(2.1,0)": 3, "=ROUNDDOWN(2.9,0)": 2,
+      '=SUMIFS(B1:B4,A1:A4,"Pommes",B1:B4,">10")': 30, '=COUNTIFS(A1:A4,"Pommes",B1:B4,">10")': 1, '=AVERAGEIFS(B1:B4,A1:A4,"Pommes")': 20,
+      '=MINIFS(B1:B4,A1:A4,"Pommes")': 10, '=MAXIFS(B1:B4,A1:A4,"Pommes")': 30, '=SUMIFS(B1:B3,A1:A4,"Pommes")': "#VALUE!",
+      "=SUMPRODUCT(B1:B2,B3:B4)": 1100, '=SUMPRODUCT((A1:A4="pommes")*B1:B4)': 40, '=SUMPRODUCT(--(B1:B4>15),B1:B4)': 90, "=SUMPRODUCT(A1:A4,B1:B4)": 0,
+      "=INDEX(A1:A4,MATCH(MAX(B1:B4),B1:B4,0))": "Raisin", "=INDEX(A1:B4,2,2)": 20, "=INDEX(A1:A4,9)": "#REF!", '=MATCH("z",A1:A4,0)': "#N/A", "=MATCH(25,B1:B4)": 2, "=INDEX(A1:C1,2)": 10,
+      "=MOD(-0.25,1)": 0.75, "=MOD(7,3)": 1, "=MOD(1,0)": "#DIV/0!", "=INT(-1.5)": -2, "=INT(0.1+0.2)": 0, "=DATE(2026,14,1)": "2027-02-01",
+      "=WEEKDAY(C4)": 5, "=WEEKDAY(C4,2)": 4, "=IFS(B1>50,1,B1>5,2)": 2, "=IFS(B1>50,1)": "#N/A", "=ISBLANK(C3)": true, "=ISBLANK(C1)": false, "=ISNUMBER(B1)": true, "=ISNUMBER(A1)": false,
     };
     for (const [f, v] of Object.entries(cases)) assert.equal(calc(f, grid), v, f);
     assert.match(calc("=TODAY()"), /^\d{4}-\d\d-\d\d$/);
@@ -88,6 +94,21 @@ describe("calculation", () => {
     assert.equal(calc("=B1-A1", grid), 10);
     assert.equal(calc("=MAX(A1:B1)", grid), "2027-01-03");
     assert.equal(calc("=A1<B1", grid), true);
+  });
+  test("hours of work, written as people write them", () => {
+    const grid = [["08:00", "16:30", 30], ["18:00", "00:30", null], ["9:15", "noon", null]];
+    assert.equal(calc("=(B1-A1)*24-C1/60", grid), 8);
+    assert.equal(calc("=MOD(B2-A2,1)*24", grid), 6.5);
+    assert.equal(calc("=B3-A3", grid), "#VALUE!");
+    assert.equal(calc('=IF(A1="08:00",1,0)', grid), 1);
+    assert.equal(calc("=SUM(A1:B1)", grid), 0);
+    assert.equal(calc('=A1&" to "&B1', grid), "08:00 to 16:30");
+  });
+  test("the new names in French", () => {
+    const grid = [["a", 1], ["b", 2], ["a", 3]];
+    assert.equal(calc('=SOMME.SI.ENS(B1:B3;A1:A3;"a")', grid), 4);
+    assert.equal(calc("=INDEX(A1:A3;EQUIV(2;B1:B3;0))", grid), "b");
+    assert.equal(calc('=NB.SI.ENS(A1:A3;"a";B1:B3;">1")', grid), 1);
   });
   test("errors keep the formula and travel", () => {
     const [s] = recalculate([sheet([["=1/0", "=A1+1", "=SQRT(4)", "=Nope!A1", "=1+", "=constructor(1)", '="a"*2', "=SUM(A1:B1)"]])]);

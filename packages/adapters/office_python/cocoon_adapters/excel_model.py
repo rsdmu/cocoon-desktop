@@ -63,11 +63,21 @@ def _model_value(value: Any) -> Any:
     return _json_scalar(value, object) if not isinstance(value, dt.date) else value.isoformat()
 
 
+# Functions younger than the file format: without this prefix in the file, Excel shows #NAME?.
+_NEWER = re.compile(r'"[^"]*"|(?<![\w.])(CONCAT|IFS|MINIFS|MAXIFS)(?=\()')
+
+
+def _for_file(formula: str) -> str:
+    return _NEWER.sub(lambda m: f"_xlfn.{m.group(1)}" if m.group(1) else m.group(0), formula)
+
+
 def _formula_text(value: Any) -> str | None:
     if isinstance(value, ArrayFormula):
         text = str(value.text or "")
-        return text if text.startswith("=") else f"={text}"
-    return value if isinstance(value, str) and value.startswith("=") else None
+        value = text if text.startswith("=") else f"={text}"
+    if not isinstance(value, str) or not value.startswith("="):
+        return None
+    return re.sub(r'"[^"]*"|_xlfn\.', lambda m: m.group(0) if m.group(0).startswith('"') else "", value)
 
 
 def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -224,7 +234,7 @@ def _write_model_cell(
             is_safe, reason = _check_formula_safety(formula, sheet_names, handle)
             if not is_safe:
                 raise UnsafeExcelFormulaError(reason or f"Unsafe formula rejected: {formula}")
-            cell.value = formula
+            cell.value = _for_file(formula)
     elif "formula" in now or want.get("value") != now.get("value"):
         value = want.get("value")
         if value is None and want.get("error") and want.get("error") == now.get("error"):

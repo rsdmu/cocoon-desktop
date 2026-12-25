@@ -46,12 +46,18 @@ export function isDate(v: Value): v is string {
   return typeof v === "string" && v.length === 10 && dateToDays(v) !== null;
 }
 
+/** « 08:30 » as a part of a day, as in Excel: 17:00 less 08:30 is 0.354166…, times 24 is 8.5 hours. */
+function timeToDays(text: string): number | null {
+  const m = /^\s*(\d{1,3}):([0-5]\d)(?::([0-5]\d))?\s*$/.exec(text);
+  return m ? (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) / 86_400 : null;
+}
+
 export function asNumber(v: Value): number {
   if (v instanceof FormulaError) throw v;
   if (typeof v === "number") return v;
   if (v === null) return 0;
   if (typeof v === "boolean") return v ? 1 : 0;
-  const n = dateToDays(v) ?? (v.trim() === "" ? NaN : Number(v));
+  const n = dateToDays(v) ?? timeToDays(v) ?? (v.trim() === "" ? NaN : Number(v));
   if (!Number.isFinite(n)) throw new FormulaError("#VALUE!");
   return n;
 }

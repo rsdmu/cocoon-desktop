@@ -117,6 +117,94 @@ function matching(args: Node[], m: Machine): number[] {
   return list;
 }
 
+/** SUMIFS and its family: the rows where every condition holds. Without `target`, how many they are. */
+function matchingAll(args: Node[], m: Machine, target: Area | null): { list: number[]; count: number } {
+  if (args.length % 2) fail("#VALUE!");
+  const tests = Array.from({ length: args.length / 2 }, (_, i) => ({ area: m.area(args[2 * i]!) ?? fail("#VALUE!"), keep: condition(m.value(args[2 * i + 1]!)) }));
+  const [first, ...others] = tests;
+  const size = ({ range }: Area): string => `${range.endRow - range.startRow}:${range.endCol - range.startCol}`;
+  if ([...others.map((t) => t.area), ...(target ? [target] : [])].some((area) => size(area) !== size(first!.area))) fail("#VALUE!");
+  const beside = (area: Area, row: number, col: number): Value => m.read(area, area.range.startRow + row, area.range.startCol + col);
+  const list: number[] = [];
+  let count = 0;
+  m.each(first!.area, (v, row, col) => {
+    if (!first!.keep(v) || others.some((t) => !t.keep(beside(t.area, row, col)))) return;
+    count += 1;
+    const found = target ? beside(target, row, col) : null;
+    if (found instanceof FormulaError) throw found;
+    if (typeof found === "number") list.push(found);
+  });
+  return { list, count };
+}
+
+const ifs = (end: (list: number[]) => number): Fn => (args, m) => end(matchingAll(args.slice(1), m, m.area(args[0]!) ?? fail("#VALUE!")).list);
+
+/** The place, from 1, of a value in a row or a column. */
+function match(args: Node[], m: Machine): Value {
+  const wanted = m.value(args[0]!);
+  if (wanted instanceof FormulaError) throw wanted;
+  const area = m.area(args[1]!) ?? fail("#VALUE!");
+  const { startRow, endRow, startCol, endCol } = area.range;
+  if (startRow !== endRow && startCol !== endCol) fail("#N/A");
+  const how = args[2] ? asNumber(m.value(args[2])) : 1;
+  let found = -1;
+  m.each(area, (v, row, col) => {
+    if (v === null || v instanceof FormulaError || (typeof v !== typeof wanted && !(isDate(v) && typeof wanted === "number"))) return;
+    const side = compare(v, wanted);
+    if (how === 0 ? found < 0 && side === 0 : how > 0 ? side <= 0 : side >= 0) found = Math.max(row, col);
+  });
+  return found < 0 ? fail("#N/A") : found + 1;
+}
+
+function index(args: Node[], m: Machine): Value {
+  const area = m.area(args[0]!) ?? fail("#VALUE!");
+  const { startRow, endRow, startCol, endCol } = area.range;
+  let row = Math.trunc(asNumber(m.value(args[1]!)));
+  let col = args[2] ? Math.trunc(asNumber(m.value(args[2]))) : 1;
+  // In a single row, the one number given is the column.
+  if (!args[2] && startRow === endRow) [row, col] = [1, row];
+  if (row < 1 || col < 1 || startRow + row - 1 > endRow || startCol + col - 1 > endCol) fail("#REF!");
+  return m.read(area, startRow + row - 1, startCol + col - 1);
+}
+
+/** The value of an expression at one place of the ranges it holds: (A2:A9="x")*B2:B9, row after row. */
+function cellwise(node: Node, m: Machine, row: number, col: number): Value {
+  if (node.k === "bin") return binary(node.op, cellwise(node.a, m, row, col), cellwise(node.b, m, row, col));
+  if (node.k === "neg") return -asNumber(cellwise(node.a, m, row, col));
+  if (node.k === "pct") return asNumber(cellwise(node.a, m, row, col)) / 100;
+  const area = m.area(node);
+  if (!area) return m.value(node);
+  const { startRow, endRow, startCol, endCol } = area.range;
+  return m.read(area, startRow + (startRow === endRow ? 0 : row), startCol + (startCol === endCol ? 0 : col));
+}
+
+function areasIn(node: Node, m: Machine): Area[] {
+  if (node.k === "bin") return [...areasIn(node.a, m), ...areasIn(node.b, m)];
+  if (node.k === "neg" || node.k === "pct") return areasIn(node.a, m);
+  const area = m.area(node);
+  return area ? [area] : [];
+}
+
+const sumProduct: Fn = (args, m) => {
+  const areas = args.flatMap((arg) => areasIn(arg, m)).filter(({ range }) => range.startRow !== range.endRow || range.startCol !== range.endCol);
+  const size = ({ range }: Area): string => `${range.endRow - range.startRow}:${range.endCol - range.startCol}`;
+  if (areas.some((area) => size(area) !== size(areas[0]!))) fail("#VALUE!");
+  const list: number[] = [];
+  const add = (row: number, col: number): void => {
+    let product = 1;
+    for (const arg of args) {
+      const v = cellwise(arg, m, row, col);
+      if (v instanceof FormulaError) throw v;
+      // As in Excel, a cell that holds words counts as 0; a calculation on words is an error.
+      product *= arg.k === "ref" && typeof v !== "number" ? 0 : asNumber(v);
+    }
+    list.push(product);
+  };
+  if (areas.length) m.each(areas[0]!, (_, row, col) => add(row, col));
+  else add(0, 0);
+  return total(list);
+};
+
 function lookup(args: Node[], m: Machine): Value {
   const wanted = m.value(args[0]!);
   if (wanted instanceof FormulaError) throw wanted;
@@ -229,6 +317,21 @@ export const FUNCTIONS: Record<string, [number, number, Fn]> = {
   AND: [1, 255, (a, m) => truths(a, m).every(Boolean)],
   OR: [1, 255, (a, m) => truths(a, m).some(Boolean)],
   NOT: [1, 1, (a, m) => !asBoolean(m.value(a[0]!))],
+  IFS: [2, 254, (a, m) => {
+    for (let i = 0; i + 1 < a.length; i += 2) if (asBoolean(m.value(a[i]!))) return m.value(a[i + 1]!) ?? 0;
+    return fail("#N/A");
+  }],
+  ISBLANK: [1, 1, (a, m) => m.value(a[0]!) === null],
+  ISNUMBER: [1, 1, (a, m) => {
+    const v = m.value(a[0]!);
+    return typeof v === "number" || isDate(v);
+  }],
+  MOD: [2, 2, (a, m) => {
+    const n = asNumber(m.value(a[0]!));
+    const by = asNumber(m.value(a[1]!));
+    return by === 0 ? fail("#DIV/0!") : finite(settle(n - by * Math.floor(clean(n / by)), Math.max(Math.abs(n), Math.abs(by))));
+  }],
+  INT: [1, 1, (a, m) => Math.floor(clean(asNumber(m.value(a[0]!))))],
   ROUND: [1, 2, rounding("round")],
   ROUNDUP: [1, 2, rounding("ceil")],
   ROUNDDOWN: [1, 2, rounding("floor")],
@@ -242,6 +345,14 @@ export const FUNCTIONS: Record<string, [number, number, Fn]> = {
     m.each(area, (v) => void (keep(v) ? (n += 1) : 0));
     return n;
   }],
+  SUMIFS: [3, 255, ifs(total)],
+  AVERAGEIFS: [3, 255, ifs(average)],
+  COUNTIFS: [2, 254, (a, m) => matchingAll(a, m, null).count],
+  MINIFS: [3, 255, ifs((list) => (list.length ? list.reduce((x, y) => Math.min(x, y)) : 0))],
+  MAXIFS: [3, 255, ifs((list) => (list.length ? list.reduce((x, y) => Math.max(x, y)) : 0))],
+  SUMPRODUCT: [1, 255, sumProduct],
+  INDEX: [2, 3, index],
+  MATCH: [2, 3, match],
   VLOOKUP: [3, 4, lookup],
   CONCAT: [1, 255, joined],
   CONCATENATE: [1, 255, joined],
@@ -254,6 +365,16 @@ export const FUNCTIONS: Record<string, [number, number, Fn]> = {
   TODAY: [0, 0, () => {
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
+  }],
+  DATE: [3, 3, (a, m) => {
+    const [y, month, d] = a.map((node) => Math.trunc(asNumber(m.value(node)))) as [number, number, number];
+    return daysToDate(Math.round((Date.UTC(y, month - 1, d) - Date.UTC(1899, 11, 30)) / 86_400_000)) ?? fail("#NUM!");
+  }],
+  WEEKDAY: [1, 2, (a, m) => {
+    const days = Math.floor(asNumber(m.value(a[0]!)));
+    const from = a[1] ? asNumber(m.value(a[1])) : 1;
+    // 1: Sunday is 1. 2: Monday is 1. 3: Monday is 0.
+    return from === 1 ? ((days + 6) % 7) + 1 : from === 2 ? ((days + 5) % 7) + 1 : from === 3 ? (days + 5) % 7 : fail("#NUM!");
   }],
   YEAR: [1, 1, datePart(0)],
   MONTH: [1, 1, datePart(1)],
