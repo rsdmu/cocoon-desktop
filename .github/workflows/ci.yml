@@ -149,6 +149,7 @@ jobs:
           node --test tests/test_one_model.mjs
           node --test tests/test_registry_sync.mjs
           node --test tests/test_word_adapter.test.mjs
+          node --test tests/test_word_replace.test.mjs
           node --test tests/test_website_journey.mjs
           node --test tests/test_updater_rollback.mjs
 

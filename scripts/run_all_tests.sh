@@ -31,6 +31,7 @@ node --test tests/test_model_adapters.mjs
 
 echo "=== 7. Word Adapter Tests (safe-docx 0.27.0) ==="
 node --test tests/test_word_adapter.test.mjs
+node --test tests/test_word_replace.test.mjs
 
 echo "=== 8. Website Journey & Accessibility Tests ==="
 node --test tests/test_website_journey.mjs

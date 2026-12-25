@@ -202,7 +202,8 @@ async function buildFromTemplate(spec: CreateDocxSpec, guard: PathGuard) {
     for (const p of tplDoc.getParagraphs()) {
       for (const [key, val] of Object.entries(spec.templateVariables)) {
         const token = `{{${key}}}`;
-        for (let idx = getParagraphText(p).indexOf(token); idx !== -1; idx = getParagraphText(p).indexOf(token)) {
+        // On from the end of the value, which may contain the token itself.
+        for (let idx = getParagraphText(p).indexOf(token); idx !== -1; idx = getParagraphText(p).indexOf(token, idx + val.length)) {
           replaceParagraphTextRange(p, idx, idx + token.length, val, undefined, { paragraphIsNumbered: tplDoc.isParagraphNumbered(p) });
           tplDoc.markMutated();
         }
