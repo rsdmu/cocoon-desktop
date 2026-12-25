@@ -67,8 +67,9 @@
 	--ct-h-bar: 60px; /* the head of a page, its foot */
 	--ct-h-piece: 40px; /* a piece of glass on a canvas: a control and 4 px round it */
 	--ct-pad-s: 12px; /* the sides of a control: a tab, a field */
+	--ct-pad-bar: 14px; /* the sides of the bar of a page: its first icon stands on 20 */
 	--ct-pad: 14px; /* a button */
-	--ct-pad-l: 14px;
+	--ct-pad-word: 8px; /* the room at the sides of a decision, a word without a box */
 	--ct-h-write: 120px; /* the most a field that grows takes before it scrolls */
 	--ct-h-rail-foot: 52px; /* the tool rail at the foot of a phone: a control and 4 px round it */
 	--ct-gut: 12px; /* from what floats to the edge of its canvas */
@@ -91,6 +92,7 @@
 	--ct-w-search: 260px; /* the search field, unfolded */
 
 	--ct-w-block: 340px; /* a page that is one centred block: sign in, an empty page */
+	--ct-w-read: 720px; /* a text and its margins: the document, the words, the request stand on one edge */
 	--ct-w-page: 1280px;
 	--ct-w-act: 148px; /* the least of the solid act of a page: the icons beside it never move */
 	--ct-w-label: 120px; /* the label of a « label, value » row in a panel */
@@ -105,9 +107,13 @@
 	--ct-thumb-s: 32px;
 	--ct-ratio-project: 16 / 10;
 
+	/* The pixels of the mark: under a decision, under the place to write. */
+	--ct-pixel: 3px;
+	--ct-pixels: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px);
+
 	/* Icons. One stroke on a grid of 20, shown at 16: a line of 1.2 px on the screen. */
 	--ct-icon: 16px;
-	--ct-icon-l: 20px; /* only where the target is larger than 44 */
+	--ct-icon-l: 20px; /* an act that is only its icon */
 	--ct-icon-stroke: 1.5;
 
 	/* Room taken at the edges of the window, written by the parts that take it: a panel, the
@@ -143,7 +149,7 @@
 	/* Focus. */
 	--ct-ring-width: 2px;
 	--ct-ring-offset: -2px; /* on the edge of the control itself, never round it */
-	--ct-ring-offset-solid: -4px; /* inside a solid button, in its own ink */
+	--ct-ring-offset-word: 4px; /* round a word, which has no edge */
 }
 
 /* ───────── 2. Light ───────── */
@@ -177,17 +183,9 @@
 	--ct-line: rgb(0 0 0 / 0.08);
 	--ct-line-strong: rgb(0 0 0 / 0.17); /* the edge of a control */
 
-	/* The one solid act of a screen */
+	/* What is on: a check, a switch */
 	--ct-solid: #17171a;
-	--ct-solid-hover: #303034;
 	--ct-on-solid: #ffffff;
-	--ct-solid-hold: rgb(255 255 255 / 0.26); /* what fills it while it is held */
-
-	/* The act that destroys, solid */
-	--ct-danger-solid: #b32c16;
-	--ct-danger-solid-hover: #a12612;
-	--ct-danger-hold: rgb(255 255 255 / 0.26);
-	--ct-on-danger: #ffffff;
 
 	/* Signals. Always beside a word, a count or an icon. Soft = a ground for its own ink. */
 	--ct-accent: #2b6cd4; /* what is selected on a drawing; on its soft ground the text stays ink */
@@ -251,14 +249,7 @@
 	--ct-line-strong: rgb(255 255 255 / 0.22);
 
 	--ct-solid: #f3f3f4;
-	--ct-solid-hover: #dcdce0;
 	--ct-on-solid: #151517;
-	--ct-solid-hold: rgb(0 0 0 / 0.2);
-
-	--ct-danger-solid: #b32c16;
-	--ct-danger-solid-hover: #a12612;
-	--ct-danger-hold: rgb(255 255 255 / 0.26);
-	--ct-on-danger: #ffffff;
 
 	--ct-accent: #77a8f7;
 	--ct-accent-soft: #22344f;
@@ -306,7 +297,7 @@
 :root,
 .light,
 .dark {
-	--ct-quiet-edge: inset 0 0 0 1px var(--ct-line-strong); /* the edge of a quiet button */
+	--ct-quiet-edge: inset 0 0 0 1px var(--ct-line-strong); /* the edge of a block that asks */
 	--ct-well-edge: inset 0 0 0 1px var(--ct-line); /* the edge of a well, a picture */
 	/* A sheet, a photo, the picture of a card; under the pointer only its line changes. */
 	--ct-shadow-sheet: 0 0 0 1px var(--ct-line), var(--ct-shadow-under);
@@ -316,11 +307,10 @@
 	--ct-pill-edge: 0 0 0 1px var(--ct-line), var(--ct-shadow-pill);
 
 	/* Focus: one ink edge, on the control. A button, a link, a row: `outline: var(--ct-ring);
-	   outline-offset: var(--ct-ring-offset)`; a solid button: `-solid` on both.
+	   outline-offset: var(--ct-ring-offset)`.
 	   A field: `border-color: var(--ct-focus)`, nothing outside it, nothing thicker; keep
 	   `outline: var(--ct-ring-forced)` for forced colours. */
 	--ct-ring: var(--ct-ring-width) solid var(--ct-focus);
-	--ct-ring-solid: var(--ct-ring-width) solid var(--ct-on-solid);
 	--ct-ring-forced: var(--ct-ring-width) solid transparent;
 	--ct-on-ring: inset 0 0 0 1.5px var(--ct-ink); /* a tile that is chosen */
 }

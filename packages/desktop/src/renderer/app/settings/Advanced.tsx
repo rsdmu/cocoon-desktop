@@ -37,14 +37,6 @@ export function Advanced({ settings, onSave }: { settings: Settings; onSave: Sav
       }}
     >
       <div className="st-lines">
-        <Line name={t("chatSide")}>
-          <Segment
-            label={t("chatSide")}
-            value={settings.chatSide}
-            items={[{ id: "left", label: t("left") }, { id: "right", label: t("right") }]}
-            onChange={(id) => void onSave({ chatSide: id as Settings["chatSide"] })}
-          />
-        </Line>
         <Line name={t("exportStyle")}>
           <Segment
             label={t("exportStyle")}

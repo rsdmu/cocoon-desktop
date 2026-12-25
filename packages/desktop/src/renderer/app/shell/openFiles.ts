@@ -31,7 +31,6 @@ export async function openFiles(sessionId: string, files: File[], locale: Locale
       toast({ tone: "danger", text: error instanceof ClientError ? error.words[locale] : t("openFailed", { name: file.name }) });
     }
   }
-  if (opened > 0) tell("side", "canvas");
 }
 
 /** The picker of the page, where the window has none of its own. */
@@ -57,7 +56,6 @@ export async function pickAndOpen(sessionId: string | null, nativePicker: boolea
       const id = await session();
       for (const path of picked) await client().openDoc(id, { path });
       if (!sessionId) go({ page: "session", sessionId: id });
-      tell("side", "canvas");
       return;
     }
     const files = await choose();

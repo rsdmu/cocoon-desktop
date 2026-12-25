@@ -83,7 +83,6 @@ export function AskHere({ docId, root }: { docId: string; root: RefObject<HTMLEl
         icon="chat"
         onPress={() => {
           setAt(null);
-          tell("side", "chat");
           tell("compose", { text: "", focus: true });
         }}
       >

@@ -42,7 +42,7 @@ async function open(detail: SessionDetail, more: Partial<AppState> = {}) {
     host: { nativePicker: false, pdf: false, reveal: false }, ...more,
   } as unknown as AppState;
   await startStore({ ...fake, state: async () => state, events: (on: typeof emit) => ((emit = on), () => undefined) } as unknown as CocoonClient);
-  const view = render(<Chat sessionId="s" place="beside" />);
+  const view = render(<Chat sessionId="s" place="alone" />);
   await waitFor(() => expect(document.querySelector(".ch-log")).not.toBeNull());
   return view;
 }

@@ -69,6 +69,15 @@ describe("Button", () => {
     expect(container.querySelector(".ct-button-percent")?.textContent).toMatch(/^60/);
   });
 
+  it("runs its row of pixels at work, and only then", () => {
+    const { rerender, container } = render(<Button>Send</Button>);
+    expect(container.querySelector(".ct-button-work")).toBeNull();
+    rerender(<Button busy>Send</Button>);
+    expect(container.querySelector(".ct-button-work:not(.ct-button-work-known)")).toBeTruthy();
+    rerender(<Button busy progress={0.4}>Send</Button>);
+    expect((container.querySelector(".ct-button-work-known") as HTMLElement).style.getPropertyValue("--done")).toBe("0.4");
+  });
+
   it("is a link with an address, and a closed link leads nowhere", () => {
     const { rerender } = render(<Button href="/home">Open</Button>);
     expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe("/home");

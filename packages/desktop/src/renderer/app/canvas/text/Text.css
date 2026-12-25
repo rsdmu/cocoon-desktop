@@ -1,4 +1,4 @@
-/* The desk scrolls under the glass; the sheet stands in the room the panels leave. */
+/* The words stand on the page itself, with no sheet drawn round them. */
 .cv-desk {
   position: absolute;
   inset: 0;
@@ -12,12 +12,10 @@
 .cv-paper {
   container: cv-paper / inline-size;
   box-sizing: border-box;
-  width: 816px;
-  max-width: 100%;
-  min-height: 1056px;
+  width: 100%;
+  max-width: var(--ct-w-read);
+  min-height: 100%;
   margin: 0 auto;
-  background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-sheet);
 }
 
 .cv-blocks {
@@ -386,6 +384,7 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 .cv-p-more {
+  min-height: var(--ct-space-6);
   padding: 0;
   border: 0;
   background: none;
@@ -472,17 +471,18 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   outline-offset: var(--ct-ring-offset);
 }
 
-.cv-tools[aria-orientation="vertical"] {
-  flex-direction: column;
-  align-self: flex-start;
+/* In the bar of the document, not over it. */
+.cv-glass.cv-tools {
+  gap: var(--ct-space-1);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* ───────── A sheet with margins: the acts stand in them, on the first line of what changes ───────── */
 @container cv-paper (min-width: 540px) {
-  .cv-blocks {
-    padding: 56px 80px var(--ct-space-12);
-  }
-
   .cv-p {
     display: block;
     margin-top: 0;
@@ -501,10 +501,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 @container cv-paper (min-width: 721px) {
-  .cv-blocks {
-    padding: 96px 112px var(--ct-space-12);
-  }
-
   .cv-p-acts {
     left: calc(100% + var(--ct-space-4));
   }

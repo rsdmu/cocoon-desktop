@@ -45,7 +45,7 @@ export default function ComposerArea() {
   return (
     <main style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--ct-space-8)", maxWidth: 640, margin: "0 auto", padding: "var(--ct-gut)", paddingTop: 280 }}>
       <Case name="alone"><Composer sessionId={null} place="alone" onSent={() => undefined} /></Case>
-      {withWork && <Case name="beside"><div style={{ maxWidth: 400 }}><Composer sessionId={withWork.id} place="beside" /></div></Case>}
+      {withWork && <Case name="foot"><div style={{ maxWidth: 400 }}><Composer sessionId={withWork.id} place="foot" /></div></Case>}
       <Case name="word"><div style={{ maxWidth: 320 }}><Composer sessionId={failed} place="word" /></div></Case>
       <Toasts />
     </main>

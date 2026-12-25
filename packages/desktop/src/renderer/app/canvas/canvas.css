@@ -1,77 +1,39 @@
 /*
- * The canvas: the work fills it and scrolls under the glass; what floats stands `--ct-gut` from the
- * edges of the room the shell leaves (`--cv-room-…`, the conversation, the foot of a phone).
+ * The document fills its page, with no edge of its own: its bar, then the room its editor scrolls
+ * in. `--cv-room-…` is the air the editor leaves round its work.
  */
 .cv-canvas {
-  /* The room of the shell, kept under another name: `.cv-work` gives the editor a larger one. */
-  --cv-out-top: var(--cv-room-top, 0px);
-  --cv-out-right: var(--cv-room-right, 0px);
-  --cv-out-bottom: var(--cv-room-bottom, 0px);
-  --cv-out-left: var(--cv-room-left, 0px);
-  /* A pane: a control and 4 px round it. */
-  --cv-pane-h: calc(var(--ct-h) + 2 * var(--ct-space-1));
-  /* Where what stands at the foot begins; over the rail on a phone. */
-  --cv-foot: var(--ct-gut);
-  --cv-side: 0px;
-  position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: var(--ct-canvas);
+  background: var(--ct-bg);
   color: var(--ct-ink);
 }
 
-.cv-canvas:not([data-phone]):has(.cv-rail:not(:empty)) {
-  --cv-side: calc(var(--cv-pane-h) + var(--ct-gut));
-}
-
-.cv-canvas[data-phone]:not([data-review]):has(.cv-rail:not(:empty)) {
-  --cv-foot: calc(var(--cv-pane-h) + 2 * var(--ct-gut));
+.cv-room {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .cv-work {
-  --cv-room-top: calc(var(--cv-out-top) + var(--cv-pane-h) + 2 * var(--ct-gut));
-  --cv-room-right: var(--cv-out-right);
-  --cv-room-bottom: calc(var(--cv-out-bottom) + var(--cv-foot) + var(--ct-gut));
-  --cv-room-left: calc(var(--cv-out-left) + var(--cv-side));
+  --cv-room-top: var(--ct-space-4);
+  --cv-room-right: 0px;
+  --cv-room-bottom: var(--ct-space-4);
+  --cv-room-left: 0px;
   position: absolute;
   inset: 0;
 }
 
-.cv-canvas[data-review] .cv-work,
-.cv-canvas:has(.cv-zoom) .cv-work {
-  --cv-room-bottom: calc(var(--cv-out-bottom) + var(--cv-foot) + var(--cv-pane-h) + var(--ct-gut));
-}
-
-/* Paper keeps the same margin from the rail as from the edges of the window. */
-.cv-canvas:not([data-phone]) .cv-desk {
-  padding-right: calc(var(--cv-room-right) + var(--ct-gut));
-  padding-left: calc(var(--cv-room-left) + var(--ct-gut));
-}
-
-/* What floats. It lets through every press that is not on a pane. */
-.cv-layer {
-  position: absolute;
-  inset: var(--cv-out-top) var(--cv-out-right) var(--cv-out-bottom) var(--cv-out-left);
-  z-index: 1;
-  pointer-events: none;
-}
-
-.cv-layer > *,
-.cv-top > * {
-  pointer-events: auto;
-}
-
-.cv-layer > .cv-top {
-  pointer-events: none;
-}
-
+/* A small piece that floats over the document: the zoom, when it is asked for. */
 .cv-pane {
   display: flex;
   align-items: center;
   gap: var(--ct-space-half);
   box-sizing: border-box;
-  height: var(--cv-pane-h);
+  height: calc(var(--ct-h) + 2 * var(--ct-space-1));
   padding: var(--ct-space-1);
   border-radius: var(--ct-radius-m);
   background: var(--ct-glass);
@@ -80,47 +42,25 @@
   -webkit-backdrop-filter: var(--ct-glass-blur);
 }
 
-.cv-line {
-  flex: none;
-  width: 1px;
-  height: 20px;
-  margin: 0 var(--ct-space-1);
-  background: var(--ct-line);
-}
-
-/* The rail draws its own glass; this only says where. */
 .cv-rail {
-  position: absolute;
-  top: calc(var(--cv-pane-h) + 2 * var(--ct-gut));
-  left: var(--ct-gut);
-  max-height: calc(100% - 2 * var(--cv-pane-h) - 4 * var(--ct-gut));
   display: flex;
+  flex: none;
 }
 
-.cv-canvas[data-phone] .cv-rail {
-  top: auto;
-  right: var(--ct-gut);
-  bottom: var(--ct-gut);
-  max-height: none;
+/* On a phone the tools stand under the document, and only while one writes in it. */
+.cv-canvas[data-phone] > .cv-rail {
   justify-content: center;
 }
 
-/* On a phone one bar at a time: the proposals first, then the tools. */
-.cv-canvas[data-phone][data-review] .cv-rail,
+.cv-canvas[data-phone]:not(:has(.cv-work:focus-within, .cv-rail:focus-within, .cv-rail [aria-expanded="true"])) > .cv-rail,
 .cv-rail:empty {
   display: none;
-}
-
-/* Beside the conversation, not under it. */
-.cv-canvas .cv-history {
-  right: calc(var(--cv-out-right) + var(--ct-gut));
 }
 
 .cv-centre {
   box-sizing: border-box;
   display: grid;
   height: 100%;
-  padding: var(--cv-out-top) var(--cv-out-right) var(--cv-out-bottom) var(--cv-out-left);
   overflow: auto;
   place-items: center;
 }

@@ -120,7 +120,7 @@ describe("sending", () => {
   });
 
   it("leaves Shift+Enter and a word being composed alone", () => {
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("Bonjour");
     expect(press("Enter", { shiftKey: true })).toBe(true);
     expect(press("Enter", { isComposing: true })).toBe(true);
@@ -130,7 +130,7 @@ describe("sending", () => {
 
   it("follows the shortcut of the settings", async () => {
     await start({ settings: { ...DEFAULT_SETTINGS, shortcuts: { ...DEFAULT_SETTINGS.shortcuts, send: "Mod+Enter" } } });
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("Bonjour");
     press("Enter");
     expect(fake.send).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe("sending", () => {
   it("stops the answer that comes, and sends nothing meanwhile", async () => {
     await open({ running: true, messages: [message("s1", "assistant", "streaming")] });
     fake.stop.mockResolvedValue(message("s1", "assistant"));
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("More");
     press("Enter");
     expect(fake.send).not.toHaveBeenCalled();
@@ -152,7 +152,7 @@ describe("sending", () => {
   });
 
   it("says why it cannot send: the link, the assistant, the length", async () => {
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("x".repeat(7990));
     expect(screen.getByText("7,990 of 8,000 characters")).toBeTruthy();
     type("x".repeat(240000));
@@ -171,7 +171,7 @@ describe("sending", () => {
 
 describe("what goes with the words", () => {
   it("attaches from « @ » with the keyboard alone", async () => {
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("Read @bud");
     const option = screen.getByRole("option", { name: /Budget\.xlsx/ });
     expect(field().getAttribute("aria-activedescendant")).toBe(option.id);
@@ -186,7 +186,7 @@ describe("what goes with the words", () => {
   });
 
   it("closes the list with Escape and leaves the words", () => {
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("Read @bud");
     press("Escape");
     expect(screen.queryByRole("option")).toBeNull();
@@ -196,7 +196,7 @@ describe("what goes with the words", () => {
   });
 
   it("opens a connected account, and leads to the one that is off", () => {
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("@google");
     press("Enter");
     fireEvent.click(screen.getByText("take"));
@@ -209,7 +209,7 @@ describe("what goes with the words", () => {
 
   it("puts a command in a chip; what is typed goes with it", async () => {
     await open({ activeDocId: "d1", docs: [doc] });
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("/sho");
     press("Enter");
     expect(field().value).toBe("");
@@ -221,7 +221,7 @@ describe("what goes with the words", () => {
 
   it("speaks of what is selected on the work, until it is removed", async () => {
     await open({ activeDocId: "d1", docs: [doc] });
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     act(() => setSelection({ docId: "other", text: "elsewhere" }));
     expect(screen.queryByTestId("composer-selection")).toBeNull();
     act(() => setSelection({ docId: "d1", blockIds: ["b"], text: "the second paragraph" }));
@@ -239,7 +239,7 @@ describe("what goes with the words", () => {
 
   it("uploads what is chosen, says the failure by file, and tries it again", async () => {
     fake.upload.mockRejectedValueOnce(new ClientError("too_large", words("the file is too large."))).mockResolvedValue({ uploadId: "u", name: "a.pdf", size: 1 });
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     type("Read");
     fireEvent.change(screen.getByTestId("composer-files"), { target: { files: [new File(["x"], "a.pdf")] } });
     expect((await screen.findByRole("alert")).textContent).toBe("a.pdf: the file is too large.");
@@ -253,7 +253,7 @@ describe("what goes with the words", () => {
 
   it("takes a pasted image, and leaves pasted words to the field", async () => {
     fake.upload.mockImplementation(async (file: File) => ({ uploadId: "u", name: file.name, size: 1 }));
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     const image = new File(["x"], "image.png", { type: "image/png" });
     fireEvent.paste(field(), { clipboardData: { files: [image], getData: () => "words" } });
     expect(fake.upload).not.toHaveBeenCalled();
@@ -264,13 +264,13 @@ describe("what goes with the words", () => {
 
 describe("the draft", () => {
   it("comes back with its conversation, and takes words from elsewhere", () => {
-    const first = render(<Composer sessionId="s1" place="beside" />);
+    const first = render(<Composer sessionId="s1" place="foot" />);
     type("Not finished");
     first.unmount();
     const other = render(<Composer sessionId={null} place="alone" />);
     expect(field().value).toBe("");
     other.unmount();
-    render(<Composer sessionId="s1" place="beside" />);
+    render(<Composer sessionId="s1" place="foot" />);
     expect(field().value).toBe("Not finished");
     act(() => tell("compose", { text: "Make it shorter" }));
     expect(field().value).toBe("Not finished\nMake it shorter");
