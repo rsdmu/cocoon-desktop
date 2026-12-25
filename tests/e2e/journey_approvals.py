@@ -7,6 +7,7 @@ import email.policy
 import io
 import re
 import zipfile
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from playwright.sync_api import Locator, expect
@@ -82,7 +83,7 @@ def test_the_question_is_whole(person: Person, others: int) -> None:
         person.page.keyboard.press("Enter")
     waiting = ask_to_send(person)
     if others:
-        expect(waiting.locator("dd").nth(1)).to_contain_text(f"voisin{others - 1}@example.com")
+        expect(waiting.locator("dd").first).to_contain_text(f"voisin{others - 1}@example.com")
     expect(waiting.locator(".ap-preview")).to_contain_text("une phrase de plus")
     hidden: list[str] = []
     for width, height in ((1440, 900), (1440, 600), (390, 844), (390, 600), (390, 500), (844, 390), (844, 190), (900, 480)):
@@ -107,6 +108,80 @@ def test_the_question_is_whole(person: Person, others: int) -> None:
         if waiting.locator("dl").evaluate("(dl) => dl.scrollHeight > dl.clientHeight + 1"):
             hidden.append(f"{width}×{height}: the lines that say to whom slide")
     assert not hidden, "\n".join(hidden)
+
+
+LOW = ((390, 500), (390, 300), (844, 390), (844, 190))
+QUESTIONS = {
+    "alone": {},
+    "plugin": {
+        "actionType": "share_file", "connectorId": None,
+        "facts": [{"label": {"en": en, "fr": fr}, "value": value} for en, fr, value in (
+            ("File", "Fichier", "Rapport annuel de la bibliothèque municipale.pdf"),
+            ("With", "Avec", "paul@example.com, lucie@example.com"),
+            ("Until", "Jusqu’au", "31 décembre"),
+        )],
+    },
+    "computer": {},
+    "computer, with a letter": {},
+}
+
+
+@pytest.mark.parametrize("kind", QUESTIONS)
+def test_every_question_is_whole_when_low(person: Person, kind: str) -> None:
+    """Without a document, from a plugin, or to be answered on the computer. The question is put in what the gateway says."""
+    page = person.page
+    elsewhere = kind.startswith("computer")
+    if "letter" in kind:
+        person.begin_work("Letter")
+        person.work.locator("[contenteditable='true']").first.fill("La bibliothèque ouvre lundi.")
+    person.ask("Question alpha")
+    page.wait_for_url(re.compile("#/s/"), timeout=LONG)
+    person.answered()
+
+    def with_question(route) -> None:
+        answer = route.fetch()
+        said = answer.json()
+        if route.request.url.endswith("/api/state"):
+            if elsewhere:  # Under another name, so that the news of this browser does not give the right back.
+                said["me"].update(deviceId="phone", scope={**said["me"]["scope"], "canApprove": False})
+        elif "messages" in said:
+            now = datetime.now(UTC)
+            said["approvals"] = [{
+                "id": "ap", "sessionId": said["id"], "messageId": said["messages"][-1]["id"], "actionType": "send_email",
+                "connectorId": "google_workspace", "title": "", "summary": "", "targetDescription": TO, "status": "pending",
+                "payloadPreview": "Bonjour Paul, voici une phrase de plus pour vous. " * 14,
+                "createdAt": now.isoformat(), "expiresAt": (now + timedelta(minutes=9)).isoformat(),
+                "facts": [{"label": {"en": en, "fr": fr}, "value": value} for en, fr, value in (
+                    ("To", "À", TO), ("Cc", "Cc", "lucie@example.com"),
+                    ("Subject", "Objet", "Réunion du comité de la bibliothèque, reportée au jeudi suivant"),
+                )],
+                **QUESTIONS[kind],
+            }]
+        route.fulfill(response=answer, json=said)
+
+    page.route(re.compile(r"/api/(state|sessions/[^/?]+)$"), with_question)
+    page.reload()
+    waiting = card(person)
+    expect(waiting).to_be_visible(timeout=LONG)
+    expect(waiting.get_by_role("button")).to_have_count(0 if elsewhere else 2)
+    wrong: list[str] = []
+    for width, height in LOW:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(300)
+        # To whom, and the words that decide, or that say where to: whole, and nothing over them.
+        # Where it can only be read, it slides, and what one was doing goes on.
+        parts = [waiting.locator(".ap-outcome"), person.composer] if elsewhere else [waiting.locator("h3"), *waiting.locator("dl > div").all()[:2], *waiting.locator("button").all()]
+        if "letter" in kind and height >= 390:
+            parts.append(person.work.get_by_text("La bibliothèque ouvre lundi."))
+        for part in parts:
+            if not part.evaluate(
+                """node => { const box = node.getBoundingClientRect();
+                return box.top >= 0 && box.bottom <= innerHeight && [box.top + 2, box.bottom - 2].every(y => {
+                  const at = document.elementFromPoint(box.left + 2, y);
+                  return at && (node.contains(at) || at.contains(node) && at.closest('.ct-act, dl')); }); }"""
+            ):
+                wrong.append(f"{width}×{height}: {part.inner_text()}")
+    assert not wrong, "\n".join(wrong)
 
 
 @pytest.mark.account
@@ -142,7 +217,7 @@ def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
     for words in (TO, "Rencontre", "Bonjour Paul, à mardi.", "marie@example.com · Google Workspace"):
         expect(waiting).to_contain_text(words)
     # The account that sends is not a recipient.
-    expect(waiting.locator("dd").nth(1)).to_have_text(TO)
+    expect(waiting.locator("dd").first).to_have_text(TO)
     for width in (390, 1440):
         person.page.set_viewport_size({"width": width, "height": 900})
         assert not (troubles := look(person, "send")), "\n".join(troubles)

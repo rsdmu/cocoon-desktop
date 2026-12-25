@@ -358,26 +358,41 @@
 
 /* In a low window a question is alone: nothing takes from the lines that say to whom and what. */
 @media (max-height: 520px) {
-  .ch-chat:has(.ap-card[data-status="pending"]) :is(.ch-head, .ch-ai) {
+  .ch-chat:has(.ap-card[data-asks]) :is(.ch-head, .ch-ai) {
     display: none;
   }
 
-  .ch-chat[data-place]:has(.ap-card[data-status="pending"]) .ch-now {
+  .ch-chat[data-place]:has(.ap-card[data-asks]) .ch-now {
     max-width: none;
     padding-inline: 0;
   }
 
-  .ch-chat[data-place]:has(.ap-card[data-status="pending"]) .ch-log:has(.ap-card) {
+  .ch-chat[data-place]:has(.ap-card[data-asks]) .ch-log:has(.ap-card) {
     max-height: none;
     padding: var(--ct-space-2) max(var(--ct-space-2), env(safe-area-inset-right)) var(--ct-space-2) max(var(--ct-space-2), env(safe-area-inset-left));
   }
 
-  .ch-chat .ch-list > li:has(.ap-card[data-status="pending"]) .ch-message {
+  .ch-chat[data-place] .ch-list > .ch-message:has(.ap-card[data-asks]) {
     gap: 0;
     padding-block: 0;
   }
 
-  .ch-chat .ch-message:has(.ap-card[data-status="pending"]) > :not(.ap-card, :has(.ap-card)) {
+  .ch-chat .ch-message:has(.ap-card[data-asks]) > :not(.ap-card, :has(.ap-card)) {
+    display: none;
+  }
+}
+
+/* To be answered on the computer, it takes no more room than an answer: one goes on with the work. */
+@media (max-height: 520px) {
+  .ch-chat[data-place="foot"]:not([data-earlier]) .ch-log:has(.ap-card[data-status="pending"]:not([data-asks])) {
+    max-height: max(32dvh, 5 * var(--ct-space-4));
+  }
+
+  .ch-chat[data-place] .ch-list > .ch-message:has(.ap-card[data-status="pending"]:not([data-asks])) {
+    padding-bottom: 0;
+  }
+
+  .ch-message:has(.ap-card[data-status="pending"]:not([data-asks])) > .ch-acts {
     display: none;
   }
 }
