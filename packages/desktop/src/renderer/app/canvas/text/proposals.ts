@@ -8,8 +8,8 @@ export type Item =
   /** A block that would be added here. */
   | { kind: "new"; block: Block; proposal: Proposal };
 
-/** The proposals laid on the text, in the order they would be applied. */
-export function layOut(blocks: Block[], sets: ChangeSet[]): Item[] {
+/** The proposals laid on the text, in the order they would be applied. Of two on one block, the chosen one is drawn. */
+export function layOut(blocks: Block[], sets: ChangeSet[], chosen: string | null = null): Item[] {
   const items: Item[] = blocks.map((block) => ({ kind: "block", block }));
   const find = (id: string) => items.findIndex((item) => item.block.id === id);
   for (const set of sets) {
@@ -25,7 +25,7 @@ export function layOut(blocks: Block[], sets: ChangeSet[]): Item[] {
         const item = items[find(op.blockId)];
         if (item?.kind !== "block") continue;
         if (status === "stale") item.stale ??= proposal;
-        else item.proposal ??= proposal;
+        else if (!item.proposal || change.id === chosen) item.proposal = proposal;
       }
     }
   }

@@ -12,7 +12,11 @@
   container-type: inline-size;
 }
 
+/* Whom, what and the yes or no are in sight together, whatever the length: only the message slides. */
 .ap-card[data-status="pending"] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 3 * var(--ct-h-bar));
   padding: var(--ct-space-5);
   border: 1px solid var(--ct-ink);
   border-radius: var(--ct-radius-m);
@@ -33,6 +37,28 @@
   font-weight: var(--ct-weight-strong);
   line-height: var(--ct-leading-xl);
   letter-spacing: -0.01em;
+}
+
+.ap-card[data-status="pending"] > * {
+  flex: none;
+}
+
+.ap-card[data-status="pending"] > .ap-preview {
+  flex: 0 1000 auto;
+  min-height: calc(2 * var(--ct-leading-m) + 2 * var(--ct-space-3));
+}
+
+/* Many recipients slide in their own place, half a line showing that there are more: the subject stays in sight. */
+.ap-card[data-status="pending"] .ap-facts dd {
+  max-height: calc(4.5 * var(--ct-leading-m));
+  overflow: auto;
+}
+
+/* A plugin may have many lines to say: once the message is as small as it gets, they slide too. */
+.ap-card[data-status="pending"] > .ap-facts {
+  flex: 0 1 auto;
+  min-height: calc(3 * var(--ct-leading-m));
+  overflow: auto;
 }
 
 .ap-facts {
@@ -87,15 +113,12 @@
   font-variant-numeric: var(--ct-figures);
 }
 
-/* Yes and no weigh the same in size: only the ground tells which one acts. */
+/* Side by side on the edge where every question is decided; only the pixels tell which one acts. */
 .ap-acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--ct-space-2);
-}
-
-.ap-acts > * {
-  width: 100%;
 }
 
 .ap-outcome {
@@ -128,10 +151,4 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-@container (max-width: 220px) {
-  .ap-acts {
-    grid-template-columns: 1fr;
-  }
 }

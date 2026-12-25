@@ -1,8 +1,8 @@
+import { normalizeOpenAiCompletionResponse } from "./completionResponse.js";
 import {
   buildCocoonSystemPrompt,
   buildCommonLlamaServerArgs,
   buildOpenAiChatPayload,
-  normalizeOpenAiCompletionResponse,
   type LocalizedSpecialtyPrompt,
 } from "./genericAdapter.js";
 import type {

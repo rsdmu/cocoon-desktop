@@ -1,17 +1,33 @@
 .cv-review {
-  position: absolute;
-  bottom: var(--cv-foot);
-  left: 50%;
-  z-index: 2;
-  width: max-content;
-  max-width: calc(100% - 2 * var(--ct-gut));
-  transform: translateX(-50%);
-  animation: cv-rise var(--ct-dur-2) var(--ct-ease);
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ct-space-6);
+}
+
+.cv-review-all,
+.cv-review-one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* The one that is shown is decided at the right edge, where every question is. */
+.cv-review-one {
+  margin-inline-start: auto;
+}
+
+/* The arrow stands on the edge of the page, not its unseen sides. */
+.cv-review-at {
+  display: flex;
+  align-items: center;
+  margin-inline: calc((20px - var(--ct-h)) / 2) var(--ct-space-4);
 }
 
 .cv-review-count {
   min-width: 40px;
-  color: var(--ct-ink);
+  color: var(--ct-ink-2);
   font-size: var(--ct-text-s);
   font-variant-numeric: tabular-nums;
   line-height: var(--ct-leading-s);
@@ -19,13 +35,21 @@
   white-space: nowrap;
 }
 
-.cv-review > * {
-  flex: none;
+/* What no editor draws is said here, before it is decided. */
+.cv-review-told {
+  flex: 1 1 100%;
+  max-height: calc(5 * var(--ct-leading-m));
+  margin: 0;
+  overflow: auto;
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  overflow-wrap: anywhere;
 }
 
-@keyframes cv-rise {
-  from {
-    opacity: 0;
-    transform: translate(-50%, var(--ct-space-2));
-  }
+.cv-review-told del {
+  color: var(--ct-ink-2);
+}
+
+.cv-review-told ins {
+  background: var(--ct-success-soft);
 }

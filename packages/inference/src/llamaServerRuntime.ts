@@ -1,88 +1,46 @@
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import net from "node:net";
+import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import {
-  checkMemoryFit,
-  detectHardware,
-  type HardwareProfile,
-  type MemoryCheckResult,
-} from "@cocoon/hardware";
-import {
-  DEFAULT_GPU_LAYERS,
   defaultModelAdapterRegistry,
   type ModelAdapter,
   type ModelAdapterRegistry,
   type ModelLaunchContext,
 } from "@cocoon/model-adapters";
+import { extractTimings } from "./completionTimings.js";
 import {
-  computeBoundedThreads,
-  computeRamSafeContextCap,
-  MIN_CONTEXT_TOKENS,
-  SingleModelGuard,
-} from "./runtimeGuard.js";
-import { postLoopbackJson, postLoopbackSseChatCompletion } from "./loopbackHttp.js";
+  assertLoopbackHost,
+  buildLlamaServerLaunchPlan,
+  ensureSafeServerArgs,
+  MemoryPreflightError,
+  type LlamaServerLaunchPlan,
+} from "./launchPlan.js";
+import { postLoopbackJson } from "./loopbackHttp.js";
+import { postLoopbackSseChatCompletion } from "./loopbackSse.js";
+import { SingleModelGuard } from "./runtimeGuard.js";
 import type {
   ChatCompletionRequest,
   ChatCompletionResult,
-  ChatCompletionTimings,
   InferenceRuntime,
   RuntimeExecutionMode,
   RuntimeHealth,
   RuntimeStartOptions,
   RuntimeStatus,
 } from "./runtimeInterface.js";
+import { LLAMA_CPP_RELEASE } from "./serverBinary.js";
 import {
-  LLAMA_CPP_RELEASE,
-  resolveLlamaServerBinary,
-  resolveRuntimeModel,
-  type ResolvedLlamaServerBinary,
-  type ResolvedModelSelection,
-} from "./runtimeResolver.js";
+  buildLlamaServerSpawnEnv,
+  findEphemeralLoopbackPort,
+  PROCESS_STOP_GRACE_MS,
+  readProcessRssMb,
+  terminateProcess,
+} from "./serverProcess.js";
 
 export const LLAMA_SERVER_ENGINE_NAME = "llama.cpp";
 export const LLAMA_SERVER_ENGINE_VERSION = LLAMA_CPP_RELEASE;
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const DEFAULT_STARTUP_TIMEOUT_MS = 180_000;
 const DEFAULT_COMPLETION_TIMEOUT_MS = 120_000;
 const HEALTH_POLL_INTERVAL_MS = 200;
-const PROCESS_STOP_GRACE_MS = 4_000;
-
-/**
- * Thrown before launching `llama-server` when `@cocoon/hardware`'s pre-flight
- * RAM/storage check reports that the requested model variant cannot fit safely.
- */
-export class MemoryPreflightError extends Error {
-  public readonly hardware: HardwareProfile;
-  public readonly memoryCheck: MemoryCheckResult;
-  public readonly modelPath: string;
-
-  constructor(
-    modelPath: string,
-    hardware: HardwareProfile,
-    memoryCheck: MemoryCheckResult,
-  ) {
-    super(
-      `Pre-flight memory/storage check failed for "${path.basename(modelPath)}": ` +
-        (memoryCheck.blockingReason ?? "Insufficient memory or disk headroom."),
-    );
-    this.name = "MemoryPreflightError";
-    this.modelPath = modelPath;
-    this.hardware = hardware;
-    this.memoryCheck = memoryCheck;
-  }
-}
-
-export interface LlamaServerLaunchPlan {
-  binary: ResolvedLlamaServerBinary;
-  model: ResolvedModelSelection;
-  adapter: ModelAdapter;
-  hardware: HardwareProfile;
-  memoryCheck: MemoryCheckResult;
-  launchContext: ModelLaunchContext;
-  args: string[];
-  warnings: string[];
-}
 
 export interface LlamaServerRuntimeOptions {
   /** Optional shared single-model guard enforcing maxLoadedModels = 1 across runtimes. */
@@ -93,398 +51,8 @@ export interface LlamaServerRuntimeOptions {
   defaultStartOptions?: RuntimeStartOptions;
 }
 
-function assertLoopbackHost(host: string): string {
-  const trimmed = host.trim();
-  if (!LOOPBACK_HOSTS.has(trimmed)) {
-    throw new Error(
-      `Refusing to bind llama-server to non-loopback host "${trimmed}". ` +
-        `Cocoon requires loopback-only binding (${Array.from(LOOPBACK_HOSTS).join(", ")}).`,
-    );
-  }
-  return trimmed;
-}
-
-function findEphemeralLoopbackPort(host = "127.0.0.1"): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on("error", reject);
-    server.listen(0, host, () => {
-      const address = server.address();
-      if (!address || typeof address === "string") {
-        server.close(() => reject(new Error("Unable to allocate ephemeral loopback port.")));
-        return;
-      }
-      const { port } = address;
-      server.close(() => resolve(port));
-    });
-  });
-}
-
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function terminateProcess(
-  proc: ChildProcess,
-  graceMs = PROCESS_STOP_GRACE_MS,
-): Promise<void> {
-  if (proc.exitCode !== null || proc.signalCode !== null) {
-    return;
-  }
-  await new Promise<void>((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(killTimer);
-        resolve();
-      }
-    };
-    proc.once("exit", finish);
-    const killTimer = setTimeout(() => {
-      if (proc.exitCode === null && proc.signalCode === null) {
-        try {
-          proc.kill("SIGKILL");
-        } catch {
-          // Process already terminated
-        }
-      }
-      finish();
-    }, graceMs);
-    killTimer.unref();
-    try {
-      proc.kill("SIGTERM");
-    } catch {
-      finish();
-    }
-  });
-}
-
-/**
- * Reads live resident set size (RSS) in MiB for a running process PID, offline and cross-platform.
- */
-export function readProcessRssMb(pid: number | null): number | null {
-  if (pid === null || !Number.isInteger(pid) || pid <= 0) {
-    return null;
-  }
-  try {
-    if (process.platform === "win32") {
-      const out = execFileSync(
-        "powershell",
-        [
-          "-NoProfile",
-          "-Command",
-          `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).WorkingSet64`,
-        ],
-        { encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] },
-      ).trim();
-      const bytes = Number(out);
-      if (Number.isFinite(bytes) && bytes > 0) {
-        return Math.round((bytes / (1024 * 1024)) * 10) / 10;
-      }
-      return null;
-    }
-
-    const out = execFileSync("ps", ["-o", "rss=", "-p", String(pid)], {
-      encoding: "utf8",
-      timeout: 1500,
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    const kb = Number(out.split(/\s+/)[0]);
-    if (Number.isFinite(kb) && kb > 0) {
-      return Math.round((kb / 1024) * 10) / 10;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function buildLlamaServerSpawnEnv(
-  binaryPath: string,
-  baseEnv: NodeJS.ProcessEnv = process.env,
-): Record<string, string> {
-  const cleanEnv: Record<string, string> = {};
-  const passthroughKeys = [
-    "PATH",
-    "HOME",
-    "USER",
-    "LOGNAME",
-    "TMPDIR",
-    "TEMP",
-    "TMP",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
-    "SystemRoot",
-    "COMSPEC",
-    "PATHEXT",
-    "USERPROFILE",
-    "LOCALAPPDATA",
-    "APPDATA",
-    "CUDA_VISIBLE_DEVICES",
-    "VK_ICD_FILENAMES",
-    "LD_LIBRARY_PATH",
-    "DYLD_LIBRARY_PATH",
-  ];
-
-  for (const key of passthroughKeys) {
-    const val = baseEnv[key];
-    if (typeof val === "string" && val.length > 0) {
-      cleanEnv[key] = val;
-    }
-  }
-
-  const binDir = path.dirname(binaryPath);
-  if (process.platform === "linux") {
-    cleanEnv.LD_LIBRARY_PATH = cleanEnv.LD_LIBRARY_PATH
-      ? `${binDir}:${cleanEnv.LD_LIBRARY_PATH}`
-      : binDir;
-  } else if (process.platform === "win32") {
-    cleanEnv.PATH = cleanEnv.PATH ? `${binDir};${cleanEnv.PATH}` : binDir;
-  }
-
-  // Enforce strict offline + loopback invariants last so callers cannot disable them.
-  cleanEnv.HF_HUB_OFFLINE = "1";
-  cleanEnv.LLAMA_OFFLINE = "1";
-  cleanEnv.NO_PROXY = "127.0.0.1,localhost";
-  cleanEnv.no_proxy = "127.0.0.1,localhost";
-  return cleanEnv;
-}
-
-function ensureSafeServerArgs(args: string[], ctx: ModelLaunchContext): string[] {
-  const finalArgs = [...args];
-
-  // Guarantee lazy PLE SSD flags when a PLE shard is present and never emit --no-mmap.
-  if (ctx.pleShardPath) {
-    const hasPleFlag = finalArgs.includes("--ple") || finalArgs.includes("--shard");
-    if (!hasPleFlag) {
-      finalArgs.push("--ple", ctx.pleShardPath);
-    }
-    if (ctx.useLazyPleSsd && !finalArgs.includes("--lazy-mode")) {
-      finalArgs.push("--lazy-mode", "on");
-    }
-    if (ctx.useLazyPleSsd && finalArgs.includes("--no-mmap")) {
-      throw new Error(
-        "Safety invariant violated: --no-mmap must never be enabled alongside lazy PLE SSD streaming.",
-      );
-    }
-  }
-
-  if (!finalArgs.includes("--offline")) {
-    finalArgs.push("--offline");
-  }
-  if (!finalArgs.includes("--no-webui")) {
-    finalArgs.push("--no-webui");
-  }
-
-  return finalArgs;
-}
-
-/**
- * Resolves binary, model, adapter, hardware pre-flight check, and exact `llama-server` CLI args
- * without spawning a process. Useful for dry-run inspection, diagnostics, and unit tests.
- */
-export function buildLlamaServerLaunchPlan(
-  options: RuntimeStartOptions = {},
-  adapterRegistry: ModelAdapterRegistry = defaultModelAdapterRegistry,
-  portOverride?: number,
-): LlamaServerLaunchPlan {
-  const env = options.env ?? process.env;
-  const host = assertLoopbackHost(options.host ?? "127.0.0.1");
-  const port = portOverride ?? options.port ?? 8080;
-
-  const binary = resolveLlamaServerBinary({
-    explicitPath: options.binaryPath,
-    resourcesPath: options.resourcesPath,
-    env,
-  });
-
-  // Initial hardware probe for model selection if needed.
-  const initialHardware = detectHardware({
-    targetDir: options.modelsDir ?? options.resourcesPath ?? process.cwd(),
-    overrides: options.hardwareOverrides,
-    skipHostProbes: options.skipHardwareHostProbes,
-  });
-
-  const model = resolveRuntimeModel({
-    tier: options.tier,
-    variantId: options.variantId,
-    modelPath: options.modelPath,
-    pleShardPath: options.pleShardPath,
-    draftModelPath: options.draftModelPath,
-    adapterId: options.adapterId,
-    modelFamily: options.modelFamily,
-    manifestPath: options.manifestPath,
-    resourcesPath: options.resourcesPath,
-    modelsDir: options.modelsDir,
-    stateDir: options.stateDir,
-    hardware: initialHardware,
-    hardwareOverrides: options.hardwareOverrides,
-    skipHardwareHostProbes: options.skipHardwareHostProbes,
-    env,
-  });
-
-  // Re-probe storage specifically on the actual directory containing the resolved model file.
-  const hardware = detectHardware({
-    targetDir: path.dirname(model.modelPath),
-    overrides: options.hardwareOverrides,
-    skipHostProbes: options.skipHardwareHostProbes,
-  });
-
-  const memoryCheck = checkMemoryFit(hardware, model.variant, {
-    alreadyInstalledOnDisk: true,
-    strictSsdForLazyPle: options.strictSsdForLazyPle,
-  });
-
-  const adapter =
-    (options.adapterId ? adapterRegistry.get(options.adapterId) : undefined) ??
-    adapterRegistry.get(model.adapterId) ??
-    adapterRegistry.resolveForFamily(model.modelFamily);
-
-  const ramContextCap = computeRamSafeContextCap(model.tier, hardware.totalRamGb);
-  let contextTokens = Math.min(model.defaultContextTokens, ramContextCap);
-  if (typeof options.contextTokens === "number" && Number.isFinite(options.contextTokens)) {
-    contextTokens = Math.min(contextTokens, Math.floor(options.contextTokens));
-  }
-  contextTokens = Math.max(MIN_CONTEXT_TOKENS, contextTokens);
-
-  const halfContext = Math.max(256, Math.floor(contextTokens / 2));
-  let maxOutputTokens = Math.min(model.maxOutputTokens, halfContext);
-  if (
-    typeof options.maxOutputTokens === "number" &&
-    Number.isFinite(options.maxOutputTokens)
-  ) {
-    maxOutputTokens = Math.min(
-      maxOutputTokens,
-      Math.max(64, Math.floor(options.maxOutputTokens)),
-    );
-  }
-
-  const boundedThreads = computeBoundedThreads(hardware.cpuCores);
-  const threads =
-    typeof options.threads === "number" && Number.isFinite(options.threads)
-      ? Math.max(1, Math.min(boundedThreads, Math.floor(options.threads)))
-      : boundedThreads;
-
-  const executionMode: RuntimeExecutionMode =
-    options.forceCpu === true
-      ? "cpu"
-      : memoryCheck.recommendedExecutionMode === "gpu"
-        ? "gpu"
-        : "cpu";
-
-  const gpuLayers =
-    executionMode === "cpu"
-      ? 0
-      : typeof options.gpuLayers === "number" && Number.isFinite(options.gpuLayers)
-        ? Math.max(0, Math.floor(options.gpuLayers))
-        : DEFAULT_GPU_LAYERS;
-
-  const useLazyPleSsd = Boolean(
-    model.pleShardPath &&
-      (options.useLazyPleSsd ?? (model.useLazyPleSsd || adapter.supportsLazyPleSsd)),
-  );
-
-  const launchContext: ModelLaunchContext = {
-    modelPath: model.modelPath,
-    pleShardPath: model.pleShardPath,
-    draftModelPath: model.draftModelPath,
-    contextTokens,
-    maxOutputTokens,
-    threads,
-    executionMode,
-    gpuLayers,
-    useLazyPleSsd,
-    reasoningEffort: options.reasoningEffort,
-    host,
-    port,
-    cachePrompt: options.cachePrompt ?? true,
-  };
-
-  const args = ensureSafeServerArgs(adapter.buildServerArgs(launchContext), launchContext);
-  const warnings = [...model.warnings, ...memoryCheck.warnings];
-
-  return {
-    binary,
-    model,
-    adapter,
-    hardware,
-    memoryCheck,
-    launchContext,
-    args,
-    warnings,
-  };
-}
-
-function extractTimings(
-  rawResponse: unknown,
-  totalDurationMs: number,
-  usagePromptTokens?: number,
-  usageCompletionTokens?: number,
-): ChatCompletionTimings {
-  const safeDurationMs = Math.max(1, totalDurationMs);
-  const record =
-    rawResponse && typeof rawResponse === "object"
-      ? (rawResponse as Record<string, unknown>)
-      : {};
-  const timings =
-    record.timings && typeof record.timings === "object"
-      ? (record.timings as Record<string, unknown>)
-      : null;
-
-  const promptTokens =
-    typeof timings?.prompt_n === "number"
-      ? timings.prompt_n
-      : (usagePromptTokens ?? 0);
-  const completionTokens =
-    typeof timings?.predicted_n === "number"
-      ? timings.predicted_n
-      : (usageCompletionTokens ?? 0);
-
-  const promptMs =
-    typeof timings?.prompt_ms === "number" && timings.prompt_ms > 0
-      ? Math.round(timings.prompt_ms * 100) / 100
-      : Math.round(Math.min(safeDurationMs * 0.25, safeDurationMs) * 100) / 100;
-  const predictedMs =
-    typeof timings?.predicted_ms === "number" && timings.predicted_ms > 0
-      ? Math.round(timings.predicted_ms * 100) / 100
-      : Math.round(Math.max(1, safeDurationMs - promptMs) * 100) / 100;
-
-  const predictedPerTokenMs =
-    typeof timings?.predicted_per_token_ms === "number" && timings.predicted_per_token_ms > 0
-      ? timings.predicted_per_token_ms
-      : completionTokens > 0
-        ? predictedMs / completionTokens
-        : 0;
-
-  const promptTokensPerSecond =
-    typeof timings?.prompt_per_second === "number" && timings.prompt_per_second > 0
-      ? Math.round(timings.prompt_per_second * 100) / 100
-      : promptTokens > 0 && promptMs > 0
-        ? Math.round((promptTokens / (promptMs / 1000)) * 100) / 100
-        : 0;
-
-  const tokensPerSecond =
-    typeof timings?.predicted_per_second === "number" && timings.predicted_per_second > 0
-      ? Math.round(timings.predicted_per_second * 100) / 100
-      : completionTokens > 0 && predictedMs > 0
-        ? Math.round((completionTokens / (predictedMs / 1000)) * 100) / 100
-        : 0;
-
-  const ttftMs = Math.round((promptMs + predictedPerTokenMs) * 100) / 100;
-
-  return {
-    promptTokens,
-    completionTokens,
-    promptMs,
-    predictedMs,
-    promptTokensPerSecond,
-    tokensPerSecond,
-    ttftMs,
-    totalDurationMs: Math.round(totalDurationMs * 100) / 100,
-  };
 }
 
 /**
@@ -523,6 +91,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
   private warnings: string[] = [];
   private lastError: string | undefined;
   private activeRequestAbort: AbortController | null = null;
+  /** Raised by stop() for every start that is still on its way. */
+  private startsAbort = new AbortController();
+  /** The last stop, which a new start waits for. */
+  private ending: Promise<void> = Promise.resolve();
   private stderrTail: string[] = [];
 
   constructor(options: LlamaServerRuntimeOptions = {}) {
@@ -569,9 +141,12 @@ export class LlamaServerRuntime implements InferenceRuntime {
   }
 
   public async start(options: RuntimeStartOptions = {}): Promise<RuntimeHealth> {
+    const { signal } = this.startsAbort;
+    await this.ending.catch(() => undefined);
     const merged: RuntimeStartOptions = { ...this.defaultStartOptions, ...options };
     const host = assertLoopbackHost(merged.host ?? "127.0.0.1");
     const initialPort = merged.port ?? (await findEphemeralLoopbackPort(host));
+    signal.throwIfAborted();
     const plan = buildLlamaServerLaunchPlan(merged, this.adapterRegistry, initialPort);
 
     // If already running the exact same model and mode, return live health idempotently.
@@ -585,13 +160,18 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     // If restarting the same model with a different execution mode, stop cleanly first.
     if (this.isRunning() && this.activePlan?.model.modelPath === plan.model.modelPath) {
-      await this.stop();
+      this.ending = this.endServer();
+      await this.ending;
+      signal.throwIfAborted();
     }
 
     // Enforce automatic pre-flight memory & storage check BEFORE binding or spawning.
     if (!plan.memoryCheck.fits && !merged.allowMemoryFitOverride) {
-      this.status = "error";
-      this.lastError = plan.memoryCheck.blockingReason;
+      // A server that is already there goes on: the refusal is not its error.
+      if (!this.childProcess) {
+        this.status = "error";
+        this.lastError = plan.memoryCheck.blockingReason;
+      }
       throw new MemoryPreflightError(plan.model.modelPath, plan.hardware, plan.memoryCheck);
     }
 
@@ -619,15 +199,21 @@ export class LlamaServerRuntime implements InferenceRuntime {
         args: plan.args,
         spawnEnv,
         startupTimeoutMs,
+        signal,
       });
-      return this.health();
+      const health = await this.health();
+      signal.throwIfAborted();
+      return health;
     } catch (gpuErr) {
+      // stop() puts everything back itself, and a new start may already be using it.
+      signal.throwIfAborted();
       const failureReason =
         gpuErr instanceof Error ? gpuErr.message : String(gpuErr);
 
       // Automatic CPU fallback when GPU/Metal launch fails or OOMs.
       if (plan.launchContext.executionMode === "gpu" && merged.forceCpu !== true) {
         const cpuPort = await findEphemeralLoopbackPort(host);
+        signal.throwIfAborted();
         const cpuContext: ModelLaunchContext = {
           ...plan.launchContext,
           executionMode: "cpu",
@@ -653,14 +239,18 @@ export class LlamaServerRuntime implements InferenceRuntime {
             args: cpuArgs,
             spawnEnv,
             startupTimeoutMs,
+            signal,
           });
           this.activePlan = {
             ...plan,
             launchContext: cpuContext,
             args: cpuArgs,
           };
-          return this.health();
+          const health = await this.health();
+          signal.throwIfAborted();
+          return health;
         } catch (cpuErr) {
+          signal.throwIfAborted();
           const cpuMsg = cpuErr instanceof Error ? cpuErr.message : String(cpuErr);
           this.status = "error";
           this.lastError = `GPU launch failed (${failureReason}); CPU fallback also failed (${cpuMsg})`;
@@ -682,8 +272,9 @@ export class LlamaServerRuntime implements InferenceRuntime {
     args: string[];
     spawnEnv: Record<string, string>;
     startupTimeoutMs: number;
+    signal: AbortSignal;
   }): Promise<void> {
-    const { binaryPath, launchContext, args, spawnEnv, startupTimeoutMs } = params;
+    const { binaryPath, launchContext, args, spawnEnv, startupTimeoutMs, signal } = params;
     const startedAt = Date.now();
     this.stderrTail = [];
 
@@ -718,10 +309,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
     child.once("exit", () => {
       if (this.childProcess === child) {
         this.childProcess = null;
+        // While starting, the place stays taken: start() may try again on the CPU, and frees it if it gives up.
         if (this.status === "ready") {
           this.status = "stopped";
+          this.modelGuard.releasePersistentModel(launchContext.modelPath);
         }
-        this.modelGuard.releasePersistentModel(launchContext.modelPath);
       }
     });
 
@@ -729,6 +321,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
     const healthUrl = `${this.baseUrl}/health`;
 
     while (Date.now() < deadline) {
+      if (signal.aborted) {
+        await terminateProcess(child);
+        throw signal.reason;
+      }
       if (spawnError) {
         await terminateProcess(child);
         this.childProcess = null;
@@ -747,7 +343,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
           method: "GET",
           signal: AbortSignal.timeout(1_500),
         });
-        if (resp.status === 200) {
+        if (resp.status === 200 && !signal.aborted) {
           this.status = "ready";
           this.startupLatencyMs = Date.now() - startedAt;
           return;
@@ -760,6 +356,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
     }
 
     await terminateProcess(child);
+    signal.throwIfAborted();
     this.childProcess = null;
     const snippet = this.stderrTail.join("").trim().slice(-800);
     throw new Error(
@@ -767,7 +364,15 @@ export class LlamaServerRuntime implements InferenceRuntime {
     );
   }
 
-  public async stop(): Promise<void> {
+  public stop(): Promise<void> {
+    this.startsAbort.abort(new Error("llama-server start cancelled."));
+    this.startsAbort = new AbortController();
+    // One stop that fails must not refuse every start and stop after it.
+    this.ending = this.ending.catch(() => undefined).then(() => this.endServer());
+    return this.ending;
+  }
+
+  private async endServer(): Promise<void> {
     this.cancelActiveRequest();
     const proc = this.childProcess;
     const modelPath = this.activePlan?.model.modelPath;

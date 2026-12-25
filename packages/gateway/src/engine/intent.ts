@@ -18,16 +18,18 @@ export type Job =
   | "send"
   | "upload";
 
-const POLITE = /^(?:(?:please|ok|okay|hi|hello|bonjour|cocoon|now|then|and|et|alors|maintenant|merci de|svp|s'il (?:te|vous) plait|(?:can|could|would|will) you|(?:peux|pourrais)[- ]tu|(?:pouvez|pourriez)[- ]vous|i (?:want|need|would like)(?: you)? to|je (?:veux|voudrais|souhaite)|j'aimerais|tu peux|vous pouvez)[\s,:.!]*)+/;
+const POLITE = /^(?:(?:please|ok|okay|hi|hello|bonjour|cocoon|now|then|and|et|alors|maintenant|merci de|svp|s'il (?:te|vous) plait|(?:can|could|would|will) you|(?:peux|pourrais)[- ]tu|(?:pouvez|pourriez)[- ]vous|i (?:want|need|would like)(?: you)? to|je (?:veux|voudrais|souhaite)|j'aimerais|tu peux|vous pouvez)\b[\s,:.!]*)+/;
+
+const HELLO = /^(?:(?:please|ok|okay|hi|hello|hey|bonjour|salut|cocoon|now|then|and|et|alors|maintenant|svp)\b[\s,:.!]*)+/;
 
 const SEND = /^(?:send|envoie|envoies|envoyez|envoyer|expedie[rz]?)\b/;
 // « Send a note… » asks for a new one: only the French « à » may follow the verb.
 const SEND_THIS = /^(?!send an? )(?:send|envoie|envoyez|envoyer|expedie[rz]?)(?:[- ](?:it|le|la|now|maintenant)|\s+(?:this|that|the|ce|cet|cette|le|la|mon|my)\s+(?:e-?mail|mail|message|courriel|reply|answer|reponse|draft|brouillon))?(?:[\s,]+(?:(?:now|maintenant|to|a|aux?|with|avec|from|depuis|using|via|please|svp|b?cc|cci|en copie|in copy|copie|copy)\b|\S+@).*)?[\s.!]*$/;
 const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]?|mets|mettez|envoie|envoyez|send)\b.*\b(?:to|on|in|into|sur|dans|vers|a) (?:(?:my|our|the|mon|notre|le|google|microsoft) ?)*(?:drive|onedrive|sharepoint)\b)/;
 
-const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|check|verifie[rz]?)\b/;
+const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|know|understand|savoir|comprendre|check|verifie[rz]?)\b/;
 const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
-const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
+const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add(?! up\b)|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
 /** « … and tell me if it is safe to sign »: an opinion is asked for, wherever it stands in the request. */
 const OPINION = /\b(?:tell (?:me|us)|let (?:me|us) know|dis[- ]moi|dites[- ]moi|(?:me|nous) dire|(?:i|we|i'd|we'd|i would|we would) (?:want|need|like) to know|(?:veux|voudrais|aimerais) savoir)\b/;
 /** « Make this letter shorter » names what is there; « make a letter » does not. */
@@ -35,9 +37,9 @@ const CHANGE_THIS = /^(?:make|turn|rends|rendez|fais|faites) (?:this|that|the|my
 /** « Too long », said of the open text. */
 const COMPLAINT = /^(?:(?:it|this|that|c')(?: is|'s|est)? ?)?(?:(?:much|way|a bit|a little|beaucoup|bien|un peu) )?(?:too|trop) \w+[\s.!]*$/;
 const PAGE = /\b(?:one|two|1|2|une|deux)[- ]pages?\b/;
-const MAKE = /\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b/;
+const MAKE = /(?:\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b|(?:^|[.;!]\s*)(?:set up|put together|draw up|lay out|dresse[rz]?|etabli(?:s|r|ssez)|elabore[rz]?)\b)/;
 /** « I need a flyer… », « il me faut une lettre… »: the thing named first is asked for, as with « make a… ». */
-const NEED = String.raw`(?:^|[.;:!,]\s*|\b(?:mais|but|so|donc|alors)\s+)(?:(?:i|we)(?:'d like| would like| need| want)|(?:j'ai|on a|nous avons|on aurait|j'aurais) besoin|il (?:me|nous) (?:faut|faudrait)|(?:ca|cela) (?:me|nous) (?:prend|prendrait|faut|faudrait)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait))\s+`;
+const NEED = String.raw`(?:^|[.;:!,]\s*|\b(?:mais|but|so|donc|alors)\s+)(?:(?:i|we)(?:'d like|'d love| would like| would love| need| want| could use)|(?:can|could|may) (?:i|we) (?:have|get)|(?:j'ai|on a|nous avons|on aurait|j'aurais) besoin|il (?:(?:me|nous) )?(?:faut|faudrait)|(?:j'|on |nous )(?:aimerais|aimerait|aimerions)|(?:puis-je|pourrais-je|peut-on|pourrait-on|je peux|on peut) avoir|(?:ca|cela) (?:me|nous) (?:prend|prendrait|faut|faudrait)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait|voudrions|souhaite|souhaitons|souhaiterais))\s+`;
 const COUNT = String.raw`(?:an?|some|\d+|two|three|four|five|six|seven|eight|une?|des|d'une?|de|d'|quelques|de quelques|deux|trois|quatre|cinq|sept|huit)\s*`;
 /** At most three words between the count and the thing: « a summary of the report » asks for a summary. */
 const DESCRIBED = String.raw`(?:(?!(?:of|for|from|about|on|in|with|and|to|de|du|des|pour|sur|dans|avec|et)\b)[\w'-]+\s+){0,3}`;
@@ -49,13 +51,53 @@ const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|di
 const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
 const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
 /** What stands in rows and columns, when nothing says in which program. */
-const N_TABLE = /\b(?:tables?|tableaux?|horaires?|schedules?|timetables?|rosters?|inventory|inventaires?|grids?|grilles?|trackers?)\b/;
+const N_TABLE = /\b(?:tables?|tableaux?|horaires?|schedules?|timetables?|rosters?|inventory|inventaires?|grids?|grilles?|trackers?|(?<!\b(?:flow|org|organi[sz]ation|organizational)[- ])charts?)\b/;
+/** « A weekly plan in a table »: the thing is named by what it holds. */
+const AS_TABLE = /\b(?:in|as|into|dans|en|sous forme de)\s+(?:(?:an?|une?)\s+)?(?:\w+\s+)?(?:tables?|grid|spreadsheet|tableau|grille|chiffrier|tableur)\b/;
+const GIVE = /^(?:give|show|put|donne[rz]?|montre[rz]?|mets|mettez)\b/;
+const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b/;
+/** « Ten tables and forty chairs », « write to the hall »: tables to sit at, or a message to write. */
+const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
-const NEED_SHEET = naming(new RegExp(`(?:${N_SHEET.source}|${N_TABLE.source})`), String.raw`(?:${COUNT}|(?:the|le|la|l'|mon|my|our|notre)\s*)`);
+const NEED_SHEET = naming(new RegExp(`(?:${N_SHEET.source}|${N_TABLE.source})(?!\\s+(?:\\w+ed|back|from)\\b)`), String.raw`(?:${COUNT}|(?:the|le|la|l'|mon|my|our|notre)\s*)`);
+const NEED_ANY = new RegExp(`${NEED}${COUNT}`);
+/** Texts of every day. « I want an invitation » asks for one; « thank you for the invitation » does not. */
+const N_TEXT = /\b(?:invitation|speech|toast|flyer|poster|sign|card|post|ad|biography|bio|recipe|message|text|note|plan|discours|affiche|carte|annonce|publication|texte|recette|mot)\b/;
 const NEED_DOC = naming(N_DOC);
+const NEED_TEXT = naming(new RegExp(`(?:${N_DOC.source}|${N_TEXT.source}|${TALE.source})`));
 const NEED_SLIDES = naming(N_SLIDES);
+const NEED_EMAIL = naming(/(?<!\badresses? )\b(?:e-?mails?|courriels?)\b(?! (?:address|from)\b)/);
+/**
+ * Beside an open text, a wish is a change only when it says what becomes of the text. « I need the
+ * date of the hearing » names something to find in it: in doubt, Cocoon answers.
+ */
+const WANT = "(?:(?:i|we)(?:'d like| would like| want| need)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait|souhaite|souhaitons)|j'aimerais|nous aimerions)";
+const BECOMES = String.raw`(?:removed|deleted|taken out|left out|gone|changed|shortened|softened|toned down|moved|added|replaced|corrected|fixed|translated|rewritten|updated|inserted|(?:short|long|soft|warm|clear|simpl|friendli|kind|strong|light|bold|nic|firm|gentl|calm|polit)er|(?:more|less|plus|moins) (?!d[e']|than\b|time\b|information\b|details?\b)[\w-]+|in (?:french|english|capitals|bold|italics)|en (?:francais|anglais|majuscules|gras|italique))`;
+/** « I want the second paragraph removed », « je veux que la date soit changée », « I'd like no mention of money ». */
+const WANT_DONE = new RegExp(String.raw`^${WANT} (?:(?!to (?:know|see|understand|ask|learn)\b)[^.?!]*\b${BECOMES}\b|que\b[^.?!]*\b(?:soit|soient)\b|(?:no|fewer|less|moins de|aucune?)\b)`);
+/** What is only ever added to a text. A list or a table may be asked for in the conversation, unless its place is said. */
+const PIECE = String.raw`(?:titles?|headings?|paragraphs?|sentences?|sections?|conclusion|intro\w*|signature|greeting|closing|titres?|paragraphes?|phrases?|salutations?)\b`;
+const PLACE = String.raw`(?:at the (?:top|end|bottom|start|beginning|very end)|somewhere|quelque part|a la (?:toute )?fin|au (?:tout )?debut|en (?:haut|bas))\b`;
+const NEED_PART = naming(new RegExp(String.raw`\b${PIECE}`));
+const NEED_PLACED = new RegExp(String.raw`${NEED}${COUNT}[^.?!]*\b${PLACE}`);
+/** « The letter needs a closing sentence », « il manque une phrase », « this needs more detail ». */
+const LACKS = new RegExp(String.raw`^(?:il (?:y )?manque ${COUNT}${DESCRIBED}${PIECE}|(?:the|this|it|le|la|l'|ce|cette)\b[^.?!]*\b(?:needs?|lacks?|(?:is|are) missing|manque|a besoin)\s+(?:${COUNT}${DESCRIBED}${PIECE}|(?:more|less|fewer|plus de|moins de|no)\b|to be [^.?!]*\b${BECOMES}\b))`);
+/** « Don't mention the price », « ne mets pas de décimales ». « Don't worry » changes nothing. */
+const DONT = /^(?:do not|don't|dont|never|ne|n')\s*(?:(?:ever|le|la|les|l'|me|y|en)\s*)*(?:mention|use|put|write|say|includ|add|chang|remov|delet|call|name|sign|start|end|repeat|round|sort|translat|shorten|mentionn|utilis|met[st]|ecri[st]|ecriv|di[st]|parle|inclu|ajout|enlev|retir|supprim|effac|nomm|sign|commenc|termin|repet|arrondi|tri|tradui|raccourci)\w*\b/;
 /** « Which one costs most? Put it in the file »: a question that ends in work on the file. */
-const INTO_FILE = /\b(?:put|write|add|mets|mettez|mettre|inscri\w*|ecris|ecrivez|ajoute[rz]?)\b[^.?!]*\b(?:in|into|to|dans|au|a) (?:the|my|this|le|la|mon|ma|ce|cette) (?:\w+ )?(?:file|sheet|table|spreadsheet|fichier|feuille|tableau|classeur|tableur)\b/;
+const INTO_FILE = /\b(?:put|write|add|mets|mettez|mettre|inscri\w*|ecris|ecrivez|ajoute[rz]?)\b[^.?!]*?\b(?:in|into|to|dans|au|a) (?:the|my|this|le|la|mon|ma|ce|cette) (?:\w+ )?(?:file|sheet|table|spreadsheet|fichier|feuille|tableau|classeur|tableur)\b/;
+/** « Do not … », « no need to … », « sans … », then a verb that changes a file, up to the end of what is said. */
+const REFUSED = new RegExp(
+  String.raw`(?:\b(?:do not|don't|dont|never|without|no need to)\s+(?:(?:want|need) (?:you )?to\s+)?(?:\w+\s+)?|\b(?:ne|sans|pas besoin d[e'])\s*(?:\w+\s+){0,2}(?:l')?|\bn'(?:y\s+)?|\b(?=\w+[- ](?:(?:le|la|les|ca)\s+)?(?:pas|rien)\b))` +
+    String.raw`(?:put|sav|writ|add|chang|modif|edit|touch|updat|alter|delet|met[st]|enregistr|ecri|inscri|ajout|effac)\w*\b(?:(?!\b(?:but|mais|just|juste)\b)[^.?!;,])*`,
+  "g",
+);
+const FILE = "(?:the|my|this|your|le|la|mon|ma|ce|cette|au|a la|a ce) (?:\\w+ )?(?:file|sheet|table|spreadsheet|workbook|fichier|feuille|tableau|classeur|tableur|chiffrier)";
+const RESULT = "(?:the|le|la) (?:totals?|sums?|averages?|results?|answers?|numbers?|somme|moyenne|resultats?|reponses?|chiffres?)";
+/** Nothing, « it », the file itself or the result: « don't put decimals in the table » is a change like another. */
+const LEAVE = new RegExp(String.raw`\b(?:anything|nothing|rien)\b|\b(?:it|this|that|ca|cela)\b(?=\s*(?:$|(?:in|into|to|on|down|dans|au|sur)\b))|(?:\bl'|\b(?:ne|sans) l[ea] )(?:\w+)|\b(?:chang|modif|edit|touch|updat|alter)\w* (?:pas )?${FILE}|${RESULT}\b.*${FILE}`);
+/** « Here, not in the file », « keep the sheet as it is ». */
+const AS_IT_IS = new RegExp(String.raw`\b(?:not|pas) (?:in|into|to|dans) ${FILE}\b|\b(?:leave|keep|laisse[rz]?|garde[rz]?) ${FILE} (?:alone|as|untouched|unchanged|the same|comme|tel|intact|tranquille)\w*(?: (?:it )?(?:is|est|il est|elle est|quel\w*))?`, "g");
 const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
@@ -71,6 +113,12 @@ export function plain(text: string): string {
   return fold(text).trim().replace(POLITE, "").trim();
 }
 
+/** What is asked once the orders to leave the file alone are off, or null when there is none. */
+function besidesTheFile(t: string): string | null {
+  const rest = t.replace(AS_IT_IS, " ").replace(REFUSED, (order) => (LEAVE.test(order) ? " " : order));
+  return rest === t ? null : rest.trim();
+}
+
 /** A request that ends in « ? » or starts like one, once the politeness is off. */
 function isQuestion(text: string): boolean {
   const t = plain(text);
@@ -84,29 +132,44 @@ export function decideJob(input: IntentInput): Job {
   const t = plain(input.text);
   const kind: DocKind | null = input.doc?.content.kind ?? null;
   const file = !kind && input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
-  if ((kind ?? file) === "sheet" && INTO_FILE.test(t) && !UPLOAD.test(t)) return "edit_sheet";
-  const question = isQuestion(input.text);
-  const edits = EDIT.test(t);
-  const makes = MAKE.test(t);
+  if ((kind ?? file) === "sheet") {
+    const rest = besidesTheFile(t);
+    const other = rest !== null && MAKE.test(rest) && [N_EMAIL, N_SLIDES, N_SHEET, N_TABLE, N_DOC].find((thing) => thing.test(rest));
+    if (other === N_SHEET || other === N_TABLE) return "new_sheet";
+    if (rest !== null && !other && !EDIT.test(rest) && !INTO_FILE.test(rest)) return "answer";
+    if (INTO_FILE.test(rest ?? t) && !UPLOAD.test(t)) return "edit_sheet";
+  }
   // Read with its first words: « I need » is no politeness when a thing follows.
-  const whole = fold(input.text).trim();
+  const whole = fold(input.text).trim().replace(HELLO, "");
+  const onText = kind === "text" || kind === "email";
+  const asks = /\?\s*$/.test(whole);
+  const wished = Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole))));
+  // « Could we have a title on this? » is asked politely. « Il faut une signature ? » is a question.
+  const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
+  const question = !wished && !part && isQuestion(input.text);
+  const edits = wished || part || EDIT.test(t) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
+  // « Ne t'en fais pas » makes nothing.
+  const makes = MAKE.test(t) && !/^ne (?:t'|vous )en fai/.test(t);
 
   if (UPLOAD.test(t)) return "upload";
   if (SEND.test(t) && SEND_THIS.test(t)) return "send";
   // « I need the budget by Friday. I want to know what is left »: the thing named comes before the question.
-  const table = !kind && !N_DOC.test(t) && NEED_SHEET.test(whole);
-  if (question && !table && !REPLY.test(t)) return "answer";
+  const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
+  const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);
+  const email = NEED_EMAIL.test(whole);
+  if (question && !table && !email && !REPLY.test(t)) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
   if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
-  if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
+  if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || email || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
   if (N_SHEET.test(t) && makes && kind !== "sheet") return "new_sheet";
   // With a sheet attached, a table beside the data is worked out from the data itself.
   if (table || (!kind && !N_DOC.test(t) && MAKE_TABLE.test(t))) return file === "sheet" ? "edit_sheet" : "new_sheet";
 
   if (input.selection && (kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
   if (file === "text" && edits && CHANGE_THIS.test(t)) return "edit_text";
-  if (N_DOC.test(t) && (makes || (!kind && NEED_DOC.test(whole))) && !(edits && kind === "text")) return "write";
+  const named = !wished && !part && (kind ? NEED_DOC : NEED_TEXT).test(whole);
+  if (named || (N_DOC.test(t) && makes && !(edits && kind === "text"))) return "write";
 
   if (kind === "sheet" && (edits || makes || TOTAL.test(t))) return "edit_sheet";
   if (kind === "slides" && (edits || makes)) return "edit_slides";

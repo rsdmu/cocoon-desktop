@@ -11,6 +11,7 @@
     "release": "b13171",
     "license": "MIT",
     "copyright": "Copyright (c) 2023-2026 The ggml authors",
+    "libraries": ["libggml", "libllama", "libmtmd", "ggml", "llama", "mtmd"],
     "platforms": {
       "macos-arm64": {
         "archive": "llama-b13171-bin-macos-arm64.tar.gz",

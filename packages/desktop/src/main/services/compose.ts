@@ -246,7 +246,7 @@ export function compose(input: ComposeInput): Composed {
         for (const stop of stops) stop();
         system.cancelModel();
         const steps: Array<() => unknown> = [
-          () => gateway.stop(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
+          () => gateway.stop(), () => engine.dispose(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
           () => plugins.dispose(), () => model.dispose(), () => bridge.dispose(), () => sessions.dispose(),
           () => copies.dispose(),
         ];

@@ -4,6 +4,7 @@ import { startMock } from "../../../client/mock/start.js";
 import { actions, client, useChanges, useDoc } from "../../../client/store.js";
 import { getState } from "../../../client/state.js";
 import { hear } from "../../areas.js";
+import { choose } from "../chosen.js";
 import { TextEditor } from "./TextEditor.js";
 
 const ID = "d_letter";
@@ -72,15 +73,18 @@ describe("the text editor", { timeout: 60_000 }, () => {
     expect(document.getSelection()!.anchorOffset).toBe(4);
   });
 
-  it("shows the proposals with ins and del, and accepts one", async () => {
+  it("shows the proposals with ins and del, and a press on one chooses it", () => {
     render(<Page />);
     expect(document.querySelectorAll("ins").length).toBeGreaterThan(0);
     expect(document.querySelectorAll("del").length).toBeGreaterThan(0);
-    const settle = vi.spyOn(actions, "settle");
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
-    expect(settle).toHaveBeenCalledWith(ID, "cs_letter", { accept: ["c1"] });
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Change accepted"));
-    expect(blocks().find((b) => b.id === "b_intro")).toMatchObject({ author: "cocoon" });
+    const changes = [...document.querySelectorAll<HTMLElement>(".cv-change")];
+    expect(changes.length).toBeGreaterThan(1);
+    for (const one of changes.slice(0, 2)) {
+      fireEvent.click(one);
+      expect(changes.filter((each) => each.hasAttribute("aria-current"))).toEqual([one]);
+    }
+    // The yes and the no are at the foot of the page, once.
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 
   it("gives what is selected to the conversation", async () => {
@@ -105,6 +109,9 @@ describe("the text editor", { timeout: 60_000 }, () => {
   it("only shows when nothing can be changed", () => {
     render(<Page readOnly />);
     expect(document.querySelector('[contenteditable="true"]')).toBeNull();
-    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    const [one] = document.querySelectorAll<HTMLElement>(".cv-change");
+    act(() => choose(null));
+    fireEvent.click(one);
+    expect(one.hasAttribute("aria-current")).toBe(false);
   });
 });

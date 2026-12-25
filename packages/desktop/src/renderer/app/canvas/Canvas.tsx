@@ -6,6 +6,7 @@ import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { Button, Dialog, Skeleton, State, toast, useNarrow } from "@cocoon/kit";
 import { hear, tell } from "../areas.js";
+import { useWholeActs } from "../chat/acts.js";
 import { answerCommands } from "../shell/commands.js";
 import { RailSlotContext, ZoomContext } from "./context.js";
 import { Frame, ZoomPane } from "./Frame.js";
@@ -15,14 +16,23 @@ import { ReviewBar } from "./ReviewBar.js";
 import { SaveDialog } from "./SaveDialog.js";
 import { TopPanes } from "./TopPanes.js";
 import { useSaving } from "./useSaving.js";
-import { placeOfCitation, waitingIn, type Place } from "./work.js";
+import { placeOf, placeOfCitation, waitingIn, type Place } from "./work.js";
 import "./canvas.css";
 
 /** Under this width the acts done less often go in « More ». */
 const TIGHT = 780;
 
-/** The frame of the work: what floats round it, and the editor of its kind under it. */
-export function Canvas({ sessionId }: { sessionId: string }) {
+interface CanvasProps {
+  sessionId: string;
+  /** At the foot of the page, beside what Cocoon says: where its proposals are decided. */
+  decisions: HTMLElement | null;
+  /** The requests made before are shown. */
+  earlier: boolean;
+  onEarlier: () => void;
+}
+
+/** The document: its bar, and the editor of its kind under it. */
+export function Canvas({ sessionId, ...foot }: CanvasProps) {
   const t = useT(canvasWords);
   const session = useSession(sessionId);
   const canEdit = useMe().scope.canEdit;
@@ -41,7 +51,7 @@ export function Canvas({ sessionId }: { sessionId: string }) {
     };
   }, [missing, activeId, turn]);
 
-  if (session && doc) return <Work key={sessionId} session={session} doc={doc} canEdit={canEdit} />;
+  if (session && doc) return <Work key={sessionId} session={session} doc={doc} canEdit={canEdit} {...foot} />;
   return (
     <div className="cv-canvas">
       <div className="cv-centre">
@@ -89,7 +99,6 @@ function useCitations(session: SessionDetail, onReady: { current: Map<string, Pl
         // Another source was pressed meanwhile: the last one wins.
         if (mine !== turn.current) return;
         const place = placeOfCitation(citation, doc);
-        tell("side", "canvas");
         if (readyId.current === doc.id) return tell("reveal", { docId: doc.id, ...place });
         onReady.current.set(doc.id, place);
         if (latest.current.session.activeDocId !== doc.id) await client().patchSession(now.id, { activeDocId: doc.id });
@@ -131,10 +140,10 @@ function usePrintInLight() {
 
 function useTight() {
   const [tight, setTight] = useState(false);
-  const ref = useCallback((layer: HTMLDivElement | null) => {
-    if (!layer) return;
+  const ref = useCallback((bar: HTMLElement | null) => {
+    if (!bar) return;
     const watch = new ResizeObserver(([entry]) => setTight(entry.contentRect.width < TIGHT));
-    watch.observe(layer);
+    watch.observe(bar);
     return () => watch.disconnect();
   }, []);
   return { tight, ref };
@@ -147,11 +156,14 @@ function typingElsewhere(canvas: HTMLElement | null): boolean {
   return !canvas?.contains(at) || at.matches(".cv-name-field");
 }
 
-function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDoc; canEdit: boolean }) {
+interface WorkProps extends Omit<CanvasProps, "sessionId"> { session: SessionDetail; doc: CanvasDoc; canEdit: boolean }
+
+function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProps) {
   const t = useT(canvasWords);
   const say = useSay();
   const narrow = useNarrow();
-  const { tight, ref: layer } = useTight();
+  const { tight, ref: bar } = useTight();
+  const whole = useWholeActs(session.id, true);
   const sets = useChanges(doc.id);
   const saving = useSaving(doc);
   const [rail, setRail] = useState<HTMLElement | null>(null);
@@ -171,12 +183,15 @@ function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDo
   usePrintInLight();
   useEffect(() => setHistoryOpen(false), [doc.id]);
 
+  const latestSets = useRef(sets);
+  latestSets.current = sets;
   const onReady = useCallback((docId: string) => {
     readyId.current = docId;
     const place = places.current.get(docId);
-    if (!place) return;
     places.current.delete(docId);
-    tell("reveal", { docId, ...place });
+    // A document that opens with changes waiting opens on the first one.
+    const [first] = waitingIn(latestSets.current);
+    if (place ?? first) tell("reveal", { docId, ...(place ?? placeOf(first.change.op)) });
   }, []);
 
   const { save, busy } = saving;
@@ -206,37 +221,45 @@ function Work({ session, doc, canEdit }: { session: SessionDetail; doc: CanvasDo
   };
   const close = () => (!source && doc.revision !== doc.savedRevision ? setAsked("close") : closeNow());
 
+  const tools = <div ref={setRail} className="cv-rail" />;
   const zoomed = useMemo(() => ({ zoom, setZoom }), [zoom]);
   return (
     <div ref={canvas} className="cv-canvas" data-phone={narrow || undefined} data-tight={tight || undefined} data-review={waiting || undefined}>
       <RailSlotContext value={rail}>
         <ZoomContext value={zoomed}>
-          <div className="cv-work">
-            <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
-          </div>
-          <div ref={layer} className="cv-layer">
-            <TopPanes
-              doc={doc}
-              docs={session.docs}
-              saving={saving}
-              readOnly={readOnly}
-              canEdit={canEdit}
-              tight={tight}
-              moreRef={more}
-              onHistory={() => setHistoryOpen(true)}
-              onZoom={() => setZooming(true)}
-              onChoose={choose}
-              onNew={() => setAsked("new")}
-              onReveal={reveal}
-              onClose={close}
-            />
-            <div ref={setRail} className="cv-rail" />
+          <TopPanes
+            barRef={bar}
+            doc={doc}
+            docs={session.docs}
+            saving={saving}
+            readOnly={readOnly}
+            canEdit={canEdit}
+            tight={tight}
+            waiting={waiting}
+            moreRef={more}
+            tools={narrow ? null : tools}
+            earlier={earlier}
+            onEarlier={onEarlier}
+            whole={whole.items}
+            onHistory={() => setHistoryOpen(true)}
+            onZoom={() => setZooming(true)}
+            onChoose={choose}
+            onNew={() => setAsked("new")}
+            onReveal={reveal}
+            onClose={close}
+          />
+          <div className="cv-room">
+            <div className="cv-work">
+              <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
+            </div>
             {!tight && (zooming || zoom !== 1) && <ZoomPane onLeave={() => { setZooming(false); more.current?.focus(); }} />}
-            {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} />}
           </div>
+          {narrow && tools}
+          {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} place={decisions} />}
         </ZoomContext>
       </RailSlotContext>
       <History doc={doc} open={historyOpen} readOnly={readOnly} onClose={() => { setHistoryOpen(false); more.current?.focus(); }} />
+      {whole.asked}
       <SaveDialog doc={doc} saving={saving} onOpenAgain={openAgain} />
       <Dialog open={asked === "new"} size="m" title={t("newTitle")} onClose={() => setAsked(null)}>
         <NewWork bare sessionId={session.id} canEdit={canEdit} onOpened={() => setAsked(null)} />

@@ -47,7 +47,7 @@ export const GridRow = memo(function GridRow(p: GridRowProps) {
         aria-label={proposal ? p.say(name, text, after) : cell?.error ? `${name}, ${cell.error}, ${p.sayError(cell.error)}` : `${name}${text && `, ${text}`}`}
         className="csh-cell" data-bold={cell?.bold || undefined} data-error={cell?.error ? true : undefined}
         data-end={figures || undefined}
-        data-proposed={proposal ? true : undefined}
+        data-proposed={proposal ? true : undefined} data-change={proposal?.proposal.change.id}
         style={{ left: p.edges[col], width: p.edges[col + 1] - p.edges[col] }}
       >
         {proposal ? <>{text && text !== after && <del>{text}</del>}<ins>{after || "—"}</ins></> : text}

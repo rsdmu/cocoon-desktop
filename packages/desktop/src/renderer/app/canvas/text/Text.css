@@ -1,4 +1,4 @@
-/* The desk scrolls under the glass; the sheet stands in the room the panels leave. */
+/* The words stand on the page itself, with no sheet drawn round them. */
 .cv-desk {
   position: absolute;
   inset: 0;
@@ -12,12 +12,10 @@
 .cv-paper {
   container: cv-paper / inline-size;
   box-sizing: border-box;
-  width: 816px;
-  max-width: 100%;
-  min-height: 1056px;
+  width: 100%;
+  max-width: var(--ct-w-read);
+  min-height: 100%;
   margin: 0 auto;
-  background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-sheet);
 }
 
 .cv-blocks {
@@ -306,9 +304,16 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   display: flow-root;
 }
 
+/* When several wait: the one the words at the foot decide on. */
+.cv-change[aria-current] {
+  border-radius: var(--ct-radius-xs);
+  outline: 1px solid var(--ct-ink);
+  outline-offset: var(--ct-space-1);
+}
+
 .cv-ins {
   border-radius: 2px;
-  background: var(--ct-accent-soft);
+  background: var(--ct-success-soft);
   color: var(--ct-ink);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -319,13 +324,13 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   margin-inline-start: 2px;
 }
 
-/* A whole text that comes: its ground says it, and its words read as they will. */
+/* A whole text that comes: its ground and its edge say it, and its words read as they will. */
 .cv-added {
   display: block;
   padding: var(--ct-space-1) var(--ct-space-2);
   margin: calc(-1 * var(--ct-space-1)) calc(-1 * var(--ct-space-2));
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-accent-soft);
+  border-inline-start: 2px solid var(--ct-success);
+  background: var(--ct-success-soft);
   text-decoration: none;
 }
 
@@ -352,22 +357,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   opacity: 0.5;
 }
 
-/* One line under the change: its words at the left, the acts at the right. */
-.cv-p {
-  display: flex;
-  align-items: center;
-  gap: var(--ct-space-3);
-  margin-top: var(--ct-space-2);
-}
-
-.cv-p-acts {
-  display: flex;
-  flex: none;
-  gap: var(--ct-space-half);
-  margin-inline: auto calc((16px - var(--ct-h)) / 2);
-  user-select: none;
-}
-
 .cv-p-note {
   display: flex;
   flex-wrap: wrap;
@@ -386,6 +375,7 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 .cv-p-more {
+  min-height: var(--ct-space-6);
   padding: 0;
   border: 0;
   background: none;
@@ -472,42 +462,14 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   outline-offset: var(--ct-ring-offset);
 }
 
-.cv-tools[aria-orientation="vertical"] {
-  flex-direction: column;
-  align-self: flex-start;
-}
-
-/* ───────── A sheet with margins: the acts stand in them, on the first line of what changes ───────── */
-@container cv-paper (min-width: 540px) {
-  .cv-blocks {
-    padding: 56px 80px var(--ct-space-12);
-  }
-
-  .cv-p {
-    display: block;
-    margin-top: 0;
-  }
-
-  .cv-p-note {
-    margin-top: var(--ct-space-2);
-  }
-
-  .cv-p-acts {
-    position: absolute;
-    top: calc((var(--ct-leading-l) - var(--ct-h)) / 2);
-    left: calc(100% + var(--ct-space-2));
-    margin: 0;
-  }
-}
-
-@container cv-paper (min-width: 721px) {
-  .cv-blocks {
-    padding: 96px 112px var(--ct-space-12);
-  }
-
-  .cv-p-acts {
-    left: calc(100% + var(--ct-space-4));
-  }
+/* In the bar of the document, not over it. */
+.cv-glass.cv-tools {
+  gap: var(--ct-space-1);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media (pointer: coarse), (max-width: 760px) {
@@ -517,7 +479,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 @media print {
-  .cv-p,
   .cv-change > .cv-p-note,
   .cv-tools {
     display: none;

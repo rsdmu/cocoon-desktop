@@ -10,6 +10,7 @@ export default function CanvasArea() {
   const sessions = useStore((s) => s.app?.sessions);
   const withWork = (sessions ?? []).filter((one) => one.activeDocId);
   const [chosen, setChosen] = useState(query.get("session"));
+  const [decisions, setDecisions] = useState<HTMLElement | null>(null);
   const id = chosen ?? withWork[0]?.id ?? sessions?.[0]?.id;
   useEffect(() => {
     if (id) void actions.openSession(id).catch(() => undefined);
@@ -18,10 +19,11 @@ export default function CanvasArea() {
   if (query.get("state") === "new") return <><NewWork sessionId={id} canEdit /><Toasts /></>;
   return (
     <div style={{ height: "100%", position: "relative" }}>
-      <Canvas sessionId={id} />
+      <Canvas sessionId={id} decisions={decisions} earlier={false} onEarlier={() => undefined} />
+      <div ref={setDecisions} style={{ position: "absolute", right: 20, bottom: 12 }} />
       {query.has("pick") && (
         <div style={{ position: "fixed", right: 12, bottom: 12 }}>
-          <Segment label="Work" value={id} onChange={setChosen} items={withWork.map((one) => ({ id: one.id, label: one.title }))} />
+          <Segment label="Document" value={id} onChange={setChosen} items={withWork.map((one) => ({ id: one.id, label: one.title }))} />
         </div>
       )}
       <Toasts />

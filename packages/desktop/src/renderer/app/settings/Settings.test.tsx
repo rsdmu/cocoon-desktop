@@ -70,7 +70,7 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getByText("Reset", { selector: ".st-more *" }).closest("button")!);
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(now().theme).toBe("dark"));
-    expect(fake.resetSettings).toHaveBeenCalledWith(["theme", "textSize", "chatSide", "chatWidth", "tone", "terminology", "shortcuts"]);
+    expect(fake.resetSettings).toHaveBeenCalledWith(["theme", "textSize", "tone", "terminology", "shortcuts"]);
     await waitFor(() => expect(now().tone).toBe("warm"));
   });
 

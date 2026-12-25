@@ -3,6 +3,7 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import * as readline from "node:readline";
 import { pathToFileURL } from "node:url";
+import type { CreateDocxSpec } from "./docxBlocks.js";
 import {
   compareDocx,
   createDocx,
@@ -10,7 +11,6 @@ import {
   readDocx,
   type CompareDocxOptions,
   type CreateDocxOptions,
-  type CreateDocxSpec,
   type DocxEditOperation,
   type EditDocxOptions,
 } from "./docxEngine.js";

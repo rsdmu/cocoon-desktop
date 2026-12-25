@@ -102,7 +102,7 @@ describe("a conversation", () => {
     unmount();
     await show(`#/s/${withWork.id}`);
     await screen.findByText("In the work");
-    expect((await screen.findByLabelText("Message")).dataset.place).toBe("beside");
+    expect((await screen.findByLabelText("Message")).dataset.place).toBe("foot");
   });
 
   it("keeps the words being written when the first work appears", async () => {
@@ -121,45 +121,21 @@ describe("a conversation", () => {
     await screen.findByText("Could not open this conversation");
   });
 
-  it("changes its width with the keyboard, within its limits", async () => {
-    made.app.settings = { ...made.app.settings, chatWidth: 0.36 };
+  it("goes from the document to the request and back with one key", async () => {
     await show(`#/s/${withWork.id}`);
-    const handle = await screen.findByRole("separator", { name: "Width of the conversation" });
-    fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(patchSettings.mock.lastCall![0].chatWidth).toBeCloseTo(0.38);
-    fireEvent.keyDown(handle, { key: "End" });
-    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.6));
-    fireEvent.keyDown(handle, { key: "Home" });
-    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.25));
-    fireEvent.doubleClick(handle);
-    await waitFor(() => expect(patchSettings.mock.lastCall![0].chatWidth).toBe(0.36));
-  });
-
-  it("is put away and brought back, and the focus goes with it", async () => {
-    await show(`#/s/${withWork.id}`);
-    const field = await screen.findByLabelText("Message");
-    field.focus();
+    await screen.findByText("In the work");
     act(() => void runCommand("focusChat"));
-    const opener = await screen.findByRole("button", { name: "Show conversation" });
-    await waitFor(() => expect(document.activeElement).toBe(opener));
-    fireEvent.click(opener);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
+    act(() => void runCommand("focusChat"));
+    await waitFor(() => expect(screen.getByRole("main").contains(document.activeElement)).toBe(true));
   });
 
-  it("shows one side at a time on a phone, and marks the hidden one when it moves", async () => {
+  it("shows document and request together on a phone too", async () => {
     narrow = true;
     await show(`#/s/${withWork.id}`);
-    const work = await screen.findByRole("button", { name: /^Work/ });
-    expect(screen.getByRole("button", { name: "Conversation" }).getAttribute("aria-pressed")).toBe("true");
-    await act(async () => void (await client().doc(withWork.activeDocId!)));
-    const { docs } = stateCell.get();
-    const doc = docs[withWork.activeDocId!];
-    act(() => stateCell.set({ ...stateCell.get(), docs: { ...docs, [doc.id]: { ...doc, revision: doc.revision + 1 } } }));
-    expect(work.textContent).toBe("Worknew");
-    fireEvent.click(work);
-    expect(work.textContent).toBe("Work");
-    // Still there under the work, with its draft.
-    expect(document.querySelector("textarea")).toBeTruthy();
+    await screen.findByText("In the work");
+    expect(await screen.findByLabelText("Message")).toBeTruthy();
+    expect(document.querySelector("[inert]")).toBeNull();
   });
 
   it("opens a file dropped on it", async () => {
