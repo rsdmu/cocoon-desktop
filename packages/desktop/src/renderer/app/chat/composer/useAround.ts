@@ -24,13 +24,21 @@ export function useAround(sessionId: string | null, draft: Draft) {
   // A selection left by another conversation is not about this one.
   const about = selected && docs.some((doc) => doc.id === selected.docId) && signOf(selected) !== putAway
     && (selected.text.trim() || selected.range || selected.slideId);
+  // Settings, connections and plugins are pages of the computer: not on a phone, not in Word.
+  const pages = me.kind === "desktop" || me.kind === "browser";
+  const phone = me.kind === "phone";
+  /** What « @ » may offer here: a phone gives only the document it was given. */
+  const offers = useMemo(() => ({
+    docs: phone ? docs.filter((doc) => doc.id === me.scope.docId) : docs,
+    connectors: phone ? [] : pages ? connectors : connectors.filter((one) => one.state === "on"),
+  }), [docs, connectors, phone, pages, me.scope.docId]);
   const command = useMemo(() => {
     const plugin = plugins.find((one) => one.id === draft.command?.pluginId && one.enabled);
     return plugin?.manifest.commands?.find((one) => one.id === draft.command?.commandId) ?? null;
   }, [plugins, draft.command]);
 
   return {
-    docs, plugins, connectors, command, sendKeys,
+    docs, plugins, offers, pages, command, sendKeys,
     grants: app?.grants,
     nativePicker: Boolean(app?.host.nativePicker) && me.kind === "desktop",
     modelReady: app?.model.ready ?? true,

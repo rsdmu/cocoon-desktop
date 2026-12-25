@@ -263,6 +263,21 @@ describe("Onboarding", () => {
     expect(fake.prepareModel).not.toHaveBeenCalled();
   });
 
+  it("speaks the language of the computer, until another is chosen", async () => {
+    const language = vi.spyOn(navigator, "language", "get").mockReturnValue("fr-CA");
+    await open({}, { onboarded: false });
+    await screen.findByText("Bienvenue dans Cocoon");
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    await screen.findByText("Welcome to Cocoon");
+    // The page comes back, as after a refused save: what was chosen stays.
+    cleanup();
+    fake.patchSettings.mockClear();
+    await open({}, { onboarded: false });
+    await screen.findByText("Welcome to Cocoon");
+    expect(fake.patchSettings).not.toHaveBeenCalled();
+    language.mockRestore();
+  });
+
   it("downloads the missing assistant when asked, or later", async () => {
     await open({ model: { ...model, ready: false } }, { onboarded: false });
     press("Install and start");

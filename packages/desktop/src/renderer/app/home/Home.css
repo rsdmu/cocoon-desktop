@@ -158,8 +158,9 @@
 .hm-first-acts p {
   font-size: var(--ct-text-s);
   line-height: var(--ct-leading-s);
-  text-align: center;
 }
+/* The language is a state, what comes after it a decision: they stand apart. */
+.hm-first > :last-child { margin-top: var(--ct-space-6); }
 
 @media (max-width: 760px) {
   .hm-page {

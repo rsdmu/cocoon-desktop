@@ -35,10 +35,11 @@ export function layOut(blocks: Block[], sets: ChangeSet[], chosen: string | null
 export interface Piece extends TextRun { kind: "same" | "del" | "ins" }
 interface Token { text: string; marks: string; run: TextRun }
 
+/** Words, spaces and signs. The apostrophe goes with the letters before it: « l’ », « d’ », « qu’ ». */
 function tokens(runs: TextRun[]): Token[] {
   const out: Token[] = [];
   for (const run of runs) {
-    for (const text of run.text.match(/[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu) ?? []) {
+    for (const text of run.text.match(/[\p{L}\p{N}]+(?:['’](?=\p{L}))?|\s+|[^\p{L}\p{N}\s]/gu) ?? []) {
       out.push({ text, marks: MARKS.map((m) => (run[m] ? 1 : 0)).join(""), run });
     }
   }

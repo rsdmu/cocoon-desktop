@@ -62,7 +62,8 @@ export function Shelf({ title, act, groups, chosen, kind, onOpen, onTurn, childr
       {count > 0 && shown.length === 0 ? <p className="ex-quiet" role="status">{t("nothing", { query: query.trim() })}</p> : null}
       {shown.map((group) => (
         <section className="ex-group" key={group.name ?? title}>
-          {group.name ? <h2>{group.name}</h2> : null}
+          {/* One group needs no name beside the title of the page. */}
+          {group.name && shown.length > 1 ? <h2>{group.name}</h2> : null}
           <List label={group.name ?? title} lined>
             {group.items.map((one) => (
               <Row

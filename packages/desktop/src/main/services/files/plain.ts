@@ -152,15 +152,19 @@ function separatorOf(text: string): string {
   return [",", ";", "\t"].map((s) => [s, first.split(s).length] as const).sort((a, b) => b[1] - a[1])[0][0];
 }
 
-export function readCsv(text: string, name: string, key: string): Sheet {
-  const separator = separatorOf(text);
-  const rows: Cell[][] = [];
-  let row: Cell[] = [];
+interface Field {
+  text: string;
+  quoted: boolean;
+}
+
+function fieldsOf(text: string, separator: string): Field[][] {
+  const rows: Field[][] = [];
+  let row: Field[] = [];
   let field = "";
   let quoted = false;
   let wasQuoted = false;
   const endField = () => {
-    row.push({ value: wasQuoted ? field : csvValue(field, separator) });
+    row.push({ text: field, quoted: wasQuoted });
     field = "";
     wasQuoted = false;
   };
@@ -182,8 +186,18 @@ export function readCsv(text: string, name: string, key: string): Sheet {
     else field += c;
   }
   if (field || row.length) endRow();
+  return rows;
+}
+
+const cellsOf = (fields: Field[][], separator: string): Cell[][] => {
+  const rows = fields.map((row) => row.map(({ text, quoted }): Cell => ({ value: quoted ? text : csvValue(text, separator) })));
   readAmounts(rows);
-  return { id: `s${key}_0`, name, rows, charts: [] };
+  return rows;
+};
+
+export function readCsv(text: string, name: string, key: string): Sheet {
+  const separator = separatorOf(text);
+  return { id: `s${key}_0`, name, rows: cellsOf(fieldsOf(text, separator), separator), charts: [] };
 }
 
 const GROUP = "[ \\u00a0\\u202f]";
@@ -192,7 +206,7 @@ const GROUP = "[ \\u00a0\\u202f]";
  * writes: « 1,250 » is a thousand and more in English and a little over one in French.
  */
 const AMOUNTS = {
-  fr: { all: new RegExp(`^-?(?:0|[1-9]\\d{0,2}(?:${GROUP}?\\d{3})*)(?:,\\d{2})?(?:${GROUP}?\\$)?$`), sign: /,\d{2}(?:\D|$)|\d\s?\$$/ },
+  fr: { all: new RegExp(`^-?(?:0|[1-9]\\d{0,2}(?:${GROUP}?\\d{3})*)(?:,(?:\\d{2}|\\d{4,}))?(?:${GROUP}?\\$)?$`), sign: /,\d{2}(?:\D|$)|\d\s?\$$/ },
   en: { all: /^-?\$?(?:0|[1-9]\d{0,2}(?:,?\d{3})*)(?:\.\d+)?$/, sign: /,\d{3},|\.\d|^-?\$/ },
 } as const;
 type Written = keyof typeof AMOUNTS;
@@ -229,15 +243,78 @@ function csvValue(field: string, separator: string): Cell["value"] {
   return /^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(plain) ? Number(plain) : field;
 }
 
-export function writeCsv(sheet: Sheet): Buffer {
-  const width = Math.max(0, ...sheet.rows.map((r) => r.length));
-  const cell = (c: Cell | undefined): string => {
-    const value = c?.error ?? c?.value ?? "";
-    // Words that begin like a formula would run when the file is opened in a spreadsheet.
-    const text = typeof value === "string" && /^[=@]/.test(value) ? `'${value}` : String(value);
-    return /[",\n\r]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+interface Seen {
+  row: number;
+  text: string;
+  value: number;
+}
+type Hand = (n: number, row: number) => string;
+
+/** Without the noise of a calculation: 0.1 + 0.2 is 0.3. */
+const clean = (n: number): number => Number(n.toPrecision(15));
+
+/** How the numbers of a column were written, to write them again and to write new ones like them. */
+function handOf(seen: Seen[], comma: boolean, separator: string): Hand {
+  const byRow = new Map(seen.map((one) => [one.row, one]));
+  const byValue = new Map(seen.map((one) => [one.value, one]));
+  const all = seen.map(({ text }) => text);
+  const mark = all.some((t) => /\.\d/.test(t)) || !comma ? "." : ",";
+  const decimals = all.map((t) => (t.includes(mark) ? t.slice(t.indexOf(mark) + 1).replace(/\D/g, "").length : 0));
+  const most = Math.max(0, ...decimals);
+  const group = all.map((t) => /\d([ ,\u00a0\u202f])\d{3}(?!\d)/.exec(t)?.[1]).find((g) => g && g !== mark) ?? "";
+  const before = all.some((t) => /^-?\$/.test(t)) ? "$" : "";
+  const after = all.map((t) => /\s?\$$/.exec(t)?.[0]).find(Boolean) ?? "";
+  // One or three decimals after a comma could be something else: these are written with one more.
+  const doubtful = (digits: number) => mark === "," && (separator === "," || after !== "") && (digits === 1 || digits === 3);
+  return (n, row) => {
+    const was = byRow.get(row)?.value === n ? byRow.get(row) : byValue.get(n);
+    const short = String(Math.abs(clean(n)));
+    if (was || /e/.test(short)) return was?.text ?? String(n);
+    const needed = short.split(".")[1]?.length ?? 0;
+    const digits = needed === 0 && decimals.includes(0) ? 0 : Math.max(most, needed);
+    const [whole = "", rest = ""] = short.split(".");
+    const end = rest.padEnd(doubtful(digits) ? digits + 1 : digits, "0");
+    return `${n < 0 ? "-" : ""}${before}${whole.replace(/\B(?=(?:\d{3})+$)/g, group)}${end ? mark + end : ""}${after}`;
   };
-  const lines = sheet.rows.map((r) => Array.from({ length: width }, (_, i) => cell(r[i])).join(","));
+}
+
+/** For each column, the hand of the file as it was opened. */
+function handsOf(sheet: Sheet, width: number, fields: Field[][], separator: string): Hand[] {
+  const cells = cellsOf(fields, separator);
+  const columns: Seen[][] = [];
+  fields.forEach((fieldsOfRow, row) => fieldsOfRow.forEach(({ text }, c) => {
+    const { value } = cells[row]![c]!;
+    if (typeof value === "number") (columns[c] ??= []).push({ row, text: text.trim(), value });
+  }));
+  const shows = (sign: RegExp) => columns.flat().some(({ text }) => sign.test(text));
+  const comma = separator === ";" ? shows(/,/) || !shows(/\./) : shows(/,\d{2}(?!\d)/);
+  const before = (fields[0] ?? []).map(({ text }) => text);
+  const now = (sheet.rows[0] ?? []).map((cell) => String(cell?.value ?? ""));
+  // A column that moved is known by its title, one with a new title by its place.
+  const from = (c: number): number => (now[c] === before[c] || !now[c] ? c : before.includes(now[c]!) ? before.indexOf(now[c]!) : now.includes(before[c] ?? "") ? -1 : c);
+  return Array.from({ length: width }, (_, c) => handOf(columns[from(c)] ?? [], comma, separator));
+}
+
+/** `original`: the file as it was opened. Its separator and the way it writes its numbers stay. */
+export function writeCsv(sheet: Sheet, original?: string): Buffer {
+  const width = Math.max(0, ...sheet.rows.map((r) => r.length));
+  const separator = original ? separatorOf(original) : ",";
+  const hands = original ? handsOf(sheet, width, fieldsOf(original, separator), separator) : [];
+  const said = (cell: Cell | undefined): Cell["value"] => cell?.error ?? cell?.value ?? "";
+  const textOf = (value: Cell["value"], row: number, c: number): string => {
+    if (typeof value === "number") return hands[c]?.(value, row) ?? String(clean(value));
+    // Words that begin like a formula would run when the file is opened in a spreadsheet.
+    return typeof value === "string" && /^[=@]/.test(value) ? `'${value}` : String(value);
+  };
+  const quote = (text: string): string => (text.includes(separator) || /["\n\r]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+  const write = (): string => sheet.rows.map((r, row) => Array.from({ length: width }, (_, c) => quote(textOf(said(r[c]), row, c))).join(separator)).join("\r\n");
+  // A column of numbers that would not be read again as the same ones is written plainly.
+  const again = original ? cellsOf(fieldsOf(write(), separator), separator) : [];
+  hands.forEach((_, c) => {
+    const column = sheet.rows.map((r) => said(r[c]));
+    const same = column.every((value, row) => typeof value !== "number" || clean(Number(again[row]?.[c]?.value)) === clean(value));
+    if (!same && !column.slice(1).some((value) => typeof value === "string" && value.trim())) delete hands[c];
+  });
   // The mark at the start tells Excel that the accents are in UTF-8.
-  return Buffer.from(`\ufeff${lines.join("\r\n")}\r\n`, "utf8");
+  return Buffer.from(`\ufeff${write()}\r\n`, "utf8");
 }

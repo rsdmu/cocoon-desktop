@@ -36,6 +36,9 @@ export function holdRequests(): () => void {
   return () => set({ ...desk, pairing: desk.pairing - 1 });
 }
 
+/** A question can open while the person types: a key already on its way must not answer for them. */
+export const ARMED_AFTER = 500;
+
 export function askLater(id: string): void {
   set({ ...desk, later: new Set(desk.later).add(id) });
 }

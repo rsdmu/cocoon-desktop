@@ -8,7 +8,7 @@ import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
-import { check, generate, history, roomFor, system, type Run } from "./run.js";
+import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
 import { unreadIn } from "./sheetRows.js";
 import { SheetWork, edgesOf, figures, sheetActs } from "./sheetWork.js";
@@ -29,7 +29,8 @@ function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []):
   if (set && count) {
     run.live.message.changeSetId = set.id;
     run.live.note(count === 1 ? SAY.proposedOne(run.locale) : SAY.proposed(run.locale, String(count)));
-  } else if (!notes.length) run.live.note(SAY.noChange(run.locale));
+  } else if (run.cut) sayNothing(run);
+  else if (!notes.length) run.live.note(SAY.noChange(run.locale));
   for (const note of notes) run.live.note(note);
 }
 
@@ -176,7 +177,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const full = await generate(run, systemText, [...past, { role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, keep.map((i) => lines[i]).join("\n"))]) }]);
   run.live.mark(step, "done");
   const parser = new LineProtocol();
-  const acts = [...parser.push(full).acts, ...parser.end().acts].filter((a) => !("id" in a) || !/^b\d/.test(a.id) || keep.includes(Number(a.id.slice(1)) - 1));
+  const acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]).filter((a) => !("id" in a) || !/^b\d/.test(a.id) || keep.includes(Number(a.id.slice(1)) - 1));
   const safe = acts.filter((a) => !(a.act === "delete" && blocks[Number(a.id.slice(1)) - 1]?.type === "table" && !TABLE.test(asked)));
   propose(run, doc, blockEdits(blocks, safe), [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
 }
@@ -272,11 +273,13 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
     size += cost;
   }
   const edits = new Map<number, Edit[]>();
+  let lost = false;
   const one = async (i: number) => {
     const block = blocks[i]!;
     const words = part && blockText(block).includes(part.trim()) ? part.trim() : blockText(block);
     const full = await generate(run, system(run, "passage", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence("passage", words)]) }]);
-    edits.set(i, rewritten(block, cleanPassage(full), part));
+    if (run.cut) lost = true;
+    else edits.set(i, rewritten(block, cleanPassage(full), part));
   };
   for (const [n, chunk] of chunks.slice(0, MAX_CHUNKS).entries()) {
     if (chunks.length > 1) run.live.progress(step, `${n + 1} / ${Math.min(chunks.length, MAX_CHUNKS)}`);
@@ -286,12 +289,13 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
     }
     const full = await generate(run, system(run, "blocks", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, chunk.map((i) => label(blocks[i]!, i)).join("\n"))]) }]);
     const parser = new LineProtocol();
-    const acts = [...parser.push(full).acts, ...parser.end().acts];
+    const acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]);
     for (const i of chunk) edits.set(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}` && !(a.act === "delete" && blocks[i]!.type === "table" && !named)).map(untitle)));
-    // A translation with holes is no translation: what the model skipped is asked again, alone.
+    // A translation with holes is no translation: what the model skipped, or did not reach, is asked again, alone.
     const missing = chunk.filter((i) => !edits.get(i)?.length);
-    if (translating || missing.length === chunk.length) for (const i of missing) await one(i);
+    if (translating || run.cut || missing.length === chunk.length) for (const i of missing) await one(i);
   }
+  run.cut = lost;
   run.live.mark(step, "done");
   const notes = chunks.length > MAX_CHUNKS ? [SAY.leftOutEdit(run.locale, doc.title)] : [];
   propose(run, doc, [...edits.keys()].sort((a, b) => a - b).flatMap((i) => edits.get(i)!), [...problems, ...notes]);
@@ -320,9 +324,9 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   const full = await generate(run, systemText, [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, keep.map((i) => lines[i]).join("\n")), numbered.prompt]) }]);
   run.live.mark(step, "done");
   const parser = new LineProtocol();
-  let acts = [...parser.push(full).acts, ...parser.end().acts];
+  let acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]);
   // One slide was asked for and the model gave only its new line.
-  if (only && !acts.some((a) => "id" in a)) acts = [{ act: "replace", id: `s${at + 1}`, text: acts[0]?.act === "slide" ? acts[0].text : cleanPassage(full).replace(/\n+(?:[-*•]\s*)?/g, " | ") }];
+  if (only && !run.cut && !acts.some((a) => "id" in a)) acts = [{ act: "replace", id: `s${at + 1}`, text: acts[0]?.act === "slide" ? acts[0].text : cleanPassage(full).replace(/\n+(?:[-*•]\s*)?/g, " | ") }];
   const edits: Edit[] = [];
   let last: string | null = (at >= 0 ? slides[at] : slides.at(-1))?.id ?? null;
   for (const act of acts) {
@@ -374,8 +378,10 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   const picked = run.input.selection?.range ? `${run.locale === "fr" ? "Cellules sélectionnées" : "Selected cells"}: ${run.input.selection.range.a1}` : "";
   const given = numbersIn([run.request, figures(sheets), ...numbered.passages.map((p) => p.text)].join("\n"));
   const asked = userPrompt(run.locale, run.request, [fence(doc.title, view.text), edgesOf(sheet, run.locale), numbered.prompt, picked]);
+  let cut = false;
   const attempt = async (messages: Array<{ role: "user" | "assistant"; content: string }>, before: string) => {
-    const full = await generate(run, systemText, messages);
+    const full = wholeOnes(run, (await generate(run, systemText, messages)).split("\n")).join("\n");
+    cut ||= run.cut === true;
     const work = new SheetWork(sheets, sheet, given, run.locale);
     work.run(sheetActs(`${before}\n${full}`));
     return { full, work, wrong: work.settle() };
@@ -387,6 +393,7 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
     if (again.work.refused < made.work.refused) made = again;
   }
   run.live.mark(step, "done");
+  run.cut = cut;
   run.live.mark(run.live.step("tool", STEP.calculating), "done");
   const { work } = made;
   propose(run, doc, work.edits(), [

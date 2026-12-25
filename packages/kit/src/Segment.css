@@ -66,7 +66,7 @@
   color: var(--ct-ink-2);
 }
 
-/* The row of pixels under the word chosen; until it is measured, the word carries its own. */
+/* The row of pixels under the word chosen, quieter than under a decision; until it is measured, the word carries its own. */
 .ct-segment-pill,
 .ct-segment:not(.is-measured) .ct-segment-part.is-shown::after {
   content: "";
@@ -79,10 +79,11 @@
 
 .ct-segment-pill {
   left: var(--ct-pad-word);
-  color: var(--ct-ink);
+  color: var(--ct-ink-3);
 }
 
 .ct-segment:not(.is-measured) .ct-segment-part.is-shown::after {
+  color: var(--ct-ink-3);
   inset-inline: var(--ct-pad-word);
 }
 

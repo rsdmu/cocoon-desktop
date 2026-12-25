@@ -93,6 +93,21 @@ describe("the detail", () => {
     await waitFor(() => expect(setupConnector).toHaveBeenCalledWith("microsoft_365", { clientId: "123" }));
   });
 
+  it("asks for the values first, and says where they are only when asked", async () => {
+    await start({ change: (list) => list.forEach((one) => one.setup?.forEach((field) => { field.filled = false; })) });
+    render(<ConnectorsPage id="microsoft_365" />);
+    const words = () => screen.getAllByRole("button").map((one) => one.textContent);
+    const main = () => document.querySelector(".ct-panel .ct-button-solid")?.textContent;
+    const copyFirst = () => words().findIndex((one) => one?.includes("Copy the message")) < words().findIndex((one) => one?.includes("Save"));
+    expect(copyFirst()).toBe(true);
+    expect(main()).toContain("Copy the message to send");
+    expect(document.querySelector("details")?.open).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: /Application number/ }), { target: { value: "123" } });
+    expect(main()).toContain("Save");
+    // Nothing moved under the finger.
+    expect(copyFirst()).toBe(true);
+  });
+
   it("says offline in words when the sign-in cannot start", async () => {
     await start({ over: { connect: offline } });
     render(<ConnectorsPage id="google_workspace" />);

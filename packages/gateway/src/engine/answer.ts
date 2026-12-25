@@ -8,7 +8,7 @@ import { gather } from "./material.js";
 import { waitForYes } from "./outbound.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseArgs, type Directive } from "./protocol.js";
-import { check, cite, generate, history, orStop, roomFor, system, type Run } from "./run.js";
+import { check, cite, generate, history, orStop, roomFor, sayNothing, system, type Run } from "./run.js";
 import { FACT, SAY, STEP } from "./words.js";
 
 const MAX_TOOLS = 8;
@@ -64,7 +64,7 @@ export async function answer(run: Run): Promise<void> {
     const outcome = await viaHarness(run, { sources });
     if (outcome) {
       giveAnswer(run, outcome, sources);
-      if (!run.live.message.text.trim()) run.live.note(SAY.empty(run.locale));
+      if (!run.live.message.text.trim()) sayNothing(run);
       for (const sentence of material.problems) run.live.note(sentence);
       return;
     }
@@ -118,7 +118,7 @@ export async function answer(run: Run): Promise<void> {
   }
   run.live.mark(thinking, "done");
   cite(run, filter.used);
-  if (!run.live.message.text.trim()) run.live.note(SAY.empty(run.locale));
+  if (!run.live.message.text.trim()) sayNothing(run);
   for (const sentence of material.problems) run.live.note(sentence);
   if (numbered.cut.length) run.live.note(SAY.leftOut(run.locale, numbered.cut.join(", ")));
 }

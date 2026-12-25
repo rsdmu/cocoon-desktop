@@ -7,14 +7,14 @@ export type MenuCommand = "newSession" | "open" | "save" | "settings";
 const WORDS = {
   en: {
     about: "About Cocoon", settings: "Settings…", services: "Services", hide: "Hide Cocoon", hideOthers: "Hide others", unhide: "Show all", quit: "Quit Cocoon",
-    file: "File", newSession: "New conversation", open: "Open…", save: "Save", close: "Close window",
+    file: "File", newSession: "New request", open: "Open…", save: "Save", close: "Close window",
     edit: "Edit", undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", pastePlain: "Paste without formatting", selectAll: "Select all",
     view: "View", zoomIn: "Zoom in", zoomOut: "Zoom out", zoomReset: "Actual size", fullScreen: "Full screen",
     window: "Window", minimize: "Minimize", zoom: "Zoom", front: "Bring all to front",
   },
   fr: {
     about: "À propos de Cocoon", settings: "Réglages…", services: "Services", hide: "Masquer Cocoon", hideOthers: "Masquer les autres", unhide: "Tout afficher", quit: "Quitter Cocoon",
-    file: "Fichier", newSession: "Nouvelle conversation", open: "Ouvrir…", save: "Enregistrer", close: "Fermer la fenêtre",
+    file: "Fichier", newSession: "Nouvelle demande", open: "Ouvrir…", save: "Enregistrer", close: "Fermer la fenêtre",
     edit: "Édition", undo: "Annuler", redo: "Rétablir", cut: "Couper", copy: "Copier", paste: "Coller", pastePlain: "Coller sans mise en forme", selectAll: "Tout sélectionner",
     view: "Affichage", zoomIn: "Agrandir", zoomOut: "Réduire", zoomReset: "Taille réelle", fullScreen: "Plein écran",
     window: "Fenêtre", minimize: "Placer dans le Dock", zoom: "Agrandir ou réduire", front: "Tout ramener au premier plan",

@@ -57,7 +57,7 @@ export const GridRow = memo(function GridRow(p: GridRowProps) {
         data-proposed={proposal ? true : undefined} data-change={proposal?.proposal.change.id}
         style={{ left: p.edges[col], width: p.edges[col + 1] - p.edges[col] }}
       >
-        {proposal ? <>{text && text !== after && <del>{text}</del>}{(after || !recoloured) && <ins>{after || "—"}</ins>}{recoloured && <small>{p.sayFill(fill)}</small>}</> : text}
+        {proposal ? <>{text && text !== after && <del>{text}</del>}{(after || text || !recoloured) && <ins>{after || "—"}</ins>}{recoloured && <small>{p.sayFill(fill)}</small>}</> : text}
       </div>,
     );
   }

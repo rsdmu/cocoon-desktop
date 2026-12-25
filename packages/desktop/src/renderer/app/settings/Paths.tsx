@@ -10,6 +10,9 @@ export type Asking = "save" | "folder" | "file";
 /** What a person calls a folder: its last name. */
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
+/** Where it is, without its whole path: « Documents › Cocoon ». */
+export const placeOf = (path: string) => path.split(/[\\/]/).filter(Boolean).slice(-2).join(" › ") || path;
+
 /** The system's own picker when the window has one, else a path to paste. */
 export function usePicker() {
   const attempt = useAttempt();

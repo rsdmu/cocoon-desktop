@@ -175,22 +175,13 @@
 .sh-code {
   display: flex;
   justify-content: center;
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-3);
   margin-block: var(--ct-space-2) var(--ct-space-4);
   color: var(--ct-ink);
   font-size: var(--ct-text-2xl);
   font-weight: var(--ct-weight-strong);
   font-variant-numeric: var(--ct-figures);
   line-height: var(--ct-leading-2xl);
-}
-
-.sh-code span {
-  min-width: 44px;
-  padding-block: var(--ct-space-2);
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
-  text-align: center;
 }
 
 /* ── The list of keys ── */

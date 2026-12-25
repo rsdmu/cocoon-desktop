@@ -13,7 +13,8 @@ from .server import Cocoon
 def test_first_run(people, cocoon: Cocoon, locale: str) -> None:
     person: Person = people(locale)
     person.open(cocoon.url)
-    person.see(re.compile(person.pick("Welcome to Cocoon", "Bienvenue dans Cocoon") + "|Welcome to Cocoon"))
+    # Before anything is chosen, it speaks the language of the computer.
+    person.see(person.pick("Welcome to Cocoon", "Bienvenue dans Cocoon"))
     person.choose_language()
     person.see(person.t("home.promise"))
     person.button("home.begin").or_(person.button("home.later")).click()

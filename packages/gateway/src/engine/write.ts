@@ -8,7 +8,7 @@ import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
 import { addressesIn, gather, senderOf, type Material } from "./material.js";
 import { userPrompt, type Format } from "./prompt.js";
 import { LineProtocol } from "./protocol.js";
-import { cite, generate, history, roomFor, system, type Run } from "./run.js";
+import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { numbersIn, sheetText } from "./sheets.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
 import { SheetWork, sheetActs } from "./sheetWork.js";
@@ -45,7 +45,7 @@ function closing(run: Run, material: Material, cut: string[]): void {
 }
 
 function signatureBlocks(run: Run, written: string): Block[] {
-  const signature = run.settings.letterhead.signature.trim();
+  const signature = run.cut ? "" : run.settings.letterhead.signature.trim();
   const opening = fold(signature.split("\n")[0]!.trim());
   if (!signature || fold(written.slice(-400)).includes(opening)) return [];
   return blocksOf(signature.split("\n").join("\n\n"));
@@ -99,7 +99,7 @@ export async function writeText(run: Run): Promise<void> {
   }
   if (isLetter && draft.doc) for (const block of signatureBlocks(run, stream.text)) draft.add({ block });
   run.live.mark(step, "done");
-  if (!draft.doc) return run.live.note(SAY.empty(run.locale));
+  if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);
   run.live.note(SAY.wrote(run.locale, titleOf(run, draft.doc.id)));
   closing(run, material, prompt.cut);
@@ -111,7 +111,7 @@ function writeOutcome(run: Run, material: Material, outcome: Outcome, isLetter: 
   const draft = new Draft(run, outcome.kind === "document" && outcome.title ? outcome.title : undefined, (part) => ({ kind: "text", blocks: "block" in part ? [part.block] : [] }));
   for (const block of blocks) draft.add({ block });
   if (isLetter && draft.doc) for (const block of signatureBlocks(run, blocks.map(textOf).join("\n"))) draft.add({ block });
-  if (!draft.doc) return run.live.note(SAY.empty(run.locale));
+  if (!draft.doc) return sayNothing(run);
   run.live.note(SAY.wrote(run.locale, titleOf(run, draft.doc.id)));
   sayDoubts(run, outcome);
   closing(run, material, []);
@@ -153,7 +153,7 @@ export async function writeEmail(run: Run): Promise<void> {
     for (const block of blocks) draft.add({ block });
     if (draft.doc) for (const block of signatureBlocks(run, blocks.map(textOf).join("\n"))) draft.add({ block });
     run.live.mark(step, "done");
-    if (!draft.doc) return run.live.note(SAY.empty(run.locale));
+    if (!draft.doc) return sayNothing(run);
     run.live.note(SAY.wroteEmail(run.locale, email.subject));
     sayDoubts(run, outcome);
     return closing(run, material, []);
@@ -176,7 +176,7 @@ export async function writeEmail(run: Run): Promise<void> {
   }
   if (draft.doc) for (const block of signatureBlocks(run, stream.text)) draft.add({ block });
   run.live.mark(step, "done");
-  if (!draft.doc) return run.live.note(SAY.empty(run.locale));
+  if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);
   run.live.note(SAY.wroteEmail(run.locale, email.subject));
   closing(run, material, prompt.cut);
@@ -215,10 +215,11 @@ export async function writeSlides(run: Run): Promise<void> {
   if (!draft.doc) {
     cover = null;
     const outcome = await viaHarness(run, { sources: material.sources, hint: "slides" });
+    if (outcome) run.cut = false;
     if (outcome?.kind === "slides") for (const s of outcome.slides) add([s.title, ...s.bullets].map((part) => part.replace(/\|/g, "/")).join(" | "));
   }
   run.live.mark(step, "done");
-  if (!draft.doc) return run.live.note(SAY.empty(run.locale));
+  if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);
   run.live.note(SAY.wroteSlides(run.locale, String(draft.count), title));
   closing(run, material, prompt.cut);
@@ -229,7 +230,7 @@ export async function writeSheet(run: Run): Promise<void> {
   if (unreadable(run, material)) return;
   const prompt = prepare(run, "table", material.sources);
   const step = run.live.step("write", STEP.writing);
-  const full = await generate(run, prompt.system, prompt.messages);
+  const full = wholeOnes(run, (await generate(run, prompt.system, prompt.messages)).split("\n")).join("\n");
   run.live.mark(step, "done");
   const checking = run.live.step("tool", STEP.calculating);
   const given = numbersIn([run.request, ...prompt.passages.map((p) => p.text)].join("\n"));
@@ -239,7 +240,7 @@ export async function writeSheet(run: Run): Promise<void> {
   if (made && (made.empty.length || made.wrong.length)) made = await repaired(run, made, given, prompt.messages);
   run.live.mark(checking, made ? "done" : "failed");
   // No table came: what was written instead is still an answer.
-  if (!made) return run.live.note(full.trim() || SAY.empty(run.locale));
+  if (!made) return run.cut || !full.trim() ? sayNothing(run) : run.live.note(full.trim());
   const content = { kind: "sheet" as const, sheets: new SheetWork([made.sheet], made.sheet, given, run.locale).result() };
   new Draft(run, title, () => content).open(content, title);
   run.live.note(SAY.wroteSheet(run.locale, title));

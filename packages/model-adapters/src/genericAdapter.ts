@@ -128,6 +128,8 @@ export function buildCommonLlamaServerArgs(
 
   if (options.reasoningFormat) {
     args.push("--reasoning-format", options.reasoningFormat);
+    // Thoughts count in the room of the answer: they take half of it at most.
+    if (options.reasoningFormat !== "none") args.push("--reasoning-budget", String(Math.floor(maxOutputTokens / 2)));
   }
 
   if (options.reasoningEffortFlag) {
