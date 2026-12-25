@@ -11,16 +11,19 @@ pytest.importorskip("playwright.sync_api")
 pytest.register_assert_rewrite(
     "e2e.server", "e2e.person", "e2e.journey_start", "e2e.journey_text", "e2e.journey_office",
     "e2e.journey_sources", "e2e.journey_links", "e2e.journey_layout", "e2e.journey_approvals", "e2e.journey_keep",
-    "e2e.journey_remove",
+    "e2e.journey_remove", "e2e.journey_save", "e2e.journey_access", "e2e.journey_sheet",
 )
 
 from e2e.fixtures import browser, cocoon, locale, people, person  # noqa: E402, F401
+from e2e.journey_access import *  # noqa: E402, F403
 from e2e.journey_approvals import *  # noqa: E402, F403
 from e2e.journey_keep import *  # noqa: E402, F403
 from e2e.journey_layout import *  # noqa: E402, F403
 from e2e.journey_links import *  # noqa: E402, F403
 from e2e.journey_office import *  # noqa: E402, F403
 from e2e.journey_remove import *  # noqa: E402, F403
+from e2e.journey_save import *  # noqa: E402, F403
+from e2e.journey_sheet import *  # noqa: E402, F403
 from e2e.journey_sources import *  # noqa: E402, F403
 from e2e.journey_start import *  # noqa: E402, F403
 from e2e.journey_text import *  # noqa: E402, F403

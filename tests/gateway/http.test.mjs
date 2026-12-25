@@ -362,13 +362,16 @@ describe("a phone", () => {
 
   it("tied to one document, has what was said of it, and nothing of the rest", async () => {
     const { body, text } = await phone("GET", "/api/sessions/s_1", undefined, ONE_DOC);
-    assert.deepEqual(body.messages.map((m) => m.id), ["m_1", "m_one", "m_mine", "m_last"]);
+    assert.deepEqual(body.messages.map((m) => m.id), ["m_1", "m_one", "m_mine", "m_last", "m_doubt", "m_change"], "a request goes with any of its answers");
     assert.deepEqual(body.approvals.map((a) => a.id), ["a_one"]);
     assert.equal(body.title, "doc_1", "the title is the first request, which may be about anything");
     assert.doesNotMatch(text, /TWO|NOTHING|s_1"?,"active/);
     assert.equal((await phone("GET", "/api/state", undefined, ONE_DOC)).body.sessions[0].title, "doc_1");
     for (const id of ["m_two", "m_none", "m_plain"]) for (const act of ["stop", "retry"]) assert.equal((await phone("POST", `/api/messages/${id}/${act}`, undefined, ONE_DOC)).status, 403, `${act} ${id}`);
     assert.equal((await phone("POST", "/api/messages/m_one/stop", undefined, ONE_DOC)).status, 200);
+    const change = (id) => phone("POST", "/api/sessions/s_1/messages", { text: "", changes: id }, ONE_DOC);
+    assert.deepEqual([(await change("m_reply")).status, (await change("m_one")).status], [403, 202], "an answer it does not see is not turned into a change");
+    assert.deepEqual(calls.findLast(([name]) => name === "engine.send")[2], { text: "", changes: "m_one" });
     const asked = calls.length;
     for (const token of [ONE_DOC, PHONE]) await phone("GET", "/api/sessions?q=TWO", undefined, token);
     assert.deepEqual(calls.slice(asked).filter(([name]) => name === "sessions.list").map(([, q]) => q), [undefined, "TWO"], "a search does not tell which words stand in the rest");

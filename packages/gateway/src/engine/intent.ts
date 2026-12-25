@@ -1,6 +1,7 @@
 import { understand, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
+import { isAbout, saidOf } from "./orders.js";
 
 /**
  * What the person wants, decided by code: a small model is asked one simple thing at a time.
@@ -37,7 +38,7 @@ const CHANGE_THIS = /^(?:make|turn|rends|rendez|fais|faites) (?:this|that|the|my
 /** « Too long », said of the open text. */
 const COMPLAINT = /^(?:(?:it|this|that|c')(?: is|'s|est)? ?)?(?:(?:much|way|a bit|a little|beaucoup|bien|un peu) )?(?:too|trop) \w+[\s.!]*$/;
 const PAGE = /\b(?:one|two|1|2|une|deux)[- ]pages?\b/;
-const MAKE = /(?:\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b|(?:^|[.;!]\s*)(?:set up|put together|draw up|lay out|dresse[rz]?|etabli(?:s|r|ssez)|elabore[rz]?)\b)/;
+const MAKE = /(?:\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?|type up|bati(?:s|r|ssez)|pond(?:s|re|ez))\b|(?:^|[.;!]\s*)(?:set up|put together|draw up|lay out|dresse[rz]?|etabli(?:s|r|ssez)|elabore[rz]?)\b)/;
 /** « I need a flyer… », « il me faut une lettre… »: the thing named first is asked for, as with « make a… ». */
 const NEED = String.raw`(?:^|[.;:!,]\s*|\b(?:mais|but|so|donc|alors)\s+)(?:(?:i|we)(?:'d like|'d love| would like| would love| need| want| could use)|(?:can|could|may) (?:i|we) (?:have|get)|(?:j'ai|on a|nous avons|on aurait|j'aurais) besoin|il (?:(?:me|nous) )?(?:faut|faudrait)|(?:j'|on |nous )(?:aimerais|aimerait|aimerions)|(?:puis-je|pourrais-je|peut-on|pourrait-on|je peux|on peut) avoir|(?:ca|cela) (?:me|nous) (?:prend|prendrait|faut|faudrait)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait|voudrions|souhaite|souhaitons|souhaiterais))\s+`;
 const COUNT = String.raw`(?:an?|some|\d+|two|three|four|five|six|seven|eight|une?|des|d'une?|de|d'|quelques|de quelques|deux|trois|quatre|cinq|sept|huit)\s*`;
@@ -47,6 +48,7 @@ const naming = (things: RegExp, count = COUNT): RegExp => new RegExp(`${NEED}${c
 const REPLY = /\b(?:reply|respond|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b/;
 
 const N_EMAIL = /\b(?:e-?mail|mail|courriel|courriels)\b/;
+const N_DECK = /\b(?:slide ?show|deck|presentation|powerpoint|pptx?|diaporama)\b/;
 const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|diapos?|diapositives?|diaporama)\b/;
 const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
 const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
@@ -99,6 +101,10 @@ const LEAVE = new RegExp(String.raw`\b(?:anything|nothing|rien)\b|\b(?:it|this|t
 /** « Here, not in the file », « keep the sheet as it is ». */
 const AS_IT_IS = new RegExp(String.raw`\b(?:not|pas) (?:in|into|to|dans) ${FILE}\b|\b(?:leave|keep|laisse[rz]?|garde[rz]?) ${FILE} (?:alone|as|untouched|unchanged|the same|comme|tel|intact|tranquille)\w*(?: (?:it )?(?:is|est|il est|elle est|quel\w*))?`, "g");
 const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
+/** Something beside what is open, not a part of it: « a separate reminder », « un document à part ». */
+const APART = /\b(?:separate|second|another|separee?|deuxieme|autre)\b|\ba part\b|\bto go with\b/;
+const A_PART = new RegExp(String.raw`\b(?:${PIECE}|tables?|tableaux?|lists?|listes?|images?|photos?|slides?|diapo\w*)`);
+const N_REMINDER = /\b(?:follow-?up|reminder|rappel|relance)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
 export interface IntentInput {
@@ -119,13 +125,17 @@ function besidesTheFile(t: string): string | null {
   return rest === t ? null : rest.trim();
 }
 
+/** An opinion or a summary, whatever the form of the request. */
+function wantsWords(t: string): boolean {
+  const opinion = t.search(OPINION);
+  // « Shorten this and tell me what you removed » is first a change. « Révisez » may be either, so it does not count.
+  return SUMMARY.test(t) || (opinion >= 0 && !EDIT.test(t.slice(0, opinion).replace(/\brevis\w*/g, "")) && !MAKE.test(t.slice(0, opinion)));
+}
+
 /** A request that ends in « ? » or starts like one, once the politeness is off. */
 function isQuestion(text: string): boolean {
   const t = plain(text);
-  const opinion = t.search(OPINION);
-  // « Shorten this and tell me what you removed » is first a change. « Révisez » may be either, so it does not count.
-  if (opinion >= 0 && !EDIT.test(t.slice(0, opinion).replace(/\brevis\w*/g, "")) && !MAKE.test(t.slice(0, opinion))) return true;
-  return QUESTION.test(t) || SUMMARY.test(t) || (/\?\s*$/.test(t) && t === fold(text).trim());
+  return wantsWords(t) || QUESTION.test(t) || (/\?\s*$/.test(t) && t === fold(text).trim());
 }
 
 export function decideJob(input: IntentInput): Job {
@@ -146,7 +156,8 @@ export function decideJob(input: IntentInput): Job {
   const wished = Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole))));
   // « Could we have a title on this? » is asked politely. « Il faut une signature ? » is a question.
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
-  const question = !wished && !part && isQuestion(input.text);
+  const said = kind && kind !== "source" ? saidOf(input.text) : null;
+  const question = !wished && !part && (said === null ? isQuestion(input.text) : said === "question" || said === "command" || wantsWords(t) || (said === "tell" && !input.shortcut && !EDIT.test(t)));
   const edits = wished || part || EDIT.test(t) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
   // « Ne t'en fais pas » makes nothing.
   const makes = MAKE.test(t) && !/^ne (?:t'|vous )en fai/.test(t);
@@ -160,7 +171,7 @@ export function decideJob(input: IntentInput): Job {
   if (question && !table && !email && !REPLY.test(t)) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
-  if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
+  if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !(NEW.test(t) && N_DECK.test(t)))) return "new_slides";
   if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || email || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
   if (N_SHEET.test(t) && makes && kind !== "sheet") return "new_sheet";
   // With a sheet attached, a table beside the data is worked out from the data itself.
@@ -168,6 +179,10 @@ export function decideJob(input: IntentInput): Job {
 
   if (input.selection && (kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
   if (file === "text" && edits && CHANGE_THIS.test(t)) return "edit_text";
+  // A note to the people of a list, a text beside the slides: nobody writes those inside.
+  const beside = makes && N_TEXT.test(t) && ((kind === "sheet" && !TOTAL.test(t)) || (kind === "slides" && !N_SLIDES.test(t)));
+  const apart = kind && !wished && !part && (makes || said === "wish") && APART.test(t) && !A_PART.test(t) && !TOTAL.test(t);
+  if (beside || apart) return N_REMINDER.test(t) ? "new_email" : "write";
   const named = !wished && !part && (kind ? NEED_DOC : NEED_TEXT).test(whole);
   if (named || (N_DOC.test(t) && makes && !(edits && kind === "text"))) return "write";
 
@@ -196,6 +211,23 @@ export function decideJob(input: IntentInput): Job {
   if (file === "text" && edits) return "edit_text";
   return makes ? "write" : "answer";
 }
+
+/**
+ * « Answer » for want of a verb that code knows: « thin it out », « our office moved to the third floor ».
+ * The change it may be, for the model to say; null when there is no doubt. `open` is the text of the document.
+ */
+export function doubtOf(job: Job, input: IntentInput, open: string): Job | null {
+  const kind = input.doc?.content.kind;
+  if (job !== "answer" || !kind || kind === "source" || input.shortcut) return null;
+  const t = plain(input.text);
+  if (wantsWords(t) || besidesTheFile(t) !== null) return null;
+  const said = saidOf(input.text);
+  if (said !== "order" && !(said === "fact" && isAbout(input.text, open))) return null;
+  return changeOf(kind);
+}
+
+/** The work that changes a document of this kind. */
+export const changeOf = (kind: CanvasDoc["content"]["kind"]): Job => (kind === "sheet" ? "edit_sheet" : kind === "slides" ? "edit_slides" : "edit_text");
 
 const CHANGES: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate"]);
 const JOBS: Partial<Record<TaskKind, Job>> = { email: "new_email", reply: "new_email", letter: "write", report: "write", summary: "answer", docqa: "answer", ask: "answer", slides: "new_slides" };

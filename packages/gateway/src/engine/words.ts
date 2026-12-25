@@ -35,6 +35,7 @@ export const BAD = {
   phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
   computer: b("Do this on the computer.", "Faites-le sur l’ordinateur."),
   retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
+  changes: b("This can no longer be made into a change. Ask again.", "Cette demande ne peut plus devenir une modification. Demandez de nouveau."),
 };
 
 type Say = (l: LocaleCode, ...args: string[]) => string;
@@ -52,6 +53,12 @@ export const SAY = {
   proposedOne: s(() => "I propose one change. Accept or reject it.", () => "Je propose une modification. Acceptez-la ou refusez-la."),
   proposed: s((n) => `I propose ${n} changes. Accept or reject them.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les.`),
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
+  undo: s((n) => (n === "1" ? "Done: the last change is undone." : `Done: the last ${n} changes are undone.`), (n) => (n === "1" ? "C’est fait : la dernière modification est annulée." : `C’est fait : les ${n} dernières modifications sont annulées.`)),
+  redo: s((n) => (n === "1" ? "Done: the change is back." : `Done: ${n} changes are back.`), (n) => (n === "1" ? "C’est fait : la modification est rétablie." : `C’est fait : ${n} modifications sont rétablies.`)),
+  withdrawn: s(() => "Done: I took back what I proposed.", () => "C’est fait : j’ai retiré ce que je proposais."),
+  farthest: s(() => "That is as far back as I can go. Older versions are in History.", () => "Je ne peux pas revenir plus loin. Les versions plus anciennes sont dans l’historique."),
+  pickVersion: s(() => "I can only take back the last changes, in their order. For another one, open History and pick the version you want.", () => "Je peux seulement annuler les dernières modifications, dans leur ordre. Pour une autre, ouvrez l’historique et choisissez la version voulue."),
+  nothingBack: s(() => "There is no change to go back to in this document.", () => "Il n’y a aucune modification sur laquelle revenir dans ce document."),
   badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),
   leftOut: s((t) => `${t} is long: I read only the parts closest to your request.`, (t) => `${t} est long : je n’ai lu que les parties les plus proches de votre demande.`),

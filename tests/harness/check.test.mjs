@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createChecks } from "../../packages/harness/dist/check/index.js";
+import { leaning } from "../../packages/harness/dist/check/judge.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 
 const evidence = createEvidence();
@@ -328,4 +329,14 @@ test("a fall may be written with its sign, a rise may not", () => {
   assert.ok(invented("Tape: −0.4%.", market));
   assert.ok(invented("Glue: −1.4%.", market));
   assert.ok(invented("Glue rose 1.3%.", "Glue fell: −1.3%."));
+});
+
+test("how much a model leans to a word is counted among the two words, and its bare word counts for less", async () => {
+  const of = (top, text = "stay") => leaning({ generate: async () => ({ text, probs: top && [{ top }] }) }, "Go or stay?", ["go", "stay"], new AbortController().signal);
+  assert.equal(await of([{ token: " Go", p: 0.3 }, { token: "stay", p: 0.1 }, { token: "maybe", p: 0.6 }]), 0.3 / (0.3 + 0.1));
+  assert.equal(await of([{ token: "stay", p: 0.2 }]), 0);
+  for (const [text, p] of [["Go.", 0.8], ["stay", 0.2], ["perhaps", 0.5]]) {
+    assert.equal(await of(undefined, text), p);
+    assert.equal(await of([{ token: "perhaps", p: 1 }], text), p);
+  }
 });

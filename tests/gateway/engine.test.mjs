@@ -1,147 +1,20 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
+import { budget, cite, device, google, letter, mail, next, p, root, saying, setup, words } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { createBus } = await load("gateway/bus.js");
-const { createVault } = await load("gateway/vault.js");
-const { createFileKeeper } = await load("gateway/keeper.js");
-const { createSettings } = await load("gateway/settings.js");
-const { createSessions } = await load("gateway/sessions.js");
-const { createApprovals } = await load("gateway/approvals.js");
-const { createDocs } = await load("gateway/docs.js");
 const { GatewayError } = await load("gateway/ports.js");
-const { createEngine } = await load("gateway/engine/index.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
-const { decideJob, jobWithFiles } = await load("gateway/engine/intent.js");
+const { decideJob, doubtOf, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
-const { checkApproval, parsePayload } = await load("gateway/connectors/approval.js");
-
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-engine-"));
-after(() => fs.rmSync(root, { recursive: true, force: true }));
-
-const device = { id: "dev", kind: "desktop", scope: { sessionId: null, docId: null, canEdit: true, canApprove: true } };
-const words = (text) => [{ text }];
-const p = (id, text) => ({ id, type: "paragraph", runs: words(text), author: "source" });
-const cite = (file, location, excerpt) => ({ sourcePath: `/ok/${file}`, fileName: file, location, excerpt });
-
-/** A model that says what the test wants; it records what it was asked. */
-function saying(...answers) {
-  const calls = [];
-  return {
-    calls,
-    ready: () => true,
-    async generate({ system, messages, signal, onDelta }) {
-      const next = answers[Math.min(calls.length, answers.length - 1)];
-      calls.push({ system, messages });
-      const text = typeof next === "function" ? next({ system, messages }) : next;
-      for (const bit of text.match(/[\s\S]{1,7}/g) ?? []) {
-        signal.throwIfAborted();
-        onDelta(bit);
-        await new Promise((r) => setImmediate(r));
-      }
-      return text;
-    },
-    dispose: async () => undefined,
-  };
-}
-
-let boxes = 0;
-function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, found = [], connectors = [], tools = [], network = [], values = {} } = {}) {
-  const bus = createBus();
-  const dir = path.join(root, `box${(boxes += 1)}`);
-  fs.mkdirSync(dir, { recursive: true });
-  const vault = createVault({ dir, keeper: createFileKeeper(dir) });
-  const settings = createSettings({ vault, bus, defaultSaveFolder: dir });
-  settings.patch(values);
-  const grants = {
-    list: () => [{ id: "g", path: "/ok", kind: "directory", grantedAt: "", readOnly: false }],
-    assert: (target) => {
-      if (!target.startsWith("/ok")) throw new GatewayError("not_allowed", { en: "No access.", fr: "Pas d’accès." });
-      return target;
-    },
-  };
-  const files = {
-    extract: async (target) => ({ text: texts[target], citations: [] }),
-    searchFolders: async () => (typeof found === "function" ? found() : found),
-    render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx" }),
-  };
-  let docs;
-  const sessions = createSessions({
-    vault, bus, settings,
-    docSummary: (id) => {
-      try {
-        const d = docs.get(id);
-        return { id, title: d.title, kind: d.content.kind, origin: d.origin, sourcePath: d.sourcePath, updatedAt: d.updatedAt, unsaved: false };
-      } catch {
-        return null;
-      }
-    },
-    dropDoc: () => undefined,
-  });
-  docs = createDocs({ vault, bus, files, grants, sessions, settings, examplePath: () => "" });
-  const approvals = createApprovals({ sessions, bus });
-  const acted = [];
-  const called = [];
-  const connectorPort = {
-    list: () => connectors,
-    read: async () => ({ text: "From: marie@example.org\nSubject: Visit\n\nCan we meet on Friday?", citations: [] }),
-    act: async (input) => {
-      checkApproval(approvals.get(input.approvalId), false, input.connectorId, parsePayload(input.action, input.payload));
-      acted.push(input);
-      return { resultText: "ok" };
-    },
-  };
-  const plugins = {
-    list: () => [...new Set(tools.map((t) => t.pluginId))].map((id) => ({ id, manifest: { name: { en: id, fr: id }, permissions: { network } } })),
-    tools: () => tools,
-    guidance: () => ["Say “client”, never “customer”."],
-    command: (_p, id) => {
-      if (id !== "brief") throw new GatewayError("not_found", { en: "x", fr: "x" });
-      return { id, prompt: { en: "Write a letter about {{input}}", fr: "Rédigez une lettre sur {{input}}" } };
-    },
-    call: async (pluginId, name, args) => {
-      called.push({ pluginId, name, args });
-      return { text: "The rate is 4 %.", isError: false };
-    },
-  };
-  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings });
-  const events = [];
-  bus.on((e) => events.push(e));
-  const session = sessions.create({ origin: "desktop" });
-  const ended = (id) =>
-    new Promise((resolve) => {
-      const off = bus.on((e) => {
-        if (e.type !== "message" || e.message.id !== id || e.message.status === "streaming") return;
-        off();
-        resolve(e.message);
-      });
-    });
-  const ask = async (text, more = {}) => {
-    const { assistant } = engine.send(session.id, { text, ...more }, device);
-    return ended(assistant.id);
-  };
-  const start = (content, title = "Work") => docs.start(session.id, { kind: content.kind, title, content });
-  return { bus, settings, files, sessions, docs, approvals, engine, events, session, ask, ended, start, acted, called, model };
-}
-
-const next = (bus, test) => new Promise((resolve) => { const off = bus.on((e) => { if (test(e)) { off(); resolve(e); } }); });
-const letter = { kind: "text", blocks: [p("b_one", "Hello Marie. The meeting is on Monday. It will be very long. Please bring the report."), p("b_two", "The office is open."), p("b_three", "Thank you.")] };
-const budget = {
-  kind: "sheet",
-  sheets: [{ id: "sh1", name: "Budget", charts: [], rows: [["Item", "2025", "2026"], ["Rent", 1200, 1250], ["Food", 400, 420], ["Bus", 90, 95]].map((r) => r.map((value) => ({ value }))) }],
-};
-const mail = (to = ["marie@example.org"]) => ({ kind: "email", email: { to, cc: [], subject: "Visit", blocks: [p("b_m", "See you on Friday.")] } });
-const google = (more = {}) => ({ id: "google_workspace", name: "Google Workspace", state: "on", readOnly: false, account: "me@example.org", capabilities: [{ id: "send_mail", access: "write", enabled: true }, { id: "upload_file", access: "write", enabled: true }], ...more });
 
 describe("the job is decided by code", () => {
   const sheet = { content: budget };
   const text = { content: letter };
   const email = { content: mail() };
+  const deck = { content: { kind: "slides", slides: [] } };
   for (const [words, doc, job, more] of [
     ["Write a letter to Marie about the move", null, "write"],
     ["Rédigez une lettre à Marie au sujet du déménagement", null, "write"],
@@ -241,9 +114,55 @@ describe("the job is decided by code", () => {
     ["Could we have a title on this?", text, "edit_text"],
     ["I’d like a table of the costs at the end", text, "edit_text"],
     ["Don’t sign it with my full name", email, "edit_text"],
+    ["Make a new slide for the sponsors", deck, "edit_slides"],
+    // Still something to be told, or nothing at all.
+    ["C’est à combien, la salle", sheet, "answer"],
+    ["count the ones from Laval for me", sheet, "answer"],
+    ["I don’t get where this total comes from", sheet, "answer"],
+    ["Sais-tu si ça se dit encore", text, "answer"],
+    ["Wow, c’est exactement ça", text, "answer"],
+    ["Thank you so much, I’ll print it at the library", text, "answer"],
+    ["Ton avis là-dessus ? Ne change rien", email, "answer"],
+    ["Is ten minutes enough for all this", deck, "answer"],
+    // Something beside what is open.
+    ["Draft an invitation for the people on this list", sheet, "write"],
+    ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
+    ["Write a separate notice for the lobby", text, "write"],
+    ["Make a second table under the first one", text, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
+  const open = "Guests at the hall: Ada, Marc. The office is on the second floor. Bus 95. Le montant est de 1 200 $.";
+  const doubt = (text, doc, shortcut) => doubtOf(decideJob({ text, doc, attachments: [], shortcut }), { text, doc, attachments: [], shortcut }, open);
+  for (const [words, doc, job] of [
+    // An order with any verb, a fact that changed or a fault, said of what is open: the model is asked.
+    ["Alphabetize the guests", sheet, "edit_sheet"],
+    ["Refais les additions avec douze personnes", sheet, "edit_sheet"],
+    ["Could you round these to the nearest dollar?", sheet, "edit_sheet"],
+    ["The bus is 105, not 95", sheet, "edit_sheet"],
+    ["Which rows are empty? Grey them out", sheet, "edit_sheet"],
+    ["Mind the accents in the second paragraph", text, "edit_text"],
+    ["Our office moved to the third floor", text, "edit_text"],
+    ["Vouvoie-les partout", text, "edit_text"],
+    ["Il y a un zéro de trop dans le montant", text, "edit_text"],
+    ["Greet her by her first name", email, "edit_text"],
+    ["Est-ce que tu pourrais signer « Équipe des loisirs » ?", email, "edit_text"],
+    ["Break slide 4 in two", deck, "edit_slides"],
+    ["Aère un peu la troisième. Est-ce que ça tient encore dans dix minutes ?", deck, "edit_slides"],
+    ["Open with a joke", email, "edit_text"],
+    ["Print the names in capitals", sheet, "edit_sheet"],
+    ["Stop at the third paragraph, the rest is noise", text, "edit_text"],
+  ]) it(`${words} → in doubt, ${job}`, () => assert.equal(doubt(words, doc), job));
+  for (const [words, doc] of [
+    // What the program does itself.
+    ["undo", text], ["Annule la dernière modification", sheet], ["print two copies please", text], ["Enregistre ça en PDF", email], ["ferme le fichier", deck], ["hold on a sec", text], ["Go back", sheet],
+    // Words are wanted, not a change.
+    ["Walk me through the fees", sheet], ["Parle-nous du bail", text], ["Critique mon plan", deck], ["Define arrears", text], ["Fouille dans mes papiers pour le reçu", text], ["Suggest a few names for the club", email], ["Signale les passages flous", text],
+    // A person talking.
+    ["My sister just had a baby", text], ["J’ai mal dormi", email], ["We won the game last night!", sheet],
+    // The file must stay as it is, or a tool was chosen.
+    ["Leave the sheet alone and count to ten", sheet], ["Thin it out", text, "documents"],
+  ]) it(`${words} → no doubt, an answer`, () => assert.equal(doubt(words, doc, ...(words === "Thin it out" ? ["documents"] : [])), null));
   for (const [words, name, job] of [
     ["Write to the plumber and ask for a new date", "notes.txt", "new_email"],
     ["Écris au concierge pour lui demander une clé", "notes.txt", "new_email"],
@@ -340,72 +259,6 @@ describe("answers", () => {
     assert.equal(m.steps[0].label.fr, "Lecture de plan.txt");
     const heard = box.events.filter((e) => e.type === "delta").reduce((t, e) => (assert.equal(e.offset, t.length), t + e.text), "");
     assert.equal(heard.trimEnd(), m.text);
-  });
-  it("a second question is still about the file of the first", async () => {
-    const model = saying("It begins in March [1].");
-    const box = setup({ model, texts: { "/ok/plan.txt": "The project begins in March.\n\nThe budget is 5000 dollars.", "/ok/other.txt": "The roof is green." } });
-    const read = () => model.calls.at(-1).messages.at(-1).content;
-    await box.ask("When does the project begin?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
-    const second = await box.ask("And how much is the budget?");
-    assert.match(read(), /budget is 5000 dollars/);
-    assert.equal(second.citations[0].fileName, "plan.txt");
-    // A new file is read alone; after it, both are there.
-    await box.ask("What colour is the roof?", { attachments: [{ kind: "file", path: "/ok/other.txt", name: "other.txt" }] });
-    assert.doesNotMatch(read(), /5000/);
-    await box.ask("Which of the two speaks of money?");
-    assert.match(read(), /roof is green[\s\S]*5000 dollars/);
-    // Moved away since: the step says it, and the next request is still answered.
-    box.files.extract = async () => { throw new Error("gone"); };
-    const later = await box.ask("How do I spell « rink »?");
-    assert.equal(later.text, "It begins in March.");
-    assert.equal(later.steps[0].status, "failed");
-  });
-  it("the files of before: each once, the last five, and only those that came before the question", async () => {
-    const names = ["a", "b", "c", "d", "e", "f"];
-    const model = saying("Yes.");
-    const box = setup({ model, texts: Object.fromEntries(names.map((n) => [`/ok/${n}.txt`, `The word is ${n.repeat(4)}.`])) });
-    const read = () => names.filter((n) => model.calls.at(-1).messages.at(-1).content.includes(n.repeat(4)));
-    const attach = (...some) => ({ attachments: some.map((n) => ({ kind: "file", path: `/ok/${n}.txt`, name: `${n}.txt` })) });
-    await box.ask("What is the word?", attach("a"));
-    const early = await box.ask("Are you certain?");
-    await box.ask("What is the word?", attach("b", "c"));
-    await box.ask("What is the word?", attach("a"));
-    const again = await box.ask("Are you certain?");
-    assert.deepEqual(read(), ["a", "b", "c"]);
-    assert.equal(again.steps.filter((one) => one.kind === "read").length, 3);
-    box.engine.retry(early.id, device);
-    await box.ended(early.id);
-    assert.deepEqual(read(), ["a"]);
-    await box.ask("What is the word?", attach("d", "e", "f"));
-    assert.equal((await box.ask("Are you certain?")).steps.filter((one) => one.kind === "read").length, 5);
-  });
-  it("a file open on the left is what is spoken of; a draft comes with the files it was made from", async () => {
-    const model = saying("It begins in March.");
-    const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." } });
-    await box.ask("How much is the budget?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
-    const ofWord = box.docs.fromWord({ sessionId: box.session.id, title: "Letter.docx", content: letter });
-    for (const [doc, reads] of [[box.start(letter), true], [ofWord, false]]) {
-      await box.ask("What does it say about money?", { docId: doc.id });
-      assert.equal(/5000/.test(model.calls.at(-1).messages.at(-1).content), reads, doc.origin);
-    }
-  });
-  it("a search in the folders is not held by a file of before", async () => {
-    const model = saying("The rent is 900 dollars.");
-    const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." }, found: [{ sourcePath: "/ok/lease.txt", fileName: "lease.txt", excerpt: "The rent is 900 dollars.", location: "p. 1" }] });
-    await box.ask("How much is the budget?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
-    await box.ask("How much is the rent?", { shortcut: "documents" });
-    const read = model.calls.at(-1).messages.at(-1).content;
-    assert.match(read, /900/);
-    assert.doesNotMatch(read, /5000/);
-  });
-  it("a phone never reads by itself a file of the computer that was attached before", async () => {
-    const model = saying("Yes.");
-    const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." } });
-    await box.ask("How much is it?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
-    const phone = { id: "ph", kind: "phone", scope: { sessionId: box.session.id, docId: null, canEdit: true, canApprove: false } };
-    const { assistant } = box.engine.send(box.session.id, { text: "How much is it?" }, phone);
-    await box.ended(assistant.id);
-    assert.doesNotMatch(model.calls.at(-1).messages.at(-1).content, /5000/);
   });
   it("a refused file is a failed step and plain words, without the model", async () => {
     const model = saying("x");
@@ -704,6 +557,58 @@ describe("a document never gives orders", () => {
     box.engine.send(box.session.id, { text: "Summarize this file", attachments: [{ kind: "file", path: "/ok/a.txt", name: "a.txt" }] }, device);
     await next(box.bus, (e) => e.type === "approval");
     assert.equal(box.called.length, 0);
+  });
+});
+
+describe("a request with no verb that code knows", () => {
+  /** A model that leans to a change by `p` when it is asked. What it writes after is a change only when a change was asked of it. */
+  const judge = (p, family = "qwen4") => {
+    const asked = [];
+    const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
+    return { ...saying("REPLACE b1: Thin."), asked, local: async () => local };
+  };
+  const open = async (model) => {
+    const box = setup({ model });
+    return { box, doc: box.start(letter) };
+  };
+  it("changes the document when the model leans well to it, and answers when it does not", async () => {
+    for (const [p, changes] of [[0.9, true], [0.6, false], [0.1, false]]) {
+      const model = judge(p);
+      const { box, doc } = await open(model);
+      const m = await box.ask("Thin it out", { docId: doc.id });
+      assert.equal(model.asked.length, 1);
+      assert.match(model.asked[0], /Open: text\. Message: “Thin it out”\nAnswer with change or reply:$/);
+      assert.equal(Boolean(m.changeSetId), changes, `p = ${p}`);
+    }
+  });
+  it("shows the model what each of the two words means before it is asked", async () => {
+    const model = judge(0.9);
+    const { box, doc } = await open(model);
+    await box.ask("Thin it out", { docId: doc.id });
+    const answers = [...model.asked[0].matchAll(/^Answer: (change|reply)$/gm)].map((m) => m[1]);
+    assert.equal(answers.filter((one) => one === "change").length, answers.length / 2);
+    assert.ok(answers.length >= 8);
+  });
+  for (const family of ["nanbeige", "inkling"]) it(`answers without asking the model that cannot tell, ${family}`, async () => {
+    const model = judge(1, family);
+    const { box, doc } = await open(model);
+    const m = await box.ask("Thin it out", { docId: doc.id });
+    assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);
+    assert.equal(m.changeSetId, undefined);
+    assert.ok((await box.ask("Make it shorter", { docId: doc.id })).changeSetId, "a verb that code knows is no doubt");
+  });
+  it("answers when the question to the model fails", async () => {
+    const model = { ...judge(0.9), local: async () => ({ profile: { family: "qwen4" }, generate: async () => { throw new Error("refused"); } }) };
+    const { box, doc } = await open(model);
+    const m = await box.ask("Thin it out", { docId: doc.id });
+    assert.equal(m.status, "done");
+    assert.equal(m.changeSetId, undefined);
+  });
+  it("does not ask when code knows", async () => {
+    const model = judge(0.9);
+    const { box, doc } = await open(model);
+    for (const words of ["Undo that", "What does it say?", "Shorten the first paragraph"]) await box.ask(words, { docId: doc.id });
+    assert.equal(model.asked.length, 0);
   });
 });
 

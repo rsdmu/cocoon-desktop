@@ -13,10 +13,10 @@ export * from "./docOps/markdown.js";
 
 /** Changes to a document. The gateway and the interface run the same code, so both see the same result. */
 
-export function emptyContent(kind: DocKind): DocContent {
+export function emptyContent(kind: DocKind, locale: LocaleCode = "en"): DocContent {
   switch (kind) {
     case "text": return { kind, blocks: [] };
-    case "sheet": return { kind, sheets: [{ id: "sheet_1", name: "Sheet1", rows: [], charts: [] }] };
+    case "sheet": return { kind, sheets: [{ id: "sheet_1", name: locale === "fr" ? "Feuille 1" : "Sheet 1", rows: [], charts: [] }] };
     case "slides": return { kind, slides: [] };
     case "email": return { kind, email: { to: [], cc: [], subject: "", blocks: [] } };
     case "source": return { kind, mime: "application/octet-stream", pages: [] };

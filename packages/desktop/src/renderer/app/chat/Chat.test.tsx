@@ -32,7 +32,7 @@ const session = (messages: ChatMessage[], more: Partial<SessionDetail> = {}): Se
 });
 
 let emit: (event: GatewayEvent) => void;
-const fake = { session: vi.fn(), retry: vi.fn(), patchSession: vi.fn(), deleteSession: vi.fn(), prepareModel: vi.fn() };
+const fake = { session: vi.fn(), retry: vi.fn(), send: vi.fn(), patchSession: vi.fn(), deleteSession: vi.fn(), prepareModel: vi.fn() };
 
 async function open(detail: SessionDetail, more: Partial<AppState> = {}) {
   fake.session.mockResolvedValue(detail);
@@ -164,6 +164,36 @@ describe("Chat", () => {
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("turns the last answer into a change with one press, and writes no second request", async () => {
+    const asked = say("u1", "user", "We are 12, not 9");
+    const answer = say("a1", "assistant", "Noted.", { mayChange: true });
+    await open(session([asked, answer]));
+    fake.send.mockResolvedValue({ user: asked, assistant: say("a2", "assistant", "", { status: "streaming" }) });
+    const act_ = screen.getByRole("button", { name: "Change the document" });
+    fireEvent.click(act_);
+    fireEvent.click(act_);
+    await waitFor(() => expect(document.querySelectorAll(".ch-message")).toHaveLength(3));
+    expect(fake.send.mock.calls).toEqual([["s", { text: "", changes: "a1" }]]);
+    expect(document.querySelectorAll("[data-mine]")).toHaveLength(1);
+    // Under the last answer only, even before the gateway takes the offer back.
+    expect(screen.queryByRole("button", { name: "Change the document" })).toBeNull();
+  });
+
+  it("offers the change again when it was refused, and never to someone who only reads", async () => {
+    const messages = [say("u1", "user", "We are 12, not 9"), say("a1", "assistant", "Noted.", { mayChange: true })];
+    await open(session(messages));
+    fake.send.mockRejectedValue(new Error("busy"));
+    const word = () => screen.queryByRole("button", { name: "Change the document" });
+    fireEvent.click(word()!);
+    await waitFor(() => expect(fake.send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(word()?.getAttribute("aria-busy")).not.toBe("true"));
+    fireEvent.click(word()!);
+    await waitFor(() => expect(fake.send).toHaveBeenCalledTimes(2));
+    cleanup();
+    await open(session(messages), { me: { deviceId: "x", kind: "browser", scope: { sessionId: null, docId: null, canEdit: false, canApprove: false } } } as unknown as Partial<AppState>);
+    expect(word()).toBeNull();
   });
 
   it("knows where a change stands and says a place in French", () => {

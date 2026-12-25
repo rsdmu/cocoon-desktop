@@ -174,12 +174,23 @@ async function sendNow(sessionId: string, asked: SendMessageInput): Promise<{ us
   }
 }
 
+async function changeNow(sessionId: string, answerId: string): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
+  const { client: to, edits } = now();
+  // What was typed since is part of what changes.
+  await Promise.all((getState().details[sessionId]?.docs ?? []).map((doc) => edits.drain(doc.id)));
+  const answer = await to.send(sessionId, { text: "", changes: answerId });
+  update((s) => addMessage(addMessage(s, answer.user), answer.assistant));
+  return answer;
+}
+
 export const actions = {
   openSession: (id: string): Promise<SessionDetail> => quiet(said(readSession(id))),
   newSession: (title?: string): Promise<SessionDetail> => quiet(said(client().createSession(title))),
   /** `quiet`: the caller says a refusal itself, beside the words, and no toast repeats it. */
   send: (sessionId: string, input: SendMessageInput, how: { quiet?: boolean } = {}) =>
     quiet(how.quiet ? sendNow(sessionId, input) : said(sendNow(sessionId, input))),
+  /** Its request was also an order: it is worked on again, as a change of the document. Nothing is written twice. */
+  change: (sessionId: string, answerId: string) => quiet(said(changeNow(sessionId, answerId))),
   stop: (messageId: string): Promise<ChatMessage> => quiet(said(client().stop(messageId))),
   retry: (messageId: string) =>
     quiet(said(client().retry(messageId).then((answer) => {
