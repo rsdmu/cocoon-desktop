@@ -150,7 +150,7 @@ def _set_paragraph(paragraph: Any, text: str) -> None:
         run._r.getparent().remove(run._r)
 
 
-def _set_table(slide: Any, want: dict[str, Any] | None, wide: float) -> None:
+def _set_table(slide: Any, want: dict[str, Any] | None, wide: float, top: float) -> None:
     shape = _first(slide, "has_table")
     rows = [want["headers"], *want["rows"]] if want else []
     columns = max((len(r) for r in rows), default=0)
@@ -172,8 +172,8 @@ def _set_table(slide: Any, want: dict[str, Any] | None, wide: float) -> None:
         shape._element.getparent().remove(shape._element)
     if not want or not columns:
         return
-    height = Inches(min(5.0, 0.42 * len(rows)))
-    table = slide.shapes.add_table(len(rows), columns, Inches(0.8), Inches(1.9), Inches(wide - 1.6), height).table
+    height = Inches(min(6.9 - top, 0.42 * len(rows)))
+    table = slide.shapes.add_table(len(rows), columns, Inches(0.8), Inches(top), Inches(wide - 1.6), height).table
     for r_idx, row in enumerate(rows):
         for c_idx, value in enumerate(row):
             cell = table.cell(r_idx, c_idx)
@@ -182,7 +182,7 @@ def _set_table(slide: Any, want: dict[str, Any] | None, wide: float) -> None:
                 p.font.size = Pt(14)
 
 
-def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float) -> None:
+def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float, top: float) -> None:
     shape = _first(slide, "has_chart")
     if shape is not None:
         if want and (_model_chart(shape) or {}).get("type") == want["type"]:
@@ -199,9 +199,9 @@ def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float) -> None:
             "categories": want["labels"],
             "series": want["series"],
             "leftInches": 0.8,
-            "topInches": 1.8,
+            "topInches": top,
             "widthInches": wide - 1.6,
-            "heightInches": 5.0,
+            "heightInches": 6.9 - top,
         }
         _apply_chart_to_slide(slide, spec, [])
 
@@ -218,6 +218,10 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float) -> None:
     full = [s for s in texts if _lines(s)]
     free = [s for s in texts if not _lines(s)]
     right_now = now.get("bulletsRight") or []
+    # The points of a slide with a table or a chart stand above it, across the slide.
+    drawn = bool(want.get("table") or want.get("chart"))
+    points = [line for line in want.get("bullets") or [] if line.strip()]
+    top = 1.8 + (0.45 * len(points) + 0.1 if points else 0.1)
     for key, current, index in (("bullets", now["bullets"], 0), ("bulletsRight", right_now, 1)):
         lines = want.get(key) or []
         if lines == current:
@@ -226,16 +230,19 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float) -> None:
         if spare is None:
             half = (wide - 1.8) / 2
             left = 0.8 if index == 0 else 1.0 + half
-            spare = slide.shapes.add_textbox(Inches(left), Inches(1.9), Inches(half), Inches(4))
+            size = (wide - 1.6, 0.45 * len(points)) if drawn and index == 0 else (half, 4)
+            spare = slide.shapes.add_textbox(Inches(left), Inches(1.7 if drawn else 1.9), Inches(size[0]), Inches(size[1]))
             spare.text_frame.word_wrap = True
         if index == 1 and len(full) > 2:
             for extra in full[2:]:  # the right column was read from several boxes
                 _set_lines(extra, [])
         _set_lines(spare, lines)
     if want.get("table") != now.get("table"):
-        _set_table(slide, want.get("table"), wide)
+        # A short table leaves room for more points above it.
+        lines = 1 + len((want.get("table") or {}).get("rows") or [])
+        _set_table(slide, want.get("table"), wide, min(top, max(3.6, 6.9 - 0.42 * lines)))
     if want.get("chart") != now.get("chart"):
-        _set_chart(slide, want.get("chart"), wide)
+        _set_chart(slide, want.get("chart"), wide, min(top, 3.6))
     if want.get("notes", "") != now["notes"]:
         slide.notes_slide.notes_text_frame.text = want.get("notes", "")
 

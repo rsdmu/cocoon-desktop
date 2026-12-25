@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 
 from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
+from cocoon_adapters.pptx_model import pptx_read_model, pptx_write_model
 from cocoon_policy import (
     PathAccessDeniedError,
     PathPolicy,
@@ -247,3 +248,24 @@ def test_pptx_warns_on_unsupported_chart_type_and_denies_unapproved_paths(tmp_pa
             policy=policy,
             store=store,
         )
+
+
+@pytest.mark.parametrize(
+    ("points", "drawn"),
+    [(["One", "Two", "Three", "Four", "Five", "Six", "Seven"][:n], drawn) for drawn, most in (("table", 7), ("chart", 4)) for n in (0, 1, 3, most)],
+)
+def test_points_stand_above_a_table_or_a_chart(tmp_path: Path, points: list[str], drawn: str) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    part = {
+        "table": {"headers": ["Day", "Hour"], "rows": [["Monday", "9:00"], ["Friday", "10:00"]]},
+        "chart": {"type": "bar", "labels": ["May", "June"], "series": [{"name": "Visits", "values": [31, 40]}]},
+    }[drawn]
+    want = {"title": "Visits", "layout": drawn, "bullets": points, "notes": "", drawn: part}
+    path = work / "deck.pptx"
+    pptx_write_model(path, {"slides": [want]}, policy=policy)
+    again = pptx_read_model(path, policy=policy)["slides"][0]
+    assert (again["bullets"], again[drawn]["type" if drawn == "chart" else "rows"]) == (points, part["type" if drawn == "chart" else "rows"])
+    deck = Presentation(str(path))
+    boxes = sorted((s.top, s.top + s.height) for s in deck.slides[0].shapes)
+    assert all(end <= start for (_, end), (start, _) in zip(boxes, boxes[1:]))
+    assert boxes[-1][1] <= deck.slide_height

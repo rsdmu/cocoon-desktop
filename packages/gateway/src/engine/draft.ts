@@ -37,6 +37,18 @@ export class Draft {
     }
   }
 
+  /** Changes to what stands there, as long as nobody touched the number of its slides. */
+  rework(step: (slides: Slide[]) => DocOp[]): void {
+    const { docs } = this.run.deps;
+    while (this.doc && !this.lost && !this.run.live.closed) {
+      const { content, revision } = docs.get(this.doc.id);
+      const ops = content.kind === "slides" && content.slides.length === this.count ? step(content.slides) : [];
+      if (!ops.length) return;
+      this.doc = docs.apply(this.doc.id, revision, ops, { deviceId: "cocoon", author: "cocoon" });
+      if (this.doc.content.kind === "slides") this.count = this.doc.content.slides.length;
+    }
+  }
+
   open(content: DocContent, title: string | undefined): void {
     const { run } = this;
     const kind: DocKind = content.kind;

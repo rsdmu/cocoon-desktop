@@ -1,15 +1,16 @@
 import type { Outcome } from "@cocoon/harness";
 import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
 import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
+import { DeckReader, asksChart, asksNotes } from "./deck.js";
+import { countAsked, countWanted, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
 import { fold } from "./language.js";
 import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
 import { addressesIn, gather, senderOf, type Material } from "./material.js";
-import { userPrompt, type Format } from "./prompt.js";
-import { LineProtocol } from "./protocol.js";
+import { SPEAK, userPrompt, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
-import { numbersIn, sheetFromTable } from "./sheets.js";
+import { dollarsIn, numbersIn, sheetFromTable } from "./sheets.js";
 import { SAY, STEP, UNTITLED } from "./words.js";
 
 const ABOUT_OPEN = /\b(?:this|it|that|these|open|current|above|ce|cet|cette|ces|ouvert|ouverte|ci-dessus|ceci|cela)\b/;
@@ -183,19 +184,19 @@ export async function writeEmail(run: Run): Promise<void> {
 }
 
 export async function writeSlides(run: Run): Promise<void> {
-  const material = await gather(run, { doc: aboutDoc(run) });
+  const material = await gather(run, { doc: aboutDoc(run), figures: true });
   if (unreadable(run, material)) return;
-  const prompt = prepare(run, "slides", material.sources);
+  const spoken = asksNotes(run.request);
+  const prompt = prepare(run, "slides", material.sources, [...slideCount(run.request, run.locale), ...(spoken ? [SPEAK[run.locale]] : [])]);
   const step = run.live.step("write", STEP.writing);
   let title = "";
   const draft = new Draft(run, undefined, (part) => ({ kind: "slides", slides: "slide" in part ? [part.slide] : [] }));
   const filter = new CitationFilter(prompt.passages);
   // A title page waits for a slide that says something: a deck of titles is not a deck.
   let cover: Slide | null = null;
-  const add = (line: string) => {
-    const slide = slideOf(line.replace(/ ?\[\d{1,3}\]/g, ""), draft.count === 0 && !cover);
+  const add = (slide: Slide | null) => {
     if (!slide || draft.count >= 20) return;
-    if (!slide.bullets.length) {
+    if (!slide.bullets.length && !slide.table && !slide.chart) {
       if (!draft.count) cover ??= slide;
       return;
     }
@@ -204,24 +205,26 @@ export async function writeSlides(run: Run): Promise<void> {
     cover = null;
     draft.add({ slide });
   };
-  const lines = new LineProtocol();
-  const take = (parsed: ReturnType<LineProtocol["push"]>) => {
-    for (const act of parsed.acts) if (act.act === "slide") add(act.text);
-  };
-  const full = await generate(run, prompt.system, prompt.messages, (d) => take(lines.push(filter.push(d))));
-  take(lines.push(filter.end()));
-  take(lines.end());
-  if (!draft.doc) for (const line of slidesFromMarkdown(full)) add(line);
+  const words = [run.request, ...prompt.passages.map((p) => p.text)].join("\n");
+  const given = numbersIn(words);
+  const deck = new DeckReader(given, run.locale, { cover: true, notes: spoken, chart: asksChart(run.request), dollars: dollarsIn(words), words, split: !countAsked(run.request) });
+  const full = await generate(run, prompt.system, prompt.messages, (d) => deck.push(filter.push(d)).forEach(add));
+  [...deck.push(filter.end()), ...deck.end()].forEach(add);
+  const fromLines = (lines: string[]) => lines.forEach((line) => add(slideOf(line, draft.count === 0 && !cover)));
+  if (!draft.doc) fromLines(slidesFromMarkdown(full));
   if (!draft.doc) {
     cover = null;
     const outcome = await viaHarness(run, { sources: material.sources, hint: "slides" });
     if (outcome) run.cut = false;
-    if (outcome?.kind === "slides") for (const s of outcome.slides) add([s.title, ...s.bullets].map((part) => part.replace(/\|/g, "/")).join(" | "));
+    if (outcome?.kind === "slides") fromLines(outcome.slides.map((s) => [s.title, ...s.bullets].map((part) => part.replace(/\|/g, "/")).join(" | ")));
   }
+  const wanted = countWanted(run.request);
+  if (wanted) draft.rework((slides) => towards(slides, wanted));
   run.live.mark(step, "done");
   if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);
   run.live.note(SAY.wroteSlides(run.locale, String(draft.count), title));
+  if (deck.unsure.length) run.live.note(SAY.unsureChart(run.locale, deck.unsure.slice(0, 6).join("; ")));
   closing(run, material, prompt.cut);
 }
 

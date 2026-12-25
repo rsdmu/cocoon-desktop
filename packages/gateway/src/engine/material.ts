@@ -8,6 +8,7 @@ import {
 } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { passagesOf, type Passage, type Source } from "./context.js";
+import { figuresOf } from "./figures.js";
 import { fold, keywords } from "./language.js";
 import { Aborted, check, orStop, type Run } from "./run.js";
 import { sheetPassages } from "./sheets.js";
@@ -25,11 +26,11 @@ const place = (locale: LocaleCode) => ({
   slide: (n: number) => (locale === "fr" ? `diapositive ${n}` : `slide ${n}`),
 });
 
-function passagesOfContent(content: DocContent, base: { sourcePath: string; fileName: string }, locale: LocaleCode): Passage[] {
+function passagesOfContent(content: DocContent, base: { sourcePath: string; fileName: string }, locale: LocaleCode, figures = false): Passage[] {
   const at = place(locale);
   switch (content.kind) {
     case "sheet":
-      return sheetPassages(content.sheets, base);
+      return [...(figures ? figuresOf(content.sheets, base, locale) : []), ...sheetPassages(content.sheets, base)];
     case "source":
       return content.pages.flatMap((page) => passagesOf(page.text, base, () => at.page(page.number)));
     case "slides":
@@ -50,8 +51,8 @@ function passagesOfContent(content: DocContent, base: { sourcePath: string; file
   }
 }
 
-export function docSource(doc: CanvasDoc, locale: LocaleCode): Source {
-  return { name: doc.title, passages: passagesOfContent(doc.content, { sourcePath: doc.sourcePath ?? `doc:${doc.id}`, fileName: doc.title }, locale) };
+export function docSource(doc: CanvasDoc, locale: LocaleCode, figures = false): Source {
+  return { name: doc.title, passages: passagesOfContent(doc.content, { sourcePath: doc.sourcePath ?? `doc:${doc.id}`, fileName: doc.title }, locale, figures) };
 }
 
 /** The places given by the reader of the file when they cover it; else paragraphs counted here. */
@@ -70,21 +71,22 @@ function problem(run: Run, name: string, error: unknown, searched: boolean): str
   return SAY.unread(run.locale, name);
 }
 
-async function read(run: Run, attachment: Attachment): Promise<Source[]> {
+async function read(run: Run, attachment: Attachment, figures: boolean): Promise<Source[]> {
   const { files, grants, docs, connectors } = run.deps;
   switch (attachment.kind) {
     case "file": {
       const real = grants.assert(attachment.path, "read");
-      const found = await files.extract(real);
-      return [{ name: attachment.name, passages: fromExtract(found, { sourcePath: real, fileName: attachment.name }, run.locale) }];
+      const base = { sourcePath: real, fileName: attachment.name };
+      if (figures && /\.(?:xlsx|xlsm|csv)$/i.test(real)) return [{ name: attachment.name, passages: passagesOfContent((await files.open(real)).content, base, run.locale, figures) }];
+      return [{ name: attachment.name, passages: fromExtract(await files.extract(real), base, run.locale) }];
     }
     case "upload": {
       const { name, bytes } = docs.getUpload(attachment.uploadId);
       const opened = await files.openUpload(name, bytes);
-      return [{ name, passages: passagesOfContent(opened.content, { sourcePath: `upload:${attachment.uploadId}`, fileName: name }, run.locale) }];
+      return [{ name, passages: passagesOfContent(opened.content, { sourcePath: `upload:${attachment.uploadId}`, fileName: name }, run.locale, figures) }];
     }
     case "doc":
-      return [docSource(docs.get(attachment.docId), run.locale)];
+      return [docSource(docs.get(attachment.docId), run.locale, figures)];
     case "folder": {
       const real = grants.assert(attachment.path, "read");
       return search(run, [real]);
@@ -108,19 +110,22 @@ async function search(run: Run, folders: string[]): Promise<Source[]> {
   return [...byFile.values()];
 }
 
-/** Each thing read is a step the person sees; a refusal is a failed step and a plain sentence. */
-export async function gather(run: Run, options: { doc?: boolean; folders?: boolean } = {}): Promise<Material> {
+/**
+ * Each thing read is a step the person sees; a refusal is a failed step and a plain sentence.
+ * With « figures », what the tables add up to comes before them.
+ */
+export async function gather(run: Run, options: { doc?: boolean; folders?: boolean; figures?: boolean } = {}): Promise<Material> {
   const out: Material = { sources: [], problems: [] };
   const tasks: Array<{ name: string; kind: "read" | "search" | "connector"; label: ReturnType<typeof STEP.reading>; work: () => Promise<Source[]> }> = [];
   const attachments = run.input.attachments ?? [];
   if (options.doc && run.doc && !attachments.some((a) => a.kind === "doc" && a.docId === run.doc!.id)) {
     const doc = run.doc;
-    tasks.push({ name: doc.title, kind: "read", label: STEP.reading(doc.title), work: async () => [docSource(doc, run.locale)] });
+    tasks.push({ name: doc.title, kind: "read", label: STEP.reading(doc.title), work: async () => [docSource(doc, run.locale, options.figures)] });
   }
   for (const a of attachments) {
     const kind = a.kind === "folder" ? "search" : a.kind === "connector" ? "connector" : "read";
     const label = kind === "search" ? STEP.searching(a.name) : kind === "connector" ? STEP.connector(a.name) : STEP.reading(a.name);
-    tasks.push({ name: a.name, kind, label, work: () => read(run, a) });
+    tasks.push({ name: a.name, kind, label, work: () => read(run, a, options.figures === true) });
   }
   if (options.folders && !attachments.length) {
     const folders = run.deps.grants.list().filter((g) => g.kind === "directory");

@@ -40,12 +40,12 @@ export const FORMAT = {
     fr: "Écrivez seulement un tableau en Markdown, avec une première ligne de titres. Utilisez les montants de la demande ou des données ; laissez les autres vides. Terminez par une ligne Total s’il y a des montants.",
   },
   slides: {
-    en: "Write one line for each slide, and nothing else:\nSLIDE: title | point | point | point\nFrom 4 to 8 slides, at most 5 short points each. The first one is the title slide.",
-    fr: "Écrivez une ligne par diapositive, et rien d’autre :\nSLIDE: titre | point | point | point\nDe 4 à 8 diapositives, au plus 5 points courts chacune. La première est la page de titre.",
+    en: "Write only lines like these:\nSLIDE: title | point | point | point\nROW: cell | cell | cell\nROW: cell | cell | cell\nCHART: bar | what is counted | Jan = 120 | Feb = 135\nThe first SLIDE is the title slide. Make as many slides as asked, or from 4 to 8. At most 5 short points on a slide, and only facts from the request or the data. Leave out remarks that do not concern the people who will see the slides. ROW lines under a slide make its table, the first ROW is its titles: for prices, dates, timetables, comparisons. CHART (bar, line or pie) draws numbers; pie only for the parts of one whole. A slide has a table or a chart, not both, and then at most 2 points. A number you work out is a calculation in braces: {=122/214*100}%.",
+    fr: "Écrivez seulement des lignes comme celles-ci :\nSLIDE: titre | point | point | point\nROW: cellule | cellule | cellule\nROW: cellule | cellule | cellule\nCHART: bar | ce qui est compté | Janv. = 120 | Févr. = 135\nLa première SLIDE est la page de titre. Faites autant de diapositives que demandé, sinon de 4 à 8. Au plus 5 points courts par diapositive, et seulement des faits de la demande ou des données. Laissez de côté les remarques qui ne concernent pas les gens qui verront les diapositives. Les lignes ROW sous une diapositive font son tableau, la première ROW donne les titres : pour des prix, des dates, un horaire, une comparaison. CHART (bar, line ou pie) dessine des nombres ; pie seulement pour les parts d’un tout. Une diapositive a un tableau ou un graphique, pas les deux, et alors au plus 2 points. Un nombre que vous calculez est un calcul entre accolades : {=122/214*100} %.",
   },
   slideEdits: {
-    en: "Each slide has an id, like s2. Write one line for each slide to change, and nothing else:\nREPLACE s2: title | point | point\nINSERT AFTER s2: title | point | point\nDELETE s4",
-    fr: "Chaque diapositive a un code, comme s2. Écrivez une ligne par diapositive à changer, et rien d’autre :\nREPLACE s2: titre | point | point\nINSERT AFTER s2: titre | point | point\nDELETE s4",
+    en: "Each slide has an id, like s2. Its table is in ROW lines, its chart in a CHART line. Write only the slides to change, each one complete:\nREPLACE s2: title | point | point\nINSERT AFTER s2: title | point | point\nDELETE s4\nA table or a chart comes right under its slide:\nROW: cell | cell\nCHART: bar | what is counted | Jan = 120 | Feb = 135\nTo join two slides, REPLACE one and DELETE the other. Change only what is asked. A number you work out is a calculation in braces: {=122/214*100}%.",
+    fr: "Chaque diapositive a un code, comme s2. Son tableau est en lignes ROW, son graphique en ligne CHART. Écrivez seulement les diapositives à changer, chacune au complet :\nREPLACE s2: titre | point | point\nINSERT AFTER s2: titre | point | point\nDELETE s4\nUn tableau ou un graphique vient juste sous sa diapositive :\nROW: cellule | cellule\nCHART: bar | ce qui est compté | Janv. = 120 | Févr. = 135\nPour réunir deux diapositives, REPLACE l’une et DELETE l’autre. Ne changez que ce qui est demandé. Un nombre que vous calculez est un calcul entre accolades : {=122/214*100} %.",
   },
 } satisfies Record<string, Pair>;
 export type Format = keyof typeof FORMAT;
@@ -55,6 +55,12 @@ const TONE: Record<Settings["tone"], Pair> = {
   warm: { en: "Warm and friendly tone.", fr: "Ton chaleureux." },
   formal: { en: "Formal tone.", fr: "Ton formel." },
   plain: { en: "Plain language: short words, short sentences.", fr: "Langage simple : mots courts, phrases courtes." },
+};
+
+/** Only for a person who asks what to say. */
+export const SPEAK = {
+  en: "Under each slide, one line « NOTES: » says what the speaker says, with facts from the request or the data only.",
+  fr: "Sous chaque diapositive, une ligne « NOTES: » dit ce que dit la personne qui présente, avec les seuls faits de la demande ou des données.",
 };
 
 export interface SystemInput {
