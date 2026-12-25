@@ -307,6 +307,26 @@ describe("applyDocOps", () => {
     const added = applyDocOps(book, [{ op: "add_sheet", sheet: sheet([["=S!B1+1"]], "N"), at: 0 }]);
     assert.equal(added.sheets[0].rows[0][0].value, 2);
   });
+  test("the name of a sheet with a space can be written without its marks", () => {
+    const names = ["Sheet 1", "Sheet 1 bis", "Été", "L'an 1", "Total"];
+    const book = { kind: "sheet", sheets: names.map((name, i) => sheet([[i + 1, 10]], name)) };
+    const typed = (formula) => applyDocOps(book, [{ op: "set_cells", sheetId: "Total", cells: [{ row: 5, col: 0, cell: { value: null, formula } }] }]).sheets[4].rows[5][0];
+    for (const [formula, kept, value] of [
+      ["=Sheet 1!A1", "='Sheet 1'!A1", 1],
+      ["=sheet 1!A1+Sheet 1 bis!A1", "='Sheet 1'!A1+'Sheet 1 bis'!A1", 3],
+      ["=SOMME(Sheet 1!A1:B1;Été!A1)", "=SUM('Sheet 1'!A1:B1,Été!A1)", 14],
+      ["=L'an 1!A1", "='L''an 1'!A1", 4],
+      // What is right stays as it is, and words between quotation marks are words.
+      ["='Sheet 1'!A1", "='Sheet 1'!A1", 1],
+      ['="Sheet 1!"&A1', '="Sheet 1!"&A1', "Sheet 1!5"],
+    ]) {
+      const cell = typed(formula);
+      assert.deepEqual([cell.formula, cell.value], [kept, value], formula);
+    }
+    assert.equal(typed("=Sheet 9!A1").formula, "=Sheet 9!A1", "no such sheet");
+    const added = applyDocOps(book, [{ op: "add_sheet", sheet: { ...sheet([["=New one!B1", 7]], "New one"), id: "n" } }]);
+    assert.equal(added.sheets[5].rows[0][0].value, 7);
+  });
 
   test("which proposals go stale", () => {
     const cells = (row) => ({ op: "set_cells", sheetId: "S", cells: [{ row, col: 1, cell: { value: 5 } }] });

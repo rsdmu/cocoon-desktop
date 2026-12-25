@@ -7,5 +7,5 @@ export type { A1Range } from "./formula/address.js";
 export { SUPPORTED_FUNCTIONS } from "./formula/functions.js";
 export { recalculate } from "./formula/evaluate.js";
 export { cellText, parseInput } from "./formula/format.js";
-export { adjustFormula, normalizeFormula, renameSheetInFormula, shiftFormula } from "./formula/references.js";
+export { adjustFormula, normalizeFormula, quoteSheets, renameSheetInFormula, shiftFormula } from "./formula/references.js";
 export type { ShapeChange } from "./formula/references.js";

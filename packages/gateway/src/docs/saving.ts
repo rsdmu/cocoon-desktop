@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { CanvasDoc, EditReceipt, HistoryEntry, SaveInput } from "@cocoon/shared";
 import { GatewayError, type DocsPort, type FilesPort, type GrantsPort, type Vault } from "../ports.js";
-import { keepAsset } from "./assets.js";
+import { imagesOf, keepAsset } from "./assets.js";
 import type { Edits } from "./edits.js";
 import { toCanvas, type DocRecord } from "./record.js";
 import { PERSON, type Records } from "./records.js";
@@ -56,7 +56,7 @@ export function createSaving({ vault, files, grants, records, edits }: SavingDep
         wanted = { ...input, mode: "copy" }; // Nothing of this format to write over yet.
       }
     }
-    const receipt = await files.save(doc, wanted, expected);
+    const receipt = await files.save(doc, wanted, expected, imagesOf(vault, record));
     find(id); // Refuses a document deleted while the file was being written.
     // The person may have gone on writing: only what was given to the file is saved.
     record.savedPath = receipt.targetPath;

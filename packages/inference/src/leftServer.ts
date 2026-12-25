@@ -20,7 +20,8 @@ const fileIn = (stateDir: string): string => path.join(stateDir, "engine-running
 function read(stateDir: string): Left | null {
   try {
     const { pid, port, model, owner } = JSON.parse(fs.readFileSync(fileIn(stateDir), "utf8")) as Left;
-    return [pid, port, owner].every(Number.isInteger) && typeof model === "string" ? { pid, port, model, owner } : null;
+    // To the system, 0, 1 and what is under them mean a whole group of programs, never one server.
+    return [pid, port, owner].every(Number.isInteger) && pid > 1 && typeof model === "string" ? { pid, port, model, owner } : null;
   } catch {
     return null;
   }

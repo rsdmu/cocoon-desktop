@@ -1,9 +1,9 @@
 import path from "node:path";
 import type { Bilingual, CanvasDoc, DocContent, ExportFormat } from "@cocoon/shared";
-import type { HostPort, SettingsPort } from "@cocoon/gateway";
+import type { HostPort, Images, Rendered, SettingsPort } from "@cocoon/gateway";
 import { newMark, signChanges } from "./docxAuthors.js";
 import { viewDocx } from "./docxRead.js";
-import { syncDocx, type AssetSource } from "./docxSync.js";
+import { syncDocx } from "./docxSync.js";
 import { BECOMES, MIME } from "./formats.js";
 import { writeMail } from "./mail.js";
 import { isRefusal, type Office } from "./office.js";
@@ -14,13 +14,7 @@ import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
 import { fail, warn } from "./words.js";
 
 /** From the work on the left to the bytes of a file. */
-export interface Rendered {
-  bytes: Buffer;
-  mime: string;
-  fileName: string;
-  warnings: Bilingual[];
-}
-export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr") => Promise<Rendered>;
+export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images) => Promise<Rendered>;
 
 /** A name that every system accepts, with the accents of the title. */
 export function safeName(title: string): string {
@@ -45,12 +39,6 @@ function blocksOf(content: DocContent): Extract<DocContent, { kind: "text" }>["b
 }
 
 export function createMaker({ stash, office, host, settings, readGranted }: { stash: Stash; office: Office; host: HostPort; settings: SettingsPort; readGranted: Opener["readGranted"] }): Make {
-  const asset: AssetSource = (assetId) => {
-    const key = keyOf(assetId);
-    const bytes = key ? stash.byKey(key, ".docx") : null;
-    return bytes ? viewDocx(bytes, key!).assets.find((a) => a.id === assetId) ?? null : null;
-  };
-
   /** The file as it was opened; else the one on the disk, if it is still the same. */
   function originalOf(doc: CanvasDoc, ids: string[], ext: string): Original | null {
     const kept = stash.original(ids, ext);
@@ -64,16 +52,16 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
     }
   }
 
-  async function renderDocx(doc: CanvasDoc, marked: boolean, locale: "en" | "fr"): Promise<Omit<Rendered, "mime" | "fileName">> {
+  async function renderDocx(doc: CanvasDoc, marked: boolean, locale: "en" | "fr", images: Images): Promise<Omit<Rendered, "mime" | "fileName">> {
     const blocks = blocksOf(doc.content);
     const source = doc.content.kind === "text" ? originalOf(doc, blocks.map((b) => b.id), ".docx") : null;
     const lost = !source && doc.sourcePath?.toLowerCase().endsWith(".docx") ? [warn.sourceGone] : [];
     if (!source) {
       const blank = await office.newDocx(doc.title);
-      const made = syncDocx(blank, keyFor(blank), blocks, asset, true);
+      const made = syncDocx(blank, keyFor(blank), blocks, images, true);
       return { bytes: made.bytes, warnings: [...lost, ...made.warnings, ...(marked ? [warn.notMarked] : [])] };
     }
-    const made = syncDocx(source.bytes, source.key, blocks, asset);
+    const made = syncDocx(source.bytes, source.key, blocks, images);
     if (!marked) return made;
     const mark = newMark();
     const compared = await office.compareDocx(source.bytes, made.bytes, mark);
@@ -82,18 +70,18 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
     return { bytes: signChanges(compared, mark, original, blocks, person), warnings: made.warnings };
   }
 
-  return async function make(doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr"): Promise<Rendered> {
+  return async function make(doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images): Promise<Rendered> {
     const { content } = doc;
     if (!BECOMES[content.kind].includes(format)) throw fail.cannotBecome(format);
     const done = (bytes: Buffer, warnings: Bilingual[] = []): Rendered => ({ bytes, warnings, mime: MIME[format], fileName: `${safeName(doc.title)}.${format}` });
     try {
       if (format === "docx") {
-        const { bytes, warnings } = await renderDocx(doc, marked, locale);
+        const { bytes, warnings } = await renderDocx(doc, marked, locale, images);
         return done(bytes, warnings);
       }
       if (format === "pdf") {
         if (!host.abilities().pdf) throw fail.noPdf();
-        return done(await host.printPdf(printPage(doc, locale, asset)));
+        return done(await host.printPdf(printPage(doc, locale, images)));
       }
       if (content.kind === "sheet" && format === "xlsx") {
         return done(await office.writeSheet(content.sheets, originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale));
@@ -106,9 +94,9 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
       if (content.kind === "slides" && format === "pptx") {
         return done(await office.writeSlides(content.slides, originalOf(doc, content.slides.map((s) => s.id), ".pptx")));
       }
-      if (content.kind === "email" && format === "eml") return done(writeMail(content.email, locale));
+      if (content.kind === "email" && format === "eml") return done(writeMail(content.email, locale, images));
       const blocks = blocksOf(content);
-      return done(Buffer.from(format === "md" ? writeMarkdown(blocks) : writeText(blocks), "utf8"));
+      return done(Buffer.from(format === "md" ? writeMarkdown(blocks) : writeText(blocks), "utf8"), blocks.some((b) => b.type === "image") ? [warn.imageLost] : []);
     } catch (error) {
       if (isRefusal(error)) throw error;
       throw fail.notWritten();

@@ -136,6 +136,17 @@ export interface OpenedFile {
   assets?: Array<{ id: string; mime: string; bytes: Buffer }>;
 }
 
+/** An image of a document, by the id its block names; null when its bytes are not there. */
+export type Images = (assetId: string) => { bytes: Buffer; mime: string } | null;
+
+/** A document made into a file, and what that kind of file could not keep. */
+export interface Rendered {
+  bytes: Buffer;
+  mime: string;
+  fileName: string;
+  warnings: Bilingual[];
+}
+
 /** Reads and writes real files: DOCX, XLSX, PPTX, EML, PDF, images, text. Uses the adapters. */
 export interface FilesPort {
   open(path: string): Promise<OpenedFile>;
@@ -143,8 +154,8 @@ export interface FilesPort {
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
   searchFolders(query: string, folders: string[]): Promise<Citation[]>;
-  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr" }): Promise<{ bytes: Buffer; mime: string; fileName: string }>;
-  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null): Promise<EditReceipt>;
+  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images }): Promise<Rendered>;
+  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
   restore(receipt: EditReceipt): Promise<EditReceipt>;
 }
@@ -163,7 +174,7 @@ export interface DocsPort {
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }, deviceId: string): { doc: CanvasDoc; changeSet: ChangeSet };
   changeSets(docId: string): ChangeSet[];
   save(id: string, input: SaveInput): Promise<SaveResult>;
-  download(id: string, format: ExportFormat, marked: boolean): Promise<{ bytes: Buffer; mime: string; fileName: string }>;
+  download(id: string, format: ExportFormat, marked: boolean): Promise<Rendered>;
   history(id: string): HistoryEntry[];
   restore(id: string, entryId: string): Promise<CanvasDoc>;
   source(id: string): { bytes: Buffer; mime: string };

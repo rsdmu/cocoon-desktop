@@ -32,8 +32,10 @@ const docOf = (opened, more = {}) => ({
   content: structuredClone(opened.content), warnings: opened.warnings, createdAt: "", updatedAt: "", canUndo: false, canRedo: false, ...more,
 });
 const draft = (content, title = "Brouillon") => docOf({ title, content, warnings: [], sourcePath: null });
-const saveCopy = async (doc, format, more = {}) => {
-  const receipt = await files.save(doc, { format, mode: "copy", ...more }, null);
+/** The images as the gateway hands them over. */
+const those = (assets) => (id) => assets.find((a) => a.id === id) ?? null;
+const saveCopy = async (doc, format, { images = those([]), ...more } = {}) => {
+  const receipt = await files.save(doc, { format, mode: "copy", ...more }, null, images);
   return { receipt, again: await files.open(receipt.targetPath) };
 };
 
@@ -142,13 +144,55 @@ describe("Word", () => {
     const doc = docOf(opened);
     doc.content.blocks.at(-3).runs = [run("Voyez le site "), run("lundi", { italic: true }), run(".")];
     doc.content.blocks.push({ ...image, id: "b_copy" });
-    const { receipt, again } = await saveCopy(doc, "docx");
+    const images = those(opened.assets);
+    const { receipt, again } = await saveCopy(doc, "docx", { images });
     const xml = documentXml(fs.readFileSync(receipt.targetPath));
     assert.match(xml, /w:ascii="Georgia"\/><w:color w:val="AA0000"\/><\/w:rPr><w:t xml:space="preserve">Voyez /);
     assert.match(xml, /<w:hyperlink r:id="rIdL"><w:r><w:t xml:space="preserve">le site<\/w:t><\/w:r><\/w:hyperlink><w:bookmarkEnd/);
     assert.equal(again.content.blocks.filter((b) => b.type === "image").length, 2);
-    await files.render(doc, "pdf", { locale: "fr" });
+    await files.render(doc, "pdf", { locale: "fr", images });
     assert.match(printed, /<img alt="Une facture" src="data:image\/png;base64,/);
+    // Another picture put in the place of the first one.
+    const other = Buffer.concat([png, Buffer.from("another")]);
+    Object.assign(doc.content.blocks.at(-3), { assetId: "up_other" });
+    const swapped = await saveCopy(doc, "docx", { images: those([...opened.assets, { id: "up_other", mime: "image/png", bytes: other }]) });
+    assert.deepEqual(swapped.again.content.blocks.flatMap((b) => (b.type === "image" ? [swapped.again.assets.find((a) => a.id === b.assetId).bytes] : [])), [other, png]);
+  });
+
+  it("puts each format of the web in a new Word file, with its proportions, and prints it", async () => {
+    // Twelve dots by six.
+    const formats = [
+      ["png", "image/png", "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAGCAIAAAB4jOjWAAAAFUlEQVR4nGM8IafBQAgwEVQxSBUBAO66ARoS1N+YAAAAAElFTkSuQmCC"],
+      ["jpeg", "image/jpeg", "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAAGAAwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAP/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAgT/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCQAqH/2Q=="],
+      ["gif", "image/gif", "R0lGODdhDAAGAIEAAMgeKAAAAAAAAAAAACwAAAAADAAGAAAIEAABCBxIsKDBgwgTKlxoMCAAOw=="],
+      ["webp", "image/webp", "UklGRi4AAABXRUJQVlA4ICIAAABwAQCdASoMAAYADMDOJaACdAFAAAD+2iYLtH4u7EcZJAAA"],
+      ["webp lossless", "image/webp", "UklGRh4AAABXRUJQVlA4TBEAAAAvC0ABAAdQjyIXpf+BiOh/AAA="],
+      ["webp extended", "image/webp", "UklGRmgAAABXRUJQVlA4WAoAAAAYAAAACwAABQAAQUxQSAoAAAABB1C8iAhERP8DVlA4ICIAAABwAQCdASoMAAYADMDOJaACdAFAAAD+2iYLtH4u7EcZJAAARVhJRg4AAABJSSoACAAAAAAAAAAAAA=="],
+    ];
+    for (const [name, mime, base64] of formats) {
+      const bytes = Buffer.from(base64, "base64");
+      const images = those([{ id: "up_1", mime, bytes }]);
+      const doc = draft({ kind: "text", blocks: [paragraph("b1", "Avant"), { id: "b2", type: "image", assetId: "up_1", alt: "Un carton", author: "user" }] });
+      const { receipt, again } = await saveCopy(doc, "docx", { images });
+      const xml = documentXml(fs.readFileSync(receipt.targetPath));
+      assert.match(xml, new RegExp(`<wp:extent cx="${12 * 9525}" cy="${6 * 9525}"/>`), name);
+      const [found] = again.assets;
+      assert.deepEqual([found.mime, found.bytes], [mime, bytes], name);
+      assert.equal(/WebP/.test(receipt.unsupportedWarnings.join(" ")), mime === "image/webp", name);
+      await files.render(doc, "pdf", { locale: "fr", images });
+      assert.ok(printed.includes(`src="data:${mime};base64,${base64}"`), name);
+    }
+  });
+
+  it("says that a picture is missing, in Word and in a text file", async () => {
+    const doc = draft({ kind: "text", blocks: [paragraph("b1", "Avant"), { id: "b2", type: "image", assetId: "up_1", alt: "La porte bleue", author: "user" }] });
+    for (const format of ["docx", "txt", "md"]) {
+      const { receipt, again } = await saveCopy(doc, format);
+      assert.match(receipt.unsupportedWarnings.join(" "), /picture could not be added/, format);
+      const { warnings } = await files.render(doc, format, { locale: "fr", images: () => null });
+      assert.deepEqual(warnings.map((one) => one.en), receipt.unsupportedWarnings, format);
+      assert.match(again.content.blocks.at(-1).runs[0].text, /La porte bleue/, format);
+    }
   });
 
   it("writes a draft with every kind of block", async () => {
@@ -273,9 +317,12 @@ describe("Excel and CSV", () => {
     assert.equal(kinds.trim(), "[['d', 'h:mm'], ['s', 'General'], ['d', '[h]:mm'], ['s', 'General']]");
   });
 
-  it("refuses a formula that reaches outside", async () => {
-    const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows: [[{ value: null, formula: '=WEBSERVICE("https://x.org")' }]], charts: [] }] });
-    await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
+  it("refuses a formula that looks outside or at no sheet, and says which", async () => {
+    for (const formula of ['=WEBSERVICE("https://x.org")', "=[autre.xlsx]A!A1", "=Mars!A1"]) {
+      const rows = [[{ value: 1 }, { value: 2 }], [{ value: null }, { value: null, formula }]];
+      const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "Feuille 1", rows, charts: [] }] });
+      await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), (e) => code("not_allowed")(e) && /cell B2 of “Feuille 1” looks/.test(e.words.en) && /cellule B2 de « Feuille 1 » cherche/.test(e.words.fr), formula);
+    }
   });
 
   it("a column of amounts in a CSV is numbers, in French and in English, and what only looks like one stays words", async () => {

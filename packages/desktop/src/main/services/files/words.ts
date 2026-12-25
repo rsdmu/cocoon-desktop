@@ -28,6 +28,7 @@ export const warn = {
   csvOneSheet: w("Only the first sheet is in a CSV file.", "Un fichier CSV ne contient que la première feuille."),
   sourceGone: w("The original file could not be used. A new file was made, without the original styles.", "Le fichier d’origine n’a pas pu être utilisé. Un nouveau fichier a été créé, sans les styles d’origine."),
   imageLost: w("A picture could not be added. Its description is there instead.", "Une image n’a pas pu être ajoutée. Sa description la remplace."),
+  webp: w("A WebP picture is in the file. Some programs, among them older versions of Word, do not show this format.", "Une image WebP est dans le fichier. Certains logiciels, dont d’anciennes versions de Word, n’affichent pas ce format."),
   notMarked: w("There is no original Word file to compare with. The changes are not marked.", "Il n’y a pas de fichier Word d’origine à comparer. Les changements ne sont pas marqués."),
 } as const;
 
@@ -85,8 +86,11 @@ export const fail = {
     new GatewayError("bad_request", w("There is no file to replace yet. Save a copy.", "Il n’y a pas encore de fichier à remplacer. Enregistrez une copie.")),
   wrongEnding: (format: string) =>
     new GatewayError("bad_request", w(`The file name must end in .${format}.`, `Le nom du fichier doit se terminer par .${format}.`)),
-  badFormula: () =>
-    new GatewayError("not_allowed", w("A formula reaches outside the file. Remove it, then save.", "Une formule cherche des données hors du fichier. Retirez-la, puis enregistrez.")),
+  badFormula: ([sheet = "", cell = ""]: string[] = []) =>
+    new GatewayError("not_allowed", w(
+      `The formula in cell ${cell} of “${sheet}” looks outside this file, or at a sheet that is not there. Correct it, then save.`,
+      `La formule de la cellule ${cell} de « ${sheet} » cherche hors du fichier, ou dans une feuille qui n’existe pas. Corrigez-la, puis enregistrez.`,
+    )),
   notWritten: () =>
     new GatewayError("internal", w("The file could not be written. Your work is still here.", "Le fichier n’a pas pu être écrit. Votre travail est toujours ici.")),
   noBackup: () =>

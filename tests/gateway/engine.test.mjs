@@ -467,6 +467,23 @@ describe("what leaves the computer", () => {
     assert.match(m.text, /Sent to marie/);
     assert.equal(box.approvals.get(approval.id).status, "done");
   });
+  it("says before the yes that the pictures of an email stay here", async () => {
+    const box = setup({ connectors: [google()] });
+    const { email } = mail();
+    const doc = box.start({ kind: "email", email });
+    const { uploadId } = box.docs.putUpload("a.png", Buffer.from("\x89PNG\r\n\x1a\n-rest", "latin1"));
+    box.docs.apply(doc.id, doc.revision, [{ op: "insert_block", afterId: "b_m", block: { id: "b_i", type: "image", assetId: uploadId, alt: "The new door", author: "user" } }], { deviceId: "dev", author: "user" });
+    const { assistant } = box.engine.send(box.session.id, { text: "Send this email" }, device);
+    await next(box.bus, (e) => e.type === "approval");
+    assert.match(box.sessions.get(box.session.id).messages.find((m) => m.id === assistant.id).text, /pictures of this email will not leave/);
+  });
+  it("says before the yes what the file could not keep", async () => {
+    const box = setup({ connectors: [google()], lost: [{ en: "The chart is not in it.", fr: "Le graphique n’y est pas." }] });
+    box.start(letter);
+    const { assistant } = box.engine.send(box.session.id, { text: "Upload this to Drive" }, device);
+    await next(box.bus, (e) => e.type === "approval");
+    assert.match(box.sessions.get(box.session.id).messages.find((m) => m.id === assistant.id).text, /The chart is not in it\./);
+  });
   it("a no sends nothing", async () => {
     const box = setup({ connectors: [google()] });
     box.start(letter);

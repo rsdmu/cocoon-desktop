@@ -91,7 +91,7 @@ export class OfficeWork extends Office {
   ): Promise<CanvasDoc> {
     return this.reply(() => {
       const detail = this.detail(sessionId);
-      if ("kind" in input) return this.newDoc(detail, input.title ?? this.held.ctx.t("Untitled", "Sans titre"), emptyContent(input.kind));
+      if ("kind" in input) return this.newDoc(detail, input.title ?? this.held.ctx.t("Untitled", "Sans titre"), emptyContent(input.kind, this.locale));
       const name = "path" in input ? input.path.split("/").pop()! : "uploadId" in input ? (this.uploads.get(input.uploadId) ?? "") : "";
       const model = "exampleId" in input ? EXAMPLES[input.exampleId] : modelFor(name);
       const from = fixtures(this.locale).docs.find((one) => one.id === model)
@@ -171,8 +171,11 @@ export class OfficeWork extends Office {
       return { receipt, fileName: targetPath.split("/").pop()!, doc };
     }, 600);
   }
-  download(docId: string, format: ExportFormat): Promise<void> {
-    return this.reply(() => giveFile(`${this.found(docId).title}.${format}`, this.found(docId).title), 300);
+  download(docId: string, format: ExportFormat): Promise<string[]> {
+    return this.reply(() => {
+      giveFile(`${this.found(docId).title}.${format}`, this.found(docId).title);
+      return [];
+    }, 300);
   }
   history(_docId: string): Promise<HistoryEntry[]> {
     return this.reply(() => places.history(this.held.ctx));

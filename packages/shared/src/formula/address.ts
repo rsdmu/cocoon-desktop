@@ -86,7 +86,8 @@ export function writeRef(ref: Ref): string {
   return `${sheetPrefix(ref.sheet)}${point(ref.from)}${ref.to ? `:${point(ref.to)}` : ""}`;
 }
 
-function sheetPrefix(sheet: string | null): string {
+/** The name of a sheet as a formula writes it: « Budget! », « 'Sheet 1'! ». */
+export function sheetPrefix(sheet: string | null): string {
   if (sheet === null) return "";
   const plain = /^[\p{L}_][\p{L}\p{N}_]*$/u.test(sheet) && !/^[A-Za-z]{1,3}\d+$/.test(sheet);
   return plain ? `${sheet}!` : `'${sheet.replace(/'/g, "''")}'!`;

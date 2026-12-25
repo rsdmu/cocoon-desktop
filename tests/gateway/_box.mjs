@@ -47,7 +47,7 @@ export function saying(...answers) {
 }
 
 let boxes = 0;
-export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, found = [], connectors = [], tools = [], network = [], values = {} } = {}) {
+export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {} } = {}) {
   const bus = createBus();
   const dir = path.join(root, `box${(boxes += 1)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -64,7 +64,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
   const files = {
     extract: async (target) => ({ text: texts[target], citations: [] }),
     searchFolders: async () => (typeof found === "function" ? found() : found),
-    render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx" }),
+    render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx", warnings: lost }),
   };
   let docs;
   const sessions = createSessions({

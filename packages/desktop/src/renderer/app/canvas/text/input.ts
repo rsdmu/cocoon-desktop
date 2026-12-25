@@ -110,8 +110,9 @@ function put(core: EditorCore, sel: Sel, data: DataTransfer | null, plain: boole
   const text = data.getData("text/plain");
   let blocks: Block[] = html ? htmlToBlocks(html) : [];
   if (!blocks.length && text) {
-    // One line of plain text goes in as it is, « - » included.
-    if (!/[\r\n]/.test(text)) { core.commit(insertText(core.blocks, sel, text), { step: true }); return; }
+    // One line of plain text goes in as it is, « - » included. The browser may end it with a break.
+    const line = text.replace(/[\r\n]+$/, "");
+    if (line && !/[\r\n]/.test(line)) { core.commit(insertText(core.blocks, sel, line), { step: true }); return; }
     blocks = textToBlocks(text);
   }
   if (blocks.length) core.commit(insertBlocks(core.blocks, sel, blocks), { step: true });

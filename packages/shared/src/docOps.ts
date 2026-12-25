@@ -1,7 +1,7 @@
 import { blockText } from "./workspace.js";
 import type { Block, Cell, CellFill, DocContent, DocKind, DocOp, Sheet, SheetChart } from "./workspace.js";
 import type { LocaleCode } from "./types.js";
-import { MAX_COLS, MAX_ROWS, adjustFormula, cellText, columnName, normalizeFormula, recalculate, renameSheetInFormula, toA1 } from "./formula.js";
+import { MAX_COLS, MAX_ROWS, adjustFormula, cellText, columnName, normalizeFormula, quoteSheets, recalculate, renameSheetInFormula, toA1 } from "./formula.js";
 import type { ShapeChange } from "./formula.js";
 import { DocOpError } from "./docOps/error.js";
 import { slideText } from "./docOps/markdown.js";
@@ -150,13 +150,13 @@ function applyToSheets(sheets: Sheet[], op: SheetOp): Sheet[] {
   if (op.op === "add_sheet") {
     assertFree(sheets, op.sheet.id);
     assertNameFree(sheets, op.sheet.name);
-    return spliced(sheets, op.at ?? sheets.length, 0, { ...op.sheet, rows: op.sheet.rows.map((row) => row.map(readyCell)) });
+    return spliced(sheets, op.at ?? sheets.length, 0, { ...op.sheet, rows: op.sheet.rows.map((row) => row.map((cell) => readyCell(cell, [...sheets.map((s) => s.name), op.sheet.name]))) });
   }
   const i = indexIn(sheets, op.sheetId);
   const sheet = sheets[i]!;
   switch (op.op) {
     case "set_cells":
-      return replaced(sheets, i, { ...sheet, rows: setCells(sheet.rows, op.cells) });
+      return replaced(sheets, i, { ...sheet, rows: setCells(sheet.rows, op.cells, sheets.map((s) => s.name)) });
     case "set_charts":
       return replaced(sheets, i, { ...sheet, charts: op.charts });
     case "delete_sheet":
@@ -182,14 +182,14 @@ function assertNameFree(sheets: readonly Sheet[], name: string): void {
 
 const EMPTY: Cell = { value: null };
 
-/** A formula written by a person or by the assistant can use French names: the file needs the usual ones. */
-function readyCell(cell: Cell): Cell {
+/** A formula written by a person or by the assistant can use French names, and names of sheets without their marks: the file needs the usual ones. */
+function readyCell(cell: Cell, sheets: readonly string[]): Cell {
   if (!cell.formula) return cell;
-  const formula = normalizeFormula(cell.formula);
+  const formula = normalizeFormula(quoteSheets(cell.formula, sheets));
   return formula === cell.formula ? cell : { ...cell, formula };
 }
 
-function setCells(rows: Cell[][], cells: Array<{ row: number; col: number; cell: Cell | null }>): Cell[][] {
+function setCells(rows: Cell[][], cells: Array<{ row: number; col: number; cell: Cell | null }>, sheets: readonly string[]): Cell[][] {
   const next = [...rows];
   const fresh = new Set<number>();
   for (const { row, col, cell } of cells) {
@@ -202,7 +202,7 @@ function setCells(rows: Cell[][], cells: Array<{ row: number; col: number; cell:
     }
     const line = next[row]!;
     while (line.length < col) line.push(EMPTY);
-    line[col] = cell ? readyCell(cell) : EMPTY;
+    line[col] = cell ? readyCell(cell, sheets) : EMPTY;
   }
   return next;
 }
