@@ -1,15 +1,14 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ChatMessage, ErrorCode } from "@cocoon/shared";
-import { Button, Notice, Progress } from "@cocoon/kit";
+import { Button, Notice } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
-import { client, useLocale, useMe, useModel } from "../../client/store.js";
-import { toastError } from "../../client/say.js";
+import { useMe, useModel } from "../../client/store.js";
 import { go, tell } from "../areas.js";
+import { ModelSetup } from "../home/ModelSetup.js";
 
 type Key = keyof typeof chatWords.en;
 const TITLES: Partial<Record<ErrorCode, Key>> = {
-  model_missing: "failedModelMissing",
   model_failed: "failedModel",
   connector_off: "failedConnector",
   offline: "failedOffline",
@@ -18,36 +17,17 @@ const TITLES: Partial<Record<ErrorCode, Key>> = {
   busy: "failedBusy",
 };
 
-/** The assistant is not on this computer yet: it is set up from here, and the request goes again. */
-function SetUp({ onRetry }: { onRetry?: () => void }) {
+/** The assistant is not on this computer yet: it is installed from here, in the words of home, and the request goes again. */
+function NoAssistant({ onRetry }: { onRetry?: () => void }) {
   const t = useT(chatWords);
-  const locale = useLocale();
-  const { status, progress } = useModel();
-  const me = useMe();
-  const [asked, setAsked] = useState(false);
-
-  if (status?.ready) {
-    return onRetry ? <Button onPress={onRetry}>{t("tryAgain")}</Button> : null;
-  }
-  if (me.kind === "phone") return <p>{t("setUpOnComputer")}</p>;
-  const ended = progress && ["error", "cancelled", "done"].includes(progress.phase);
-  if (progress ? !ended : asked) {
-    const line = progress ? (locale === "fr" ? progress.messageFr : progress.messageEn) : undefined;
-    const known = progress?.phase === "downloading" && progress.totalBytes > 0;
-    return <Progress label={t("settingUp")} value={known ? progress.percent / 100 : null} line={line} />;
-  }
-  const start = () => {
-    setAsked(true);
-    client().prepareModel().catch((error: unknown) => {
-      setAsked(false);
-      toastError(error);
-    });
-  };
+  const ready = useModel().status?.ready;
+  const phone = useMe().kind === "phone";
+  if (!ready && !phone) return <ModelSetup />;
+  const again = ready && onRetry ? <Button onPress={onRetry}>{t("tryAgain")}</Button> : undefined;
   return (
-    <div className="ch-setup">
-      {progress?.phase === "error" && <p>{locale === "fr" ? progress.messageFr : progress.messageEn}</p>}
-      <Button onPress={start}>{t("setUp")}</Button>
-    </div>
+    <Notice title={t(ready ? "setUpDone" : "failedModelMissing")} acts={again}>
+      {ready ? null : t("setUpOnComputer")}
+    </Notice>
   );
 }
 
@@ -59,20 +39,19 @@ export function Failure({ error, request, onRetry }: { error: NonNullable<ChatMe
   // A phone or the Word pane has the conversation only: the pages are on the computer.
   const hasPages = me.kind === "desktop" || me.kind === "browser";
   const { code } = error;
-  const ready = useModel().status?.ready;
-  const title = code === "model_missing" && ready ? "setUpDone" : (TITLES[code] ?? "failedOther");
+  if (code === "model_missing") return <NoAssistant onRetry={onRetry} />;
 
   const acts: ReactNode[] = [];
   if (code === "connector_off" && hasPages) acts.push(<Button key="go" onPress={() => go({ page: "connections" })}>{t("connections")}</Button>);
   if (code === "not_allowed" && hasPages) acts.push(<Button key="go" onPress={() => go({ page: "settings", section: "files" })}>{t("fileAccess")}</Button>);
   if (code === "too_large" || code === "bad_request" || code === "unsupported") {
     acts.push(<Button key="edit" onPress={() => tell("compose", { text: request, focus: true })}>{t("editRequest")}</Button>);
-  } else if (onRetry && code !== "model_missing") {
+  } else if (onRetry) {
     acts.push(<Button key="again" kind={acts.length ? "plain" : "quiet"} icon="retry" onPress={onRetry}>{t("tryAgain")}</Button>);
   }
   return (
-    <Notice tone={code === "model_missing" ? "plain" : "warning"} title={t(title)} acts={acts.length ? acts : undefined}>
-      {code === "model_missing" ? <SetUp onRetry={onRetry} /> : <p>{say(error.message)}{code === "offline" && ` ${t("failedOfflineLine")}`}</p>}
+    <Notice tone="warning" title={t(TITLES[code] ?? "failedOther")} acts={acts.length ? acts : undefined}>
+      <p>{say(error.message)}{code === "offline" && ` ${t("failedOfflineLine")}`}</p>
     </Notice>
   );
 }
