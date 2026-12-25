@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const at = (name) => import(`../../packages/harness/dist/model/${name}.js`);
-const { choice, sourceIds, lines, json, g, compile } = await at("grammar");
+const { choice, sourceIds, lines, json, g, compile, paragraph } = await at("grammar");
 const { createLlamaModel } = await at("client");
 const { createGuard } = await at("guard");
 const { profileFor } = await at("profiles");
@@ -108,4 +108,15 @@ test("a line put in the place of another brings nothing around it", async () => 
   assert.ok(rest.includes("*") && !rest.includes("«"), "quotation marks may come inside");
   const [quote, bold] = inPlaceOf("« **Fermé** »", "en").grammar.match(/\[\^.*?[^\\]\]/g);
   assert.ok(!quote.includes("«") && !bold.includes("*"), "what the old line had is allowed");
+});
+
+test("an answer in one paragraph brings no title, no list and no second version", () => {
+  const shape = paragraph(200, "en");
+  assert.equal(shape.parse("Answer: The pool opens at 7 a.m. [1]. It is closed on Monday [2]."), "The pool opens at 7 a.m. [1]. It is closed on Monday [2].");
+  assert.equal(shape.parse("The answer: it opens at 7 a.m. [1]."), "The answer: it opens at 7 a.m. [1].");
+  assert.equal(shape.parse("The pool opens at 7 a.m.\nRevised text:"), undefined);
+  // It filled its room: the unfinished sentence goes, the whole ones stay.
+  const long = `The pool opens at 7.5 km from here [1]. ${"It is a very long walk along the river and ".repeat(9)}`.slice(0, 200);
+  assert.equal(shape.parse(long), "The pool opens at 7.5 km from here [1].");
+  assert.match(shape.grammar, /\{0,199\}/);
 });

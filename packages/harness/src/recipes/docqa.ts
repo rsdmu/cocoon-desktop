@@ -1,4 +1,4 @@
-import { sourceIds } from "../model/grammar.js";
+import { paragraph, sourceIds } from "../model/grammar.js";
 import type { Evidence, Kit, Outcome, Passage, Recipe, Task } from "../types.js";
 import { briefOf, joined, limitsLine, omissions, pick, prepare, settle, step, write } from "./work.js";
 import { NOTE, SAY } from "./words.js";
@@ -22,6 +22,11 @@ async function chosen(task: Task, evidence: Evidence, kit: Kit): Promise<number[
   const kept = (ids ?? []).map(Number).filter((n) => all.includes(n));
   return kept.length ? kept : all;
 }
+
+/** They ask for a list, a table or several paragraphs: the answer keeps its lines. */
+const LINES = /(?<!\p{L})(?:lists?|listes?|bullets?|puces?|tables?|tableaux?|steps?|étapes?|paragraphs|paragraphes|columns?|colonnes?)(?!\p{L})/iu;
+/** Three sentences with their figures; more when several things are asked. */
+const roomOf = (task: Task): number => 600 + 200 * Math.min(3, Math.max(0, task.demands.length - 1));
 
 /** Up to this length a passage is shown whole: an excerpt cut too short proves nothing. */
 const SHOWN_WHOLE = 400;
@@ -75,7 +80,8 @@ export const docqa: Recipe = {
       : "Answer the question first, in three sentences at most, from the passages only. After each fact, write the number of its passage, like [1]. If the passages do not answer, say so in one sentence, then give the closest thing they do say, with its number. If they are about something else entirely, write only: NONE";
     const several = task.demands.length > 1 ? (fr ? "Répondez à chaque point de la question." : "Answer every point of the question.") : "";
     const prompt = joined(evidence.prompt, `Question${fr ? " " : ""}: ${task.input.request}`, [rule, only, several, limitsLine(task)].filter(Boolean).join("\n"));
-    const draft = await step(kit, SAY.answering, () => write(kit, task, { kind: "write", prompt, maxTokens: 320 }));
+    const plain = LINES.test(task.input.request) || task.limits.some((l) => l.of === "bullets" || l.of === "paragraphs") ? undefined : paragraph(roomOf(task), task.out);
+    const draft = await step(kit, SAY.answering, () => write(kit, task, { kind: "write", prompt, maxTokens: 320 + (plain ? 120 : 0), ...(plain ? { shape: plain } : {}) }));
     if (/^\W*NONE\b/.test(draft.text)) return nothing;
 
     const verdict = await step(kit, SAY.checking, () => settle(kit, draft, briefOf(kit, task, evidence)));

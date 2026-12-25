@@ -22,14 +22,14 @@ function systemOf(task: Task): string {
   return lines.join("\n");
 }
 
-export interface Ask { kind: StepKind; prompt: string; maxTokens: number; stream?: boolean; /** One line that replaces this one, with nothing around it. */ inPlaceOf?: string }
+export interface Ask { kind: StepKind; prompt: string; maxTokens: number; stream?: boolean; /** One line that replaces this one, with nothing around it. */ inPlaceOf?: string; /** The form of the whole text. */ shape?: Shape<string> }
 
 const messages = (task: Task, prompt: string): Message[] => [{ role: "system", content: systemOf(task) }, { role: "user", content: prompt }];
 
 export async function write(kit: Kit, task: Task, ask: Ask): Promise<GenerateResult> {
   const maxTokens = Math.min(ask.maxTokens, kit.model.profile.maxOutputTokens);
   const onDelta = ask.stream ? (text: string): void => kit.io.emit({ type: "delta", text }) : undefined;
-  const shape = ask.inPlaceOf && !ask.inPlaceOf.trim().includes("\n") ? inPlaceOf(ask.inPlaceOf, task.out) : undefined;
+  const shape = ask.inPlaceOf && !ask.inPlaceOf.trim().includes("\n") ? inPlaceOf(ask.inPlaceOf, task.out) : ask.shape;
   const result = await kit.model.generate({ messages: messages(task, ask.prompt), kind: ask.kind, maxTokens, signal: kit.io.signal, ...(onDelta ? { onDelta } : {}), ...(shape ? { shape } : {}) });
   return shape ? { ...result, text: shape.parse(result.text) ?? result.text } : result;
 }

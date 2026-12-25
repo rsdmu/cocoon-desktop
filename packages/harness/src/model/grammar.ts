@@ -135,6 +135,30 @@ export function inPlaceOf(old: string, out: "en" | "fr"): Shape<string> {
   };
 }
 
+/** « Answer: » in front of the answer. */
+const ANSWER = /^(?:(?:short |final |direct )?answer|réponse(?: courte| finale| directe)?)\s?:\s+/i;
+
+/**
+ * An answer in one plain paragraph. Asked for three sentences, a small model gives them, then titles,
+ * a list of its proofs and a second version: with no second line and no marks, only the answer is left.
+ */
+export function paragraph(maxChars: number, out: "en" | "fr"): Shape<string> {
+  const limit = bounded(maxChars);
+  return {
+    grammar: compile({ gbnf: `[^ \\t\\r\\n*\`#>|•-] [^\\r\\n*\`|]{0,${limit - 1}}`, rules: {} }),
+    parse(answer) {
+      const line = answer.trim().replace(ANSWER, "");
+      if (!line || line.includes("\n")) return undefined;
+      if ([...answer.trim()].length < limit) return line;
+      // It filled its room: what stands before the last full stop is whole.
+      const end = Math.max(...[...line.matchAll(/[.!?](?:\s?\[\d+\])*(?=\s)/g)].map((m) => m.index + m[0].length), 0);
+      return end ? line.slice(0, end) : undefined;
+    },
+    maxTokens: tokensFor(limit),
+    ask: out === "fr" ? "Répondez en un seul paragraphe de texte simple, sans titre, sans liste, sans gras et sans commentaire." : "Reply in one paragraph of plain text, with no title, no list, no bold and no comment.",
+  };
+}
+
 /** A text that takes the place of another: several lines, without the marks the old one did not have. */
 export function noAddedMarks(old: string): Shape<string> {
   const never = ["*", "`", "#"].filter((mark) => !old.includes(mark)).join("");

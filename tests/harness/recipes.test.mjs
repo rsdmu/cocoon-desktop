@@ -162,3 +162,15 @@ test("a summary is not asked to say what the text lacks", async () => {
     assert.doesNotMatch(prompts.at(-1), /still to be set|reste à préciser/);
   }
 });
+
+test("a question is answered in one paragraph, unless a list is asked for", async () => {
+  const sources = notes("The pool opens at 7 a.m.", "It is closed on Monday.");
+  const plain = kitOf("The pool opens at 7 a.m. [1].");
+  await run(read("When does the pool open?", { sources }), plain.kit);
+  assert.match(plain.shapes.at(-1).ask, /one paragraph/);
+  for (const request of ["Which days is the pool closed? Answer as a list.", "Quels jours la piscine est-elle fermée? Réponds en puces."]) {
+    const { kit, shapes } = kitOf("- Monday [1]");
+    await run(read(request, { sources, hint: "docqa" }), kit);
+    assert.equal(shapes.at(-1), undefined, request);
+  }
+});
