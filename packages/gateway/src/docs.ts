@@ -94,7 +94,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       const view = applyOps(record.present, stamped);
       adoptImages(vault, uploads, record, ops);
       if (ops.some((op) => op.op === "set_title")) record.autoTitle = false;
-      return commit(record, view, by, { label: labelOf(ops), key: by.draft ? DRAFT : editKey(ops) });
+      return commit(record, view, by, { label: labelOf(ops), key: by.author === "cocoon" ? DRAFT : editKey(ops) });
     },
 
     undo: (id, deviceId) => walk(id, deviceId, "undo"),
