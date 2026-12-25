@@ -514,3 +514,77 @@ def test_points_of_the_person_get_smaller_only_when_the_change_makes_them_too_lo
     boxes = [next(s for s in slide.shapes if s.has_text_frame and s.text_frame.text not in ("", "Visits")) for slide in Presentation(str(path)).slides]
     # Seven are too many; the second was too full before; the third has small letters; a loose box has those of 18, or its own.
     assert [_size(box.text_frame.paragraphs[0], 0) for box in boxes] == [28, 0, 0, 10, 9]
+
+
+def test_new_columns_have_letters_of_the_same_size(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    path = work / "deck.pptx"
+    line = "The hall opens to all visitors on Monday, and it closes when the last of them has gone home"
+    pptx_write_model(path, {"slides": [{"title": "Visits", "layout": "two_columns", "bullets": [line] * 6, "bulletsRight": ["Open", "Closed"], "notes": ""}]}, policy=policy)
+    sizes = {_size(p, 0) for index in (1, 2) for p in Presentation(str(path)).slides[0].placeholders[index].text_frame.paragraphs}
+    assert len(sizes) == 1 and 14 <= sizes.pop() < 28
+
+
+def test_a_heading_in_a_box_stays_larger_and_no_letter_grows(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    source, path = work / "source.pptx", work / "deck.pptx"
+    deck = Presentation()
+    loose = deck.slides.add_slide(deck.slide_layouts[5])
+    loose.shapes.title.text = "Visits"
+    frame = loose.shapes.add_textbox(Inches(1), Inches(2), Inches(6), Inches(1.4)).text_frame
+    frame.text = "Hours\nOpen on Monday"
+    for p, size in zip(frame.paragraphs, (28, 14)):
+        p.runs[0].font.size = Pt(size)
+    levels = deck.slides.add_slide(deck.slide_layouts[1])
+    levels.shapes.title.text = "Visits"
+    levels.placeholders[1].text = "\n".join(["Open"] * 6)
+    for p in levels.placeholders[1].text_frame.paragraphs[1:]:
+        p.level = 1
+    table = deck.slides.add_slide(deck.slide_layouts[5])
+    table.shapes.title.text = "Visits"
+    cells = table.shapes.add_table(12, 1, Inches(1), Inches(2), Inches(6), Inches(1)).table
+    for n in range(12):
+        cells.cell(n, 0).text = f"Day {n}"
+        cells.cell(n, 0).text_frame.paragraphs[0].runs[0].font.size = Pt(10 if n else 18)
+    columns = deck.slides.add_slide(deck.slide_layouts[3])
+    columns.shapes.title.text = "Visits"
+    columns.placeholders[1].text = columns.placeholders[2].text = "Open"
+    columns.placeholders[2].text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+    deck.save(str(source))
+    slides = [{**slide, "sourceIndex": i} for i, slide in enumerate(pptx_read_model(source, policy=policy)["slides"])]
+    slides[3].update(bullets=["Open"] * 13, bulletsRight=["Open"] * 2)
+    slides[0]["bullets"] = ["Hours", "Open on Monday", "Open on Tuesday", "Closed on Friday"]
+    slides[1]["bullets"] = ["Open"] * 9
+    slides[2]["table"]["rows"] += [["Day 12"], ["Day 13"]]
+    pptx_write_model(path, {"sourcePath": str(source), "slides": slides}, policy=policy)
+    first, second, third, fourth = Presentation(str(path)).slides
+    box = next(s for s in first.shapes if s.has_text_frame and "Hours" in s.text_frame.text)
+    assert [_size(p, 0) for p in box.text_frame.paragraphs] == [24, 12, 12, 12]
+    assert [_size(p, 0) for p in second.placeholders[1].text_frame.paragraphs] == [28] + [24] * 8
+    assert [_size(fourth.placeholders[n].text_frame.paragraphs[0], 0) for n in (1, 2)] == [18, 10]
+    rows = next(s for s in third.shapes if s.has_table).table.rows
+    assert {_size(row.cells[0].text_frame.paragraphs[0], 0) for row in list(rows)[1:]} == {10}
+
+
+def test_a_deck_whose_layout_lost_a_box_is_saved(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    source, path = work / "source.pptx", work / "deck.pptx"
+    deck = Presentation()
+    for _ in range(3):
+        slide = deck.slides.add_slide(deck.slide_layouts[1])
+        slide.shapes.title.text = "Visits"
+        slide.placeholders[1].text = "Open"
+    deck.slides[2].shapes.add_table(2, 1, Inches(1), Inches(4), Inches(6), Inches(1)).table.cell(0, 0).text = "Day"
+    for holder in list(deck.slide_layouts[1].placeholders):
+        holder._element.getparent().remove(holder._element)
+    deck.save(str(source))
+    slides = [{**slide, "sourceIndex": i} for i, slide in enumerate(pptx_read_model(source, policy=policy)["slides"])]
+    assert Presentation(str(source)).slides[0].placeholders[1].width is None
+    slides[0]["bullets"] = ["Open", "Every day"]
+    slides[1].update(layout="table", table={"headers": ["Day"], "rows": [["Monday"]]})
+    slides[2]["bullets"] = ["Open", "Every day"]
+    pptx_write_model(path, {"sourcePath": str(source), "slides": slides}, policy=policy)
+    again = pptx_read_model(path, policy=policy)["slides"]
+    assert [slide["bullets"] for slide in again] == [["Open", "Every day"], ["Open"], ["Open", "Every day"]]
+    assert again[1]["table"]["rows"] == [["Monday"]]
+    assert _size(Presentation(str(path)).slides[0].placeholders[1].text_frame.paragraphs[0], 0) == 0

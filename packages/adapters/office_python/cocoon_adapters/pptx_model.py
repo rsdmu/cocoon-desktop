@@ -166,29 +166,58 @@ def _size(shape: Any, default: float) -> float:
     return next((r.font.size.pt for p in shape.text_frame.paragraphs for r in p.runs if r.font.size), default)
 
 
-def _points_size(slide: Any, box: Any) -> float:
-    """The size that points are drawn in: their own, else that of the layout, else that of the master."""
-    if not box.is_placeholder:
-        return _size(box, 18)
-    index = box.placeholder_format.idx
-    layout = next((s for s in slide.slide_layout.placeholders if s.placeholder_format.idx == index), None)
-    styles = [shape._element.find(".//" + qn("a:lstStyle")) for shape in (box, layout) if shape is not None]
-    styles.append(slide.slide_layout.slide_master._element.find(".//" + qn("p:bodyStyle")))
-    first = f"{qn('a:lvl1pPr')}/{qn('a:defRPr')}"
-    found = [style.find(first) for style in styles if style is not None]
-    return _size(box, next((int(one.get("sz")) / 100 for one in found if one is not None and one.get("sz")), 18))
+def _letters(slide: Any, box: Any) -> list[tuple[Any, float]]:
+    """Each point with the size it has when its words have none: that of its level, in the box, in the layout or in the master."""
+    styles = [box._element.find(".//" + qn("a:lstStyle"))]
+    if box.is_placeholder:
+        index = box.placeholder_format.idx
+        styles += [s._element.find(".//" + qn("a:lstStyle")) for s in slide.slide_layout.placeholders if s.placeholder_format.idx == index]
+        styles.append(slide.slide_layout.slide_master._element.find(".//" + qn("p:bodyStyle")))
+    out = []
+    for p in box.text_frame.paragraphs:
+        level = f"{qn(f'a:lvl{p.level + 1}pPr')}/{qn('a:defRPr')}"
+        found = [style.find(level) for style in styles if style is not None]
+        out.append((p, next((int(one.get("sz")) / 100 for one in found if one is not None and one.get("sz")), 18)))
+    return out
 
 
-def _in_the_box(slide: Any, box: Any, was: list[str]) -> None:
-    """Points that go out of their box are drawn smaller, unless they went out of it before the change."""
-    own, now = _points_size(slide, box), _lines(box)
+def _smaller(own: float, part: float) -> float:
+    return min(own, max(10, round(own * part)))
+
+
+def _own(run: Any, usual: float) -> float:
+    return run.font.size.pt if run.font.size else usual
+
+
+def _largest(slide: Any, box: Any) -> float:
+    return max((_own(run, usual) for p, usual in _letters(slide, box) for run in p.runs), default=18)
+
+
+def _holds(slide: Any, box: Any, part: float = 1) -> bool:
+    """Whether the points stay in their box when their letters are that part of what they are. Without a known place, nothing is said to be out."""
+    if box.width is None or box.height is None:
+        return True
     width, high = box.width / 914400 - (0.6 if box.is_placeholder else 0.2), box.height / 914400 - 0.1
+    points = [(p.text, max(_smaller(_own(run, usual), part) for run in p.runs)) for p, usual in _letters(slide, box) if p.runs]
+    return sum(_tall([text], width, size) + 0.2 * size / 72 for text, size in points) <= high
 
-    def fits(points: list[str], size: float) -> bool:
-        return _tall(points, width, size) + len(points) * 0.2 * size / 72 <= high
 
-    if not fits(now, own) and fits(was, own):
-        _set_size(box.text_frame, min(own, next((size for size in (28, 24, 20, 18, 16, 14, 12, 11) if fits(now, size)), 10)))
+def _shrink(slide: Any, box: Any, part: float) -> None:
+    """All the letters in the same proportion: a heading in the box stays larger than its text."""
+    for p, usual in _letters(slide, box):
+        for run in p.runs:
+            run.font.size = Pt(_smaller(_own(run, usual), part))
+
+
+def _in_their_boxes(slide: Any, boxes: list[Any]) -> None:
+    """Points that go out of their box are drawn smaller, the two columns alike."""
+    if all(_holds(slide, box) for box in boxes):
+        return
+    own = max(_largest(slide, box) for box in boxes)
+    parts = [size / own for size in (28, 24, 20, 18, 16, 14, 12, 11, 10) if size < own]
+    part = next((part for part in parts if all(_holds(slide, box, part) for box in boxes)), 0)
+    for box in boxes:
+        _shrink(slide, box, part)
 
 
 def _row_heights(table: Any, size: float, margin: float) -> list[float]:
@@ -201,9 +230,9 @@ def _on_the_page(slide: Any, shape: Any, was: dict[str, Any], made: bool, high: 
     """The points, and under them the table or the chart. What the person has placed moves only when the change covers or cuts it."""
     table = shape.table if shape.has_table else None
     box = next((s for s in _text_shapes(slide) if _lines(s)), None)
-    above = box is not None and (made or box.top < shape.top) and box.left < shape.left + shape.width and shape.left < box.left + box.width
+    above = box is not None and box.top is not None and (made or box.top < shape.top) and box.left < shape.left + shape.width and shape.left < box.left + box.width
     points, start, width = (_lines(box), box.top / 914400, box.width / 914400 - 0.2) if above else ([], 0.0, 1.0)
-    own = _size(box, 28 if box.is_placeholder else 18) if above else 18
+    own = _largest(slide, box) if above else 18
     now = (own, _size(table.cell(0, 0), 18) if table is not None else 14, 0.05)
     end = high - 0.3
 
@@ -225,7 +254,7 @@ def _on_the_page(slide: Any, shape: Any, was: dict[str, Any], made: bool, high: 
         if top + sum(rows) <= end:
             break
     if points and size != own:
-        _set_size(box.text_frame, size)
+        _shrink(slide, box, size / own)
     if points and made:
         box.left, box.top, box.width, box.height = box.left, box.top, box.width, Inches(_tall(points, width, size) + 0.1)
     shape.top = Inches(top)
@@ -241,9 +270,10 @@ def _on_the_page(slide: Any, shape: Any, was: dict[str, Any], made: bool, high: 
 
 
 def _set_size(frame: Any, size: float) -> None:
+    """Letters that are smaller already stay as they are."""
     for paragraph in frame.paragraphs:
         for run in paragraph.runs:
-            run.font.size = Pt(size)
+            run.font.size = Pt(min(_own(run, size), size))
         if not paragraph.runs:  # an empty cell is as high as the letters it could hold
             paragraph._p.get_or_add_endParaRPr().set("sz", str(int(size * 100)))
 
@@ -306,7 +336,7 @@ def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float, top: float,
 
 def _under_title(slide: Any, high: float) -> float:
     title = slide.shapes.title
-    end = (title.top + title.height) / 914400 if title is not None else high
+    end = (title.top + title.height) / 914400 if title is not None and title.top is not None else high
     return (end if end < high * 0.45 else high * 0.2) + 0.1
 
 
@@ -325,6 +355,7 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: floa
     # The points of a slide with a table or a chart stand above it, across the slide.
     drawn = bool(want.get("table") or want.get("chart"))
     top = _under_title(slide, high)
+    held = []
     for key, current, index in (("bullets", now["bullets"], 0), ("bulletsRight", right_now, 1)):
         lines = want.get(key) or []
         if lines == current:
@@ -339,9 +370,11 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: floa
         if index == 1 and len(full) > 2:
             for extra in full[2:]:  # the right column was read from several boxes
                 _set_lines(extra, [])
+        # A box that was too full before the change is as the person wants it.
+        if not drawn and _holds(slide, spare):
+            held.append(spare)
         _set_lines(spare, lines)
-        if not drawn:
-            _in_the_box(slide, spare, current)
+    _in_their_boxes(slide, held)
     changed = {key for key in ("bullets", "table", "chart") if want.get(key) != now.get(key)}
     made = {
         "table": "table" in changed and _set_table(slide, want.get("table"), wide, top),
