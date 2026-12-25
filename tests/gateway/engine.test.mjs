@@ -790,28 +790,16 @@ describe("the local model", () => {
     assert.equal(model.ready(), true);
     assert.equal(new ThoughtFilter().push("a < b"), "a < b");
   });
-  it("answers without its thoughts when they took all the room, and says when it was cut", async () => {
-    const asked = [];
-    const turns = (...replies) => ({
-      getActiveAdapter: () => ({ id: "x" }),
-      async streamChatCompletion(request) {
-        asked.push([request.maxTokens, request.reasoningEffort]);
-        const [content, finishReason] = replies.shift();
-        if (content) request.onToken(content);
-        return { content: content.replace(/<think>.*/, ""), finishReason };
-      },
-    });
-    const run = async (...replies) => {
-      asked.length = 0;
+  it("gives the model all its room, asks once, and says when it was cut", async () => {
+    const run = async (content, finishReason, id = "x") => {
+      const asked = [];
       let cut = 0;
-      const model = createLocalModel({ bridge: bridge({ runtime: turns(...replies), maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
-      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked.length];
+      const runtime = { getActiveAdapter: () => ({ id }), streamChatCompletion: async (request) => (asked.push([request.maxTokens, request.reasoningEffort]), content && request.onToken(content), { content, finishReason }) };
+      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
+      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked];
     };
-    assert.deepEqual(await run(["", "length"], ["Bonjour", "stop"]), ["Bonjour", 0, 2]);
-    assert.deepEqual(asked, [[4096, undefined], [4096, "off"]]);
-    assert.deepEqual(await run(["<think>hm", "length"], ["Bonjour", "stop"]), ["Bonjour", 0, 2]);
-    assert.deepEqual(await run(["Bon", "length"]), ["Bon", 1, 1]);
-    assert.deepEqual(await run(["Bonjour", "stop"]), ["Bonjour", 0, 1]);
-    assert.deepEqual(await run(["", "stop"]), ["", 0, 1]);
+    assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
+    assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
+    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
   });
 });
