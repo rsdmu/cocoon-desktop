@@ -106,6 +106,9 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
     actions.retry(message.id).catch(() => undefined).finally(() => setAgain(false));
   };
   const waits = approvals.some((one) => one.status === "pending");
+  // Sent, refused or too late: its card says how it ended. « Check it, then approve » is no longer true, and a no is not a failure.
+  const ended = !streaming && !waits && approvals.some((one) => one.actionType === "send_email" || one.actionType === "upload_file");
+  const text = ended ? "" : message.text;
   const mayRetry = last && canEdit && !streaming && !waits ? retry : undefined;
   const nameOf = (id: string) => docs.find((one) => one.id === id)?.title || t("docMade");
   // What is in sight, or shown whole by an approval, is not announced again.
@@ -115,8 +118,8 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
   const working = streaming && !waits && (!message.text || busyStep);
   return (
     <>
-      {message.text && <Markdown text={message.text} streaming={streaming} />}
-      {(working || (!streaming && failedStep)) && <StepsLine steps={steps} working={streaming} />}
+      {text && <Markdown text={text} streaming={streaming} />}
+      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
       <Sources sessionId={message.sessionId} citations={message.citations} />
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere.map((set) => <ChangeCard key={set.id} changeSet={set} name={nameOf(set.docId)} />)}
@@ -124,11 +127,11 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {told && <StepsList steps={steps} />}
-      {!streaming && (message.text || message.status === "stopped") && (
+      {!streaming && (text || ended || message.status === "stopped") && (
         <div className="ch-acts" data-last={last || undefined}>
-          {message.text && <CopyAct text={message.text} />}
+          {text && <CopyAct text={text} />}
           {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
-          {steps.length > 0 && !failedStep && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
+          {steps.length > 0 && (!failedStep || ended) && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
         </div>
       )}
     </>

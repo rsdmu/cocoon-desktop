@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Change, DocOp, EmailContent } from "@cocoon/shared";
-import { Button, Icon, toast } from "@cocoon/kit";
+import { Button, Icon, IconButton, toast } from "@cocoon/kit";
 import { useT, when } from "../../../i18n/index.js";
 import { emailWords } from "../../../i18n/email.js";
-import { actions, useConnectors, useLocale, useMe } from "../../../client/store.js";
+import { actions, useConnectors, useLocale, useMe, useSession } from "../../../client/store.js";
 import { hrefOf, type EditorProps } from "../../areas.js";
+import { useTimeLeft } from "../../approvals/timeLeft.js";
 import { useZoom } from "../context.js";
 import { choose, useChosen } from "../chosen.js";
 import { BlocksEditor } from "../text/BlocksEditor.js";
@@ -111,17 +112,13 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
   const t = useT(emailWords);
   const me = useMe();
   const sender = senderOf(useConnectors());
-  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [asked, setAsked] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-  // What was asked was about the email as it stood.
-  const written = JSON.stringify(email);
-  useEffect(() => setAsked(false), [written]);
+  const { asking, begin } = useQuestion(sessionId);
 
   const copy = async () => {
     const { text, html } = bodyFor(email.blocks);
@@ -135,29 +132,48 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
     }
   };
   // It names no address: one that is written here would be taken for a recipient, the person's own too.
-  // It only asks: the approval in the conversation shows what leaves, from where, and has the last word.
-  const send = async (account: string) => {
-    setBusy(true);
-    try {
-      await actions.send(sessionId, { docId, text: t("ask", { account }) });
-      setAsked(true);
-    } catch {
-      // Said by the store.
-    } finally {
-      setBusy(false);
-    }
-  };
+  // It only asks: the question at the foot of the page shows what leaves, from where, and has the last word.
+  const send = (account: string) => begin(actions.send(sessionId, { docId, text: t("ask", { account }) }));
 
   return (
     <footer className="cv-mail-foot">
-      {sender && !readOnly && (
-        <Button kind="solid" icon="send" busy={busy} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => void send(sender.name)}>
-          {t("send", { account: sender.name })}
+      <IconButton icon={copied ? "check" : "copy"} label={t(copied ? "copied" : "copy")} onPress={() => void copy()} />
+      <span className="cv-mail-sr" role="status">{copied ? t("copied") : ""}</span>
+      {!sender && !readOnly && me.kind !== "phone" && <Button kind="plain" href={hrefOf({ page: "connections" })}>{t("connect")}</Button>}
+      {sender && !readOnly && asking !== "asked" && (
+        <Button kind="solid" busy={asking === "coming"} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => send(sender.name)}>
+          {t("send")}
         </Button>
       )}
-      <Button icon="copy" kind="plain" done={copied} past={t("copied")} onPress={() => void copy()}>{t("copy")}</Button>
-      {!sender && !readOnly && me.kind !== "phone" && <a href={hrefOf({ page: "connections" })}>{t("connect")}</a>}
-      <p role="status">{asked ? t("asked") : ""}</p>
     </footer>
   );
+}
+
+type Asking = "no" | "coming" | "asked";
+
+/** « Send » opens a question, and one at a time: from the press until it is answered there is no second press. */
+function useQuestion(sessionId: string): { asking: Asking; begin: (sent: ReturnType<typeof actions.send>) => void } {
+  const detail = useSession(sessionId);
+  const [answerId, setAnswerId] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const waiting = detail?.approvals.find((one) => one.status === "pending" && one.actionType === "send_email");
+  const left = useTimeLeft(waiting?.expiresAt ?? "", waiting !== undefined);
+  const asked = waiting !== undefined && left > 0;
+  const preparing = answerId !== null && detail?.messages.some((one) => one.id === answerId && one.status === "streaming");
+  const mine = useRef(false);
+
+  // The word that was pressed goes when the question comes: the keyboard goes to the question, never to one of its words.
+  useEffect(() => {
+    if (!asked || !mine.current) return;
+    mine.current = false;
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".ap-card[data-asks]")?.focus({ preventScroll: true });
+  }, [asked]);
+
+  const begin = (sent: ReturnType<typeof actions.send>) => {
+    mine.current = true;
+    setSending(true);
+    // A refusal is said by the store.
+    sent.then(({ assistant }) => setAnswerId(assistant.id)).catch(() => { mine.current = false; }).finally(() => setSending(false));
+  };
+  return { asking: asked ? "asked" : sending || preparing ? "coming" : "no", begin };
 }

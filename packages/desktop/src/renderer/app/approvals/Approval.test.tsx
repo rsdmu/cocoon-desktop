@@ -40,9 +40,9 @@ describe("ApprovalCard", () => {
     decide.mockResolvedValue(approval({ status: "approved" }));
     render(<ApprovalCard approval={approval()} />);
     const card = screen.getByRole("alertdialog", { name: "Send this email?" });
-    for (const words of ["marie@example.org", "Lease", "Google · me@example.org", "Hello Marie"]) expect(card.textContent).toContain(words);
+    for (const words of ["marie@example.org", "Lease", "me@example.org · Google", "Hello Marie"]) expect(card.textContent).toContain(words);
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Don’t send" }));
     await waitFor(() => expect(decide).toHaveBeenCalledTimes(1));
     expect(decide).toHaveBeenCalledWith("ap", true);
   });
@@ -53,6 +53,8 @@ describe("ApprovalCard", () => {
     render(<ApprovalCard approval={approval({ facts })} />);
     const shown = screen.getByTestId("approval").textContent!;
     for (const words of ["Hello Marie", "me@example.org", "Lease", "marie@example.org"]) expect(shown.split(words)).toHaveLength(2);
+    // What it is, to whom, from whom.
+    expect([...document.querySelectorAll("dt")].map((one) => one.textContent)).toEqual(["To", "Subject", "From"]);
     cleanup();
     // A subject that says the same as the message is still a subject.
     render(<ApprovalCard approval={approval({ facts: [{ label: label("Subject"), value: "Hello Marie" }, facts[0]] })} />);

@@ -46,9 +46,9 @@
 .cv-mail-received .cv-mail-received-subject { margin-bottom: var(--ct-space-2); color: var(--ct-ink); font-weight: var(--ct-weight-strong); }
 
 .cv-mail-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2); }
-.cv-mail-foot p { flex-basis: 100%; margin: 0; font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
-.cv-mail-foot p:empty { display: none; }
-.cv-mail-foot a { margin-inline-start: auto; font-size: var(--ct-text-s); color: var(--ct-ink-2); }
+/* Its words end on the edge of the text, where every question is decided. */
+.cv-mail-foot > .ct-icon-button { margin-inline-start: calc((20px - var(--ct-h)) / 2); }
+.cv-mail-foot > .ct-act { margin-inline-start: auto; }
 .cv-mail-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @container cv-mail (max-width: 560px) {
