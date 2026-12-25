@@ -41,18 +41,13 @@ export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 &
 /** What answers is not there, though its files are: only the installer of Cocoon brings it back, no download does. */
 export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadinessStatus) => installedModelPresent && !runtimePresent;
 
-/** The files are there, and the engine asks for a little room to start. */
-const START_GB = 0.5;
-const isFull = ({ installedModelPresent, freeDiskGb }: ModelReadinessStatus) => installedModelPresent && freeDiskGb < START_GB;
-
 /** Why no download would help. Nothing when one would. */
 function dead(t: Say, model: ModelReadinessStatus, locale: LocaleCode): { title: string; why: string } | null {
   if (isWeak(model)) {
     const has = gigabytes(locale, Math.round(model.totalRamGb) * GIGA);
     return { title: t("modelNever"), why: t("modelWeak", { has, needs: gigabytes(locale, LEAST_GB * GIGA) }) };
   }
-  if (isBroken(model)) return { title: t("modelTitle"), why: t("modelBroken") };
-  return isFull(model) ? { title: t("modelFull"), why: t("modelFullLine") } : null;
+  return isBroken(model) ? { title: t("modelTitle"), why: t("modelBroken") } : null;
 }
 
 /** Says what is missing and its size, and downloads it when the person asks. Nothing when it is ready and nothing comes. */

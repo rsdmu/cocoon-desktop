@@ -47,8 +47,6 @@ export const homeWords = words({
 
     modelTitle: "The assistant is not installed",
     modelSpace: "It takes {size}, and {free} is left. Free up some space.",
-    modelFull: "The disk is almost full",
-    modelFullLine: "The assistant needs a little room to start. Free up some space.",
     modelNever: "The assistant cannot run here",
     modelWeak: "Cocoon needs {needs} of memory. This computer has {has}.",
     modelBroken: "A part of Cocoon is missing. Run its installer again.",
@@ -116,8 +114,6 @@ export const homeWords = words({
 
     modelTitle: "L’assistant n’est pas installé",
     modelSpace: "Il prend {size}, et il reste {free}. Libérez de l’espace.",
-    modelFull: "Le disque est presque plein",
-    modelFullLine: "L’assistant demande un peu de place pour démarrer. Libérez de l’espace.",
     modelNever: "L’assistant ne peut pas fonctionner ici",
     modelWeak: "Cocoon demande {needs} de mémoire. Cet ordinateur en a {has}.",
     modelBroken: "Une partie de Cocoon est absente. Relancez son installation.",
