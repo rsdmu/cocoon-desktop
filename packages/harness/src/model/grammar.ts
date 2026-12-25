@@ -135,6 +135,16 @@ export function inPlaceOf(old: string, out: "en" | "fr"): Shape<string> {
   };
 }
 
+/** A text that takes the place of another: several lines, without the marks the old one did not have. */
+export function noAddedMarks(old: string): Shape<string> {
+  const never = ["*", "`", "#"].filter((mark) => !old.includes(mark)).join("");
+  return {
+    grammar: compile({ gbnf: `[^ \\t\\r\\n${never}] [^\\r${never}]*`, rules: {} }),
+    parse: (answer) => answer.trim() || undefined,
+    maxTokens: Infinity,
+  };
+}
+
 /* ───────── JSON ───────── */
 
 /** The part of JSON schema we compile. Every property is required and comes in the order written. */

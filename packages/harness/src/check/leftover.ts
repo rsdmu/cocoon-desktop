@@ -8,11 +8,14 @@ const TAIL = new RegExp(`^[*_(\\s]*(?:(?:let me know|feel free|would you like|do
 const PROTOCOL = /^\s*(?:(?:REPLACE|INSERT|DELETE|CELL)\b[ \t]+[\w\-:!#]+.*|<\/?(?:source|document|passage|output|answer|draft|text)[^>\n]*>)\s*$/gm;
 
 /** The model starts again under its own work: what stands above was already whole. */
-const AGAIN = /^[*_#\s]*(?:corrected|corrected (?:sentence|version|answer|text)|final (?:answer|version)|answer|phrase corrigee|(?:version|reponse) (?:corrigee|finale)|reponse)[*_\s]*:/;
+const AGAIN = /^[*_#\s]*(?:corrected|(?:corrected|revised) (?:sentence|version|answer|text)|corrections applied|final (?:answer|version)|answer|(?:phrase|texte) (?:corrigee?|revise)|(?:version|reponse) (?:corrigee|finale|revisee)|reponse)[*_\s]*(?:\([^)\n]{0,120}\)[*_\s]*)?:[*_\s]*/;
 /** It speaks of its orders, or of the passages as such: « only passage [1] is cited as instructed ». */
 const ORDERS = /\b(?:constraints? (?:is |are )?met|as instructed|as requested in the instructions|consignes? respectees?|comme demande dans les consignes)\b|\b(?:documented|stated|mentioned|cited|indique|mentionne|documente)[a-z]* (?:in|dans|by|par) (?:the |le )?passages? \[\d/;
 
 function withoutRestart(text: string, theirs: (part: string) => boolean): string {
+  // Alone on the first line it is only a title for what follows.
+  const first = text.split("\n", 1)[0];
+  if (fold(first).replace(AGAIN, "") === "" && !theirs(first)) text = text.slice(first.length).trim() || text;
   const lines = text.split("\n");
   const at = lines.findIndex((line, i) => i > 0 && AGAIN.test(fold(line)) && !theirs(line));
   const head = at < 0 ? text : lines.slice(0, at).join("\n").trim();

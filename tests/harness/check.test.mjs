@@ -211,3 +211,13 @@ test("a sum that nobody calls a sum is an invention, whatever figures it can be 
   const passed = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => !invented(`The deposit is $${n} [1].`, HALL.en));
   assert.ok(passed.length <= 10, `${passed.length} amounts of 200 let through`);
 });
+test("a repair that empties the answer does not take its place", async () => {
+  const source = "The hall has 38 reserved seats. Doors open at noon.";
+  const b = brief("docqa", "en", source, { facts: evidence.facts(source, "en", "source") });
+  const draft = "The hall has 55 reserved seats [1]. The doors open to everyone at noon on that day [1].";
+  for (const stub of ["**Revised Text:**", "See passage [1]."]) {
+    const v = await settle(draft, b, model([stub, stub, stub, stub]));
+    assert.match(v.text, /doors open to everyone/i, stub);
+  }
+  assert.equal(checks.polish("**Answer (from the passages only):**\n\nThe doors open at noon.", b), "The doors open at noon.");
+});
