@@ -42,7 +42,7 @@ function onlyOnce(all: string, sum: string, formula: string, equals: string, bef
 }
 
 /** « 20 more people {=12+8} »: the calculation behind a number that was said. After « = » or « : » it is the number itself. */
-const SAID_BEFORE = /([^|{}\n]*[^|{}\s=:~≈(])\s*\(?\{\s*=([^{}]+)\}\)?(?=\s*(?:\||$|[.;]))/gm;
+const SAID_BEFORE = /(?:(?<![^|{}\n])|(?<=\}\)))([^|{}\n]*[^|{}\s=:~≈(])\s*\(?\{\s*=([^{}]+)\}\)?(?=\s*(?:\||$|[.;]))/gm;
 
 /** « 895*60 »: one amount in dollars, so many times. One amount over another is a share. */
 export function inDollars(formula: string, dollars: ReadonlySet<number>): boolean {
