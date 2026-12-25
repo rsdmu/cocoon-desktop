@@ -122,15 +122,17 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         input.onDelta(words);
       };
       try {
+        const thinks = session.runtime.getActiveAdapter()?.id !== "nanbeige-4.3";
         const done = await session.runtime.streamChatCompletion({
           messages: [{ role: "system", content: input.system }, ...input.messages],
-          maxTokens: Math.min(input.maxTokens ?? session.maxOutputTokens, session.maxOutputTokens),
-          ...(session.runtime.getActiveAdapter()?.id === "nanbeige-4.3" ? { chatTemplateKwargs: { enable_thinking: false } } : {}),
+          maxTokens: session.maxOutputTokens,
+          ...(thinks ? {} : { reasoningEffort: "off" as const, chatTemplateKwargs: { enable_thinking: false } }),
           signal: session.signal,
           timeoutMs: TIMEOUT_MS,
           onToken: (delta) => give(thoughts.push(delta)),
         });
         give(thoughts.end());
+        if (done.finishReason === "length") input.onCut?.();
         return text || done.content.trim();
       } finally {
         session.release();

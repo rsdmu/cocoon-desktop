@@ -722,6 +722,36 @@ describe("the life of an answer", () => {
     assert.deepEqual([failed.status, failed.error.code], ["failed", "internal"]);
     assert.doesNotMatch(failed.error.message.en, /boom/);
   });
+  /** Like `saying`; an answer in a list was cut at the limit. */
+  const cutting = (...answers) => {
+    const model = saying(...answers.map((one) => (Array.isArray(one) ? one[0] : one)));
+    return { ...model, generate: async (ask) => { const at = Math.min(model.calls.length, answers.length - 1); const text = await model.generate(ask); if (Array.isArray(answers[at])) ask.onCut(); return text; } };
+  };
+  it("says once that the work stops before its end, and does not sign it", async () => {
+    const values = { letterhead: { name: "Atelier Nord", signature: "Jo Roy\nAtelier Nord" } };
+    assert.match((await setup({ model: cutting(["Bonjour Marie."]) }).ask("Comment écrire à une cliente ?")).text, /^Bonjour Marie\.\s+.*avant la fin/s);
+    for (const [answer, end, signed] of [["The rent goes up.", /ready to read and change\.$/, true], [["The rent goes up because the"], /stops before its end/, false]]) {
+      const box = setup({ model: cutting(answer), values });
+      const m = await box.ask("Write a letter to Marie about the rent");
+      assert.match(m.text, end);
+      assert.equal(JSON.stringify(box.docs.get(m.docId).content).includes("Jo Roy"), signed);
+    }
+    assert.equal((await setup({ model: cutting([""]) }).ask("Write a letter to Marie")).text, "This is too long to write in one go. Ask for one part at a time.");
+  });
+  it("never proposes a change that was cut, and asks for it again", async () => {
+    const changes = async (content, request, ...answers) => {
+      const box = setup({ model: cutting(...answers) });
+      const doc = box.start(content);
+      const m = await box.ask(request);
+      return [(box.docs.changeSets(doc.id)[0]?.changes ?? []).map((c) => c.after), /too long to write|stops before its end/.test(m.text)];
+    };
+    const one = { kind: "text", blocks: [p("b_1", "Hello Marie. The visit is on Monday. Bring the report.")] };
+    assert.deepEqual(await changes(one, "Make this warmer", ["Dear Marie, the visit is on"]), [[], true]);
+    assert.deepEqual(await changes(letter, "Translate this document to French", ["REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau"], "Le bureau est ouvert.", "Merci."), [["Bonjour Marie.", "Le bureau est ouvert.", "Merci."], false]);
+    assert.deepEqual(await changes(letter, "Translate this document to French", ["REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau"], ["Le bureau est"], "Merci."), [["Bonjour Marie.", "Merci."], true]);
+    assert.deepEqual(await changes(letter, "Change open to closed in the second paragraph", ["REPLACE b2: The office is closed.\nREPLACE b3: Tha"]), [["The office is closed."], true]);
+    assert.deepEqual((await changes(budget, "Change the rent of 2026 to 1300 and the food to 1250", ["CELL C2: 1300\nCELL C3: 125"]))[0].length, 1);
+  });
   it("refuses a request of the wrong shape", () => {
     const box = setup();
     for (const bad of [null, { text: "" }, { text: 3 }, { text: "x", attachments: [{ kind: "file" }] }, { text: "x", shortcut: "rm" }, { text: "x", docId: "d_other" }]) {
@@ -811,5 +841,17 @@ describe("the local model", () => {
     assert.equal(heard, "Bonjour");
     assert.equal(model.ready(), true);
     assert.equal(new ThoughtFilter().push("a < b"), "a < b");
+  });
+  it("gives the model all its room, asks once, and says when it was cut", async () => {
+    const run = async (content, finishReason, id = "x") => {
+      const asked = [];
+      let cut = 0;
+      const runtime = { getActiveAdapter: () => ({ id }), streamChatCompletion: async (request) => (asked.push([request.maxTokens, request.reasoningEffort]), content && request.onToken(content), { content, finishReason }) };
+      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
+      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked];
+    };
+    assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
+    assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
+    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
   });
 });
