@@ -44,11 +44,12 @@ export function NewWork({ sessionId, canEdit, bare = false, onOpened }: Props) {
       .catch((error: unknown) => toast({ text: error instanceof ClientError ? say(error.words) : t("loadFailed"), tone: "danger" }))
       .finally(() => setBusy(null));
   };
-  const read = (work: Promise<void>) => {
+  const read = (work: Promise<boolean>) => {
     setBusy("file");
-    void work.finally(() => {
+    void work.then((opened) => {
       setBusy(null);
-      onOpened?.();
+      // Nothing opened: the choice stays, to make another.
+      if (opened) onOpened?.();
     });
   };
 

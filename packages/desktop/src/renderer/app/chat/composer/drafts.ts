@@ -72,6 +72,15 @@ export function changeDraft(key: string, change: (draft: Draft) => Partial<Draft
 export const clearDraft = (key: string): void => changeDraft(key, () => EMPTY);
 export const readDraft = read;
 
+/** What was already written on home is about what one opens: it goes along. */
+export function takeWords(sessionId: string): void {
+  const home = draftKey(null);
+  const { text, items, command } = read(home);
+  if (!text && !items.length && !command) return;
+  changeDraft(sessionId, () => ({ text, items, command }));
+  clearDraft(home);
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
