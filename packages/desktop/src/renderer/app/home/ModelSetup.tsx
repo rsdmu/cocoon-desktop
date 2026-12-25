@@ -43,13 +43,18 @@ export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadine
 /** Under it the engine refuses to start. A computer sold with 8 GB says a little less: its own parts keep some. */
 const LEAST_GB = MODEL_TIERS.small.targetRamGb;
 export const isWeak = ({ totalRamGb }: ModelReadinessStatus) => totalRamGb > 0 && totalRamGb < LEAST_GB - 0.5;
+/** The files are there, and the engine asks for a little room to start. */
+const START_GB = 0.5;
+const isFull = ({ installedModelPresent, freeDiskGb }: ModelReadinessStatus) => installedModelPresent && freeDiskGb < START_GB;
+
 /** Why no download would help. Nothing when one would. */
 function dead(t: Say, model: ModelReadinessStatus, locale: LocaleCode): { title: string; why: string } | null {
   if (isWeak(model)) {
     const has = gigabytes(locale, Math.round(model.totalRamGb) * GIGA);
     return { title: t("modelNever"), why: t("modelWeak", { has, needs: gigabytes(locale, LEAST_GB * GIGA) }) };
   }
-  return isBroken(model) ? { title: t("modelTitle"), why: t("modelBroken") } : null;
+  if (isBroken(model)) return { title: t("modelTitle"), why: t("modelBroken") };
+  return isFull(model) ? { title: t("modelFull"), why: t("modelFullLine") } : null;
 }
 
 /** Says what is missing and its size, and downloads it when the person asks. Nothing when it is ready and nothing comes. */
