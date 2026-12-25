@@ -278,6 +278,34 @@ describe("Excel and CSV", () => {
     await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
   });
 
+  it("a column of amounts in a CSV is numbers, in French and in English, and what only looks like one stays words", async () => {
+    const column = async (...cells) => {
+      const { content } = await files.openUpload("a.csv", Buffer.from(["Titre,Autre", ...cells.map((c) => `"${c}",x`)].join("\n")));
+      return content.sheets[0].rows.slice(1).map(([{ value, format }]) => (format ? [value, format] : value));
+    };
+    assert.deepEqual(await column("9 600,00", "1\u00a0284,50", "", "975,00"), [[9600, "number"], [1284.5, "number"], "", 975]);
+    assert.deepEqual(await column("12,50 $", "1 000 $"), [[12.5, "currency"], [1000, "currency"]]);
+    assert.deepEqual(await column("$1,284.50", "$7"), [[1284.5, "currency"], [7, "currency"]]);
+    assert.deepEqual(await column("1,284.00", "975", "-20"), [[1284, "number"], 975, -20]);
+    for (const words of [["9 600,00", "à venir"], ["12", "14"], ["007", "1,50"], ["514 555-0134", "1,50"], ["1,2,3", "4,5,6"], ["2,50 m", "3,10 m"], ["2,7", "6,15"]]) assert.deepEqual(await column(...words), words);
+  });
+
+  it("one comma and three digits stay words, unless the rest of the file says which language it is", async () => {
+    const totals = async (...lines) => {
+      const { rows } = (await files.openUpload("a.csv", Buffer.from(lines.join("\n")))).content.sheets[0];
+      const [sheet] = recalculate([{ id: "s", name: "s", charts: [], rows: [...rows, rows[0].map((_, c) => ({ value: null, formula: `=SUM(${"ABC"[c]}1:${"ABC"[c]}${rows.length})` }))] }]);
+      return sheet.rows.at(-1).slice(1).map((c) => c.value);
+    };
+    // Kilograms in French, or thousands in English: nobody can tell.
+    assert.deepEqual(await totals("Sac,Masse", 'A,"4,125"', 'B,"7,350"'), [0]);
+    assert.deepEqual(await totals("Sac,Masse,Prix", 'A,"4,125","18,40"', 'B,"7,350","31,10"'), [0, 49.5]);
+    assert.deepEqual(await totals("Bag,Seats,Price", 'A,"4,125",$18.40', 'B,"7,350",$31.10'), [11475, 49.5]);
+    // Without titles the first line counts as well; a year above a column does not.
+    assert.deepEqual(await totals('Chauffage,"2 310,00"', 'Ménage,"415,25"', 'Taxes,"100,00"'), [2825.25]);
+    const { rows } = (await files.openUpload("a.csv", Buffer.from('Poste,"2025"\nMénage,"415,25"'))).content.sheets[0];
+    assert.deepEqual(rows.map((r) => r[1].value), ["2025", 415.25]);
+  });
+
   it("reads and writes CSV, French separators and old accents", async () => {
     const opened = await files.openUpload("Liste.csv", Buffer.from('Nom;Montant;Code\r\n"Côté; ""A""";1 234,5;007\r\n', "latin1"));
     assert.deepEqual(opened.content.sheets[0].rows[1].map((c) => c.value), ['Côté; "A"', 1234.5, "007"]);
