@@ -186,8 +186,9 @@ test("a figure of a table « in millions » may be said in full", () => {
 });
 
 test("a repair that says the next sentence again is refused, whatever its source number", async () => {
-  const source = "The hall has 38 reserved seats. Lunch is at noon in the hall.";
-  const v = await settle("The hall has 55 reserved seats [1]. Lunch is at noon in the hall [1].", brief("docqa", "en", source), model(["Lunch is at noon in the hall [2].", "Lunch is at noon in the hall [2]."]));
+  const b = brief("docqa", "en", "The hall has 38 reserved seats. Lunch is at noon in the hall.");
+  b.sources.push({ n: 2, text: "Notice: lunch is at noon in the hall." });
+  const v = await settle("The hall has 55 reserved seats [1]. Lunch is at noon in the hall [1].", b, model(["Lunch is at noon in the hall [2].", "Lunch is at noon in the hall [2]."]));
   assert.equal(v.text.match(/Lunch/g).length, 1);
   // Two sentences built alike are two sentences.
   const like = await settle("The hall opens at 9 a.m. [1]. The gym has 55 seats [1].", brief("docqa", "en", "The hall has 38 seats. The gym has 38 seats. The hall opens at 9 a.m."), model(["The gym has 38 seats [1]."]));
