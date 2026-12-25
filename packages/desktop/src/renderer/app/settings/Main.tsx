@@ -72,6 +72,9 @@ export function Main({ settings }: { settings: Settings }) {
           ) : null}
           <Button busy={picker.busy === "save"} onPress={() => void picker.choose("save")}>{t("change")}</Button>
         </Line>
+        <Go name={t("connections")} to={{ page: "connections" }} />
+        <Go name={t("plugins")} to={{ page: "plugins" }} />
+        <Go name={t("devices")} to={{ page: "devices" }} />
         <Go name={t("writing")} to="writing" />
         <Go name={t("model")} value={status ? t(working ? "working" : status.ready ? "ready" : "notReady") : null} to="model" />
         <Go name={t("about")} value={version} to="about" />

@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { DocKind, DocSummary, SessionSummary } from "@cocoon/shared";
+import type { DocKind, SessionSummary } from "@cocoon/shared";
 import { toastError } from "../../client/say.js";
 import { client, useLocale } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
 import { useT, when } from "../../i18n/index.js";
-import { Field, Icon, IconButton, Menu, Pixels, Row, type IconName, type MenuItem } from "@cocoon/kit";
+import { Field, Icon, IconButton, Menu, Pixels, Row, type MenuItem } from "@cocoon/kit";
 import { hrefOf } from "../areas.js";
+import { nameOf, workOf } from "../names.js";
 
-const KINDS = {
-  text: ["text-doc", "kindText"], sheet: ["sheet", "kindSheet"], slides: ["slides", "kindSlides"], email: ["email", "kindEmail"], source: ["scan", "kindSource"],
-} as const satisfies Record<DocKind, readonly [IconName, string]>;
-const TALK = ["chat", "kindNone"] as const;
-
-/** The work shown on the left when it is opened, else the last one of the conversation. */
-export function workOf(session: SessionSummary): DocSummary | null {
-  return session.docs.find((doc) => doc.id === session.activeDocId) ?? session.docs.at(-1) ?? null;
-}
+const KINDS = { text: "kindText", sheet: "kindSheet", slides: "kindSlides", email: "kindEmail", source: "kindSource" } as const satisfies Record<DocKind, string>;
 
 /** Enter or leaving the field keeps the name; Escape gives the old one back. */
 function Rename({ session, name, onEnd }: { session: SessionSummary; name: string; onEnd: (byKeyboard: boolean) => void }) {
@@ -46,17 +39,17 @@ function Rename({ session, name, onEnd }: { session: SessionSummary; name: strin
   );
 }
 
-interface ConversationProps { session: SessionSummary; onDelete: (session: SessionSummary) => void }
+interface ConversationProps { session: SessionSummary; /** One is asked whether to delete it. */ leaving: boolean; onDelete: (session: SessionSummary) => void }
 
-/** One conversation: the kind of its work, its name, when. The whole row opens it. */
-export function Conversation({ session, onDelete }: ConversationProps) {
+/** One of them: its name, when. The whole row opens it. */
+export function Conversation({ session, leaving, onDelete }: ConversationProps) {
   const t = useT(homeWords);
   const locale = useLocale();
   const [renaming, setRenaming] = useState(false);
   const more = useRef<HTMLSpanElement>(null);
   const work = workOf(session);
-  const name = session.title.trim() || work?.title || t("untitled");
-  const [icon, kind] = work ? KINDS[work.kind] : TALK;
+  const name = nameOf(session, t("untitled"));
+  const kind = work ? KINDS[work.kind] : "kindNone";
 
   const items: MenuItem[] = [
     { id: "rename", label: t("rename"), icon: "edit", onPress: () => setRenaming(true) },
@@ -68,7 +61,7 @@ export function Conversation({ session, onDelete }: ConversationProps) {
     { id: "delete", label: t("delete"), icon: "delete", danger: true, onPress: () => onDelete(session) },
   ];
   const menu = (
-    <span ref={more}>
+    <span ref={more} data-more={session.id}>
       <Menu
         label={t("more", { name })}
         side="bottom-end"
@@ -89,7 +82,6 @@ export function Conversation({ session, onDelete }: ConversationProps) {
   ) : name;
   return (
     <Row
-      start={<Icon name={icon} />}
       title={title}
       href={renaming ? undefined : hrefOf({ page: "session", sessionId: session.id })}
       end={!renaming && (
@@ -100,7 +92,7 @@ export function Conversation({ session, onDelete }: ConversationProps) {
         </>
       )}
       acts={menu}
-      className="hm-row"
+      className={leaving ? "hm-row hm-leaving" : "hm-row"}
       data-testid="conversation"
     />
   );

@@ -4,6 +4,9 @@ import { words } from "./index.js";
 export const settingsWords = words({
   en: {
     title: "Settings",
+    connections: "Connections",
+    plugins: "Plugins",
+    devices: "Devices",
     writing: "Signature and vocabulary",
     files: "Files",
     shortcuts: "Shortcuts",
@@ -185,6 +188,9 @@ export const settingsWords = words({
   },
   fr: {
     title: "Réglages",
+    connections: "Connexions",
+    plugins: "Modules",
+    devices: "Appareils",
     writing: "Signature et vocabulaire",
     files: "Fichiers",
     shortcuts: "Raccourcis",

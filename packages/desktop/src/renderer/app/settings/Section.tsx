@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Icon, IconButton, SaveMark } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
-import { go, hrefOf, type SettingsSection } from "../areas.js";
+import { go, hrefOf, type Route, type SettingsSection } from "../areas.js";
 import type { Saver } from "./saving.js";
 
 /** A page of settings: its name, the quiet « Saved », and the way back when it is one press deeper. */
@@ -51,10 +51,11 @@ export function Line({ name, line, children }: { name: ReactNode; line?: ReactNo
 }
 
 /** A line that opens a place one press deeper, or a page outside. */
-export function Go({ name, value, to }: { name: string; value?: ReactNode; to: SettingsSection | `https://${string}` }) {
-  const outside = to.startsWith("https://");
+export function Go({ name, value, to }: { name: string; value?: ReactNode; to: SettingsSection | Route | `https://${string}` }) {
+  const outside = typeof to === "string" && to.startsWith("https://");
+  const inside = typeof to === "string" ? hrefOf({ page: "settings", section: to as SettingsSection }) : hrefOf(to);
   return (
-    <a className="st-line st-go" href={outside ? to : hrefOf({ page: "settings", section: to as SettingsSection })} {...(outside ? { target: "_blank", rel: "noreferrer" } : {})}>
+    <a className="st-line st-go" href={outside ? to : inside} {...(outside ? { target: "_blank", rel: "noreferrer" } : {})}>
       <Name name={name} />
       <span className="st-line-control">{value}<Icon name={outside ? "external" : "chevron-right"} /></span>
     </a>

@@ -3,18 +3,28 @@ import type { DocKind, Example, LocaleCode } from "@cocoon/shared";
 import { toastError } from "../../client/say.js";
 import { actions, client, useLocale, useStore } from "../../client/store.js";
 import { go } from "../areas.js";
-import { changeDraft } from "../chat/composer/drafts.js";
+import { changeDraft, clearDraft, draftKey, readDraft } from "../chat/composer/drafts.js";
 
 type Source = Parameters<ReturnType<typeof client>["openDoc"]>[1];
 
 /** What the opener of the gateway reads. */
 const OPENABLE = ".docx,.xlsx,.xlsm,.pptx,.csv,.txt,.md,.eml,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp";
 
+/** What was already written on home is about what one opens: it goes along. */
+function takeWords(sessionId: string): void {
+  const home = draftKey(null);
+  const { text, items, command } = readDraft(home);
+  if (!text && !items.length && !command) return;
+  changeDraft(sessionId, () => ({ text, items, command }));
+  clearDraft(home);
+}
+
 /** A new conversation that begins with a document. One that could not open leaves nothing behind. */
 async function begin(source: Source): Promise<{ sessionId: string; docId: string }> {
   const session = await client().createSession();
   try {
     const doc = await client().openDoc(session.id, source);
+    if (!("exampleId" in source)) takeWords(session.id);
     return { sessionId: session.id, docId: doc.id };
   } catch (error) {
     await client().deleteSession(session.id).catch(() => undefined);

@@ -3,6 +3,7 @@ import { Icon, type IconName } from "@cocoon/kit";
 import { useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
+import { nameOf } from "../names.js";
 import { docOf, qrPath } from "./format.js";
 
 export const kindIcon: Record<Device["kind"], IconName> = { desktop: "computer", browser: "globe", word: "word", phone: "phone" };
@@ -39,7 +40,7 @@ export function Reach({ scope }: { scope: DeviceScope }) {
   const session = useStore((s) => s.app?.sessions.find((one) => one.id === scope.sessionId));
   const doc = docOf(session, scope.docId);
   const lines: Array<{ yes: boolean; text: string }> = [
-    { yes: true, text: scope.sessionId ? (session ? t("canSeeOne", { title: session.title }) : t("goneSession")) : t("canSeeAll") },
+    { yes: true, text: scope.sessionId ? (session ? t("canSeeOne", { title: nameOf(session, t("untitled")) }) : t("goneSession")) : t("canSeeAll") },
   ];
   if (doc) lines.push({ yes: true, text: t(scope.canEdit ? "canDoc" : "canReadDoc", { name: doc.title }) });
   else if (scope.canEdit) lines.push({ yes: true, text: t(scope.sessionId ? "canDocs" : "canDocsAll") });
