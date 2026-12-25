@@ -31,7 +31,8 @@ function collectRefs(node: Node, out: Ref[]): void {
     collectRefs(node.a, out);
     collectRefs(node.b, out);
   } else if (node.k === "neg" || node.k === "pct") collectRefs(node.a, out);
-  else if (node.k === "call") for (const arg of node.args) collectRefs(arg, out);
+  // The number of a row does not depend on what the row holds.
+  else if (node.k === "call" && node.name !== "ROW") for (const arg of node.args) collectRefs(arg, out);
 }
 
 interface Job {
@@ -95,7 +96,11 @@ export function recalculate(sheets: Sheet[]): Sheet[] {
   };
 
   const machines = sheets.map((_, sheet) => machine(sheet, locate, read, sheets, widths));
-  const calculate = (job: Job): Value => (job.cyclic ? new FormulaError("#CYCLE!") : machines[job.sheet]!.value(job.node));
+  const calculate = (job: Job): Value => {
+    const own = machines[job.sheet]!;
+    own.row = job.row;
+    return job.cyclic ? new FormulaError("#CYCLE!") : own.value(job.node);
+  };
   for (const root of all) if (root.state === 0) walk(root, needs, calculate);
   return writeBack(sheets, at);
 }
@@ -142,6 +147,7 @@ function machine(
   widths: number[],
 ): Machine {
   const m: Machine = {
+    row: 0,
     area: (node) => (node.k === "ref" ? locate(node.ref, home) ?? fail("#REF!") : null),
     read: (area, row, col) => readCell(area.sheet, row, col),
     each: (area, visit) => {
