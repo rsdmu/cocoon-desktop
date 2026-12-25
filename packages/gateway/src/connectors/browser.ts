@@ -56,7 +56,7 @@ const refuse = {
   missing: refusal("not_found", "This page does not exist anymore. Check the address.", "Cette page n’existe plus. Vérifiez l’adresse."),
   busy: refusal("busy", "This site has too many visits now. Try again in a few minutes.", "Ce site reçoit trop de visites en ce moment. Réessayez dans quelques minutes."),
   siteFailed: refusal("offline", "This site has a problem now. Try again later.", "Ce site a un problème en ce moment. Réessayez plus tard."),
-  tooLarge: refusal("too_large", "This page is larger than 3 MB. Copy the part you need into the conversation.", "Cette page dépasse 3 Mo. Copiez la partie utile dans la conversation."),
+  tooLarge: refusal("too_large", "This page is larger than 3 MB. Copy the part you need into your request.", "Cette page dépasse 3 Mo. Copiez la partie utile dans votre demande."),
   pdf: refusal("unsupported", "This address is a PDF. Download it, then open it in Cocoon as a file.", "Cette adresse est un PDF. Téléchargez-le, puis ouvrez-le dans Cocoon comme un fichier."),
   type: refusal("unsupported", "This address is not a page with words. If it is a file, download it, then open it in Cocoon.", "Cette adresse n’est pas une page de texte. Si c’est un fichier, téléchargez-le, puis ouvrez-le dans Cocoon."),
   empty: refusal("unsupported", "Cocoon found no words on this page. Open it in your browser and copy the words you need.", "Cocoon n’a trouvé aucun mot sur cette page. Ouvrez-la dans votre navigateur et copiez les mots utiles."),
