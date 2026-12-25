@@ -6,7 +6,7 @@ import type { EditorProps } from "../../areas.js";
 import { useChosen } from "../chosen.js";
 import { useZoom } from "../context.js";
 import { ChartData } from "./ChartData.js";
-import { proposalOf, type Place } from "./model.js";
+import { drawn, proposalOf, type Place } from "./model.js";
 import { Notes } from "./Notes.js";
 import { Present } from "./Present.js";
 import type { Fit } from "./SlideView.js";
@@ -63,12 +63,20 @@ function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
   const mine = !readOnly && !place.added;
   const op = proposalOf(place, useChosen())?.change.op;
   const next = op?.op === "replace_slide" ? op.slide : null;
-  const chart = mine && slide.layout === "chart" ? slide.chart : undefined;
+  const { table, chart } = mine ? drawn(slide) : {};
   const [fit, setFit] = useState<Fit>("fits");
   const [cell, setCell] = useState<CellAt>(null);
   const under = useRef<HTMLDivElement>(null);
   // The slide itself, drawn just before: what fits is measured on it.
-  const split = () => deck.split(slide, roomOf(under.current?.parentElement?.querySelector(".cv-stage-slide"), slide));
+  const split = () => {
+    const stage = under.current?.parentElement;
+    const strip = stage?.closest(".cv-slides-room");
+    deck.split(slide, roomOf(stage?.querySelector(".cv-stage-slide"), slide));
+    // The word goes with the fault: a keyboard that was on it goes on from the slide, beside the new ones.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) strip?.querySelector<HTMLElement>(".cv-thumb[aria-current]")?.focus();
+    });
+  };
   // A chart without any figure yet asks for them.
   const blank = Boolean(chart?.series.every((s) => s.values.every((v) => v === 0)));
   const [figures, setFigures] = useState(blank);
@@ -82,7 +90,7 @@ function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
       )}
       <div ref={under} className="cv-under">
         <Notes slide={slide} next={next} onChange={mine ? deck.write : undefined} />
-        {mine && slide.layout === "table" && (
+        {table && (
           <Menu
             label={t("layout_table")} side="bottom-end" items={tableActs(slide, cell, setCell, deck.write, t)}
             trigger={({ ref, onPress, expanded }) => <Button ref={ref} kind="plain" onPress={onPress} aria-expanded={expanded}>{t("layout_table")}</Button>}

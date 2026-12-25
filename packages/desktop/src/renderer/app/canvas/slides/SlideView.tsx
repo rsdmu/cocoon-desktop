@@ -5,6 +5,7 @@ import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
 import { Chart } from "../sheet/Chart.js";
 import { Editable, placeCaret } from "./Editable.js";
+import { drawn } from "./model.js";
 import "./SlideView.css";
 
 export type Fit = "fits" | "small" | "over";
@@ -23,7 +24,10 @@ interface SlideViewProps {
 
 /** The chart is drawn at this width, then scaled, so that its words follow the size of the slide. */
 const CHART_WIDTH = 640;
+/** Beside a table it has half of the slide: drawn narrower, its words keep their size. */
+const HALF_WIDTH = 320;
 const CHART_HEIGHT = 245;
+const LEAST_HEIGHT = 110;
 
 /** One slide, 16:9, in units of its own width: the same drawing in the strip, the editor and the full screen. */
 export function SlideView({ slide, onChange, against, onFit, onCell, className }: SlideViewProps) {
@@ -71,11 +75,13 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
   // Beside a table or a chart, points stand only when there are some; the one being written stays when it is emptied.
   const drawing = slide.layout === "table" || slide.layout === "chart";
   const had = useRef(false);
-  const some = slide.bullets.some((text) => text.trim());
+  const { table, chart } = drawn(slide);
+  const more = drawing && Boolean(slide.bulletsRight?.some((text) => text.trim()));
+  const some = more || slide.bullets.some((text) => text.trim());
   had.current ||= some;
   const beside = drawing && (some || (had.current && onChange !== undefined && slide.bullets.length > 0));
   return (
-    <div ref={root} className={`cv-slide ${className ?? ""}`} data-layout={slide.layout} data-beside={beside || undefined} data-fit={fit}>
+    <div ref={root} className={`cv-slide ${className ?? ""}`} data-layout={slide.layout} data-beside={beside || undefined} data-both={(table && chart && true) || undefined} data-more={more || undefined} data-fit={fit}>
       <Editable
         className={`cv-slide-title ${changed(slide.title, against?.title)}`}
         value={slide.title}
@@ -97,17 +103,17 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
             onChange={edit && ((bullets) => edit({ bullets }))} focusPart={focusPart}
           />
         )}
-        {slide.layout === "two_columns" && (
+        {(slide.layout === "two_columns" || more) && (
           <Points
             side="right" items={slide.bulletsRight ?? [""]} was={against ? against.bulletsRight ?? [] : undefined}
             onChange={edit && ((bulletsRight) => edit({ bulletsRight }))} focusPart={focusPart}
           />
         )}
-        {slide.layout === "table" && slide.table && (
-          <SlideTable table={slide.table} was={against?.table} marked={Boolean(against)} onChange={edit && ((table) => edit({ table }))} onCell={onCell} focusPart={focusPart} />
+        {table && (
+          <SlideTable table={table} was={against?.table} marked={Boolean(against)} onChange={edit && ((table) => edit({ table }))} onCell={onCell} focusPart={focusPart} />
         )}
-        {slide.layout === "chart" && slide.chart && (
-          <SlideChart slide={slide} className={changed(slide.chart, against?.chart)} />
+        {chart && (
+          <SlideChart chart={chart} width={table ? HALF_WIDTH : CHART_WIDTH} className={changed(chart, against?.chart)} />
         )}
       </div>
     </div>
@@ -220,21 +226,25 @@ function SlideTable({ table, was, marked, onChange, onCell, focusPart }: SlideTa
   );
 }
 
-function SlideChart({ slide, className }: { slide: Slide; className: string }) {
+function SlideChart({ chart, width, className }: { chart: NonNullable<Slide["chart"]>; width: number; className: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [{ scale, height }, setRoom] = useState({ scale: 1, height: CHART_HEIGHT });
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / CHART_WIDTH || 1));
+    const watch = new ResizeObserver(([{ contentRect: room }]) => {
+      const scale = room.width / width || 1;
+      // Points above leave it less: drawn lower, so that the names under the bars are never cut.
+      setRoom({ scale, height: Math.max(LEAST_HEIGHT, Math.min(CHART_HEIGHT, Math.floor(room.height / scale) || CHART_HEIGHT)) });
+    });
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
-  const { type, labels, series } = slide.chart!;
+  }, [width]);
+  const { type, labels, series } = chart;
   return (
     <div ref={box} className={`cv-slide-chart ${className}`}>
-      <div style={{ width: CHART_WIDTH, height: CHART_HEIGHT, transform: `scale(${scale})` }}>
-        <Chart type={type} labels={labels} series={series} title="" height={series.length > 1 || type === "pie" ? CHART_HEIGHT - 32 : CHART_HEIGHT} />
+      <div style={{ width, height, transform: `scale(${scale})` }}>
+        <Chart type={type} labels={labels} series={series} title="" height={series.length > 1 || type === "pie" ? height - 32 : height} />
       </div>
     </div>
   );
