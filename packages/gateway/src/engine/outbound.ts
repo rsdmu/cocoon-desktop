@@ -64,7 +64,7 @@ function once(...lists: string[][]): string[][] {
 export async function sendEmail(run: Run): Promise<void> {
   const { live, locale, doc } = run;
   if (doc?.content.kind !== "email") return live.note(SAY.noEmail(locale));
-  live.message.docId = doc.id;
+  live.about(doc.id);
   const { email } = doc.content;
   const read = (list: string[]): string[] => list.map((one) => addressesIn(one)[0] ?? one.trim()).filter(Boolean);
   const own = run.deps.connectors.list().flatMap((c) => (c.account ? addressesIn(c.account) : []));
@@ -91,7 +91,7 @@ const FORMAT_OF: Partial<Record<CanvasDoc["content"]["kind"], ExportFormat>> = {
 export async function uploadDoc(run: Run): Promise<void> {
   const { live, locale, doc } = run;
   if (!doc) return live.note(SAY.noDocUpload(locale));
-  live.message.docId = doc.id;
+  live.about(doc.id);
   const connector = connectorFor(run, "upload_file");
   if (!connector) return live.note(SAY.uploadOff(locale));
   const format = FORMAT_OF[doc.content.kind];

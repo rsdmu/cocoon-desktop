@@ -25,7 +25,7 @@ function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []):
   const set = edits.length
     ? run.deps.docs.propose({ docId: doc.id, sessionId: run.session.id, messageId: run.live.message.id, summary: clip(run.request.replace(/\s+/g, " ").trim(), 160), ...takeIn(run, doc.id, edits) })
     : null;
-  run.live.message.docId = doc.id;
+  run.live.about(doc.id);
   const count = set?.changes.length ?? 0;
   if (set && count) {
     run.live.message.changeSetId = set.id;
