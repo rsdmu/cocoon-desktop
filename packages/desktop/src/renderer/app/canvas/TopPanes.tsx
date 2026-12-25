@@ -12,10 +12,21 @@ import type { Saving } from "./useSaving.js";
 import { fileNameOf, originalFormat } from "./work.js";
 import "./TopPanes.css";
 
-interface NameProps { doc: CanvasDoc; readOnly: boolean }
+interface NameProps { doc: CanvasDoc; readOnly: boolean; /** A save lasts. */ saving: boolean }
+
+/** Most saves are too short to be told: true once one lasts. */
+function useSlow(busy: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), 1000);
+    return () => { clearTimeout(timer); setSlow(false); };
+  }, [busy]);
+  return slow;
+}
 
 /** The name is pressed to be changed, in its own place. Enter keeps it, Escape gives the old one back. */
-function Name({ doc, readOnly }: NameProps) {
+function Name({ doc, readOnly, saving }: NameProps) {
   const t = useT(canvasWords);
   const [draft, setDraft] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -25,7 +36,7 @@ function Name({ doc, readOnly }: NameProps) {
   const file = path ? fileNameOf(path) : "";
   // The name of the file only when it is not the name of the work said twice.
   const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : t(doc.origin === "word" ? "where_word" : "where_draft");
-  const second = [where, readOnly && doc.content.kind !== "source" ? t("viewOnly") : ""].filter(Boolean).join(" · ");
+  const second = saving ? t("saving") : [where, readOnly && doc.content.kind !== "source" ? t("viewOnly") : ""].filter(Boolean).join(" · ");
 
   useEffect(() => {
     if (draft === null && back.current) {
@@ -130,6 +141,7 @@ interface Props {
 export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting, barRef, moreRef, tools, earlier, onEarlier, whole, onHistory, onZoom, onChoose, onNew, onReveal, onClose }: Props) {
   const t = useT(canvasWords);
   const keys = useSettings().shortcuts;
+  const slow = useSlow(saving.busy);
   // A paired phone has one page and no home.
   const home = useMe().kind !== "phone";
   // An email is written to be sent.
@@ -152,7 +164,7 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
     <header ref={barRef} className="cv-top">
       <div className="cv-top-name">
         {home && <IconButton icon="back" label={t("back")} onPress={() => go({ page: "home" })} />}
-        <Name doc={doc} readOnly={readOnly} />
+        <Name doc={doc} readOnly={readOnly} saving={slow} />
         <DocTabs docs={docs} activeId={doc.id} onChoose={onChoose} />
         <Lost key={doc.id} doc={doc} />
       </div>
@@ -162,6 +174,7 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
         {stepped && <IconButton icon="undo" label={t("undo")} keys={keys.undo} why={doc.canUndo ? undefined : t("noUndo")} onPress={undo} />}
         {stepped && !tight && <IconButton icon="redo" label={t("redo")} keys={keys.redo} why={doc.canRedo ? undefined : t("noRedo")} onPress={redo} />}
         <ExportMenu doc={doc} saving={saving} before={before} whole={whole} canEdit={canEdit} moreRef={moreRef} onNew={onNew} onReveal={onReveal} onClose={onClose} />
+        <span className="unseen" role="status">{slow ? t("saving") : ""}</span>
         {!readOnly && !waiting && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} main={!sends} />}
       </div>
     </header>

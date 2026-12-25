@@ -155,6 +155,20 @@ def test_each_format_holds_the_words(person: Person, kind: str) -> None:
         assert words in read(way, pathlib.Path(file.path()).read_bytes())
 
 
+def test_a_long_save_is_told(person: Person) -> None:
+    letter(person, "Un mot.")
+    page = person.page
+    held: list = []
+    page.route("**/save", held.append)
+    page.get_by_test_id("cv-save").click()
+    second = page.locator(".cv-name-second")
+    expect(second).to_have_text(person.t("canvas.saving"))
+    expect(page.locator(".cv-top-acts [role=status]").filter(has_text=person.t("canvas.saving"))).to_have_count(1)
+    held[0].continue_()
+    expect(page.locator(".ct-toast")).to_be_visible(timeout=LONG)
+    expect(second).not_to_have_text(person.t("canvas.saving"))
+
+
 def test_print_asks_the_browser(person: Person) -> None:
     letter(person, "Bonjour.")
     person.page.evaluate("() => { window.printed = 0; window.print = () => { window.printed += 1 }; }")

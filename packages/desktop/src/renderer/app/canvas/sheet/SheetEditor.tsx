@@ -14,7 +14,7 @@ import { FormulaBar } from "./FormulaBar.js";
 import { Grid, type GridHandle } from "./Grid.js";
 import { pendingOf, previewOf, proposedCells } from "./pending.js";
 import { ProposalUnder } from "./Proposals.js";
-import { at, cellAt, isOne, rangeName, rangeOf, usedSize, type Range, type Sel } from "./range.js";
+import { LAST_CELL, at, cellAt, isOne, rangeName, rangeOf, usedSize, type Range, type Sel } from "./range.js";
 import { SheetFoot } from "./SheetFoot.js";
 import { newSheet } from "./SheetTabs.js";
 import { SheetTools } from "./SheetTools.js";
@@ -88,6 +88,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
     sheet, sheets, range, locale, readOnly, onEdit: edit,
     here: () => document.activeElement?.getAttribute("role") === "grid" && !!root.current?.contains(document.activeElement),
     onPasted: (r) => { select(selOf(r)); setSaid(t("pasted", { range: rangeName(r) })); },
+    onPast: () => toast({ text: t("cellPast", { cell: LAST_CELL }), tone: "warning" }),
     onCopied: (r) => setSaid(t("copied", { range: rangeName(r) })),
     onBlocked: () => toast({ text: t("pasteBlocked", { keys: showKeys("Mod+V") }), tone: "warning" }),
   });
