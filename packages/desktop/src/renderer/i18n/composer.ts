@@ -65,7 +65,7 @@ export const composerWords = words({
   fr: {
     label: "Message à Cocoon",
     placeholder: "Demandez à Cocoon",
-    placeholderHome: "Une lettre, un courriel, une question…",
+    placeholderHome: "Lettre, courriel, question…",
     placeholderCommand: "Ajoutez des précisions",
     attach: "Ajouter",
     attachFiles: "Donner des fichiers à lire",

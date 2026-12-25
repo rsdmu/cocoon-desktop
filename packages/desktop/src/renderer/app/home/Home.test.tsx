@@ -244,6 +244,29 @@ describe("Home", () => {
     expect(screen.queryByTestId("model-progress")).toBeNull();
   });
 
+  it("says before the download that the memory is too small, and still lets one choose", async () => {
+    await open({ model: { ...model, ready: false, totalRamGb: 3.8 } });
+    expect(screen.getByTestId("model-missing").textContent).toMatch(/has 4 GB of memory.*8 GB/);
+    press("Install");
+    expect(fake.prepareModel).toHaveBeenCalled();
+    cleanup();
+    // One sold with 8 GB says a little less.
+    await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
+    expect(screen.getByTestId("model-missing").textContent).not.toMatch(/memory/);
+    cleanup();
+    await open({ model: { ...model, ready: false, totalRamGb: 3.8 } }, { onboarded: false });
+    expect(screen.getByTestId("onboarding").textContent).toMatch(/has 4 GB of memory/);
+  });
+
+  it("offers no download when it is Cocoon itself that misses a part", async () => {
+    await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: false } });
+    expect(screen.getByTestId("model-missing").textContent).toContain("Run its installer again");
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+    cleanup();
+    await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: false } }, { onboarded: false });
+    expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
+  });
+
   it("does not download what the disk cannot hold", async () => {
     await open({ model: { ...model, ready: false, freeDiskGb: 1 } });
     press("Install");

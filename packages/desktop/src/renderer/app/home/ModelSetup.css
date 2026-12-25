@@ -1,0 +1,23 @@
+/* The assistant on this computer: missing, on its way, stopped. The same on home and in the settings. */
+.hm-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-4);
+}
+.hm-model > :first-child {
+  flex: 1 1 240px;
+}
+.hm-model :is(h2, p) {
+  margin: 0;
+}
+.hm-model h2 {
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+  font-weight: var(--ct-weight-strong);
+}
+.hm-model p {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}

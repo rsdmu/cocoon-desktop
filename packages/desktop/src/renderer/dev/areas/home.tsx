@@ -4,12 +4,17 @@ import { getState, update } from "../../client/state.js";
 import { Home } from "../../app/home/Home.js";
 import { Toasts } from "@cocoon/kit";
 
-/** /dev/index.html?area=home&state=first | empty | missing | downloading | failed | offline */
+/** /dev/index.html?area=home&state=first | first-missing | first-tight | empty | missing | checking | downloading | verifying | failed | tight | weak | broken | first-weak | offline */
 const progress = (phase: ModelSetupProgressEvent["phase"]): ModelSetupProgressEvent => ({
   operation: "install", phase, bytesDownloaded: 1.2e9, totalBytes: 2.8e9, percent: 43, messageEn: "", messageFr: "",
 });
 
-function arrange(state: string | null): void {
+const PHASES: Record<string, ModelSetupProgressEvent | undefined> = {
+  checking: progress("checking"), downloading: progress("downloading"), "first-downloading": progress("downloading"),
+  verifying: progress("verifying"), failed: progress("error"),
+};
+
+export function arrange(state: string | null): void {
   const { app } = getState();
   if (!app) return;
   const first = state?.startsWith("first") ?? false;
@@ -17,13 +22,13 @@ function arrange(state: string | null): void {
   update((s) => ({
     ...s,
     link: state === "offline" ? "off" : s.link,
-    modelProgress: state?.endsWith("downloading") ? progress("downloading") : state === "failed" ? progress("error") : null,
+    modelProgress: state ? (PHASES[state] ?? null) : null,
     app: {
       ...app,
       settings: { ...app.settings, onboarded: !first },
       sessions: state === "empty" || first ? [] : app.sessions,
       grants: state === "empty" || first ? [] : app.grants,
-      model: { ...app.model, ready, installedModelPresent: ready },
+      model: { ...app.model, ready, installedModelPresent: ready || state === "broken", runtimePresent: state !== "broken", totalRamGb: state?.endsWith("weak") ? 3.8 : app.model.totalRamGb, freeDiskGb: state?.endsWith("tight") ? 1.4 : app.model.freeDiskGb },
     },
   }));
 }

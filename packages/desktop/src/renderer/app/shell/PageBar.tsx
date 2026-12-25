@@ -14,7 +14,7 @@ function ModelState({ narrow }: { narrow: boolean }) {
   const working = progress && !["done", "error", "cancelled"].includes(progress.phase);
   const words = (short: boolean) =>
     working
-      ? t(short ? "preparingShort" : "preparing", { n: Math.round(progress.percent) })
+      ? t(short ? "preparingShort" : "preparing", { n: Math.floor(progress.percent) })
       : t(short ? "notReadyShort" : "notReady");
   return (
     <a className="sh-model" href={hrefOf({ page: "settings", section: "model" })} aria-label={words(false)}>

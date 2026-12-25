@@ -125,16 +125,6 @@
 }
 
 /* The assistant on its way */
-.hm-model {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ct-space-2) var(--ct-space-4);
-}
-.hm-model > :first-child {
-  flex: 1 1 240px;
-}
-
 /* The first run */
 .hm-first {
   width: min(var(--ct-w-block), 100% - 2 * var(--ct-space-4));
