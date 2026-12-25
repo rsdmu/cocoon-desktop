@@ -49,13 +49,21 @@ export function copySlide(slide: Slide): Slide {
   return { ...structuredClone(slide), id: newId("s"), author: "user" };
 }
 
+/** What stands on the slide beside its points. A file may hold a table and a chart on one slide: both are shown. */
+export function drawn({ layout, table, chart }: Slide): Pick<Slide, "table" | "chart"> {
+  return layout === "table" || layout === "chart" ? { table, chart } : {};
+}
+
 /** The names of the lines of its table or its chart. */
 function linesOf({ layout, table, chart }: Slide): string[] {
   const lines = layout === "table" ? table?.rows.map((row) => row[0] ?? "") : layout === "chart" ? chart?.labels : [];
   return (lines ?? []).filter((line) => line.trim());
 }
 
-/** Changes the layout and keeps the words: nothing a person wrote is lost on the way. */
+/**
+ * Changes the layout and keeps the words. A table or a chart that the new layout does not show goes:
+ * else it would leave with the saved file, unseen.
+ */
 export function withLayout(slide: Slide, layout: Layout, names: { column: string; row: string }): Slide {
   const next: Slide = { ...slide, layout, author: "user" };
   if (layout === "two_columns" && !next.bulletsRight) {
@@ -69,10 +77,14 @@ export function withLayout(slide: Slide, layout: Layout, names: { column: string
   }
   const points = next.bullets.filter((b) => b.trim());
   // Points that became the lines of a table or a chart come back as points; the names given for want of any do not.
-  const words = points.length ? points : linesOf(slide).filter((line, i) => line !== `${names.row} ${i + 1}`.trim());
-  if (layout !== "table" && layout !== "chart" && !points.length) {
+  const own = (lines: string[]) => lines.filter((line, i) => line !== `${names.row} ${i + 1}`.trim());
+  const words = points.length ? points : own(linesOf(slide));
+  if (layout !== "table" && layout !== "chart") {
+    // The lines of a table that goes are said after the points that stand there.
+    const rows = own((drawn(slide).table?.rows ?? []).map((row) => row.filter((cell) => cell.trim()).join(" · ")).filter(Boolean));
+    const all = rows.length ? [...points, ...rows] : words;
     // A title needs no empty line under it.
-    next.bullets = words.length || layout === "title" ? words : [""];
+    if (rows.length || !points.length) next.bullets = all.length || layout === "title" ? all : [""];
   }
   if (layout === "table" && !next.table) {
     next.table = {
@@ -85,6 +97,8 @@ export function withLayout(slide: Slide, layout: Layout, names: { column: string
     // Zeros, not invented figures: the person gives the numbers.
     next.chart = { type: "bar", labels, series: [{ name: `${names.column} 1`.trim(), values: labels.map(() => 0) }] };
   }
+  if (layout !== "table") delete next.table;
+  if (layout !== "chart") delete next.chart;
   // Said by the lines already: not said again beside them.
   if ((layout === "table" || layout === "chart") && linesOf(next).join("\n") === points.join("\n")) next.bullets = [];
   return next;
@@ -106,12 +120,13 @@ export function afterAt(slides: readonly Slide[], id: string, to: number): strin
 /** The words of a slide, for what is selected and for a screen reader. */
 export function slideText(slide: Slide): string {
   const lines = [slide.title];
-  if (slide.layout === "table" && slide.table) lines.push(...[slide.table.headers, ...slide.table.rows].map((r) => r.join(" | ")));
-  else if (slide.layout === "chart" && slide.chart) {
-    const { labels, series } = slide.chart;
+  const { table, chart } = drawn(slide);
+  if (table) lines.push(...[table.headers, ...table.rows].map((r) => r.join(" | ")));
+  if (chart) {
+    const { labels, series } = chart;
     lines.push(...series.map((s) => `${s.name}: ${labels.map((l, i) => `${l} ${s.values[i] ?? ""}`).join(", ")}`));
   }
-  lines.push(...slide.bullets, ...(slide.layout === "two_columns" ? slide.bulletsRight ?? [] : []));
+  lines.push(...slide.bullets, ...(slide.layout === "two_columns" || table || chart ? slide.bulletsRight ?? [] : []));
   return lines.filter((l) => l.trim()).join("\n");
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeSet, DocOp, Slide } from "@cocoon/shared";
-import { afterAt, copySlide, placesOf, readNumber, slideText, withLayout } from "./model.js";
+import { afterAt, copySlide, drawn, placesOf, readNumber, slideText, withLayout } from "./model.js";
 import { shares, splitSlide } from "./split.js";
 
 const slide = (id: string, more: Partial<Slide> = {}): Slide => ({ id, layout: "content", title: id, bullets: ["a", "b", "c"], notes: "", author: "source", ...more });
@@ -67,6 +67,20 @@ describe("layouts", () => {
     const full = slide("1", { layout: "table", bullets: ["Paid late"], table: { headers: ["Who"], rows: [["Ann"], ["Bo"]] } });
     expect(splitSlide(full)!.map((one) => one.bullets)).toEqual([["Paid late"], []]);
     expect(slideText(full)).toBe("1\nWho\nAnn\nBo\nPaid late");
+  });
+  it("shows a table and a chart that share a slide, and keeps nothing unseen for the file", () => {
+    const table = { headers: ["Who", "Paid"], rows: [["Ann", "120"], ["Bo", ""]] };
+    const chart = { type: "bar" as const, labels: ["May"], series: [{ name: "Loans", values: [4] }] };
+    const both = slide("1", { layout: "chart", bullets: ["Late"], table, chart });
+    expect(drawn(both)).toEqual({ table, chart });
+    expect(slideText(both)).toBe("1\nWho | Paid\nAnn | 120\nBo | \nLoans: May 4\nLate");
+    const alone = withLayout(both, "table", names);
+    expect([alone.table, alone.chart, alone.bullets]).toEqual([table, undefined, ["Late"]]);
+    const points = withLayout(both, "content", names);
+    expect([points.table, points.chart, points.bullets]).toEqual([undefined, undefined, ["Late", "Ann · 120", "Bo"]]);
+    const [one, two] = splitSlide(both)!;
+    expect([one.chart, one.layout, one.bullets]).toEqual([chart, "chart", ["Late"]]);
+    expect([two.chart, two.layout, two.table?.rows]).toEqual([undefined, "table", [["Bo", ""]]]);
   });
   it("cuts into as many slides as every line needs, about as full as one another", () => {
     const lines = (n: number, height = 10) => Array<number>(n).fill(height);
