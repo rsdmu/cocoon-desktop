@@ -178,11 +178,12 @@ export function editShape(text: string): "insert" | "delete" | "whole" | "points
   return WHOLE.test(t) && !PART.test(t) ? "whole" : "points";
 }
 
+const TOTAL_ONLY = /\b(?:please|add|insert|calculate|compute|make|put|give|show|me|us|the|an?|and|of|in|to|for|at|on|under|below|all|each|every|this|that|these|my|it|numbers?|amounts?|figures?|columns?|rows?|lines?|sheets?|tables?|files?|bottom|end|totals?|sums?|averages?|(?:s'il|svp|ajoute|insere|calcule|fai|met|donne|montre)(?:[rzs]|tes|tez)?|(?:te|vous) plait|moi|nous|les?|la|l'|des?|du|d'|une?|et|en|au|aux|a|sur|sous|pour|dans|chaque|tou(?:te)?s|ce(?:s|tte)?|mon|mes|ca|nombres?|montants?|chiffres?|colonnes?|lignes?|feuilles?|tableaux?|fichiers?|bas|fin|totaux|sommes?|moyennes?)(?![\w'])/g;
+
+/** « Add the totals » and nothing else: code does it alone. « Sort it and add a total » is for the model. */
 export const wantsTotals = (text: string): "SUM" | "AVERAGE" | null => {
   const t = plain(text);
-  if (!/\b(?:add|insert|calculate|compute|make|put|ajoute[rz]?|insere[rz]?|calcule[rz]?|fais|faites|mets|mettez)\b/.test(t)) return null;
-  // « by category », « of column B »: more than a line of totals, the model writes the formulas.
-  if (/\b(?:by|per|if|where|column [a-z]|par|si|colonne [a-z])\b/.test(t)) return null;
-  if (/\b(?:averages?|moyennes?)\b/.test(t)) return "AVERAGE";
+  if (/[^\s.,;:!?-]/.test(t.replace(TOTAL_ONLY, " "))) return null;
+  if (/\b(?:averages?|moyennes?)\b/.test(t)) return /\b(?:totals?|totaux|sums?|sommes?)\b/.test(t) ? null : "AVERAGE";
   return /\b(?:totals?|totaux|sums?|sommes?)\b/.test(t) ? "SUM" : null;
 };

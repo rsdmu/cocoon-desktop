@@ -52,6 +52,9 @@ export const SAY = {
   proposed: s((n) => `I propose ${n} changes. Accept or reject them.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les.`),
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
   badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
+  noColour: s(() => "Cells cannot be coloured here yet: I marked them with a word.", () => "Les cellules ne peuvent pas encore être colorées ici : je les ai marquées par un mot."),
+  /** For the model, not the person. */
+  wrongFormulas: s((t) => `These formulas give an error. Write only these lines again, corrected:\n${t}`, (t) => `Ces formules donnent une erreur. Récrivez seulement ces lignes, corrigées :\n${t}`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),
   leftOut: s((t) => `${t} is long: I read only the parts closest to your request.`, (t) => `${t} est long : je n’ai lu que les parties les plus proches de votre demande.`),
   leftOutEdit: s((t) => `${t} is long: I did not reach the end of it.`, (t) => `${t} est long : je ne suis pas allé jusqu’à la fin.`),

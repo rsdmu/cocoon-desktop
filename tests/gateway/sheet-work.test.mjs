@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { load } from "./_dist.mjs";
+
+const { SheetWork, edgesOf, figures, sheetActs } = await load("gateway/engine/sheetWork.js");
+const { numbersIn } = await load("gateway/engine/sheets.js");
+const { wantsTotals } = await load("gateway/engine/intent.js");
+const { applyDocOps } = await import("@cocoon/shared");
+
+const book = (rows, name = "Orders") => [{ id: "s1", name, charts: [], rows: rows.map((r) => r.map((value) => ({ value }))) }];
+/** What the sheet holds once every proposal is accepted. */
+function after(sheets, lines, { given = "", locale = "en" } = {}) {
+  const work = new SheetWork(sheets, sheets[0], numbersIn(`${figures(sheets)}\n${given}`), locale);
+  work.run(sheetActs(lines));
+  const wrong = work.settle();
+  const edits = work.edits();
+  const { content } = { content: applyDocOps({ kind: "sheet", sheets }, edits.map((e) => e.op)) };
+  return { wrong, edits, refused: work.refused, sheets: content.sheets, values: content.sheets.map((s) => s.rows.map((r) => r.map((c) => c.error ?? c.value))) };
+}
+
+const shop = () => book([["Item", "Cost", "Price"], ["Lamp", 6, 14], ["Rug", 30, 40], ["Vase", 9, null], ["Clock", 8, 20]]);
+
+describe("the lines a model writes for a sheet", () => {
+  it("are read with small differences of form, and nothing else is", () => {
+    const acts = sheetActs("Here are the changes:\n- **CELL D1:** Profit\nFILL D2:D5: =C2-B2\nFILL $D$2 TO D5 =C2-B2\n`SORT A2:C5 BY C DESC, A`\nTOTAL B, C\nTOTAL: Late!B and C\nCOPY A1:C5 TO « Late » WHERE =C2>15 SORTED BY A\nCopy the table to the letter.\nTotal costs are high.\nSort it by name");
+    assert.deepEqual(acts.map((a) => a.act), ["cell", "fill", "fill", "sort", "total", "total", "copy"]);
+    assert.deepEqual(acts[1].at, acts[2].at);
+    assert.deepEqual(acts[3].keys, [{ col: 2, down: true }, { col: 0, down: false }]);
+    assert.deepEqual([acts[5].sheet, acts[5].columns], ["Late", [1, 2]]);
+    assert.deepEqual([acts[6].name, acts[6].where, acts[6].keys.length], ["Late", "=C2>15", 1]);
+  });
+  it("in French too", () => {
+    const acts = sheetActs("REMPLIR D2:D5 : =C2-B2\nTRIER A2:C5 PAR C décroissant puis A\nCOPIER A1:C5 VERS En retard SI =C2>15 TRIER PAR A");
+    assert.deepEqual(acts.map((a) => a.act), ["fill", "sort", "copy"]);
+    assert.equal(acts[1].keys.length, 2);
+    assert.equal(acts[2].name, "En retard");
+  });
+});
+
+describe("work on a sheet that is there", () => {
+  it("copies a formula down, and shows nothing where a figure is missing", () => {
+    const { values, edits, sheets } = after(shop(), 'CELL D1: Profit\nFILL D2:D5: =IF(C2="","",C2-B2)\nCELL E1: Margin %\nFILL E2:E5: =D2/C2');
+    assert.deepEqual(values[0].map((r) => r[3]), ["Profit", 8, 10, "", 12]);
+    assert.deepEqual(values[0].map((r) => r[4]).slice(1).map((v) => (v === "" ? v : Number(v.toFixed(3)))), [0.571, 0.25, "", 0.6]);
+    assert.equal(sheets[0].rows[1][4].format, "percent");
+    assert.equal(sheets[0].rows[4][3].formula, '=IF(C5="","",C5-B5)');
+    assert.equal(edits.length, 4);
+  });
+  it("one proposal for a column, not one for each cell", () => {
+    const { edits } = after(shop(), "FILL D2:D5: =C2-B2");
+    assert.deepEqual([edits.length, edits[0].op.cells.length], [1, 4]);
+  });
+  it("fills down to the last row, and leaves the total row alone", () => {
+    const rows = [["Item", "Cost"], ["Lamp", 6], ["Rug", 30], ["Total", 36]];
+    assert.deepEqual(after(book(rows), "FILL C2:C40: =B2*2").values[0].map((r) => r[2]), [undefined, 12, 60, undefined]);
+    assert.deepEqual(after(book(rows.slice(0, 3)), "FILL C2: =B2*2").values[0].map((r) => r[2]), [undefined, 12, 60]);
+  });
+  it("sorts whole rows, empty ones last, titles and totals in place, as one proposal", () => {
+    const rows = [["Name", "Team", "Paid"], ["Zed", "Reds", 10], ["Émile", "Blues", 20], ["Ann", null, 30], ["Eve", "Blues", 40], ["Total", null, 100]];
+    const { values, edits } = after(book(rows), "CELL C2: 40\nSORT A1:B6 BY B, A\nFILL D2:D5: =C2*2");
+    assert.deepEqual(values[0].map((r) => r[0]), ["Name", "Émile", "Eve", "Zed", "Ann", "Total"]);
+    assert.deepEqual(values[0].map((r) => r[2]), ["Paid", 20, 40, 40, 30, 100]);
+    assert.deepEqual(values[0].slice(1, 5).map((r) => r[3]), [40, 80, 80, 60]);
+    assert.equal(edits.length, 1);
+  });
+  it("a formula keeps its own row when rows move", () => {
+    const sheets = book([["Name", "A", "B"], ["Zed", 1, 2], ["Abe", 5, 6]]);
+    sheets[0].rows[1].push({ value: 3, formula: "=B2+C2" });
+    sheets[0].rows[2].push({ value: 11, formula: "=B3+C3" });
+    const { sheets: [s] } = after(sheets, "SORT A2:D3 BY A");
+    assert.deepEqual(s.rows.slice(1).map((r) => [r[0].value, r[3].value, r[3].formula]), [["Abe", 11, "=B2+C2"], ["Zed", 3, "=B3+C3"]]);
+  });
+  it("adds up under the table, only the columns named", () => {
+    const { values, sheets } = after(shop(), "TOTAL C");
+    assert.deepEqual(values[0][5], [null, "Total", 74]);
+    assert.equal(sheets[0].rows[5][2].formula, "=SUM(C2:C5)");
+  });
+  it("makes a new tab with the rows that answer the condition, and its total", () => {
+    const rows = [["Order", "Status", "Amount"], ["B7", "Sent", 10], ["A2", "Late", 20], ["C1", "Lost", 5], ["A1", "Late", 30]];
+    const { values, sheets } = after(book(rows), 'COPY A1:C5 TO Late WHERE =B2="Late" SORT BY A\nTOTAL C');
+    assert.deepEqual(values[1], [["Order", "Status", "Amount"], ["A1", "Late", 30], ["A2", "Late", 20], [null, "Total", 50]]);
+    assert.deepEqual(values[0], rows);
+    assert.equal(sheets[1].name, "Late");
+  });
+  it("a number nobody gave is refused, whatever the line", () => {
+    const { refused, edits } = after(shop(), "CELL C4: 25\nFILL D2:D5: 99");
+    assert.deepEqual([refused, edits.length], [2, 0]);
+    assert.equal(after(shop(), "CELL C4: 25", { given: "The vase is 25 dollars" }).refused, 0);
+  });
+  it("a formula that gives an error is taken out and told, and the cell under it stays", () => {
+    const { wrong, values, refused } = after(shop(), "CELL B2: =SUM(A2)/0\nFILL D2:D5: =NOPE(B2)\nCELL B6: =SUM(B2:B5)");
+    assert.deepEqual(wrong.map((w) => [w.ref, w.error]), [["B2", "#DIV/0!"], ["D2", "#NAME?"], ["D3", "#NAME?"], ["D4", "#NAME?"], ["D5", "#NAME?"]]);
+    assert.equal(refused, 5);
+    assert.equal(values[0][1][1], 6);
+    assert.equal(values[0][5][1], 53);
+  });
+  it("says where the table ends", () => {
+    assert.equal(edgesOf(shop()[0], "en"), "Last filled row: 5. First free column: D.");
+  });
+});
+
+describe("totals without a model", () => {
+  for (const [words, fn] of [
+    ["Add the totals", "SUM"], ["Please add a total row at the bottom of the table", "SUM"], ["Calculate the average of each column", "AVERAGE"],
+    ["Ajoute les totaux au bas du tableau", "SUM"], ["Pouvez-vous calculer la moyenne de chaque colonne ?", "AVERAGE"], ["Mets une ligne de totaux", "SUM"],
+    ["Correct the price of the lamp and add a total", null], ["Add a total by client", null], ["Ajoute le total et trie par nom", null], ["Add totals and averages", null], ["Add a column", null],
+  ]) it(`${words} → ${fn}`, () => assert.equal(wantsTotals(words), fn));
+});

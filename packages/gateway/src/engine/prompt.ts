@@ -32,8 +32,8 @@ export const FORMAT = {
     fr: "Chaque bloc a un code, comme b3. Écrivez une ligne par bloc à changer, et rien d’autre :\nREPLACE b3: le nouveau texte\nINSERT AFTER b3: le texte à ajouter\nDELETE b5\nNe changez que ce qui est demandé. N’utilisez que les codes affichés.",
   },
   cells: {
-    en: "Write one line for each cell to change, and nothing else:\nCELL C8: =SUM(C2:C7)\nCELL B8: Total\nEvery calculated number is a formula. Never write a result yourself.",
-    fr: "Écrivez une ligne par cellule à changer, et rien d’autre :\nCELL C8: =SUM(C2:C7)\nCELL B8: Total\nTout nombre calculé est une formule. N’écrivez jamais un résultat vous-même.",
+    en: "Write only lines like these, one for each change:\nCELL F1: Profit\nFILL F2:F13: =IF(D2=\"\",\"\",D2-C2)\nSORT A2:E13 BY C, B\nTOTAL D, F\nCOPY A1:E13 TO Late orders WHERE =D2=\"Late\" SORT BY B\nFILL copies a formula down. SORT moves whole rows. TOTAL adds a line of sums under the table. COPY makes a new tab with some of the rows.\nEvery calculated number is a formula. Never write a result yourself. A new column needs its title. Hours between two times: =MOD(D2-C2,1)*24. There are no colours: mark rows with a word in a new column.",
+    fr: "Écrivez seulement des lignes comme celles-ci, une par changement :\nCELL F1: Profit\nFILL F2:F13: =IF(D2=\"\",\"\",D2-C2)\nSORT A2:E13 BY C, B\nTOTAL D, F\nCOPY A1:E13 TO Commandes en retard WHERE =D2=\"En retard\" SORT BY B\nFILL copie une formule vers le bas. SORT déplace des lignes entières. TOTAL ajoute une ligne de sommes sous le tableau. COPY fait un nouvel onglet avec une partie des lignes.\nTout nombre calculé est une formule. N’écrivez jamais un résultat vous-même. Une nouvelle colonne a besoin de son titre. Heures entre deux moments : =MOD(D2-C2,1)*24. Il n’y a pas de couleurs : marquez les lignes par un mot dans une nouvelle colonne.",
   },
   table: {
     en: "Write only one table in Markdown, with a first row of titles. Use the amounts of the request or the data; leave the others empty. End with a Total row when there are amounts.",

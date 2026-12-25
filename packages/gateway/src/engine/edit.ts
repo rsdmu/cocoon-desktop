@@ -9,7 +9,8 @@ import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, system, type Run } from "./run.js";
-import { cellEdits, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { SheetWork, edgesOf, figures, sheetActs } from "./sheetWork.js";
 import { SAY, STEP } from "./words.js";
 
 const CHUNK_TOKENS = 700;
@@ -369,19 +370,29 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   const view = sheetText(sheet, run.request, Math.floor(room * (material.sources.length ? 0.6 : 1)));
   const numbered = numberSources(material.sources, run.request, Math.floor(room * 0.4));
   const picked = run.input.selection?.range ? `${run.locale === "fr" ? "Cellules sélectionnées" : "Selected cells"}: ${run.input.selection.range.a1}` : "";
-  const full = await generate(run, systemText, [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, view.text), numbered.prompt, picked]) }]);
+  const given = numbersIn([run.request, figures(sheets), ...numbered.passages.map((p) => p.text)].join("\n"));
+  const asked = userPrompt(run.locale, run.request, [fence(doc.title, view.text), edgesOf(sheet, run.locale), numbered.prompt, picked]);
+  const attempt = async (messages: Array<{ role: "user" | "assistant"; content: string }>, before: string) => {
+    const full = await generate(run, systemText, messages);
+    const work = new SheetWork(sheets, sheet, given, run.locale);
+    work.run(sheetActs(`${before}\n${full}`));
+    return { full, work, wrong: work.settle() };
+  };
+  let made = await attempt([{ role: "user", content: asked }], "");
+  // An error is told once, with the formula that gives it: only the faulty lines are written again.
+  if (made.wrong.length) {
+    const again = await attempt([{ role: "user", content: asked }, { role: "assistant", content: made.full }, { role: "user", content: SAY.wrongFormulas(run.locale, made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`).join("\n")) }], made.full);
+    if (again.work.refused < made.work.refused) made = again;
+  }
   run.live.mark(step, "done");
-  const parser = new LineProtocol();
-  const acts = [...parser.push(full).acts, ...parser.end().acts];
-  const checking = run.live.step("tool", STEP.calculating);
-  const onSheet = sheet.rows.flatMap((r) => r.map((c) => (typeof c.value === "number" ? String(c.value) : ""))).join("\n");
-  const given = numbersIn([run.request, onSheet, ...numbered.passages.map((p) => p.text)].join("\n"));
-  const { edits, refused } = cellEdits(sheets, sheet, acts, given, run.locale);
-  run.live.mark(checking, "done");
-  propose(run, doc, edits, [
-    ...(refused ? [SAY.badFormula(run.locale, String(refused))] : []),
+  run.live.mark(run.live.step("tool", STEP.calculating), "done");
+  const { work } = made;
+  propose(run, doc, work.edits(), [
+    ...(work.refused ? [SAY.badFormula(run.locale, String(work.refused))] : []),
+    ...(COLOUR.test(plain(run.request)) ? [SAY.noColour(run.locale)] : []),
     ...material.problems,
     ...(view.cut || numbered.cut.length ? [SAY.leftOut(run.locale, doc.title)] : []),
   ]);
 }
 
+const COLOUR = /\b(?:colou?rs?|red|green|yellow|orange|highlight\w*|couleurs?|colori\w*|rouges?|verts?|vertes?|jaunes?|surlign\w*)\b/;
