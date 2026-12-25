@@ -1,5 +1,5 @@
 import type { CanvasDoc, DocOp } from "@cocoon/shared";
-import { applyOps, canonical, type View } from "../docs/view.js";
+import { applyOps, type View } from "../docs/view.js";
 import type { Run } from "./run.js";
 import type { Edit } from "./sheets.js";
 
@@ -9,13 +9,9 @@ import type { Edit } from "./sheets.js";
  * and its proposal holds the changes that were waiting: one yes gives all that was asked.
  */
 export interface Waiting {
-  /** Each with the id of its change; without one it was taken in before, and the request is tried again. */
-  edits: Array<{ id?: string; edit: Edit }>;
+  /** Each with the id of its change. */
+  edits: Array<{ id: string; edit: Edit }>;
 }
-
-/** For « try again »: what a request had found waiting, and the document it had found it on. */
-const found = new Map<string, { edits: Edit[]; on: string }>();
-const KEPT = 50;
 
 const pending = (run: Run, docId: string) => run.deps.docs.changeSets(docId).flatMap((set) => set.changes.filter((c) => c.status === "pending").map((change) => ({ set: set.id, change })));
 
@@ -25,9 +21,7 @@ export const waits = (run: Run): boolean => run.doc !== null && pending(run, run
 export function lookAhead(run: Run): void {
   const { doc } = run;
   if (!doc) return;
-  const now = pending(run, doc.id).map(({ change: { id, op, reason } }) => ({ id, edit: { op, ...(reason ? { reason } : {}) } }));
-  const before = found.get(run.live.message.id);
-  const wanted: Waiting["edits"] = now.length || before?.on !== canonical(doc.content) ? now : before.edits.map((edit) => ({ edit }));
+  const wanted = pending(run, doc.id).map(({ change: { id, op, reason } }) => ({ id, edit: { op, ...(reason ? { reason } : {}) } }));
   let view: View = { title: doc.title, content: doc.content, layout: {} };
   const edits = wanted.filter(({ edit }) => {
     try {
@@ -45,11 +39,8 @@ export function lookAhead(run: Run): void {
 /** The new proposal says all that the ones that wait said, and takes their place. What the person settled meanwhile is left out. */
 export function takeIn(run: Run, docId: string, edits: Edit[]): { ops: Edit[]; instead?: string[] } {
   if (!run.waiting) return { ops: edits };
-  const { docs } = run.deps;
   const still = pending(run, docId);
-  const taken = run.waiting.edits.filter(({ id }) => !id || still.some(({ change }) => change.id === id)).map(({ edit }) => edit);
-  found.set(run.live.message.id, { edits: taken, on: canonical(docs.get(docId).content) });
-  if (found.size > KEPT) found.delete(found.keys().next().value!);
+  const taken = run.waiting.edits.filter(({ id }) => still.some(({ change }) => change.id === id)).map(({ edit }) => edit);
   return { ops: joined([...taken, ...edits]), instead: [...new Set(still.map((one) => one.set))] };
 }
 

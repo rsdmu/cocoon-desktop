@@ -58,6 +58,7 @@ export const SAY = {
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
   undo: s((n) => (n === "1" ? "Done: the last change is undone." : `Done: the last ${n} changes are undone.`), (n) => (n === "1" ? "C’est fait : la dernière modification est annulée." : `C’est fait : les ${n} dernières modifications sont annulées.`)),
   redo: s((n) => (n === "1" ? "Done: the change is back." : `Done: ${n} changes are back.`), (n) => (n === "1" ? "C’est fait : la modification est rétablie." : `C’est fait : ${n} modifications sont rétablies.`)),
+  waitsAgain: s(() => "What was waiting before it waits for your yes again.", () => "Ce qui attendait avant attend de nouveau votre accord."),
   withdrawn: s(() => "Done: I took back what I proposed.", () => "C’est fait : j’ai retiré ce que je proposais."),
   farthest: s(() => "That is as far back as I can go. Older versions are in History.", () => "Je ne peux pas revenir plus loin. Les versions plus anciennes sont dans l’historique."),
   pickVersion: s(() => "I can only take back the last changes, in their order. For another one, open History and pick the version you want.", () => "Je peux seulement annuler les dernières modifications, dans leur ordre. Pour une autre, ouvrez l’historique et choisissez la version voulue."),

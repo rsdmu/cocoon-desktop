@@ -2,6 +2,7 @@ import { understand, type TaskKind } from "@cocoon/harness";
 import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { CitationFilter, fence, numberSources, rank, type Source } from "./context.js";
+import { goesOn } from "./filesBefore.js";
 import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
 import { gather } from "./material.js";
@@ -53,6 +54,9 @@ function withSelection(run: Run, sources: Source[]): Source[] {
   return [...sources, { name, passages: [{ text: clip(text, 3000), citation: { sourcePath: run.doc ? `doc:${run.doc.id}` : "selection", fileName: name, location: "", excerpt: clip(text, 300) } }] }];
 }
 
+/** The last question of the conversation and its answer. */
+const lastWords = (run: Run): string => history(run).slice(-2).map((turn) => turn.content).join("\n");
+
 export async function answer(run: Run): Promise<void> {
   const about = run.doc !== null;
   const material = await gather(run, { doc: about, folders: run.input.shortcut === "documents" && !about && run.device.kind !== "phone" });
@@ -61,7 +65,7 @@ export async function answer(run: Run): Promise<void> {
   const tools = toolsFor(run);
   if (!wantsTool(run, tools) || material.sources.length) {
     const sources = withSelection(run, material.sources);
-    const outcome = await viaHarness(run, { sources });
+    const outcome = await viaHarness(run, { sources, apart: !goesOn(run.request, lastWords(run)) });
     if (outcome) {
       giveAnswer(run, outcome, sources);
       if (!run.live.message.text.trim()) sayNothing(run);
@@ -69,9 +73,10 @@ export async function answer(run: Run): Promise<void> {
       return;
     }
   }
-  const systemText = system(run, "answer", tools.length ? { tools: tools.map(toolLine) } : {});
   const past = history(run);
   const picked = run.input.selection?.text.trim() ? fence("selection", clip(run.input.selection.text, 3000)) : "";
+  const format = material.sources.length || tools.length ? "answer" : "talk";
+  const systemText = system(run, format, tools.length ? { tools: tools.map(toolLine) } : {});
   const numbered = numberSources(material.sources, `${run.request} ${clip(run.input.selection?.text ?? "", 300)}`, roomFor(systemText, run.request, picked, ...past.map((t) => t.content)));
   const messages = [...past, { role: "user" as const, content: userPrompt(run.locale, askedOfModel(run), [numbered.prompt, picked]) }];
   const filter = new CitationFilter(numbered.passages);

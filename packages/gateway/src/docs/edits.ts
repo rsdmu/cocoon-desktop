@@ -1,4 +1,4 @@
-import { newId, type Bilingual, type CanvasDoc } from "@cocoon/shared";
+import { newId, type Bilingual, type CanvasDoc, type ChangeSet } from "@cocoon/shared";
 import { ownTitle } from "./content.js";
 import { mark, refresh } from "./proposals.js";
 import { toCanvas, UNDO_DEPTH, type DocRecord, type Version } from "./record.js";
@@ -27,7 +27,9 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
     for (const id of touched) sets.add(id);
     store(record);
     const doc = tell(record, by);
-    tellSets(record.proposals.filter((p) => sets.has(p.set.id)).map((p) => p.set));
+    // Those that wait first: there is always something to accept on the screen.
+    const waits = (set: ChangeSet): number => Number(set.changes.some((change) => change.status === "pending"));
+    tellSets(record.proposals.filter((p) => sets.has(p.set.id)).map((p) => p.set).sort((a, b) => waits(b) - waits(a)));
     return doc;
   };
 
@@ -74,8 +76,9 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
     if (settled) {
       mark(record.proposals, settled.setId, settled.changeIds, way === "undo" ? "pending" : "accepted");
       mark(record.proposals, settled.setId, settled.refused ?? [], way === "undo" ? "pending" : "rejected");
+      for (const { setId, changeIds } of settled.back ?? []) mark(record.proposals, setId, changeIds, way === "undo" ? "replaced" : "pending");
     }
-    return finish(record, { deviceId, author: "user" }, settled ? [settled.setId] : [], settled);
+    return finish(record, { deviceId, author: "user" }, settled ? [settled.setId, ...(settled.back ?? []).map((one) => one.setId)] : [], settled);
   };
 
   return { commit, walk };

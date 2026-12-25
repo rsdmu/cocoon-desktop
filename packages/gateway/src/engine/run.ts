@@ -1,4 +1,4 @@
-import { otherLanguage } from "@cocoon/harness";
+import { otherLanguage, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
 import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
@@ -75,6 +75,18 @@ export function system(run: Run, format: Format, extra: { tools?: string[]; tran
   return systemPrompt({ locale: run.locale, settings: run.settings, guidance, format, today, abroad: otherLanguage(run.request), ...extra });
 }
 
+/**
+ * The smallest model gives the same word to everything, right or wrong, and the medium one cannot answer in one
+ * word before it has thought.
+ */
+const CAN_TELL: ReadonlySet<string> = new Set(["qwen4"]);
+
+/** The model, when one word of it says which of two things a person means. */
+export async function teller(run: Run): Promise<LocalModel | null> {
+  const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
+  return model && CAN_TELL.has(model.profile.family) ? model : null;
+}
+
 type Turn = { role: "user" | "assistant"; content: string };
 
 /** The last exchanges, short, so « make it warmer » has something to hold on to. */
@@ -87,7 +99,10 @@ export function history(run: Run): Turn[] {
   for (let i = 0; i + 1 < before.length; i += 1) {
     const [user, reply] = [before[i]!, before[i + 1]!];
     if (user.role !== "user" || reply.role !== "assistant" || !reply.text || reply.status === "failed" || (own && reply.docId !== own)) continue;
-    out.push({ role: "user", content: clip(user.text, 400) }, { role: "assistant", content: clip(reply.text.replace(/ ?\[\d+\]/g, ""), 500) });
+    // Without the name of its file, an answer of before looks made up to the model, which then takes it back.
+    const files = user.attachments.map((file) => file.name).join(", ");
+    const attached = files && `\n[${run.locale === "fr" ? "Pièce jointe" : "Attached"}: ${clip(files, 200)}]`;
+    out.push({ role: "user", content: clip(user.text, 400) + attached }, { role: "assistant", content: clip(reply.text.replace(/ ?\[\d+\]/g, ""), 500) });
   }
   return out.slice(-6);
 }

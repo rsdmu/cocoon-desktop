@@ -45,7 +45,7 @@ it("a third language is left to the simple way, and « shorter » then speaks of
   };
   assert.equal((await asks("Write an email to Paul: the meeting is on Friday")).kind, "email");
   assert.equal(await asks("Now in Spanish"), null);
-  const said = [{ id: "a", role: "user", text: "Now in Spanish" }, { id: "b", role: "assistant", text: "La reunión es el viernes.", status: "complete" }, { id: "c", role: "user", text: "Make it shorter" }, { id: "now", role: "assistant", text: "" }];
+  const said = [{ id: "a", role: "user", text: "Now in Spanish", attachments: [] }, { id: "b", role: "assistant", text: "La reunión es el viernes.", status: "complete" }, { id: "c", role: "user", text: "Make it shorter", attachments: [] }, { id: "now", role: "assistant", text: "" }];
   for (const request of ["Make it shorter", "Translate it into French", "Summarize it"]) {
     assert.equal(await asks(request, said), null, request);
     // Nothing was said before: the person is told that a text is missing, and pastes it.
