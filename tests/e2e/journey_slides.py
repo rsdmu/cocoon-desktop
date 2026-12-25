@@ -453,6 +453,22 @@ def test_nothing_is_left_out_of_what_is_shown(person: Person, tmp_path) -> None:
         expect(show).to_have_count(0)
 
 
+def two_fingers(page, x: float, y: float) -> float:
+    """Two fingers go apart round a point. How much larger the page is then: it follows a little after the fingers."""
+    touch = page.context.new_cdp_session(page)
+    for step in range(13):
+        apart = 20 + 10 * step
+        points = [{"x": x - apart, "y": y, "id": 0}, {"x": x + apart, "y": y, "id": 1}]
+        touch.send("Input.dispatchTouchEvent", {"type": "touchMove" if step else "touchStart", "touchPoints": points})
+        page.wait_for_timeout(20)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    for _ in range(50):
+        if page.evaluate("window.visualViewport.scale") > 2:
+            break
+        page.wait_for_timeout(100)
+    return page.evaluate("window.visualViewport.scale")
+
+
 def test_a_full_table_is_read_on_a_phone(people, cocoon: Cocoon, locale: str, tmp_path) -> None:
     """Too small as it stands: one act makes it readable, it is moved with a finger, one act puts it back. Two fingers do it too."""
     person: Person = people(locale, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -496,9 +512,9 @@ def test_a_full_table_is_read_on_a_phone(people, cocoon: Cocoon, locale: str, tm
     expect(pane).to_have_count(0)
     assert cell.evaluate(height) < 6
     box = person.work.locator(".cv-stage-slide").bounding_box()
-    page.context.new_cdp_session(page).send("Input.synthesizePinchGesture", {
-        "x": box["x"] + box["width"] / 2, "y": box["y"] + box["height"] / 2, "scaleFactor": 3, "gestureSourceType": "touch"})
-    assert page.evaluate("window.visualViewport.scale") > 2
+    assert two_fingers(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2) > 2, page.evaluate(
+        """() => { const chain = []; for (let el = document.querySelector(".cv-stage-slide"); el; el = el.parentElement) chain.push(getComputedStyle(el).touchAction);
+        return [document.querySelector("meta[name=viewport]").content, chain.join(" "), innerWidth, visualViewport.width].join(" | "); }""")
 
 
 def test_shown_with_the_mouse(person: Person) -> None:
