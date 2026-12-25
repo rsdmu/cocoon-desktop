@@ -14,6 +14,14 @@ const finish = () => void actions.patchSettings({ onboarded: true }).catch(() =>
 
 const speak = (locale: LocaleCode) => void actions.patchSettings({ locale }).catch(() => undefined);
 
+const GREETED = "cocoon.greeted";
+/** Once a window: this page can come back, read again or after a refused save, and the choice made since then stays. */
+function greet(now: LocaleCode): void {
+  if (sessionStorage.getItem(GREETED)) return;
+  sessionStorage.setItem(GREETED, "1");
+  if (ownLocale() !== now) speak(ownLocale());
+}
+
 /** The first run is one screen: the language, what Cocoon promises, and the download it asks for. */
 export function Onboarding() {
   const t = useT(homeWords);
@@ -21,9 +29,7 @@ export function Onboarding() {
   const model = useStore((s) => s.app?.model ?? null);
   const working = useStore((s) => isAtWork(s.modelProgress));
   // It speaks the language of the computer from the first word; the choice stays below.
-  useEffect(() => {
-    if (ownLocale() !== locale) speak(ownLocale());
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once: then the person chooses
+  useEffect(() => greet(locale), []); // eslint-disable-line react-hooks/exhaustive-deps -- before any choice
   const size = model ? sizeOf(model, null) : 0;
   // Home says how it goes, and what to do when the disk is too full for it.
   const missing = model !== null && !model.ready && !working && !isTight(model, size);
