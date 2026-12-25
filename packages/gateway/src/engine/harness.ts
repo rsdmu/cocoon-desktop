@@ -38,6 +38,12 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
+/** Whether this model writes a whole text again without losing a word of it. */
+export async function isLarge(run: Run): Promise<boolean> {
+  const model = await orStop(run.signal, modelOf(run));
+  return Boolean(model && SIMPLE_WAY.has(model.profile.family));
+}
+
 function guidance(run: Run): string[] {
   try {
     return run.deps.plugins.guidance(run.locale);

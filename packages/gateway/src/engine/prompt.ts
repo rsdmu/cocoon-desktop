@@ -19,6 +19,14 @@ export const FORMAT = {
     en: "Write only the email. First line: Subject: and the subject. Then an empty line, then the message. Do not invent names, dates or amounts.",
     fr: "Écrivez seulement le courriel. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. N’inventez ni nom, ni date, ni montant.",
   },
+  again: {
+    en: "Write the whole document again with the change that is asked, in Markdown. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
+    fr: "Réécrivez tout le document avec le changement demandé, en Markdown. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
+  emailAgain: {
+    en: "Write the whole email again with the change that is asked. First line: Subject: and the subject. Then an empty line, then the message. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
+    fr: "Réécrivez tout le courriel avec le changement demandé. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
   passage: {
     en: "Write only the new version of the passage. No quotes, no comment.",
     fr: "Écrivez seulement la nouvelle version du passage. Sans guillemets ni commentaire.",

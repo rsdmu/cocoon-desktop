@@ -1,7 +1,7 @@
 import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide, type TextRun } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { isPreamble, slideOf, textOf } from "./draft.js";
-import { giveAnswer, sayDoubts, viaHarness } from "./harness.js";
+import { giveAnswer, isLarge, sayDoubts, viaHarness } from "./harness.js";
 import { editShape, plain, wantsTotals } from "./intent.js";
 import { clip, tokens } from "./language.js";
 import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
@@ -10,6 +10,7 @@ import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { cellEdits, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { editWhole } from "./whole.js";
 import { SAY, STEP } from "./words.js";
 
 const CHUNK_TOKENS = 700;
@@ -130,12 +131,17 @@ function blockEdits(blocks: Block[], acts: Directive[]): Edit[] {
   return edits;
 }
 
-/** « change the subject to … », « add marie@… in cc »: code does it, word for word. */
+/** Words that say how the subject should be, not what it is: « something shorter », « a question », « French ». */
+const HOW = /^(?:something|be\b|include|sound|match|have|an?\b|the\b|this|that|it\b|quelque chose|etre|inclu|une?\b|l[ea']|les\b|ce|cette|plus|moins|more|less|shorter|better|clearer|catchier|meilleur|clair|court|french|english|francais|anglais)/;
+const NAMES_IT = /^(?:change|set|rename|replace|make|update|use|put|remplace\w*|modifie\w*|mets|mettez)\b/;
+
+/** « Change the subject to Rink hours », « add marie@… in cc »: code does it, word for word. */
 function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
   if (doc.content.kind !== "email") return null;
   const { email } = doc.content;
-  const subject = /\b(?:subject|objet)\b.*?(?:\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*["“«]?\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
-  if (subject && !/\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i.test(subject[1]!)) return [{ op: { op: "set_email", subject: clip(subject[1]!, 200) } }];
+  const subject = /\b(?:subject|objet)\b[^:]*?(\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*(["“«]?)\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
+  const given = subject && (subject[1] === ":" || subject[2] || (NAMES_IT.test(plain(run.input.text)) && !HOW.test(plain(subject[3]!))));
+  if (given) return [{ op: { op: "set_email", subject: clip(subject[3]!, 200) } }];
   const people = addressesIn(run.input.text);
   if (!people.length || !/\b(?:add|put|ajoute[rz]?|mets|mettez)\b/.test(plain(run.input.text))) return null;
   const field = /\bcc\b/i.test(run.input.text) ? "cc" : "to";
@@ -156,6 +162,10 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   if (shape === "delete" && picked.length) return propose(run, doc, picked.map((i) => ({ op: { op: "delete_block", blockId: blocks[i]!.id } })));
 
   const material = await gather(run);
+  if (!picked.length && (await isLarge(run))) {
+    const edits = await editWhole(run, doc, blocks, material, TRANSLATE.test(plain(run.request)));
+    if (edits) return propose(run, doc, edits, material.problems);
+  }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material.sources, material.problems);
 
