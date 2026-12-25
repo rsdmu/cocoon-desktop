@@ -36,7 +36,8 @@ export async function asksForChange(run: Run, input: IntentInput): Promise<Job |
   if (!model) return null;
   if (CANNOT_TELL.has(model.profile.family)) return maybe;
   const question = `A person has a document open and writes a message to their assistant. Either the assistant must change the open document, or it must only reply.\n\n${EXAMPLES}\n\n${one(run.doc.content.kind, clip(input.text, 600), " with change or reply:")}`;
-  const sure = await orStop(run.signal, leaning(model, question, ["change", "reply"], run.signal));
+  // A question that fails costs the person nothing: they get the answer.
+  const sure = await orStop(run.signal, leaning(model, question, ["change", "reply"], run.signal).catch(() => 0));
   check(run);
   return sure > SURE ? maybe : null;
 }

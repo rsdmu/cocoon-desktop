@@ -725,6 +725,13 @@ describe("a request with no verb that code knows", () => {
     assert.ok(m.changeSetId);
     assert.equal((await box.ask("What does it say?", { docId: doc.id })).changeSetId, undefined);
   });
+  it("answers when the question to the model fails", async () => {
+    const model = { ...judge(0.9), local: async () => ({ profile: { family: "qwen4" }, generate: async () => { throw new Error("refused"); } }) };
+    const { box, doc } = await open(model);
+    const m = await box.ask("Thin it out", { docId: doc.id });
+    assert.equal(m.status, "done");
+    assert.equal(m.changeSetId, undefined);
+  });
   it("does not ask when code knows", async () => {
     const model = judge(0.9);
     const { box, doc } = await open(model);
