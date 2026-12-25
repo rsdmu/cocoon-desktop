@@ -24,12 +24,27 @@ function mend(draft: Fact, facts: Fact[], lang: Lang): { fix: string; expected: 
   return { fix: lang === "fr" ? `${number}\u00a0${sign}` : `${sign}${number}`, expected: same[0].raw };
 }
 
+/** The month stands somewhere without a year, and the year somewhere: « May 2024 » is no news. « May 2023 » does not give it. */
+function apart(raw: string, brief: Brief): boolean {
+  const [month, year] = fold(raw).split(/\s+/);
+  const written = brief.sources.map((s) => s.text).join("\n");
+  // « You may come », « a march »: no months.
+  const text = fold(month === "may" || month === "march" ? written.replace(/\bma(?:y|rch)\b/g, "") : written);
+  const alone = new RegExp(`(?<![a-z])${month}(?![a-z])(?!\\s+(?:\\d{1,2}(?:st|nd|rd|th)?,?\\s+)?(?:19|20)\\d\\d)`);
+  return /^[a-z]+$/.test(month) && alone.test(text) && new RegExp(`(?<!\\d)${year}(?!\\d)`).test(text);
+}
+
 function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
   const spans = place(draft, reader.sentences(draft));
-  return placed(reader, draft, brief.task.out).flatMap(({ fact, span }) => {
+  const all = placed(reader, draft, brief.task.out);
+  return all.flatMap(({ fact, span }) => {
     const around = holding(spans, span) ?? span;
+    // « 9 h » alone is an hour or a length: one reading that holds is enough.
+    if (!fact.certain && all.some((other) => other.span.start === span.start && facts.some((f) => agrees(other.fact, f)))) return [];
     if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end))) return [];
+    // « May 2024 », said in one place as a month and in another as a year.
+    if (/^date:\d{4}-\d\d$/.test(fact.key) && apart(fact.raw, brief)) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);
@@ -96,19 +111,21 @@ function newNames(reader: Reader, draft: string, brief: Brief): Finding[] {
   });
 }
 
-const QUOTED = /[«“"]\s*([^«»“”"\n]{12,}?)\s*[»”"]/g;
+/** Straight marks go two by two, short words in quotes included: what stands between two quotations is not one. */
+const QUOTED = /«\s*([^«»\n]+?)\s*»|“\s*([^“”\n]+?)\s*”|"\s*([^"\n]+?)\s*"/g;
 
 function quotes(reader: Reader, draft: string, brief: Brief): Finding[] {
   const sources = brief.sources.map((s) => ({ ...s, text: bare(s.text), lang: reader.detect(s.text) }));
   return [...draft.matchAll(QUOTED)].flatMap((m): Finding[] => {
-    const quote = bare(m[1]).replace(/[.,;…]+$/, "");
-    if (quote.split(" ").length < 4) return [];
+    const words = m[1] ?? m[2] ?? m[3];
+    const quote = bare(words).replace(/[.,;…]+$/, "");
+    if (words.length < 12 || quote.split(" ").length < 4) return [];
     const span = { start: m.index, end: m.index + m[0].length };
     const after = /^[^.\n[]{0,20}\[(\d+)\]/.exec(draft.slice(span.end));
     const where = sources.filter((s) => quote.split(/\s*(?:…|\.{3}|\[\.{3}\])\s*/).every((part) => s.text.includes(part)));
     if (!where.length) {
       // A quotation put into the other language cannot be found word for word.
-      if (!sources.some((s) => s.lang === reader.detect(m[1]))) return [];
+      if (!sources.some((s) => s.lang === reader.detect(words))) return [];
       return [finding("quote", "critical", "sentence", { en: "This quotation is not in the sources word for word.", fr: "Cette citation n’est pas mot pour mot dans les sources." }, span)];
     }
     if (!after || where.some((s) => s.n === Number(after[1])) || where[0].n < 1) return [];

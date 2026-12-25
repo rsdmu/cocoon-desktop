@@ -131,7 +131,7 @@ test("a difference worked out from two figures of the sources is an answer, not 
   const source = "The rink sold 36.8 thousand passes in 2022 and 35.0 thousand in 2024.";
   assert.ok(!ids("Sales are still 1.8 thousand below 2022.", brief("docqa", "en", source)).includes("new-fact"));
   assert.ok(ids("Sales are still 1.9 thousand below 2022.", brief("docqa", "en", source)).includes("new-fact"));
-  assert.ok(ids("Sales are still 1.8 thousand below 2022.", brief("summary", "en", source)).includes("new-fact"), "nobody asked a summary to count");
+  assert.ok(ids("The rink also sold 1.8 thousand day tickets.", brief("summary", "en", source)).includes("new-fact"), "nobody calls it a difference");
 });
 
 test("a source number after « p.m. » stays in its sentence", () => {
@@ -166,6 +166,68 @@ test("what is left once two figures are taken from a third", () => {
   assert.ok(invented("That leaves 200 riders unexplained [1].", parts), "three figures only when the question asks for it");
   assert.ok(!invented("With the $30 credit, $90 would remain.", "Hall $120. Credit $30.", "email"));
   assert.ok(invented("With the $30 credit, $95 would remain.", "Hall $120. Credit $30.", "email"));
+});
+
+test("a figure of the question may be taken from one of the sources, of the same thing only", () => {
+  const boats = "The marina had 212 boats in May and 187 boats in June.";
+  const ask = "We promised to stay over 200 boats. By how much did we fall short?";
+  assert.ok(!invented("June was short by 13 boats [1].", boats, "docqa", "en", ask));
+  assert.ok(invented("June was short by 14 boats [1].", boats, "docqa", "en", ask));
+  assert.ok(invented("June was short by 184 boats [1].", boats, "docqa", "en", "In 3 sentences, by how much did we fall short?"), "three sentences are not three boats");
+});
+
+test("a difference that is called one may stand in a summary, a wrong or an unnamed one may not", () => {
+  const index = "The bread index was 151.2 in 2023 and 154.9 in 2025.";
+  assert.ok(!invented("Bread rose by 3.7.", index, "summary", "en", "Sum up in one line, with the difference."));
+  assert.ok(!invented("Bread rose by 3.7.", index, "summary", "en", "Sum up in one line."));
+  assert.ok(invented("Bread rose by 3.9.", index, "summary", "en", "Sum up in one line."));
+  assert.ok(invented("Bread was at 3.7.", index, "summary", "en", "Sum up in one line."));
+  assert.ok(!invented("En soustrayant les deux valeurs, on obtient 3,7 [1].", "L’indice du pain était de 151,2 en 2023 et de 154,9 en 2025.", "docqa", "fr", "Est-ce que je peux soustraire les deux?"));
+});
+
+test("a change in percent is worked out as it is rounded", () => {
+  const wool = "Wool cost 184.3 cents in 2023 and 189.3 cents in 2024.";
+  for (const good of ["Wool rose by 2.7%.", "Wool rose by 3%.", "The variation is 2.71%."]) assert.ok(!invented(good, wool, "docqa"), good);
+  for (const bad of ["Wool rose by 5%.", "Wool rose by 2.8%.", "Wool is 2.7% cotton."]) assert.ok(invented(bad, wool, "docqa"), bad);
+  const many = `${wool} Tin cost 12 cents, then 13 cents. Zinc cost 31 cents, then 37 cents. Lead cost 41 cents, then 48 cents.`;
+  assert.ok(!invented("Wool rose by 2.7%.", many, "docqa"), "both figures stand in one sentence");
+  assert.ok(invented("Lead rose by 242%.", many, "docqa"), "from 12 to 41, two things of two sentences");
+});
+
+test("points between two rates, a fall written with its sign, millions said once", () => {
+  const rates = "The rate was 4.1% in March and 5.3% in April.";
+  assert.ok(!invented("The rate rose by 1.2 points.", rates, "docqa"));
+  assert.ok(invented("The rate rose by 1.4 points.", rates, "docqa"));
+  assert.ok(invented("The rate rose for 1.2 thousand people.", rates, "docqa"));
+  assert.ok(!invented("Wheat: −0.8%.", "Wheat fell 0.8% and corn rose 0.6%.", "summary"));
+  assert.ok(invented("Corn: −0.6%.", "Wheat fell 0.8%. Corn rose 0.6%.", "summary"));
+  assert.ok(!invented("Best month: June (30.8).", "Ports moved 30.8 million tonnes in June.", "summary"));
+  assert.ok(invented("Best month: June (30.9).", "Ports moved 30.8 million tonnes in June.", "summary"));
+});
+
+test("a month and a year said apart make one date, another year does not", () => {
+  assert.ok(!invented("It opened in May 2024.", "The figures are for 2024. The rink opened in May.", "summary"));
+  assert.ok(invented("It opened in May 2024.", "The figures are for 2024. The rink opened in May 2023.", "summary"));
+  assert.ok(invented("It opened in May 2024.", "The figures are for 2024. The rink opened on May 3, 2023.", "summary"));
+  assert.ok(invented("It opened in May 2024.", "The figures are for 2024. You may skate at the rink.", "summary"));
+  assert.ok(invented("Elle a ouvert en mai 2024.", "La patinoire a ouvert en mai.", "summary", "fr"));
+  assert.ok(!invented("Elle a ouvert en mai 2024.", "Bilan de 2024. La patinoire a ouvert en mai.", "summary", "fr"));
+});
+
+test("a time in bold is the time of the source, and an hour that is not there is still seen", () => {
+  const hours = "Le bureau est ouvert jusqu’à 18 h.";
+  assert.ok(!invented("Il ferme à **18 h** [1]. Ouvert jusqu’à **18 h**.", hours, "docqa", "fr"));
+  assert.ok(!invented("Fermeture : 18 h.", hours, "docqa", "fr"));
+  assert.ok(invented("Il ferme à **17 h** [1].", hours, "docqa", "fr"));
+  assert.ok(invented("Fermeture : 17 h.", hours, "docqa", "fr"));
+});
+
+test("what stands between two quotations is not a quotation", () => {
+  const b = brief("docqa", "en", "The pool opens on June 21. Swimming caps are required for all lanes.");
+  const quotes = (draft) => ids(draft, b).filter((id) => id === "quote").length;
+  assert.equal(quotes('The notice says "The pool opens on June 21" and its word "required" comes from the same page, which adds "Swimming caps are required for all lanes."'), 0);
+  assert.equal(quotes('The notice says "required" and "The pool opens on the first of July".'), 1);
+  assert.equal(quotes("It says “Swimming caps are never needed in the lanes” and “required”."), 1);
 });
 
 test("dollars are not taken from people, nor years from anything", () => {
