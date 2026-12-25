@@ -171,3 +171,74 @@
     max-height: calc(2.5 * var(--ct-leading-m));
   }
 }
+
+/* In a low window the card has the whole of it. */
+@media (max-height: 520px) {
+  .ap-card[data-status="pending"] {
+    gap: var(--ct-space-2);
+    max-height: calc(100dvh - 2 * var(--ct-space-2));
+    padding: var(--ct-space-3) var(--ct-space-4);
+  }
+}
+
+/* A phone held sideways: to whom and what at the left, the message and the yes or no at the right. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .ap-card[data-status="pending"] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--ct-space-6);
+  }
+
+  .ap-card[data-status="pending"] > * {
+    grid-column: 2;
+  }
+
+  .ap-card[data-status="pending"] > h3 {
+    grid-area: 1 / 1;
+  }
+
+  .ap-card[data-status="pending"] > .ap-facts {
+    grid-area: 2 / 1 / -1;
+    align-content: start;
+    min-height: 0;
+  }
+
+  .ap-card[data-status="pending"] > .ap-preview {
+    grid-row: 1 / span 2;
+    min-height: 0;
+    padding-block: var(--ct-space-1);
+  }
+
+  .ap-card[data-status="pending"] > .ap-second {
+    grid-row: 3;
+  }
+
+  .ap-card[data-status="pending"] > .ap-time {
+    grid-row: 4;
+  }
+
+  .ap-card[data-status="pending"] > :is(.ap-acts, .ap-outcome) {
+    grid-row: 5;
+  }
+}
+
+/* Sideways with room under them, more of the recipients are in sight. */
+@media (min-height: 340px) and (max-height: 520px) and (min-width: 600px) {
+  .ap-card[data-status="pending"] .ap-facts dd {
+    max-height: calc(4.5 * var(--ct-leading-m));
+  }
+}
+
+/* The bar of a Mac window is above the card, not behind it. */
+@media (max-height: 520px) {
+  [data-window="mac"] .ap-card[data-status="pending"] {
+    max-height: calc(100dvh - var(--ct-h-bar) - 2 * var(--ct-space-2));
+  }
+}
+
+/* With the keyboard of a phone open too, its edges give their room to the lines. */
+@media (max-height: 340px) {
+  .ap-card[data-status="pending"] {
+    padding-block: var(--ct-space-2);
+  }
+}

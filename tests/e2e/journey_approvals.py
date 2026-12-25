@@ -85,8 +85,10 @@ def test_the_question_is_whole(person: Person, others: int) -> None:
         expect(waiting.locator("dd").nth(1)).to_contain_text(f"voisin{others - 1}@example.com")
     expect(waiting.locator(".ap-preview")).to_contain_text("une phrase de plus")
     hidden: list[str] = []
-    for width, height in ((1440, 900), (1440, 600), (390, 844), (390, 600)):
+    for width, height in ((1440, 900), (1440, 600), (390, 844), (390, 600), (390, 500), (844, 390), (844, 190), (900, 480)):
         person.page.set_viewport_size({"width": width, "height": height})
+        if height == 480:  # The smallest window on a Mac, with its lights over the page.
+            person.page.evaluate("document.documentElement.dataset.window = 'mac'")
         person.page.wait_for_timeout(300)
         for part in waiting.locator("h3, dd, button").all():
             # Seen at its two ends, and nothing over it.
@@ -96,6 +98,14 @@ def test_the_question_is_whole(person: Person, others: int) -> None:
                   return at && (node.contains(at) || at.contains(node) && at.closest('.ct-act, dl')); }); }"""
             ):
                 hidden.append(f"{width}×{height}: {part.inner_text()}")
+        # In the frame, whole: no line of it is cut by an edge.
+        frame = waiting.bounding_box()
+        for part in waiting.locator("h3, dt, button").all():
+            box = part.bounding_box()
+            if box["y"] < frame["y"] or box["y"] + box["height"] > frame["y"] + frame["height"] or frame["y"] < 0 or frame["y"] + frame["height"] > height:
+                hidden.append(f"{width}×{height}, out of the frame: {part.inner_text()}")
+        if waiting.locator("dl").evaluate("(dl) => dl.scrollHeight > dl.clientHeight + 1"):
+            hidden.append(f"{width}×{height}: the lines that say to whom slide")
     assert not hidden, "\n".join(hidden)
 
 
