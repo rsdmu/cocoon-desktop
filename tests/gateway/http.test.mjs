@@ -308,7 +308,7 @@ describe("a phone", () => {
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
-      ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"],
+      ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
       ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
       ["GET", "/api/diagnostics"], ["GET", "/api/licences"], ["GET", "/api/updates"], ["POST", "/api/updates/check", { uploadId: "u" }], ["POST", "/api/updates/rollback"],
@@ -437,6 +437,12 @@ describe("events", () => {
     assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|Users\/me/);
     all.end();
     one.end();
+  });
+
+  it("ends the code of a phone, and takes « pair » for no device", async () => {
+    const before = calls.length;
+    assert.equal((await ask(port, "DELETE", "/api/devices/pair")).status, 204);
+    assert.deepEqual(calls.slice(before).filter(([name]) => name !== "devices.seen"), [["devices.endPairing"]]);
   });
 
   it("ends at once when the device is revoked, and when its token expires", async () => {
