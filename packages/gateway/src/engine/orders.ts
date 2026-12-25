@@ -49,7 +49,7 @@ export function saidOf(text: string): Said {
 }
 
 /** Something is not as it was, or not as it should be: « the bus is 105, not 95 », « il manque un zéro ». */
-const CORRECTS = /\b(?:not|isn't|aren't|wasn't|no longer|instead|actually|should|supposed|wrong|mistake|typo|missing|moved|changed|became|now|pas|plus|en fait|plutot|devrait|cense\w*|erreur|faute|mauvais\w*|manque\w*|de trop|change|demenage|devenu\w*|maintenant|desormais|too|trop)\b/;
+const CORRECTS = /\b(?:not|isn't|aren't|wasn't|no longer|instead|actually|should|supposed|wrong|mistake|typo|missing|moved|changed|became|now|pas|plus|en fait|plutot|devrait|cense\w*|erreur|faute|mauvais\w*|manque\w*|de trop|change|demenage|devenu\w*|maintenant|desormais|too|trop|still|forgot\w*|oublie\w*|misspel\w*|faudrait|remise?s?|postponed|reporte\w*)\b/;
 const stems = (text: string): Set<string> => new Set((fold(text).match(/[\p{L}]{4,}|\d+/gu) ?? []).map((word) => word.slice(0, 5)));
 
 /** « The hall is closed on Sundays » beside a text about the hall; « my mother is in the hospital » is a person talking. */
