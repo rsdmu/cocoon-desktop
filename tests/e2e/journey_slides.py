@@ -115,13 +115,28 @@ def test_each_layout_is_in_the_file(person: Person, cocoon: Cocoon) -> None:
 
 
 def test_what_is_typed_follows_what_is_pasted(person: Person) -> None:
+    """Within a line the spaces and the dashes count; at its start, a bullet and blanks do not."""
     begin(person, "Titre")
-    there = part(person, "title").evaluate("""el => { const data = new DataTransfer(); data.setData("text/plain", " collé");
-        el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
-        return [el.textContent, getSelection().anchorOffset]; }""")
-    assert there == ["Titre collé", len("Titre collé")]
-    person.page.keyboard.type("!")
-    expect(part(person, "title")).to_have_text("Titre collé!")
+    title = part(person, "title")
+    for before, pasted, after in (
+        ("Titre", " collé", "Titre collé"),
+        ("Il fait ", "- 5 degrés", "Il fait - 5 degrés"),
+        ("Lundi", " - mardi", "Lundi - mardi"),
+        ("Un ", "mot\n", "Un mot"),
+        ("", "\n\nTitre", "Titre"),
+        ("", "• Un point", "Un point"),
+    ):
+        title.click()
+        person.page.keyboard.press("ControlOrMeta+a")
+        person.page.keyboard.press("Backspace")
+        person.page.keyboard.type(before)
+        expect(title).to_have_text(before, use_inner_text=True)
+        there = title.evaluate("""(el, words) => { const data = new DataTransfer(); data.setData("text/plain", words);
+            el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+            return [el.textContent, getSelection().anchorOffset]; }""", pasted)
+        assert there == [after, len(after)]
+        person.page.keyboard.type("!")
+        expect(title).to_have_text(f"{after}!")
 
 
 def test_a_table_on_a_slide(person: Person, cocoon: Cocoon) -> None:
