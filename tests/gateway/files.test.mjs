@@ -307,22 +307,42 @@ describe("Excel and CSV", () => {
   });
 
   it("a CSV is saved the way it was written, and new numbers are written like the others of their column", async () => {
-    const saved = async (text, change = () => {}) => {
+    /** Saves, opens again, and the values are the same: what Cocoon writes, Cocoon reads. */
+    const saved = async (text, change = () => {}, { reads = true } = {}) => {
       const doc = docOf(await files.openUpload("a.csv", Buffer.from(text)));
-      change(doc.content.sheets[0].rows);
-      return fs.readFileSync((await saveCopy(doc, "csv")).receipt.targetPath, "utf8").replace("\ufeff", "");
+      const { rows } = doc.content.sheets[0];
+      change(rows);
+      const { receipt, again } = await saveCopy(doc, "csv");
+      const values = (list) => list.map((r) => r.map(({ value }) => (typeof value === "number" ? Number(value.toPrecision(15)) : value || null)));
+      if (reads) assert.deepEqual(values(again.content.sheets[0].rows), values(rows));
+      return fs.readFileSync(receipt.targetPath, "utf8").replace("\ufeff", "");
     };
+    const line = async (n, ...rest) => (await saved(...rest)).split("\r\n")[n];
+    const add = (...values) => (rows) => rows.push(values.map((value) => ({ value })));
     const french = 'Poste,Montant,Jours\r\nMénage,"2 415,25",3\r\nTaxes,"100,00",12\r\n';
     const excel = "Poste;Montant;Note\r\nMénage;2\u00a0415,25;oui, déjà payé\r\nTaxes;100,00;\r\n";
     const dollars = 'Item,Cost\r\nPaint,"$1,310.40"\r\nTape,$6\r\n';
-    for (const text of [french, excel, dollars, "a,b\r\n1.50,007\r\n"]) assert.equal(await saved(text), text);
-    const total = (rows) => rows.push([{ value: "Total" }, { value: 12515.5 }, { value: 15 }]);
-    assert.equal((await saved(french, total)).split("\r\n")[3], 'Total,"12 515,50",15');
-    assert.equal((await saved(excel, total)).split("\r\n")[3], "Total;12\u00a0515,50;15");
-    assert.equal((await saved(dollars, (rows) => rows.push([{ value: "Tax" }, { value: -1196.5 }], [{ value: "Sum" }, { value: 40 }]))).split("\r\n").slice(3, 5).join("|"), 'Tax,"-$1,196.50"|Sum,$40');
-    // A column put before the others does not take their way of writing.
-    assert.equal((await saved(french, (rows) => rows.forEach((r, i) => r.splice(1, 0, { value: i ? 7 : "Lot" })))).split("\r\n")[1], 'Ménage,7,"2 415,25",3');
-    assert.equal((await saved(french, (rows) => Object.assign(rows[0][1], { value: "Coût" }) && total(rows))).split("\r\n")[3], 'Total,"12 515,50",15');
+    const twice = "Mois;Coût;Coût\r\nMai;6,00;4,25 $\r\nJuin;6;8,10 $\r\n";
+    for (const text of [french, excel, dollars, twice, "a,b\r\n1.50,007\r\n"]) assert.equal(await saved(text), text);
+    assert.equal(await line(3, french, add("Total", 12515.5, 15)), 'Total,"12 515,50",15');
+    assert.equal(await line(3, excel, add("Total", 12515.5, null)), "Total;12\u00a0515,50;");
+    assert.equal(await line(3, dollars, add("Tax", -1196.5)), 'Tax,"-$1,196.50"');
+    assert.equal(await line(3, dollars, add("Sum", 40)), "Sum,$40");
+    assert.equal(await line(3, twice, add("Total", 12, 12.35)), "Total;12;12,35 $");
+    // The noise of a calculation is not written, nor decimals that could be read as something else.
+    assert.equal(await line(3, french, add("Reste", 0.1 + 0.2, 7.5)), 'Reste,"0,30","7,50"');
+    assert.equal(await line(3, french, add("Taux", 0.125, 1)), 'Taux,"0,1250",1');
+    // Whole numbers show no mark: « ; » is of a French Excel, unless the file shows a point.
+    assert.equal(await line(2, "Sac;Masse\r\nA;17\r\n", add("B", 8.5)), "B;8,5");
+    assert.equal(await line(2, "Bag;Mass\r\nA;17.25\r\n", add("B", 8.5)), "B;8.50");
+    // Spaces around a number do not make it a word.
+    assert.equal(await line(0, "lot, 31, 47\r\n"), "lot,31,47");
+    // When what told the language is gone, the column is written plainly; a word typed in it changes nothing else.
+    assert.equal(await line(1, dollars.replaceAll("$", ""), (rows) => Object.assign(rows[1][1], { value: 1310 })), "Paint,1310");
+    assert.equal(await line(1, french, (rows) => Object.assign(rows[2][1], { value: "à venir" }), { reads: false }), 'Ménage,"2 415,25",3');
+    // A column put in the middle does not take the way of the one it moved; a new title changes nothing.
+    assert.equal(await line(1, french, (rows) => rows.forEach((r, i) => r.splice(1, 0, { value: i ? 7 : "Lot" }))), 'Ménage,7,"2 415,25",3');
+    assert.equal(await line(3, french, (rows) => Object.assign(rows[0][1], { value: "Coût" }) && add("Total", 12515.5, 15)(rows)), 'Total,"12 515,50",15');
   });
 
   it("reads and writes CSV, French separators and old accents", async () => {
