@@ -3,7 +3,7 @@
 #   COCOON_TIER=small|medium|large COCOON_STAGE_DIR=../../packaging/staging/windows-x64-<tier> \
 #   electron-builder --config electron-builder.nsis.yml --win nsis --x64
 #
-# Privacy invariant: zero telemetry, zero silent auto-update server, zero user data deletion on uninstall.
+# Privacy invariant: zero telemetry, zero silent auto-update server, uninstalling deletes the person's data only on their « Yes ».
 
 appId: org.cocoonlab.cocoon
 productName: Cocoon
@@ -50,7 +50,9 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Cocoon
   uninstallDisplayName: Cocoon
-  deleteAppDataOnUninstall: true
+  # Never without asking: assets/installer/uninstall.nsh puts the question.
+  deleteAppDataOnUninstall: false
+  include: installer/uninstall.nsh
   installerLanguages:
     - en_US
     - fr_CA
