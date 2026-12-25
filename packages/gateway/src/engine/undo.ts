@@ -74,8 +74,13 @@ export function stepBack({ input, doc, device, deps: { docs }, session, live, lo
   const last = session.messages.slice(0, at).findLast((m) => m.role === "assistant");
   const waiting = way === "undo" ? docs.changeSets(doc.id).find((set) => set.id === last?.changeSetId && set.changes.some((change) => change.status === "pending")) : undefined;
   if (waiting && times === 1) {
-    docs.settle(doc.id, waiting.id, { reject: "all" }, device.id);
+    const before = docs.withdraw(doc.id, waiting.id, device.id);
     live.say(SAY.withdrawn(locale));
+    if (before) {
+      // Shown under this answer: « undo that » once more takes that one back too.
+      Object.assign(live.message, { docId: doc.id, changeSetId: before.id });
+      live.note(SAY.waitsAgain(locale));
+    }
     return true;
   }
   let done = 0;
