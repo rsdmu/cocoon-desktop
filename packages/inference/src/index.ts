@@ -47,14 +47,14 @@ export {
   type ResolvedModelSelection,
 } from "./runtimeResolver.js";
 
+export { postLoopbackJson, type LoopbackHttpResponse } from "./loopbackHttp.js";
+
 export {
-  postLoopbackJson,
   postLoopbackSseChatCompletion,
-  type LoopbackHttpResponse,
   type LoopbackSseOptions,
   type ReconstructedOpenAiToolCall,
   type ReconstructedSseChatCompletion,
-} from "./loopbackHttp.js";
+} from "./loopbackSse.js";
 
 export {
   MemoryPreflightError,

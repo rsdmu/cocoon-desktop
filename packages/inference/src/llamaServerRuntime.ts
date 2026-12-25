@@ -14,7 +14,8 @@ import {
   MemoryPreflightError,
   type LlamaServerLaunchPlan,
 } from "./launchPlan.js";
-import { postLoopbackJson, postLoopbackSseChatCompletion } from "./loopbackHttp.js";
+import { postLoopbackJson } from "./loopbackHttp.js";
+import { postLoopbackSseChatCompletion } from "./loopbackSse.js";
 import { SingleModelGuard } from "./runtimeGuard.js";
 import type {
   ChatCompletionRequest,
