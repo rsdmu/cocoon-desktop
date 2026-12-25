@@ -315,6 +315,14 @@ function findMatchingParagraphs(paragraphs: Element[], needle: string) {
   return matches;
 }
 
+/** How often the text is there, counting each place inside one paragraph. */
+function countPlaces(paragraphs: Element[], needle: string): number {
+  return paragraphs.reduce((sum, p) => {
+    const res = findUniqueSubstringMatch(getParagraphText(p), needle);
+    return res.status === "not_found" ? sum : sum + res.matchCount;
+  }, 0);
+}
+
 function applySingleEdit(doc: DocxDocument, edit: DocxEditOperation, revisionCtx: RevisionContext | undefined, diffLines: string[]): void {
   if (edit.kind === "replace_text") {
     const occurrence = edit.occurrence ?? "unique";
@@ -342,11 +350,12 @@ function applySingleEdit(doc: DocxDocument, edit: DocxEditOperation, revisionCtx
       return;
     }
 
+    const places = countPlaces(candidates, edit.findText);
+    if (occurrence === "unique" && places > 1) {
+      throw new Error(`Text '${edit.findText}' is in ${places} places; give more of the text around it, or pass paragraphId or occurrence: "first" | "all".`);
+    }
     const matched = findMatchingParagraphs(candidates, edit.findText);
     if (matched.length === 0) throw new Error(`Text '${edit.findText}' not found in document.`);
-    if (occurrence === "unique" && matched.length > 1) {
-      throw new Error(`Text '${edit.findText}' matched ${matched.length} paragraphs; pass paragraphId or occurrence: "first" | "all".`);
-    }
     const target = matched[0];
     replaceParagraphTextRange(target.element, target.start, target.end, edit.replaceText, revisionCtx, { paragraphIsNumbered: doc.isParagraphNumbered(target.element) });
     doc.markMutated();
