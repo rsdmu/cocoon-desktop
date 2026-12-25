@@ -1,6 +1,7 @@
 import type { TaskInput, TaskKind } from "../types.js";
 import { countWords, ORDER, plain } from "./words.js";
 import { sentencesOf } from "./demands.js";
+import { writesToSomeone } from "./someone.js";
 
 const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|according|qui|que (?:dit|disent|donne\w*|faut|peut|se passe|veut)|qu'est-ce|quoi|quand|ou|pourquoi|comment|combien|quel\w*|est-ce|est-il|y a-t-il|a quoi|a quelle|find|cherche\w*|trouve\w*)\b/;
 
@@ -52,6 +53,7 @@ export function rankKinds(input: TaskInput): Ranked[] {
     // The act named first is the act; what comes later is often its object: « translate this letter ».
     if (at >= 0) add(kind, weight + (at < 12 ? 2 : 0));
   }
+  if (!input.target && writesToSomeone(input.request)) add("email", 5);
   const material = input.sources.length > 0 || Boolean(input.target);
   const asks = sentencesOf(input.request).some(isQuestion);
   if (asks) add(material ? "docqa" : "ask", 5);
