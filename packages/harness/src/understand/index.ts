@@ -1,23 +1,13 @@
-import type { LocalModel, SourceInput, Task, TaskInput, TaskKind } from "../types.js";
+import type { LocalModel, Task, TaskInput, TaskKind } from "../types.js";
 import { demandsOf } from "./demands.js";
 import { continued } from "./followup.js";
 import { pickKind, rankKinds } from "./kind.js";
 import { askedLanguage, languageOf, outputLanguage, textOfInput } from "./language.js";
 import { limitsOf, quotedIn } from "./limits.js";
-import { countWords, fold } from "./words.js";
+import { marked, unpasted } from "./pasted.js";
+import { countWords, fold, plain } from "./words.js";
 
-const ON_A_TEXT: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate", "summary", "reply"]);
 const SMALL: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "ask", "docqa", "email"]);
-
-/** « Correct this: … »: the pasted text is material, not part of the order. */
-function unpasted(input: TaskInput, kind: TaskKind): TaskInput {
-  if (input.sources.length || input.target || !ON_A_TEXT.has(kind)) return input;
-  const cut = input.request.match(/^([^\n]{3,240}?)(?::\s+|:?\s*\n+)([\s\S]+)$/);
-  if (!cut?.[1] || !cut[2] || countWords(cut[2]) < 5) return input;
-  const paragraphs = cut[2].split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
-  const pasted: SourceInput = { id: "pasted", name: "", kind: "text", paragraphs };
-  return { ...input, request: cut[1].trim(), sources: [pasted] };
-}
 
 function addressOf(request: string, fallback: Task["address"]): Task["address"] {
   const text = fold(request);
@@ -31,22 +21,27 @@ function tierOf(kind: TaskKind, input: TaskInput, demands: Task["demands"]): Tas
   return SMALL.has(kind) && size < 150 && demands.length <= 3 && !demands.some((d) => d.verb === "compute") ? "fast" : "normal";
 }
 
+/** What stands between marks stays as it is, but in « fix the word “recieve” » it is the fault. */
+const keptIn = (request: string): string[] =>
+  /^(?:correct|fix|proofread|corrige\w*)\b(?!.*\b(?:keep|leave|garde\w*|laisse\w*|conserve\w*)\b)/.test(plain(request)) ? [] : quotedIn(request);
+
 let made = 0;
 
 /** What the person wants, read by code. `sure` says when the model should be asked. */
 export function understand(given: TaskInput): Task {
   const id = `task-${++made}`;
-  const next = given.previous ? continued(given, given.previous) : null;
+  // A text given between marks is new work, whatever was done before.
+  const next = given.previous && !marked(given.request, true) ? continued(given, given.previous) : null;
   if (next && given.previous) {
     const { input, kind, demands, limits } = next;
     const same = kind === given.previous.kind && !given.target;
     const out = askedLanguage(given.request) ?? (same ? given.previous.out : outputLanguage({ ...input, request: given.request }, kind));
-    return { id, kind, input, out, demands, limits, keep: [...new Set([...given.previous.keep, ...quotedIn(given.request)])], address: addressOf(given.request, given.previous.address), sure: 1, tier: tierOf(kind, input, demands) };
+    return { id, kind, input, out, demands, limits, keep: [...new Set([...given.previous.keep, ...keptIn(given.request)])], address: addressOf(given.request, given.previous.address), sure: 1, tier: tierOf(kind, input, demands) };
   }
   const { kind, sure } = pickKind(given);
   const input = unpasted({ ...given, previous: undefined }, kind);
   const demands = demandsOf(input.request);
-  return { id, kind, input, out: outputLanguage(input, kind), demands, limits: limitsOf(input.request), keep: quotedIn(input.request), address: addressOf(input.request, "vous"), sure, tier: tierOf(kind, input, demands) };
+  return { id, kind, input, out: outputLanguage(input, kind), demands, limits: limitsOf(input.request), keep: keptIn(input.request), address: addressOf(input.request, "vous"), sure, tier: tierOf(kind, input, demands) };
 }
 
 const NAMES: Record<TaskKind, { en: string; fr: string }> = {
