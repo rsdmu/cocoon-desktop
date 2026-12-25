@@ -24,7 +24,7 @@ export function Chip({ label, icon, tone = "plain", onRemove, removeLabel, onPre
         <span className="ct-chip-words" title={label}>{inside}</span>
       )}
       {onRemove ? (
-        <button type="button" className="ct-chip-cross" aria-label={removeLabel ? `${removeLabel} · ${label}` : label} onClick={onRemove}>
+        <button type="button" className="ct-chip-cross" aria-label={!removeLabel ? label : removeLabel.includes(label) ? removeLabel : `${removeLabel} · ${label}`} onClick={onRemove}>
           <Icon name="close" />
         </button>
       ) : null}
