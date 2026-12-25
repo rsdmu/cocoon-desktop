@@ -1,9 +1,10 @@
 // What a sentence is, with a document open: what the program does itself and what a person tells of their day change nothing.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { letter, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { isAbout, saidOf } = await load("gateway/engine/orders.js");
+const { isAbout, isThanks, saidOf } = await load("gateway/engine/orders.js");
 const all = (kind, texts) => assert.deepEqual(texts.map((text) => [text, saidOf(text)]), texts.map((text) => [text, kind]));
 
 describe("a sentence with a document open", () => {
@@ -28,4 +29,20 @@ describe("a sentence with a document open", () => {
     assert.equal(saidOf("didn't we say forty chairs?"), "question");
     assert.equal(isAbout("couldnt sleep at all", "The hall is closed on Fridays."), false);
   });
+});
+
+it("thanks alone get a word back at once; a request with a thank you in it is still a request", async () => {
+  const yes = ["Thanks!", "ok great, thank you so much 🙏", "Perfect. Many thanks, Cocoon!", "Thank you for your help, that's all.", "merci", "Super, merci beaucoup !", "C’est parfait, merci pour tout.", "Je vous remercie."];
+  const no = ["No thanks", "non merci", "thank Luc for me", "Thanks, now make it shorter", "merci de corriger les fautes", "Thank you card for my nurse", "Merci à toute l’équipe pour hier", "great", "How do I say thank you?"];
+  assert.deepEqual([yes.filter((text) => !isThanks(text)), no.filter(isThanks)], [[], []]);
+
+  const box = setup({ model: saying("A card for her.") });
+  assert.equal((await box.ask("Merci !")).text, "Avec plaisir.");
+  box.start(letter);
+  const answer = await box.ask("Thank you!");
+  assert.deepEqual([answer.text, answer.status, box.model.calls.length], ["You’re welcome.", "done", 0]);
+  // With a shortcut or a file, the same words are a thing to write or to read.
+  await box.ask("Thank you!", { shortcut: "email" });
+  await box.ask("Merci", { attachments: [{ kind: "file", path: "/ok/card.txt", name: "card.txt" }] });
+  assert.equal(box.model.calls.length, 2);
 });

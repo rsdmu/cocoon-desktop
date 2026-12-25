@@ -7,6 +7,7 @@ import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
 import { createOffers } from "./offers.js";
+import { isThanks } from "./orders.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
 import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
 import { stepBack } from "./undo.js";
@@ -232,6 +233,8 @@ const NEEDS: Partial<Record<Job, "text" | "sheet" | "slides">> = { edit_text: "t
 async function work(run: Run): Promise<void> {
   const { deps, input } = run;
   if (stepBack(run)) return;
+  // A small model answers thanks with everything it knows of the last file.
+  if (!input.shortcut && !input.attachments?.length && isThanks(run.request)) return run.live.say(SAY.welcome(run.locale));
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
   let job = input.changes && run.doc ? changeOf(run.doc.content.kind) : decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.
