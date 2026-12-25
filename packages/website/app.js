@@ -17,8 +17,8 @@
       footerLabel: "Footer navigation",
 
       indexTitle: "Cocoon: free, open-source local AI for everyday work",
-      indexDescription: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. Your work on the left, the conversation on the right, everything on your computer.",
-      heroHeading: "Your work on the left. The conversation on the right. Everything on your computer.",
+      indexDescription: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. Letters, spreadsheets, slides and email, on your own computer.",
+      heroHeading: "Say what you need. It is done on your computer.",
       heroLead: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. It proposes, you decide. No account, no subscription.",
       heroCtaDefault: "Download Cocoon",
       heroCtaMac: "Download Cocoon for Mac",
@@ -27,11 +27,10 @@
       heroSwitchOs: "Other platforms and sizes",
       releasePending: "Version {version} is being prepared. Its installers are not published yet.",
 
-      stillLabel: "Drawing of Cocoon. At the left, a letter in Word with two proposed changes, the old words crossed out and the new ones underlined. At the right, the conversation: the person asks to check the total against the budget, and Cocoon explains what it proposes and names its source.",
+      stillLabel: "Drawing of Cocoon. A letter in Word with two proposed changes, the old words crossed out and the new ones marked. Under it, Cocoon says what it proposes and names its source, beside Reject and Accept, and a line to ask for something else.",
       stillCaption: "Drawn for this page, with an invented letter.",
       stillName: "Letter to the partners",
       stillState: "Word · 2 changes to review",
-      stillSave: "Save",
       stillDate: "June 3",
       stillTitle: "Training day on June 18",
       stillHello: "Hello,",
@@ -50,19 +49,15 @@
       stillV4: "$1,100",
       stillVOld: "$5,040",
       stillVNew: "$5,400",
-      stillReview: "2 changes",
-      stillAccept: "Accept all",
-      stillDecline: "Decline",
-      stillPanel: "Conversation",
-      stillAsk: "Make the first paragraph shorter, and check the total against the budget.",
+      stillAccept: "Accept",
+      stillDecline: "Reject",
       stillAnswer1: "I shortened the first paragraph.",
-      stillAnswer2: "The four lines of the budget add up to $5,400, not $5,040. I propose the correction in the table.",
-      stillAnswer3: "Nothing changes until you accept.",
+      stillAnswer2: "The four lines of the budget add up to $5,400, not $5,040.",
       stillSource: "Budget.xlsx, B2 to B5",
-      stillWrite: "Ask, or say what to change",
+      stillWrite: "Ask Cocoon",
 
       tasksHeading: "Five everyday tasks",
-      tasksIntro: "Cocoon opens only the files you choose. It proposes changes, and you accept or decline each one.",
+      tasksIntro: "Cocoon opens only the files you choose. It proposes changes, and you accept or reject each one.",
       taskEmailTitle: "Email",
       taskEmailDesc: "Summarize a long thread and draft a clear reply. Nothing is sent without your approval.",
       taskWordTitle: "Word documents",
@@ -79,9 +74,9 @@
       placeWindowTitle: "In its window or your browser",
       placeWindowDesc: "Open Cocoon as an application, or in a browser on the same computer.",
       placeWordTitle: "In Microsoft Word",
-      placeWordDesc: "A pane beside your document. You keep writing in Word and ask Cocoon at the right.",
+      placeWordDesc: "A pane beside your document. You keep writing in Word and ask Cocoon there.",
       placePhoneTitle: "On your phone",
-      placePhoneDesc: "Pair a phone on the same network to follow one conversation. Approvals stay on the computer.",
+      placePhoneDesc: "Connect a phone on the same network to go on with one document. Approvals stay on the computer.",
 
       optionalHeading: "Off until you turn it on",
       optionalIntro: "Cocoon needs none of this to work. Before you turn something on, it shows what it may read and which sites it may reach.",
@@ -137,18 +132,15 @@
       pendingBody: "The installers for this computer are still being prepared. The source code is available now.",
       sourceAct: "Get the source code",
       sizesHeading: "Sizes",
-      allFeaturesBanner: "All three sizes include every feature. No paywalls.",
+      allFeaturesBanner: "All three sizes include every feature. No paywalls. None needs a graphics card, but without one an answer can take several minutes.",
       sizeNoteSummary: "How a size adapts to your computer",
-      sizeNote: "Cocoon selects higher precision when extra RAM permits. Large (24 GB+ RAM) uses lazy SSD loading: part of its data is read from the disk when needed, so it takes less memory and more disk space.",
+      sizeNote: "Cocoon uses a more precise version when there is memory to spare. Large reads part of its data from the SSD when needed, so it takes less memory and more disk space.",
       tierSmallDesc: "For letters, email and short documents.",
       tierMediumDesc: "For longer reports, spreadsheets and several files at once.",
       tierLargeDesc: "For the most demanding work. An SSD is strongly recommended.",
       specDownloadSize: "Download, estimated",
       specInstalledSize: "Disk space",
-      specTargetRam: "Memory",
-      specCpuCapable: "Works without a graphics card",
-      specYes: "Yes",
-      specNo: "No",
+      memoryOf: "{size} of memory",
       checksumSummary: "Checksums and build details",
       downloadArtifactBtn: "Download",
       verifyHeading: "Check your download",
@@ -167,18 +159,18 @@
       helpInstallOffline: "No connection is needed after the download.",
       helpFirstTaskHeading: "Your first task",
       helpFirstStep1: "Open Cocoon and choose English or Français.",
-      helpFirstStep2: "Choose a file, or try an example.",
-      helpFirstStep3: "Say what you want in the conversation, at the right. The changes appear in the document, at the left.",
-      helpFirstStep4: "Accept or decline each change, then save.",
+      helpFirstStep2: "Say what you need, open a file, or try an example.",
+      helpFirstStep3: "The document opens. What you ask for next is written under it, and Cocoon marks its changes in the text.",
+      helpFirstStep4: "Accept or reject each change, then save.",
       helpSizesHeading: "Choosing a size",
       helpSizesBody: "All three sizes do the same tasks. Choose with the memory of your computer.",
       helpSizeSmall: "Small (8 GB RAM): the smallest download, for most laptops.",
       helpSizeMedium: "Medium (16 GB RAM): for longer reports, spreadsheets and several files at once.",
-      helpSizeLarge: "Large (24 GB+ RAM): for the most demanding work. It uses lazy SSD loading, which means that part of its data stays on the disk until it is needed.",
+      helpSizeLarge: "Large (24 GB+ RAM): for the most demanding work. Part of its data stays on the disk until it is needed.",
       helpWordHeading: "Cocoon in Microsoft Word",
-      helpWordBody: "In Cocoon, open Devices and follow the steps for Word. A pane then opens beside your document. Your text goes only to Cocoon on the same computer, which must be open. Word needs a connection to load Microsoft’s own add-in script. At work, your administrator may have to allow the pane.",
+      helpWordBody: "In Cocoon, open Settings, then Devices, and choose Install beside Microsoft Word. A pane then opens beside your document. Your text goes only to Cocoon on the same computer, which must be open. Word needs a connection to load Microsoft’s own add-in script. At work, your administrator may have to allow the pane.",
       helpPhoneHeading: "Cocoon on your phone",
-      helpPhoneBody: "In Cocoon, open Devices, pair a phone and scan the code with its camera. Check that both screens show the same four digits. The phone must be on the same network. It sees one conversation and cannot approve what leaves the computer.",
+      helpPhoneBody: "In Cocoon, open Settings, then Devices. Connect a phone and scan the code with its camera. Allow it only if both screens show the same four digits. The phone must be on the same network. It sees the document you have open, or the whole conversation when none is. It cannot approve what leaves the computer.",
       helpConnectionsHeading: "Connections and plugins",
       helpConnectionsBody: "Google Workspace, Microsoft 365, web pages and plugins are optional and off at first. A connection starts read-only. Sending, sharing, deleting or submitting always waits for your approval.",
       helpConnectionsSetup: "Google and Microsoft ask for setup values the first time. At work, your administrator registers Cocoon in your organization, approves what it may read, and gives you these values. At home, you can create them in your own Google or Microsoft account.",
@@ -192,7 +184,7 @@
       privacyDocTitle: "Privacy: what Cocoon keeps and what leaves",
       privacyDescription: "What Cocoon keeps on your computer, what leaves it and when, how long, and how to delete it.",
       privacyTitle: "Privacy",
-      privacyLead: "The Cocoon application and this site. December 24, 2026.",
+      privacyLead: "The Cocoon application and this site. December 25, 2026.",
       privacyTocLabel: "Privacy topics",
       privacyShortHeading: "In short",
       privacyShort1: "Your work stays on your computer. Cocoon Lab does not receive your files, conversations or emails.",
@@ -209,7 +201,7 @@
       privacyLeaves2: "Connecting an account: Google or Microsoft receives your sign-in, your searches, the items you ask for, and the messages and files you approve.",
       privacyLeaves3: "Reading a web page: the site you name receives a request, without cookies.",
       privacyLeaves4: "Opening the Word pane: Microsoft receives a request for its Office script, not your document.",
-      privacyLeaves5: "Pairing a phone: your phone receives one conversation and its documents, on your network.",
+      privacyLeaves5: "Pairing a phone: your phone receives, on your network, the document you have open and what was said about it, with the quotations in those answers. With none open, it receives the conversation and its documents.",
       privacyLeaves6: "Writing, on Windows or Linux: Google may receive a request for a spelling dictionary, not your text.",
       privacyLeaves7: "Allowing a plugin: a program in a plugin can send data by itself. Allow only those you trust.",
       privacyLeaves8: "These services see your IP address, as with any visit, and follow their own policies. They may process data outside Québec and Canada.",
@@ -227,7 +219,7 @@
       privacyDelete3: "Copies of replaced files, and the values entered to set up a connection: until you delete Cocoon’s data folder.",
       privacyDelete4: "Uninstalling may leave that folder. To erase everything, also delete “cocoon-state” in the application data folder of your account. Files you saved elsewhere stay.",
       privacyDecisionsHeading: "Automated decisions",
-      privacyDecisions1: "Cocoon proposes text and changes; a person accepts or declines them. It is not made to decide about people. An organization that uses it to help with such a decision keeps its own duties to inform and to review.",
+      privacyDecisions1: "Cocoon proposes text and changes; a person accepts or rejects them. It is not made to decide about people. An organization that uses it to help with such a decision keeps its own duties to inform and to review.",
       privacyRightsHeading: "Your rights",
       privacyRights1: "What Cocoon keeps is in your hands: you can read, correct, export and delete it on your computer. If an organization uses Cocoon with information about you, ask that organization.",
       privacyRights2: "For what you sent to Cocoon Lab, you can ask for access, correction or deletion, or withdraw your consent. The person with the highest authority at Cocoon Lab is responsible for the protection of personal information. You can also complain to the authority where you live.",
@@ -266,8 +258,8 @@
       footerLabel: "Navigation de pied de page",
 
       indexTitle: "Cocoon : IA locale, gratuite et libre pour le travail quotidien",
-      indexDescription: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Votre travail à gauche, la conversation à droite, tout sur votre ordinateur.",
-      heroHeading: "Votre travail à gauche. La conversation à droite. Tout sur votre ordinateur.",
+      indexDescription: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Lettres, tableaux, diapositives et courriels, sur votre ordinateur.",
+      heroHeading: "Dites ce qu’il vous faut. Tout se fait sur votre ordinateur.",
       heroLead: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Cocoon propose, vous décidez. Sans compte ni abonnement.",
       heroCtaDefault: "Télécharger Cocoon",
       heroCtaMac: "Télécharger Cocoon pour Mac",
@@ -276,11 +268,10 @@
       heroSwitchOs: "Autres plateformes et formats",
       releasePending: "La version {version} est en préparation. Ses installateurs ne sont pas encore publiés.",
 
-      stillLabel: "Dessin de Cocoon. À gauche, une lettre Word avec deux modifications proposées, les anciens mots barrés et les nouveaux soulignés. À droite, la conversation : la personne demande de vérifier le total d’après le budget, et Cocoon explique ce qu’il propose et nomme sa source.",
+      stillLabel: "Dessin de Cocoon. Une lettre Word avec deux modifications proposées, les anciens mots barrés et les nouveaux marqués. Dessous, Cocoon dit ce qu’il propose et nomme sa source, à côté de Refuser et Accepter, et une ligne pour demander autre chose.",
       stillCaption: "Dessiné pour cette page, avec une lettre inventée.",
       stillName: "Lettre aux partenaires",
       stillState: "Word · 2 modifications à revoir",
-      stillSave: "Enregistrer",
       stillDate: "Le 3 juin",
       stillTitle: "Journée de formation du 18 juin",
       stillHello: "Bonjour,",
@@ -299,16 +290,12 @@
       stillV4: "1 100 $",
       stillVOld: "5 040 $",
       stillVNew: "5 400 $",
-      stillReview: "2 modifications",
-      stillAccept: "Tout accepter",
+      stillAccept: "Accepter",
       stillDecline: "Refuser",
-      stillPanel: "Conversation",
-      stillAsk: "Raccourcissez le premier paragraphe et vérifiez le total d’après le budget.",
       stillAnswer1: "J’ai raccourci le premier paragraphe.",
-      stillAnswer2: "Les quatre lignes du budget donnent 5 400 $, et non 5 040 $. Je propose la correction dans le tableau.",
-      stillAnswer3: "Rien ne change avant votre accord.",
+      stillAnswer2: "Les quatre lignes du budget donnent 5 400 $, et non 5 040 $.",
       stillSource: "Budget.xlsx, B2 à B5",
-      stillWrite: "Posez une question ou dites quoi changer",
+      stillWrite: "Demandez à Cocoon",
 
       tasksHeading: "Cinq tâches de tous les jours",
       tasksIntro: "Cocoon ouvre seulement les fichiers que vous choisissez. Il propose des modifications, et vous acceptez ou refusez chacune.",
@@ -328,9 +315,9 @@
       placeWindowTitle: "Dans sa fenêtre ou votre navigateur",
       placeWindowDesc: "Ouvrez Cocoon comme application, ou dans un navigateur du même ordinateur.",
       placeWordTitle: "Dans Microsoft Word",
-      placeWordDesc: "Un volet à côté de votre document. Vous écrivez dans Word et demandez à Cocoon, à droite.",
+      placeWordDesc: "Un volet à côté de votre document. Vous écrivez dans Word et demandez à Cocoon sur place.",
       placePhoneTitle: "Sur votre téléphone",
-      placePhoneDesc: "Jumelez un téléphone du même réseau pour suivre une conversation. Les approbations restent sur l’ordinateur.",
+      placePhoneDesc: "Connectez un téléphone du même réseau pour continuer un document. Les approbations restent sur l’ordinateur.",
 
       optionalHeading: "Désactivé tant que vous ne l’activez pas",
       optionalIntro: "Cocoon n’a besoin de rien de cela pour fonctionner. Avant l’activation, il montre ce qui peut être lu et les sites qui peuvent être joints.",
@@ -386,18 +373,15 @@
       pendingBody: "Les installateurs pour cet ordinateur sont encore en préparation. Le code source est disponible dès maintenant.",
       sourceAct: "Obtenir le code source",
       sizesHeading: "Formats",
-      allFeaturesBanner: "Les trois formats incluent toutes les fonctions. Rien n’est payant.",
+      allFeaturesBanner: "Les trois formats incluent toutes les fonctions. Rien n’est payant. Aucun n’a besoin d’une carte graphique, mais sans elle une réponse peut prendre plusieurs minutes.",
       sizeNoteSummary: "Comment un format s’adapte à votre ordinateur",
-      sizeNote: "Cocoon choisit une précision supérieure quand la mémoire le permet. Grand (24 Go de mémoire et plus) lit une partie de ses données sur le disque SSD au besoin : il prend moins de mémoire et plus d’espace disque.",
+      sizeNote: "Cocoon choisit une précision supérieure quand la mémoire le permet. Grand lit une partie de ses données sur le disque SSD au besoin : il prend moins de mémoire et plus d’espace disque.",
       tierSmallDesc: "Pour les lettres, les courriels et les documents courts.",
       tierMediumDesc: "Pour les longs rapports, les chiffriers et plusieurs fichiers à la fois.",
       tierLargeDesc: "Pour le travail le plus exigeant. Un disque SSD est fortement recommandé.",
       specDownloadSize: "Téléchargement, estimé",
       specInstalledSize: "Espace disque",
-      specTargetRam: "Mémoire",
-      specCpuCapable: "Fonctionne sans carte graphique",
-      specYes: "Oui",
-      specNo: "Non",
+      memoryOf: "{size} de mémoire",
       checksumSummary: "Empreintes et détails techniques",
       downloadArtifactBtn: "Télécharger",
       verifyHeading: "Vérifier votre téléchargement",
@@ -416,8 +400,8 @@
       helpInstallOffline: "Aucune connexion n’est nécessaire après le téléchargement.",
       helpFirstTaskHeading: "Votre première tâche",
       helpFirstStep1: "Ouvrez Cocoon et choisissez Français ou English.",
-      helpFirstStep2: "Choisissez un fichier, ou essayez un exemple.",
-      helpFirstStep3: "Dites ce que vous voulez dans la conversation, à droite. Les modifications apparaissent dans le document, à gauche.",
+      helpFirstStep2: "Dites ce qu’il vous faut, ouvrez un fichier ou essayez un exemple.",
+      helpFirstStep3: "Le document s’ouvre. Vos demandes suivantes s’écrivent dessous, et Cocoon marque ses modifications dans le texte.",
       helpFirstStep4: "Acceptez ou refusez chaque modification, puis enregistrez.",
       helpSizesHeading: "Choisir un format",
       helpSizesBody: "Les trois formats font les mêmes tâches. Choisissez selon la mémoire de votre ordinateur.",
@@ -425,9 +409,9 @@
       helpSizeMedium: "Moyen (16 Go de mémoire) : pour les longs rapports, les chiffriers et plusieurs fichiers à la fois.",
       helpSizeLarge: "Grand (24 Go de mémoire et plus) : pour le travail le plus exigeant. Une partie de ses données reste sur le disque SSD jusqu’à ce qu’elle soit utile.",
       helpWordHeading: "Cocoon dans Microsoft Word",
-      helpWordBody: "Dans Cocoon, ouvrez Appareils et suivez les étapes pour Word. Un volet s’ouvre ensuite à côté de votre document. Votre texte va seulement à Cocoon, sur le même ordinateur, qui doit être ouvert. Word a besoin d’une connexion pour charger le script de compléments de Microsoft. Au travail, votre administrateur devra peut-être autoriser le volet.",
+      helpWordBody: "Dans Cocoon, ouvrez Réglages, puis Appareils, et choisissez Installer à côté de Microsoft Word. Un volet s’ouvre ensuite à côté de votre document. Votre texte va seulement à Cocoon, sur le même ordinateur, qui doit être ouvert. Word a besoin d’une connexion pour charger le script de compléments de Microsoft. Au travail, votre administrateur devra peut-être autoriser le volet.",
       helpPhoneHeading: "Cocoon sur votre téléphone",
-      helpPhoneBody: "Dans Cocoon, ouvrez Appareils, jumelez un téléphone et balayez le code avec sa caméra. Vérifiez que les deux écrans montrent les quatre mêmes chiffres. Le téléphone doit être sur le même réseau. Il voit une seule conversation et ne peut pas approuver ce qui sort de l’ordinateur.",
+      helpPhoneBody: "Dans Cocoon, ouvrez Réglages, puis Appareils. Connectez un téléphone et balayez le code avec sa caméra. Autorisez-le seulement si les deux écrans montrent les quatre mêmes chiffres. Le téléphone doit être sur le même réseau. Il voit le document que vous avez ouvert, ou toute la conversation si aucun ne l’est. Il ne peut pas approuver ce qui sort de l’ordinateur.",
       helpConnectionsHeading: "Connexions et modules",
       helpConnectionsBody: "Google Workspace, Microsoft 365, les pages Web et les modules sont facultatifs et désactivés au départ. Une connexion commence en lecture seule. Envoyer, partager, supprimer ou soumettre attend toujours votre approbation.",
       helpConnectionsSetup: "Google et Microsoft demandent des valeurs de configuration la première fois. Au travail, votre administrateur inscrit Cocoon dans votre organisation, approuve ce qu’il peut lire et vous donne ces valeurs. À la maison, vous pouvez les créer dans votre propre compte Google ou Microsoft.",
@@ -441,7 +425,7 @@
       privacyDocTitle: "Confidentialité : ce que Cocoon garde et ce qui sort",
       privacyDescription: "Ce que Cocoon garde sur votre ordinateur, ce qui en sort et quand, combien de temps, et comment le supprimer.",
       privacyTitle: "Confidentialité",
-      privacyLead: "L’application Cocoon et ce site. 24 décembre 2026.",
+      privacyLead: "L’application Cocoon et ce site. 25 décembre 2026.",
       privacyTocLabel: "Sujets de confidentialité",
       privacyShortHeading: "En bref",
       privacyShort1: "Votre travail reste sur votre ordinateur. Cocoon Lab ne reçoit ni vos fichiers, ni vos conversations, ni vos courriels.",
@@ -458,7 +442,7 @@
       privacyLeaves2: "Connexion d’un compte : Google ou Microsoft reçoit votre connexion, vos recherches, les éléments demandés, ainsi que les messages et les fichiers que vous approuvez.",
       privacyLeaves3: "Lecture d’une page Web : le site que vous nommez reçoit une demande, sans témoins.",
       privacyLeaves4: "Ouverture du volet Word : Microsoft reçoit une demande de son script Office, pas votre document.",
-      privacyLeaves5: "Jumelage d’un téléphone : votre téléphone reçoit une conversation et ses documents, sur votre réseau.",
+      privacyLeaves5: "Jumelage d’un téléphone : votre téléphone reçoit, sur votre réseau, le document ouvert et ce qui en a été dit, avec les citations de ces réponses. Si aucun n’est ouvert, il reçoit la conversation et ses documents.",
       privacyLeaves6: "Écriture, sous Windows ou Linux : Google peut recevoir une demande de dictionnaire d’orthographe, pas votre texte.",
       privacyLeaves7: "Autorisation d’un module : le programme d’un module peut envoyer des données lui-même. Autorisez seulement ceux en qui vous avez confiance.",
       privacyLeaves8: "Ces services voient votre adresse IP, comme à toute visite, et suivent leurs propres politiques. Ils peuvent traiter des données hors du Québec et du Canada.",
@@ -617,9 +601,6 @@
         nameEn: "Small",
         nameFr: "Petit",
         targetRamGb: 8,
-        ramBadgeEn: "8 GB RAM",
-        ramBadgeFr: "8 Go RAM",
-        cpuOnlyCapable: true,
         testedHardwareEn: "CPU-only verified on Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4.2 GB runtime RAM); Intel Mac, Windows, and Linux host builds pending native hardware qualification.",
         testedHardwareFr: "Vérifié sur CPU Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4,2 Go RAM) ; Mac Intel, Windows et Linux en attente de qualification matérielle native.",
         modelSha256: "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
@@ -631,9 +612,6 @@
         nameEn: "Medium",
         nameFr: "Moyen",
         targetRamGb: 16,
-        ramBadgeEn: "16 GB RAM",
-        ramBadgeFr: "16 Go RAM",
-        cpuOnlyCapable: true,
         testedHardwareEn: "Designed for 16 GB RAM computers (~11.4 GB runtime RAM, Inkling-2-Mini Apache-2.0); cross-platform host installer qualification in progress.",
         testedHardwareFr: "Conçu pour ordinateurs 16 Go de RAM (~11,4 Go en exécution, Inkling-2-Mini Apache-2.0) ; qualification multiplateforme des installateurs en cours.",
         modelSha256: "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
@@ -645,14 +623,11 @@
         nameEn: "Large",
         nameFr: "Grand",
         targetRamGb: 24,
-        ramBadgeEn: "24 GB+ RAM",
-        ramBadgeFr: "24 Go+ RAM",
-        cpuOnlyCapable: true,
         testedHardwareEn: "SSD strongly recommended for lazy SSD lookup shard loading (Qwen4-35B-A3B Apache-2.0); cross-platform host installer qualification in progress.",
         testedHardwareFr: "SSD fortement recommandé pour le chargement paresseux du fichier auxiliaire (Qwen4-35B-A3B Apache-2.0) ; qualification multiplateforme en cours.",
         modelSha256: "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
         pleSha256: "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
-        artifacts: makeFallbackArtifacts("large", 15_870_000_000, 37_980_000_000),
+        artifacts: makeFallbackArtifacts("large", 37_630_000_000, 37_980_000_000),
       },
     ],
   };
@@ -764,17 +739,15 @@
     return lines.join("\n");
   }
 
-  function renderTier(card, tier, platformInfo) {
+  function renderTier(card, tier, platformInfo, anyPublished) {
     const dict = words();
     const artifact = tier.artifacts[platform];
     const published = isPublished(artifact);
     const memory = `${tier.targetRamGb}${locale === "fr" ? "\u00a0Go" : " GB"}${tier.id === "large" ? "+" : ""}`;
     setText(card, "[data-tier-name]", local(tier, "name"));
-    setText(card, "[data-tier-ram]", local(tier, "ramBadge"));
+    setText(card, "[data-tier-ram]", dict.memoryOf.replace("{size}", memory));
     setText(card, "[data-tier-download-size]", formatGigabytes(artifact.downloadBytes));
     setText(card, "[data-tier-installed-size]", formatGigabytes(artifact.installedBytes));
-    setText(card, "[data-tier-ram-spec]", memory);
-    setText(card, "[data-tier-cpu]", tier.cpuOnlyCapable ? dict.specYes : dict.specNo);
     setText(card, "[data-tier-hardware]", local(tier, "testedHardware"));
     setText(card, "[data-tier-sha256]", checksumLines(tier, artifact, platformInfo));
 
@@ -783,7 +756,8 @@
     link.setAttribute("href", artifact.downloadUrl);
     link.setAttribute("download", artifact.filename);
     link.textContent = `${dict.downloadArtifactBtn} (${local(tier, "name")})`;
-    card.querySelector("[data-tier-pending]").hidden = published;
+    // When no size is published, it is said once, above.
+    card.querySelector("[data-tier-pending]").hidden = published || !anyPublished;
   }
 
   function renderDownloads() {
@@ -795,13 +769,12 @@
     });
     setText(document, "#platform-requirement", local(platformInfo, "minimumOs"));
     setText(document, "#verify-command-code", platformInfo.verifyCommand);
-    setText(document, "#platform-status-note", local(platformInfo, "buildStatusLabel"));
-    document.getElementById("platform-pending").hidden = manifest.tiers.some((tier) =>
-      isPublished(tier.artifacts[platform]),
-    );
+    const anyPublished = manifest.tiers.some((tier) => isPublished(tier.artifacts[platform]));
+    document.getElementById("platform-pending").hidden = anyPublished;
+    document.getElementById("verify").hidden = !anyPublished;
     container.querySelectorAll("[data-tier-card]").forEach((card) => {
       const tier = manifest.tiers.find((entry) => entry.id === card.dataset.tierCard);
-      if (tier) renderTier(card, tier, platformInfo);
+      if (tier) renderTier(card, tier, platformInfo, anyPublished);
     });
   }
 
