@@ -136,7 +136,7 @@ export function choose(
   for (const change of set.changes) {
     const wanted = named(accept, change.id);
     if (!wanted && (accept !== "all" || named(reject, change.id))) continue;
-    if (change.status === "accepted" || change.status === "rejected") continue;
+    if (change.status !== "pending" && change.status !== "stale") continue;
     const fit = change.status === "stale" ? "stale" : fitOf(proposal, change, next);
     if (fit === "ready") {
       next = applyOps(next, [change.op]);

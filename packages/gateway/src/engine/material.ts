@@ -88,7 +88,8 @@ async function read(run: Run, attachment: Attachment, figures: boolean): Promise
       return [{ name, passages: passagesOfContent(opened.content, { sourcePath: `upload:${attachment.uploadId}`, fileName: name }, run.locale, figures) }];
     }
     case "doc":
-      return [docSource(docs.get(attachment.docId), run.locale, figures)];
+      // The open one with the changes that wait, as the rest of the request sees it.
+      return [docSource(run.doc?.id === attachment.docId ? run.doc : docs.get(attachment.docId), run.locale, figures)];
     case "folder": {
       const real = grants.assert(attachment.path, "read");
       return search(run, [real]);

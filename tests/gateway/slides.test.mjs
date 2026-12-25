@@ -129,6 +129,31 @@ describe("a deck that is open", () => {
     assert.deepEqual(set.changes.map((c) => [c.op.slideId, c.op.slide.title, c.op.slide.table.rows.length]), [["s_b", "Prices of 2026", 20]]);
   });
 
+  it("a slide with a long table, changed again before the yes: one proposal with both and every row; « Undo that » gives the first back", async () => {
+    const rows = (seven) => Array.from({ length: 20 }, (_, i) => [`Tool ${i + 1}`, i === 6 ? seven : `$${i + 1}`]);
+    const written = (seven) => [["Tool", "Price"], ...rows(seven)].map((r) => `\nROW: ${r.join(" | ")}`).join("");
+    // The first answer does not speak of the table; the second one writes it again with one other price.
+    const model = saying("REPLACE s2: Prices of 2026 | In the shed", `REPLACE s2: Prices of 2026 | In the shed${written("$70")}`, "REPLACE s2: Prices of 2026 | In the garage");
+    const box = setup({ model });
+    const doc = box.start({ kind: "slides", slides: [slide("s_a", "The shed"), slide("s_b", "Prices", { layout: "table", bullets: ["In the shed"], table: { headers: ["Tool", "Price"], rows: rows("$7") }, notes: "Slowly" })] });
+    const sets = () => box.docs.changeSets(doc.id).map((set) => set.changes.map(({ status, op }) => [status, op.slideId, op.slide.title, op.slide.bullets[0], op.slide.table.rows, op.slide.notes]));
+    await box.ask("Change the title of the second slide to « Prices of 2026 »");
+    const first = ["pending", "s_b", "Prices of 2026", "In the shed", rows("$7"), "Slowly"];
+    assert.deepEqual(sets(), [[first]]);
+    const m = await box.ask("Change the price of tool 7 to $70 on the second slide");
+    assert.match(asked(model), /\[s2\] Prices of 2026 \| In the shed\\nROW: Tool \| Price/, "it reads the slide to come");
+    const both = ["pending", "s_b", "Prices of 2026", "In the shed", rows("$70"), "Slowly"];
+    assert.deepEqual(sets(), [[["replaced", ...first.slice(1)]], [both]]);
+    await box.ask("Undo that");
+    assert.deepEqual(sets(), [[first], [["rejected", ...both.slice(1)]]]);
+    // The next request is on the slide with seven dollars again, and one yes gives it all.
+    const last = await box.ask("Change shed to garage on the second slide");
+    assert.notEqual(last.changeSetId, m.changeSetId);
+    box.docs.settle(doc.id, last.changeSetId, { accept: "all" }, "dev");
+    const { title, bullets, table, notes } = box.docs.get(doc.id).content.slides[1];
+    assert.deepEqual([title, bullets, table.rows, notes], ["Prices of 2026", ["In the garage"], rows("$7"), "Slowly"]);
+  });
+
   it("says which slides lose a table, and puts two new slides in the order they were written", async () => {
     const box = setup({ model: saying("SLIDE: Our bees in short | Open on Monday") });
     box.start(deck);

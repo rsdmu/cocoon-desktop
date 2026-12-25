@@ -6,13 +6,19 @@ import type { View } from "./view.js";
 export const UNDO_DEPTH = 100;
 const UNDO_KEPT_ON_DISK = 20;
 
+/** Suggestions that a later set said again, in its place. */
+export interface Replaced {
+  setId: string;
+  changeIds: string[];
+}
+
 /** One state of the document. `label` says what made it. */
 export interface Version extends View {
   id: string;
   at: string;
   label: Bilingual;
-  /** The suggestions decided at this step, taken or refused: undoing it puts them back to wait. */
-  settled?: { setId: string; changeIds: string[]; refused?: string[] };
+  /** The suggestions decided at this step, taken or refused: undoing it puts them back to wait. `back`: those that wait again since. */
+  settled?: { setId: string; changeIds: string[]; refused?: string[]; back?: Replaced[] };
 }
 
 /** What a suggestion was made on, to know later whether it still fits. */
@@ -28,6 +34,7 @@ export interface Footing {
 export interface Proposal {
   set: ChangeSet;
   footing: Record<string, Footing>;
+  instead?: Replaced[];
 }
 
 export interface DocRecord {

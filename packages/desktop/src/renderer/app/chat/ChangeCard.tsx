@@ -43,18 +43,22 @@ const show = (place: Parameters<typeof tell<"reveal">>[1]) => {
   tell("reveal", place);
 };
 
+/** What is left of the proposals of one answer: a change that a later answer took in is told there, not here. */
+export const ownChanges = (set: ChangeSet): Change[] => set.changes.filter((change) => change.status !== "replaced");
+
 /** The proposals of one answer. Drawn only when their document is not in sight. */
 export function ChangeCard({ changeSet, name }: { changeSet: ChangeSet; name: string }) {
   const t = useT(chatWords);
   const locale = useLocale();
-  const count = (status: Change["status"]) => changeSet.changes.filter((change) => change.status === status).length;
-  const waiting = changeSet.changes.find((change) => change.status === "pending");
+  const changes = ownChanges(changeSet);
+  const count = (status: Change["status"]) => changes.filter((change) => change.status === status).length;
+  const waiting = changes.find((change) => change.status === "pending");
   const settled = (["accepted", "rejected", "stale"] as const)
     .filter((status) => count(status))
     .map((status) => plural(locale, count(status), ...counted[status][locale]));
-  const parts = [...(waiting || !settled.length ? [plural(locale, changeSet.changes.length, ...counted.changes[locale])] : []), ...settled, name];
+  const parts = [...(waiting || !settled.length ? [plural(locale, changes.length, ...counted.changes[locale])] : []), ...settled, name];
   return (
-    <WorkLine act={waiting ? t("review") : t("open")} onPress={() => show(placeOfChange(changeSet.docId, waiting ?? changeSet.changes[0]))}>
+    <WorkLine act={waiting ? t("review") : t("open")} onPress={() => show(placeOfChange(changeSet.docId, waiting ?? changes[0]))}>
       {parts.join(" · ")}
     </WorkLine>
   );
