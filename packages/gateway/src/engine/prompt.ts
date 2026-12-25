@@ -35,6 +35,10 @@ export const FORMAT = {
     en: "Write only the text to add. No quotes, no comment.",
     fr: "Écrivez seulement le texte à ajouter. Sans guillemets ni commentaire.",
   },
+  subject: {
+    en: "Write only the subject of this email: one line, ten words at most. No quotes, no comment.",
+    fr: "Écrivez seulement l’objet de ce courriel : une ligne, dix mots au plus. Sans guillemets ni commentaire.",
+  },
   blocks: {
     en: "Each block has an id, like b3. Write one line for each block to change, and nothing else:\nREPLACE b3: the new text\nINSERT AFTER b3: the text to add\nDELETE b5\nChange only what is asked. Use only the ids shown.",
     fr: "Chaque bloc a un code, comme b3. Écrivez une ligne par bloc à changer, et rien d’autre :\nREPLACE b3: le nouveau texte\nINSERT AFTER b3: le texte à ajouter\nDELETE b5\nNe changez que ce qui est demandé. N’utilisez que les codes affichés.",

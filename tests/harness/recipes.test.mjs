@@ -86,6 +86,35 @@ test("a follow-up keeps what was asked before", () => {
   assert.deepEqual([read("Now in French", { previous: first, target: { blocks } })].map((t) => [t.kind, t.out])[0], ["translate", "fr"]);
 });
 
+test("« shorter » works on the sentences, and on the open text alone", async () => {
+  const long = "I am writing because the pipe above our kitchen has been leaking since Monday, and the water now reaches the cupboard.";
+  const texts = ["Dear [name of the owner],", long, "[phone number]", "Warm regards,", "Please call me before Friday so that we can agree on a day for the repair, whatever the hour."];
+  const target = { blocks: texts.map((text, i) => ({ id: `b${i}`, kind: "paragraph", text })) };
+  const previous = read("How many members came?", { sources: notes("212 members came in May.") });
+  for (const [request, answers, changed] of [
+    ["Shorter please", ["The pipe above our kitchen leaks.", "Please call me before Friday."], ["b1", "b4"]],
+    // What is not shorter is not taken.
+    ["Shorter please", [`${long} Really.`, "Please call me before Friday."], ["b4"]],
+    ["Raccourcis", ["The pipe above our kitchen leaks.", "Please call me before Friday."], ["b1", "b4"]],
+    ["Make it simpler", ["The pipe leaks.", "Call me."], ["b1", "b4"]],
+  ]) {
+    const { kit, prompts } = kitOf(...answers);
+    const task = read(request, { previous, target });
+    assert.deepEqual(task.input.sources, [], request);
+    assert.deepEqual((await run(task, kit)).pieces.map((piece) => piece.blockId), changed, request);
+    assert.equal(prompts.length, 2, request);
+  }
+  // The words that stay are counted in what is asked for: 30 in all leave 22 for the two sentences.
+  const { kit, prompts } = kitOf("The pipe leaks.", "Call me.");
+  await run(read("Shorten it to 30 words at most", { target }), kit);
+  assert.deepEqual(prompts.map((prompt) => Number(/at most (\d+) words\)/.exec(prompt)[1])), [9, 8]);
+  // One short line alone is what the person means, and a change of facts may need the file.
+  const one = kitOf("See you Friday.");
+  await run(read("Shorter please", { target: { blocks: [{ id: "b0", kind: "paragraph", text: "I will see you on Friday then." }] } }), one.kit);
+  assert.equal(one.prompts.length, 1);
+  assert.equal(read("Add how many members came", { previous, target }).input.sources.length, 1);
+});
+
 test("an answer quotes the passage itself, and says when there is none", async () => {
   const task = read("When does the garden open?", { sources: notes("The garden opens on May 4.", "Bring gloves.") });
   const outcome = await run(task, kitOf("It opens on May 4 [1].").kit);

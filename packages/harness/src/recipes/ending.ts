@@ -8,10 +8,12 @@ import { fold } from "../understand/words.js";
  * rest stays: what is left too much is seen and deleted, what is missing may be sent.
  */
 
-const LAST = "best(?: regards| wishes)?|(?:kind|warm|warmest) regards|regards|sincerely|yours truly|(?:bien |tres )?cordialement|bien a vous|salutations(?: distinguees)?";
+const LAST = "best(?: regards| wishes)?|(?:kind|warm|warmest) regards|regards|(?:yours )?sincerely|yours (?:truly|faithfully)|(?:bien |tres )?cordialement|bien a vous|salutations(?: distinguees)?";
 /** Words that stand alone on their line only at the end of a message. « Thank you, » does with its comma. */
 const ENDS = new RegExp(`^(?:(?:${LAST})[ ,.!]*|(?:thanks|thank you|merci) *, *)$`);
-export const isClosing = (line: string): boolean => new RegExp(`^(?:${LAST}|thanks|thank you|merci|au plaisir)[ ,.!]*$`).test(plain(line));
+/** « Veuillez agréer, Madame, mes salutations distinguées. » */
+const IN_FULL = "(?:veuillez|recevez|agreez|je vous prie|nous vous prions)\\b.*\\b(?:salutations|sentiments|consideration)\\b.*";
+export const isClosing = (line: string): boolean => new RegExp(`^(?:${LAST}|thanks|thank you|merci|au plaisir|${IN_FULL})[ ,.!]*$`).test(plain(line));
 const GREETS = /^(?:hello|hi|hey|dear|good (?:morning|afternoon|evening)|to whom|bonjour|bonsoir|salut|chere?s?|madame|monsieur|mesdames|messieurs)\b[^.!?]{0,60}$/;
 /** The words of the order, copied in front of the part they ask for. */
 const LABEL = /^[ *_]*(?:closing|greeting|salutation|formule de fin)[ \u00a0*_]*:[ *_]*\n*/gim;

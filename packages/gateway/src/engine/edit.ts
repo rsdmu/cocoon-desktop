@@ -1,3 +1,4 @@
+import { isClosing } from "@cocoon/harness";
 import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide, type TextRun } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { isPreamble, slideOf, textOf } from "./draft.js";
@@ -167,6 +168,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
     if (edits) return propose(run, doc, edits, material.problems);
   }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
+  if (ONLY_SUBJECT.test(plain(run.input.text)) && doc.content.kind === "email" && written.length) return newSubject(run, doc, blocks);
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material.sources, material.problems);
 
   // « Shorter », « warmer » speak of the sentences. A table is read with them when it is named, translated or corrected.
@@ -188,6 +190,19 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]).filter((a) => !("id" in a) || !/^b\d/.test(a.id) || keep.includes(Number(a.id.slice(1)) - 1));
   const safe = acts.filter((a) => !(a.act === "delete" && blocks[Number(a.id.slice(1)) - 1]?.type === "table" && !TABLE.test(asked)));
   propose(run, doc, blockEdits(blocks, safe), [...material.problems, ...(cut ? [SAY.leftOut(run.locale, doc.title)] : [])]);
+}
+
+/** « Add a subject », « make the subject clearer »: and nothing else is asked. */
+const ONLY_SUBJECT = /^(?!.*(?:,|\.\s| and | et | but | mais )).*\b(?:subject|objet)\b/;
+
+async function newSubject(run: Run, doc: CanvasDoc, blocks: Block[]): Promise<void> {
+  const old = doc.content.kind === "email" ? doc.content.email.subject : "";
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const body = clip([old, ...blocks.map(blockText)].filter(Boolean).join("\n\n"), 6000);
+  const line = cleanPassage(await generate(run, system(run, "subject"), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, body)]) }])).split("\n")[0]!;
+  run.live.mark(step, "done");
+  const subject = clip(stripMarks(line).replace(/^(?:subject|objet)\s*:\s*/i, "").trim(), 200);
+  propose(run, doc, subject && subject !== old ? [{ op: { op: "set_email", subject } }] : []);
 }
 
 const KIND: Record<string, "heading" | "paragraph" | "list_item" | "quote"> = { heading: "heading", list_item: "list_item", quote: "quote" };
@@ -233,10 +248,11 @@ async function addText(run: Run, doc: CanvasDoc, blocks: Block[], picked: number
   const step = run.live.step("write", STEP.editing(doc.title));
   const systemText = system(run, "addition");
   const t = plain(run.input.text || run.request);
-  const start = /\b(?:at the (?:start|top|beginning)|au debut|en haut)\b/.test(t);
+  const title = doc.content.kind === "text" && A_TITLE.test(t);
+  const start = title || /\b(?:at the (?:start|top|beginning)|au debut|en haut)\b/.test(t);
   // A conclusion goes at the end; « after the first paragraph » is counted, not guessed.
   const near = ordinalIn(t, blocks);
-  const after = start ? -1 : picked.length ? picked.at(-1)! : near ?? blocks.length - 1;
+  const after = start ? -1 : picked.length ? picked.at(-1)! : near ?? aboveTheClosing(blocks, t);
   const room = roomFor(systemText, run.request);
   const lines = blocks.map(blockText);
   const kept = choose(lines, run.request, Math.floor(room / 2), new Set([Math.max(0, after)]));
@@ -246,7 +262,17 @@ async function addText(run: Run, doc: CanvasDoc, blocks: Block[], picked: number
   const parser = new LineProtocol();
   const acts = [...parser.push(full).acts, ...parser.end().acts].filter((a) => a.act === "insert");
   const text = cleanPassage(acts.length ? acts.map((a) => ("text" in a ? a.text : "")).join("\n\n") : full).replace(/ ?\[\d{1,3}\]/g, "");
-  propose(run, doc, inserted(blocks[after]?.id ?? null, text), problems);
+  propose(run, doc, inserted(blocks[after]?.id ?? null, title && text.trim() ? `# ${stripMarks(text.trim().split("\n")[0]!.replace(/^#+\s*/, ""))}` : text), problems);
+}
+
+const A_TITLE = /^\S+ (?:(?:a|an|the|un|le|me|moi)[ -])*(?:\w+ )?(?:title|titre)\b/;
+const UNDER_IT = /\bp\.? ?s\b|\bpost-?scriptum\b|\b(?:signature|my name|mon nom|my (?:phone|number|address|title)|mon (?:numero|adresse|titre|telephone))\b/;
+
+/** What is added to a letter stands above « Regards, », unless it goes with the name. */
+function aboveTheClosing(blocks: Block[], asked: string): number {
+  let at = UNDER_IT.test(asked) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)));
+  while (at > 1 && isClosing(blockText(blocks[at - 1]!))) at -= 1;
+  return at > 0 && blocks.length - at <= 6 ? at - 1 : blocks.length - 1;
 }
 
 const ORDINALS: Array<[RegExp, number]> = [[/\b(?:first|premiere?|1st|1er)\b/, 0], [/\b(?:second|deuxieme|2nd|2e)\b/, 1], [/\b(?:third|troisieme|3rd|3e)\b/, 2]];

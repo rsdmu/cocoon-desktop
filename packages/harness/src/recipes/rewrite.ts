@@ -1,5 +1,5 @@
 import { sourceIds } from "../model/grammar.js";
-import type { Evidence, Finding, Kit, Piece, Recipe, Task, Verdict } from "../types.js";
+import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } from "../types.js";
 import { countWords } from "../understand/words.js";
 import { grouped, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
 import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
@@ -23,12 +23,24 @@ function ruleOf(task: Task, target: string): string {
   }
 }
 
+const BLANK = /^\W*\[[^\]]*\]\W*$/;
+/** Fewer words than this say one thing: a greeting, an address, « Regards, », a point of a list. */
+const LEAST: Partial<Record<TaskKind, number>> = { shorten: 12, simplify: 6, correct: 2 };
+
+/** What there is to change in an open text. Asked to shorten « [your name] », a small model talks about it, and that would be read as the new text. */
+function worked(task: Task, stretches: Stretch[]): Stretch[] {
+  const least = LEAST[task.kind];
+  if (!least) return stretches;
+  const kept = stretches.filter((s) => !BLANK.test(s.text) && countWords(s.text) >= least);
+  return kept.length ? kept : stretches;
+}
+
 /** « 60 words at most » for the whole is shared between the parts, each by its length. */
-function shareOf(task: Task, text: string, all: number): { line: string; limit: number | null } {
+function shareOf(task: Task, text: string, all: number, still: number): { line: string; limit: number | null } {
   if (task.kind !== "shorten") return { line: "", limit: null };
   const asked = task.limits.find((l) => l.of === "words" && l.max);
   const words = countWords(text);
-  const limit = asked && "max" in asked && asked.max ? Math.max(6, Math.floor((asked.max * words) / Math.max(1, all))) : Math.max(6, Math.round(words * 0.6));
+  const limit = asked && "max" in asked && asked.max ? Math.max(6, Math.floor((Math.max(0, asked.max - still) * words) / Math.max(1, all))) : Math.max(6, Math.round(words * 0.6));
   const aim = Math.max(5, Math.floor(limit * 0.9));
   return { line: task.out === "fr" ? ` (au plus ${aim} mots)` : ` (at most ${aim} words)`, limit };
 }
@@ -47,8 +59,8 @@ async function touched(task: Task, stretches: Stretch[], kit: Kit): Promise<Stre
 }
 
 /** One text in, one text out, held to the facts it came with. */
-async function changed(task: Task, text: string, all: number, evidence: Evidence, kit: Kit): Promise<Verdict> {
-  const share = shareOf(task, text, all);
+async function changed(task: Task, text: string, all: number, evidence: Evidence, kit: Kit, still = 0): Promise<Verdict> {
+  const share = shareOf(task, text, all, still);
   const whole = countWords(text) >= all;
   const source = kit.evidence.facts(text, kit.evidence.detect(text), "source");
   const leavesOut = task.demands.some((d) => d.verb === "exclude");
@@ -85,11 +97,13 @@ export const rewrite: Recipe = {
     const all = wordsOf(stretches);
 
     if (task.input.target) {
-      const mine = await touched(task, stretches, kit);
+      const mine = await touched(task, worked(task, stretches), kit);
+      const moving = task.kind === "shorten" ? wordsOf(mine) : all;
       const pieces: Piece[] = [];
       for (const [i, stretch] of mine.entries()) {
-        const verdict = await step(kit, mine.length > 1 ? part(i + 1, mine.length) : SAY.writing, () => changed(task, stretch.text, all, evidence, kit));
-        if (verdict.text.trim() === stretch.text.trim()) continue;
+        const verdict = await step(kit, mine.length > 1 ? part(i + 1, mine.length) : SAY.writing, () => changed(task, stretch.text, moving, evidence, kit, all - moving));
+        const longer = task.kind === "shorten" && countWords(verdict.text) >= countWords(stretch.text);
+        if (longer || verdict.text.trim() === stretch.text.trim()) continue;
         pieces.push(...show(kit, [piece(verdict.text, verdict, stretch.kind, stretch.blockId ? { blockId: stretch.blockId } : {})]));
       }
       return { kind: "edit", pieces, findings: findingsOf(pieces), notes };
