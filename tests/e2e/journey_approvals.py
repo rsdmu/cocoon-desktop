@@ -191,8 +191,9 @@ def test_refuse_and_nothing_leaves(person: Person, cocoon: Cocoon) -> None:
     expect(person.composer).to_be_visible()
     person.answered()
     # Said once, and a no is not a failure.
-    expect(person.page.get_by_text(person.t("approval.deniedLine"))).to_have_count(1)
-    expect(person.page.get_by_text(person.t("chat.stepsFailed"))).to_have_count(0)
+    answers = person.talk.get_by_role("listitem")
+    expect(answers.get_by_text(person.t("approval.deniedLine"))).to_have_count(1)
+    expect(answers.get_by_text(person.t("chat.stepsFailed"))).to_have_count(0)
     # Asked again, it needs another yes.
     asked = ask_to_send(person)
     expect(card(person)).to_have_count(2)
