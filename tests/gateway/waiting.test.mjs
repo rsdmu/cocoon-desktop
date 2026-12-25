@@ -63,11 +63,11 @@ describe("a request made while a change waits", () => {
 
   it("« undo that » takes back the last request only: what waited before waits again", async () => {
     // Two places, then the same paragraph twice.
-    for (const [answer, last] of [["DELETE b2", "Leave the key under the pot."], ["REPLACE b1: Rosa, the plumber comes at noon.", "Rosa, the plumber comes at 11."]]) {
+    for (const [request, answer] of [["In the second paragraph, change the pot to Max", "REPLACE b2: Leave the key with Max."], ["Change the hour to noon in the first paragraph", "REPLACE b1: Rosa, the plumber comes at noon."]]) {
       const box = setup({ model: saying("REPLACE b1: Rosa, the plumber comes at 11.", answer, "REPLACE b2: Leave the key with Luc.") });
       const doc = box.start(note());
       const first = await box.ask("Change 9 to 11 in the first paragraph");
-      await box.ask(answer.startsWith("DELETE") ? "Delete the second paragraph" : "Change the hour to noon in the first paragraph");
+      await box.ask(request);
       const at = box.events.length;
       const m = await box.ask("Undo that");
       assert.match(m.text, /took back what I proposed\.\s+What was waiting before it waits for your yes again\./);
@@ -79,12 +79,12 @@ describe("a request made while a change waits", () => {
       const told = box.events.slice(at).filter((e) => e.type === "changes").map((e) => e.changeSet.id);
       assert.deepEqual(told, sets.map((set) => set.id), "the one that waits is told first");
       // The next request is on the text with eleven again, and one more « undo that » takes it back too.
-      await box.ask("In the second paragraph, give the key to Luc");
+      await box.ask("In the second paragraph, change the pot to Luc");
       assert.deepEqual(box.docs.changeSets(doc.id).at(-1).changes.map((c) => c.after), ["Rosa, the plumber comes at 11.", "Leave the key with Luc."]);
       await box.ask("Undo that");
       assert.doesNotMatch((await box.ask("Undo that")).text, /waits/);
       assert.deepEqual(new Set(box.docs.changeSets(doc.id).flatMap((set) => set.changes.map((c) => c.status))), new Set(["rejected"]));
-      assert.deepEqual(texts(box.docs.get(doc.id)), ["Rosa, the plumber comes at 9.", "Leave the key under the pot."], last);
+      assert.deepEqual(texts(box.docs.get(doc.id)), ["Rosa, the plumber comes at 9.", "Leave the key under the pot."]);
     }
   });
 
@@ -144,8 +144,10 @@ describe("a request made while a change waits", () => {
     await box.ask("Change 9 to 11 in the first paragraph");
     const second = await box.ask("In the second paragraph, change the pot to Luc");
     await box.ask("Add thanks at the end");
+    const { revision } = box.docs.get(doc.id);
     box.engine.retry(second.id, device);
     await box.ended(second.id);
+    assert.equal(box.docs.get(doc.id).revision, revision, "nothing of it waited any more: there is nothing to undo");
     assert.deepEqual(box.docs.changeSets(doc.id).at(-1).changes.map((c) => c.after), ["Rosa, the plumber comes at 11.", "Leave the key with Max.", "Thank you."]);
   });
 
