@@ -1,13 +1,13 @@
-import { isClosing } from "@cocoon/harness";
 import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
 import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout } from "./deckChange.js";
 import { isPreamble, textOf } from "./draft.js";
 import { onlyNew } from "./givenBack.js";
-import { giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
+import { familyOf, giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
+import { aboveTheClosing, ofItself } from "./itself.js";
 import { editShape, plain, someSlides, wantsTotals, wholeDeck } from "./intent.js";
-import { clip, tokens, words } from "./language.js";
+import { clip, fold, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, replaceRange, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
@@ -151,7 +151,11 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   if (shape === "delete" && picked.length) return propose(run, doc, picked.map((i) => ({ op: { op: "delete_block", blockId: blocks[i]!.id } })));
 
   const material = await gather(run);
-  if (!picked.length && (await writesAgain(run, shape === "insert"))) {
+  const family = await familyOf(run);
+  // What the request says word for word is no work for a model, but Large puts it better.
+  const itself = picked.length || family === "qwen4" ? null : ofItself(blocks, run.input.text || run.request);
+  if (itself) return propose(run, doc, itself, material.problems);
+  if (!picked.length && writesAgain(family, shape === "insert")) {
     const edits = await editWhole(run, doc, blocks, material, TRANSLATE.test(plain(run.request)));
     if (edits) return propose(run, doc, edits, material.problems);
   }
@@ -184,13 +188,18 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
 /** « Add a subject », « make the subject clearer »: and nothing else is asked. */
 const ONLY_SUBJECT = /^(?!.*(?:,(?! *(?:change|fix|improve|corrige|ameliore|refai[st])[rz]?[- ](?:it|le|ca)[\s.!]*$)|\.\s| and | et | but | mais )).*\b(?:subject|objet)\b/;
 
+const ABOUT_IT = /(?<=\S)\s*[—–(-]\s*(?:[^—–(]*[^—–(\p{L}])?(?:as (?:requested|asked)|(?:comme|tel que) demandée?|conforme à la demande|(?:subject(?: line)?|objet(?: conforme)?)(?=[\s.)\]]*$))(?!\p{L})[^—–(]*$/iu;
+
 async function newSubject(run: Run, doc: CanvasDoc, blocks: Block[]): Promise<void> {
   const old = doc.content.kind === "email" ? doc.content.email.subject : "";
   const step = run.live.step("write", STEP.editing(doc.title));
   const body = clip([old, ...blocks.map(blockText)].filter(Boolean).join("\n\n"), 6000);
   const line = cleanPassage(await generate(run, system(run, "subject"), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, body)]) }])).split("\n")[0]!;
   run.live.mark(step, "done");
-  const subject = clip(stripMarks(line).replace(/^(?:subject|objet)\s*:\s*/i, "").trim(), 200);
+  const own = stripMarks(line).replace(/^(?:subject|objet)\s*:\s*/i, "").trim();
+  // « Camp in July — subject as requested »: the end is about the work.
+  const end = ABOUT_IT.exec(own)?.[0] ?? "";
+  const subject = clip(end && !fold(body).includes(fold(end.replace(/^[^\p{L}]+/u, ""))) ? own.slice(0, -end.length) : own, 200);
   propose(run, doc, subject ? [{ op: { op: "set_email", subject } }] : []);
 }
 
@@ -262,15 +271,6 @@ async function addText(run: Run, doc: CanvasDoc, blocks: Block[], picked: number
 }
 
 const A_TITLE = /^\S+ (?:(?:a|an|the|un|le|me|moi)[ -])*(?:\w+ )?(?:title|titre)\b/;
-const UNDER_IT = /\bp\.? ?s\b|\bpost-?scriptum\b|\b(?:signature|my name|mon nom|my (?:phone|number|address|title)|mon (?:numero|adresse|titre|telephone))\b/;
-
-/** What is added to a letter stands above « Regards, », unless it goes with the name. */
-function aboveTheClosing(blocks: Block[], asked: string): number {
-  let at = UNDER_IT.test(asked) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)));
-  while (at > 1 && isClosing(blockText(blocks[at - 1]!))) at -= 1;
-  return at > 0 && blocks.length - at <= 6 ? at - 1 : blocks.length - 1;
-}
-
 const ORDINALS: Array<[RegExp, number]> = [[/\b(?:first|premiere?|1st|1er)\b/, 0], [/\b(?:second|deuxieme|2nd|2e)\b/, 1], [/\b(?:third|troisieme|3rd|3e)\b/, 2]];
 
 function ordinalIn(text: string, blocks: Block[]): number | null {

@@ -18,6 +18,7 @@ import { STEP } from "./words.js";
 const SHORT = 700;
 
 const SUBJECT = /^\W*(?:subject(?: line)?|objet|sujet)\W*?\s*:\W*\s*(.*)$/i;
+const REFUSES = /^(?:(?:i'm |i am )?sorry\b|i (?:can't|cannot|won't|am unable|am not able)|i'm (?:unable|not able)|(?:je suis )?desolee?\b|je ne (?:peux|puis|suis) pas)/;
 const LOOK = /\b(?:bold|italics?|gras|italique)\b/;
 const TABLE = /\b(?:tables?|tableaux?|rows?|columns?|lignes?|colonnes?)\b/;
 
@@ -110,7 +111,9 @@ export async function editWhole(run: Run, doc: CanvasDoc, blocks: Block[], mater
   while (fresh.length && isPreamble(blockText(fresh[0]!))) fresh.shift();
   const named = SUBJECT.exec(fresh[0] ? blockText(fresh[0]) : "");
   if (email && named) fresh.shift();
-  const usable = !run.cut && fresh.length > 0;
+  // « I can't sign it for him »: about the work, and no letter.
+  const talk = REFUSES.test(fold(fresh[0] ? blockText(fresh[0]) : "").replace(/’/g, "'")) && !REFUSES.test(fold(blockText(old[0]!)).replace(/’/g, "'"));
+  const usable = !run.cut && !talk && fresh.length > 0;
   run.live.mark(step, usable ? "done" : "failed");
   if (!usable) return null;
   const subject = email && named ? stripMarks(named[1]!).replace(/\*+$/, "").trim().slice(0, 200) : "";

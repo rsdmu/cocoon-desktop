@@ -1,3 +1,4 @@
+import { contentWords, detect, sentences, stem } from "../evidence/text.js";
 import { countWords, fold } from "../understand/words.js";
 import { LAST } from "./ending.js";
 
@@ -32,4 +33,20 @@ export function inside(draft: string, text: string, request: string): string | n
   const to = GOODBYE.test(old) ? line.length : (GOODBYE.exec(now)?.index ?? line.length);
   const kept = line.slice(from, to).trim();
   return from ? kept.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()) : kept;
+}
+
+const ENDED = /[.!?…:][»"”’')\]\s]*$/;
+
+/**
+ * « Thank you for your understanding! » after each paragraph, a complaint of its own, half a sentence: a small model
+ * asked for another tone adds them. Of the sentences that are too many, those that speak of nothing in the paragraph go.
+ */
+export function noMore(draft: string, text: string, request: string): string {
+  const all = sentences(draft);
+  if (ENDED.test(text)) while (all.length && !ENDED.test(all.at(-1)!)) all.pop();
+  const lang = detect(text);
+  const about = (words: string): string[] => contentWords(words).map((word) => stem(word, lang));
+  const known = new Set([...about(text), ...about(request)]);
+  let extra = ABOUT_THESE.test(fold(request)) ? 0 : all.length - sentences(text).length;
+  return all.filter((one) => extra <= 0 || about(one).some((word) => known.has(word)) || (extra -= 1) < 0).join(" ");
 }

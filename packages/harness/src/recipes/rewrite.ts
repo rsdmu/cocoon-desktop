@@ -3,7 +3,7 @@ import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } f
 import { countWords } from "../understand/words.js";
 import { grouped, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
 import { isClosing, isGreeting } from "./ending.js";
-import { inOneLine, inside } from "./inside.js";
+import { inOneLine, inside, noMore } from "./inside.js";
 import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
@@ -19,7 +19,7 @@ function ruleOf(task: Task, target: string): string {
     case "simplify":
       return fr ? `Utilisez des mots courants et des phrases courtes. ${facts} ${only}` : `Use everyday words and short sentences. ${facts} ${only}`;
     case "shorten":
-      return fr ? `Dites la même chose en moins de mots${target}. ${facts} ${only}` : `Say the same in fewer words${target}. ${facts} ${only}`;
+      return fr ? `Dites la même chose en moins de mots${target}, en phrases complètes. ${facts} ${only}` : `Say the same in fewer words${target}, in full sentences. ${facts} ${only}`;
     default:
       return `${facts} ${only}`;
   }
@@ -82,10 +82,11 @@ async function changed(task: Task, text: string, all: number, evidence: Evidence
   if (!brief.sources.some((s) => s.text === text)) brief.sources.push({ n: brief.sources.length, text });
   brief.facts = [...brief.facts, ...source];
   const verdict = await settle(kit, { ...draft, text: first }, brief);
-  if (line && inside(verdict.text, text, task.input.request) === null) return asItWas;
   // A correction that rewrites is not a correction: the first text is safer.
   if (task.kind === "correct" && drift(text, verdict.text) > 0.35) return { ...verdict, text, findings: [], status: "usable" };
-  return verdict;
+  if (!line) return verdict;
+  const words = noMore(inside(verdict.text, text, task.input.request) ?? "", text, task.input.request);
+  return words ? { ...verdict, text: words } : asItWas;
 }
 
 /** The share of words that are not in the other text, spelling put aside by their first letters. */

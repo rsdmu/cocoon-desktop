@@ -27,7 +27,7 @@ describe("a short text written again", () => {
   it("one change for each paragraph that is new, and each in its place", async () => {
     const added = "The snack bar stays open.";
     for (const [request, answer, ops] of [
-      ["Add that the snack bar stays open", again(at(3, added)), [["insert_block", "b3", added]]],
+      ["Add a line saying the snack bar stays open", again(at(3, added)), [["insert_block", "b3", added]]],
       ["Write to Ana only", again(["Hello Ana,", ...lines.slice(1)]), [["replace_block", "b1", "Hello Ana,"]]],
       ["Take out the line on the skates", again(lines.filter((_, i) => i !== 2)), [["delete_block", "b3", null]]],
       ["Add a subject that says the day", again(lines, "Rink closed on Tuesday"), [["set_email", null, "Rink closed on Tuesday"]]],
@@ -49,14 +49,19 @@ describe("a short text written again", () => {
     assert.match(model.calls[0].messages.at(-1).content, /boards are done on May 4/);
     assert.deepEqual(opsOf(box, id), [["insert_block", "b3", "It opens again on May 4."]]);
   });
+  it("a model that will not do it says so to nobody's letter", async () => {
+    for (const talk of ["I can’t write it for Lou. I can keep the text as it is.", "I'm sorry, but I need the date.", "Je ne peux pas signer pour Lou.", "Désolé, il manque la date."]) assert.deepEqual((await change(mail(), "Make it say that Lou is away", talk)).ops, [], talk);
+    const sorry = { kind: "text", blocks: ["Sorry for the noise.", "We paint on Friday."].map((text, i) => p(`x${i + 1}`, text)) };
+    assert.deepEqual((await change(sorry, "Make it shorter", "Sorry for the noise.\n\nPainting on Friday.")).ops, [["replace_block", "x2", "Painting on Friday."]]);
+  });
   it("on Medium too, but for a line that is added: that one is asked for alone", async () => {
     const added = "The snack bar stays open.";
     const words = again([...lines.slice(0, 2), "Bring your skates home.", ...lines.slice(3)]);
     for (const [family, request, answer, whole, ops] of [
       ["inkling", "Make it shorter", words, true, [["replace_block", "b3", "Bring your skates home."]]],
       ["inkling", "Change the third line to « Bring your skates home. »", words, true, [["replace_block", "b3", "Bring your skates home."]]],
-      ["inkling", "Add that the snack bar stays open", added, false, [["insert_block", "b4", added]]],
-      ["qwen4", "Add that the snack bar stays open", again(at(3, added)), true, [["insert_block", "b3", added]]],
+      ["inkling", "Add a line saying the snack bar stays open", added, false, [["insert_block", "b4", added]]],
+      ["qwen4", "Add a line saying the snack bar stays open", again(at(3, added)), true, [["insert_block", "b3", added]]],
     ]) {
       const model = { ...saying(answer), local: async () => ({ profile: { family } }) };
       const box = setup({ model });
@@ -151,31 +156,31 @@ describe("a line added on a small model", () => {
   };
   it("stands above the last words, and under them only when it goes with the name", async () => {
     const said = "The snack bar stays open.";
-    for (const [request, after] of [["Add that the snack bar stays open", "b4"], ["Ajoute une phrase sur le casse-croûte à la fin", "b4"], ["Add a P.S. on the snack bar", "b6"], ["Add my phone number", "b6"], ["Add a line after the first paragraph", "b1"], ["Add a line at the top", null]]) {
+    for (const [request, after] of [["Add a line saying the snack bar stays open", "b4"], ["Ajoute une phrase sur le casse-croûte à la fin", "b4"], ["Add a P.S. on the snack bar", "b6"], ["Add my phone number", "b6"], ["Add a line after the first paragraph", "b1"], ["Add a line at the top", null]]) {
       assert.deepEqual((await add(mail(), request, said)).ops, [["insert_block", after, said]], request);
     }
     for (const [last, after] of [["Yours faithfully,", "x2"], ["Veuillez agréer, Madame, mes salutations distinguées.", "x2"], ["Thank you.", "x2"], ["Au plaisir de vous revoir dimanche,", "x2"], ["Dans l’attente de votre réponse,", "x2"], ["Looking forward to Sunday, we remain open.", "x3"], ["We remain open in June.", "x3"]]) {
       const content = { kind: "text", blocks: ["Dear Ana,", "The hall is free.", last].map((text, i) => p(`x${i + 1}`, text)) };
-      assert.deepEqual((await add(content, "Add that parking is free", said)).ops, [["insert_block", after, said]], last);
+      assert.deepEqual((await add(content, "Add a line saying parking is free", said)).ops, [["insert_block", after, said]], last);
     }
     const thanks = { kind: "text", blocks: ["The hall is free.", "Thank you,", "Regards,", "Ana"].map((text, i) => p(`x${i + 1}`, text)) };
-    assert.deepEqual((await add(thanks, "Add that parking is free", said)).ops, [["insert_block", "x1", said]]);
+    assert.deepEqual((await add(thanks, "Add a line saying parking is free", said)).ops, [["insert_block", "x1", said]]);
     // « Thank you, » near the top of a long letter closes nothing.
     const early = { kind: "text", blocks: ["Dear Ana,", "Thank you,", ...Array.from({ length: 8 }, (_, i) => `The hall is free on day ${i}.`)].map((text, i) => p(`x${i + 1}`, text)) };
-    assert.deepEqual((await add(early, "Add that parking is free", said)).ops, [["insert_block", "x10", said]]);
+    assert.deepEqual((await add(early, "Add a line saying parking is free", said)).ops, [["insert_block", "x10", said]]);
   });
   it("is taken alone out of a letter given back whole, with what is said around it", async () => {
     const line = "The snack bar stays open all day.";
     const whole = (...texts) => `Here is the updated text:\n\n**Rink closed (with addition):**\n\n${texts.join("\n\n")}`;
     for (const [request, answer, ops] of [
       // Where it stood, the letter being one paragraph or several.
-      ["Add that the snack bar stays open", whole(...at(2, line)), [["insert_block", "b2", line]]],
-      ["Add that the snack bar stays open", whole(lines[0], `${lines[1]} **${line}** ${lines[2]}`, ...lines.slice(3)), [["insert_block", "b2", line]]],
+      ["Add a line saying the snack bar stays open", whole(...at(2, line)), [["insert_block", "b2", line]]],
+      ["Add a line saying the snack bar stays open", whole(lines[0], `${lines[1]} **${line}** ${lines[2]}`, ...lines.slice(3)), [["insert_block", "b2", line]]],
       // Said again under the name, and explained.
-      ["Add that the snack bar stays open", whole(...lines, `> **Please note: ${line}**`, "This addition is placed near the end so that everyone sees it."), [["insert_block", "b4", `Please note: ${line}`]]],
-      ["Add that the snack bar stays open", whole(...at(2, line), "**Text added:**", `> ${line}`, "(Note: the original text is kept.)"), [["insert_block", "b2", line]]],
-      ["Add that the snack bar stays open", whole(...at(2, line), `> **Please note: ${line}**`, "We hope that you like it."), [["insert_block", "b2", line]]],
-      ["Add that the snack bar stays open", whole("Snack bar news", ...at(2, `Please note: ${line}`), line), [["insert_block", "b2", `Please note: ${line}`]]],
+      ["Add a line saying the snack bar stays open", whole(...lines, `> **Please note: ${line}**`, "This addition is placed near the end so that everyone sees it."), [["insert_block", "b4", `Please note: ${line}`]]],
+      ["Add a line saying the snack bar stays open", whole(...at(2, line), "**Text added:**", `> ${line}`, "(Note: the original text is kept.)"), [["insert_block", "b2", line]]],
+      ["Add a line saying the snack bar stays open", whole(...at(2, line), `> **Please note: ${line}**`, "We hope that you like it."), [["insert_block", "b2", line]]],
+      ["Add a line saying the snack bar stays open", whole("Snack bar news", ...at(2, `Please note: ${line}`), line), [["insert_block", "b2", `Please note: ${line}`]]],
       // The person said where.
       ["Add a line on the snack bar after the third paragraph", whole(...at(1, line)), [["insert_block", "b3", line]]],
       ["Add a line on the snack bar after the first paragraph", whole(...at(4, line)), [["insert_block", "b1", line]]],
@@ -183,15 +188,15 @@ describe("a line added on a small model", () => {
       ["Add something cheerful", whole(...at(3, "What a season we had!")), [["insert_block", "b3", "What a season we had!"]]],
       ["Add something cheerful", whole("Rink news of the week", ...at(3, "What a season we had!"), "The requested line was inserted near the end."), [["insert_block", "b3", "What a season we had!"]]],
       // It speaks of a text because it was asked to.
-      ["Add that the original text of the rules is at the desk", whole(...at(3, "The original text of the rules is at the desk.")), [["insert_block", "b3", "The original text of the rules is at the desk."]]],
+      ["Add a line saying the original text of the rules is at the desk", whole(...at(3, "The original text of the rules is at the desk.")), [["insert_block", "b3", "The original text of the rules is at the desk."]]],
       // Nothing new in it.
-      ["Add that the snack bar stays open", whole(...lines), []],
+      ["Add a line saying the snack bar stays open", whole(...lines), []],
     ]) assert.deepEqual((await add(mail(), request, answer)).ops, ops, answer);
     assert.deepEqual((await add(mail(), "Add a line on the snack bar", whole(...at(2, line)), { text: lines[3], blockIds: ["b4"] })).ops, [["insert_block", "b4", line]]);
     // One line in all, none at all, and a list whose points are words.
     const short = { kind: "text", blocks: [p("x1", "The hall is free.")] };
-    assert.deepEqual((await add(short, "Add that parking is free too", "The hall is free. Parking is free too.")).ops, [["insert_block", "x1", "Parking is free too."]]);
-    assert.deepEqual((await add({ kind: "text", blocks: [] }, "Add that parking is free", "Parking is free.\n\nSo is the hall.")).ops.map(([, , text]) => text), ["Parking is free.", "So is the hall."]);
+    assert.deepEqual((await add(short, "Add a line saying parking is free too", "The hall is free. Parking is free too.")).ops, [["insert_block", "x1", "Parking is free too."]]);
+    assert.deepEqual((await add({ kind: "text", blocks: [] }, "Add a line saying parking is free", "Parking is free.\n\nSo is the hall.")).ops.map(([, , text]) => text), ["Parking is free.", "So is the hall."]);
     const list = { kind: "text", blocks: ["Rope", "Paint"].map((text, i) => ({ ...p(`x${i + 1}`, text), type: "list_item", ordered: false, indent: 0 })) };
     const box = setup({ model: saying("- Rope\n- Paint\nNew:\n- Nails") });
     const { id } = box.start(list);
@@ -199,7 +204,7 @@ describe("a line added on a small model", () => {
     assert.deepEqual(box.docs.changeSets(id)[0].changes.map(({ op }) => [op.afterId, op.block.type, op.block.runs[0].text]), [["x2", "list_item", "Nails"]]);
     assert.deepEqual((await add(list, "Add tape to the list", "- Rope\n- Paint")).ops, []);
     // One sentence said again for its sake is no letter given back.
-    const both = await add(mail(), "Add that the snack bar stays open", `${lines[1]}\n\n${line}`);
+    const both = await add(mail(), "Add a line saying the snack bar stays open", `${lines[1]}\n\n${line}`);
     assert.deepEqual(both.ops.map(([, , text]) => text), [lines[1], line]);
   });
   it("a subject goes in its field, and a title at the top", async () => {
@@ -208,6 +213,10 @@ describe("a line added on a small model", () => {
       assert.deepEqual(ops, [["set_email", null, "Rink closed on Tuesday"]], request);
       assert.match(system, /only the subject|seulement l’objet/);
     }
+    // The end of it speaks of the request, unless the letter has these words.
+    for (const [answer, subject] of [["Rink closed on Tuesday — subject as requested.", "Rink closed on Tuesday"], ["Patinoire fermée mardi (objet conforme)", "Patinoire fermée mardi"], ["Patinoire - fermée mardi – tel que demandé", "Patinoire - fermée mardi"], ["Rink closed – bring your skates home", "Rink closed – bring your skates home"], ["Subject as requested", "Subject as requested"]]) assert.deepEqual((await add(mail(""), "Add a subject line", answer)).ops, [["set_email", null, subject]], answer);
+    const lost = { kind: "email", email: { to: [], cc: [], subject: "", blocks: [p("x1", "Bonjour,"), p("x2", "Avez-vous vu mon parapluie ? Objet perdu lundi.")] } };
+    assert.deepEqual((await add(lost, "Ajoute un objet", "Parapluie – objet perdu lundi")).ops, [["set_email", null, "Parapluie – objet perdu lundi"]]);
     for (const [answer, title] of [["**Rink hours**\n\nThe rink is closed.", "Rink hours"], ["# Title: Rink hours", "Rink hours"], ["Titre : Heures de la patinoire", "Heures de la patinoire"], ["Title race: who skates first", "Title race: who skates first"]]) {
       const box = setup({ model: saying(answer) });
       const { id } = box.start({ kind: "text", blocks: [p("x1", "The rink is closed.")] });

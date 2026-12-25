@@ -1,0 +1,90 @@
+// What a request says word for word goes in the letter by code: a small model would change it, or speak of it.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { p, saying, setup } from "./_box.mjs";
+import { load } from "./_dist.mjs";
+
+const { ofItself } = await load("gateway/engine/itself.js");
+const B = (...texts) => texts.map((text, i) => p(`b${i + 1}`, text));
+const wordsOf = (block) => block.runs.map((run) => run.text).join("");
+const seen = (blocks, request) => ofItself(blocks, request)?.map(({ op }) => [op.blockId ?? `after ${op.afterId}`, wordsOf(op.block)]) ?? null;
+
+const letter = B("Dear members,", "The big hall costs $80 a night and the small one costs $35. Children pay half.", "The pool opens on June 2 and closes on September 6. It is open from 9 a.m. to 6 p.m.", "We have 14 lockers.", "Regards,", "Ana Roy", "Secretary");
+const lettre = B("Bonjour,", "La grande salle coûte 80 $ par soir et la petite, 35 $.", "Il reste 14 casiers. Le départ est à 8 h 15, le retour à 17 h.", "Cordialement,", "Ana Roy");
+
+describe("words that the request holds", () => {
+  it("« add that »: they stand above the last words, as they were said", () => {
+    for (const [request, line] of [
+      ["Add that the sauna is closed on Mondays", "The sauna is closed on Mondays."],
+      ["please also mention that we have free parking behind the hall", "We have free parking behind the hall."],
+      ["Add a line saying that lunch is included!", "Lunch is included!"],
+      ["Say that I’ll call on Tuesday, not on Monday.", "I’ll call on Tuesday, not on Monday."],
+      ["Mention that Ana and Leo bring the tent", "Ana and Leo bring the tent."],
+    ]) assert.deepEqual(seen(letter, request), [["after b4", line]], request);
+    for (const [request, line] of [
+      ["Ajoute que le stationnement est gratuit", "Le stationnement est gratuit."],
+      ["Précise qu’il y a deux toilettes", "Il y a deux toilettes."],
+      ["Ajoutez aussi une phrase pour dire que la salle est chauffée", "La salle est chauffée."],
+    ]) assert.deepEqual(seen(lettre, request), [["after b3", line]], request);
+  });
+  it("« add that »: a model finds the words when they are not all there", () => {
+    for (const request of [
+      // « She » is « you » in a letter to her, and « at the end » is a place.
+      "Add that she should bring boots", "Précise qu’il doit apporter ses bottes", "Add that the choir sings at the end", "Add that the hall is free in the second paragraph", "Ajoute que le café est offert, en anglais", "Add politely that they are late", "Mention that the hall is closed, politely",
+      // Something else is asked too.
+      "Add that it’s free, and make it shorter", "Add that the hall is closed. Then thank Leo", "Ajoute que c’est gratuit et corrige les fautes", "Add that the price includes tax; change the title",
+      "Add that the hall is closed?", `Add that ${"the hall is closed and ".repeat(20)}`, "Add a line on the hall", "Rappelle que les prix changent",
+    ]) assert.equal(seen(letter, request), null, request);
+  });
+  it("a figure that is now another takes the place of the one said of the same thing", () => {
+    for (const [request, ...changes] of [
+      ["The big hall now costs $95", ["b2", wordsOf(letter[1]).replace("$80", "$95")]],
+      ["The small hall is $40 now", ["b2", wordsOf(letter[1]).replace("$35", "$40")]],
+      ["The big hall now costs $95 and the small hall now costs $40", ["b2", wordsOf(letter[1]).replace("$80", "$95").replace("$35", "$40")]],
+      ["The big hall now costs $95, and the pool opens on June 9.", ["b2", wordsOf(letter[1]).replace("$80", "$95")], ["b3", wordsOf(letter[2]).replace("June 2", "June 9")]],
+      ["The pool closes on September 13", ["b3", wordsOf(letter[2]).replace("September 6", "September 13")]],
+      ["Pool now opens on June 9", ["b3", wordsOf(letter[2]).replace("June 2", "June 9")]],
+      ["We now have 16 lockers", ["b4", "We have 16 lockers."]],
+    ]) assert.deepEqual(seen(letter, request), changes, request);
+    for (const [request, from, to] of [["La grande salle coûte maintenant 95 $", "80 $", "95 $"], ["Il reste maintenant 12 casiers", "14", "12"], ["Le retour est à 18 h", "17 h", "18 h"]]) {
+      const [[id, text]] = seen(lettre, request);
+      assert.equal(text, wordsOf(lettre.find((block) => block.id === id)).replace(from, to), request);
+    }
+  });
+  it("a figure without a clear place is left to the model", () => {
+    for (const request of [
+      // Of another hall, of something the letter does not speak of, of two at once.
+      "The old hall now costs $60", "The secretary earns $95", "We sold 200 tickets", "It closes at 8 p.m. now",
+      // Said to be wrong, said already, or something more to do.
+      "The big hall does not cost $95", "The pool opens on September 6", "The pool opens on June 9, and make it shorter", "The pool opens on June 9 in the rain, call me", "The big hall now costs $95 or $96", "Set the lockers to 16", "The pool is now closed",
+    ]) assert.equal(seen(letter, request), null, request);
+    assert.equal(seen(lettre, "La petite salle coûte maintenant 40 $"), null, "« la petite, 35 $ » does not say of what");
+    assert.equal(seen(B("The meeting is on Tuesday, June 2."), "The meeting is now on June 9"), null, "June 9 is no Tuesday");
+    assert.equal(seen(B("The tent costs $40.", "The boat costs $40."), "The tent now costs $50"), null, "the same figure twice");
+    assert.equal(seen(B("Tickets cost $12 for adults, $8 for students and $5 for children."), "Tickets for students now cost $9")[0][1], "Tickets cost $12 for adults, $9 for students and $5 for children.");
+    assert.equal(seen(B("Seats cost $12 on Friday. Seats cost $15 on Sunday."), "Seats now cost $20"), null);
+  });
+  it("« sign it from »: the name alone under the last words is another", () => {
+    for (const request of ["Sign it from Leo Wright instead", "I’m away next week, sign it from Leo Wright", "Sign it from Leo Wright, same address", "Please sign as Leo Wright."]) assert.deepEqual(seen(letter, request), [["b6", "Leo Wright"]], request);
+    for (const request of ["Signe de la part de Léo Dubé plutôt", "Signe-la au nom de Léo Dubé"]) assert.deepEqual(seen(lettre, request), [["b5", "Léo Dubé"]], request);
+    assert.deepEqual(seen(lettre, "signe Marie de la Tour"), [["b5", "Marie de la Tour"]]);
+    for (const request of ["Sign it from Leo Wright and add his phone", "Make it warmer and sign it from Leo Wright", "Sign it from Leo Wright, 418-555-0100", "sign as the secretary", "Who will sign it?"]) assert.equal(seen(letter, request), null, request);
+    for (const blocks of [B("The hall is free."), B("The hall is free.", "Regards,"), B("The hall is free.", "Regards,", "Ana Roy, secretary since 2019.")]) assert.equal(seen(blocks, "Sign it from Leo Wright"), null);
+    const bold = [...letter.slice(0, 5), { ...letter[5], runs: [{ text: "Ana Roy", bold: true }] }];
+    assert.deepEqual(ofItself(bold, "Sign it from Leo Wright")[0].op.block.runs, [{ text: "Leo Wright", bold: true }]);
+  });
+  it("no model is asked, but on Large, and when the person has picked a place", async () => {
+    const ask = async (family, selection) => {
+      const model = { ...saying("The sauna stays closed."), local: async () => ({ profile: { family } }) };
+      const box = setup({ model });
+      const { id } = box.start({ kind: "text", blocks: letter });
+      await box.ask("Add that the sauna is closed", { docId: id, ...(selection ? { selection: { docId: id, ...selection } } : {}) });
+      const { op } = box.docs.changeSets(id).at(-1).changes[0];
+      return [model.calls.length, op.block ? wordsOf(op.block) : op.op];
+    };
+    assert.deepEqual(await ask("nanbeige"), [0, "The sauna is closed."]);
+    assert.deepEqual(await ask("inkling"), [0, "The sauna is closed."]);
+    assert.equal((await ask("qwen4"))[0], 1);
+    assert.deepEqual(await ask("inkling", { text: "Children pay half.", blockIds: ["b2"] }), [1, "The sauna stays closed."]);
+  });
+});

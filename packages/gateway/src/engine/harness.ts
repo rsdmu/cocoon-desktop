@@ -38,14 +38,16 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
+/** Large, Medium or Small, by the family of its model. Null when it only takes words. */
+export async function familyOf(run: Run): Promise<string | null> {
+  return (await orStop(run.signal, modelOf(run)))?.profile.family ?? null;
+}
+
 /**
  * Whether this model writes a whole short letter again without losing a word of it. Large does. Medium does too, in
  * more time: a line that is only added is asked for alone. Small gives back talk, and other figures.
  */
-export async function writesAgain(run: Run, adds: boolean): Promise<boolean> {
-  const family = (await orStop(run.signal, modelOf(run)))?.profile.family;
-  return family === "qwen4" || (family === "inkling" && !adds);
-}
+export const writesAgain = (family: string | null, adds: boolean): boolean => family === "qwen4" || (family === "inkling" && !adds);
 
 /** The language of the work, when it is one that this model writes poorly. Large writes the common ones as well as English. */
 export async function weakLanguage(run: Run): Promise<Bilingual | undefined> {
