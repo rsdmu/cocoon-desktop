@@ -345,7 +345,7 @@ describe("a phone", () => {
       const own = (await phone("GET", "/api/settings", undefined, token)).body;
       assert.deepEqual(own, body.settings);
       assert.deepEqual([own.locale, own.theme, own.textSize, own.tone, own.shortcuts], ["fr", "dark", "large", "formal", { send: "Mod+Enter" }]);
-      assert.deepEqual([own.letterhead, own.terminology, own.saveFolder, own.chatSide], [{ name: "", signature: "" }, [], "", "right"]);
+      assert.deepEqual([own.letterhead, own.terminology, own.saveFolder, own.exportStyle], [{ name: "", signature: "" }, [], "", "clean"]);
       assert.doesNotMatch(text, /PRIVATE|Users\/me/);
     }
     assert.match((await ask(port, "GET", "/api/state")).text, /PRIVATE/);
