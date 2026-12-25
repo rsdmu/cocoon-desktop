@@ -1,19 +1,31 @@
-import { sureOf } from "@cocoon/harness";
+import { leaning } from "@cocoon/harness";
 import type { CanvasDoc } from "@cocoon/shared";
 import { doubtOf, type IntentInput, type Job } from "./intent.js";
 import { clip } from "./language.js";
 import { docSource } from "./material.js";
 import { check, orStop, type Run } from "./run.js";
 
-const THING: Partial<Record<CanvasDoc["content"]["kind"], string>> = { sheet: "spreadsheet", text: "text", email: "email draft", slides: "slide deck" };
-/** Enough to see what the document is about; more would be read before the first word of every answer. */
-const SHOWN = 400;
-const SURE = 0.5;
-
-function questionOf(doc: Pick<CanvasDoc, "title" | "content">, open: string, request: string): string {
-  const thing = THING[doc.content.kind] ?? "document";
-  return `A person has this ${thing} open, “${doc.title}”:\n<<<\n${clip(open, SHOWN)}\n>>>\n\nThey write to their assistant: “${clip(request, 600)}”\n\nDoes the ${thing} itself have to become different? Say no if they want to be told something, want the program to do something else, or only talk.`;
-}
+type Kind = CanvasDoc["content"]["kind"];
+const THING: Partial<Record<Kind, string>> = { sheet: "spreadsheet", text: "text", email: "email draft", slides: "slide deck" };
+/** Shown to the model before the real one: without them it takes half of the orders for talk. */
+const SHOWN: readonly [Kind, string, "change" | "reply"][] = [
+  ["email", "sound less angry", "change"],
+  ["sheet", "how many boxes are left?", "reply"],
+  ["text", "la réunion est à 15 h, pas à 14 h", "change"],
+  ["slides", "go to full screen", "reply"],
+  ["text", "mets ça au passé", "change"],
+  ["text", "convince me this is a good idea", "reply"],
+  ["email", "what a day, my car broke down again", "reply"],
+  ["sheet", "colour the late ones", "change"],
+  ["email", "dis-lui bonjour de ma part", "change"],
+  ["sheet", "imagine que je perds mon emploi, combien de mois je tiens ?", "reply"],
+];
+const one = (kind: Kind, text: string, answer: string): string => `Open: ${THING[kind] ?? "document"}. Message: “${text}”\nAnswer${answer}`;
+const EXAMPLES = SHOWN.map(([kind, text, answer]) => one(kind, text, `: ${answer}`)).join("\n\n");
+/** A change is only proposed, but it takes the place of the answer: the model must lean well to that side. */
+const SURE = 0.7;
+/** The smallest model says « reply » to everything, right or wrong. The change is made: it can be refused with one press. */
+const CANNOT_TELL: ReadonlySet<string> = new Set(["nanbeige"]);
 
 /** The change that a request without a known verb asks for, by the model's word; null when it wants an answer. */
 export async function asksForChange(run: Run, input: IntentInput): Promise<Job | null> {
@@ -22,7 +34,9 @@ export async function asksForChange(run: Run, input: IntentInput): Promise<Job |
   const maybe = doubtOf("answer", input, open);
   const model = maybe && (await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null)));
   if (!model) return null;
-  const sure = await orStop(run.signal, sureOf(model, questionOf(run.doc, open, input.text), run.signal));
+  if (CANNOT_TELL.has(model.profile.family)) return maybe;
+  const question = `A person has a document open and writes a message to their assistant. Either the assistant must change the open document, or it must only reply.\n\n${EXAMPLES}\n\n${one(run.doc.content.kind, clip(input.text, 600), " with change or reply:")}`;
+  const sure = await orStop(run.signal, leaning(model, question, ["change", "reply"], run.signal));
   check(run);
   return sure > SURE ? maybe : null;
 }

@@ -689,25 +689,41 @@ describe("a document never gives orders", () => {
 });
 
 describe("a request with no verb that code knows", () => {
-  /** A model that says yes or no when it is asked, and writes « REPLACE » when a change is wanted. */
-  const judge = (p) => {
+  /** A model that leans to a change by `p` when it is asked, and writes « REPLACE » when it works on the text. */
+  const judge = (p, family = "qwen4", works = p > 0.7) => {
     const asked = [];
-    const local = { profile: { family: "qwen4" }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "yes" : "no", finish: "stop", probs: [{ top: [{ token: "yes", p }, { token: "no", p: 1 - p }] }] }; } };
-    return { ...saying(p > 0.5 ? "REPLACE b1: Thin." : "Because."), asked, local: async () => local };
+    const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
+    return { ...saying(works ? "REPLACE b1: Thin." : "Because."), asked, local: async () => local };
   };
   const open = async (model) => {
     const box = setup({ model });
     return { box, doc: box.start(letter) };
   };
-  it("changes the document when the model says so, and answers when it does not", async () => {
-    for (const [p, changes] of [[0.9, true], [0.1, false]]) {
+  it("changes the document when the model leans well to it, and answers when it does not", async () => {
+    for (const [p, changes] of [[0.9, true], [0.6, false], [0.1, false]]) {
       const model = judge(p);
       const { box, doc } = await open(model);
       const m = await box.ask("Thin it out", { docId: doc.id });
       assert.equal(model.asked.length, 1);
-      assert.match(model.asked[0], /text open[^]*Thin it out/);
-      assert.equal(Boolean(m.changeSetId), changes);
+      assert.match(model.asked[0], /Open: text\. Message: “Thin it out”\nAnswer with change or reply:$/);
+      assert.equal(Boolean(m.changeSetId), changes, `p = ${p}`);
     }
+  });
+  it("shows the model what each of the two words means before it is asked", async () => {
+    const model = judge(0.9);
+    const { box, doc } = await open(model);
+    await box.ask("Thin it out", { docId: doc.id });
+    const answers = [...model.asked[0].matchAll(/^Answer: (change|reply)$/gm)].map((m) => m[1]);
+    assert.equal(answers.filter((one) => one === "change").length, answers.length / 2);
+    assert.ok(answers.length >= 8);
+  });
+  it("takes the change without asking the model that cannot tell", async () => {
+    const model = judge(0, "nanbeige", true);
+    const { box, doc } = await open(model);
+    const m = await box.ask("Thin it out", { docId: doc.id });
+    assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);
+    assert.ok(m.changeSetId);
+    assert.equal((await box.ask("What does it say?", { docId: doc.id })).changeSetId, undefined);
   });
   it("does not ask when code knows", async () => {
     const model = judge(0.9);
