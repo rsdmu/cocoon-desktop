@@ -59,7 +59,9 @@
 .st-line-name { display: grid; flex: 1 1 auto; max-width: 100%; }
 .st-line-name:has(small) { flex-basis: 0; min-width: 160px; }
 .st-line-name small { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
-.st-line-control { display: flex; flex: none; align-items: center; gap: var(--ct-space-2); max-width: 100%; }
+.st-line-control { display: flex; flex: none; align-items: center; gap: var(--ct-space-2); max-width: 100%; margin-inline-start: auto; }
+/* The word stands on the edge of the lines, whatever longer word its button can show. */
+.st-line-control .ct-button-face { justify-self: end; }
 .st-line-control .ct-field { width: 160px; }
 .st-value, .st-go .st-line-control { color: var(--ct-ink-2); font-variant-numeric: var(--ct-figures); }
 .st-go { transition: background-color var(--ct-dur-1) var(--ct-ease); }
@@ -99,21 +101,23 @@
 .st-key { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-h-row); }
 .st-key-name { flex: 1; min-width: 0; }
 .st-key-set {
-  min-width: 96px;
-  height: var(--ct-h);
-  padding: 0 var(--ct-pad-s);
+  /* One key is a small word: what a finger or a pointer meets is not. */
+  min-width: var(--ct-h);
+  min-height: var(--ct-h);
+  padding: 0;
   border: 0;
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
-  color: var(--ct-ink);
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink-2);
   font: inherit;
   font-variant-numeric: var(--ct-figures);
+  text-align: end;
   white-space: nowrap;
   cursor: pointer;
 }
-.st-key-set:hover { box-shadow: var(--ct-quiet-edge); }
-.st-key-set.is-heard { background: var(--ct-surface); box-shadow: var(--ct-on-ring); color: var(--ct-ink-2); }
+.st-key-set:hover, .st-key-set.is-heard { color: var(--ct-ink); }
+/* It listens: the pixels stand under the words, as under a place to write. */
+.st-key-set.is-heard { background: var(--ct-pixels) 0 100% / 100% var(--ct-pixel) no-repeat; }
 .st-page .st-key-hint { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); padding-bottom: var(--ct-space-3); text-align: right; }
 .st-keys .ct-notice { margin-bottom: var(--ct-space-3); }
 
@@ -167,4 +171,5 @@
 
 @media (max-width: 760px) {
   .st-page { padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-12); }
+  .st-head > :first-child:not(h1) { margin-left: calc(-1 * var(--ct-space-3)); }
 }
