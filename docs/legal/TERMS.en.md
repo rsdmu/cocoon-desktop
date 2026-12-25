@@ -38,6 +38,6 @@ These limits apply only as far as the law allows. In Québec, for example, no on
 
 ## Changes and questions
 
-If this page changes, its date changes, and earlier versions stay in the public [history of the project](https://github.com/cocoonlab/cocoon). Ask a question in its [issues](https://github.com/cocoonlab/cocoon/issues), which are public: leave out personal information.
+If this page changes, its date changes, and earlier versions stay in the public [history of the project](https://github.com/cocoonlab/cocoon-desktop). Ask a question in its [issues](https://github.com/cocoonlab/cocoon-desktop/issues), which are public: leave out personal information.
 
 The English and French versions have equal value.
