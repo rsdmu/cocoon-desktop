@@ -192,7 +192,7 @@ def _walk_window(page) -> None:
     page.get_by_role("radio", name="English").check(force=True)
     _assert_plain_words(page, "first run")
     page.get_by_role("button", name=re.compile("^(Start|Later)$")).click()
-    page.get_by_role("heading", name="What are you working on?").wait_for()
+    page.get_by_role("heading", name="What do you need?").wait_for()
 
     pages = ["", "connections", "plugins", "devices", "settings", "settings/writing", "settings/files", "settings/model"]
     for locale, language in (("en", "English"), ("fr", "Français")):
