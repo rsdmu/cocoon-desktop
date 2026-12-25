@@ -26,11 +26,10 @@ function mend(draft: Fact, facts: Fact[], lang: Lang): { fix: string; expected: 
 
 function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
-  const sources = allSources(brief);
   const spans = place(draft, reader.sentences(draft));
   return placed(reader, draft, brief.task.out).flatMap(({ fact, span }) => {
     const around = holding(spans, span) ?? span;
-    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief.task.kind, draft.slice(around.start, around.end), sources)) return [];
+    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end))) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);

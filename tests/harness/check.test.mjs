@@ -160,8 +160,10 @@ test("so many at such a price, whoever says how many", () => {
 
 test("what is left once two figures are taken from a third", () => {
   const parts = "Buses carried 41.2 thousand riders and ferries 6.5 thousand. The whole network carried 47.9 thousand.";
-  assert.ok(!invented("That leaves 200 riders unexplained [1].", parts));
-  assert.ok(invented("That leaves 300 riders unexplained [1].", parts));
+  const ask = "Reconcile these figures and flag the difference.";
+  assert.ok(!invented("That leaves 200 riders unexplained [1].", parts, "docqa", "en", ask));
+  assert.ok(invented("That leaves 300 riders unexplained [1].", parts, "docqa", "en", ask));
+  assert.ok(invented("That leaves 200 riders unexplained [1].", parts), "three figures only when the question asks for it");
   assert.ok(!invented("With the $30 credit, $90 would remain.", "Hall $120. Credit $30.", "email"));
   assert.ok(invented("With the $30 credit, $95 would remain.", "Hall $120. Credit $30.", "email"));
 });
@@ -193,4 +195,19 @@ test("a repair that says the next sentence again is refused, whatever its source
   // Two sentences built alike are two sentences.
   const like = await settle("The hall opens at 9 a.m. [1]. The gym has 55 seats [1].", brief("docqa", "en", "The hall has 38 seats. The gym has 38 seats. The hall opens at 9 a.m."), model(["The gym has 38 seats [1]."]));
   assert.match(like.text, /The hall opens at 9 a\.m\. \[1\]\. The gym has 38 seats \[1\]\./);
+});
+
+const HALL = {
+  en: "The hall costs $450 a day. The deposit is $45 and the projector $50. It has 80 seats and 12 tables. Cancel 14 days before and 50% is kept; 6 days before, 15%. The kitchen is $120 and cleaning $35.",
+  fr: "La salle coûte 450 $ pour la journée. Le dépôt est de 45 $ et le projecteur de 50 $. Elle compte 80 places et 12 tables. Annulez 14 jours avant et 50 % est gardé; 6 jours avant, 15 %. La cuisine est à 120 $ et le ménage à 35 $.",
+};
+
+test("a sum that nobody calls a sum is an invention, whatever figures it can be made of", () => {
+  for (const wrong of ["The deposit is $95 [1].", "The hall seats 92 people [1].", "The deposit is 65% [1].", "A cancellation within 20 days costs 50% [1]."]) assert.ok(invented(wrong, HALL.en), wrong);
+  for (const wrong of ["Le dépôt est de 95 $ [1].", "La salle a 92 places [1].", "Le dépôt est de 65 % [1].", "Une annulation dans les 20 jours coûte 50 % [1]."]) assert.ok(invented(wrong, HALL.fr, "docqa", "fr"), wrong);
+  assert.ok(invented("In total the hall has 92 seats [1].", HALL.en), "seats and tables are not added");
+  assert.ok(!invented("The deposit and the projector come to $95 in total [1].", HALL.en));
+  assert.ok(!invented("Le dépôt et le projecteur font 95 $ en tout [1].", HALL.fr, "docqa", "fr"));
+  const passed = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => !invented(`The deposit is $${n} [1].`, HALL.en));
+  assert.ok(passed.length <= 10, `${passed.length} amounts of 200 let through`);
 });
