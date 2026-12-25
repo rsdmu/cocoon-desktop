@@ -76,6 +76,12 @@ export function acceptedLabel(count: number): Bilingual {
     : { en: `${count} changes accepted`, fr: `${count} modifications acceptées` };
 }
 
+export function refusedLabel(count: number): Bilingual {
+  return count === 1
+    ? { en: "Change refused", fr: "Modification refusée" }
+    : { en: `${count} changes refused`, fr: `${count} modifications refusées` };
+}
+
 export function fileLabel(name: string): Bilingual {
   return { en: `${name}, before it was replaced`, fr: `${name}, avant son remplacement` };
 }

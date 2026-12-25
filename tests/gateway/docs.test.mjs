@@ -210,6 +210,27 @@ test("accepting all is one undo step; undoing it puts the suggestions back", () 
   assert.deepEqual(statuses(doc.id, set.id), ["accepted", "accepted", "accepted"]);
 });
 
+test("a refusal is one undo step too, and does not make a saved text unsaved", async () => {
+  const { docs, session, propose, statuses } = setup();
+  const doc = await docs.open(session, { path: textFile("r.txt", "un\ndeux") });
+  const set = propose(doc.id, replace("b0", "UN"), replace("b1", "DEUX"));
+  const refused = docs.settle(doc.id, set.id, { reject: "all" }, "dev").doc;
+  assert.deepEqual([words(refused), refused.canUndo, refused.savedRevision], [words(doc), true, refused.revision]);
+  const back = docs.undo(doc.id, "dev");
+  assert.deepEqual([words(back), back.canUndo, back.savedRevision], [words(doc), false, back.revision]);
+  assert.deepEqual(statuses(doc.id, set.id), ["pending", "pending"]);
+  docs.redo(doc.id, "dev");
+  assert.deepEqual(statuses(doc.id, set.id), ["rejected", "rejected"]);
+  docs.undo(doc.id, "dev");
+  // One taken and one refused together come back together.
+  docs.settle(doc.id, set.id, { accept: [set.changes[0].id], reject: "all" }, "dev");
+  assert.deepEqual(statuses(doc.id, set.id), ["accepted", "rejected"]);
+  assert.deepEqual(words(docs.undo(doc.id, "dev")), words(doc));
+  assert.deepEqual(statuses(doc.id, set.id), ["pending", "pending"]);
+  docs.redo(doc.id, "dev");
+  assert.deepEqual(statuses(doc.id, set.id), ["accepted", "rejected"]);
+});
+
 test("a suggestion that needs another waits for it, and goes with it", () => {
   const { docs, start, propose, statuses } = setup();
   const doc = start(p("a", "one"));
