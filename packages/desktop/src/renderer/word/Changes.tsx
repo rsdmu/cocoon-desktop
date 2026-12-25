@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { diffWords, runsText, type Block, type Change, type ChangeSet, type DocOp, type DocSummary } from "@cocoon/shared";
 import { Button, Icon, IconButton, toast } from "@cocoon/kit";
+import { useRest } from "../app/canvas/sight.js";
 import { toastError } from "../client/say.js";
 import { actions, client, useLocale } from "../client/store.js";
 import { useT } from "../i18n/index.js";
@@ -48,6 +49,8 @@ export function ChangeDock({ link, waiting, shown, onShow }: { link: Link; waiti
   const { problems, writing } = useLinkState(link);
   const title = useRef<HTMLHeadingElement>(null);
   const acted = useRef(false);
+  const running = useRef(false);
+  const { rest, resting } = useRest();
   const { set, change } = shown;
   const at = waiting.indexOf(shown);
   const problem = problems[change.id];
@@ -67,10 +70,15 @@ export function ChangeDock({ link, waiting, shown, onShow }: { link: Link; waiti
     goTo(next.change);
   };
   const settle = (choice: "accept" | "reject") => {
+    if (running.current || resting()) return;
     acted.current = true;
+    running.current = true;
     // The reason of a refusal by Word stands under the change; the store says the others.
     actions.settle(set.docId, set.id, { [choice]: [change.id] }).catch(() => {
       acted.current = false;
+    }).finally(() => {
+      rest();
+      running.current = false;
     });
   };
   return (

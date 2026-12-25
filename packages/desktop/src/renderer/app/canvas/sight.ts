@@ -87,6 +87,14 @@ export interface Sight {
   show: () => void;
 }
 
+/** After a decision the next change takes the same place: a second press of the same hand does not decide on it. */
+export function useRest(): { rest: () => void; resting: () => boolean } {
+  const since = useRef(-Infinity);
+  const rest = useCallback(() => { since.current = performance.now(); }, []);
+  const resting = useCallback(() => performance.now() - since.current < SETTLED_MS, []);
+  return { rest, resting };
+}
+
 /** Is the change the foot decides on in sight? */
 export function useSight(docId: string, change: Change | undefined): Sight {
   const id = change?.id;
