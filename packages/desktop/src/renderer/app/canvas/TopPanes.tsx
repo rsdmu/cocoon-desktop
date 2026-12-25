@@ -158,7 +158,8 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
     if (originalFormat(doc)) before.push({ id: "over", label: t("saveOver"), icon: "file", onPress: () => saving.ask({ kind: "over" }) });
   }
   if (doc.content.kind !== "source") before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
-  if (!tight) before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
+  // Under a narrow bar a text fills the room already; a slide is small there.
+  if (!tight || doc.content.kind === "slides") before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
 
   return (
     <header ref={barRef} className="cv-top">

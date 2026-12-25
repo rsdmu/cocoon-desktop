@@ -14,6 +14,8 @@ export interface Zoom {
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2;
+/** A slide is as wide as its room, however small: on a phone its words need more than twice that. */
+export const SLIDE_ZOOM_MAX = 4;
 
 export const RailSlotContext = createContext<HTMLElement | null>(null);
 export const ZoomContext = createContext<Zoom>({ zoom: 1, setZoom: () => undefined });

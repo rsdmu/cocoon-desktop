@@ -48,6 +48,16 @@
   -webkit-app-region: drag;
 }
 
+/*
+ * Sideways with its keyboard open, a phone leaves room for one thing: while one writes in the
+ * document, the line where one asks steps aside. A question of Cocoon never does.
+ */
+@media (max-height: 300px) {
+  .sh-work:has(.sh-canvas :is(input, textarea, [contenteditable]):focus) .sh-chat:not(:has(.ap-card[data-status="pending"])) {
+    display: none;
+  }
+}
+
 @media print {
   .sh-work {
     height: auto;

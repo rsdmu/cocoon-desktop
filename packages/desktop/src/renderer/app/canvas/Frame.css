@@ -4,6 +4,11 @@
   left: var(--ct-gut);
 }
 
+/* On a phone the small slides stand at the foot: the pane is above them, over the slide, which can be moved from under it. */
+.cv-canvas[data-phone] .cv-room:has(.cv-slides) > .cv-zoom {
+  bottom: 124px;
+}
+
 /* As wide for « 50 % » as for « 200 % »: the buttons beside it stay under the hand. */
 .cv-measure {
   min-width: 52px;

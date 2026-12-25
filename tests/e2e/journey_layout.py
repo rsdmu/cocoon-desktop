@@ -52,6 +52,42 @@ def test_work_at_every_width(people, cocoon: Cocoon, kind: str) -> None:
     assert not troubles, "\n".join(troubles)
 
 
+@pytest.mark.parametrize("kind", ["Letter", "Sheet", "Slides"])
+def test_the_work_keeps_the_height(people, cocoon: Cocoon, locale: str, kind: str) -> None:
+    """A phone held sideways, then upright with its keyboard open: half of the window or near it is the work, and one can still ask."""
+    person: Person = people(locale, viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+    person.begin(cocoon.url)
+    person.begin_work(kind)
+    expect(person.work).to_be_visible()
+    if kind == "Slides":
+        person.button("slides.add", person.work).first.click()
+        person.work.get_by_role("textbox", name=person.t("slides.title"), exact=True).fill("Budget")
+        # What goes with the words is still said.
+        expect(person.page.locator(".ch-chips li")).to_be_visible()
+    for width, height, least in ((844, 390, 200), (390, 500, 200)):
+        person.page.set_viewport_size({"width": width, "height": height})
+        person.page.wait_for_timeout(300)
+        assert person.page.locator(".cv-room").bounding_box()["height"] >= least, (width, height)
+        for part in (person.composer, person.button("composer.send")):
+            expect(part).to_be_in_viewport(ratio=1)
+        expect(person.page.locator(".ch-ai")).to_be_visible()
+        troubles = look(person, kind, touch=True)
+        assert not troubles, "\n".join(troubles)
+    # Sideways with the keyboard open, as high as what it leaves: one writes in the work, or one asks.
+    person.page.evaluate("document.activeElement.blur()")
+    person.page.set_viewport_size({"width": 844, "height": 190})
+    person.composer.tap()
+    person.page.keyboard.type("Bonjour")
+    expect(person.composer).to_be_in_viewport(ratio=1)
+    field = person.work.locator("[contenteditable]:visible, .csh-field").first
+    field.focus()
+    expect(person.composer).to_be_hidden()
+    assert person.page.locator(".cv-room").bounding_box()["height"] >= 120
+    field.blur()
+    expect(person.composer).to_have_value("Bonjour")
+    expect(person.composer).to_be_visible()
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("size", ["sizeLarge", "sizeLarger"])
 def test_larger_text(people, cocoon: Cocoon, size: str) -> None:

@@ -49,3 +49,6 @@
 .cv-canvas:has(.cv-zoom) .csh-foot { padding-right: 148px; }
 .cv-canvas:has(.csh-sheet) .cv-zoom { right: var(--ct-gut); bottom: var(--ct-space-1); left: auto; height: calc(var(--ct-h) + var(--ct-space-1)); padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media print { .csh-formula, .csh-foot, .csh-over { display: none; } }
+
+/* A phone held sideways has no room for these words over the cells. */
+@media (max-height: 520px) { .csh-blank { display: none; } }

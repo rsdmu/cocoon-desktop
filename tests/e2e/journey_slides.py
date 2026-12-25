@@ -453,6 +453,70 @@ def test_nothing_is_left_out_of_what_is_shown(person: Person, tmp_path) -> None:
         expect(show).to_have_count(0)
 
 
+def two_fingers(page, x: float, y: float) -> float:
+    """Two fingers go apart round a point. How much larger the page is then: it follows a little after the fingers."""
+    touch = page.context.new_cdp_session(page)
+    for step in range(13):
+        apart = 20 + 10 * step
+        points = [{"x": x - apart, "y": y, "id": 0}, {"x": x + apart, "y": y, "id": 1}]
+        touch.send("Input.dispatchTouchEvent", {"type": "touchMove" if step else "touchStart", "touchPoints": points})
+        page.wait_for_timeout(20)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    for _ in range(50):
+        if page.evaluate("window.visualViewport.scale") > 2:
+            break
+        page.wait_for_timeout(100)
+    return page.evaluate("window.visualViewport.scale")
+
+
+def test_a_full_table_is_read_on_a_phone(people, cocoon: Cocoon, locale: str, tmp_path) -> None:
+    """Too small as it stands: one act makes it readable, it is moved with a finger, one act puts it back. Two fingers do it too."""
+    person: Person = people(locale, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    person.begin(cocoon.url)
+    page = person.page
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[5])
+    slide.shapes.title.text = "Postes"
+    table = slide.shapes.add_table(15, 3, 457200, 1500000, 8000000, 3000000).table
+    for row in range(15):
+        table.cell(row, 2).text = f"Poste {row}"
+    file = tmp_path / "postes.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    cell = person.work.locator(".cv-stage-slide .cv-slide-table td").last
+    height = "(td) => parseFloat(getComputedStyle(td).fontSize)"
+    assert cell.evaluate(height) < 6
+    person.button("canvas.more").click()
+    page.get_by_role("menuitem", name=person.t("canvas.zoom")).click()
+    pane = page.get_by_role("group", name=person.t("canvas.zoom"))
+    expect(pane).to_be_visible()
+    assert cell.evaluate(height) >= 13.5
+    # Nothing of the page itself is pushed out: only the slide moves in its room.
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    # The small slides stay in reach under the pane.
+    assert pane.bounding_box()["y"] + pane.bounding_box()["height"] <= thumbs(person).first.bounding_box()["y"]
+    cell.tap()
+    expect(cell.get_by_role("textbox")).to_be_focused()
+    expect(cell).to_be_in_viewport()
+    # A letter opened beside it has its own size; the slide keeps the one it was given.
+    person.button("canvas.more").click()
+    page.get_by_role("menuitem", name=person.t("canvas.newOrOpen")).click()
+    person.dialog.get_by_role("button", name=re.compile(f"^{re.escape(person.t('canvas.kind_text'))}")).first.click()
+    expect(person.work.locator(".cv-slides")).to_have_count(0)
+    expect(pane).to_have_count(0)
+    person.button("canvas.works").click()
+    page.get_by_role("menuitemradio", name=re.compile("postes")).or_(page.get_by_role("menuitemcheckbox", name=re.compile("postes"))).first.click()
+    expect(pane).to_be_visible()
+    assert cell.evaluate(height) >= 13.5
+    pane.get_by_role("button", name=re.compile(re.escape(person.t("canvas.zoomReset")))).tap()
+    expect(pane).to_have_count(0)
+    assert cell.evaluate(height) < 6
+    box = person.work.locator(".cv-stage-slide").bounding_box()
+    assert two_fingers(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2) > 2, page.evaluate(
+        """() => { const chain = []; for (let el = document.querySelector(".cv-stage-slide"); el; el = el.parentElement) chain.push(getComputedStyle(el).touchAction);
+        return [document.querySelector("meta[name=viewport]").content, chain.join(" "), innerWidth, visualViewport.width].join(" | "); }""")
+
+
 def test_shown_with_the_mouse(person: Person) -> None:
     page = person.page
     begin(person, "Un", "Deux", "Trois")

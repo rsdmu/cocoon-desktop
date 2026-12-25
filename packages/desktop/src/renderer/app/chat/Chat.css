@@ -300,3 +300,58 @@
 .ch-chat[data-place="foot"] .ch-now:has(.cv-review-all) > .ch-room {
   flex: 0 1 auto;
 }
+
+/*
+ * A phone held sideways, or its keyboard open: the work keeps the height. The first requests go;
+ * what will be sent with the words stays in sight.
+ */
+@media (max-height: 520px) {
+  .ch-chat[data-place="foot"] {
+    padding-top: 0;
+  }
+
+  .ch-chat[data-place="foot"] .ch-dock {
+    padding-bottom: max(var(--ct-space-2), env(safe-area-inset-bottom));
+  }
+
+  .ch-chat[data-place="foot"] .ch-empty {
+    display: none;
+  }
+}
+
+/* Wide enough, what Cocoon says stands beside the line where one asks. A question keeps the whole width. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all)) {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all)) .ch-now {
+    flex: 2 1 0;
+    flex-direction: row;
+    padding-inline-end: 0;
+  }
+
+  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all)) .ch-dock {
+    flex: 3 1 0;
+  }
+
+  .ch-chat[data-place="foot"] .ch-composer {
+    flex-flow: row wrap;
+    align-items: flex-end;
+  }
+
+  .ch-chat[data-place="foot"] .ch-composer > .ch-chips {
+    flex: 0 1 auto;
+    max-width: 40%;
+  }
+
+  .ch-chat[data-place="foot"] .ch-composer > .ch-write {
+    flex: 1 1 50%;
+    min-width: 0;
+  }
+
+  .ch-chat[data-place="foot"] .ch-composer > :is(.ch-refusal, .ch-why, .ch-count) {
+    flex-basis: 100%;
+  }
+}
