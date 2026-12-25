@@ -160,6 +160,8 @@ def test_a_plugin_comes_and_goes(person: Person, cocoon: Cocoon, tmp_path: pathl
     person.button("plugin.save", detail).click()
     forget = person.button("plugin.secret_forget", detail)
     expect(forget).to_be_visible(timeout=LONG)
+    # Saved, the field forgets what was typed: only then is the page read.
+    expect(secret).to_have_value("")
     assert SECRET not in page.content()
     forget.click()
     expect(forget).to_have_count(0)

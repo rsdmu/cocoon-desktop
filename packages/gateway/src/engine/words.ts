@@ -56,6 +56,8 @@ export const SAY = {
   undo: s((n) => (n === "1" ? "Done: the last change is undone." : `Done: the last ${n} changes are undone.`), (n) => (n === "1" ? "C’est fait : la dernière modification est annulée." : `C’est fait : les ${n} dernières modifications sont annulées.`)),
   redo: s((n) => (n === "1" ? "Done: the change is back." : `Done: ${n} changes are back.`), (n) => (n === "1" ? "C’est fait : la modification est rétablie." : `C’est fait : ${n} modifications sont rétablies.`)),
   withdrawn: s(() => "Done: I took back what I proposed.", () => "C’est fait : j’ai retiré ce que je proposais."),
+  farthest: s(() => "That is as far back as I can go. Older versions are in History.", () => "Je ne peux pas revenir plus loin. Les versions plus anciennes sont dans l’historique."),
+  pickVersion: s(() => "I can only take back the last changes, in their order. For another one, open History and pick the version you want.", () => "Je peux seulement annuler les dernières modifications, dans leur ordre. Pour une autre, ouvrez l’historique et choisissez la version voulue."),
   nothingBack: s(() => "There is no change to go back to in this document.", () => "Il n’y a aucune modification sur laquelle revenir dans ce document."),
   badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),

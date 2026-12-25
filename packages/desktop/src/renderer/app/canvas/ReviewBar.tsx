@@ -58,6 +58,32 @@ function useCurrent(docId: string, waiting: Waiting[]): number {
   return index;
 }
 
+/** The paragraph of a change out of date says it itself; a cell, a slide or a field of an email does not. */
+const saysItself = ({ op }: Change): boolean => op.op.endsWith("_block");
+
+/**
+ * A change that waited and no longer fits leaves without a press: another one took its place, or the person
+ * wrote there. It is said. `deciding`: those of a decision on its way, which says its own with `tell`.
+ */
+function useGone(sets: ChangeSet[]) {
+  const t = useT(canvasWords);
+  const deciding = useRef<ReadonlySet<string>>(new Set());
+  const waited = useRef(new Set<string>());
+  const tell = useCallback(
+    (n: number) => {
+      if (n > 0) toast({ text: n === 1 ? t("staleOne") : t("staleMany", { n }), tone: "warning" });
+    },
+    [t],
+  );
+  useEffect(() => {
+    const gone = sets.flatMap((set) => set.changes)
+      .filter((one) => one.status === "stale" && waited.current.has(one.id) && !deciding.current.has(one.id) && !saysItself(one));
+    waited.current = new Set(waitingIn(sets).map((one) => one.change.id));
+    tell(gone.length);
+  }, [sets, tell]);
+  return { deciding, tell };
+}
+
 /** While proposals wait on this document: where they are, the one shown, and all of them at once. */
 export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSet[]; /** Where it is drawn. */ place: HTMLElement | null }) {
   const t = useT(canvasWords);
@@ -89,12 +115,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     show(to);
   };
 
-  const tellStale = useCallback(
-    (n: number) => {
-      if (n > 0) toast({ text: n === 1 ? t("staleOne") : t("staleMany", { n }), tone: "warning" });
-    },
-    [t],
-  );
+  const { deciding, tell: tellStale } = useGone(sets);
 
   /** The words go with the last change: a keyboard that was on them goes on to the line to ask. */
   const keepFocus = () => {
@@ -112,6 +133,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
       running.current = true;
       setBusy(verb);
       const rest = total - 1;
+      deciding.current = new Set([current.change.id]);
       try {
         const { changeSet } = await actions.settle(doc.id, current.set.id, { [verb]: [current.change.id] });
         tellStale(countOf(changeSet, [current.change.id], "stale"));
@@ -131,13 +153,14 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
         setBusy(null);
       }
     },
-    [check, current, doc.id, index, pause, resting, t, tellStale, total, waiting],
+    [check, current, deciding, doc.id, index, pause, resting, t, tellStale, total, waiting],
   );
 
   const settleAll = async (verb: Verb): Promise<void> => {
     if (running.current) return;
     running.current = true;
     setBusy(verb);
+    deciding.current = new Set(waiting.map((one) => one.change.id));
     const after = keepFocus();
     try {
       let stale = 0;
