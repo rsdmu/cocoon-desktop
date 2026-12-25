@@ -63,6 +63,24 @@ describe("the text editor", { timeout: 60_000 }, () => {
     expect(next.contains(document.getSelection()!.anchorNode)).toBe(true);
   });
 
+  it("takes one pasted line as it is, with the look of the words before it, whatever break ends it", () => {
+    render(<Page />);
+    const paste = (text: string) => {
+      const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { getData: (kind: string) => (kind === "text/plain" ? text : "") } });
+      act(() => { document.querySelector(".cv-text")!.dispatchEvent(event); });
+    };
+    put(wordsOf("b_hello"), 0, 4);
+    before("formatBold");
+    const bold = document.querySelector('[data-bid="b_hello"] strong')!.firstChild!;
+    act(() => { document.getSelection()!.collapse(bold, 4); document.dispatchEvent(new Event("selectionchange")); });
+    paste("est\n");
+    expect(document.querySelector('[data-bid="b_hello"] strong')!.textContent).toBe("Dearest");
+    const many = document.querySelectorAll("[data-bid]").length;
+    paste(" - so\r\n");
+    expect(document.querySelector('[data-bid="b_hello"] strong')!.textContent).toBe("Dearest - so");
+    expect(document.querySelectorAll("[data-bid]")).toHaveLength(many);
+  });
+
   it("keeps the letters and the caret when another revision comes", async () => {
     render(<Page />);
     put(wordsOf("b_hello"), 4);

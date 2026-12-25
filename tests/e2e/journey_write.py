@@ -179,6 +179,19 @@ def test_lines_are_joined(person: Person, cocoon: Cocoon) -> None:
     assert list(saved(person, cocoon)) == ["TroisQuatre"]
 
 
+def paste_plain(person: Person) -> None:
+    """Mod+Shift+V. On a Mac a driven browser needs to be told which command these keys are."""
+    mac = person.page.evaluate("navigator.platform.startsWith('Mac')")
+    if not mac:
+        person.page.keyboard.press(f"{MOD}+Shift+v")
+        return
+    wire = person.page.context.new_cdp_session(person.page)
+    key = {"key": "v", "code": "KeyV", "windowsVirtualKeyCode": 86, "modifiers": 4 | 8}
+    wire.send("Input.dispatchKeyEvent", {"type": "keyDown", "commands": ["pasteAndMatchStyle"], **key})
+    wire.send("Input.dispatchKeyEvent", {"type": "keyUp", **key})
+    wire.detach()
+
+
 def test_words_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
     person.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     press = person.page.keyboard.press
@@ -190,14 +203,7 @@ def test_words_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
     press("End")
     press(f"{MOD}+v")
     expect(block(person, "Fin")).to_have_text("Fin Gras")
-    # On a Mac a driven browser does not paste by these keys: then the test sends what the browser would.
-    paper(person).evaluate("el => { window.pasted = 0; el.addEventListener('paste', () => { window.pasted += 1; }, true); }")
-    press(f"{MOD}+Shift+v")
-    person.page.wait_for_timeout(300)
-    if not person.page.evaluate("window.pasted"):
-        paper(person).evaluate("""el => { const data = new DataTransfer(); data.setData("text/plain", "Gras");
-            data.setData("text/html", "<b>Gras</b>");
-            el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data })); }""")
+    paste_plain(person)
     expect(block(person, "Fin")).to_have_text("Fin GrasGras")
     select(person, "Autre")
     press(f"{MOD}+x")
