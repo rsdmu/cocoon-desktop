@@ -8,7 +8,7 @@ import { gather } from "./material.js";
 import { waitForYes } from "./outbound.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseArgs, type Directive } from "./protocol.js";
-import { check, cite, generate, history, orStop, roomFor, sayNothing, system, type Run } from "./run.js";
+import { askedOfModel, check, cite, generate, history, orStop, roomFor, sayNothing, system, type Run } from "./run.js";
 import { FACT, SAY, STEP } from "./words.js";
 
 const MAX_TOOLS = 8;
@@ -73,7 +73,7 @@ export async function answer(run: Run): Promise<void> {
   const past = history(run);
   const picked = run.input.selection?.text.trim() ? fence("selection", clip(run.input.selection.text, 3000)) : "";
   const numbered = numberSources(material.sources, `${run.request} ${clip(run.input.selection?.text ?? "", 300)}`, roomFor(systemText, run.request, picked, ...past.map((t) => t.content)));
-  const messages = [...past, { role: "user" as const, content: userPrompt(run.locale, run.request, [numbered.prompt, picked]) }];
+  const messages = [...past, { role: "user" as const, content: userPrompt(run.locale, askedOfModel(run), [numbered.prompt, picked]) }];
   const filter = new CitationFilter(numbered.passages);
   const thinking = run.live.step("think", STEP.thinking);
 

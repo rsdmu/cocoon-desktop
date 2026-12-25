@@ -29,6 +29,7 @@ function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []):
     run.live.note(count === 1 ? SAY.proposedOne(run.locale) : SAY.proposed(run.locale, String(count)));
   } else if (run.cut) sayNothing(run);
   else if (!notes.length) run.live.note(SAY.noChange(run.locale));
+  if (!count) run.wrote = false;
   for (const note of notes) run.live.note(note);
 }
 

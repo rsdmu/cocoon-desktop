@@ -1,8 +1,8 @@
-import { asksOtherLanguage } from "@cocoon/harness";
-import type { CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
+import { otherLanguage } from "@cocoon/harness";
+import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
 import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
-import { clip, tokens } from "./language.js";
+import { clip, fold, tokens, words } from "./language.js";
 import { systemPrompt, type Format } from "./prompt.js";
 import { ERR, SAY } from "./words.js";
 
@@ -36,6 +36,10 @@ export interface Run {
   cut?: boolean;
   /** The answer was given in doubt: its request may have asked to change the document. */
   mayChange?: boolean;
+  /** The language of the work, when this model writes it poorly and nothing here can check it. */
+  weak?: Bilingual | undefined;
+  /** The model gave words that the person has now. */
+  wrote?: boolean;
 }
 
 /** All that goes to the model stays under this: the smallest has 8192 in all, 2048 of them for its answer. */
@@ -65,7 +69,7 @@ export function system(run: Run, format: Format, extra: { tools?: string[]; tran
     // A broken plugin must not take the answer down with it.
   }
   const today = new Intl.DateTimeFormat(run.locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "long" }).format(new Date());
-  return systemPrompt({ locale: run.locale, settings: run.settings, guidance, format, today, abroad: asksOtherLanguage(run.request), ...extra });
+  return systemPrompt({ locale: run.locale, settings: run.settings, guidance, format, today, abroad: otherLanguage(run.request), ...extra });
 }
 
 type Turn = { role: "user" | "assistant"; content: string };
@@ -115,7 +119,18 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
   );
   // A runtime that cannot stream gives everything at the end.
   if (!heard && full) onDelta(full);
+  run.wrote = true;
   return full || heard;
+}
+
+const LITTLE = new Set("now and then so also too the same thing again it this that one in into to me give show put say write translate please can could you i want would like maintenant et puis alors aussi encore la meme chose le l les ca cela en vers moi mets mettez donne donnez dis dites ecris ecrivez traduis traduisez svp s il te vous plait peux tu pouvez je veux voudrais version".split(" "));
+
+/** « Now in Spanish » holds nothing but a language: it is about the answer above, and the model is told so in full. */
+export function askedOfModel(run: Run): string {
+  const abroad = otherLanguage(run.request);
+  if (!abroad || run.doc || run.input.attachments?.length || history(run).at(-1)?.role !== "assistant") return run.request;
+  if (words(run.request).some((word) => !LITTLE.has(word) && word !== fold(abroad.en) && word !== fold(abroad.fr))) return run.request;
+  return run.locale === "fr" ? `Traduisez votre dernière réponse en ${abroad.fr}. Écrivez seulement la traduction.` : `Translate your last answer into ${abroad.en}. Write only the translation.`;
 }
 
 /** Lines that each do one thing. When the answer was cut, the last one is not whole: it would take the end of a paragraph away. */
@@ -124,7 +139,7 @@ export const wholeOnes = <T>(run: Run, acts: T[]): T[] => (run.cut ? acts.slice(
 /** Nothing came of it. Once this is said, « this stops before its end » is not. */
 export function sayNothing(run: Run): void {
   run.live.note(run.cut ? SAY.tooLong(run.locale) : SAY.empty(run.locale));
-  run.cut = false;
+  run.cut = run.wrote = false;
 }
 
 export function cite(run: Run, citations: Citation[]): void {

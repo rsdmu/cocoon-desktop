@@ -71,6 +71,7 @@ export const SAY = {
   empty: s(() => "I have no answer to give. Say it another way, or attach the document it is about.", () => "Je n’ai pas de réponse à donner. Reformulez, ou joignez le document concerné."),
   tooLong: s(() => "This is too long to write in one go. Ask for one part at a time.", () => "C’est trop long à écrire d’un coup. Demandez une partie à la fois."),
   cut: s(() => "This stops before its end: it was too long to write in one go. Ask for the rest, or for one part at a time.", () => "Ceci s’arrête avant la fin : c’était trop long à écrire d’un coup. Demandez la suite, ou une partie à la fois."),
+  weak: s((l) => `I write ${l} less well than English, and I cannot check it. Have it read by someone who knows ${l} before you use it.`, (l) => `J’écris moins bien en ${l} qu’en français, et je ne peux pas le vérifier. Faites-le lire par quelqu’un qui connaît cette langue avant de l’utiliser.`),
   stopped: s(() => "Stopped", () => "Arrêté"),
   noEmail: s(() => "There is no email to send here. Ask me to write one first.", () => "Il n’y a pas de courriel à envoyer ici. Demandez-moi d’abord d’en rédiger un."),
   noDocUpload: s(() => "There is no document to upload here. Open or write one first.", () => "Il n’y a pas de document à téléverser ici. Ouvrez-en un ou rédigez-le d’abord."),

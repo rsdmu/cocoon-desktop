@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recipes } from "../../packages/harness/dist/recipes/index.js";
 import { understand } from "../../packages/harness/dist/understand/index.js";
-import { asksOtherLanguage } from "../../packages/harness/dist/understand/language.js";
+import { otherLanguage } from "../../packages/harness/dist/understand/language.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 
@@ -81,10 +81,13 @@ test("a text between marks is the text to work on, and it is new work", () => {
 });
 
 test("a third language is known by its place in the request", () => {
-  const yes = ["Translate this into Spanish", "Traduis la note en portugais", "Traduis-la vers l’arabe", "Write to Ana in Italian.", "Give it in French and Spanish", "Traduis en anglais et espagnol", "En anglais et en allemand, s’il te plaît", "Put it into simple German for my aunt"];
-  const no = ["Translate this into French", "Write to Spanish customers", "Write a letter to Italian suppliers", "Translate the part in Spanish into English", "Traduis la partie en espagnol en français", "Keep the name in Spanish and translate the rest into French", "Book the Greek restaurant", "Résume la note"];
-  for (const request of yes) assert.equal(asksOtherLanguage(request), true, request);
-  for (const request of no) assert.equal(asksOtherLanguage(request), false, request);
+  const yes = ["Translate this into Spanish", "Traduis la note en portugais", "Traduis-la vers l’arabe", "Write to Ana in Italian.", "Give it in French and Spanish", "Traduis en anglais et espagnol", "En anglais et en allemand, s’il te plaît", "Put it into simple German for my aunt", "The form is in Polish: answer it in Polish", "Send a note in Greek to Eleni"];
+  const no = ["Translate this into French", "Write to Spanish customers", "Write a letter to Italian suppliers", "Translate the part in Spanish into English", "Traduis la partie en espagnol en français", "Keep the name in Spanish and translate the rest into French", "Book the Greek restaurant", "Résume la note", "Is the menu in Spanish or not?", "The form is in Polish, what does it ask?", "Le contrat est écrit en allemand, que dit-il ?"];
+  const names = ["Spanish", "Portuguese", "Arabic", "Italian", "Spanish", "Spanish", "German", "German", "Polish", "Greek"];
+  yes.forEach((request, i) => assert.equal(otherLanguage(request)?.en, names[i], request));
+  for (const request of no) assert.equal(otherLanguage(request), null, request);
+  assert.deepEqual(otherLanguage("Réponds en hébreu"), { en: "Hebrew", fr: "hébreu", alone: true });
+  assert.equal(otherLanguage("Give it in French and Spanish").alone, false);
 });
 
 test("a follow-up keeps what was asked before", () => {

@@ -1,6 +1,6 @@
 import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } from "@cocoon/harness";
-import { asksOtherLanguage, createChecks, createEvidence, createHarness, OPEN_TEXT, recipes } from "@cocoon/harness";
-import { newId, type Block, type Citation, type RunStep } from "@cocoon/shared";
+import { createChecks, createEvidence, createHarness, OPEN_TEXT, otherLanguage, recipes } from "@cocoon/harness";
+import { newId, type Bilingual, type Block, type Citation, type RunStep } from "@cocoon/shared";
 import type { Source } from "./context.js";
 import { runsOf } from "./markdown.js";
 import { cite, check, history, orStop, type Run } from "./run.js";
@@ -38,6 +38,13 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
+/** The language of the work, when it is one that this model writes poorly. Large writes many as well as English. */
+export async function weakLanguage(run: Run): Promise<Bilingual | undefined> {
+  const abroad = otherLanguage(run.request);
+  const model = abroad && (await orStop(run.signal, modelOf(run)));
+  return model && !SIMPLE_WAY.has(model.profile.family) ? abroad : undefined;
+}
+
 function guidance(run: Run): string[] {
   try {
     return run.deps.plugins.guidance(run.locale);
@@ -70,7 +77,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
   if (!model || SIMPLE_WAY.has(model.profile.family)) return null;
   const { settings, live, session } = run;
   // The harness writes English and French. What it did before is no longer the last thing done.
-  if (asksOtherLanguage(run.request)) {
+  if (otherLanguage(run.request)) {
     last.delete(session.id);
     return null;
   }

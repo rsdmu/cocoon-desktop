@@ -111,15 +111,3 @@ describe("change the document, from its answer", () => {
     assert.equal(box.kept(box.first.id).mayChange, true);
   });
 });
-
-it("a work wanted in a third language is not ordered in English or in French as well", async () => {
-  const model = saying("Subject: Viernes\n\nHola Luc, nos vemos el viernes.");
-  const { ask } = setup({ model });
-  await ask("Write an email to Luc in Spanish: see you on Friday");
-  await ask("Écris un courriel à Luc en espagnol pour vendredi");
-  await ask("Write an email to Luc: see you on Friday");
-  const [english, french, usual] = model.calls.map((call) => call.system);
-  assert.match(english, /except what is asked for in another language/);
-  assert.match(french, /sauf ce qui est demandé dans une autre langue/);
-  assert.match(usual, /^Write in English\.$/m);
-});

@@ -1,4 +1,4 @@
-import type { Lang, TaskInput, TaskKind } from "../types.js";
+import type { Both, Lang, TaskInput, TaskKind } from "../types.js";
 import { fold } from "./words.js";
 
 const FR = new Set("le la les un une des du de et est sont ce cette ces mon ma mes votre vos notre nos au aux pour dans avec sur que qui quoi quand comment je tu il elle nous vous ils elles pas ne plus fais faites peux courriel ecris redige traduis".split(" "));
@@ -31,18 +31,26 @@ export function askedLanguage(request: string): Lang | null {
   return en > fr ? "en" : "fr";
 }
 
-const OTHERS = "spanish|portuguese|italian|german|dutch|swedish|polish|russian|ukrainian|romanian|greek|turkish|arabic|persian|farsi|hebrew|hindi|urdu|punjabi|tamil|tagalog|vietnamese|chinese|mandarin|cantonese|japanese|korean|creole|espagnol|portugais|italien|allemand|neerlandais|suedois|polonais|russe|ukrainien|roumain|grec|turc|arabe|persan|hebreu|ourdou|pendjabi|tamoul|vietnamien|chinois|cantonais|japonais|coreen";
+/** Every other language a person may name, in English and in French. */
+const OTHERS: Both[] = "Spanish espagnol, Portuguese portugais, Italian italien, German allemand, Dutch néerlandais, Swedish suédois, Polish polonais, Russian russe, Ukrainian ukrainien, Romanian roumain, Greek grec, Turkish turc, Arabic arabe, Persian persan, Farsi farsi, Hebrew hébreu, Hindi hindi, Urdu ourdou, Punjabi pendjabi, Tamil tamoul, Tagalog tagalog, Vietnamese vietnamien, Chinese chinois, Mandarin mandarin, Cantonese cantonais, Japanese japonais, Korean coréen, Creole créole"
+  .split(", ").map((pair) => pair.split(" ")).map(([en, fr]) => ({ en: en!, fr: fr! }));
+const NAMES = `(${OTHERS.flatMap(({ en, fr }) => [fold(en), fold(fr)]).join("|")})`;
 const FIRST = "(?:(?:english|french|anglais|francais)(?:,| and| or| et| ou) (?:(?:in|into|en) )?)?";
 /** « to Spanish clients » says who reads, not the language: in English the name ends its clause. */
-const ENDS = "(?= *(?:$|[^a-z ]|(?:and|or|for|so|then|please|but|with|from|the|this|my|an?)\\b))";
-const TO_OTHER = new RegExp(`\\b(?:in|into|to) (?:(?:casual|short|formal|simple|plain|mexican) )?${FIRST}(?:${OTHERS})\\b${ENDS}|\\b(?:en|vers l[e']) ?${FIRST}(?:${OTHERS})\\b`, "g");
+const ENDS = "(?= *(?:$|[^a-z ]|(?:and|or|for|to|about|on|at|by|as|if|so|then|please|but|with|from|that|the|this|my|an?|now|too|also|only|instead|say\\w*|tell\\w*|ask\\w*|invit\\w*|thank\\w*)\\b))";
+const TO_OTHER = new RegExp(`\\b(?:in|into|to) (?:(?:casual|short|formal|simple|plain|mexican|brazilian|haitian) )?${FIRST}${NAMES}\\b${ENDS}|\\b(?:en|vers l[e']) ?${FIRST}${NAMES}\\b`, "g");
 
-/** The work is wanted in a language that is neither English nor French. Nothing here can check one. */
-export function asksOtherLanguage(request: string): boolean {
-  const text = fold(request).replace(ABOUT_A_PART, " ");
-  const at = [...text.matchAll(TO_OTHER)].at(-1)?.index ?? -1;
+/** « Is the letter in Spanish? », « the notice is in Spanish »: how a text is, not what is wanted. */
+const IS_IN = new RegExp(`(?:^(?:is|are|was|were) [^.!?]*?|\\b(?:is|are|was|were|est|sont|etait) (?:(?:not|only|also|all|written|pas|aussi|ecrite?s?|redigee?s?) )*)\\b(?:in|en) ${NAMES}\\b`, "g");
+
+/** The language the work is wanted in, when it is neither English nor French. `alone`: neither of these is named as well. */
+export function otherLanguage(request: string): (Both & { alone: boolean }) | null {
+  const text = fold(request).trim().replace(ABOUT_A_PART, " ").replace(IS_IN, " ");
+  const last = [...text.matchAll(TO_OTHER)].at(-1);
   // « Translate the note in Spanish into English »: the last one named is the goal.
-  return at >= 0 && at >= Math.max(text.search(TO_EN), text.search(TO_FR));
+  if (!last || last.index < Math.max(text.search(TO_EN), text.search(TO_FR))) return null;
+  const name = last[1] ?? last[2]!;
+  return { ...OTHERS.find(({ en, fr }) => fold(en) === name || fold(fr) === name)!, alone: !/\b(?:english|french|anglais|francais)\b/.test(text) };
 }
 
 export function textOfInput(input: TaskInput): string {
