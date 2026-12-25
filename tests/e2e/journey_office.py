@@ -169,6 +169,25 @@ def test_a_cell_out_of_sight_is_shown_first(person: Person) -> None:
     expect(person.button("canvas.accept", review)).to_be_visible()
 
 
+def test_a_change_in_sight_is_decided_on_a_slow_computer(person: Person) -> None:
+    """The browser tells late what is seen: a press on a change one sees still counts."""
+    page = person.page
+    page.add_init_script("""(() => { const Real = window.IntersectionObserver;
+      window.IntersectionObserver = class extends Real {
+        constructor(told, how) { super((...all) => setTimeout(() => told(...all), 5000), how); } }; })()""")
+    page.reload()
+    person.open_file(ROOT / BUDGETS[person.locale])
+    grid = page.get_by_role("grid")
+    expect(grid).to_be_visible(timeout=LONG)
+    person.ask(person.pick("Change B3 to 15000", "Changez B3 en 15000"))
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    accept = person.button("canvas.accept", review)
+    expect(accept).to_be_visible(timeout=LONG)
+    expect(grid.locator("[data-change]").first).to_be_in_viewport()
+    accept.click()
+    expect(review).to_have_count(0)
+
+
 def test_a_slide_without_a_change_decides_nothing(person: Person) -> None:
     page = person.page
     person.open_file(ROOT / person.pick("examples/en/projects-briefing.pptx", "examples/fr/bilan-projets.pptx"))

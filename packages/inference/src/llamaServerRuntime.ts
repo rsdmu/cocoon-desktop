@@ -34,6 +34,7 @@ import {
   readProcessRssMb,
   terminateProcess,
 } from "./serverProcess.js";
+import { endLeftServer, strikeOut, writeDown } from "./leftServer.js";
 
 export const LLAMA_SERVER_ENGINE_NAME = "llama.cpp";
 export const LLAMA_SERVER_ENGINE_VERSION = LLAMA_CPP_RELEASE;
@@ -144,6 +145,8 @@ export class LlamaServerRuntime implements InferenceRuntime {
     const { signal } = this.startsAbort;
     await this.ending.catch(() => undefined);
     const merged: RuntimeStartOptions = { ...this.defaultStartOptions, ...options };
+    // Before the memory is counted: a server left behind holds a good part of it.
+    if (!this.childProcess) await endLeftServer(merged.stateDir);
     const host = assertLoopbackHost(merged.host ?? "127.0.0.1");
     const initialPort = merged.port ?? (await findEphemeralLoopbackPort(host));
     signal.throwIfAborted();
@@ -199,6 +202,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
         args: plan.args,
         spawnEnv,
         startupTimeoutMs,
+        stateDir: merged.stateDir,
         signal,
       });
       const health = await this.health();
@@ -239,6 +243,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
             args: cpuArgs,
             spawnEnv,
             startupTimeoutMs,
+            stateDir: merged.stateDir,
             signal,
           });
           this.activePlan = {
@@ -272,9 +277,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
     args: string[];
     spawnEnv: Record<string, string>;
     startupTimeoutMs: number;
+    stateDir: string | undefined;
     signal: AbortSignal;
   }): Promise<void> {
-    const { binaryPath, launchContext, args, spawnEnv, startupTimeoutMs, signal } = params;
+    const { binaryPath, launchContext, args, spawnEnv, startupTimeoutMs, stateDir, signal } = params;
     const startedAt = Date.now();
     this.stderrTail = [];
 
@@ -306,7 +312,9 @@ export class LlamaServerRuntime implements InferenceRuntime {
     this.baseUrl = `http://${launchContext.host}:${launchContext.port}`;
     this.launchArgs = [...args];
 
+    if (child.pid) writeDown(stateDir, { pid: child.pid, port: launchContext.port, model: launchContext.modelPath });
     child.once("exit", () => {
+      strikeOut(stateDir, child.pid);
       if (this.childProcess === child) {
         this.childProcess = null;
         // While starting, the place stays taken: start() may try again on the CPU, and frees it if it gives up.

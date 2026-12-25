@@ -58,6 +58,10 @@ describe("Chip", () => {
     expect(remove).toHaveBeenCalledTimes(1);
     expect(press).not.toHaveBeenCalled();
   });
+  it("says a name once when the words already hold it", () => {
+    render(<Chip label="Anne" onRemove={() => undefined} removeLabel="Remove Anne" />);
+    expect(screen.getByRole("button", { name: "Remove Anne" })).toBeTruthy();
+  });
 });
 
 describe("Notice, State, Status, Bar", () => {
