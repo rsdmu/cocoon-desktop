@@ -28,6 +28,10 @@ export interface Saving {
   print: () => void;
 }
 
+/** What the file could not take is said with its name, and stays until it is read. */
+const told = (what: string, lost: string[]) =>
+  ({ text: lost.length ? `${what}. ${lost.join(" ")}` : what, tone: lost.length ? "warning" : "success", stay: lost.length > 0 }) as const;
+
 export function useSaving(doc: CanvasDoc): Saving {
   const t = useT(canvasWords);
   const say = useSay();
@@ -57,13 +61,9 @@ export function useSaving(doc: CanvasDoc): Saving {
         const path = result.receipt.targetPath;
         setDone(true);
         ask(null);
-        // What the file could not take is said with its name, and stays until it is read.
-        const lost = result.receipt.unsupportedWarnings;
         toast({
-          text: lost.length ? `${t("savedAs", { file: result.fileName })}. ${lost.join(" ")}` : t("savedAs", { file: result.fileName }),
-          tone: lost.length ? "warning" : "success",
+          ...told(t("savedAs", { file: result.fileName }), result.receipt.unsupportedWarnings),
           act: host?.reveal ? { label: t("reveal"), onPress: () => void client().reveal(path).catch(() => undefined) } : undefined,
-          stay: lost.length > 0,
         });
         return true;
       } catch (error) {
@@ -102,7 +102,7 @@ export function useSaving(doc: CanvasDoc): Saving {
       if (choice.format === "pdf" && !host?.pdf) return print();
       client()
         .download(doc.id, choice.format, choice.marked)
-        .then(() => toast({ text: t("exported", { what: name }), tone: "success" }))
+        .then((lost) => toast(told(t("exported", { what: name }), lost)))
         .catch((error: unknown) =>
           toast({
             text: error instanceof ClientError ? say(error.words) : t("saveFailed"),

@@ -1,6 +1,6 @@
 import type { GatewayEvent } from "@cocoon/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHttpClient, fileNameOf } from "./http.js";
+import { createHttpClient, fileNameOf, warningsOf } from "./http.js";
 import { askToJoin, createPageSession } from "./session.js";
 import type { CocoonClient } from "./types.js";
 
@@ -53,6 +53,11 @@ describe("requests", () => {
     expect(fileNameOf(`attachment; filename="Resume.docx"; filename*=UTF-8''R%C3%A9sum%C3%A9.docx`, "x")).toBe("Résumé.docx");
     expect(fileNameOf(`attachment; filename="a.pdf"`, "x")).toBe("a.pdf");
     expect(fileNameOf(null, "x")).toBe("x");
+  });
+
+  it("reads what a downloaded file could not take, and nothing from a header that is not one", () => {
+    expect(warningsOf(encodeURIComponent(JSON.stringify(["Une image n’a pas pu être ajoutée."])))).toEqual(["Une image n’a pas pu être ajoutée."]);
+    expect([warningsOf(null), warningsOf("%E0%"), warningsOf("true")]).toEqual([[], [], []]);
   });
 });
 

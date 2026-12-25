@@ -74,7 +74,7 @@ async function scene({ doc: over, changes = [], canEdit = true, pdf = true, phon
       doc = { ...doc, savedPath: targetPath, savedRevision: doc.revision };
       return { receipt: { targetPath, unsupportedWarnings: [] as string[] }, fileName: "Letter.docx", doc };
     }),
-    download: vi.fn(async () => undefined),
+    download: vi.fn(async (): Promise<string[]> => []),
     history: vi.fn(async () => [{ id: "rev:1", at, label: { en: "Opened", fr: "Ouvert" }, kind: "revision" }]),
     restore: vi.fn(async () => doc),
     reveal: vi.fn(async () => undefined),
@@ -165,6 +165,15 @@ describe("Saving", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save a copy" }));
     await waitFor(() => expect(fake.save).toHaveBeenLastCalledWith("d1", { mode: "copy", format: "docx" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("says what an exported file could not take", async () => {
+    const fake = await scene();
+    fake.download.mockResolvedValueOnce(["A picture could not be added."]);
+    press("More");
+    await choose("PDF");
+    const said = await screen.findByText("Exported: PDF. A picture could not be added.");
+    expect(said.closest(".ct-toast-warning")).not.toBeNull();
   });
 
   it("exports a PDF by the window, or prints it when the window cannot", async () => {

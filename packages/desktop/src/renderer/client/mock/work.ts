@@ -171,8 +171,11 @@ export class OfficeWork extends Office {
       return { receipt, fileName: targetPath.split("/").pop()!, doc };
     }, 600);
   }
-  download(docId: string, format: ExportFormat): Promise<void> {
-    return this.reply(() => giveFile(`${this.found(docId).title}.${format}`, this.found(docId).title), 300);
+  download(docId: string, format: ExportFormat): Promise<string[]> {
+    return this.reply(() => {
+      giveFile(`${this.found(docId).title}.${format}`, this.found(docId).title);
+      return [];
+    }, 300);
   }
   history(_docId: string): Promise<HistoryEntry[]> {
     return this.reply(() => places.history(this.held.ctx));

@@ -297,15 +297,20 @@ def test_an_image_is_added_and_described(person: Person, cocoon: Cocoon, tmp_pat
     assert "Le point" in words_of(file)
 
 
-def test_a_webp_goes_in_as_a_png(person: Person, cocoon: Cocoon, tmp_path) -> None:
-    """Older versions of Word show an empty frame for a WebP."""
+def webp(person: Person) -> bytes:
     drawn = person.page.evaluate(
         """() => { const one = document.createElement("canvas"); one.width = 40; one.height = 20;
         one.getContext("2d").fillRect(0, 0, 40, 20); return one.toDataURL("image/webp").split(",")[1]; }"""
     )
+    found = base64.b64decode(drawn)
+    assert found[8:12] == b"WEBP"
+    return found
+
+
+def test_a_webp_goes_in_as_a_png(person: Person, cocoon: Cocoon, tmp_path) -> None:
+    """Older versions of Word show an empty frame for a WebP."""
     photo = tmp_path / "photo.webp"
-    photo.write_bytes(base64.b64decode(drawn))
-    assert photo.read_bytes()[8:12] == b"WEBP"
+    photo.write_bytes(webp(person))
     begin(person, "Avant")
     with person.page.expect_file_chooser() as chooser:
         person.button("text.image", rail(person)).click()
@@ -316,6 +321,25 @@ def test_a_webp_goes_in_as_a_png(person: Person, cocoon: Cocoon, tmp_path) -> No
     [picture] = [part for part in book.part.package.iter_parts() if "/media/" in part.partname]
     assert picture.content_type == "image/png" and picture.blob.startswith(b"\x89PNG")
     assert (picture.image.px_width, picture.image.px_height) == (40, 20)
+
+
+def test_what_a_file_shows_badly_is_said(person: Person, tmp_path) -> None:
+    """A WebP under the name of a PNG goes in as it is: saved or exported, the file says so."""
+    photo = tmp_path / "photo.png"
+    photo.write_bytes(webp(person))
+    begin(person, "Avant")
+    with person.page.expect_file_chooser() as chooser:
+        person.button("text.image", rail(person)).click()
+    chooser.value.set_files(photo)
+    expect(person.work.locator(".cv-image-stop img")).to_be_visible(timeout=LONG)
+    told = person.page.locator(".ct-toast-warning").filter(has_text="WebP")
+    person.save_copy()
+    expect(told).to_have_count(1)
+    person.page.get_by_test_id("cv-more").click()
+    with person.page.expect_download():
+        person.page.get_by_role("menuitem", name=person.t("canvas.x_docx"), exact=True).click()
+    expect(told).to_have_count(2)
+    expect(told.last).to_contain_text(person.t("canvas.exported", what=person.t("canvas.x_docx")))
 
 
 def test_a_passage_is_shortened_from_the_bar(person: Person) -> None:
