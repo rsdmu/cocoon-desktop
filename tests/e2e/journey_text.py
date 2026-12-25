@@ -21,6 +21,36 @@ def words_of(path) -> str:
     return "\n".join(paragraph.text for paragraph in docx.Document(str(path)).paragraphs)
 
 
+def test_an_answer_becomes_a_change(person: Person, cocoon: Cocoon) -> None:
+    """Said in doubt, it was only answered: one press makes it a change of the letter, with the same request."""
+    page = person.page
+    person.open_file(ROOT / LETTERS[person.locale])
+    before = paper(person).inner_text()
+    person.ask("Air out the first lines")
+    person.answered()
+    change = person.button("chat.changeIt", person.talk)
+    expect(change).to_be_visible()
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_have_count(0)
+    # The end alone is shown under a document; all of it, in the region of the requests.
+    asked = person.talk.locator("[data-mine]")
+    many = asked.count()
+    change.focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
+    expect(change).to_have_count(0)
+    person.answered()
+    expect(asked).to_have_count(many)
+    expect(review).to_be_visible(timeout=LONG)
+    # It is proposed: refused, the letter is as it was.
+    person.button("canvas.rejectAll", review).or_(person.button("canvas.reject", review)).first.click()
+    expect(review).to_have_count(0)
+    expect(paper(person)).to_have_text(before, use_inner_text=True)
+    page.reload()
+    expect(paper(person)).to_be_visible(timeout=LONG)
+    expect(change).to_have_count(0)
+
+
 def test_ask_for_a_letter(person: Person, cocoon: Cocoon) -> None:
     page = person.page
     person.ask(person.pick("Write a letter to residents about the library", "Rédigez une lettre aux résidents sur la bibliothèque"))
