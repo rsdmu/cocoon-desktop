@@ -4,6 +4,7 @@ import type { Slide } from "@cocoon/shared";
 import { IconButton } from "@cocoon/kit";
 import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
+import { slideText } from "./model.js";
 import { SlideView } from "./SlideView.js";
 import "./Present.css";
 
@@ -90,7 +91,7 @@ export function Present({ slides, from, onClose }: { slides: Slide[]; from: stri
     >
       <p id="cv-present-help" className="cv-sr">{t("presentHelp")}</p>
       <div className="cv-present-page" inert><SlideView slide={slide} /></div>
-      <p className="cv-sr" aria-live="polite">{t("slideNamed", { n: place + 1, title: slide.title || t("untitled") })}. {slide.layout === "content" || slide.layout === "two_columns" ? [...slide.bullets, ...(slide.bulletsRight ?? [])].join(". ") : ""}</p>
+      <p className="cv-sr" aria-live="polite">{t("slideNamed", { n: place + 1, title: slide.title || t("untitled") })}. {slideText({ ...slide, title: "" }).replaceAll("\n", ". ")}</p>
       <div className="cv-present-pane">
         <IconButton icon="back" label={t("previous")} why={place === 0 ? t("of", { n: 1, all: slides.length }) : undefined} onPress={() => go(-1)} />
         <span className="cv-present-count">{place + 1} / {slides.length}</span>

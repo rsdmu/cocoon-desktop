@@ -66,8 +66,14 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
     });
 
   const cover = slide.layout === "title";
+  // Beside a table or a chart, points stand only when there are some; the one being written stays when it is emptied.
+  const drawing = slide.layout === "table" || slide.layout === "chart";
+  const had = useRef(false);
+  const some = slide.bullets.some((text) => text.trim());
+  had.current ||= some;
+  const beside = drawing && (some || (had.current && onChange !== undefined && slide.bullets.length > 0));
   return (
-    <div ref={root} className={`cv-slide ${className ?? ""}`} data-layout={slide.layout} data-fit={fit}>
+    <div ref={root} className={`cv-slide ${className ?? ""}`} data-layout={slide.layout} data-beside={beside || undefined} data-fit={fit}>
       <Editable
         className={`cv-slide-title ${changed(slide.title, against?.title)}`}
         value={slide.title}
@@ -83,7 +89,7 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
         }}
       />
       <div ref={body} className="cv-slide-body">
-        {(cover || slide.layout === "content" || slide.layout === "two_columns") && (
+        {(!drawing || beside) && (
           <Points
             side="left" plain={cover} items={slide.bullets} was={against?.bullets}
             onChange={edit && ((bullets) => edit({ bullets }))} focusPart={focusPart}

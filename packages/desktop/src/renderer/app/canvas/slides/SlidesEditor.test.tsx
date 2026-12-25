@@ -53,6 +53,23 @@ describe("SlidesEditor", () => {
     expect(lastOps()).toMatchObject([{ slide: { bullets: ["first", "second"] } }]);
   });
 
+  it("shows the points of a table or a chart, and only when there are some", () => {
+    const table = { headers: ["Who"], rows: [["Ann"]] };
+    const chart = { type: "bar" as const, labels: ["May"], series: [{ name: "Paid", values: [2] }] };
+    const { unmount } = render(<Held first={[slide("1", { layout: "table", table, bullets: ["Paid late"] })]} />);
+    const point = screen.getByRole("textbox", { name: "Point 1" });
+    // Emptied while one writes, it stays to be written in.
+    point.textContent = "";
+    fireEvent.input(point);
+    expect(lastOps()).toMatchObject([{ slide: { layout: "table", bullets: [""], table } }]);
+    expect(screen.getByRole("textbox", { name: "Point 1" })).toBeTruthy();
+    unmount();
+    render(<Held first={[slide("1", { layout: "chart", chart, bullets: ["Paid late"] }), slide("2", { layout: "chart", chart, bullets: [""] })]} />);
+    expect(screen.getByRole("textbox", { name: "Point 1" }).textContent).toBe("Paid late");
+    fireEvent.click(thumbs()[1]);
+    expect(screen.queryByRole("textbox", { name: "Point 1" })).toBeNull();
+  });
+
   it("moves with Alt and an arrow, chooses with an arrow, and says it", () => {
     render(<Held first={[slide("1"), slide("2"), slide("3")]} />);
     fireEvent.keyDown(thumbs()[0], { key: "ArrowDown", altKey: true });

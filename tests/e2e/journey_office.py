@@ -82,6 +82,31 @@ def test_slides(person: Person, cocoon: Cocoon) -> None:
     assert "Étapes à venir" in texts
 
 
+def test_points_beside_a_table_are_seen(person: Person, cocoon: Cocoon, tmp_path) -> None:
+    """A slide of a person may hold a table and points: both are on the screen, and both are saved."""
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Loyers"
+    slide.placeholders[1].text_frame.text = "Deux loyers en retard"
+    table = slide.shapes.add_table(2, 2, 914400, 3000000, 6000000, 800000).table
+    for at, words in enumerate(["Qui", "Reste", "Anne", "250"]):
+        table.cell(at // 2, at % 2).text = words
+    file = tmp_path / "loyers.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    point = person.work.get_by_role("textbox", name=person.t("slides.point", n=1), exact=True)
+    expect(point).to_have_text("Deux loyers en retard")
+    expect(person.work.get_by_text("Anne").first).to_be_visible()
+    point.click()
+    person.page.keyboard.press("End")
+    person.page.keyboard.type(" ce mois")
+    person.save_copy()
+    [saved] = pptx.Presentation(str(cocoon.saved(".pptx"))).slides
+    words = [shape.text_frame.text for shape in saved.shapes if shape.has_text_frame]
+    assert any("Deux loyers en retard ce mois" in text for text in words), words
+    assert any(shape.has_table for shape in saved.shapes)
+
+
 def test_a_proposed_cell_is_decided_at_the_foot(person: Person, cocoon: Cocoon) -> None:
     person.open_file(ROOT / BUDGETS[person.locale])
     grid = person.page.get_by_role("grid")
