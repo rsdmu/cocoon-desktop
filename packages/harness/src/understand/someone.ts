@@ -19,24 +19,23 @@ const TO_WHOM = `(?:a ${SOMEBODY}|aux? (?!(?:${THING})\\b)[a-z][a-z-]+)`;
 const SENT = "(?:notes?|reminders?|updates?|messages?|invitations?|invites?|notice|apology|apologies|thank[- ]you|thanks|confirmation|request|inquiry|heads[- ]up|congratulations|condolences|follow[- ]up|mots?|rappels?|mise a jour|avis|relance|demande|suivi|remerciements?|excuses|felicitations|condoleances)";
 const A_FEW = "(?:(?:an?|some|another|my|our|une?|des|mon|ma|mes|nos|notre) )?(?:[a-z-]+ ){0,2}";
 
-const TELLS = new RegExp(
-  `^(?:${[
-    `(?:tell|remind|ask|inform|notify|warn|thank|congratulate|write(?: in [A-Z][a-z]+)? to|apologi[sz]e to) ${SOMEBODY}`,
-    `let (?:${WHO}|(?!(?:${NOBODY})\\b)[a-z]+) know`,
-    `text ${WHO}`,
-    `say (?:thanks|thank you|sorry|hello|hi|congratulations|goodbye|yes|no) to ${WHO}`,
-    `wish ${WHO} (?:an?|all|good|happy|luck|well)`,
-    `souhaite[rz]? (?:[a-z-]+ ){1,4}${TO_WHOM}`,
-    `(?:advise|invite|e-?mail|message|contact|confirm (?:with|to)|follow up with|check with) ${WHO}`,
-    `(?:previens|prevenez|prevenir|avertis|avertissez|avertir|avise[rz]?|informe[rz]?|remercie[rz]?|felicite[rz]?) ${SOMEBODY}`,
-    `(?:invite[rz]?|relance[rz]?|contacte[rz]?|convoque[rz]?) ${WHO}`,
-    `(?:dis|dites|dire|rappelle[rz]?|demande[rz]?|annonce[rz]?|confirme[rz]?|(?:ecris|ecrivez|ecrire)(?: en [a-z]+)?|(?:fais|faites|faire|laisse[rz]?) savoir) ${TO_WHOM}`,
-    `(?:send|drop) (?:${SOMEBODY} )?${A_FEW}${SENT}`,
-    `(?:envoie|envoies|envoyez|envoyer|laisse[rz]?) (?:${TO_WHOM} )?${A_FEW}${SENT}`,
-    `(?:write|draft|compose|prepare) ${A_FEW}(?:reminder|update|message|apology|heads[- ]up|follow[- ]up|confirmation|inquiry) (?:to|for) ${SOMEBODY}`,
-    `(?:ecris|ecrivez|ecrire|redige[rz]?|prepare[rz]?) ${A_FEW}(?:rappel|message|mise a jour|relance|confirmation|suivi) (?:pour ${WHO}|${TO_WHOM})`,
-  ].join("|")})(?![A-Za-z-])`,
-);
+/** One rule for each way to say it: all in one, the first two requests of the day waited three seconds for it to be prepared. */
+const TELLS = [
+  `(?:tell|remind|ask|inform|notify|warn|thank|congratulate|write(?: in [A-Z][a-z]+)? to|apologi[sz]e to) ${SOMEBODY}`,
+  `let (?:${WHO}|(?!(?:${NOBODY})\\b)[a-z]+) know`,
+  `text ${WHO}`,
+  `say (?:thanks|thank you|sorry|hello|hi|congratulations|goodbye|yes|no) to ${WHO}`,
+  `wish ${WHO} (?:an?|all|good|happy|luck|well)`,
+  `souhaite[rz]? (?:[a-z-]+ ){1,4}${TO_WHOM}`,
+  `(?:advise|invite|e-?mail|message|contact|confirm (?:with|to)|follow up with|check with) ${WHO}`,
+  `(?:previens|prevenez|prevenir|avertis|avertissez|avertir|avise[rz]?|informe[rz]?|remercie[rz]?|felicite[rz]?) ${SOMEBODY}`,
+  `(?:invite[rz]?|relance[rz]?|contacte[rz]?|convoque[rz]?) ${WHO}`,
+  `(?:dis|dites|dire|rappelle[rz]?|demande[rz]?|annonce[rz]?|confirme[rz]?|(?:ecris|ecrivez|ecrire)(?: en [a-z]+)?|(?:fais|faites|faire|laisse[rz]?) savoir) ${TO_WHOM}`,
+  `(?:send|drop) (?:${SOMEBODY} )?${A_FEW}${SENT}`,
+  `(?:envoie|envoies|envoyez|envoyer|laisse[rz]?) (?:${TO_WHOM} )?${A_FEW}${SENT}`,
+  `(?:write|draft|compose|prepare) ${A_FEW}(?:reminder|update|message|apology|heads[- ]up|follow[- ]up|confirmation|inquiry) (?:to|for) ${SOMEBODY}`,
+  `(?:ecris|ecrivez|ecrire|redige[rz]?|prepare[rz]?) ${A_FEW}(?:rappel|message|mise a jour|relance|confirmation|suivi) (?:pour ${WHO}|${TO_WHOM})`,
+].map((way) => new RegExp(`^(?:${way})(?![A-Za-z-])`));
 
 /** « Ask Marie what she wants, or should I decide? »: this one is for Cocoon. */
 const WONDERS = /\b(?:or|ou) (?:should|shall|can|must|do|is it|est-ce|dois-je|je|bien je)\b[^.!]*\?\s*$/i;
@@ -48,6 +47,7 @@ export function writesToSomeone(request: string): boolean {
     if (WONDERS.test(whole)) return false;
     // Read with its capitals, for the names, from the first word that is not politeness.
     const said = whole.slice(whole.length - plain(whole).length);
-    return TELLS.test(said.charAt(0).toLowerCase() + said.slice(1));
+    const words = said.charAt(0).toLowerCase() + said.slice(1);
+    return TELLS.some((way) => way.test(words));
   });
 }
