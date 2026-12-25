@@ -42,3 +42,6 @@
   .cv-strip { order: 2; width: auto; }
   .cv-stage { padding-inline: var(--ct-space-half); }
 }
+
+/* A phone held sideways: the slide is seen whole, small; « Zoom » makes it readable. */
+@media (max-height: 520px) { .cv-slides-room { min-height: 180px; } }
