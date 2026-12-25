@@ -26,9 +26,9 @@ const EXAMPLES = SHOWN.map(([kind, text, answer]) => one(kind, text, `: ${answer
 const SURE = 0.7;
 /**
  * The smallest model says « reply » to everything, right or wrong, and the medium one cannot answer in one word
- * before it has thought. The change is made: it can be refused with one press.
+ * before it has thought: with them a doubt gives an answer. « What a day » must not rewrite a letter.
  */
-const CANNOT_TELL: ReadonlySet<string> = new Set(["nanbeige", "inkling"]);
+const CAN_TELL: ReadonlySet<string> = new Set(["qwen4"]);
 
 /** The change that a request without a known verb asks for, by the model's word; null when it wants an answer. */
 export async function asksForChange(run: Run, input: IntentInput): Promise<Job | null> {
@@ -36,8 +36,7 @@ export async function asksForChange(run: Run, input: IntentInput): Promise<Job |
   const open = docSource(run.doc, run.locale).passages.map((p) => p.text).join("\n");
   const maybe = doubtOf("answer", input, open);
   const model = maybe && (await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null)));
-  if (!model) return null;
-  if (CANNOT_TELL.has(model.profile.family)) return maybe;
+  if (!model || !CAN_TELL.has(model.profile.family)) return null;
   const question = `A person has a document open and writes a message to their assistant. Either the assistant must change the open document, or it must only reply.\n\n${EXAMPLES}\n\n${one(run.doc.content.kind, clip(input.text, 600), " with change or reply:")}`;
   // A question that fails costs the person nothing: they get the answer.
   const sure = await orStop(run.signal, leaning(model, question, ["change", "reply"], run.signal).catch(() => 0));

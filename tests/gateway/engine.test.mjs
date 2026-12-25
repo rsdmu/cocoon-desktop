@@ -717,13 +717,13 @@ describe("a request with no verb that code knows", () => {
     assert.equal(answers.filter((one) => one === "change").length, answers.length / 2);
     assert.ok(answers.length >= 8);
   });
-  for (const family of ["nanbeige", "inkling"]) it(`takes the change without asking the model that cannot tell, ${family}`, async () => {
-    const model = judge(0, family);
+  for (const family of ["nanbeige", "inkling"]) it(`answers without asking the model that cannot tell, ${family}`, async () => {
+    const model = judge(1, family);
     const { box, doc } = await open(model);
     const m = await box.ask("Thin it out", { docId: doc.id });
     assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);
-    assert.ok(m.changeSetId);
-    assert.equal((await box.ask("What does it say?", { docId: doc.id })).changeSetId, undefined);
+    assert.equal(m.changeSetId, undefined);
+    assert.ok((await box.ask("Make it shorter", { docId: doc.id })).changeSetId, "a verb that code knows is no doubt");
   });
   it("answers when the question to the model fails", async () => {
     const model = { ...judge(0.9), local: async () => ({ profile: { family: "qwen4" }, generate: async () => { throw new Error("refused"); } }) };
