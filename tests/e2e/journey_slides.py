@@ -217,6 +217,41 @@ def test_a_full_slide_is_cut_in_two(person: Person, cocoon: Cocoon) -> None:
     assert [one for one in words(first) + words(second) if one.startswith("Point")] == lines
 
 
+def test_a_long_table_is_cut_where_every_line_is_read(person: Person, cocoon: Cocoon, tmp_path) -> None:
+    """Twenty lines, a name on two of them, points above: one press, and nothing is cut off anywhere."""
+    page = person.page
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Dépenses par poste"
+    slide.placeholders[1].text_frame.text = "Trois postes dépassent le budget prévu"
+    rows = [["Poste", "Responsable du dossier", "Prévu", "Dépensé"]] + [
+        [f"Réparation {n}", "Marie-Hélène Tremblay-Gagnon" if n % 2 else "Luc Roy", f"{n * 1250} $", f"{n * 990} $"] for n in range(1, 21)]
+    table = slide.shapes.add_table(21, 4, 457200, 1500000, 8000000, 6000000).table
+    for at, line in enumerate(rows):
+        for col, text in enumerate(line):
+            table.cell(at, col).text = text
+    file = tmp_path / "poste.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    person.see(person.t("slides.full"))
+    person.button("slides.split", person.work).click()
+    expect(thumbs(person)).not_to_have_count(1)
+    many = thumbs(person).count()
+    assert many > 2
+    expect(page.get_by_text(person.t("slides.splitDone", n=many))).to_have_count(1)
+    for at in range(many):
+        thumbs(person).nth(at).click()
+        expect(person.work.locator(".cv-stage-slide tbody tr").first).to_be_visible()
+        page.wait_for_timeout(200)
+        expect(page.get_by_text(person.t("slides.full"))).to_have_count(0)
+    found = [[[cell.text for cell in row.cells] for row in shape.table.rows] for one in saved(person, cocoon) for shape in one.shapes if shape.has_table]
+    assert len(found) == many and all(one[0] == rows[0] for one in found)
+    assert [row for one in found for row in one[1:]] == rows[1:]
+    # One press made them, one takes them back.
+    person.button("canvas.undo", person.work).click()
+    expect(thumbs(person)).to_have_count(1)
+
+
 def test_shown_with_the_mouse(person: Person) -> None:
     page = person.page
     begin(person, "Un", "Deux", "Trois")

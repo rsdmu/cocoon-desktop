@@ -5,7 +5,8 @@ import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
 import { actions, setSelection } from "../../../client/store.js";
 import { hear } from "../../areas.js";
-import { afterAt, blankSlide, copySlide, placesOf, slideText, splitSlide, withLayout, type Layout, type Place } from "./model.js";
+import { afterAt, blankSlide, copySlide, placesOf, slideText, withLayout, type Layout, type Place } from "./model.js";
+import { splitSlide, type Room } from "./split.js";
 
 /** Which slide is shown, and what is done to the slides. The drawing is elsewhere. */
 export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
@@ -70,9 +71,12 @@ export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
       const from = slides.find((s) => s.id === which);
       if (from && from.layout !== layout) write(withLayout(from, layout, { column: t("column"), row: t("row") }));
     },
-    split(slide: Slide) {
-      const halves = splitSlide(slide);
-      if (halves) edit({ op: "replace_slide", slideId: slide.id, slide: halves[0] }, { op: "insert_slide", afterId: slide.id, slide: halves[1] });
+    split(slide: Slide, room: Room | null) {
+      const parts = splitSlide(slide, room);
+      if (!parts) return;
+      const [first, ...others] = parts;
+      edit({ op: "replace_slide", slideId: slide.id, slide: first }, ...others.map((one, i): DocOp => ({ op: "insert_slide", afterId: parts[i].id, slide: one })));
+      say(t("splitDone", { n: parts.length }));
     },
   };
 }

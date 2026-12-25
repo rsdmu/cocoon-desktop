@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeSet, DocOp, Slide } from "@cocoon/shared";
-import { afterAt, copySlide, placesOf, readNumber, slideText, splitSlide, withLayout } from "./model.js";
+import { afterAt, copySlide, placesOf, readNumber, slideText, withLayout } from "./model.js";
+import { shares, splitSlide } from "./split.js";
 
 const slide = (id: string, more: Partial<Slide> = {}): Slide => ({ id, layout: "content", title: id, bullets: ["a", "b", "c"], notes: "", author: "source", ...more });
 const set = (...ops: DocOp[]): ChangeSet => ({
@@ -66,6 +67,19 @@ describe("layouts", () => {
     const full = slide("1", { layout: "table", bullets: ["Paid late"], table: { headers: ["Who"], rows: [["Ann"], ["Bo"]] } });
     expect(splitSlide(full)!.map((one) => one.bullets)).toEqual([["Paid late"], []]);
     expect(slideText(full)).toBe("1\nWho\nAnn\nBo\nPaid late");
+  });
+  it("cuts into as many slides as every line needs, about as full as one another", () => {
+    const lines = (n: number, height = 10) => Array<number>(n).fill(height);
+    expect(shares({ lines: lines(20), first: 50, rest: 50 })).toEqual([5, 5, 5, 5]);
+    expect(shares({ lines: lines(6), first: 50, rest: 50 })).toEqual([3, 3]);
+    // Points above the table take room on the first slide only.
+    expect(shares({ lines: lines(8), first: 20, rest: 60 })).toEqual([2, 6]);
+    expect(shares({ lines: [10, 90, 10], first: 50, rest: 50 })).toEqual([1, 1, 1]);
+    const rows = Array.from({ length: 12 }, (_, i) => [`r${i}`]);
+    const parts = splitSlide(slide("1", { layout: "table", bullets: ["Paid late"], notes: "n", table: { headers: ["Who"], rows } }), { lines: lines(12), first: 30, rest: 50 })!;
+    expect(parts.flatMap((one) => one.table!.rows)).toEqual(rows);
+    expect(parts.map((one) => [one.table!.headers, one.bullets, one.notes])).toEqual([[["Who"], ["Paid late"], "n"], [["Who"], [], ""], [["Who"], [], ""]]);
+    expect(new Set(parts.map((one) => one.id)).size).toBe(3);
   });
   it("cuts a full slide in two and copies without sharing", () => {
     const [one, two] = splitSlide(slide("1", { notes: "n" }))!;
