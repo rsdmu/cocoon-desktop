@@ -77,9 +77,9 @@ export default function KitContent() {
         </Part>
         <Part name="Notice">
           <Notice>{say("Files stay on this computer.", "Les fichiers restent sur cet ordinateur.")}</Notice>
-          <Notice tone="info" title={say("A new version is ready", "Une nouvelle version est prête")} onClose={() => undefined} closeLabel={say("Close", "Fermer")}>{say("It installs when you quit.", "Elle s’installe quand vous quittez.")}</Notice>
+          <Notice tone="info" title={say("A new version is ready", "Une nouvelle version est prête")}>{say("It installs when you quit.", "Elle s’installe quand vous quittez.")}</Notice>
           <Notice tone="warning" acts={<Button kind="quiet">{say("Review", "Réviser")}</Button>}>{say("3 changes wait for you.", "3 modifications vous attendent.")}</Notice>
-          <Notice tone="danger" title={say("The file could not be opened", "Le fichier n’a pas pu être ouvert")} acts={<Button kind="quiet">{say("Try again", "Réessayer")}</Button>} onClose={() => undefined} closeLabel={say("Close", "Fermer")}>{say("Another app is using it.", "Une autre application l’utilise.")}</Notice>
+          <Notice tone="danger" title={say("The file could not be opened", "Le fichier n’a pas pu être ouvert")} acts={<Button kind="quiet">{say("Try again", "Réessayer")}</Button>}>{say("Another app is using it.", "Une autre application l’utilise.")}</Notice>
           <Notice tone="success">{say("The letter is saved.", "La lettre est enregistrée.")}</Notice>
         </Part>
         <Part name="Progress, Steps">

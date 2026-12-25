@@ -17,6 +17,7 @@ import {
   mergeCustomManifest,
   verifyFileSha256,
 } from "../packages/model-manager/dist/index.js";
+import { MODEL_TIERS } from "../packages/shared/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REAL_MANIFEST_PATH = path.resolve(__dirname, "..", "manifests", "models.v1.json");
@@ -736,5 +737,19 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
     const activeCheck = await registry.verifyActiveTier("medium");
     assert.equal(activeCheck.ok, true);
     assert.equal(activeCheck.failedFiles.length, 0);
+  });
+});
+
+describe("The size of a download that is announced", () => {
+  it("holds every file of the model, and the application", () => {
+    const manifest = loadModelManifest(REAL_MANIFEST_PATH);
+    for (const [id, tier] of Object.entries(MODEL_TIERS)) {
+      const { variants, defaultVariantId } = manifest.tiers[id];
+      const files = variants.find((v) => v.id === defaultVariantId).files.reduce((sum, file) => sum + file.sizeBytes, 0);
+      for (const [platform, bytes] of Object.entries(tier.estimatedDownloadBytes)) {
+        assert.ok(bytes > files + 2e8 && bytes < files + 5e8, `${id}, ${platform}: ${bytes} for ${files} of files`);
+        assert.ok(tier.estimatedInstalledBytes[platform] >= bytes, `${id}, ${platform}`);
+      }
+    }
   });
 });

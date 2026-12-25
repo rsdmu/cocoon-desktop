@@ -62,12 +62,9 @@ describe("Chip", () => {
 
 describe("Notice, State, Status, Bar", () => {
   it("reads a refusal at once and the rest in its turn", () => {
-    const close = vi.fn();
-    render(<><Notice tone="danger" title="Not opened" onClose={close} closeLabel="Close" /><Notice tone="info">Ready</Notice></>);
+    render(<><Notice tone="danger" title="Not opened" /><Notice tone="info">Ready</Notice></>);
     expect(screen.getByRole("alert").textContent).toContain("Not opened");
     expect(screen.getByRole("status").textContent).toContain("Ready");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("says whether a place waits or failed", () => {

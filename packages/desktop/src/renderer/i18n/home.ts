@@ -45,8 +45,11 @@ export const homeWords = words({
 
     examples: "Examples",
 
-    modelTitle: "Install the assistant",
-    modelSpace: "Only {free} left on this computer. Free up some space.",
+    modelTitle: "The assistant is not installed",
+    modelSpace: "It takes {size}, and {free} is left. Free up some space.",
+    modelNever: "The assistant cannot run here",
+    modelWeak: "Cocoon needs {needs} of memory. This computer has {has}.",
+    modelBroken: "A part of Cocoon is missing. Run its installer again.",
     modelGet: "Install",
     modelProgress: "Downloading",
     modelAmount: "{done} of {total}",
@@ -54,7 +57,7 @@ export const homeWords = words({
     modelVerifying: "Checking the download",
     modelActivating: "Almost ready",
     modelFailed: "Download stopped",
-    modelFailedLine: "Check your connection, then try again. It resumes where it stopped.",
+    modelFailedLine: "Check your connection and free space, then try again. It resumes where it stopped.",
     modelCancel: "Stop",
 
     welcome: "Welcome to Cocoon",
@@ -109,8 +112,11 @@ export const homeWords = words({
 
     examples: "Exemples",
 
-    modelTitle: "Installez l’assistant",
-    modelSpace: "Il reste {free} sur cet ordinateur. Libérez de l’espace.",
+    modelTitle: "L’assistant n’est pas installé",
+    modelSpace: "Il prend {size}, et il reste {free}. Libérez de l’espace.",
+    modelNever: "L’assistant ne peut pas fonctionner ici",
+    modelWeak: "Cocoon demande {needs} de mémoire. Cet ordinateur en a {has}.",
+    modelBroken: "Une partie de Cocoon est absente. Relancez son installation.",
     modelGet: "Installer",
     modelProgress: "Téléchargement",
     modelAmount: "{done} sur {total}",
@@ -118,7 +124,7 @@ export const homeWords = words({
     modelVerifying: "Vérification du téléchargement",
     modelActivating: "Presque prêt",
     modelFailed: "Téléchargement arrêté",
-    modelFailedLine: "Vérifiez votre connexion, puis réessayez. Il reprendra où il s’est arrêté.",
+    modelFailedLine: "Vérifiez votre connexion et l’espace libre, puis réessayez. Il reprendra où il s’est arrêté.",
     modelCancel: "Arrêter",
 
     welcome: "Bienvenue dans Cocoon",

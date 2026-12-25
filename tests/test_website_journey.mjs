@@ -131,8 +131,8 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
 
     assert.equal(manifest.allFeaturesIncludedInAllTiers, true);
     assert.match(html, /All three sizes include every feature\. No paywalls\./);
-    assert.match(html, /higher\s+precision\s+when\s+extra\s+RAM\s+permits/i);
-    assert.match(html, /lazy\s+SSD\s+loading/i);
+    assert.match(html, /more precise version when there is memory to spare/i);
+    assert.match(html, /part of its data/i);
 
     for (const platform of ALL_PLATFORMS) {
       assert.match(
@@ -197,7 +197,7 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
     }
   });
 
-  it("covers all required plain-language topics in help.html including Mac, Windows, Linux & lazy SSD loading", () => {
+  it("covers all required plain-language topics in help.html including Mac, Windows, Linux", () => {
     const html = readWebsiteFile("help.html");
     for (const sectionId of ["install", "first-task", "sizes", "privacy", "undo", "connections"]) {
       assert.match(html, new RegExp(`id="${sectionId}"`), `help.html missing section #${sectionId}`);
@@ -205,7 +205,7 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
     assert.match(html, /Mac \(Apple Silicon &amp; Intel\)/i);
     assert.match(html, /Windows \(x64 &amp; ARM64\)/i);
     assert.match(html, /Linux \(x64 &amp; ARM64\)/i);
-    assert.match(html, /lazy\s+SSD\s+loading/i);
+    assert.match(html, /part of its data/i);
     assert.match(html, /24 GB\+ RAM/i);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Approval, Device, SessionDetail } from "@cocoon/shared";
+import type { Approval, Device, GatewayEvent, SessionDetail } from "@cocoon/shared";
 import { putDetail, reduce } from "./reduce.js";
 import type { StoreState } from "./state.js";
 
@@ -24,6 +24,17 @@ describe("a phone given one document", () => {
   it("stays on it when the computer opens another", () => {
     expect(active("d_1")).toBe("d_1");
     expect(active(null)).toBeNull();
+  });
+});
+
+describe("an installation that failed", () => {
+  const event = (phase: string | null, ready = false) => ({ type: "model", status: { ready }, progress: phase && { phase, operation: "install" } }) as unknown as GatewayEvent;
+  const after = (...events: GatewayEvent[]) => events.reduce(reduce, { ...state, modelProgress: null }).modelProgress?.phase ?? null;
+  it("stays said until one tries again, though the gateway falls silent at once", () => {
+    expect(after(event("downloading"), event("error"), event(null))).toBe("error");
+    expect(after(event("error"), event(null), event("checking"))).toBe("checking");
+    expect(after(event("error"), event(null, true))).toBeNull();
+    expect(after(event("cancelled"), event(null))).toBeNull();
   });
 });
 

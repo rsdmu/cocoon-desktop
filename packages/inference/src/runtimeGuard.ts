@@ -117,6 +117,14 @@ export function computeBoundedThreads(cpuCores: number): number {
 }
 
 /**
+ * How much memory the server may keep for the prompts it read before: an eighth of what the computer has beyond 8 GB.
+ * Left to itself it takes up to 8 GiB, more than a small computer has in all.
+ */
+export function computePromptCacheMib(totalRamGb: number): number {
+  return Math.min(8192, Math.max(256, Math.floor((totalRamGb - 8) * 128)));
+}
+
+/**
  * Computes the RAM-safe ceiling on context tokens so KV cache + model weights
  * never starve the operating system or desktop UI.
  */

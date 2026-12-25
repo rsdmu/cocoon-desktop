@@ -1,6 +1,7 @@
 import type { Brief, Check, Fact, Finding, Lang, Span, TaskKind } from "../types.js";
 import type { Reader } from "./index.js";
 import { agrees, isExact, ledger, placed, spelled, type Placed } from "./match.js";
+import { shown } from "./shown.js";
 import { allSources, finding, fold, holding, overlap, place, stems } from "./text.js";
 import { worked } from "./worked.js";
 
@@ -27,9 +28,13 @@ function mend(draft: Fact, facts: Fact[], lang: Lang): { fix: string; expected: 
 function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
   const spans = place(draft, reader.sentences(draft));
-  return placed(reader, draft, brief.task.out).flatMap(({ fact, span }) => {
+  const all = placed(reader, draft, brief.task.out);
+  return all.flatMap((one) => {
+    const { fact, span } = one;
     const around = holding(spans, span) ?? span;
-    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end))) return [];
+    // « 9 h » alone is an hour or a length: one reading that holds is enough.
+    if (!fact.certain && all.some((other) => other.span.start === span.start && facts.some((f) => agrees(other.fact, f)))) return [];
+    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end)) || shown(one, all, facts, draft, spans)) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);
@@ -96,19 +101,21 @@ function newNames(reader: Reader, draft: string, brief: Brief): Finding[] {
   });
 }
 
-const QUOTED = /[«“"]\s*([^«»“”"\n]{12,}?)\s*[»”"]/g;
+/** Straight marks go two by two, short words in quotes included: what stands between two quotations is not one. */
+const QUOTED = /«\s*([^«»\n]+?)\s*»|“\s*([^“”\n]+?)\s*”|"\s*([^"\n]+?)\s*"/g;
 
 function quotes(reader: Reader, draft: string, brief: Brief): Finding[] {
   const sources = brief.sources.map((s) => ({ ...s, text: bare(s.text), lang: reader.detect(s.text) }));
   return [...draft.matchAll(QUOTED)].flatMap((m): Finding[] => {
-    const quote = bare(m[1]).replace(/[.,;…]+$/, "");
-    if (quote.split(" ").length < 4) return [];
+    const words = m[1] ?? m[2] ?? m[3];
+    const quote = bare(words).replace(/[.,;…]+$/, "");
+    if (words.length < 12 || quote.split(" ").length < 4) return [];
     const span = { start: m.index, end: m.index + m[0].length };
     const after = /^[^.\n[]{0,20}\[(\d+)\]/.exec(draft.slice(span.end));
     const where = sources.filter((s) => quote.split(/\s*(?:…|\.{3}|\[\.{3}\])\s*/).every((part) => s.text.includes(part)));
     if (!where.length) {
       // A quotation put into the other language cannot be found word for word.
-      if (!sources.some((s) => s.lang === reader.detect(m[1]))) return [];
+      if (!sources.some((s) => s.lang === reader.detect(words))) return [];
       return [finding("quote", "critical", "sentence", { en: "This quotation is not in the sources word for word.", fr: "Cette citation n’est pas mot pour mot dans les sources." }, span)];
     }
     if (!after || where.some((s) => s.n === Number(after[1])) || where[0].n < 1) return [];

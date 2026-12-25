@@ -44,13 +44,25 @@ function NotOpen({ failed, onAgain }: { failed: boolean; onAgain: () => void }) 
   );
 }
 
+/** The one document a phone was given is closed on the computer: nothing it could ask here would be allowed. */
+function Closed() {
+  const t = useT(shellWords);
+  return (
+    <main className="sh-centre" id="main" tabIndex={-1}>
+      <State kind="empty" scene="none" title={t("closedTitle")} line={t("refusedLine")} />
+    </main>
+  );
+}
+
 export function Workspace({ sessionId, route }: { sessionId: string; route: Route }) {
   const { known, failed, read } = useOpening(sessionId);
-  const home = useMe().kind !== "phone";
+  const { kind, scope } = useMe();
+  const closed = useStore(({ details: { [sessionId]: session } }) => scope.docId !== null && !!session && !session.docs.some((doc) => doc.id === scope.docId));
+  if (closed) return <Closed />;
   if (known) return <Page sessionId={sessionId} />;
   return (
     <div className="sh-page">
-      {home && <PageBar route={route} />}
+      {kind !== "phone" && <PageBar route={route} />}
       <NotOpen failed={failed} onAgain={read} />
     </div>
   );

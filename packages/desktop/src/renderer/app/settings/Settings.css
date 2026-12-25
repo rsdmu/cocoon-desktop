@@ -157,8 +157,6 @@
 .st-facts dd { text-align: right; font-variant-numeric: var(--ct-figures); overflow-wrap: anywhere; }
 
 .st-model { display: grid; justify-items: start; gap: var(--ct-space-1); }
-.st-progress { display: grid; justify-items: start; gap: var(--ct-space-3); }
-.st-progress .ct-progress { width: 100%; }
 
 .st-licences {
   margin: 0;

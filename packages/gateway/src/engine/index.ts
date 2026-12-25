@@ -112,8 +112,9 @@ export function createEngine(deps: EngineDeps): Engine {
         attachments: input.attachments ?? [],
         ...(input.selection ? { selection: input.selection } : {}),
         ...(input.command ? { command: input.command } : {}),
+        ...tiedTo(device),
       };
-      const assistant = blank(newId("m"), sessionId, new Date(now + 1).toISOString());
+      const assistant = { ...blank(newId("m"), sessionId, new Date(now + 1).toISOString()), ...tiedTo(device) };
       inputs.set(user.id, input);
       if (inputs.size > 500) inputs.delete(inputs.keys().next().value!);
       sessions.putMessage(user);
@@ -158,7 +159,7 @@ export function createEngine(deps: EngineDeps): Engine {
       }
       // The same id: the new answer takes the place of the old one on every screen.
       const again = old?.role === "assistant" ? old : null;
-      const assistant = blank(again?.id ?? newId("m"), sessionId, again?.createdAt ?? new Date().toISOString());
+      const assistant = { ...blank(again?.id ?? newId("m"), sessionId, again?.createdAt ?? new Date().toISOString()), ...tiedTo(device) };
       sessions.putMessage(assistant);
       const answerNow = structuredClone(assistant);
       begin(sessions.get(sessionId), input, device, assistant);
@@ -182,10 +183,14 @@ function fail(live: Live, error: unknown): void {
   live.close(error instanceof Aborted ? "stopped" : "failed");
 }
 
+/** An exchange with a phone paired with one document says so from the start: only such exchanges are shown there. */
+const tiedTo = ({ scope }: Device): { docId?: string } => (scope.docId ? { docId: scope.docId } : {});
+
 const blank = (id: string, sessionId: string, createdAt: string): ChatMessage => ({
   id, sessionId, role: "assistant", text: "", createdAt, status: "streaming", steps: [], citations: [], attachments: [],
 });
 
+const MAKES = new Set<Job>(["write", "new_email", "new_slides", "new_sheet"]);
 const NEEDS: Partial<Record<Job, "text" | "sheet" | "slides">> = { edit_text: "text", edit_sheet: "sheet", edit_slides: "slides" };
 
 async function work(run: Run): Promise<void> {
@@ -199,6 +204,8 @@ async function work(run: Run): Promise<void> {
     if (job === "upload") return uploadDoc(run);
   }
   job = jobWithFiles(job, { text: run.request, ...facts }, run.locale);
+  // A phone paired with one document opens no other: what it asks to write is answered in the conversation.
+  if (run.device.scope.docId && MAKES.has(job)) job = "answer";
   if (!deps.model.ready()) throw new GatewayError("model_missing", ERR.model_missing);
 
   const need = NEEDS[job];
@@ -225,7 +232,7 @@ const fits = (doc: CanvasDoc | null, need: "text" | "sheet" | "slides"): boolean
 
 /** « Translate this file »: it opens on the left, and the changes are proposed there. */
 async function openAttached(run: Run, file: Attachment): Promise<boolean> {
-  if (file.kind !== "file" && file.kind !== "upload") return false;
+  if ((file.kind !== "file" && file.kind !== "upload") || run.device.scope.docId) return false;
   const step = run.live.step("read", STEP.reading(file.name));
   try {
     run.doc = await orStop(run.signal, run.deps.docs.open(run.session.id, file.kind === "file" ? { path: file.path } : { uploadId: file.uploadId }));

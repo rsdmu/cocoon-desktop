@@ -2,6 +2,7 @@ import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@te
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionDetail } from "@cocoon/shared";
 import { fixtures, type Fixtures } from "../../client/mock/state.js";
+import { reduce } from "../../client/reduce.js";
 import { stateCell } from "../../client/state.js";
 import { client, startStore } from "../../client/store.js";
 import { ClientError, type CocoonClient } from "../../client/types.js";
@@ -75,6 +76,23 @@ describe("the pages", () => {
     expect(document.title).toBe("Devices – Cocoon");
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+  });
+
+  it("says wherever one is that the assistant is ready, once", async () => {
+    made.app.model = { ...made.app.model, ready: false };
+    await show("#/devices");
+    expect(screen.queryByText("The assistant is ready")).toBeNull();
+    const ready = (value: boolean) => act(() => stateCell.set(reduce(stateCell.get(), { type: "model", status: { ...made.app.model, ready: value }, progress: null })));
+    ready(true);
+    ready(true);
+    expect(await screen.findAllByText("The assistant is ready")).toHaveLength(1);
+  });
+
+  it("does not say « not installed » where the assistant cannot run", async () => {
+    made.app.model = { ...made.app.model, ready: false, totalRamGb: 3.8 };
+    await show("#/devices");
+    expect(screen.getByRole("link", { name: "The assistant cannot run here" })).toBeTruthy();
+    expect(screen.queryByText(/not installed/i)).toBeNull();
   });
 
   it("keeps the failure of one area in it", async () => {

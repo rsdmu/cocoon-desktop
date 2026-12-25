@@ -44,6 +44,8 @@ export interface ModelLaunchContext {
   port: number;
   /** Whether to enable prompt caching (`--cache-prompt` + `--cache-reuse 256`). Defaults to `true`. */
   cachePrompt?: boolean;
+  /** Most memory, in MiB, for the prompts that were read before (`--cache-ram`). Without it the server takes up to 8 GiB. */
+  cacheRamMib?: number;
 }
 
 /**

@@ -32,6 +32,7 @@ extraResources:
       - "!app/**"
 
 win:
+  icon: assets/icon/cocoon.ico
   target:
     - target: nsis
       arch:

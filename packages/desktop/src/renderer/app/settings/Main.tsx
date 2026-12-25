@@ -1,5 +1,6 @@
 import type { Settings } from "@cocoon/shared";
 import { Button, Field, IconButton, Segment } from "@cocoon/kit";
+import { isWeak } from "../../client/assistant.js";
 import { client, useModel, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
@@ -76,7 +77,7 @@ export function Main({ settings }: { settings: Settings }) {
         <Go name={t("plugins")} to={{ page: "plugins" }} />
         <Go name={t("devices")} to={{ page: "devices" }} />
         <Go name={t("writing")} to="writing" />
-        <Go name={t("model")} value={status ? t(working ? "working" : status.ready ? "ready" : "notReady") : null} to="model" />
+        <Go name={t("model")} value={status ? t(working ? "working" : status.ready ? "ready" : isWeak(status) ? "cannotRun" : "notReady") : null} to="model" />
         <Go name={t("about")} value={version} to="about" />
       </div>
       <Advanced settings={settings} onSave={saver.save} />

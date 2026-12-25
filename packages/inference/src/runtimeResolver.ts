@@ -1,6 +1,8 @@
+import os from "node:os";
 import path from "node:path";
 import {
   detectHardware,
+  effectiveMinSystemRamGb,
   selectTierAndVariant,
   type HardwareOverrides,
   type HardwareProfile,
@@ -255,6 +257,8 @@ function resolveActiveModel(
 ): ResolvedModelSelection | null {
   if (options.stateDir) {
     const store = new ModelRegistryStore(options.stateDir);
+    const ramGb = options.hardware?.totalRamGb ?? options.hardwareOverrides?.totalRamGb ?? os.totalmem() / 1024 ** 3;
+    let tooBig: ResolvedModelSelection | null = null;
     const tierSearchOrder: TierId[] = options.tier
       ? [options.tier]
       : ["large", "medium", "small"];
@@ -281,7 +285,7 @@ function resolveActiveModel(
         manifestVariant ??
         buildSyntheticVariantForExplicitFile(primary.path, active.tier, ple?.path);
 
-      return {
+      const found: ResolvedModelSelection = {
         tier: active.tier,
         variantId: active.variantId,
         modelFamily: options.modelFamily ?? active.modelFamily,
@@ -302,7 +306,11 @@ function resolveActiveModel(
         source: "registry",
         warnings: [],
       };
+      // A larger one that this computer refuses does not stand before a smaller one that starts.
+      if (ramGb >= effectiveMinSystemRamGb(variant.minSystemRamGb)) return found;
+      tooBig ??= found;
     }
+    return tooBig;
   }
   return null;
 }

@@ -80,6 +80,9 @@ cp -RP "$STAGE_DIR/." "$RESOURCES/"
 # Electron.app does not hold the licences of Chromium: they stand beside it.
 cp "$REPO_ROOT/node_modules/electron/dist/LICENSES.chromium.html" "$RESOURCES/"
 
+# The icon, under the name Info.plist already gives.
+cp "$REPO_ROOT/packages/desktop/assets/icon/cocoon.icns" "$RESOURCES/electron.icns"
+
 # Update Info.plist branding & Cocoon bundle identifier
 PLIST="$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleName Cocoon" "$PLIST" || true

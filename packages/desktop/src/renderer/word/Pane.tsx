@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, IconButton, Menu, toast } from "@cocoon/kit";
+import { createPortal } from "react-dom";
+import { Button, IconButton } from "@cocoon/kit";
 import { hear } from "../app/areas.js";
 import { Chat } from "../app/chat/Chat.js";
 import { toastError } from "../client/say.js";
@@ -11,7 +12,7 @@ import type { Link } from "./link.js";
 import { MAX_PARAGRAPHS } from "./readDoc.js";
 import { useLinkState } from "./useLinkState.js";
 
-/** Signed in: the conversation about this document, and above it the change that waits for a yes. */
+/** Signed in: what was asked about this document, and under the answer the change that waits for a yes. */
 export function Pane({ link }: { link: Link }) {
   const t = useT(wordWords);
   const locale = useLocale();
@@ -21,6 +22,8 @@ export function Pane({ link }: { link: Link }) {
   const session = useSession(sessionId);
   const here = useSelection()?.blockIds?.[0];
   const [shownId, setShownId] = useState<string | null>(null);
+  /** Beside what Cocoon says, as at the foot of a document. */
+  const [place, setPlace] = useState<HTMLDivElement | null>(null);
   const [madeId, setMadeId] = useState<string | null>(null);
 
   const waiting = useMemo<Waiting[]>(
@@ -52,7 +55,7 @@ export function Pane({ link }: { link: Link }) {
   );
 
   const readAgain = () => {
-    link.sync().then(() => toast({ text: t("readDone"), tone: "success" }), toastError);
+    link.sync().catch(toastError);
   };
   const newConversation = () => {
     setMadeId(null);
@@ -63,15 +66,7 @@ export function Pane({ link }: { link: Link }) {
     <div className="wd-pane">
       <header className="wd-head">
         <h1>{session?.title || t("chat")}</h1>
-        <Menu
-          label={t("more")}
-          side="bottom-end"
-          trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="more" label={t("more")} expanded={expanded} onPress={onPress} />}
-          items={[
-            { id: "new", label: t("newConversation"), icon: "add", onPress: newConversation },
-            { id: "read", label: t("readAgain"), icon: "retry", onPress: readAgain },
-          ]}
-        />
+        <IconButton icon="add" label={t("newConversation")} onPress={newConversation} />
       </header>
       {online === "off" ? (
         <p className="wd-strip" role="status">{t("lost")}</p>
@@ -82,12 +77,15 @@ export function Pane({ link }: { link: Link }) {
       ) : null}
       {/* Always there, so that a screen reader hears it when it fills. */}
       <p className="wd-read" role="status">{waiting.length > 0 && plural(locale, waiting.length, wordCounted.waiting[locale][0], wordCounted.waiting[locale][1])}</p>
-      {made ? (
-        <MadeDock key={made.id} link={link} doc={made} onClose={() => setMadeId(null)} />
-      ) : shown ? (
-        <ChangeDock link={link} waiting={waiting} shown={shown} onShow={setShownId} />
-      ) : null}
-      <div className="wd-chat">{sessionId && <Chat key={sessionId} sessionId={sessionId} place="word" />}</div>
+      <div className="wd-chat">{sessionId && <Chat key={sessionId} sessionId={sessionId} place="word" inSight={docId} decisions={setPlace} />}</div>
+      {place && createPortal(
+        made ? (
+          <MadeDock key={made.id} link={link} doc={made} onClose={() => setMadeId(null)} />
+        ) : shown ? (
+          <ChangeDock link={link} waiting={waiting} shown={shown} onShow={setShownId} />
+        ) : null,
+        place,
+      )}
     </div>
   );
 }

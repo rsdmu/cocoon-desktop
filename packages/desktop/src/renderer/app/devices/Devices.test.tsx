@@ -52,11 +52,15 @@ async function start(values: Partial<AppState> = {}, acts: Partial<Record<keyof 
 }
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 /** The question ignores a key already on its way. */
-const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 550)));
+let clock = 0;
+const settle = async () => { clock += 550; };
 
+// A slow machine must not arm it by itself: the time is that of the test.
+beforeEach(() => vi.spyOn(performance, "now").mockImplementation(() => clock));
 beforeEach(() => vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })));
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -182,7 +186,9 @@ describe("the list", () => {
     await start({ devices: [phone({ id: "p3", status: "offline" })] });
     render(<DevicesPage />);
     const list = await screen.findByRole("list", { name: "Allowed devices" });
-    within(list).getByText(/Sees “Budget letter”/);
+    within(list).getByText(/Sees and changes “Letter”/);
+    // The title of the conversation is not what this phone gets.
+    expect(screen.queryByText(/Budget letter/)).toBeNull();
     press(/Remove access: Maya/);
     await waitFor(() => expect(screen.queryByText("Maya’s phone")).toBeNull());
     expect(fake.revokeDevice).toHaveBeenCalledWith("p3");
@@ -194,14 +200,24 @@ describe("the list", () => {
     expect(fake.word).not.toHaveBeenCalled();
   });
 
+  it("tells a phone of a whole conversation by its title, and one whose document is closed", async () => {
+    const whole = { sessionId: "s1", docId: null, canEdit: true, canApprove: false };
+    const closed = { ...whole, docId: "d9" };
+    await start({ devices: [phone({ id: "a", status: "connected", scope: whole }), phone({ id: "b", status: "connected", scope: closed })] });
+    render(<DevicesPage />);
+    expect(screen.getByText(/Sees “Budget letter”/)).toBeTruthy();
+    expect(screen.getByText(/Its document is closed/)).toBeTruthy();
+  });
+
   it("names what has no name after its document, never with empty quotation marks", async () => {
+    const scope = { sessionId: "s1", docId: null, canEdit: true, canApprove: false };
     for (const [docs, name] of [[session.docs, "Letter"], [[], "Untitled"]] as const) {
-      await start({ sessions: [{ ...session, title: "", activeDocId: null, docs: [...docs] }], devices: [phone({ status: "connected" })] });
+      await start({ sessions: [{ ...session, title: "", activeDocId: null, docs: [...docs] }], devices: [phone({ status: "connected", scope })] });
       render(<DevicesPage />);
       expect(screen.getByText(new RegExp(`Sees “${name}”`))).toBeTruthy();
       expect(screen.getByText(`Opens “${name}”`)).toBeTruthy();
       cleanup();
-      await start({ sessions: [{ ...session, title: "", activeDocId: null, docs: [...docs] }], devices: [phone({ id: `asks-${name}` })] });
+      await start({ sessions: [{ ...session, title: "", activeDocId: null, docs: [...docs] }], devices: [phone({ id: `asks-${name}`, scope })] });
       render(<DeviceRequests />);
       expect((await screen.findAllByText(`Sees “${name}”`)).length).toBeGreaterThan(0);
       cleanup();

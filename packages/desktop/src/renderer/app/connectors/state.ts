@@ -23,18 +23,8 @@ export const itemKind: Record<ConnectorItem["kind"], ConnectorKey> = { email: "k
 /** What needs the person, in place of the switch of its row. */
 export const actOf: Partial<Record<ConnectorState, ConnectorKey>> = { signing_in: "resume", expired: "signInAgain", failed: "tryAgain" };
 
-export interface Trouble {
-  title: string;
-  line: string;
-}
-
-export function troubleOf(error: unknown, t: Words, say: Say): Trouble {
-  if (error instanceof ClientError) {
-    if (error.code === "offline") return { title: t("offlineTitle"), line: say(error.words) };
-    return { title: t("wrongTitle"), line: say(error.words) };
-  }
-  return { title: t("wrongTitle"), line: t("wrongLine") };
-}
+/** Why it did not work, and nothing more: that nothing changed is seen. */
+export const troubleOf = (error: unknown, t: Words, say: Say): string => (error instanceof ClientError ? say(error.words) : t("wrongLine"));
 
 /** Only a real web page is opened, whatever the answer held. */
 export function openPage(url: string): void {

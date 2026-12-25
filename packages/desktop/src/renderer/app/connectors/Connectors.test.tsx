@@ -112,7 +112,7 @@ describe("the detail", () => {
     await start({ over: { connect: offline } });
     render(<ConnectorsPage id="google_workspace" />);
     press("Sign in");
-    expect(await screen.findByText("No internet connection")).toBeTruthy();
+    expect(await screen.findByText("No network")).toBeTruthy();
   });
 
   it("allows it to prepare, then signs in again", async () => {
@@ -132,6 +132,17 @@ describe("the detail", () => {
     expect(within(dialog).getByText(/forgets this account/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
     await screen.findByRole("button", { name: "Sign in" });
+  });
+});
+
+describe("a row that failed", () => {
+  it("tries again at once: the word does what it says", async () => {
+    const connect = vi.fn(offline);
+    await start({ change: as("google_workspace", { state: "failed" }), over: { connect } });
+    render(<ConnectorsPage />);
+    press("Try again");
+    expect(connect).toHaveBeenCalledWith("google_workspace");
+    expect(window.location.hash).toBe("#/connections/google_workspace");
   });
 });
 

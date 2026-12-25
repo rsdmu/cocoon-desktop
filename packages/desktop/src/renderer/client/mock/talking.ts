@@ -74,7 +74,9 @@ export class OfficeTalk extends OfficeWork {
   private async answer(detail: SessionDetail, message: ChatMessage, input: SendMessageInput): Promise<void> {
     const ids = { sessionId: detail.id, messageId: message.id };
     const docId = input.docId ?? detail.activeDocId;
-    const doc = this.held.docs.find((one) => one.id === docId) ?? null;
+    const about = this.held.docs.find((one) => one.id === docId) ?? null;
+    // Beside Word, a letter to write is another document.
+    const doc = about?.origin === "word" && /^(write|rédigez) /i.test(input.text) ? null : about;
     const scene = play(this.locale, doc, input.text);
     for (const planned of scene.steps) {
       if (this.stopped.has(message.id)) return;
