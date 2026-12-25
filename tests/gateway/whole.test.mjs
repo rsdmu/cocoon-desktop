@@ -41,6 +41,14 @@ describe("a short text written again", () => {
     const asked = model.calls[0].messages.at(-1).content;
     for (const part of ["Subject: Rink closed", "Kind regards,", "Make it clearer"]) assert.ok(asked.includes(part), part);
   });
+  it("the model has the file that comes with the request", async () => {
+    const model = large(again(at(3, "It opens again on May 4.")));
+    const box = setup({ model, texts: { "/ok/dates.txt": "The boards are done on May 4." } });
+    const { id } = box.start(mail());
+    await box.ask("Add the date it opens again", { docId: id, attachments: [{ kind: "file", path: "/ok/dates.txt", name: "dates.txt" }] });
+    assert.match(model.calls[0].messages.at(-1).content, /boards are done on May 4/);
+    assert.deepEqual(opsOf(box, id), [["insert_block", "b3", "It opens again on May 4."]]);
+  });
   it("a remark before the text, or no subject given back, changes nothing", async () => {
     const { ops } = await change(mail(), "Make the greeting warmer", `Here is the new email:\n\n${["Dear friends,", ...lines.slice(1)].join("\n\n")}`);
     assert.deepEqual(ops, [["replace_block", "b1", "Dear friends,"]]);
@@ -50,6 +58,15 @@ describe("a short text written again", () => {
     const { model, ops } = await change(long, "Change the last paragraph to say goodbye", "REPLACE b40: Goodbye.");
     assert.match(model.calls[0].system, /REPLACE b3/);
     assert.deepEqual(ops, [["replace_block", "b40", "Goodbye."]]);
+    const picture = { kind: "text", blocks: [p("b1", "The rink is closed."), p("b0", "See you soon."), { id: "b2", type: "image", assetId: "a1", alt: "The rink", author: "source" }] };
+    assert.match((await change(picture, "Change closed to open in the first paragraph", "REPLACE b1: The rink is open.")).model.calls[0].system, /REPLACE b3/);
+    // Cut before its end, it would take away the last paragraphs; what is done after it is whole, and nothing says it is not.
+    const told = saying("Subject: Rink closed\n\nHello everyone,\n\nThe rink is", "REPLACE b1: Hello Ana,");
+    const cutting = { ...told, local: async () => ({ profile: { family: "qwen4" } }), generate: async (input) => { const text = await told.generate(input); if (told.calls.length === 1) input.onCut(); return text; } };
+    const cut = setup({ model: cutting });
+    const open = cut.start(mail());
+    assert.doesNotMatch((await cut.ask("Change everyone to Ana in the first line", { docId: open.id })).text, /stops before|too long/);
+    assert.deepEqual(opsOf(cut, open.id), [["replace_block", "b1", "Hello Ana,"]]);
     const box = setup({ model: large("Skates go home.") });
     const { id } = box.start(mail());
     await box.ask("Shorter", { docId: id, selection: { docId: id, text: lines[2], blockIds: ["b3"] } });
@@ -61,6 +78,8 @@ describe("a short text written again", () => {
     const kept = [p("n1", "The hours of the rink"), p("n2", "See you soon")];
     assert.deepEqual(differences(old, kept, "Shorter"), []);
     assert.deepEqual(differences(old, kept, "Take the table out").map((e) => e.op.op), ["delete_block"]);
+    // Its words put in a sentence do not take its place, and neither does a sentence on something else.
+    for (const sentence of ["Day, hours, Monday 9", "Parking is free."]) assert.deepEqual(differences([table], [p("n1", sentence)], "Shorter").map((e) => [e.op.op, e.op.afterId]), [["insert_block", "t"]], sentence);
     const bold = [{ ...p("n1", ""), runs: [{ text: "See you soon", bold: true }] }];
     assert.deepEqual(differences([old[2]], bold, "Shorter"), []);
     assert.deepEqual(differences([old[2]], bold, "Put it in bold").map((e) => [e.op.op, e.op.block.runs[0].bold]), [["replace_block", true]]);
@@ -70,7 +89,7 @@ describe("a short text written again", () => {
       const { ops, model } = await change(mail(), request, "never asked");
       assert.deepEqual([ops, model.calls.length], [[["set_email", null, subject]], 0], request);
     }
-    for (const request of ["Add a subject line to this email", "Change the subject to something shorter", "Mets l’objet en français", "Ajoute un objet pour les parents"]) {
+    for (const request of ["Add a subject line to this email", "Change the subject to something shorter", "Mets l’objet en français", "Ajoute un objet pour les parents", "Écris un objet pour parents pressés"]) {
       const { ops } = await change(mail(), request, again(lines, "Closed Tuesday"));
       assert.deepEqual(ops, [["set_email", null, "Closed Tuesday"]], request);
     }
@@ -89,12 +108,21 @@ it("in a long letter, the last words and a blank are not sent alone to be made s
     });
     const box = setup({ model });
     const { id } = box.start({ kind: "text", blocks: [...long, ...last].map((text, i) => p(`b${i + 1}`, text)) });
-    await box.ask(request, { docId: id, ...options });
+    await box.ask(request, { docId: id, ...options, ...(options.selection ? { selection: { ...options.selection, docId: id } } : {}) });
     return asked.filter((text) => last.includes(text));
   };
   assert.deepEqual(await run(ends, "Make this letter shorter"), []);
   assert.deepEqual(await run(["Tomatos", "[your name]"], "Fix the spelling"), ["Tomatos"]);
   assert.deepEqual(await run(ends, "Translate this into French"), ends);
+  // The only line under a long table is what the person means.
+  const table = { id: "t", type: "table", headers: ["Day", "Hours"], rows: Array.from({ length: 200 }, (_, i) => [`Day ${i}`, "nine to five"]) };
+  const model = large("Bye.");
+  const box = setup({ model });
+  const { id } = box.start({ kind: "text", blocks: [table, p("b1", "See you soon.")] });
+  await box.ask("Make this letter shorter", { docId: id });
+  assert.deepEqual(opsOf(box, id), [["replace_block", "b1", "Bye."]]);
+  // What was picked by hand is done, whatever it holds.
+  assert.deepEqual(await run(ends, "Make this shorter", { selection: { docId: "", text: ends.join("\n"), blockIds: ["b11", "b12"] } }), ends);
 });
 
 describe("a line added on a small model", () => {
@@ -116,9 +144,12 @@ describe("a line added on a small model", () => {
     }
     const thanks = { kind: "text", blocks: ["The hall is free.", "Thank you,", "Regards,", "Ana"].map((text, i) => p(`x${i + 1}`, text)) };
     assert.deepEqual((await add(thanks, "Add that parking is free", said)).ops, [["insert_block", "x1", said]]);
+    // « Thank you, » near the top of a long letter closes nothing.
+    const early = { kind: "text", blocks: ["Dear Ana,", "Thank you,", ...Array.from({ length: 8 }, (_, i) => `The hall is free on day ${i}.`)].map((text, i) => p(`x${i + 1}`, text)) };
+    assert.deepEqual((await add(early, "Add that parking is free", said)).ops, [["insert_block", "x10", said]]);
   });
   it("a subject goes in its field, and a title at the top", async () => {
-    for (const request of ["Add a subject line to this email", "Ajoute un objet", "Make the subject clearer"]) {
+    for (const request of ["Add a subject line to this email", "Ajoute un objet", "Make the subject clearer", "Add a title"]) {
       const { ops, system } = await add(mail(""), request, "Subject: Rink closed on Tuesday\nIs that right?");
       assert.deepEqual(ops, [["set_email", null, "Rink closed on Tuesday"]], request);
       assert.match(system, /only the subject|seulement l’objet/);

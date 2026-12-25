@@ -16,8 +16,6 @@ import { STEP } from "./words.js";
 
 /** Longer than this, writing it all again takes too long: the model says what changes, line by line. */
 const SHORT = 700;
-/** Under this share of common words, two paragraphs are not the same one changed. */
-const ALIKE = 0.35;
 
 const SUBJECT = /^\W*(?:subject(?: line)?|objet|sujet)\W*?\s*:\W*\s*(.*)$/i;
 const LOOK = /\b(?:bold|italics?|gras|italique)\b/;
@@ -29,7 +27,6 @@ const inFull = (block: Block): string => blocksToMarkdown([block]).replace(/[‘
 
 function alike(a: Block, b: Block): number {
   if ((a.type === "table") !== (b.type === "table")) return -1;
-  if (said(a) === said(b)) return 1;
   const left = words(blockText(a));
   const right = words(blockText(b));
   const free = [...right];
@@ -46,7 +43,7 @@ function alike(a: Block, b: Block): number {
 /** Which old block each new one is, in order: the pairs that have the most words in common. */
 function paired(old: Block[], fresh: Block[]): Array<[number, number]> {
   const best = Array.from({ length: old.length + 1 }, () => new Array<number>(fresh.length + 1).fill(0));
-  const worth = old.map((a) => fresh.map((b) => { const share = alike(a, b); return share >= ALIKE ? share : -1; }));
+  const worth = old.map((a) => fresh.map((b) => alike(a, b)));
   for (let i = old.length - 1; i >= 0; i -= 1) {
     for (let j = fresh.length - 1; j >= 0; j -= 1) best[i]![j] = Math.max(best[i + 1]![j]!, best[i]![j + 1]!, worth[i]![j]! + best[i + 1]![j + 1]!);
   }
@@ -115,13 +112,10 @@ export async function editWhole(run: Run, doc: CanvasDoc, blocks: Block[], mater
   if (email && named) fresh.shift();
   const usable = !run.cut && fresh.length > 0;
   run.live.mark(step, usable ? "done" : "failed");
-  if (!usable) {
-    run.cut = false;
-    return null;
-  }
+  if (!usable) return null;
   const subject = email && named ? stripMarks(named[1]!).replace(/\*+$/, "").trim().slice(0, 200) : "";
   return [
-    ...(subject && email && subject !== email.subject.trim() ? [{ op: { op: "set_email" as const, subject } }] : []),
+    ...(subject ? [{ op: { op: "set_email" as const, subject } }] : []),
     ...differences(old, fresh, run.request),
   ];
 }

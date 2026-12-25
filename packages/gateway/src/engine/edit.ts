@@ -168,7 +168,8 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
     if (edits) return propose(run, doc, edits, material.problems);
   }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
-  if (ONLY_SUBJECT.test(plain(run.input.text)) && doc.content.kind === "email" && written.length) return newSubject(run, doc, blocks);
+  const asks = plain(run.input.text);
+  if (doc.content.kind === "email" && written.length && (ONLY_SUBJECT.test(asks) || A_TITLE.test(asks))) return newSubject(run, doc, blocks);
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material.sources, material.problems);
 
   // « Shorter », « warmer » speak of the sentences. A table is read with them when it is named, translated or corrected.
@@ -202,7 +203,7 @@ async function newSubject(run: Run, doc: CanvasDoc, blocks: Block[]): Promise<vo
   const line = cleanPassage(await generate(run, system(run, "subject"), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, body)]) }])).split("\n")[0]!;
   run.live.mark(step, "done");
   const subject = clip(stripMarks(line).replace(/^(?:subject|objet)\s*:\s*/i, "").trim(), 200);
-  propose(run, doc, subject && subject !== old ? [{ op: { op: "set_email", subject } }] : []);
+  propose(run, doc, subject ? [{ op: { op: "set_email", subject } }] : []);
 }
 
 const KIND: Record<string, "heading" | "paragraph" | "list_item" | "quote"> = { heading: "heading", list_item: "list_item", quote: "quote" };
@@ -248,7 +249,7 @@ async function addText(run: Run, doc: CanvasDoc, blocks: Block[], picked: number
   const step = run.live.step("write", STEP.editing(doc.title));
   const systemText = system(run, "addition");
   const t = plain(run.input.text || run.request);
-  const title = doc.content.kind === "text" && A_TITLE.test(t);
+  const title = A_TITLE.test(t);
   const start = title || /\b(?:at the (?:start|top|beginning)|au debut|en haut)\b/.test(t);
   // A conclusion goes at the end; « after the first paragraph » is counted, not guessed.
   const near = ordinalIn(t, blocks);

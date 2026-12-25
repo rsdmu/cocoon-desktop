@@ -108,6 +108,10 @@ test("« shorter » works on the sentences, and on the open text alone", async (
   const { kit, prompts } = kitOf("The pipe leaks.", "Call me.");
   await run(read("Shorten it to 30 words at most", { target }), kit);
   assert.deepEqual(prompts.map((prompt) => Number(/at most (\d+) words\)/.exec(prompt)[1])), [9, 8]);
+  // A blank has no mistake in it, and a small model would talk about it.
+  const fixed = kitOf(texts[0], long, texts[3], texts[4]);
+  await run(read("Correct the spelling", { target }), fixed.kit);
+  assert.deepEqual([fixed.prompts.length, fixed.prompts.some((prompt) => prompt.includes("[phone number]"))], [4, false]);
   // One short line alone is what the person means, and a change of facts may need the file.
   const one = kitOf("See you Friday.");
   await run(read("Shorter please", { target: { blocks: [{ id: "b0", kind: "paragraph", text: "I will see you on Friday then." }] } }), one.kit);
