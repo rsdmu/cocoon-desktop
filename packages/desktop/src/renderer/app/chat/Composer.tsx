@@ -129,8 +129,8 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       </div>
       {shown && (
         <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
-          {t(shown.key, { n: number(locale, shown.n ?? 0) })}{" "}
-          {shown.key === "whyModel" && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
+          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0) })}{" "}
+          {shown.key === "whyModel" && around.pages && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
         </p>
       )}
       {/* « Too long by 10 » already says it. */}

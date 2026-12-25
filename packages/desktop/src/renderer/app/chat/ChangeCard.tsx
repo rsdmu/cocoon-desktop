@@ -2,7 +2,7 @@ import type { Change, ChangeSet } from "@cocoon/shared";
 import { Button } from "@cocoon/kit";
 import { plural, useT } from "../../i18n/index.js";
 import { chatWords, counted } from "../../i18n/chat.js";
-import { useLocale } from "../../client/store.js";
+import { useLocale, useMe } from "../../client/store.js";
 import { tell } from "../areas.js";
 
 function a1(row: number, col: number): string {
@@ -63,5 +63,8 @@ export function ChangeCard({ changeSet, name }: { changeSet: ChangeSet; name: st
 /** A document an answer made, when it is not the one in sight. */
 export function DocCard({ docId, name }: { docId: string; name: string }) {
   const t = useT(chatWords);
-  return <WorkLine act={t("open")} onPress={() => show({ docId })}>{name}</WorkLine>;
+  const given = useMe().scope.docId;
+  // A phone given one document cannot open another: it is told where this one is.
+  const away = given !== null && given !== docId;
+  return <WorkLine act={away ? undefined : t("open")} onPress={() => show({ docId })}>{away ? t("docMadeThere") : name}</WorkLine>;
 }

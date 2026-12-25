@@ -5,12 +5,9 @@ import { client, useDevices, useMe } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
 import { Code, Reach, question } from "./parts.js";
-import { askLater, canManage, useDesk, waitingRequests } from "./requests.js";
+import { ARMED_AFTER, askLater, canManage, useDesk, waitingRequests } from "./requests.js";
 import { useAct } from "./useAct.js";
 import "./Devices.css";
-
-/** It can open while the person types: a key already on its way must not answer for them. */
-const ARMED_AFTER = 500;
 
 /** Mounted once by the shell: « Allow this phone? », from anywhere, one request at a time. */
 export function DeviceRequests() {

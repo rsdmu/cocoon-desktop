@@ -61,11 +61,8 @@ export const devicesWords = words({
     pairExpiredLine: "A code works once, for a short time.",
     pairWarn: "The phone warns that it does not know this computer. Continue only if the certificate starts with",
     pairFinger: "SHA-256 fingerprint",
-    pairDone: "Phone connected",
-    pairDoneLine: "{name} can open these requests.",
     pairRefused: "Phone refused",
     pairRefusedLine: "It has no access. Create a new code to try again.",
-    done: "Done",
 
     askPhone: "Allow this phone?",
     askWord: "Allow this Word pane?",
@@ -145,11 +142,8 @@ export const devicesWords = words({
     pairExpiredLine: "Un code sert une fois, pendant peu de temps.",
     pairWarn: "Le téléphone avertit qu’il ne connaît pas cet ordinateur. Continuez seulement si le certificat commence par",
     pairFinger: "Empreinte SHA-256",
-    pairDone: "Téléphone connecté",
-    pairDoneLine: "{name} peut ouvrir ces demandes.",
     pairRefused: "Téléphone refusé",
     pairRefusedLine: "Il n’a aucun accès. Créez un nouveau code pour réessayer.",
-    done: "Terminé",
 
     askPhone: "Autoriser ce téléphone?",
     askWord: "Autoriser ce volet Word?",

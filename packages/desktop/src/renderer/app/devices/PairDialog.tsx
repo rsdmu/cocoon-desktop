@@ -6,7 +6,7 @@ import { useT } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
 import { fingerprintPairs } from "./format.js";
 import { Code, Qr, Reach } from "./parts.js";
-import { holdRequests } from "./requests.js";
+import { ARMED_AFTER, holdRequests } from "./requests.js";
 import { useAct, useWhy } from "./useAct.js";
 import "./Devices.css";
 
@@ -92,8 +92,23 @@ function Pairing({ onClose, sessionId }: PairDialogProps) {
   const expired = useExpired(state.is === "ready" ? state.offer.expiresAt : null);
   useEffect(() => holdRequests(), []);
 
+  const shownAt = useRef(0);
+  useEffect(() => {
+    if (phone) shownAt.current = performance.now();
+  }, [phone]);
+  // Allowed, here or in another window: the document or the list is what comes next.
+  const name = phone?.name ?? t("kindPhone");
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (settled !== "allowed") return;
+    toast({ text: t("allowed", { name }), tone: "success" });
+    close.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
+
   const decide = async (approved: boolean) => {
-    if (!phone) return;
+    if (!phone || performance.now() - shownAt.current < ARMED_AFTER) return;
     const done = await act.run(approved ? "allow" : "refuse", () => client().decideDevice(phone.id, approved));
     if (done) setAnswer(approved ? "allowed" : "refused");
   };
@@ -104,8 +119,7 @@ function Pairing({ onClose, sessionId }: PairDialogProps) {
   };
 
   const asking = Boolean(phone) && !settled;
-  const said = settled === "allowed" ? t("pairDone")
-    : settled === "refused" ? t("pairRefused")
+  const said = settled === "refused" ? t("pairRefused")
     : asking ? t("askPhone")
     : state.is === "wait" ? t("pairWait")
     : state.is === "failed" ? t("pairFailed")
@@ -117,8 +131,7 @@ function Pairing({ onClose, sessionId }: PairDialogProps) {
     if (!document.activeElement || document.activeElement === document.body) body.current?.focus({ preventScroll: true });
   }, [said]);
   let acts: ReactNode = null;
-  if (settled === "allowed") acts = <Button kind="solid" onPress={onClose}>{t("done")}</Button>;
-  else if (asking) {
+  if (asking) {
     acts = (
       <>
         <Button onPress={() => void decide(false)} busy={act.busy === "refuse"}>{t("refuse")}</Button>
@@ -138,9 +151,7 @@ function Pairing({ onClose, sessionId }: PairDialogProps) {
     <Dialog open onClose={onClose} title={asking ? t("askPhone") : t("pairTitle")} size="s" acts={acts} data-testid="pair-dialog">
       <p className="dv-hidden" role="status">{said}</p>
       <div className="dv-pair" ref={body} tabIndex={-1} data-autofocus="">
-        {settled === "allowed" ? (
-          <State kind="empty" scene="none" title={t("pairDone")} line={t("pairDoneLine", { name: phone?.name ?? t("kindPhone") })} />
-        ) : settled === "refused" ? (
+        {settled === "refused" ? (
           <State kind="empty" scene="none" title={t("pairRefused")} line={t("pairRefusedLine")} />
         ) : asking && phone ? (
           <div className="dv-ask">

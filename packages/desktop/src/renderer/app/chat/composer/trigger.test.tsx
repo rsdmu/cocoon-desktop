@@ -69,8 +69,10 @@ describe("what the lists hold", () => {
         ],
       },
     });
-    const groups = commandGroups({ query: "", plugins: [plugin("one", true), plugin("two", false)], kind: "sheet", say: (w) => w.en, t });
+    const groups = commandGroups({ query: "", plugins: [plugin("one", true), plugin("two", false)], kind: "sheet", pages: true, say: (w) => w.en, t });
     expect(groups.map((group) => group.options.map((option) => option.label))).toEqual([["Total"], ["Manage plugins"]]);
+    const away = commandGroups({ query: "", plugins: [plugin("one", true)], kind: "sheet", pages: false, say: (w) => w.en, t });
+    expect(away.map((group) => group.options.map((option) => option.label))).toEqual([["Total"]]);
   });
 
   it("cuts what is selected on one line", () => {

@@ -29,15 +29,9 @@
 .dv-allowed h2 { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); font-weight: var(--ct-weight-strong); }
 
 /* A request and its digits */
-.dv-code { display: flex; gap: var(--ct-space-2); }
-.dv-code span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 52px;
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
-  box-shadow: var(--ct-well-edge);
+.dv-code {
+  display: flex;
+  gap: var(--ct-space-3);
   font-size: var(--ct-text-2xl);
   line-height: var(--ct-leading-2xl);
   font-weight: var(--ct-weight-strong);
@@ -47,7 +41,7 @@
 .dv-pair { gap: var(--ct-space-5); }
 .dv-ask:focus, .dv-pair:focus { outline: none; }
 .dv-ask .dv-code { justify-content: center; padding: var(--ct-space-2) 0; }
-.dv-request { display: grid; gap: var(--ct-space-4); padding: var(--ct-space-5); border-radius: var(--ct-radius-m); background: var(--ct-surface); box-shadow: var(--ct-quiet-edge); }
+.dv-request { display: grid; gap: var(--ct-space-4); padding-block: var(--ct-space-2) var(--ct-space-4); }
 .dv-request h2 { font-size: var(--ct-text-m); line-height: var(--ct-leading-m); font-weight: var(--ct-weight-strong); }
 .dv-request-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ct-space-3); }
 .dv-acts { display: flex; justify-content: flex-end; gap: var(--ct-space-2); }
@@ -69,5 +63,4 @@
 
 @media (max-width: 760px) {
   .dv-page { padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-8); }
-  .dv-acts > * { flex: 1; }
 }

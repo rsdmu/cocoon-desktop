@@ -37,13 +37,15 @@ export function Setup({ connector, acts, onSaved, onCancel }: { connector: Conne
 
   // Until a value is written or kept, what one can do is ask.
   const none = !fields.some((field) => field.filled || values[field.key]);
+  // Its place is chosen once: nothing moves under the finger at the first letter.
+  const [askFirst] = useState(none);
   const ask = refused
     ? <Field as="area" readOnly label={t("adminText")} value={message} onChange={() => undefined} />
     : <div><CopyButton kind={none ? "solid" : "plain"} text={message} label={t("adminCopy")} onRefused={() => setRefused(true)} /></div>;
 
   return (
     <>
-      {none && ask}
+      {askFirst && ask}
       <form className="cx-form" noValidate autoComplete="off" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {fields.map((field) => {
           const label = say(field.label);
@@ -78,7 +80,7 @@ export function Setup({ connector, acts, onSaved, onCancel }: { connector: Conne
           {onCancel && <Button kind="plain" onPress={onCancel}>{t("cancel")}</Button>}
         </div>
       </form>
-      {!none && ask}
+      {!askFirst && ask}
       <details className="ex-more">
         <summary><Icon name="chevron-right" />{t("setupWhere")}</summary>
         <dl className="ex-stack cx-where">
