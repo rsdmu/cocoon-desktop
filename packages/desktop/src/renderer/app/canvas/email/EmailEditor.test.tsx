@@ -44,12 +44,13 @@ describe("EmailEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cc" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Cc"));
   });
-  it("shows a proposed subject in place and settles it", () => {
+  it("shows a proposed subject in place, and a press on it chooses it", () => {
     show(mail(), [{ op: "set_email", subject: "Clearer" }]);
     expect(document.querySelector("ins")!.textContent).toBe("Clearer");
     expect(document.querySelector("del")!.textContent).toBe("Hello");
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(store.settle).toHaveBeenCalledWith("d", "set", { reject: ["c0"] });
+    const box = screen.getByRole("region", { name: "Change" });
+    fireEvent.click(box);
+    expect(box.getAttribute("aria-current")).toBe("true");
   });
   it("says how to turn sending on, and with an account only asks in the conversation", async () => {
     const { unmount } = show();

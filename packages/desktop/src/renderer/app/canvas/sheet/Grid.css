@@ -15,7 +15,7 @@
 .csh-cell[data-end] { justify-content: flex-end; }
 .csh-cell[data-bold] { font-weight: var(--ct-weight-strong); }
 .csh-cell[data-error] { color: var(--ct-danger); }
-.csh-cell[data-proposed] { background: var(--ct-accent-soft); color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-accent); }
+.csh-cell[data-proposed] { background: var(--ct-success-soft); color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-success); }
 .csh-cell del { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ct-ink-2); }
 .csh-cell ins { flex: none; font-weight: var(--ct-weight-strong); text-decoration: none; }
 

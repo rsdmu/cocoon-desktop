@@ -25,12 +25,12 @@
 .cv-mail-body { padding: var(--ct-space-6) 0; min-height: 200px; font-size: var(--ct-text-l); line-height: var(--ct-leading-l); }
 
 .cv-mail-proposal { display: grid; gap: var(--ct-space-2); padding: var(--ct-space-3) 0; }
+.cv-mail-proposal[aria-current] { border-radius: var(--ct-radius-xs); outline: 1px solid var(--ct-ink); outline-offset: var(--ct-space-1); }
 .cv-mail-proposal p { margin: 0; overflow-wrap: anywhere; }
 .cv-mail-diff { display: grid; gap: var(--ct-space-half); }
 .cv-mail-diff-name, .cv-mail-why { font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
 .cv-mail-diff del { color: var(--ct-ink-2); }
 .cv-mail-diff ins { text-decoration: none; background: var(--ct-success-soft); box-shadow: inset 0 -1px 0 var(--ct-success); }
-.cv-mail-choice { display: flex; gap: var(--ct-space-1); }
 
 .cv-mail-received { margin-bottom: var(--ct-space-3); }
 .cv-mail-received summary { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-h-row-table); cursor: pointer; list-style: none; color: var(--ct-ink-2); border-radius: var(--ct-radius-s); }

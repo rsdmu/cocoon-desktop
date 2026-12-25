@@ -304,9 +304,16 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   display: flow-root;
 }
 
+/* When several wait: the one the words at the foot decide on. */
+.cv-change[aria-current] {
+  border-radius: var(--ct-radius-xs);
+  outline: 1px solid var(--ct-ink);
+  outline-offset: var(--ct-space-1);
+}
+
 .cv-ins {
   border-radius: 2px;
-  background: var(--ct-accent-soft);
+  background: var(--ct-success-soft);
   color: var(--ct-ink);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -317,13 +324,13 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   margin-inline-start: 2px;
 }
 
-/* A whole text that comes: its ground says it, and its words read as they will. */
+/* A whole text that comes: its ground and its edge say it, and its words read as they will. */
 .cv-added {
   display: block;
   padding: var(--ct-space-1) var(--ct-space-2);
   margin: calc(-1 * var(--ct-space-1)) calc(-1 * var(--ct-space-2));
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-accent-soft);
+  border-inline-start: 2px solid var(--ct-success);
+  background: var(--ct-success-soft);
   text-decoration: none;
 }
 
@@ -348,22 +355,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 
 .cv-gone img {
   opacity: 0.5;
-}
-
-/* One line under the change: its words at the left, the acts at the right. */
-.cv-p {
-  display: flex;
-  align-items: center;
-  gap: var(--ct-space-3);
-  margin-top: var(--ct-space-2);
-}
-
-.cv-p-acts {
-  display: flex;
-  flex: none;
-  gap: var(--ct-space-half);
-  margin-inline: auto calc((16px - var(--ct-h)) / 2);
-  user-select: none;
 }
 
 .cv-p-note {
@@ -481,31 +472,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   backdrop-filter: none;
 }
 
-/* ───────── A sheet with margins: the acts stand in them, on the first line of what changes ───────── */
-@container cv-paper (min-width: 540px) {
-  .cv-p {
-    display: block;
-    margin-top: 0;
-  }
-
-  .cv-p-note {
-    margin-top: var(--ct-space-2);
-  }
-
-  .cv-p-acts {
-    position: absolute;
-    top: calc((var(--ct-leading-l) - var(--ct-h)) / 2);
-    left: calc(100% + var(--ct-space-2));
-    margin: 0;
-  }
-}
-
-@container cv-paper (min-width: 721px) {
-  .cv-p-acts {
-    left: calc(100% + var(--ct-space-4));
-  }
-}
-
 @media (pointer: coarse), (max-width: 760px) {
   .cv-p-more {
     min-height: var(--ct-h);
@@ -513,7 +479,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 @media print {
-  .cv-p,
   .cv-change > .cv-p-note,
   .cv-tools {
     display: none;

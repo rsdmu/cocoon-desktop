@@ -16,6 +16,10 @@ describe("Places in the work", () => {
     expect(placeOf({ op: "set_cells", sheetId: "s", cells: [{ row: 0, col: 0, cell }] })).toEqual({ range: { sheetId: "s", a1: "A1" } });
   });
 
+  it("shows what is added where it would stand, not what is before it", () => {
+    expect(placeOf({ op: "insert_block", afterId: "a", block: { id: "b", type: "paragraph", runs: [], author: "cocoon" } })).toEqual({ blockId: "b" });
+  });
+
   it("reads where a source is quoted", () => {
     const sheet = (id: string, name: string) => ({ id, name, rows: [], charts: [] });
     const book = doc({ kind: "sheet", sheets: [sheet("s1", "Sheet1"), sheet("s2", "Mes totaux")] });
