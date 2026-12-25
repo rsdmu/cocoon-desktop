@@ -114,6 +114,16 @@ def test_each_layout_is_in_the_file(person: Person, cocoon: Cocoon) -> None:
     assert words(third) == ["Colonnes", "Gauche", "Droite"]
 
 
+def test_what_is_typed_follows_what_is_pasted(person: Person) -> None:
+    begin(person, "Titre")
+    there = part(person, "title").evaluate("""el => { const data = new DataTransfer(); data.setData("text/plain", " collé");
+        el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+        return [el.textContent, getSelection().anchorOffset]; }""")
+    assert there == ["Titre collé", len("Titre collé")]
+    person.page.keyboard.type("!")
+    expect(part(person, "title")).to_have_text("Titre collé!")
+
+
 def test_a_table_on_a_slide(person: Person, cocoon: Cocoon) -> None:
     begin(person, "Tableau")
     act(person, 1, "layout_table")
