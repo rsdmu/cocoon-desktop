@@ -142,10 +142,27 @@ def test_two_proposals_on_one_cell(person: Person, cocoon: Cocoon) -> None:
     expect(proposed).not_to_have_text(first)
     chosen = int(re.sub(r"\D", "", proposed.inner_text()))
     person.button("canvas.accept", review).click()
-    # The other one was made for the cell as it was: it goes too.
+    # The other one was made for the cell as it was: it goes too, and it is said.
     expect(review).to_have_count(0)
+    expect(page.get_by_text(person.t("canvas.staleOne"), exact=True).first).to_be_visible()
     person.save_copy()
     assert openpyxl.load_workbook(cocoon.saved(".xlsx")).worksheets[0]["B3"].value == chosen
+
+
+def test_a_change_that_no_longer_fits_is_said(person: Person) -> None:
+    """Two answers want the same title: one is accepted, the other goes, and it is said."""
+    page = person.page
+    person.open_file(ROOT / person.pick("examples/en/projects-briefing.pptx", "examples/fr/bilan-projets.pptx"))
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    told = page.get_by_text(person.t("canvas.staleOne"), exact=True)
+    for count in ("", "/ 2"):
+        person.ask(person.pick("Make this slide more formal", "Rendez cette diapositive plus formelle"))
+        expect(review).to_contain_text(count, timeout=LONG)
+        person.answered()
+    expect(told).to_have_count(0)
+    person.button("canvas.accept", review).click()
+    expect(review).to_have_count(0)
+    expect(told.first).to_be_visible()
 
 
 def test_a_cell_out_of_sight_is_shown_first(person: Person) -> None:
