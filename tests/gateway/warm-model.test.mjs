@@ -28,9 +28,14 @@ const broken = fs.existsSync("broken") ? Number(fs.readFileSync("broken", "utf8"
 const bad = fs.readFileSync("launches.log", "utf8").split("\\n").filter(Boolean).length <= broken;
 const piece = (content) => "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content } }] }) + "\\n\\n";
 require("node:http")
-  .createServer((req, res) => {
+  .createServer(async (req, res) => {
     if (!req.url.endsWith("/chat/completions")) return res.writeHead(fs.existsSync("ready") ? 200 : 503).end("{}");
-    if (bad && !fs.existsSync("late")) return res.writeHead(500).end(JSON.stringify({ error: { code: 500, message: "Compute error." } }));
+    let asked = "";
+    for await (const part of req) asked += part;
+    if (asked.includes("not this one")) return res.writeHead(500).end(JSON.stringify({ error: { code: 500, message: "Conflicting settings" } }));
+    const { stream } = JSON.parse(asked);
+    if (bad && !(stream && fs.existsSync("late"))) return res.writeHead(500).end(JSON.stringify({ error: { code: 500, message: "Compute error." } }));
+    if (!stream) return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: "Hi" } }] }));
     res.writeHead(200, { "content-type": "text/event-stream" }).write(piece("Good "));
     if (bad) return res.end("data: " + JSON.stringify({ error: { code: 500, message: "Compute error." } }) + "\\n\\n");
     res.end(piece("morning.") + "data: [DONE]\\n\\n");
@@ -133,9 +138,9 @@ describe("the model while it loads", { skip: process.platform === "win32" }, () 
   it("is started again when it refuses every request, and the person sees one answer", async () => {
     finishLoading();
     const model = createLocalModel({ bridge });
-    const ask = async () => {
+    const ask = async (content = "Hello") => {
       const said = [];
-      const input = { requestId: `r${Math.random()}`, system: "", messages: [{ role: "user", content: "Hello" }], signal: new AbortController().signal, onDelta: (words) => said.push(words) };
+      const input = { requestId: `r${Math.random()}`, system: "", messages: [{ role: "user", content }], signal: new AbortController().signal, onDelta: (words) => said.push(words) };
       const answer = await model.generate(input).catch((error) => error.code);
       return [answer, said.join("")];
     };
@@ -158,6 +163,20 @@ describe("the model while it loads", { skip: process.platform === "win32" }, () 
     assert.deepEqual(await ask(), ["Good morning.", "Good morning."]);
     assert.equal(launches().length, 7);
     assert.equal(alive().length, 1);
+  });
+
+  it("is kept when it refuses one request and answers the others", async () => {
+    finishLoading();
+    const model = createLocalModel({ bridge });
+    const ask = (content) => model.generate({ requestId: `r${Math.random()}`, system: "", messages: [{ role: "user", content }], signal: new AbortController().signal, onDelta: () => undefined }).catch((error) => error.code);
+    const strong = await model.local(new AbortController().signal);
+    const askStrong = (content) => strong.generate({ messages: [{ role: "user", content }], kind: "write", maxTokens: 20, signal: new AbortController().signal }).then((result) => result.text, (error) => error.code);
+    for (const one of [ask, askStrong]) {
+      assert.equal(await one("Hello"), "Good morning.");
+      assert.equal(await one("not this one"), "model_failed");
+      assert.equal(await one("Hello"), "Good morning.");
+    }
+    assert.equal(launches().length, 1);
   });
 
   it("is gone when the app quits, and no answer says it failed", async () => {

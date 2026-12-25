@@ -142,7 +142,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
   public async start(options: RuntimeStartOptions = {}): Promise<RuntimeHealth> {
     const { signal } = this.startsAbort;
-    await this.ending;
+    await this.ending.catch(() => undefined);
     const merged: RuntimeStartOptions = { ...this.defaultStartOptions, ...options };
     const host = assertLoopbackHost(merged.host ?? "127.0.0.1");
     const initialPort = merged.port ?? (await findEphemeralLoopbackPort(host));
@@ -367,7 +367,8 @@ export class LlamaServerRuntime implements InferenceRuntime {
   public stop(): Promise<void> {
     this.startsAbort.abort(new Error("llama-server start cancelled."));
     this.startsAbort = new AbortController();
-    this.ending = this.ending.then(() => this.endServer());
+    // One stop that fails must not refuse every start and stop after it.
+    this.ending = this.ending.catch(() => undefined).then(() => this.endServer());
     return this.ending;
   }
 

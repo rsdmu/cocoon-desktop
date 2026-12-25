@@ -102,6 +102,20 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     }
   });
 
+  it("starts again after a stop that failed", async () => {
+    const release = guard.releasePersistentModel.bind(guard);
+    guard.releasePersistentModel = (model) => {
+      guard.releasePersistentModel = release;
+      release(model);
+      throw new Error("no way to stop");
+    };
+    await runtime.start(options("a.gguf", { forceCpu: true }));
+    await assert.rejects(runtime.stop(), /no way to stop/);
+    assert.equal((await runtime.start(options("b.gguf", { forceCpu: true }))).status, "ready");
+    await runtime.stop();
+    assert.equal(launches().some(({ pid }) => isAlive(pid)), false);
+  });
+
   it("gives the place back when the running server dies", async () => {
     const { pid } = await runtime.start(options("a.gguf", { forceCpu: true }));
     process.kill(pid, "SIGKILL");

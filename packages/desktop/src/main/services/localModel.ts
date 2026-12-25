@@ -4,7 +4,6 @@ import { createLlamaModel, loopbackTransport, profileFor, type LocalModel } from
 import type { AdapterBridge } from "../adapterBridge.js";
 import { ENGINE_ERRORS, GatewayError, type ModelPort } from "@cocoon/gateway";
 
-
 /** A small computer writes slowly: a long letter is allowed to take its time. */
 const TIMEOUT_MS = 10 * 60_000;
 
@@ -51,14 +50,24 @@ export class ThoughtFilter {
   }
 }
 
-/**
- * The server is there and can no longer work, or is gone. When the graphics memory runs out,
- * llama-server stays up and refuses every request after that: only a new one answers again.
- */
-function isBroken(error: unknown): boolean {
+/** A server that works answers one word long before this, even on a small computer. */
+const CHECK_MS = 60_000;
+
+/** The error may come from the server itself, not from what was asked. */
+function mayBeBroken(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ("status" in error) return Number(error.status) >= 500;
   return /\(HTTP 5\d\d\)|SSE stream error|ECONN|socket hang up|fetch failed/.test(`${error.message} ${error.cause instanceof Error ? error.cause.message : ""}`);
+}
+
+/** Asks for one word, with no setting that a model could refuse. */
+async function answers(baseUrl: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    await loopbackTransport(baseUrl).post("/v1/chat/completions", { messages: [{ role: "user", content: "Hi" }], max_tokens: 1 }, { signal: AbortSignal.any([signal, AbortSignal.timeout(CHECK_MS)]) });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
@@ -72,9 +81,26 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     return Boolean(named && fs.existsSync(named)) || hasModelFile(bridge.paths.modelsDir) || hasModelFile(path.join(bridge.paths.dataDir, "models"));
   };
 
+  type Runtime = NonNullable<Awaited<ReturnType<AdapterBridge["acquireWarmLlamaSession"]>>>["runtime"];
+
+  /**
+   * Lets the server go when it can no longer work. When the graphics memory runs out, llama-server
+   * stays up and refuses every request after that: only a new one answers again. A server that
+   * refused this one request and answers another is kept.
+   */
+  const letGoIfBroken = async (error: unknown, runtime: Runtime | undefined, signal: AbortSignal): Promise<boolean> => {
+    if (!mayBeBroken(error)) return false;
+    const baseUrl = runtime && (await runtime.health()).baseUrl;
+    if (baseUrl && (await answers(baseUrl, signal))) return false;
+    signal.throwIfAborted();
+    await bridge.dispose();
+    return true;
+  };
+
   const run = async (input: Parameters<ModelPort["generate"]>[0], again = true): Promise<string> => {
     const { requestId, signal } = input;
     let said = false;
+    let runtime: Runtime | undefined;
     signal.throwIfAborted();
     const cancel = () => bridge.cancel(requestId);
     signal.addEventListener("abort", cancel, { once: true });
@@ -86,6 +112,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         throw ready() ? new GatewayError("model_failed", ENGINE_ERRORS.model_failed) : new GatewayError("model_missing", ENGINE_ERRORS.model_missing);
       }
       warm = true;
+      runtime = session.runtime;
       const thoughts = new ThoughtFilter();
       let text = "";
       const give = (words: string) => {
@@ -111,11 +138,8 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof GatewayError) throw error;
-      if (isBroken(error)) {
-        await bridge.dispose();
-        // Nothing was shown yet: a new server is asked, once.
-        if (again && !said) return await run(input, false);
-      }
+      // Nothing was shown yet: a new server is asked, once.
+      if ((await letGoIfBroken(error, runtime, signal)) && again && !said) return await run(input, false);
       throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
     } finally {
       signal.removeEventListener("abort", cancel);
@@ -131,11 +155,13 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     signal.throwIfAborted();
     const requestId = `harness-${(calls += 1)}`;
     const cancel = () => bridge.cancel(requestId);
+    let runtime: Runtime | undefined;
     signal.addEventListener("abort", cancel, { once: true });
     try {
       const session = await bridge.acquireWarmLlamaSession(requestId);
       if (!session) return null;
       warm = true;
+      runtime = session.runtime;
       try {
         const { baseUrl, modelFilename, contextTokens } = await session.runtime.health();
         if (!baseUrl || !modelFilename) return null;
@@ -147,7 +173,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       }
     } catch (error) {
       signal.throwIfAborted();
-      if (isBroken(error)) await bridge.dispose();
+      await letGoIfBroken(error, runtime, signal);
       throw error instanceof GatewayError ? error : new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
     } finally {
       signal.removeEventListener("abort", cancel);
