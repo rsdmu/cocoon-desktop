@@ -1,8 +1,8 @@
-import type { Attachment, SendMessageInput, Selection } from "@cocoon/shared";
+import type { Attachment, ChatMessage, SendMessageInput, Selection } from "@cocoon/shared";
 import { flag, id, ids, list, maybe, object, oneOf, text, type Json } from "../body.js";
 import { badRequest, notAllowed } from "../errors.js";
 import { Reply, admin, noContent, scoped, type Route } from "../router.js";
-import { detailFor, sessionFor, type Guard } from "../scope.js";
+import { detailFor, messageFor, sessionFor, type Guard } from "../scope.js";
 
 const SHORTCUTS = ["email", "word", "excel", "powerpoint", "documents"] as const;
 const CONNECTORS = ["google_workspace", "microsoft_365", "browser"] as const;
@@ -70,10 +70,15 @@ function assertReach(guard: Guard, input: SendMessageInput): void {
   if (input.command || input.attachments?.some((item) => item.kind !== "doc" && item.kind !== "upload")) throw notAllowed();
 }
 
+function ownMessage(guard: Guard, message: ChatMessage): void {
+  if (!guard.seesMessage(message)) throw notAllowed();
+}
+
 export const sessionRoutes: Route[] = [
   scoped("GET", "/api/sessions", ({ services, guard, query }) =>
     services.sessions
-      .list(query.get("q")?.slice(0, 200) || undefined)
+      // A search would tell a phone which words stand in what it does not see.
+      .list((!guard.oneDoc && query.get("q")?.slice(0, 200)) || undefined)
       .filter((session) => guard.sees(session.id))
       .map((session) => sessionFor(guard, session)),
   ),
@@ -116,11 +121,11 @@ export const sessionRoutes: Route[] = [
     return new Reply(202, services.engine.send(param("id"), input, device));
   }),
   scoped("POST", "/api/messages/:id/stop", ({ services, guard, param }) => {
-    guard.session(services.sessions.getMessage(param("id")).sessionId);
-    return services.engine.stop(param("id"));
+    ownMessage(guard, services.sessions.getMessage(param("id")));
+    return messageFor(guard, services.engine.stop(param("id")));
   }),
   scoped("POST", "/api/messages/:id/retry", ({ services, guard, device, param }) => {
-    guard.session(services.sessions.getMessage(param("id")).sessionId);
+    ownMessage(guard, services.sessions.getMessage(param("id")));
     return new Reply(202, services.engine.retry(param("id"), device));
   }),
   scoped("POST", "/api/approvals/:id", async ({ services, guard, param, body }) => {

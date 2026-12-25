@@ -775,6 +775,41 @@ describe("a phone tied to one document", () => {
     box.refused(() => box.engine.retry("m_x", box.phone));
     assert.deepEqual(box.sessions.get(box.session.id).changeSets.find((s) => s.id === set.id).changes.map((c) => c.status), ["pending"]);
   });
+  it("is not told again what was said of another document", async () => {
+    const box = pair("A secret.", "It is sold on Tuesday.", "Yes.");
+    await box.ask("Is the pear cake a secret?");
+    for (const text of ["When is it sold?", "Is that sure?"]) {
+      const { user, assistant } = box.engine.send(box.session.id, { text }, box.phone);
+      assert.deepEqual([user.docId, assistant.docId], [box.own.id, box.own.id], "the exchange says of which document it is");
+      await box.ended(assistant.id);
+    }
+    const [, first, second] = box.model.calls.map((call) => JSON.stringify(call));
+    assert.doesNotMatch(first + second, /secret/);
+    assert.match(second, /When is it sold/, "its own exchanges are remembered");
+    await box.ask("And now?");
+    assert.match(JSON.stringify(box.model.calls.at(-1)), /secret/, "the computer remembers all");
+  });
+  it("opens no other document: a letter is written in the conversation", async () => {
+    const box = pair("Dear Ann, the jam is ready.");
+    const before = box.sessions.get(box.session.id).docs.length;
+    for (const input of [{ text: "Write a letter to Ann about the jam" }, { text: "Write an email to Ann" }]) {
+      const { assistant } = box.engine.send(box.session.id, input, box.phone);
+      const done = await box.ended(assistant.id);
+      assert.match(done.text, /the jam is ready/);
+      assert.equal(done.docId, box.own.id);
+    }
+    assert.equal(box.sessions.get(box.session.id).docs.length, before);
+    // A file it sends once its document is closed is read, not opened on the computer.
+    let opened = 0;
+    box.docs.open = async () => { opened += 1; throw new Error("gone"); };
+    const input = { text: "Translate this file into French", attachments: [{ kind: "upload", uploadId: "u_1", name: "note.docx" }] };
+    for (const one of [box.own, box.other]) box.docs.close(one.id, box.session.id);
+    for (const [who, count] of [[box.phone, 0], [device, 1]]) {
+      const { assistant } = box.engine.send(box.session.id, input, who);
+      await box.ended(assistant.id);
+      assert.equal(opened, count);
+    }
+  });
   it("has nothing to read once its document is closed", async () => {
     const box = pair("Nothing is open.");
     box.docs.close(box.own.id, box.session.id);

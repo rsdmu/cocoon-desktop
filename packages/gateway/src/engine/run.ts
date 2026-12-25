@@ -69,10 +69,12 @@ type Turn = { role: "user" | "assistant"; content: string };
 export function history(run: Run): Turn[] {
   const at = run.session.messages.findIndex((m) => m.id === run.live.message.id);
   const before = run.session.messages.slice(0, at < 0 ? undefined : Math.max(0, at - 1));
+  // What was said of another document is not told again to a phone paired with this one.
+  const own = run.device.scope.docId;
   const out: Turn[] = [];
   for (let i = 0; i + 1 < before.length; i += 1) {
     const [user, reply] = [before[i]!, before[i + 1]!];
-    if (user.role !== "user" || reply.role !== "assistant" || !reply.text || reply.status === "failed") continue;
+    if (user.role !== "user" || reply.role !== "assistant" || !reply.text || reply.status === "failed" || (own && reply.docId !== own)) continue;
     out.push({ role: "user", content: clip(user.text, 400) }, { role: "assistant", content: clip(reply.text.replace(/ ?\[\d+\]/g, ""), 500) });
   }
   return out.slice(-6);
