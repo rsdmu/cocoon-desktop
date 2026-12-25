@@ -136,6 +136,9 @@ export interface OpenedFile {
   assets?: Array<{ id: string; mime: string; bytes: Buffer }>;
 }
 
+/** An image of a document, by the id its block names; null when its bytes are not there. */
+export type Images = (assetId: string) => { bytes: Buffer; mime: string } | null;
+
 /** Reads and writes real files: DOCX, XLSX, PPTX, EML, PDF, images, text. Uses the adapters. */
 export interface FilesPort {
   open(path: string): Promise<OpenedFile>;
@@ -143,8 +146,8 @@ export interface FilesPort {
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
   searchFolders(query: string, folders: string[]): Promise<Citation[]>;
-  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr" }): Promise<{ bytes: Buffer; mime: string; fileName: string }>;
-  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null): Promise<EditReceipt>;
+  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images }): Promise<{ bytes: Buffer; mime: string; fileName: string }>;
+  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
   restore(receipt: EditReceipt): Promise<EditReceipt>;
 }

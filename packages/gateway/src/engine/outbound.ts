@@ -75,6 +75,7 @@ export async function sendEmail(run: Run): Promise<void> {
   const connector = connectorFor(run, "send_email");
   if (!connector) return live.note(SAY.sendOff(locale));
   const payload = { to, cc, ...(bcc.length ? { bcc } : {}), subject: email.subject, body: bodyOf(doc) };
+  if (email.blocks.some((block) => block.type === "image")) live.note(SAY.picturesStay(locale));
   await approveAndAct(run, connector, "send_email", payload, {
     title: SAY.askSend(locale, to.join(", "), connector.name),
     target: to.join(", "),

@@ -1,5 +1,5 @@
 import { newId, type DocOp } from "@cocoon/shared";
-import { GatewayError, type Vault } from "../ports.js";
+import { GatewayError, type Images, type Vault } from "../ports.js";
 import type { DocRecord } from "./record.js";
 import type { Uploads } from "./uploads.js";
 import { blocksOf } from "./view.js";
@@ -39,14 +39,20 @@ export function adoptImages(vault: Vault, uploads: Uploads, record: DocRecord, o
   for (const [id, image] of found) keepAsset(vault, record, { id, ...image });
 }
 
+/** The images kept with a document, for the files made from it: those of the file it came from, and those added since. */
+export const imagesOf = (vault: Vault, record: DocRecord): Images => (assetId) => {
+  const kept = Object.hasOwn(record.assets, assetId) ? record.assets[assetId]! : null;
+  const bytes = kept && vault.readBytes(kept.name);
+  return bytes ? { bytes, mime: kept.mime } : null;
+};
+
 /** An editor shows a new image before its edit is written here: until then the upload answers. */
 export function readAsset(vault: Vault, uploads: Uploads, record: DocRecord, assetId: string): { bytes: Buffer; mime: string } {
   const missing = new GatewayError("not_found", WORDS.assetMissing);
   if (Object.hasOwn(record.assets, assetId)) {
-    const { name, mime } = record.assets[assetId]!;
-    const bytes = vault.readBytes(name);
-    if (!bytes) throw missing;
-    return { bytes, mime };
+    const image = imagesOf(vault, record)(assetId);
+    if (!image) throw missing;
+    return image;
   }
   if (!uploads.has(assetId)) throw missing;
   const { bytes } = uploads.get(assetId);
