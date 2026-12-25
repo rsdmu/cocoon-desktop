@@ -116,6 +116,7 @@ export function buildCommonLlamaServerArgs(
 
   if (ctx.cachePrompt !== false) {
     args.push("--cache-prompt", "--cache-reuse", String(DEFAULT_CACHE_REUSE_TOKENS));
+    if (ctx.cacheRamMib !== undefined) args.push("--cache-ram", String(Math.max(0, Math.floor(ctx.cacheRamMib))));
   } else {
     args.push("--no-cache-prompt");
   }
