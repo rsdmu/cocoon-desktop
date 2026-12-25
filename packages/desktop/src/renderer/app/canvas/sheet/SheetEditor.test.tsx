@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within, renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CanvasDoc, ChangeSet, Cell } from "@cocoon/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actions, client, useDoc } from "../../../client/store.js";
 import { startMock } from "../../../client/mock/start.js";
 import { tell } from "../../areas.js";
+import { useChosen } from "../chosen.js";
 import { Chart } from "./Chart.js";
 import { SheetEditor } from "./SheetEditor.js";
 
@@ -79,18 +80,15 @@ describe("SheetEditor", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("shows a proposal where it stands and settles it alone", async () => {
-    const settle = vi.spyOn(actions, "settle").mockResolvedValue({} as never);
+  it("shows a proposal where it stands, and chooses it when one comes to it", async () => {
     const op = { op: "set_cells" as const, sheetId: "one", cells: [{ row: 1, col: 1, cell: v(5) }] };
     const set: ChangeSet = { id: "set", docId: doc.id, sessionId: "s", messageId: "m", baseRevision: 1, summary: "", createdAt: "", changes: [{ id: "c", op, before: "4", after: "5", reason: "New price", status: "pending" }] };
     render(<Held sets={[set]} />);
     expect(cell("B2").getAttribute("aria-label")).toBe("B2: 5 instead of 4");
     screen.getByRole("grid").focus();
     await userEvent.keyboard("{ArrowDown}{ArrowRight}");
-    const asked = within(screen.getByRole("group", { name: "Change" }));
-    expect(asked.getByText("New price")).toBeTruthy();
-    await userEvent.click(asked.getByRole("button", { name: "Accept" }));
-    expect(settle).toHaveBeenCalledWith(doc.id, "set", { accept: ["c"] });
+    expect(screen.getByRole("note", { name: "Change" }).textContent).toBe("New price");
+    expect(renderHook(() => useChosen()).result.current).toBe("c");
   });
 
   it("goes to a place asked from the conversation, on its own sheet", async () => {

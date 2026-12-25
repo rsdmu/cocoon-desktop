@@ -23,7 +23,6 @@
 .cv-proposal p { margin: 0; }
 .cv-proposal-words { flex: 1 1 200px; font-weight: var(--ct-weight-strong); }
 .cv-proposal .cv-proposal-why { font-weight: var(--ct-weight); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
-.cv-proposal-acts { display: flex; gap: var(--ct-space-1); margin-inline-start: auto; }
 .cv-stage-slide[data-proposal="delete_slide"] .cv-slide > * { opacity: 0.45; }
 .cv-stage-slide[data-view="proposed"] .cv-slide,
 .cv-stage-slide[data-proposal="insert_slide"] .cv-slide { box-shadow: 0 0 0 1px var(--ct-success), var(--ct-shadow-under); }

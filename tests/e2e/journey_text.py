@@ -67,18 +67,27 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     source = ROOT / LETTERS[person.locale]
     before = source.read_bytes()
     person.open_file(source)
+    # Every word the foot ever says is kept, however short its stay.
+    person.page.evaluate("""() => { window.said = new Set(); new MutationObserver(() =>
+      document.querySelectorAll('.cv-review-one button').forEach(one => window.said.add(one.textContent)))
+      .observe(document.body, { subtree: true, childList: true, characterData: true }); }""")
     person.ask(person.pick("Shorten this letter", "Raccourcissez cette lettre"))
     review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
     expect(review).to_be_visible(timeout=LONG)
     person.answered()
     original = words_of(source)
-    waiting = review.text_content()
+    changes = person.work.locator(".cv-change")
+    left = changes.count()
+    assert left
+    person.page.wait_for_timeout(700)
+    # The change came in sight: the words that decide came with it.
+    assert person.t("canvas.showChange") not in person.page.evaluate("[...window.said].join()")
     person.button("canvas.accept", review).click()
-    expect(review.filter(has_text=waiting)).to_have_count(0)
-    while person.button("canvas.reject", review).count():
-        left = review.text_content()
+    expect(changes).to_have_count(left - 1)
+    for still in range(left - 1, 0, -1):
         person.button("canvas.reject", review).click()
-        expect(review.filter(has_text=left)).to_have_count(0)
+        expect(changes).to_have_count(still - 1)
+    expect(review).to_have_count(0)
     accepted = paper(person).inner_text()
     person.button("canvas.undo", person.work).first.click()
     expect(paper(person)).not_to_have_text(accepted, use_inner_text=True)
@@ -88,6 +97,56 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     assert saved != original, "The accepted change is not in the file"
     assert original.splitlines()[0] in saved
     assert source.read_bytes() == before, "The original was touched"
+
+
+def test_press_a_change_to_decide_on_it(person: Person) -> None:
+    person.open_file(ROOT / LETTERS[person.locale])
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    changes = person.work.locator(".cv-change")
+    many = changes.count()
+    assert many > 1
+    expect(changes.first).to_have_attribute("aria-current", "true")
+    # The one that is pressed is the one that is marked, and the one the words decide on.
+    changes.nth(1).click()
+    expect(person.work.locator(".cv-change[aria-current]")).to_have_count(1)
+    expect(changes.nth(1)).to_have_attribute("aria-current", "true")
+    expect(review).to_contain_text(re.compile(rf"2 / {many}"))
+    first = changes.first.inner_text()
+    person.button("canvas.reject", review).click()
+    expect(changes).to_have_count(many - 1)
+    expect(changes.first).to_have_text(first, use_inner_text=True)
+
+
+def test_a_change_that_comes_while_one_writes(person: Person) -> None:
+    """The page stays where one writes, and nothing up there is decided before it is seen."""
+    page = person.page
+    person.begin_work("Letter")
+    text = paper(person)
+    text.click()
+    for number in range(40):
+        page.keyboard.type(f"Paragraphe {number} de la lettre, assez long pour changer.")
+        page.keyboard.press("Enter")
+    person.composer.fill(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    person.button("composer.send").click()
+    last = person.work.locator(".cv-b").last
+    last.click()
+    page.keyboard.type("Fin")
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    changes = person.work.locator(".cv-change")
+    show = person.button("canvas.showChange", review)
+    expect(show).to_be_visible()
+    expect(person.button("canvas.accept", review)).to_have_count(0)
+    waiting = changes.count()
+    show.click()
+    expect(person.work.locator(".cv-change[aria-current]")).to_be_in_viewport()
+    person.button("canvas.accept", review).click()
+    expect(changes).to_have_count(waiting - 1)
+    expect(text).to_contain_text("Fin")
 
 
 def test_write_by_hand_while_an_answer_comes(person: Person) -> None:

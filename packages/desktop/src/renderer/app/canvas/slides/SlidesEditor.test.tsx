@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasDoc, ChangeSet, DocOp, Slide } from "@cocoon/shared";
 import { tell } from "../../areas.js";
+import { useChosen } from "../chosen.js";
 
 const store = vi.hoisted(() => ({ edit: vi.fn(), settle: vi.fn(), setSelection: vi.fn() }));
 vi.mock("../../../client/store.js", () => ({ actions: { edit: store.edit, settle: store.settle }, setSelection: store.setSelection, useLocale: () => "en", useSettings: () => ({ locale: "en" }) }));
@@ -69,7 +70,7 @@ describe("SlidesEditor", () => {
     expect(thumbs()[0].getAttribute("aria-current")).toBe("true");
   });
 
-  it("shows a proposal before and after, and settles only that one", () => {
+  it("shows a proposal before and after, and chooses the one of the slide that is shown", () => {
     const next = slide("1", { title: "Better" });
     render(<Held first={[slide("1"), slide("2")]} sets={[setOf({ op: "replace_slide", slideId: "1", slide: next }, { op: "delete_slide", slideId: "2" })]} />);
     const box = screen.getByRole("region", { name: "Change" });
@@ -79,8 +80,10 @@ describe("SlidesEditor", () => {
     expect(stage.querySelectorAll(".cv-changed")).toHaveLength(1);
     fireEvent.click(within(box).getByText("Now"));
     expect(document.querySelector(".cv-stage-slide")!.textContent).toContain("Title 1");
-    fireEvent.click(within(box).getByRole("button", { name: "Accept" }));
-    expect(store.settle).toHaveBeenCalledWith("d", "set", { accept: ["c0"] });
+    const { result } = renderHook(() => useChosen());
+    expect(result.current).toBe("c0");
+    act(() => tell("reveal", { docId: "d", slideId: "2" }));
+    expect(result.current).toBe("c1");
     expect(thumbs()[1].getAttribute("aria-label")).toContain("Delete");
   });
 

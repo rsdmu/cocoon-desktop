@@ -8,8 +8,14 @@ import { Toasts } from "@cocoon/kit";
 import { hear, tell, type EditorProps } from "../areas.js";
 import { runCommand } from "../shell/commands.js";
 import { Canvas } from "./Canvas.js";
+import { choose as chooseChange } from "./chosen.js";
 
-vi.mock("./text/TextEditor.js", () => ({ TextEditor: ({ doc, readOnly }: EditorProps) => <p data-testid="editor">{`${doc.id} ${readOnly ? "read" : "write"}`}</p> }));
+vi.mock("./text/TextEditor.js", () => ({ TextEditor: ({ doc, changeSets, readOnly }: EditorProps) => (
+  <>
+    <p data-testid="editor">{`${doc.id} ${readOnly ? "read" : "write"}`}</p>
+    {changeSets.flatMap((set) => set.changes).map((one) => <i key={one.id} data-change={one.id} />)}
+  </>
+) }));
 vi.mock("./source/SourceViewer.js", () => ({ SourceViewer: ({ doc }: EditorProps) => <p data-testid="editor">{doc.id}</p> }));
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -83,7 +89,20 @@ function Page() {
   return <><Canvas sessionId="c1" decisions={place} earlier={false} onEarlier={() => undefined} /><div ref={setPlace} /></>;
 }
 
+/** The changes that are scrolled away. */
+const away = new Set<string>();
+
 beforeEach(() => {
+  away.clear();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(private readonly told: (entries: unknown[]) => void) {}
+    observe(target: HTMLElement) {
+      const isIntersecting = !away.has(target.dataset.change!);
+      const box = { width: 100, height: isIntersecting ? 20 : 0 };
+      this.told([{ target, isIntersecting, boundingClientRect: { width: 100, height: 20 }, intersectionRect: box }]);
+    }
+    disconnect() {}
+  });
   vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
   vi.stubGlobal("ResizeObserver", class {
     constructor(private readonly told: (entries: Array<{ contentRect: { width: number } }>) => void) {}
@@ -183,6 +202,51 @@ describe("Proposals", () => {
     press("Next change");
     press("Reject");
     await waitFor(() => expect(fake.settle).toHaveBeenCalledWith("d1", "s1", { reject: ["2"] }));
+  });
+
+  it("decides the one that was pressed in the document, then the one after it", async () => {
+    const fake = await scene({ changes: [change("1"), change("2"), change("3")] });
+    act(() => chooseChange("3"));
+    expect(screen.getByTestId("cv-review").textContent).toContain("3 of 3");
+    act(() => chooseChange("2"));
+    press("Accept");
+    await waitFor(() => expect(fake.settle).toHaveBeenCalledWith("d1", "s1", { accept: ["2"] }));
+    await waitFor(() => expect(screen.getByTestId("cv-review").textContent).toContain("2 of 2"));
+    press("Reject");
+    await waitFor(() => expect(fake.settle).toHaveBeenLastCalledWith("d1", "s1", { reject: ["3"] }));
+  });
+
+  it("shows the first one when they come", async () => {
+    const shown: string[] = [];
+    const stop = hear("reveal", ({ blockId }) => shown.push(blockId ?? ""));
+    await scene({ changes: [change("1"), change("2")] });
+    expect(shown[0]).toBe("b-1");
+    stop();
+  });
+
+  it("decides nothing that is not in sight: it is shown first, by the word and by the keys", async () => {
+    away.add("1");
+    const fake = await scene({ changes: [change("1")] });
+    const shown: string[] = [];
+    const stop = hear("reveal", ({ blockId }) => shown.push(blockId ?? ""));
+    // Before the word has changed, a press shows it too.
+    press("Accept");
+    await act(async () => void runCommand("acceptChange"));
+    expect(shown).toEqual(["b-1", "b-1"]);
+    const show = await screen.findByRole("button", { name: "Show the change" });
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+    fireEvent.click(show);
+    expect(shown).toHaveLength(3);
+    expect(fake.settle).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("says in words what no editor draws, then lets it be decided", async () => {
+    const fake = await scene({ changes: [{ ...change("1"), op: { op: "set_title", title: "Offer" }, before: "Letter", after: "Offer" }] });
+    const bar = screen.getByTestId("cv-review");
+    expect([bar.querySelector("del")!.textContent, bar.querySelector("ins")!.textContent]).toEqual(["Letter", "Offer"]);
+    press("Accept");
+    await waitFor(() => expect(fake.settle).toHaveBeenCalledTimes(1));
   });
 
   it("puts Save away while they wait", async () => {

@@ -5,7 +5,7 @@ import { ClientError } from "../../client/types.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { toast, type SaveMarkProps } from "@cocoon/kit";
-import { fileNameOf, NATIVE_FORMAT, type ExportChoice } from "./work.js";
+import { NATIVE_FORMAT, type ExportChoice } from "./work.js";
 
 /** What the person is asked before or after a save. `stale`: the file changed since it was opened. */
 export type Asking = { kind: "copy" } | { kind: "over" } | { kind: "stale"; path: string } | null;

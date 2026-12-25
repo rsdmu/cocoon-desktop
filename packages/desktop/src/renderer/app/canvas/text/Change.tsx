@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Block } from "@cocoon/shared";
 import { textWords } from "../../../i18n/text-editor.js";
 import { useT } from "../../../i18n/index.js";
-import { IconButton } from "@cocoon/kit";
+import { choose, useChosen } from "../chosen.js";
 import type { BlockActs } from "./BlockView.js";
 import { isText, styleOf } from "./model.js";
 import { diffRuns, onlyStyle, rewritten, type Piece, type Proposal } from "./proposals.js";
@@ -19,7 +19,6 @@ interface Props {
   /** The words of the block it would go after, when it would move. */
   after?: string;
   canSettle: boolean;
-  acts: BlockActs;
 }
 
 type Look =
@@ -44,11 +43,12 @@ function lookOf({ block, kind, proposal, held }: Pick<Props, "block" | "kind" | 
   return rewritten(pieces) ? { is: "rewritten", block: next } : { is: "words", block: next, pieces };
 }
 
-/** A change Cocoon proposes, drawn where it would stand, with « yes » and « no » in the margin. */
-export function ChangeView({ docId, block, kind, n, held, proposal, after, canSettle, acts }: Props) {
+/** A change Cocoon proposes, drawn where it would stand, decided at the foot of the page. A press on it chooses it. */
+export function ChangeView({ docId, block, kind, n, held, proposal, after, canSettle }: Props) {
   const t = useT(textWords);
   const [old, setOld] = useState(false);
-  const { op, reason } = proposal.change;
+  const { op, reason, id } = proposal.change;
+  const chosen = useChosen() === id;
   const look = useMemo(() => lookOf({ block, kind, proposal, held }), [block, kind, proposal, held]);
   const whole = look?.is === "rewritten";
   const name = kind === "new" ? t("proposesNew")
@@ -63,27 +63,22 @@ export function ChangeView({ docId, block, kind, n, held, proposal, after, canSe
   const drawn = look && <StaticBlock docId={docId} block={look.block} n={n ?? 1} pieces={look.is === "words" ? look.pieces : undefined} before={look.is === "cells" ? block : undefined} />;
 
   return (
-    <div className="cv-change" role="group" aria-label={name} aria-description={reason && note !== reason ? reason : undefined} data-own="">
+    <div
+      className="cv-change" role="group" aria-label={name} aria-current={chosen || undefined} data-own="" data-change={id}
+      aria-description={reason && note !== reason ? reason : undefined} onClick={canSettle ? () => choose(id) : undefined}
+    >
       {whole && old ? <del className="cv-gone"><StaticBlock docId={docId} block={block} n={n} /></del> : null}
       <div data-ct-tip={reason && note !== reason ? reason : undefined}>
         {look?.is === "gone" ? <del className="cv-gone">{drawn}</del>
           : look?.is === "new" || whole ? <ins className="cv-added">{drawn}</ins>
             : drawn}
       </div>
-      <div className="cv-p">
-        {note || whole ? (
-          <p className="cv-p-note">
-            {note ? <span>{note}</span> : null}
-            {whole ? <button type="button" className="cv-p-more" aria-expanded={old} onClick={() => setOld(!old)}>{t(old ? "oldHide" : "oldShow")}</button> : null}
-          </p>
-        ) : null}
-        {canSettle ? (
-          <span className="cv-p-acts">
-            <IconButton icon="check" label={t("accept")} onPress={() => acts.settle(proposal, true)} data-testid="accept" />
-            <IconButton icon="close" label={t("reject")} onPress={() => acts.settle(proposal, false)} data-testid="reject" />
-          </span>
-        ) : null}
-      </div>
+      {note || whole ? (
+        <p className="cv-p-note">
+          {note ? <span>{note}</span> : null}
+          {whole ? <button type="button" className="cv-p-more" aria-expanded={old} onClick={() => setOld(!old)}>{t(old ? "oldHide" : "oldShow")}</button> : null}
+        </p>
+      ) : null}
     </div>
   );
 }
