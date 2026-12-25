@@ -25,6 +25,7 @@ function Desk() {
   const isNew = useStore((s) => s.app?.sessions.length === 0);
   // The assistant is put on the computer from there, never from a phone.
   const here = useStore((s) => s.app?.me.kind !== "phone");
+  const missing = useStore((s) => s.app?.model.ready === false);
   const { busy, startBlank, openFile, tryExample } = useStartWork();
   // The shell already says it over the page; a closed act still tells its reason.
   const why = useStore((s) => s.link === "off") ? t("offlineWhy") : undefined;
@@ -36,7 +37,7 @@ function Desk() {
     <div className="hm-page">
       <h1>{t("title")}</h1>
       <Composer sessionId={null} place="alone" begin={{ items: begin, busy: busy !== null }} onSent={(sessionId) => go({ page: "session", sessionId })} />
-      {here && <ModelSetup />}
+      {here && missing && <ModelSetup />}
       {isNew ? <Examples busy={busy} onTry={(example) => void tryExample(example)} /> : <Conversations />}
     </div>
   );

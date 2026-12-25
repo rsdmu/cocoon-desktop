@@ -11,6 +11,7 @@ export const shellWords = words({
     shortcuts: "Shortcuts",
     notReady: "The assistant is not installed",
     notReadyShort: "Not installed",
+    nowReady: "The assistant is ready",
     preparing: "Installing the assistant, {n}%",
     preparingShort: "Installing, {n}%",
     // a page
@@ -75,6 +76,7 @@ export const shellWords = words({
     shortcuts: "Raccourcis",
     notReady: "L’assistant n’est pas installé",
     notReadyShort: "Non installé",
+    nowReady: "L’assistant est prêt",
     preparingShort: "Installation, {n} %",
     preparing: "Installation de l’assistant, {n} %",
     document: "Document",
