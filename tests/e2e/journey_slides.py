@@ -91,7 +91,10 @@ def test_each_layout_is_in_the_file(person: Person, cocoon: Cocoon) -> None:
     thumbs(person).first.click()
     part(person, "title").click()
     keys.press("End")
-    keys.press("Enter")
+    # The new line has the caret before anything else can be typed.
+    there = person.page.evaluate("""() => { document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); return document.activeElement.dataset.part; }""")
+    assert there == "left-0"
     keys.type("Sous-titre")
     expect(part(person, "subtitle", n=1)).to_have_text("Sous-titre")
     thumbs(person).nth(1).click()
