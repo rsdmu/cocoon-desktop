@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ModelRegistryStore } from "../packages/model-manager/dist/index.js";
+import { resolveRuntimeModel } from "../packages/inference/dist/index.js";
 import { ModelLifecycleService } from "../packages/desktop/dist/main/modelLifecycle.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -212,6 +213,15 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal(afterInstall.canRollback, false);
     assert.equal(sha256(fs.readFileSync(path.join(dataDir, "models", artifacts.smallV1.filename))), artifacts.smallV1.sha256);
 
+    // The files are there; what decides is whether the engine would start.
+    const on = (totalRamGb, freeDiskGb = 50) => new ModelLifecycleService({
+      dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
+      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
+    }).getStatus();
+    const [weak, sold8, full] = [on(4), on(7.75), on(8, 0.2)];
+    assert.deepEqual([weak, sold8, full].map((s) => [s.installedModelPresent, s.ready]), [[true, false], [true, true], [true, true]]);
+    assert.ok(full.warningsEn.some((w) => /Low available storage/.test(w)));
+
     const service14Gb = new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
       hardwareOverrides: { totalRamGb: 14, freeRamGb: 10, storage: { isSsd: true, freeDiskGb: 50 } },
@@ -227,6 +237,13 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal(afterUpgrade.canUpgradePrecision, false);
     assert.equal(afterUpgrade.canRollback, true);
     assert.equal(afterUpgrade.rollbackCount, 1);
+    // The better version asks for more than the first one did.
+    assert.equal(on(8).ready, false);
+    // Installed again on the smaller computer, the version that starts there takes its place.
+    const again = await service8Gb.prepareLocalModel();
+    assert.deepEqual([again.ready, again.activeVariantId, on(8).ready], [true, "q4_k_m", true]);
+    await service8Gb.rollbackLocalModel();
+    assert.equal(on(8).ready, false);
 
     const rbEvents = [];
     const afterRollback = await service14Gb.rollbackLocalModel((ev) => rbEvents.push(ev));
@@ -235,5 +252,23 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal(afterRollback.activeQuantization, "Q4_K_M");
     assert.equal(afterRollback.canRollback, false);
     assert.equal(afterRollback.rollbackCount, 0);
+  });
+
+  it("Test 4: a model too large for the computer does not stand before one that starts", async () => {
+    const dataDir = path.join(tmpRoot, "lifecycle-sizes");
+    const binDir = path.join(dataDir, "bin");
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(path.join(binDir, process.platform === "win32" ? "llama-server.exe" : "llama-server"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const on = (totalRamGb) => new ModelLifecycleService({
+      dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
+      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb: 50 } }, skipHostProbes: true,
+    });
+    const runs = (totalRamGb) => resolveRuntimeModel({ env: {}, manifestPath, stateDir: dataDir, hardwareOverrides: { totalRamGb } }).tier;
+
+    await on(16).prepareLocalModel();
+    assert.deepEqual([on(16).getStatus().ready, on(8).getStatus().ready, runs(8)], [true, false, "medium"]);
+    // « Install » on the smaller computer: what the page calls ready is what runs.
+    const small = await on(8).prepareLocalModel();
+    assert.deepEqual([small.ready, small.activeTier, runs(8), runs(7.75), runs(16)], [true, "small", "small", "small", "medium"]);
   });
 });
