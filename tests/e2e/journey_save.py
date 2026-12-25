@@ -166,7 +166,7 @@ def test_a_long_save_is_told(person: Person) -> None:
     expect(page.locator(".cv-top-acts [role=status]").filter(has_text=person.t("canvas.saving"))).to_have_count(1)
     held[0].continue_()
     expect(page.locator(".ct-toast")).to_be_visible(timeout=LONG)
-    expect(second).not_to_have_text(person.t("canvas.saving"))
+    expect(second.filter(has_text=person.t("canvas.saving"))).to_have_count(0)
 
 
 def test_print_asks_the_browser(person: Person) -> None:
