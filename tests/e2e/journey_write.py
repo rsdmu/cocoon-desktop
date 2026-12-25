@@ -190,11 +190,14 @@ def test_words_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
     press("End")
     press(f"{MOD}+v")
     expect(block(person, "Fin")).to_have_text("Fin Gras")
-    # A driven browser does not paste by these keys: they are pressed, then what the browser would send comes.
+    # On a Mac a driven browser does not paste by these keys: then the test sends what the browser would.
+    paper(person).evaluate("el => { window.pasted = 0; el.addEventListener('paste', () => { window.pasted += 1; }, true); }")
     press(f"{MOD}+Shift+v")
-    paper(person).evaluate("""el => { const data = new DataTransfer(); data.setData("text/plain", "Gras");
-        data.setData("text/html", "<b>Gras</b>");
-        el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data })); }""")
+    person.page.wait_for_timeout(300)
+    if not person.page.evaluate("window.pasted"):
+        paper(person).evaluate("""el => { const data = new DataTransfer(); data.setData("text/plain", "Gras");
+            data.setData("text/html", "<b>Gras</b>");
+            el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data })); }""")
     expect(block(person, "Fin")).to_have_text("Fin GrasGras")
     select(person, "Autre")
     press(f"{MOD}+x")
