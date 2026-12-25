@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recipes } from "../../packages/harness/dist/recipes/index.js";
 import { understand } from "../../packages/harness/dist/understand/index.js";
-import { otherLanguage } from "../../packages/harness/dist/understand/language.js";
+import { askedLanguage, otherLanguage } from "../../packages/harness/dist/understand/language.js";
 import { writesToSomeone } from "../../packages/harness/dist/understand/someone.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
@@ -148,6 +148,27 @@ test("the language of a class, of a difficulty or of what is told is not the one
   assert.equal(read("Write to the school: my son has trouble in French").out, "en");
   assert.equal(read("Écris au prof : ma nièce a un cours en anglais").out, "fr");
   assert.equal(read("Write to the school in French: my son is ill").out, "fr");
+});
+
+test("the language of the work itself counts, wherever it is named", () => {
+  const work = [
+    "The email should be in French", "This has to be in French", "My boss wants this in French", "I need it in French", "I need this document in French", "Can I have the letter in French?", "Write a letter to the city. It should be in French.",
+    "Écris une lettre à la ville. Elle doit être en anglais.", "J'ai besoin de cette lettre en anglais", "J'ai besoin de ce courriel en anglais", "Il me faut ce document en anglais", "Peux-tu me donner ça en anglais ?",
+    "I want that in French", "Je veux que l’affiche soit en anglais", "I think that it must be in French", "Draft the notice\nIt should be in French",
+    // After what is to be said, a new sentence may be about the work again; and a time is no colon.
+    "Write to the landlord: the heat is off. It should be in French.", "The doors open at 6:30 tonight. I need the notice in French.", "The doors open at 6:30 tonight. Explain the rules in French",
+  ];
+  for (const request of work) {
+    assert.equal(askedLanguage(request), /French/.test(request) ? "fr" : "en", request);
+    const other = request.replace("French", "Dutch").replace("anglais", "grec");
+    assert.equal(otherLanguage(other)?.en, /Dutch/.test(other) ? "Dutch" : "Greek", other);
+  }
+  // For English and French the language that is named stands in doubt; another one does not.
+  for (const request of ["Write a letter to Hydro about my bill in French", "Write a note to the class in French", "What is good luck in French?", "Write a quiz in French"]) assert.equal(askedLanguage(request), "fr", request);
+  for (const request of ["Write a letter to Hydro about my bill in Dutch", "Write a note to the class in Dutch"]) assert.equal(otherLanguage(request), null, request);
+  // Known to be about something else.
+  for (const request of ["Remind the staff that the visit will be in French", "Une lettre disant que j’ai un diplôme en anglais", "Draft a note for the workshop in French", "Write to the teacher: she is weak in French", "Tell the tutor: we speak at home in French", "Email the team: the report must be in French", "Email the team:\nthe report must be in French", "I need help in French"]) assert.equal(askedLanguage(request), null, request);
+  for (const request of ["Remind the staff that the report must be in Dutch", "A note for the desk\nSpeak to the guests in Dutch"]) assert.equal(otherLanguage(request), null, request);
 });
 
 test("one word, a title or a file name between marks is not the text", () => {
