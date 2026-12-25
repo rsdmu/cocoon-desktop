@@ -14,7 +14,9 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
   const lastEdit = new WeakMap<DocRecord, { key: string; at: number }>();
 
   /** What every change does at the end: numbers, suggestions, disk, then events. */
-  const finish = (record: DocRecord, by: By, touched: string[] = []): CanvasDoc => {
+  const finish = (record: DocRecord, by: By, touched: string[] = [], settled?: Version["settled"]): CanvasDoc => {
+    // A refusal alone changes no word: what was saved still is.
+    if (settled && !settled.changeIds.length && record.savedRevision === record.revision) record.savedRevision += 1;
     record.revision += 1;
     record.updatedAt = new Date().toISOString();
     if (record.autoTitle) {
@@ -54,7 +56,7 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
     record.redo = [];
     if (key) lastEdit.set(record, { key, at: now });
     else lastEdit.delete(record);
-    return finish(record, by, step.touched);
+    return finish(record, by, step.touched, step.settled);
   };
 
   /** Undo and redo: the same walk, each its way. A suggestion follows the state it made. */
@@ -69,8 +71,11 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
     record.present = target;
     lastEdit.delete(record);
     const settled = way === "undo" ? from.settled : target.settled;
-    if (settled) mark(record.proposals, settled.setId, settled.changeIds, way === "undo" ? "pending" : "accepted");
-    return finish(record, { deviceId, author: "user" }, settled ? [settled.setId] : []);
+    if (settled) {
+      mark(record.proposals, settled.setId, settled.changeIds, way === "undo" ? "pending" : "accepted");
+      mark(record.proposals, settled.setId, settled.refused ?? [], way === "undo" ? "pending" : "rejected");
+    }
+    return finish(record, { deviceId, author: "user" }, settled ? [settled.setId] : [], settled);
   };
 
   return { commit, walk };
