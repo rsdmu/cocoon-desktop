@@ -124,45 +124,71 @@ def test_a_proposed_cell_is_decided_at_the_foot(person: Person, cocoon: Cocoon) 
     assert openpyxl.load_workbook(cocoon.saved(".xlsx")).worksheets[0]["B3"].value == 15000
 
 
-def test_two_proposals_on_one_cell(person: Person, cocoon: Cocoon) -> None:
-    """What the cell shows is what is written, whichever of the two is chosen."""
+def test_a_cell_asked_twice_is_one_change(person: Person, cocoon: Cocoon) -> None:
+    """Asked again before the first has its yes: one proposal, with the last number. What the cell shows is what is written."""
     person.open_file(ROOT / BUDGETS[person.locale])
     page = person.page
     grid = page.get_by_role("grid")
     expect(grid).to_be_visible(timeout=LONG)
     review = page.get_by_role("toolbar", name=person.t("canvas.review"))
-    for number, count in (("15000", ""), ("16000", "/ 2")):
-        person.ask(person.pick(f"Change B3 to {number}", f"Changez B3 en {number}"))
-        expect(review).to_contain_text(count, timeout=LONG)
-        person.answered()
     proposed = grid.locator("[data-change] ins")
-    expect(proposed).to_have_count(1)
-    first = proposed.inner_text()
-    person.button("canvas.next", review).click()
-    expect(proposed).not_to_have_text(first)
-    chosen = int(re.sub(r"\D", "", proposed.inner_text()))
+    for number in ("15000", "16000"):
+        person.ask(person.pick(f"Change B3 to {number}", f"Changez B3 en {number}"))
+        expect(proposed).to_have_text(re.compile(rf"{number[:2]}\D?{number[2:]}"), timeout=LONG)
+        person.answered()
+        expect(proposed).to_have_count(1)
+        expect(person.button("canvas.next", review)).to_have_count(0)
     person.button("canvas.accept", review).click()
-    # The other one was made for the cell as it was: it goes too, and it is said.
     expect(review).to_have_count(0)
-    expect(page.get_by_text(person.t("canvas.staleOne"), exact=True).first).to_be_visible()
+    # Nothing was lost on the way, so nothing is said.
+    expect(page.get_by_text(person.t("canvas.staleOne"), exact=True)).to_have_count(0)
     person.save_copy()
-    assert openpyxl.load_workbook(cocoon.saved(".xlsx")).worksheets[0]["B3"].value == chosen
+    assert openpyxl.load_workbook(cocoon.saved(".xlsx")).worksheets[0]["B3"].value == 16000
 
 
-def test_a_change_that_no_longer_fits_is_said(person: Person) -> None:
-    """Two answers want the same title: one is accepted, the other goes, and it is said."""
+def test_a_change_that_no_longer_fits_is_said(person: Person, cocoon: Cocoon) -> None:
+    """One writes in the cell oneself while a change waits on it: the change goes, it is said, and one's own words stay."""
+    page = person.page
+    person.open_file(ROOT / BUDGETS[person.locale])
+    grid = page.get_by_role("grid")
+    expect(grid).to_be_visible(timeout=LONG)
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    told = page.get_by_text(person.t("canvas.staleOne"), exact=True)
+    person.ask(person.pick("Change B3 to 15000", "Changez B3 en 15000"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    expect(told).to_have_count(0)
+    grid.get_by_role("gridcell", name=re.compile(r"^B3\W")).first.click()
+    page.keyboard.type("17000")
+    page.keyboard.press("Enter")
+    expect(review).to_have_count(0)
+    expect(told.first).to_be_visible()
+    person.save_copy()
+    assert openpyxl.load_workbook(cocoon.saved(".xlsx")).worksheets[0]["B3"].value == 17000
+
+
+def test_a_slide_written_over_by_hand_is_said(person: Person, cocoon: Cocoon) -> None:
+    """The same on a slide: one's own title stays, and the change made for the old one goes."""
     page = person.page
     person.open_file(ROOT / person.pick("examples/en/projects-briefing.pptx", "examples/fr/bilan-projets.pptx"))
     review = page.get_by_role("toolbar", name=person.t("canvas.review"))
     told = page.get_by_text(person.t("canvas.staleOne"), exact=True)
-    for count in ("", "/ 2"):
-        person.ask(person.pick("Make this slide more formal", "Rendez cette diapositive plus formelle"))
-        expect(review).to_contain_text(count, timeout=LONG)
-        person.answered()
+    person.ask(person.pick("Make this slide more formal", "Rendez cette diapositive plus formelle"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
     expect(told).to_have_count(0)
-    person.button("canvas.accept", review).click()
+    # The proposal is only read; one's own slide, a press away, is written in.
+    person.work.get_by_role("radio", name=person.t("slides.now"), exact=True).check(force=True)
+    title = person.work.get_by_role("textbox", name=person.t("slides.title"), exact=True)
+    title.click()
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Titre de ma main")
+    page.keyboard.press("Tab")
     expect(review).to_have_count(0)
     expect(told.first).to_be_visible()
+    person.save_copy()
+    first = pptx.Presentation(str(cocoon.saved(".pptx"))).slides[0]
+    assert "Titre de ma main" in [shape.text_frame.text for shape in first.shapes if shape.has_text_frame]
 
 
 def test_a_cell_out_of_sight_is_shown_first(person: Person) -> None:
