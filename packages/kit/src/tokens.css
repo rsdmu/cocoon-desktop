@@ -71,11 +71,10 @@
 	--ct-pad: 14px; /* a button */
 	--ct-pad-word: 8px; /* the room at the sides of a decision, a word without a box */
 	--ct-h-write: 120px; /* the most a field that grows takes before it scrolls */
-	--ct-h-rail-foot: 52px; /* the tool rail at the foot of a phone: a control and 4 px round it */
 	--ct-gut: 12px; /* from what floats to the edge of its canvas */
 
 	/* Corners. Concentric: a part 4 px inside another takes the size below. */
-	--ct-radius-xs: 6px; /* inside a control: a tag, a gliding pill, a tooltip */
+	--ct-radius-xs: 6px; /* inside a control: a tag, a tooltip */
 	--ct-radius-s: 8px; /* a control, a row of a menu */
 	--ct-radius-m: 12px; /* a card, a menu, a bar, a toast */
 	--ct-radius-l: 12px; /* a panel, a dialog */
@@ -89,7 +88,6 @@
 	--ct-w-menu: 208px; /* the least a menu takes */
 	--ct-w-toast: 360px; /* as wide as the panel: their edges meet */
 	--ct-w-tip: 280px; /* the most a tooltip takes before it breaks */
-	--ct-w-search: 260px; /* the search field, unfolded */
 
 	--ct-w-block: 340px; /* a page that is one centred block: sign in, an empty page */
 	--ct-w-read: 720px; /* a text and its margins: the document, the words, the request stand on one edge */
@@ -166,7 +164,6 @@
 	--ct-scrim: rgb(0 0 0 / 0.2);
 	--ct-hover: rgb(0 0 0 / 0.045); /* laid over any ground */
 	--ct-press: rgb(0 0 0 / 0.08); /* pressed, open, chosen */
-	--ct-pill: #ffffff; /* the gliding pill in a sunken segment */
 	--ct-track: #d0d0d4; /* a switch that is off */
 	--ct-knob: #ffffff;
 	--ct-knob-on: #ffffff; /* on the ink of a switch that is on */
@@ -197,6 +194,10 @@
 	--ct-warning-mark: #e2950f; /* the square of « to check », never a text */
 	--ct-success: #1e774e;
 	--ct-success-soft: #e8f3ed;
+	/* A cell a person or Cocoon has coloured. Ink, and the ink of an error, are read on each. */
+	--ct-cell-red: #ffe1dc;
+	--ct-cell-yellow: #ffeeb0;
+	--ct-cell-green: #d6efdd;
 	--ct-info: #2f5f7a;
 	--ct-info-soft: #e9f0f4;
 	--ct-work: #f0701a; /* the works; never a text */
@@ -217,7 +218,6 @@
 	--ct-shadow-dialog:
 		0 0 0 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.05), 0 28px 64px -16px rgb(0 0 0 / 0.24);
 	--ct-shadow-under: 0 6px 20px -12px rgb(0 0 0 / 0.2); /* under a sheet, a photo */
-	--ct-shadow-pill: 0 1px 2px rgb(0 0 0 / 0.06); /* under a gliding pill */
 	--ct-shadow-knob: 0 1px 2px rgb(0 0 0 / 0.25); /* the knob of a switch */
 }
 
@@ -233,7 +233,6 @@
 	--ct-scrim: rgb(0 0 0 / 0.6);
 	--ct-hover: rgb(255 255 255 / 0.07);
 	--ct-press: rgb(255 255 255 / 0.12);
-	--ct-pill: #3a3a3e;
 	--ct-track: #47474c;
 	--ct-knob: #ffffff;
 	--ct-knob-on: #17171a;
@@ -260,6 +259,9 @@
 	--ct-warning-mark: #e2950f;
 	--ct-success: #62cb99;
 	--ct-success-soft: #1d3328;
+	--ct-cell-red: #552420;
+	--ct-cell-yellow: #4a3b12;
+	--ct-cell-green: #1b4430;
 	--ct-info: #9cc4dc;
 	--ct-info-soft: #1e2d36;
 	--ct-work: #f0701a;
@@ -279,7 +281,6 @@
 	--ct-shadow-dialog:
 		0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.4), 0 28px 64px -16px rgb(0 0 0 / 0.8);
 	--ct-shadow-under: 0 6px 20px -12px rgb(0 0 0 / 0.2);
-	--ct-shadow-pill: 0 1px 2px rgb(0 0 0 / 0.06);
 	--ct-shadow-knob: 0 1px 2px rgb(0 0 0 / 0.25);
 }
 
@@ -304,7 +305,6 @@
 	--ct-shadow-sheet-hover: 0 0 0 1px var(--ct-line-strong), var(--ct-shadow-under);
 	--ct-shadow-sheet-on: 0 0 0 2px var(--ct-ink), var(--ct-shadow-under); /* selected */
 	--ct-track-edge: inset 0 0 0 1px var(--ct-ink-3); /* the edge of a switch that is off */
-	--ct-pill-edge: 0 0 0 1px var(--ct-line), var(--ct-shadow-pill);
 
 	/* Focus: one ink edge, on the control. A button, a link, a row: `outline: var(--ct-ring);
 	   outline-offset: var(--ct-ring-offset)`.
@@ -312,7 +312,6 @@
 	   `outline: var(--ct-ring-forced)` for forced colours. */
 	--ct-ring: var(--ct-ring-width) solid var(--ct-focus);
 	--ct-ring-forced: var(--ct-ring-width) solid transparent;
-	--ct-on-ring: inset 0 0 0 1.5px var(--ct-ink); /* a tile that is chosen */
 }
 
 /* ───────── 5. A finger or a narrow window; reduced motion ───────── */

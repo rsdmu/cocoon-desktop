@@ -44,7 +44,11 @@ export function createOpener({ grants, stash, office }: { grants: GrantsPort; st
       }
       const { text, guessed } = decode(bytes);
       const warnings = guessed ? [warn.encoding] : [];
-      if (ext === ".csv") return { content: { kind: "sheet", sheets: [readCsv(text, path.basename(name, path.extname(name)).slice(0, 31), key)] }, warnings };
+      if (ext === ".csv") {
+        const sheet = readCsv(text, path.basename(name, path.extname(name)).slice(0, 31), key);
+        if (keep) stash.keep(bytes, ext);
+        return { content: { kind: "sheet", sheets: [sheet] }, warnings };
+      }
       return { content: { kind: "text", blocks: ext === ".txt" ? readText(text, key) : readMarkdown(text, key) }, warnings };
     } catch (error) {
       if (isRefusal(error)) throw error;

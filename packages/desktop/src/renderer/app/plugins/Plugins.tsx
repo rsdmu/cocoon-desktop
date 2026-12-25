@@ -3,7 +3,7 @@ import type { Plugin } from "@cocoon/shared";
 import { useLocale, useMe, usePlugins, useStore } from "../../client/store.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { pluginWords } from "../../i18n/plugins.js";
-import { Button, Skeleton, State, Status } from "@cocoon/kit";
+import { Button, IconButton, Skeleton, State, Status } from "@cocoon/kit";
 import { Shelf, type Extension } from "../extensions/Shelf.js";
 import { usePluginActs } from "./acts.js";
 import { AddPlugin } from "./AddPlugin.js";
@@ -61,7 +61,7 @@ function PluginShelf({ id }: { id?: string }) {
     <Shelf
       title={t("title")}
       kind="plugin"
-      act={<Button kind="solid" icon="add" onPress={() => setAdding(true)} data-testid="plugin-add-open">{t("add")}</Button>}
+      act={<IconButton icon="add" label={t("add")} onPress={() => setAdding(true)} data-testid="plugin-add-open" />}
       groups={groups}
       chosen={id}
       onOpen={(one) => openPlugin(one === id ? undefined : one)}

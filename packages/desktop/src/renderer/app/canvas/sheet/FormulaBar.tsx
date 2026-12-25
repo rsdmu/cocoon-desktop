@@ -18,12 +18,14 @@ interface FormulaBarProps {
   onAccept: () => void;
   onCancel: () => void;
   onFunction: (index: number) => void;
+  /** The colour of the cell in a word, for who has no pointer to rest on it. The grid reads it out. */
+  colour?: string;
 }
 
 const inSight = (item: HTMLElement | null) => item?.scrollIntoView?.({ block: "nearest" });
 
 /** One line: the cell's name, what it holds, the tools; and the functions that fit what is being typed. */
-export function FormulaBar({ name, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
+export function FormulaBar({ name, colour, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
   const [goTo, setGoTo] = useState<string | null>(null);
   const nameId = useId();
   return (
@@ -39,6 +41,7 @@ export function FormulaBar({ name, t, editing, help, children, tools, onGo, onAc
         }}
       />
       {children}
+      {colour && !editing && <span className="csh-colour" aria-hidden="true">{colour}</span>}
       {editing ? (
         <div className="csh-tools">
           <IconButton icon="close" label={t("cancel")} keys="Escape" onPress={onCancel} />

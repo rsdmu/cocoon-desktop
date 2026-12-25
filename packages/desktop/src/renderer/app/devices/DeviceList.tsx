@@ -3,16 +3,19 @@ import { Button, Icon, IconButton, List, Notice, Row, toast } from "@cocoon/kit"
 import { client, useDevices, useLocale, useMe, useStore } from "../../client/store.js";
 import { useT, when } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
-import { nameOf } from "../names.js";
 import { until } from "./format.js";
-import { Code, Reach, kindIcon, question } from "./parts.js";
-import { waitingRequests } from "./requests.js";
+import { Code, Reach, kindIcon, question, sight } from "./parts.js";
+import { useDesk, waitingRequests } from "./requests.js";
 import { useAct } from "./useAct.js";
 
 /** Requests that were put off: the same question, inside the page. */
 export function Waiting() {
   const me = useMe();
-  return waitingRequests(useDevices(), me?.deviceId).map((device) => <Request key={device.id} device={device} />);
+  const devices = useDevices();
+  const { pairing, later } = useDesk();
+  // One place at a time: while a dialog asks, the page does not.
+  if (pairing > 0) return null;
+  return waitingRequests(devices, me?.deviceId).filter((one) => later.has(one.id)).map((device) => <Request key={device.id} device={device} />);
 }
 
 function Request({ device }: { device: Device }) {
@@ -66,7 +69,7 @@ function One({ device }: { device: Device }) {
     if (done) toast({ text: t("revoked", { name: device.name }) });
   };
   const facts = [
-    !(device.asks ?? device.scope).sessionId ? t("canSeeAll") : session ? t("canSeeOne", { title: nameOf(session, t("untitled")) }) : t("goneSession"),
+    sight(t, device.asks ?? device.scope, session).text,
     device.status === "connected" ? t("on") : t("seen", { when: when(locale, device.lastSeenAt) }),
     ...(device.expiresAt ? [t("ends", { when: until(locale, device.expiresAt) })] : []),
   ];

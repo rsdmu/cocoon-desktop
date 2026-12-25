@@ -232,24 +232,32 @@ test("caps the text", () => {
   assert.ok(text.endsWith("[…]") && !text.includes("\ufffd"));
 });
 
-test("hostile pages stay fast", () => {
-  const size = 3 * 1024 * 1024;
-  const fill = (piece, head = "") => head + piece.repeat(Math.floor(size / piece.length));
-  const half = (a, b) => a.repeat(size / 2 / a.length) + b.repeat(size / 2 / b.length);
+test("hostile pages take a time that follows their size, not its square", () => {
+  const fill = (piece, head = "") => (size) => head + piece.repeat(Math.floor(size / piece.length));
+  const half = (a, b, head = "") => (size) => head + a.repeat(size / 2 / a.length) + b.repeat(size / 2 / b.length);
   const cases = {
     lt: fill("<"), comments: fill("<!--"), comments2: fill("<!-- --"), open: fill("<div>"), quotes: fill('<a b="'), attributes: fill(" a", "<p"),
     scripts: fill("</script", "<script>"), scripts2: fill("<script>"), ends: half("<div>", "</p>"), strays: half("<b>", "</i>"),
     blocked: half("<td>", "</div>"), items: half("<div>", "<li></li>"), listItems: half("<ul><li>", "<li>"), tables: fill("<table><tr><td>"), cells: fill("<td>", "<table>"),
-    paragraphs: `<p>${half("<i>", "<div></div>")}`, spaces: fill(" "), spaced: fill(" \u00a0"), entities: fill("&"), entity: fill("a", "&"), headings: fill("<h1>"),
+    paragraphs: half("<i>", "<div></div>", "<p>"), spaces: fill(" "), spaced: fill(" \u00a0"), entities: fill("&"), entity: fill("a", "&"), headings: fill("<h1>"),
     empties: fill("<h1></h1>"), styles: fill(" ;", '<p style="'), titles: fill("<title>"), breaks: fill("<br>"), lists: fill("<ol>"),
     deepText: fill("<ul><li>a"), closing: fill("</"), spanCells: fill("<td colspan=20>", "<table>"),
   };
-  for (const [name, html] of Object.entries(cases)) {
-    // Time of the processor, not of the clock: a busy computer must not fail this test.
+  // Time of the processor, not of the clock: a busy computer must not fail this test.
+  const cost = (html) => {
     const start = process.cpuUsage();
     htmlToText(html);
     const { user, system } = process.cpuUsage(start);
-    const took = Math.round((user + system) / 1000);
-    assert.ok(took < 3000, `${name}: ${took} ms`);
+    return Math.round((user + system) / 1000);
+  };
+  for (const [name, page] of Object.entries(cases)) {
+    let before = cost(page(3 * 2 ** 16));
+    // Four times the page: about 4 times the time when all is well, 16 times when each piece looks at all the others.
+    for (const size of [3 * 2 ** 18, 3 * 2 ** 20]) {
+      const took = cost(page(size));
+      assert.ok(took < 8 * before + 250, `${name}: ${before} ms, then ${took} ms for four times the page`);
+      assert.ok(took < 20_000, `${name}: ${took} ms`);
+      before = took;
+    }
   }
 });

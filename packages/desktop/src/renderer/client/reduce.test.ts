@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Approval, Device, SessionDetail } from "@cocoon/shared";
+import type { Approval, Device, GatewayEvent, SessionDetail } from "@cocoon/shared";
 import { putDetail, reduce } from "./reduce.js";
 import type { StoreState } from "./state.js";
 
@@ -15,10 +15,33 @@ describe("a device event", () => {
   });
 });
 
+describe("a phone given one document", () => {
+  const session = (activeDocId: string | null) => ({ id: "s_1", updatedAt: "", activeDocId, docs: [{ id: "d_1" }] }) as unknown as SessionDetail;
+  const active = (docId: string | null) => {
+    const held = { app: { sessions: [], me: { scope: { ...allowed, docId } } }, details: { s_1: session("d_1") }, docs: {}, changeSets: {} } as unknown as StoreState;
+    return reduce(held, { type: "session", session: session(null) }).details.s_1.activeDocId;
+  };
+  it("stays on it when the computer opens another", () => {
+    expect(active("d_1")).toBe("d_1");
+    expect(active(null)).toBeNull();
+  });
+});
+
+describe("an installation that failed", () => {
+  const event = (phase: string | null, ready = false) => ({ type: "model", status: { ready }, progress: phase && { phase, operation: "install" } }) as unknown as GatewayEvent;
+  const after = (...events: GatewayEvent[]) => events.reduce(reduce, { ...state, modelProgress: null }).modelProgress?.phase ?? null;
+  it("stays said until one tries again, though the gateway falls silent at once", () => {
+    expect(after(event("downloading"), event("error"), event(null))).toBe("error");
+    expect(after(event("error"), event(null), event("checking"))).toBe("checking");
+    expect(after(event("error"), event(null, true))).toBeNull();
+    expect(after(event("cancelled"), event(null))).toBeNull();
+  });
+});
+
 describe("an approval", () => {
   const at = (status: Approval["status"]) => ({ id: "a", sessionId: "s_1", status }) as Approval;
   const talk = (status: Approval["status"]) => ({ id: "s_1", messages: [], changeSets: [], approvals: [at(status)] }) as unknown as SessionDetail;
-  const open = (status: Approval["status"]) => ({ app: { sessions: [] }, details: { s_1: talk(status) }, docs: {}, changeSets: {} }) as unknown as StoreState;
+  const open = (status: Approval["status"]) => ({ app: { sessions: [], me: { scope: allowed } }, details: { s_1: talk(status) }, docs: {}, changeSets: {} }) as unknown as StoreState;
   const now = (state: StoreState) => state.details.s_1.approvals[0].status;
 
   it("goes forward only, whatever comes late", () => {

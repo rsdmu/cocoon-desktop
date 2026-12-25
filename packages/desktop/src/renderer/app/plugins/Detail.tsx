@@ -65,7 +65,7 @@ function Standing({ plugin, acts, onReview }: Pick<DetailProps, "plugin" | "acts
     <Notice
       tone="danger"
       title={t("state_failed")}
-      acts={<Button icon="retry" busy={acts.busy === `${plugin.id}:restart`} onPress={() => void acts.restart(plugin)}>{t("restart")}</Button>}
+      acts={<Button busy={acts.busy === `${plugin.id}:restart`} onPress={() => void acts.restart(plugin)}>{t("restart")}</Button>}
     >
       {plugin.error ? <pre className="pg-words" tabIndex={0}>{say(plugin.error)}</pre> : null}
     </Notice>

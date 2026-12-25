@@ -21,7 +21,7 @@ export function CopyButton({ text, label, kind = "quiet", onRefused }: { text: s
     }
   };
   return (
-    <Button kind={kind} icon="copy" done={done} past={t("copied")} onPress={() => void copy()}>
+    <Button kind={kind} done={done} past={t("copied")} onPress={() => void copy()}>
       {label}
     </Button>
   );

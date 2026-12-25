@@ -93,11 +93,26 @@ describe("the detail", () => {
     await waitFor(() => expect(setupConnector).toHaveBeenCalledWith("microsoft_365", { clientId: "123" }));
   });
 
+  it("asks for the values first, and says where they are only when asked", async () => {
+    await start({ change: (list) => list.forEach((one) => one.setup?.forEach((field) => { field.filled = false; })) });
+    render(<ConnectorsPage id="microsoft_365" />);
+    const words = () => screen.getAllByRole("button").map((one) => one.textContent);
+    const main = () => document.querySelector(".ct-panel .ct-button-solid")?.textContent;
+    const copyFirst = () => words().findIndex((one) => one?.includes("Copy the message")) < words().findIndex((one) => one?.includes("Save"));
+    expect(copyFirst()).toBe(true);
+    expect(main()).toContain("Copy the message to send");
+    expect(document.querySelector("details")?.open).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: /Application number/ }), { target: { value: "123" } });
+    expect(main()).toContain("Save");
+    // Nothing moved under the finger.
+    expect(copyFirst()).toBe(true);
+  });
+
   it("says offline in words when the sign-in cannot start", async () => {
     await start({ over: { connect: offline } });
     render(<ConnectorsPage id="google_workspace" />);
     press("Sign in");
-    expect(await screen.findByText("No internet connection")).toBeTruthy();
+    expect(await screen.findByText("No network")).toBeTruthy();
   });
 
   it("allows it to prepare, then signs in again", async () => {
@@ -117,6 +132,17 @@ describe("the detail", () => {
     expect(within(dialog).getByText(/forgets this account/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
     await screen.findByRole("button", { name: "Sign in" });
+  });
+});
+
+describe("a row that failed", () => {
+  it("tries again at once: the word does what it says", async () => {
+    const connect = vi.fn(offline);
+    await start({ change: as("google_workspace", { state: "failed" }), over: { connect } });
+    render(<ConnectorsPage />);
+    press("Try again");
+    expect(connect).toHaveBeenCalledWith("google_workspace");
+    expect(window.location.hash).toBe("#/connections/google_workspace");
   });
 });
 

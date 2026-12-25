@@ -82,6 +82,14 @@ describe("EmailEditor", () => {
     store.session = question({ status: "denied" });
     show();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    cleanup();
+    // Once this email has left, the word says so. Another email of the same page has not.
+    for (const [docId, word] of [["d", "Send again"], ["other", "Send"]]) {
+      store.session = { ...question({ status: "done", messageId: "m" }), messages: [{ id: "m", docId }] } as unknown as SessionDetail;
+      show();
+      expect(screen.getByRole("button", { name: word })).toBeTruthy();
+      cleanup();
+    }
     vi.useRealTimers();
   });
   it("folds the message it answers and cannot be written in when it may not", () => {

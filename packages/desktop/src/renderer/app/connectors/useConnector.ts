@@ -25,7 +25,6 @@ export function useConnectorActs(id: ConnectorId) {
   return {
     busy,
     error,
-    clearError: () => setError(null),
     connect: () => run("connect", () => client().connect(id)),
     cancel: () => run("cancel", () => client().cancelConnect(id)),
     setup: (values: Record<string, string>) => run("setup", () => client().setupConnector(id, values)),

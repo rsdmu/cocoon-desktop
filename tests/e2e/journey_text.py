@@ -51,16 +51,18 @@ def test_ask_for_a_letter(person: Person, cocoon: Cocoon) -> None:
 def test_words_stream(person: Person) -> None:
     """The answer grows before it ends."""
     page = person.page
+    # One look at the words while the answer is still being written: a slow machine draws fewer of them.
     page.evaluate(
-        """() => { window.lengths = new Set();
+        """() => { window.early = 0;
         new MutationObserver(() => {
-          const thread = document.querySelector('.sh-chat');
-          if (thread) window.lengths.add(thread.innerText.length);
+          const words = document.querySelector("[data-status='streaming'] .ch-md")?.textContent.trim();
+          if (words && !window.early) window.early = words.length;
         }).observe(document.body, { subtree: true, childList: true, characterData: true }); }"""
     )
     person.ask(person.pick("How do I write a clear notice?", "Comment écrire un avis clair ?"))
     person.answered()
-    assert page.evaluate("window.lengths.size") > 3
+    whole = len(person.talk.locator("[data-status='done'] .ch-md").last.text_content().strip())
+    assert 0 < page.evaluate("window.early") < whole
 
 
 def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:

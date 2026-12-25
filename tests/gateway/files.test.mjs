@@ -237,10 +237,10 @@ describe("Excel and CSV", () => {
   });
 
   it("the newer functions work in Excel too, and words that look like them stay", async () => {
-    const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }]];
+    const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=IFNA(XLOOKUP(3,A1:A1,A1:A1),DAYS(A1,A1))" }]];
     const { receipt, again } = await saveCopy(draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows, charts: [] }] }), "xlsx");
     const xml = strFromU8(unzipSync(fs.readFileSync(receipt.targetPath))["xl/worksheets/sheet1.xml"]).replace(/&gt;/g, ">");
-    assert.deepEqual([...xml.matchAll(/<f>(.*?)<\/f>/g)].map((m) => m[1]), ['_xlfn.IFS(A1>2,"IFS(x)",TRUE,"no")', "_xlfn.MAXIFS(A1:A1,A1:A1,3)", "SUMIFS(A1:A1,A1:A1,3)"]);
+    assert.deepEqual([...xml.matchAll(/<f>(.*?)<\/f>/g)].map((m) => m[1]), ['_xlfn.IFS(A1>2,"IFS(x)",TRUE,"no")', "_xlfn.MAXIFS(A1:A1,A1:A1,3)", "SUMIFS(A1:A1,A1:A1,3)", "_xlfn.IFNA(_xlfn.XLOOKUP(3,A1:A1,A1:A1),_xlfn.DAYS(A1,A1))"]);
     assert.deepEqual(again.content.sheets[0].rows.slice(1).map((r) => r[0].formula), rows.slice(1).map((r) => r[0].formula));
   });
 
@@ -276,6 +276,73 @@ describe("Excel and CSV", () => {
   it("refuses a formula that reaches outside", async () => {
     const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows: [[{ value: null, formula: '=WEBSERVICE("https://x.org")' }]], charts: [] }] });
     await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
+  });
+
+  it("a column of amounts in a CSV is numbers, in French and in English, and what only looks like one stays words", async () => {
+    const column = async (...cells) => {
+      const { content } = await files.openUpload("a.csv", Buffer.from(["Titre,Autre", ...cells.map((c) => `"${c}",x`)].join("\n")));
+      return content.sheets[0].rows.slice(1).map(([{ value, format }]) => (format ? [value, format] : value));
+    };
+    assert.deepEqual(await column("9 600,00", "1\u00a0284,50", "", "975,00"), [[9600, "number"], [1284.5, "number"], "", 975]);
+    assert.deepEqual(await column("12,50 $", "1 000 $"), [[12.5, "currency"], [1000, "currency"]]);
+    assert.deepEqual(await column("$1,284.50", "$7"), [[1284.5, "currency"], [7, "currency"]]);
+    assert.deepEqual(await column("1,284.00", "975", "-20"), [[1284, "number"], 975, -20]);
+    for (const words of [["9 600,00", "à venir"], ["12", "14"], ["007", "1,50"], ["514 555-0134", "1,50"], ["1,2,3", "4,5,6"], ["2,50 m", "3,10 m"], ["2,7", "6,15"]]) assert.deepEqual(await column(...words), words);
+  });
+
+  it("one comma and three digits stay words, unless the rest of the file says which language it is", async () => {
+    const totals = async (...lines) => {
+      const { rows } = (await files.openUpload("a.csv", Buffer.from(lines.join("\n")))).content.sheets[0];
+      const [sheet] = recalculate([{ id: "s", name: "s", charts: [], rows: [...rows, rows[0].map((_, c) => ({ value: null, formula: `=SUM(${"ABC"[c]}1:${"ABC"[c]}${rows.length})` }))] }]);
+      return sheet.rows.at(-1).slice(1).map((c) => c.value);
+    };
+    // Kilograms in French, or thousands in English: nobody can tell.
+    assert.deepEqual(await totals("Sac,Masse", 'A,"4,125"', 'B,"7,350"'), [0]);
+    assert.deepEqual(await totals("Sac,Masse,Prix", 'A,"4,125","18,40"', 'B,"7,350","31,10"'), [0, 49.5]);
+    assert.deepEqual(await totals("Bag,Seats,Price", 'A,"4,125",$18.40', 'B,"7,350",$31.10'), [11475, 49.5]);
+    // Without titles the first line counts as well; a year above a column does not.
+    assert.deepEqual(await totals('Chauffage,"2 310,00"', 'Ménage,"415,25"', 'Taxes,"100,00"'), [2825.25]);
+    const { rows } = (await files.openUpload("a.csv", Buffer.from('Poste,"2025"\nMénage,"415,25"'))).content.sheets[0];
+    assert.deepEqual(rows.map((r) => r[1].value), ["2025", 415.25]);
+  });
+
+  it("a CSV is saved the way it was written, and new numbers are written like the others of their column", async () => {
+    /** Saves, opens again, and the values are the same: what Cocoon writes, Cocoon reads. */
+    const saved = async (text, change = () => {}, { reads = true } = {}) => {
+      const doc = docOf(await files.openUpload("a.csv", Buffer.from(text)));
+      const { rows } = doc.content.sheets[0];
+      change(rows);
+      const { receipt, again } = await saveCopy(doc, "csv");
+      const values = (list) => list.map((r) => r.map(({ value }) => (typeof value === "number" ? Number(value.toPrecision(15)) : value || null)));
+      if (reads) assert.deepEqual(values(again.content.sheets[0].rows), values(rows));
+      return fs.readFileSync(receipt.targetPath, "utf8").replace("\ufeff", "");
+    };
+    const line = async (n, ...rest) => (await saved(...rest)).split("\r\n")[n];
+    const add = (...values) => (rows) => rows.push(values.map((value) => ({ value })));
+    const french = 'Poste,Montant,Jours\r\nMénage,"2 415,25",3\r\nTaxes,"100,00",12\r\n';
+    const excel = "Poste;Montant;Note\r\nMénage;2\u00a0415,25;oui, déjà payé\r\nTaxes;100,00;\r\n";
+    const dollars = 'Item,Cost\r\nPaint,"$1,310.40"\r\nTape,$6\r\n';
+    const twice = "Mois;Coût;Coût\r\nMai;6,00;4,25 $\r\nJuin;6;8,10 $\r\n";
+    for (const text of [french, excel, dollars, twice, "a,b\r\n1.50,007\r\n"]) assert.equal(await saved(text), text);
+    assert.equal(await line(3, french, add("Total", 12515.5, 15)), 'Total,"12 515,50",15');
+    assert.equal(await line(3, excel, add("Total", 12515.5, null)), "Total;12\u00a0515,50;");
+    assert.equal(await line(3, dollars, add("Tax", -1196.5)), 'Tax,"-$1,196.50"');
+    assert.equal(await line(3, dollars, add("Sum", 40)), "Sum,$40");
+    assert.equal(await line(3, twice, add("Total", 12, 12.35)), "Total;12;12,35 $");
+    // The noise of a calculation is not written, nor decimals that could be read as something else.
+    assert.equal(await line(3, french, add("Reste", 0.1 + 0.2, 7.5)), 'Reste,"0,30","7,50"');
+    assert.equal(await line(3, french, add("Taux", 0.125, 1)), 'Taux,"0,1250",1');
+    // Whole numbers show no mark: « ; » is of a French Excel, unless the file shows a point.
+    assert.equal(await line(2, "Sac;Masse\r\nA;17\r\n", add("B", 8.5)), "B;8,5");
+    assert.equal(await line(2, "Bag;Mass\r\nA;17.25\r\n", add("B", 8.5)), "B;8.50");
+    // Spaces around a number do not make it a word.
+    assert.equal(await line(0, "lot, 31, 47\r\n"), "lot,31,47");
+    // When what told the language is gone, the column is written plainly; a word typed in it changes nothing else.
+    assert.equal(await line(1, dollars.replaceAll("$", ""), (rows) => Object.assign(rows[1][1], { value: 1310 })), "Paint,1310");
+    assert.equal(await line(1, french, (rows) => Object.assign(rows[2][1], { value: "à venir" }), { reads: false }), 'Ménage,"2 415,25",3');
+    // A column put in the middle does not take the way of the one it moved; a new title changes nothing.
+    assert.equal(await line(1, french, (rows) => rows.forEach((r, i) => r.splice(1, 0, { value: i ? 7 : "Lot" }))), 'Ménage,7,"2 415,25",3');
+    assert.equal(await line(3, french, (rows) => Object.assign(rows[0][1], { value: "Coût" }) && add("Total", 12515.5, 15)(rows)), 'Total,"12 515,50",15');
   });
 
   it("reads and writes CSV, French separators and old accents", async () => {

@@ -39,16 +39,7 @@ export interface Placed { fact: Fact; span: Span }
 
 /** The exact facts of a text, each with its place. */
 export function placed(reader: Reader, text: string, lang: Lang): Placed[] {
-  let from = 0;
-  const all: Placed[] = [];
-  for (const fact of reader.facts(text, lang, "source").filter(isExact)) {
-    let start = text.indexOf(fact.raw, from);
-    while (start >= 0 && /\d/.test(fact.raw[0]) && /\d/.test(text[start - 1] ?? "")) start = text.indexOf(fact.raw, start + 1);
-    if (start < 0) continue;
-    from = start + fact.raw.length;
-    all.push({ fact, span: { start, end: from } });
-  }
-  return all;
+  return reader.facts(text, lang, "source").filter(isExact).flatMap((fact) => (fact.span ? [{ fact, span: fact.span }] : []));
 }
 
 const ledgers = new WeakMap<Brief["sources"], Fact[]>();

@@ -3,7 +3,7 @@ import type { LocaleCode } from "@cocoon/shared";
 import { actions, useLocale, useMe, useSettings, useStore } from "../../client/store.js";
 import { translate, useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
-import { Toasts, leaveToasts } from "@cocoon/kit";
+import { Toasts, leaveToasts, toast } from "@cocoon/kit";
 import { go, type Route } from "../areas.js";
 import { nameOf } from "../names.js";
 import { useAppearance } from "./appearance.js";
@@ -68,6 +68,17 @@ function useArrival(place: string): void {
     const main = document.getElementById("main");
     if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   }, [place]);
+}
+
+/** The download takes long: wherever the person is by then, its end is told. */
+function useAssistantReady(): void {
+  const t = useT(shellWords);
+  const ready = useStore((state) => state.app?.model.ready);
+  const before = useRef(ready);
+  useEffect(() => {
+    if (before.current === false && ready) toast({ text: t("nowReady"), tone: "success" });
+    before.current = ready;
+  }, [ready, t]);
 }
 
 /** One at a time: a key held or pressed twice does not begin two conversations. */
@@ -156,6 +167,7 @@ function Open() {
   useAppearance(settings);
   useKeyboardRoom();
   useTitle(route);
+  useAssistantReady();
   useArrival(sessionId ?? route.page);
   useCommands(sessionId, locale, showKeys);
 

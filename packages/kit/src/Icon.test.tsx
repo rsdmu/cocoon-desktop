@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Icon } from "./Icon.js";
-import { Mark, Pixels, Wordmark } from "./Pixels.js";
+import { Pixels, Wordmark } from "./Pixels.js";
 import { ICON_NAMES, drawing } from "./icons.js";
 
 describe("Icon", () => {
@@ -28,10 +28,9 @@ describe("Pixels", () => {
     expect(container.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Reading");
   });
 
-  it("draw the mark and its word", () => {
-    const { container } = render(<><Mark cell={3} waiting /><Wordmark /></>);
-    expect(container.querySelector("svg")?.getAttribute("width")).toBe("33");
-    expect(container.querySelector(".ct-mark-waiting")).toBeTruthy();
+  it("write the name, without repeating the icon of the app", () => {
+    const { container } = render(<Wordmark />);
+    expect(container.querySelector("svg")).toBeNull();
     expect(container.querySelector(".ct-wordmark")?.textContent).toBe("Cocoon");
   });
 });

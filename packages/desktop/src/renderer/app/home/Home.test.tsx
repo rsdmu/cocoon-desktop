@@ -244,6 +244,28 @@ describe("Home", () => {
     expect(screen.queryByTestId("model-progress")).toBeNull();
   });
 
+  it("offers no download when the memory is too small for any answer", async () => {
+    await open({ model: { ...model, ready: false, totalRamGb: 3.8 } });
+    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 8 GB of memory.*has 4 GB/);
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+    cleanup();
+    // One sold with 8 GB says a little less.
+    await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
+    expect(screen.getByTestId("model-missing").textContent).not.toMatch(/memory/);
+    cleanup();
+    await open({ model: { ...model, ready: false, totalRamGb: 3.8 } }, { onboarded: false });
+    expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
+  });
+
+  it("offers no download when it is Cocoon itself that misses a part", async () => {
+    await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: false } });
+    expect(screen.getByTestId("model-missing").textContent).toContain("Run its installer again");
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+    cleanup();
+    await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: false } }, { onboarded: false });
+    expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
+  });
+
   it("does not download what the disk cannot hold", async () => {
     await open({ model: { ...model, ready: false, freeDiskGb: 1 } });
     press("Install");
@@ -261,6 +283,21 @@ describe("Onboarding", () => {
     await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ onboarded: true }));
     expect(screen.queryByTestId("onboarding")).toBeNull();
     expect(fake.prepareModel).not.toHaveBeenCalled();
+  });
+
+  it("speaks the language of the computer, until another is chosen", async () => {
+    const language = vi.spyOn(navigator, "language", "get").mockReturnValue("fr-CA");
+    await open({}, { onboarded: false });
+    await screen.findByText("Bienvenue dans Cocoon");
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    await screen.findByText("Welcome to Cocoon");
+    // The page comes back, as after a refused save: what was chosen stays.
+    cleanup();
+    fake.patchSettings.mockClear();
+    await open({}, { onboarded: false });
+    await screen.findByText("Welcome to Cocoon");
+    expect(fake.patchSettings).not.toHaveBeenCalled();
+    language.mockRestore();
   });
 
   it("downloads the missing assistant when asked, or later", async () => {

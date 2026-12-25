@@ -74,7 +74,7 @@ export default function KitFields() {
               { id: "mail", label: say("Emails", "Courriels"), why: say("No mail is connected.", "Aucun courriel n’est connecté.") },
             ]} />
         </div>
-        <Segment full label={say("Look", "Apparence")} value={side} onChange={setSide}
+        <Segment label={say("Look", "Apparence")} value={side} onChange={setSide}
           items={[{ id: "ask", label: say("Light", "Clair") }, { id: "do", label: say("Dark", "Sombre") }]} />
         <Segment as="tabs" label={say("Panel", "Panneau")} value={tab} onChange={setTab}
           items={[{ id: "chat", label: "Conversation" }, { id: "sources", label: "Sources", count: 3 }, { id: "past", label: say("History", "Historique") }]} />

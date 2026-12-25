@@ -1,7 +1,9 @@
 import {
   DEFAULT_SETTINGS,
+  readSourceRef,
   type AppState,
   type CanvasDoc,
+  type ChatMessage,
   type Device,
   type GatewayEvent,
   type SessionDetail,
@@ -17,6 +19,8 @@ type Ports = Pick<Services, "devices" | "sessions">;
 export interface Guard {
   /** True for a phone: one conversation, sometimes one document. */
   readonly narrow: boolean;
+  /** True for a phone paired with one document. */
+  readonly oneDoc: boolean;
   isAdmin(): boolean;
   admin(): void;
   approve(): void;
@@ -25,6 +29,10 @@ export interface Guard {
   /** Starting or opening one more document: not for a device tied to a single one. */
   newDoc(sessionId: string): void;
   sees(sessionId: string, docId?: string): boolean;
+  /** Paired with one document, a phone has the exchanges about that one: what says nothing of its document is not shown. */
+  seesMessage(message: Pick<ChatMessage, "sessionId" | "docId">): boolean;
+  /** The same for what only names its message: a word that comes, a step, an approval. */
+  seesPart(sessionId: string, messageId: string): boolean;
 }
 
 export function createGuard(ports: Ports, device: Device): Guard {
@@ -35,8 +43,10 @@ export function createGuard(ports: Ports, device: Device): Guard {
     if (!allowed) throw notAllowed();
   };
   const isAdmin = (): boolean => !narrow && devices.allows(scope, { admin: true });
+  const seesMessage: Guard["seesMessage"] = ({ sessionId, docId }) => devices.allows(scope, { sessionId }) && (scope.docId === null || docId === scope.docId);
   return {
     narrow,
+    oneDoc: scope.docId !== null,
     isAdmin,
     admin: () => must(isAdmin()),
     approve: () => must(devices.allows(scope, { approve: true })),
@@ -49,6 +59,15 @@ export function createGuard(ports: Ports, device: Device): Guard {
     },
     newDoc: (sessionId) => must(scope.docId === null && devices.allows(scope, { sessionId, write: true })),
     sees: (sessionId, docId) => devices.allows(scope, docId === undefined ? { sessionId } : { sessionId, docId }),
+    seesMessage,
+    seesPart(sessionId, messageId) {
+      if (scope.docId === null) return devices.allows(scope, { sessionId });
+      try {
+        return seesMessage(sessions.getMessage(messageId));
+      } catch {
+        return false;
+      }
+    },
   };
 }
 
@@ -56,12 +75,32 @@ export function sessionFor<T extends SessionSummary>(guard: Guard, session: T): 
   if (!guard.narrow) return session;
   const docs = session.docs.filter((doc) => guard.sees(session.id, doc.id)).map((doc) => ({ ...doc, sourcePath: null }));
   const activeDocId = docs.some((doc) => doc.id === session.activeDocId) ? session.activeDocId : null;
-  return { ...session, docs, activeDocId };
+  // The title is the first request, which may be about anything.
+  return { ...session, docs, activeDocId, ...(guard.oneDoc ? { title: docs[0]?.title ?? "" } : {}) };
 }
 
 export function detailFor(guard: Guard, session: SessionDetail): SessionDetail {
   if (!guard.narrow) return session;
-  return { ...sessionFor(guard, session), changeSets: session.changeSets.filter((set) => guard.sees(session.id, set.docId)) };
+  const { messages } = session;
+  // A request of the computer does not name its document: its answer does.
+  const shown = messages.filter((message, i) => guard.seesMessage(message) || (message.role === "user" && messages[i + 1]?.role === "assistant" && guard.seesMessage(messages[i + 1]!)));
+  const ids = new Set(shown.map((message) => message.id));
+  return {
+    ...sessionFor(guard, session),
+    messages: shown.map((message) => messageFor(guard, message)),
+    changeSets: session.changeSets.filter((set) => guard.sees(session.id, set.docId)),
+    approvals: session.approvals.filter((approval) => ids.has(approval.messageId)),
+  };
+}
+
+/** The name of a file is enough on a phone: its place on this computer is not said. */
+export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
+  if (!guard.narrow) return message;
+  return {
+    ...message,
+    citations: message.citations.map((one) => (readSourceRef(one.sourcePath).kind === "file" ? { ...one, sourcePath: one.fileName } : one)),
+    attachments: message.attachments.map((one) => ("path" in one ? { ...one, path: one.name } : one)),
+  };
 }
 
 /** Paths of this computer say who the person is and how they file things: not for a phone. */
@@ -104,11 +143,12 @@ export function eventFor(guard: Guard, device: Device, event: GatewayEvent): Gat
     case "session":
       return guard.sees(event.session.id) ? { ...event, session: sessionFor(guard, event.session) } : null;
     case "session_deleted":
+      return guard.sees(event.sessionId) ? event : null;
     case "delta":
     case "step":
-      return guard.sees(event.sessionId) ? event : null;
+      return guard.seesPart(event.sessionId, event.messageId) ? event : null;
     case "message":
-      return guard.sees(event.message.sessionId) ? event : null;
+      return guard.seesMessage(event.message) ? { ...event, message: messageFor(guard, event.message) } : null;
     case "doc":
       return guard.sees(event.sessionId, event.doc.id) ? { ...event, doc: docFor(guard, event.doc) } : null;
     case "doc_closed":
@@ -116,7 +156,7 @@ export function eventFor(guard: Guard, device: Device, event: GatewayEvent): Gat
     case "changes":
       return guard.sees(event.sessionId, event.changeSet.docId) ? event : null;
     case "approval":
-      return guard.sees(event.approval.sessionId) ? event : null;
+      return guard.seesPart(event.approval.sessionId, event.approval.messageId) ? event : null;
     case "device":
       return event.device.id === device.id ? event : null;
     default:

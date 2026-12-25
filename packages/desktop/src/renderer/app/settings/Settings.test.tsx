@@ -117,7 +117,7 @@ describe("SettingsPage", () => {
 
   it("asks before it keeps conversations for less time, not for more", async () => {
     const { fake } = await open("privacy");
-    const keep = screen.getByRole("combobox", { name: "Keep conversations" });
+    const keep = screen.getByRole("combobox", { name: "Keep requests and drafts" });
     fireEvent.change(keep, { target: { value: "365" } });
     await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ keepHistoryDays: 365 }));
     fireEvent.change(keep, { target: { value: "0" } });
@@ -143,7 +143,7 @@ describe("SettingsPage", () => {
 
   it("installs the assistant without a technical name outside of the details", async () => {
     const { fake } = await open("model");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Install \(/ })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install" })));
     expect(fake.prepareModel).toHaveBeenCalled();
     expect(document.body.textContent).not.toMatch(/llama|gguf|nanbeige|qwen/i);
   });

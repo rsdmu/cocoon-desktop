@@ -101,7 +101,8 @@ def test_web_pages_on_and_off(person: Person) -> None:
     expect(switch).not_to_be_checked()
 
 
-def test_phone(person: Person, people, cocoon: Cocoon) -> None:
+def let_phone_in(person: Person, people) -> tuple[Person, str]:
+    """A phone given the letter in front; and where that work is."""
     page = person.page
     person.begin_work("Letter")
     expect(person.work.locator("[contenteditable='true']").first).to_be_visible()
@@ -123,12 +124,49 @@ def test_phone(person: Person, people, cocoon: Cocoon) -> None:
     page.wait_for_timeout(700)
     digits = re.sub(r"\D", "", phone.page.locator("body").inner_text())
     assert digits[:4] in re.sub(r"\D", "", person.dialog.inner_text()), f"{digits} is not on the computer"
+    # The question names the letter, never the conversation: the phone does not get its title.
+    expect(person.dialog.get_by_role("listitem")).to_have_count(2)
+    person.see(re.compile(re.escape(person.t("devices.canDoc").split("{")[0])))
     allow.click()
     expect(phone.composer).to_be_visible(timeout=LONG)
+    return phone, session
+
+
+def test_phone_when_its_document_closes(person: Person, people) -> None:
+    phone, session = let_phone_in(person, people)
+    person.visit(session)
+    person.page.get_by_test_id("cv-more").click()
+    person.page.get_by_role("menuitem", name=person.t("canvas.close"), exact=True).click()
+    # It is in no file: the computer asks first. The cross of the question has the same name.
+    person.dialog.get_by_role("button", name=person.t("canvas.closeAnyway"), exact=True).last.click()
+    phone.see(phone.t("shell.closedTitle"))
+    # Nothing it could ask would be allowed: nothing is offered.
+    expect(phone.composer).to_have_count(0)
+    phone.page.reload()
+    phone.see(phone.t("shell.closedTitle"))
+    person.visit("devices")
+    person.see(re.compile(re.escape(person.t("devices.goneDoc"))))
+
+
+def test_phone(person: Person, people, cocoon: Cocoon) -> None:
+    page = person.page
+    phone, session = let_phone_in(person, people)
 
     phone.ask(phone.pick("Write a letter to residents about the library", "Rédigez une lettre aux résidents sur la bibliothèque"))
     phone.answered()
     expect(phone.page.get_by_role("button", name=phone.t("canvas.accept"), exact=True)).to_have_count(0)
+    # Nothing is offered that a phone may not do: another document, the pages of the computer.
+    phone.page.get_by_test_id("cv-more").click()
+    expect(phone.page.get_by_role("menuitem", name=phone.t("canvas.print"))).to_be_visible()
+    expect(phone.page.get_by_role("menuitem", name=phone.t("canvas.newOrOpen"))).to_have_count(0)
+    phone.page.keyboard.press("Escape")
+    phone.composer.fill("/")
+    phone.see(phone.t("composer.noCommands"))
+    expect(phone.page.get_by_role("option")).to_have_count(0)
+    phone.composer.fill("")
+    phone.composer.press_sequentially("@")
+    expect(phone.page.get_by_role("option")).to_have_count(1)
+    phone.composer.fill("")
     for forbidden in ("settings", "plugins", "connections"):
         phone.visit(forbidden)
         expect(phone.page.get_by_role("switch")).to_have_count(0)

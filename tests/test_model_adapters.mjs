@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ import {
   nanbeigeAdapter,
   qwen4Adapter,
 } from "../packages/model-adapters/dist/index.js";
+import { buildLlamaServerLaunchPlan } from "../packages/inference/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -73,6 +75,7 @@ describe("Cocoon Model Adapters — Qwen4-35B-A3B GSQ-RCO (24 GB+ tier)", () => 
     assert.equal(getFlagValue(args, "--fit"), "on");
     assert.equal(getFlagValue(args, "--reasoning-format"), "deepseek");
     assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
+    assert.equal(Number(getFlagValue(args, "--reasoning-budget")) * 2, Number(getFlagValue(args, "-n")));
     assert.equal(getFlagValue(args, "-ngl"), "99");
     assert.ok(!args.includes("--no-mmap"), "must NEVER emit --no-mmap when lazy PLE is enabled");
   });
@@ -625,5 +628,25 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
     // Invalid adapter registration is rejected cleanly.
     assert.throws(() => customRegistry.register({ ...customAdapter, id: "" }), /non-empty/);
     assert.throws(() => customRegistry.register({ ...customAdapter, family: " " }), /family/);
+  });
+});
+
+describe("The memory kept for prompts that were read before", () => {
+  it("follows the memory of the computer, for every model", (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-cache-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const [binaryPath, modelPath] = ["llama-server", "model.gguf"].map((name) => path.join(dir, name));
+    for (const file of [binaryPath, modelPath]) fs.writeFileSync(file, "x");
+    const cache = (tier, totalRamGb, more = {}) =>
+      getFlagValue(
+        buildLlamaServerLaunchPlan({
+          tier, binaryPath, modelPath, skipHardwareHostProbes: true, ...more,
+          hardwareOverrides: { totalRamGb, freeRamGb: totalRamGb - 2, storage: { targetDir: dir, freeDiskGb: 100, isSsd: true, detectionMethod: "test" } },
+        }).args,
+        "--cache-ram",
+      );
+    for (const tier of ["small", "medium", "large"]) assert.equal(cache(tier, 32), "3072", tier);
+    assert.deepEqual([4, 7.75, 8, 16, 24, 128].map((ram) => cache("small", ram)), ["256", "256", "256", "1024", "2048", "8192"]);
+    assert.equal(cache("small", 32, { cachePrompt: false }), undefined, "nothing is kept, so nothing is limited");
   });
 });

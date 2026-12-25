@@ -14,6 +14,7 @@ import {
 } from "@cocoon/model-adapters";
 import {
   computeBoundedThreads,
+  computePromptCacheMib,
   computeRamSafeContextCap,
   MIN_CONTEXT_TOKENS,
 } from "./runtimeGuard.js";
@@ -218,6 +219,7 @@ export function buildLlamaServerLaunchPlan(
     host,
     port,
     cachePrompt: options.cachePrompt ?? true,
+    cacheRamMib: computePromptCacheMib(hardware.totalRamGb),
   };
 
   const args = ensureSafeServerArgs(adapter.buildServerArgs(launchContext), launchContext);

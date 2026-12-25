@@ -25,7 +25,7 @@ export function Disconnect({ connector, onClose }: { connector: Connector; onClo
       </>}
     >
       <div className="ex-stack">
-        {acts.error ? <Notice tone="danger">{troubleOf(acts.error, t, say).line}</Notice> : null}
+        {acts.error ? <Notice tone="danger">{troubleOf(acts.error, t, say)}</Notice> : null}
         <p>{t("disconnectLine")}</p>
       </div>
     </Dialog>

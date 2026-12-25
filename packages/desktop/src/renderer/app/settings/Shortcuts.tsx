@@ -118,8 +118,6 @@ export function Shortcuts({ settings }: { settings: Settings }) {
                           <Button kind="plain" onPress={() => start(id)}>{t("otherKeys")}</Button>
                         </>
                       }
-                      onClose={() => setProblem(null)}
-                      closeLabel={t("close")}
                     >
                       {told(issue)}
                     </Notice>

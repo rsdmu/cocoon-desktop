@@ -1,6 +1,6 @@
 /*
- * The website in the look of the product, « Instrument ». The --ct- names and values are copied
- * from packages/desktop/src/renderer/kit/tokens.css: change them there first. The --site- names
+ * The website in the look of the product. The --ct- names and values are copied
+ * from packages/kit/src/tokens.css: change them there first. The --site- names
  * belong to this site alone.
  */
 @font-face {
@@ -48,6 +48,7 @@
   --ct-tracking-xl: -0.016em;
   --ct-tracking-2xl: -0.022em;
   --ct-weight-strong: 500;
+  --ct-space-half: 2px;
   --ct-space-1: 4px;
   --ct-space-2: 8px;
   --ct-space-3: 12px;
@@ -59,23 +60,24 @@
   --ct-h: 32px;
   --ct-h-l: 40px;
   --ct-h-row: 52px;
-  --ct-h-head: 48px;
   --ct-h-bar: 60px;
-  --ct-pad: 14px;
+  --ct-pad-word: 8px;
   --ct-gut: 12px;
   --ct-radius-xs: 6px;
   --ct-radius-s: 8px;
   --ct-radius-m: 12px;
   --ct-radius-l: 12px;
   --ct-radius-full: 999px;
-  --ct-w-panel: 360px;
   --ct-w-page: 1280px;
-  --ct-w-act: 148px;
+  --ct-w-read: 720px;
+  --ct-pixel: 3px;
+  --ct-pixels: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px);
   --ct-switch-w: 34px;
   --ct-switch-h: 20px;
   --ct-icon: 16px;
   --ct-icon-stroke: 1.5;
   --ct-dur-1: 120ms;
+  --ct-dur-2: 180ms;
   --ct-ease: cubic-bezier(0.2, 0, 0, 1);
 
   --site-text-hero: clamp(calc(28rem / 15), 1.1rem + 2.4vw, calc(44rem / 15));
@@ -86,11 +88,8 @@
 .light {
   color-scheme: light;
   --ct-bg: #fcfcfc;
-  --ct-canvas: #f5f5f6;
   --ct-surface: #ffffff;
   --ct-sunken: #f6f6f7;
-  --ct-glass: rgb(255 255 255 / 0.88);
-  --ct-hover: rgb(0 0 0 / 0.045);
   --ct-press: rgb(0 0 0 / 0.08);
   --ct-track: #d0d0d4;
   --ct-knob: #ffffff;
@@ -99,20 +98,11 @@
   --ct-ink-3: #6d6d73;
   --ct-line: rgb(0 0 0 / 0.08);
   --ct-line-strong: rgb(0 0 0 / 0.17);
-  --ct-solid: #151517;
-  --ct-solid-top: #363639;
-  --ct-solid-hover: #222225;
-  --ct-solid-hover-top: #47474c;
-  --ct-solid-rim: #0d0d0e;
-  --ct-solid-light: rgb(255 255 255 / 0.2);
-  --ct-on-solid: #ffffff;
-  --ct-danger: #bf331c;
   --ct-success: #1e774e;
+  --ct-success-soft: #e8f3ed;
   --ct-warning-mark: #e2950f;
   --ct-focus: #17171a;
   --ct-shadow-float: 0 0 0 1px rgb(0 0 0 / 0.055), 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px -8px rgb(0 0 0 / 0.13);
-  --ct-shadow-under: 0 6px 20px -12px rgb(0 0 0 / 0.2);
-  --ct-shadow-solid: 0 1px 2px rgb(0 0 0 / 0.28);
 }
 
 /* Dark twice: by the system, unless light was chosen here; and by the switch of the bar. */
@@ -120,11 +110,8 @@
   :root:not(.light) {
     color-scheme: dark;
     --ct-bg: #131314;
-    --ct-canvas: #0f0f10;
     --ct-surface: #1c1c1e;
     --ct-sunken: #262628;
-    --ct-glass: rgb(30 30 32 / 0.86);
-    --ct-hover: rgb(255 255 255 / 0.07);
     --ct-press: rgb(255 255 255 / 0.12);
     --ct-track: #47474c;
     --ct-ink: #f3f3f4;
@@ -132,29 +119,18 @@
     --ct-ink-3: #95959c;
     --ct-line: rgb(255 255 255 / 0.1);
     --ct-line-strong: rgb(255 255 255 / 0.22);
-    --ct-solid: #f1f1f3;
-    --ct-solid-top: #ffffff;
-    --ct-solid-hover: #dfdfe2;
-    --ct-solid-hover-top: #ebebee;
-    --ct-solid-rim: #cfcfd3;
-    --ct-solid-light: transparent;
-    --ct-on-solid: #151517;
-    --ct-danger: #ff8d78;
     --ct-success: #62cb99;
+    --ct-success-soft: #1d3328;
     --ct-focus: #f3f3f4;
     --ct-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -8px rgb(0 0 0 / 0.6);
-    --ct-shadow-solid: 0 1px 2px rgb(0 0 0 / 0.5);
   }
 }
 
 :root.dark {
   color-scheme: dark;
   --ct-bg: #131314;
-  --ct-canvas: #0f0f10;
   --ct-surface: #1c1c1e;
   --ct-sunken: #262628;
-  --ct-glass: rgb(30 30 32 / 0.86);
-  --ct-hover: rgb(255 255 255 / 0.07);
   --ct-press: rgb(255 255 255 / 0.12);
   --ct-track: #47474c;
   --ct-ink: #f3f3f4;
@@ -162,25 +138,13 @@
   --ct-ink-3: #95959c;
   --ct-line: rgb(255 255 255 / 0.1);
   --ct-line-strong: rgb(255 255 255 / 0.22);
-  --ct-solid: #f1f1f3;
-  --ct-solid-top: #ffffff;
-  --ct-solid-hover: #dfdfe2;
-  --ct-solid-hover-top: #ebebee;
-  --ct-solid-rim: #cfcfd3;
-  --ct-solid-light: transparent;
-  --ct-on-solid: #151517;
-  --ct-danger: #ff8d78;
   --ct-success: #62cb99;
+  --ct-success-soft: #1d3328;
   --ct-focus: #f3f3f4;
   --ct-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -8px rgb(0 0 0 / 0.6);
-  --ct-shadow-solid: 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
 :root {
-  --ct-solid-fill: linear-gradient(var(--ct-solid-top), var(--ct-solid) 62%);
-  --ct-solid-fill-hover: linear-gradient(var(--ct-solid-hover-top), var(--ct-solid-hover) 62%);
-  --ct-solid-edge: inset 0 0 0 1px var(--ct-solid-rim), inset 0 1.5px 0 -0.5px var(--ct-solid-light), var(--ct-shadow-solid);
-  --ct-shadow-sheet: 0 0 0 1px var(--ct-line), var(--ct-shadow-under);
 }
 
 @media (pointer: coarse), (max-width: 760px) {
@@ -199,6 +163,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ct-dur-1: 0ms;
+    --ct-dur-2: 0ms;
   }
 }
 
@@ -353,41 +318,53 @@ summary {
   clip-path: inset(50%);
 }
 
-/* ───────── Buttons ───────── */
+/* ───────── Decisions: a word, and under the main one a row of pixels ───────── */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-height: var(--ct-h-l);
-  min-width: var(--ct-w-act);
-  padding: var(--ct-space-1) var(--ct-pad);
-  border-radius: var(--ct-radius-s);
-  font-weight: var(--ct-weight-strong);
-  text-align: center;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-l);
   text-decoration: none;
-  transition: background var(--ct-dur-1), transform var(--ct-dur-1) var(--ct-ease);
+  transition: color var(--ct-dur-1);
 }
 
-.btn:active {
-  transform: scale(0.985);
+.btn:hover, .solid {
+  color: var(--ct-ink);
 }
 
 .solid {
-  color: var(--ct-on-solid);
-  background: var(--ct-solid-fill);
-  box-shadow: var(--ct-solid-edge);
+  font-weight: var(--ct-weight-strong);
 }
 
-.solid:hover {
-  background: var(--ct-solid-fill-hover);
+.solid::before, .solid::after, [aria-pressed="true"]:not(.icon-btn)::after, .bar-nav [aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: var(--ct-space-1);
+  left: 0;
+  right: 0;
+  height: var(--ct-pixel);
+  background: var(--ct-pixels);
 }
 
-.plain:hover {
-  background: var(--ct-hover);
+.solid::before {
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  transition: transform var(--ct-dur-2) var(--ct-ease);
 }
 
-.wide {
-  width: 100%;
+.solid:hover::before {
+  transform: none;
+}
+
+/* A choice is quieter than a decision. */
+[aria-pressed="true"]:not(.icon-btn)::after, .bar-nav [aria-current]::after {
+  left: var(--ct-pad-word);
+  right: var(--ct-pad-word);
+  bottom: var(--ct-space-half);
+  color: var(--ct-ink-3);
 }
 
 /* ───────── Bar and foot ───────── */
@@ -401,9 +378,17 @@ summary {
 .wordmark {
   display: inline-flex;
   align-items: center;
+  gap: var(--ct-space-2);
   min-height: var(--ct-h);
   font: 500 var(--ct-text-mark) / var(--ct-leading-m) var(--ct-font-mark);
   text-decoration: none;
+}
+
+.mark {
+  width: 22px;
+  height: 18px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
 }
 
 .bar-nav {
@@ -416,23 +401,22 @@ summary {
   align-items: center;
   justify-content: center;
   min-height: var(--ct-h);
-  padding-inline: var(--ct-space-3);
+  position: relative;
+  padding-inline: var(--ct-pad-word);
   border-radius: var(--ct-radius-s);
   color: var(--ct-ink-2);
   font-weight: var(--ct-weight-strong);
   text-decoration: none;
   white-space: nowrap;
-  transition: color var(--ct-dur-1), background var(--ct-dur-1);
+  transition: color var(--ct-dur-1);
 }
 
 .bar-nav a:hover, .lang-btn:hover, .icon-btn:hover {
   color: var(--ct-ink);
-  background: var(--ct-hover);
 }
 
 .bar-nav [aria-current], .lang-btn[aria-pressed="true"] {
   color: var(--ct-ink);
-  background: var(--ct-press);
 }
 
 .bar-end {
@@ -520,7 +504,7 @@ summary {
 .acts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ct-space-2);
+  gap: 0 var(--ct-space-6);
   margin-top: var(--ct-space-6);
 }
 

@@ -135,7 +135,6 @@ export interface SegmentProps extends Placed {
   /** `tabs`: it shows a panel each, with ids `${idBase}-tab-${id}` and `${idBase}-panel-${id}`. */
   as?: "radio" | "tabs";
   idBase?: string;
-  full?: boolean;
 }
 
 export interface FileDropProps extends Placed { label: string; hint?: string; accept?: string; multiple?: boolean; busy?: boolean; onFiles: (files: File[]) => void; /** The native picker, when the window has one. */ onPick?: () => void }
@@ -170,7 +169,7 @@ export interface ListProps extends Placed { label: string; children: ReactNode; 
 
 export interface ChipProps extends Placed { label: string; icon?: IconName; tone?: "plain" | "accent" | "success" | "warning" | "danger" | "info"; onRemove?: () => void; removeLabel?: string; onPress?: () => void; "data-testid"?: string }
 
-export interface NoticeProps extends Placed { tone?: "plain" | "info" | "success" | "warning" | "danger"; title?: string; children?: ReactNode; acts?: ReactNode; onClose?: () => void; closeLabel?: string; "data-testid"?: string }
+export interface NoticeProps extends Placed { tone?: "plain" | "info" | "success" | "warning" | "danger"; title?: string; children?: ReactNode; acts?: ReactNode; "data-testid"?: string }
 
 /** A whole place that is empty, waits or failed. `scene` draws nothing any more: do not write it. */
 export interface StateProps extends Placed { kind: "empty" | "wait" | "failed"; title: string; line?: ReactNode; acts?: ReactNode; scene?: "desk" | "search" | "plug" | "none" }
@@ -186,8 +185,7 @@ export interface SkeletonProps extends Placed { lines?: number; shape?: "text" |
 export interface SaveMarkProps extends Placed { state: "saved" | "saving" | "unsaved" | "failed"; label: string; onRetry?: () => void }
 
 export interface PixelsProps { label?: string }
-export interface MarkProps { cell?: 2 | 3; waiting?: boolean }
-export interface WordmarkProps extends Placed { waiting?: boolean }
+export type WordmarkProps = Placed;
 
 export interface BarProps extends Placed { label: string; start?: ReactNode; title?: ReactNode; middle?: ReactNode; end?: ReactNode; place?: "top" | "foot" }
 

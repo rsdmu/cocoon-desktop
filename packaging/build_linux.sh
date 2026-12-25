@@ -150,9 +150,7 @@ Icon=cocoon
 Categories=Office;Utility;
 Terminal=false
 DESKTOP
-  cat > "$APPDIR/cocoon.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f3a5f"/><circle cx="32" cy="32" r="18" fill="#f4efe6"/></svg>
-SVG
+  cp "$REPO_ROOT/packages/desktop/src/renderer/public/icon.png" "$APPDIR/cocoon.png"
   APPIMAGE_ARCH="x86_64"
   if [[ "$ARCH" == "arm64" ]]; then
     APPIMAGE_ARCH="aarch64"

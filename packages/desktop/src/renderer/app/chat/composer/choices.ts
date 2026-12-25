@@ -103,11 +103,13 @@ interface CommandInput {
   plugins: Plugin[];
   /** The kind of the work on the left; « none » when there is no work. */
   kind: DocKind | "none";
+  /** The page of plugins can be opened from here. */
+  pages: boolean;
   say: (both: Bilingual) => string;
   t: T<ComposerWord>;
 }
 
-export function commandGroups({ query, plugins, kind, say, t }: CommandInput): Group[] {
+export function commandGroups({ query, plugins, kind, pages, say, t }: CommandInput): Group[] {
   const groups: Group[] = plugins
     .filter((plugin) => plugin.enabled && plugin.state === "ready")
     .map((plugin) => ({
@@ -122,6 +124,7 @@ export function commandGroups({ query, plugins, kind, say, t }: CommandInput): G
         })),
     }))
     .filter(({ options }) => options.length);
+  if (!pages) return groups;
   return [...groups, { id: "manage", label: "", options: [{ id: "manage-plugins", label: t("managePlugins"), icon: "puzzle", act: { do: "plugins" } }] }];
 }
 

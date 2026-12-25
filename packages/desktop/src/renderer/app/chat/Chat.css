@@ -223,9 +223,14 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  flex: 1 0 auto;
   gap: var(--ct-space-2);
-  min-height: 100%;
-  box-sizing: border-box;
+}
+
+/* The first requests stand at the foot of the room that is left. */
+.ch-log:has(.ch-empty) {
+  display: flex;
+  flex-direction: column;
 }
 
 .ch-empty h3 {
@@ -268,10 +273,6 @@
 }
 
 /* Under a document: one line, that slides when the window is narrow. */
-.ch-chat[data-place="foot"] .ch-empty {
-  min-height: 0;
-}
-
 .ch-chat[data-place="foot"] .ch-empty h3 {
   display: none;
 }

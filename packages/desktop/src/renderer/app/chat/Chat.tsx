@@ -15,12 +15,14 @@ interface ChatProps {
   place: ChatPlace;
   /** Under a document: every request before is shown, not only the last answer. */
   earlier?: boolean;
+  /** In Word: the document whose changes are decided beside the answer. */
+  inSight?: string | null;
   /** Where the document puts what is to decide, beside what Cocoon says of it. */
   decisions?: Ref<HTMLDivElement>;
 }
 
 /** What is asked and answered: a page of its own, or the foot of the document. */
-export function Chat({ sessionId, place, earlier = false, decisions }: ChatProps) {
+export function Chat({ sessionId, place, earlier = false, inSight = null, decisions }: ChatProps) {
   const t = useT(chatWords);
   const detail = useSession(sessionId);
   const me = useMe();
@@ -49,7 +51,7 @@ export function Chat({ sessionId, place, earlier = false, decisions }: ChatProps
     <div className="ch-chat" data-place={place} data-earlier={earlier || undefined}>
       {place !== "foot" && <Head key={`head-${sessionId}`} detail={detail} place={place} />}
       <div className="ch-now">
-        <Thread key={sessionId} detail={detail} all={place !== "foot" || earlier} inSight={place === "foot" ? detail.activeDocId : null} canEdit={me.scope.canEdit} empty={<Empty detail={detail} />} />
+        <Thread key={sessionId} detail={detail} all={place !== "foot" || earlier} inSight={place === "foot" ? detail.activeDocId : inSight} canEdit={me.scope.canEdit} empty={<Empty detail={detail} />} />
         <div ref={decisions} className="ch-decide" />
       </div>
       {me.scope.canEdit && <div className="ch-dock"><Composer sessionId={sessionId} place={place} onSent={noop} /></div>}

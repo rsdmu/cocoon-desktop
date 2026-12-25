@@ -272,7 +272,7 @@
         "macos-arm64": {
           "filename": "Cocoon-large-macos-arm64.dmg",
           "downloadUrl": "./releases/0.2.0/Cocoon-large-macos-arm64.dmg",
-          "downloadBytes": 15870000000,
+          "downloadBytes": 37630000000,
           "installedBytes": 37980000000,
           "sha256": null,
           "format": "dmg",
@@ -283,7 +283,7 @@
         "macos-x64": {
           "filename": "Cocoon-large-macos-x64.dmg",
           "downloadUrl": "./releases/0.2.0/Cocoon-large-macos-x64.dmg",
-          "downloadBytes": 15850000000,
+          "downloadBytes": 37610000000,
           "installedBytes": 37960000000,
           "sha256": null,
           "format": "dmg",
@@ -294,7 +294,7 @@
         "windows-x64": {
           "filename": "Cocoon-large-win32-x64-setup.exe",
           "downloadUrl": "./releases/0.2.0/Cocoon-large-win32-x64-setup.exe",
-          "downloadBytes": 15890000000,
+          "downloadBytes": 37650000000,
           "installedBytes": 38000000000,
           "sha256": null,
           "format": "exe",
@@ -305,7 +305,7 @@
         "windows-arm64": {
           "filename": "Cocoon-large-win32-arm64-setup.exe",
           "downloadUrl": "./releases/0.2.0/Cocoon-large-win32-arm64-setup.exe",
-          "downloadBytes": 15870000000,
+          "downloadBytes": 37630000000,
           "installedBytes": 37980000000,
           "sha256": null,
           "format": "exe",
@@ -316,7 +316,7 @@
         "linux-x64": {
           "filename": "Cocoon-large-linux-x64.tar.gz",
           "downloadUrl": "./releases/0.2.0/Cocoon-large-linux-x64.tar.gz",
-          "downloadBytes": 15860000000,
+          "downloadBytes": 37620000000,
           "installedBytes": 37960000000,
           "sha256": null,
           "format": "tar.gz",
@@ -327,7 +327,7 @@
         "linux-arm64": {
           "filename": "Cocoon-large-linux-arm64.tar.gz",
           "downloadUrl": "./releases/0.2.0/Cocoon-large-linux-arm64.tar.gz",
-          "downloadBytes": 15850000000,
+          "downloadBytes": 37610000000,
           "installedBytes": 37950000000,
           "sha256": null,
           "format": "tar.gz",
