@@ -17,26 +17,27 @@
 
 /* ───────── 1. The same in both themes ───────── */
 :root {
-	/* Type. In rem on a root of 15 px, so that a person's own text size is followed. */
+	/* Type. In rem on a root of 16 px, so that a person's own text size is followed. */
 	--ct-font: 'Geist', 'Geist stand-in', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--ct-font-mark:
 		'Outfit', 'Geist', 'Geist stand-in', system-ui, sans-serif; /* the wordmark only */
 	--ct-font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	--ct-text-xs: calc(12rem / 15); /* a caption, a count */
-	--ct-text-s: calc(13rem / 15); /* a label, a hint, a second line */
-	--ct-text-m: calc(14rem / 15); /* the text of the product */
+	--ct-text-xs: calc(13rem / 16); /* a caption, a count */
+	--ct-text-s: calc(14rem / 16); /* a label, a hint, a second line */
+	--ct-text-m: 1rem; /* the text of the product */
 	--ct-text-field: var(--ct-text-m); /* what is typed; 16 px on a phone */
 	--ct-text-l: 1rem; /* a text to read: a brief, a report */
-	--ct-text-mark: calc(16rem / 15); /* the wordmark */
-	--ct-text-xl: calc(20rem / 15); /* the title of a block */
-	--ct-text-2xl: calc(26rem / 15); /* the title of a page */
-	--ct-leading-xs: calc(16rem / 15); /* the line height that goes with each size */
-	--ct-leading-s: calc(18rem / 15);
-	--ct-leading-m: calc(20rem / 15);
-	--ct-leading-l: calc(25rem / 15);
-	--ct-leading-mark: calc(20rem / 15);
-	--ct-leading-xl: calc(26rem / 15);
-	--ct-leading-2xl: calc(32rem / 15);
+	--ct-text-word: calc(17rem / 16); /* a decision, a word without a box */
+	--ct-text-mark: calc(17rem / 16); /* the wordmark */
+	--ct-text-xl: calc(20rem / 16); /* the title of a block */
+	--ct-text-2xl: calc(28rem / 16); /* the title of a page */
+	--ct-leading-xs: calc(18rem / 16); /* the line height that goes with each size */
+	--ct-leading-s: calc(20rem / 16);
+	--ct-leading-m: calc(24rem / 16);
+	--ct-leading-l: calc(25rem / 16);
+	--ct-leading-mark: calc(20rem / 16);
+	--ct-leading-xl: calc(26rem / 16);
+	--ct-leading-2xl: calc(36rem / 16);
 	--ct-tracking-xl: -0.016em;
 	--ct-tracking-2xl: -0.022em;
 	--ct-figures: tabular-nums; /* `font-variant-numeric`: tables, metres, times, counts */

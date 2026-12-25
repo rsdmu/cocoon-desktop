@@ -5,21 +5,21 @@
   box-sizing: border-box;
 }
 
-/* The tokens count in rem on a root of 15 px. In percent, so that the size a person chose in the
-   browser is followed: 93.75 % of 16 is 15. */
+/* The tokens count in rem on a root of 16 px. In percent, so that the size a person chose in the
+   browser is followed. */
 html {
-  font-size: 93.75%;
+  font-size: 100%;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
-/* The text size chosen in the settings: 17 and 19 px. */
+/* The text size chosen in the settings: 18 and 20 px. */
 html.ct-text-large {
-  font-size: 106.25%;
+  font-size: 112.5%;
 }
 
 html.ct-text-larger {
-  font-size: 118.75%;
+  font-size: 125%;
 }
 
 html,
