@@ -67,18 +67,27 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     source = ROOT / LETTERS[person.locale]
     before = source.read_bytes()
     person.open_file(source)
+    # Every word the foot ever says is kept, however short its stay.
+    person.page.evaluate("""() => { window.said = new Set(); new MutationObserver(() =>
+      document.querySelectorAll('.cv-review-one button').forEach(one => window.said.add(one.textContent)))
+      .observe(document.body, { subtree: true, childList: true, characterData: true }); }""")
     person.ask(person.pick("Shorten this letter", "Raccourcissez cette lettre"))
     review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
     expect(review).to_be_visible(timeout=LONG)
     person.answered()
     original = words_of(source)
-    waiting = review.text_content()
+    changes = person.work.locator(".cv-change")
+    left = changes.count()
+    assert left
+    person.page.wait_for_timeout(700)
+    # The change came in sight: the words that decide came with it.
+    assert person.t("canvas.showChange") not in person.page.evaluate("[...window.said].join()")
     person.button("canvas.accept", review).click()
-    expect(review.filter(has_text=waiting)).to_have_count(0)
-    while person.button("canvas.reject", review).count():
-        left = review.text_content()
+    expect(changes).to_have_count(left - 1)
+    for still in range(left - 1, 0, -1):
         person.button("canvas.reject", review).click()
-        expect(review.filter(has_text=left)).to_have_count(0)
+        expect(changes).to_have_count(still - 1)
+    expect(review).to_have_count(0)
     accepted = paper(person).inner_text()
     person.button("canvas.undo", person.work).first.click()
     expect(paper(person)).not_to_have_text(accepted, use_inner_text=True)

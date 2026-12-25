@@ -89,6 +89,8 @@ export function useSight(docId: string, change: Change | undefined): Sight {
   const may = told || inSight;
 
   useEffect(() => {
+    // Nothing waits: what comes next comes with the words, and loses them only if it stays out of sight.
+    if (!id) return setOffered(true);
     const timer = window.setTimeout(() => setOffered(may), SETTLED_MS);
     return () => window.clearTimeout(timer);
   }, [may, id]);
