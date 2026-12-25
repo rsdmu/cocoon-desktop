@@ -226,6 +226,10 @@ test("decodes entities and drops unseen characters", () => {
   assert.equal(htmlToText("<p>a\u200b\u202eb\u{e0041}&lt;b&gt;</p>").text, "ab<b>");
 });
 
+test("any white space between two words is one space, and a hard space stays", () => {
+  assert.equal(htmlToText("<p>a b\tc\nd \n\t e\n f\f\fg  h \u00a0 i\u00a0j</p>").text, "a b c d e f g h \u00a0 i\u00a0j");
+});
+
 test("caps the text", () => {
   const { text } = htmlToText("<p>été</p>".repeat(100_000));
   assert.ok(Buffer.byteLength(text) <= MAX_TEXT_BYTES);
