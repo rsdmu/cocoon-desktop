@@ -1,7 +1,7 @@
-import type { Device, DeviceScope } from "@cocoon/shared";
+import type { Device, DeviceScope, SessionSummary } from "@cocoon/shared";
 import { Icon, type IconName } from "@cocoon/kit";
 import { useStore } from "../../client/store.js";
-import { useT } from "../../i18n/index.js";
+import { useT, type T } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
 import { nameOf } from "../names.js";
 import { docOf, qrPath } from "./format.js";
@@ -34,16 +34,21 @@ export function Code({ code }: { code: string }) {
   );
 }
 
+/** What a device sees, in one line. A phone given one document is told by it alone: it never gets the name of the conversation. */
+export function sight(t: T<keyof (typeof devicesWords)["en"]>, scope: DeviceScope, session: SessionSummary | undefined): { yes: boolean; text: string } {
+  if (!scope.sessionId) return { yes: true, text: t("canSeeAll") };
+  if (!session) return { yes: false, text: t("goneSession") };
+  if (!scope.docId) return { yes: true, text: t("canSeeOne", { title: nameOf(session, t("untitled")) }) };
+  const doc = docOf(session, scope.docId);
+  return doc ? { yes: true, text: t(scope.canEdit ? "canDoc" : "canReadDoc", { name: doc.title }) } : { yes: false, text: t("goneDoc") };
+}
+
 /** What a device may do, and what it may not, each with its sign and its words. */
 export function Reach({ scope }: { scope: DeviceScope }) {
   const t = useT(devicesWords);
   const session = useStore((s) => s.app?.sessions.find((one) => one.id === scope.sessionId));
-  const doc = docOf(session, scope.docId);
-  const lines: Array<{ yes: boolean; text: string }> = [
-    { yes: true, text: scope.sessionId ? (session ? t("canSeeOne", { title: nameOf(session, t("untitled")) }) : t("goneSession")) : t("canSeeAll") },
-  ];
-  if (doc) lines.push({ yes: true, text: t(scope.canEdit ? "canDoc" : "canReadDoc", { name: doc.title }) });
-  else if (scope.canEdit) lines.push({ yes: true, text: t(scope.sessionId ? "canDocs" : "canDocsAll") });
+  const lines = [sight(t, scope, session)];
+  if (scope.canEdit && !scope.docId) lines.push({ yes: true, text: t(scope.sessionId ? "canDocs" : "canDocsAll") });
   lines.push({ yes: scope.canApprove, text: t(scope.canApprove ? "canApprove" : "cannotApprove") });
   return (
     <ul className="dv-reach">

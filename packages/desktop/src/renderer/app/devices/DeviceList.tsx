@@ -3,9 +3,8 @@ import { Button, Icon, IconButton, List, Notice, Row, toast } from "@cocoon/kit"
 import { client, useDevices, useLocale, useMe, useStore } from "../../client/store.js";
 import { useT, when } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
-import { nameOf } from "../names.js";
 import { until } from "./format.js";
-import { Code, Reach, kindIcon, question } from "./parts.js";
+import { Code, Reach, kindIcon, question, sight } from "./parts.js";
 import { useDesk, waitingRequests } from "./requests.js";
 import { useAct } from "./useAct.js";
 
@@ -70,7 +69,7 @@ function One({ device }: { device: Device }) {
     if (done) toast({ text: t("revoked", { name: device.name }) });
   };
   const facts = [
-    !(device.asks ?? device.scope).sessionId ? t("canSeeAll") : session ? t("canSeeOne", { title: nameOf(session, t("untitled")) }) : t("goneSession"),
+    sight(t, device.asks ?? device.scope, session).text,
     device.status === "connected" ? t("on") : t("seen", { when: when(locale, device.lastSeenAt) }),
     ...(device.expiresAt ? [t("ends", { when: until(locale, device.expiresAt) })] : []),
   ];

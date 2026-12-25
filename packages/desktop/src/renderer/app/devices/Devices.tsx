@@ -7,6 +7,7 @@ import { devicesWords } from "../../i18n/devices.js";
 import { shellWords } from "../../i18n/shell.js";
 import { go } from "../areas.js";
 import { nameOf } from "../names.js";
+import { docOf } from "./format.js";
 import { Allowed, Waiting } from "./DeviceList.js";
 import { PairDialog } from "./PairDialog.js";
 import { canManage } from "./requests.js";
@@ -54,13 +55,15 @@ function PhoneRow() {
   const sessions = useStore((s) => s.app?.sessions ?? NONE);
   const [pairs, setPairs] = useState(false);
   const latest = sessions.reduce<SessionSummary | undefined>((best, one) => (best && best.updatedAt >= one.updatedAt ? best : one), undefined);
+  // It is given the document in front, when there is one: the same name as in the question.
+  const title = latest && (docOf(latest, latest.activeDocId)?.title || nameOf(latest, t("untitled")));
   return (
     <>
       <Row
         className="dv-row"
         start={<Icon name="phone" />}
         title={t("kindPhone")}
-        line={latest ? t("canOpen", { title: nameOf(latest, t("untitled")) }) : t("phonesNone")}
+        line={title ? t("canOpen", { title }) : t("phonesNone")}
         end={latest ? <Button onPress={() => setPairs(true)}>{t("connect")}</Button> : <Button onPress={() => go({ page: "home" })}>{t("phonesStart")}</Button>}
       />
       {latest && <PairDialog open={pairs} onClose={() => setPairs(false)} sessionId={latest.id} />}
