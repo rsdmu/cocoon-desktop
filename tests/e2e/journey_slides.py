@@ -413,6 +413,46 @@ def test_another_layout_is_tried_and_left(person: Person, cocoon: Cocoon, tmp_pa
     assert not [shape for shape in made.shapes if shape.has_table]
 
 
+def test_nothing_is_left_out_of_what_is_shown(person: Person, tmp_path) -> None:
+    """A slide that is too full in the editor is shown whole to the room: rows, points, and both beside a chart."""
+    page = person.page
+    deck = pptx.Presentation()
+    data = CategoryChartData()
+    data.categories = ["Avril", "Mai"]
+    data.add_series("Prêts", (4, 9))
+    long = "Un point assez long pour prendre deux lignes entières sur la diapositive, même en petit"
+    for rows, points, chart in ((12, 3, True), (25, 0, False), (0, 14, False), (3, 1, False)):
+        slide = deck.slides.add_slide(deck.slide_layouts[1])
+        slide.shapes.title.text = f"{rows} lignes, {points} points"
+        slide.placeholders[1].text_frame.text = "\n".join([long] * points)
+        if rows:
+            table = slide.shapes.add_table(rows + 1, 2, 457200, 2500000, 4000000, 1200000).table
+            for row in range(rows + 1):
+                table.cell(row, 0).text = f"Ligne {row}"
+        if chart:
+            slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, 4800000, 2500000, 4000000, 3000000, data)
+    file = tmp_path / "pleines.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    for width, height in ((1440, 900), (844, 390)):
+        page.set_viewport_size({"width": width, "height": height})
+        thumbs(person).first.click()
+        expect(person.work.get_by_text(person.t("slides.full"))).to_be_visible()
+        person.button("slides.present").click()
+        show = page.get_by_role("dialog", name=person.t("slides.presentation"))
+        for number, lines in enumerate((12 + 3, 25, 14, 3 + 1), 1):
+            expect(show.locator(".cv-present-count")).to_have_text(f"{number} / 4")
+            foot = show.locator(".cv-slide-body").bounding_box()
+            parts = show.locator(".cv-slide-table > tbody > tr, .cv-points > li").all()
+            assert len(parts) == lines
+            assert all(box["y"] + box["height"] <= foot["y"] + foot["height"] + 1.5 for box in (part.bounding_box() for part in parts)), number
+            page.keyboard.press("ArrowRight")
+        # One that fits is not made smaller.
+        assert show.locator(".cv-slide").evaluate("(slide) => slide.style.getPropertyValue('--squeeze')") == ""
+        page.keyboard.press("Escape")
+        expect(show).to_have_count(0)
+
+
 def test_shown_with_the_mouse(person: Person) -> None:
     page = person.page
     begin(person, "Un", "Deux", "Trois")
