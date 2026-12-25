@@ -263,6 +263,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
         "offlineInferenceVerified": False,
         "browserEntryVerified": False,
         "offlineOcrVerified": False,
+        "scannedPdfVerified": False,
         "savedEmlVerified": False,
         "savedXlsxVerified": False,
         "savedDocxVerified": False,
@@ -376,6 +377,17 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 ocr_text = ocr_res.get("plainText") or ocr_res.get("fullText") or ""
                 assert "INV-2026-089" in ocr_text and "Maple" in ocr_text, f"Unexpected OCR: {ocr_res}"
                 results["offlineOcrVerified"] = True
+                # The same page as a scan inside a PDF: no text in it, only a picture.
+                scan = work_dir / "scan.pdf"
+                make_scan = "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2], resolution=150)"
+                subprocess.run(
+                    [py_exec, "-c", make_scan, str(bundle_resources / "examples" / "en" / "scanned-invoice.png"), str(scan)],
+                    env=offline_env, check=True, timeout=60,
+                )
+                scan_res = run_py_cli("docs_extract_and_ocr", {"path": str(scan), "lang": "eng+fra"})
+                scan_text = scan_res.get("plainText") or scan_res.get("fullText") or ""
+                assert "INV-2026-089" in scan_text and "Maple" in scan_text, f"Unexpected OCR of a scanned PDF: {scan_res}"
+                results["scannedPdfVerified"] = True
             else:
                 results["offlineOcrVerified"] = False
                 results["offlineOcrSkipped"] = "tesseract_not_installed_on_host"

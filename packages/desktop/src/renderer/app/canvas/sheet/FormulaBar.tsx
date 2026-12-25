@@ -20,6 +20,8 @@ interface FormulaBarProps {
   onFunction: (index: number) => void;
 }
 
+const inSight = (item: HTMLElement | null) => item?.scrollIntoView?.({ block: "nearest" });
+
 /** One line: the cell's name, what it holds, the tools; and the functions that fit what is being typed. */
 export function FormulaBar({ name, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
   const [goTo, setGoTo] = useState<string | null>(null);
@@ -48,9 +50,11 @@ export function FormulaBar({ name, t, editing, help, children, tools, onGo, onAc
           {help.items.map((item, i) => (
             <li
               key={item.name} id={`${help.id}-${i}`} role="option" aria-selected={i === help.index}
+              // The one chosen with the arrows stays in sight.
+              ref={i === help.index ? inSight : undefined}
               onPointerDown={(e) => { e.preventDefault(); onFunction(i); }}
             >
-              <b>{item.name}</b><span>({item.args})</span><small>{item.line}</small>
+              <b>{item.name}</b><span>({item.args.replace(/ (?=…)/g, "\u00a0")})</span><small>{item.line}</small>
             </li>
           ))}
         </ul>
