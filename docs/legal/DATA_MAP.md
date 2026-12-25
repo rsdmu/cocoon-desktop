@@ -23,7 +23,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Records that no longer open | `vault/*.damaged` | Sealed | No limit |
 | Assistant files, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |
 
-Cocoon writes no log file and has no usage statistics and no crash report. Uninstalling on Windows leaves the data folder (`electron-builder.nsis.yml`, `deleteAppDataOnUninstall: false`).
+Cocoon writes no log file and has no usage statistics and no crash report. Uninstalling on Windows asks whether to delete the data folder too, and keeps it unless the person says yes (`assets/installer/uninstall.nsh`). On a Mac and on Linux it stays.
 
 ## Leaving the computer
 
@@ -46,6 +46,6 @@ Nothing goes to Cocoon Lab. Updates are read from a file the person chooses; Coc
 
 1. `packages/desktop/src/main/main.ts:115`: the window leaves Electron's spell checker on, so Windows and Linux may fetch a dictionary from Google without asking.
 2. `packages/desktop/src/main/localBackup.ts:98`: copies are not sealed, have no time limit, and stay after « Delete all conversations ».
-3. `packages/desktop/electron-builder.nsis.yml:52`: data stays after uninstalling, and no act in the app erases everything. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
+3. Data stays after uninstalling on a Mac and on Linux, and on Windows unless the person says yes; no act in the app erases everything. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
 4. `packages/gateway/src/connectors/account.ts` (`forget`): the client secret stays after disconnecting.
 5. No link to the privacy notice in the app. Google asks for one, easy to find.
