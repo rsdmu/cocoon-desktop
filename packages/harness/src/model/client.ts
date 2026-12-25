@@ -72,8 +72,11 @@ const thinks = (request: GenerateRequest, { thinking }: ModelProfile): boolean =
 function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
   // An ordinary grammar holds from the first token, so it would hold the thoughts too.
   const think = thinks(request, profile);
-  const grammar = grammarOf(request, think ? undefined : profile.thinking.opening);
+  const opening = think ? undefined : profile.thinking.opening;
+  const grammar = grammarOf(request, opening);
+  // Room beside the answer: for the thoughts, or for the opening. A question of one word has none to lend.
   const budget = think ? (profile.thinking.budgetTokens ?? 0) : 0;
+  const beside = budget + (opening?.length ?? 0);
   const limit = Math.min(request.maxTokens, request.shape?.maxTokens ?? Infinity, profile.contextTokens);
   return {
     messages: withForm(foldSystem(request.messages, profile.systemRole), request.shape?.ask),
@@ -82,7 +85,7 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
     // Frames while a long prompt is read: silence then means trouble.
     return_progress: true,
     cache_prompt: true,
-    max_tokens: limit + budget,
+    max_tokens: limit + beside,
     ...samplingFields({ ...profile.sampling[request.kind], ...request.sampling }),
     ...(think ? { ...profile.thinking.on, ...(budget ? { thinking_budget_tokens: budget } : {}) } : profile.thinking.off),
     ...(grammar ? { grammar } : {}),

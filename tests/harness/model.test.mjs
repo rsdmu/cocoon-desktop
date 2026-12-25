@@ -98,6 +98,8 @@ test("the first word that counts comes after the opening", async () => {
   const transport = scripted([token("<|message_model|>"), token("<|content_text|>"), token("yes", 0.75), { choices: [{ delta: {}, finish_reason: "stop" }] }]);
   const result = await createLlamaModel({ transport, profile: profileFor("inkling-2") }).generate({ ...ask, topProbs: 3 });
   assert.deepEqual(result.probs.map((one) => one.token), ["yes"]);
+  const room = async (name) => { const asked = scripted(words("yes")); await createLlamaModel({ transport: asked, profile: profileFor(name) }).generate({ ...ask, maxTokens: 1 }); return asked.bodies[0].max_tokens; };
+  assert.deepEqual([await room("inkling-2"), await room("Nanbeige4.3-3B")], [3, 1], "the opening takes no room from the answer");
 });
 
 test("a loop is tried once more, unless its words were shown", async () => {
