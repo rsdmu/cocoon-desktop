@@ -22,11 +22,11 @@ export interface IconProps { name: IconName; size?: "m" | "l"; className?: strin
 interface Placed { className?: string; style?: CSSProperties }
 
 export interface ButtonProps extends Placed {
+  /** Words only: an act shown by a drawing is an `IconButton`. */
   children: ReactNode;
   /** One `solid` a screen. `plain`: a way out. `danger`: it destroys. */
   kind?: "solid" | "quiet" | "plain" | "danger";
   size?: "m" | "l";
-  icon?: IconName;
   busy?: boolean;
   /** 0 to 1 when it is really known; else three pixels. */
   progress?: number | null;

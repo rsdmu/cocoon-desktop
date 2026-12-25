@@ -41,6 +41,8 @@
   position: absolute;
   bottom: var(--ct-space-2);
   left: 50%;
+  /* The unseen sides of the word: all of the ground is pressed. */
+  padding-inline: var(--ct-pad-word);
   border-radius: var(--ct-radius-s);
   background: var(--ct-surface);
   box-shadow: var(--ct-shadow-float);
