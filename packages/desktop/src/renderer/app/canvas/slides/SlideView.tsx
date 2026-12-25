@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Slide } from "@cocoon/shared";
 import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
@@ -59,11 +60,12 @@ export function SlideView({ slide, onChange, against, onFit, onCell, className }
 
   const edit = onChange ? (part: Partial<Slide>) => onChange({ ...slide, ...part, author: "user" }) : undefined;
   const changed = (now: unknown, was: unknown) => (against && JSON.stringify(now) !== JSON.stringify(was) ? "cv-changed" : "");
-  const focusPart = (part: string, at = 0) =>
-    requestAnimationFrame(() => {
-      const el = root.current?.querySelector<HTMLElement>(`[data-part="${part}"]`);
-      if (el) placeCaret(el, at);
-    });
+  // At once: a letter typed right after Enter belongs to the new line. What was changed is drawn first.
+  const focusPart = (part: string, at = 0) => {
+    flushSync(() => undefined);
+    const el = root.current?.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    if (el) placeCaret(el, at);
+  };
 
   const cover = slide.layout === "title";
   // Beside a table or a chart, points stand only when there are some; the one being written stays when it is emptied.

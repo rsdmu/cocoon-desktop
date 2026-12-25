@@ -72,9 +72,9 @@ async function scene({ doc: over, changes = [], canEdit = true, pdf = true, phon
     save: vi.fn(async (_id: string, input: { path?: string }) => {
       const targetPath = input.path ?? "/Users/a/Cocoon/Letter.docx";
       doc = { ...doc, savedPath: targetPath, savedRevision: doc.revision };
-      return { receipt: { targetPath }, fileName: "Letter.docx", doc };
+      return { receipt: { targetPath, unsupportedWarnings: [] as string[] }, fileName: "Letter.docx", doc };
     }),
-    download: vi.fn(async () => undefined),
+    download: vi.fn(async (): Promise<string[]> => []),
     history: vi.fn(async () => [{ id: "rev:1", at, label: { en: "Opened", fr: "Ouvert" }, kind: "revision" }]),
     restore: vi.fn(async () => doc),
     reveal: vi.fn(async () => undefined),
@@ -132,6 +132,18 @@ describe("Saving", () => {
     await waitFor(() => expect(fake.save).toHaveBeenLastCalledWith("d1", { mode: "overwrite", path: "/Users/a/Cocoon/Letter.docx", marked: false, format: "docx" }));
   });
 
+  it("says with the name what the file could not take, and keeps it said", async () => {
+    const fake = await scene();
+    const saved = fake.save.getMockImplementation()!;
+    fake.save.mockImplementationOnce(async (...given: Parameters<typeof saved>) => {
+      const result = await saved(...given);
+      return { ...result, receipt: { ...result.receipt, unsupportedWarnings: ["A picture could not be added."] } };
+    });
+    press("Save a copy");
+    const told = await screen.findByText("Saved as Letter.docx. A picture could not be added.");
+    expect(told.closest(".ct-toast-warning")).not.toBeNull();
+  });
+
   it("names the file and its backup before it writes over the original", async () => {
     const fake = await scene();
     press("More");
@@ -153,6 +165,15 @@ describe("Saving", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save a copy" }));
     await waitFor(() => expect(fake.save).toHaveBeenLastCalledWith("d1", { mode: "copy", format: "docx" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("says what an exported file could not take", async () => {
+    const fake = await scene();
+    fake.download.mockResolvedValueOnce(["A picture could not be added."]);
+    press("More");
+    await choose("PDF");
+    const said = await screen.findByText("Exported: PDF. A picture could not be added.");
+    expect(said.closest(".ct-toast-warning")).not.toBeNull();
   });
 
   it("exports a PDF by the window, or prints it when the window cannot", async () => {

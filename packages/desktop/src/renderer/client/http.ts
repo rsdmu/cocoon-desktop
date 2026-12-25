@@ -53,6 +53,17 @@ export function fileNameOf(header: string | null, otherwise: string): string {
   return header?.match(/filename="?([^";]+)"?/)?.[1] ?? otherwise;
 }
 
+/** `X-Cocoon-Warnings`: a list of sentences, written so that a header can carry their accents. */
+export function warningsOf(header: string | null): string[] {
+  if (!header) return [];
+  try {
+    const told: unknown = JSON.parse(decodeURIComponent(header));
+    return Array.isArray(told) ? told.filter((one) => typeof one === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 function giveFile(blob: Blob, name: string): void {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
@@ -253,6 +264,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
       const response = await wire.call("GET", `${doc(one)}/download`, undefined, { format, marked });
       const blob = await response.blob().catch(() => { throw offline(); });
       giveFile(blob, fileNameOf(response.headers.get("content-disposition"), `document.${format}`));
+      return warningsOf(response.headers.get("x-cocoon-warnings"));
     },
     history: (one) => get(`${doc(one)}/history`),
     restore: (one, entryId) => post(`${doc(one)}/restore`, { entryId }),

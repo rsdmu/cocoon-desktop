@@ -33,7 +33,8 @@ export interface CocoonClient {
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }): Promise<{ doc: CanvasDoc; changeSet: ChangeSet }>;
   save(docId: string, input: SaveInput): Promise<SaveResult>;
   /** Fetches with the token, then gives the browser a file to keep. */
-  download(docId: string, format: ExportFormat, marked?: boolean): Promise<void>;
+  /** What the file could not take, in sentences; empty when nothing was lost. */
+  download(docId: string, format: ExportFormat, marked?: boolean): Promise<string[]>;
   history(docId: string): Promise<HistoryEntry[]>;
   restore(docId: string, entryId: string): Promise<CanvasDoc>;
   /** An object URL of the source or of an image; the caller revokes it. */

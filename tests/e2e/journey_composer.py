@@ -1,0 +1,164 @@
+"""The message field: what one adds to the words, takes away, and sends."""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+
+from playwright.sync_api import Locator, expect
+
+from .journey_links import turn_on
+from .journey_remove import DOT
+from .journey_text import paper
+from .person import LONG, Person
+
+
+def items(person: Person) -> Locator:
+    return person.page.get_by_test_id("composer-item")
+
+
+def options(person: Person, key: str) -> Locator:
+    return person.page.get_by_role("listbox", name=person.t(key)).get_by_role("option")
+
+
+def add(person: Person, key: str) -> None:
+    person.button("composer.attach").click()
+    person.page.get_by_role("menuitem", name=person.t(key), exact=True).click()
+
+
+def remove(person: Person, chip: Locator) -> None:
+    """The cross of a chip, which says what it takes away."""
+    chip.get_by_role("button", name=re.compile(f"^{person.t('composer.remove')}")).click()
+
+
+def sent(person: Person) -> list[dict]:
+    """Every message that leaves the page from now on, as it leaves."""
+    found: list[dict] = []
+    person.page.on("request", lambda one: found.append(json.loads(one.post_data)) if one.method == "POST" and one.url.endswith("/messages") else None)
+    return found
+
+
+def drop(field: Locator, name: str, kind: str, raw: bytes) -> None:
+    field.evaluate(
+        """(el, [name, type, raw]) => { const data = new DataTransfer();
+        data.items.add(new File([Uint8Array.from(atob(raw), one => one.charCodeAt(0))], name, { type }));
+        for (const what of ["dragenter", "dragover", "drop"])
+          el.dispatchEvent(new DragEvent(what, { bubbles: true, cancelable: true, dataTransfer: data })); }""",
+        [name, kind, base64.b64encode(raw).decode()],
+    )
+
+
+def test_files_are_added_and_taken_away(person: Person, tmp_path) -> None:
+    page = person.page
+    messages = sent(person)
+    note = tmp_path / "Ordre du jour.txt"
+    note.write_text("La séance commence à 18 h.", encoding="utf-8")
+    with page.expect_file_chooser() as chooser:
+        add(person, "composer.attachFiles")
+    chooser.value.set_files(note)
+    expect(items(person)).to_have_text("Ordre du jour.txt")
+    remove(person, items(person))
+    expect(items(person)).to_have_count(0)
+    expect(person.composer).to_be_focused()
+    # The same file can be chosen again; another one is dropped on the field.
+    with page.expect_file_chooser() as chooser:
+        add(person, "composer.attachFiles")
+    chooser.value.set_files(note)
+    expect(items(person)).to_have_count(1)
+    drop(person.composer, "plan.png", "image/png", base64.b64decode(DOT))
+    expect(items(person)).to_have_count(2)
+    expect(items(person).last).to_have_text("plan.png")
+    person.ask(person.pick("When does the meeting begin?", "À quelle heure commence la séance ?"))
+    person.answered()
+    [message] = messages
+    assert [one["name"] for one in message["attachments"]] == ["Ordre du jour.txt", "plan.png"]
+    expect(items(person)).to_have_count(0)
+
+
+def test_the_two_signs_from_the_menu(person: Person) -> None:
+    """« Document or connection » and « Command » write the sign, and the mouse chooses in the list."""
+    page = person.page
+    person.visit("plugins")
+    turn_on(person, page.get_by_role("switch", name=re.compile("Everyday writing|Écriture de tous les jours")))
+    person.visit("")
+    person.begin_work("Letter")
+    paper(person).click()
+    page.keyboard.type(person.pick("The library is closed on Monday.", "La bibliothèque est fermée lundi."))
+    messages = sent(person)
+
+    add(person, "composer.mention")
+    expect(person.composer).to_have_value("@")
+    options(person, "composer.listMention").first.click()
+    expect(items(person)).to_have_count(1)
+    expect(person.composer).to_have_value("")
+    expect(person.composer).to_be_focused()
+    remove(person, items(person))
+    expect(items(person)).to_have_count(0)
+
+    chip = page.get_by_test_id("composer-command")
+    for take_away in (lambda: remove(person, chip), lambda: page.keyboard.press("Backspace")):
+        add(person, "composer.command")
+        options(person, "composer.listCommand").first.click()
+        expect(chip).to_be_visible()
+        expect(person.composer).to_have_value("")
+        take_away()
+        expect(chip).to_have_count(0)
+        expect(person.composer).to_be_focused()
+
+    # The open letter, and a command, leave with the words.
+    add(person, "composer.command")
+    options(person, "composer.listCommand").first.click()
+    page.keyboard.type("@")
+    options(person, "composer.listMention").first.click()
+    page.keyboard.type("Bref")
+    page.keyboard.press("Enter")
+    person.answered()
+    [message] = messages
+    assert message["text"] == "Bref" and message["command"]["commandId"]
+    assert [one["kind"] for one in message["attachments"]] == ["doc"]
+
+
+def test_plugins_are_reached_from_the_list(person: Person) -> None:
+    person.begin_work("Letter")
+    add(person, "composer.command")
+    options(person, "composer.listCommand").filter(has_text=person.t("composer.managePlugins")).click()
+    person.page.wait_for_url(re.compile("#/plugins"), timeout=LONG)
+
+
+def test_a_web_page_is_added_by_its_address(person: Person) -> None:
+    """Only once « Web pages » is on; and nothing is fetched before it is sent."""
+    page = person.page
+    address = "ville.example.org/horaires"
+    line = person.t("composer.readPage", address=address)
+    person.composer.press_sequentially(f"@{address}")
+    expect(page.get_by_role("option", name=line)).to_have_count(0)
+    person.composer.fill("")
+    person.visit("connections")
+    page.get_by_role("switch", name=re.compile("Web pages|Pages Web", re.IGNORECASE)).click(force=True)
+    person.visit("")
+    person.composer.press_sequentially(f"@{address}")
+    page.get_by_role("option", name=line).click()
+    expect(items(person)).to_have_text("ville.example.org")
+    remove(person, items(person))
+    expect(items(person)).to_have_count(0)
+
+
+def test_a_word_being_composed_is_never_sent(person: Person) -> None:
+    """Japanese, Chinese, Korean, and accents: Enter keeps the word, and does not send it."""
+    page = person.page
+    messages = sent(person)
+    person.composer.click()
+    wire = page.context.new_cdp_session(page)
+    enter = {"key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 229}
+    wire.send("Input.imeSetComposition", {"text": "とう", "selectionStart": 2, "selectionEnd": 2})
+    wire.send("Input.dispatchKeyEvent", {"type": "rawKeyDown", **enter})
+    wire.send("Input.dispatchKeyEvent", {"type": "keyUp", **enter})
+    wire.send("Input.imeSetComposition", {"text": "東京", "selectionStart": 2, "selectionEnd": 2})
+    wire.send("Input.insertText", {"text": "東京"})
+    expect(person.composer).to_have_value("東京")
+    page.wait_for_timeout(500)
+    assert messages == []
+    page.keyboard.press("Enter")
+    person.answered()
+    assert [one["text"] for one in messages] == ["東京"]

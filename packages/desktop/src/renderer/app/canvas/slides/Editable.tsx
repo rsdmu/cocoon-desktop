@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 
 export interface EditableProps {
   value: string;
@@ -30,10 +31,12 @@ export function Editable({ value, label, className, placeholder, onChange, onKey
     const lines = text.split(/\r?\n/).map((l) => l.replace(/^\s*[•\-–*]\s+/, "").trim()).filter(Boolean);
     const caret = caretOf(event.currentTarget);
     if (lines.length > 1 && onLines) return onLines(lines, caret);
-    const flat = lines.join(" ") || text.replace(/\s+/g, " ");
-    onChange(value.slice(0, caret.at) + flat + value.slice(caret.end));
-    const el = event.currentTarget;
-    requestAnimationFrame(() => placeCaret(el, caret.at + flat.length));
+    // Within a line everything counts: the spaces at the ends, and a dash. At its start, a bullet and blanks do not.
+    const piece = text.replace(/[\r\n]+$/, "").replace(caret.at === 0 ? /^\s*(?:[•\-–*]\s+)?/ : "", "").replace(/\s+/g, " ");
+    const flat = lines.length > 1 ? lines.join(" ") : piece;
+    // Drawn at once: what is typed next goes after the pasted words.
+    flushSync(() => onChange(value.slice(0, caret.at) + flat + value.slice(caret.end)));
+    placeCaret(event.currentTarget, caret.at + flat.length);
   };
 
   return (

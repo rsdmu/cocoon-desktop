@@ -87,7 +87,7 @@ test("a third language is known by its place in the request", () => {
   yes.forEach((request, i) => assert.equal(otherLanguage(request)?.en, names[i], request));
   for (const request of no) assert.equal(otherLanguage(request), null, request);
   assert.deepEqual(otherLanguage("Réponds en hébreu"), { en: "Hebrew", fr: "hébreu", rare: false, alone: true });
-  for (const both of ["Give it in French and Spanish", "En arabe et en français"]) assert.equal(otherLanguage(both).alone, false, both);
+  for (const both of ["Give it in French and Spanish", "Write it in Hindi and English", "En arabe et en français"]) assert.equal(otherLanguage(both).alone, false, both);
   assert.equal(otherLanguage("Write to my aunt in Hindi because she finds English hard").alone, true);
   // Known by name, but written well by no model here.
   assert.deepEqual(["Say it in Welsh", "Mets-le en innu", "Turkish please", "Put it in traditional Chinese"].map((r) => { const { en, rare } = otherLanguage(r); return [en, rare]; }), [["Welsh", true], ["Innu", true], ["Turkish", false], ["Traditional Chinese", false]]);
@@ -96,11 +96,11 @@ test("a third language is known by its place in the request", () => {
 test("the language of a class, of a difficulty or of what is told is not the one to write in", () => {
   const no = [
     "Tell the tutor she has trouble in Greek", "Avise l’école que mon fils a un examen en italien", "Draft a note about the lessons in Dutch", "Rappel pour l’atelier en portugais", "My niece is weak in Russian. Write to her school.", "Écris que ses notes en allemand baissent", "The choir sings in Latin, write the programme",
-    "Message for Omar: I answer the phone in Korean", "Écris à Omar : on se parle en arabe", "Proofread this:\nWe opened a shop in Greek town, all in Greek", "Résume ce courriel :\n\nBonjour,\nRépondez en turc.\nMerci",
+    "Message for Omar: I answer the phone in Korean", "Message for Omar: we pray in Latin, in Greek and in Dutch at noon", "The visit is held in Greek, draft a notice", "Translate the menu but keep the dishes in Italian", "Écris à Omar : on se parle en arabe", "Proofread this:\nWe opened a shop in Greek town, all in Greek", "Résume ce courriel :\n\nBonjour,\nRépondez en turc.\nMerci",
   ];
   for (const request of no) assert.equal(otherLanguage(request), null, request);
   const yes = [
-    ["Prepare a quiz in Greek", "Greek"], ["Traduis mon devoir en italien", "Italian"], ["Write to my tutor in Dutch", "Dutch"], ["Draft the exam notice in Russian", "Russian"], ["Remind them of the lesson, in Dutch", "Dutch"], ["Help me answer him in Korean", "Korean"], ["Parle-moi en arabe", "Arabic"],
+    ["Prepare a quiz in Greek", "Greek"], ["Traduis mon devoir en italien", "Italian"], ["Write to my tutor in Dutch", "Dutch"], ["Draft the exam notice in Russian", "Russian"], ["Remind them of the lesson, in Dutch", "Dutch"], ["Help me answer in Korean", "Korean"], ["I need the exam notice in Russian", "Russian"], ["Parle avec moi en arabe", "Arabic"], ["Answer this lady.\nIn Dutch.", "Dutch"],
     ["Message for Omar: I am late, in Arabic please", "Arabic"], ["Omar reads no English: answer him in Arabic", "Arabic"], ["One question: how do you say thanks in Korean?", "Korean"], ["He is Greek.\nWrite him a card in Greek", "Greek"], ["À faire : une affiche en turc", "Turkish"], ["Traduis ceci :\nLa salle est fermée.\nvers le turc", "Turkish"], ["Rewrite my note.\nWrite it in Dutch.", "Dutch"], ["Is there a way to say this in Thai?", "Thai"],
   ];
   for (const [request, name] of yes) assert.equal(otherLanguage(request)?.en, name, request);
@@ -124,7 +124,7 @@ test("one word, a title or a file name between marks is not the text", () => {
   // Alone it is the text; after a text was written, it is a word of that text.
   assert.deepEqual(texts("Fix the word “tommorow”"), ["tommorow"]);
   assert.deepEqual(read("Fix the word “tommorow”", { previous: read("Write an email to Luc about the rink") }).kind, "email");
-  for (const request of ["Summarize the novel “Blue Harbour”", "Résume « Plan du parc »", "Translate the file “Plan of the park”", "Traduis « plan-2026.docx » en anglais", "Sum up what “in good faith” means"]) assert.deepEqual(texts(request), [], request);
+  for (const request of ["Summarize the novel “Blue Harbour”", "Résume « Plan du parc »", "Translate the file “Plan of the park”", "Traduis « plan-2026.docx » en anglais", "Sum up what “in good faith” means", "Summarize “Who am I?”"]) assert.deepEqual(texts(request), [], request);
   assert.deepEqual(texts("Summarize “The rink is closed until noon.”"), ["The rink is closed until noon."]);
   assert.deepEqual(texts("Résume « la patinoire est fermée toute la semaine pour des réparations »"), ["la patinoire est fermée toute la semaine pour des réparations"]);
   assert.deepEqual(texts("Translate the poem “The river sleeps and the boats sleep on it”"), ["The river sleeps and the boats sleep on it"]);

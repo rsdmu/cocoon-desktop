@@ -15,6 +15,20 @@ import { actAt, StyleMenu } from "./StyleMenu.js";
 const LARGEST = 20 * 1024 * 1024;
 const KINDS = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
+/** Older versions of Word show an empty frame for a WebP: it goes in as a PNG. */
+async function forWord(picked: File): Promise<File> {
+  if (picked.type !== "image/webp") return picked;
+  const drawn = await createImageBitmap(picked);
+  const sheet = document.createElement("canvas");
+  sheet.width = drawn.width;
+  sheet.height = drawn.height;
+  sheet.getContext("2d")!.drawImage(drawn, 0, 0);
+  drawn.close();
+  const png = await new Promise<Blob | null>((done) => sheet.toBlob(done, "image/png"));
+  if (!png) throw new Error("no PNG");
+  return new File([png], picked.name.replace(/\.webp$/i, "") + ".png", { type: "image/png" });
+}
+
 interface Props { core: EditorCore; tools: Tools }
 
 /**
@@ -38,7 +52,7 @@ export function Rail({ core, tools }: Props) {
     if (!KINDS.includes(picked.type)) return void toast({ text: t("imageKind"), tone: "warning" });
     if (picked.size > LARGEST) return void toast({ text: t("imageLarge"), tone: "warning" });
     try {
-      const { uploadId } = await client().upload(picked);
+      const { uploadId } = await client().upload(await forWord(picked));
       actAt(core, () => insertBlocks(core.blocks, core.sel!, [{ id: newId("b"), type: "image", assetId: uploadId, alt: "", author: "user" }]));
     } catch (error) {
       toast({ text: error instanceof ClientError ? say(error.words) : t("imageFailed"), tone: "danger" });
