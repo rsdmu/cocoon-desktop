@@ -193,6 +193,8 @@ export interface EnginePort {
   send(sessionId: string, input: SendMessageInput, device: Device): { user: ChatMessage; assistant: ChatMessage };
   stop(messageId: string): ChatMessage;
   retry(messageId: string, device: Device): { user: ChatMessage; assistant: ChatMessage };
+  /** Stops every answer, as the person would: quitting is not a failure, and nothing asks for the model again. */
+  dispose(): void;
 }
 
 export interface ApprovalsPort {
