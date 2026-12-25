@@ -159,11 +159,32 @@ export function paragraph(maxChars: number, out: "en" | "fr"): Shape<string> {
   };
 }
 
-/** A text that takes the place of another: several lines, without the marks the old one did not have. */
-export function noAddedMarks(old: string): Shape<string> {
-  const never = ["*", "`", "#"].filter((mark) => !old.includes(mark)).join("");
+/** What a plain text does not need, and the words of a request that ask for it. */
+const PAGE_MARKS: Array<{ mark: string; held: RegExp; asked?: RegExp }> = [
+  { mark: "#", held: /^\s*#/m, asked: /(?<!\p{L})(?:titles?|titres?|headings?|headlines?|sections?|rubriques?|markdown)(?!\p{L})/iu },
+  { mark: "|", held: /^\s*\|/m, asked: /(?<!\p{L})(?:tables?|tableaux?|columns?|colonnes?|markdown)(?!\p{L})/iu },
+  { mark: "**", held: /\*\*/, asked: /(?<!\p{L})(?:bold|gras|markdown)(?!\p{L})/iu },
+  { mark: "(", held: /^\s*\(/m },
+  { mark: ">", held: /^\s*>/m },
+  { mark: "`", held: /`/ },
+  { mark: "<", held: /</ },
+];
+
+/**
+ * A text as a person types it: paragraphs and « - » lists. Titles, bold, tables, quoted blocks, rules and a last
+ * line in parentheses are where a small model talks about its work; `held` (the text it starts from) or the request may call for them.
+ * `head` is the first line of an email: « Subject: ».
+ */
+export function plainText(held: string, request: string, head = ""): Shape<string> {
+  const never = PAGE_MARKS.filter((m) => !m.held.test(held) && !m.asked?.test(request)).map((m) => m.mark);
+  const bold = !never.includes("**");
+  const anywhere = never.filter((m) => m === "`" || m === "<").join("");
+  const first = ["#", "|", "(", ">"].filter((m) => never.includes(m)).join("");
+  // One star is a multiplication or a footnote, two are bold.
+  const rest = bold ? `[^\\r\\n${anywhere}]*` : `([^\\r\\n*${anywhere}] | "*" [^\\r\\n*${anywhere}])* "*"?`;
+  const line = named({ gbnf: `([^ \\t\\r\\n_=~${bold ? "" : "*"}${anywhere}${first}-] | "-" [^\\r\\n${anywhere}-]) ${rest}`, rules: {} });
   return {
-    grammar: compile({ gbnf: `[^ \\t\\r\\n${never}] [^\\r${never}]*`, rules: {} }),
+    grammar: compile({ gbnf: `${head && `${lit(head).gbnf} [^\\r\\n*${anywhere}]{1,120} "\\n\\n" `}${line.gbnf} ("\\n"{1,2} ${line.gbnf})* "\\n"{0,2}`, rules: line.rules }),
     parse: (answer) => answer.trim() || undefined,
     maxTokens: Infinity,
   };

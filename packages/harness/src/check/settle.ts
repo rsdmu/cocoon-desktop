@@ -1,7 +1,7 @@
-import type { Brief, ChecksPort, Finding, Finish, LocalModel, Shape, Span, TaskKind, Verdict } from "../types.js";
+import type { Again, Brief, ChecksPort, Finding, Finish, LocalModel, Shape, Span, TaskKind, Verdict } from "../types.js";
 import type { Reader } from "./index.js";
 import { cleared, isDoubt } from "./judge.js";
-import { inPlaceOf, noAddedMarks } from "../model/grammar.js";
+import { inPlaceOf } from "../model/grammar.js";
 import { agrees, placed } from "./match.js";
 import { finding, fold, holding, overlap, place, stems } from "./text.js";
 import { typography } from "./typography.js";
@@ -32,8 +32,6 @@ class Settling {
   private readonly started = Date.now();
   constructor(private readonly parts: Parts, private readonly model: LocalModel, private readonly signal: AbortSignal) {}
 
-  get limits(): LocalModel["profile"] { return this.model.profile; }
-  count(text: string): Promise<number> { return this.model.countTokens(text); }
   get late(): boolean { return Date.now() - this.started > BUDGET_MS; }
 
   /** The findings that stand: each doubt is put to the model once, and only so many times. */
@@ -61,9 +59,10 @@ class Settling {
     return cut ? { text, brief, findings: [cut, ...findings], cut } : { text, brief, findings };
   }
 
-  async ask(system: string, content: string, maxTokens: number, seed: number, shape?: Shape<string>): Promise<{ text: string; finish: Finish }> {
-    const result = await this.model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", maxTokens, think: false, seed, ...(seed > 1 ? { sampling: { temperature: 0.5 } } : {}), ...(shape ? { shape } : {}), signal: this.signal });
-    return { text: shape?.parse(result.text) ?? result.text.trim(), finish: result.finish };
+  async ask(system: string, content: string, seed: number, shape: Shape<string>): Promise<string | undefined> {
+    const result = await this.model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", maxTokens: shape.maxTokens, think: false, seed, ...(seed > 1 ? { sampling: { temperature: 0.5 } } : {}), shape, signal: this.signal });
+    // An answer that fills its line was cut by the grammar: what it holds is not a sentence.
+    return result.finish === "stop" ? shape.parse(result.text) : undefined;
   }
 }
 
@@ -101,6 +100,12 @@ function support(reader: Reader, now: State, sentence: string, wanted: string): 
 /** Two sentences that differ only by their source number say the same. */
 const uncited = (sentence: string): string => fold(sentence.replace(/\s*\[\d+\]/g, "")).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+/** « Request: move it to Friday »: an order copied into the text it is about. */
+function repeatsRequest(reader: Reader, fresh: string, old: string, brief: Brief): boolean {
+  const orders = brief.sources.filter((s) => s.n === 0).flatMap((s) => reader.sentences(s.text)).map(uncited).filter((s) => s.split(" ").length >= 5);
+  return orders.some((order) => uncited(fresh).includes(order) && !uncited(old).includes(order));
+}
+
 const LINE_MARK = /^\s*(?:(?:[-*•]|\d+[.)])\s+|#+\s+)/;
 
 async function oneSentence(run: Settling, now: State, target: Finding, parts: Parts, round: number): Promise<State | null> {
@@ -120,40 +125,34 @@ async function oneSentence(run: Settling, now: State, target: Finding, parts: Pa
     near(at + 1) && `Sentence after: ${near(at + 1)}`,
     `To correct:\n${reasons.join("\n")}`,
   ].filter(Boolean).join("\n\n");
-  const reply = await run.ask(system, content, Math.min(400, Math.ceil(old.length / 1.5) + 40), round, inPlaceOf(old.replace(LINE_MARK, ""), now.brief.task.out));
-  if (reply.finish !== "stop") return null;
+  const reply = await run.ask(system, content, round, inPlaceOf(old.replace(LINE_MARK, ""), now.brief.task.out));
+  if (!reply) return null;
   const mark = LINE_MARK.exec(old)?.[0] ?? "";
   const cites = [...old.matchAll(/\s*\[\d+\]/g)].map((m) => m[0]).join("");
-  let fresh = parts.polish(reply.text, now.brief).replace(LINE_MARK, "").split("\n")[0].trim();
+  let fresh = parts.polish(reply, now.brief).replace(LINE_MARK, "").split("\n")[0].trim();
   if (!/^[«“"]/.test(old.slice(mark.length))) fresh = fresh.replace(/^[«“"][\s\u00a0]*([^«»“”"]*?)[\s\u00a0]*[»”"]$/, "$1");
   if (cites && !/\[\d+\]/.test(fresh)) fresh = fresh.replace(/([.!?…]*)$/, `${cites}$1`);
   if (!fresh || mark + fresh === old) return null;
+  if (repeatsRequest(parts.reader, fresh, old, now.brief)) return null;
   // Out of ideas, a model says the sentence beside it again.
   if (spans.some((s, i) => i !== at && uncited(now.text.slice(s.start, s.end)) === uncited(fresh))) return null;
   const pairs = now.brief.pairs?.map((p) => (p.draft.includes(old) ? { ...p, draft: p.draft.replace(old, () => mark + fresh) } : old.includes(p.draft) && p.draft ? { ...p, draft: mark + fresh } : p));
   return run.state(splice(now.text, span, mark + fresh), { ...now.brief, ...(pairs ? { pairs } : {}) }, now.cut);
 }
 
-async function whole(run: Settling, now: State, parts: Parts, round: number): Promise<State | null> {
-  const lang = now.brief.task.out;
-  const system = `You revise a text in ${TONGUE[lang]}. Correct only what is listed. Use only what the sources say; add no fact, no name and no promise. Reply with the revised text and nothing else.`;
-  const sources = now.brief.sources.map((s) => (s.n > 0 ? `[${s.n}] ${s.text}` : `Request: ${s.text}`)).join("\n\n");
-  const reasons = now.findings.filter(serious).slice(0, 8).map((f) => `- ${f.note[lang]}`).join("\n");
-  const content = `${sources}\n\nText:\n${now.text}\n\nTo correct:\n${reasons}`;
-  const room = now.brief.sources.reduce((n, s) => n + s.text.length, 0);
-  const { maxInputTokens, maxOutputTokens } = run.limits;
-  if (await run.count(system + content) > maxInputTokens) return null;
-  const reply = await run.ask(system, content, Math.min(maxOutputTokens, Math.ceil(Math.max(now.text.length, Math.min(room, 3000)) / 2) + 120), round, noAddedMarks(now.text));
-  if (reply.finish !== "stop" || !reply.text) return null;
+/** A new draft, from the same request. The model never sees the faults of the last one: shown a list of them, a small model writes about it. */
+async function redraft(run: Settling, now: State, parts: Parts, round: number, again: Again): Promise<State | null> {
+  const reply = await again(round + 1, [...new Set(now.findings.flatMap((f) => f.missing ?? []))].slice(0, 6));
   const text = parts.polish(reply.text, now.brief);
+  if (!text) return null;
   let { pairs } = now.brief;
   if (pairs?.length) {
-    const sentences = parts.reader.sentences(text);
+    const sentences = pairs.length === 1 ? [text] : parts.reader.sentences(text);
     // Without the same count nobody can say which sentence answers which: the checks would go blind.
     if (sentences.length !== pairs.length) return null;
     pairs = pairs.map((p, i) => ({ ...p, draft: sentences[i] }));
   }
-  return run.state(text, { ...now.brief, ...(pairs ? { pairs } : {}) });
+  return run.state(text, { ...now.brief, ...(pairs ? { pairs } : {}) }, FINISH[reply.finish]);
 }
 
 const wordsIn = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
@@ -216,13 +215,12 @@ const FINISH: Partial<Record<Finish, Finding>> = {
   timeout: finding("broken", "critical", "resample", { en: "The text took too long and is not complete.", fr: "Le texte a pris trop de temps et n’est pas complet." }),
 };
 
-async function round(run: Settling, start: State, parts: Parts, n: number, onRepair: Tools["onRepair"]): Promise<State> {
+async function round(run: Settling, start: State, parts: Parts, n: number, again: Tools["again"]): Promise<State> {
   let now = await byCode(run, start, parts.polish);
   const sentences = Math.max(1, parts.reader.sentences(now.text).length);
   const wrong = now.findings.filter((f) => serious(f) && f.remedy === "sentence");
-  if (now.findings.some((f) => serious(f) && f.remedy === "resample") || (wrong.length > 2 && wrong.length > sentences * 0.4)) {
-    onRepair?.({ en: "Revising the text", fr: "Révision du texte" });
-    const next = await whole(run, now, parts, n);
+  if (again && (now.findings.some((f) => serious(f) && f.remedy === "resample") || (wrong.length > 2 && wrong.length > sentences * 0.4))) {
+    const next = await redraft(run, now, parts, n, again);
     if (next && better(run, next, now)) now = await byCode(run, next, parts.polish);
   }
   const tried = new Set<string>();
@@ -230,11 +228,16 @@ async function round(run: Settling, start: State, parts: Parts, n: number, onRep
     const target = now.findings.find((f) => serious(f) && f.remedy === "sentence" && f.span && !tried.has(name(f)));
     if (!target) break;
     tried.add(name(target));
-    onRepair?.({ en: "Correcting a sentence", fr: "Correction d’une phrase" });
     const next = await oneSentence(run, now, target, parts, n);
     if (next && better(run, next, now, target)) now = next;
   }
   return now;
+}
+
+/** Cut in the middle of a sentence and nothing better came: the whole sentences are shown, and the person is told. */
+async function whole(run: Settling, now: State): Promise<State> {
+  const end = Math.max(0, ...[...now.text.matchAll(/[.!?…](?:\s?\[\d+\])*[)»”"]*(?=\s|$)/g)].map((m) => m.index + m[0].length));
+  return end < now.text.length && wordsIn(now.text.slice(0, end)) * 2 > wordsIn(now.text) ? run.state(now.text.slice(0, end), now.brief, now.cut) : now;
 }
 
 /** Polish, check, mend at most twice, and give back the best text ever seen with what is still in doubt. */
@@ -251,8 +254,9 @@ export async function settle(draft: string, brief: Brief, finish: Finish, tools:
     now = await run.state(text, own, cut);
     while (rounds < ROUNDS && !run.late && now.findings.some((f) => serious(f) && f.remedy !== "tell")) {
       rounds++;
-      now = await round(run, now, parts, rounds, tools.onRepair);
+      now = await round(run, now, parts, rounds, tools.again);
     }
+    if (now.cut) now = await whole(run, now);
     // A repair can bring back a sentence that was already there: code has the last word.
     now = await byCode(run, await trim(run, await removeFalse(run, now, parts), parts), parts.polish);
   } catch (error) {

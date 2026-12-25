@@ -1,6 +1,6 @@
-import type { Evidence, GenerateResult, Kit, Recipe, Shape, Task } from "../types.js";
+import type { Evidence, Kit, Recipe, Shape, Task } from "../types.js";
 import { grouped, stretchesOf, wordsOf } from "./blocks.js";
-import { briefOf, joined, limitsLine, notesOf, omissions, orderOf, pick, prepare, settle, step, termsLine, write } from "./work.js";
+import { anew, briefOf, joined, limitsLine, notesOf, omissions, orderOf, pick, plain, prepare, settle, step, termsLine, write, type Ask } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
 interface Point { kind: "D" | "O" | "T" | "I" | "?"; text: string }
@@ -64,14 +64,15 @@ export const summary: Recipe = {
       : "Start with what matters most. Say only what the text says, and nothing about what it lacks. Add no opinion, no calculation, no table, no comment. Something replaced by a later update no longer counts.";
     const size = task.limits.length ? limitsLine(task) : fr ? "Longueur : au plus cinq phrases courtes." : "Length: at most five short sentences.";
     const prompt = joined(materialFor(task, evidence, list), orderOf({ ...task, limits: [] }), [rule, termsLine(evidence, task.out), size].filter(Boolean).join("\n"));
-    const draft: GenerateResult = await step(kit, SAY.writing, () => write(kit, task, { kind: "write", prompt, maxTokens: 420 }));
+    const ask: Ask = { kind: "write", prompt, maxTokens: 420, shape: plain(task) };
+    const draft = await step(kit, SAY.writing, () => write(kit, task, ask));
     const brief = briefOf(kit, task, evidence);
     if (list) {
       const text = parts.join("\n");
       brief.sources.push({ n: brief.sources.length, text });
       brief.facts = [...brief.facts, ...kit.evidence.facts(text, kit.evidence.detect(text), "source")];
     }
-    const verdict = await step(kit, SAY.checking, () => settle(kit, draft, brief));
+    const verdict = await step(kit, SAY.checking, () => settle(kit, draft, brief, anew(kit, task, ask)));
     kit.io.emit({ type: "delta", text: verdict.text });
     return { kind: "answer", text: verdict.text, citations: [], findings: verdict.findings, notes };
   },

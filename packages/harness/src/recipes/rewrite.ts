@@ -2,7 +2,7 @@ import { sourceIds } from "../model/grammar.js";
 import type { Evidence, Finding, Kit, Piece, Recipe, Task, Verdict } from "../types.js";
 import { countWords } from "../understand/words.js";
 import { grouped, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
-import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
+import { anew, briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, plain, prepare, roomFor, settle, show, step, write, type Ask } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
 const WHOLE_STYLE = /\b(?:tone|ton|formal|formel\w*|warm\w*|friendl\w*|clear\w*|polish|improve|am[ée]lior\w*|clair\w*|chaleureu\w*|rewrite|r[ée][ée]cri\w*|reformul\w*|rephrase|reword|tutoie\w*|vouvoie\w*)\b/i;
@@ -56,12 +56,13 @@ async function changed(task: Task, text: string, all: number, evidence: Evidence
   const limits: Task["limits"] = share.limit ? [...kept.filter((l) => l.of !== "words"), { of: "words", max: share.limit }] : kept;
   const mine: Task = { ...task, limits };
   const prompt = joined(fence(task, text), task.kind === "correct" ? "" : orderOf({ ...mine, limits: share.limit ? [] : mine.limits }), ruleOf(task, share.line));
-  const draft = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(text) });
+  const ask: Ask = { kind: "rewrite", prompt, maxTokens: roomFor(text), shape: plain(task, text) };
+  const draft = await write(kit, task, ask);
   // What the person asks to leave out may be a figure: then a missing fact is no fault.
   const brief = briefOf(kit, mine, evidence, { required: leavesOut ? [] : keysOf(source) });
   if (!brief.sources.some((s) => s.text === text)) brief.sources.push({ n: brief.sources.length, text });
   brief.facts = [...brief.facts, ...source];
-  const verdict = await settle(kit, draft, brief);
+  const verdict = await settle(kit, draft, brief, anew(kit, task, ask));
   // A correction that rewrites is not a correction: the first text is safer.
   if (task.kind === "correct" && drift(text, verdict.text) > 0.35) return { ...verdict, text, findings: [], status: "usable" };
   return verdict;

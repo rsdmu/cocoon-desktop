@@ -57,7 +57,7 @@ function lostFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const severity = brief.task.kind === "translate" || brief.task.kind === "correct" ? "critical" : "major";
   const found = new Map<string, Finding>();
   const lost = (fact: Fact, span: Span | undefined): void => {
-    if (!found.has(fact.key)) found.set(fact.key, finding("lost-fact", severity, span ? "sentence" : "resample", { en: `“${fact.raw}” is missing.`, fr: `« ${fact.raw} » manque.` }, span));
+    if (!found.has(fact.key)) found.set(fact.key, { ...finding("lost-fact", severity, span ? "sentence" : "resample", { en: `“${fact.raw}” is missing.`, fr: `« ${fact.raw} » manque.` }, span), missing: fact.raw });
   };
   for (const pair of brief.pairs ?? []) {
     const start = pair.draft ? draft.indexOf(pair.draft) : -1;
@@ -81,7 +81,7 @@ function keptWords(reader: Reader, draft: string, brief: Brief): Finding[] {
   const written = bare(draft);
   return brief.task.keep.filter((word) => word.trim() && !written.includes(bare(word))).map((word) => {
     const span = home(reader, draft, brief.sources.flatMap((s) => reader.sentences(s.text)).find((s) => bare(s).includes(bare(word))) ?? word);
-    return finding("keep", "major", span ? "sentence" : "resample", { en: `“${word}” must stay as it is.`, fr: `« ${word} » doit rester tel quel.` }, span);
+    return { ...finding("keep", "major", span ? "sentence" : "resample", { en: `“${word}” must stay as it is.`, fr: `« ${word} » doit rester tel quel.` }, span), missing: word };
   });
 }
 

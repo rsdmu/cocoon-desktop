@@ -1,6 +1,7 @@
 import { lines } from "../model/grammar.js";
 import type { Evidence, Kit, Lang, Recipe, Task } from "../types.js";
-import { briefOf, joined, notesOf, omissions, orderOf, pick, piecesOf, prepare, settle, show, step, write } from "./work.js";
+import { countWords } from "../understand/words.js";
+import { anew, briefOf, joined, notesOf, omissions, orderOf, pick, piecesOf, plain, prepare, settle, show, step, write, type Ask } from "./work.js";
 import { NOTE, SAY } from "./words.js";
 
 const CONFIRM: Record<Lang, string> = { en: "[to confirm]", fr: "[à confirmer]" };
@@ -35,7 +36,19 @@ function subjectOf(text: string): { subject: string; body: string } {
 const isClosing = (line: string): boolean =>
   /^(?:best(?: regards| wishes)?|(?:kind|warm) regards|regards|sincerely|thanks|thank you|yours truly|(?:bien |très )?cordialement|merci|bien à vous|au plaisir|salutations(?: distinguées)?)[\s,.!]*$/i.test(line.trim());
 
+/** « [Your name] », « [Nom de l’organisme] »: Cocoon has nothing to put there. */
+const PLACEHOLDER = /^[\s*_]*\[[^\]\d][^\]]{0,60}\][\s*_]*$/;
 const NAME_WORD = /^(?:\p{Lu}[\p{L}'’.-]*|de|du|des|la|le|les|of|the|and|et|&)$/u;
+
+/** Under « Cordialement, » stand names, a title, a number to call, a P.S.: a long line there is no longer the email. */
+function ended(text: string): string {
+  const all = text.split("\n");
+  const closing = all.findIndex((line, i) => i > 0 && isClosing(line) && !/^\s*(?:thank|merci)/i.test(line));
+  if (closing < 0) return text;
+  const under = all.slice(closing + 1).filter((line) => !PLACEHOLDER.test(line));
+  const stray = under.findIndex((line) => countWords(line) > 9 && !/^\s*(?:p\.?\s?-?\s?s|n\.?\s?b)\b/i.test(line));
+  return [...all.slice(0, closing + 1), ...(stray < 0 ? under : under.slice(0, stray))].join("\n").trimEnd();
+}
 
 /** A name and nothing else: a few words with a capital, no figure, no end of sentence. */
 function isName(line: string): boolean {
@@ -61,7 +74,7 @@ function unnamed(text: string, given: string): string {
 
 /** Closes with the signature the person gave. Without one, only a name that stands in their words or their notes is kept. */
 function signed(body: string, task: Task, given: string): string {
-  const kept = body.replace(/\n+\s*\[(?:your name|votre nom|ton nom|name|nom)[^\]]*\]\s*$/i, "").trimEnd();
+  const kept = ended(body);
   const { signature } = task.input;
   if (!signature) return unnamed(kept, given);
   const all = kept.split("\n");
@@ -82,14 +95,17 @@ export const email: Recipe = {
       ? "Écrivez le courriel que la personne enverra elle-même, à la première personne. Première ligne : « Objet : » et l’objet. Puis une salutation, le message court, une formule de fin. Dites seulement ce qui est demandé ou noté : aucune raison, promesse, date ou nom de plus."
       : "Write the email the person will send, in the first person. First line: “Subject:” and the subject. Then a greeting, a short message, a closing. Say only what is asked or noted: no added reason, promise, date or name.";
     const prompt = joined(notesOf(evidence, task.out), orderOf(task), answers, rule);
-    const draft = await step(kit, SAY.writing, () => write(kit, task, { kind: "write", prompt, maxTokens: 480 }));
-    const { subject, body } = subjectOf(draft.text);
+    const ask: Ask = { kind: "write", prompt, maxTokens: 480, shape: plain(task, "", fr ? "Objet : " : "Subject: ") };
+    const draft = await step(kit, SAY.writing, () => write(kit, task, ask));
+    const { subject } = subjectOf(draft.text);
+    const given = [task.input.request, ...evidence.passages.map((p) => p.text)].join("\n");
+    const message = (text: string): string => signed(subjectOf(text).body, task, given);
 
     // The subject has its own field: the message is checked without it.
-    const plain: Task = { ...task, limits: task.limits.filter((l) => l.of !== "subject") };
-    const brief = briefOf(kit, plain, evidence, { questions });
-    const verdict = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: signed(body, task, [task.input.request, ...evidence.passages.map((p) => p.text)].join("\n")) }, brief));
-    const title = subject && !kit.checks.verify(subject, { ...brief, questions: [], task: { ...brief.task, limits: [], demands: [] } }).some((f) => f.severity === "critical") ? kit.checks.polish(subject, brief).trim() : await subjectFor(verdict.text, plain, kit);
+    const inside: Task = { ...task, limits: task.limits.filter((l) => l.of !== "subject") };
+    const brief = briefOf(kit, inside, evidence, { questions });
+    const verdict = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: message(draft.text) }, brief, anew(kit, task, ask, message)));
+    const title = subject && !kit.checks.verify(subject, { ...brief, questions: [], task: { ...brief.task, limits: [], demands: [] } }).some((f) => f.severity === "critical") ? kit.checks.polish(subject, brief).trim() : await subjectFor(verdict.text, inside, kit);
     const pieces = show(kit, piecesOf(verdict.text, verdict));
     const notes = omissions(evidence);
     if (verdict.text.includes(CONFIRM[task.out])) notes.push(NOTE.toConfirm);

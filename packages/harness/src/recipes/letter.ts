@@ -1,5 +1,5 @@
 import type { Evidence, Finding, Kit, Piece, Recipe, Shape, Task } from "../types.js";
-import { briefOf, joined, notesOf, omissions, orderOf, pick, piecesOf, prepare, settle, show, step, termsLine, write } from "./work.js";
+import { anew, briefOf, joined, notesOf, omissions, orderOf, pick, piecesOf, prepare, settle, show, step, termsLine, write, type Ask } from "./work.js";
 import { part, SAY } from "./words.js";
 
 interface Section { title: string; ids: number[] }
@@ -60,8 +60,9 @@ const nameOf = (task: Task): string => (task.kind === "letter" ? { en: "Letter",
 async function atOnce(task: Task, evidence: Evidence, kit: Kit): Promise<Piece[]> {
   const form = task.kind === "letter" ? FORM.letter[task.out] : FORM.report[task.out];
   const prompt = joined(notesOf(evidence, task.out), orderOf(task), [form, HONEST[task.out], termsLine(evidence, task.out)].filter(Boolean).join("\n"));
-  const draft = await step(kit, SAY.writing, () => write(kit, task, { kind: "write", prompt, maxTokens: 800 }));
-  const verdict = await step(kit, SAY.checking, () => settle(kit, draft, briefOf(kit, task, evidence)));
+  const ask: Ask = { kind: "write", prompt, maxTokens: 800 };
+  const draft = await step(kit, SAY.writing, () => write(kit, task, ask));
+  const verdict = await step(kit, SAY.checking, () => settle(kit, draft, briefOf(kit, task, evidence), anew(kit, task, ask)));
   return show(kit, piecesOf(verdict.text, verdict));
 }
 
@@ -76,7 +77,8 @@ async function byParts(task: Task, sections: Section[], evidence: Evidence, kit:
       : `Outline: ${titles}\nWrite only the part “${section.title}”, in one or two short paragraphs, without a title.`;
     const prompt = joined(notesOf(mine, task.out), `${fr ? "Demande :" : "Request:"} ${task.input.request}`, `${rule}\n${HONEST[task.out]}`);
     const inside: Task = { ...task, limits: [], demands: [] };
-    const verdict = await step(kit, part(i + 1, sections.length), async () => settle(kit, await write(kit, task, { kind: "write", prompt, maxTokens: 360 }), briefOf(kit, inside, evidence)));
+    const ask: Ask = { kind: "write", prompt, maxTokens: 360 };
+    const verdict = await step(kit, part(i + 1, sections.length), async () => settle(kit, await write(kit, task, ask), briefOf(kit, inside, evidence), anew(kit, task, ask)));
     pieces.push(...show(kit, piecesOf(`## ${section.title}\n\n${verdict.text.replace(/^#+ .*\n+/, "")}`, verdict)));
   }
   return pieces;

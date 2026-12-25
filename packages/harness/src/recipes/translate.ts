@@ -2,7 +2,7 @@ import type { Evidence, Finding, GenerateResult, Kit, Lang, Piece, Recipe, Task,
 import { lines } from "../model/grammar.js";
 import { countWords } from "../understand/words.js";
 import { stretchesOf } from "./blocks.js";
-import { briefOf, findingsOf, joined, keysOf, limitsLine, omissions, pick, piece, prepare, roomFor, settle, show, step, termsLine, write } from "./work.js";
+import { anew, briefOf, findingsOf, joined, keysOf, limitsLine, omissions, pick, piece, prepare, roomFor, settle, show, step, termsLine, write, type Ask } from "./work.js";
 import { NOTE, part, SAY } from "./words.js";
 
 /** One or two short sentences: enough to understand, too little to forget one. `lead`: what stands before it, kept as it is. */
@@ -71,14 +71,14 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
   const together = await linesOf(units.map((u) => u.text), kit.evidence.terms(text, from, task.out, task.input.terms ?? []), task, kit);
   for (const [i, { text: unit }] of units.entries()) {
     const terms = kit.evidence.terms(unit, from, task.out, task.input.terms ?? []);
-    const prompt = promptFor(unit, { all: text, before: pairs.at(-1)?.draft ?? "" }, terms, task);
+    const ask: Ask = { kind: "translate", prompt: promptFor(unit, { all: text, before: pairs.at(-1)?.draft ?? "" }, terms, task), maxTokens: roomFor(unit, 2), inPlaceOf: unit };
     const draft: Pick<GenerateResult, "text" | "finish"> = together
       ? { text: together[i]!, finish: "stop" }
-      : await write(kit, task, { kind: "translate", prompt, maxTokens: roomFor(unit, 2), inPlaceOf: unit });
+      : await write(kit, task, ask);
     const source = kit.evidence.facts(unit, from, "source");
     const brief = briefOf(kit, inside, evidence, { required: keysOf(source), terms, pairs: [{ source: unit, draft: draft.text.trim() }] });
     brief.facts = [...brief.facts, ...source];
-    const verdict = await settle(kit, draft, brief);
+    const verdict = await settle(kit, draft, brief, anew(kit, task, ask));
     pairs.push({ source: unit, draft: verdict.text.trim() });
     findings.push(...verdict.findings);
     flagged ||= verdict.status === "unverified";

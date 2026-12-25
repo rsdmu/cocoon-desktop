@@ -168,9 +168,34 @@ test("a question is answered in one paragraph, unless a list is asked for", asyn
   const plain = kitOf("The pool opens at 7 a.m. [1].");
   await run(read("When does the pool open?", { sources }), plain.kit);
   assert.match(plain.shapes.at(-1).ask, /one paragraph/);
-  for (const request of ["Which days is the pool closed? Answer as a list.", "Quels jours la piscine est-elle fermée? Réponds en puces."]) {
+  const inLines = [
+    "Which days is the pool closed? Answer as a list.", "When is it open? Put each day on its own line.", "Go through the opening hours point by point.", "What are the rules? Number them.",
+    "Quels jours la piscine est-elle fermée? Réponds en puces.", "Donne les heures, une par ligne.", "Énumère les jours de fermeture.", "Explique la fermeture étape par étape.",
+  ];
+  for (const request of inLines) {
     const { kit, shapes } = kitOf("- Monday [1]");
     await run(read(request, { sources, hint: "docqa" }), kit);
-    assert.equal(shapes.at(-1), undefined, request);
+    assert.doesNotMatch(shapes.at(-1).ask ?? "", /one paragraph|seul paragraphe/, request);
   }
+});
+
+test("an email stops at its closing, and what the person said to put there stays", async () => {
+  const under = async (end) => (await run(read("Write an email: the key is ready. I am Paul Roy, at 514 555-0134.", { hint: "email" }), kitOf(`Subject: Key\n\nHello,\n\nThe key is ready.\n\n${end}`).kit)).pieces.map((p) => p.text).join("\n").split("ready.\n")[1];
+  for (const [end, kept] of [
+    ["Best regards,\n\nBest regards, write an email to say that the key is ready and that it is at the", "Best regards,"],
+    ["Cordialement,\n[Nom de l’organisme]", "Cordialement,"],
+    ["Best regards,\n[Your Name]\nPaul Roy", "Best regards,\nPaul Roy"],
+    ["Best regards,\nPaul Roy\n514 555-0134", "Best regards,\nPaul Roy\n514 555-0134"],
+    ["Best regards,\nPaul Roy\nP.S. The office is closed at noon on Friday, so come before then please.", "Best regards,\nPaul Roy\nP.S. The office is closed at noon on Friday, so come before then please."],
+    ["Thank you\nThe old key can go in the box beside the front door at any time.\nBest regards,", "Thank you\nThe old key can go in the box beside the front door at any time.\nBest regards,"],
+  ]) assert.equal(await under(end), kept, end);
+});
+
+test("a second draft is asked for with what was forgotten, and nothing about faults", async () => {
+  const { kit, prompts } = kitOf("Subject: Key\n\nHello.", "Subject: Key\n\nThe key is ready.\n\nBest regards,\n[Your Name]");
+  let again;
+  kit.checks.settle = async (text, _brief, _finish, tools) => { again = await tools.again(2, ["514 555-0134", "Friday"]); return { text, findings: [], status: "clean", rounds: 0 }; };
+  await run(read("Write an email: the key is ready.", { hint: "email" }), kit);
+  assert.equal(again.text, "The key is ready.\n\nBest regards,", "without its subject, like the first");
+  assert.equal(prompts[1], `${prompts[0]}\n\nDo not leave out: 514 555-0134; Friday`);
 });

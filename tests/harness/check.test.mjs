@@ -211,13 +211,39 @@ test("a sum that nobody calls a sum is an invention, whatever figures it can be 
   const passed = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => !invented(`The deposit is $${n} [1].`, HALL.en));
   assert.ok(passed.length <= 10, `${passed.length} amounts of 200 let through`);
 });
-test("a repair that empties the answer does not take its place", async () => {
+
+/** A second draft from the recipe, with what it was asked to hold. */
+const drafts = (...texts) => {
+  const asked = [];
+  return { asked, again: async (seed, missing) => { asked.push({ seed, missing }); const next = texts.shift() ?? ""; return typeof next === "string" ? { text: next, finish: "stop" } : next; } };
+};
+const settleWith = (draft, b, m, again, finish = "stop") => checks.settle(draft, b, finish, { model: m, signal: new AbortController().signal, again });
+
+test("a new draft takes the place of one that cannot be mended, never of a better one", async () => {
   const source = "The hall has 38 reserved seats. Doors open at noon.";
-  const b = brief("docqa", "en", source, { facts: evidence.facts(source, "en", "source") });
-  const draft = "The hall has 55 reserved seats [1]. The doors open to everyone at noon on that day [1].";
-  for (const stub of ["**Revised Text:**", "See passage [1]."]) {
-    const v = await settle(draft, b, model([stub, stub, stub, stub]));
-    assert.match(v.text, /doors open to everyone/i, stub);
-  }
+  const b = brief("summary", "en", source, { facts: evidence.facts(source, "en", "source"), required: ["number:38"] });
+  const draft = "The doors open to everyone at noon on that";
+  const one = drafts("The hall has 38 reserved seats, and its doors open at noon.");
+  assert.equal((await settleWith(draft, b, model([]), one.again)).text, "The hall has 38 reserved seats, and its doors open at noon.");
+  assert.deepEqual(one.asked, [{ seed: 2, missing: ["38"] }]);
+  for (const stub of ["**Revised Text:**", "See passage [1]."]) assert.match((await settleWith(draft, { ...b, required: [] }, model([]), drafts(stub, stub).again)).text, /doors open to everyone/, stub);
   assert.equal(checks.polish("**Answer (from the passages only):**\n\nThe doors open at noon.", b), "The doors open at noon.");
+});
+
+test("a text still cut at the end is shown up to its last whole sentence, and the person is told", async () => {
+  const b = brief("email", "en", "The hall has 38 reserved seats and its doors open at noon.");
+  const cut = { text: "The hall has 38 reserved seats. Its doors open at noon. Please do not", finish: "length" };
+  const v = await settleWith(cut.text, b, model([]), drafts(cut, cut).again, "length");
+  assert.equal(v.text, "The hall has 38 reserved seats. Its doors open at noon.");
+  assert.equal(v.status, "unverified");
+});
+
+test("a mended sentence that has no end, or repeats the order, is refused", async () => {
+  const order = "Tell the staff that lunch is at noon in the hall.";
+  const b = brief("email", "en", "The hall has 38 reserved seats.");
+  b.sources.unshift({ n: 0, text: order });
+  const draft = "Hello. The hall has 55 reserved seats.";
+  const endless = `The hall has 38 reserved seats and ${"many more things to say about it ".repeat(6)}`;
+  for (const said of [endless, `Request: ${order}`]) assert.equal((await settle(draft, b, model([said, said]))).text, draft, said);
+  assert.equal((await settle(draft, b, model(["The hall has 38 reserved seats."]))).text, "Hello. The hall has 38 reserved seats.");
 });

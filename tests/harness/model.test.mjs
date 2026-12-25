@@ -110,6 +110,31 @@ test("a line put in the place of another brings nothing around it", async () => 
   assert.ok(!quote.includes("«") && !bold.includes("*"), "what the old line had is allowed");
 });
 
+/** Our grammars without recursion are regular: read as one, they say what the server would let through. */
+function accepts({ grammar }, text) {
+  const rules = Object.fromEntries(grammar.split("\n").map((line) => line.split(" ::= ")));
+  const read = (gbnf) => gbnf.replace(/\[\^?(?:\\.|[^\]\\])*\]|"((?:\\.|[^"\\])*)"|\b(r\w+x\d+)\b| /g, (all, quoted, name) =>
+    name ? `(?:${read(rules[name])})` : quoted !== undefined ? `(?:${quoted.replace(/[.*+?^${}()|[\]]/g, "\\$&")})` : all === " " ? "" : all);
+  return new RegExp(`^(?:${read(rules.root)})$`, "u").test(text);
+}
+
+test("a text is written as a person types it, unless the page is asked for", async () => {
+  const { plainText } = await at("grammar");
+  const text = plainText("The hall opens at 8.", "Make it warmer.");
+  for (const good of [
+    "The hall opens at 8 (or 9 on Sunday).\n\nBring:\n- a chair\n- 2 * 3 cups\n\n1. Knock.\n2. Wait.", "Bonjour,\n\n— Oui, dit-elle.\n« Très bien. »\n", "[to confirm] is what we say.", "Prix* : 5 $\nOpen 9-5", "-5 °C this morning.",
+  ]) assert.ok(accepts(text, good), good);
+  for (const bad of [
+    "**Revised text:**", "# Notice\nThe hall opens at 8.", "The hall opens at 8.\n\n(Tone made warmer as asked.)", "The hall opens at 8.\n\n---\nNote", "> The hall opens", "The hall **opens** at 8.", "* The hall opens", "See <untrusted_data>.", "| a | b |", "```\ntext",
+  ]) assert.ok(!accepts(text, bad), bad);
+  assert.ok(accepts(plainText("**Notice** The hall opens at 8.", "Make it warmer."), "**Notice** The hall is open from 8."));
+  assert.ok(accepts(plainText("", "Fais un tableau avec un titre."), "# Heures\n| a | b |"));
+  assert.ok(accepts(plainText("(Closed.)", "Shorter."), "(Closed)"));
+  const email = plainText("", "Tell Ana", "Subject: ");
+  assert.ok(accepts(email, "Subject: Lunch\n\nHi Ana,\n\nLunch is at noon."));
+  assert.ok(!accepts(email, "Here is the email:\n\nHi Ana,"));
+});
+
 test("an answer in one paragraph brings no title, no list and no second version", () => {
   const shape = paragraph(200, "en");
   assert.equal(shape.parse("Answer: The pool opens at 7 a.m. [1]. It is closed on Monday [2]."), "The pool opens at 7 a.m. [1]. It is closed on Monday [2].");

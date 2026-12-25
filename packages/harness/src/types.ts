@@ -208,6 +208,8 @@ export interface Finding {
   span?: Span;
   note: Both;
   fix?: string;
+  /** What a new draft must hold, in the words of the source. */
+  missing?: string;
 }
 /** What a draft is held to. Made by code, from the task and its evidence. */
 export interface Brief {
@@ -265,11 +267,13 @@ export interface EvidencePort {
   detect(text: string): Lang;
   sentences(text: string): string[];
 }
+/** Writes the same thing anew, told only what the last draft forgot. */
+export type Again = (seed: number, missing: string[]) => Promise<Pick<GenerateResult, "text" | "finish">>;
 export interface ChecksPort {
   polish(draft: string, brief: Brief): string;
   verify(draft: string, brief: Brief): Finding[];
   /** Polish, verify, mend at most twice, keep the best ever seen. */
-  settle(draft: string, brief: Brief, finish: Finish, tools: { model: LocalModel; signal: AbortSignal; onRepair?(note: Both): void }): Promise<Verdict>;
+  settle(draft: string, brief: Brief, finish: Finish, tools: { model: LocalModel; signal: AbortSignal; again?: Again }): Promise<Verdict>;
 }
 export interface Recipe { kinds: TaskKind[]; run(task: Task, kit: Kit): Promise<Outcome> }
 export interface Harness { run(input: TaskInput, io: RunIO): Promise<{ task: Task; outcome: Outcome }> }
