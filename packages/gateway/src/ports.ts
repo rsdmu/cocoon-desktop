@@ -170,7 +170,8 @@ export interface DocsPort {
   apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }): CanvasDoc;
   undo(id: string, deviceId: string): CanvasDoc;
   redo(id: string, deviceId: string): CanvasDoc;
-  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }> }): ChangeSet;
+  /** `instead`: proposals that still wait, and that this one says again with more. They become `replaced`, and undo does not bring them back. */
+  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }>; instead?: string[] }): ChangeSet;
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }, deviceId: string): { doc: CanvasDoc; changeSet: ChangeSet };
   changeSets(docId: string): ChangeSet[];
   save(id: string, input: SaveInput): Promise<SaveResult>;

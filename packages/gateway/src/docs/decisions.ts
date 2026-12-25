@@ -17,10 +17,14 @@ export function createDecisions(
     propose(input) {
       const record = find(input.docId);
       const proposal = buildProposal(record.present, record.revision, input, settings.get().locale);
-      if (proposal.set.changes.length === 0) return proposal.set; // Nothing to decide, nothing to keep.
-      record.proposals = [...record.proposals, proposal].slice(-MAX_PROPOSALS);
+      const old = record.proposals.filter(({ set }) => input.instead?.includes(set.id));
+      const made = proposal.set.changes.length > 0;
+      if (!made && !old.length) return proposal.set; // Nothing to decide, nothing to keep.
+      for (const { set } of old) mark(record.proposals, set.id, set.changes.filter((c) => c.status === "pending").map((c) => c.id), "replaced");
+      if (made) record.proposals = [...record.proposals, proposal].slice(-MAX_PROPOSALS);
       store(record);
-      tellSets([proposal.set]);
+      // The new one first: there is always something to accept on the screen.
+      tellSets([...(made ? [proposal.set] : []), ...old.map(({ set }) => set)]);
       return proposal.set;
     },
 
