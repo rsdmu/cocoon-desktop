@@ -1,0 +1,53 @@
+// With a letter or an email open, what can only be about its words changes it, on every model.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { p, saying, setup } from "./_box.mjs";
+import { load } from "./_dist.mjs";
+
+const { changesWording } = await load("gateway/engine/wording.js");
+const { editShape } = await load("gateway/engine/intent.js");
+const OPEN = "Hello Rosa,\n\nThe potluck is on Sunday in the blue hall. Bring a dish for six.\n\nThe door code is 4410.\n\nBest regards,\n\nLéo";
+const none = (texts) => assert.deepEqual(texts.filter((text) => changesWording(text, OPEN)), []);
+const every = (texts) => assert.deepEqual(texts.filter((text) => !changesWording(text, OPEN)), []);
+
+describe("an order about the words of the open text", () => {
+  it("is known by its verb, in both languages, with the politeness around it", () => {
+    every(["Mention that the hall is heated", "Could you mention the coat rack too?", "say we are sorry for the short notice", "Tell her the bus stops in front", "remind them to bring a chair", "Ask him for his recipe", "Thank her for the plates",
+      "Give this a clearer subject", "drop the line about the code", "tone it down", "Hi, please tidy up the greeting", "sign it from the whole committee", "End with a question", "use shorter sentences", "leave out the code", "underline the day", "Apologize for the delay"]);
+    every(["Mentionne que la salle est chauffée", "Peux-tu préciser qu’il y a des crochets ?", "Dis-lui que l’autobus arrête en avant", "Demande-leur d’apporter une chaise", "Rappelle-lui le code", "coupe la phrase sur le code", "Signe au nom du comité", "Termine par une question", "Commence en la remerciant", "Tutoie-la", "Donne-lui un meilleur titre", "Souligne le jour"]);
+  });
+  it("may follow a fact when it points at the text or at its reader", () => {
+    every(["I hardly know her, sign it with my full name", "My sister writes to her now, tell her that", "Rosa est ma patronne, vouvoie-la"]);
+    none(["I painted the fence, cut the grass and slept", "We are tired, move the potluck is what my sister says"]);
+  });
+  it("what the text should say, and what it is too much", () => {
+    every(["It should mention the coat rack", "The greeting should say good evening", "Le titre devrait dire que c’est gratuit", "It’s too wordy, half of it can go", "It reads a bit stiff", "C’est un peu sec comme ton"]);
+    none(["It should be sunny on Sunday", "He should say sorry to me", "It’s too cold for a potluck", "C’est long, attendre le printemps", "This is short notice for me", "La salle devrait finir ses travaux en mai"]);
+  });
+  it("« this, not that » is a correction when that stands in the text", () => {
+    every(["The potluck is on Saturday, not on Sunday", "C’est la salle verte, pas la blue", "The code is 4401 and not 4410", "Bring a dish for eight instead of six"]);
+    none(["My brother lives in Laval, not in Longueuil", "I am tired, not sad"]);
+  });
+  it("a question, a thing to be told, a command, small talk or a refusal changes nothing", () => {
+    none(["Tell me who comes", "Remind me what the code is", "Did we mention the hall?", "Dis-moi si c’est clair", "Précise-moi ce que tu veux dire", "What should it say?", "Print it", "Undo that", "Thanks, it reads well", "Coupe pas la phrase sur le code, dis-moi à quoi elle sert", "Save the file", "Say something funny", "What a day, my car broke down", "Ask me later"]);
+  });
+  it("changes the email on a model that cannot tell, and leaves the others as they were", async () => {
+    const content = { kind: "email", email: { to: [], cc: [], subject: "Potluck", blocks: OPEN.split("\n\n").map((text, i) => p(`b${i + 1}`, text)) } };
+    const box = setup({ model: saying("The hall is heated.") });
+    const { id } = box.start(content);
+    await box.ask("Mention that the hall is heated", { docId: id });
+    const [{ op }] = box.docs.changeSets(id).at(-1).changes;
+    assert.deepEqual([op.op, op.afterId, op.block.runs], ["insert_block", "b3", [{ text: "The hall is heated." }]]);
+    // The same words beside a sheet, or with a shortcut, are read as before.
+    const other = setup({ model: saying("It is heated.") });
+    other.start({ kind: "sheet", sheets: [{ id: "s", name: "Sheet1", rows: [[{ value: "Hall" }]], charts: [] }] });
+    assert.equal((await other.ask("Mention that the hall is heated")).text, "It is heated.");
+    const asked = setup({ model: saying("It is heated.") });
+    asked.start(content);
+    assert.equal((await asked.ask("Mention that the hall is heated", { shortcut: "documents" })).text, "It is heated.");
+  });
+  it("one thing more is written alone, and a thing for another is not", () => {
+    for (const text of ["Mention the coat rack", "Tell her the bus stops in front", "say that parking is free", "Dis-lui que c’est gratuit", "Rajoute le code", "End by asking who comes", "Termine en demandant qui vient"]) assert.equal(editShape(text), "insert", text);
+    for (const text of ["Mention Saturday instead of Sunday", "Remove any mention of the code", "say it in fewer lines", "Dis-lui samedi, pas dimanche", "End with Cheers"]) assert.equal(editShape(text), "points", text);
+  });
+});
