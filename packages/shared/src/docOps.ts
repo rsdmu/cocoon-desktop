@@ -1,5 +1,5 @@
 import { blockText } from "./workspace.js";
-import type { Block, Cell, DocContent, DocKind, DocOp, Sheet, SheetChart } from "./workspace.js";
+import type { Block, Cell, CellFill, DocContent, DocKind, DocOp, Sheet, SheetChart } from "./workspace.js";
 import type { LocaleCode } from "./types.js";
 import { MAX_COLS, MAX_ROWS, adjustFormula, cellText, columnName, normalizeFormula, recalculate, renameSheetInFormula, toA1 } from "./formula.js";
 import type { ShapeChange } from "./formula.js";
@@ -366,6 +366,12 @@ function describeMove<T extends Item>(items: T[], id: string, afterId: string | 
   return { before: under(items[i - 1]), after: under(afterId === null ? undefined : find(items, afterId)) };
 }
 
+/** A colour alone may be the whole change: it is said in words. */
+const COLOURS: Record<LocaleCode, Record<CellFill, string>> = {
+  en: { red: "red", yellow: "yellow", green: "green" },
+  fr: { red: "rouge", yellow: "jaune", green: "vert" },
+};
+
 function describeSheetOp(sheets: Sheet[], op: SheetOp, locale: LocaleCode): { before: string; after: string } {
   const rowsText = (rows: Cell[][]) => rows.map((row) => row.map((cell) => cellText(cell, locale)).join("\t")).join("\n");
   if (op.op === "add_sheet") {
@@ -388,7 +394,8 @@ function describeSheetOp(sheets: Sheet[], op: SheetOp, locale: LocaleCode): { be
           .map(({ row, col }) => {
             const cell = from.rows[row]?.[col];
             const shown = cellText(cell, locale);
-            return `${toA1(row, col)}: ${cell?.formula ? `${shown} (${cell.formula})` : shown}`.trimEnd();
+            const says = [cell?.formula ? `${shown} (${cell.formula})` : shown, cell?.fill ? COLOURS[locale][cell.fill] : ""].filter(Boolean).join(", ");
+            return `${toA1(row, col)}${locale === "fr" ? " :" : ":"} ${says}`.trimEnd();
           })
           .join("\n");
       return { before: lines(sheet), after: lines(now) };
