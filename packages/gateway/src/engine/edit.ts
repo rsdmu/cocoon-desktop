@@ -158,7 +158,9 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material.sources, material.problems);
 
-  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? written : [];
+  // « Shorter », « warmer » speak of the sentences: a table is changed only when it is chosen, or translated.
+  const sentences = TRANSLATE.test(plain(run.request)) ? written : written.filter((i) => blocks[i]!.type !== "table");
+  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
   if (targets.length) return rewriteAll(run, doc, blocks, targets, material.problems);
 
@@ -278,7 +280,7 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
     const full = await generate(run, system(run, "blocks", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, chunk.map((i) => label(blocks[i]!, i)).join("\n"))]) }]);
     const parser = new LineProtocol();
     const acts = [...parser.push(full).acts, ...parser.end().acts];
-    for (const i of chunk) edits.set(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}`).map(untitle)));
+    for (const i of chunk) edits.set(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}` && !(a.act === "delete" && blocks[i]!.type === "table")).map(untitle)));
     // A translation with holes is no translation: what the model skipped is asked again, alone.
     const missing = chunk.filter((i) => !edits.get(i)?.length);
     if (translating || missing.length === chunk.length) for (const i of missing) await one(i);

@@ -144,3 +144,9 @@ test("a translated list keeps its lines and its marks", async () => {
   assert.equal(outcome.text, "1. La barrière ouvre à sept heures.\n2. Gardez la rampe libre.\n\n- Les chiens restent dehors.");
   assert.match(prompts[0], /2: Please keep the ramp free for the wheelchairs and the strollers\./);
 });
+
+test("a sentence translated twice is given once, the last try", async () => {
+  const translated = async (text, answer) => (await run(read("Translate into English", { sources: notes(text) }), kitOf(answer).kit)).text;
+  assert.equal(await translated("Le stationnement du parc est gratuit après 18 h.", "1: Park parking lot is free after 6 p.m. Park parking is free after 6 p.m."), "Park parking is free after 6 p.m.");
+  assert.equal(await translated("La porte nord ouvre à midi. La porte sud ouvre à midi aussi.", "1: The north door opens at noon.\n2: The south door opens at noon."), "The north door opens at noon. The south door opens at noon.");
+});

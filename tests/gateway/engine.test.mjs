@@ -385,6 +385,22 @@ describe("changes are proposals", () => {
     await box.ask("Rewrite this", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
     assert.match(box.docs.changeSets(doc.id)[0].changes[0].after, /is on Tuesday\. It will/);
   });
+  it("a table stays when the text is made shorter, and is never deleted by a translation", async () => {
+    const dates = { id: "b_table", type: "table", headers: ["Visit", "Date"], rows: [["Bees", "May 4"]], author: "user" };
+    const notice = { kind: "text", blocks: [letter.blocks[0], dates, letter.blocks[2]] };
+    for (const [request, answers] of [
+      ["Make this letter shorter", ["REPLACE b1: Hello Marie.\nDELETE b2\nREPLACE b3: Thanks."]],
+      ["Translate this document to French", ["REPLACE b1: Bonjour Marie.\nDELETE b2\nREPLACE b3: Merci.", "nothing"]],
+    ]) {
+      const model = saying(...answers);
+      const box = setup({ model });
+      const doc = box.start(notice);
+      await box.ask(request);
+      const { changes } = box.docs.changeSets(doc.id)[0];
+      assert.equal(changes.length, 2, request);
+      assert.ok(!changes.some((c) => c.blockId === "b_table" || c.op?.blockId === "b_table"), request);
+    }
+  });
   it("translates every block, asking again for what was skipped", async () => {
     const model = saying("REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau est ouvert.", "Merci.");
     const box = setup({ model });

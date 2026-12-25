@@ -57,6 +57,22 @@ async function linesOf(units: string[], terms: TermHit[], task: Task, kit: Kit):
   return rows?.map((row) => row.text);
 }
 
+const wordsIn = (text: string): Set<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/** A model that corrects itself leaves both tries: « Parking lot is free. Parking is free. » for one sentence. The last one stays. */
+function onceEach(source: string, draft: string, kit: Kit): string {
+  const said = kit.evidence.sentences(draft);
+  let extra = said.length - kit.evidence.sentences(source).length;
+  const kept = said.filter((sentence, i, all) => {
+    const [mine, next] = [wordsIn(sentence), wordsIn(all[i + 1] ?? "")];
+    const shared = [...mine].filter((w) => next.has(w)).length;
+    if (extra <= 0 || mine.size < 3 || shared < Math.max(mine.size, next.size) * 0.8) return true;
+    extra -= 1;
+    return false;
+  });
+  return kept.length === said.length ? draft : kept.join(" ");
+}
+
 interface Translated { text: string; pairs: Array<{ source: string; draft: string }>; findings: Finding[]; flagged: boolean; /** Translated as one text: nothing to smooth. */ whole?: boolean }
 
 async function translated(task: Task, text: string, evidence: Evidence, kit: Kit): Promise<Translated> {
@@ -79,7 +95,7 @@ async function translated(task: Task, text: string, evidence: Evidence, kit: Kit
     const brief = briefOf(kit, inside, evidence, { required: keysOf(source), terms, pairs: [{ source: unit, draft: draft.text.trim() }] });
     brief.facts = [...brief.facts, ...source];
     const verdict = await settle(kit, draft, brief);
-    pairs.push({ source: unit, draft: verdict.text.trim() });
+    pairs.push({ source: unit, draft: onceEach(unit, verdict.text.trim(), kit) });
     findings.push(...verdict.findings);
     flagged ||= verdict.status === "unverified";
   }
