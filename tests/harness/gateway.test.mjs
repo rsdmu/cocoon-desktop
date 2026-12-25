@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { profileFor } from "../../packages/harness/dist/index.js";
-import { viaHarness } from "../../packages/gateway/dist/engine/harness.js";
+import { giveAnswer, viaHarness } from "../../packages/gateway/dist/engine/harness.js";
 
 function run(local, signal = new AbortController().signal) {
   const steps = [];
@@ -34,4 +34,20 @@ it("a stop ends the wait at once", async () => {
   const waiting = viaHarness(run(async () => ({ ...model, generate: () => new Promise(() => {}) }), stop.signal), { sources: [], hint: "email" });
   setTimeout(() => stop.abort(), 20);
   await assert.rejects(waiting);
+});
+it("a second question keeps the sources of the first, and its citations", async () => {
+  const text = "The rink fee is 28 dollars. Skates are a separate 6 dollar charge.";
+  const sources = [{ name: "rink.txt", passages: [{ text, citation: { fileName: "rink.txt", location: "paragraph 1", excerpt: text } }] }];
+  const asks = async (request, given) => {
+    const one = run(async () => ({ ...model, generate: async () => ({ text: "Skates are a separate 6 dollar charge [1].", finish: "stop", usage: { prompt: 9, output: 9 } }) }));
+    const message = { text: "", citations: [] };
+    Object.assign(one, { request, session: { id: "two-questions" } });
+    Object.assign(one.live, { message, say: (words) => void (message.text += words), note: () => {}, flush: () => {}, save: () => {} });
+    giveAnswer(one, await viaHarness(one, { sources: given }), given);
+    return message;
+  };
+  assert.equal((await asks("What does the fee cover?", sources)).citations.length, 1);
+  const second = await asks("Are skates in it? Cite the notes.", []);
+  assert.match(second.text, /\[1\]/);
+  assert.equal(second.citations[0]?.fileName, "rink.txt");
 });

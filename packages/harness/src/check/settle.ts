@@ -236,7 +236,8 @@ export async function settle(draft: string, brief: Brief, finish: Finish, tools:
       rounds++;
       now = await round(run, now, parts, rounds, tools.onRepair);
     }
-    now = await trim(run, await removeFalse(run, now, parts), parts);
+    // A repair can bring back a sentence that was already there: code has the last word.
+    now = await byCode(run, await trim(run, await removeFalse(run, now, parts), parts), parts.polish);
   } catch (error) {
     if (tools.signal.aborted) throw error;
     // The model failed while mending: the draft stands, with everything code can see in it.

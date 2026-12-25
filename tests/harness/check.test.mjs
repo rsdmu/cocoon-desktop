@@ -124,3 +124,21 @@ test("a lost « not » is put to the judge, then mended", async () => {
   const avoid = brief("translate", "fr", "Do not freeze.", { terms: [{ source: "freeze", use: "congeler", avoid: ["refroidir"] }] });
   assert.equal((await settle("Ne pas refroidir.", avoid, model([]))).text, "Ne pas congeler.");
 });
+
+test("a difference worked out from two figures of the sources is an answer, not an invention", () => {
+  const source = "The rink sold 36.8 thousand passes in 2022 and 35.0 thousand in 2024.";
+  assert.ok(!ids("Sales are still 1.8 thousand below 2022.", brief("docqa", "en", source)).includes("new-fact"));
+  assert.ok(ids("Sales are still 1.9 thousand below 2022.", brief("docqa", "en", source)).includes("new-fact"));
+  assert.ok(ids("Sales are still 1.8 thousand below 2022.", brief("summary", "en", source)).includes("new-fact"), "nobody asked a summary to count");
+});
+
+test("a source number after « p.m. » stays in its sentence", () => {
+  assert.deepEqual(evidence.sentences("The rink sheet says 9:10 p.m. [1] while the bus sheet says 9:25 p.m. [2]. Nobody corrected it."), ["The rink sheet says 9:10 p.m. [1] while the bus sheet says 9:25 p.m. [2].", "Nobody corrected it."]);
+});
+
+test("a sentence brought back by the last repair is not said twice", async () => {
+  const b = brief("email", "en", "The hall has 38 reserved seats. Lunch is at noon in the hall.");
+  const v = await settle("Lunch is at noon in the hall. The hall has 20 reserved seats.", b, model(["The hall has 55 reserved seats.", "Lunch is at noon in the hall."]));
+  assert.equal(v.text.match(/Lunch/g).length, 1);
+  assert.ok(!v.findings.some((f) => /repeated/.test(f.note.en)));
+});
