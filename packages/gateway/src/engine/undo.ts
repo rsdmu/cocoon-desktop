@@ -2,7 +2,9 @@ import { commandIn } from "./orders.js";
 import type { Run } from "./run.js";
 import { SAY } from "./words.js";
 
-const BACK = /^(?:undo|revert|restore|cancel|roll ?back|(?:go|come|switch|change) back|(?:put|take|bring) \w+ back|return|annule|defai[st]|revien|retourne|remet|restaure)/;
+/** « Go back » alone, or to how the text was. « Go back to the last page » is for the window, not the text. */
+const HOW_IT_WAS = String.raw`(?=[\s.!]*$|.*\b(?:versions?|draft|text|original|way it was|avant|c'etait|arriere|(?:previous|earlier|old) one)\b)`;
+const BACK = new RegExp(String.raw`^(?:(?:undo|revert|restore|cancel|roll ?back|annule|defai[st]|restaure)|(?:(?:go|come|switch|change) back|(?:put|take|bring) \w+ back|return|revien\w*|retourne\w*|remet\w*)${HOW_IT_WAS})`);
 const AGAIN = /^(?:redo|retabli[rst])/;
 
 /**
