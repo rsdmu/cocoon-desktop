@@ -3,7 +3,7 @@ import { IconButton } from "@cocoon/kit";
 import type { T } from "@cocoon/kit";
 import type { SheetWord } from "../../../i18n/sheet-editor.js";
 import type { FunctionHelp } from "./functions.js";
-import { readRange, type Range } from "./range.js";
+import { LAST_CELL, fits, readRange, type Range } from "./range.js";
 
 interface FormulaBarProps {
   name: string;
@@ -27,22 +27,25 @@ const inSight = (item: HTMLElement | null) => item?.scrollIntoView?.({ block: "n
 /** One line: the cell's name, what it holds, the tools; and the functions that fit what is being typed. */
 export function FormulaBar({ name, colour, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
   const [goTo, setGoTo] = useState<string | null>(null);
-  const [lost, setLost] = useState(false);
+  /** Why one cannot go there: it names no cell, or one past the end of every sheet. */
+  const [lost, setLost] = useState<"rangeBad" | "cellPast" | null>(null);
   const nameId = useId();
   return (
     <div className="csh-formula">
       <input
-        id={nameId} className="csh-name" aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off" aria-invalid={lost || undefined}
-        onFocus={(e) => { setGoTo(name); e.currentTarget.select(); }} onBlur={() => { setGoTo(null); setLost(false); }}
-        onChange={(e) => { setGoTo(e.target.value.toUpperCase()); setLost(false); }}
+        id={nameId} className="csh-name" aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off" aria-invalid={lost !== null || undefined}
+        onFocus={(e) => { setGoTo(name); e.currentTarget.select(); }} onBlur={() => { setGoTo(null); setLost(null); }}
+        onChange={(e) => { setGoTo(e.target.value.toUpperCase()); setLost(null); }}
         onKeyDown={(e) => {
-          const range = e.key === "Enter" ? readRange(goTo ?? "") : null;
-          if (range) onGo(range);
-          else if (e.key === "Enter") setLost(true);
+          if (e.key === "Enter") {
+            const range = readRange(goTo ?? "");
+            if (range && fits(range)) onGo(range);
+            else setLost(range ? "cellPast" : "rangeBad");
+          }
           if (e.key === "Escape") e.currentTarget.blur();
         }}
       />
-      {lost && <div className="csh-tip csh-lost" role="alert">{t("rangeBad")}</div>}
+      {lost && <div className="csh-tip csh-lost" role="alert">{t(lost, { cell: LAST_CELL })}</div>}
       {children}
       {colour && !editing && <span className="csh-colour" aria-hidden="true">{colour}</span>}
       {editing ? (

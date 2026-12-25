@@ -1,4 +1,4 @@
-import { parseA1, toA1, type Cell, type Sheet } from "@cocoon/shared";
+import { MAX_COLS, MAX_ROWS, parseA1, toA1, type Cell, type Sheet } from "@cocoon/shared";
 
 export interface Pos { row: number; col: number }
 export interface Range { top: number; left: number; bottom: number; right: number }
@@ -26,6 +26,10 @@ export function readRange(text: string): Range | null {
   const found = parseA1(text.trim().replace(/^.*!/, ""));
   return found && { top: found.startRow, bottom: found.endRow, left: found.startCol, right: found.endCol };
 }
+
+/** The last cell a sheet of Cocoon can hold. */
+export const LAST_CELL = toA1(MAX_ROWS - 1, MAX_COLS - 1);
+export const fits = (r: Range) => r.bottom < MAX_ROWS && r.right < MAX_COLS;
 
 export const cellAt = (sheet: Sheet, row: number, col: number): Cell | undefined => sheet.rows[row]?.[col];
 

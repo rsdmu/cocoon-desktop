@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { toA1, type DocOp, type Sheet, type SheetChart } from "@cocoon/shared";
+import { MAX_COLS, MAX_ROWS, toA1, type DocOp, type Sheet, type SheetChart } from "@cocoon/shared";
 import { actions, useLocale } from "../../../client/store.js";
 import { useT } from "../../../i18n/index.js";
 import { sheetWords } from "../../../i18n/sheet-editor.js";
@@ -73,14 +73,14 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
   const active = cellAt(sheet, row, col);
   const rest = editText(active, locale);
   const used = useMemo(() => usedSize(sheet), [sheet]);
-  const rows = Math.max(used.rows + 50, 100, row + 20);
-  const cols = Math.max(used.cols + 5, 26, col + 3);
+  const rows = Math.min(MAX_ROWS, Math.max(used.rows + 50, 100, row + 20));
+  const cols = Math.min(MAX_COLS, Math.max(used.cols + 5, 26, col + 3));
   useToldSelection(doc.id, sheet, range, chosen, locale);
 
   const draft = useDraft({
     locale, rest, onLeave: focus,
     onCommit: (text) => acts.write([{ row, col, cell: entered(sheet, sel.anchor, text, locale) }]),
-    onMove: (dRow, dCol) => select(at(Math.max(0, row + dRow), Math.max(0, col + dCol))),
+    onMove: (dRow, dCol) => select(at(Math.min(MAX_ROWS - 1, Math.max(0, row + dRow)), Math.min(MAX_COLS - 1, Math.max(0, col + dCol)))),
   });
   const editing = draft.draft !== null;
   const begin = (mode: "type" | "edit", text: string) => { if (!readOnly) draft.begin(mode, text, narrow ? "field" : "cell"); };
