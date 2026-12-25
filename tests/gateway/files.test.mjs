@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { build } from "esbuild";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { load, repoRoot } from "./_dist.mjs";
 
@@ -190,6 +191,50 @@ describe("Excel and CSV", () => {
       assert.equal(second.rows[0][2].formula, "=SUM(1,2)");
     });
   }
+
+  it("a colour behind a cell is saved and read back, and the other colours of a file stay", async () => {
+    const script = "import openpyxl,sys\nfrom openpyxl.styles import PatternFill as P\nb=openpyxl.Workbook(); s=b.active\nfor r,c in enumerate(['FFFF0000','FFFFFF00','FF92D050','FFFFC000','FF4472C4','FFD9D9D9','FF000000'], 1): s.cell(r,1).value=r; s.cell(r,1).fill=P('solid', fgColor=c)\ns['A8']=8\nb.save(sys.argv[1])";
+    const file = path.join(out, "Couleurs.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    const rows = doc.content.sheets[0].rows;
+    assert.deepEqual(rows.map((r) => r[0].fill), ["red", "yellow", "green", undefined, undefined, undefined, undefined, undefined]);
+    delete rows[0][0].fill;
+    rows[1][0].fill = "green";
+    rows[7] = [{ value: 8, fill: "red" }, { value: null, fill: "yellow" }, { value: 9 }];
+    const { receipt, again } = await saveCopy(doc, "xlsx");
+    assert.deepEqual(again.content.sheets[0].rows.map((r) => r.map((c) => c?.fill ?? null)), [[null], ["green"], ["green"], [null], [null], [null], [null], ["red", "yellow", null]]);
+    const shades = spawnSync(python, ["-c", "import openpyxl,sys\ns=openpyxl.load_workbook(sys.argv[1]).active\nprint(*[s.cell(r,1).fill.fgColor.rgb if s.cell(r,1).fill.fill_type else '-' for r in range(1,9)])", receipt.targetPath], { encoding: "utf8" });
+    assert.equal(shades.stdout.trim(), "- FFC6EFCE FF92D050 FFFFC000 FF4472C4 FFD9D9D9 FF000000 FFFFC7CE");
+  });
+
+  it("typing in a coloured cell, or emptying it, keeps its colour in the saved file", async () => {
+    const built = await build({ entryPoints: [path.join(repoRoot, "packages/desktop/src/renderer/app/canvas/sheet/edits.ts")], bundle: true, format: "esm", platform: "node", write: false });
+    const { typed } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+    const script = "import openpyxl,sys\nfrom openpyxl.styles import PatternFill as P\nb=openpyxl.Workbook(); s=b.active\nfor r in range(1,5): s.cell(r,1).value=r; s.cell(r,1).fill=P('solid', fgColor='FFFF0000')\nb.save(sys.argv[1])";
+    const file = path.join(out, "Rouge.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    const { rows } = doc.content.sheets[0];
+    rows[0][0] = typed(rows[0][0], "10", "en");
+    rows[1][0] = typed(rows[1][0], "", "en");
+    rows[3][0] = null;
+    const { receipt } = await saveCopy(doc, "xlsx");
+    const saved = spawnSync(python, ["-c", "import openpyxl,sys\ns=openpyxl.load_workbook(sys.argv[1]).active\nprint(*[(s.cell(r,1).value, s.cell(r,1).fill.fgColor.rgb if s.cell(r,1).fill.fill_type else '-') for r in range(1,5)])", receipt.targetPath], { encoding: "utf8" });
+    assert.equal(saved.stdout.trim(), "(10, 'FFFF0000') (None, 'FFFF0000') (3, 'FFFF0000') (None, '-')", "a cell taken away takes its colour with it");
+  });
+
+  it("a colour behind nothing is not part of the sheet, and stays in the file", async () => {
+    const script = "import openpyxl,sys\nfrom openpyxl.styles import PatternFill as P\nb=openpyxl.Workbook(); s=b.active\nfor r in range(1,401):\n  for c in range(1,9): s.cell(r,c).fill=P('solid', fgColor='FFFFFF00')\ns['A1']='Word'; s['B3']=2\nb.save(sys.argv[1])";
+    const file = path.join(out, "Jaune.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    assert.deepEqual(doc.content.sheets[0].rows.map((r) => r.map((c) => [c?.value ?? null, c?.fill])), [[["Word", "yellow"], [null, "yellow"]], [[null, "yellow"], [null, "yellow"]], [[null, "yellow"], [2, "yellow"]]]);
+    doc.content.sheets[0].rows[0][0].value = "Words";
+    const { receipt } = await saveCopy(doc, "xlsx");
+    const left = spawnSync(python, ["-c", "import openpyxl,sys\ns=openpyxl.load_workbook(sys.argv[1]).active\nprint(s['A1'].value, sum(c.fill.fgColor.rgb=='FFFFFF00' for r in s.iter_rows() for c in r))", receipt.targetPath], { encoding: "utf8" });
+    assert.equal(left.stdout.trim(), "Words 3200");
+  });
 
   it("the newer functions work in Excel too, and words that look like them stay", async () => {
     const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }]];
