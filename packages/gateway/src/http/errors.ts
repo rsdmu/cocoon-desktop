@@ -63,8 +63,8 @@ const internal: ApiError = {
   error: {
     code: "internal",
     message: {
-      en: "Cocoon stopped on an error. Your work is safe. Try again.",
-      fr: "Erreur dans Cocoon. Votre travail est intact. Réessayez.",
+      en: "Cocoon stopped on an error. Your documents are safe. Try again.",
+      fr: "Erreur dans Cocoon. Vos documents sont intacts. Réessayez.",
     },
   },
 };
