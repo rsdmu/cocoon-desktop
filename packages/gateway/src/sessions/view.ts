@@ -1,5 +1,5 @@
 import type { DocSummary, SessionDetail, SessionSummary } from "@cocoon/shared";
-import type { Bus, SettingsPort } from "../ports.js";
+import type { Bus } from "../ports.js";
 import { fold, isRunning, type Stored } from "./record.js";
 
 /** What the screens see of a conversation. */
@@ -8,26 +8,24 @@ export interface SessionView {
   detail(data: Stored): SessionDetail;
   /** Emits `session` and gives what it said. */
   tell(data: Stored): SessionSummary;
-  /** Every word of the query is in the title or in a message, accents and capitals aside. */
+  /** Every word of the query is in the title, in a message or in the name of a document, accents and capitals aside. */
   search(items: Stored[], query: string | undefined): Stored[];
 }
 
 export function createView({
   bus,
-  settings,
   docSummary,
 }: {
   bus: Bus;
-  settings: SettingsPort;
   docSummary: (id: string) => DocSummary | null;
 }): SessionView {
-  const defaultTitle = (): string => (settings.get().locale === "fr" ? "Nouvelle conversation" : "New conversation");
+  const docsOf = (data: Stored): DocSummary[] => data.docIds.map((id) => docSummary(id)).filter((doc) => doc !== null);
 
   const summary = (data: Stored): SessionSummary => {
-    const docs = data.docIds.map((id) => docSummary(id)).filter((doc): doc is DocSummary => doc !== null);
+    const docs = docsOf(data);
     return {
       id: data.id,
-      title: data.title || defaultTitle(),
+      title: data.title,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
       origin: data.origin,
@@ -52,7 +50,7 @@ export function createView({
   };
 
   const matches = (data: Stored, terms: string[]): boolean => {
-    const words = fold([data.title || defaultTitle(), ...data.messages.map((message) => message.text)].join("\n"));
+    const words = fold([data.title, ...data.messages.map((message) => message.text), ...docsOf(data).map((doc) => doc.title)].join("\n"));
     return terms.every((term) => words.includes(term));
   };
 

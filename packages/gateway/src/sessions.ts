@@ -27,7 +27,7 @@ export function createSessions({
   dispose(): void;
 } {
   const store = createStore(vault);
-  const view = createView({ bus, settings, docSummary });
+  const view = createView({ bus, docSummary });
   const { dropOrphan, ...retention } = createRetention({ store, bus, settings, dropDoc });
 
   return {

@@ -317,7 +317,7 @@ describe("sessions", () => {
   it("creates, titles from the first words, renames and pins", () => {
     const { sessions } = world();
     const a = sessions.create({ origin: "desktop" });
-    assert.equal(a.title, "New conversation");
+    assert.equal(a.title, "", "the screens find a name for it");
     const long = "Écrire une lettre à la Ville de Québec pour demander le report de la réunion du mois prochain";
     sessions.putMessage(message(a.id, { text: long }));
     const title = sessions.get(a.id).title;
@@ -337,6 +337,16 @@ describe("sessions", () => {
     const a = sessions.create({ origin: "desktop" });
     sessions.putMessage(message(a.id, { attachments: [{ kind: "file", path: "/x/Budget.xlsx", name: "Budget.xlsx" }] }));
     assert.equal(sessions.get(a.id).title, "Budget.xlsx");
+  });
+
+  it("finds a conversation by the name of its document, and not by a name nobody gave", () => {
+    const docs = { d_1: { id: "d_1", title: "Prévisions du trimestre", kind: "sheet", origin: "opened", updatedAt: "", unsaved: false } };
+    const { sessions } = world({ docs });
+    const { id } = sessions.create({ origin: "desktop" });
+    sessions.attachDoc(id, "d_1");
+    sessions.create({ origin: "desktop" });
+    assert.deepEqual(sessions.list("previsions").map((s) => s.id), [id]);
+    assert.deepEqual(sessions.list("conversation"), []);
   });
 
   it("lists pinned first, then the latest, and searches without accents", () => {
