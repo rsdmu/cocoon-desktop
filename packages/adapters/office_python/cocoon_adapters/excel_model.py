@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import colorsys
 import datetime as dt
 import re
 import zipfile
@@ -12,6 +13,7 @@ from typing import Any
 import openpyxl
 from openpyxl.cell.cell import MergedCell
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+from openpyxl.styles import PatternFill
 from openpyxl.styles.numbers import is_date_format
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.formula import ArrayFormula
@@ -39,6 +41,8 @@ _MODEL_FORMATS = {
     "date": "yyyy-mm-dd",
     "general": "General",
 }
+# The pale shades that Excel itself offers for bad, neutral and good.
+_FILLS = {"red": "FFFFC7CE", "yellow": "FFFFEB9C", "green": "FFC6EFCE"}
 MAX_MODEL_ROWS = 5000
 MAX_MODEL_COLUMNS = 200
 
@@ -110,6 +114,21 @@ def _formula_text(value: Any) -> str | None:
     return _PREFIXED.sub(lambda m: "" if m.group(1) else m.group(0), value)
 
 
+def _fill_of(cell: Any) -> str | None:
+    """Red, yellow or green, whatever the shade. Any other colour stays in the file and is not told."""
+    fill = cell.fill
+    if fill is None or fill.fill_type != "solid" or fill.fgColor.type != "rgb":
+        return None
+    red, green, blue = (int(str(fill.fgColor.rgb)[at : at + 2], 16) / 255 for at in (2, 4, 6))
+    hue, strength, light = colorsys.rgb_to_hsv(red, green, blue)
+    hue *= 360
+    if strength < 0.12 or light < 0.4:
+        return None
+    if hue < 15 or hue > 345:
+        return "red"
+    return "yellow" if 46 <= hue <= 68 else "green" if 80 <= hue <= 165 else None
+
+
 def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dict[str, Any] | None:
     formula = _formula_text(cell.value) if cell.data_type == "f" else None
     out: dict[str, Any] = {"value": None}
@@ -133,6 +152,9 @@ def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dic
         out["format"] = kind
     if cell.font is not None and cell.font.b:
         out["bold"] = True
+    fill = _fill_of(cell)
+    if fill:
+        out["fill"] = fill
     return None if out == {"value": None} else out
 
 
@@ -288,6 +310,9 @@ def _write_model_cell(
         font = copy(cell.font)
         font.b = bool(want.get("bold"))
         cell.font = font
+    colour = want.get("fill")
+    if colour != now.get("fill"):
+        cell.fill = PatternFill("solid", fgColor=_FILLS[colour]) if colour else PatternFill()
 
 
 def _rename_in_formula(formula: str, renamed: dict[str, str]) -> str:

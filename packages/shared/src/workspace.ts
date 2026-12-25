@@ -38,12 +38,16 @@ export type Block =
   | { id: string; type: "table"; headers: string[]; rows: string[][]; author: Author }
   | { id: string; type: "image"; assetId: string; alt: string; caption?: string; author: Author };
 
+export type CellFill = "red" | "yellow" | "green";
+
 /** `formula` starts with "=". `value` is always the calculated result, never the model's guess. */
 export interface Cell {
   value: string | number | boolean | null;
   formula?: string;
   format?: "general" | "number" | "currency" | "percent" | "date";
   bold?: boolean;
+  /** A colour behind the cell. Never the only sign of something: a word in the sheet or in the answer says it too. */
+  fill?: CellFill;
   /** An error of calculation: "#DIV/0!", "#REF!", "#NAME?" (not supported). */
   error?: string;
   author?: Author;
