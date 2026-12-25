@@ -25,6 +25,8 @@ import subprocess
 import sys
 from typing import Any, Callable
 
+from lean_python import make_lean
+
 REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
     "olefile==0.47",
     "openpyxl==3.1.5",
@@ -61,7 +63,6 @@ CORE_SYSTEM_SO_EXACT_PREFIXES: tuple[str, ...] = (
 
 CORE_SYSTEM_DYNAMIC_PREFIXES: tuple[str, ...] = ("ld-linux", "linux-vdso")
 
-_CLEANUP_JUNK = ("__pycache__", "test", "tests", "idlelib", "tkinter", "turtle.py", "turtledemo")
 _LDD_ARROW_RE = re.compile(r"^\s*(\S+)\s+=>\s+(.+?)(?:\s+\(0x[0-9a-fA-F]+\))?\s*$")
 _LDD_ABS_RE = re.compile(r"^\s*(/\S+)(?:\s+\(0x[0-9a-fA-F]+\))?\s*$")
 
@@ -273,12 +274,7 @@ def bundle_relocatable_python(
     cmd.extend(REQUIRED_PYTHON_PACKAGES)
     _run(cmd)
 
-    for junk in _CLEANUP_JUNK:
-        for found in py_env.rglob(junk):
-            if found.is_dir():
-                shutil.rmtree(found, ignore_errors=True)
-            elif found.is_file() and junk.endswith(".py"):
-                found.unlink(missing_ok=True)
+    make_lean(py_env)
 
     return {
         "pythonBin": str(py_bin),

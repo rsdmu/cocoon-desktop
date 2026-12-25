@@ -7,7 +7,7 @@ Cocoon's own code is under Apache-2.0 (`LICENSE`). What it ships or downloads st
 | Nanbeige4.3-3B, Qwen4-35B-A3B, and their converted files | Apache-2.0 | Pass on the licence and notices | `LICENSE`, `NOTICE` |
 | Inkling-2-Mini and its converted files | Apache-2.0, plus the [Model Acceptable Use Policy](https://thinkingmachines.ai/model-acceptable-use-policy/) of Thinking Machines | Use within the policy. Whoever passes the model on answers for the use others make of it | `NOTICE`; the terms of use must repeat the limits |
 | llama.cpp, React, fflate, qrcode-generator, Electron | MIT | Keep the copyright line and the text | `NOTICE` |
-| Chromium, inside Electron | Many licences | Ship `LICENSES.chromium.html` | Comes with Electron. The macOS build must copy it, see below |
+| Chromium, inside Electron | Many licences | Ship `LICENSES.chromium.html` | Comes with Electron. The macOS build copies it into the resources folder |
 | FFmpeg, inside Electron | LGPL-2.1-or-later | Text, source address, a library anyone can replace | `NOTICE` |
 | pdf.js, @usejunior/docx-core and docx-compare, Tesseract, tessdata_fast | Apache-2.0 | Pass on the licence and their notices | `LICENSE`, `NOTICE` |
 | Python and its packages | PSF-2.0, MIT, BSD, MIT-CMU | Keep the copyright lines and the texts | `NOTICE` |
@@ -32,11 +32,10 @@ jszip is offered under MIT or GPL-3.0: Cocoon uses it under MIT.
 1. Read its licence at the source, and what is compiled inside it.
 2. Add it to `docs/MANIFESTS.json` and its text to `packaging/licenses/`. npm packages are listed by themselves; they need only their text, `npm-<name>.txt`.
 3. Run `npm run notices:generate`, then `npm run test:licenses`.
-4. After building a runtime, run `python3 scripts/audit_licenses.py --runtime <folder>`. It opens what is really inside.
+4. After building a runtime, run `python3 scripts/audit_licenses.py --runtime <folder>`. It opens what is really inside. The folder may also be the resources folder of an installed app.
 
 ## Still open before a release
 
-- Rebuild every bundled Python. Remove `pip` and `setuptools` from it: `pip` contains certifi, under MPL-2.0. The macOS runtime built before 24 December 2026 also still contains PyMuPDF, under AGPL-3.0.
-- `packaging/build_macos.sh` copies `Electron.app` only. It must also copy `LICENSES.chromium.html` into the resources folder.
+- Rebuild every bundled Python: those built before 24 December 2026 contain `pip` with certifi, under MPL-2.0, and the macOS one PyMuPDF, under AGPL-3.0. The bundlers now remove them and refuse what may not ship. Done and opened with `--runtime` for macOS arm64 only.
 - The libraries around Tesseract were read on macOS only. Run the audit with `--runtime` on the Linux and Windows builds: usual Windows packages of Tesseract can contain other LGPL libraries.
 - The audit reads declared licences. It is not legal advice, and it cannot see a library that a package contains without saying so.
