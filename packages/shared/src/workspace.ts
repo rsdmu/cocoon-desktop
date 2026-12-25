@@ -226,6 +226,8 @@ export interface ChatMessage {
   /** The document this answer made or changed. From a phone paired with one document: that one, on its request too. */
   docId?: string;
   approvalId?: string;
+  /** Its request may also have asked to change the open document: this can be offered, until the next message. */
+  mayChange?: boolean;
   error?: { code: ErrorCode; message: Bilingual };
   /** User only. */
   attachments: Attachment[];
@@ -262,6 +264,11 @@ export interface SendMessageInput {
   command?: { pluginId: string; commandId: string };
   /** The work it is about; else the active one of the session. */
   docId?: string;
+  /**
+   * The id of an answer with `mayChange`: its request is worked on again, as a change of the document.
+   * Sent with an empty text. No second request is written: `user` in the reply is the first one.
+   */
+  changes?: string;
 }
 
 /* ───────── Approvals ───────── */

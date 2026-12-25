@@ -115,7 +115,7 @@ export function createAccount(provider: Provider, deps: AccountDeps): Connection
       forget();
       changed();
       const advice = tokens ? await provider.auth.revoke?.(before, tokens) : null;
-      if (advice && !store.get(id).tokens) desk.setProblem(advice);
+      if (advice && !store.get(id).tokens) desk.setProblem({ words: advice, failed: false });
     },
     patch({ readOnly, capabilities }) {
       const at = store.get(id);

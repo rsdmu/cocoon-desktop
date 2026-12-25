@@ -520,6 +520,7 @@ describe("disconnect", () => {
     world.revokeStatus = 500;
     const connector = await connectors.disconnect(G);
     assert.equal(records.get(`connectors/${G}`).tokens, null);
+    assert.equal(connector.state, "off", "the account is gone from this computer, so nothing failed");
     assert.match(connector.error.en, /did not confirm/);
   });
 });
