@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 import pytest
 
 from .person import Person, meet
-from .server import Cocoon, missing
+from .server import WITH_ACCOUNT, Cocoon, missing
 
 BROWSERS = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -31,10 +31,10 @@ def browser() -> Iterator[object]:
 
 
 @pytest.fixture
-def cocoon(tmp_path: pathlib.Path) -> Iterator[Cocoon]:
+def cocoon(tmp_path: pathlib.Path, request: pytest.FixtureRequest) -> Iterator[Cocoon]:
     if why := missing():
         pytest.skip(why)
-    server = Cocoon(tmp_path / "cocoon")
+    server = Cocoon(tmp_path / "cocoon", *([WITH_ACCOUNT] if request.node.get_closest_marker("account") else []))
     server.start()
     yield server
     server.stop()
