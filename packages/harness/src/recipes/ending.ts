@@ -18,8 +18,15 @@ const LABEL = /^[ *_]*(?:closing|greeting|salutation|formule de fin)[ \u00a0*_]*
 /** « **Remarks:** », « Note on the request: … », « Added line: »: about the work, not for the reader. */
 const REMARK = /^(?:remark|remarque|note|precision|correction|revis|added|ajout|explanation|explication|proposed|clarification|comment|here is|voici)/;
 const OF_THE_WORK = /\b(?:consignes?|instructions?|requests?|requested|demandee?s?|demande|source|donnees|data)\b/;
-/** Two emails were asked for, in two languages or in two tones. */
-const TWO = /\b(?:bilingu\w*|both|two|deux|versions?|options?|choices?|choix|(?:puis|et|and|then) (?:in|en|into) (?:english|french|anglais|francais)|english and french|french and english|(?:anglais|francais) et (?:en )?(?:anglais|francais))\b/;
+/** More than one email was asked for: a number of them, two versions, « one formal, one casual », « then in French ». */
+const SEVERAL = new RegExp(
+  [
+    String.raw`\b(?:both|two|deux|several|plusieurs|versions?|options?|choices?|choix)\b`,
+    String.raw`\b(?:three|four|five|six|\d|trois|quatre|cinq|des|some|a few|quelques) (?:[\w-]+ ){0,2}(?:emails|e-mails|messages|reminders|replies|notes|drafts|courriels|rappels|reponses|mots|brouillons)\b`,
+    String.raw`\b(?:one|une?)\b[^.]*,(?: and| et)? (?:one|(?:the |an)other|une?|l'autre)\b`,
+    String.raw`\b(?:puis|et|and|then) (?:in|en|into) (?:english|french|anglais|francais)\b`,
+  ].join("|"),
+);
 const REACHES = /\d{3}[ .-]?\d{4}\b|@|\bwww\.|https?:/;
 
 const NAME_WORD = /^(?:\p{Lu}[\p{L}'’.-]*|de|du|des|la|le|les|of|the|and|et|&)$/u;
@@ -82,7 +89,7 @@ function under(lines: string[], request: string, given: string): string[] {
     const greeted = bare(before.find((line) => GREETS.test(plain(line))) ?? "");
     const whom = bare(lines[at]!).trim().split(" ").slice(1);
     const language = (some: string[]): Lang => languageOf(some.join("\n"), "en");
-    return language(lines.slice(at)) !== language(before) || TWO.test(fold(request)) || whom.some((word) => !greeted.includes(` ${word} `) && bare(request).includes(` ${word} `));
+    return language(lines.slice(at)) !== language(before) || SEVERAL.test(fold(request)) || whom.some((word) => !greeted.includes(` ${word} `) && bare(request).includes(` ${word} `));
   };
   let closing: string | null = plain(lines[first]!);
   let [near, ruled, remarks] = [0, false, false];

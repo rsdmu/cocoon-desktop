@@ -177,6 +177,10 @@ test("under the last words of an email, what may have been asked for stays", asy
     ["Écris à Zoe pour la piscine et joins le plan. Je suis Sam Hill", `${fr}\n\nP. J. : plan`],
     ["Write to Zoe about the pool, copy Al. I am Sam Hill", `${en}\n\ncc: Al\nEncl.: map`],
     ["Write to Zoe about the pool. I am Sam Hill", `${en}\n\nNote: the towels stay at the pool.`],
+    ["Write three short reminders to Zoe about the pool. I am Sam Hill", `${en}\n\n${short}`],
+    ["Écris quatre messages différents à Zoe pour la piscine, signés Sam Hill", `${fr}\n\n${fr}`],
+    ["Write to Zoe about the pool: one stiff, one light. I am Sam Hill", `${en}\n\n${short}`],
+    ["Écris à Zoe pour la piscine, une fois au « vous », puis en anglais. Je suis Sam Hill", `${fr}\n\n${fr}`],
     ["Write to Zoe about the pool, and the same to Omar. I am Sam Hill", `${en}\n\n${en.replace("Zoe", "Omar")}`],
     [`Write to Zoe about the pool. ${me}`, `${en}\n\nNote: for any request, write to sam@hill.example`],
     ["Write to Zoe about the pool, with the hours under my name, Sam Hill", `${en}\n\nOpen every day.\n\nFree for members.\n\nSummer Hours\n\nNine to five.`],
@@ -184,6 +188,7 @@ test("under the last words of an email, what may have been asked for stays", asy
   ]) assert.equal(await written(request, text), flat(text), request);
   assert.equal(await written(`Write to Zoe about the pool. ${me}`, `${en}\n\nRegards, reach me at 418-555-0199 or sam@hill.example`), `${flat(en)}\nreach me at 418-555-0199 or sam@hill.example`);
   // The same email a second time, and what led to it.
+  assert.equal(await written("Write to Zoe about one of the three pools. I am Sam Hill", `${en}\n\n${short}`), flat(en));
   for (const lead of ["", "---\n\n", "Subject: Pool\n\n"]) assert.equal(await written("Write to Zoe about the pool. I am Sam Hill", `${en}\n\n${lead}${short}`), flat(en), lead);
   // Remarks between two languages go, the second language stays.
   assert.equal(await written("Un courriel bilingue à Zoe sur la piscine, signé Sam Hill", `${fr}\n\n**Remarques :**\n\n- Ton : poli.\n\n${en}`), `${flat(fr)}\n${flat(en)}`);
