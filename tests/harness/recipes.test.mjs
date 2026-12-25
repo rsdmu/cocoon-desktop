@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { recipes } from "../../packages/harness/dist/recipes/index.js";
 import { understand } from "../../packages/harness/dist/understand/index.js";
 import { otherLanguage } from "../../packages/harness/dist/understand/language.js";
+import { writesToSomeone } from "../../packages/harness/dist/understand/someone.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 
@@ -44,6 +45,26 @@ test("a request says its kind, its language and its limits", () => {
   assert.deepEqual(read("Summarize this in two sentences.", { sources }).limits, [{ of: "sentences", min: 2, max: 2 }]);
   assert.deepEqual(read("Shorten this to under 100 words", { sources }).limits, [{ of: "words", max: 99 }]);
   assert.deepEqual(read("Résume en trois courtes puces", { sources }).limits, [{ of: "bullets", min: 3, max: 3 }]);
+});
+
+test("words for somebody else are a message; words for the person are not", () => {
+  const yes = [
+    "Tell my landlord the tap leaks", "ask marie if noon works", "Could you let the neighbours know the lift is out?", "The picnic is off. Remind the families.", "Send a thank-you note to Ana", "Send Luc a quick update on the roof", "Apologize to the Millers for the noise", "Write in French to Mr. Roy", "Write a short reminder for the choir",
+    "Peux-tu avertir les parents que l’autobus est en retard ?", "Dis à luc que j’arrive", "Écris en anglais au gérant", "Envoie à Julie un petit mot de félicitations", "Relance le garage pour la facture", "Fais savoir à l’équipe que le bureau est fermé", "Prépare un message pour Mme Côté",
+    // Without its capital a name is known by the message behind it.
+    "tell omar I found his keys", "remind sofia to lock up", "write to omar: the keys are here", "let omar know", "demande à olivier si le four marche", "rappelle à sofia de fermer",
+    "Text Omar the address", "Say sorry to Omar for the noise", "Wish Sofia good luck", "Souhaite un bon voyage à Sofia", "Ask Omar: should I lock up?",
+  ];
+  const no = [
+    "Tell me about the notice", "Tell the story of the club", "Ask yourself what matters", "Let me know what is missing", "Invite list for the picnic", "Contact info of the bank", "Thank you", "Write to the point", "How do I tell my landlord that I am leaving?", "Send it to Paul", "What did you tell Ana?", "Message of the day",
+    "Ask harder questions", "Warn drivers of ice", "Tell kids about the moon", "Ask children about bees", "Tell people that lie apart", "Write to learn: an exercise", "Tell Cocoon to wait", "tell cocoon to wait", "Ask Omar when he comes, or should I just go?",
+    "Dis à haute voix", "Dites à combien on doit le vendre", "Demande à emporter : exemples", "Annonce à la télévision",
+    "Dis-moi la date", "Rappelle les faits en deux lignes", "Écris à la fin que tout est payé", "Demande de congé", "Quand dire aux parents que c’est annulé ?", "Avise-moi si c’est faux",
+  ];
+  assert.deepEqual([yes.filter((text) => !writesToSomeone(text)), no.filter(writesToSomeone)], [[], []]);
+  assert.equal(read("Tell the parents the picnic moves inside", { sources: notes("Picnic on June 6.") }).kind, "email");
+  // Beside an open text it may be a change to that text.
+  assert.notEqual(read("Tell the parents the picnic moves inside", { target: { blocks: [{ id: "b1", text: "Dear parents, see you at the picnic.", kind: "paragraph" }] } }).kind, "email");
 });
 
 test("every demand is counted, and what must stay out is known", () => {
@@ -96,7 +117,7 @@ test("a third language is known by its place in the request", () => {
 test("the language of a class, of a difficulty or of what is told is not the one to write in", () => {
   const no = [
     "Tell the tutor she has trouble in Greek", "Avise l’école que mon fils a un examen en italien", "Draft a note about the lessons in Dutch", "Rappel pour l’atelier en portugais", "My niece is weak in Russian. Write to her school.", "Écris que ses notes en allemand baissent", "The choir sings in Latin, write the programme",
-    "Message for Omar: I answer the phone in Korean", "Message for Omar: we pray in Latin, in Greek and in Dutch at noon", "The visit is held in Greek, draft a notice", "Translate the menu but keep the dishes in Italian", "Écris à Omar : on se parle en arabe", "Proofread this:\nWe opened a shop in Greek town, all in Greek", "Résume ce courriel :\n\nBonjour,\nRépondez en turc.\nMerci",
+    "Message for Omar: I answer the phone in Korean", "Message for Omar: I need a card in Greek for my aunt", "Message for Omar: we pray in Latin, in Greek and in Dutch at noon", "The visit is held in Greek, draft a notice", "Translate the menu but keep the dishes in Italian", "Écris à Omar : on se parle en arabe", "Proofread this:\nWe opened a shop in Greek town, all in Greek", "Résume ce courriel :\n\nBonjour,\nRépondez en turc.\nMerci",
   ];
   for (const request of no) assert.equal(otherLanguage(request), null, request);
   const yes = [
@@ -104,6 +125,21 @@ test("the language of a class, of a difficulty or of what is told is not the one
     ["Message for Omar: I am late, in Arabic please", "Arabic"], ["Omar reads no English: answer him in Arabic", "Arabic"], ["One question: how do you say thanks in Korean?", "Korean"], ["He is Greek.\nWrite him a card in Greek", "Greek"], ["À faire : une affiche en turc", "Turkish"], ["Traduis ceci :\nLa salle est fermée.\nvers le turc", "Turkish"], ["Rewrite my note.\nWrite it in Dutch.", "Dutch"], ["Is there a way to say this in Thai?", "Thai"],
   ];
   for (const [request, name] of yes) assert.equal(otherLanguage(request)?.en, name, request);
+  // The verb « to polish » is not Polish.
+  for (const request of ["I want to polish my speech", "Can you help me to polish the ending?", "Shorten it to polish the style"]) assert.equal(otherLanguage(request), null, request);
+  for (const request of ["Translate the speech to Polish", "Please translate it to polish", "Say it in Polish"]) assert.equal(otherLanguage(request)?.en, "Polish", request);
+  // After « that » or « saying » comes what is to be said, and a thing may be in a language by itself.
+  const told = [
+    "Remind the choir that the next rehearsal is in Italian", "Tell Omar the menu exists only in Greek", "Avise les voisins que la visite sera en portugais", "Write a letter saying I passed a diploma in Dutch", "Une lettre disant que j’ai un certificat en russe", "An ad for a cook fluent in Korean", "Write a review of the opera sung in Italian",
+    "The visit will be in Greek. Draft a notice.", "Write that I failed in German", "My speech in Dutch is weak, shorten it", "Their notes in Greek are lost, tell them", "Remercie la guide qui parle en grec", "Leurs notes en grec sont perdues, dis-le-leur", "I teach in Dutch. Draft an ad for my lessons.", "I need help in Greek",
+  ];
+  for (const request of told) assert.equal(otherLanguage(request), null, request);
+  assert.equal(read("Write a cover letter saying that I have a certificate in French").out, "en");
+  const wanted = [
+    ["Answer in Greek that I accept", "Greek"], ["Write that I accept, in Greek please", "Greek"], ["Translate the text that Ana sent into Dutch", "Dutch"], ["Read the note and answer in Dutch", "Dutch"], ["My uncle is ill, send him a card in Greek", "Greek"], ["Say that in Dutch", "Dutch"], ["Talk with me in Dutch", "Dutch"], ["A letter to the owner of the house in Greek", "Greek"], ["The same thing in Korean", "Korean"], ["In Dutch and in Greek", "Greek"],
+    ["Write to the owner of the shop in Greek", "Greek"], ["I need a card in Greek for Eleni", "Greek"], ["Traduis la lettre que j’ai reçue en russe", "Russian"], ["What is the word for bread in Greek?", "Greek"],
+  ];
+  for (const [request, name] of wanted) assert.equal(otherLanguage(request)?.en, name, request);
   // A long text was pasted: only what stands around it is said by the person.
   const long = "The hall is open on weekdays from nine to five and on Saturdays until noon. ".repeat(5);
   assert.equal(otherLanguage(`Sum this up\n${long}\nPlease write to us in Polish\n${long}`), null);

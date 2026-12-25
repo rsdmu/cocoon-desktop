@@ -1,4 +1,4 @@
-import { understand, type TaskKind } from "@cocoon/harness";
+import { understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
 import { isAbout, saidOf } from "./orders.js";
@@ -52,6 +52,7 @@ const N_DECK = /\b(?:slide ?show|deck|presentation|powerpoint|pptx?|diaporama)\b
 const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|diapos?|diapositives?|diaporama)\b/;
 const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
 const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
+const ON_PAPER = /\b(?:letters?|lettres?|memos?|note de service|cards?|cartes?|posters?|affiches?|signs?|flyers?)\b/;
 /** What stands in rows and columns, when nothing says in which program. */
 const N_TABLE = /\b(?:tables?|tableaux?|horaires?|schedules?|timetables?|rosters?|inventory|inventaires?|grids?|grilles?|trackers?|(?<!\b(?:flow|org|organi[sz]ation|organizational)[- ])charts?)\b/;
 /** « A weekly plan in a table »: the thing is named by what it holds. */
@@ -104,6 +105,20 @@ const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
 /** Something beside what is open, not a part of it: « a separate reminder », « un document à part ». */
 const APART = /\b(?:separate|second|another|separee?|deuxieme|autre)\b|\ba part\b|\bto go with\b/;
 const A_PART = new RegExp(String.raw`\b(?:${PIECE}|tables?|tableaux?|lists?|listes?|images?|photos?|slides?|diapo\w*)`);
+const MORE = String.raw`(?:(?:a (?:bit|little|lot)|much|even|sound|look|read|un peu|beaucoup|encore) )*(?:(?:short|long|simpl|clear|warm|soft|friendli|kind|strong|light|nic|firm|gentl|calm|polit|funni|bett|small|bigg|tight|smooth)er|(?:more|less|plus|moins) \w+|short|simple|courte?|simple)\b`;
+const HOW = String.raw`(?:${MORE}|(?:again|in|without|one|two|three|\d+|en|sans|a nouveau|deux|trois)\b)`;
+/** « Make it rhyme », « fais-le en trois lignes », « make the last one warmer »: said of the answer above, when nothing is open. */
+const AGAIN = new RegExp(
+  [
+    String.raw`^make it (?!(?:for|by|before|from)\b)\w`,
+    String.raw`^make (?:this|that) (?:an?|rhyme|flow|fit|work)\b`,
+    String.raw`^(?:make|write|say) (?:it|them|this|that|these|those) ${HOW}`,
+    String.raw`^(?:make|fais|faites) (?:the|each|both|all|my|le|la|les) (?:[^.;:]{2,40} )?${MORE}[^.;:]{0,20}$`,
+    String.raw`^(?:fais|faites|ecris|ecrivez|redige[rz]?)[- ](?:le|la|les|ca|cela) ${HOW}`,
+    String.raw`\b(?:shorter|simpler|longer|warmer|softer|clearer|friendlier) versions?\b`,
+    String.raw`\bversions? (?:un peu )?(?:plus|moins)\b`,
+  ].join("|"),
+);
 const N_REMINDER = /\b(?:follow-?up|reminder|rappel|relance)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
@@ -164,6 +179,8 @@ export function decideJob(input: IntentInput): Job {
 
   if (UPLOAD.test(t)) return "upload";
   if (SEND.test(t) && SEND_THIS.test(t)) return "send";
+  // « Tell Marie I am late »: only a message can reach her. « Write to the bank, a formal letter » says which kind.
+  if (!kind && !input.shortcut && writesToSomeone(input.text) && !(makes && ON_PAPER.test(t))) return "new_email";
   // « I need the budget by Friday. I want to know what is left »: the thing named comes before the question.
   const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
   const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);
@@ -209,7 +226,7 @@ export function decideJob(input: IntentInput): Job {
   if (file === "sheet" && (edits || TOTAL.test(t))) return "edit_sheet";
   if (file === "slides" && edits) return "edit_slides";
   if (file === "text" && edits) return "edit_text";
-  return makes ? "write" : "answer";
+  return makes && (input.attachments.length || !AGAIN.test(t)) ? "write" : "answer";
 }
 
 /**
