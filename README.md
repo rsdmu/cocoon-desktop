@@ -6,11 +6,12 @@ One interface serves four places: the desktop window, a browser on the same comp
 
 ## Run it
 
-You need Node 22 and, for office files and text recognition, Python 3.11 with `pip install -e ".[dev]"`.
+You need Node 22 and, for office files and text recognition, Python 3.11.
 
 ```bash
 npm ci
 npm run build
+python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Windows: py -3.11 -m venv .venv, then .venv\Scripts\pip
 npm start          # the desktop window
 npm run serve      # the same workspace in your browser
 ```

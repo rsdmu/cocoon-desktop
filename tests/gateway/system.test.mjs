@@ -8,6 +8,7 @@ import { load, repoRoot } from "./_dist.mjs";
 const { createSystem } = await load("services/system.js");
 const { createNodeHost, safeExternal } = await load("services/hostNode.js");
 const { CocoonUpdater } = await load("updater.js");
+const { resolveRuntimePaths } = await load("runtimePaths.js");
 
 const code = (wanted) => (error) => error.code === wanted && Boolean(error.words.en) && Boolean(error.words.fr);
 const progress = (phase, messageEn = phase) => ({ operation: "install", phase, bytesDownloaded: 0, totalBytes: 0, percent: 0, messageEn, messageFr: messageEn, filename: "x.gguf" });
@@ -202,5 +203,21 @@ describe("system: about, examples, host", () => {
     await assert.rejects(host.pick("file"), code("unsupported"));
     await assert.rejects(host.printPdf(""), code("unsupported"));
     assert.deepEqual(host.abilities(), { nativePicker: false, pdf: false, reveal: false });
+  });
+});
+
+describe("the Python that runs the office adapters", () => {
+  const venv = path.join(repoRoot, ".venv", ...(process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python3"]));
+  const only = (t, there) => t.mock.method(fs, "existsSync", (file) => there.some((one) => String(file).startsWith(one)));
+  it("is that of the checkout when it has one, else that of the computer", (t) => {
+    only(t, [venv]);
+    assert.equal(resolveRuntimePaths(dir).pythonBin, venv);
+    only(t, []);
+    assert.match(resolveRuntimePaths(dir).pythonBin, /^python3?$/);
+  });
+  it("is never that of a checkout once packaged", (t) => {
+    const resources = path.join(dir, "Resources");
+    only(t, [venv, path.join(resources, "examples")]);
+    assert.match(resolveRuntimePaths(dir, resources).pythonBin, /^python3?$/);
   });
 });
