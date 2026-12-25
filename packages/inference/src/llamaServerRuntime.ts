@@ -26,7 +26,7 @@ import type {
   RuntimeStartOptions,
   RuntimeStatus,
 } from "./runtimeInterface.js";
-import { LLAMA_CPP_RELEASE } from "./runtimeResolver.js";
+import { LLAMA_CPP_RELEASE } from "./serverBinary.js";
 import {
   buildLlamaServerSpawnEnv,
   findEphemeralLoopbackPort,

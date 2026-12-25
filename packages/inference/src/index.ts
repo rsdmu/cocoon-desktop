@@ -27,23 +27,30 @@ export type {
   ToolDefinition,
 } from "./runtimeInterface.js";
 
+export { getWorkspaceCandidateRoots } from "./localPaths.js";
+
 export {
   LLAMA_CPP_RELEASE,
   SUPPORTED_RUNTIME_PLATFORMS,
   findFileRecursively,
   getLlamaServerBinaryName,
-  getWorkspaceCandidateRoots,
   resolveLlamaServerBinary,
   resolveLlamaServerBinaryPath,
-  resolveManifestPath,
-  resolveRuntimeModel,
-  tryLoadModelManifest,
   type BinaryResolutionSource,
-  type ModelResolutionSource,
   type ResolveLlamaServerOptions,
-  type ResolveManifestOptions,
-  type ResolveRuntimeModelOptions,
   type ResolvedLlamaServerBinary,
+} from "./serverBinary.js";
+
+export {
+  resolveManifestPath,
+  tryLoadModelManifest,
+  type ResolveManifestOptions,
+} from "./modelManifest.js";
+
+export {
+  resolveRuntimeModel,
+  type ModelResolutionSource,
+  type ResolveRuntimeModelOptions,
   type ResolvedModelSelection,
 } from "./runtimeResolver.js";
 

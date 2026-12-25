@@ -18,12 +18,8 @@ import {
   MIN_CONTEXT_TOKENS,
 } from "./runtimeGuard.js";
 import type { RuntimeExecutionMode, RuntimeStartOptions } from "./runtimeInterface.js";
-import {
-  resolveLlamaServerBinary,
-  resolveRuntimeModel,
-  type ResolvedLlamaServerBinary,
-  type ResolvedModelSelection,
-} from "./runtimeResolver.js";
+import { resolveRuntimeModel, type ResolvedModelSelection } from "./runtimeResolver.js";
+import { resolveLlamaServerBinary, type ResolvedLlamaServerBinary } from "./serverBinary.js";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
