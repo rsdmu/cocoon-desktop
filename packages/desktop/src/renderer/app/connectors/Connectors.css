@@ -39,3 +39,8 @@
 .cx-page-found { display: grid; gap: var(--ct-space-3); padding: var(--ct-space-4); border-radius: var(--ct-radius-m); box-shadow: var(--ct-well-edge); }
 .cx-chosen { margin-right: auto; color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
 .cx-picker :where(p, ul) { margin: 0; padding: 0; list-style: none; }
+
+/* Where each value is found: its name, then the way. */
+.cx-where { margin: 0; color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
+.cx-where dt { color: var(--ct-ink); }
+.cx-where dd { margin: 0; }

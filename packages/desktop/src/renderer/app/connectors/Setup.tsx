@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { Connector } from "@cocoon/shared";
-import { Button, Field, Status } from "@cocoon/kit";
+import { Button, Field, Icon, Status } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { connectorWords } from "../../i18n/connectors.js";
 import { CopyButton } from "./CopyButton.js";
 import { administratorText } from "./state.js";
 import type { ConnectorActs } from "./useConnector.js";
 
-/** Values given once. The gateway never sends one back, so a filled one only says « Set ». */
+/** Most people have none of these values: first the way to ask for them, then their fields.
+ * Given once. The gateway never sends one back, so a filled one only says « Set ». */
 export function Setup({ connector, acts, onSaved, onCancel }: { connector: Connector; acts: ConnectorActs; onSaved: () => void; onCancel?: () => void }) {
   const t = useT(connectorWords);
   const say = useSay();
@@ -34,8 +35,15 @@ export function Setup({ connector, acts, onSaved, onCancel }: { connector: Conne
     onSaved();
   };
 
+  // Until a value is written or kept, what one can do is ask.
+  const none = !fields.some((field) => field.filled || values[field.key]);
+  const ask = refused
+    ? <Field as="area" readOnly label={t("adminText")} value={message} onChange={() => undefined} />
+    : <div><CopyButton kind={none ? "solid" : "plain"} text={message} label={t("adminCopy")} onRefused={() => setRefused(true)} /></div>;
+
   return (
     <>
+      {none && ask}
       <form className="cx-form" noValidate autoComplete="off" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {fields.map((field) => {
           const label = say(field.label);
@@ -55,7 +63,6 @@ export function Setup({ connector, acts, onSaved, onCancel }: { connector: Conne
             <Field
               key={field.key}
               label={field.required ? label : t("optional", { label })}
-              hint={say(field.help)}
               type={field.secret ? "password" : "text"}
               autoComplete={field.secret ? "new-password" : "off"}
               required={field.required}
@@ -67,13 +74,17 @@ export function Setup({ connector, acts, onSaved, onCancel }: { connector: Conne
           );
         })}
         <div className="ex-acts">
-          <Button kind="solid" type="submit" busy={acts.busy === "setup"}>{t("setupSave")}</Button>
+          <Button kind={none ? "quiet" : "solid"} type="submit" busy={acts.busy === "setup"}>{t("setupSave")}</Button>
           {onCancel && <Button kind="plain" onPress={onCancel}>{t("cancel")}</Button>}
         </div>
       </form>
-      {refused
-        ? <Field as="area" readOnly label={t("adminText")} value={message} onChange={() => undefined} />
-        : <div><CopyButton kind="plain" text={message} label={t("adminCopy")} onRefused={() => setRefused(true)} /></div>}
+      {!none && ask}
+      <details className="ex-more">
+        <summary><Icon name="chevron-right" />{t("setupWhere")}</summary>
+        <dl className="ex-stack cx-where">
+          {fields.map((field) => <div key={field.key}><dt>{say(field.label)}</dt><dd>{say(field.help)}</dd></div>)}
+        </dl>
+      </details>
     </>
   );
 }
