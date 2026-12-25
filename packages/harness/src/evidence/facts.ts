@@ -64,7 +64,7 @@ const times: Rule[] = [
       const lasts: Found = { kind: "quantity", key: `quantity:h:${n}`, value: { n, unit: "h" } };
       const time = clock(m[1]!);
       if (!time || /^[\s\u00a0\u202f]*(?:de|par|d['’])[\s\u00a0\u202f]?\p{L}/u.test(m.input.slice(m.index + m[0].length))) return lasts;
-      if (/(?:^|[\s'(])(?:a|des|vers|avant|apres|jusqu'a)\s*$/.test(fold(before))) return time;
+      if (/(?:^|[\s'(])(?:a|des|vers|avant|apres|jusqu'a)[\s*_]*$/.test(fold(before))) return time;
       // « 9 h » alone may be either: both readings stand, and neither blocks.
       return [{ ...time, certain: false }, { ...lasts, certain: false }];
     },

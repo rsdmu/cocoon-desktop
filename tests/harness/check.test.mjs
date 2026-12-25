@@ -211,3 +211,121 @@ test("a sum that nobody calls a sum is an invention, whatever figures it can be 
   const passed = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => !invented(`The deposit is $${n} [1].`, HALL.en));
   assert.ok(passed.length <= 10, `${passed.length} amounts of 200 let through`);
 });
+
+test("a time in bold is the time of the source, and an hour that is not there is still seen", () => {
+  const hours = "Le bureau est ouvert jusqu’à 18 h.";
+  assert.ok(!invented("Il ferme à **18 h** [1]. Ouvert jusqu’à **18 h**.", hours, "docqa", "fr"));
+  assert.ok(!invented("Fermeture : 18 h.", hours, "docqa", "fr"));
+  assert.ok(invented("Il ferme à **17 h** [1].", hours, "docqa", "fr"));
+  assert.ok(invented("Fermeture : 17 h.", hours, "docqa", "fr"));
+  assert.ok(invented("Le bureau ferme à **18 h**.", "La formation compte 18 h de cours.", "docqa", "fr"), "a length is not a time");
+});
+
+test("what stands between two quotations is not a quotation", () => {
+  const b = brief("docqa", "en", "The pool opens on June 21. Swimming caps are required for all lanes.");
+  const quotes = (draft) => ids(draft, b).filter((id) => id === "quote").length;
+  assert.equal(quotes('The notice says "The pool opens on June 21" and its word "required" comes from the same page, which adds "Swimming caps are required for all lanes."'), 0);
+  assert.equal(quotes('The notice says "required" and "The pool opens on the first of July".'), 1);
+  assert.equal(quotes('The sign says "so it is up" to dogs.'), 0, "too short to be held against the page");
+  assert.equal(quotes("It says “Swimming caps are never needed in the lanes” and “required”."), 1);
+});
+
+test("a figure worked out beside the two it comes from is right only in the right direction", () => {
+  const says = (draft, source, out = "en", kind = "summary") => !invented(draft, source, kind, out);
+  const rates = "The rate was 4.1% in March and 5.3% in April.";
+  assert.ok(says("From 4.1% to 5.3%, the rate rose by 1.2 points.", rates));
+  assert.ok(says("The rate stood at 4.1% in March. It reached 5.3% in April, up 1.2 percentage points.", rates), "the sentence before counts");
+  assert.ok(says("The gap between 4.1% and 5.3% is 1.2 points.", rates));
+  for (const wrong of [
+    "From 4.1% to 5.3%, the rate rose by 1.4 points.",
+    "From 4.1% to 5.3%, the rate fell by 1.2 points.",
+    "The rate rose by 1.2 points.",
+    "At 4.1% and 5.3%, the club has 1.2 points.",
+    "From 5.3% to 4.1%, the club has 1.2 points.",
+    "From 4.1% to 5.3%, against 4.1% last year: up 1.2 points.",
+    "The rate stood at 4.1% in March.\n\nIt reached 5.3% in April, up 1.2 points.",
+  ]) assert.ok(!says(wrong, rates), wrong);
+
+  assert.ok(!says("From 4.1% to 5.3%, then back from 5.3% to 4.1%: up 1.2 points.", rates), "it did both");
+  assert.ok(!says("From 4.1% to 5.3%, the club gained 1.2 boats.", rates), "points, not boats");
+
+  const share = "The share was 41% in 2022, 40% in 2023 and 38% in 2024, for 6 of 9 clubs.";
+  assert.ok(says("At 41% in 2022, 40% in 2023 and 38% in 2024, the share is down 3 points.", share));
+  assert.ok(says("At 38% in 2024, 40% in 2023 and 41% in 2022, the share is down 3 points.", share));
+  assert.ok(!says("At 41% in 2022, 38% in 2024 and 40% in 2023, the share is down 3 points.", share), "no order to go by");
+  assert.ok(!says("Between 2022 and 2024, the clubs gained 2.", share), "years are not clubs");
+  assert.ok(!says("From eleven to fourteen clubs, up 3.", share), "nobody gave eleven, nor fourteen");
+
+  const rent = "The room cost $900 in 2023 and $950 in 2024. The hall costs $400.";
+  assert.ok(says("The room went from $900 to $950, up $50.", rent));
+  assert.ok(says("At $950 in 2024 and $900 in 2023, the room is up $50.", rent), "the years say which came first");
+  assert.ok(!says("At $950 in 2024 and $900 in 2023, the room is down $50.", rent));
+  assert.ok(says("At $950 in 2024 and $900 in 2023, the room is up 5.6%.", rent), "of the earlier price, not of the later one");
+  assert.ok(!says("At $950 in 2024 and $900 in 2023, the room is up 5.3%.", rent));
+  assert.ok(!says("From $900 to 950 km, up 5.6%.", `${rent} It is 950 km away.`), "dollars and kilometres");
+  assert.ok(!says("The room went down by $50.", rent));
+  assert.ok(!says("The price rose by $500.", rent), "of two things, and neither is shown");
+  assert.ok(says("At $900, the room is $50 below the $950 asked today.", rent));
+  assert.ok(!says("At $900, the room is $50 above the $950 asked today.", rent));
+  assert.ok(!says("At $950, against $900 before, the room fell by $50.", rent), "the order of writing is not the order of time");
+
+  const paint = "The paint index was 162.5, then 167.0.";
+  for (const good of ["Paint went from 162.5 to 167.0, a rise of 2.8%.", "Paint went from 162.5 to 167.0, up 3%.", "At 162.5, paint is 2.7% below the 167.0 of today."]) assert.ok(says(good, paint), good);
+  for (const wrong of ["Paint went from 162.5 to 167.0, a rise of 2.9%.", "Paint went from 162.5 to 167.0, a drop of 2.8%.", "Paint rose by 2.8%."]) assert.ok(!says(wrong, paint), wrong);
+
+  assert.ok(says("Le taux est passé de 41 % à 38 %, soit un recul de 3 points.", "Le taux est passé de 41 % à 38 %.", "fr"));
+  assert.ok(!says("Le taux est passé de 41 % à 38 %, soit une hausse de 3 points.", "Le taux est passé de 41 % à 38 %.", "fr"));
+  const many = "Boats: 12, 19, 27, 38, 54 and 71.";
+  assert.ok(!says("With 12, 19, 27, 38, 54 and 71 boats, a gap of 26.", many), "two of six meet by chance");
+});
+
+test("a calculation written out is checked", () => {
+  const paint = "The paint index was 162.5, then 167.0.";
+  assert.ok(!invented("167.0 − 162.5 = 4.5.", paint));
+  for (const wrong of ["167.0 − 162.5 = 5.5.", "4.5 ÷ 162.5 ≈ 2.8 %.", "167.0 + 162.5 = 4.5.", "So 4.5 points. 167.0 − 162.5 = 4.5."]) assert.ok(invented(wrong, paint), wrong);
+  assert.ok(!invented("162.5 ÷ 167.0 ≈ 97.3 %.", paint));
+  assert.ok(!invented("Il faut 6 × 3 $ = 18 $.", "Une boîte coûte 3 $. Il faut 6 boîtes.", "docqa", "fr"));
+});
+
+test("a figure worked out in one sentence says nothing of the next one", () => {
+  const boats = "Mooring was $620 in 2025 and $651 in 2026. A key is lent on arrival.";
+  assert.ok(!invented("Mooring went from $620 to $651, up $31.", boats));
+  for (const wrong of ["Mooring went from $620 to $651, up $31. The key costs $31.", "Mooring went from $620 to $651, up 5%. The tax is 5%.", "Mooring went from $620 to $651, up $31.\n\nThe fine is $31."]) assert.ok(invented(wrong, boats), wrong);
+  assert.ok(invented("L’amarrage passe de 620 $ à 651 $, une hausse de 31 $. La clé coûte 31 $.", "L’amarrage était de 620 $ en 2025, il est de 651 $ en 2026.", "summary", "fr"));
+});
+
+test("two amounts side by side are a gap, never a move", () => {
+  const farm = "In 2026 the farm sold eggs for $800 and honey for $1,000.";
+  const says = (draft, source = farm, out = "en") => !invented(draft, source, "summary", out);
+  assert.ok(says("Eggs made $800 and honey $1,000, a difference of $200."));
+  assert.ok(says("Honey made $1,000, which is $200 more than the $800 of eggs."));
+  for (const wrong of ["Eggs made $800 and honey $1,000, so honey grew by 25%.", "Eggs made $800 and honey made $1,000, an increase of $200.", "From eggs came $800 and from honey $1,000, up $200.", "Eggs brought in $800, honey added to $1,000, up $200.", "From $800 of eggs and $1,000 of honey, up $200."]) assert.ok(!says(wrong), wrong);
+  assert.ok(!says("Les œufs ont rapporté 800 $ et le miel 1 000 $, en hausse de 25 %.", "En 2026, la ferme a vendu des œufs pour 800 $ et du miel pour 1 000 $.", "fr"));
+  assert.ok(!says("De 800 $ d’œufs et 1 000 $ de miel, une hausse de 200 $.", "En 2026, la ferme a vendu des œufs pour 800 $ et du miel pour 1 000 $.", "fr"));
+  const fuel = "Fuel was $80 in June and $92 in July.";
+  assert.ok(says("Fuel was $80 in June and $92 in July, up $12.", fuel), "two months are two moments");
+  assert.ok(!says("Fuel was $80 in June and $92 later in June, up $12.", fuel), "one month is one");
+  assert.ok(!says("You may march with $80 and $92, up $12.", fuel), "« may » and « march » are not always months");
+  assert.ok(says("Fuel was $80, then $92, up $12.", fuel));
+  assert.ok(!says("Fuel was $80 in March and $92 since March, up $12.", fuel));
+  assert.ok(!says("Fuel was $92 in July, against $80 in June, down $12.", fuel), "the order of writing is not the order of time");
+});
+
+test("millions said once are said, and money always says its own", () => {
+  const port = "The port moved 43.6 million tonnes in June and 41.7 million tonnes in July. It earned $6.3 million.";
+  assert.ok(!invented("From 43.6 to 41.7 million tonnes in a month.", port));
+  assert.ok(invented("The port moved 43.6 tonnes in June.", port));
+  assert.ok(invented("From 43.6 to 40.7 million tonnes in a month.", port));
+  assert.ok(invented("The port earned $6.3 and moved 43.6 million tonnes.", port));
+  assert.ok(invented("The port earned 6.3 for 43.6 million tonnes.", port), "money without its sign is not a count");
+  assert.ok(invented("43.6 thousand tonnes, then 41.7.", port));
+  assert.ok(invented("It grew 43.6% and moved 41.7 million tonnes.", port));
+});
+
+test("a fall may be written with its sign, a rise may not", () => {
+  const market = "Glue fell 1.3% while tape rose 0.4%.";
+  assert.ok(!invented("Glue: −1.3%.", market));
+  assert.ok(invented("Tape: −0.4%.", market));
+  assert.ok(invented("Glue: −1.4%.", market));
+  assert.ok(invented("Glue rose 1.3%.", "Glue fell: −1.3%."));
+});
