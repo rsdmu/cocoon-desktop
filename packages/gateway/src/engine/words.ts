@@ -61,6 +61,7 @@ export const SAY = {
   nothingFound: s(() => "I found nothing about this in the folders you allowed.", () => "Je n’ai rien trouvé à ce sujet dans les dossiers autorisés."),
   noFolder: s(() => "Cocoon has no folder to search yet. Allow a folder, or attach a file.", () => "Cocoon n’a encore aucun dossier où chercher. Autorisez un dossier ou joignez un fichier."),
   empty: s(() => "I have no answer to give. Say it another way, or attach the document it is about.", () => "Je n’ai pas de réponse à donner. Reformulez, ou joignez le document concerné."),
+  tooLong: s(() => "This is too long to write in one go. Ask for one part at a time.", () => "C’est trop long à écrire d’un coup. Demandez une partie à la fois."),
   cut: s(() => "This stops before its end: it was too long to write in one go. Ask for the rest, or for one part at a time.", () => "Ceci s’arrête avant la fin : c’était trop long à écrire d’un coup. Demandez la suite, ou une partie à la fois."),
   stopped: s(() => "Stopped", () => "Arrêté"),
   noEmail: s(() => "There is no email to send here. Ask me to write one first.", () => "Il n’y a pas de courriel à envoyer ici. Demandez-moi d’abord d’en rédiger un."),

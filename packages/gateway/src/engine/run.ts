@@ -3,7 +3,7 @@ import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type D
 import type { Live } from "./emitter.js";
 import { clip, tokens } from "./language.js";
 import { systemPrompt, type Format } from "./prompt.js";
-import { ERR } from "./words.js";
+import { ERR, SAY } from "./words.js";
 
 export interface EngineDeps {
   bus: Bus;
@@ -31,7 +31,7 @@ export interface Run {
   /** The person's words, or the instruction of the command with them inside. */
   request: string;
   doc: CanvasDoc | null;
-  /** The model stopped at its limit: the person is told that the work has no end. */
+  /** The model stopped at its limit in its last answer: the end is missing, and the person is told. */
   cut?: boolean;
 }
 
@@ -89,6 +89,7 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
   check(run);
   if (!run.deps.model.ready()) throw new GatewayError("model_missing", ERR.model_missing);
   requests += 1;
+  run.cut = false;
   let heard = "";
   const full = await orStop(
     signal,
@@ -110,6 +111,15 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
   // A runtime that cannot stream gives everything at the end.
   if (!heard && full) onDelta(full);
   return full || heard;
+}
+
+/** Lines that each do one thing. When the answer was cut, the last one is not whole: it would take the end of a paragraph away. */
+export const wholeOnes = <T>(run: Run, acts: T[]): T[] => (run.cut ? acts.slice(0, -1) : acts);
+
+/** Nothing came of it. Once this is said, « this stops before its end » is not. */
+export function sayNothing(run: Run): void {
+  run.live.note(run.cut ? SAY.tooLong(run.locale) : SAY.empty(run.locale));
+  run.cut = false;
 }
 
 export function cite(run: Run, citations: Citation[]): void {
