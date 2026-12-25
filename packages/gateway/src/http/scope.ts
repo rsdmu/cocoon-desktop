@@ -82,8 +82,12 @@ export function sessionFor<T extends SessionSummary>(guard: Guard, session: T): 
 export function detailFor(guard: Guard, session: SessionDetail): SessionDetail {
   if (!guard.narrow) return session;
   const { messages } = session;
-  // A request of the computer does not name its document: its answer does.
-  const shown = messages.filter((message, i) => guard.seesMessage(message) || (message.role === "user" && messages[i + 1]?.role === "assistant" && guard.seesMessage(messages[i + 1]!)));
+  // A request of the computer does not name its document: one of its answers does.
+  const answers = (from: number): ChatMessage[] => {
+    const next = messages.findIndex((message, i) => i > from && message.role === "user");
+    return messages.slice(from + 1, next < 0 ? undefined : next);
+  };
+  const shown = messages.filter((message, i) => guard.seesMessage(message) || (message.role === "user" && answers(i).some((one) => guard.seesMessage(one))));
   const ids = new Set(shown.map((message) => message.id));
   return {
     ...sessionFor(guard, session),

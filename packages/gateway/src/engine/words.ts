@@ -35,6 +35,7 @@ export const BAD = {
   phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
   computer: b("Do this on the computer.", "Faites-le sur l’ordinateur."),
   retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
+  changes: b("This can no longer be made into a change. Ask again.", "Cette demande ne peut plus devenir une modification. Demandez de nouveau."),
 };
 
 type Say = (l: LocaleCode, ...args: string[]) => string;

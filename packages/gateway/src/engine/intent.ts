@@ -223,8 +223,11 @@ export function doubtOf(job: Job, input: IntentInput, open: string): Job | null 
   if (wantsWords(t) || besidesTheFile(t) !== null) return null;
   const said = saidOf(input.text);
   if (said !== "order" && !(said === "fact" && isAbout(input.text, open))) return null;
-  return kind === "sheet" ? "edit_sheet" : kind === "slides" ? "edit_slides" : "edit_text";
+  return changeOf(kind);
 }
+
+/** The work that changes a document of this kind. */
+export const changeOf = (kind: CanvasDoc["content"]["kind"]): Job => (kind === "sheet" ? "edit_sheet" : kind === "slides" ? "edit_slides" : "edit_text");
 
 const CHANGES: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate"]);
 const JOBS: Partial<Record<TaskKind, Job>> = { email: "new_email", reply: "new_email", letter: "write", report: "write", summary: "answer", docqa: "answer", ask: "answer", slides: "new_slides" };
