@@ -349,13 +349,9 @@ export class CocoonUpdater {
     });
 
     const resolvedTargetDir = path.resolve(targetInstallDir);
-    const record =
-      this.state.rollbackHistory.find(
-        (r) =>
-          !r.rolledBackAt &&
-          Boolean(r.backupDir) &&
-          (!r.targetInstallDir || path.resolve(r.targetInstallDir) === resolvedTargetDir),
-      ) ?? this.state.rollbackHistory.find((r) => !r.rolledBackAt && Boolean(r.backupDir));
+    const record = this.state.rollbackHistory.find(
+      (r) => !r.rolledBackAt && Boolean(r.backupDir) && (!r.targetInstallDir || path.resolve(r.targetInstallDir) === resolvedTargetDir),
+    );
 
     if (!record || !record.backupDir) return fail("No rollback backup snapshot is available to restore.");
     const backupDir = path.resolve(record.backupDir);

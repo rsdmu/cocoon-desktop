@@ -337,6 +337,11 @@ describe("CocoonUpdater — offline-by-default verification, staging, and atomic
     assert.equal(meta.version, "0.3.0");
     assert.equal(meta.artifactSha256, binSha);
 
+    // Another folder never receives this backup.
+    const elsewhere = path.join(path.dirname(fx.installDir), "elsewhere");
+    assert.equal(updater.rollbackLastUpdate(elsewhere).ok, false);
+    assert.equal(fs.existsSync(elsewhere), false);
+
     const rolledBack = updater.rollbackLastUpdate(fx.installDir);
     assert.equal(rolledBack.ok, true, rolledBack.reason);
     const restoredSnap = snapshotDirBytes(fx.installDir);
