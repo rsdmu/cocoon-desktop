@@ -46,12 +46,30 @@ export function isDate(v: Value): v is string {
   return typeof v === "string" && v.length === 10 && dateToDays(v) !== null;
 }
 
+const TIME = /^\s*(\d{1,4}):([0-5]\d)(?::([0-5]\d))?\s*$/;
+
+/** « 08:30 » as a part of a day, as in Excel: 17:00 less 08:30 is 0.354166…, times 24 is 8.5 hours. */
+export function timeToDays(text: string): number | null {
+  const m = TIME.exec(text);
+  return m ? (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) / 86_400 : null;
+}
+
+export function daysToTime(days: number): string {
+  const seconds = Math.round(days * 86_400);
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${two(Math.floor(seconds / 3600))}:${two(Math.floor(seconds / 60) % 60)}${seconds % 60 ? `:${two(seconds % 60)}` : ""}`;
+}
+
+export function isTime(v: Value): boolean {
+  return typeof v === "string" && TIME.test(v);
+}
+
 export function asNumber(v: Value): number {
   if (v instanceof FormulaError) throw v;
   if (typeof v === "number") return v;
   if (v === null) return 0;
   if (typeof v === "boolean") return v ? 1 : 0;
-  const n = dateToDays(v) ?? (v.trim() === "" ? NaN : Number(v));
+  const n = dateToDays(v) ?? timeToDays(v) ?? (v.trim() === "" ? NaN : Number(v));
   if (!Number.isFinite(n)) throw new FormulaError("#VALUE!");
   return n;
 }
@@ -80,6 +98,9 @@ export function compare(a: Value, b: Value): number {
   let y = b ?? blank(a);
   if (typeof x === "number" && isDate(y)) y = dateToDays(y)!;
   if (typeof y === "number" && isDate(x)) x = dateToDays(x)!;
+  // As words, 9:00 would come after 10:00.
+  if (isTime(x) && (typeof y === "number" || isTime(y))) x = timeToDays(String(x))!;
+  if (isTime(y) && typeof x === "number") y = timeToDays(String(y))!;
   if (typeof x === "number" && typeof y === "number") return Math.sign(clean(x) - clean(y));
   const rank = (v: Value) => (typeof v === "number" ? 0 : typeof v === "string" ? 1 : 2);
   if (rank(x) !== rank(y)) return rank(x) - rank(y);
