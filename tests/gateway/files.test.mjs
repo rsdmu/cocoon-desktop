@@ -261,6 +261,25 @@ describe("Excel and CSV", () => {
     assert.deepEqual(rows.map((r) => r[1].value), ["2025", 415.25]);
   });
 
+  it("a CSV is saved the way it was written, and new numbers are written like the others of their column", async () => {
+    const saved = async (text, change = () => {}) => {
+      const doc = docOf(await files.openUpload("a.csv", Buffer.from(text)));
+      change(doc.content.sheets[0].rows);
+      return fs.readFileSync((await saveCopy(doc, "csv")).receipt.targetPath, "utf8").replace("\ufeff", "");
+    };
+    const french = 'Poste,Montant,Jours\r\nMénage,"2 415,25",3\r\nTaxes,"100,00",12\r\n';
+    const excel = "Poste;Montant;Note\r\nMénage;2\u00a0415,25;oui, déjà payé\r\nTaxes;100,00;\r\n";
+    const dollars = 'Item,Cost\r\nPaint,"$1,310.40"\r\nTape,$6\r\n';
+    for (const text of [french, excel, dollars, "a,b\r\n1.50,007\r\n"]) assert.equal(await saved(text), text);
+    const total = (rows) => rows.push([{ value: "Total" }, { value: 12515.5 }, { value: 15 }]);
+    assert.equal((await saved(french, total)).split("\r\n")[3], 'Total,"12 515,50",15');
+    assert.equal((await saved(excel, total)).split("\r\n")[3], "Total;12\u00a0515,50;15");
+    assert.equal((await saved(dollars, (rows) => rows.push([{ value: "Tax" }, { value: -1196.5 }], [{ value: "Sum" }, { value: 40 }]))).split("\r\n").slice(3, 5).join("|"), 'Tax,"-$1,196.50"|Sum,$40');
+    // A column put before the others does not take their way of writing.
+    assert.equal((await saved(french, (rows) => rows.forEach((r, i) => r.splice(1, 0, { value: i ? 7 : "Lot" })))).split("\r\n")[1], 'Ménage,7,"2 415,25",3');
+    assert.equal((await saved(french, (rows) => Object.assign(rows[0][1], { value: "Coût" }) && total(rows))).split("\r\n")[3], 'Total,"12 515,50",15');
+  });
+
   it("reads and writes CSV, French separators and old accents", async () => {
     const opened = await files.openUpload("Liste.csv", Buffer.from('Nom;Montant;Code\r\n"Côté; ""A""";1 234,5;007\r\n', "latin1"));
     assert.deepEqual(opened.content.sheets[0].rows[1].map((c) => c.value), ['Côté; "A"', 1234.5, "007"]);
