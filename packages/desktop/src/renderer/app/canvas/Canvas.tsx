@@ -255,7 +255,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             <div className="cv-work">
               <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
             </div>
-            {!tight && (zooming || zoom !== 1) && <ZoomPane onLeave={() => { setZooming(false); more.current?.focus(); }} />}
+            {(zoom !== 1 || (zooming && !tight)) && <ZoomPane onLeave={() => { setZooming(false); more.current?.focus(); }} />}
           </div>
           {narrow && tools}
           {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} place={decisions} />}

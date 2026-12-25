@@ -13,10 +13,11 @@ function isFolder(item: DataTransferItem): boolean {
 }
 
 /**
- * A file dropped anywhere in a conversation opens as work. The field of the message takes its
- * own drops first: what it already took is left alone.
+ * A file dropped anywhere opens as work: in the conversation, or in a new one from home. What takes
+ * its own drops, such as the field of the message, is left alone. `closed`: this page opens
+ * nothing, and the file does not take its place in the browser either.
  */
-export function DropZone({ sessionId }: { sessionId: string }) {
+export function DropZone({ sessionId, closed = false }: { sessionId: string | null; closed?: boolean }) {
   const t = useT(shellWords);
   const locale = useLocale();
   const [over, setOver] = useState(false);
@@ -29,7 +30,7 @@ export function DropZone({ sessionId }: { sessionId: string }) {
       setOver(false);
     };
     const enter = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
+      if (!hasFiles(event) || closed) return;
       depth.current += 1;
       setOver(true);
     };
@@ -41,13 +42,14 @@ export function DropZone({ sessionId }: { sessionId: string }) {
     const move = (event: DragEvent) => {
       if (!hasFiles(event) || event.defaultPrevented) return;
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      if (event.dataTransfer) event.dataTransfer.dropEffect = closed ? "none" : "copy";
     };
     const drop = (event: DragEvent) => {
       end();
       if (!hasFiles(event) || event.defaultPrevented) return;
       // Else the browser leaves the page to show the file.
       event.preventDefault();
+      if (closed) return;
       const items = [...(event.dataTransfer?.items ?? [])].filter((item) => item.kind === "file");
       if (items.some(isFolder)) {
         toast({ tone: "warning", text: t("folderDrop"), act: { label: t("folderAllow"), onPress: () => go({ page: "settings", section: "files" }) } });
@@ -73,7 +75,7 @@ export function DropZone({ sessionId }: { sessionId: string }) {
       window.removeEventListener("drop", end, true);
       window.removeEventListener("dragend", end);
     };
-  }, [sessionId, locale, t]);
+  }, [sessionId, closed, locale, t]);
 
   return (
     <>

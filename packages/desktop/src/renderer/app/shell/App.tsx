@@ -12,6 +12,7 @@ import { Door } from "./Door.js";
 import { answerCommands, fromHost, pressed } from "./commands.js";
 import { markWindow, onHostCommand } from "./host.js";
 import { LinkNotice } from "./LinkNotice.js";
+import { DropZone } from "./DropZone.js";
 import { pickAndOpen } from "./openFiles.js";
 import { PageBar } from "./PageBar.js";
 import { useKeyboardRoom } from "./room.js";
@@ -182,6 +183,7 @@ function Open() {
           <main className="sh-main" id="main" tabIndex={-1}>
             <Page key={route.page} route={route} />
           </main>
+          <DropZone sessionId={null} closed={route.page !== "home" || !settings.onboarded} />
         </div>
       )}
       <LinkNotice />
