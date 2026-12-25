@@ -19,6 +19,7 @@ if str(PACKAGING_DIR) not in sys.path:
 
 import bundle_runtimes_linux as linux_bundler
 import bundle_runtimes_windows as win_bundler
+import lean_python
 import node_runtime
 import stage_bundle
 
@@ -314,6 +315,44 @@ def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) ->
     assert empty_meta["selfContainedPython"] is False and empty_meta["selfContainedTesseract"] is False
 
 
+def _fake_python(root: pathlib.Path) -> pathlib.Path:
+    home = pathlib.Path.home()
+    files = {
+        "bin/python3.11": "python", "bin/pip3": "#!/somewhere/python3", "bin/pypdfium2": f"#!{home}/build/python3",
+        "lib/python3.11/json/tool.py": "", "lib/python3.11/ensurepip/_bundled/pip.whl": "", "lib/python3.11/config-3.11-darwin/Makefile": str(home),
+        "lib/python3.11/_sysconfigdata__linux.py": f"x = {{'prefix': '{home}/.local/share/uv/python/cpython-3.11.9-linux/lib'}}",
+        "lib/python3.11/site-packages/pip/_vendor/certifi/cacert.pem": "", "lib/python3.11/site-packages/setuptools/x.py": "",
+        "lib/python3.11/site-packages/pip-24.dist-info/METADATA": "", "lib/python3.11/site-packages/pypdfium2/__init__.py": "",
+        "lib/python3.11/site-packages/pptx/pipeline.py": "", "lib/python3.11/site-packages/threading_tools.py": "",
+        # Last: on a disk that ignores capitals this is the folder above.
+        "Lib/site-packages/bin/pypdfium2": f"#!{home}/build/python3",
+    }
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return root
+
+
+def test_bundled_python_keeps_no_installer_and_no_folder_of_the_builder(tmp_path: pathlib.Path) -> None:
+    root = _fake_python(tmp_path)
+    lean_python.make_lean(root)
+    assert sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()) == [
+        "bin/python3.11", "lib/python3.11/_sysconfigdata__linux.py", "lib/python3.11/json/tool.py",
+        "lib/python3.11/site-packages/pptx/pipeline.py", "lib/python3.11/site-packages/pypdfium2/__init__.py", "lib/python3.11/site-packages/threading_tools.py",
+    ]
+    assert (root / "lib/python3.11/_sysconfigdata__linux.py").read_text(encoding="utf-8") == "x = {'prefix': '/install/lib'}"
+
+
+@pytest.mark.parametrize(("name", "text"), [("fitz/__init__.py", ""), ("pymupdf/__init__.py", ""), ("notes.txt", str(pathlib.Path.home()))])
+def test_bundled_python_is_refused_with_what_must_not_ship(tmp_path: pathlib.Path, name: str, text: str) -> None:
+    root = _fake_python(tmp_path)
+    bad = root / "lib/python3.11/site-packages" / name
+    bad.parent.mkdir(parents=True, exist_ok=True)
+    bad.write_text(text, encoding="utf-8")
+    with pytest.raises(RuntimeError, match=name.split("/")[0]):
+        lean_python.make_lean(root)
+
+
 def test_bundle_carries_only_runtime_packages() -> None:
     packages = {p.name: p for p in node_runtime.runtime_packages(node_runtime.read_lock(REPO_ROOT))}
     assert {"@cocoon/gateway", "fflate", "qrcode-generator", "jszip"} <= set(packages)
@@ -366,7 +405,9 @@ def test_platform_build_scripts_stage_selfcontained_runtimes() -> None:
 
     sh = (PACKAGING_DIR / "build_linux.sh").read_text(encoding="utf-8")
     assert 'cp -RP "$STAGE_DIR/." "$RES_DIR/"' in sh
-    assert 'cp -RP "$STAGE_DIR/." "$RESOURCES/"' in (PACKAGING_DIR / "build_macos.sh").read_text(encoding="utf-8")
+    mac = (PACKAGING_DIR / "build_macos.sh").read_text(encoding="utf-8")
+    assert 'cp -RP "$STAGE_DIR/." "$RESOURCES/"' in mac
+    assert 'LICENSES.chromium.html" "$RESOURCES/"' in mac
     nsis = (REPO_ROOT / "packages" / "desktop" / "electron-builder.nsis.yml").read_text(encoding="utf-8")
     assert '"${env.COCOON_STAGE_DIR}"' in nsis and '"!app/**"' in nsis
     assert "cocoon-launcher.sh" in sh
