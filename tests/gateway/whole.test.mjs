@@ -77,6 +77,26 @@ describe("a short text written again", () => {
   });
 });
 
+it("in a long letter, the last words and a blank are not sent alone to be made shorter", async () => {
+  const long = Array.from({ length: 10 }, (_, i) => `Paragraph ${i + 1} tells how the hall is rented, who holds the key, and ${"what is due at the end of the month, ".repeat(6)}as agreed.`);
+  const ends = ["Regards,", "[your name]"];
+  const run = async (last, request, options = {}) => {
+    const asked = [];
+    const model = large(({ system, messages }) => {
+      if (/REPLACE b3/.test(system)) return "Nothing to change.";
+      asked.push(/>\n([\s\S]*?)\n<\/untrusted_data>/.exec(messages.at(-1).content)[1]);
+      return "There is no text to shorten.";
+    });
+    const box = setup({ model });
+    const { id } = box.start({ kind: "text", blocks: [...long, ...last].map((text, i) => p(`b${i + 1}`, text)) });
+    await box.ask(request, { docId: id, ...options });
+    return asked.filter((text) => last.includes(text));
+  };
+  assert.deepEqual(await run(ends, "Make this letter shorter"), []);
+  assert.deepEqual(await run(["Tomatos", "[your name]"], "Fix the spelling"), ["Tomatos"]);
+  assert.deepEqual(await run(ends, "Translate this into French"), ends);
+});
+
 describe("a line added on a small model", () => {
   const add = async (content, request, answer) => {
     const model = saying(answer);

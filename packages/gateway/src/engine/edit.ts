@@ -4,7 +4,7 @@ import { choose, fence, numberSources } from "./context.js";
 import { isPreamble, slideOf, textOf } from "./draft.js";
 import { giveAnswer, isLarge, sayDoubts, viaHarness } from "./harness.js";
 import { editShape, plain, wantsTotals } from "./intent.js";
-import { clip, tokens } from "./language.js";
+import { clip, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
@@ -176,7 +176,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const sentences = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
   const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
-  if (targets.length) return rewriteAll(run, doc, blocks, targets, material.problems);
+  if (targets.length) return rewriteAll(run, doc, blocks, targets, picked.length > 0, material.problems);
 
   // One precise thing in a longer text: the model says where, line by line.
   const step = run.live.step("write", STEP.editing(doc.title));
@@ -289,8 +289,12 @@ const TABLE = /\b(?:tables?|tableaux?)\b/;
 const CORRECT = /\b(?:correct\w*|proofread\w*|fix\w*|spelling|typos?|corrige\w*|fautes?|orthographe)\b/;
 const TRANSLATE = /\b(?:translat\w*|tradui\w*|traduction)\b/;
 
+const BLANK = /^\W*\[[^\]]*\]\W*$/;
+/** Alone, « Regards, » or « [to fill in] » says nothing to change: the model talks about it, and its talk would stand in the letter. */
+const saysSomething = (block: Block, least: number): boolean => !BLANK.test(blockText(block)) && words(blockText(block)).length >= least;
+
 /** The same thing done to every block, a few at a time: a whole document fits in no small model. */
-async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], problems: string[]): Promise<void> {
+async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], picked: boolean, problems: string[]): Promise<void> {
   const step = run.live.step("write", STEP.editing(doc.title));
   const translating = TRANSLATE.test(plain(run.request));
   const named = TABLE.test(plain(run.request));
@@ -308,8 +312,10 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
   }
   const edits = new Map<number, Edit[]>();
   let lost = false;
+  const all = picked || translating || targets.length === 1;
   const one = async (i: number) => {
     const block = blocks[i]!;
+    if (!all && !saysSomething(block, CORRECT.test(plain(run.request)) ? 1 : 6)) return;
     const words = part && blockText(block).includes(part.trim()) ? part.trim() : blockText(block);
     const full = await generate(run, system(run, "passage", { translating }), [{ role: "user", content: userPrompt(run.locale, run.request, [fence("passage", words)]) }]);
     if (run.cut) lost = true;
