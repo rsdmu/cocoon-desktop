@@ -57,13 +57,17 @@ export {
 } from "./loopbackHttp.js";
 
 export {
+  MemoryPreflightError,
+  buildLlamaServerLaunchPlan,
+  type LlamaServerLaunchPlan,
+} from "./launchPlan.js";
+
+export { readProcessRssMb } from "./serverProcess.js";
+
+export {
   LLAMA_SERVER_ENGINE_NAME,
   LLAMA_SERVER_ENGINE_VERSION,
   LlamaServerRuntime,
-  MemoryPreflightError,
-  buildLlamaServerLaunchPlan,
-  readProcessRssMb,
-  type LlamaServerLaunchPlan,
   type LlamaServerRuntimeOptions,
 } from "./llamaServerRuntime.js";
 
