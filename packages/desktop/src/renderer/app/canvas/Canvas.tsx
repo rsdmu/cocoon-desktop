@@ -77,14 +77,15 @@ function useCitations(session: SessionDetail, onReady: { current: Map<string, Pl
   const t = useT(canvasWords);
   const say = useSay();
   const known = useStore((s) => s.docs);
-  const latest = useRef({ session, known });
-  latest.current = { session, known };
+  const me = useMe();
+  const latest = useRef({ session, known, me });
+  latest.current = { session, known, me };
   const turn = useRef(0);
 
   const open = useCallback(
     async (citation: Citation) => {
       const mine = ++turn.current;
-      const { session: now, known: docs } = latest.current;
+      const { session: now, known: docs, me: who } = latest.current;
       const source = readSourceRef(citation.sourcePath);
       // A mail or a page of a connection has no place here: its words are the source.
       if (source.kind === "item") return toast({ text: `« ${citation.excerpt} »` });
@@ -92,7 +93,9 @@ function useCitations(session: SessionDetail, onReady: { current: Map<string, Pl
         source.kind === "file" ? one.sourcePath === source.path || docs[one.id]?.savedPath === source.path : one.id === source.id,
       );
       // A document closed since has no way back: its words are shown instead.
-      if (!held && source.kind === "doc") return toast({ text: `« ${citation.excerpt} »` });
+      // Nor has a file of the computer, seen from a phone.
+      const away = who.kind === "phone" && (source.kind === "file" || who.scope.docId !== null);
+      if (!held && (source.kind === "doc" || away)) return toast({ text: `« ${citation.excerpt} »` });
       try {
         const from = source.kind === "file" ? { path: source.path } : { uploadId: source.id };
         const doc = held ? (docs[held.id] ?? (await client().doc(held.id))) : await client().openDoc(now.id, from);

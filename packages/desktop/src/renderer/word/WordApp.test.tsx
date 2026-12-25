@@ -39,18 +39,83 @@ describe("WordApp", () => {
     expect(await screen.findByText("Word could not load this pane")).toBeTruthy();
   });
 
-  it("goes from the code to a change accepted in Word", { timeout: 30_000 }, async () => {
+  /** Signed in, with what one request brought. */
+  async function asked(text = "Make it shorter", then = "Accept") {
     const fake = createFakeWord([p("Notice", "Heading1"), p("We are writing to inform you of the work in the lobby.")]);
     for (const [name, value] of Object.entries(host(fake))) vi.stubGlobal(name, value);
     const mock = open();
-    await screen.findAllByRole("button", { name: "More" }, { timeout: 5000 });
+    await screen.findAllByRole("button", { name: "New request" }, { timeout: 5000 });
     const sessionId = String(fake.settings["cocoon.conversation"]);
     const docId = (await mock.session(sessionId)).docs.find((doc) => doc.origin === "word")!.id;
-    await act(async () => void (await mock.send(sessionId, { text: "Make it shorter", docId })));
-    fireEvent.click(await screen.findByRole("button", { name: "Review" }, { timeout: 5000 }));
+    await act(async () => void (await mock.send(sessionId, { text, docId })));
+    await screen.findByRole("button", { name: then }, { timeout: 5000 });
+    return { fake, mock, sessionId };
+  }
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const count = () => screen.queryByText(/^\d \/ \d$/)?.textContent;
+
+  it("goes from the code to a change accepted in Word", { timeout: 30_000 }, async () => {
+    const { fake } = await asked();
+    // Said once: beside the answer, no second line about the same changes.
+    expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
     const before = fake.texts().join("\n");
-    fireEvent.click((await screen.findAllByRole("button", { name: "Accept" }))[0]);
+    press("Accept");
     await waitFor(() => expect(fake.texts().join("\n")).not.toBe(before));
     expect(fake.doc.tracking).toBe("Off");
+  });
+
+  it("shows a change in the document, goes to the others, and leaves the words when refused", { timeout: 30_000 }, async () => {
+    const { fake } = await asked();
+    const before = fake.texts().join("\n");
+    const first = count();
+    expect(fake.doc.selection).toBeNull();
+    press("Show in the document");
+    await waitFor(() => expect(fake.doc.selection).not.toBeNull());
+    if (first) {
+      press("Next change");
+      await waitFor(() => expect(count()).not.toBe(first));
+      press("Previous change");
+      await waitFor(() => expect(count()).toBe(first));
+    }
+    for (let left = Number(first?.split(" / ")[1] ?? 1); left > 0; left -= 1) {
+      press("Reject");
+      await waitFor(() => expect(left === 1 ? screen.queryByRole("button", { name: "Reject" }) === null : Number(count()?.split(" / ")[1] ?? 1) === left - 1).toBe(true));
+    }
+    expect(fake.texts().join("\n")).toBe(before);
+  });
+
+  it("puts a document Cocoon made into Word, or opens it in Cocoon", { timeout: 30_000 }, async () => {
+    const { fake, mock, sessionId } = await asked("Write a letter to the tenants", "Open");
+    const made = (await mock.session(sessionId)).docs.find((doc) => doc.origin === "draft")!.id;
+    const before = fake.texts().length;
+    press("Open");
+    press("Close");
+    expect(screen.queryByRole("button", { name: "Insert" })).toBeNull();
+    press("Open");
+    press("Insert");
+    await waitFor(() => expect(fake.texts().length).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Insert" })).toBeNull());
+    press("Open");
+    press("Open in Cocoon");
+    await waitFor(async () => expect((await mock.session(sessionId)).activeDocId).toBe(made));
+  });
+
+  it("starts a new request about the same document", { timeout: 30_000 }, async () => {
+    const { fake, sessionId } = await asked();
+    press("New request");
+    await waitFor(() => expect(fake.settings["cocoon.conversation"]).not.toBe(sessionId));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Accept" })).toBeNull());
+  });
+
+  it("asks again when it was refused", { timeout: 30_000 }, async () => {
+    for (const [name, value] of Object.entries(host(createFakeWord([p("Notice")])))) vi.stubGlobal(name, value);
+    const mock = new MockClient("en", "full", {}, 0);
+    const answer = mock.askState.bind(mock);
+    mock.askState = async () => ({ status: "refused" });
+    open(mock);
+    await screen.findByText("Pane refused", {}, { timeout: 5000 });
+    mock.askState = answer;
+    press("Ask again");
+    await screen.findByRole("button", { name: "New request" }, { timeout: 5000 });
   });
 });
