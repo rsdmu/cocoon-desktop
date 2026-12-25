@@ -82,6 +82,8 @@ export function resolveRuntimePaths(dataDir: string, resourcesPath?: string): Ru
   const packagedPythonCandidates = [
     ...(resourcesPath ? [path.join(resourcesPath, packagedPythonRel)] : []),
     path.join(cocoonRoot, packagedPythonRel),
+    // In a checkout, its own environment: the Python of the computer may serve other projects.
+    ...(isPackaged ? [] : [path.join(workspaceRoot, ".venv", isWin ? path.join("Scripts", "python.exe") : path.join("bin", "python3"))]),
   ];
   const detectedBundledPython = packagedPythonCandidates.find((cand) =>
     fs.existsSync(cand),
