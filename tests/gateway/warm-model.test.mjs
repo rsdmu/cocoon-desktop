@@ -13,6 +13,7 @@ import { load } from "./_dist.mjs";
 const { AdapterBridge } = await load("adapterBridge.js");
 const { resolveRuntimePaths } = await load("runtimePaths.js");
 const { compose } = await load("services/compose.js");
+const { createLocalModel } = await load("services/localModel.js");
 const { createNodeHost } = await load("services/hostNode.js");
 const { createFileKeeper } = await load("gateway/keeper.js");
 
@@ -22,8 +23,18 @@ const fs = require("node:fs");
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 fs.appendFileSync("launches.log", process.pid + "\\n");
 setTimeout(() => process.exit(), 30_000); // A test that fails leaves nothing behind.
+// « broken » holds how many servers can no longer work: they say they are well and refuse every request.
+const broken = fs.existsSync("broken") ? Number(fs.readFileSync("broken", "utf8")) : 0;
+const bad = fs.readFileSync("launches.log", "utf8").split("\\n").filter(Boolean).length <= broken;
+const piece = (content) => "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content } }] }) + "\\n\\n";
 require("node:http")
-  .createServer((_, res) => res.writeHead(fs.existsSync("ready") ? 200 : 503).end("{}"))
+  .createServer((req, res) => {
+    if (!req.url.endsWith("/chat/completions")) return res.writeHead(fs.existsSync("ready") ? 200 : 503).end("{}");
+    if (bad && !fs.existsSync("late")) return res.writeHead(500).end(JSON.stringify({ error: { code: 500, message: "Compute error." } }));
+    res.writeHead(200, { "content-type": "text/event-stream" }).write(piece("Good "));
+    if (bad) return res.end("data: " + JSON.stringify({ error: { code: 500, message: "Compute error." } }) + "\\n\\n");
+    res.end(piece("morning.") + "data: [DONE]\\n\\n");
+  })
   .listen(Number(value("--port")), value("--host"));
 `;
 
@@ -71,7 +82,7 @@ describe("the model while it loads", { skip: process.platform === "win32" }, () 
 
   beforeEach(() => {
     fs.writeFileSync(path.join(root, "launches.log"), "");
-    fs.rmSync(path.join(root, "ready"), { force: true });
+    for (const name of ["ready", "broken", "late"]) fs.rmSync(path.join(root, name), { force: true });
     use("a.gguf");
     bridge = new AdapterBridge(resolveRuntimePaths(path.join(root, "data")));
   });
@@ -117,6 +128,36 @@ describe("the model while it loads", { skip: process.platform === "win32" }, () 
     await bridge.dispose();
     assert.equal(await bridge.acquireWarmLlamaSession("late"), null);
     assert.deepEqual(alive(), []);
+  });
+
+  it("is started again when it refuses every request, and the person sees one answer", async () => {
+    finishLoading();
+    const model = createLocalModel({ bridge });
+    const ask = async () => {
+      const said = [];
+      const input = { requestId: `r${Math.random()}`, system: "", messages: [{ role: "user", content: "Hello" }], signal: new AbortController().signal, onDelta: (words) => said.push(words) };
+      const answer = await model.generate(input).catch((error) => error.code);
+      return [answer, said.join("")];
+    };
+    fs.writeFileSync(path.join(root, "broken"), "1");
+    assert.deepEqual(await ask(), ["Good morning.", "Good morning."]);
+    assert.equal(launches().length, 2);
+    assert.deepEqual(await ask(), ["Good morning.", "Good morning."]);
+    assert.equal(launches().length, 2, "a server that works is kept");
+
+    await bridge.dispose();
+    fs.writeFileSync(path.join(root, "broken"), "4");
+    assert.deepEqual(await ask(), ["model_failed", ""], "asked again once, not for ever");
+    assert.equal(launches().length, 4);
+    assert.deepEqual(await ask(), ["Good morning.", "Good morning."]);
+
+    await bridge.dispose();
+    fs.writeFileSync(path.join(root, "broken"), "6");
+    fs.writeFileSync(path.join(root, "late"), "");
+    assert.deepEqual(await ask(), ["model_failed", "Good "], "words already shown are not said twice");
+    assert.deepEqual(await ask(), ["Good morning.", "Good morning."]);
+    assert.equal(launches().length, 7);
+    assert.equal(alive().length, 1);
   });
 
   it("is gone when the app quits, and no answer says it failed", async () => {

@@ -12,7 +12,12 @@ import { BAD, ERR, SAY, STEP } from "./words.js";
 import { writeEmail, writeSheet, writeSlides, writeText } from "./write.js";
 
 
-export function createEngine(deps: EngineDeps): EnginePort {
+export interface Engine extends EnginePort {
+  /** Stops every answer, as the person would: quitting is not a failure, and nothing asks for the model again. */
+  dispose(): void;
+}
+
+export function createEngine(deps: EngineDeps): Engine {
   const { sessions, docs, plugins, settings, bus } = deps;
   /** One answer at a time in a conversation. */
   const running = new Map<string, { live: Live; abort: AbortController }>();

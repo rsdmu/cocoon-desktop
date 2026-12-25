@@ -51,6 +51,16 @@ export class ThoughtFilter {
   }
 }
 
+/**
+ * The server is there and can no longer work, or is gone. When the graphics memory runs out,
+ * llama-server stays up and refuses every request after that: only a new one answers again.
+ */
+function isBroken(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ("status" in error) return Number(error.status) >= 500;
+  return /\(HTTP 5\d\d\)|SSE stream error|ECONN|socket hang up|fetch failed/.test(`${error.message} ${error.cause instanceof Error ? error.cause.message : ""}`);
+}
+
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
 export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
   let queue: Promise<unknown> = Promise.resolve();
@@ -62,8 +72,9 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     return Boolean(named && fs.existsSync(named)) || hasModelFile(bridge.paths.modelsDir) || hasModelFile(path.join(bridge.paths.dataDir, "models"));
   };
 
-  const run = async (input: Parameters<ModelPort["generate"]>[0]): Promise<string> => {
+  const run = async (input: Parameters<ModelPort["generate"]>[0], again = true): Promise<string> => {
     const { requestId, signal } = input;
+    let said = false;
     signal.throwIfAborted();
     const cancel = () => bridge.cancel(requestId);
     signal.addEventListener("abort", cancel, { once: true });
@@ -80,6 +91,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       const give = (words: string) => {
         if (!words || signal.aborted) return;
         text += words;
+        said = true;
         input.onDelta(words);
       };
       try {
@@ -99,6 +111,11 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof GatewayError) throw error;
+      if (isBroken(error)) {
+        await bridge.dispose();
+        // Nothing was shown yet: a new server is asked, once.
+        if (again && !said) return await run(input, false);
+      }
       throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
     } finally {
       signal.removeEventListener("abort", cancel);
@@ -130,6 +147,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       }
     } catch (error) {
       signal.throwIfAborted();
+      if (isBroken(error)) await bridge.dispose();
       throw error instanceof GatewayError ? error : new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
     } finally {
       signal.removeEventListener("abort", cancel);
