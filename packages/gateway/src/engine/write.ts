@@ -165,6 +165,8 @@ export async function writeEmail(run: Run): Promise<void> {
       return;
     }
     body = true;
+    // The model is told that it is Cocoon, and signs. The person is the one who writes.
+    if (/^\W*cocoon\W*$/i.test(textOf(block)) && !/\bcocoon\b/i.test(run.request)) return;
     draft.add({ block });
   });
   try {
