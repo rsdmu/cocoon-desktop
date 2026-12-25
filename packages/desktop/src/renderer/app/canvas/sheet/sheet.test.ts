@@ -76,6 +76,8 @@ describe("edits", () => {
   it("keeps the look of a cell that is typed over", () => {
     expect(typed(v(1, { format: "currency", bold: true }), "12", "en")).toMatchObject({ value: 12, format: "currency", bold: true });
     expect(typed(undefined, "", "en")).toBeNull();
+    expect(typed(v(1, { fill: "red" }), "12", "en")).toMatchObject({ value: 12, fill: "red" });
+    expect(typed(v(1, { fill: "red" }), "", "en")).toMatchObject({ value: null, fill: "red" });
   });
   it("gives money to a formula on money", () => {
     const money = sheet([[v(1, { format: "currency" }), v(2)]]);
