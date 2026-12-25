@@ -144,7 +144,7 @@ function notesOf(text: string, given: Set<number>): { readers: string[]; person:
   const after = text.split("\n").slice(text.split("\n").findLastIndex((l) => /^\s*\|.*\|\s*$/.test(l)) + 1);
   const cut = after.findIndex((l) => /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(l));
   // A line that holds a figure nobody gave is left out.
-  const kept = (lines: string[]): string[] => lines.map((l) => stripMarks(l.replace(/^[\s>*•-]+/, "")).trim())
+  const kept = (lines: string[]): string[] => lines.map((l) => stripMarks(l.replace(/^(?:[\s>•-]|\*(?!\*))+/, "")).trim())
     .filter((l) => l && l.length <= 240 && !/^(?:```|#|\|)|^[^.]{1,30}:$/.test(l) && !isPreamble(l) && [...(l.match(/\d+(?:[.,]\d+)?/g) ?? [])].every((n) => [...numbersIn(n)].some((v) => given.has(v))))
     .slice(0, 6);
   return cut < 0 ? { readers: kept(after), person: [] } : { readers: kept(after.slice(0, cut)), person: kept(after.slice(cut + 1)) };
@@ -172,7 +172,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
     line.map((typed, c): Cell => {
       if (r === 0) return { value: stripMarks(typed) || null, bold: true, author: "cocoon" };
       const bold = /^\*\*.*\*\*$/.test(typed.trim()) || saysTotal(line[0] ?? "", line.slice(1).some((one) => one.trim().startsWith("=")));
-      const plain = typed.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
+      const plain = fraction(grid, typed.trim().replace(/^\*\*(.*)\*\*$/, "$1"), c).replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
       const look = { ...(cell.format ? { format: cell.format } : {}), ...(bold ? { bold } : {}) };
@@ -208,6 +208,16 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
 const QUANTITY = /(?<![a-z])(?:qty|qte|quantit\w*|units?|unites?|number|nombre|nb|count|how many|combien)(?![a-z])/;
 /** « =DATE(2027,1,4) »: a date, not a calculation. */
 const ONE_DATE = /^=\s*DATE\(\s*(\d{4})\s*[,;]\s*(\d{1,2})\s*[,;]\s*(\d{1,2})\s*\)$/i;
+
+const FRACTION = /^(?:(\d{1,3})\s+)?(\d{1,2})\s*\/\s*(\d{1,2})$/;
+/** « 1/3 », « 1 1/2 » among the numbers of a column is a number; alone in its column it may be a day or a page. */
+function fraction(grid: string[][], typed: string, c: number): string {
+  const [, whole, part, of] = FRACTION.exec(typed) ?? [];
+  if (!of || !Number(of)) return typed;
+  const others = grid.slice(1).map((line) => (line[c] ?? "").replace(/\*\*/g, "").trim()).filter((one) => one && !FRACTION.test(one));
+  const numbers = others.length > 0 && others.every((one) => /^=|^[\s$€-]*\d[\d\s.,]*[%$€]?$/.test(one));
+  return numbers ? `=${whole ? `${whole}+` : ""}${part}/${of}` : typed;
+}
 
 /** « =40 », « =35-0 »: a figure, not a calculation. */
 const ONE_FIGURE = /^=\s*(-?\d+(?:\.\d+)?)(?:\s*[-+]\s*0|\s*[*/]\s*1)?$/;

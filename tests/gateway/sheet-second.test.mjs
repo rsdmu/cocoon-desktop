@@ -170,6 +170,18 @@ describe("the table of a new sheet, as a model counts it", () => {
     const made = make("| Week | Start |\n|---|---|\n| 1 | =DATE(2031,2,3) |", "from February 3, 2031");
     assert.deepEqual(made.sheet.rows[1][1], { value: "2031-02-03", format: "date", author: "cocoon" });
   });
+  it("a part of one among numbers is a number, a day or a page is not", () => {
+    const made = make("| Name | Days | Due |\n|---|---|---|\n| Ines | 1 | =B2*60 |\n| Omar | 1/3 | =B3*60 |\n| Paul | 1 1/2 | =B4*60 |", "1 day at 60");
+    assert.deepEqual(made.sheet.rows.slice(1).map((r) => r[2].value), [60, 20, 90]);
+    assert.deepEqual([made.empty, made.wrong], [[], []]);
+    assert.equal(make("| Name | Days |\n|---|---|\n| Ines | =6/3 |\n| Omar | 1/4 |", "").sheet.rows[2][1].value, 0.25);
+    const words = (column) => cells(make(`| Name | What |\n|---|---|\n${column.map((one) => `| Ines | ${one} |`).join("\n")}`, "5")).slice(1).map((r) => r[1]);
+    for (const column of [["1/3", "2/3"], ["5", "1/3", "late"], ["1/0", "5"]]) assert.deepEqual(words(column).map(String), column);
+  });
+  it("the title over what is for the person alone is not a remark", () => {
+    const said = (title) => make(`${regatta("| Tent | 2 | 80 | =B*C |")}\n\n---\n${title}\n* **Rope** is not counted.\n- Ask the club.`, "2 80").said;
+    for (const title of ["**For you alone:**", "**For you alone**:", "- **For you alone:**", "For you alone:"]) assert.deepEqual(said(title), ["Rope is not counted.", "Ask the club."], title);
+  });
   it("what is for the person who asked is not written for the readers", () => {
     const text = `${regatta("| Tent | 2 | 80 | =B*C |")}\n\nConditions:\n- Pay within 30 days.\n\n---\n- The $15 rope is not counted: no quantity.\n- The gate costs 999.`;
     const made = make(text, "2 tents at 80, rope 15, 30 days");
