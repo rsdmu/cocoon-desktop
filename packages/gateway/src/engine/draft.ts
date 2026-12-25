@@ -53,8 +53,7 @@ export class Draft {
     const { run } = this;
     const kind: DocKind = content.kind;
     this.doc = run.deps.docs.start(run.session.id, { kind, content, author: "cocoon", ...(title ? { title } : {}) });
-    run.live.message.docId = this.doc.id;
-    run.live.save();
+    run.live.about(this.doc.id);
   }
 
   private last(): string | null {

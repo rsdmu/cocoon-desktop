@@ -78,7 +78,8 @@ export function stepBack({ input, doc, device, deps: { docs }, session, live, lo
     live.say(SAY.withdrawn(locale));
     if (before) {
       // Shown under this answer: « undo that » once more takes that one back too.
-      Object.assign(live.message, { docId: doc.id, changeSetId: before.id });
+      live.message.changeSetId = before.id;
+      live.about(doc.id);
       live.note(SAY.waitsAgain(locale));
     }
     return true;
