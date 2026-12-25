@@ -56,7 +56,7 @@ export function ChartPlot({ kind, at, labels, series, active, onActive, write }:
       ))}
       {at.valued && labels.map((_, i) => {
         const value = series[0].values[i] ?? 0;
-        return <text key={i} className="csh-chart-text csh-chart-value" x={x(i)} y={y(value) + (value < 0 ? 14 : -5)} textAnchor="middle">{write(value)}</text>;
+        return <text key={i} className="csh-chart-text csh-chart-value" x={x(i)} y={y(value) + (value < 0 ? 14 : -5)} textAnchor="middle">{at.mark(value)}</text>;
       })}
       <rect x={left} y={0} width={Math.max(0, width - left - right)} height={height} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} />
     </>
