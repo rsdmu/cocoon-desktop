@@ -325,6 +325,66 @@ def test_a_chart_beside_two_texts(person: Person, tmp_path) -> None:
     assert chart["height"] > page["height"] / 3 and chart["y"] + chart["height"] <= page["y"] + page["height"]
 
 
+def test_a_long_table_beside_a_chart_is_cut_where_it_fits(person: Person, tmp_path) -> None:
+    """Every row is read, the chart stays with the first slide, and none is still said to be too full."""
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Prêts"
+    slide.placeholders[1].text_frame.text = "Mai dépasse avril"
+    table = slide.shapes.add_table(13, 2, 457200, 2500000, 4000000, 1200000).table
+    for row in range(13):
+        table.cell(row, 0).text = f"Ligne {row}"
+    data = CategoryChartData()
+    data.categories = ["Avril", "Mai"]
+    data.add_series("Prêts", (4, 9))
+    slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, 4800000, 2500000, 4000000, 3000000, data)
+    file = tmp_path / "longue.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    full = person.work.get_by_text(person.t("slides.full"))
+    expect(full).to_be_visible()
+    person.button("slides.split", person.work).click()
+    expect(thumbs(person)).not_to_have_count(1)
+    rows = 0
+    for n in range(thumbs(person).count()):
+        thumbs(person).nth(n).click()
+        expect(thumbs(person).nth(n)).to_have_attribute("aria-current", re.compile("."))
+        expect(full).to_have_count(0)
+        stage = person.work.locator(".cv-stage-slide")
+        expect(stage.locator(".cv-slide-chart")).to_have_count(1 if n == 0 else 0)
+        rows += stage.locator(".cv-slide-table > tbody > tr").count()
+    assert rows == 12
+
+
+def test_another_layout_is_tried_and_left(person: Person, cocoon: Cocoon, tmp_path) -> None:
+    """A chart shown as a table, then as points, comes back with its figures; so says the file."""
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[5])
+    slide.shapes.title.text = "Prêts"
+    data = CategoryChartData()
+    data.categories = ["Avril", "Mai"]
+    data.add_series("Prêts", (4.5, 9))
+    slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, 900000, 1800000, 7000000, 4000000, data)
+    file = tmp_path / "essai.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    stage = person.work.locator(".cv-stage-slide")
+    act(person, 1, "layout_table")
+    expect(stage.locator("tbody tr")).to_have_count(2)
+    act(person, 1, "layout_content")
+    act(person, 1, "layout_chart")
+    expect(stage.locator(".cv-slide-chart")).to_be_visible()
+    act(person, 1, "layout_content")
+    expect(part(person, "point", n=1)).to_have_text("Avril · 4,5" if person.locale == "fr" else "Avril · 4.5")
+    act(person, 1, "layout_chart")
+    expect(stage.locator(".cv-points")).to_have_count(0)
+    [made] = saved(person, cocoon)
+    [chart] = [shape.chart for shape in made.shapes if shape.has_chart]
+    assert list(chart.plots[0].categories) == ["Avril", "Mai"]
+    assert [(one.name, list(one.values)) for one in chart.series] == [("Prêts", [4.5, 9])]
+    assert not [shape for shape in made.shapes if shape.has_table]
+
+
 def test_shown_with_the_mouse(person: Person) -> None:
     page = person.page
     begin(person, "Un", "Deux", "Trois")

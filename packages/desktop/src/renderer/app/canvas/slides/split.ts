@@ -32,10 +32,11 @@ export function roomOf(page: Element | null | undefined, slide: Slide): Room | n
   const top = body?.firstElementChild?.getBoundingClientRect().top;
   if (!body || top === undefined) return null;
   const { table } = drawn(slide);
-  const items = [...body.querySelectorAll(table ? "tbody > tr" : ".cv-points > li")];
+  // The table of the slide only: a chart has its own, for screen readers.
+  const items = [...body.querySelectorAll(table ? ".cv-slide-table > tbody > tr" : ".cv-points > li")];
   const lines = items.map((line) => line.getBoundingClientRect());
   if (lines.length !== (table ? table.rows : slide.bullets).length || !lines.some((line) => line.height)) return null;
-  const head = body.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+  const head = body.querySelector(".cv-slide-table > thead")?.getBoundingClientRect().height ?? 0;
   // A point that comes first on its slide loses its hairline and the room above it.
   const above = table ? null : getComputedStyle(items[1] ?? items[0]);
   const gain = above ? parseFloat(above.paddingTop) + parseFloat(above.borderTopWidth) || 0 : 0;

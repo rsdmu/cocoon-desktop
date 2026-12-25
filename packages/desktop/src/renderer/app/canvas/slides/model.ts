@@ -42,7 +42,7 @@ export function placesOf(slides: readonly Slide[], sets: readonly ChangeSet[]): 
 
 export function blankSlide(layout: Layout = "content"): Slide {
   const slide: Slide = { id: newId("s"), layout: "content", title: "", bullets: layout === "title" ? [] : [""], notes: "", author: "user" };
-  return withLayout(slide, layout, { column: "", row: "" });
+  return withLayout(slide, layout, { column: "", row: "", figure: String });
 }
 
 export function copySlide(slide: Slide): Slide {
@@ -54,18 +54,59 @@ export function drawn({ layout, table, chart }: Slide): Pick<Slide, "table" | "c
   return layout === "table" || layout === "chart" ? { table, chart } : {};
 }
 
-/** The names of the lines of its table or its chart. */
-function linesOf({ layout, table, chart }: Slide): string[] {
-  const lines = layout === "table" ? table?.rows.map((row) => row[0] ?? "") : layout === "chart" ? chart?.labels : [];
-  return (lines ?? []).filter((line) => line.trim());
+/** What a table or a chart made here is called when it has no words yet, and how a figure is written. */
+export interface Names { column: string; row: string; figure: (n: number) => string }
+
+/** The table and the chart a slide had in the layouts it left, and whether they stood together. Never in the document: a file holds what is seen. */
+export interface Left extends Pick<Slide, "table" | "chart"> { both?: boolean }
+
+const given = (name: string, i: number) => `${name} ${i + 1}`.trim();
+/** The lines without the names given for want of any. */
+const ownWords = (lines: string[], names: Names) => lines.filter((line, i) => line.trim() && line !== given(names.row, i));
+
+/** Does it hold only the names it was made from? Then nothing is lost when it goes. */
+const bareTable = ({ headers, rows }: NonNullable<Slide["table"]>, names: Names) =>
+  headers.every((header, i) => header === given(names.column, i)) && rows.every((row) => row.slice(1).every((cell) => !cell.trim()));
+const bareChart = ({ type, series }: NonNullable<Slide["chart"]>, names: Names) =>
+  type === "bar" && series.length === 1 && series[0].name === given(names.column, 0) && series[0].values.every((value) => value === 0);
+
+/** The names of the lines of its table, else of its chart. */
+function linesOf(slide: Slide, names: Names): string[] {
+  const { table, chart } = drawn(slide);
+  return ownWords(table ? table.rows.map((row) => row[0] ?? "") : chart?.labels ?? [], names);
+}
+
+/** Its table and its chart said as points, with their figures: « Ann · 120 ». */
+function saidOf(slide: Slide, names: Names): string[] {
+  const { table, chart } = drawn(slide);
+  const rows = (table?.rows ?? []).map((row) => row.filter((cell) => cell.trim()).join(" · "));
+  const figures = chart && !bareChart(chart, names) ? chart.series : [];
+  const bars = (chart?.labels ?? []).map((label, i) => [
+    label,
+    ...figures.map(({ name, values }) => `${figures.length > 1 ? name : ""} ${names.figure(values[i] ?? 0)}`.trim()),
+  ].filter((word) => word.trim()).join(" · "));
+  return [...new Set([...ownWords(rows, names), ...ownWords(bars, names)])];
+}
+
+/** What to remember of a slide that leaves its layout, with what was remembered before. */
+export function leaving(slide: Slide, names: Names, before: Left = {}): Left {
+  const { table, chart } = drawn(slide);
+  return {
+    table: table ? (bareTable(table, names) ? undefined : table) : before.table,
+    chart: chart ? (bareChart(chart, names) ? undefined : chart) : before.chart,
+    both: table && chart ? true : slide.layout === "chart" ? false : before.both,
+  };
 }
 
 /**
- * Changes the layout and keeps the words. A table or a chart that the new layout does not show goes:
- * else it would leave with the saved file, unseen.
+ * Changes the layout and keeps the words. A table or a chart that the new layout does not show goes, else it would
+ * leave with the saved file, unseen; `left` gives it back as it was when its layout comes back.
  */
-export function withLayout(slide: Slide, layout: Layout, names: { column: string; row: string }): Slide {
+export function withLayout(slide: Slide, layout: Layout, names: Names, left: Left = {}): Slide {
+  const { table, chart } = drawn(slide);
   const next: Slide = { ...slide, layout, author: "user" };
+  delete next.table;
+  delete next.chart;
   if (layout === "two_columns" && !next.bulletsRight) {
     const half = Math.ceil(next.bullets.length / 2);
     next.bulletsRight = next.bullets.length > 1 ? next.bullets.slice(half) : [""];
@@ -76,31 +117,32 @@ export function withLayout(slide: Slide, layout: Layout, names: { column: string
     delete next.bulletsRight;
   }
   const points = next.bullets.filter((b) => b.trim());
-  // Points that became the lines of a table or a chart come back as points; the names given for want of any do not.
-  const own = (lines: string[]) => lines.filter((line, i) => line !== `${names.row} ${i + 1}`.trim());
-  const words = points.length ? points : own(linesOf(slide));
   if (layout !== "table" && layout !== "chart") {
-    // The lines of a table that goes are said after the points that stand there.
-    const rows = own((drawn(slide).table?.rows ?? []).map((row) => row.filter((cell) => cell.trim()).join(" · ")).filter(Boolean));
-    const all = rows.length ? [...points, ...rows] : words;
+    const said = saidOf(slide, names).filter((line) => !points.includes(line));
     // A title needs no empty line under it.
-    if (rows.length || !points.length) next.bullets = all.length || layout === "title" ? all : [""];
+    if (said.length || !points.length) next.bullets = points.length || said.length || layout === "title" ? [...points, ...said] : [""];
+    return next;
   }
-  if (layout === "table" && !next.table) {
-    next.table = {
-      headers: [`${names.column} 1`.trim(), `${names.column} 2`.trim()],
+  const lines = linesOf(slide, names);
+  const words = lines.length ? lines : points;
+  if (layout === "table") {
+    next.table = table ?? left.table ?? {
+      headers: [given(names.column, 0), given(names.column, 1)],
       rows: (words.length ? words : ["", ""]).map((w) => [w, ""]),
     };
-  }
-  if (layout === "chart" && !next.chart) {
-    const labels = words.length ? words : [1, 2, 3].map((n) => `${names.row} ${n}`.trim());
+  } else {
+    const labels = words.length ? words : [0, 1, 2].map((i) => given(names.row, i));
     // Zeros, not invented figures: the person gives the numbers.
-    next.chart = { type: "bar", labels, series: [{ name: `${names.column} 1`.trim(), values: labels.map(() => 0) }] };
+    next.chart = chart ?? left.chart ?? { type: "bar", labels, series: [{ name: given(names.column, 0), values: labels.map(() => 0) }] };
+    if (left.both && (table ?? left.table)) next.table = table ?? left.table;
   }
-  if (layout !== "table") delete next.table;
-  if (layout !== "chart") delete next.chart;
-  // Said by the lines already: not said again beside them.
-  if ((layout === "table" || layout === "chart") && linesOf(next).join("\n") === points.join("\n")) next.bullets = [];
+  // The names of a bare table or chart are not remembered: those that the new one does not say stay as points.
+  const bare = [
+    ...(table && !next.table && bareTable(table, names) ? ownWords(table.rows.map((row) => row[0] ?? ""), names) : []),
+    ...(chart && !next.chart && bareChart(chart, names) ? ownWords(chart.labels, names) : []),
+  ];
+  const known = new Set([...saidOf(next, names), ...(next.table?.rows ?? []).map((row) => row[0]), ...(next.chart?.labels ?? [])]);
+  next.bullets = [...new Set([...points, ...bare])].filter((line) => line.trim() && !known.has(line));
   return next;
 }
 
