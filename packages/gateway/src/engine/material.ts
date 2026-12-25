@@ -11,7 +11,7 @@ import { GatewayError } from "../ports.js";
 import { choose, passagesOf, type Passage, type Source } from "./context.js";
 import { needsFiles, needsReading, isAbout } from "./filesBefore.js";
 import { fold, keywords } from "./language.js";
-import { Aborted, check, orStop, teller, type Run } from "./run.js";
+import { askedOfModel, Aborted, check, orStop, teller, type Run } from "./run.js";
 import { sheetPassages } from "./sheets.js";
 import { SAY, STEP } from "./words.js";
 
@@ -166,7 +166,8 @@ async function attachedBefore(run: Run): Promise<Kept[]> {
       found.set(JSON.stringify(file), { file, answer: messages[i + 1] });
     }
   }
-  if (!found.size || !needsReading(run.request)) return [];
+  // « Now in Spanish » is about the answer above: with the file beside it, the model translates the file.
+  if (!found.size || !needsReading(run.request) || askedOfModel(run) !== run.request) return [];
   const kept = await Promise.all([...found.values()].map(({ file, answer }) => keep(run, file, answer)));
   const asked = messages.slice(0, -1).findLast((message) => message.role === "user")?.text ?? "";
   return (await isAboutThem(run, kept, asked)) ? kept : [];

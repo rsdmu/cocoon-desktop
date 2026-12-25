@@ -153,6 +153,29 @@ describe("files attached before in the conversation", () => {
     assert.doesNotMatch(await plain("Translate « good evening » into Spanish"), /litre/);
   });
 
+  it("a translation asked after a question about a file is of the words given, or of the answer above", async () => {
+    const small = { ...saying("It begins in March."), local: async () => ({ profile: { family: "nanbeige" }, generate: async () => { throw new Error("not the harness"); } }) };
+    const large = leaning(0.9);
+    for (const [model, request, last] of [
+      [small, "Translate « good evening » into Spanish", "Request: Translate « good evening » into Spanish"],
+      [small, "Traduis « bonsoir » en espagnol", "Demande: Traduis « bonsoir » en espagnol"],
+      [small, "Now in Spanish", "Request: Translate your last answer into Spanish. Write only the translation."],
+      [large, "Now in Spanish", "Request: Translate your last answer into Spanish. Write only the translation."],
+    ]) {
+      const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
+      await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });
+      const said = await box.ask(request);
+      assert.equal(lastRead(model), last, request);
+      assert.match(model.calls.at(-1).system, /(?:Only the text that is asked for in Spanish is in Spanish\.|Seul le texte demandé en espagnol est en espagnol\.)[\s\S]*(?:do not speak of files|ne parlez ni de fichiers)/, request);
+      assert.equal(said.steps.some((one) => one.kind === "read"), false, request);
+    }
+    // Of the file itself, the file is read.
+    const box = setup({ model: small, texts: { "/ok/plan.txt": PLAN } });
+    await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });
+    await box.ask("Translate the lines on the budget into Spanish");
+    assert.match(lastRead(small), /5000 dollars[\s\S]*Request: Translate the lines on the budget into Spanish/);
+  });
+
   it("without a file, the answer is not asked to speak of files", async () => {
     const model = saying("Fine.");
     const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });

@@ -123,7 +123,7 @@ function titleOf(run: Run, id: string): string {
   }
 }
 
-const HEADER = /^\W*(subject(?: line)?|objet|sujet|to|from|cc|à|de)\W*?\s*:\W*\s*(.*)$/i;
+const HEADER = /^\W*(subject(?: line)?|objet|sujet|asunto|assunto|oggetto|betreff|onderwerp|to|from|cc|à|de)\W*?\s*:\W*\s*(.*)$/i;
 
 export async function writeEmail(run: Run): Promise<void> {
   const { doc } = run;
@@ -161,10 +161,12 @@ export async function writeEmail(run: Run): Promise<void> {
   const stream = new BlockStream(filter, (block) => {
     const header = body ? null : HEADER.exec(textOf(block));
     if (header) {
-      if (/^(?:subject|objet|sujet)/i.test(header[1]!) && !email.subject) email.subject = stripMarks(header[2]!).replace(/\*+$/, "").trim().slice(0, 200);
+      if (/^(?:subject|objet|sujet|asunto|assunto|oggetto|betreff|onderwerp)/i.test(header[1]!) && !email.subject) email.subject = stripMarks(header[2]!).replace(/\*+$/, "").trim().slice(0, 200);
       return;
     }
     body = true;
+    // The model is told that it is Cocoon, and signs. The person is the one who writes.
+    if (/^\W*cocoon\W*$/i.test(textOf(block)) && !/\bcocoon\b/i.test(run.request)) return;
     draft.add({ block });
   });
   try {

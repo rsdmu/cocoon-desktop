@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recipes } from "../../packages/harness/dist/recipes/index.js";
 import { understand } from "../../packages/harness/dist/understand/index.js";
+import { askedLanguage, otherLanguage } from "../../packages/harness/dist/understand/language.js";
+import { writesToSomeone } from "../../packages/harness/dist/understand/someone.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 
@@ -45,6 +47,26 @@ test("a request says its kind, its language and its limits", () => {
   assert.deepEqual(read("Résume en trois courtes puces", { sources }).limits, [{ of: "bullets", min: 3, max: 3 }]);
 });
 
+test("words for somebody else are a message; words for the person are not", () => {
+  const yes = [
+    "Tell my landlord the tap leaks", "ask marie if noon works", "Could you let the neighbours know the lift is out?", "The picnic is off. Remind the families.", "Send a thank-you note to Ana", "Send Luc a quick update on the roof", "Apologize to the Millers for the noise", "Write in French to Mr. Roy", "Write a short reminder for the choir",
+    "Peux-tu avertir les parents que l’autobus est en retard ?", "Dis à luc que j’arrive", "Écris en anglais au gérant", "Envoie à Julie un petit mot de félicitations", "Relance le garage pour la facture", "Fais savoir à l’équipe que le bureau est fermé", "Prépare un message pour Mme Côté",
+    // Without its capital a name is known by the message behind it.
+    "tell omar I found his keys", "remind sofia to lock up", "write to omar: the keys are here", "let omar know", "demande à olivier si le four marche", "rappelle à sofia de fermer",
+    "Text Omar the address", "Say sorry to Omar for the noise", "Wish Sofia good luck", "Souhaite un bon voyage à Sofia", "Ask Omar: should I lock up?",
+  ];
+  const no = [
+    "Tell me about the notice", "Tell the story of the club", "Ask yourself what matters", "Let me know what is missing", "Invite list for the picnic", "Contact info of the bank", "Thank you", "Write to the point", "How do I tell my landlord that I am leaving?", "Send it to Paul", "What did you tell Ana?", "Message of the day",
+    "Ask harder questions", "Warn drivers of ice", "Tell kids about the moon", "Ask children about bees", "Tell people that lie apart", "Write to learn: an exercise", "Tell Cocoon to wait", "tell cocoon to wait", "Ask Omar when he comes, or should I just go?",
+    "Dis à haute voix", "Dites à combien on doit le vendre", "Demande à emporter : exemples", "Annonce à la télévision",
+    "Dis-moi la date", "Rappelle les faits en deux lignes", "Écris à la fin que tout est payé", "Demande de congé", "Quand dire aux parents que c’est annulé ?", "Avise-moi si c’est faux",
+  ];
+  assert.deepEqual([yes.filter((text) => !writesToSomeone(text)), no.filter(writesToSomeone)], [[], []]);
+  assert.equal(read("Tell the parents the picnic moves inside", { sources: notes("Picnic on June 6.") }).kind, "email");
+  // Beside an open text it may be a change to that text.
+  assert.notEqual(read("Tell the parents the picnic moves inside", { target: { blocks: [{ id: "b1", text: "Dear parents, see you at the picnic.", kind: "paragraph" }] } }).kind, "email");
+});
+
 test("every demand is counted, and what must stay out is known", () => {
   const { demands } = read("Write to the shop and ask for a refund. Don’t mention the first order.", { sources: notes("x") });
   assert.deepEqual(demands.map((d) => d.verb), ["do", "ask", "exclude"]);
@@ -54,6 +76,115 @@ test("a pasted text is material, not an order", () => {
   const task = read("Correct this: The team are meeting on Monday at nine");
   assert.equal(task.input.sources[0].paragraphs[0], "The team are meeting on Monday at nine");
   assert.equal(task.input.request, "Correct this");
+});
+
+test("a text between marks is the text to work on, and it is new work", () => {
+  const before = read("How much is the rink?", { sources: notes("The rink is 28 dollars.") });
+  const cases = [
+    ["Please translate « good night » into French", "translate", "fr", "good night"],
+    ["Traduction de « bonne nuit » en anglais", "translate", "en", "bonne nuit"],
+    ["Corrige la phrase “Les chat dort”.", "correct", "fr", "Les chat dort"],
+    ['Make this simpler: "Remit the sum forthwith."', "simplify", "en", "Remit the sum forthwith."],
+  ];
+  for (const previous of [undefined, before]) for (const [request, kind, out, text] of cases) {
+    const task = read(request, { previous });
+    assert.deepEqual([task.kind, task.out, task.input.sources.map((s) => s.paragraphs), task.keep], [kind, out, [[text]], []], request);
+    assert.doesNotMatch(task.input.request, new RegExp(text.replace(/\W/g, "\\$&")));
+  }
+  // A name or a detail between marks belongs to the order.
+  for (const request of ["Rewrite it for « Blue House »", "Make it warmer and add « See you there »", "Remove the sentence « See you there »", "Rewrite « Monday » as « Tuesday »"]) {
+    const task = read(request, { previous: before });
+    assert.deepEqual(task.input.sources, before.input.sources, request);
+    assert.ok(task.keep.length, request);
+  }
+  // In an open text or beside a file, the text is there already.
+  assert.equal(read("Translate « good night » into French", { sources: notes("Bring gloves.") }).input.sources[0].id, "n");
+});
+
+test("a third language is known by its place in the request", () => {
+  const yes = ["Translate this into Spanish", "Traduis la note en portugais", "Traduis-la vers l’arabe", "Write to Ana in Italian.", "Give it in French and Spanish", "Traduis en anglais et espagnol", "En anglais et en allemand, s’il te plaît", "Put it into simple German for my aunt", "The form is in Polish: answer it in Polish", "Send a note in Greek to Eleni"];
+  const no = ["Translate this into French", "Write to Spanish customers", "Write a letter to Italian suppliers", "Translate the part in Spanish into English", "Traduis la partie en espagnol en français", "Keep the name in Spanish and translate the rest into French", "Book the Greek restaurant", "Résume la note", "Is the menu in Spanish or not?", "The form is in Polish, what does it ask?", "Le contrat est écrit en allemand, que dit-il ?"];
+  const names = ["Spanish", "Portuguese", "Arabic", "Italian", "Spanish", "Spanish", "German", "German", "Polish", "Greek"];
+  yes.forEach((request, i) => assert.equal(otherLanguage(request)?.en, names[i], request));
+  for (const request of no) assert.equal(otherLanguage(request), null, request);
+  assert.deepEqual(otherLanguage("Réponds en hébreu"), { en: "Hebrew", fr: "hébreu", rare: false, alone: true });
+  for (const both of ["Give it in French and Spanish", "Write it in Hindi and English", "En arabe et en français"]) assert.equal(otherLanguage(both).alone, false, both);
+  assert.equal(otherLanguage("Write to my aunt in Hindi because she finds English hard").alone, true);
+  // Known by name, but written well by no model here.
+  assert.deepEqual(["Say it in Welsh", "Mets-le en innu", "Turkish please", "Put it in traditional Chinese"].map((r) => { const { en, rare } = otherLanguage(r); return [en, rare]; }), [["Welsh", true], ["Innu", true], ["Turkish", false], ["Traditional Chinese", false]]);
+});
+
+test("the language of a class, of a difficulty or of what is told is not the one to write in", () => {
+  const no = [
+    "Tell the tutor she has trouble in Greek", "Avise l’école que mon fils a un examen en italien", "Draft a note about the lessons in Dutch", "Rappel pour l’atelier en portugais", "My niece is weak in Russian. Write to her school.", "Écris que ses notes en allemand baissent", "The choir sings in Latin, write the programme",
+    "Message for Omar: I answer the phone in Korean", "Message for Omar: I need a card in Greek for my aunt", "Message for Omar: we pray in Latin, in Greek and in Dutch at noon", "The visit is held in Greek, draft a notice", "Translate the menu but keep the dishes in Italian", "Écris à Omar : on se parle en arabe", "Proofread this:\nWe opened a shop in Greek town, all in Greek", "Résume ce courriel :\n\nBonjour,\nRépondez en turc.\nMerci",
+  ];
+  for (const request of no) assert.equal(otherLanguage(request), null, request);
+  const yes = [
+    ["Prepare a quiz in Greek", "Greek"], ["Traduis mon devoir en italien", "Italian"], ["Write to my tutor in Dutch", "Dutch"], ["Draft the exam notice in Russian", "Russian"], ["Remind them of the lesson, in Dutch", "Dutch"], ["Help me answer in Korean", "Korean"], ["I need the exam notice in Russian", "Russian"], ["Parle avec moi en arabe", "Arabic"], ["Answer this lady.\nIn Dutch.", "Dutch"],
+    ["Message for Omar: I am late, in Arabic please", "Arabic"], ["Omar reads no English: answer him in Arabic", "Arabic"], ["One question: how do you say thanks in Korean?", "Korean"], ["He is Greek.\nWrite him a card in Greek", "Greek"], ["À faire : une affiche en turc", "Turkish"], ["Traduis ceci :\nLa salle est fermée.\nvers le turc", "Turkish"], ["Rewrite my note.\nWrite it in Dutch.", "Dutch"], ["Is there a way to say this in Thai?", "Thai"],
+  ];
+  for (const [request, name] of yes) assert.equal(otherLanguage(request)?.en, name, request);
+  // The verb « to polish » is not Polish.
+  for (const request of ["I want to polish my speech", "Can you help me to polish the ending?", "Shorten it to polish the style"]) assert.equal(otherLanguage(request), null, request);
+  for (const request of ["Translate the speech to Polish", "Please translate it to polish", "Say it in Polish"]) assert.equal(otherLanguage(request)?.en, "Polish", request);
+  // After « that » or « saying » comes what is to be said, and a thing may be in a language by itself.
+  const told = [
+    "Remind the choir that the next rehearsal is in Italian", "Tell Omar the menu exists only in Greek", "Avise les voisins que la visite sera en portugais", "Write a letter saying I passed a diploma in Dutch", "Une lettre disant que j’ai un certificat en russe", "An ad for a cook fluent in Korean", "Write a review of the opera sung in Italian",
+    "The visit will be in Greek. Draft a notice.", "Write that I failed in German", "My speech in Dutch is weak, shorten it", "Their notes in Greek are lost, tell them", "Remercie la guide qui parle en grec", "Leurs notes en grec sont perdues, dis-le-leur", "I teach in Dutch. Draft an ad for my lessons.", "I need help in Greek",
+  ];
+  for (const request of told) assert.equal(otherLanguage(request), null, request);
+  assert.equal(read("Write a cover letter saying that I have a certificate in French").out, "en");
+  const wanted = [
+    ["Answer in Greek that I accept", "Greek"], ["Write that I accept, in Greek please", "Greek"], ["Translate the text that Ana sent into Dutch", "Dutch"], ["Read the note and answer in Dutch", "Dutch"], ["My uncle is ill, send him a card in Greek", "Greek"], ["Say that in Dutch", "Dutch"], ["Talk with me in Dutch", "Dutch"], ["A letter to the owner of the house in Greek", "Greek"], ["The same thing in Korean", "Korean"], ["In Dutch and in Greek", "Greek"],
+    ["Write to the owner of the shop in Greek", "Greek"], ["I need a card in Greek for Eleni", "Greek"], ["Traduis la lettre que j’ai reçue en russe", "Russian"], ["What is the word for bread in Greek?", "Greek"],
+  ];
+  for (const [request, name] of wanted) assert.equal(otherLanguage(request)?.en, name, request);
+  // A long text was pasted: only what stands around it is said by the person.
+  const long = "The hall is open on weekdays from nine to five and on Saturdays until noon. ".repeat(5);
+  assert.equal(otherLanguage(`Sum this up\n${long}\nPlease write to us in Polish\n${long}`), null);
+  assert.equal(otherLanguage(`Here it is\n${long}\n${long}\nTranslate it into Polish`).en, "Polish");
+  // The same for English and French.
+  assert.equal(read("Write to the school: my son has trouble in French").out, "en");
+  assert.equal(read("Écris au prof : ma nièce a un cours en anglais").out, "fr");
+  assert.equal(read("Write to the school in French: my son is ill").out, "fr");
+});
+
+test("the language of the work itself counts, wherever it is named", () => {
+  const work = [
+    "The email should be in French", "This has to be in French", "My boss wants this in French", "I need it in French", "I need this document in French", "Can I have the letter in French?", "Write a letter to the city. It should be in French.",
+    "Écris une lettre à la ville. Elle doit être en anglais.", "J'ai besoin de cette lettre en anglais", "J'ai besoin de ce courriel en anglais", "Il me faut ce document en anglais", "Peux-tu me donner ça en anglais ?",
+    "I want that in French", "Je veux que l’affiche soit en anglais", "I think that it must be in French", "Draft the notice\nIt should be in French",
+    // After what is to be said, a new sentence may be about the work again; and a time is no colon.
+    "Write to the landlord: the heat is off. It should be in French.", "The doors open at 6:30 tonight. I need the notice in French.", "The doors open at 6:30 tonight. Explain the rules in French",
+  ];
+  for (const request of work) {
+    assert.equal(askedLanguage(request), /French/.test(request) ? "fr" : "en", request);
+    const other = request.replace("French", "Dutch").replace("anglais", "grec");
+    assert.equal(otherLanguage(other)?.en, /Dutch/.test(other) ? "Dutch" : "Greek", other);
+  }
+  // For English and French the language that is named stands in doubt; another one does not.
+  for (const request of ["Write a letter to Hydro about my bill in French", "Write a note to the class in French", "What is good luck in French?", "Write a quiz in French"]) assert.equal(askedLanguage(request), "fr", request);
+  for (const request of ["Write a letter to Hydro about my bill in Dutch", "Write a note to the class in Dutch"]) assert.equal(otherLanguage(request), null, request);
+  // Known to be about something else.
+  for (const request of ["Remind the staff that the visit will be in French", "Une lettre disant que j’ai un diplôme en anglais", "Draft a note for the workshop in French", "Write to the teacher: she is weak in French", "Tell the tutor: we speak at home in French", "Email the team: the report must be in French", "Email the team:\nthe report must be in French", "I need help in French"]) assert.equal(askedLanguage(request), null, request);
+  for (const request of ["Remind the staff that the report must be in Dutch", "A note for the desk\nSpeak to the guests in Dutch"]) assert.equal(otherLanguage(request), null, request);
+});
+
+test("one word, a title or a file name between marks is not the text", () => {
+  const texts = (request, more = {}) => read(request, more).input.sources.map((s) => s.paragraphs[0]);
+  // The text comes after the colon, and the word that is wrong is not one to keep.
+  const task = read("Fix “tommorow” here: The rink opens tommorow at nine.");
+  assert.deepEqual([task.input.sources[0].paragraphs, task.keep], [["The rink opens tommorow at nine."], []]);
+  assert.deepEqual(texts("Corrige le mot « demin » de ma note : On ferme demin à cinq heures."), ["On ferme demin à cinq heures."]);
+  assert.deepEqual(read("Corrige ce texte, mais garde « Chez Lou » : On ce voit chez Lou a midi.").keep, ["Chez Lou"]);
+  // Alone it is the text; after a text was written, it is a word of that text.
+  assert.deepEqual(texts("Fix the word “tommorow”"), ["tommorow"]);
+  assert.deepEqual(read("Fix the word “tommorow”", { previous: read("Write an email to Luc about the rink") }).kind, "email");
+  for (const request of ["Summarize the novel “Blue Harbour”", "Résume « Plan du parc »", "Translate the file “Plan of the park”", "Traduis « plan-2026.docx » en anglais", "Sum up what “in good faith” means", "Summarize “Who am I?”"]) assert.deepEqual(texts(request), [], request);
+  assert.deepEqual(texts("Summarize “The rink is closed until noon.”"), ["The rink is closed until noon."]);
+  assert.deepEqual(texts("Résume « la patinoire est fermée toute la semaine pour des réparations »"), ["la patinoire est fermée toute la semaine pour des réparations"]);
+  assert.deepEqual(texts("Translate the poem “The river sleeps and the boats sleep on it”"), ["The river sleeps and the boats sleep on it"]);
 });
 
 test("a follow-up keeps what was asked before", () => {
@@ -119,6 +250,79 @@ test("without a signature, a made-up name goes from the end of an email and no s
     ["Thank you.\nIt is at the desk until 5 p.m.\nPlease bring the old one.", "Thank you.\nIt is at the desk until 5 p.m.\nPlease bring the old one."],
     ["Best regards,\nP.S. The office closes at noon on Friday.", "Best regards,\nP.S. The office closes at noon on Friday."],
   ]) assert.equal(await ends(end), kept, end);
+});
+
+test("under its last words an email holds a name and a postscript, and nothing else of the model", async () => {
+  const order = "Write an email to the members: the key is ready. I am Paul Roy, desk manager.";
+  const signature = { closing: "Kindly,", name: "P. Roy" };
+  const write = async (end, more = {}, settled) => {
+    const { kit } = kitOf(`Subject: Key\n\nHello,\n\nThe key is ready.\n\n${end}`);
+    if (settled) kit.checks.settle = async () => ({ text: `Hello,\n\nThe key is ready.\n\n${settled}`, findings: [], status: "clean", rounds: 1 });
+    return (await run(read(order, { hint: "email", ...more }), kit)).pieces.map((p) => p.text).join("\n").split("ready.\n")[1];
+  };
+  for (const [end, kept] of [
+    ["Cordialement,\n\n[Signature / Service des loisirs]", "Cordialement,"],
+    ["See you at the desk.\n\n**[First and last name]**", "See you at the desk."],
+    ["Best regards,\n\n---\n\n**Remarks:**\n- Tone: polite.\n- Nothing was added.", "Best regards,"],
+    ["**Cordialement,**\n\nCordialement, Write an email to the members: the key is ready.", "**Cordialement,**"],
+    ["Cordialement,\n\nCordialement, Voici une phrase corrigée pour le courriel", "Cordialement,"],
+    ["Regards,\n\nRegards, Paul Roy", "Regards,\nPaul Roy"],
+    ["Regards,\n\nRegards,", "Regards,"],
+    ["Regards,\n[Name]\n\nP.S. The desk closes at noon.", "Regards,\nP.S. The desk closes at noon."],
+    ["Thank you,\nPaul Roy\nDesk manager\n\nHere is a shorter one:\nHello, the key is ready.", "Thank you,\nPaul Roy\nDesk manager"],
+    ["Regards,\nThe Member", "Regards,"],
+    ["Regards,\nPaul Roy\nWrite an email to the members: the key is", "Regards,\nPaul Roy"],
+    ["Regards,\n\nRegards, the key is ready. I am Paul Roy", "Regards,"],
+    ["Sincerely,\nAna Lee\n\nP.-S. The desk closes at noon.", "Sincerely,\nP.-S. The desk closes at noon."],
+    ["**Closing:** See you soon.\n\nFormule de fin :\n\nBest regards,", "See you soon.\nBest regards,"],
+    // What looks like an end and is none.
+    ["Thank you!\n\nBring the old key.\n\nThe closing: noon.\n\nRegards to your sister.\n\nIt is at the desk.", "Thank you!\nBring the old key.\nThe closing: noon.\nRegards to your sister.\nIt is at the desk."],
+    ["The code is on the tag: [to confirm]\n\n[to confirm]", "The code is on the tag: [to confirm]\n[to confirm]"],
+  ]) {
+    assert.equal(await write(end), kept, end);
+    assert.equal(await write("Regards,", {}, end), kept, `revised: ${end}`);
+  }
+  const { kit } = kitOf("Subject: Key\n\nHello Zoe,\n\nRegards,");
+  const doubt = (start, end) => ({ check: "new-name", severity: "major", remedy: "tell", note: { en: "Who?", fr: "Qui ?" }, span: { start, end } });
+  kit.checks.settle = async () => ({ text: "Hello Zoe,\n\nRegards,\nAna", findings: [doubt(6, 9), doubt(21, 24)], status: "usable", rounds: 2 });
+  assert.deepEqual((await run(read(order, { hint: "email" }), kit)).findings.map((f) => f.span.start), [6], "a doubt about words that are gone is gone");
+  assert.equal(await write("Regards,\nAna", { signature }), "Kindly,\nP. Roy");
+  assert.equal(await write("See you soon.", { signature }), "See you soon.\nKindly,\nP. Roy");
+});
+
+test("under the last words of an email, what may have been asked for stays", async () => {
+  const en = "Hello Zoe,\n\nThe pool opens at nine and the towels are free.\n\nRegards,\nSam Hill";
+  const fr = "Bonjour Zoe,\n\nLa piscine ouvre à neuf heures et les serviettes sont gratuites.\n\nCordialement,\nSam Hill";
+  const short = "Hi Zoe,\n\nPool at nine, free towels!\n\nThanks,\nSam Hill";
+  const me = "I am Sam Hill, reach me at 418-555-0199 or sam@hill.example";
+  const written = async (request, text) => (await run(read(request, { hint: "email" }), kitOf(`Subject: Pool\n\n${text}`).kit)).pieces.map((p) => p.text).join("\n");
+  const flat = (text) => text.replace(/\n+/g, "\n").replace(/^- /gm, "");
+  for (const [request, text] of [
+    ["Write to Zoe about the pool, in English and then in French. I am Sam Hill", `${en}\n\n---\n\n${fr}`],
+    ["Un courriel bilingue à Zoe sur la piscine, signé Sam Hill", `${fr}\n\n${en}`],
+    // Nobody asked for the second language here: in doubt it stays.
+    ["Write to Zoe about the pool. I am Sam Hill", `${en}\n\n${fr}`],
+    ["Write two versions to Zoe about the pool, one stiff, one light. I am Sam Hill", `${en}\n\nLight version:\n\n${short}`],
+    [`Write to Zoe about the pool. ${me}`, `${en}\nPhone: 418-555-0199\nsam@hill.example`],
+    ["Écris à Zoe pour la piscine. Je suis Sam Hill, 418 555-0199", `${fr}\nTél. : 418 555-0199`],
+    ["Écris à Zoe pour la piscine et joins le plan. Je suis Sam Hill", `${fr}\n\nP. J. : plan`],
+    ["Write to Zoe about the pool, copy Al. I am Sam Hill", `${en}\n\ncc: Al\nEncl.: map`],
+    ["Write to Zoe about the pool. I am Sam Hill", `${en}\n\nNote: the towels stay at the pool.`],
+    ["Write three short reminders to Zoe about the pool. I am Sam Hill", `${en}\n\n${short}`],
+    ["Écris quatre messages différents à Zoe pour la piscine, signés Sam Hill", `${fr}\n\n${fr}`],
+    ["Write to Zoe about the pool: one stiff, one light. I am Sam Hill", `${en}\n\n${short}`],
+    ["Écris à Zoe pour la piscine, une fois au « vous », puis en anglais. Je suis Sam Hill", `${fr}\n\n${fr}`],
+    ["Write to Zoe about the pool, and the same to Omar. I am Sam Hill", `${en}\n\n${en.replace("Zoe", "Omar")}`],
+    [`Write to Zoe about the pool. ${me}`, `${en}\n\nNote: for any request, write to sam@hill.example`],
+    ["Write to Zoe about the pool, with the hours under my name, Sam Hill", `${en}\n\nOpen every day.\n\nFree for members.\n\nSummer Hours\n\nNine to five.`],
+    ["I am Sam Hill. Write to Zoe about the pool, and put at the bottom: the changing rooms close at noon", `${en}\n\nThe changing rooms close at noon`],
+  ]) assert.equal(await written(request, text), flat(text), request);
+  assert.equal(await written(`Write to Zoe about the pool. ${me}`, `${en}\n\nRegards, reach me at 418-555-0199 or sam@hill.example`), `${flat(en)}\nreach me at 418-555-0199 or sam@hill.example`);
+  // The same email a second time, and what led to it.
+  assert.equal(await written("Write to Zoe about one of the three pools. I am Sam Hill", `${en}\n\n${short}`), flat(en));
+  for (const lead of ["", "---\n\n", "Subject: Pool\n\n"]) assert.equal(await written("Write to Zoe about the pool. I am Sam Hill", `${en}\n\n${lead}${short}`), flat(en), lead);
+  // Remarks between two languages go, the second language stays.
+  assert.equal(await written("Un courriel bilingue à Zoe sur la piscine, signé Sam Hill", `${fr}\n\n**Remarques :**\n\n- Ton : poli.\n\n${en}`), `${flat(fr)}\n${flat(en)}`);
 });
 
 test("a translated sentence and a mended one are asked for as one bare line", async () => {

@@ -134,8 +134,23 @@ def test_a_place_is_reached_by_its_name(person: Person) -> None:
     box.press("Enter")
     expect(box).to_have_attribute("aria-invalid", "true")
     expect(person.page.get_by_text(person.t("sheet.rangeBad"))).to_be_visible()
+    # Past the end of every sheet: it is said, and nobody types where nothing is kept.
+    for past in ("XFE1", "ALM1", "A50001", "A1:A1048577"):
+        box.fill(past)
+        box.press("Enter")
+        expect(person.page.locator(".csh-lost")).to_have_text(person.t("sheet.cellPast", cell="ALL50000"))
+        expect(box).to_be_focused()
     box.press("Escape")
     expect(box).to_have_value("B1")
+    # The last cell itself is reached, and keeps what is typed.
+    go(person, "ALL50000")
+    person.page.keyboard.type("7")
+    person.page.keyboard.press("Enter")
+    expect(cell(person, "ALL50000")).to_have_text("7")
+    # Nothing comes after it: Enter and the arrows stay.
+    for key in ("ArrowDown", "ArrowRight"):
+        person.page.keyboard.press(key)
+        expect(box).to_have_value("ALL50000")
     go(person, "C2")
     person.see(person.t("composer.aboutCell", range="C2"))
     expect(box).not_to_have_attribute("aria-invalid", "true")

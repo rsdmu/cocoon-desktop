@@ -1,4 +1,4 @@
-import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, createEvent, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionDetail } from "@cocoon/shared";
 import { fixtures, type Fixtures } from "../../client/mock/state.js";
@@ -25,6 +25,7 @@ let bare: SessionDetail;
 const patchSettings = vi.fn();
 const openDoc = vi.fn();
 const upload = vi.fn();
+const deleteSession = vi.fn();
 
 function fakeClient(): CocoonClient {
   const client: Partial<CocoonClient> = {
@@ -37,6 +38,7 @@ function fakeClient(): CocoonClient {
     },
     doc: async (id) => made.docs.find((doc) => doc.id === id)!,
     createSession: async () => bare,
+    deleteSession: deleteSession.mockResolvedValue(undefined),
     patchSettings: patchSettings.mockImplementation(async (values) => ({ ...made.app.settings, ...values })),
     upload: upload.mockResolvedValue({ uploadId: "u1", name: "a.docx", size: 1 }),
     openDoc: openDoc.mockImplementation(async () => made.docs[0]),
@@ -163,6 +165,33 @@ describe("a conversation", () => {
     const file = new File(["x"], "a.docx");
     fireEvent.drop(document.body, { dataTransfer: { types: ["Files"], files: [file], items: [] } });
     await waitFor(() => expect(openDoc).toHaveBeenCalledWith(withWork.id, { uploadId: "u1" }));
+  });
+
+  const dropOn = (page: string) => show(page).then(() => {
+    const event = createEvent.drop(document.body, { dataTransfer: { types: ["Files"], files: [new File(["x"], "a.docx")], items: [] } });
+    fireEvent(document.body, event);
+    return event;
+  });
+
+  it("opens in a new conversation a file dropped on home", async () => {
+    await dropOn("#/");
+    await waitFor(() => expect(window.location.hash).toBe("#/s/s_bare"));
+    expect(openDoc).toHaveBeenCalledWith("s_bare", { uploadId: "u1" });
+    expect(deleteSession).not.toHaveBeenCalled();
+  });
+
+  it("leaves no empty conversation behind a file that cannot open", async () => {
+    upload.mockRejectedValueOnce(new ClientError("not_allowed", { en: "Not a document", fr: "Pas un document" }));
+    await dropOn("#/");
+    await screen.findByText("Not a document");
+    await waitFor(() => expect(deleteSession).toHaveBeenCalledWith("s_bare"));
+    expect(window.location.hash).toBe("#/");
+  });
+
+  it("opens nothing from the other pages, and does not leave them", async () => {
+    const event = await dropOn("#/settings");
+    expect(event.defaultPrevented).toBe(true);
+    expect(upload).not.toHaveBeenCalled();
   });
 });
 
