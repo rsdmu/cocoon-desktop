@@ -6,8 +6,9 @@ import { canvasWords } from "../../i18n/canvas.js";
 import { useT } from "../../i18n/index.js";
 import { Button, IconButton, toast } from "@cocoon/kit";
 import { tell } from "../areas.js";
+import { choose, chosenNow, useChosen } from "./chosen.js";
 import { answerCommands } from "../shell/commands.js";
-import { placeOf, waitingIn } from "./work.js";
+import { placeOf, waitingIn, type Waiting } from "./work.js";
 import "./ReviewBar.css";
 
 type Verb = "accept" | "reject";
@@ -23,23 +24,57 @@ async function undoSteps(docId: string, steps: number): Promise<void> {
   }
 }
 
+/** Someone who writes in the document is not taken elsewhere in it. */
+const writing = (): boolean => {
+  const at = document.activeElement;
+  return at instanceof HTMLElement && at.closest(".cv-work") !== null && (at.isContentEditable || at.matches("input, textarea"));
+};
+
+/** Which of them the words decide on: the one chosen, or the one that took its place. What comes is shown first. */
+function useCurrent(docId: string, waiting: Waiting[]): number {
+  const chosen = useChosen();
+  const at = useRef(0);
+  const total = waiting.length;
+  const found = waiting.findIndex((one) => one.change.id === chosen);
+  // The one that was here is decided: the next one took its place.
+  const index = found >= 0 ? found : Math.min(at.current, Math.max(0, total - 1));
+  const current = waiting[index];
+  const id = current?.change.id;
+  at.current = index;
+
+  useEffect(() => {
+    // With only one, there is nothing to choose. The editor may just have chosen the one it shows: that one stays.
+    if (total <= 1) choose(null);
+    else if (!waiting.some((one) => one.change.id === chosenNow())) choose(id!);
+  }, [id, total, chosen, waiting]);
+  useEffect(() => () => choose(null), []);
+  // What comes is shown before it is decided.
+  const some = total > 0;
+  const first = useRef(current);
+  first.current = current;
+  useEffect(() => {
+    if (some && first.current && !writing()) tell("reveal", { docId, ...placeOf(first.current.change.op) });
+  }, [some, docId]);
+  return index;
+}
+
 /** While proposals wait on this document: where they are, the one shown, and all of them at once. */
 export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSet[]; /** Where it is drawn. */ place: HTMLElement | null }) {
   const t = useT(canvasWords);
   const waiting = useMemo(() => waitingIn(sets), [sets]);
-  const [at, setAt] = useState(0);
+  const bar = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState<Verb | null>(null);
   const running = useRef(false);
   const total = waiting.length;
-  const index = Math.min(at, Math.max(0, total - 1));
+  const index = useCurrent(doc.id, waiting);
   const current = waiting[index];
 
   const show = useCallback(
     (to: number) => {
       const next = waiting[to];
       if (!next) return;
-      setAt(to);
+      choose(next.change.id);
       tell("reveal", { docId: doc.id, ...placeOf(next.change.op) });
     },
     [waiting, doc.id],
@@ -58,6 +93,16 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     [t],
   );
 
+  /** The words go with the last change: a keyboard that was on them goes on to the line to ask. */
+  const keepFocus = () => {
+    const on = document.activeElement;
+    if (!bar.current?.contains(on) || !on?.matches(":focus-visible")) return () => undefined;
+    const room = place?.closest("section");
+    return () => requestAnimationFrame(() => {
+      if (document.activeElement === document.body) room?.querySelector("textarea")?.focus();
+    });
+  };
+
   const settle = useCallback(
     async (verb: Verb): Promise<void> => {
       if (!current || running.current) return;
@@ -71,7 +116,10 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
         setSaid(`${t(verb === "accept" ? "accepted" : "rejected")} ${left}`);
         // The next one takes the same place in the list; it is shown where it stands.
         const next = waiting[index + 1] ?? waiting[index - 1];
-        if (next) tell("reveal", { docId: doc.id, ...placeOf(next.change.op) });
+        if (next) {
+          choose(next.change.id);
+          tell("reveal", { docId: doc.id, ...placeOf(next.change.op) });
+        }
       } catch {
         // The store said why; the proposal still waits.
       } finally {
@@ -86,6 +134,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     if (running.current) return;
     running.current = true;
     setBusy(verb);
+    const after = keepFocus();
     try {
       let stale = 0;
       // Each set accepted is one step of undo.
@@ -99,6 +148,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
       if (verb === "reject") toast({ text: t("rejectedMany") });
       else if (steps > 0) toast({ text: t("acceptedMany"), tone: "success", act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps) }, stay: false });
       tellStale(stale);
+      after();
     } catch {
       // The store said why; what was not settled still waits.
     } finally {
@@ -122,9 +172,9 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     <>
       <p className="unseen" role="status">{said}</p>
       {current && place && createPortal(
-        <div className="cv-review" role="toolbar" aria-label={t("review")} data-testid="cv-review">
+        <div ref={bar} className="cv-review" role="toolbar" aria-label={t("review")} data-testid="cv-review">
           {!one && (
-            <>
+            <span className="cv-review-all">
               <span className="cv-review-at">
                 <IconButton icon="chevron-up" label={t("previous")} onPress={() => step(-1)} />
                 <span className="cv-review-count">
@@ -135,10 +185,12 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
               </span>
               <Button kind="plain" onPress={() => void settleAll("reject")}>{t("rejectAll")}</Button>
               <Button kind="plain" onPress={() => void settleAll("accept")}>{t("acceptAll")}</Button>
-            </>
+            </span>
           )}
-          <Button kind="plain" busy={busy === "reject"} onPress={() => void (one ? settleAll("reject") : settle("reject"))}>{t("reject")}</Button>
-          <Button kind="solid" busy={busy === "accept"} onPress={() => void (one ? settleAll("accept") : settle("accept"))}>{t("accept")}</Button>
+          <span className="cv-review-one">
+            <Button kind="plain" busy={busy === "reject"} onPress={() => void (one ? settleAll("reject") : settle("reject"))}>{t("reject")}</Button>
+            <Button kind="solid" busy={busy === "accept"} onPress={() => void (one ? settleAll("accept") : settle("accept"))}>{t("accept")}</Button>
+          </span>
         </div>,
         place,
       )}

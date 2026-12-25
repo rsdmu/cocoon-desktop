@@ -279,3 +279,13 @@
 .ch-chat[data-place="foot"] .ch-empty button:focus-visible {
   outline-offset: var(--ct-ring-offset);
 }
+
+/* Several changes to decide on take the whole line, under the answer. */
+.ch-chat[data-place="foot"] .ch-now:has(.cv-review-all) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ch-chat[data-place="foot"] .ch-now:has(.cv-review-all) > .ch-room {
+  flex: 0 1 auto;
+}

@@ -1,17 +1,18 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toA1, type DocOp, type Sheet, type SheetChart } from "@cocoon/shared";
 import { actions, useLocale } from "../../../client/store.js";
 import { useT } from "../../../i18n/index.js";
 import { sheetWords } from "../../../i18n/sheet-editor.js";
 import { Button, State, showKeys, toast, useCoarse, useNarrow } from "@cocoon/kit";
 import type { EditorProps } from "../../areas.js";
+import { choose as chooseChange } from "../chosen.js";
 import { useZoom } from "../context.js";
 import { ChartDialog, Charts } from "./Charts.js";
 import { DraftInput } from "./DraftInput.js";
 import { editText, entered } from "./edits.js";
 import { FormulaBar } from "./FormulaBar.js";
 import { Grid, type GridHandle } from "./Grid.js";
-import { pendingOf, previewOf, proposedCells, type Proposal } from "./pending.js";
+import { pendingOf, previewOf, proposedCells } from "./pending.js";
 import { ProposalUnder } from "./Proposals.js";
 import { at, cellAt, isOne, rangeName, rangeOf, usedSize, type Sel } from "./range.js";
 import { SheetFoot } from "./SheetFoot.js";
@@ -108,10 +109,11 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
     [proposals, sheets, sheet.id],
   );
   const here = proposed.get(row)?.get(col)?.proposal;
-  const settle = ({ setId, change }: Proposal, accept: boolean) => {
-    focus();
-    return actions.settle(doc.id, setId, accept ? { accept: [change.id] } : { reject: [change.id] });
-  };
+  // The words at the foot decide on what is seen: to come to a proposed cell is to choose its change.
+  const hereId = here?.change.id;
+  useEffect(() => {
+    if (hereId && !readOnly) chooseChange(hereId);
+  }, [hereId, readOnly]);
 
   const input = {
     ...draft.field, draft: draft.draft, rest, readOnly, label: t("content", { name: toA1(row, col) }),
@@ -135,7 +137,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
             key={sheet.id} ref={grid} sheet={sheet} rows={rows} cols={cols} widths={widths[sheet.id] ?? {}} sel={sel} locale={locale} t={t}
             coarse={coarse} zoom={zoom} readOnly={readOnly} proposed={proposed} refs={draft.refs} flash={flash} editing={editing}
             editor={editing && !narrow && <DraftInput {...input} ref={draft.inCell} className="csh-editor" />}
-            under={here && !editing && <ProposalUnder key={here.change.id} t={t} proposal={here} readOnly={readOnly} onSettle={settle} />}
+            under={here?.change.reason && !editing && <ProposalUnder t={t} proposal={here} />}
             onPoint={draft.point} onSelect={choose} onEdit={() => begin("edit", rest)} onKeyDown={onKeyDown} onFill={acts.fillTo}
             onWidth={(c, width) => setWidths((old) => ({ ...old, [sheet.id]: { ...old[sheet.id], [c]: width } }))}
           />

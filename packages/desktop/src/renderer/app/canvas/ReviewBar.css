@@ -1,13 +1,28 @@
 .cv-review {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--ct-space-3);
+  gap: 0 var(--ct-space-6);
 }
 
+.cv-review-all,
+.cv-review-one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* The one that is shown is decided at the right edge, where every question is. */
+.cv-review-one {
+  margin-inline-start: auto;
+}
+
+/* The arrow stands on the edge of the page, not its unseen sides. */
 .cv-review-at {
   display: flex;
   align-items: center;
+  margin-inline: calc((20px - var(--ct-h)) / 2) var(--ct-space-4);
 }
 
 .cv-review-count {

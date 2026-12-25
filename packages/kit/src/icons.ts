@@ -121,7 +121,7 @@ const DRAWINGS: Record<IconName, Drawing> = {
   bold: { line: "M6 3.5h5a3.25 3.25 0 0 1 0 6.5H6zM6 10h6a3.25 3.25 0 0 1 0 6.5H6z" },
   italic: { line: "M8.5 3.5h6M5.5 16.5h6M11.5 3.5l-3 13" },
   underline: { line: "M5.5 3.5V9a4.5 4.5 0 0 0 9 0V3.5M4.5 16.5h11" },
-  heading: { line: "M5 4v12M15 4v12M5 10h10" },
+  heading: { line: "M2.5 15l4-10 4 10M3.9 11.5h5.2M17.3 9.2V15M17.3 12.1a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0" },
   list: { line: "M8 5.5h9M8 10h9M8 14.5h9", dots: [[4, 5.5], [4, 10], [4, 14.5]] },
   "list-ordered": {
     line: "M9 5.5h8M9 10h8M9 14.5h8M3.5 4 5 3.25V8M3.5 12.75a1.1 1.1 0 1 1 2 .6l-2 2.65h2.25",

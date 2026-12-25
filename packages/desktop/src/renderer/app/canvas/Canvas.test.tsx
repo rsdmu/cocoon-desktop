@@ -8,6 +8,7 @@ import { Toasts } from "@cocoon/kit";
 import { hear, tell, type EditorProps } from "../areas.js";
 import { runCommand } from "../shell/commands.js";
 import { Canvas } from "./Canvas.js";
+import { choose as chooseChange } from "./chosen.js";
 
 vi.mock("./text/TextEditor.js", () => ({ TextEditor: ({ doc, readOnly }: EditorProps) => <p data-testid="editor">{`${doc.id} ${readOnly ? "read" : "write"}`}</p> }));
 vi.mock("./source/SourceViewer.js", () => ({ SourceViewer: ({ doc }: EditorProps) => <p data-testid="editor">{doc.id}</p> }));
@@ -183,6 +184,26 @@ describe("Proposals", () => {
     press("Next change");
     press("Reject");
     await waitFor(() => expect(fake.settle).toHaveBeenCalledWith("d1", "s1", { reject: ["2"] }));
+  });
+
+  it("decides the one that was pressed in the document, then the one after it", async () => {
+    const fake = await scene({ changes: [change("1"), change("2"), change("3")] });
+    act(() => chooseChange("3"));
+    expect(screen.getByTestId("cv-review").textContent).toContain("3 of 3");
+    act(() => chooseChange("2"));
+    press("Accept");
+    await waitFor(() => expect(fake.settle).toHaveBeenCalledWith("d1", "s1", { accept: ["2"] }));
+    await waitFor(() => expect(screen.getByTestId("cv-review").textContent).toContain("2 of 2"));
+    press("Reject");
+    await waitFor(() => expect(fake.settle).toHaveBeenLastCalledWith("d1", "s1", { reject: ["3"] }));
+  });
+
+  it("shows the first one when they come", async () => {
+    const shown: string[] = [];
+    const stop = hear("reveal", ({ blockId }) => shown.push(blockId ?? ""));
+    await scene({ changes: [change("1"), change("2")] });
+    expect(shown[0]).toBe("b-1");
+    stop();
   });
 
   it("puts Save away while they wait", async () => {

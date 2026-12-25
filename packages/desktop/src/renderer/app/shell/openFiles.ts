@@ -4,7 +4,7 @@ import { actions, client } from "../../client/store.js";
 import { shellWords } from "../../i18n/shell.js";
 import { translate } from "../../i18n/index.js";
 import { toast } from "@cocoon/kit";
-import { go, tell } from "../areas.js";
+import { go } from "../areas.js";
 import { pathOf } from "./host.js";
 
 async function openOne(sessionId: string, file: File): Promise<void> {

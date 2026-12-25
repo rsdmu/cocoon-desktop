@@ -1,31 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Slide } from "@cocoon/shared";
-import { Button, Segment } from "@cocoon/kit";
+import { Segment } from "@cocoon/kit";
 import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
-import { actions } from "../../../client/store.js";
+import { choose, useChosen } from "../chosen.js";
 import type { Place } from "./model.js";
 import { SlideView, type Fit } from "./SlideView.js";
 
 interface StageProps {
-  place: Place; slides: Slide[]; docId: string; readOnly: boolean;
+  place: Place; slides: Slide[]; readOnly: boolean;
   onChange?: (slide: Slide) => void; onFit: (fit: Fit) => void; onCell: (row: number, col: number) => void;
 }
 
 /** The slide of the moment, and what Cocoon proposes for it, before and after. */
-export function Stage({ place, slides, docId, readOnly, onChange, onFit, onCell }: StageProps) {
+export function Stage({ place, slides, readOnly, onChange, onFit, onCell }: StageProps) {
   const t = useT(slidesWords);
   const [view, setView] = useState<"now" | "proposed">("proposed");
-  const [busy, setBusy] = useState(false);
-  const proposal = place.proposals[0];
+  const chosen = useChosen();
+  const proposal = place.proposals.find((one) => one.change.id === chosen) ?? place.proposals[0];
+  // The words at the foot decide on what is seen: to come to a slide is to choose its change.
+  const id = proposal?.change.id;
+  useEffect(() => {
+    if (id && !readOnly) choose(id);
+  }, [id, readOnly]);
   const op = proposal?.change.op;
   const next = op?.op === "replace_slide" ? op.slide : null;
   const shown = next && view === "proposed" ? next : null;
-
-  const settle = (choice: "accept" | "reject") => {
-    setBusy(true);
-    actions.settle(docId, proposal.setId, { [choice]: [proposal.change.id] }).catch(() => undefined).finally(() => setBusy(false));
-  };
 
   let line = "";
   if (op?.op === "replace_slide") line = t("pReplace");
@@ -46,12 +46,6 @@ export function Stage({ place, slides, docId, readOnly, onChange, onFit, onCell 
           </div>
           {next && (
             <Segment label={t("view")} value={view} onChange={(id) => setView(id as typeof view)} items={[{ id: "now", label: t("now") }, { id: "proposed", label: t("proposed") }]} />
-          )}
-          {!readOnly && (
-            <div className="cv-proposal-acts">
-              <Button icon="reject" kind="plain" busy={busy} onPress={() => settle("reject")}>{t("reject")}</Button>
-              <Button icon="accept" busy={busy} onPress={() => settle("accept")}>{t("accept")}</Button>
-            </div>
           )}
         </section>
       )}

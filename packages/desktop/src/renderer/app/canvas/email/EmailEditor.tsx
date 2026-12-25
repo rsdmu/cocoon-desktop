@@ -4,8 +4,9 @@ import { Button, Icon, toast } from "@cocoon/kit";
 import { useT, when } from "../../../i18n/index.js";
 import { emailWords } from "../../../i18n/email.js";
 import { actions, useConnectors, useLocale, useMe } from "../../../client/store.js";
-import { hrefOf, tell, type EditorProps } from "../../areas.js";
+import { hrefOf, type EditorProps } from "../../areas.js";
 import { useZoom } from "../context.js";
+import { choose, useChosen } from "../chosen.js";
 import { BlocksEditor } from "../text/BlocksEditor.js";
 import { AddressField } from "./AddressField.js";
 import { bodyFor, hasWords, nameOf, senderOf } from "./address.js";
@@ -28,7 +29,7 @@ export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProp
   const fields = changeSets.flatMap((one) => one.changes.filter((c) => c.status === "pending" && c.op.op === "set_email").map((change) => ({ setId: one.id, change })));
   const proposals = (name: keyof Fields) => fields
     .filter(({ change }) => change.op.op === "set_email" && firstOf(change.op) === name)
-    .map(({ setId, change }) => <FieldProposal key={change.id} change={change} email={email} docId={doc.id} setId={setId} readOnly={readOnly} />);
+    .map(({ setId, change }) => <FieldProposal key={change.id} change={change} email={email} readOnly={readOnly} />);
 
   return (
     <div className="cv-mail">
@@ -63,22 +64,18 @@ export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProp
 /** One proposal is drawn once, under the first field it changes. */
 const firstOf = (fields: Fields): keyof Fields => (fields.subject !== undefined ? "subject" : fields.to ? "to" : "cc");
 
-function FieldProposal({ change, email, docId, setId, readOnly }: { change: Change; email: EmailContent; docId: string; setId: string; readOnly: boolean }) {
+function FieldProposal({ change, email, readOnly }: { change: Change; email: EmailContent; readOnly: boolean }) {
   const t = useT(emailWords);
-  const [busy, setBusy] = useState(false);
+  const chosen = useChosen() === change.id;
   if (change.op.op !== "set_email") return null;
   const op = change.op;
-  const settle = (choice: "accept" | "reject") => {
-    setBusy(true);
-    actions.settle(docId, setId, { [choice]: [change.id] }).catch(() => undefined).finally(() => setBusy(false));
-  };
   const people = (list: string[]) => list.map(nameOf).join(", ") || t("none");
   const lines: Array<{ name: string; now: string; after: string }> = [];
   if (op.to) lines.push({ name: t("to"), now: people(email.to), after: people(op.to) });
   if (op.cc) lines.push({ name: t("cc"), now: people(email.cc), after: people(op.cc) });
   if (op.subject !== undefined) lines.push({ name: t("subject"), now: email.subject || t("noSubject"), after: op.subject });
   return (
-    <section className="cv-mail-proposal" aria-label={t("proposed")}>
+    <section className="cv-mail-proposal" aria-label={t("proposed")} aria-current={chosen || undefined} onClick={readOnly ? undefined : () => choose(change.id)}>
       {lines.map((line) => (
         <div key={line.name} className="cv-mail-diff">
           {lines.length > 1 && <p className="cv-mail-diff-name">{line.name}</p>}
@@ -87,12 +84,6 @@ function FieldProposal({ change, email, docId, setId, readOnly }: { change: Chan
         </div>
       ))}
       {change.reason && <p className="cv-mail-why">{change.reason}</p>}
-      {!readOnly && (
-        <div className="cv-mail-choice">
-          <Button icon="accept" busy={busy} onPress={() => settle("accept")}>{t("accept")}</Button>
-          <Button icon="reject" kind="plain" busy={busy} onPress={() => settle("reject")}>{t("reject")}</Button>
-        </div>
-      )}
     </section>
   );
 }

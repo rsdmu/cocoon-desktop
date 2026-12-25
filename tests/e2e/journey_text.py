@@ -90,6 +90,27 @@ def test_shorten_accept_reject_undo(person: Person, cocoon: Cocoon) -> None:
     assert source.read_bytes() == before, "The original was touched"
 
 
+def test_press_a_change_to_decide_on_it(person: Person) -> None:
+    person.open_file(ROOT / LETTERS[person.locale])
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    changes = person.work.locator(".cv-change")
+    many = changes.count()
+    assert many > 1
+    expect(changes.first).to_have_attribute("aria-current", "true")
+    # The one that is pressed is the one that is marked, and the one the words decide on.
+    changes.nth(1).click()
+    expect(person.work.locator(".cv-change[aria-current]")).to_have_count(1)
+    expect(changes.nth(1)).to_have_attribute("aria-current", "true")
+    expect(review).to_contain_text(re.compile(rf"2 / {many}"))
+    first = changes.first.inner_text()
+    person.button("canvas.reject", review).click()
+    expect(changes).to_have_count(many - 1)
+    expect(changes.first).to_have_text(first, use_inner_text=True)
+
+
 def test_write_by_hand_while_an_answer_comes(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")
