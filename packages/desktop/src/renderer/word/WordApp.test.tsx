@@ -6,6 +6,9 @@ import { createFakeWord, p, type FakeOptions, type FakeWord } from "./testing/fa
 import { memorySession } from "./testing/tools.js";
 import { WordApp } from "./WordApp.js";
 
+/** As long as a person takes to see the next change: what comes sooner is a double press. */
+const breath = () => act(() => new Promise((done) => setTimeout(done, 550)));
+
 const host = ({ office, word }: FakeWord) => ({ Office: office, Word: word });
 
 describe("openOffice", () => {
@@ -80,6 +83,7 @@ describe("WordApp", () => {
     for (let left = Number(first?.split(" / ")[1] ?? 1); left > 0; left -= 1) {
       press("Reject");
       await waitFor(() => expect(left === 1 ? screen.queryByRole("button", { name: "Reject" }) === null : Number(count()?.split(" / ")[1] ?? 1) === left - 1).toBe(true));
+      await breath();
     }
     expect(fake.texts().join("\n")).toBe(before);
   });

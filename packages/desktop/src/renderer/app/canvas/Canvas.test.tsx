@@ -10,6 +10,9 @@ import { runCommand } from "../shell/commands.js";
 import { Canvas } from "./Canvas.js";
 import { choose as chooseChange } from "./chosen.js";
 
+/** As long as a person takes to see the next change: what comes sooner is a double press. */
+const breath = () => act(() => new Promise((done) => setTimeout(done, 550)));
+
 vi.mock("./text/TextEditor.js", () => ({ TextEditor: ({ doc, changeSets, readOnly }: EditorProps) => (
   <>
     <p data-testid="editor">{`${doc.id} ${readOnly ? "read" : "write"}`}</p>
@@ -183,6 +186,9 @@ describe("Proposals", () => {
     await screen.findByText("Change accepted. 2 changes left.");
     expect(shown).toEqual(["b-2", "b-3"]);
     await act(async () => void runCommand("rejectChange"));
+    expect(fake.settle).toHaveBeenCalledTimes(1);
+    await breath();
+    await act(async () => void runCommand("rejectChange"));
     await waitFor(() => expect(fake.settle).toHaveBeenLastCalledWith("d1", "s1", { reject: ["3"] }));
     stop();
   });
@@ -212,6 +218,7 @@ describe("Proposals", () => {
     press("Accept");
     await waitFor(() => expect(fake.settle).toHaveBeenCalledWith("d1", "s1", { accept: ["2"] }));
     await waitFor(() => expect(screen.getByTestId("cv-review").textContent).toContain("2 of 2"));
+    await breath();
     press("Reject");
     await waitFor(() => expect(fake.settle).toHaveBeenLastCalledWith("d1", "s1", { reject: ["3"] }));
   });
