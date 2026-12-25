@@ -38,10 +38,13 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
-/** Whether this model writes a whole text again without losing a word of it. */
-export async function isLarge(run: Run): Promise<boolean> {
-  const model = await orStop(run.signal, modelOf(run));
-  return Boolean(model && SIMPLE_WAY.has(model.profile.family));
+/**
+ * Whether this model writes a whole short letter again without losing a word of it. Large does. Medium does too, in
+ * more time: a line that is only added is asked for alone. Small gives back talk, and other figures.
+ */
+export async function writesAgain(run: Run, adds: boolean): Promise<boolean> {
+  const family = (await orStop(run.signal, modelOf(run)))?.profile.family;
+  return family === "qwen4" || (family === "inkling" && !adds);
 }
 
 /** The language of the work, when it is one that this model writes poorly. Large writes the common ones as well as English. */

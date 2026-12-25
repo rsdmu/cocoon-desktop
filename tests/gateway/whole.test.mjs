@@ -1,4 +1,4 @@
-// A short text changed on Large: the model writes it all again, and code finds what is new.
+// A short text changed on Large, and mostly on Medium: the model writes it all again, and code finds what is new.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { p, saying, setup } from "./_box.mjs";
@@ -48,6 +48,22 @@ describe("a short text written again", () => {
     await box.ask("Add the date it opens again", { docId: id, attachments: [{ kind: "file", path: "/ok/dates.txt", name: "dates.txt" }] });
     assert.match(model.calls[0].messages.at(-1).content, /boards are done on May 4/);
     assert.deepEqual(opsOf(box, id), [["insert_block", "b3", "It opens again on May 4."]]);
+  });
+  it("on Medium too, but for a line that is added: that one is asked for alone", async () => {
+    const added = "The snack bar stays open.";
+    const words = again([...lines.slice(0, 2), "Bring your skates home.", ...lines.slice(3)]);
+    for (const [family, request, answer, whole, ops] of [
+      ["inkling", "Make it shorter", words, true, [["replace_block", "b3", "Bring your skates home."]]],
+      ["inkling", "Change the third line to « Bring your skates home. »", words, true, [["replace_block", "b3", "Bring your skates home."]]],
+      ["inkling", "Add that the snack bar stays open", added, false, [["insert_block", "b4", added]]],
+      ["qwen4", "Add that the snack bar stays open", again(at(3, added)), true, [["insert_block", "b3", added]]],
+    ]) {
+      const model = { ...saying(answer), local: async () => ({ profile: { family } }) };
+      const box = setup({ model });
+      const { id } = box.start(mail());
+      await box.ask(request, { docId: id });
+      assert.deepEqual([/Write the whole email again/.test(model.calls[0].system), opsOf(box, id)], [whole, ops], `${family}: ${request}`);
+    }
   });
   it("a remark before the text, or no subject given back, changes nothing", async () => {
     const { ops } = await change(mail(), "Make the greeting warmer", `Here is the new email:\n\n${["Dear friends,", ...lines.slice(1)].join("\n\n")}`);

@@ -56,7 +56,7 @@ export function changesWording(request: string, open: string): boolean {
     if (said !== "order" && said !== "fact" && !((said === "question" || said === "talk") && TO_READER.test(bare))) return false;
     const [first = "", ...more] = bare.split(/, /).map((part) => part.trim());
     if (ORDER.test(first) || SHOULD_SAY.test(first) || TOO.test(first)) return true;
-    if (/\d/.test(one) && NO_LONGER.test(one) && keywords(first).some((word) => about.has(word))) return true;
+    if (/\d/.test(one) && NO_LONGER.test(one) && keywords(one).some((word) => about.has(word))) return true;
     if (more.some((part) => ORDER.test(part) && POINTS_AT_IT.test(part))) return true;
     const wrong = NOT_THIS.exec(one)?.[1];
     return wrong !== undefined && known.includes(` ${wrong} `);

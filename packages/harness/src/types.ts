@@ -26,7 +26,13 @@ export interface ModelProfile {
   evidenceTokens: number;
   maxPassages: number;
   /** Request fields that turn thinking off and, where it helps, on. */
-  thinking: { off: Record<string, unknown>; on?: Record<string, unknown>; budgetTokens?: number };
+  thinking: {
+    off: Record<string, unknown>;
+    on?: Record<string, unknown>;
+    budgetTokens?: number;
+    /** The tokens that open an answer, for a model that thinks even at its lowest effort: it is held to them. */
+    opening?: readonly string[];
+  };
   systemRole: "native" | "merge-into-user";
   sampling: Record<StepKind, Sampling>;
   languages: Record<Lang, "good" | "weak">;

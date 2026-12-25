@@ -3,7 +3,7 @@ import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selectio
 import { choose, fence, numberSources } from "./context.js";
 import { isPreamble, slideOf, textOf } from "./draft.js";
 import { onlyNew } from "./givenBack.js";
-import { giveAnswer, isLarge, sayDoubts, viaHarness } from "./harness.js";
+import { giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
 import { editShape, plain, wantsTotals } from "./intent.js";
 import { clip, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, replaceRange, runsOf, stripMarks } from "./markdown.js";
@@ -149,7 +149,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   if (shape === "delete" && picked.length) return propose(run, doc, picked.map((i) => ({ op: { op: "delete_block", blockId: blocks[i]!.id } })));
 
   const material = await gather(run);
-  if (!picked.length && (await isLarge(run))) {
+  if (!picked.length && (await writesAgain(run, shape === "insert"))) {
     const edits = await editWhole(run, doc, blocks, material, TRANSLATE.test(plain(run.request)));
     if (edits) return propose(run, doc, edits, material.problems);
   }

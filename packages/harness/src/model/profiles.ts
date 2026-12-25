@@ -34,7 +34,7 @@ const MEDIUM: ModelProfile = {
   maxOutputTokens: 1600,
   evidenceTokens: 4000,
   maxPassages: 6,
-  thinking: { off: { reasoning_effort: "none" }, on: { reasoning_effort: "low" }, budgetTokens: 512 },
+  thinking: { off: { reasoning_effort: "none" }, on: { reasoning_effort: "low" }, budgetTokens: 512, opening: ["<|message_model|>", "<|content_text|>"] },
   limits: { itemsPerStep: 4, sourcesPerStep: 6, wordsPerPiece: 200 },
 };
 const LARGE: ModelProfile = {
