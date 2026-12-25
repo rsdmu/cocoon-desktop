@@ -144,3 +144,52 @@ test("a sentence brought back by the last repair is not said twice", async () =>
   assert.equal(v.text.match(/Lunch/g).length, 1);
   assert.ok(!v.findings.some((f) => /repeated/.test(f.note.en)));
 });
+
+const invented = (draft, source, kind = "docqa", out = "en", request) => {
+  const b = brief(kind, out, source);
+  if (request) b.sources.unshift({ n: 0, text: request });
+  return ids(draft, b).includes("new-fact");
+};
+
+test("so many at such a price, whoever says how many", () => {
+  const price = "The library charges $3 for each lost card, up to eight cards.";
+  assert.ok(!invented("You owe $12 for the four cards [1].", price, "docqa", "en", "I lost four cards. What do I owe?"));
+  assert.ok(invented("You owe $13 for the four cards [1].", price, "docqa", "en", "I lost four cards. What do I owe?"));
+  assert.ok(!invented("Vous devez 12 $ pour les quatre cartes [1].", "La bibliothèque demande 3 $ par carte perdue.", "docqa", "fr", "J’ai perdu quatre cartes."));
+});
+
+test("what is left once two figures are taken from a third", () => {
+  const parts = "Buses carried 41.2 thousand riders and ferries 6.5 thousand. The whole network carried 47.9 thousand.";
+  assert.ok(!invented("That leaves 200 riders unexplained [1].", parts));
+  assert.ok(invented("That leaves 300 riders unexplained [1].", parts));
+  assert.ok(!invented("With the $30 credit, $90 would remain.", "Hall $120. Credit $30.", "email"));
+  assert.ok(invented("With the $30 credit, $95 would remain.", "Hall $120. Credit $30.", "email"));
+});
+
+test("dollars are not taken from people, nor years from anything", () => {
+  assert.ok(invented("It comes to $70.", "The hall costs $50 and holds 20 people.", "email"));
+  assert.ok(invented("Some 1,980 people came.", "In 2020, 40 people came.", "docqa"));
+});
+
+test("a fall may be said without its minus sign, a rise may not", () => {
+  const table = "Ferry traffic changed by −1.4% from May.";
+  assert.ok(!invented("Ferry traffic fell 1.4% [1].", table));
+  assert.ok(!invented("Le trafic a reculé de 1,4 % [1].", "Le trafic a varié de −1,4 % depuis mai.", "docqa", "fr"));
+  assert.ok(invented("Ferry traffic rose 1.4% [1].", table));
+});
+
+test("a figure of a table « in millions » may be said in full", () => {
+  const table = "Farm receipts, in millions of dollars. Oats 1,310. Rye 212.";
+  assert.ok(!invented("Oats brought in $1,310 million [1].", table));
+  assert.ok(invented("Oats brought in $1,310 billion [1].", table));
+  assert.ok(invented("Oats brought in $1,310 million [1].", "Oats 1,310. Rye 212."));
+});
+
+test("a repair that says the next sentence again is refused, whatever its source number", async () => {
+  const source = "The hall has 38 reserved seats. Lunch is at noon in the hall.";
+  const v = await settle("The hall has 55 reserved seats [1]. Lunch is at noon in the hall [1].", brief("docqa", "en", source), model(["Lunch is at noon in the hall [2].", "Lunch is at noon in the hall [2]."]));
+  assert.equal(v.text.match(/Lunch/g).length, 1);
+  // Two sentences built alike are two sentences.
+  const like = await settle("The hall opens at 9 a.m. [1]. The gym has 55 seats [1].", brief("docqa", "en", "The hall has 38 seats. The gym has 38 seats. The hall opens at 9 a.m."), model(["The gym has 38 seats [1]."]));
+  assert.match(like.text, /The hall opens at 9 a\.m\. \[1\]\. The gym has 38 seats \[1\]\./);
+});

@@ -2,6 +2,7 @@ import type { Brief, Check, Fact, Finding, Lang, Span, TaskKind } from "../types
 import type { Reader } from "./index.js";
 import { agrees, isExact, ledger, placed, spelled, type Placed } from "./match.js";
 import { allSources, finding, fold, holding, overlap, place, stems } from "./text.js";
+import { worked } from "./worked.js";
 
 const CITED: TaskKind[] = ["docqa"];
 const SIGN: Record<string, string> = { $: "$", CAD: "$", USD: "$", EUR: "€", GBP: "£" };
@@ -23,20 +24,13 @@ function mend(draft: Fact, facts: Fact[], lang: Lang): { fix: string; expected: 
   return { fix: lang === "fr" ? `${number}\u00a0${sign}` : `${sign}${number}`, expected: same[0].raw };
 }
 
-/** « 1.8 million less »: the difference or the sum of two figures of the sources is an answer, not an invention. */
-function worked(fact: Fact, facts: Fact[], kind: TaskKind): boolean {
-  if (kind !== "docqa" && kind !== "ask") return false;
-  const n = fact.value?.n;
-  if (n === undefined || n === 0 || fact.kind === "date" || fact.kind === "time") return false;
-  const values = [...new Set(facts.filter((f) => f.from === "source" && f.kind !== "date" && f.kind !== "time").flatMap((f) => (f.value ? [f.value.n] : [])))];
-  const near = (x: number): boolean => Math.abs(Math.abs(x) - Math.abs(n)) < 1e-6 * Math.max(1, Math.abs(n));
-  return values.some((a, i) => values.slice(i + 1).some((b) => near(a - b) || near(a + b)));
-}
-
 function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
+  const sources = allSources(brief);
+  const spans = place(draft, reader.sentences(draft));
   return placed(reader, draft, brief.task.out).flatMap(({ fact, span }) => {
-    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief.task.kind)) return [];
+    const around = holding(spans, span) ?? span;
+    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief.task.kind, draft.slice(around.start, around.end), sources)) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);
