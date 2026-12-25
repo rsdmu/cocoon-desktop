@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button, Icon, IconButton, ICON_NAMES, Mark, Pixels, Wordmark, KeyHint, Tooltip } from "@cocoon/kit";
+import { Button, Icon, IconButton, ICON_NAMES, Pixels, Wordmark, KeyHint, Tooltip } from "@cocoon/kit";
 
 const say = (en: string, fr: string) => (document.documentElement.lang === "fr" ? fr : en);
 
@@ -29,7 +29,7 @@ export default function KitActs() {
   return (
     <main style={{ display: "grid", gap: "var(--ct-space-8)", maxWidth: 960, margin: "0 auto", padding: "var(--ct-space-6)" }}>
       <Part name={say("Mark", "Marque")}>
-        <Wordmark /><Wordmark waiting /><Mark cell={3} /><Mark cell={3} waiting /><Pixels label={say("Reading", "Lecture")} />
+        <Wordmark /><Pixels label={say("Reading", "Lecture")} />
       </Part>
       <Part name={say("Buttons", "Boutons")}>
         <Button kind="solid">{say("Send", "Envoyer")}</Button>

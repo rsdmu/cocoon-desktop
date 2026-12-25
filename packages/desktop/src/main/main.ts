@@ -12,6 +12,10 @@ const START = { width: 1280, height: 840 };
 /** `--ct-bg` of the interface: the window has its colour before the page is there. */
 const GROUND = { light: "#fcfcfc", dark: "#131314" };
 const QUIT_AFTER_MS = 5000;
+/** The icon of the window on Windows and Linux; a Mac takes that of the app. */
+const ICON = path.resolve(here, "../renderer/icon.png");
+/** An installed app has its icon in itself; run from the sources, it would wear that of Electron. */
+const DOCK_ICON = path.resolve(here, "../../assets/icon/dock.png");
 
 let cocoon: Composed | null = null;
 let mainWindow: BrowserWindow | null = null;
@@ -110,6 +114,7 @@ function openWindow(composed: Composed): BrowserWindow {
     title: "Cocoon",
     show: false,
     backgroundColor: ground(),
+    icon: ICON,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     autoHideMenuBar: true,
     webPreferences: {
@@ -185,6 +190,7 @@ function denyPermissions(): void {
 
 async function start(): Promise<void> {
   denyPermissions();
+  if (!app.isPackaged && fs.existsSync(DOCK_ICON)) app.dock?.setIcon(DOCK_ICON);
   const dir = dataDir();
   cocoon = compose({
     dataDir: dir,

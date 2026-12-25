@@ -30,7 +30,7 @@ export { Progress } from "./Progress.js";
 export { Steps } from "./Steps.js";
 export { Skeleton } from "./Skeleton.js";
 export { SaveMark } from "./SaveMark.js";
-export { Pixels, Mark, Wordmark } from "./Pixels.js";
+export { Pixels, Wordmark } from "./Pixels.js";
 // behaviour
 export { useNarrow, useCoarse, useReducedMotion } from "./behaviour/media.js"; // narrow: ≤ 760 px
 export { useRoomRight } from "./behaviour/room.js"; // a panel of your own at the right: toasts stop at its edge
