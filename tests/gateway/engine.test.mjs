@@ -142,6 +142,7 @@ describe("the job is decided by code", () => {
   const sheet = { content: budget };
   const text = { content: letter };
   const email = { content: mail() };
+  const deck = { content: { kind: "slides", slides: [] } };
   for (const [words, doc, job, more] of [
     ["Write a letter to Marie about the move", null, "write"],
     ["Rédigez une lettre à Marie au sujet du déménagement", null, "write"],
@@ -241,6 +242,35 @@ describe("the job is decided by code", () => {
     ["Could we have a title on this?", text, "edit_text"],
     ["I’d like a table of the costs at the end", text, "edit_text"],
     ["Don’t sign it with my full name", email, "edit_text"],
+    // An order with any verb, a fact that changed or a fault, said of what is open.
+    ["Alphabetize the guests", sheet, "edit_sheet"],
+    ["Refais les additions avec douze personnes", sheet, "edit_sheet"],
+    ["Could you round these to the nearest dollar?", sheet, "edit_sheet"],
+    ["The bus is 105, not 95", sheet, "edit_sheet"],
+    ["Which rows are empty? Grey them out", sheet, "edit_sheet"],
+    ["Mind the accents in the second paragraph", text, "edit_text"],
+    ["Our office moved to the third floor", text, "edit_text"],
+    ["Vouvoie-les partout", text, "edit_text"],
+    ["Il y a un zéro de trop dans le montant", text, "edit_text"],
+    ["Greet her by her first name", email, "edit_text"],
+    ["Est-ce que tu pourrais signer « Équipe des loisirs » ?", email, "edit_text"],
+    ["Break slide 4 in two", deck, "edit_slides"],
+    ["Aère un peu la troisième. Est-ce que ça tient encore dans dix minutes ?", deck, "edit_slides"],
+    ["Make a new slide for the sponsors", deck, "edit_slides"],
+    // Still something to be told, or nothing at all.
+    ["C’est à combien, la salle", sheet, "answer"],
+    ["count the ones from Laval for me", sheet, "answer"],
+    ["I don’t get where this total comes from", sheet, "answer"],
+    ["Sais-tu si ça se dit encore", text, "answer"],
+    ["Wow, c’est exactement ça", text, "answer"],
+    ["Thank you so much, I’ll print it at the library", text, "answer"],
+    ["Ton avis là-dessus ? Ne change rien", email, "answer"],
+    ["Is ten minutes enough for all this", deck, "answer"],
+    // Something beside what is open.
+    ["Draft an invitation for the people on this list", sheet, "write"],
+    ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
+    ["Write a separate notice for the lobby", text, "write"],
+    ["Make a second table under the first one", text, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
