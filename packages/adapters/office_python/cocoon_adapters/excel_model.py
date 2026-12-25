@@ -43,9 +43,34 @@ MAX_MODEL_ROWS = 5000
 MAX_MODEL_COLUMNS = 200
 
 
+_TIME = re.compile(r"\s*(\d{1,4}):([0-5]\d)(?::([0-5]\d))?\s*")
+
+
+def _hours(value: dt.time | dt.timedelta) -> str:
+    """« 08:00 », and « 26:30 » for more than a day."""
+    if isinstance(value, dt.time):
+        seconds = value.hour * 3600 + value.minute * 60 + value.second
+    else:
+        seconds = round(value.total_seconds())
+    text = f"{seconds // 3600:02}:{seconds // 60 % 60:02}"
+    return f"{text}:{seconds % 60:02}" if seconds % 60 else text
+
+
+def _time_of(value: Any) -> tuple[dt.timedelta, str] | None:
+    """What a person typed as an hour, and the format that shows it: Excel then calculates with it."""
+    match = _TIME.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        return None
+    hours, minutes, seconds = int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
+    shown = ("[h]" if hours > 23 else "h") + ":mm" + (":ss" if seconds else "")
+    return dt.timedelta(hours=hours, minutes=minutes, seconds=seconds), shown
+
+
 def _format_kind(number_format: str | None) -> str:
     fmt = number_format or "General"
     if fmt == "General" or fmt == "@":
+        return "general"
+    if "h" in fmt.lower() and not re.search(r"[yd]", fmt.lower()):
         return "general"
     if is_date_format(fmt):
         return "date"
@@ -57,17 +82,32 @@ def _format_kind(number_format: str | None) -> str:
 
 
 def _model_value(value: Any) -> Any:
+    if isinstance(value, dt.timedelta) or (isinstance(value, dt.time) and value.tzinfo is None):
+        return _hours(value)
     if isinstance(value, dt.datetime):
         midnight = value.time() == dt.time(0, 0)
         return value.date().isoformat() if midnight else value.isoformat(sep=" ", timespec="minutes")
     return _json_scalar(value, object) if not isinstance(value, dt.date) else value.isoformat()
 
 
+# Functions younger than the file format: without this prefix in the file, Excel shows #NAME?.
+# The others keep the prefix they came with.
+_QUOTED = r"""\"[^\"]*\"|'(?:[^']|'')*'"""
+_NEWER = re.compile(rf"{_QUOTED}|(?<![\w.])(CONCAT|IFS|MINIFS|MAXIFS)(?=\()", re.IGNORECASE)
+_PREFIXED = re.compile(rf"{_QUOTED}|(_xlfn\.)(?=(?:CONCAT|IFS|MINIFS|MAXIFS)\()", re.IGNORECASE)
+
+
+def _for_file(formula: str) -> str:
+    return _NEWER.sub(lambda m: f"_xlfn.{m.group(1).upper()}" if m.group(1) else m.group(0), formula)
+
+
 def _formula_text(value: Any) -> str | None:
     if isinstance(value, ArrayFormula):
         text = str(value.text or "")
-        return text if text.startswith("=") else f"={text}"
-    return value if isinstance(value, str) and value.startswith("=") else None
+        value = text if text.startswith("=") else f"={text}"
+    if not isinstance(value, str) or not value.startswith("="):
+        return None
+    return _PREFIXED.sub(lambda m: "" if m.group(1) else m.group(0), value)
 
 
 def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -224,7 +264,7 @@ def _write_model_cell(
             is_safe, reason = _check_formula_safety(formula, sheet_names, handle)
             if not is_safe:
                 raise UnsafeExcelFormulaError(reason or f"Unsafe formula rejected: {formula}")
-            cell.value = formula
+            cell.value = _for_file(formula)
     elif "formula" in now or want.get("value") != now.get("value"):
         value = want.get("value")
         if value is None and want.get("error") and want.get("error") == now.get("error"):
@@ -234,7 +274,10 @@ def _write_model_cell(
                 value = dt.datetime.fromisoformat(value)
             except ValueError:
                 pass
-        cell.value = value
+        hour = _time_of(value)
+        cell.value = hour[0] if hour else value
+        if hour:
+            cell.number_format = hour[1]
         if isinstance(value, str) and value.startswith("="):
             cell.data_type = "s"  # words that begin with « = » stay words
     kind = want.get("format") or "general"
