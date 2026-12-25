@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { LlamaServerRuntime } from "@cocoon/inference";
+import type { LlamaServerRuntime, RuntimeStartOptions } from "@cocoon/inference";
 import { BOUNDED_RUNTIME_LIMITS, type DiagnosticsInfo, type TierId } from "@cocoon/shared";
 import { parsePreferredTierEnv, readDiagnostics, readLicenseNotices } from "./diagnostics.js";
 import type { RuntimePaths } from "./runtimePaths.js";
@@ -21,6 +21,13 @@ export interface WarmLlamaSession {
   maxOutputTokens: number;
   signal: AbortSignal;
   release: () => void;
+}
+
+/** The model that was asked for last: on its way while `loading`. */
+interface WarmModel {
+  key: string;
+  loading: boolean;
+  ready: Promise<unknown>;
 }
 
 interface DynamicInferenceModule {
@@ -48,20 +55,18 @@ export class AdapterBridge {
   private readonly activeProcesses = new Map<string, ChildProcess>();
   private readonly activeAbortControllers = new Map<string, AbortController>();
   private readonly cancelledRequests = new Set<string>();
-  private warmRuntime: LlamaServerRuntime | null = null;
-  private warmRuntimeKey: string | null = null;
+  /** The only one of this bridge: it holds one model, and a start waits for the stop before it. */
+  private runtime: LlamaServerRuntime | null = null;
+  private warm: WarmModel | null = null;
 
   constructor(paths: RuntimePaths) {
     this.paths = paths;
   }
 
+  /** Lets the model go, even while it loads. A request that waits for it asks again, unless it was cancelled. */
   async dispose(): Promise<void> {
-    const rt = this.warmRuntime;
-    this.warmRuntime = null;
-    this.warmRuntimeKey = null;
-    if (rt) {
-      await rt.stop().catch(() => undefined);
-    }
+    this.warm = null;
+    await this.runtime?.stop().catch(() => undefined);
   }
 
   isCancelled(requestId: string): boolean {
@@ -245,7 +250,7 @@ export class AdapterBridge {
     } catch {
       return null;
     }
-    if (!mod.LlamaServerRuntime || !mod.resolveLlamaServerBinary || !mod.resolveRuntimeModel) {
+    if (this.isCancelled(requestId) || !mod.LlamaServerRuntime || !mod.resolveLlamaServerBinary || !mod.resolveRuntimeModel) {
       return null;
     }
     const manifestPath = fs.existsSync(this.paths.manifestPath) ? this.paths.manifestPath : undefined;
@@ -264,51 +269,39 @@ export class AdapterBridge {
       return null;
     }
 
-    const runtimeKey = `${binary.path}|${resolvedModel.modelPath}|${resolvedModel.pleShardPath ?? ""}`;
-    if (this.warmRuntime && (this.warmRuntimeKey !== runtimeKey || !this.warmRuntime.isRunning())) {
-      await this.dispose();
+    const runtime = (this.runtime ??= new mod.LlamaServerRuntime());
+    const key = `${binary.path}|${resolvedModel.modelPath}|${resolvedModel.pleShardPath ?? ""}`;
+    let warm = this.warm;
+    if (warm?.key !== key || !(warm.loading || runtime.isRunning())) {
+      warm = this.warm = load(runtime, key, {
+        tier: resolvedModel.tier,
+        variantId: resolvedModel.variantId,
+        modelPath: resolvedModel.modelPath,
+        pleShardPath: resolvedModel.pleShardPath,
+        adapterId: resolvedModel.adapterId,
+        binaryPath: binary.path,
+        manifestPath,
+        resourcesPath: this.paths.cocoonRoot,
+        modelsDir: this.paths.modelsDir,
+        stateDir: this.paths.dataDir,
+      });
     }
-    const runtime = this.warmRuntime ?? new mod.LlamaServerRuntime();
     const abortController = new AbortController();
     this.activeAbortControllers.set(requestId, abortController);
     const onAbort = () => { runtime.cancelActiveRequest(); };
     abortController.signal.addEventListener("abort", onAbort, { once: true });
-
-    try {
-      if (!runtime.isRunning()) {
-        await runtime.start({
-          tier: resolvedModel.tier,
-          variantId: resolvedModel.variantId,
-          modelPath: resolvedModel.modelPath,
-          pleShardPath: resolvedModel.pleShardPath,
-          adapterId: resolvedModel.adapterId,
-          binaryPath: binary.path,
-          manifestPath,
-          resourcesPath: this.paths.cocoonRoot,
-          modelsDir: this.paths.modelsDir,
-          stateDir: this.paths.dataDir,
-        });
-      }
-      this.warmRuntime = runtime;
-      this.warmRuntimeKey = runtimeKey;
-      return {
-        runtime,
-        maxOutputTokens: resolvedModel.maxOutputTokens,
-        signal: abortController.signal,
-        release: () => {
-          abortController.signal.removeEventListener("abort", onAbort);
-          this.activeAbortControllers.delete(requestId);
-        },
-      };
-    } catch {
+    const release = () => {
       abortController.signal.removeEventListener("abort", onAbort);
       this.activeAbortControllers.delete(requestId);
-      await runtime.stop().catch(() => undefined);
-      if (this.warmRuntime === runtime) {
-        this.warmRuntime = null;
-        this.warmRuntimeKey = null;
-      }
-      return null;
+    };
+
+    try {
+      await warm.ready;
+      return { runtime, maxOutputTokens: resolvedModel.maxOutputTokens, signal: abortController.signal, release };
+    } catch {
+      release();
+      // Let go while it loaded, for other files: this request takes the model that is there now.
+      return this.warm === warm ? null : this.acquireWarmLlamaSession(requestId);
     }
   }
 
@@ -404,4 +397,12 @@ export class AdapterBridge {
       child.stdin?.end();
     });
   }
+}
+
+function load(runtime: LlamaServerRuntime, key: string, options: RuntimeStartOptions): WarmModel {
+  void runtime.stop();
+  const warm = { key, loading: true, ready: runtime.start(options) };
+  const settled = () => { warm.loading = false; };
+  warm.ready.then(settled, settled);
+  return warm;
 }

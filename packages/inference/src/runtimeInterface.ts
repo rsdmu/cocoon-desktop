@@ -265,7 +265,7 @@ export interface InferenceRuntime {
 
   /**
    * Resolves hardware/model, executes pre-flight memory checks, starts the local engine
-   * on loopback, and resolves once healthy.
+   * on loopback, and resolves once healthy. Rejects if `stop()` is called before that.
    */
   start(options?: RuntimeStartOptions): Promise<RuntimeHealth>;
 
