@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import type { LocaleCode } from "@cocoon/shared";
+import { isWeak } from "../../client/assistant.js";
 import { toastError } from "../../client/say.js";
 import { actions, client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
 import { ownLocale, useT } from "../../i18n/index.js";
 import { Button, Segment } from "@cocoon/kit";
-import { gigabytes, isAtWork, isBroken, isTight, isWeak, sizeOf } from "./ModelSetup.js";
+import { gigabytes, isAtWork, isBroken, isTight, sizeOf } from "./ModelSetup.js";
 
 const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français" }];
 

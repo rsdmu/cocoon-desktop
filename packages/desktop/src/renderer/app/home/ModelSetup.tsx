@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MODEL_TIERS, type LocaleCode, type ModelReadinessStatus, type ModelSetupProgressEvent } from "@cocoon/shared";
+import { isWeak, LEAST_GB } from "../../client/assistant.js";
 import { toastError } from "../../client/say.js";
 import { client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
@@ -40,9 +41,6 @@ export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 &
 /** What answers is not there, though its files are: only the installer of Cocoon brings it back, no download does. */
 export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadinessStatus) => installedModelPresent && !runtimePresent;
 
-/** Under it the engine refuses to start. A computer sold with 8 GB says a little less: its own parts keep some. */
-const LEAST_GB = MODEL_TIERS.small.targetRamGb;
-export const isWeak = ({ totalRamGb }: ModelReadinessStatus) => totalRamGb > 0 && totalRamGb < LEAST_GB - 0.5;
 /** The files are there, and the engine asks for a little room to start. */
 const START_GB = 0.5;
 const isFull = ({ installedModelPresent, freeDiskGb }: ModelReadinessStatus) => installedModelPresent && freeDiskGb < START_GB;

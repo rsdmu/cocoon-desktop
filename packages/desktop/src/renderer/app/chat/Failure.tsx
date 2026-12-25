@@ -3,6 +3,7 @@ import type { ChatMessage, ErrorCode } from "@cocoon/shared";
 import { Button, Notice } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
+import { isWeak } from "../../client/assistant.js";
 import { useMe, useModel } from "../../client/store.js";
 import { go, tell } from "../areas.js";
 import { ModelSetup } from "../home/ModelSetup.js";
@@ -20,9 +21,11 @@ const TITLES: Partial<Record<ErrorCode, Key>> = {
 /** The assistant is not on this computer yet: it is installed from here, in the words of home, and the request goes again. */
 function NoAssistant({ onRetry }: { onRetry?: () => void }) {
   const t = useT(chatWords);
-  const ready = useModel().status?.ready;
+  const { status } = useModel();
+  const ready = status?.ready;
   const phone = useMe().kind === "phone";
   if (!ready && !phone) return <ModelSetup />;
+  if (!ready && status && isWeak(status)) return <Notice title={t("cannotRunThere")} />;
   const again = ready && onRetry ? <Button kind="solid" onPress={onRetry}>{t("tryAgain")}</Button> : undefined;
   return (
     <Notice title={t(ready ? "setUpDone" : "failedModelMissing")} acts={again}>

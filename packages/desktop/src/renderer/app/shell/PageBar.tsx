@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { isWeak } from "../../client/assistant.js";
 import { useModel, useSettings, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
@@ -15,7 +16,9 @@ function ModelState({ narrow }: { narrow: boolean }) {
   const words = (short: boolean) =>
     working
       ? t(short ? "preparingShort" : "preparing", { n: Math.floor(progress.percent) })
-      : t(short ? "notReadyShort" : "notReady");
+      : isWeak(status)
+        ? t(short ? "cannotRunShort" : "cannotRun")
+        : t(short ? "notReadyShort" : "notReady");
   return (
     <a className="sh-model" href={hrefOf({ page: "settings", section: "model" })} aria-label={words(false)}>
       <Status tone={working ? "work" : "warning"} label={words(narrow)} />

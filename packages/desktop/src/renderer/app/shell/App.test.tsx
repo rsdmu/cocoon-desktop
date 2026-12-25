@@ -88,6 +88,13 @@ describe("the pages", () => {
     expect(await screen.findAllByText("The assistant is ready")).toHaveLength(1);
   });
 
+  it("does not say « not installed » where the assistant cannot run", async () => {
+    made.app.model = { ...made.app.model, ready: false, totalRamGb: 3.8 };
+    await show("#/devices");
+    expect(screen.getByRole("link", { name: "The assistant cannot run here" })).toBeTruthy();
+    expect(screen.queryByText(/not installed/i)).toBeNull();
+  });
+
   it("keeps the failure of one area in it", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await show("#/connections");
