@@ -77,7 +77,7 @@ function linesOf(slide: Slide, names: Names): string[] {
 }
 
 /** Its table and its chart said as points, with their figures: « Ann · 120 ». */
-function saidOf(slide: Slide, names: Names): string[] {
+function saidOf(slide: Slide, names: Names, own = ownWords): string[] {
   const { table, chart } = drawn(slide);
   const rows = (table?.rows ?? []).map((row) => row.filter((cell) => cell.trim()).join(" · "));
   const figures = chart && !bareChart(chart, names) ? chart.series : [];
@@ -85,7 +85,8 @@ function saidOf(slide: Slide, names: Names): string[] {
     label,
     ...figures.map(({ name, values }) => `${figures.length > 1 ? name : ""} ${names.figure(values[i] ?? 0)}`.trim()),
   ].filter((word) => word.trim()).join(" · "));
-  return [...new Set([...ownWords(rows, names), ...ownWords(bars, names)])];
+  // A line written twice is said twice; one that the table and the chart both say, once.
+  return [...own(rows, names), ...own(bars, names).filter((bar) => !rows.includes(bar))];
 }
 
 /** What to remember of a slide that leaves its layout, with what was remembered before. */
@@ -118,7 +119,7 @@ export function withLayout(slide: Slide, layout: Layout, names: Names, left: Lef
   }
   const points = next.bullets.filter((b) => b.trim());
   if (layout !== "table" && layout !== "chart") {
-    const said = saidOf(slide, names).filter((line) => !points.includes(line));
+    const said = saidOf(slide, names);
     // A title needs no empty line under it.
     if (said.length || !points.length) next.bullets = points.length || said.length || layout === "title" ? [...points, ...said] : [""];
     return next;
@@ -141,8 +142,17 @@ export function withLayout(slide: Slide, layout: Layout, names: Names, left: Lef
     ...(table && !next.table && bareTable(table, names) ? ownWords(table.rows.map((row) => row[0] ?? ""), names) : []),
     ...(chart && !next.chart && bareChart(chart, names) ? ownWords(chart.labels, names) : []),
   ];
-  const known = new Set([...saidOf(next, names), ...(next.table?.rows ?? []).map((row) => row[0]), ...(next.chart?.labels ?? [])]);
-  next.bullets = [...new Set([...points, ...bare])].filter((line) => line.trim() && !known.has(line));
+  // Each line of the new one stands for one point, the last with its words, else with its name alone:
+  // a line that became a point came after the others.
+  const rest = [...points, ...bare];
+  const take = (line: string) => {
+    const at = rest.lastIndexOf(line);
+    if (at >= 0) rest.splice(at, 1);
+    return at >= 0;
+  };
+  const unsaid = saidOf(next, names, (all) => all).filter((line) => !take(line));
+  unsaid.forEach((line) => take(line.split(" · ")[0]));
+  next.bullets = rest;
   return next;
 }
 

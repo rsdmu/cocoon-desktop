@@ -99,7 +99,7 @@ describe("layouts", () => {
     const both = slide("1", { layout: "chart", bullets: ["Late"], table, chart });
 
     it.each([
-      ["chart", onlyChart, ["table"]], ["chart", onlyChart, ["content"]], ["chart", onlyChart, ["two_columns", "title", "table"]],
+      ["chart", onlyChart, ["table"]], ["chart", onlyChart, ["content"]], ["chart", onlyChart, ["two_columns", "title", "table"]], ["chart", onlyChart, ["table", "content"]], ["table", onlyTable, ["chart", "content"]],
       ["table", onlyTable, ["content"]], ["table", onlyTable, ["chart"]], ["table", onlyTable, ["title", "chart", "two_columns"]],
       ["chart", both, ["table"]], ["chart", both, ["content"]], ["chart", both, ["table", "content"]],
     ] as Array<[Layout, Slide, Layout[]]>)("%s is as it was (%#)", (layout, from, by) => {
@@ -112,6 +112,15 @@ describe("layouts", () => {
       expect(through(onlyChart, "content").bullets).toEqual(["Late", "Apr · 4", "May · 9"]);
       const two = { ...chart, series: [...chart.series, { name: "Returns", values: [3, 0] }] };
       expect(through(slide("1", { layout: "chart", bullets: [], chart: two }), "content").bullets).toEqual(["Apr · Loans 4 · Returns 3", "May · Loans 9 · Returns 0"]);
+    });
+    it("keeps a line that is written twice", () => {
+      const twice = { headers: ["Who", "Paid"], rows: [["Ann", "120"], ["Ann", "120"], ["Late", ""]] };
+      const from = slide("1", { layout: "table", bullets: ["Late", "Ann"], table: twice });
+      expect(through(from, "content").bullets).toEqual(["Late", "Ann", "Ann · 120", "Ann · 120", "Late"]);
+      expect(held(through(from, "content", "table"))).toEqual(held(from));
+      const points = slide("1", { bullets: ["a", "a", "b"] });
+      expect(through(points, "table").table?.rows).toEqual([["a", ""], ["a", ""], ["b", ""]]);
+      for (const by of ["table", "chart"] as const) expect(through(points, by, "content").bullets).toEqual(["a", "a", "b"]);
     });
     it("keeps what was written meanwhile", () => {
       const left = leaving(onlyTable, names);
