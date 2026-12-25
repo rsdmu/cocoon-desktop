@@ -1,9 +1,9 @@
 import { GatewayError, type DocsPort, type SettingsPort } from "../ports.js";
 import type { Edits } from "./edits.js";
-import { buildProposal, choose, mark, refresh } from "./proposals.js";
+import { buildProposal, choose, mark } from "./proposals.js";
 import { toCanvas } from "./record.js";
 import type { Records } from "./records.js";
-import { acceptedLabel, WORDS } from "./words.js";
+import { acceptedLabel, refusedLabel, WORDS } from "./words.js";
 
 const MAX_PROPOSALS = 100;
 
@@ -39,18 +39,15 @@ export function createDecisions(
       const { view, accepted, rejected } = result;
       mark(record.proposals, setId, rejected, "rejected");
       mark(record.proposals, setId, accepted, "accepted");
-      if (accepted.length > 0) {
+      if (accepted.length + rejected.length > 0) {
         const titled = proposal.set.changes.some((c) => accepted.includes(c.id) && c.op.op === "set_title");
         if (titled) record.autoTitle = false;
-        commit(record, view, { deviceId, author: "cocoon" }, {
-          label: acceptedLabel(accepted.length),
-          settled: { setId, changeIds: accepted },
+        // One step of undo, whatever was decided: a refusal is taken back like an acceptance.
+        commit(record, view, { deviceId, author: accepted.length ? "cocoon" : "user" }, {
+          label: accepted.length ? acceptedLabel(accepted.length) : refusedLabel(rejected.length),
+          settled: { setId, changeIds: accepted, ...(rejected.length ? { refused: rejected } : {}) },
           touched: [setId],
         });
-      } else if (rejected.length > 0) {
-        const others = refresh(record.proposals, record.present).filter((s) => s.id !== setId);
-        store(record);
-        tellSets([proposal.set, ...others]);
       }
       return { doc: toCanvas(record), changeSet: proposal.set };
     },

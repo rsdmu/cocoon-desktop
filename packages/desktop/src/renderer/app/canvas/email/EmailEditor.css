@@ -1,12 +1,12 @@
 .cv-mail {
   position: absolute; inset: 0; overflow: auto; box-sizing: border-box;
   /* The four rooms are what floats over the work; the margins are the editor's own. */
-  padding: var(--cv-room-top, var(--ct-gut)) calc(var(--cv-room-right, 0px) + var(--ct-gut)) var(--cv-room-bottom, var(--ct-gut)) calc(var(--cv-room-left, 0px) + var(--ct-gut));
+  padding: var(--cv-room-top, var(--ct-gut)) 0 var(--cv-room-bottom, var(--ct-gut));
   color: var(--ct-ink); font-size: var(--ct-text-m); line-height: var(--ct-leading-m);
   scrollbar-width: thin; scrollbar-color: var(--ct-line-strong) transparent;
   container: cv-mail / inline-size;
 }
-.cv-mail-sheet { max-width: 720px; margin: var(--ct-space-1) auto var(--ct-space-8); padding: var(--ct-space-8) var(--ct-space-12) var(--ct-space-6); background: var(--ct-surface); border-radius: var(--ct-radius-xs); box-shadow: var(--ct-shadow-sheet); }
+.cv-mail-sheet { box-sizing: border-box; max-width: var(--ct-w-read); margin: 0 auto; padding: 0 var(--ct-space-5) var(--ct-space-6); }
 
 /* What it is about, then to whom, then the words: as it is read. */
 .cv-mail-subject { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ct-ink); font: inherit; font-size: var(--ct-text-xl); line-height: var(--ct-leading-xl); font-weight: var(--ct-weight-strong); letter-spacing: var(--ct-tracking-xl); text-overflow: ellipsis; }
@@ -16,7 +16,7 @@
 .cv-mail-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: var(--ct-space-2); align-items: start; cursor: text; }
 .cv-mail-row > label { color: var(--ct-ink-2); line-height: var(--ct-h); }
 .cv-mail-names { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-1); min-width: 0; min-height: var(--ct-h); }
-.cv-mail-row > button { margin-inline-end: calc(var(--ct-pad) * -1); color: var(--ct-ink-2); }
+.cv-mail-row > button { color: var(--ct-ink-2); }
 .cv-mail-names input { flex: 1 1 32px; min-width: 32px; height: var(--ct-h); padding: 0; border: 0; outline: 0; background: none; color: var(--ct-ink); font: inherit; font-size: var(--ct-text-field); }
 .cv-mail-chip { display: inline-flex; max-width: calc(100% - 40px); min-width: 0; }
 .cv-mail-wrong { grid-column: 2 / -1; margin: 0 0 var(--ct-space-1); color: var(--ct-danger); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
@@ -25,12 +25,12 @@
 .cv-mail-body { padding: var(--ct-space-6) 0; min-height: 200px; font-size: var(--ct-text-l); line-height: var(--ct-leading-l); }
 
 .cv-mail-proposal { display: grid; gap: var(--ct-space-2); padding: var(--ct-space-3) 0; }
+.cv-mail-proposal[aria-current] { border-radius: var(--ct-radius-xs); outline: 1px solid var(--ct-ink); outline-offset: var(--ct-space-1); }
 .cv-mail-proposal p { margin: 0; overflow-wrap: anywhere; }
 .cv-mail-diff { display: grid; gap: var(--ct-space-half); }
 .cv-mail-diff-name, .cv-mail-why { font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
 .cv-mail-diff del { color: var(--ct-ink-2); }
 .cv-mail-diff ins { text-decoration: none; background: var(--ct-success-soft); box-shadow: inset 0 -1px 0 var(--ct-success); }
-.cv-mail-choice { display: flex; gap: var(--ct-space-1); }
 
 .cv-mail-received { margin-bottom: var(--ct-space-3); }
 .cv-mail-received summary { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-h-row-table); cursor: pointer; list-style: none; color: var(--ct-ink-2); border-radius: var(--ct-radius-s); }
@@ -46,9 +46,9 @@
 .cv-mail-received .cv-mail-received-subject { margin-bottom: var(--ct-space-2); color: var(--ct-ink); font-weight: var(--ct-weight-strong); }
 
 .cv-mail-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2); }
-.cv-mail-foot p { flex-basis: 100%; margin: 0; font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
-.cv-mail-foot p:empty { display: none; }
-.cv-mail-foot a { margin-inline-start: auto; font-size: var(--ct-text-s); color: var(--ct-ink-2); }
+/* Its words end on the edge of the text, where every question is decided. */
+.cv-mail-foot > .ct-icon-button { margin-inline-start: calc((20px - var(--ct-h)) / 2); }
+.cv-mail-foot > .ct-act { margin-inline-start: auto; }
 .cv-mail-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @container cv-mail (max-width: 560px) {

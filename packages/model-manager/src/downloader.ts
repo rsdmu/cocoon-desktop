@@ -1,22 +1,17 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
-import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSafeFilename, isValidSha256 } from "./manifestStore.js";
+import { copyLocalFileToPart, downloadHttpToPart, emitProgress } from "./partTransfer.js";
 import {
   ChecksumMismatchError,
   ModelDownloadError,
   type DownloadOptions,
-  type DownloadProgress,
   type InstalledModelFile,
   type ModelFileSpec,
   type ModelVariantSpec,
 } from "./types.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
-const DEFAULT_MAX_REDIRECTS = 5;
 
 function timingSafeHexEqual(expectedHex: string, actualHex: string): boolean {
   const a = expectedHex.trim().toLowerCase();
@@ -34,15 +29,6 @@ function isWithinDir(candidatePath: string, rootDir: string): boolean {
 
 function sanitizeKey(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]+/g, "_");
-}
-
-function emitProgress(
-  onProgress: DownloadOptions["onProgress"],
-  progress: DownloadProgress,
-): void {
-  if (onProgress) {
-    onProgress(progress);
-  }
 }
 
 /**
@@ -79,255 +65,6 @@ export async function verifyFileSha256(
   }
   const actualSha256 = await computeFileSha256(filePath);
   return timingSafeHexEqual(expectedSha256, actualSha256);
-}
-
-function copyLocalFileToPart(
-  sourcePath: string,
-  partPath: string,
-  fileSpec: ModelFileSpec,
-  options: DownloadOptions,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    let stat: fs.Stats;
-    try {
-      stat = fs.statSync(sourcePath);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      reject(new ModelDownloadError(`Local source file not readable at ${sourcePath}: ${msg}`));
-      return;
-    }
-    if (!stat.isFile()) {
-      reject(new ModelDownloadError(`Local source path is not a regular file: ${sourcePath}`));
-      return;
-    }
-
-    const totalBytes = fileSpec.sizeBytes > 0 ? fileSpec.sizeBytes : stat.size;
-    let bytesCopied = 0;
-
-    const readStream = fs.createReadStream(sourcePath);
-    const writeStream = fs.createWriteStream(partPath, { flags: "w" });
-
-    const onAbort = (): void => {
-      readStream.destroy(new ModelDownloadError("Download aborted."));
-      writeStream.destroy();
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
-
-    const cleanup = (): void => {
-      options.signal?.removeEventListener("abort", onAbort);
-    };
-
-    readStream.on("data", (chunk: string | Buffer) => {
-      bytesCopied += typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.length;
-      emitProgress(options.onProgress, {
-        filename: fileSpec.filename,
-        role: fileSpec.role,
-        bytesDownloaded: bytesCopied,
-        totalBytes,
-        resumedFromBytes: 0,
-        percent: totalBytes > 0 ? Math.min(100, Math.round((bytesCopied / totalBytes) * 100)) : 100,
-        phase: "downloading",
-      });
-    });
-
-    readStream.on("error", (err) => {
-      cleanup();
-      writeStream.destroy();
-      reject(new ModelDownloadError(`Failed reading local source ${sourcePath}: ${err.message}`));
-    });
-    writeStream.on("error", (err) => {
-      cleanup();
-      readStream.destroy();
-      reject(new ModelDownloadError(`Failed writing staging file ${partPath}: ${err.message}`));
-    });
-    writeStream.on("finish", () => {
-      cleanup();
-      resolve();
-    });
-
-    readStream.pipe(writeStream);
-  });
-}
-
-function downloadHttpToPart(
-  urlStr: string,
-  partPath: string,
-  fileSpec: ModelFileSpec,
-  existingPartBytes: number,
-  options: DownloadOptions,
-  redirectCount = 0,
-): Promise<void> {
-  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-
-  return new Promise((resolve, reject) => {
-    if (options.signal?.aborted) {
-      reject(new ModelDownloadError("Download aborted before request started."));
-      return;
-    }
-
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(urlStr);
-    } catch {
-      reject(new ModelDownloadError(`Invalid download URL: ${urlStr}`));
-      return;
-    }
-
-    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-      reject(new ModelDownloadError(`Unsupported HTTP protocol: ${parsedUrl.protocol}`));
-      return;
-    }
-
-    const transport = parsedUrl.protocol === "https:" ? https : http;
-    const headers: Record<string, string> = {
-      "User-Agent": "Cocoon-ModelManager/0.2.0",
-    };
-    const requestedResume = existingPartBytes > 0;
-    if (requestedResume) {
-      headers.Range = `bytes=${existingPartBytes}-`;
-    }
-
-    let settled = false;
-    const fail = (err: Error): void => {
-      if (!settled) {
-        settled = true;
-        options.signal?.removeEventListener("abort", onAbort);
-        reject(err);
-      }
-    };
-    const succeed = (): void => {
-      if (!settled) {
-        settled = true;
-        options.signal?.removeEventListener("abort", onAbort);
-        resolve();
-      }
-    };
-
-    const req = transport.get(parsedUrl, { headers, timeout: timeoutMs }, (res) => {
-      const status = res.statusCode ?? 0;
-
-      if ([301, 302, 303, 307, 308].includes(status)) {
-        const location = res.headers.location;
-        res.resume();
-        if (!location) {
-          fail(new ModelDownloadError(`HTTP ${status} redirect missing Location header.`, status));
-          return;
-        }
-        if (redirectCount >= maxRedirects) {
-          fail(new ModelDownloadError(`Exceeded maximum redirects (${maxRedirects}).`, status));
-          return;
-        }
-        const nextUrl = new URL(location, parsedUrl).toString();
-        options.signal?.removeEventListener("abort", onAbort);
-        settled = true;
-        downloadHttpToPart(nextUrl, partPath, fileSpec, existingPartBytes, options, redirectCount + 1)
-          .then(resolve, reject);
-        return;
-      }
-
-      if (status === 416 && requestedResume) {
-        res.resume();
-        fs.rmSync(partPath, { force: true });
-        options.signal?.removeEventListener("abort", onAbort);
-        settled = true;
-        downloadHttpToPart(urlStr, partPath, fileSpec, 0, options, redirectCount).then(resolve, reject);
-        return;
-      }
-
-      if (status !== 200 && status !== 206) {
-        res.resume();
-        fail(new ModelDownloadError(`Download failed with HTTP ${status} for ${fileSpec.filename}.`, status));
-        return;
-      }
-
-      let appendMode = false;
-      let resumedFromBytes = 0;
-
-      if (status === 206 && requestedResume) {
-        const contentRange = res.headers["content-range"];
-        if (contentRange && !contentRange.startsWith(`bytes ${existingPartBytes}-`)) {
-          res.resume();
-          fail(
-            new ModelDownloadError(
-              `Server returned unexpected Content-Range "${contentRange}" for offset ${existingPartBytes}.`,
-              status,
-            ),
-          );
-          return;
-        }
-        appendMode = true;
-        resumedFromBytes = existingPartBytes;
-      }
-
-      const contentLengthHeader = Number(res.headers["content-length"] ?? 0);
-      const totalBytes =
-        fileSpec.sizeBytes > 0
-          ? fileSpec.sizeBytes
-          : contentLengthHeader > 0
-            ? resumedFromBytes + contentLengthHeader
-            : 0;
-
-      let bytesDownloaded = resumedFromBytes;
-      const writeStream = fs.createWriteStream(partPath, { flags: appendMode ? "a" : "w" });
-
-      res.on("data", (chunk: Buffer) => {
-        bytesDownloaded += chunk.length;
-        emitProgress(options.onProgress, {
-          filename: fileSpec.filename,
-          role: fileSpec.role,
-          bytesDownloaded,
-          totalBytes,
-          resumedFromBytes,
-          percent:
-            totalBytes > 0 ? Math.min(100, Math.round((bytesDownloaded / totalBytes) * 100)) : 0,
-          phase: "downloading",
-        });
-      });
-
-      res.on("aborted", () => {
-        writeStream.destroy();
-        fail(new ModelDownloadError(`Connection aborted while downloading ${fileSpec.filename}.`));
-      });
-
-      res.on("error", (err) => {
-        writeStream.destroy();
-        fail(new ModelDownloadError(`Stream error downloading ${fileSpec.filename}: ${err.message}`));
-      });
-
-      writeStream.on("error", (err) => {
-        res.destroy();
-        fail(new ModelDownloadError(`Disk write error for ${partPath}: ${err.message}`));
-      });
-
-      writeStream.on("finish", () => {
-        if (!res.complete) {
-          fail(new ModelDownloadError(`Incomplete HTTP response for ${fileSpec.filename}.`));
-          return;
-        }
-        succeed();
-      });
-
-      res.pipe(writeStream);
-    });
-
-    const onAbort = (): void => {
-      req.destroy(new ModelDownloadError("Download aborted."));
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
-
-    req.on("timeout", () => {
-      req.destroy(new ModelDownloadError(`Download timed out after ${timeoutMs} ms.`));
-    });
-
-    req.on("error", (err) => {
-      if (err instanceof ModelDownloadError) {
-        fail(err);
-      } else {
-        fail(new ModelDownloadError(`Request error for ${fileSpec.filename}: ${err.message}`));
-      }
-    });
-  });
 }
 
 /**

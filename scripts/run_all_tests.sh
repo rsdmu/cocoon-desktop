@@ -31,6 +31,7 @@ node --test tests/test_model_adapters.mjs
 
 echo "=== 7. Word Adapter Tests (safe-docx 0.27.0) ==="
 node --test tests/test_word_adapter.test.mjs
+node --test tests/test_word_replace.test.mjs
 
 echo "=== 8. Website Journey & Accessibility Tests ==="
 node --test tests/test_website_journey.mjs
@@ -38,6 +39,7 @@ node --test tests/test_website_journey.mjs
 echo "=== 9. Updater, Rollback, Streaming, Unified Registry Tests ==="
 node --test tests/test_updater_rollback.mjs
 node --test tests/test_streaming_and_tool_loop.mjs
+node --test tests/test_one_model.mjs
 node --test tests/test_registry_sync.mjs
 
 echo "=== 10. Python Runtime Bundlers, Policy, Office, Round-Trip Visual, MCP, Live llama-server b13171, Live GUI & E2E Tests ==="

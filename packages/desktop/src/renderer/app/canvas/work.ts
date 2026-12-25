@@ -54,7 +54,7 @@ export function placeOf(op: DocOp): Place {
     case "move_block":
       return { blockId: op.blockId };
     case "insert_block":
-      return { blockId: op.afterId ?? op.block.id };
+      return { blockId: op.block.id };
     case "set_cells": {
       if (op.cells.length === 0) return {};
       const rows = op.cells.map((c) => c.row);
@@ -78,7 +78,7 @@ export function placeOf(op: DocOp): Place {
     case "move_slide":
       return { slideId: op.slideId };
     case "insert_slide":
-      return { slideId: op.afterId ?? op.slide.id };
+      return { slideId: op.slide.id };
     default:
       return {};
   }

@@ -36,7 +36,6 @@ export function Sources({ sessionId, citations }: { sessionId: string; citations
           <Chip
             label={label}
             onPress={() => {
-              tell("side", "canvas");
               tell("citation", { sessionId, citation });
             }}
           />

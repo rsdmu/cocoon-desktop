@@ -26,15 +26,18 @@ export {
   type CompareDocxResult,
   type CreateDocxOptions,
   type CreateDocxResult,
-  type CreateDocxSpec,
-  type DocxBlockInput,
   type DocxEditOperation,
-  type DocxListItemInput,
   type DocxReadResult,
-  type DocxTextRunInput,
   type EditDocxOptions,
   type EditDocxResult,
 } from "./docxEngine.js";
+
+export type {
+  CreateDocxSpec,
+  DocxBlockInput,
+  DocxListItemInput,
+  DocxTextRunInput,
+} from "./docxBlocks.js";
 
 export {
   DOCX_MCP_TOOLS,

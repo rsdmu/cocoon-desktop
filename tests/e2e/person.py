@@ -73,7 +73,7 @@ class Person:
 
     @property
     def talk(self) -> Locator:
-        return self.page.get_by_role("region", name=self.t("shell.conversation"), exact=True).first
+        return self.page.get_by_role("region", name=self.t("shell.requests"), exact=True).first
 
     @property
     def composer(self) -> Locator:
@@ -123,7 +123,7 @@ class Person:
 
     def answered(self, timeout: int = LONG) -> None:
         """The answer came to its end: nothing left to stop."""
-        expect(self.button("chat.copy", self.talk).last).to_be_visible(timeout=timeout)
+        expect(self.talk.locator("li:last-child[data-status='done']:not([data-mine])").last).to_be_attached(timeout=timeout)
         expect(self.button("composer.stop")).to_have_count(0, timeout=timeout)
 
     def open_file(self, path: pathlib.Path) -> None:

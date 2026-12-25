@@ -42,7 +42,7 @@ export function SlidesEditor({ doc, changeSets, readOnly }: EditorProps) {
         />
         <div className="cv-stage">
           <div className="cv-stage-in" style={{ "--zoom": zoom } as CSSProperties}>
-            <OneSlide key={place.id} deck={deck} place={place} docId={doc.id} readOnly={readOnly} onPresent={() => setPresenting(true)} />
+            <OneSlide key={place.id} deck={deck} place={place} readOnly={readOnly} onPresent={() => setPresenting(true)} />
           </div>
         </div>
       </div>
@@ -52,9 +52,9 @@ export function SlidesEditor({ doc, changeSets, readOnly }: EditorProps) {
   );
 }
 
-interface OneSlideProps { deck: Deck; place: Place; docId: string; readOnly: boolean; onPresent: () => void }
+interface OneSlideProps { deck: Deck; place: Place; readOnly: boolean; onPresent: () => void }
 
-function OneSlide({ deck, place, docId, readOnly, onPresent }: OneSlideProps) {
+function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
   const t = useT(slidesWords);
   const { slide } = place;
   const mine = !readOnly && !place.added;
@@ -68,7 +68,7 @@ function OneSlide({ deck, place, docId, readOnly, onPresent }: OneSlideProps) {
 
   return (
     <>
-      <Stage place={place} docId={docId} readOnly={readOnly} slides={deck.slides} onChange={mine ? deck.write : undefined} onFit={setFit} onCell={(row, col) => setCell({ row, col })} />
+      <Stage place={place} readOnly={readOnly} slides={deck.slides} onChange={mine ? deck.write : undefined} onFit={setFit} onCell={(row, col) => setCell({ row, col })} />
       {fit === "over" && (
         <Notice tone="warning" acts={mine && splitSlide(slide) ? <Button onPress={() => deck.split(slide)}>{t("split")}</Button> : undefined}>{t("full")}</Notice>
       )}

@@ -31,7 +31,7 @@ def test_delete_from_the_conversation(person: Person, cocoon: Cocoon) -> None:
     person.save_copy()
     saved = cocoon.saved(".docx")
     address = page.url
-    more = lambda: person.button("chat.more", person.talk).first.click()  # noqa: E731
+    more = lambda: person.button("canvas.more", person.work).first.click()  # noqa: E731
     more()
     page.get_by_role("menuitem", name=person.t("chat.remove"), exact=True).click()
     person.button("chat.keep", person.dialog).click()
@@ -86,9 +86,16 @@ def test_refused_changes_leave_the_letter_as_it_was(person: Person, cocoon: Coco
     expect(review).to_be_visible(timeout=LONG)
     person.answered()
     expect(paper(person)).not_to_have_text(before, use_inner_text=True)
-    person.button("canvas.rejectAll", review).or_(person.button("canvas.reject", review)).click()
+    many = person.work.locator(".cv-change").count()
+    person.button("canvas.rejectAll", review).or_(person.button("canvas.reject", review)).first.click()
     expect(review).to_have_count(0)
     expect(paper(person)).to_have_text(before, use_inner_text=True)
+    # Refused by mistake: they come back waiting, all of them, and are refused again.
+    person.button("canvas.undo", person.page.locator(".ct-toast")).first.click()
+    expect(review).to_be_visible()
+    expect(person.work.locator(".cv-change")).to_have_count(many)
+    person.button("canvas.rejectAll", review).or_(person.button("canvas.reject", review)).first.click()
+    expect(review).to_have_count(0)
     person.page.reload()
     expect(paper(person)).to_have_text(before, use_inner_text=True)
     expect(review).to_have_count(0)

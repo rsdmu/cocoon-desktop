@@ -27,43 +27,54 @@ export type {
   ToolDefinition,
 } from "./runtimeInterface.js";
 
+export { getWorkspaceCandidateRoots } from "./localPaths.js";
+
 export {
   LLAMA_CPP_RELEASE,
   SUPPORTED_RUNTIME_PLATFORMS,
   findFileRecursively,
   getLlamaServerBinaryName,
-  getWorkspaceCandidateRoots,
   resolveLlamaServerBinary,
   resolveLlamaServerBinaryPath,
-  resolveManifestPath,
-  resolveRuntimeModel,
-  tryLoadModelManifest,
   type BinaryResolutionSource,
-  type ModelResolutionSource,
   type ResolveLlamaServerOptions,
-  type ResolveManifestOptions,
-  type ResolveRuntimeModelOptions,
   type ResolvedLlamaServerBinary,
+} from "./serverBinary.js";
+
+export {
+  resolveManifestPath,
+  tryLoadModelManifest,
+  type ResolveManifestOptions,
+} from "./modelManifest.js";
+
+export {
+  resolveRuntimeModel,
+  type ModelResolutionSource,
+  type ResolveRuntimeModelOptions,
   type ResolvedModelSelection,
 } from "./runtimeResolver.js";
 
+export { postLoopbackJson, type LoopbackHttpResponse } from "./loopbackHttp.js";
+
 export {
-  postLoopbackJson,
   postLoopbackSseChatCompletion,
-  type LoopbackHttpResponse,
   type LoopbackSseOptions,
   type ReconstructedOpenAiToolCall,
   type ReconstructedSseChatCompletion,
-} from "./loopbackHttp.js";
+} from "./loopbackSse.js";
+
+export {
+  MemoryPreflightError,
+  buildLlamaServerLaunchPlan,
+  type LlamaServerLaunchPlan,
+} from "./launchPlan.js";
+
+export { readProcessRssMb } from "./serverProcess.js";
 
 export {
   LLAMA_SERVER_ENGINE_NAME,
   LLAMA_SERVER_ENGINE_VERSION,
   LlamaServerRuntime,
-  MemoryPreflightError,
-  buildLlamaServerLaunchPlan,
-  readProcessRssMb,
-  type LlamaServerLaunchPlan,
   type LlamaServerRuntimeOptions,
 } from "./llamaServerRuntime.js";
 

@@ -11,8 +11,8 @@ export interface Version extends View {
   id: string;
   at: string;
   label: Bilingual;
-  /** The suggestions whose acceptance made this state: undoing it puts them back to wait. */
-  settled?: { setId: string; changeIds: string[] };
+  /** The suggestions decided at this step, taken or refused: undoing it puts them back to wait. */
+  settled?: { setId: string; changeIds: string[]; refused?: string[] };
 }
 
 /** What a suggestion was made on, to know later whether it still fits. */

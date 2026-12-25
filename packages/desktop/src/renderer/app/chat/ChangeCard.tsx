@@ -40,12 +40,11 @@ function WorkLine({ children, act, onPress }: { children: string; act?: string; 
 }
 
 const show = (place: Parameters<typeof tell<"reveal">>[1]) => {
-  tell("side", "canvas");
   tell("reveal", place);
 };
 
-/** The proposals of one answer. They are read, accepted and rejected where they stand, in the work. */
-export function ChangeCard({ changeSet, name }: { changeSet: ChangeSet; /** Only when the work is not in sight. */ name?: string }) {
+/** The proposals of one answer. Drawn only when their document is not in sight. */
+export function ChangeCard({ changeSet, name }: { changeSet: ChangeSet; name: string }) {
   const t = useT(chatWords);
   const locale = useLocale();
   const count = (status: Change["status"]) => changeSet.changes.filter((change) => change.status === status).length;
@@ -53,9 +52,9 @@ export function ChangeCard({ changeSet, name }: { changeSet: ChangeSet; /** Only
   const settled = (["accepted", "rejected", "stale"] as const)
     .filter((status) => count(status))
     .map((status) => plural(locale, count(status), ...counted[status][locale]));
-  const parts = [...(waiting || !settled.length ? [plural(locale, changeSet.changes.length, ...counted.changes[locale])] : []), ...settled, ...(name ? [name] : [])];
+  const parts = [...(waiting || !settled.length ? [plural(locale, changeSet.changes.length, ...counted.changes[locale])] : []), ...settled, name];
   return (
-    <WorkLine act={waiting ? t("review") : name && t("open")} onPress={() => show(placeOfChange(changeSet.docId, waiting ?? changeSet.changes[0]))}>
+    <WorkLine act={waiting ? t("review") : t("open")} onPress={() => show(placeOfChange(changeSet.docId, waiting ?? changeSet.changes[0]))}>
       {parts.join(" · ")}
     </WorkLine>
   );

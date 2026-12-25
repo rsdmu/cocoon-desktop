@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Change, DocOp, EmailContent } from "@cocoon/shared";
-import { Button, Icon, toast } from "@cocoon/kit";
+import { Button, Icon, IconButton, toast } from "@cocoon/kit";
 import { useT, when } from "../../../i18n/index.js";
 import { emailWords } from "../../../i18n/email.js";
-import { actions, useConnectors, useLocale, useMe } from "../../../client/store.js";
-import { hrefOf, tell, type EditorProps } from "../../areas.js";
+import { actions, useConnectors, useLocale, useMe, useSession } from "../../../client/store.js";
+import { hrefOf, type EditorProps } from "../../areas.js";
+import { useTimeLeft } from "../../approvals/timeLeft.js";
 import { useZoom } from "../context.js";
+import { choose, useChosen } from "../chosen.js";
 import { BlocksEditor } from "../text/BlocksEditor.js";
 import { AddressField } from "./AddressField.js";
 import { bodyFor, hasWords, nameOf, senderOf } from "./address.js";
@@ -28,7 +30,7 @@ export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProp
   const fields = changeSets.flatMap((one) => one.changes.filter((c) => c.status === "pending" && c.op.op === "set_email").map((change) => ({ setId: one.id, change })));
   const proposals = (name: keyof Fields) => fields
     .filter(({ change }) => change.op.op === "set_email" && firstOf(change.op) === name)
-    .map(({ setId, change }) => <FieldProposal key={change.id} change={change} email={email} docId={doc.id} setId={setId} readOnly={readOnly} />);
+    .map(({ setId, change }) => <FieldProposal key={change.id} change={change} email={email} readOnly={readOnly} />);
 
   return (
     <div className="cv-mail">
@@ -63,22 +65,18 @@ export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProp
 /** One proposal is drawn once, under the first field it changes. */
 const firstOf = (fields: Fields): keyof Fields => (fields.subject !== undefined ? "subject" : fields.to ? "to" : "cc");
 
-function FieldProposal({ change, email, docId, setId, readOnly }: { change: Change; email: EmailContent; docId: string; setId: string; readOnly: boolean }) {
+function FieldProposal({ change, email, readOnly }: { change: Change; email: EmailContent; readOnly: boolean }) {
   const t = useT(emailWords);
-  const [busy, setBusy] = useState(false);
+  const chosen = useChosen() === change.id;
   if (change.op.op !== "set_email") return null;
   const op = change.op;
-  const settle = (choice: "accept" | "reject") => {
-    setBusy(true);
-    actions.settle(docId, setId, { [choice]: [change.id] }).catch(() => undefined).finally(() => setBusy(false));
-  };
   const people = (list: string[]) => list.map(nameOf).join(", ") || t("none");
   const lines: Array<{ name: string; now: string; after: string }> = [];
   if (op.to) lines.push({ name: t("to"), now: people(email.to), after: people(op.to) });
   if (op.cc) lines.push({ name: t("cc"), now: people(email.cc), after: people(op.cc) });
   if (op.subject !== undefined) lines.push({ name: t("subject"), now: email.subject || t("noSubject"), after: op.subject });
   return (
-    <section className="cv-mail-proposal" aria-label={t("proposed")}>
+    <section className="cv-mail-proposal" data-change={change.id} aria-label={t("proposed")} aria-current={chosen || undefined} onClick={readOnly ? undefined : () => choose(change.id)}>
       {lines.map((line) => (
         <div key={line.name} className="cv-mail-diff">
           {lines.length > 1 && <p className="cv-mail-diff-name">{line.name}</p>}
@@ -87,12 +85,6 @@ function FieldProposal({ change, email, docId, setId, readOnly }: { change: Chan
         </div>
       ))}
       {change.reason && <p className="cv-mail-why">{change.reason}</p>}
-      {!readOnly && (
-        <div className="cv-mail-choice">
-          <Button icon="accept" busy={busy} onPress={() => settle("accept")}>{t("accept")}</Button>
-          <Button icon="reject" kind="plain" busy={busy} onPress={() => settle("reject")}>{t("reject")}</Button>
-        </div>
-      )}
     </section>
   );
 }
@@ -120,17 +112,13 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
   const t = useT(emailWords);
   const me = useMe();
   const sender = senderOf(useConnectors());
-  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [asked, setAsked] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-  // What was asked was about the email as it stood.
-  const written = JSON.stringify(email);
-  useEffect(() => setAsked(false), [written]);
+  const { asking, begin } = useQuestion(sessionId);
 
   const copy = async () => {
     const { text, html } = bodyFor(email.blocks);
@@ -144,30 +132,48 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
     }
   };
   // It names no address: one that is written here would be taken for a recipient, the person's own too.
-  // It only asks: the approval in the conversation shows what leaves, from where, and has the last word.
-  const send = async (account: string) => {
-    setBusy(true);
-    try {
-      await actions.send(sessionId, { docId, text: t("ask", { account }) });
-      setAsked(true);
-      tell("side", "chat");
-    } catch {
-      // Said by the store.
-    } finally {
-      setBusy(false);
-    }
-  };
+  // It only asks: the question at the foot of the page shows what leaves, from where, and has the last word.
+  const send = (account: string) => begin(actions.send(sessionId, { docId, text: t("ask", { account }) }));
 
   return (
     <footer className="cv-mail-foot">
-      {sender && !readOnly && (
-        <Button kind="solid" icon="send" busy={busy} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => void send(sender.name)}>
-          {t("send", { account: sender.name })}
+      <IconButton icon={copied ? "check" : "copy"} label={t(copied ? "copied" : "copy")} onPress={() => void copy()} />
+      <span className="cv-mail-sr" role="status">{copied ? t("copied") : ""}</span>
+      {!sender && !readOnly && me.kind !== "phone" && <Button kind="plain" href={hrefOf({ page: "connections" })}>{t("connect")}</Button>}
+      {sender && !readOnly && asking !== "asked" && (
+        <Button kind="solid" busy={asking === "coming"} why={email.to.length === 0 ? t("sendWhy") : hasWords(email) ? undefined : t("noWords")} onPress={() => send(sender.name)}>
+          {t("send")}
         </Button>
       )}
-      <Button icon="copy" kind="plain" done={copied} past={t("copied")} onPress={() => void copy()}>{t("copy")}</Button>
-      {!sender && !readOnly && me.kind !== "phone" && <a href={hrefOf({ page: "connections" })}>{t("connect")}</a>}
-      <p role="status">{asked ? t("asked") : ""}</p>
     </footer>
   );
+}
+
+type Asking = "no" | "coming" | "asked";
+
+/** « Send » opens a question, and one at a time: from the press until it is answered there is no second press. */
+function useQuestion(sessionId: string): { asking: Asking; begin: (sent: ReturnType<typeof actions.send>) => void } {
+  const detail = useSession(sessionId);
+  const [answerId, setAnswerId] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const waiting = detail?.approvals.find((one) => one.status === "pending" && one.actionType === "send_email");
+  const left = useTimeLeft(waiting?.expiresAt ?? "", waiting !== undefined);
+  const asked = waiting !== undefined && left > 0;
+  const preparing = answerId !== null && detail?.messages.some((one) => one.id === answerId && one.status === "streaming");
+  const mine = useRef(false);
+
+  // The word that was pressed goes when the question comes: the keyboard goes to the question, never to one of its words.
+  useEffect(() => {
+    if (!asked || !mine.current) return;
+    mine.current = false;
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".ap-card[data-asks]")?.focus({ preventScroll: true });
+  }, [asked]);
+
+  const begin = (sent: ReturnType<typeof actions.send>) => {
+    mine.current = true;
+    setSending(true);
+    // A refusal is said by the store.
+    sent.then(({ assistant }) => setAnswerId(assistant.id)).catch(() => { mine.current = false; }).finally(() => setSending(false));
+  };
+  return { asking: asked ? "asked" : sending || preparing ? "coming" : "no", begin };
 }
