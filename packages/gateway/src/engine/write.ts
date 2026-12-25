@@ -238,8 +238,9 @@ export async function writeSheet(run: Run): Promise<void> {
   let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, run.locale);
   if (made && (made.empty.length || made.wrong.length)) made = await repaired(run, made, given, prompt.messages);
   run.live.mark(checking, made ? "done" : "failed");
-  if (!made) return run.live.note(SAY.empty(run.locale));
-  const content = { kind: "sheet" as const, sheets: [made.sheet] };
+  // No table came: what was written instead is still an answer.
+  if (!made) return run.live.note(full.trim() || SAY.empty(run.locale));
+  const content = { kind: "sheet" as const, sheets: new SheetWork([made.sheet], made.sheet, given, run.locale).result() };
   new Draft(run, title, () => content).open(content, title);
   run.live.note(SAY.wroteSheet(run.locale, title));
   if (made.empty.length) run.live.note(SAY.leftEmpty(run.locale, String(made.empty.length)));

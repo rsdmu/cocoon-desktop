@@ -1,8 +1,8 @@
-import { newId, parseInput, recalculate, toA1, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
+import { newId, parseA1, parseInput, recalculate, toA1, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { isPreamble } from "./draft.js";
 import { fold } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
-import { TOTAL_LABEL, isNumber, known, numbersIn } from "./sheets.js";
+import { TOTAL_LABEL, isEmpty, isNumber, known, numbersIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
 
 /**
@@ -32,7 +32,9 @@ class Names {
   addressed(formula: string, row: number, col: number): string {
     return formula
       .replace(ABOVE, (all, fn: string, letter?: string, name?: string) => {
-        const at = letter ? letter.charCodeAt(0) - 65 : this.heads.indexOf(words(name!));
+        const said = letter ? letter.charCodeAt(0) - 65 : this.heads.indexOf(words(name!));
+        // A letter past the last column is a miscount: the line adds up its own column.
+        const at = said < this.heads.length ? said : col;
         const area = at >= 0 ? this.above(row, at) : "";
         return area ? `${fn}(${area})` : all;
       })
@@ -107,7 +109,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
     line.map((typed, c): Cell => {
       if (r === 0) return { value: stripMarks(typed) || null, bold: true, author: "cocoon" };
       const bold = /^\*\*.*\*\*$/.test(typed.trim()) || TOTAL_LABEL.test(fold(line[0] ?? ""));
-      const plain = typed.trim().replace(/^\*\*(.*)\*\*$/, "$1");
+      const plain = typed.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(ONE_FIGURE, "$1");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
       const look = { ...(cell.format ? { format: cell.format } : {}), ...(bold ? { bold } : {}) };
@@ -119,6 +121,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
       return { ...cell, ...look, author: "cocoon" };
     }),
   );
+  flatAmounts(rows);
   sumTotals(rows, grid[0]!.length);
   const width = grid[0]!.length;
   const notes = notesOf(text, given).map((note) => workedOut(note, locale));
@@ -131,6 +134,8 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong };
 }
 
+/** « =40 », « =35-0 »: a figure, not a calculation. */
+const ONE_FIGURE = /^=\s*(-?\d+(?:\.\d+)?)(?:\s*[-+]\s*0|\s*[*/]\s*1)?$/;
 const PLAIN_TOTAL = /^\W*(?:sub-?total|sous-total|grand total|totals?|totaux|total general)\W*$/;
 
 /** Rates and shares are never added up; a price is not, when another column multiplies it. */
@@ -143,12 +148,23 @@ function addsUp(rows: Cell[][], c: number): boolean {
   return !EACH.test(title) && !(PRICE.test(title) && rows.some((row) => row.some((cell) => cell?.formula && factor.test(cell.formula))));
 }
 
-/** A total row without a formula gets one from code. */
+/** « Tape, a flat 45 »: no quantity, so the amount is the 45 and not zero. */
+function flatAmounts(rows: Cell[][]): void {
+  const at = (ref: string): Cell | undefined => { const a = parseA1(ref)!; return rows[a.startRow]?.[a.startCol]; };
+  rows.forEach((row, r) => row.forEach((cell, c) => {
+    const factors = /^=\s*([A-Z]\d+)\s*\*\s*([A-Z]\d+)$/.exec(cell.formula ?? "")?.slice(1);
+    if (!factors?.every((ref) => Number(ref.slice(1)) === r + 1)) return;
+    const [there, gone] = [factors.filter((ref) => isNumber(at(ref))), factors.filter((ref) => isEmpty(at(ref)))];
+    if (there.length === 1 && gone.length === 1) row[c] = { ...cell, formula: `=${there[0]}` };
+  }));
+}
+
+/** A total row without a formula gets them from code; one with a formula was thought about, and stays as it is. */
 function sumTotals(rows: Cell[][], columns: number): void {
   rows.forEach((row, r) => {
-    if (r < 2 || !PLAIN_TOTAL.test(fold(String(row[0]?.value ?? "")))) return;
+    if (r < 2 || !PLAIN_TOTAL.test(fold(String(row[0]?.value ?? ""))) || row.some((cell) => cell.formula)) return;
     for (let c = 1; c < columns; c += 1) {
-      if (row[c]?.formula || !addsUp(rows, c)) continue;
+      if (!addsUp(rows, c)) continue;
       const above = rows.slice(1, r).map((line) => line[c]);
       // An amount left empty on purpose still belongs to the sum: it counts once it is filled in.
       if (above.some((cell) => typeof cell?.value === "string") || !above.some((cell) => isNumber(cell) || cell?.value === null)) continue;

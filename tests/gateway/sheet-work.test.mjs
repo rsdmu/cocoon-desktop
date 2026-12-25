@@ -155,6 +155,19 @@ The tires ($400) are not counted.`;
     assert.deepEqual(totals("Item | Boxes | Price | Paid", "2 | 30 | 5"), ["Total", 4, 60, 10], "a price nothing multiplies is an amount");
     assert.deepEqual(totals("Personne | Repas | Tarifs payés | Unités", "2 | 30 | 5"), ["Total", 4, 60, 10]);
   });
+  it("a total row the model thought about gets nothing more", () => {
+    const { sheet } = make("| Item | Boxes | Paid |\n|---|---|---|\n| Ann | 2 | 5 |\n| Subtotal | | =SUM(C) |\n| Tax | | =[Subtotal]*10% |\n| Total | | =[Subtotal]+[Tax] |", "2 5 10 %");
+    assert.deepEqual(sheet.rows.map((r) => [r[1].value, r[2].value]).slice(2), [[null, 5], [null, 0.5], [null, 5.5]]);
+  });
+  it("a flat amount without a quantity is the amount, not zero", () => {
+    const amounts = (rows) => make(`| Item | Qty | Rate | Amount |\n|---|---|---|---|\n${rows}`, "7 45 62 11").sheet.rows.slice(1).map((r) => r[3].value);
+    assert.deepEqual(amounts("| Paint | 7 | 62 | =B*C |\n| Tape | | 45 | =B*C |\n| Nails | flat | 11 | =C |"), [434, 45, 11]);
+    assert.deepEqual(amounts("| Paint | | | =B*C |\n| Tape | 7 | 45 | =B*C |"), [0, 315]);
+  });
+  it("a figure written as a formula is a figure, and a letter past the table is its own column", () => {
+    const { sheet } = make("| Item | Cost |\n|---|---|\n| Bus | =410 |\n| Van | =35-0 |\n| Late | =35-4 |\n| Total | =SUM(L) |", "410 35 4");
+    assert.deepEqual(sheet.rows.slice(1).map((r) => [r[1].value, r[1].formula]), [[410, undefined], [35, undefined], [31, "=35-4"], [476, "=SUM(B2:B4)"]]);
+  });
   it("a sum written in a sentence under the table is worked out", () => {
     const last = (note, locale) => make(`| Item | Cost |\n|---|---|\n| Ann | 4 |\n\n${note}`, "4 plots at 35, 1000 left", locale).sheet.rows.at(-1)[0].value;
     assert.equal(last("Four plots are free, worth =4*35 in all."), "Four plots are free, worth 140 in all.");
