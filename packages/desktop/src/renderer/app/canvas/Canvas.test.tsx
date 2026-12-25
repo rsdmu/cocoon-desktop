@@ -30,9 +30,9 @@ const change = (id: string): Change => ({
   id, op: { op: "delete_block", blockId: `b-${id}` }, before: `old ${id}`, after: "", status: "pending",
 });
 
-interface Scene { doc?: Partial<CanvasDoc>; changes?: Change[]; canEdit?: boolean; pdf?: boolean }
+interface Scene { doc?: Partial<CanvasDoc>; changes?: Change[]; canEdit?: boolean; pdf?: boolean; phone?: boolean }
 
-async function scene({ doc: over, changes = [], canEdit = true, pdf = true }: Scene = {}) {
+async function scene({ doc: over, changes = [], canEdit = true, pdf = true, phone = false }: Scene = {}) {
   let doc = text(over);
   let set: ChangeSet = { id: "s1", docId: "d1", sessionId: "c1", messageId: "m1", baseRevision: 1, summary: "", changes, createdAt: at };
   const summary = (one: CanvasDoc) => ({ id: one.id, title: one.title, kind: one.content.kind, origin: one.origin, sourcePath: one.sourcePath, updatedAt: at, unsaved: false });
@@ -43,7 +43,7 @@ async function scene({ doc: over, changes = [], canEdit = true, pdf = true }: Sc
   const source: CanvasDoc = { ...text({ id: "d2", title: "Report", sourcePath: "/Users/a/Report.pdf" }), content: { kind: "source", mime: "application/pdf", pages: [] } };
   const app = {
     version: "1", settings: DEFAULT_SETTINGS, sessions: [session], connectors: [], plugins: [], devices: [], grants: [], examples: [], model: {},
-    me: { deviceId: "me", kind: "desktop", scope: { sessionId: null, docId: null, canEdit, canApprove: true } },
+    me: { deviceId: "me", kind: phone ? "phone" : "desktop", scope: { sessionId: phone ? "c1" : null, docId: null, canEdit, canApprove: !phone } },
     host: { nativePicker: false, pdf, reveal: true },
   } as unknown as AppState;
   const fake = {
@@ -308,6 +308,13 @@ describe("The frame", () => {
     expect(fake.openDoc).toHaveBeenCalledWith("c1", { path: "/Users/a/Report.pdf" });
     await waitFor(() => expect(seen).toHaveBeenCalledWith({ docId: "d2", page: 3, excerpt: "the roof" }));
     stop();
+  });
+
+  it("shows the words of a quoted file on a phone, which cannot open it", async () => {
+    const fake = await scene({ phone: true });
+    await act(async () => tell("citation", { sessionId: "c1", citation: { sourcePath: "Report.pdf", fileName: "Report.pdf", location: "page 3", excerpt: "the roof" } }));
+    await screen.findByText("« the roof »");
+    expect(fake.openDoc).not.toHaveBeenCalled();
   });
 
   it("folds what the opener could not keep", async () => {
