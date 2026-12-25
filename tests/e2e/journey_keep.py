@@ -7,6 +7,7 @@ import re
 import docx
 from playwright.sync_api import Locator, expect
 
+from .journey_layout import look
 from .journey_text import LETTERS, paper, words_of
 from .person import LONG, Person
 from .server import ROOT, Cocoon
@@ -66,15 +67,47 @@ def test_delete_from_home(person: Person) -> None:
         rows.first.get_by_role("button").last.click()
         page.get_by_role("menuitem", name=person.t("home.delete"), exact=True).click()
 
+    foot = page.get_by_test_id("delete-ask")
     ask()
-    person.button("home.keep", person.dialog).click()
+    # The question is at the foot, and its row is the one marked in the list.
+    expect(foot).to_be_focused()
+    expect(rows.first).to_have_class(re.compile("hm-leaving"))
+    assert not (troubles := look(person, "delete")), "\n".join(troubles)
+    page.keyboard.press("Escape")
+    expect(foot).to_have_count(0)
+    ask()
+    person.button("home.keep", foot).click()
     expect(rows).to_have_count(2)
     ask()
-    held(person, person.dialog, person.t("home.delete"), person.t("home.deleteAgain"))
+    held(person, foot, person.t("home.deleteHold"), person.t("home.deleteAgain"))
     expect(rows).to_have_count(1)
+    expect(rows.first.get_by_role("link")).to_be_focused()
     page.reload()
     expect(rows).to_have_count(1)
     assert gone != stays and rows.first.get_by_role("link").get_attribute("href") == stays
+
+
+def test_search_from_the_bar_and_words_that_follow(person: Person) -> None:
+    """Home: the file one opens takes the words already written, and is found again by its name."""
+    page = person.page
+    source = ROOT / LETTERS[person.locale]
+    person.composer.fill("Raccourcir")
+    person.open_file(source)
+    expect(person.composer).to_have_value("Raccourcir")
+    person.visit("")
+    expect(person.composer).to_have_value("")
+    person.begin_work("Email")
+    person.visit("")
+    rows = page.get_by_test_id("conversation")
+    expect(rows).to_have_count(2)
+    page.get_by_test_id("home-search").click()
+    page.keyboard.type(source.stem[:8])
+    expect(rows).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(rows).to_have_count(2)
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("searchbox")).to_have_count(0)
+    expect(page.get_by_test_id("home-search")).to_be_focused()
 
 
 def test_refused_changes_leave_the_letter_as_it_was(person: Person, cocoon: Cocoon) -> None:

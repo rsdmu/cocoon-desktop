@@ -17,6 +17,14 @@
   line-height: var(--ct-leading-xl);
 }
 
+/* One line, whatever the language: on a phone the words of the invitation have the size of the text. */
+@media (max-width: 760px) {
+  .ch-composer[data-place="alone"] {
+    --ct-text-field: var(--ct-text-l);
+    line-height: var(--ct-leading-l);
+  }
+}
+
 .ch-composer textarea {
   box-sizing: border-box;
   flex: 1;

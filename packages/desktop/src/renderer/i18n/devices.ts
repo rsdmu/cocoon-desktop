@@ -38,6 +38,7 @@ export const devicesWords = words({
 
     goneSession: "A deleted conversation",
     canSeeAll: "All conversations",
+    untitled: "Untitled",
     canSeeOne: "Sees “{title}”",
     canDoc: "Sees and changes “{name}”",
     canReadDoc: "Sees “{name}”",
@@ -121,6 +122,7 @@ export const devicesWords = words({
 
     goneSession: "Une conversation supprimée",
     canSeeAll: "Toutes les conversations",
+    untitled: "Sans titre",
     canSeeOne: "Voit « {title} »",
     canDoc: "Voit et modifie « {name} »",
     canReadDoc: "Voit « {name} »",

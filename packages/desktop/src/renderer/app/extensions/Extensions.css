@@ -18,8 +18,14 @@
   .ex-page:has(.ct-panel) { margin-right: var(--ct-room-right, 0px); max-width: min(688px, calc(100% - var(--ct-room-right, 0px))); }
 }
 :where(.ex-page, .ex-stack) :where(h1, h2, h3, p, ul, blockquote, pre) { margin: 0; padding: 0; }
-.ex-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-4); }
+.ex-top { display: flex; align-items: center; gap: var(--ct-space-2); }
+/* As in the settings, the way back hangs in the margin. */
+@media (min-width: 761px) {
+  .ex-top > :first-child { margin-left: calc(-1 * (var(--ct-h) + var(--ct-space-2))); }
+}
 .ex-top h1 {
+  flex: 1;
+  min-width: 0;
   font-size: var(--ct-text-2xl);
   line-height: var(--ct-leading-2xl);
   letter-spacing: var(--ct-tracking-2xl);

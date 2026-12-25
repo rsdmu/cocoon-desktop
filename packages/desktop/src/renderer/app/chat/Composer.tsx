@@ -2,7 +2,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { composerWords } from "../../i18n/composer.js";
 import { useLocale } from "../../client/store.js";
 import { number, useSay, useT } from "../../i18n/index.js";
-import { matchKeys, useCoarse } from "@cocoon/kit";
+import { matchKeys, useCoarse, type MenuItem } from "@cocoon/kit";
 import { go, hrefOf, type ChatPlace } from "../areas.js";
 import { ConnectorPicker } from "../connectors/Connectors.js";
 import { Chips } from "./composer/Chips.js";
@@ -22,10 +22,12 @@ interface ComposerProps {
   sessionId: string | null;
   place: ChatPlace;
   onSent?: (sessionId: string) => void;
+  /** On home: what one begins with, first in « Add », and whether one of them is on its way. */
+  begin?: { items: MenuItem[]; busy: boolean };
 }
 
 /** Where one asks in words. The draft belongs to its conversation; the parts are in `composer/`. */
-export function Composer({ sessionId, place, onSent }: ComposerProps) {
+export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   const t = useT(composerWords);
   const say = useSay();
   const locale = useLocale();
@@ -98,10 +100,10 @@ export function Composer({ sessionId, place, onSent }: ComposerProps) {
         onRemove={files.remove} onRetry={files.retry}
       />
       <div className="ch-write">
-        <Add nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
+        <Add begin={begin?.items} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
         <textarea
           ref={words.field} rows={1} value={draft.text} readOnly={sending} data-testid="composer-input"
-          placeholder={t(command ? "placeholderCommand" : "placeholder")}
+          placeholder={t(command ? "placeholderCommand" : begin ? "placeholderHome" : "placeholder")}
           aria-label={t("label")} aria-autocomplete="list" aria-invalid={long || undefined}
           aria-controls={lists.open ? ids.list : undefined}
           aria-activedescendant={lists.open && lists.active ? optionId(ids.list, lists.active) : undefined}

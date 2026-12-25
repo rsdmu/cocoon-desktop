@@ -6,11 +6,18 @@ import {
 } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
 import { ClientError, type CocoonClient } from "../../client/types.js";
-import { readDraft } from "../chat/composer/drafts.js";
+import { changeDraft, readDraft } from "../chat/composer/drafts.js";
+import { runCommand } from "../shell/commands.js";
 import { Home } from "./Home.js";
 
+type Item = { id: string; label: string; why?: string; onPress: () => void };
 vi.mock("../chat/Composer.js", () => ({
-  Composer: ({ onSent }: { onSent: (id: string) => void }) => <button type="button" onClick={() => onSent("s_sent")}>send words</button>,
+  Composer: ({ onSent, begin }: { onSent: (id: string) => void; begin: { items: Item[]; busy: boolean } }) => (
+    <>
+      <button type="button" onClick={() => onSent("s_sent")}>send words</button>
+      {begin.items.map((one) => <button key={one.id} type="button" aria-busy={begin.busy || undefined} onClick={() => !one.why && one.onPress()}>{one.label}</button>)}
+    </>
+  ),
 }));
 
 const model: ModelReadinessStatus = {
@@ -103,8 +110,7 @@ describe("Home", () => {
 
   it("starts a spreadsheet from the menu of new documents", async () => {
     await open();
-    fireEvent.click(screen.getByTestId("start-new"));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Spreadsheet" }));
+    press("Spreadsheet");
     await waitFor(() => expect(window.location.hash).toBe("#/s/s_new"));
     expect(fake.openDoc).toHaveBeenCalledWith("s_new", { kind: "sheet" });
   });
@@ -112,17 +118,37 @@ describe("Home", () => {
   it("opens a file with the picker of the window, and makes nothing when it is closed", async () => {
     await open();
     fake.pick.mockResolvedValueOnce({ grants: [grant], picked: [] });
-    fireEvent.click(screen.getByTestId("open-file"));
-    await waitFor(() => expect(screen.getByTestId("open-file").getAttribute("aria-busy")).toBeNull());
+    press("Open a file");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open a file" }).getAttribute("aria-busy")).toBeNull());
     expect(fake.createSession).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("open-file"));
+    press("Open a file");
     await waitFor(() => expect(fake.openDoc).toHaveBeenCalledWith("s_new", { path: "/Users/ana/a.docx" }));
+  });
+
+  it("takes along what was written before the file was opened", async () => {
+    await open();
+    changeDraft("new", () => ({ text: "Shorten it" }));
+    press("Open a file");
+    await waitFor(() => expect(window.location.hash).toBe("#/s/s_new"));
+    expect(readDraft("s_new").text).toBe("Shorten it");
+    expect(readDraft("new").text).toBe("");
+  });
+
+  it("gives the name of its document to one that has none", async () => {
+    const docs = [{ id: "d1", title: "Letter to Paul", kind: "text" as const, origin: "draft" as const, sourcePath: null, updatedAt: letter.updatedAt, unsaved: true }];
+    await open({ sessions: [session("s9", "Nouvelle conversation", 2, { docs })] });
+    expect(names()).toEqual(["Letter to Paul"]);
+    // It is found by the name one reads.
+    act(() => void runCommand("search"));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "paul lett" } });
+    await waitFor(() => expect(fake.sessions).toHaveBeenCalled());
+    await waitFor(() => expect(names()).toEqual(["Letter to Paul"]));
   });
 
   it("leaves no empty conversation behind a file that could not open", async () => {
     await open();
     fake.openDoc.mockRejectedValueOnce(new ClientError("unsupported", { en: "No", fr: "Non" }));
-    fireEvent.click(screen.getByTestId("open-file"));
+    press("Open a file");
     await waitFor(() => expect(fake.deleteSession).toHaveBeenCalledWith("s_new"));
     expect(window.location.hash).toBe("");
   });
@@ -130,18 +156,25 @@ describe("Home", () => {
   it("searches, says when nothing matches, and comes back", async () => {
     await open({ sessions: many });
     expect(names()).toHaveLength(8);
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    act(() => void runCommand("search"));
     const field = screen.getByRole("searchbox");
+    expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "budget" } });
     await waitFor(() => expect(names()).toEqual(["Quarterly budget"]));
     fireEvent.change(field, { target: { value: "zebra" } });
     await screen.findByText(/zebra/);
-    press("Clear search");
+    // Escape empties the field, then puts it away.
+    fireEvent.keyDown(field, { key: "Escape" });
     await waitFor(() => expect(names()).toHaveLength(8));
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
   it("says a search that failed, and tries again", async () => {
     await open({ sessions: many });
     fake.sessions.mockRejectedValueOnce(new ClientError("offline", { en: "No", fr: "Non" }));
+    act(() => void runCommand("search"));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "budget" } });
     await screen.findByText("Could not search");
     press("Try again");
@@ -170,11 +203,16 @@ describe("Home", () => {
     await open();
     press(/Quarterly budget/);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("“Quarterly budget”");
-    const button = within(dialog).getByRole("button", { name: /Delete/ });
-    fireEvent.click(button);
+    const ask = await screen.findByRole("alertdialog", { name: /Delete “Quarterly budget”.* Saved files stay/ });
+    // Its row is the one that is marked, and the keyboard is on the question, not on one of its words.
+    expect(document.querySelector(".hm-leaving")!.textContent).toContain("Quarterly budget");
+    await waitFor(() => expect(document.activeElement).toBe(ask));
+    fireEvent.click(within(ask).getByRole("button", { name: /Hold to delete/ }));
     expect(fake.deleteSession).not.toHaveBeenCalled();
+    fireEvent.keyDown(ask, { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.querySelector(".hm-leaving")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Quarterly budget/ }));
   });
 
   it("shows the examples to someone who has nothing yet, and plays one", async () => {
@@ -187,9 +225,8 @@ describe("Home", () => {
   it("closes what needs Cocoon while the link is lost", async () => {
     await open();
     act(() => link("off"));
-    fireEvent.click(screen.getByTestId("open-file"));
-    fireEvent.click(screen.getByTestId("start-new"));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Spreadsheet" }));
+    press("Open a file");
+    press("Spreadsheet");
     expect(fake.createSession).not.toHaveBeenCalled();
   });
 

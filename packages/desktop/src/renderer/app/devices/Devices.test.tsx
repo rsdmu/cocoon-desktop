@@ -178,4 +178,18 @@ describe("the list", () => {
     screen.getByText("Use your computer");
     expect(fake.word).not.toHaveBeenCalled();
   });
+
+  it("names what has no name after its document, never with empty quotation marks", async () => {
+    for (const [docs, name] of [[session.docs, "Letter"], [[], "Untitled"]] as const) {
+      await start({ sessions: [{ ...session, title: "", activeDocId: null, docs: [...docs] }], devices: [phone({ status: "connected" })] });
+      render(<DevicesPage />);
+      expect(screen.getByText(new RegExp(`Sees “${name}”`))).toBeTruthy();
+      expect(screen.getByText(`Opens “${name}”`)).toBeTruthy();
+      cleanup();
+      await start({ sessions: [{ ...session, title: "", activeDocId: null, docs: [...docs] }], devices: [phone({ id: `asks-${name}` })] });
+      render(<DeviceRequests />);
+      expect((await screen.findAllByText(`Sees “${name}”`)).length).toBeGreaterThan(0);
+      cleanup();
+    }
+  });
 });
