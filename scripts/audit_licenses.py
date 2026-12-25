@@ -426,7 +426,7 @@ def audit_runtime(folder: Path, manifest: dict[str, Any], violations: list[str],
         if FORBIDDEN_RE.search(licence) or "GENERAL PUBLIC LICENSE" in licence or "AFFERO" in licence:
             violations.append(f"Runtime: {name} declares {licence.strip()[:100]!r}")
     violations.extend(f"Runtime: {path.relative_to(folder)} is under MPL-2.0" for path in folder.rglob("certifi") if path.is_dir())
-    allowed = [lib["file"] for lib in manifest["nativeLibraries"]]
+    allowed = [lib["file"] for lib in manifest["nativeLibraries"]] + manifest["llamaCppRuntime"]["libraries"]
     allowed += [file.lower() for item in manifest["vendorRedistributables"] for file in item["files"]]
     libraries = [p for name in ("lib", "bin") for p in sorted((folder / name).glob("*")) if re.search(r"\.(dylib|dll|so)(\.|$)", p.name)]
     for path in libraries:

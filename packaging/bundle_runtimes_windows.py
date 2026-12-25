@@ -24,6 +24,8 @@ import urllib.request
 import zipfile
 from typing import Any
 
+from lean_python import make_lean
+
 PYTHON_VERSION = "3.11.9"
 
 REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
@@ -62,8 +64,6 @@ VC_REDIST_DLLS: tuple[str, ...] = (
     "concrt140.dll",
     "vcomp140.dll",
 )
-
-_CLEANUP_JUNK = ("__pycache__", "test", "tests", "idlelib", "tkinter", "turtle.py", "turtledemo")
 
 
 def default_output_dir(arch: str) -> pathlib.Path:
@@ -183,12 +183,7 @@ def install_pinned_wheels(
     cmd.extend(REQUIRED_PYTHON_PACKAGES)
     _run(cmd)
 
-    for junk in _CLEANUP_JUNK:
-        for found in py_env.rglob(junk):
-            if found.is_dir():
-                shutil.rmtree(found, ignore_errors=True)
-            elif found.is_file() and junk.endswith(".py"):
-                found.unlink(missing_ok=True)
+    make_lean(py_env)
 
     return {
         "installer": installer,
