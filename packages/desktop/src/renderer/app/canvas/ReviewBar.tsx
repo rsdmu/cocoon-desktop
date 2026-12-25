@@ -5,10 +5,10 @@ import { actions } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useT } from "../../i18n/index.js";
 import { Button, IconButton, toast } from "@cocoon/kit";
-import { tell } from "../areas.js";
 import { choose, chosenNow, useChosen } from "./chosen.js";
 import { answerCommands } from "../shell/commands.js";
-import { placeOf, waitingIn, type Waiting } from "./work.js";
+import { bring, useSight } from "./sight.js";
+import { waitingIn, type Waiting } from "./work.js";
 import "./ReviewBar.css";
 
 type Verb = "accept" | "reject";
@@ -53,7 +53,7 @@ function useCurrent(docId: string, waiting: Waiting[]): number {
   const first = useRef(current);
   first.current = current;
   useEffect(() => {
-    if (some && first.current && !writing()) tell("reveal", { docId, ...placeOf(first.current.change.op) });
+    if (some && first.current && !writing()) bring(docId, first.current.change);
   }, [some, docId]);
   return index;
 }
@@ -69,13 +69,15 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   const total = waiting.length;
   const index = useCurrent(doc.id, waiting);
   const current = waiting[index];
+  const sight = useSight(doc.id, current?.change);
+  const { check } = sight;
 
   const show = useCallback(
     (to: number) => {
       const next = waiting[to];
       if (!next) return;
       choose(next.change.id);
-      tell("reveal", { docId: doc.id, ...placeOf(next.change.op) });
+      bring(doc.id, next.change);
     },
     [waiting, doc.id],
   );
@@ -105,7 +107,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
 
   const settle = useCallback(
     async (verb: Verb): Promise<void> => {
-      if (!current || running.current) return;
+      if (!current || running.current || !check()) return;
       running.current = true;
       setBusy(verb);
       const rest = total - 1;
@@ -118,7 +120,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
         const next = waiting[index + 1] ?? waiting[index - 1];
         if (next) {
           choose(next.change.id);
-          tell("reveal", { docId: doc.id, ...placeOf(next.change.op) });
+          bring(doc.id, next.change);
         }
       } catch {
         // The store said why; the proposal still waits.
@@ -127,7 +129,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
         setBusy(null);
       }
     },
-    [current, doc.id, index, t, tellStale, total, waiting],
+    [check, current, doc.id, index, t, tellStale, total, waiting],
   );
 
   const settleAll = async (verb: Verb): Promise<void> => {
@@ -167,11 +169,18 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   );
 
   const one = total === 1;
+  // With only one, its message can take it back.
+  const decide = (verb: Verb) => void (one ? check() && settleAll(verb) : settle(verb));
   return (
     <>
       <p className="unseen" role="status">{said}</p>
       {current && place && createPortal(
         <div ref={bar} className="cv-review" role="toolbar" aria-label={t("review")} data-testid="cv-review">
+          {sight.told && (
+            <p className="cv-review-told">
+              {current.change.before && <del>{current.change.before}</del>} {current.change.after && <ins>{current.change.after}</ins>}
+            </p>
+          )}
           {!one && (
             <span className="cv-review-all">
               <span className="cv-review-at">
@@ -187,8 +196,8 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
             </span>
           )}
           <span className="cv-review-one">
-            <Button kind="plain" busy={busy === "reject"} onPress={() => void (one ? settleAll("reject") : settle("reject"))}>{t("reject")}</Button>
-            <Button kind="solid" busy={busy === "accept"} onPress={() => void (one ? settleAll("accept") : settle("accept"))}>{t("accept")}</Button>
+            {sight.offered && <Button key="no" kind="plain" busy={busy === "reject"} onPress={() => decide("reject")}>{t("reject")}</Button>}
+            <Button key="yes" kind="solid" busy={busy === "accept"} onPress={() => (sight.offered ? decide("accept") : sight.show())}>{t(sight.offered ? "accept" : "showChange")}</Button>
           </span>
         </div>,
         place,

@@ -5,7 +5,7 @@ import { useT } from "../../../i18n/index.js";
 import { sheetWords } from "../../../i18n/sheet-editor.js";
 import { Button, State, showKeys, toast, useCoarse, useNarrow } from "@cocoon/kit";
 import type { EditorProps } from "../../areas.js";
-import { choose as chooseChange } from "../chosen.js";
+import { choose as chooseChange, useChosen } from "../chosen.js";
 import { useZoom } from "../context.js";
 import { ChartDialog, Charts } from "./Charts.js";
 import { DraftInput } from "./DraftInput.js";
@@ -103,7 +103,8 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
     onSelect: choose, onEdit: () => begin("edit", rest), onType: () => begin("type", ""), onAct: acts.act, onBold: acts.bold,
   });
 
-  const proposals = useMemo(() => pendingOf(changeSets), [changeSets]);
+  const chosenChange = useChosen();
+  const proposals = useMemo(() => pendingOf(changeSets, chosenChange), [changeSets, chosenChange]);
   const proposed = useMemo(
     () => proposedCells(proposals, sheet.id, previewOf(sheets, proposals).find((s) => s.id === sheet.id)),
     [proposals, sheets, sheet.id],

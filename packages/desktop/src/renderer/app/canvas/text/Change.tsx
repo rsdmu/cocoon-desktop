@@ -64,7 +64,7 @@ export function ChangeView({ docId, block, kind, n, held, proposal, after, canSe
 
   return (
     <div
-      className="cv-change" role="group" aria-label={name} aria-current={chosen || undefined} data-own=""
+      className="cv-change" role="group" aria-label={name} aria-current={chosen || undefined} data-own="" data-change={id}
       aria-description={reason && note !== reason ? reason : undefined} onClick={canSettle ? () => choose(id) : undefined}
     >
       {whole && old ? <del className="cv-gone"><StaticBlock docId={docId} block={block} n={n} /></del> : null}

@@ -75,7 +75,7 @@ function FieldProposal({ change, email, readOnly }: { change: Change; email: Ema
   if (op.cc) lines.push({ name: t("cc"), now: people(email.cc), after: people(op.cc) });
   if (op.subject !== undefined) lines.push({ name: t("subject"), now: email.subject || t("noSubject"), after: op.subject });
   return (
-    <section className="cv-mail-proposal" aria-label={t("proposed")} aria-current={chosen || undefined} onClick={readOnly ? undefined : () => choose(change.id)}>
+    <section className="cv-mail-proposal" data-change={change.id} aria-label={t("proposed")} aria-current={chosen || undefined} onClick={readOnly ? undefined : () => choose(change.id)}>
       {lines.map((line) => (
         <div key={line.name} className="cv-mail-diff">
           {lines.length > 1 && <p className="cv-mail-diff-name">{line.name}</p>}

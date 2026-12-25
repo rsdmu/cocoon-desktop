@@ -111,6 +111,35 @@ def test_press_a_change_to_decide_on_it(person: Person) -> None:
     expect(changes.first).to_have_text(first, use_inner_text=True)
 
 
+def test_a_change_that_comes_while_one_writes(person: Person) -> None:
+    """The page stays where one writes, and nothing up there is decided before it is seen."""
+    page = person.page
+    person.begin_work("Letter")
+    text = paper(person)
+    text.click()
+    for number in range(40):
+        page.keyboard.type(f"Paragraphe {number} de la lettre, assez long pour changer.")
+        page.keyboard.press("Enter")
+    person.composer.fill(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    person.button("composer.send").click()
+    last = person.work.locator(".cv-b").last
+    last.click()
+    page.keyboard.type("Fin")
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    changes = person.work.locator(".cv-change")
+    show = person.button("canvas.showChange", review)
+    expect(show).to_be_visible()
+    expect(person.button("canvas.accept", review)).to_have_count(0)
+    waiting = changes.count()
+    show.click()
+    expect(person.work.locator(".cv-change[aria-current]")).to_be_in_viewport()
+    person.button("canvas.accept", review).click()
+    expect(changes).to_have_count(waiting - 1)
+    expect(text).to_contain_text("Fin")
+
+
 def test_write_by_hand_while_an_answer_comes(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")

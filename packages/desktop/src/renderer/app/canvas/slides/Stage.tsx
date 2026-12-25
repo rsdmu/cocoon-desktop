@@ -49,7 +49,7 @@ export function Stage({ place, slides, readOnly, onChange, onFit, onCell }: Stag
           )}
         </section>
       )}
-      <div className="cv-stage-slide" data-proposal={op?.op} data-view={next ? view : undefined}>
+      <div className="cv-stage-slide" data-change={id} data-proposal={op?.op} data-view={next ? view : undefined}>
         {/* A proposal is read, not written in: it is accepted first, then changed. */}
         {shown
           ? <SlideView key="proposed" slide={shown} against={place.slide} onFit={onFit} />

@@ -4,6 +4,7 @@ import { actions, setSelection, useLocale, useSelection } from "../../../client/
 import { textWords } from "../../../i18n/text-editor.js";
 import { useT } from "../../../i18n/index.js";
 import { hear, tell } from "../../areas.js";
+import { useChosen } from "../chosen.js";
 import { BlockView, firstWords, type BlockActs } from "./BlockView.js";
 import { EditorCore } from "./core.js";
 import { quoted } from "./dom.js";
@@ -71,7 +72,8 @@ export function BlocksEditor(props: BlocksEditorProps) {
 
   const acts = useActs(core, root, docId, setGone);
   const live = useMemo(() => changeSets.map((set) => (set.changes.some((c) => gone.has(c.id)) ? { ...set, changes: set.changes.filter((c) => !gone.has(c.id)) } : set)), [changeSets, gone]);
-  const items = useMemo(() => layOut(blocks, live), [blocks, live]);
+  const chosen = useChosen();
+  const items = useMemo(() => layOut(blocks, live, chosen), [blocks, live, chosen]);
   const held = useHeld(core, items, tools.blockIds, within);
   const numbers = useMemo(() => numbering(items), [items]);
   const lang = languageOf(blocks, locale);
