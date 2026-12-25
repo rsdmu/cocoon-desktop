@@ -180,9 +180,10 @@ export interface ModelPort {
     requestId: string;
     system: string;
     messages: Array<{ role: "user" | "assistant"; content: string }>;
-    maxTokens?: number;
     signal: AbortSignal;
     onDelta: (text: string) => void;
+    /** The model reached its limit before its end: what it gave is cut. */
+    onCut?: () => void;
   }): Promise<string>;
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;

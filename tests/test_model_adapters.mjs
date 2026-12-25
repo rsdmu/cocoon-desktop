@@ -73,6 +73,7 @@ describe("Cocoon Model Adapters — Qwen4-35B-A3B GSQ-RCO (24 GB+ tier)", () => 
     assert.equal(getFlagValue(args, "--fit"), "on");
     assert.equal(getFlagValue(args, "--reasoning-format"), "deepseek");
     assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
+    assert.equal(Number(getFlagValue(args, "--reasoning-budget")) * 2, Number(getFlagValue(args, "-n")));
     assert.equal(getFlagValue(args, "-ngl"), "99");
     assert.ok(!args.includes("--no-mmap"), "must NEVER emit --no-mmap when lazy PLE is enabled");
   });

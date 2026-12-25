@@ -223,7 +223,7 @@ export interface ChatMessage {
   steps: RunStep[];
   citations: Citation[];
   changeSetId?: string;
-  /** The document this answer made or changed. */
+  /** The document this answer made or changed. From a phone paired with one document: that one, on its request too. */
   docId?: string;
   approvalId?: string;
   error?: { code: ErrorCode; message: Bilingual };

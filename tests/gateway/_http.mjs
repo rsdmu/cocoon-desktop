@@ -17,6 +17,15 @@ export const everything = { sessionId: null, docId: null, canEdit: true, canAppr
 const onPhone = (sessionId, docId) => ({ sessionId, docId, canEdit: true, canApprove: false });
 export const doc = (id, more = {}) => ({ id, title: id, revision: 3, sourcePath: `/Users/me/${id}.docx`, savedPath: null, content: { kind: "text", blocks: [] }, ...more });
 export const summary = (id, docs) => ({ id, title: id, activeDocId: docs[0] ?? null, docs: docs.map((d) => ({ id: d, title: d, sourcePath: `/Users/me/${d}.docx` })) });
+const said = (id, role, text, more = {}) => ({ id, sessionId: "s_1", role, text, status: "done", steps: [], citations: [], attachments: [], ...more });
+const cited = [{ sourcePath: "/Users/me/lease.docx", fileName: "lease.docx", location: "page 1", excerpt: "" }, { sourcePath: "doc:doc_1", fileName: "doc_1", location: "", excerpt: "" }];
+/** One conversation on three things: doc_1, doc_2, and no document at all. */
+export const TALK = [
+  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited }),
+  said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
+  said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
+  said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1" }),
+];
 export const SETTINGS = {
   locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, chatSide: "left",
   letterhead: { name: "PRIVATE", signature: "PRIVATE" }, terminology: [{ use: "PRIVATE", insteadOf: "x" }], saveFolder: "/PRIVATE",
@@ -52,12 +61,16 @@ export function fakes() {
       ...group("sessions", {
         list: all,
         create: (input) => ({ ...summary("s_3", []), ...input }),
-        get: (id) => ({ ...find(id), messages: [], approvals: [], changeSets: [{ id: "c1", docId: "doc_1" }, { id: "c2", docId: "doc_2" }] }),
+        get: (id) => ({ ...find(id), messages: id === "s_1" ? TALK : [], approvals: id === "s_1" ? [{ id: "a_one", messageId: "m_one" }, { id: "a_two", messageId: "m_two" }] : [], changeSets: [{ id: "c1", docId: "doc_1" }, { id: "c2", docId: "doc_2" }] }),
         patch: (id, values) => ({ ...find(id), ...values }),
         remove: undefined,
         removeAll: undefined,
       }),
-      getMessage: (id) => ({ id, sessionId: id === "m_1" ? "s_1" : "s_2" }),
+      getMessage(id) {
+        const found = [...TALK, { ...TALK[0], id: "m_2", sessionId: "s_2" }].find((message) => message.id === id);
+        if (!found) throw new GatewayError("not_found", { en: "Gone.", fr: "Disparu." });
+        return found;
+      },
       sessionOfDoc: (id) => home[id] ?? null,
     },
     docs: group("docs", {
@@ -81,7 +94,7 @@ export function fakes() {
       asset: () => ({ bytes: Buffer.from("x"), mime: "text/html\r\nX-Bad: 1" }),
       putUpload: (name, bytes) => ({ uploadId: "u_1", name, size: bytes.length }),
     }),
-    engine: group("engine", { send: {}, stop: {}, retry: {} }),
+    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {} }),
     approvals: group("approvals", { decide: {} }),
     connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),
     plugins: group("plugins", { list: [{ id: "p", settingsValues: { key: "PRIVATE" } }], install: {}, accept: {}, patch: {}, remove: undefined }),

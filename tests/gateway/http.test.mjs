@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { load, repoRoot } from "./_dist.mjs";
-import { DESK, ONE_DOC, PHONE, SETTINGS, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
+import { DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
 
 const { createGateway } = await load("gateway/server.js");
 const { createEventHub } = await load("gateway/http/sse.js");
@@ -359,6 +359,32 @@ describe("a phone", () => {
     assert.equal((await phone("GET", "/api/docs/doc_2", undefined, ONE_DOC)).status, 403);
     assert.equal((await phone("POST", "/api/sessions/s_1/docs", { kind: "text" }, ONE_DOC)).status, 403);
   });
+
+  it("tied to one document, has what was said of it, and nothing of the rest", async () => {
+    const { body, text } = await phone("GET", "/api/sessions/s_1", undefined, ONE_DOC);
+    assert.deepEqual(body.messages.map((m) => m.id), ["m_1", "m_one", "m_mine", "m_last"]);
+    assert.deepEqual(body.approvals.map((a) => a.id), ["a_one"]);
+    assert.equal(body.title, "doc_1", "the title is the first request, which may be about anything");
+    assert.doesNotMatch(text, /TWO|NOTHING|s_1"?,"active/);
+    assert.equal((await phone("GET", "/api/state", undefined, ONE_DOC)).body.sessions[0].title, "doc_1");
+    for (const id of ["m_two", "m_none", "m_plain"]) for (const act of ["stop", "retry"]) assert.equal((await phone("POST", `/api/messages/${id}/${act}`, undefined, ONE_DOC)).status, 403, `${act} ${id}`);
+    assert.equal((await phone("POST", "/api/messages/m_one/stop", undefined, ONE_DOC)).status, 200);
+    const asked = calls.length;
+    for (const token of [ONE_DOC, PHONE]) await phone("GET", "/api/sessions?q=TWO", undefined, token);
+    assert.deepEqual(calls.slice(asked).filter(([name]) => name === "sessions.list").map(([, q]) => q), [undefined, "TWO"], "a search does not tell which words stand in the rest");
+  });
+
+  it("reads the names of files, never their place on the computer", async () => {
+    for (const token of [PHONE, ONE_DOC]) {
+      const { body, text } = await phone("GET", "/api/sessions/s_1", undefined, token);
+      assert.doesNotMatch(text, /Users\/me/);
+      const [ask, answer] = body.messages;
+      assert.deepEqual(ask.attachments.map((a) => a.name), ["tax.pdf", "b"]);
+      assert.deepEqual(answer.citations.map((c) => c.sourcePath), ["lease.docx", "doc:doc_1"]);
+    }
+    assert.equal((await phone("GET", "/api/sessions/s_1")).body.messages.length, TALK.length, "a phone of the whole conversation has all of it");
+    assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /Users\/me\/tax\.pdf.*Users\/me\/lease\.docx/);
+  });
 });
 
 describe("events", () => {
@@ -387,11 +413,19 @@ describe("events", () => {
     services.bus.emit({ type: "settings", settings: SETTINGS });
     services.bus.emit({ type: "doc", sessionId: "s_1", doc: doc("doc_2") });
     services.bus.emit({ type: "session", session: summary("s_1", ["doc_2", "doc_1"]) });
-    services.bus.emit({ type: "delta", sessionId: "s_1", text: "end" });
-    for (const stream of [all, one]) await stream.until((e) => e.type === "delta");
+    for (const messageId of ["m_two", "m_none", "m_gone", "m_one"]) {
+      const message = TALK.find((m) => m.id === messageId);
+      if (message) services.bus.emit({ type: "message", message });
+      services.bus.emit({ type: "step", sessionId: "s_1", messageId, step: {} });
+      services.bus.emit({ type: "approval", approval: { sessionId: "s_1", messageId } });
+      services.bus.emit({ type: "delta", sessionId: "s_1", messageId, text: messageId });
+    }
+    for (const stream of [all, one]) await stream.until((e) => e.type === "delta" && e.text === "m_one");
     const seen = (stream) => stream.events.map((e) => e.type).filter((type) => type !== "ping" && type !== "hello");
-    assert.deepEqual(seen(all), ["settings", "doc", "session", "delta"]);
-    assert.deepEqual(seen(one), ["settings", "session", "delta"]);
+    const part = ["message", "step", "approval", "delta"];
+    assert.deepEqual(seen(all), ["settings", "doc", "session", ...part, ...part, ...part.slice(1), ...part]);
+    assert.deepEqual(seen(one), ["settings", "session", ...part]);
+    assert.deepEqual(one.events.filter((e) => e.messageId).map((e) => e.messageId), ["m_one", "m_one"]);
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);
     assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|Users\/me/);

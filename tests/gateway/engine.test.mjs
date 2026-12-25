@@ -722,6 +722,36 @@ describe("the life of an answer", () => {
     assert.deepEqual([failed.status, failed.error.code], ["failed", "internal"]);
     assert.doesNotMatch(failed.error.message.en, /boom/);
   });
+  /** Like `saying`; an answer in a list was cut at the limit. */
+  const cutting = (...answers) => {
+    const model = saying(...answers.map((one) => (Array.isArray(one) ? one[0] : one)));
+    return { ...model, generate: async (ask) => { const at = Math.min(model.calls.length, answers.length - 1); const text = await model.generate(ask); if (Array.isArray(answers[at])) ask.onCut(); return text; } };
+  };
+  it("says once that the work stops before its end, and does not sign it", async () => {
+    const values = { letterhead: { name: "Atelier Nord", signature: "Jo Roy\nAtelier Nord" } };
+    assert.match((await setup({ model: cutting(["Bonjour Marie."]) }).ask("Comment écrire à une cliente ?")).text, /^Bonjour Marie\.\s+.*avant la fin/s);
+    for (const [answer, end, signed] of [["The rent goes up.", /ready to read and change\.$/, true], [["The rent goes up because the"], /stops before its end/, false]]) {
+      const box = setup({ model: cutting(answer), values });
+      const m = await box.ask("Write a letter to Marie about the rent");
+      assert.match(m.text, end);
+      assert.equal(JSON.stringify(box.docs.get(m.docId).content).includes("Jo Roy"), signed);
+    }
+    assert.equal((await setup({ model: cutting([""]) }).ask("Write a letter to Marie")).text, "This is too long to write in one go. Ask for one part at a time.");
+  });
+  it("never proposes a change that was cut, and asks for it again", async () => {
+    const changes = async (content, request, ...answers) => {
+      const box = setup({ model: cutting(...answers) });
+      const doc = box.start(content);
+      const m = await box.ask(request);
+      return [(box.docs.changeSets(doc.id)[0]?.changes ?? []).map((c) => c.after), /too long to write|stops before its end/.test(m.text)];
+    };
+    const one = { kind: "text", blocks: [p("b_1", "Hello Marie. The visit is on Monday. Bring the report.")] };
+    assert.deepEqual(await changes(one, "Make this warmer", ["Dear Marie, the visit is on"]), [[], true]);
+    assert.deepEqual(await changes(letter, "Translate this document to French", ["REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau"], "Le bureau est ouvert.", "Merci."), [["Bonjour Marie.", "Le bureau est ouvert.", "Merci."], false]);
+    assert.deepEqual(await changes(letter, "Translate this document to French", ["REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau"], ["Le bureau est"], "Merci."), [["Bonjour Marie.", "Merci."], true]);
+    assert.deepEqual(await changes(letter, "Change open to closed in the second paragraph", ["REPLACE b2: The office is closed.\nREPLACE b3: Tha"]), [["The office is closed."], true]);
+    assert.deepEqual((await changes(budget, "Change the rent of 2026 to 1300 and the food to 1250", ["CELL C2: 1300\nCELL C3: 125"]))[0].length, 1);
+  });
   it("refuses a request of the wrong shape", () => {
     const box = setup();
     for (const bad of [null, { text: "" }, { text: 3 }, { text: "x", attachments: [{ kind: "file" }] }, { text: "x", shortcut: "rm" }, { text: "x", docId: "d_other" }]) {
@@ -729,6 +759,93 @@ describe("the life of an answer", () => {
     }
     const phone = { ...device, kind: "phone" };
     assert.throws(() => box.engine.send(box.session.id, { text: "x", attachments: [{ kind: "file", path: "/ok/a", name: "a" }] }, phone), (e) => e.code === "not_allowed");
+  });
+});
+
+describe("a phone tied to one document", () => {
+  const plum = { kind: "text", blocks: [p("b_plum", "The plum jam is sold on Tuesday.")] };
+  const pear = { kind: "text", blocks: [p("b_pear", "The pear cake is a secret.")] };
+  const pair = (...answers) => {
+    const box = setup({ model: saying(...answers) });
+    const own = box.start(plum, "Jam");
+    const other = box.start(pear, "Cake");
+    const phone = { id: "ph", kind: "phone", scope: { sessionId: box.session.id, docId: own.id, canEdit: true, canApprove: false } };
+    const refused = (work) => assert.throws(work, (e) => e.code === "not_allowed");
+    return { ...box, own, other, phone, refused, heard: () => JSON.stringify(box.model.calls) };
+  };
+  it("works on its own document whatever is open on the computer, and when it tries again", async () => {
+    const box = pair("It is sold on Tuesday.");
+    assert.equal(box.sessions.get(box.session.id).activeDocId, box.other.id);
+    const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
+    await box.ended(assistant.id);
+    const again = box.engine.retry(assistant.id, box.phone);
+    await box.ended(again.assistant.id);
+    assert.equal(box.model.calls.length, 2);
+    assert.match(box.heard(), /plum jam/);
+    assert.doesNotMatch(box.heard(), /pear cake/);
+    await box.ask("What does this document say?");
+    assert.match(box.heard(), /pear cake/, "the computer still asks about what is open there");
+  });
+  it("is refused another document, asked for or left in a request of the computer", async () => {
+    const box = pair("A cake.");
+    const selection = { docId: box.other.id, text: "" };
+    for (const more of [{ docId: box.other.id }, { selection }, { docId: box.own.id, selection }]) box.refused(() => box.engine.send(box.session.id, { text: "What does it say?", ...more }, box.phone));
+    const asked = await box.ask("What does it say?", { docId: box.other.id });
+    box.refused(() => box.engine.retry(asked.id, box.phone));
+    box.refused(() => box.engine.send(box.session.id, { text: "the move", command: { pluginId: "p", commandId: "brief" } }, box.phone));
+    assert.equal(box.sessions.getMessage(asked.id).text, asked.text, "the answer of the computer is still there");
+  });
+  it("does not give up the changes proposed on another document", async () => {
+    const box = pair("x");
+    const set = box.docs.propose({ docId: box.other.id, sessionId: box.session.id, messageId: "m_x", summary: "x", ops: [{ op: { op: "replace_block", blockId: "b_pear", block: p("b_pear", "A pear cake.") } }] });
+    const now = new Date().toISOString();
+    const base = { sessionId: box.session.id, createdAt: now, status: "done", steps: [], citations: [], attachments: [] };
+    box.sessions.putMessage({ ...base, id: "m_u", role: "user", text: "Make it shorter" });
+    box.sessions.putMessage({ ...base, id: "m_x", role: "assistant", text: "Done.", docId: box.other.id, changeSetId: set.id });
+    box.refused(() => box.engine.retry("m_x", box.phone));
+    assert.deepEqual(box.sessions.get(box.session.id).changeSets.find((s) => s.id === set.id).changes.map((c) => c.status), ["pending"]);
+  });
+  it("is not told again what was said of another document", async () => {
+    const box = pair("A secret.", "It is sold on Tuesday.", "Yes.");
+    await box.ask("Is the pear cake a secret?");
+    for (const text of ["When is it sold?", "Is that sure?"]) {
+      const { user, assistant } = box.engine.send(box.session.id, { text }, box.phone);
+      assert.deepEqual([user.docId, assistant.docId], [box.own.id, box.own.id], "the exchange says of which document it is");
+      await box.ended(assistant.id);
+    }
+    const [, first, second] = box.model.calls.map((call) => JSON.stringify(call));
+    assert.doesNotMatch(first + second, /secret/);
+    assert.match(second, /When is it sold/, "its own exchanges are remembered");
+    await box.ask("And now?");
+    assert.match(JSON.stringify(box.model.calls.at(-1)), /secret/, "the computer remembers all");
+  });
+  it("opens no other document: a letter is written in the conversation", async () => {
+    const box = pair("Dear Ann, the jam is ready.");
+    const before = box.sessions.get(box.session.id).docs.length;
+    for (const input of [{ text: "Write a letter to Ann about the jam" }, { text: "Write an email to Ann" }]) {
+      const { assistant } = box.engine.send(box.session.id, input, box.phone);
+      const done = await box.ended(assistant.id);
+      assert.match(done.text, /the jam is ready/);
+      assert.equal(done.docId, box.own.id);
+    }
+    assert.equal(box.sessions.get(box.session.id).docs.length, before);
+    // A file it sends once its document is closed is read, not opened on the computer.
+    let opened = 0;
+    box.docs.open = async () => { opened += 1; throw new Error("gone"); };
+    const input = { text: "Translate this file into French", attachments: [{ kind: "upload", uploadId: "u_1", name: "note.docx" }] };
+    for (const one of [box.own, box.other]) box.docs.close(one.id, box.session.id);
+    for (const [who, count] of [[box.phone, 0], [device, 1]]) {
+      const { assistant } = box.engine.send(box.session.id, input, who);
+      await box.ended(assistant.id);
+      assert.equal(opened, count);
+    }
+  });
+  it("has nothing to read once its document is closed", async () => {
+    const box = pair("Nothing is open.");
+    box.docs.close(box.own.id, box.session.id);
+    const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
+    await box.ended(assistant.id);
+    assert.doesNotMatch(box.heard(), /plum jam|pear cake/);
   });
 });
 
@@ -759,5 +876,17 @@ describe("the local model", () => {
     assert.equal(heard, "Bonjour");
     assert.equal(model.ready(), true);
     assert.equal(new ThoughtFilter().push("a < b"), "a < b");
+  });
+  it("gives the model all its room, asks once, and says when it was cut", async () => {
+    const run = async (content, finishReason, id = "x") => {
+      const asked = [];
+      let cut = 0;
+      const runtime = { getActiveAdapter: () => ({ id }), streamChatCompletion: async (request) => (asked.push([request.maxTokens, request.reasoningEffort]), content && request.onToken(content), { content, finishReason }) };
+      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
+      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked];
+    };
+    assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
+    assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
+    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
   });
 });
