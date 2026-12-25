@@ -40,6 +40,8 @@ test("French typography is put right once and for all", () => {
     ["L'an dernier, à 2:30 p.m., oui", `L’an dernier, à 14${NB}h${NB}30, oui`],
     ["Voir https://a.ca/b?c=1:2 et a.b@c.ca", "Voir https://a.ca/b?c=1:2 et a.b@c.ca"],
     ["| a | b |\n|:---|---:|\n| 1 | 2 |", "| a | b |\n|:---|---:|\n| 1 | 2 |"],
+    ["Ouvert de 8h à 10 h et de 13 h 30 à 15 h.", `Ouvert de 8${NB}h à 10${NB}h et de 13${NB}h${NB}30 à 15${NB}h.`],
+    ["Il reste 10 hôtels.", "Il reste 10 hôtels."],
     ["Le 3 mars 2027 : 1 250 $", `Le 3 mars 2027${NB}: 1${NB}250${NB}$`],
   ];
   for (const [from, to] of cases) {
