@@ -110,11 +110,14 @@ describe("what a request to go back asks for", () => {
     asked(back(2, "redo"), ["Rétablis les deux dernières modifications"]);
   });
   it("all of them", () => {
-    asked(back("all"), ["Undo everything", "Undo all your changes", "Annule tout", "annule toutes tes modifications", "Go back to the original", "Remets la version originale", "Go back to the first version", "Reviens à la première version"]);
+    asked(back("all"), ["Undo everything", "Undo all your changes", "Annule tout", "annule toutes tes modifications", "Go back to the original", "Remets la version originale", "Go back to the first version", "Reviens à la première version", "Go back to the version from the start", "Reviens à la version du début"]);
   });
   it("a place, a passage or a version is not the last change", () => {
     asked("elsewhere", ["Undo the change in paragraph 3", "Undo the bold in line 4", "Undo the 2 % raise", "Restore the old text of paragraph 2", "Undo the change to section 2", "Undo the title change", "Undo what you did to the first paragraph",
       "Undo the last sentence", "Restore the original price", "Undo it, not the title though", "Retourne à la version d'hier", "annule le changement au titre", "Remets l'ancien titre"]);
+  });
+  it("the start may be the top of the page", () => {
+    asked(null, ["Go back to the start", "Go back to the beginning", "Return to the start please", "Reviens au début", "Retourne au début svp"]);
   });
   it("the rest is for the model", () => {
     asked(null, ["Redo the introduction", "Redo the last paragraph", "Redo it in French", "Undo that and make it warmer", "Annule la rencontre de lundi", "cancel the Thursday visit", "go back to the last page", "Reviens à un ton plus doux", "Restore some hope in the last lines", "Stop", "Return the keys by Friday"]);
