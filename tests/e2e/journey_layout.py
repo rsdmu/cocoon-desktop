@@ -74,6 +74,7 @@ def test_the_work_keeps_the_height(people, cocoon: Cocoon, locale: str, kind: st
         troubles = look(person, kind, touch=True)
         assert not troubles, "\n".join(troubles)
     # Sideways with the keyboard open, as high as what it leaves: one writes in the work, or one asks.
+    person.page.evaluate("document.activeElement.blur()")
     person.page.set_viewport_size({"width": 844, "height": 190})
     person.composer.tap()
     person.page.keyboard.type("Bonjour")
