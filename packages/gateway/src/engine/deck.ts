@@ -1,6 +1,6 @@
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
 import { alike, bare, commas, inDollars, ofGiven, ofItsLine, worked, workedOut, written, yearly } from "./deckFigures.js";
-import { capital, cutRows, ownName, partsOf, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
+import { capital, cutRows, inWords, ownName, partsOf, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
 import { slideOf } from "./draft.js";
 import { fold, languageOf } from "./language.js";
 import { stripMarks } from "./markdown.js";
@@ -155,8 +155,9 @@ export interface Before {
   charts: ReadonlyMap<string, Chart>;
   /** The texts of its slides, as they were. */
   texts: ReadonlyMap<string, string>;
-  /** The numbers of columns of its tables. */
+  /** The numbers of columns of its tables, and their titles. */
   wides: ReadonlySet<number>;
+  heads: ReadonlySet<string>;
   /** One of its slides has a table and a chart. */
   both: boolean;
 }
@@ -308,8 +309,11 @@ export class DeckReader {
     }
     const even = rows.filter((row) => !row.every((cell) => /^:?-{2,}:?$/.test(cell)));
     const wide = even[0]?.length ?? 0;
-    // As many cells in every row as in a table of the deck: it is that one, with other words.
-    if (even.length > 1 && before?.wides.has(wide) && even.every((row) => row.length === wide)) return { tables: [[{ headers: even[0]!, rows: even.slice(1) }]], said: [] };
+    // As many cells in every row as in a table of the deck: it is that one, with other words. The titles of another table start that one.
+    if (even.length > 1 && before?.wides.has(wide) && even.every((row) => row.length === wide)) {
+      const cuts = [0, ...even.flatMap((row, i) => (i && before.heads.has(keyOf(row)) ? [i] : [])), even.length];
+      return { tables: cuts.slice(1).map((end, i) => [{ headers: even[cuts[i]!]!, rows: even.slice(cuts[i]! + 1, end) }]), said: [] };
+    }
     const read = tablesIn(rows, starts, split ?? false).map(tableFrom);
     const tables = read.flatMap((one) => one.table ?? []);
     for (const table of tables) {
@@ -335,6 +339,15 @@ export class DeckReader {
     return shown;
   }
 
+  /** Whether a table has its place among the points of its slide: they say its figures already, or say its rows from now on. */
+  private toldOf({ rows }: Table, open: Open, said: string[]): boolean {
+    if (rows.length > MAX_POINTS) return false;
+    const points = numbersIn(open.line);
+    const figures = rows.flatMap((row) => row.flatMap((cell) => [...numbersIn(cell)]));
+    if (!figures.length || !figures.every((n) => points.has(n))) said.push(...rows.map(inWords));
+    return true;
+  }
+
   private close(out: Slide[]): void {
     const { open } = this;
     if (!open) return;
@@ -346,6 +359,8 @@ export class DeckReader {
       const same = before?.charts.get(keyOf([line]));
       return same ? { chart: same, unsure: [], said: [] } : (chartOf(line, this.given, this.locale, this.options.words ?? "", stripMarks(open.line.split("|")[0]!).trim(), before) ?? []);
     });
+    // « The budget and the dates on one slide »: a slide draws one table, the short one after it is said in points, once.
+    if (free) later = later.map((parts) => parts.filter((table) => !this.toldOf(table, open, read.said)));
     const line = open.line.split("|").filter((one, i) => !i || this.knows(one) || !POINTER.test(one.trim())).map((one) => (this.knows(one) ? one : this.said(one)));
     const slide = slideOf([...line, ...drawn.flatMap((one) => one.said).map((one) => this.said(stripMarks(one))), ...read.said].join(" | "), this.cover, Infinity);
     const notes = this.options.notes === false ? "" : open.notes.map((n) => stripMarks(this.said(n))).filter(Boolean).join("\n").slice(0, 2000);

@@ -75,7 +75,7 @@ function apart(rows: string[][]): { rows: string[][]; said: string[] } {
   return { rows: inRows(first, wides[0]!), said: rest.flatMap((row, i) => inRows(row, wides[i + 1]!).slice(1).map(inWords)) };
 }
 
-const inWords = (row: string[]): string => row.filter((cell) => /[^\s:-]/.test(cell)).join(" : ");
+export const inWords = (row: string[]): string => row.filter((cell) => /[^\s:-]/.test(cell)).join(" : ");
 
 /** « … | Yes | All prices include tax. »: words in a cell too many of the last row, or alone in it, are a remark under the table. */
 function remarks(rows: string[][]): string[] {

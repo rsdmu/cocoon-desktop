@@ -104,6 +104,22 @@ describe("slides that change", () => {
     assert.deepEqual([now.bullets, now.chart.labels], [["Rope for the dock"], ["Rope", "Paint", "Brush"]]);
   });
 
+  it("two tables put on one slide: the second is said in points, once", () => {
+    const costs = { headers: ["Work", "Cost"], rows: [["Roof", "$900"], ["Door", "$150"]] };
+    const deck = [slide("a", "The hall", ["Open"], { layout: "title" }), slide("b", "Costs", [], { layout: "table", table: costs }), slide("c", "Hours", [], { layout: "table", table: { headers: ["Day", "Hour"], rows: [["Monday", "9:00"], ["Friday", "13:00"]] } })];
+    const rows = [...deckLines(deck[1]).slice(1), ...deckLines(deck[2]).slice(1)].join("\n");
+    const seen = (points) => one(deck[1], `Costs and hours${points}\n${rows}`, { before: beforeOf(deck) }).map((op) => [op.op, op.slide.table, op.slide.bullets]);
+    assert.deepEqual(seen(""), [["replace_slide", costs, ["Monday : 9:00", "Friday : 13:00"]]]);
+    assert.deepEqual(seen(" | From 9:00 on Monday, 13:00 on Friday"), [["replace_slide", costs, ["From 9:00 on Monday, 13:00 on Friday"]]]);
+    const jobs = slide("d", "Jobs", [], { layout: "table", table: { headers: ["Who", "Does"], rows: [["Ann", "Lights"], ["Bo", "Doors"]] } });
+    const [words] = one(deck[1], ["Costs and jobs | $900 for the roof", ...deckLines(deck[1]).slice(1), ...deckLines(jobs).slice(1)].join("\n"), { before: beforeOf([...deck, jobs]) });
+    assert.deepEqual(words.slide.bullets, ["$900 for the roof", "Ann : Lights", "Bo : Doors"]);
+    // Twenty rows are no points: they get a slide.
+    const tools = DECKS["20 rows"];
+    const ops = one(deck[1], `Costs\n${[...deckLines(deck[1]).slice(1), ...deckLines(tools).slice(1)].join("\n")}`, { before: beforeOf([...deck, tools]) });
+    assert.deepEqual(ops.map((op) => [op.op, op.slide.table.rows.length]), [["insert_slide", 20]]);
+  });
+
   it("a column more in a long table leaves it on one slide", () => {
     const tools = DECKS["20 rows"];
     const [op, ...more] = one(tools, deckLines(tools).map((line) => (line.startsWith("ROW") ? `${line} | x` : line)).join("\n"));

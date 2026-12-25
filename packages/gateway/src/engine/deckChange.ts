@@ -37,6 +37,7 @@ export function beforeOf(deck: Slide[]): Before {
     charts: new Map(parts.flatMap(({ slide, lines }) => (slide.chart ? [[words(lines, "CHART: "), slide.chart] as const] : []))),
     texts,
     wides: new Set(deck.flatMap(({ table }) => (table ? [table.headers.length] : []))),
+    heads: new Set(deck.flatMap(({ table }) => (table ? [keyOf(table.headers)] : []))),
     both: deck.some((slide) => slide.table && slide.chart),
   };
 }
