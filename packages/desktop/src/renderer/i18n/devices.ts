@@ -37,6 +37,7 @@ export const devicesWords = words({
     revoked: "{name} no longer has access",
 
     goneSession: "Sees nothing: it was deleted",
+    goneDoc: "Its document is closed",
     canSeeAll: "Sees everything",
     untitled: "Untitled",
     canSeeOne: "Sees “{title}”",
@@ -118,6 +119,7 @@ export const devicesWords = words({
     revoked: "{name} n’a plus accès",
 
     goneSession: "Ne voit rien : c’est supprimé",
+    goneDoc: "Son document est fermé",
     canSeeAll: "Voit tout",
     untitled: "Sans titre",
     canSeeOne: "Voit « {title} »",
