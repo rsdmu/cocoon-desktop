@@ -40,6 +40,7 @@ export interface CocoonForgeConfig {
     appBundleId: string;
     appCategoryType: string;
     asar: boolean;
+    icon: string;
     extraResource: string[];
     osxSign?: Record<string, unknown>;
     osxNotarize?: Record<string, unknown>;
@@ -57,6 +58,7 @@ const config: CocoonForgeConfig = {
     appBundleId: "org.cocoonlab.cocoon",
     appCategoryType: "public.app-category.productivity",
     asar: true,
+    icon: path.join(__dirname, "assets", "icon", "cocoon"),
     extraResource: resolveExtraResources(),
     ignore: [
       /^\/src\/renderer/,

@@ -185,8 +185,7 @@ export interface SkeletonProps extends Placed { lines?: number; shape?: "text" |
 export interface SaveMarkProps extends Placed { state: "saved" | "saving" | "unsaved" | "failed"; label: string; onRetry?: () => void }
 
 export interface PixelsProps { label?: string }
-export interface MarkProps { cell?: 2 | 3; waiting?: boolean }
-export interface WordmarkProps extends Placed { waiting?: boolean }
+export type WordmarkProps = Placed;
 
 export interface BarProps extends Placed { label: string; start?: ReactNode; title?: ReactNode; middle?: ReactNode; end?: ReactNode; place?: "top" | "foot" }
 
