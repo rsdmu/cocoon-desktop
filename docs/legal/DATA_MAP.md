@@ -23,7 +23,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Records that no longer open | `vault/*.damaged` | Sealed | No limit |
 | Assistant files, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |
 
-Cocoon writes no log file and has no usage statistics and no crash report. Uninstalling on Windows asks whether to delete the data folder too, and keeps it unless the person says yes (`assets/installer/uninstall.nsh`). On a Mac and on Linux it stays.
+Cocoon writes no log file and has no usage statistics and no crash report. Uninstalling on Windows asks whether to delete the data folder too, and keeps it unless the person says yes (`assets/installer/uninstall.nsh`). It speaks only of the account that uninstalls: those of other people on the same computer stay. On a Mac and on Linux it stays.
 
 ## Leaving the computer
 

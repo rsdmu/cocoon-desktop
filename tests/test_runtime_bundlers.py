@@ -438,3 +438,12 @@ def test_uninstalling_on_windows_keeps_the_data_unless_the_person_says_yes() -> 
     deletes = [i for i, line in enumerate(lines) if line.startswith(("RMDir", "Delete"))]
     assert deletes and asks < min(deletes) and max(deletes) < lines.index("cocoonDataStays:")
     assert lines.index("${ifNot} ${isUpdated}") < asks
+
+    # Installed for everybody, the data is still in the person's folder; the rest runs as it was, whatever the answer.
+    person, everybody = lines.index("SetShellVarContext current"), lines.index("SetShellVarContext all")
+    assert person < next(i for i, line in enumerate(lines) if "$APPDATA" in line)
+    assert lines[lines.index("cocoonDataStays:") + 1 : everybody] == ["${endIf}", '${if} $installMode == "all"']
+    assert lines[person - 1] == '${if} $installMode == "all"' and lines[everybody + 1 :] == ["${endIf}", "${endIf}", "!macroend"]
+
+    # Both languages say where the data is, for the day the person wants it gone.
+    assert [line.endswith('$R7"') for line in lines if line.startswith("StrCpy $R8")] == [True, True]
