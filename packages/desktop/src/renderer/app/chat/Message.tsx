@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { Approval, Attachment, ChangeSet, ChatMessage, DocSummary, Selection } from "@cocoon/shared";
-import { Chip, IconButton, toast, type IconName } from "@cocoon/kit";
+import { Button, Chip, IconButton, toast, type IconName } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { actions, usePlugins } from "../../client/store.js";
@@ -87,6 +87,23 @@ function CopyAct({ text }: { text: string }) {
   );
 }
 
+/** The answer was given in doubt: its request may have been an order. The act goes with the first press. */
+function ChangeAct({ message }: { message: ChatMessage }) {
+  const t = useT(chatWords);
+  const [busy, setBusy] = useState(false);
+  const place = useRef<HTMLDivElement>(null);
+  const change = () => {
+    const log = place.current?.closest<HTMLElement>(".ch-log");
+    setBusy(true);
+    actions.change(message.sessionId, message.id).then(
+      // The word goes: the focus stays where the change is told.
+      () => requestAnimationFrame(() => { if (document.activeElement === document.body) log?.focus({ preventScroll: true }); }),
+      () => setBusy(false),
+    );
+  };
+  return <div ref={place}><Button busy={busy} onPress={change}>{t("changeIt")}</Button></div>;
+}
+
 function Answer({ message, changeSets: allSets, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
   const t = useT(chatWords);
   const [again, setAgain] = useState(false);
@@ -126,6 +143,7 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
+      {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
       {told && <StepsList steps={steps} />}
       {!streaming && (text || ended || message.status === "stopped") && (
         <div className="ch-acts" data-last={last || undefined}>
