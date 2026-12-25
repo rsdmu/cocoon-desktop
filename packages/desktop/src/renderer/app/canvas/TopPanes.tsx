@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import type { CanvasDoc, DocSummary } from "@cocoon/shared";
-import { actions, useMe, useSettings } from "../../client/store.js";
+import { actions, useConnectors, useMe, useSettings } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { Button, IconButton, Popover, type MenuItem } from "@cocoon/kit";
 import { go } from "../areas.js";
 import { DocTabs } from "./DocTabs.js";
+import { senderOf } from "./email/address.js";
 import { ExportMenu } from "./ExportMenu.js";
 import type { Saving } from "./useSaving.js";
 import { fileNameOf, originalFormat } from "./work.js";
@@ -79,7 +80,7 @@ function Name({ doc, readOnly }: NameProps) {
 }
 
 /** « Save » is there while something is in no file, and goes with a last word. The focus goes to « More » when it leaves. */
-function SaveAct({ doc, saving, tight, next }: { doc: CanvasDoc; saving: Saving; tight: boolean; next: RefObject<HTMLButtonElement | null> }) {
+function SaveAct({ doc, saving, tight, next, main }: { /** False where another word is the main one. */ main: boolean; doc: CanvasDoc; saving: Saving; tight: boolean; next: RefObject<HTMLButtonElement | null> }) {
   const t = useT(canvasWords);
   const place = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -93,7 +94,7 @@ function SaveAct({ doc, saving, tight, next }: { doc: CanvasDoc; saving: Saving;
   const copies = doc.sourcePath !== null && !saving.again && !tight;
   return (
     <div ref={place} className="cv-save">
-      <Button kind="solid" busy={saving.busy} done={saving.done} past={t("saved")} onPress={saving.save} data-testid="cv-save">
+      <Button kind={main ? "solid" : "quiet"} busy={saving.busy} done={saving.done} past={t("saved")} onPress={saving.save} data-testid="cv-save">
         {t(copies ? "saveCopy" : "save")}
       </Button>
     </div>
@@ -131,6 +132,9 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
   const keys = useSettings().shortcuts;
   // A paired phone has one page and no home.
   const home = useMe().kind !== "phone";
+  // An email is written to be sent.
+  const sender = senderOf(useConnectors());
+  const sends = doc.content.kind === "email" && sender !== null;
   const undo = () => void actions.undo(doc.id).catch(() => undefined);
   const redo = () => void actions.redo(doc.id).catch(() => undefined);
   const stepped = !readOnly && (doc.canUndo || doc.canRedo);
@@ -158,7 +162,7 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
         {stepped && <IconButton icon="undo" label={t("undo")} keys={keys.undo} why={doc.canUndo ? undefined : t("noUndo")} onPress={undo} />}
         {stepped && !tight && <IconButton icon="redo" label={t("redo")} keys={keys.redo} why={doc.canRedo ? undefined : t("noRedo")} onPress={redo} />}
         <ExportMenu doc={doc} saving={saving} before={before} whole={whole} canEdit={canEdit} moreRef={moreRef} onNew={onNew} onReveal={onReveal} onClose={onClose} />
-        {!readOnly && !waiting && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} />}
+        {!readOnly && !waiting && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} main={!sends} />}
       </div>
     </header>
   );

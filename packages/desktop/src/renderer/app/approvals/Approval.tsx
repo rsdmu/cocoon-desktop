@@ -5,23 +5,8 @@ import { useSay, useT } from "../../i18n/index.js";
 import { actWords, approvalWords } from "../../i18n/approvals.js";
 import { toastError } from "../../client/say.js";
 import { client, useConnectors, useLink, useLocale, useMe } from "../../client/store.js";
+import { PRESSING_MS, useTimeLeft } from "./timeLeft.js";
 import "./Approval.css";
-
-/** The time left is said only when it presses. */
-const PRESSING_MS = 120_000;
-
-/** Milliseconds left, renewed each second under two minutes, and not at all before. */
-function useTimeLeft(expiresAt: string, waiting: boolean): number {
-  const [now, setNow] = useState(Date.now);
-  const left = Date.parse(expiresAt) - now;
-  useEffect(() => {
-    if (!waiting || !(left > 0)) return;
-    const wait = left > PRESSING_MS ? Math.min(left - PRESSING_MS, 2 ** 31 - 1) : 1000;
-    const timer = window.setTimeout(() => setNow(Date.now()), wait);
-    return () => window.clearTimeout(timer);
-  }, [left, waiting]);
-  return left;
-}
 
 function timeWords(ms: number, locale: LocaleCode): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -50,7 +35,10 @@ function shownOf({ actionType, facts, payloadPreview }: Approval, connector: Con
   const out = new Set(["File fingerprint"]);
   if (same("Message", payloadPreview)) out.add("Message");
   if (same("Destination", account)) out.add("Destination");
-  return { facts: facts.filter(({ label }) => !out.has(label.en)), preview: same("File", payloadPreview) ? "" : payloadPreview };
+  const kept = facts.filter(({ label }) => !out.has(label.en));
+  // An email is named by its subject; then to whom, then from whom.
+  const subject = actionType === "send_email" ? kept.filter(({ label }) => label.en === "Subject") : [];
+  return { facts: [...subject, ...kept.filter((one) => !subject.includes(one))], preview: same("File", payloadPreview) ? "" : payloadPreview };
 }
 
 /** How it ended: one line, and what it means for the person. */
@@ -108,7 +96,9 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   // What the facts already give is not said twice.
   const missing = (value: string | undefined) => (value && !approval.facts.some((fact) => fact.value.includes(value)) ? value : "");
   const target = missing(approval.targetDescription);
-  const through = connector && [connector.name, connector.account].filter(Boolean).join(" · ");
+  const sends = approval.actionType === "send_email";
+  const names = connector ? [connector.name, connector.account] : [];
+  const through = (sends ? names.reverse() : names).filter(Boolean).join(" · ");
   const { facts, preview } = shownOf(approval, connector);
   return (
     <section
@@ -130,7 +120,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
           <dl id={`${id}-facts`} className="ap-facts" aria-label={t("leaves")}>
             {target && <div><dt>{t("to")}</dt><dd>{target}</dd></div>}
             {facts.map((fact, i) => <div key={i}><dt>{say(fact.label)}</dt><dd>{fact.value}</dd></div>)}
-            {through && <div><dt>{t("through")}</dt><dd>{through}</dd></div>}
+            {through && <div><dt>{t(sends ? "from" : "through")}</dt><dd>{through}</dd></div>}
           </dl>
           {preview && <pre className="ap-preview" tabIndex={0} role="region" aria-label={t("preview")}>{preview}</pre>}
         </>
@@ -141,7 +131,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
           <p className="ap-second">{link === "off" ? t("offline") : words.after}</p>
           {left <= PRESSING_MS && <p className="ap-time" role="timer">{t("timeLeft", { time: timeWords(left, locale) })}</p>}
           <div className="ap-acts">
-            <Button busy={busy === "no"} onPress={() => decide(false)}>{t("deny")}</Button>
+            <Button busy={busy === "no"} onPress={() => decide(false)}>{words.no}</Button>
             <Button kind={approval.actionType === "delete_file" ? "danger" : "solid"} busy={busy === "yes"} why={link === "off" ? t("offline") : undefined} onPress={() => decide(true)}>{words.act}</Button>
           </div>
         </>
@@ -149,7 +139,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
       {pending && !me.scope.canApprove && <Outcome icon={<Icon name="computer" />} title={t("decideOnComputer")} line={t("decideLine")} />}
       {status === "approved" && <Outcome icon={<Pixels />} title={words.doing} />}
       {status === "done" && <Outcome icon={<Icon name="check" className="ap-good" />} title={words.done} line={approval.resultText || approval.targetDescription} />}
-      {status === "denied" && <Outcome icon={<Icon name="close" />} title={t("denied")} line={t("deniedLine")} />}
+      {status === "denied" && <Outcome icon={<Icon name="close" />} title={words.refused} line={t("deniedLine")} />}
       {status === "expired" && <Outcome icon={<Icon name="history" />} title={t("expired")} line={t("expiredLine")} />}
       {status === "failed" && <Outcome icon={<Icon name="warning" className="ap-bad" />} title={t("failed")} line={[approval.resultText, t("failedLine")].filter(Boolean).join(" ")} />}
       <span className="ap-read" role="alert">{announced}</span>

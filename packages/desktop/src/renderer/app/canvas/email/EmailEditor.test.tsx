@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CanvasDoc, ChangeSet, Connector, DocOp, EmailContent } from "@cocoon/shared";
+import type { CanvasDoc, ChangeSet, Connector, DocOp, EmailContent, SessionDetail } from "@cocoon/shared";
 
-const store = vi.hoisted(() => ({ edit: vi.fn(), settle: vi.fn(), send: vi.fn(), connectors: [] as Connector[] }));
+const store = vi.hoisted(() => ({ edit: vi.fn(), settle: vi.fn(), send: vi.fn(), connectors: [] as Connector[], session: null as SessionDetail | null }));
 vi.mock("../../../client/store.js", () => ({
   actions: { edit: store.edit, settle: store.settle, send: store.send }, useConnectors: () => store.connectors,
-  useLocale: () => "en", useMe: () => ({ kind: "desktop" }), useSettings: () => ({ locale: "en" }),
+  useLocale: () => "en", useMe: () => ({ kind: "desktop" }), useSession: () => store.session, useSettings: () => ({ locale: "en" }),
 }));
 vi.mock("../text/BlocksEditor.js", () => ({ BlocksEditor: ({ label }: { label: string }) => <div role="textbox" aria-label={label} /> }));
 vi.setConfig({ testTimeout: 30_000 });
@@ -19,7 +19,7 @@ const show = (email = mail(), changes: DocOp[] = [], readOnly = false) => {
 };
 const google: Connector = { id: "google_workspace", name: "Google", account: "me@x.ca", description: { en: "", fr: "" }, state: "on", readOnly: false, hosts: [], capabilities: [{ id: "send_email", label: { en: "", fr: "" }, access: "write", enabled: true }] };
 
-beforeEach(() => { store.edit.mockReset().mockResolvedValue({}); store.settle.mockReset().mockResolvedValue({}); store.send.mockReset().mockResolvedValue({}); store.connectors = []; });
+beforeEach(() => { store.edit.mockReset().mockResolvedValue({}); store.settle.mockReset().mockResolvedValue({}); store.send.mockReset().mockResolvedValue({}); store.connectors = []; store.session = null; });
 afterEach(cleanup);
 
 describe("EmailEditor", () => {
@@ -54,15 +54,35 @@ describe("EmailEditor", () => {
   });
   it("says how to turn sending on, and with an account only asks in the conversation", async () => {
     const { unmount } = show();
-    expect(screen.queryByRole("button", { name: /Send with/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     expect(screen.getByRole("link", { name: "Connect an account to send" }).getAttribute("href")).toBe("#/connections");
     unmount();
     store.connectors = [google];
     show();
-    fireEvent.click(screen.getByRole("button", { name: /Send with Google/ }));
+    // Pressed twice, it asks once.
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(store.send).toHaveBeenCalledTimes(1);
     // No address: the gateway would take it for a recipient.
     expect(store.send).toHaveBeenCalledWith("s", { docId: "d", text: "Send this email with Google." });
-    await waitFor(() => expect(screen.getByText(/Nothing leaves before you allow it/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).getAttribute("aria-busy")).toBeNull());
+  });
+  it("puts one question at a time, and comes back when its time is out", () => {
+    vi.useFakeTimers();
+    store.connectors = [google];
+    const question = (more: object) => ({ messages: [], approvals: [{ status: "pending", actionType: "send_email", expiresAt: new Date(Date.now() + 600_000).toISOString(), ...more }] }) as unknown as SessionDetail;
+    store.session = question({});
+    show();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    act(() => void vi.advanceTimersByTime(481_000));
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    for (let second = 0; second < 122; second += 1) act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    cleanup();
+    store.session = question({ status: "denied" });
+    show();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    vi.useRealTimers();
   });
   it("folds the message it answers and cannot be written in when it may not", () => {
     show(mail({ replyTo: { from: "Luc", subject: "Question", date: "2026-12-01T10:00:00Z", text: "When?" } }), [], true);

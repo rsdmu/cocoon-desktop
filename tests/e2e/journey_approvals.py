@@ -57,9 +57,9 @@ def write_email(person: Person, subject: str, words: str) -> Locator:
 
 
 def ask_to_send(person: Person) -> Locator:
-    person.button("email.send", person.work, account="Google Workspace").click()
+    person.button("email.send", person.work).click()
     waiting = card(person).last
-    expect(waiting.get_by_role("button", name=person.t("approval.deny"))).to_be_visible(timeout=LONG)
+    expect(waiting.get_by_role("button", name=person.pick("Don’t send", "Ne pas envoyer"))).to_be_visible(timeout=LONG)
     return waiting
 
 
@@ -82,7 +82,7 @@ def test_the_question_is_whole(person: Person, others: int) -> None:
         person.page.keyboard.press("Enter")
     waiting = ask_to_send(person)
     if others:
-        expect(waiting.locator("dd").first).to_contain_text(f"voisin{others - 1}@example.com")
+        expect(waiting.locator("dd").nth(1)).to_contain_text(f"voisin{others - 1}@example.com")
     expect(waiting.locator(".ap-preview")).to_contain_text("une phrase de plus")
     hidden: list[str] = []
     for width, height in ((1440, 900), (1440, 600), (390, 844), (390, 600)):
@@ -100,14 +100,39 @@ def test_the_question_is_whole(person: Person, others: int) -> None:
 
 
 @pytest.mark.account
+@pytest.mark.parametrize("press", ["two clicks", "Enter twice"])
+def test_send_asks_and_never_sends(person: Person, cocoon: Cocoon, press: str) -> None:
+    """« Send » under an email opens one question, whatever the haste, and the keyboard never lands on its yes."""
+    connect(person)
+    write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
+    send = person.button("email.send", person.work)
+    if press == "two clicks":
+        send.dblclick()
+    else:
+        send.focus()
+        person.page.keyboard.press("Enter")
+        person.page.keyboard.press("Enter")
+    expect(card(person)).to_have_attribute("data-status", "pending", timeout=LONG)
+    if press == "Enter twice":
+        expect(card(person)).to_be_focused()
+        person.page.keyboard.press("Enter")
+    # One « Send » on the page: the one of the question.
+    expect(person.page.get_by_role("button", name=person.t("email.send"), exact=True)).to_have_count(1)
+    person.page.wait_for_timeout(800)
+    expect(card(person)).to_have_count(1)
+    expect(card(person)).to_have_attribute("data-status", "pending")
+    assert cocoon.left() == []
+
+
+@pytest.mark.account
 def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
     connect(person)
     body = write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
     waiting = ask_to_send(person)
-    for words in (TO, "Rencontre", "Bonjour Paul, à mardi.", "Google Workspace · marie@example.com"):
+    for words in (TO, "Rencontre", "Bonjour Paul, à mardi.", "marie@example.com · Google Workspace"):
         expect(waiting).to_contain_text(words)
     # The account that sends is not a recipient.
-    expect(waiting.locator("dd").first).to_have_text(TO)
+    expect(waiting.locator("dd").nth(1)).to_have_text(TO)
     for width in (390, 1440):
         person.page.set_viewport_size({"width": width, "height": 900})
         assert not (troubles := look(person, "send")), "\n".join(troubles)
@@ -161,11 +186,14 @@ def test_refuse_and_nothing_leaves(person: Person, cocoon: Cocoon) -> None:
     refused = ask_to_send(person)
     # The question is alone at the foot: nothing else can be asked before it is answered.
     expect(person.composer).to_be_hidden()
-    person.button("approval.deny", refused).click()
+    allow(person, refused, "Don’t send", "Ne pas envoyer")
     expect(refused).to_have_attribute("data-status", "denied")
     expect(person.composer).to_be_visible()
-    person.see(person.t("approval.deniedLine"))
     person.answered()
+    # Said once, and a no is not a failure.
+    answers = person.talk.get_by_role("listitem")
+    expect(answers.get_by_text(person.t("approval.deniedLine"))).to_have_count(1)
+    expect(answers.get_by_text(person.t("chat.stepsFailed"))).to_have_count(0)
     # Asked again, it needs another yes.
     asked = ask_to_send(person)
     expect(card(person)).to_have_count(2)

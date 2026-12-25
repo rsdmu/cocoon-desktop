@@ -13,7 +13,8 @@ One name for one thing, everywhere a person reads. A new string uses these.
 | change | modification | What Cocoon proposes in the work. Never « suggestion », « proposal ». |
 | accept · reject | accepter · refuser | The answer to a change. |
 | approval | autorisation | The yes before anything leaves the computer. |
-| allow · refuse | autoriser · refuser | The answer for a file, a device, a plugin or a sending. |
+| allow · refuse | autoriser · refuser | The answer for a file, a device or a plugin. |
+| send · don’t send | envoyer · ne pas envoyer | The answer to a sending. Each act that cannot be taken back has its own two words. |
 | assistant | assistant | What writes and answers. Its technical name stands only in About. |
 | install | installer | To put the assistant on the computer. Never « set up », « prepare ». |
 | connection | connexion | Google, Microsoft or the web. |
