@@ -1,0 +1,135 @@
+"""What a person could lose: a conversation deleted, a proposal refused, a file written over."""
+
+from __future__ import annotations
+
+import re
+
+import docx
+from playwright.sync_api import Locator, expect
+
+from .journey_text import LETTERS, paper, words_of
+from .person import LONG, Person
+from .server import ROOT, Cocoon
+
+
+def held(person: Person, dialog: Locator, name: str, again: str) -> None:
+    """One press only says how; held, it deletes."""
+    button = dialog.get_by_role("button", name=re.compile(f"^({re.escape(name)}|{re.escape(again)})"))
+    button.click()
+    person.page.wait_for_timeout(1500)
+    expect(button).to_have_accessible_name(re.compile(f"^{re.escape(again)}"))
+    # Going away takes the first press back.
+    person.page.mouse.move(2, 2)
+    expect(button).to_have_accessible_name(re.compile(f"^{re.escape(name)}"))
+    person.hold(button)
+
+
+def test_delete_from_the_conversation(person: Person, cocoon: Cocoon) -> None:
+    page = person.page
+    person.ask(person.pick("Write a letter to residents about the library", "Rédigez une lettre aux résidents sur la bibliothèque"))
+    person.answered()
+    person.save_copy()
+    saved = cocoon.saved(".docx")
+    address = page.url
+    more = lambda: person.button("chat.more", person.talk).first.click()  # noqa: E731
+    more()
+    page.get_by_role("menuitem", name=person.t("chat.remove"), exact=True).click()
+    person.button("chat.keep", person.dialog).click()
+    expect(person.dialog).to_have_count(0)
+    expect(paper(person)).to_be_visible()
+    more()
+    page.get_by_role("menuitem", name=person.t("chat.remove"), exact=True).click()
+    held(person, person.dialog, person.t("chat.removeYes"), person.t("chat.removeAgain"))
+    expect(page.get_by_role("heading", name=person.t("home.title"))).to_be_visible(timeout=LONG)
+    expect(page.get_by_test_id("conversation")).to_have_count(0)
+    assert saved.exists(), "The saved file went with the conversation"
+    # Its address opens nothing any more, today or after a reload.
+    person.link_is_cut = True
+    page.goto(address)
+    page.reload()
+    person.see(person.t("shell.goneTitle"), timeout=LONG)
+
+
+def test_delete_from_home(person: Person) -> None:
+    page = person.page
+    for kind in ("Letter", "Email"):
+        person.begin_work(kind)
+        expect(person.composer).to_be_visible()
+        person.visit("")
+    rows = page.get_by_test_id("conversation")
+    expect(rows).to_have_count(2)
+    # The latest is first: the email.
+    gone, stays = (rows.nth(index).get_by_role("link").get_attribute("href") for index in (0, 1))
+
+    def ask() -> None:
+        rows.first.hover()
+        rows.first.get_by_role("button").last.click()
+        page.get_by_role("menuitem", name=person.t("home.delete"), exact=True).click()
+
+    ask()
+    person.button("home.keep", person.dialog).click()
+    expect(rows).to_have_count(2)
+    ask()
+    held(person, person.dialog, person.t("home.delete"), person.t("home.deleteAgain"))
+    expect(rows).to_have_count(1)
+    page.reload()
+    expect(rows).to_have_count(1)
+    assert gone != stays and rows.first.get_by_role("link").get_attribute("href") == stays
+
+
+def test_refused_changes_leave_the_letter_as_it_was(person: Person, cocoon: Cocoon) -> None:
+    source = ROOT / LETTERS[person.locale]
+    person.open_file(source)
+    before = paper(person).inner_text()
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    expect(paper(person)).not_to_have_text(before, use_inner_text=True)
+    person.button("canvas.rejectAll", review).or_(person.button("canvas.reject", review)).click()
+    expect(review).to_have_count(0)
+    expect(paper(person)).to_have_text(before, use_inner_text=True)
+    person.page.reload()
+    expect(paper(person)).to_have_text(before, use_inner_text=True)
+    expect(review).to_have_count(0)
+    person.save_copy()
+    assert words_of(cocoon.saved(".docx")) == words_of(source)
+
+
+def outputs(cocoon: Cocoon) -> list[str]:
+    return sorted(path.name for path in (cocoon.folder / "data" / "outputs").rglob("*.docx") if path.is_file())
+
+
+def test_save_again_writes_the_same_file(person: Person, cocoon: Cocoon) -> None:
+    page = person.page
+    person.begin_work("Letter")
+    paper(person).click()
+    page.keyboard.type("Version une.")
+    person.save_copy()
+    file = cocoon.saved(".docx")
+    expect(page.locator(".ct-toast")).to_have_count(0, timeout=LONG)
+    paper(person).click()
+    page.keyboard.press("End")
+    page.keyboard.type(" Version deux.")
+    person.save_copy()
+    assert outputs(cocoon) == [file.name], "Saving again made another file"
+    assert "Version une. Version deux." in words_of(file)
+
+    # Someone else changed the file meanwhile: it is asked, and their words stay.
+    other = docx.Document(str(file))
+    other.add_paragraph("Écrit ailleurs.")
+    other.save(str(file))
+    theirs = file.read_bytes()
+    expect(page.locator(".ct-toast")).to_have_count(0, timeout=LONG)
+    paper(person).click()
+    page.keyboard.press("End")
+    page.keyboard.type(" Version trois.")
+    person.link_is_cut = True
+    person.work.get_by_role("button", name=person.t("canvas.save"), exact=True).first.click()
+    asked = page.get_by_test_id("cv-ask-stale")
+    expect(asked).to_be_visible(timeout=LONG)
+    assert file.read_bytes() == theirs, "Written over before it was asked"
+    person.button("canvas.saveCopy", asked).click()
+    expect(asked).to_have_count(0, timeout=LONG)
+    assert file.read_bytes() == theirs
+    assert len(outputs(cocoon)) == 2 and "Version trois." in words_of(cocoon.saved(".docx"))
