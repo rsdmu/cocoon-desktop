@@ -147,9 +147,8 @@ export const Message = memo(
     // Decided in the document, it says nothing more: « Accept or reject it » would be false.
     const own = props.changeSets.filter((set) => set.id === props.message.changeSetId);
     const settled = own.length > 0 && own.every((set) => set.docId === props.inSight && set.changes.every((one) => one.status !== "pending"));
-    const asks = props.approvals.some((one) => one.status === "pending");
     return (
-      <li className="ch-message" data-mine={mine || undefined} data-asks={asks || undefined} data-settled={settled || undefined} data-status={props.message.status} data-message={props.message.id}>
+      <li className="ch-message" data-mine={mine || undefined} data-settled={settled || undefined} data-status={props.message.status} data-message={props.message.id}>
         <span className="ch-read">{t(mine ? "you" : "cocoon")}</span>
         {mine ? <Mine message={props.message} /> : <Answer {...props} />}
       </li>

@@ -71,6 +71,28 @@ def letter(cocoon: Cocoon) -> email.message.EmailMessage:
 
 
 @pytest.mark.account
+def test_the_question_is_whole(person: Person) -> None:
+    """Whom, what and the two words are in sight together, without a scroll, however long the message."""
+    connect(person)
+    write_email(person, "Rencontre", "Bonjour Paul, voici une phrase de plus pour vous. " * 14)
+    waiting = ask_to_send(person)
+    expect(waiting.locator(".ap-preview")).to_contain_text("une phrase de plus")
+    hidden: list[str] = []
+    for width, height in ((1440, 900), (1440, 600), (390, 844), (390, 600)):
+        person.page.set_viewport_size({"width": width, "height": height})
+        person.page.wait_for_timeout(300)
+        for part in waiting.locator("h3, dd, button").all():
+            # Seen at its two ends, and nothing over it.
+            if not part.evaluate(
+                """node => { const box = node.getBoundingClientRect();
+                return [box.top + 2, box.bottom - 2].every(y => { const at = document.elementFromPoint(box.left + 2, y);
+                  return at && (node.contains(at) || at.contains(node) && at.closest('.ct-act, dl')); }); }"""
+            ):
+                hidden.append(f"{width}×{height}: {part.inner_text()}")
+    assert not hidden, "\n".join(hidden)
+
+
+@pytest.mark.account
 def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
     connect(person)
     body = write_email(person, "Rencontre", "Bonjour Paul, à mardi.")
@@ -81,7 +103,6 @@ def test_send_only_what_the_card_showed(person: Person, cocoon: Cocoon) -> None:
     expect(waiting.locator("dd").first).to_have_text(TO)
     for width in (390, 1440):
         person.page.set_viewport_size({"width": width, "height": 900})
-        waiting.scroll_into_view_if_needed()
         assert not (troubles := look(person, "send")), "\n".join(troubles)
     # The email changes while its card waits: what was shown is what leaves.
     body.click()
@@ -174,6 +195,8 @@ def test_a_card_closes_with_its_time(person: Person, cocoon: Cocoon) -> None:
     person.page.clock.fast_forward("01:30")
     expect(waiting).to_have_attribute("data-status", "expired")
     expect(waiting.get_by_role("button")).to_have_count(0)
+    # The gateway has said nothing yet: one can ask again all the same.
+    expect(person.composer).to_be_visible()
     assert cocoon.left() == []
 
 

@@ -48,26 +48,38 @@
 
   // A press goes to what is under it: no control covers another, and between two decisions each owns its own side.
   const words = [];
-  /** What scrolls passes under what stands still: that is not covered, it is scrolled. */
+  /** What slides it, if something does. */
   const frameOf = (node) => {
     let at = node.parentElement;
     while (at && !(/auto|scroll/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
     return at;
   };
   const at = (x, y) => document.elementFromPoint(x, y)?.closest(controls);
+  const coverOf = (node) => {
+    const box = node.getBoundingClientRect();
+    for (let x = box.left + 1; x < box.right; x += 1) {
+      const over = at(x, (box.top + box.bottom) / 2);
+      if (over && over !== node && !over.contains(node) && !node.contains(over)) return { over, at: Math.round(x - box.left) };
+    }
+    return null;
+  };
   for (const node of document.querySelectorAll(controls)) {
     if (!seen(node) || node.isContentEditable) continue;
     const box = node.getBoundingClientRect();
     const y = (box.top + box.bottom) / 2;
     if (node.matches(".ct-button")) words.push([node, box]);
     if (!node.matches(".ct-button, .ct-icon-button")) continue;
-    for (let x = box.left + 1; x < box.right; x += 1) {
-      const over = at(x, y);
-      if (over && over !== node && frameOf(over) === frameOf(node) && !over.contains(node) && !node.contains(over)) {
-        found.push(`covered at ${Math.round(x - box.left)} of ${Math.round(box.width)} px: ${show(node)} by ${show(over)}`);
-        break;
-      }
+    let cover = coverOf(node);
+    const frame = cover && frameOf(node);
+    if (frame && frame !== frameOf(cover.over)) {
+      // Brought to the middle of its frame, as one would do with a finger: covered there, it is covered.
+      const was = frame.scrollTop;
+      const room = frame.getBoundingClientRect();
+      frame.scrollTop += y - (room.top + room.bottom) / 2;
+      cover = coverOf(node);
+      frame.scrollTop = was;
     }
+    if (cover) found.push(`covered at ${cover.at} of ${Math.round(box.width)} px: ${show(node)} by ${show(cover.over)}`);
   }
   for (const [node, box] of words) {
     const y = (box.top + box.bottom) / 2;
