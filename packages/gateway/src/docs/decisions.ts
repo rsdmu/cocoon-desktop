@@ -10,7 +10,8 @@ const MAX_PROPOSALS = 100;
 
 const waitingIn = ({ set }: Proposal): string[] => set.changes.filter((change) => change.status === "pending").map((change) => change.id);
 
-const said = ({ op, before, after }: Change): string => JSON.stringify([op.op, before, after]);
+/** A set that takes another in says its changes again as they were: the same words in the same place. */
+const said = ({ op }: Change): string => JSON.stringify(op);
 /** What the person refused by hand in a set. */
 const refusedIn = ({ set }: Proposal): Set<string> => new Set(set.changes.filter((change) => change.status === "rejected").map(said));
 
