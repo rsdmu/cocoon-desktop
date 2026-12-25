@@ -17,8 +17,9 @@ const YES_NO: Shape<boolean> = {
   parse: (text) => (/^\s*yes/i.test(text) ? true : /^\s*no/i.test(text) ? false : undefined),
 };
 
-async function yes(model: LocalModel, text: string, signal: AbortSignal): Promise<number> {
-  const result = await model.generate({ messages: [{ role: "user", content: text }], kind: "choose", maxTokens: 2, shape: YES_NO, sampling: { temperature: 0 }, think: false, topProbs: 10, signal });
+/** 0 to 1: how sure the model is of « yes » to one plain question. */
+export async function sureOf(model: LocalModel, question: string, signal: AbortSignal): Promise<number> {
+  const result = await model.generate({ messages: [{ role: "user", content: `${question} Answer yes or no.` }], kind: "choose", maxTokens: 2, shape: YES_NO, sampling: { temperature: 0 }, think: false, topProbs: 10, signal });
   let [forYes, forNo] = [0, 0];
   for (const { token, p } of result.probs?.[0]?.top ?? []) {
     const word = token.trim().toLowerCase();
@@ -32,4 +33,4 @@ async function yes(model: LocalModel, text: string, signal: AbortSignal): Promis
 
 /** 0 to 1: how sure the model is that the doubt is unfounded. */
 export const cleared = (model: LocalModel, { kind, claim, evidence }: Doubt["ask"], signal: AbortSignal): Promise<number> =>
-  yes(model, `${QUESTIONS[kind](evidence, claim)} Answer yes or no.`, signal);
+  sureOf(model, QUESTIONS[kind](evidence, claim), signal);

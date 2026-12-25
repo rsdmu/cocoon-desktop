@@ -3,6 +3,7 @@ import { GatewayError, type EnginePort } from "../ports.js";
 import { answer } from "./answer.js";
 import { editSheet, editSlides, editText } from "./edit.js";
 import { Live } from "./emitter.js";
+import { asksForChange } from "./doubt.js";
 import { decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
@@ -200,6 +201,7 @@ async function work(run: Run): Promise<void> {
     if (!fits(run.doc, need)) return answer(run);
   }
   check(run);
+  if (job === "answer") job = (await asksForChange(run, { text: run.request, ...facts })) ?? job;
   switch (job) {
     case "write": return writeText(run);
     case "new_email": return writeEmail(run);

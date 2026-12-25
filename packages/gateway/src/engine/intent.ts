@@ -1,7 +1,7 @@
 import { understand, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
-import { saidOf } from "./orders.js";
+import { isAbout, saidOf } from "./orders.js";
 
 /**
  * What the person wants, decided by code: a small model is asked one simple thing at a time.
@@ -157,7 +157,7 @@ export function decideJob(input: IntentInput): Job {
   // « Could we have a title on this? » is asked politely. « Il faut une signature ? » is a question.
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
   const said = kind && kind !== "source" ? saidOf(input.text) : null;
-  const question = !wished && !part && (said === null ? isQuestion(input.text) : said === "question" || wantsWords(t));
+  const question = !wished && !part && (said === null ? isQuestion(input.text) : said === "question" || said === "command" || wantsWords(t) || (said === "tell" && !input.shortcut && !EDIT.test(t)));
   const edits = wished || part || EDIT.test(t) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
   // « Ne t'en fais pas » makes nothing.
   const makes = MAKE.test(t) && !/^ne (?:t'|vous )en fai/.test(t);
@@ -193,9 +193,6 @@ export function decideJob(input: IntentInput): Job {
   // A PDF or a scan is never changed: its new version is a new document.
   if (kind === "source" && edits) return "write";
 
-  // Neither a question nor small talk, and nothing new is asked for: it is about what is open.
-  if (kind && !input.shortcut && (said === "order" || said === "fact")) return kind === "sheet" ? "edit_sheet" : kind === "slides" ? "edit_slides" : "edit_text";
-
   switch (input.shortcut) {
     case "email":
       return "new_email";
@@ -213,6 +210,20 @@ export function decideJob(input: IntentInput): Job {
   if (file === "slides" && edits) return "edit_slides";
   if (file === "text" && edits) return "edit_text";
   return makes ? "write" : "answer";
+}
+
+/**
+ * « Answer » for want of a verb that code knows: « thin it out », « our office moved to the third floor ».
+ * The change it may be, for the model to say; null when there is no doubt. `open` is the text of the document.
+ */
+export function doubtOf(job: Job, input: IntentInput, open: string): Job | null {
+  const kind = input.doc?.content.kind;
+  if (job !== "answer" || !kind || kind === "source" || input.shortcut) return null;
+  const t = plain(input.text);
+  if (wantsWords(t) || besidesTheFile(t) !== null) return null;
+  const said = saidOf(input.text);
+  if (said !== "order" && !(said === "fact" && isAbout(input.text, open))) return null;
+  return kind === "sheet" ? "edit_sheet" : kind === "slides" ? "edit_slides" : "edit_text";
 }
 
 const CHANGES: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate"]);
