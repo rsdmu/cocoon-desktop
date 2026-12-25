@@ -51,6 +51,7 @@ export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (device.kind === "phone" && attachments.some((a) => a.kind !== "upload" && !(a.kind === "doc" && a.docId === device.scope.docId))) {
     throw new GatewayError("not_allowed", BAD.phone);
   }
+  if (device.kind === "phone" && command) throw new GatewayError("not_allowed", BAD.computer);
   return {
     text,
     attachments,

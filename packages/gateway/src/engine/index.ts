@@ -17,6 +17,22 @@ export interface Engine extends EnginePort {
   dispose(): void;
 }
 
+function docOf(docs: EngineDeps["docs"], session: SessionDetail, input: SendMessageInput, device: Device): CanvasDoc | null {
+  const asked = input.docId ?? input.selection?.docId;
+  // A device tied to one document never works on the one that happens to be open on the computer.
+  const own = device.scope.docId;
+  if (own && [input.docId, input.selection?.docId].some((id) => id && id !== own)) throw new GatewayError("not_allowed", BAD.computer);
+  if (asked && !session.docs.some((d) => d.id === asked)) throw new GatewayError("not_found", BAD.shape);
+  const id = asked ?? own ?? session.activeDocId;
+  if (!id || !session.docs.some((d) => d.id === id)) return null;
+  try {
+    return docs.get(id);
+  } catch (error) {
+    if (asked) throw error;
+    return null;
+  }
+}
+
 export function createEngine(deps: EngineDeps): Engine {
   const { sessions, docs, plugins, settings, bus } = deps;
   /** One answer at a time in a conversation. */
@@ -34,19 +50,6 @@ export function createEngine(deps: EngineDeps): Engine {
     running.delete(event.sessionId);
   });
 
-  function docOf(session: SessionDetail, input: SendMessageInput): CanvasDoc | null {
-    const asked = input.docId ?? input.selection?.docId;
-    if (asked && !session.docs.some((d) => d.id === asked)) throw new GatewayError("not_found", BAD.shape);
-    const id = asked ?? session.activeDocId;
-    if (!id) return null;
-    try {
-      return docs.get(id);
-    } catch (error) {
-      if (asked) throw error;
-      return null;
-    }
-  }
-
   function requestOf(input: SendMessageInput): { request: string; locale: "en" | "fr" } {
     const own = settings.get().locale;
     const locale = languageOf(input.text, own);
@@ -59,7 +62,7 @@ export function createEngine(deps: EngineDeps): Engine {
   }
 
   function begin(session: SessionDetail, input: SendMessageInput, device: Device, message: ChatMessage): void {
-    const doc = docOf(session, input);
+    const doc = docOf(docs, session, input, device);
     const { request, locale } = requestOf(input);
     const abort = new AbortController();
     const live = new Live(message, bus, sessions);
@@ -95,7 +98,7 @@ export function createEngine(deps: EngineDeps): Engine {
       const input = checkInput(raw, device);
       const session = sessions.get(sessionId);
       free(sessionId);
-      docOf(session, input);
+      docOf(docs, session, input, device);
       requestOf(input);
       const now = Date.now();
       const user: ChatMessage = {
@@ -143,8 +146,10 @@ export function createEngine(deps: EngineDeps): Engine {
         inputs.get(user.id) ?? { text: user.text, attachments: user.attachments, ...(user.selection ? { selection: user.selection } : {}), ...(user.command ? { command: user.command } : {}) },
         device,
       );
-      docOf(session, input);
+      docOf(docs, session, input, device);
       requestOf(input);
+      // Trying again gives up the changes proposed before: not those of a document out of reach.
+      if (device.scope.docId && old?.docId && old.docId !== device.scope.docId) throw new GatewayError("not_allowed", BAD.computer);
       if (old?.role === "assistant" && old.changeSetId && old.docId) {
         try {
           docs.settle(old.docId, old.changeSetId, { reject: "all" }, device.id);
