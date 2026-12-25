@@ -129,7 +129,6 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
       {unseen && (
         <span className="ch-newest">
           <Button
-            icon="chevron-down"
             onPress={() => {
               toEnd();
               log.current?.focus({ preventScroll: true });
