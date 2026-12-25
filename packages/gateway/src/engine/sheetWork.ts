@@ -1,0 +1,335 @@
+import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, recalculate, shiftFormula, toA1, type A1Range, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
+import { fold } from "./language.js";
+import type { Key, SheetAct } from "./sheetActs.js";
+import { cellsIn, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, nothingYet, rowsNamed, rowsOf, smallTable, tableAt, titlesOver, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
+import { sumsFor } from "./sheetTotals.js";
+import { isEmpty, unknownIn, width, type Edit, type Placed } from "./sheets.js";
+import { LINE } from "./words.js";
+
+/** A line that does not work, told to the model once so that it can write it again. */
+export interface Wrong { ref: string; formula: string; error: string }
+
+/** What one line of the model changed, before the whole is calculated. */
+interface Done { sheet: string; places: Placed[]; filled: boolean }
+
+export class SheetWork {
+  private sheets: Sheet[];
+  private readonly done: Done[] = [];
+  private readonly made = new Set<string>();
+  private sorted = false;
+  /** The new tab that a total without a name is for; empty when it could not be made. */
+  private latest: string | null = null;
+  private readonly told: Wrong[] = [];
+  private readonly skipped = new Set<string>();
+  refused = 0;
+  /** New tabs with some of the rows: they hold values, and the person is told. */
+  readonly copies: string[] = [];
+  /** The rows and columns that were sorted, when the table was not sure. */
+  readonly extents: string[] = [];
+
+  /** `insisted`: the cells that the model was told about already, and writes again. */
+  constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode, private readonly insisted: ReadonlySet<string> = new Set()) {
+    this.sheets = before;
+  }
+
+  run(acts: SheetAct[]): void {
+    for (const act of acts) {
+      const sheet = this.named(act.sheet, act.act === "total");
+      if (!sheet || !this.take(sheet, act)) this.refused += 1;
+      else this.sheets = recalculate(this.sheets);
+    }
+  }
+
+  private named(name: string | null, afterCopy: boolean): Sheet | undefined {
+    if (name) return this.sheets.find((s) => fold(s.name) === fold(name.trim()));
+    // The total of a tab that could not be made is not for the list it was made from.
+    return this.sheets.find((s) => s.id === (afterCopy ? this.latest ?? this.home.id : this.home.id));
+  }
+
+  /** Not done, and the model is told why. */
+  private refuse(ref: string, formula: string, error: string): false {
+    this.told.push({ ref, formula, error });
+    return false;
+  }
+
+  private take(sheet: Sheet, act: SheetAct): boolean {
+    switch (act.act) {
+      case "cell": return this.cell(sheet, act.at, act.value);
+      case "fill": return this.fill(sheet, act.at, act.value);
+      case "sort": return this.sort(sheet, act.at, act.keys);
+      case "copy": return this.copy(sheet, act);
+      case "total": {
+        const cells = sumsFor(sheet, "SUM", this.locale, { ...act, ...this.added(sheet, act.columns) });
+        return cells.length > 0 && this.put(sheet, cells);
+      }
+    }
+  }
+
+  /** The small table that this answer has just put beside a long one: its total goes right under it. */
+  private added(sheet: Sheet, columns: number[]): { table: Table; end: number } | null {
+    const was = this.before.find((s) => s.id === sheet.id);
+    const isNew = (col: number): boolean => was !== undefined && was.rows.every((row) => isEmpty(row[col]));
+    if (!columns.length || !columns.every(isNew)) return null;
+    const to = Math.max(...columns);
+    let from = Math.min(...columns);
+    while (from > 0 && isNew(from - 1)) from -= 1;
+    const rows = sheet.rows.map((_, r) => r).filter((r) => sheet.rows[r]!.slice(from, to + 1).some((c) => !isEmpty(c)));
+    const table = smallTable(sheet, { startRow: rows[0]! + 1, endRow: rows.at(-1)!, startCol: from, endCol: to });
+    return table && { table, end: rows.at(-1)! };
+  }
+
+  private read(at: A1Range, value: string): Cell | null {
+    const cell = value.startsWith("=") ? { value: null, formula: wholeSums(normalizeFormula(value)) } : parseInput(value, this.locale);
+    const [unknown] = unknownIn(cell, this.given);
+    if (unknown === undefined) return { ...cell, author: "cocoon" };
+    this.refuse(toA1(at.startRow, at.startCol), value, LINE.notGiven(this.locale, String(unknown)));
+    return null;
+  }
+
+  private cell(sheet: Sheet, at: A1Range, value: string): boolean {
+    const { startRow: row, startCol: col } = at;
+    const cell = this.read(at, value);
+    if (!cell || row > sheet.rows.length + 50 || col > width(sheet) + 20) return false;
+    const old = sheet.rows[row]?.[col];
+    // The amount of a person, written over the name of their team: the column is not the right one.
+    if (typeof cell.value === "number" && !this.insisted.has(toA1(row, col)) && mostlyWords(sheet, row, col)) return this.refuse(toA1(row, col), value, LINE.holdsWords(this.locale, String(old!.value)));
+    const format = cell.format ?? old?.format ?? (cell.formula ? sheet.rows[row - 1]?.[col]?.format : undefined);
+    const title = row === 0 ? sheet.rows[0]?.some((c) => c.bold) : old?.bold;
+    return this.put(sheet, [{ row, col, cell: { ...cell, ...(format ? { format } : {}), ...(title ? { bold: true } : {}), ...(old?.fill ? { fill: old.fill } : {}) } }]);
+  }
+
+  /** The formula of the first row, copied down as in a spreadsheet, to the end of the table it reads. */
+  private fill(sheet: Sheet, at: A1Range, value: string): boolean {
+    if (!value) return this.goDown(sheet, at);
+    // « FILL D9: =D7+D8 », written for the total row: it is for that cell, not for what stands under the table.
+    if (at.startRow === at.endRow && isTotal(sheet, at.startRow, tableAt(sheet, at))) return this.cell(sheet, at, value);
+    const cell = this.read(at, value);
+    if (!cell || at.startCol > width(sheet) + 20) return false;
+    let own = this.beside(sheet, at, cell.formula ?? "", at.startRow);
+    const formula = cell.formula && !rowsNamed(cell.formula).length ? forEachRow(cell.formula, own.rows, own.table) : cell.formula;
+    // « C1:C9: =B2*2 » starts on the titles: the formula says itself for which row it is written.
+    if (formula && !own.rows.includes(at.startRow)) own = rowsNamed(formula).map((row) => this.beside(sheet, at, formula, row)).find((o) => o.rows.includes(o.written)) ?? own;
+    const { written, reads, table, rows } = own;
+    const places: Placed[] = [];
+    for (const row of rows) {
+      const line = sheet.rows[row]!;
+      // A note under the table has nothing to calculate.
+      if (reads.length && reads.every((col) => isEmpty(line[col])) && line.slice(table.from, table.to + 1).filter((c) => !isEmpty(c)).length < 2) continue;
+      for (let col = at.startCol; col <= at.endCol; col += 1) {
+        const format = cell.format ?? line[col]?.format;
+        places.push({ row, col, cell: { ...cell, ...(formula ? { formula: shiftFormula(formula, row - written, col - at.startCol) } : {}), ...(format ? { format } : {}), ...(line[col]?.fill ? { fill: line[col]!.fill } : {}) } });
+      }
+    }
+    return places.length > 0 && this.put(sheet, places, true);
+  }
+
+  /** « FILL I2:J7 » alone: the formulas of its first row go down, as with the handle of a spreadsheet. */
+  private goDown(sheet: Sheet, at: A1Range): boolean {
+    const row = sheet.rows[at.startRow] ?? [];
+    const places = Array.from({ length: at.endCol - at.startCol + 1 }, (_, i) => at.startCol + i).flatMap((col): Placed[] => {
+      const { formula, value: _value, error: _error, ...look } = row[col] ?? { value: null };
+      return formula ? Array.from({ length: at.endRow - at.startRow }, (_, i) => ({ row: at.startRow + 1 + i, col, cell: { value: null, formula: shiftFormula(formula, i + 1, 0), ...look } })) : [];
+    });
+    return places.length > 0 && this.put(sheet, places, true);
+  }
+
+  /** The table that a formula reads on the row it is written for, or the one to the left. */
+  private beside(sheet: Sheet, at: A1Range, formula: string, written: number): { written: number; reads: number[]; table: Table; rows: number[] } {
+    const reads = cellsIn(formula).filter((ref) => ref.row === written).map((ref) => ref.col);
+    const left = Math.max(0, at.startCol - 1);
+    const table = tableAt(sheet, { ...at, ...(reads.length ? { startCol: Math.min(...reads), endCol: Math.max(...reads) } : { startCol: left, endCol: left }) });
+    return { written, reads, table, rows: rowsOf(sheet, at, table) };
+  }
+
+  /** The rows of one table move whole, with their colours; a table beside it, the titles and the totals stay. */
+  private sort(sheet: Sheet, at: A1Range, keys: Key[]): boolean {
+    const table = smallTable(sheet, at) ?? tableAt(sheet, at);
+    const rows = rowsOf(sheet, at, table);
+    if (!keys.length || rows.length < 2 || keys.some((k) => k.col < table.from || k.col > table.to)) return false;
+    const order = [...rows].sort(this.by(sheet, keys));
+    const places = rows.flatMap((to, i): Placed[] => {
+      const from = order[i]!;
+      return Array.from({ length: table.to - table.from + 1 }, (_, n) => {
+        const cell = sheet.rows[from]?.[table.from + n];
+        return { row: to, col: table.from + n, cell: cell?.formula ? { ...cell, formula: shiftFormula(cell.formula, to - from, 0) } : (cell ?? null) };
+      });
+    });
+    this.sorted = true;
+    if (guessed(sheet, at, table, rows)) this.extents.push(`${toA1(rows[0]!, table.from)}:${toA1(rows.at(-1)!, table.to)}`);
+    return this.put(sheet, places);
+  }
+
+  /** The rows that answer a condition, or null when it does not work out. The model writes it for the first row it names. */
+  private rowsWhere(sheet: Sheet, at: A1Range, rows: number[], where: string): number[] | null {
+    const test = forEachRow(normalizeFormula(`=${joined(where.replace(/^=/, ""))}`), rows, tableAt(sheet, at));
+    const [written] = rowsNamed(test);
+    // The same answer for every row is no choice.
+    if (written === undefined) return null;
+    const free = width(sheet) + 1;
+    const own = (r: number): string => forRow(test, written, r);
+    const probe = { ...sheet, rows: sheet.rows.map((row, r) => (rows.includes(r) ? [...Array.from({ length: free }, (_, c) => row[c] ?? { value: null }), { value: null, formula: nothingYet(sheet, own(r)) }] : row)) };
+    const tried = recalculate(this.sheets.map((s) => (s.id === sheet.id ? probe : s))).find((s) => s.id === sheet.id)!;
+    if (rows.some((r) => tried.rows[r]?.[free]?.error)) return null;
+    return rows.filter((r) => {
+      const words = unreadBeside(sheet, own(r));
+      for (const one of words) this.skipped.add(one);
+      return !words.length && tried.rows[r]?.[free]?.value === true;
+    });
+  }
+
+  /** A new tab with the title row and the rows that answer the condition, counted by code. */
+  private copy(sheet: Sheet, { at, name, where, keys }: Extract<SheetAct, { act: "copy" }>): boolean {
+    const title = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim();
+    this.latest = "";
+    if (!title || this.sheets.some((s) => fold(s.name) === fold(title))) return false;
+    const table = tableAt(sheet, at);
+    const all = rowsOf(sheet, at, table);
+    const first = all[0];
+    let rows = where ? this.rowsWhere(sheet, at, all, where) : all;
+    if (first === undefined || !rows) return first !== undefined && this.refuse(`COPY ${toA1(at.startRow, at.startCol)}:${toA1(at.endRow, at.endCol)} TO ${name} WHERE`, where ?? "", LINE.noTest(this.locale));
+    if (keys.length) rows = [...rows].sort(this.by(sheet, keys));
+    const line = (r: number): Cell[] => Array.from({ length: at.endCol - at.startCol + 1 }, (_, i) => {
+      const { formula: _formula, error: _error, ...cell } = sheet.rows[r]?.[at.startCol + i] ?? { value: null };
+      return { ...cell, author: "cocoon" };
+    });
+    const titles = titlesOver(sheet, first, table) ?? first - 1;
+    const head = titles >= 0 ? [line(titles).map((c) => ({ ...c, bold: true }))] : [];
+    const made: Sheet = { id: newId("sh"), name: title, rows: [...head, ...rows.map(line)], charts: [] };
+    this.sheets = [...this.sheets, made];
+    this.made.add(made.id);
+    this.copies.push(title);
+    this.latest = made.id;
+    return true;
+  }
+
+  private by(sheet: Sheet, keys: Key[]): (a: number, b: number) => number {
+    const words = new Intl.Collator(this.locale, { numeric: true, sensitivity: "base" });
+    return (a, b) => {
+      for (const { col, down } of keys) {
+        const [x, y] = [sheet.rows[a]?.[col], sheet.rows[b]?.[col]];
+        // What is empty goes last, in both directions.
+        if (isEmpty(x) || isEmpty(y)) {
+          if (isEmpty(x) !== isEmpty(y)) return isEmpty(x) ? 1 : -1;
+          continue;
+        }
+        const side = typeof x!.value === "number" && typeof y!.value === "number" ? x!.value - y!.value : words.compare(String(x!.value), String(y!.value));
+        if (side) return down ? -side : side;
+      }
+      return a - b;
+    };
+  }
+
+  private put(sheet: Sheet, places: Placed[], filled = false): boolean {
+    const rows = sheet.rows.map((row) => [...row]);
+    for (const { row, col, cell } of places) {
+      while (rows.length <= row) rows.push([]);
+      while (rows[row]!.length <= col) rows[row]!.push({ value: null });
+      rows[row]![col] = cell ?? { value: null };
+    }
+    this.sheets = this.sheets.map((s) => (s.id === sheet.id ? { ...s, rows } : s));
+    this.done.push({ sheet: sheet.id, places, filled });
+    return true;
+  }
+
+  private at(id: string, row: number, col: number): Cell | undefined {
+    return this.sheets.find((s) => s.id === id)?.rows[row]?.[col];
+  }
+
+  /**
+   * The formulas that do not calculate. In a column where a few rows lack a figure, those rows show nothing;
+   * any other formula with an error is taken out, and told.
+   */
+  settle(): Wrong[] {
+    const wrong = [...this.told];
+    // « FILL G2:H9 », then « FILL H2:H9 »: a cell belongs to the last line that wrote it.
+    const last = new Map(this.done.flatMap(({ sheet, places }) => places.map((p) => [`${sheet} ${p.row}:${p.col}`, p] as const)));
+    for (const { sheet, places: all, filled } of [...this.done]) {
+      const places = all.filter((p) => last.get(`${sheet} ${p.row}:${p.col}`) === p);
+      const bad = places.filter((p) => p.cell?.formula && this.at(sheet, p.row, p.col)?.error);
+      if (!bad.length) continue;
+      const mine = this.sheets.find((s) => s.id === sheet)!;
+      if (filled && bad.length * 2 < places.length && bad.every((p) => this.at(sheet, p.row, p.col)!.error !== "#NAME?")) {
+        for (const p of bad) this.tell(mine, p);
+        this.put(mine, places.flatMap((p) => (p.cell?.formula ? [{ ...p, cell: { ...p.cell, formula: `=IFERROR(${p.cell.formula.slice(1)},"")` } }] : [])));
+      } else {
+        for (const p of bad.slice(0, 5)) wrong.push({ ref: `${mine.id === this.home.id ? "" : `${mine.name}!`}${toA1(p.row, p.col)}`, formula: p.cell!.formula!, error: this.at(sheet, p.row, p.col)!.error! });
+        this.put(mine, bad.map((p) => ({ ...p, cell: this.before.find((s) => s.id === sheet)?.rows[p.row]?.[p.col] ?? null })));
+        this.refused += bad.length;
+      }
+      this.sheets = recalculate(this.sheets);
+    }
+    return wrong;
+  }
+
+  /** Why a row of a column stays empty. A figure that is not there yet is seen; anything else is said. */
+  private tell(sheet: Sheet, { row, col, cell }: Placed): void {
+    const words = unreadIn(sheet, cell!.formula!, true);
+    for (const one of words) this.skipped.add(one);
+    const missing = cellsIn(cell!.formula!).some((ref) => ["", null, undefined].includes(sheet.rows[ref.row]?.[ref.col]?.value as string | null | undefined));
+    if (!words.length && !missing) this.skipped.add(`${toA1(row, col)} (${sheet.rows[row]![col]!.error})`);
+  }
+
+  /** The cells that no calculation could use, with their place. */
+  unread(): string[] {
+    for (const { sheet, places } of this.done) {
+      const mine = this.sheets.find((s) => s.id === sheet)!;
+      for (const { row, col } of places) for (const one of unreadIn(mine, mine.rows[row]?.[col]?.formula ?? "", false)) this.skipped.add(one);
+    }
+    return [...this.skipped];
+  }
+
+  /** One proposal for each thing done; all in one when rows moved, since the rest stands on the new order. */
+  edits(): Edit[] {
+    const out: Edit[] = [];
+    for (const old of this.before) {
+      const seen = new Set<string>();
+      const groups = this.done.filter((d) => d.sheet === old.id).map((d) => d.places.filter(({ row, col }) => !seen.has(`${row}:${col}`) && Boolean(seen.add(`${row}:${col}`))));
+      const changed = groups.map((places) => places.flatMap(({ row, col }): Placed[] => {
+        const now = this.dressed(old.id, row, col);
+        const was = old.rows[row]?.[col];
+        return same(now, was) ? [] : [{ row, col, cell: isEmpty(now) && !now?.fill ? null : now! }];
+      }));
+      for (const cells of this.sorted ? [changed.flat()] : changed) if (cells.length) out.push({ op: { op: "set_cells", sheetId: old.id, cells: cells.sort((a, b) => a.row - b.row || a.col - b.col) } });
+    }
+    for (const sheet of this.sheets) if (this.made.has(sheet.id)) out.push({ op: { op: "add_sheet", sheet: { ...sheet, rows: sheet.rows.map((row, r) => row.map((_, c) => this.dressed(sheet.id, r, c) ?? { value: null })) } } });
+    return out;
+  }
+
+  /** The sheets as they are after the work, for one that nobody has seen yet. */
+  result(): Sheet[] {
+    return this.sheets.map((s) => ({ ...s, rows: s.rows.map((row, r) => row.map((cell, c) => this.dressed(s.id, r, c) ?? cell)) }));
+  }
+
+  private dressed(id: string, row: number, col: number): Cell | undefined {
+    const cell = this.at(id, row, col);
+    if (cell?.author !== "cocoon" || !cell.formula || cell.format || typeof cell.value !== "number") return cell;
+    const format = this.lookOf(this.sheets.find((s) => s.id === id)!, row, col);
+    return format ? { ...cell, format } : cell;
+  }
+
+  /**
+   * One look for a column under its title. A share is a division that stays small, and is shown in %;
+   * long fractions get two decimals: 0.278, not 0.277777777778.
+   */
+  private lookOf(sheet: Sheet, row: number, col: number): Cell["format"] {
+    const head = sheet.rows.slice(0, row).findLastIndex((line) => typeof line[col]?.value === "string" && !line[col]!.formula);
+    const next = sheet.rows.findIndex((line, r) => r > row && typeof line[col]?.value === "string" && !line[col]!.formula);
+    const mine = sheet.rows.slice(head + 1, next < 0 ? undefined : next).map((line) => line[col]).filter((c) => c?.formula && !c.format && typeof c.value === "number") as Cell[];
+    if (mine.every((c) => cellText(c, "en").replace(/^.*\.|^-?\d+$/, "").length <= 2)) return undefined;
+    const title = String(sheet.rows[head]?.[col]?.value ?? "");
+    const own = mine.filter((c) => !/^=\s*(?:SUM|SOMME|AVERAGE|MOYENNE|MIN|MAX)\(/i.test(c.formula!));
+    const share = /%|percent|pourcent|margin|marge|share|\bpart\b|\brate\b|taux/i.test(title) && own.length > 0 && own.every((c) => c.formula!.includes("/") && !/\*\s*100\b/.test(c.formula!)) && mine.every((c) => Math.abs(c.value as number) <= 5);
+    return share ? "percent" : "number";
+  }
+}
+
+/** The same to the eye: what it holds and how it looks. An empty cell with a colour is not an empty cell. */
+const same = (a: Cell | undefined, b: Cell | undefined): boolean =>
+  isEmpty(a) && isEmpty(b) ? a?.fill === b?.fill : a?.value === b?.value && a?.formula === b?.formula && a?.fill === b?.fill && Boolean(a?.bold) === Boolean(b?.bold) && a?.format === b?.format;
+
+/** Where the data ends and where there is room: the model does not count the rows. */
+export function edgesOf(sheet: Sheet, locale: LocaleCode): string {
+  const last = sheet.rows.findLastIndex((row) => row.some((c) => !isEmpty(c))) + 1;
+  const free = columnName(width(sheet));
+  return locale === "fr" ? `Dernière ligne remplie : ${last}. Première colonne libre : ${free}.` : `Last filled row: ${last}. First free column: ${free}.`;
+}

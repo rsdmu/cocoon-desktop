@@ -428,7 +428,16 @@ describe("new work", () => {
     assert.equal(rows[2][1].value, null);
     assert.equal(rows[3][1].formula, "=SUM(B2:B3)");
     assert.equal(rows[3][1].value, 1200);
-    assert.match(m.text, /1 amounts? empty/);
+    assert.match(m.text, /one amount empty/);
+  });
+  it("a number worked out by the model is asked for as a calculation", async () => {
+    const model = saying("# Seats\n| Item | Seats |\n|---|---|\n| Free | 17 |\n| Rows | 8 |", "CELL B2: =20-3\nCELL B3: 1");
+    const box = setup({ model });
+    const m = await box.ask("Create a spreadsheet: 20 seats, 3 taken");
+    const { rows } = box.docs.get(m.docId).content.sheets[0];
+    assert.deepEqual([rows[1][1].value, rows[1][1].formula], [17, "=20-3"]);
+    assert.match(model.calls[1].messages.at(-1).content, /B2: 17/);
+    assert.match(m.text, /one amount empty/);
   });
   it("runs the command of a plugin", async () => {
     const box = setup();
@@ -520,7 +529,18 @@ describe("changes are proposals", () => {
     const { changes } = box.docs.changeSets(doc.id)[0];
     assert.equal(changes.length, 1);
     assert.equal(changes[0].op.cells[0].cell.formula, "=C4-B4");
-    assert.match(m.text, /2 cells/);
+    assert.match(m.text, /2 things/);
+  });
+  it("asks once more for the formula that fails, and only for it", async () => {
+    const model = saying("CELL D1: Change\nFILL D2:D4: =DELTA(C2,B2)", "FILL D2:D4: =C2-B2");
+    const box = setup({ model });
+    const doc = box.start(budget);
+    const m = await box.ask("Add a column with the difference by row");
+    assert.equal(model.calls.length, 2);
+    assert.match(model.calls[1].messages.at(-1).content, /D2: =DELTA\(C2,B2\) → #NAME\?/);
+    const cells = box.docs.changeSets(doc.id)[0].changes.flatMap((c) => c.op.cells);
+    assert.deepEqual(cells.map((c) => c.cell.formula ?? c.cell.value), ["Change", "=C2-B2", "=C3-B3", "=C4-B4"]);
+    assert.doesNotMatch(m.text, /could not check/);
   });
   it("changes one slide", async () => {
     const box = setup({ model: saying("REPLACE s2: Better title | One | Two") });

@@ -9,7 +9,11 @@ import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
-import { cellEdits, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { mended, sheetActs, type SheetAct } from "./sheetActs.js";
+import { figures, numbersIn, sheetFor, sheetText, type Edit } from "./sheets.js";
+import { unreadIn } from "./sheetRows.js";
+import { totalsFor } from "./sheetTotals.js";
+import { SheetWork, edgesOf, type Wrong } from "./sheetWork.js";
 import { SAY, STEP } from "./words.js";
 
 const CHUNK_TOKENS = 700;
@@ -364,7 +368,8 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
     const step = run.live.step("tool", STEP.calculating);
     const edits = totalsFor(sheet, totals, run.locale);
     run.live.mark(step, "done");
-    return propose(run, doc, edits, edits.length ? [] : [SAY.noNumbers(run.locale)]);
+    const unread = edits.flatMap(({ op }) => (op.op === "set_cells" ? op.cells.flatMap((c) => unreadIn(sheet, c.cell?.formula ?? "", false)) : []));
+    return propose(run, doc, edits, edits.length ? notCounted(run, unread) : [SAY.noNumbers(run.locale)]);
   }
   const material = await gather(run);
   const step = run.live.step("write", STEP.editing(doc.title));
@@ -373,19 +378,41 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   const view = sheetText(sheet, run.request, Math.floor(room * (material.sources.length ? 0.6 : 1)));
   const numbered = numberSources(material.sources, run.request, Math.floor(room * 0.4));
   const picked = run.input.selection?.range ? `${run.locale === "fr" ? "Cellules sélectionnées" : "Selected cells"}: ${run.input.selection.range.a1}` : "";
-  const full = await generate(run, systemText, [{ role: "user", content: userPrompt(run.locale, run.request, [fence(doc.title, view.text), numbered.prompt, picked]) }]);
+  const given = numbersIn([run.request, figures(sheets), ...numbered.passages.map((p) => p.text)].join("\n"));
+  const asked = userPrompt(run.locale, run.request, [fence(doc.title, view.text), edgesOf(sheet, run.locale), numbered.prompt, picked]);
+  let cut = false;
+  const attempt = async (messages: Array<{ role: "user" | "assistant"; content: string }>, first: { acts: SheetAct[]; wrong: Wrong[] } = { acts: [], wrong: [] }) => {
+    const full = wholeOnes(run, (await generate(run, systemText, messages)).split("\n")).join("\n");
+    cut ||= run.cut === true;
+    const acts = mended(first.acts, sheetActs(full));
+    const work = new SheetWork(sheets, sheet, given, run.locale, new Set(first.wrong.map((w) => w.ref)));
+    work.run(acts);
+    return { full, acts, work, wrong: work.settle() };
+  };
+  let made = await attempt([{ role: "user", content: asked }]);
+  // What does not work is told once, with the reason: only the faulty lines are written again.
+  if (made.wrong.length) {
+    const again = await attempt([{ role: "user", content: asked }, { role: "assistant", content: made.full }, { role: "user", content: SAY.wrongLines(run.locale, made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`).join("\n")) }], made);
+    if (again.work.refused < made.work.refused) made = again;
+  }
   run.live.mark(step, "done");
-  const parser = new LineProtocol();
-  const acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]);
-  const checking = run.live.step("tool", STEP.calculating);
-  const onSheet = sheet.rows.flatMap((r) => r.map((c) => (typeof c.value === "number" ? String(c.value) : ""))).join("\n");
-  const given = numbersIn([run.request, onSheet, ...numbered.passages.map((p) => p.text)].join("\n"));
-  const { edits, refused } = cellEdits(sheets, sheet, acts, given, run.locale);
-  run.live.mark(checking, "done");
-  propose(run, doc, edits, [
-    ...(refused ? [SAY.badFormula(run.locale, String(refused))] : []),
+  run.cut = cut;
+  run.live.mark(run.live.step("tool", STEP.calculating), "done");
+  const { work } = made;
+  propose(run, doc, work.edits(), [
+    ...(work.refused ? [SAY.badFormula(run.locale, String(work.refused))] : []),
+    ...notCounted(run, work.unread()),
+    ...work.extents.map((area) => SAY.sorted(run.locale, area)),
+    ...work.copies.map((name) => SAY.copied(run.locale, name)),
+    ...(asksColour(run.request) ? [SAY.noColour(run.locale)] : []),
     ...material.problems,
     ...(view.cut || numbered.cut.length ? [SAY.leftOut(run.locale, doc.title)] : []),
   ]);
 }
 
+const notCounted = (run: Run, unread: string[]): string[] => (unread.length ? [SAY.notRead(run.locale, unread.slice(0, 8).join(", ") + (unread.length > 8 ? "…" : ""))] : []);
+
+const INK = "(?:red|green|yellow|orange|blue|pink|rouges?|verte?s?|jaunes?|bleue?s?|roses?)";
+const PAINTS = new RegExp(`(?:^|[.,;!?]\\s*|\\b(?:and|then|et|puis|please|you|to|peux-tu|pouvez-vous|de)\\s+)(?:highlight|colou?r|surlign|colori|color)\\w*\\b|\\b(?:mark|show|put|make|turn|flag|paint|set|have|want|mets?|mettre|mettez|marque[rz]?|affiche[rz]?|veux|voudrais)\\b[^.!?]*\\b(?:in|en) ${INK}\\b|\\b(?:make|turn|paint)\\b[^.!?]*\\b${INK}(?=\\s*(?:$|[.,;!?)]|and\\b|if\\b|when\\b|where\\b|please\\b))`);
+/** « Mark the late ones in red », and not « the price of the red lamp ». */
+export const asksColour = (request: string): boolean => PAINTS.test(plain(request));
