@@ -220,15 +220,15 @@ def test_a_full_slide_is_cut_in_two(person: Person, cocoon: Cocoon) -> None:
 
 
 def test_a_long_table_is_cut_where_every_line_is_read(person: Person, cocoon: Cocoon, tmp_path) -> None:
-    """Twenty lines, a name on two of them, points above: one press, and nothing is cut off anywhere."""
+    """Forty lines, a name on two of them, points above: one press, and nothing is cut off anywhere."""
     page = person.page
     deck = pptx.Presentation()
     slide = deck.slides.add_slide(deck.slide_layouts[1])
     slide.shapes.title.text = "Dépenses par poste"
     slide.placeholders[1].text_frame.text = "Trois postes dépassent le budget prévu"
     rows = [["Poste", "Responsable du dossier", "Prévu", "Dépensé"]] + [
-        [f"Réparation {n}", "Marie-Hélène Tremblay-Gagnon" if n % 2 else "Luc Roy", f"{n * 1250} $", f"{n * 990} $"] for n in range(1, 21)]
-    table = slide.shapes.add_table(21, 4, 457200, 1500000, 8000000, 6000000).table
+        [f"Réparation {n}", "Marie-Hélène Tremblay-Gagnon" if n % 2 else "Luc Roy", f"{n * 1250} $", f"{n * 990} $"] for n in range(1, 41)]
+    table = slide.shapes.add_table(41, 4, 457200, 1500000, 8000000, 6000000).table
     for at, line in enumerate(rows):
         for col, text in enumerate(line):
             table.cell(at, col).text = text
@@ -323,6 +323,34 @@ def test_a_chart_beside_two_texts(person: Person, tmp_path) -> None:
     expect(stage.locator(".cv-points")).to_have_text([re.compile("Mai dépasse avril"), re.compile("Juillet reste haut")])
     page, chart = stage.bounding_box(), stage.locator(".csh-chart svg").bounding_box()
     assert chart["height"] > page["height"] / 3 and chart["y"] + chart["height"] <= page["y"] + page["height"]
+
+
+def test_a_table_takes_smaller_text_before_it_is_too_full(person: Person, tmp_path) -> None:
+    """Fourteen rows are read on one slide, on a screen and on a phone, no smaller than twelve points; more are offered « Split »."""
+    page = person.page
+    deck = pptx.Presentation()
+    for rows in (4, 14, 17):
+        slide = deck.slides.add_slide(deck.slide_layouts[5])
+        slide.shapes.title.text = f"{rows} postes"
+        table = slide.shapes.add_table(rows + 1, 3, 457200, 1500000, 8000000, 3000000).table
+        for row in range(rows + 1):
+            table.cell(row, 0).text = f"Poste {row}"
+    file = tmp_path / "postes.pptx"
+    deck.save(str(file))
+    person.open_file(file)
+    full = page.get_by_text(person.t("slides.full"))
+    stage = person.work.locator(".cv-stage-slide")
+    for width, height in ((1440, 900), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        sizes = []
+        for at, fits in enumerate((True, True, False)):
+            thumbs(person).nth(at).click()
+            expect(stage.locator(".cv-slide-title")).to_have_text(re.compile("postes"))
+            expect(full).to_have_count(0 if fits else 1)
+            cell = stage.locator(".cv-slide-table td").first
+            points = cell.evaluate("(td) => parseFloat(getComputedStyle(td).fontSize) * 960 / td.closest('.cv-slide').getBoundingClientRect().width")
+            sizes.append(points)
+        assert sizes[0] > 20 and all(size > 11.9 for size in sizes), sizes
 
 
 def test_a_long_table_beside_a_chart_is_cut_where_it_fits(person: Person, tmp_path) -> None:

@@ -67,6 +67,18 @@
 .cv-slide-table th { padding-top: 0; font-size: 0.74em; color: var(--ct-ink-2); border-bottom-color: var(--ct-ink); }
 .cv-slide-table td:first-child { font-weight: var(--ct-weight-strong); }
 
+/* A table that needs more room: less air first, then points and cells at the sizes of the saved file, on a page 960 points wide. */
+.cv-slide[data-text] { --points: 19; --cells: 17; }
+.cv-slide[data-text="18-14"] { --points: 18; --cells: 14; }
+.cv-slide[data-text="18-12"] { --points: 18; --cells: 12; }
+.cv-slide[data-text="16-12"] { --points: 16; --cells: 12; }
+.cv-slide[data-text] > .cv-slide-title { min-height: 0; }
+.cv-slide[data-text] > .cv-slide-body { margin-block: 2.4cqw 3.5cqw; font-size: calc(var(--points) * 100cqw / 960); line-height: 1.25; }
+.cv-slide[data-text] .cv-slide-table { font-size: calc(var(--cells) * 100cqw / 960); }
+.cv-slide[data-text] :is(th, td) { padding-block: 0.34em 0.4em; }
+.cv-slide[data-text] th { padding-top: 0; font-size: 0.8em; }
+.cv-slide[data-text$="12"] th { font-size: 0.9em; }
+
 /* What the figures say: over a table, whose lines need the width; beside a chart. */
 .cv-slide[data-beside][data-layout="table"] .cv-points { margin-bottom: 2cqw; }
 .cv-slide[data-beside][data-layout="table"] .cv-points > li { padding: 0 0 0.4em; border: 0; }
