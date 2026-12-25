@@ -47,7 +47,7 @@ export function Advanced({ settings, onSave }: { settings: Settings; onSave: Sav
         </Line>
         <Go name={t("allowed")} value={allowed} to="files" />
         <Go name={t("shortcuts")} to="shortcuts" />
-        <Line name={t("resetAll")}>
+        <Line name={t("resetAll")} line={t("resetAllLine")}>
           <Button onPress={() => void reset()}>{t("reset")}</Button>
         </Line>
         <Line name={t("deleteAll")} line={t("deleteAllLine")}>

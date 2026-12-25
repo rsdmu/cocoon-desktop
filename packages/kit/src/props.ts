@@ -135,7 +135,6 @@ export interface SegmentProps extends Placed {
   /** `tabs`: it shows a panel each, with ids `${idBase}-tab-${id}` and `${idBase}-panel-${id}`. */
   as?: "radio" | "tabs";
   idBase?: string;
-  full?: boolean;
 }
 
 export interface FileDropProps extends Placed { label: string; hint?: string; accept?: string; multiple?: boolean; busy?: boolean; onFiles: (files: File[]) => void; /** The native picker, when the window has one. */ onPick?: () => void }

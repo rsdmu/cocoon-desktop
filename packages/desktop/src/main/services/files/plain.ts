@@ -1,4 +1,4 @@
-import type { Block, Cell, Sheet, TextRun } from "@cocoon/shared";
+import { parseInput, type Block, type Cell, type Sheet, type TextRun } from "@cocoon/shared";
 import { joinRuns } from "./docxRead.js";
 
 /** Text, Markdown and CSV, both ways. */
@@ -182,7 +182,43 @@ export function readCsv(text: string, name: string, key: string): Sheet {
     else field += c;
   }
   if (field || row.length) endRow();
+  readAmounts(rows);
   return { id: `s${key}_0`, name, rows, charts: [] };
+}
+
+const GROUP = "[ \\u00a0\\u202f]";
+/**
+ * How a column writes its amounts: « 9 600,00 » or « $9,600.00 ». `sign` is what only that language
+ * writes: « 1,250 » is a thousand and more in English and a little over one in French.
+ */
+const AMOUNTS = {
+  fr: { all: new RegExp(`^-?(?:0|[1-9]\\d{0,2}(?:${GROUP}?\\d{3})*)(?:,\\d{2})?(?:${GROUP}?\\$)?$`), sign: /,\d{2}(?:\D|$)|\d\s?\$$/ },
+  en: { all: /^-?\$?(?:0|[1-9]\d{0,2}(?:,?\d{3})*)(?:\.\d+)?$/, sign: /,\d{3},|\.\d|^-?\$/ },
+} as const;
+type Written = keyof typeof AMOUNTS;
+
+/**
+ * A comma inside puts an amount in quotes, and it came as words. A whole column written the same way
+ * is read as numbers. One that could be either language follows the others of the file, or stays words.
+ */
+function readAmounts(rows: Cell[][]): void {
+  const width = Math.max(0, ...rows.map((r) => r.length));
+  const columns = Array.from({ length: width }, (_, c) => {
+    const cells = rows.flatMap((r, i) => {
+      const said = String(r[c]?.value ?? "").trim();
+      // The first line is a title, unless it is an amount too: « 2025 » is a title, « 9 600,00 » is not.
+      const title = i === 0 && (/^\d*$/.test(said) || !(AMOUNTS.fr.all.test(said) || AMOUNTS.en.all.test(said)));
+      return said && !title ? [r[c]!] : [];
+    });
+    const words = cells.flatMap(({ value }) => (typeof value === "string" ? [value.trim()] : []));
+    const can = (["fr", "en"] as const).filter((l) => words.length && words.every((w) => AMOUNTS[l].all.test(w)));
+    return { cells, can, sure: can.find((l) => words.some((w) => AMOUNTS[l].sign.test(w))), grouped: words.some((w) => /,\d{3}/.test(w)) };
+  });
+  const spoken = new Set<Written>(columns.flatMap(({ sure }) => sure ?? []));
+  for (const { cells, can, sure, grouped } of columns) {
+    const style = sure ?? (grouped && spoken.size === 1 ? can.find((l) => spoken.has(l)) : undefined);
+    if (style) for (const cell of cells) if (typeof cell.value === "string") Object.assign(cell, parseInput(cell.value, style));
+  }
 }
 
 /** Numbers become numbers, except what only looks like one: a postal code, a file number « 007 ». */

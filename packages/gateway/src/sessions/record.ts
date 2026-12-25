@@ -42,7 +42,7 @@ export const missing = (what: "session" | "message"): GatewayError =>
   new GatewayError(
     "not_found",
     what === "session"
-      ? { en: "This conversation no longer exists.", fr: "Cette conversation n’existe plus." }
+      ? { en: "This request no longer exists.", fr: "Cette demande n’existe plus." }
       : { en: "This message no longer exists.", fr: "Ce message n’existe plus." },
   );
 

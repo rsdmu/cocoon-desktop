@@ -69,11 +69,12 @@ afterEach(() => {
 });
 
 describe("the pages", () => {
-  it("shows the route, says it in the title and marks it in the bar", async () => {
+  it("shows the route, says it in the title, and leaves two icons in the bar", async () => {
     await show("#/devices");
     await screen.findByText("The devices");
     expect(document.title).toBe("Devices – Cocoon");
-    expect(screen.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 
   it("keeps the failure of one area in it", async () => {
@@ -90,7 +91,7 @@ describe("the pages", () => {
     await screen.findByText("The home");
     const root = document.documentElement;
     expect([root.lang, root.classList.contains("dark"), root.classList.contains("ct-text-large")]).toEqual(["fr", true, true]);
-    expect(screen.getByRole("link", { name: "Appareils" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Réglages" })).toBeTruthy();
   });
 });
 
@@ -118,7 +119,7 @@ describe("a conversation", () => {
 
   it("says when it is gone", async () => {
     await show("#/s/s_nowhere");
-    await screen.findByText("Could not open this conversation");
+    await screen.findByText("Could not open it");
   });
 
   it("goes from the document to the request and back with one key", async () => {

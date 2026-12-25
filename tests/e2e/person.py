@@ -113,7 +113,7 @@ class Person:
 
     def begin_work(self, kind: str) -> None:
         """A blank document, from the menu of home. `kind`: the word of `home.start…`."""
-        self.page.get_by_test_id("start-new").click()
+        self.button("composer.attach").click()
         self.page.get_by_role("menuitem", name=self.t(f"home.start{kind}"), exact=True).click()
         self.page.wait_for_url(re.compile("#/s/"), timeout=LONG)
 
@@ -126,10 +126,14 @@ class Person:
         expect(self.talk.locator("li:last-child[data-status='done']:not([data-mine])").last).to_be_attached(timeout=timeout)
         expect(self.button("composer.stop")).to_have_count(0, timeout=timeout)
 
+    def press_open(self) -> None:
+        self.button("composer.attach").click()
+        self.page.get_by_role("menuitem", name=self.t("home.openFile"), exact=True).click()
+
     def open_file(self, path: pathlib.Path) -> None:
         """Opens a file from home, with the picker of the browser."""
         with self.page.expect_file_chooser() as chooser:
-            self.page.get_by_test_id("open-file").click()
+            self.press_open()
         chooser.value.set_files(path)
         self.page.wait_for_url(re.compile("#/s/"), timeout=LONG)
         expect(self.work).to_be_visible(timeout=LONG)

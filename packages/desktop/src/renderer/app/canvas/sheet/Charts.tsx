@@ -69,7 +69,7 @@ export function ChartDialog({ sheet, chart, locale, t, onClose, onSave }: ChartD
     >
       <div className="csh-form">
         <Segment
-          label={t("chartKind")} value={type} onChange={(id) => setType(id as SheetChart["type"])} full
+          label={t("chartKind")} value={type} onChange={(id) => setType(id as SheetChart["type"])}
           items={[{ id: "bar", label: t("bar"), icon: "chart-bar" }, { id: "line", label: t("line"), icon: "chart-line" }, { id: "pie", label: t("pie"), icon: "chart-pie" }]}
         />
         <Chart {...chartData(sheet, now, locale)} type={type} title={now.title} height={180} />

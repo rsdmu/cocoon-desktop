@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { SessionSummary } from "@cocoon/shared";
-import { Button, Icon, List, Row, State } from "@cocoon/kit";
+import { Button, Icon, IconButton, List, Row, State } from "@cocoon/kit";
 import { useDevices, useMe, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
+import { shellWords } from "../../i18n/shell.js";
 import { go } from "../areas.js";
+import { nameOf } from "../names.js";
 import { Allowed, Waiting } from "./DeviceList.js";
 import { PairDialog } from "./PairDialog.js";
 import { canManage } from "./requests.js";
@@ -19,6 +21,7 @@ const NONE: SessionSummary[] = [];
 /** Where Cocoon can be used besides this window: who asks, Word, a phone, and who has access. */
 export function DevicesPage() {
   const t = useT(devicesWords);
+  const shell = useT(shellWords);
   const me = useMe();
   // The pane of Word is told by the row of Word.
   const others = useDevices().filter((one) => one.id !== me?.deviceId && one.kind !== "word" && (one.status === "connected" || one.status === "offline"));
@@ -31,7 +34,10 @@ export function DevicesPage() {
   }
   return (
     <div className="dv-page">
-      <h1>{t("title")}</h1>
+      <header className="dv-top">
+        <IconButton icon="back" label={shell("settings")} onPress={() => go({ page: "settings" })} />
+        <h1>{t("title")}</h1>
+      </header>
       <Waiting />
       <List label={t("title")} lined>
         <WordRow />
@@ -54,7 +60,7 @@ function PhoneRow() {
         className="dv-row"
         start={<Icon name="phone" />}
         title={t("kindPhone")}
-        line={latest ? t("canOpen", { title: latest.title }) : t("phonesNone")}
+        line={latest ? t("canOpen", { title: nameOf(latest, t("untitled")) }) : t("phonesNone")}
         end={latest ? <Button onPress={() => setPairs(true)}>{t("connect")}</Button> : <Button onPress={() => go({ page: "home" })}>{t("phonesStart")}</Button>}
       />
       {latest && <PairDialog open={pairs} onClose={() => setPairs(false)} sessionId={latest.id} />}

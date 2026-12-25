@@ -5,6 +5,7 @@ import { translate, useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
 import { Toasts, leaveToasts } from "@cocoon/kit";
 import { go, type Route } from "../areas.js";
+import { nameOf } from "../names.js";
 import { useAppearance } from "./appearance.js";
 import { area, Quiet } from "./Boundary.js";
 import { Door } from "./Door.js";
@@ -46,7 +47,8 @@ function useTitle(route: Route): void {
   const t = useT(shellWords);
   const name = useStore((state) => {
     if (route.page !== "session") return "";
-    return state.app?.sessions.find((one) => one.id === route.sessionId)?.title ?? state.details[route.sessionId]?.title ?? "";
+    const session = state.app?.sessions.find((one) => one.id === route.sessionId) ?? state.details[route.sessionId];
+    return session ? nameOf(session, "") : "";
   });
   const title = route.page === "home" ? "Cocoon" : `${route.page === "session" ? name || t("untitled") : t(route.page)} – Cocoon`;
   useEffect(() => {

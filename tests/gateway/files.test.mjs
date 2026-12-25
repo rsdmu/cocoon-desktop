@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { build } from "esbuild";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { load, repoRoot } from "./_dist.mjs";
 
@@ -191,6 +192,50 @@ describe("Excel and CSV", () => {
     });
   }
 
+  it("a colour behind a cell is saved and read back, and the other colours of a file stay", async () => {
+    const script = "import openpyxl,sys\nfrom openpyxl.styles import PatternFill as P\nb=openpyxl.Workbook(); s=b.active\nfor r,c in enumerate(['FFFF0000','FFFFFF00','FF92D050','FFFFC000','FF4472C4','FFD9D9D9','FF000000'], 1): s.cell(r,1).value=r; s.cell(r,1).fill=P('solid', fgColor=c)\ns['A8']=8\nb.save(sys.argv[1])";
+    const file = path.join(out, "Couleurs.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    const rows = doc.content.sheets[0].rows;
+    assert.deepEqual(rows.map((r) => r[0].fill), ["red", "yellow", "green", undefined, undefined, undefined, undefined, undefined]);
+    delete rows[0][0].fill;
+    rows[1][0].fill = "green";
+    rows[7] = [{ value: 8, fill: "red" }, { value: null, fill: "yellow" }, { value: 9 }];
+    const { receipt, again } = await saveCopy(doc, "xlsx");
+    assert.deepEqual(again.content.sheets[0].rows.map((r) => r.map((c) => c?.fill ?? null)), [[null], ["green"], ["green"], [null], [null], [null], [null], ["red", "yellow", null]]);
+    const shades = spawnSync(python, ["-c", "import openpyxl,sys\ns=openpyxl.load_workbook(sys.argv[1]).active\nprint(*[s.cell(r,1).fill.fgColor.rgb if s.cell(r,1).fill.fill_type else '-' for r in range(1,9)])", receipt.targetPath], { encoding: "utf8" });
+    assert.equal(shades.stdout.trim(), "- FFC6EFCE FF92D050 FFFFC000 FF4472C4 FFD9D9D9 FF000000 FFFFC7CE");
+  });
+
+  it("typing in a coloured cell, or emptying it, keeps its colour in the saved file", async () => {
+    const built = await build({ entryPoints: [path.join(repoRoot, "packages/desktop/src/renderer/app/canvas/sheet/edits.ts")], bundle: true, format: "esm", platform: "node", write: false });
+    const { typed } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+    const script = "import openpyxl,sys\nfrom openpyxl.styles import PatternFill as P\nb=openpyxl.Workbook(); s=b.active\nfor r in range(1,5): s.cell(r,1).value=r; s.cell(r,1).fill=P('solid', fgColor='FFFF0000')\nb.save(sys.argv[1])";
+    const file = path.join(out, "Rouge.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    const { rows } = doc.content.sheets[0];
+    rows[0][0] = typed(rows[0][0], "10", "en");
+    rows[1][0] = typed(rows[1][0], "", "en");
+    rows[3][0] = null;
+    const { receipt } = await saveCopy(doc, "xlsx");
+    const saved = spawnSync(python, ["-c", "import openpyxl,sys\ns=openpyxl.load_workbook(sys.argv[1]).active\nprint(*[(s.cell(r,1).value, s.cell(r,1).fill.fgColor.rgb if s.cell(r,1).fill.fill_type else '-') for r in range(1,5)])", receipt.targetPath], { encoding: "utf8" });
+    assert.equal(saved.stdout.trim(), "(10, 'FFFF0000') (None, 'FFFF0000') (3, 'FFFF0000') (None, '-')", "a cell taken away takes its colour with it");
+  });
+
+  it("a colour behind nothing is not part of the sheet, and stays in the file", async () => {
+    const script = "import openpyxl,sys\nfrom openpyxl.styles import PatternFill as P\nb=openpyxl.Workbook(); s=b.active\nfor r in range(1,401):\n  for c in range(1,9): s.cell(r,c).fill=P('solid', fgColor='FFFFFF00')\ns['A1']='Word'; s['B3']=2\nb.save(sys.argv[1])";
+    const file = path.join(out, "Jaune.xlsx");
+    assert.equal(spawnSync(python, ["-c", script, file]).status, 0);
+    const doc = docOf(await files.open(file));
+    assert.deepEqual(doc.content.sheets[0].rows.map((r) => r.map((c) => [c?.value ?? null, c?.fill])), [[["Word", "yellow"], [null, "yellow"]], [[null, "yellow"], [null, "yellow"]], [[null, "yellow"], [2, "yellow"]]]);
+    doc.content.sheets[0].rows[0][0].value = "Words";
+    const { receipt } = await saveCopy(doc, "xlsx");
+    const left = spawnSync(python, ["-c", "import openpyxl,sys\ns=openpyxl.load_workbook(sys.argv[1]).active\nprint(s['A1'].value, sum(c.fill.fgColor.rgb=='FFFFFF00' for r in s.iter_rows() for c in r))", receipt.targetPath], { encoding: "utf8" });
+    assert.equal(left.stdout.trim(), "Words 3200");
+  });
+
   it("the newer functions work in Excel too, and words that look like them stay", async () => {
     const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }]];
     const { receipt, again } = await saveCopy(draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows, charts: [] }] }), "xlsx");
@@ -231,6 +276,34 @@ describe("Excel and CSV", () => {
   it("refuses a formula that reaches outside", async () => {
     const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows: [[{ value: null, formula: '=WEBSERVICE("https://x.org")' }]], charts: [] }] });
     await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
+  });
+
+  it("a column of amounts in a CSV is numbers, in French and in English, and what only looks like one stays words", async () => {
+    const column = async (...cells) => {
+      const { content } = await files.openUpload("a.csv", Buffer.from(["Titre,Autre", ...cells.map((c) => `"${c}",x`)].join("\n")));
+      return content.sheets[0].rows.slice(1).map(([{ value, format }]) => (format ? [value, format] : value));
+    };
+    assert.deepEqual(await column("9 600,00", "1\u00a0284,50", "", "975,00"), [[9600, "number"], [1284.5, "number"], "", 975]);
+    assert.deepEqual(await column("12,50 $", "1 000 $"), [[12.5, "currency"], [1000, "currency"]]);
+    assert.deepEqual(await column("$1,284.50", "$7"), [[1284.5, "currency"], [7, "currency"]]);
+    assert.deepEqual(await column("1,284.00", "975", "-20"), [[1284, "number"], 975, -20]);
+    for (const words of [["9 600,00", "à venir"], ["12", "14"], ["007", "1,50"], ["514 555-0134", "1,50"], ["1,2,3", "4,5,6"], ["2,50 m", "3,10 m"], ["2,7", "6,15"]]) assert.deepEqual(await column(...words), words);
+  });
+
+  it("one comma and three digits stay words, unless the rest of the file says which language it is", async () => {
+    const totals = async (...lines) => {
+      const { rows } = (await files.openUpload("a.csv", Buffer.from(lines.join("\n")))).content.sheets[0];
+      const [sheet] = recalculate([{ id: "s", name: "s", charts: [], rows: [...rows, rows[0].map((_, c) => ({ value: null, formula: `=SUM(${"ABC"[c]}1:${"ABC"[c]}${rows.length})` }))] }]);
+      return sheet.rows.at(-1).slice(1).map((c) => c.value);
+    };
+    // Kilograms in French, or thousands in English: nobody can tell.
+    assert.deepEqual(await totals("Sac,Masse", 'A,"4,125"', 'B,"7,350"'), [0]);
+    assert.deepEqual(await totals("Sac,Masse,Prix", 'A,"4,125","18,40"', 'B,"7,350","31,10"'), [0, 49.5]);
+    assert.deepEqual(await totals("Bag,Seats,Price", 'A,"4,125",$18.40', 'B,"7,350",$31.10'), [11475, 49.5]);
+    // Without titles the first line counts as well; a year above a column does not.
+    assert.deepEqual(await totals('Chauffage,"2 310,00"', 'Ménage,"415,25"', 'Taxes,"100,00"'), [2825.25]);
+    const { rows } = (await files.openUpload("a.csv", Buffer.from('Poste,"2025"\nMénage,"415,25"'))).content.sheets[0];
+    assert.deepEqual(rows.map((r) => r[1].value), ["2025", 415.25]);
   });
 
   it("reads and writes CSV, French separators and old accents", async () => {

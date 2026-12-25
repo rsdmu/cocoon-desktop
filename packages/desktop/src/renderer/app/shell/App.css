@@ -117,33 +117,6 @@
   text-decoration: none;
 }
 
-.sh-nav {
-  display: flex;
-  gap: var(--ct-space-half);
-}
-
-.sh-nav a {
-  display: inline-flex;
-  align-items: center;
-  height: var(--ct-h);
-  padding: 0 var(--ct-pad-s);
-  border-radius: var(--ct-radius-s);
-  color: var(--ct-ink-2);
-  font-weight: var(--ct-weight-strong);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color var(--ct-dur-1), background var(--ct-dur-1);
-}
-
-.sh-nav a:hover {
-  color: var(--ct-ink);
-}
-
-.sh-nav a[aria-current] {
-  background: var(--ct-press);
-  color: var(--ct-ink);
-}
-
 .sh-model {
   display: inline-flex;
   align-items: center;
@@ -164,7 +137,6 @@
 }
 
 .sh-home:focus-visible,
-.sh-nav a:focus-visible,
 .sh-model:focus-visible {
   outline: var(--ct-ring);
   outline-offset: var(--ct-ring-offset);

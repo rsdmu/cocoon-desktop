@@ -23,6 +23,9 @@ const SHEET = String.raw`(?:'?([^'!:=]{1,64}?)'?!)?`;
 const AREA = String.raw`\$?([A-Z]{1,2}\$?\d{1,5}(?:\s*(?::|TO|À)\s*\$?[A-Z]{1,2}\$?\d{1,5})?)`;
 const LEAD = /^[\s>*`#•-]*/;
 const FILL = new RegExp(String.raw`^(?:FILL|REMPLIR|REMPLISSEZ)\s+${SHEET}${AREA}\s*(?::|WITH:?|AVEC:?|(?==))\s*(.+)$`, "i");
+/** « FILL I2:I7 » with its formula on the next line. */
+const FORMULA_BELOW = /^([\s>*`#•-]*(?:FILL|REMPLIR|REMPLISSEZ|CELL|CELLULE)\b[^\n=]*\d)[\s*`:]*\n[\s`]*(?==)/gim;
+const ADDRESS = /^\$?[A-Z]{1,2}\$?\d+\s*:?$/;
 const SORT = new RegExp(String.raw`^(?:SORT|TRIER|TRIEZ)\s+${SHEET}${AREA}\s+(?:BY|PAR)\s*:?\s+(.+)$`, "i");
 const TOTAL = new RegExp(String.raw`^TOTAL\s*:?\s+${SHEET}((?:[A-Z]{1,2}\s*(?:,|and|et|AND|&)?\s*){1,12})$`);
 const COPY = new RegExp(String.raw`^(?:COPY|COPIER|COPIEZ)\s+${SHEET}${AREA}\s+(?:TO|VERS|DANS)\s+(.+?)(?:\s+(?:WHERE|IF|SI|OÙ)\s*:?\s+(=?.+?))?(?:\s+(?:SORT(?:ED)?\s+BY|TRI(?:ER|É)?\s+PAR)\s*:?\s+(.+))?$`, "i");
@@ -39,10 +42,12 @@ function keysOf(raw: string): Key[] {
 
 export function sheetActs(full: string): SheetAct[] {
   const out: SheetAct[] = [];
-  for (const raw of full.split("\n")) {
+  for (const raw of full.replace(FORMULA_BELOW, "$1: ").split("\n")) {
     const line = raw.replace(LEAD, "").replace(/\*\*/g, "").replace(/[`\s]+$/, "");
     let m = FILL.exec(line);
     let at = m && areaOf(m[2]!);
+    // « FILL I2:I7 » with nothing after it: the last address is not what to write.
+    if (m && ADDRESS.test(m[3]!)) continue;
     if (m && at) {
       out.push({ act: "fill", sheet: m[1] ?? null, at, value: m[3]!.replace(/^`/, "") });
       continue;
@@ -123,7 +128,7 @@ export class SheetWork {
     const old = sheet.rows[row]?.[col];
     const format = cell.format ?? old?.format ?? (cell.formula ? sheet.rows[row - 1]?.[col]?.format : undefined);
     const title = row === 0 ? sheet.rows[0]?.some((c) => c.bold) : old?.bold;
-    return this.put(sheet, [{ row, col, cell: { ...cell, ...(format ? { format } : {}), ...(title ? { bold: true } : {}) } }]);
+    return this.put(sheet, [{ row, col, cell: { ...cell, ...(format ? { format } : {}), ...(title ? { bold: true } : {}), ...(old?.fill ? { fill: old.fill } : {}) } }]);
   }
 
   /** The formula of the first row, copied down as in a spreadsheet. Rows without anything in them stay so. */
@@ -138,7 +143,7 @@ export class SheetWork {
       if (line.every((c) => isEmpty(c)) || (row > at.startRow && isTotal(line))) continue;
       for (let col = at.startCol; col <= at.endCol; col += 1) {
         const format = cell.format ?? line[col]?.format;
-        places.push({ row, col, cell: { ...cell, ...(cell.formula ? { formula: shiftFormula(cell.formula, row - at.startRow, col - at.startCol) } : {}), ...(format ? { format } : {}) } });
+        places.push({ row, col, cell: { ...cell, ...(cell.formula ? { formula: shiftFormula(cell.formula, row - at.startRow, col - at.startCol) } : {}), ...(format ? { format } : {}), ...(line[col]?.fill ? { fill: line[col]!.fill } : {}) } });
       }
     }
     return places.length > 0 && this.put(sheet, places, true);

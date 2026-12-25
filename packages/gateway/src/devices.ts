@@ -191,8 +191,8 @@ function offerPhone(keys: Keys, address: PhoneAddress, sessionId: string, docId:
 
 const phoneNeedsConversation = (): GatewayError =>
   new GatewayError("bad_request", {
-    en: "Start a conversation first.",
-    fr: "Commencez d’abord une conversation.",
+    en: "Ask for something first.",
+    fr: "Demandez d’abord quelque chose.",
   });
 
 const needsLink = (): GatewayError =>

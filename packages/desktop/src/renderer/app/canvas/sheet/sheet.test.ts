@@ -1,11 +1,11 @@
-import { recalculate, type Cell, type ChangeSet, type Sheet } from "@cocoon/shared";
+import { SUPPORTED_FUNCTIONS, recalculate, type Cell, type ChangeSet, type Sheet } from "@cocoon/shared";
 import { describe, expect, it } from "vitest";
 import { chartData, chartFrom } from "./chartData.js";
 import { niceTicks, slices } from "./chartMath.js";
 import { readTsv, toTsv } from "./clipboard.js";
 import { canPoint, finished, functionToken, pointAt, references, takeFunction } from "./draft.js";
 import { clear, clipOf, editText, entered, fill, pasteClip, pasteText, sumRange, sumsBelow, typed } from "./edits.js";
-import { functionsFor } from "./functions.js";
+import { functionName, functionsFor } from "./functions.js";
 import { pendingOf, proposedCells } from "./pending.js";
 import { jump, rangeName, readRange, sums } from "./range.js";
 import { indexAt, offsets, reach, shown } from "./window.js";
@@ -76,6 +76,8 @@ describe("edits", () => {
   it("keeps the look of a cell that is typed over", () => {
     expect(typed(v(1, { format: "currency", bold: true }), "12", "en")).toMatchObject({ value: 12, format: "currency", bold: true });
     expect(typed(undefined, "", "en")).toBeNull();
+    expect(typed(v(1, { fill: "red" }), "12", "en")).toMatchObject({ value: 12, fill: "red" });
+    expect(typed(v(1, { fill: "red" }), "", "en")).toMatchObject({ value: null, fill: "red" });
   });
   it("gives money to a formula on money", () => {
     const money = sheet([[v(1, { format: "currency" }), v(2)]]);
@@ -120,10 +122,22 @@ describe("a formula being written", () => {
     expect(finished('="("')).toBe('="("');
     expect(finished("a (note")).toBe("a (note");
   });
+  it("helps with every function, under a name the sheet reads", () => {
+    for (const name of SUPPORTED_FUNCTIONS) {
+      for (const locale of ["en", "fr"] as const) {
+        const shown = functionName(name, locale);
+        const help = functionsFor(shown, locale).find((one) => one.name === shown);
+        expect(help?.line, `${name} ${locale}`).toBeTruthy();
+        // Unknown names give #NAME?; anything else means that the sheet knows it.
+        expect(sheet([[f(`=${shown}()`)]]).rows[0]![0]!.error, shown).not.toBe("#NAME?");
+      }
+    }
+    expect(sheet([[f("=NOTHING()")]]).rows[0]![0]!.error).toBe("#NAME?");
+  });
   it("finds functions in both languages", () => {
     expect(functionToken("=1+so", 5)).toBe("SO");
     expect(functionToken('="so', 4)).toBeNull();
-    expect(functionsFor("SOM", "fr").map((x) => x.name)).toEqual(["SOMME", "SOMME.SI"]);
+    expect(functionsFor("SOM", "fr").map((x) => x.name)).toEqual(["SOMME", "SOMME.SI", "SOMMEPROD", "SOMME.SI.ENS"]);
     expect(functionsFor("SUM", "en")[0].name).toBe("SUM");
     expect(takeFunction("=1+so", 5, "SO", "SOMME")).toEqual({ text: "=1+SOMME(", caret: 9 });
   });

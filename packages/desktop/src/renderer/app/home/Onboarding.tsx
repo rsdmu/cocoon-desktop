@@ -32,7 +32,6 @@ export function Onboarding() {
       </header>
       <Segment
         label={t("language")}
-        full
         value={locale}
         items={LANGUAGES}
         onChange={(id) => void actions.patchSettings({ locale: id as LocaleCode }).catch(() => undefined)}
