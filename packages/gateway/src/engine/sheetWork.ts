@@ -1,7 +1,7 @@
 import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, recalculate, shiftFormula, toA1, type A1Range, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { fold } from "./language.js";
 import { parseLine } from "./protocol.js";
-import { cellsIn, forEachRow, forRow, rowNamed, rowsOf, tableAt, unreadBeside, unreadIn } from "./sheetRows.js";
+import { cellsIn, forEachRow, forRow, guessed, rowsNamed, rowsOf, tableAt, titlesOver, unreadBeside, unreadIn, type Table } from "./sheetRows.js";
 import { isEmpty, isNumber, known, sumsFor, width, type Edit, type Placed } from "./sheets.js";
 
 /**
@@ -90,6 +90,8 @@ export class SheetWork {
   refused = 0;
   /** New tabs with some of the rows: they hold values, and the person is told. */
   readonly copies: string[] = [];
+  /** The rows and columns that were sorted, when the table was not sure. */
+  readonly extents: string[] = [];
 
   constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode) {
     this.sheets = before;
@@ -139,11 +141,11 @@ export class SheetWork {
   private fill(sheet: Sheet, at: A1Range, value: string): boolean {
     const cell = this.read(value);
     if (!cell || at.startCol > width(sheet) + 20) return false;
-    const reads = cellsIn(cell.formula ?? "").filter((ref) => ref.row === at.startRow).map((ref) => ref.col);
-    const beside = reads.length ? { startCol: Math.min(...reads), endCol: Math.max(...reads) } : { startCol: Math.max(0, at.startCol - 1), endCol: Math.max(0, at.startCol - 1) };
-    const table = tableAt(sheet, { ...at, ...beside });
-    const rows = rowsOf(sheet, at, table);
-    const formula = cell.formula && rowNamed(cell.formula) === null ? forEachRow(cell.formula, rows, table) : cell.formula;
+    let own = this.beside(sheet, at, cell.formula ?? "", at.startRow);
+    const formula = cell.formula && !rowsNamed(cell.formula).length ? forEachRow(cell.formula, own.rows, own.table) : cell.formula;
+    // « C1:C9: =B2*2 » starts on the titles: the formula says itself for which row it is written.
+    if (formula && !own.rows.includes(at.startRow)) own = rowsNamed(formula).map((row) => this.beside(sheet, at, formula, row)).find((o) => o.rows.includes(o.written)) ?? own;
+    const { written, reads, table, rows } = own;
     const places: Placed[] = [];
     for (const row of rows) {
       const line = sheet.rows[row]!;
@@ -151,10 +153,18 @@ export class SheetWork {
       if (reads.length && reads.every((col) => isEmpty(line[col])) && line.slice(table.from, table.to + 1).filter((c) => !isEmpty(c)).length < 2) continue;
       for (let col = at.startCol; col <= at.endCol; col += 1) {
         const format = cell.format ?? line[col]?.format;
-        places.push({ row, col, cell: { ...cell, ...(formula ? { formula: shiftFormula(formula, row - at.startRow, col - at.startCol) } : {}), ...(format ? { format } : {}), ...(line[col]?.fill ? { fill: line[col]!.fill } : {}) } });
+        places.push({ row, col, cell: { ...cell, ...(formula ? { formula: shiftFormula(formula, row - written, col - at.startCol) } : {}), ...(format ? { format } : {}), ...(line[col]?.fill ? { fill: line[col]!.fill } : {}) } });
       }
     }
     return places.length > 0 && this.put(sheet, places, true);
+  }
+
+  /** The table that a formula reads on the row it is written for, or the one to the left. */
+  private beside(sheet: Sheet, at: A1Range, formula: string, written: number): { written: number; reads: number[]; table: Table; rows: number[] } {
+    const reads = cellsIn(formula).filter((ref) => ref.row === written).map((ref) => ref.col);
+    const left = Math.max(0, at.startCol - 1);
+    const table = tableAt(sheet, { ...at, ...(reads.length ? { startCol: Math.min(...reads), endCol: Math.max(...reads) } : { startCol: left, endCol: left }) });
+    return { written, reads, table, rows: rowsOf(sheet, at, table) };
   }
 
   /** The rows of one table move whole, with their colours; a table beside it, the titles and the totals stay. */
@@ -171,15 +181,16 @@ export class SheetWork {
       });
     });
     this.sorted = true;
+    if (guessed(sheet, at, table, rows)) this.extents.push(`${toA1(rows[0]!, table.from)}:${toA1(rows.at(-1)!, table.to)}`);
     return this.put(sheet, places);
   }
 
   /** The rows that answer a condition, or null when it does not work out. The model writes it for the first row it names. */
   private rowsWhere(sheet: Sheet, at: A1Range, rows: number[], where: string): number[] | null {
     const test = forEachRow(normalizeFormula(where.startsWith("=") ? where : `=${where}`), rows, tableAt(sheet, at));
-    const written = rowNamed(test);
+    const [written] = rowsNamed(test);
     // The same answer for every row is no choice.
-    if (written === null) return null;
+    if (written === undefined) return null;
     const free = width(sheet) + 1;
     const own = (r: number): string => forRow(test, written, r);
     const probe = { ...sheet, rows: sheet.rows.map((row, r) => (rows.includes(r) ? [...Array.from({ length: free }, (_, c) => row[c] ?? { value: null }), { value: null, formula: own(r) }] : row)) };
@@ -196,7 +207,8 @@ export class SheetWork {
   private copy(sheet: Sheet, { at, name, where, keys }: Extract<SheetAct, { act: "copy" }>): boolean {
     const title = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim();
     if (!title || this.sheets.some((s) => fold(s.name) === fold(title))) return false;
-    const all = rowsOf(sheet, at, tableAt(sheet, at));
+    const table = tableAt(sheet, at);
+    const all = rowsOf(sheet, at, table);
     const first = all[0];
     let rows = where ? this.rowsWhere(sheet, at, all, where) : all;
     if (first === undefined || !rows) return false;
@@ -205,7 +217,8 @@ export class SheetWork {
       const { formula: _formula, error: _error, ...cell } = sheet.rows[r]?.[at.startCol + i] ?? { value: null };
       return { ...cell, author: "cocoon" };
     });
-    const head = first > 0 ? [line(first - 1).map((c) => ({ ...c, bold: true }))] : [];
+    const titles = titlesOver(sheet, first, table) ?? first - 1;
+    const head = titles >= 0 ? [line(titles).map((c) => ({ ...c, bold: true }))] : [];
     const made: Sheet = { id: newId("sh"), name: title, rows: [...head, ...rows.map(line)], charts: [] };
     this.sheets = [...this.sheets, made];
     this.made.add(made.id);

@@ -18,7 +18,7 @@ function after(sheets, lines) {
   work.settle();
   const unread = work.unread();
   const { sheets: now } = applyDocOps({ kind: "sheet", sheets }, work.edits().map((e) => e.op));
-  return { now, unread, refused: work.refused, copies: work.copies, values: now.map((s) => s.rows.map((r) => r.map((c) => c.value))) };
+  return { now, unread, refused: work.refused, copies: work.copies, extents: work.extents, values: now.map((s) => s.rows.map((r) => r.map((c) => c.value))) };
 }
 const column = (sheet, c) => sheet.rows.map((r) => r[c]?.value ?? null);
 
@@ -99,6 +99,37 @@ describe("the rows that belong together", () => {
     assert.deepEqual(column(after(book(["Item", "Cost"], ["Rug", 30], ["Lamp", 6], [], [note]), "SORT A2:B40 BY A").now[0], 0), ["Item", "Lamp", "Rug", null, note]);
     const names = after(book(["Name"], ["Ann"], ["Bo"], ["Cy"]), "FILL B2:B40: to call").now[0];
     assert.deepEqual(column(names, 1), [null, "to call", "to call", "to call"], "a list of one column is a table");
+  });
+  it("a column whose range starts on the titles still gives each row its own figure", () => {
+    const rows = [["Item", "Cost"], ["Bowl", 3], ["Jug", 11], ["Cup", 2]];
+    const made = (line, sheet = rows) => column(after(book(...sheet), line).now[0], 2);
+    for (const formula of ["=B2*2", "=$B2*2", "=$B$2*2", "=B1*2", "=IF(B2=\"\",\"\",B2*2)"]) assert.deepEqual(made(`FILL C1:C4: ${formula}`), [null, 6, 22, 4], formula);
+    assert.deepEqual(made("FILL C3:C6: =B5*2", [["Shop costs"], [], ...rows]), [null, null, null, 6, 22, 4], "under a name and an empty line");
+    assert.deepEqual(made("FILL C3:C4: =B2*2"), [null, null, 6, 22], "the row above, asked for on a row of data, stays the row above");
+    assert.deepEqual(column(after(book(["Item", "Cost", null, "Rate"], ["Bowl", 3, null, 5], ["Jug", 11]), "FILL C1:C3: =B2*$D$2").now[0], 2), [null, 15, 55]);
+  });
+  it("a column written far from the table it reads finds it, from the titles too", () => {
+    const rows = [["Item", "Cost"], ["Bowl", 3], ["Jug", 11]];
+    for (const line of ["FILL F1:F3: =B2*2", "FILL F2:F3: =B2*2"]) assert.deepEqual(column(after(book(...rows), line).now[0], 5), [null, 6, 22], line);
+  });
+  it("titles over words alone stay in place under the name of the table, and what was sorted is said", () => {
+    const guests = [["Wedding"], [], ["Guest", "Dish"], ["Zoe", "fish"], ["Ali", "rice"]];
+    const { values: [v], extents } = after(book(...guests), "SORT A3:B5 BY A");
+    assert.deepEqual(v.map((r) => r[0]), ["Wedding", undefined, "Guest", "Ali", "Zoe"]);
+    assert.deepEqual(extents, ["A4:B5"]);
+    assert.deepEqual(after(book(...guests), "SORT A4:B5 BY A").extents, [], "the model left the titles out itself");
+    assert.deepEqual(after(book(...guests), 'COPY A3:B5 TO Fish WHERE =B4="fish"').values[1], [["Guest", "Dish"], ["Zoe", "fish"]]);
+    const spaced = after(book(["Guest", "Dish"], [], ["Zoe", "fish"], ["Ali", "rice"]), 'SORT A3:B4 BY A\nCOPY A3:B4 TO Fish WHERE =B3="fish"');
+    assert.deepEqual(spaced.values[0].map((r) => r[0]), ["Guest", undefined, "Ali", "Zoe"], "titles, an empty line, then the guests");
+    assert.deepEqual(spaced.values[1], [["Guest", "Dish"], ["Zoe", "fish"]]);
+  });
+  it("a sort that leaves something beside or under it says what it sorted, a plain one says nothing", () => {
+    const area = (rows, line) => after(book(...rows), line).extents;
+    assert.deepEqual(area([["Child", null, "Fee"], ["Uma", null, 9], ["Lou", null, 4]], "SORT A2:A3 BY A"), ["A2:A3"]);
+    assert.deepEqual(area([["Child", "Fee"], ["Uma", 9], ["Lou", 4], ["Eve", 7]], "SORT A2:B3 BY A"), ["A2:B3"]);
+    assert.deepEqual(area([["Child", "Town"], ["Uma", "Laval"], [], ["Lou", "Alma"]], "SORT A2:B4 BY A"), ["A2:B4"]);
+    assert.deepEqual(area([["Child", "Town"], ["Uma", "Laval"], ["Lou", "Alma"]], "SORT A1:B3 BY A"), ["A2:B3"], "titles in words alone, taken for data by the model");
+    for (const plain of [[["Child", "Fee"], ["Uma", 9], ["Lou", 4], ["Total", 13]], [["Child", "Town"], ["Uma", "Laval"], ["Lou", "Alma"]]]) assert.deepEqual(area(plain, "SORT A2:B4 BY A"), []);
   });
   it("a new tab is said to be a copy", () => {
     assert.deepEqual(after(book(["Client", "Due"], ["Oak", 30], ["Elm", 10]), "COPY A1:B3 TO Large WHERE =B2>20").copies, ["Large"]);

@@ -53,6 +53,7 @@ export const SAY = {
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
   badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
   notRead: s((list) => `Not counted, because there is no number I can read: ${list}.`, (list) => `Non compté, faute d’un nombre que je peux lire : ${list}.`),
+  sorted: s((area) => `I sorted the cells ${area} and nothing else.`, (area) => `J’ai trié les cellules ${area} et rien d’autre.`),
   copied: s((t) => `The tab “${t}” is a copy of the values: it does not follow the first sheet.`, (t) => `L’onglet « ${t} » est une copie des valeurs : il ne suit pas la première feuille.`),
   noColour: s(() => "Cells cannot be coloured here yet: I marked them with a word.", () => "Les cellules ne peuvent pas encore être colorées ici : je les ai marquées par un mot."),
   /** For the model, not the person. */

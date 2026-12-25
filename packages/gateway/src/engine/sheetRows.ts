@@ -46,12 +46,26 @@ function isTotal(sheet: Sheet, r: number, table: Table): boolean {
   return saysTotal(label, adds);
 }
 
-/** Titles stand at the top of their table, in words: in bold, on the first line, or over figures. */
-function isHead(sheet: Sheet, r: number, table: Table): boolean {
+/**
+ * Titles stand at the top of their table, in words: in bold or over figures, and that is sure. Over words
+ * alone, the first line is only « maybe » a line of titles, as is one after an empty line.
+ */
+function heads(sheet: Sheet, r: number, table: Table): "yes" | "maybe" | "no" {
   const cells = filled(sheet.rows[r], table);
-  if (!cells.length || !cells.every(isText) || (r > 0 && filled(sheet.rows[r - 1], table).length > 1)) return false;
+  if (!cells.length || !cells.every(isText) || (r > 0 && filled(sheet.rows[r - 1], table).length > 1)) return "no";
   const under = sheet.rows.slice(r + 1, r + 6);
-  return r === 0 || cells.some((c) => c.bold) || sheet.rows[r]!.some((cell, col) => col >= table.from && col <= table.to && isText(cell) && under.filter((row) => typeof row[col]?.value === "number").length * 2 > under.length);
+  if (cells.some((c) => c.bold) || sheet.rows[r]!.some((cell, col) => col >= table.from && col <= table.to && isText(cell) && under.filter((row) => typeof row[col]?.value === "number").length * 2 > under.length)) return "yes";
+  if (r === 0) return "maybe";
+  if (filled(sheet.rows[r - 1], table).length) return "no";
+  // Titles, an empty line, then the data: what stands above has as many words and is the line of titles.
+  const above = titlesOver(sheet, r, table);
+  return above !== null && filled(sheet.rows[above], table).length >= cells.length ? "no" : "maybe";
+}
+
+/** The line of titles over a row, also when empty lines stand between them. */
+export function titlesOver(sheet: Sheet, r: number, table: Table): number | null {
+  const above = sheet.rows.slice(0, r).findLastIndex((row) => filled(row, table).length > 0);
+  return above >= 0 && heads(sheet, above, table) !== "no" ? above : null;
 }
 
 /** The rows of data of a range: not the titles, the totals, the notes under the table or the table that follows. */
@@ -61,12 +75,24 @@ export function rowsOf(sheet: Sheet, at: A1Range, table: Table): number[] {
   let gap = false;
   for (let r = at.startRow; r <= end; r += 1) {
     const count = filled(sheet.rows[r], table).length;
+    const head = count ? heads(sheet, r, table) : "no";
     if (!count) gap ||= rows.length > 0;
-    else if (isHead(sheet, r, table)) {
-      if (rows.length) break;
-    } else if (!isTotal(sheet, r, table) && !(gap && count < 2)) rows.push(r);
+    else if (head === "yes" && rows.length) break;
+    else if (head !== "no" && !rows.length) continue;
+    else if (!isTotal(sheet, r, table) && !(gap && count < 2)) rows.push(r);
   }
   return rows;
+}
+
+/** What was taken for the table was a guess: something stands beside it, in it or under it, or its titles are not sure. */
+export function guessed(sheet: Sheet, at: A1Range, table: Table, rows: number[]): boolean {
+  const [first] = rows;
+  if (first === undefined) return false;
+  const above = first > 0 ? heads(sheet, first - 1, table) : "yes";
+  return rows.some((r, i) => i > 0 && r !== rows[i - 1]! + 1)
+    || rows.some((r) => sheet.rows[r]!.some((cell, col) => (col < table.from || col > table.to) && !isEmpty(cell)))
+    || above === "no" || (above === "maybe" && at.startRow < first)
+    || rowsOf(sheet, { ...at, endRow: at.startRow }, table).length > rows.length;
 }
 
 const REFS = /\$?[A-Z]{1,2}\$?\d{1,5}(?::\$?[A-Z]{1,2}\$?\d{1,5})?(?![\w(])/g;
@@ -89,11 +115,9 @@ export function forEachRow(formula: string, rows: number[], table: Table): strin
   });
 }
 
-/** The row a formula speaks of: the first one it names without « $ ». None: it says the same of every row. */
-export function rowNamed(formula: string): number | null {
-  const found = /(?<![\w$!.])\$?[A-Z]{1,2}(\d{1,5})(?![\w(])/.exec(bare(formula));
-  return found ? Number(found[1]) - 1 : null;
-}
+/** The rows a formula speaks of, those it names without « $ ». None: it says the same of every row. */
+export const rowsNamed = (formula: string): number[] =>
+  [...bare(formula).matchAll(/(?<![\w$!.])\$?[A-Z]{1,2}(\d{1,5})(?![\w(])/g)].map((m) => Number(m[1]) - 1);
 
 export const forRow = (formula: string, written: number, row: number): string => shiftFormula(formula, row - written, 0);
 

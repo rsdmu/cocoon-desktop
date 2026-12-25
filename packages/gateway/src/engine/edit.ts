@@ -392,6 +392,7 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   propose(run, doc, work.edits(), [
     ...(work.refused ? [SAY.badFormula(run.locale, String(work.refused))] : []),
     ...notCounted(run, work.unread()),
+    ...work.extents.map((area) => SAY.sorted(run.locale, area)),
     ...work.copies.map((name) => SAY.copied(run.locale, name)),
     ...(asksColour(run.request) ? [SAY.noColour(run.locale)] : []),
     ...material.problems,
