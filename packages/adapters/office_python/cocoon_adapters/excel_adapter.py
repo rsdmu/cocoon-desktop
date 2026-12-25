@@ -20,6 +20,7 @@ from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import RecoverableFileStore, sha256_file
 from cocoon_policy.untrusted import UntrustedDataGuard
 
+MAX_ROWS, MAX_COLUMNS = 1_048_576, 16_384  # what a sheet of Excel holds
 SUPPORTED_CHART_TYPES = frozenset({"bar", "column", "line", "pie"})
 
 DECLARED_COMMON_FORMULAS = frozenset(
@@ -183,16 +184,20 @@ def _apply_header_style(ws: Worksheet, row_idx: int, col_count: int) -> None:
         cell.border = border
 
 
+def cells_in(ws: Worksheet, rows: int = MAX_ROWS, columns: int = MAX_COLUMNS) -> list[Any]:
+    """The cells that exist, row by row. `ws.cell` and `ws.iter_rows` make all those that stand before one
+    typed far away: a single number in column ALL then costs minutes."""
+    return [ws._cells[at] for at in sorted(ws._cells) if at[0] <= rows and at[1] <= columns]
+
+
 def _autofit_columns(ws: Worksheet) -> None:
-    for col_idx in range(1, ws.max_column + 1):
-        max_len = 10
-        for row_idx in range(1, ws.max_row + 1):
-            val = ws.cell(row=row_idx, column=col_idx).value
-            if val is not None:
-                text = str(val)
-                if not text.startswith("="):
-                    max_len = max(max_len, min(len(text) + 4, 42))
-        ws.column_dimensions[get_column_letter(col_idx)].width = max_len
+    widths = dict.fromkeys(range(1, ws.max_column + 1), 10)
+    for cell in cells_in(ws):
+        text = "" if cell.value is None else str(cell.value)
+        if not text.startswith("="):
+            widths[cell.column] = max(widths[cell.column], min(len(text) + 4, 42))
+    for col_idx, width in widths.items():
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
 
 
 def _add_chart_to_sheet(
@@ -272,79 +277,78 @@ def excel_evaluate_formulas(
     unsupported_warnings: list[str] = []
 
     for ws in wb_formulas.worksheets:
-        for row in ws.iter_rows():
-            for cell in row:
-                raw_val = cell.value
-                if not isinstance(raw_val, str) or not raw_val.startswith("="):
-                    continue
-                ref = f"{ws.title}!{cell.coordinate}"
-                is_safe, safety_note = _check_formula_safety(raw_val, sheet_names, handle)
-                if not is_safe:
-                    reason = safety_note or "Blocked unsafe Excel formula."
-                    blocked_formulas.append({"cell": ref, "formula": raw_val, "reason": reason})
-                    unsupported_warnings.append(f"{ref}: {reason}")
-                    evaluated[ref] = {
-                        "formula": raw_val,
-                        "value": None,
-                        "status": "blocked",
-                        "reason": reason,
-                    }
-                    continue
+        for cell in cells_in(ws):
+            raw_val = cell.value
+            if not isinstance(raw_val, str) or not raw_val.startswith("="):
+                continue
+            ref = f"{ws.title}!{cell.coordinate}"
+            is_safe, safety_note = _check_formula_safety(raw_val, sheet_names, handle)
+            if not is_safe:
+                reason = safety_note or "Blocked unsafe Excel formula."
+                blocked_formulas.append({"cell": ref, "formula": raw_val, "reason": reason})
+                unsupported_warnings.append(f"{ref}: {reason}")
+                evaluated[ref] = {
+                    "formula": raw_val,
+                    "value": None,
+                    "status": "blocked",
+                    "reason": reason,
+                }
+                continue
 
-                called = _extract_called_functions(raw_val)
-                unknown_fns = [
-                    fn
-                    for fn in called
-                    if handle.available and fn not in handle.functions_registry
-                ]
+            called = _extract_called_functions(raw_val)
+            unknown_fns = [
+                fn
+                for fn in called
+                if handle.available and fn not in handle.functions_registry
+            ]
 
-                if engine is None:
-                    reason = "Upstream excel-mcp-server calculation engine unavailable."
+            if engine is None:
+                reason = "Upstream excel-mcp-server calculation engine unavailable."
+                uncalculated_cells.append({"cell": ref, "formula": raw_val, "reason": reason})
+                unsupported_warnings.append(f"{ref}: {reason}")
+                evaluated[ref] = {
+                    "formula": raw_val,
+                    "value": None,
+                    "status": "unsupported",
+                    "reason": reason,
+                }
+                continue
+
+            try:
+                computed = engine.calculate(ws, cell.row, cell.column)
+                json_val = _json_scalar(computed, handle.excel_error_cls)
+                if unknown_fns:
+                    reason = f"Unsupported Excel function(s): {', '.join(sorted(set(unknown_fns)))}"
                     uncalculated_cells.append({"cell": ref, "formula": raw_val, "reason": reason})
                     unsupported_warnings.append(f"{ref}: {reason}")
                     evaluated[ref] = {
                         "formula": raw_val,
-                        "value": None,
+                        "value": json_val,
                         "status": "unsupported",
                         "reason": reason,
                     }
-                    continue
-
-                try:
-                    computed = engine.calculate(ws, cell.row, cell.column)
-                    json_val = _json_scalar(computed, handle.excel_error_cls)
-                    if unknown_fns:
-                        reason = f"Unsupported Excel function(s): {', '.join(sorted(set(unknown_fns)))}"
-                        uncalculated_cells.append({"cell": ref, "formula": raw_val, "reason": reason})
-                        unsupported_warnings.append(f"{ref}: {reason}")
-                        evaluated[ref] = {
-                            "formula": raw_val,
-                            "value": json_val,
-                            "status": "unsupported",
-                            "reason": reason,
-                        }
-                    elif isinstance(computed, handle.excel_error_cls):
-                        evaluated[ref] = {
-                            "formula": raw_val,
-                            "value": json_val,
-                            "status": "error",
-                        }
-                    else:
-                        evaluated[ref] = {
-                            "formula": raw_val,
-                            "value": json_val,
-                            "status": "calculated",
-                        }
-                except handle.uncalculable_error as exc:
-                    reason = f"Uncalculable or unsupported formula ({exc})"
-                    uncalculated_cells.append({"cell": ref, "formula": raw_val, "reason": reason})
-                    unsupported_warnings.append(f"{ref}: {reason}")
+                elif isinstance(computed, handle.excel_error_cls):
                     evaluated[ref] = {
                         "formula": raw_val,
-                        "value": None,
-                        "status": "unsupported",
-                        "reason": reason,
+                        "value": json_val,
+                        "status": "error",
                     }
+                else:
+                    evaluated[ref] = {
+                        "formula": raw_val,
+                        "value": json_val,
+                        "status": "calculated",
+                    }
+            except handle.uncalculable_error as exc:
+                reason = f"Uncalculable or unsupported formula ({exc})"
+                uncalculated_cells.append({"cell": ref, "formula": raw_val, "reason": reason})
+                unsupported_warnings.append(f"{ref}: {reason}")
+                evaluated[ref] = {
+                    "formula": raw_val,
+                    "value": None,
+                    "status": "unsupported",
+                    "reason": reason,
+                }
 
     return {
         "path": str(canonical),
