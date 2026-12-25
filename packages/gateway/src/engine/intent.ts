@@ -25,23 +25,37 @@ const SEND = /^(?:send|envoie|envoies|envoyez|envoyer|expedie[rz]?)\b/;
 const SEND_THIS = /^(?!send an? )(?:send|envoie|envoyez|envoyer|expedie[rz]?)(?:[- ](?:it|le|la|now|maintenant)|\s+(?:this|that|the|ce|cet|cette|le|la|mon|my)\s+(?:e-?mail|mail|message|courriel|reply|answer|reponse|draft|brouillon))?(?:[\s,]+(?:(?:now|maintenant|to|a|aux?|with|avec|from|depuis|using|via|please|svp|b?cc|cci|en copie|in copy|copie|copy)\b|\S+@).*)?[\s.!]*$/;
 const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]?|mets|mettez|envoie|envoyez|send)\b.*\b(?:to|on|in|into|sur|dans|vers|a) (?:(?:my|our|the|mon|notre|le|google|microsoft) ?)*(?:drive|onedrive|sharepoint)\b)/;
 
-const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|check|verifie[rz]?)\b/;
+const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|check|verifie[rz]?)\b/;
 const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
 const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
 /** « … and tell me if it is safe to sign »: an opinion is asked for, wherever it stands in the request. */
-const OPINION = /\b(?:tell (?:me|us)|let (?:me|us) know|dis[- ]moi|dites[- ]moi|(?:me|nous) dire|(?:want|need|like) to know|(?:veux|voudrais|aimerais) savoir)\b/;
+const OPINION = /\b(?:tell (?:me|us)|let (?:me|us) know|dis[- ]moi|dites[- ]moi|(?:me|nous) dire|(?:i|we|i'd|we'd|i would|we would) (?:want|need|like) to know|(?:veux|voudrais|aimerais) savoir)\b/;
 /** « Make this letter shorter » names what is there; « make a letter » does not. */
 const CHANGE_THIS = /^(?:make|turn|rends|rendez|fais|faites) (?:this|that|the|my|ce|cet|cette|la|le|l'|ma|mon)\b/;
 /** « Too long », said of the open text. */
 const COMPLAINT = /^(?:(?:it|this|that|c')(?: is|'s|est)? ?)?(?:(?:much|way|a bit|a little|beaucoup|bien|un peu) )?(?:too|trop) \w+[\s.!]*$/;
 const PAGE = /\b(?:one|two|1|2|une|deux)[- ]pages?\b/;
 const MAKE = /\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?)\b/;
+/** « I need a flyer… », « il me faut une lettre… »: the thing named first is asked for, as with « make a… ». */
+const NEED = String.raw`(?:^|[.;:!,]\s*|\b(?:mais|but|so|donc|alors)\s+)(?:(?:i|we)(?:'d like| would like| need| want)|(?:j'ai|on a|nous avons|on aurait|j'aurais) besoin|il (?:me|nous) (?:faut|faudrait)|(?:ca|cela) (?:me|nous) (?:prend|prendrait|faut|faudrait)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait))\s+`;
+const COUNT = String.raw`(?:an?|some|\d+|two|three|four|five|six|seven|eight|une?|des|d'une?|de|d'|quelques|de quelques|deux|trois|quatre|cinq|sept|huit)\s*`;
+/** At most three words between the count and the thing: « a summary of the report » asks for a summary. */
+const DESCRIBED = String.raw`(?:(?!(?:of|for|from|about|on|in|with|and|to|de|du|des|pour|sur|dans|avec|et)\b)[\w'-]+\s+){0,3}`;
+const naming = (things: RegExp, count = COUNT): RegExp => new RegExp(`${NEED}${count}${DESCRIBED}${things.source}`);
 const REPLY = /\b(?:reply|respond|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b/;
 
 const N_EMAIL = /\b(?:e-?mail|mail|courriel|courriels)\b/;
 const N_SLIDES = /\b(?:slides?|slide ?show|deck|presentation|powerpoint|pptx?|diapos?|diapositives?|diaporama)\b/;
 const N_SHEET = /\b(?:spreadsheet|excel|xlsx|sheet|workbook|budget|feuille de calcul|classeur|tableur|chiffrier)\b/;
 const N_DOC = /\b(?:letter|memo|report|document|proposal|minutes|agenda|contract|policy|notice|article|summary document|word|docx|lettre|note de service|rapport|proposition|proces-verbal|ordre du jour|contrat|politique|avis|compte rendu)\b/;
+/** What stands in rows and columns, when nothing says in which program. */
+const N_TABLE = /\b(?:tables?|tableaux?|horaires?|schedules?|timetables?|rosters?|inventory|inventaires?|grids?|grilles?|trackers?)\b/;
+const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
+const NEED_SHEET = naming(new RegExp(`(?:${N_SHEET.source}|${N_TABLE.source})`), String.raw`(?:${COUNT}|(?:the|le|la|l'|mon|my|our|notre)\s*)`);
+const NEED_DOC = naming(N_DOC);
+const NEED_SLIDES = naming(N_SLIDES);
+/** « Which one costs most? Put it in the file »: a question that ends in work on the file. */
+const INTO_FILE = /\b(?:put|write|add|mets|mettez|mettre|inscri\w*|ecris|ecrivez|ajoute[rz]?)\b[^.?!]*\b(?:in|into|to|dans|au|a) (?:the|my|this|le|la|mon|ma|ce|cette) (?:\w+ )?(?:file|sheet|table|spreadsheet|fichier|feuille|tableau|classeur|tableur)\b/;
 const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
@@ -69,23 +83,30 @@ function isQuestion(text: string): boolean {
 export function decideJob(input: IntentInput): Job {
   const t = plain(input.text);
   const kind: DocKind | null = input.doc?.content.kind ?? null;
+  const file = !kind && input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
+  if ((kind ?? file) === "sheet" && INTO_FILE.test(t) && !UPLOAD.test(t)) return "edit_sheet";
   const question = isQuestion(input.text);
   const edits = EDIT.test(t);
   const makes = MAKE.test(t);
+  // Read with its first words: « I need » is no politeness when a thing follows.
+  const whole = fold(input.text).trim();
 
   if (UPLOAD.test(t)) return "upload";
   if (SEND.test(t) && SEND_THIS.test(t)) return "send";
-  if (question && !REPLY.test(t)) return "answer";
+  // « I need the budget by Friday. I want to know what is left »: the thing named comes before the question.
+  const table = !kind && !N_DOC.test(t) && NEED_SHEET.test(whole);
+  if (question && !table && !REPLY.test(t)) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
-  if (N_SLIDES.test(t) && (makes || !kind) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
+  if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !NEW.test(t))) return "new_slides";
   if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
   if (N_SHEET.test(t) && makes && kind !== "sheet") return "new_sheet";
+  // With a sheet attached, a table beside the data is worked out from the data itself.
+  if (table || (!kind && !N_DOC.test(t) && MAKE_TABLE.test(t))) return file === "sheet" ? "edit_sheet" : "new_sheet";
 
   if (input.selection && (kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
-  const file = !kind && input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
   if (file === "text" && edits && CHANGE_THIS.test(t)) return "edit_text";
-  if (N_DOC.test(t) && makes && !(edits && kind === "text")) return "write";
+  if (N_DOC.test(t) && (makes || (!kind && NEED_DOC.test(whole))) && !(edits && kind === "text")) return "write";
 
   if (kind === "sheet" && (edits || makes || TOTAL.test(t))) return "edit_sheet";
   if (kind === "slides" && (edits || makes)) return "edit_slides";

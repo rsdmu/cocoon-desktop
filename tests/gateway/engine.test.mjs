@@ -178,6 +178,20 @@ describe("the job is decided by code", () => {
     ["Put this on my Google Drive", text, "upload"],
     ["Mets ce document dans Drive", text, "upload"],
     ["Write a letter to Marie", text, "write", { shortcut: "word" }],
+    ["I need a letter for the landlord", null, "write"],
+    ["Il me faudrait une courte lettre pour l’école", null, "write"],
+    ["I'd like three slides on hand washing", text, "new_slides"],
+    ["We need a table of who brings what", null, "new_sheet"],
+    ["J’ai besoin d’un horaire pour la garde des enfants", null, "new_sheet"],
+    ["Fais un tableau des anniversaires de l’équipe", null, "new_sheet"],
+    ["Ajoute un tableau des dates", text, "edit_text"],
+    ["Fais un tableau des dates", text, "edit_text"],
+    ["I need a summary of the schedule", null, "answer"],
+    ["I need to know when the table was delivered", null, "answer"],
+    ["Write a notice about the new schedule", null, "write"],
+    ["Laquelle des deux moyennes est la plus haute ?", sheet, "answer"],
+    ["Which product sold best? Write it in the sheet", sheet, "edit_sheet"],
+    ["What should I write in the table?", text, "answer"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
@@ -200,6 +214,13 @@ describe("the job is decided by code", () => {
     ["Make this memo shorter", "memo.docx", "edit_text"],
     ["Rends ce rapport plus court", "rapport.docx", "edit_text"],
     ["Prepare a two-page summary for my manager", "notes.pdf", "write"],
+    ["Four slides for the parents. They will want to know what it costs", "notes.txt", "new_slides"],
+    ["We would like to know if the slides were ready", "notes.txt", "answer"],
+    ["Make me a table with the price of each room", "notes.txt", "new_sheet"],
+    ["Fais-moi un tableau du nombre de clients par ville", "clients.csv", "edit_sheet"],
+    ["Which city has the most clients? Put the count in the file", "clients.csv", "edit_sheet"],
+    ["Lequel de ces clients a la plus grosse somme ?", "clients.csv", "answer"],
+    ["C’est écrit en anglais mais il me faut un tableau en français. Je veux savoir ce qu’il reste", "notes.txt", "new_sheet"],
     ["Rédige un résumé d'une page pour ma patronne", "notes.pdf", "write"],
   ]) {
     it(`with ${name}: ${words} → ${job}`, () => {
