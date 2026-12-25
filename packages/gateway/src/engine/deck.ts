@@ -1,6 +1,7 @@
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
 import { alike, bare, commas, inDollars, ofGiven, ofItsLine, worked, workedOut, written, yearly } from "./deckFigures.js";
-import { capital, cutRows, inWords, ownName, partsOf, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
+import { capital, cutRows, inWords, ownName, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
+import { holds, partsOf } from "./deckRoom.js";
 import { slideOf } from "./draft.js";
 import { fold, languageOf } from "./language.js";
 import { stripMarks } from "./markdown.js";
@@ -169,6 +170,8 @@ export const keyOf = (lines: string[]): string => lines.map((line) => line.repla
 export interface Over {
   after: string;
   slide: Slide;
+  /** The rows that follow, of the table of the slide before. */
+  rest?: boolean;
 }
 
 export interface DeckOptions {
@@ -377,8 +380,13 @@ export class DeckReader {
       else if (!this.wantsChart && [...inChart].every((n) => figures.includes(n))) charts = [];
     }
     if (charts.length) this.unsure.push(...drawn.flatMap((one) => one.unsure));
-    const table = (one: Table): Drawing => ({ table: alike(one, speaks, this.knows) });
-    const [tables, chartsOf, others] = [own.map(table), charts.map((chart): Drawing => ({ chart })), later.flat().map(table)];
+    const rest = new Set<Slide["table"]>();
+    const drawings = (parts: Table[]): Drawing[] => parts.map((part, i) => {
+      const table = alike(part, speaks, this.knows);
+      if (i) rest.add(table);
+      return { table };
+    });
+    const [tables, chartsOf, others] = [drawings(own), charts.map((chart): Drawing => ({ chart })), later.flatMap(drawings)];
     // The chart that was asked for goes first, when there is room for one of the two only.
     const all = !split && !free && this.wantsChart ? [...chartsOf, ...tables, ...others] : [...tables, ...chartsOf, ...others];
     if (charts.length) this.wantsChart = false;
@@ -389,7 +397,7 @@ export class DeckReader {
     out.push(first!);
     this.ids.push(first!.id);
     if (split || free) out.push(...next);
-    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: one }));
+    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: one, ...(rest.has(one.table) ? { rest: true } : {}) }));
     this.cover = false;
   }
 
@@ -417,7 +425,8 @@ export class DeckReader {
       return drawn({ ...slide, id: newId("s"), title, bullets: [], notes: "" }, one);
     };
     const room = Math.max(3, ROOM - (first.table ? first.table.rows.length + 1 : CHART_ROOM));
-    if (split && slide.bullets.length > (this.cover ? 0 : room)) return [...points(slide, MAX_POINTS), ...drawings.map(next)];
+    const full = slide.bullets.length > (this.cover ? 0 : room) || (first.table && !holds(slide.bullets, first.table));
+    if (split && slide.bullets.length && full) return [...points(slide, MAX_POINTS), ...drawings.map(next)];
     named.add(ownName(first));
     const [on, ...rest] = points(slide, room);
     return [drawn(on!, first), ...rest, ...others.map(next)];
