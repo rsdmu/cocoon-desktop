@@ -29,8 +29,15 @@ export function sortSessions(sessions: readonly SessionSummary[]): SessionSummar
   return [...sessions].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** A phone given one document stays on it, whatever is opened or made on the computer meanwhile. */
+function activeFor(state: StoreState, { activeDocId, docs }: SessionSummary): string | null {
+  const given = state.app?.me.scope.docId;
+  return activeDocId ?? (given && docs.some((doc) => doc.id === given) ? given : null);
+}
+
 export function putSession(state: StoreState, session: SessionSummary): StoreState {
-  const { id, title, createdAt, updatedAt, origin, pinned, running, activeDocId, docs } = session;
+  const { id, title, createdAt, updatedAt, origin, pinned, running, docs } = session;
+  const activeDocId = activeFor(state, session);
   const summary: SessionSummary = { id, title, createdAt, updatedAt, origin, pinned, running, activeDocId, docs };
   const next = withApp(state, (app) => ({ sessions: sortSessions(upsert(app.sessions, summary)) }));
   return withDetail(next, id, (detail) => ({ ...detail, ...summary }));

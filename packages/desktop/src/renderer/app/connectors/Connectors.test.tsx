@@ -98,11 +98,14 @@ describe("the detail", () => {
     render(<ConnectorsPage id="microsoft_365" />);
     const words = () => screen.getAllByRole("button").map((one) => one.textContent);
     const main = () => document.querySelector(".ct-panel .ct-button-solid")?.textContent;
-    expect(words().findIndex((one) => one?.includes("Copy the message"))).toBeLessThan(words().findIndex((one) => one?.includes("Save")));
+    const copyFirst = () => words().findIndex((one) => one?.includes("Copy the message")) < words().findIndex((one) => one?.includes("Save"));
+    expect(copyFirst()).toBe(true);
     expect(main()).toContain("Copy the message to send");
     expect(document.querySelector("details")?.open).toBe(false);
     fireEvent.change(screen.getByRole("textbox", { name: /Application number/ }), { target: { value: "123" } });
     expect(main()).toContain("Save");
+    // Nothing moved under the finger.
+    expect(copyFirst()).toBe(true);
   });
 
   it("says offline in words when the sign-in cannot start", async () => {

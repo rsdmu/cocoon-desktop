@@ -129,6 +129,18 @@ def test_phone(person: Person, people, cocoon: Cocoon) -> None:
     phone.ask(phone.pick("Write a letter to residents about the library", "Rédigez une lettre aux résidents sur la bibliothèque"))
     phone.answered()
     expect(phone.page.get_by_role("button", name=phone.t("canvas.accept"), exact=True)).to_have_count(0)
+    # Nothing is offered that a phone may not do: another document, the pages of the computer.
+    phone.page.get_by_test_id("cv-more").click()
+    expect(phone.page.get_by_role("menuitem", name=phone.t("canvas.print"))).to_be_visible()
+    expect(phone.page.get_by_role("menuitem", name=phone.t("canvas.newOrOpen"))).to_have_count(0)
+    phone.page.keyboard.press("Escape")
+    phone.composer.fill("/")
+    phone.see(phone.t("composer.noCommands"))
+    expect(phone.page.get_by_role("option")).to_have_count(0)
+    phone.composer.fill("")
+    phone.composer.press_sequentially("@")
+    expect(phone.page.get_by_role("option")).to_have_count(1)
+    phone.composer.fill("")
     for forbidden in ("settings", "plugins", "connections"):
         phone.visit(forbidden)
         expect(phone.page.get_by_role("switch")).to_have_count(0)

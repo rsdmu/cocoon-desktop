@@ -137,7 +137,8 @@ describe("DeviceRequests", () => {
 describe("PairDialog", () => {
   it("shows the code, asks for the phone alone, then says it is connected", async () => {
     await start();
-    render(<><PairDialog open onClose={() => undefined} sessionId="s1" /><DeviceRequests /></>);
+    const onClose = vi.fn();
+    render(<><DevicesPage /><PairDialog open onClose={onClose} sessionId="s1" /><DeviceRequests /></>);
     await screen.findByRole("img", { name: "Code to scan" });
     expect(fake.pairPhone).toHaveBeenCalledWith("s1", "d1");
     screen.getByDisplayValue("https://192.168.1.24:47612/#k=abc");
@@ -145,8 +146,22 @@ describe("PairDialog", () => {
     tell({ type: "device", device: phone({ id: "p2" }) });
     await screen.findByRole("img", { name: "Code 4 7 1 2" });
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    // Asked once: the page behind does not ask it too. And a key on its way answers nothing.
+    expect(screen.getAllByRole("heading", { name: "Allow this phone?" })).toHaveLength(1);
     press("Allow");
-    await screen.findByText(/can open these requests/);
+    expect(fake.decideDevice).not.toHaveBeenCalled();
+    await settle();
+    press("Allow");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(fake.decideDevice).toHaveBeenCalledWith("p2", true);
+  });
+  it("keeps on the page a request that was put off", async () => {
+    await start({ devices: [phone({ id: "later" })] });
+    render(<><DevicesPage /><DeviceRequests /></>);
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.queryByRole("region", { name: "Maya’s phone" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await screen.findByRole("region", { name: "Maya’s phone" });
   });
   it("offers a new code when the time is over or it failed", async () => {
     const pairPhone = vi.fn(async () => offer({ expiresAt: day(-1) }));

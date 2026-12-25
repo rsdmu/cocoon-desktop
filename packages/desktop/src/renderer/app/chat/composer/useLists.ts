@@ -29,18 +29,18 @@ export function useLists({ key, around, words, still, add, pick }: ListsInput) {
   const suggest = useSuggest(words.field);
   const sign = suggest.trigger?.kind ?? null;
   const query = suggest.trigger?.query ?? "";
-  const { docs, grants = NO_GRANTS, connectors, plugins, kind, nativePicker } = around;
+  const { offers, pages, grants = NO_GRANTS, plugins, kind, nativePicker } = around;
 
   const groups = useMemo(() => {
-    if (sign === "mention") return mentionGroups({ query, docs, grants, connectors, canPick: nativePicker, t });
-    return sign === "command" ? commandGroups({ query, plugins, kind, say, t }) : [];
+    if (sign === "mention") return mentionGroups({ query, ...offers, grants, canPick: nativePicker, t });
+    return sign === "command" ? commandGroups({ query, plugins, kind, pages, say, t }) : [];
     // `t` and `say` only change with the language, and no list is open then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sign, query, docs, grants, connectors, plugins, kind, nativePicker]);
+  }, [sign, query, offers, pages, grants, plugins, kind, nativePicker]);
   const options = groups.flatMap((group) => group.options);
   const active = options.find((option) => option.id === suggest.wanted)?.id ?? options[0]?.id ?? null;
-  // « Manage plugins » always stands at the end of the commands.
-  const nothing = sign === "mention" ? !options.length : sign === "command" && groups.length < 2;
+  // « Manage plugins » is no command.
+  const nothing = sign === "mention" ? !options.length : sign === "command" && !groups.some((group) => group.id !== "manage");
   const empty = !nothing ? null : sign === "mention" ? t("noMention") : t(query ? "noCommand" : "noCommands");
   const found = options.length === 1 ? t("foundOne") : t("found", { n: options.length });
 

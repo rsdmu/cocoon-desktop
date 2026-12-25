@@ -28,7 +28,10 @@ export function ExportMenu({ doc, saving, before, whole, canEdit, moreRef, onNew
   const path = doc.savedPath ?? doc.sourcePath;
   const kind = doc.content.kind;
   // On this computer « Save a copy » already writes the usual format.
-  const saves = useMe().kind === "desktop" && canEdit;
+  const me = useMe();
+  const saves = me.kind === "desktop" && canEdit;
+  // A phone given one document has no other to make, open or go back to.
+  const others = canEdit && me.scope.docId === null;
 
   const items: MenuItem[] = [...before];
   if (before.length) items.push({ id: "l0", kind: "line" });
@@ -43,7 +46,7 @@ export function ExportMenu({ doc, saving, before, whole, canEdit, moreRef, onNew
   }
   items.push({ id: "print", label: t("print"), icon: "print", onPress: saving.print });
   if (path && canReveal) items.push({ id: "reveal", label: t("reveal"), icon: "folder", onPress: () => onReveal(path) });
-  if (canEdit) {
+  if (others) {
     items.push(
       { id: "l2", kind: "line" },
       { id: "new", label: t("newOrOpen"), icon: "add", onPress: onNew },

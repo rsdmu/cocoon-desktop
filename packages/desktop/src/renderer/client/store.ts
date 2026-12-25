@@ -149,8 +149,12 @@ const quiet = <T>(work: Promise<T>): Promise<T> => {
   return work;
 };
 
-async function sendNow(sessionId: string, input: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
+async function sendNow(sessionId: string, asked: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
   const { client: to, edits } = now();
+  // What a phone asks is about the document it was given, not about the one open on the computer.
+  const { app, details } = getState();
+  const given = details[sessionId]?.docs.find((doc) => doc.id === app?.me.scope.docId)?.id;
+  const input: SendMessageInput = given && !asked.docId ? { ...asked, docId: given } : asked;
   const local: ChatMessage = {
     id: LOCAL + newId("m"), sessionId, role: "user", text: input.text, createdAt: new Date().toISOString(), status: "done",
     steps: [], citations: [], attachments: input.attachments ?? [], selection: input.selection, command: input.command,

@@ -15,10 +15,22 @@ describe("a device event", () => {
   });
 });
 
+describe("a phone given one document", () => {
+  const session = (activeDocId: string | null) => ({ id: "s_1", updatedAt: "", activeDocId, docs: [{ id: "d_1" }] }) as unknown as SessionDetail;
+  const active = (docId: string | null) => {
+    const held = { app: { sessions: [], me: { scope: { ...allowed, docId } } }, details: { s_1: session("d_1") }, docs: {}, changeSets: {} } as unknown as StoreState;
+    return reduce(held, { type: "session", session: session(null) }).details.s_1.activeDocId;
+  };
+  it("stays on it when the computer opens another", () => {
+    expect(active("d_1")).toBe("d_1");
+    expect(active(null)).toBeNull();
+  });
+});
+
 describe("an approval", () => {
   const at = (status: Approval["status"]) => ({ id: "a", sessionId: "s_1", status }) as Approval;
   const talk = (status: Approval["status"]) => ({ id: "s_1", messages: [], changeSets: [], approvals: [at(status)] }) as unknown as SessionDetail;
-  const open = (status: Approval["status"]) => ({ app: { sessions: [] }, details: { s_1: talk(status) }, docs: {}, changeSets: {} }) as unknown as StoreState;
+  const open = (status: Approval["status"]) => ({ app: { sessions: [], me: { scope: allowed } }, details: { s_1: talk(status) }, docs: {}, changeSets: {} }) as unknown as StoreState;
   const now = (state: StoreState) => state.details.s_1.approvals[0].status;
 
   it("goes forward only, whatever comes late", () => {
