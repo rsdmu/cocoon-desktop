@@ -8,7 +8,7 @@ import { fold } from "./language.js";
 export type Said = "order" | "question" | "tell" | "command" | "wish" | "fact" | "talk";
 
 /** Politeness before a verb: « could you », « j'aimerais que tu ». */
-const PLEASE = /^(?:(?:please|pls|plz|also|then|and|but|so|now|ok|okay|hi|hello|hey|yes|no|oh|actually|svp|stp|s'il (?:te|vous) plait|bonjour|salut|allo|oui|non|et|puis|pis|mais|donc|alors|maintenant|aussi|en fait|finalement|(?:can|could|would|will|can't|couldn't) (?:you|u|we)(?: please| maybe| just| also)?|(?:do|would) you mind|(?:est-ce que )?(?:tu|vous) (?:peux|peut|pourrais|pouvez|pourriez|veux|voudrais|voulez)|(?:peux|peut|pourrais|veux|voudrais)[- ]tu|(?:pouvez|pourriez|voulez|voudriez)[- ]vous|(?:i|we)(?:'d| would) like (?:you )?to|(?:i|we) (?:want|need) (?:you )?to|(?:just|maybe|simply)|(?:il )?(?:faut|faudrait|faudra)|(?:me|nous|m')(?= ?\w))(?:[\s,:!.]+|(?<=')))+/;
+export const PLEASE = /^(?:(?:please|pls|plz|also|then|and|but|so|now|ok|okay|hi|hello|hey|yes|no|oh|actually|svp|stp|s'il (?:te|vous) plait|bonjour|salut|allo|oui|non|et|puis|pis|mais|donc|alors|maintenant|aussi|en fait|finalement|(?:can|could|would|will|can't|couldn't) (?:you|u|we)(?: please| maybe| just| also)?|(?:do|would) you mind|(?:est-ce que )?(?:tu|vous) (?:peux|peut|pourrais|pouvez|pourriez|veux|voudrais|voulez)|(?:peux|peut|pourrais|veux|voudrais)[- ]tu|(?:pouvez|pourriez|voulez|voudriez)[- ]vous|(?:i|we)(?:'d| would) like (?:you )?to|(?:i|we) (?:want|need) (?:you )?to|(?:just|maybe|simply)|(?:il )?(?:faut|faudrait|faudra)|(?:me|nous|m')(?= ?\w))(?:[\s,:!.]+|(?<=')))+/;
 
 /** What starts a sentence that gives a fact or a feeling, not an order. */
 const SUBJECT = /^(?:i|we|you|he|she|it|they|this|that|these|those|there|the|an?|my|our|your|his|her|their|its|some|every|everyone|everybody|nobody|no one|one|people|je|j'|tu|t'|il|elle|on|nous|vous|ils|elles|ce|c'|ca|cela|ceci|cet|cette|ces|le|la|les|l'|une?|des|du|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leurs?|y (?:a|en)|il y a|chaque|tout le monde|personne)(?:\b|(?<='))/;
@@ -22,7 +22,7 @@ const TELLS = /^(?:(?:give|get|walk|talk|teach|bring|name|quote|send|sell|spare|
 const TELLS_WHY = /^(?:pick|choose|rank|choisi[srt]|choisissez|classe[rz]?)\b.*\b(?:and|et) (?:say|tell me|explain|dis|explique)[a-z-]* (?:why|how|what|pourquoi|comment|ce que)\b/;
 const TO_KNOW = /^(?:i|we|je|j'|on|nous) ?(?:'d|would)? ?(?:just |really )?(?:like|love|want|need|aimerais|aimerait|aimerions|voudrais|voudrait|veux|veut) (?:to (?:know|understand)|savoir|comprendre)\b/;
 /** What the program does itself. No model can do it, and a new change is the worst answer to « undo ». */
-const COMMANDS = /^(?:(?:undo|redo|cancel|revert|print|save|export|download|share|stop|pause|wait|hold on|quit|exit|close|open|reopen|scroll|zoom|go back|start over|restart|refresh|reload|copy (?:it|this|that|all|everything)|select|log ?out|sign out|turn (?:on|off)|mute|annule|retabli[rst]|defai[st]|reviens|imprime|enregistre|sauvegarde|exporte|telecharge|partage|arrete|attends?|ferme|ouvre|quitte|recommence|actualise|recharge|copie (?:le|la|les|ca|tout)|selectionne|deconnecte|active|desactive)[rsz]?(?:ez)?(?:[- ](?:it|this|that|all|everything|them|le|la|les|ca|cela|tout|moi|ca|the|my|last|change|changes|un|une|a|an|as|to|en|sur|on|in|now|please|minute|second|instant|sec|de|d'|back|arriere|over|file|document|page|fichier|derniere?s?|modifications?|changements?|courriel|email|letter|lettre|sheet|feuille|deck|presentation|pdf|word|excel|usb|key|cle|desktop|bureau|printer|imprimante|copy|copies|deux|two|\d+|svp|stp|s'il|te|vous|plait))*)[\s.!?]*$/;
+const COMMANDS = /^(?:(?:undo|redo|cancel|revert|print|save|export|download|share|stop|pause|wait|hold on|quit|exit|close|open|reopen|scroll|zoom|go back|start over|restart|refresh|reload|copy (?:it|this|that|all|everything)|select|log ?out|sign out|turn (?:on|off)|mute|annule|retabli[rst]|defai[st]|reviens|imprime|enregistre|sauvegarde|exporte|telecharge|partage|arrete|attends?|ferme|ouvre|quitte|recommence|actualise|recharge|copie (?:le|la|les|ca|tout)|selectionne|deconnecte|active|desactive)[rsz]?(?:ez)?(?:[- ](?:it|this|that|all|everything|them|le|la|les|ca|cela|tout|moi|ca|the|my|last|change|changes|un|une|a|an|as|to|en|sur|on|in|now|please|minute|second|instant|sec|de|d'|back|over|file|document|page|fichier|derniere?s?|modifications?|changements?|courriel|email|letter|lettre|sheet|feuille|deck|presentation|pdf|word|excel|usb|key|cle|desktop|bureau|printer|imprimante|copy|copies|deux|two|\d+))*)[\s.!]*$/;
 /** The same, with more words around it: « print it before I lose it », « go back to the earlier version », « go to slide 4 ». */
 const ITSELF = String.raw`(?:it|this|everything|le|la|les|l'|ca|cela|ceci|tout|(?:(?:the|this|my|le|la|l'|ce|cet|cette|mon|ma) ?)?(?:file|document|doc|spreadsheet|deck|slides|presentation|e-?mail|letter|fichier|tableur|diapos?|diaporama|courriel|lettre))`;
 const COMMANDS_LONG: readonly RegExp[] = [
@@ -61,21 +61,12 @@ function sentence(words: string): Said {
   return /\?\s*$/.test(words) && !polite ? "question" : "order";
 }
 
-const plain = (text: string): string => fold(text).trim().replace(/’/g, "'");
-const sentencesOf = (whole: string): string[] => (whole.match(/[^.?!;\n]+(?:[.?!;\n]+(?!\s|$)[^.?!;\n]+)*[.?!;]*/g) ?? []).map((one) => one.trim()).filter((one) => /\w/.test(one));
-
 /** What a message wants of the open document: an « order » or a « fact » may change it, a « wish » is for a thing. */
 export function saidOf(text: string): Said {
-  const whole = plain(text);
+  const whole = fold(text).trim().replace(/’/g, "'");
   if (HANDS_OFF.test(whole) && OPINION.test(whole)) return "question";
-  const kinds = sentencesOf(whole).map(sentence);
+  const kinds = (whole.match(/[^.?!;\n]+(?:[.?!;\n]+(?!\s|$)[^.?!;\n]+)*[.?!;]*/g) ?? []).map((one) => one.trim()).filter((one) => /\w/.test(one)).map(sentence);
   return (["order", "command", "question", "tell", "wish", "fact"] as const).find((kind) => kinds.includes(kind)) ?? "talk";
-}
-
-/** What the program itself is told to do, without the politeness: « Oops. Please undo that » gives « undo that ». */
-export function commandIn(text: string): string | null {
-  if (saidOf(text) !== "command") return null;
-  return sentencesOf(plain(text)).find((one) => sentence(one) === "command")!.replace(PLEASE, "");
 }
 
 /** Something is not as it was, or not as it should be: « the bus is 105, not 95 », « il manque un zéro ». */
@@ -84,7 +75,7 @@ const stems = (text: string): Set<string> => new Set((fold(text).match(/[\p{L}]{
 
 /** « The hall is closed on Sundays » beside a text about the hall; « my mother is in the hospital » is a person talking. */
 export function isAbout(text: string, open: string): boolean {
-  if (CORRECTS.test(plain(text))) return true;
+  if (CORRECTS.test(fold(text).replace(/’/g, "'"))) return true;
   const known = stems(open);
   return [...stems(text)].some((word) => known.has(word));
 }
