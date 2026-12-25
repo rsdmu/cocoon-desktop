@@ -3,13 +3,13 @@
   "version": "0.2.0",
   "description": "The Cocoon application: the desktop window, the browser entry and the interface",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "homepage": "https://github.com/cocoonlab/cocoon-desktop#readme",
   "bugs": {
-    "url": "https://github.com/cocoonlab/cocoon/issues"
+    "url": "https://github.com/cocoonlab/cocoon-desktop/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "url": "git+https://github.com/cocoonlab/cocoon-desktop.git",
     "directory": "packages/desktop"
   },
   "type": "module",
