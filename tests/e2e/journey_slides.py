@@ -1,0 +1,222 @@
+"""The slides by hand, a control at a time; what was made is read in the saved file."""
+
+from __future__ import annotations
+
+import re
+
+import pptx
+from playwright.sync_api import Locator, expect
+
+from .person import Person
+from .server import Cocoon
+
+
+def part(person: Person, key: str, **values: object) -> Locator:
+    return person.work.get_by_role("textbox", name=person.t(f"slides.{key}", **values), exact=True)
+
+
+def strip(person: Person) -> Locator:
+    return person.page.get_by_role("navigation", name=person.t("slides.strip"))
+
+
+def thumbs(person: Person) -> Locator:
+    return strip(person).locator("button.cv-thumb")
+
+
+def begin(person: Person, *titles: str) -> None:
+    """New slides, one a title; the first is a cover."""
+    person.begin_work("Slides")
+    for number, title in enumerate(titles, 1):
+        person.button("slides.add", person.work).first.click()
+        expect(thumbs(person)).to_have_count(number)
+        expect(thumbs(person).nth(number - 1)).to_have_attribute("aria-current", "true")
+        write(person, part(person, "title"), title)
+
+
+def write(person: Person, field: Locator, words: str) -> None:
+    field.click()
+    person.page.keyboard.press("ControlOrMeta+a")
+    person.page.keyboard.type(words)
+
+
+def act(person: Person, n: int, key: str) -> None:
+    thumbs(person).nth(n - 1).hover()
+    person.button("slides.more", strip(person), n=n).click()
+    name = re.compile(f"^{re.escape(person.t(f'slides.{key}'))}")
+    items = person.page.get_by_role("menuitem", name=name)
+    items.or_(person.page.get_by_role("menuitemradio", name=name)).or_(person.page.get_by_role("menuitemcheckbox", name=name)).first.click()
+
+
+def order(person: Person, *titles: str) -> None:
+    for number, title in enumerate(titles, 1):
+        expect(thumbs(person).nth(number - 1)).to_have_accessible_name(person.t("slides.slideNamed", n=number, title=title))
+    expect(thumbs(person)).to_have_count(len(titles))
+
+
+def saved(person: Person, cocoon: Cocoon) -> list:
+    person.save_copy()
+    return list(pptx.Presentation(str(cocoon.saved(".pptx"))).slides)
+
+
+def words(slide) -> list[str]:
+    return [line.text for shape in slide.shapes if shape.has_text_frame for line in shape.text_frame.paragraphs if line.text]
+
+
+def test_slides_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
+    page = person.page
+    begin(person, "Un", "Deux", "Trois")
+    thumbs(person).first.click()
+    expect(part(person, "title")).to_have_text("Un")
+    page.keyboard.press("End")
+    expect(part(person, "title")).to_have_text("Trois")
+    page.keyboard.press("Home")
+    expect(part(person, "title")).to_have_text("Un")
+    act(person, 1, "duplicate")
+    order(person, "Un", "Un", "Deux", "Trois")
+    act(person, 2, "later")
+    order(person, "Un", "Deux", "Un", "Trois")
+    act(person, 4, "earlier")
+    order(person, "Un", "Deux", "Trois", "Un")
+    # The last one is drawn with the mouse to the upper half of the first.
+    box = thumbs(person).first.bounding_box()
+    assert box
+    thumbs(person).nth(2).drag_to(thumbs(person).first, target_position={"x": box["width"] / 2, "y": 4})
+    order(person, "Trois", "Un", "Deux", "Un")
+    assert [words(slide)[0] for slide in saved(person, cocoon)] == ["Trois", "Un", "Deux", "Un"]
+
+
+def test_each_layout_is_in_the_file(person: Person, cocoon: Cocoon) -> None:
+    keys = person.page.keyboard
+    begin(person, "Couverture", "Points", "Colonnes")
+    thumbs(person).first.click()
+    part(person, "title").click()
+    keys.press("End")
+    # The new line has the caret before anything else can be typed.
+    there = person.page.evaluate("""() => { document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); return document.activeElement.dataset.part; }""")
+    assert there == "left-0"
+    keys.type("Sous-titre")
+    expect(part(person, "subtitle", n=1)).to_have_text("Sous-titre")
+    thumbs(person).nth(1).click()
+    write(person, part(person, "point", n=1), "Un point")
+    note = part(person, "notes")
+    note.fill("À dire lentement")
+    thumbs(person).nth(2).click()
+    act(person, 3, "layout_two_columns")
+    points = part(person, "point", n=1)
+    expect(points).to_have_count(2)
+    write(person, points.first, "Gauche")
+    write(person, points.last, "Droite")
+    cover, second, third = saved(person, cocoon)
+    assert words(cover) == ["Couverture", "Sous-titre"]
+    assert words(second) == ["Points", "Un point"]
+    assert second.notes_slide.notes_text_frame.text == "À dire lentement"
+    assert words(third) == ["Colonnes", "Gauche", "Droite"]
+
+
+def test_a_table_on_a_slide(person: Person, cocoon: Cocoon) -> None:
+    begin(person, "Tableau")
+    act(person, 1, "layout_table")
+    table = person.work.locator(".cv-stage-slide").get_by_role("table")
+    rows, cols = table.get_by_role("row").count(), table.get_by_role("columnheader").count()
+
+    def change(key: str) -> None:
+        person.button("slides.layout_table", person.work).click()
+        person.page.get_by_role("menuitem", name=person.t(f"slides.{key}"), exact=True).click()
+
+    write(person, part(person, "header", col=1), "Jour")
+    write(person, part(person, "cell", row=1, col=1), "Lundi")
+    change("addRow")
+    expect(table.get_by_role("row")).to_have_count(rows + 1)
+    write(person, part(person, "cell", row=2, col=1), "Mardi")
+    change("addColumn")
+    expect(table.get_by_role("columnheader")).to_have_count(cols + 1)
+    write(person, part(person, "header", col=2), "Heure")
+    write(person, part(person, "header", col=cols + 1), "À enlever")
+    change("deleteColumn")
+    expect(table.get_by_role("columnheader")).to_have_count(cols)
+    part(person, "cell", row=1, col=1).click()
+    change("deleteRow")
+    expect(table.get_by_role("row")).to_have_count(rows)
+    [slide] = saved(person, cocoon)
+    [grid] = [shape.table for shape in slide.shapes if shape.has_table]
+    found = [[one.text for one in row.cells] for row in grid.rows]
+    assert found[0][:2] == ["Jour", "Heure"] and found[1][0] == "Mardi"
+    assert (len(found), len(found[0])) == (rows, cols) and "À enlever" not in found[0]
+
+
+def test_a_chart_on_a_slide(person: Person, cocoon: Cocoon) -> None:
+    begin(person, "Graphique")
+    act(person, 1, "layout_chart")
+    data = person.work.get_by_role("region", name=person.t("slides.chartData"))
+    expect(data).to_be_visible()
+    field = lambda key, n: data.get_by_role("textbox", name=person.t(f"slides.{key}", n=n), exact=True)  # noqa: E731
+    items = data.locator("tbody tr")
+    while items.count() > 1:
+        many = items.count()
+        person.button("slides.deleteItem", data, n=many).click()
+        expect(items).to_have_count(many - 1)
+    person.button("slides.addItem", data).click()
+    person.button("slides.addSeries", data).click()
+    person.button("slides.addSeries", data).click()
+    person.button("slides.deleteSeries", data, n=3).click()
+    field("labelOf", 1).fill("Mai")
+    field("labelOf", 2).fill("Juin")
+    field("seriesOf", 1).fill("Prêts")
+    field("seriesOf", 2).fill("Retours")
+    for number, value in enumerate(("12", "8,5" if person.locale == "fr" else "8.5", "20", "18")):
+        data.locator(".cv-chartdata-number").nth(number).fill(value)
+    data.get_by_role("radio", name=person.t("slides.line"), exact=True).check(force=True)
+    [slide] = saved(person, cocoon)
+    [chart] = [shape.chart for shape in slide.shapes if shape.has_chart]
+    assert "LINE" in str(chart.chart_type)
+    assert list(chart.plots[0].categories) == ["Mai", "Juin"]
+    assert [(one.name, list(one.values)) for one in chart.series] == [("Prêts", [12, 20]), ("Retours", [8.5, 18])]
+
+
+def test_a_full_slide_is_cut_in_two(person: Person, cocoon: Cocoon) -> None:
+    begin(person, "Couverture", "Plein")
+    keys = person.page.keyboard
+    part(person, "point", n=1).click()
+    lines = [f"Point numéro {n}, assez long pour tenir toute une ligne de la diapositive et un peu plus" for n in range(1, 11)]
+    for number, line in enumerate(lines, 1):
+        if number > 1:
+            keys.press("Enter")
+            expect(part(person, "point", n=number)).to_be_focused()
+        keys.type(line)
+    person.see(person.t("slides.full"))
+    person.button("slides.split", person.work).click()
+    expect(thumbs(person)).to_have_count(3)
+    expect(person.page.get_by_text(person.t("slides.full"))).to_have_count(0)
+    _, first, second = saved(person, cocoon)
+    assert [one for one in words(first) + words(second) if one.startswith("Point")] == lines
+
+
+def test_shown_with_the_mouse(person: Person) -> None:
+    page = person.page
+    begin(person, "Un", "Deux", "Trois")
+    thumbs(person).first.click()
+    person.button("slides.present").click()
+    show = page.get_by_role("dialog", name=person.t("slides.presentation"))
+    at = show.locator(".cv-present-count")
+    expect(at).to_have_text("1 / 3")
+    person.button("slides.next", show).click()
+    expect(at).to_have_text("2 / 3")
+    person.button("slides.previous", show).click()
+    expect(at).to_have_text("1 / 3")
+    # A press on the slide goes on, one at its left goes back; so does drawing it sideways.
+    page.mouse.click(1000, 300)
+    expect(at).to_have_text("2 / 3")
+    page.mouse.click(100, 300)
+    expect(at).to_have_text("1 / 3")
+    for start, end, there in ((900, 500, "2 / 3"), (500, 900, "1 / 3")):
+        page.mouse.move(start, 300)
+        page.mouse.down()
+        page.mouse.move(end, 310)
+        page.mouse.up()
+        expect(at).to_have_text(there)
+    person.button("slides.next", show).click()
+    person.button("slides.close", show).click()
+    expect(show).to_have_count(0)
+    # The page comes back on the slide that was shown.
+    expect(thumbs(person).nth(1)).to_have_attribute("aria-current", "true")

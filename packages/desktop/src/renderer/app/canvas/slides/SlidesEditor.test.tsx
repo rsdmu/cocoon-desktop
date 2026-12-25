@@ -48,7 +48,8 @@ describe("SlidesEditor", () => {
     expect(lastOps()).toMatchObject([{ op: "replace_slide", slide: { title: "New", author: "user" } }]);
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Point 2" }), { key: "Enter" });
     expect(lastOps()).toMatchObject([{ slide: { bullets: ["first", "second", ""] } }]);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Point 3" })));
+    // At once, so that the next letter is not lost.
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Point 3" }));
     fireEvent.keyDown(document.activeElement!, { key: "Backspace" });
     expect(lastOps()).toMatchObject([{ slide: { bullets: ["first", "second"] } }]);
   });
