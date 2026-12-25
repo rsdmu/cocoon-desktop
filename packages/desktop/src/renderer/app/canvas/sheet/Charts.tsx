@@ -61,7 +61,7 @@ export function ChartDialog({ sheet, chart, locale, t, onClose, onSave }: ChartD
       open onClose={onClose} size="m" title={chart.id ? t("editChart", { title: chart.title }) : t("newChart")}
       acts={
         <>
-          {chart.id && <Button kind="danger" icon="delete" style={{ marginInlineEnd: "auto" }} onPress={() => onSave(sheet.charts.filter((c) => c.id !== chart.id))}>{t("deleteChart")}</Button>}
+          {chart.id && <Button kind="danger" style={{ marginInlineEnd: "auto" }} onPress={() => onSave(sheet.charts.filter((c) => c.id !== chart.id))}>{t("deleteChart")}</Button>}
           <Button kind="plain" onPress={onClose}>{t("cancel")}</Button>
           <Button kind="solid" why={wrong} onPress={save}>{t(chart.id ? "save" : "insert")}</Button>
         </>
@@ -70,7 +70,7 @@ export function ChartDialog({ sheet, chart, locale, t, onClose, onSave }: ChartD
       <div className="csh-form">
         <Segment
           label={t("chartKind")} value={type} onChange={(id) => setType(id as SheetChart["type"])}
-          items={[{ id: "bar", label: t("bar"), icon: "chart-bar" }, { id: "line", label: t("line"), icon: "chart-line" }, { id: "pie", label: t("pie"), icon: "chart-pie" }]}
+          items={[{ id: "bar", label: t("bar") }, { id: "line", label: t("line") }, { id: "pie", label: t("pie") }]}
         />
         <Chart {...chartData(sheet, now, locale)} type={type} title={now.title} height={180} />
         <Field label={t("chartTitle")} value={title} onChange={setTitle} />

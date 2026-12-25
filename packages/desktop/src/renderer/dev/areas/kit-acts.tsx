@@ -36,7 +36,7 @@ export default function KitActs() {
         <Button>{say("Open", "Ouvrir")}</Button>
         <Button kind="plain">{say("Cancel", "Annuler")}</Button>
         <Button kind="danger">{say("Delete", "Supprimer")}</Button>
-        <Button icon="download">{say("Download", "Télécharger")}</Button>
+        <Button>{say("Download", "Télécharger")}</Button>
         <Button size="l" kind="solid">{say("Start", "Commencer")}</Button>
         <Button href="#link">{say("A link", "Un lien")}</Button>
       </Part>
