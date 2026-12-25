@@ -194,6 +194,10 @@
 	--ct-warning-mark: #e2950f; /* the square of « to check », never a text */
 	--ct-success: #1e774e;
 	--ct-success-soft: #e8f3ed;
+	/* A cell a person or Cocoon has coloured. Ink, and the ink of an error, are read on each. */
+	--ct-cell-red: #ffdcd6;
+	--ct-cell-yellow: #ffeeb0;
+	--ct-cell-green: #cdebd6;
 	--ct-info: #2f5f7a;
 	--ct-info-soft: #e9f0f4;
 	--ct-work: #f0701a; /* the works; never a text */
@@ -255,6 +259,9 @@
 	--ct-warning-mark: #e2950f;
 	--ct-success: #62cb99;
 	--ct-success-soft: #1d3328;
+	--ct-cell-red: #5a2620;
+	--ct-cell-yellow: #4d3d12;
+	--ct-cell-green: #1f4a34;
 	--ct-info: #9cc4dc;
 	--ct-info-soft: #1e2d36;
 	--ct-work: #f0701a;

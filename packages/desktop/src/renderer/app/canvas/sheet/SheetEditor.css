@@ -37,6 +37,8 @@
 .csh-sums dt { color: var(--ct-ink-2); }
 .csh-sums dd { margin-right: var(--ct-space-2); }
 .csh-sums dd:last-child { margin-right: 0; }
+/* On a phone the name of the sheet comes before the average. */
+@media (max-width: 760px) { .csh-sums :nth-child(n + 3) { display: none; } .csh-sums dd { margin-right: 0; } }
 
 /* The zoom, when it is asked for, lies at the end of the line of the tabs: the sheet keeps its height. */
 .csh-sheet { padding-bottom: var(--ct-space-1); }
