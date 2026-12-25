@@ -6,7 +6,7 @@ import { chatWords } from "../../i18n/chat.js";
 import { actions, usePlugins } from "../../client/store.js";
 import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
-import { ChangeCard, DocCard } from "./ChangeCard.js";
+import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
 import { Failure } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
@@ -114,7 +114,7 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
   // An answer tried again keeps its id: the proposals of the try before are not its own.
   const changeSets = allSets.filter((set) => set.id === message.changeSetId);
   // Those of the document in sight are read, and decided, in it.
-  const elsewhere = changeSets.filter((set) => set.docId !== inSight);
+  const elsewhere = changeSets.filter((set) => set.docId !== inSight && ownChanges(set).length > 0);
 
   const retry = () => {
     if (again) return;

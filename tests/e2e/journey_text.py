@@ -51,6 +51,49 @@ def test_an_answer_becomes_a_change(person: Person, cocoon: Cocoon) -> None:
     expect(change).to_have_count(0)
 
 
+def test_two_requests_in_a_row(person: Person) -> None:
+    """The second is asked before the first has its yes: it is done on the text to come, and one yes gives both."""
+    page = person.page
+    formal = person.pick("We wish to inform you", "Nous tenons à vous informer")
+    person.open_file(ROOT / LETTERS[person.locale])
+    before = paper(person).inner_text()
+    assert formal not in before
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    waiting = person.work.locator(".cv-change")
+    many = waiting.count()
+    # What one decides oneself holds: the first is refused, and does not come back.
+    person.button("canvas.reject", review).click()
+    expect(waiting).to_have_count(many - 1)
+    # The words to decide never leave while one proposal takes the place of the other.
+    review.evaluate(
+        """(el) => { window.gone = 0;
+        new MutationObserver(() => { if (!document.contains(el)) window.gone += 1; }).observe(document.body, { childList: true, subtree: true }); }"""
+    )
+    person.ask(person.pick("Make this letter shorter", "Rendez cette lettre plus courte"))
+    with_them = person.pick("those that were waiting", "celles qui attendaient")
+    expect(person.talk.locator("p", has_text=with_them)).to_be_visible(timeout=LONG)
+    person.answered()
+    assert page.evaluate("window.gone") == 0
+    expect(page.locator(".ct-toast")).to_have_count(0)
+    expect(person.talk.get_by_text(person.pick("rejected", "refusée"))).to_have_count(0)
+    person.button("canvas.acceptAll", review).click()
+    expect(review).to_have_count(0)
+    after = paper(person).inner_text()
+    assert formal in after
+    # One undo takes back all that one yes gave: the proposal waits again, alone. Refused, the letter is as it was.
+    person.button("canvas.undo", person.work).click()
+    expect(waiting).to_have_count(many - 1)
+    person.button("canvas.rejectAll", review).click()
+    expect(review).to_have_count(0)
+    expect(paper(person)).to_have_text(before, use_inner_text=True)
+    page.reload()
+    expect(paper(person)).to_be_visible(timeout=LONG)
+    expect(review).to_have_count(0)
+
+
 def test_a_double_press_decides_once(person: Person) -> None:
     """The next change takes the place of the one decided: the second press of a double one is not for it."""
     person.open_file(ROOT / LETTERS[person.locale])

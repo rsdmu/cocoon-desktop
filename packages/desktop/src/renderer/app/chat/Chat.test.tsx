@@ -100,6 +100,17 @@ describe("Chat", () => {
     expect(screen.queryByRole("button", { name: "Reject all" })).toBeNull();
   });
 
+  it("never says that the person refused what a later answer took in", async () => {
+    const taken = (n: number) => ({ ...changes, changes: changes.changes.map((one, i) => (i < n ? { ...one, status: "replaced" as const } : { ...one, status: "accepted" as const })) });
+    const answer = [say("a1", "assistant", "Here", { changeSetId: "c", docId: "d" })];
+    await open(session(answer, { changeSets: [taken(2)] }));
+    expect(screen.getByText("1 accepted · Lease 2026")).toBeTruthy();
+    cleanup();
+    await open(session(answer, { changeSets: [taken(3)] }));
+    expect(screen.queryByText(/Lease 2026/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+  });
+
   it("gives the next act for the reason of a failure", async () => {
     const failed = (code: "model_missing" | "connector_off" | "too_large") =>
       session([say("u1", "user", "Do it"), say("a1", "assistant", "", { status: "failed", error: { code, message: both("why") } })]);
