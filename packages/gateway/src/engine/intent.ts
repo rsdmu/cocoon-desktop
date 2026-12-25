@@ -282,11 +282,14 @@ const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[r
 const WHOLE = /\b(?:translate|proofread|simplify|shorten|shorter|condense|rewrite|rephrase|reword|improve|polish|correct|fix|formal|friendlier|warmer|clearer|simpler|longer|traduis\w*|traduire|corrige\w*|simplifi\w*|simple|raccourci\w*|court|courte|abreg\w*|condens\w*|reecri\w*|reformul\w*|amelior\w*|formel|formelle|clair|claire|chaleureu(?:x|se)|allong\w*)\b/;
 const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sentence|intro\w*|conclusion|premier|premiere|deuxieme|troisieme|dernier|derniere|paragraphe|titre|phrase)\b/;
 
+/** « Mention that the hall is heated », « dis-lui que… », « end by asking who comes »: one thing more, and nothing goes. */
+const ONE_MORE = /^(?!.*\b(?:instead|rather than|not|plutot|au lieu|a la place|pas)\b)(?:(?:mention|say (?:that|we|i|he|she|they|the|my|our|thanks|thank you|sorry)|tell (?:him|her|them|everyone)|ask (?:him|her|them)|thank (?:him|her|them)|remind (?:him|her|them))\b|(?:mentionn|precis|rajout|gliss)(?:e|es|er|ez)\b|(?:dis|dites|demande[rz]?|rappelle[rz]?)[- ](?:lui|leur)\b|(?:end|finish|close) by\b|(?:termine[rz]?|fini[st]|finissez|conclu[st]?) en\b)/;
+
 /** How a change to a text is asked of the model. */
 export function editShape(text: string): "insert" | "delete" | "whole" | "points" {
   const t = plain(text);
   if (DELETE.test(t)) return "delete";
-  if (INSERT.test(t)) return "insert";
+  if (INSERT.test(t) || ONE_MORE.test(t)) return "insert";
   return WHOLE.test(t) && !PART.test(t) ? "whole" : "points";
 }
 

@@ -193,7 +193,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
 }
 
 /** « Add a subject », « make the subject clearer »: and nothing else is asked. */
-const ONLY_SUBJECT = /^(?!.*(?:,|\.\s| and | et | but | mais )).*\b(?:subject|objet)\b/;
+const ONLY_SUBJECT = /^(?!.*(?:,(?! *(?:change|fix|improve|corrige|ameliore|refai[st])[rz]?[- ](?:it|le|ca)[\s.!]*$)|\.\s| and | et | but | mais )).*\b(?:subject|objet)\b/;
 
 async function newSubject(run: Run, doc: CanvasDoc, blocks: Block[]): Promise<void> {
   const old = doc.content.kind === "email" ? doc.content.email.subject : "";

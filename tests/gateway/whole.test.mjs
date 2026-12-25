@@ -98,7 +98,7 @@ describe("a line added on a small model", () => {
     assert.deepEqual((await add(thanks, "Add that parking is free", said)).ops, [["insert_block", "x1", said]]);
   });
   it("a subject goes in its field, and a title at the top", async () => {
-    for (const request of ["Add a subject line to this email", "Ajoute un objet", "Make the subject clearer"]) {
+    for (const request of ["Add a subject line to this email", "Ajoute un objet", "Make the subject clearer", "The subject is dull, change it", "L’objet est vague, corrige-le."]) {
       const { ops, system } = await add(mail(""), request, "Subject: Rink closed on Tuesday\nIs that right?");
       assert.deepEqual(ops, [["set_email", null, "Rink closed on Tuesday"]], request);
       assert.match(system, /only the subject|seulement l’objet/);
