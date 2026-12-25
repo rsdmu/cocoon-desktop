@@ -6,7 +6,7 @@ const COUNTS: ReadonlySet<TaskKind> = new Set<TaskKind>(["docqa", "ask", "email"
 /** With more figures than this, three of them meet a wrong one by chance. */
 const FEW = 6;
 
-const oneOf = (words: string): RegExp => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`);
+export const oneOf = (words: string): RegExp => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`);
 /** Without one of these, in the sentence or in the question, a sum is an accident: « the deposit is $95 ». */
 const CALLED = oneOf("less|fewer|more|below|above|short|shortfall|gap|differ\\w*|remain\\w*|left|leftover|leaves?|balance|reconcil\\w*|unexplained|total\\w*|sum|altogether|together|combined|in all|de moins|de plus|en moins|en plus|ecart|manque\\w*|differ\\w*|rest(?:e|ent|era|erait|ant|ants)|solde|en tout|somme|ensemble");
 const FELL = oneOf("fell|fall(?:s|en|ing)?|drop(?:s|ped)?|declin\\w+|decreas\\w+|down|lower|lost|loss|less|baiss\\w+|recul\\w*|diminu\\w+|chut\\w+|repli|moins|perd\\w*|perte");
@@ -15,11 +15,11 @@ const EACH = oneOf("each|per|apiece|every|par|chaque|chacune?");
 const HEADED = /(?<![a-z])(?:in|en) (thousands|millions|billions|milliers|milliards)(?![a-z])/g;
 const SCALE: Record<string, number> = { thousands: 1e3, milliers: 1e3, millions: 1e6, billions: 1e9, milliards: 1e9 };
 
-const near = (a: number, b: number): boolean => Math.abs(Math.abs(a) - Math.abs(b)) < 1e-6 * Math.max(1, Math.abs(b));
-const isYear = (f: Fact): boolean => f.kind === "number" && !f.label && /^(?:19|20)\d\d$/.test(f.raw.trim());
+export const near = (a: number, b: number): boolean => Math.abs(Math.abs(a) - Math.abs(b)) < 1e-6 * Math.max(1, Math.abs(b));
+export const isYear = (f: Fact): boolean => f.kind === "number" && !f.label && /^(?:19|20)\d\d$/.test(f.raw.trim());
 
 /** Dollars are taken from dollars, days from days. */
-function family(fact: Fact): string | undefined {
+export function family(fact: Fact): string | undefined {
   const { currency, unit } = fact.value ?? {};
   if (fact.kind === "money") return `money ${currency === "CAD" || currency === "USD" ? "$" : currency}`;
   if (fact.kind === "percent") return "percent";
