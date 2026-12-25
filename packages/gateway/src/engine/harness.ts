@@ -138,6 +138,6 @@ export function giveAnswer(run: Run, outcome: Outcome, given: Source[], open?: S
     cite(run, order.map((n) => kept.find((k) => k.n === n)!.citation));
   } else if (outcome.kind === "cells") run.live.say(outcome.cells.map((c) => `${c.sheet}!${c.ref} ${c.formula}`).join("\n"));
   else if (outcome.kind === "slides") run.live.say([outcome.title, ...outcome.slides.map((s) => [`**${s.title}**`, ...s.bullets.map((b) => `- ${b}`)].join("\n"))].join("\n\n"));
-  else run.live.say([outcome.kind === "email" ? outcome.subject : outcome.kind === "document" ? outcome.title : "", ...outcome.pieces.map((p) => p.text)].filter(Boolean).join("\n\n"));
+  else run.live.say([outcome.kind === "email" ? outcome.subject : outcome.kind === "document" && outcome.pieces[0]?.text !== outcome.title ? outcome.title : "", ...outcome.pieces.map((p) => p.text)].filter(Boolean).join("\n\n"));
   sayDoubts(run, outcome);
 }

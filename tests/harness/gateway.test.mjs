@@ -62,3 +62,13 @@ it("a second question keeps the sources of the first, and its citations", async 
   assert.match(second.text, /\[1\]/);
   assert.equal(second.citations[0]?.fileName, "rink.txt");
 });
+it("a title that opens the work is said once in the conversation", () => {
+  const said = (pieces) => {
+    const message = { text: "" };
+    giveAnswer({ ...run(), live: { message, closed: false, say: (words) => void (message.text += words), note: () => {} } }, { kind: "document", title: "Rink report", pieces, findings: [], notes: [] }, []);
+    return message.text;
+  };
+  const body = { text: "The ice is ready." };
+  assert.equal(said([{ kind: "heading", level: 1, text: "Rink report" }, body]), "Rink report\n\nThe ice is ready.");
+  assert.equal(said([body]), "Rink report\n\nThe ice is ready.");
+});
