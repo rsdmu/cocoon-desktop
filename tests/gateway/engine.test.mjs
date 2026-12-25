@@ -47,7 +47,31 @@ describe("the job is decided by code", () => {
     ["Trop sec", text, "edit_text"],
     ["Too many people came, what now?", text, "answer"],
     ["Shorten this and tell me what you took out", text, "edit_text"],
-    ["Send a note about the blood drive to my team", null, "answer"],
+    ["Send a note about the blood drive to my team", null, "new_email"],
+    ["Tell Marie I will be late", null, "new_email"],
+    ["Dis à Marie que je serai en retard", null, "new_email"],
+    ["Tell Marie I will be late", text, "answer"],
+    ["Tell Marie I will be late", null, "answer", { shortcut: "documents" }],
+    ["Write to the bank, a formal letter about the fees", null, "write"],
+    ["Thank Ana for the card", null, "new_email"],
+    // Said of the answer above: nothing is open.
+    ["Make it a little warmer", null, "answer"],
+    ["Fais-le en deux phrases", null, "answer"],
+    ["Write that again without the date", null, "answer"],
+    ["Fais une version plus simple", null, "answer"],
+    ["Make it sing", null, "answer"],
+    ["Make this a list of three", null, "answer"],
+    ["Make the first one longer", null, "answer"],
+    ["Fais la fin un peu plus douce", null, "answer"],
+    ["Make it for the kitchen door", null, "write"],
+    ["Make the poster in green", null, "write"],
+    ["Make this weekend a plan", null, "write"],
+    ["Make a longer version of this", null, "write", { attachments: [{ kind: "file", name: "a.pdf", path: "/a.pdf" }] }],
+    ["Make it a little warmer", text, "edit_text"],
+    ["Make it a letter", null, "write"],
+    ["Fais le menu en trois services", null, "write"],
+    ["Make them paper hats: a plan", null, "write"],
+    ["Prepare it for Monday", null, "write"],
     ["Put this on my Google Drive", text, "upload"],
     ["Mets ce document dans Drive", text, "upload"],
     ["Write a letter to Marie", text, "write", { shortcut: "word" }],
@@ -321,6 +345,15 @@ describe("new work", () => {
     assert.deepEqual(email.to, ["marie@example.org"]);
     assert.ok(email.subject && email.blocks.length > 2);
     assert.equal(m.steps[0].kind, "connector");
+  });
+  it("an email is not signed by Cocoon, who does not send it", async () => {
+    const lines = async (end, ask) => {
+      const box = setup({ model: saying(`Subject: Lift\n\nHello,\n\nThe lift is closed.\n\nThank you,\n${end}`) });
+      return box.docs.get((await box.ask(ask ?? "Write an email about the lift")).docId).content.email.blocks.map((b) => b.runs.map((r) => r.text).join("")).slice(2);
+    };
+    for (const end of ["Cocoon", "\n**Cocoon**", "\n— Cocoon."]) assert.deepEqual(await lines(end), ["Thank you,"], end);
+    assert.deepEqual(await lines("\nThe Cocoon Day Care"), ["Thank you,", "The Cocoon Day Care"]);
+    assert.deepEqual(await lines("\nCocoon", "Write an email about the lift, sign Cocoon"), ["Thank you,", "Cocoon"]);
   });
   it("makes slides, also from Markdown", async () => {
     const box = setup();
