@@ -105,7 +105,7 @@ describe("Chat", () => {
       session([say("u1", "user", "Do it"), say("a1", "assistant", "", { status: "failed", error: { code, message: both("why") } })]);
     fake.prepareModel.mockResolvedValue(undefined);
     await open(failed("model_missing"));
-    fireEvent.click(screen.getByRole("button", { name: "Install the assistant" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install" }));
     expect(fake.prepareModel).toHaveBeenCalled();
     act(() => emit({ type: "model", status: { ready: true } as AppState["model"], progress: null }));
     fake.retry.mockResolvedValue({ user: say("u1", "user", "Do it"), assistant: say("a2", "assistant", "", { status: "streaming" }) });

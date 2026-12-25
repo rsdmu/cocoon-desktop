@@ -27,34 +27,7 @@
   }
 }
 
-.ct-mark {
-  display: block;
-  flex: none;
-}
-
-.ct-mark-waiting rect {
-  opacity: 0.25;
-  animation: ct-mark-dot var(--ct-loop-pixels) steps(1) infinite;
-  animation-delay: calc(var(--turn) * var(--ct-loop-pixels) / 6);
-  animation-play-state: var(--ct-loop);
-}
-
-@keyframes ct-mark-dot {
-  0% {
-    opacity: 1;
-  }
-  33% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-
 .ct-wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ct-space-2);
   color: var(--ct-ink);
   font-family: var(--ct-font-mark);
   font-size: var(--ct-text-mark);

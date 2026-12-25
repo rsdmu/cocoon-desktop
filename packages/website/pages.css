@@ -6,15 +6,13 @@
   line-height: var(--ct-leading-xs);
 }
 
+/* One page: the document, and at its foot what is said, decided and asked. */
 .still {
   display: grid;
-  grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto var(--ct-w-panel);
-  grid-template-areas: "name . acts panel" "work work work panel" "review review review panel";
-  gap: var(--ct-gut);
-  min-height: 660px;
-  padding: var(--ct-gut);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-6);
   border-radius: var(--ct-radius-l);
-  background: var(--ct-canvas);
+  background: var(--ct-surface);
   box-shadow: inset 0 0 0 1px var(--ct-line);
   cursor: default;
 }
@@ -25,24 +23,16 @@
   line-height: var(--ct-leading-xs);
 }
 
-.s-pane {
+.s-bar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: var(--ct-space-1);
-  border-radius: var(--ct-radius-m);
-  background: var(--ct-glass);
-  box-shadow: var(--ct-shadow-float);
+  min-height: var(--ct-h-bar);
+  padding-inline: var(--ct-gut);
 }
-
-.s-name { grid-area: name; }
-.s-acts { grid-area: acts; }
-.s-review { grid-area: review; justify-self: center; }
 
 .s-title {
   display: grid;
-  padding-right: var(--ct-space-3);
-  line-height: 16px;
+  flex: 1;
 }
 
 .s-ic {
@@ -53,75 +43,33 @@
   height: 32px;
 }
 
-.s-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding-inline: var(--ct-space-3);
-  border-radius: var(--ct-radius-s);
-  font-weight: var(--ct-weight-strong);
-  white-space: nowrap;
-}
-
-.s-solid, .s-send {
-  color: var(--ct-on-solid);
-  background: var(--ct-solid-fill);
-  box-shadow: var(--ct-solid-edge);
-}
-
-.s-acts .s-solid {
-  min-width: 96px;
-  margin-left: var(--ct-space-1);
-}
-
-.s-count {
-  padding-inline: var(--ct-space-3);
-  color: var(--ct-ink-2);
-  font-size: var(--ct-text-s);
-  white-space: nowrap;
-}
-
-.s-hair {
-  width: 1px;
-  height: 20px;
-  background: var(--ct-line);
-}
-
-.s-work {
-  grid-area: work;
-  display: grid;
-  justify-items: center;
+.s-sheet, .s-foot {
+  width: min(100%, var(--ct-w-read));
+  margin-inline: auto;
+  padding-inline: var(--ct-space-5);
 }
 
 .s-sheet {
   display: flex;
   flex-direction: column;
   gap: var(--ct-space-4);
-  width: min(100%, 560px);
-  padding: clamp(20px, 4vw, 48px);
-  background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-sheet);
   font-size: var(--ct-text-l);
   line-height: var(--ct-leading-l);
 }
 
 .s-sheet > b {
-  font-size: var(--ct-text-xl);
-  line-height: var(--ct-leading-xl);
-  letter-spacing: var(--ct-tracking-xl);
+  font-size: var(--ct-text-2xl);
+  line-height: var(--ct-leading-2xl);
+  letter-spacing: var(--ct-tracking-2xl);
 }
 
-.s-date {
+.s-date, .still del, .s-foot > p, .s-count {
   color: var(--ct-ink-2);
 }
 
-.still del {
-  color: var(--ct-danger);
-}
-
 .still ins {
-  color: var(--ct-success);
+  background: var(--ct-success-soft);
+  text-decoration-color: var(--ct-success);
   text-underline-offset: 3px;
 }
 
@@ -138,98 +86,79 @@
   font-weight: var(--ct-weight-strong);
 }
 
-.s-num {
+.s-num, .s-count {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.s-panel {
-  grid-area: panel;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--ct-radius-l);
-  background: var(--ct-surface);
-  box-shadow: var(--ct-shadow-float);
+.s-foot {
+  padding-block: var(--ct-space-6) var(--ct-space-5);
 }
 
-.s-head {
+.s-source {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.s-decide {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: var(--ct-h-head);
-  padding: 0 var(--ct-space-2) 0 var(--ct-space-5);
-  border-bottom: 1px solid var(--ct-line);
+  margin: var(--ct-space-2) 0 var(--ct-space-1);
+  margin-left: calc((var(--ct-icon) - 32px) / 2);
 }
 
-.s-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--ct-space-3);
-  padding: var(--ct-space-5);
+.s-count {
+  min-width: 40px;
+  font-size: var(--ct-text-s);
+  text-align: center;
 }
 
-.s-ask {
-  align-self: flex-end;
-  max-width: 85%;
-  margin-bottom: var(--ct-space-2);
-  padding: 10px 14px;
-  border-radius: var(--ct-radius-m);
-  background: var(--ct-press);
-}
-
-.s-chip {
-  padding: 3px var(--ct-space-2);
-  border-radius: var(--ct-radius-xs);
-  box-shadow: inset 0 0 0 1px var(--ct-line-strong);
+.s-act {
   color: var(--ct-ink-2);
-  font-size: var(--ct-text-xs);
-  line-height: var(--ct-leading-xs);
+  font-size: var(--ct-text-l);
+}
+
+.s-ic + .s-act {
+  margin-left: auto;
+}
+
+.s-main {
+  margin-left: var(--ct-space-6);
+  color: var(--ct-ink);
+  font-weight: var(--ct-weight-strong);
+}
+
+.s-main, .s-write {
+  padding-bottom: var(--ct-space-1);
+  background: var(--ct-pixels) 0 100% / 100% var(--ct-pixel) no-repeat;
 }
 
 .s-write {
-  margin: var(--ct-space-3);
-  padding: var(--ct-space-3) var(--ct-space-1) var(--ct-space-1) var(--ct-space-3);
-  border: 1px solid var(--ct-line-strong);
-  border-radius: var(--ct-radius-m);
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-1);
   color: var(--ct-ink-3);
 }
 
-.s-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: var(--ct-space-2) 0 0 calc(-1 * var(--ct-space-2));
-  color: var(--ct-ink);
-}
-
-.s-send {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--ct-radius-s);
+.s-write > :last-child {
+  margin-left: auto;
 }
 
 /* The three places, in small. */
 .mini {
   display: flex;
   justify-content: center;
-  gap: var(--ct-space-2);
   height: 200px;
   margin-bottom: var(--ct-space-3);
-  padding: var(--ct-space-3);
   overflow: hidden;
   border-radius: var(--ct-radius-m);
-  background: var(--ct-canvas);
-  border: 1px solid var(--ct-line);
+  background: var(--ct-surface);
+  box-shadow: inset 0 0 0 1px var(--ct-line);
 }
 
 .mini i {
   display: block;
   height: 4px;
-  border-radius: 1px;
   background: var(--ct-press);
 }
 
@@ -237,81 +166,47 @@
   width: 64%;
 }
 
-.m-paper, .m-talk {
+/* The line to ask. */
+.mini b {
+  height: var(--ct-pixel);
+  margin-top: auto;
+  background: var(--ct-pixels);
+  color: var(--ct-ink);
+}
+
+.m-paper, .m-pane {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--ct-surface);
+  padding: var(--ct-space-6) var(--ct-space-4);
 }
 
 .m-paper {
-  flex: 0 1 150px;
-  margin-inline: auto;
-  padding: var(--ct-space-5) var(--ct-space-4);
-  box-shadow: var(--ct-shadow-sheet);
+  flex: 0 1 200px;
 }
 
-.m-talk {
-  flex: 0 0 104px;
-  padding: var(--ct-space-3);
-  border-radius: var(--ct-radius-s);
-  box-shadow: var(--ct-shadow-float);
+/* In Word the pane stands beside the document. */
+.m-word .m-paper {
+  flex: 1;
+  padding-inline: var(--ct-space-8);
 }
 
-.mini .m-me {
-  align-self: flex-end;
-  width: 60%;
-  height: 16px;
-  border-radius: var(--ct-space-1);
-}
-
-.mini .m-box {
-  width: 100%;
-  height: 24px;
-  margin-top: auto;
-  border: 1px solid var(--ct-line-strong);
-  border-radius: var(--ct-space-1);
-  background: none;
-}
-
-/* In Word the pane is docked: Word's own window, a ribbon on top. */
-.m-word {
-  position: relative;
-  padding: 40px 0 0;
-}
-
-.m-ribbon {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 28px;
-  border-bottom: 1px solid var(--ct-line);
-  background: var(--ct-surface);
-}
-
-.m-word .m-talk {
-  margin-top: -12px;
-  border-radius: 0;
-  box-shadow: -1px 0 0 var(--ct-line);
-}
-
-.m-phone {
-  padding-bottom: 0;
+.m-pane {
+  flex: 0 0 34%;
+  border-left: 1px solid var(--ct-line-strong);
 }
 
 .m-frame {
   display: flex;
   width: 116px;
-  padding: 6px 6px 0;
+  margin-top: var(--ct-space-4);
   border: 1px solid var(--ct-line-strong);
   border-bottom: 0;
   border-radius: 18px 18px 0 0;
-  background: var(--ct-surface);
 }
 
-.m-frame .m-talk {
+.m-frame .m-paper {
   flex: 1;
-  padding-top: var(--ct-space-5);
-  box-shadow: none;
 }
 
 /* ───────── Download and help ───────── */
@@ -342,29 +237,23 @@
 
 .platforms {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--ct-space-2);
-  max-width: 640px;
+  grid-template-columns: repeat(3, max-content);
+  gap: var(--ct-space-1) var(--ct-space-6);
+  margin-left: calc(-1 * var(--ct-pad-word));
 }
 
 .tab-btn {
-  min-height: var(--ct-h-l);
-  padding: var(--ct-space-1) var(--ct-space-3);
-  border-radius: var(--ct-radius-s);
-  box-shadow: inset 0 0 0 1px var(--ct-line-strong);
+  position: relative;
+  justify-self: start;
+  min-height: var(--ct-h);
+  padding-inline: var(--ct-pad-word);
   color: var(--ct-ink-2);
   font-weight: var(--ct-weight-strong);
-  transition: background var(--ct-dur-1), color var(--ct-dur-1);
+  text-align: left;
+  transition: color var(--ct-dur-1);
 }
 
-.tab-btn:hover {
-  background: var(--ct-hover);
-  color: var(--ct-ink);
-}
-
-.tab-btn[aria-pressed="true"] {
-  background: var(--ct-press);
-  box-shadow: inset 0 0 0 1.5px var(--ct-ink);
+.tab-btn:hover, .tab-btn[aria-pressed="true"] {
   color: var(--ct-ink);
 }
 
@@ -441,12 +330,9 @@
 }
 
 .tag {
-  padding: 2px 7px;
-  border-radius: var(--ct-radius-xs);
-  background: var(--ct-press);
-  font-size: var(--ct-text-xs);
-  font-weight: var(--ct-weight-strong);
-  line-height: var(--ct-leading-xs);
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
   white-space: nowrap;
 }
 
@@ -530,7 +416,6 @@
 }
 
 .toc a:hover {
-  background: var(--ct-hover);
   color: var(--ct-ink);
 }
 
@@ -565,10 +450,6 @@
 
 /* ───────── Narrower ───────── */
 @media (max-width: 1040px) {
-  .still {
-    grid-template-columns: auto minmax(0, 1fr) auto 300px;
-  }
-
   .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -579,13 +460,6 @@
 }
 
 @media (max-width: 860px) {
-  /* As in the product on a phone: the work, then the conversation from the foot. */
-  .still {
-    grid-template: auto auto auto auto / auto minmax(0, 1fr) auto;
-    grid-template-areas: "name . acts" "work work work" "review review review" "panel panel panel";
-    min-height: 0;
-  }
-
   .tiers {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -630,7 +504,7 @@
   }
 
   .platforms {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, max-content);
   }
 
   .foot a {
@@ -650,20 +524,15 @@
   .steps {
     gap: var(--ct-space-5);
   }
-
-  .s-acts .s-ic {
-    display: none;
-  }
-
-  .s-acts .s-solid {
-    min-width: 0;
-    margin: 0;
-  }
 }
 
 @media (forced-colors: active) {
-  .btn, .tab-btn, .switch {
+  .switch {
     border: 1px solid;
+  }
+
+  .solid {
+    text-decoration: underline;
   }
 
   [aria-pressed="true"], [aria-current] {

@@ -106,12 +106,12 @@ export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
     modelSha256: "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
     modelSizeBytes: 15_537_914_144,
     estimatedDownloadBytes: {
-      "macos-arm64": 15_870_000_000,
-      "macos-x64": 15_850_000_000,
-      "windows-x64": 15_890_000_000,
-      "windows-arm64": 15_870_000_000,
-      "linux-x64": 15_860_000_000,
-      "linux-arm64": 15_850_000_000,
+      "macos-arm64": 37_630_000_000,
+      "macos-x64": 37_610_000_000,
+      "windows-x64": 37_650_000_000,
+      "windows-arm64": 37_630_000_000,
+      "linux-x64": 37_620_000_000,
+      "linux-arm64": 37_610_000_000,
     },
     estimatedInstalledBytes: {
       "macos-arm64": 37_980_000_000,

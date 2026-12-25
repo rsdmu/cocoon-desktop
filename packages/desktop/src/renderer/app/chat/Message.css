@@ -163,13 +163,7 @@ button.ch-steps-line:hover {
   width: 100%;
 }
 
-.ch-setup {
-  display: grid;
-  gap: var(--ct-space-3);
-  justify-items: start;
-}
-
-.ch-message :is(.ct-notice, .ch-setup) p {
+.ch-message .ct-notice p {
   margin: 0;
 }
 

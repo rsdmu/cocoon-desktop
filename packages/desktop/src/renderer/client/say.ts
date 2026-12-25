@@ -6,14 +6,14 @@ import { ClientError } from "./types.js";
 /** Words the store and the link say by themselves. No `words()` here: `i18n` reads the store. */
 export const clientWords = {
   offline: {
-    en: "Cocoon does not answer for the moment. Your work is kept here; it will try again by itself.",
-    fr: "Cocoon ne répond pas pour le moment. Votre travail est gardé ici; un nouvel essai se fera tout seul.",
+    en: "Cocoon does not answer. Your work is kept here.",
+    fr: "Cocoon ne répond pas. Votre travail est gardé ici.",
   },
-  internal: { en: "Something did not work. Please try again.", fr: "Quelque chose n’a pas fonctionné. Veuillez réessayer." },
-  signedOut: { en: "This page is no longer linked to Cocoon. Open it again from the app.", fr: "Cette page n’est plus liée à Cocoon. Ouvrez-la de nouveau à partir de l’application." },
+  internal: { en: "Not done. Try again.", fr: "Échec. Réessayez." },
+  signedOut: { en: "Open this page again from Cocoon.", fr: "Rouvrez cette page à partir de Cocoon." },
   tooLarge: { en: "This file is too large.", fr: "Ce fichier est trop volumineux." },
-  conflict: { en: "Someone changed this at the same time.", fr: "Quelqu’un a modifié ce passage en même temps." },
-  restore: { en: "Restore my text", fr: "Remettre mon texte" },
+  conflict: { en: "This was changed elsewhere at the same time.", fr: "Ce passage a été modifié ailleurs en même temps." },
+  restore: { en: "Restore my text", fr: "Rétablir mon texte" },
 } satisfies Record<string, Bilingual>;
 
 export function localeNow(): LocaleCode {

@@ -69,7 +69,7 @@ export function Items({ found, page, again, idle, children }: {
 function Failed({ error, again }: { error: unknown; again: () => void }) {
   const t = useT(connectorWords);
   const trouble = troubleOf(error, t, useSay());
-  return <Notice tone="danger" title={trouble.title} acts={<Button icon="retry" onPress={again}>{t("tryAgain")}</Button>}>{trouble.line}</Notice>;
+  return <Notice tone="danger" acts={<Button onPress={again}>{t("tryAgain")}</Button>}>{trouble}</Notice>;
 }
 
 /** Up and down go through the rows, from the field to the last one and back. */

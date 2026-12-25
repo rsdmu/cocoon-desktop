@@ -143,7 +143,7 @@ describe("SettingsPage", () => {
 
   it("installs the assistant without a technical name outside of the details", async () => {
     const { fake } = await open("model");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Install \(/ })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install" })));
     expect(fake.prepareModel).toHaveBeenCalled();
     expect(document.body.textContent).not.toMatch(/llama|gguf|nanbeige|qwen/i);
   });

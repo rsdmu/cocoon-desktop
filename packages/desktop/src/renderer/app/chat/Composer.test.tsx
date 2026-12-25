@@ -106,6 +106,14 @@ describe("sending", () => {
     expect(onSent).toHaveBeenCalledWith("s9");
   });
 
+  it("offers no installation where the assistant cannot run", async () => {
+    await start({ model: { ready: false, totalRamGb: 3.8 } as AppState["model"] });
+    render(<Composer sessionId={null} place="alone" />);
+    type("Write a letter");
+    expect(screen.getByText("The assistant cannot run: Cocoon needs 8 GB of memory.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Install" })).toBeNull();
+  });
+
   it("keeps the words after a refusal, says why, and uses the same conversation again", async () => {
     fake.send.mockRejectedValueOnce(new ClientError("busy", words("Cocoon is busy.")));
     render(<Composer sessionId={null} place="alone" onSent={() => undefined} />);

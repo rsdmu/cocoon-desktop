@@ -1,5 +1,5 @@
 import type {
-  Approval, AppState, CanvasDoc, ChangeSet, ChatMessage, Connector, Device, GatewayEvent, Plugin, RunStep, SessionDetail, SessionSummary,
+  Approval, AppState, CanvasDoc, ChangeSet, ChatMessage, Connector, Device, GatewayEvent, ModelReadinessStatus, Plugin, RunStep, SessionDetail, SessionSummary,
 } from "@cocoon/shared";
 import type { StoreState } from "./state.js";
 
@@ -143,6 +143,10 @@ function putMyScope(state: StoreState, device: Device): StoreState {
   return me?.deviceId === device.id ? putApp(state, { me: { ...me, scope: device.scope } }) : state;
 }
 
+/** The gateway tells a failure, then at once that nothing goes on: it stays until one tries again, or it could never be read. */
+const failure = ({ modelProgress: last }: StoreState, { ready }: ModelReadinessStatus) =>
+  last?.phase === "error" && !(ready && last.operation === "install") ? last : null;
+
 /** Events that only touch the state. Words, documents and a new active document need more (`store.ts`). */
 export function reduce(state: StoreState, event: GatewayEvent): StoreState {
   switch (event.type) {
@@ -159,7 +163,7 @@ export function reduce(state: StoreState, event: GatewayEvent): StoreState {
     case "device": return putMyScope(putDevice(state, event.device), event.device);
     case "settings": return putApp(state, { settings: event.settings });
     case "grants": return putApp(state, { grants: event.grants });
-    case "model": return { ...putApp(state, { model: event.status }), modelProgress: event.progress };
+    case "model": return { ...putApp(state, { model: event.status }), modelProgress: event.progress ?? failure(state, event.status) };
     default: return state;
   }
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { DocSummary, Selection } from "@cocoon/shared";
+import { isWeak } from "../../../client/assistant.js";
 import { useConnectors, useLink, useMe, usePlugins, useSelection, useSession, useSettings, useStore } from "../../../client/store.js";
 import type { Draft } from "./drafts.js";
 
@@ -42,6 +43,7 @@ export function useAround(sessionId: string | null, draft: Draft) {
     grants: app?.grants,
     nativePicker: Boolean(app?.host.nativePicker) && me.kind === "desktop",
     modelReady: app?.model.ready ?? true,
+    weak: app ? isWeak(app.model) : false,
     /** Before the first answer of the gateway, nothing is lost yet. */
     linked: linkState === "on" || !app,
     kind: docs.find((doc) => doc.id === session?.activeDocId)?.kind ?? ("none" as const),
