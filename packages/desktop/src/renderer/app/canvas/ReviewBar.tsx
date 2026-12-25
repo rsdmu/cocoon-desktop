@@ -7,7 +7,7 @@ import { useT } from "../../i18n/index.js";
 import { Button, IconButton, toast } from "@cocoon/kit";
 import { choose, chosenNow, useChosen } from "./chosen.js";
 import { answerCommands } from "../shell/commands.js";
-import { bring, useSight } from "./sight.js";
+import { bring, useRest, useSight } from "./sight.js";
 import { waitingIn, type Waiting } from "./work.js";
 import "./ReviewBar.css";
 
@@ -71,6 +71,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   const current = waiting[index];
   const sight = useSight(doc.id, current?.change);
   const { check } = sight;
+  const { rest: pause, resting } = useRest();
 
   const show = useCallback(
     (to: number) => {
@@ -107,7 +108,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
 
   const settle = useCallback(
     async (verb: Verb): Promise<void> => {
-      if (!current || running.current || !check()) return;
+      if (!current || running.current || resting() || !check()) return;
       running.current = true;
       setBusy(verb);
       const rest = total - 1;
@@ -125,11 +126,12 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
       } catch {
         // The store said why; the proposal still waits.
       } finally {
+        pause();
         running.current = false;
         setBusy(null);
       }
     },
-    [check, current, doc.id, index, t, tellStale, total, waiting],
+    [check, current, doc.id, index, pause, resting, t, tellStale, total, waiting],
   );
 
   const settleAll = async (verb: Verb): Promise<void> => {
@@ -170,7 +172,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
 
   const one = total === 1;
   // With only one, its message can take it back.
-  const decide = (verb: Verb) => void (one ? check() && settleAll(verb) : settle(verb));
+  const decide = (verb: Verb) => void (one ? !resting() && check() && settleAll(verb) : settle(verb));
   return (
     <>
       <p className="unseen" role="status">{said}</p>

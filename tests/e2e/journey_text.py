@@ -51,6 +51,28 @@ def test_an_answer_becomes_a_change(person: Person, cocoon: Cocoon) -> None:
     expect(change).to_have_count(0)
 
 
+def test_a_double_press_decides_once(person: Person) -> None:
+    """The next change takes the place of the one decided: the second press of a double one is not for it."""
+    person.open_file(ROOT / LETTERS[person.locale])
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = person.page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    waiting = person.work.locator(".cv-change")
+    many = waiting.count()
+    assert many > 3
+    for done, (key, pause) in enumerate((("canvas.accept", 60), ("canvas.reject", 300)), 1):
+        word = person.button(key, review)
+        word.click()
+        person.page.wait_for_timeout(pause)
+        word.click()
+        person.page.wait_for_timeout(1200)
+        expect(waiting).to_have_count(many - done)
+    # After a moment, a press is for the next one.
+    person.button("canvas.accept", review).click()
+    expect(waiting).to_have_count(many - 3)
+
+
 def test_ask_for_a_letter(person: Person, cocoon: Cocoon) -> None:
     page = person.page
     person.ask(person.pick("Write a letter to residents about the library", "Rédigez une lettre aux résidents sur la bibliothèque"))

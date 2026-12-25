@@ -18,6 +18,8 @@ globalThis.fetch = async (address, init = {}) => {
   switch (`${url.hostname}${url.pathname}`) {
     case "oauth2.googleapis.com/token":
       return json({ access_token: "test-access", refresh_token: "test-refresh", expires_in: 86_400 });
+    case "oauth2.googleapis.com/revoke":
+      return json({});
     case "openidconnect.googleapis.com/v1/userinfo":
       return json({ email: "marie@example.com" });
     case "gmail.googleapis.com/gmail/v1/users/me/messages/send":
