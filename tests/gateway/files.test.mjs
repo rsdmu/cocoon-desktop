@@ -233,6 +233,18 @@ describe("Excel and CSV", () => {
     await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
   });
 
+  it("a column of amounts in a CSV is numbers, in French and in English, and what only looks like one stays words", async () => {
+    const column = async (...cells) => {
+      const { content } = await files.openUpload("a.csv", Buffer.from(["Titre,Autre", ...cells.map((c) => `"${c}",x`)].join("\n")));
+      return content.sheets[0].rows.slice(1).map(([{ value, format }]) => (format ? [value, format] : value));
+    };
+    assert.deepEqual(await column("9 600,00", "1\u00a0284,50", "", "975,00"), [[9600, "number"], [1284.5, "number"], "", 975]);
+    assert.deepEqual(await column("12,50 $", "1 000 $"), [[12.5, "currency"], [1000, "currency"]]);
+    assert.deepEqual(await column("$1,284.50", "$7"), [[1284.5, "currency"], [7, "currency"]]);
+    assert.deepEqual(await column("1,284", "975", "-20"), [[1284, "number"], 975, -20]);
+    for (const words of [["9 600,00", "à venir"], ["12", "14"], ["007", "1,50"], ["514 555-0134", "1,50"], ["1,2,3", "4,5,6"], ["2,50 m", "3,10 m"]]) assert.deepEqual(await column(...words), words);
+  });
+
   it("reads and writes CSV, French separators and old accents", async () => {
     const opened = await files.openUpload("Liste.csv", Buffer.from('Nom;Montant;Code\r\n"Côté; ""A""";1 234,5;007\r\n', "latin1"));
     assert.deepEqual(opened.content.sheets[0].rows[1].map((c) => c.value), ['Côté; "A"', 1234.5, "007"]);

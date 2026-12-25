@@ -1,4 +1,4 @@
-import type { Block, Cell, Sheet, TextRun } from "@cocoon/shared";
+import { parseInput, type Block, type Cell, type Sheet, type TextRun } from "@cocoon/shared";
 import { joinRuns } from "./docxRead.js";
 
 /** Text, Markdown and CSV, both ways. */
@@ -182,7 +182,26 @@ export function readCsv(text: string, name: string, key: string): Sheet {
     else field += c;
   }
   if (field || row.length) endRow();
+  readAmounts(rows);
   return { id: `s${key}_0`, name, rows, charts: [] };
+}
+
+const GROUP = "[ \\u00a0\\u202f]";
+/** How a column writes its amounts: « 9 600,00 » or « 9,600.00 », with or without a dollar sign. */
+const AMOUNTS = {
+  fr: { all: new RegExp(`^-?(?:0|[1-9]\\d{0,2}(?:${GROUP}?\\d{3})*)(?:,\\d{1,2})?(?:${GROUP}?\\$)?$`), sign: /,\d{1,2}(?:\D|$)|\d\s?\$$/ },
+  en: { all: /^-?\$?(?:0|[1-9]\d{0,2}(?:,?\d{3})*)(?:\.\d+)?$/, sign: /,\d{3}|\.\d|^-?\$/ },
+} as const;
+
+/** A comma inside puts an amount in quotes, and it came as words. A whole column written the same way is read as numbers. */
+function readAmounts(rows: Cell[][]): void {
+  const width = Math.max(0, ...rows.map((r) => r.length));
+  for (let c = 0; c < width; c += 1) {
+    const cells = rows.slice(1).flatMap((r) => (r[c] && r[c].value !== null && String(r[c].value).trim() ? [r[c]] : []));
+    const words = cells.map((cell) => cell.value).filter((v): v is string => typeof v === "string").map((v) => v.trim());
+    const style = (["fr", "en"] as const).find((l) => words.length && words.every((w) => AMOUNTS[l].all.test(w)) && words.some((w) => AMOUNTS[l].sign.test(w)));
+    if (style) for (const cell of cells) if (typeof cell.value === "string") Object.assign(cell, parseInput(cell.value, style));
+  }
 }
 
 /** Numbers become numbers, except what only looks like one: a postal code, a file number « 007 ». */
