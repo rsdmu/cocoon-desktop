@@ -116,10 +116,10 @@ const KEPT_FILES = 5;
  */
 function attachedBefore(run: Run): Attachment[] {
   if (run.doc && run.doc.origin !== "draft") return [];
-  const at = run.session.messages.findIndex((m) => m.id === run.live.message.id);
-  const before = run.session.messages.slice(0, at < 0 ? undefined : Math.max(0, at - 1));
+  // An older question asked again knows nothing of what came after it.
+  const before = run.session.messages.slice(0, run.session.messages.findIndex((m) => m.id === run.live.message.id));
   const seen = new Set<string>();
-  return before.toReversed().flatMap((m) => (m.role === "user" ? m.attachments : [])).filter((a) => {
+  return before.toReversed().flatMap((m) => m.attachments).filter((a) => {
     // A phone reads what was sent to the conversation, never a path of the computer.
     if (run.device.kind === "phone" && a.kind !== "upload") return false;
     const key = JSON.stringify(a);

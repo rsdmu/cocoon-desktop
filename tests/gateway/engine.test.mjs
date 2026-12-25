@@ -360,6 +360,44 @@ describe("answers", () => {
     assert.equal(later.text, "It begins in March.");
     assert.equal(later.steps[0].status, "failed");
   });
+  it("the files of before: each once, the last five, and only those that came before the question", async () => {
+    const names = ["a", "b", "c", "d", "e", "f"];
+    const model = saying("Yes.");
+    const box = setup({ model, texts: Object.fromEntries(names.map((n) => [`/ok/${n}.txt`, `The word is ${n.repeat(4)}.`])) });
+    const read = () => names.filter((n) => model.calls.at(-1).messages.at(-1).content.includes(n.repeat(4)));
+    const attach = (...some) => ({ attachments: some.map((n) => ({ kind: "file", path: `/ok/${n}.txt`, name: `${n}.txt` })) });
+    await box.ask("What is the word?", attach("a"));
+    const early = await box.ask("Are you certain?");
+    await box.ask("What is the word?", attach("b", "c"));
+    await box.ask("What is the word?", attach("a"));
+    const again = await box.ask("Are you certain?");
+    assert.deepEqual(read(), ["a", "b", "c"]);
+    assert.equal(again.steps.filter((one) => one.kind === "read").length, 3);
+    box.engine.retry(early.id, device);
+    await box.ended(early.id);
+    assert.deepEqual(read(), ["a"]);
+    await box.ask("What is the word?", attach("d", "e", "f"));
+    assert.equal((await box.ask("Are you certain?")).steps.filter((one) => one.kind === "read").length, 5);
+  });
+  it("a file open on the left is what is spoken of; a draft comes with the files it was made from", async () => {
+    const model = saying("It begins in March.");
+    const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." } });
+    await box.ask("How much is the budget?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
+    const ofWord = box.docs.fromWord({ sessionId: box.session.id, title: "Letter.docx", content: letter });
+    for (const [doc, reads] of [[box.start(letter), true], [ofWord, false]]) {
+      await box.ask("What does it say about money?", { docId: doc.id });
+      assert.equal(/5000/.test(model.calls.at(-1).messages.at(-1).content), reads, doc.origin);
+    }
+  });
+  it("a search in the folders is not held by a file of before", async () => {
+    const model = saying("The rent is 900 dollars.");
+    const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." }, found: [{ sourcePath: "/ok/lease.txt", fileName: "lease.txt", excerpt: "The rent is 900 dollars.", location: "p. 1" }] });
+    await box.ask("How much is the budget?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
+    await box.ask("How much is the rent?", { shortcut: "documents" });
+    const read = model.calls.at(-1).messages.at(-1).content;
+    assert.match(read, /900/);
+    assert.doesNotMatch(read, /5000/);
+  });
   it("a phone never reads by itself a file of the computer that was attached before", async () => {
     const model = saying("Yes.");
     const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." } });
