@@ -1,5 +1,6 @@
 import { lines } from "../model/grammar.js";
 import type { Evidence, Kit, Lang, Recipe, Task } from "../types.js";
+import { ended, isClosing } from "./ending.js";
 import { briefOf, joined, notesOf, omissions, orderOf, pick, piecesOf, prepare, settle, show, step, write } from "./work.js";
 import { NOTE, SAY } from "./words.js";
 
@@ -32,40 +33,13 @@ function subjectOf(text: string): { subject: string; body: string } {
   return { subject: found[1].trim(), body: text.slice(found.index + found[0].length).trim() };
 }
 
-const isClosing = (line: string): boolean =>
-  /^(?:best(?: regards| wishes)?|(?:kind|warm) regards|regards|sincerely|thanks|thank you|yours truly|(?:bien |très )?cordialement|merci|bien à vous|au plaisir|salutations(?: distinguées)?)[\s,.!]*$/i.test(line.trim());
-
-const NAME_WORD = /^(?:\p{Lu}[\p{L}'’.-]*|de|du|des|la|le|les|of|the|and|et|&)$/u;
-
-/** A name and nothing else: a few words with a capital, no figure, no end of sentence. */
-function isName(line: string): boolean {
-  const words = line.replace(/[*_]/g, "").replace(/,\s*$/, "").trim().split(/[\s,]+/);
-  return words.length <= 6 && !/[.!?:;]\s*$/.test(line) && words.every((w) => NAME_WORD.test(w)) && /^\p{Lu}/u.test(words[0]!);
-}
-
-/** Takes the made-up name off the end. A sentence is never taken off: a missing one is not seen, a wrong name is. */
-function unnamed(text: string, given: string): string {
-  const known = given.toLowerCase();
-  const isKnown = (line: string): boolean => line.replace(/[*_]/g, "").split(",").some((part) => part.trim() && known.includes(part.trim().toLowerCase().replace(/\.$/, "")));
-  const all = text.replace(/,[ \t]*Cocoon[.*_ \t]*$/, (found) => (isKnown("Cocoon") ? found : ",")).split("\n");
-  const closing = all.findLastIndex((line, i) => i >= all.length - 5 && isClosing(line));
-  let end = all.length;
-  while (end > 0) {
-    const line = all[end - 1]!;
-    const own = /^[\s*_]*cocoon[\s*_.]*$/i.test(line);
-    if (line.trim() && (isKnown(line) || isClosing(line) || !(own || (closing >= 0 && end - 1 > closing && isName(line))))) break;
-    end -= 1;
-  }
-  return all.slice(0, end).join("\n").trimEnd();
-}
-
 /** Closes with the signature the person gave. Without one, only a name that stands in their words or their notes is kept. */
 function signed(body: string, task: Task, given: string): string {
-  const kept = body.replace(/\n+\s*\[(?:your name|votre nom|ton nom|name|nom)[^\]]*\]\s*$/i, "").trimEnd();
-  const { signature } = task.input;
-  if (!signature) return unnamed(kept, given);
+  const { signature, request } = task.input;
+  const kept = ended(body, request, given);
+  if (!signature) return kept;
   const all = kept.split("\n");
-  const at = all.findLastIndex((line, i) => i >= all.length - 4 && isClosing(line));
+  const at = all.findLastIndex((line, i) => i >= all.length - 4 && (isClosing(line) || line === signature.closing));
   const open = (at > 0 ? all.slice(0, at) : all).join("\n").trimEnd();
   return `${open}\n\n${signature.closing}\n${signature.name}`;
 }
@@ -88,7 +62,11 @@ export const email: Recipe = {
     // The subject has its own field: the message is checked without it.
     const plain: Task = { ...task, limits: task.limits.filter((l) => l.of !== "subject") };
     const brief = briefOf(kit, plain, evidence, { questions });
-    const verdict = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: signed(body, task, [task.input.request, ...evidence.passages.map((p) => p.text)].join("\n")) }, brief));
+    const given = [task.input.request, ...evidence.passages.map((p) => p.text)].join("\n");
+    const checked = await step(kit, SAY.checking, () => settle(kit, { ...draft, text: signed(body, task, given) }, brief));
+    // A text revised as a whole may have been given a new end. A doubt about words that are gone is gone.
+    const text = signed(checked.text, task, given);
+    const verdict = { ...checked, text, findings: checked.findings.filter(({ span }) => !span || text.includes(checked.text.slice(span.start, span.end))) };
     const title = subject && !kit.checks.verify(subject, { ...brief, questions: [], task: { ...brief.task, limits: [], demands: [] } }).some((f) => f.severity === "critical") ? kit.checks.polish(subject, brief).trim() : await subjectFor(verdict.text, plain, kit);
     const pieces = show(kit, piecesOf(verdict.text, verdict));
     const notes = omissions(evidence);

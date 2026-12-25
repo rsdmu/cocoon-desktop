@@ -322,6 +322,15 @@ describe("new work", () => {
     assert.ok(email.subject && email.blocks.length > 2);
     assert.equal(m.steps[0].kind, "connector");
   });
+  it("an email is not signed by Cocoon, who does not send it", async () => {
+    const lines = async (end, ask) => {
+      const box = setup({ model: saying(`Subject: Lift\n\nHello,\n\nThe lift is closed.\n\nThank you,\n${end}`) });
+      return box.docs.get((await box.ask(ask ?? "Write an email about the lift")).docId).content.email.blocks.map((b) => b.runs.map((r) => r.text).join("")).slice(2);
+    };
+    for (const end of ["Cocoon", "\n**Cocoon**", "\n— Cocoon."]) assert.deepEqual(await lines(end), ["Thank you,"], end);
+    assert.deepEqual(await lines("\nThe Cocoon Day Care"), ["Thank you,", "The Cocoon Day Care"]);
+    assert.deepEqual(await lines("\nCocoon", "Write an email about the lift, sign Cocoon"), ["Thank you,", "Cocoon"]);
+  });
   it("makes slides, also from Markdown", async () => {
     const box = setup();
     const m = await box.ask("Make slides about safety at work");
