@@ -108,11 +108,33 @@ async function search(run: Run, folders: string[]): Promise<Source[]> {
   return [...byFile.values()];
 }
 
+const KEPT_FILES = 5;
+
+/**
+ * What the person attached before in this conversation, the last first: « and in December? » asks
+ * about the same file. Not when a file is open on the left: that one is what is spoken of.
+ */
+function attachedBefore(run: Run): Attachment[] {
+  if (run.doc && run.doc.origin !== "draft") return [];
+  const at = run.session.messages.findIndex((m) => m.id === run.live.message.id);
+  const before = run.session.messages.slice(0, at < 0 ? undefined : Math.max(0, at - 1));
+  const seen = new Set<string>();
+  return before.toReversed().flatMap((m) => (m.role === "user" ? m.attachments : [])).filter((a) => {
+    // A phone reads what was sent to the conversation, never a path of the computer.
+    if (run.device.kind === "phone" && a.kind !== "upload") return false;
+    const key = JSON.stringify(a);
+    return !seen.has(key) && Boolean(seen.add(key));
+  }).slice(0, KEPT_FILES);
+}
+
 /** Each thing read is a step the person sees; a refusal is a failed step and a plain sentence. */
 export async function gather(run: Run, options: { doc?: boolean; folders?: boolean } = {}): Promise<Material> {
   const out: Material = { sources: [], problems: [] };
   const tasks: Array<{ name: string; kind: "read" | "search" | "connector"; label: ReturnType<typeof STEP.reading>; work: () => Promise<Source[]> }> = [];
-  const attachments = run.input.attachments ?? [];
+  const own = run.input.attachments ?? [];
+  const attachments = own.length || options.folders ? own : attachedBefore(run);
+  // A file of before that is gone shows as a failed step: it does not stop a request that may not need it.
+  const tell = (sentence: string) => void (attachments === own && out.problems.push(sentence));
   if (options.doc && run.doc && !attachments.some((a) => a.kind === "doc" && a.docId === run.doc!.id)) {
     const doc = run.doc;
     tasks.push({ name: doc.title, kind: "read", label: STEP.reading(doc.title), work: async () => [docSource(doc, run.locale)] });
@@ -136,13 +158,13 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
     try {
       const sources = await orStop(run.signal, task.work());
       const found = sources.filter((s) => s.passages.length);
-      if (!found.length) out.problems.push(task.kind === "search" ? SAY.nothingFound(run.locale) : SAY.unread(run.locale, task.name));
+      if (!found.length) tell(task.kind === "search" ? SAY.nothingFound(run.locale) : SAY.unread(run.locale, task.name));
       out.sources.push(...found);
       run.live.mark(step, found.length || task.kind === "search" ? "done" : "failed");
     } catch (error) {
       if (error instanceof Aborted) throw error;
       const sentence = problem(run, task.name, error, task.kind === "search");
-      out.problems.push(sentence);
+      tell(sentence);
       run.live.mark(step, "failed", sentence);
     }
   }

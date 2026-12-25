@@ -126,7 +126,7 @@ function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, found =
     return ended(assistant.id);
   };
   const start = (content, title = "Work") => docs.start(session.id, { kind: content.kind, title, content });
-  return { bus, settings, sessions, docs, approvals, engine, events, session, ask, ended, start, acted, called, model };
+  return { bus, settings, files, sessions, docs, approvals, engine, events, session, ask, ended, start, acted, called, model };
 }
 
 const next = (bus, test) => new Promise((resolve) => { const off = bus.on((e) => { if (test(e)) { off(); resolve(e); } }); });
@@ -340,6 +340,34 @@ describe("answers", () => {
     assert.equal(m.steps[0].label.fr, "Lecture de plan.txt");
     const heard = box.events.filter((e) => e.type === "delta").reduce((t, e) => (assert.equal(e.offset, t.length), t + e.text), "");
     assert.equal(heard.trimEnd(), m.text);
+  });
+  it("a second question is still about the file of the first", async () => {
+    const model = saying("It begins in March [1].");
+    const box = setup({ model, texts: { "/ok/plan.txt": "The project begins in March.\n\nThe budget is 5000 dollars.", "/ok/other.txt": "The roof is green." } });
+    const read = () => model.calls.at(-1).messages.at(-1).content;
+    await box.ask("When does the project begin?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
+    const second = await box.ask("And how much is the budget?");
+    assert.match(read(), /budget is 5000 dollars/);
+    assert.equal(second.citations[0].fileName, "plan.txt");
+    // A new file is read alone; after it, both are there.
+    await box.ask("What colour is the roof?", { attachments: [{ kind: "file", path: "/ok/other.txt", name: "other.txt" }] });
+    assert.doesNotMatch(read(), /5000/);
+    await box.ask("Which of the two speaks of money?");
+    assert.match(read(), /roof is green[\s\S]*5000 dollars/);
+    // Moved away since: the step says it, and the next request is still answered.
+    box.files.extract = async () => { throw new Error("gone"); };
+    const later = await box.ask("How do I spell « rink »?");
+    assert.equal(later.text, "It begins in March.");
+    assert.equal(later.steps[0].status, "failed");
+  });
+  it("a phone never reads by itself a file of the computer that was attached before", async () => {
+    const model = saying("Yes.");
+    const box = setup({ model, texts: { "/ok/plan.txt": "The budget is 5000 dollars." } });
+    await box.ask("How much is it?", { attachments: [{ kind: "file", path: "/ok/plan.txt", name: "plan.txt" }] });
+    const phone = { id: "ph", kind: "phone", scope: { sessionId: box.session.id, docId: null, canEdit: true, canApprove: false } };
+    const { assistant } = box.engine.send(box.session.id, { text: "How much is it?" }, phone);
+    await box.ended(assistant.id);
+    assert.doesNotMatch(model.calls.at(-1).messages.at(-1).content, /5000/);
   });
   it("a refused file is a failed step and plain words, without the model", async () => {
     const model = saying("x");
