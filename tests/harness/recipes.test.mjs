@@ -121,6 +121,40 @@ test("without a signature, a made-up name goes from the end of an email and no s
   ]) assert.equal(await ends(end), kept, end);
 });
 
+test("under its last words an email holds a name and a postscript, and nothing else of the model", async () => {
+  const order = "Write an email to the members: the key is ready. I am Paul Roy, desk manager.";
+  const signature = { closing: "Kindly,", name: "P. Roy" };
+  const write = async (end, more = {}, settled) => {
+    const { kit } = kitOf(`Subject: Key\n\nHello,\n\nThe key is ready.\n\n${end}`);
+    if (settled) kit.checks.settle = async () => ({ text: `Hello,\n\nThe key is ready.\n\n${settled}`, findings: [], status: "clean", rounds: 1 });
+    return (await run(read(order, { hint: "email", ...more }), kit)).pieces.map((p) => p.text).join("\n").split("ready.\n")[1];
+  };
+  for (const [end, kept] of [
+    ["Cordialement,\n\n[Signature / Service des loisirs]", "Cordialement,"],
+    ["See you at the desk.\n\n**[First and last name]**", "See you at the desk."],
+    ["Best regards,\n\n---\n\n**Remarks:**\n- Tone: polite.\n- Nothing was added.", "Best regards,"],
+    ["**Cordialement,**\n\nCordialement, Write an email: the key is ready.", "**Cordialement,**"],
+    ["Thank you,\nPaul Roy\nDesk manager\n\nHere is a shorter one:\nHello, the key is ready.", "Thank you,\nPaul Roy\nDesk manager"],
+    ["Regards,\nThe Member", "Regards,"],
+    ["Regards,\nthe key is ready", "Regards,"],
+    ["Regards,\nPaul Roy\nThe key is ready.", "Regards,\nPaul Roy"],
+    ["Sincerely,\nAna Lee\n\nP.-S. The desk closes at noon.", "Sincerely,\nP.-S. The desk closes at noon."],
+    ["**Closing:** See you soon.\n\nFormule de fin :\n\nBest regards,", "See you soon.\nBest regards,"],
+    // What looks like an end and is none.
+    ["Thank you!\n\nBring the old key.\n\nThe closing: noon.\n\nRegards to your sister.\n\nIt is at the desk.", "Thank you!\nBring the old key.\nThe closing: noon.\nRegards to your sister.\nIt is at the desk."],
+    ["The code is on the tag: [to confirm]\n\n[to confirm]", "The code is on the tag: [to confirm]\n[to confirm]"],
+  ]) {
+    assert.equal(await write(end), kept, end);
+    assert.equal(await write("Regards,", {}, end), kept, `revised: ${end}`);
+  }
+  const { kit } = kitOf("Subject: Key\n\nHello Zoe,\n\nRegards,");
+  const doubt = (start, end) => ({ check: "new-name", severity: "major", remedy: "tell", note: { en: "Who?", fr: "Qui ?" }, span: { start, end } });
+  kit.checks.settle = async () => ({ text: "Hello Zoe,\n\nRegards,\nAna", findings: [doubt(6, 9), doubt(21, 24)], status: "usable", rounds: 2 });
+  assert.deepEqual((await run(read(order, { hint: "email" }), kit)).findings.map((f) => f.span.start), [6], "a doubt about words that are gone is gone");
+  assert.equal(await write("Regards,\nAna\n\nPS: The desk closes at noon.\n\nNote: polite.", { signature }), "Kindly,\nP. Roy\nPS: The desk closes at noon.");
+  assert.equal(await write("See you soon.", { signature }), "See you soon.\nKindly,\nP. Roy");
+});
+
 test("a translated sentence and a mended one are asked for as one bare line", async () => {
   const { kit, shapes } = kitOf("no line", "no line", "Ne pas ouvrir.");
   await run(read("Translate into French", { sources: notes("Do not open.") }), kit);
