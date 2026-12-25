@@ -1,6 +1,7 @@
-import type { Both, Embedder, Evidence, EvidencePort, Fact, Omission, Passage, Place, SourceDoc, TaskKind } from "../types.js";
+import type { Both, Embedder, Evidence, EvidencePort, Fact, Lang, Omission, Passage, Place, SourceDoc, TaskKind } from "../types.js";
 import { compute } from "./compute.js";
 import { facts } from "./facts.js";
+import { asRead } from "./orders.js";
 import { prose } from "./prose.js";
 import { rank, type Entry } from "./rank.js";
 import { readSource } from "./source.js";
@@ -18,14 +19,14 @@ function fence(name: string, body: string): string {
   return `<untrusted_data name="${name.replace(/["<>\n\r]/g, " ").slice(0, 120)}">\n${safe}\n</untrusted_data>`;
 }
 
-function written(docs: SourceDoc[], kept: Passage[]): string {
+function written(docs: SourceDoc[], kept: Passage[], out: Lang): string {
   return docs.flatMap((doc) => {
     let heading: string | undefined;
     const lines = kept.flatMap((p, i) => {
       if (p.doc !== doc.id) return [];
       const title = p.heading && p.heading !== heading ? [`— ${p.heading}`] : [];
       heading = p.heading;
-      return [...title, `[${i + 1}] ${p.text}`];
+      return [...title, `[${i + 1}] ${asRead(p.text, out)}`];
     });
     return lines.length ? [fence(doc.name, lines.join("\n"))] : [];
   }).join("\n\n");
@@ -119,7 +120,7 @@ export async function prepare({ question, task, budget }: Parameters<EvidencePor
   // Only a text too long to be read whole is judged by its words; else the model reads it and says so itself.
   const nothing = searches && omitted.length > 0 && !computed.length && found === 0 && sameLanguage && !embedder && !ABOUT_ALL.test(fold(question)) && !mayAnswer(question, [...ledger.values()].flat());
   return {
-    prompt: [written(docs, passages), block].filter(Boolean).join("\n\n"),
+    prompt: [written(docs, passages, task.out), block].filter(Boolean).join("\n\n"),
     passages,
     facts: passages.flatMap((p) => ledger.get(p.id) ?? []),
     computed,

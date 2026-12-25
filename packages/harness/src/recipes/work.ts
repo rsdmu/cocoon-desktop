@@ -1,4 +1,5 @@
 import type { Both, Brief, Evidence, Fact, FactKind, Finding, GenerateResult, Kit, Lang, Message, Passage, Piece, PieceKind, Shape, SourceInput, StepKind, Task, TaskKind, Verdict } from "../types.js";
+import { asRead } from "../evidence/orders.js";
 import { inPlaceOf } from "../model/grammar.js";
 import { OPEN_TEXT } from "../types.js";
 import { SAY } from "./words.js";
@@ -100,7 +101,7 @@ export function notesOf(evidence: Evidence, out: Lang): string {
   const lines = evidence.passages.map((p, i) => {
     const before = evidence.passages[i - 1];
     const heading = p.heading && (!before || !same(before, p) || before.heading !== p.heading) ? `${p.heading}\n` : "";
-    return heading + p.text;
+    return heading + asRead(p.text, out);
   });
   const results = evidence.computed.map((c) => c.text[out]);
   const title = out === "fr" ? "Notes :" : "Notes:";
