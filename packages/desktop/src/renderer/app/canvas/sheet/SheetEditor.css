@@ -9,6 +9,7 @@
 .csh-tools { flex: none; display: flex; align-items: center; gap: var(--ct-space-half); }
 .csh-name, .csh-field { height: var(--ct-h); border: 1px solid transparent; border-radius: var(--ct-radius-s); background: none; color: inherit; font-size: var(--ct-text-field); outline: var(--ct-ring-forced); }
 .csh-name { flex: none; width: 60px; padding: 0 var(--ct-space-1); text-align: center; font-weight: var(--ct-weight-strong); font-variant-numeric: var(--ct-figures); }
+.csh-colour { flex: none; color: var(--ct-ink-2); font-size: var(--ct-text-s); }
 .csh-field { flex: 1; min-width: 0; padding: 0 var(--ct-space-2); font-variant-numeric: var(--ct-figures); text-overflow: ellipsis; }
 .csh-name:hover, .csh-field:hover { background: var(--ct-hover); }
 .csh-name:focus, .csh-field:focus { border-color: var(--ct-focus); background: var(--ct-surface); }

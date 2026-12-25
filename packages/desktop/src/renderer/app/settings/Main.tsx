@@ -5,7 +5,7 @@ import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
 import { Advanced } from "./Advanced.js";
 import { KeepLine } from "./Keep.js";
-import { PathDialog, nameOf, usePicker } from "./Paths.js";
+import { PathDialog, placeOf, usePicker } from "./Paths.js";
 import { Go, Line, Section } from "./Section.js";
 import { useAttempt, useSaver } from "./saving.js";
 
@@ -66,7 +66,7 @@ export function Main({ settings }: { settings: Settings }) {
           />
         </Line>
         <KeepLine kept={settings.keepHistoryDays} onSave={saver.save} />
-        <Line name={t("saveFolder")} line={settings.saveFolder ? <span className="st-path" title={settings.saveFolder}>{nameOf(settings.saveFolder)}</span> : t("saveFolderNone")}>
+        <Line name={t("saveFolder")} line={settings.saveFolder ? <span className="st-path" title={settings.saveFolder}>{placeOf(settings.saveFolder)}</span> : t("saveFolderNone")}>
           {reveal && settings.saveFolder ? (
             <IconButton icon="folder" label={t("show")} onPress={() => void attempt(() => client().reveal(settings.saveFolder))} />
           ) : null}
