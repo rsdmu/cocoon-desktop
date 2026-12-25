@@ -12,6 +12,7 @@
 }
 
 .sh-page {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -62,6 +63,42 @@
     opacity: 0;
     visibility: hidden;
   }
+}
+
+/* ── A file over the window ── */
+.sh-drop {
+  position: absolute;
+  z-index: var(--ct-z-drawer);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--ct-space-4);
+  background: var(--ct-scrim);
+  animation: sh-late var(--ct-dur-1);
+  /* The field of the message under it takes its own drops. */
+  pointer-events: none;
+}
+
+.sh-drop-words {
+  display: grid;
+  justify-items: center;
+  gap: var(--ct-space-1);
+  margin: 0;
+  padding: var(--ct-space-6) var(--ct-space-8);
+  border-radius: var(--ct-radius-l);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-dialog);
+  text-align: center;
+}
+
+.sh-drop-words strong {
+  font-weight: var(--ct-weight-strong);
+}
+
+.sh-drop-words span {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
 }
 
 .sh-read {
