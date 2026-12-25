@@ -12,7 +12,7 @@ const read = (request, more = {}) => understand({ request, ui: "en", sources: []
 
 /** Answers in turn; the checks let everything through: they have their own tests. */
 function kitOf(...answers) {
-  const prompts = [], shapes = [];
+  const prompts = [], shapes = [], held = [];
   const model = {
     profile: profileFor("Nanbeige4.3-3B"),
     countTokens: async (text) => Math.ceil(text.length / 3),
@@ -23,8 +23,8 @@ function kitOf(...answers) {
       return { text: answers.shift() ?? "", finish: "stop", usage: { prompt: 0, output: 0 } };
     },
   };
-  const checks = { polish: (t) => t, verify: () => [], settle: async (text) => ({ text, findings: [], status: "clean", rounds: 0 }) };
-  return { prompts, shapes, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
+  const checks = { polish: (t) => t, verify: () => [], settle: async (text, { task }) => (held.push(task.limits), { text, findings: [], status: "clean", rounds: 0 }) };
+  return { prompts, shapes, held, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
 }
 const run = (task, kit) => recipes.find((r) => r.kinds.includes(task.kind)).run(task, kit);
 
@@ -208,15 +208,17 @@ test("« shorter » works on the sentences, and on the open text alone", async (
     ["Raccourcis", ["The pipe above our kitchen leaks.", "Please call me before Friday."], ["b1", "b4"]],
     ["Make it simpler", ["The pipe leaks.", "Call me."], ["b1", "b4"]],
   ]) {
-    const { kit, prompts } = kitOf(...answers);
+    const { kit, prompts, held } = kitOf(...answers);
     const task = read(request, { previous, target });
     assert.deepEqual(task.input.sources, [], request);
     assert.deepEqual((await run(task, kit)).pieces.map((piece) => piece.blockId), changed, request);
-    assert.equal(prompts.length, 2, request);
+    // No number was given: the model has an aim, and what is shorter is not asked for again and again.
+    assert.deepEqual([prompts.length, held], [2, [[], []]], request);
   }
   // The words that stay are counted in what is asked for: 30 in all leave 22 for the two sentences.
-  const { kit, prompts } = kitOf("The pipe leaks.", "Call me.");
+  const { kit, prompts, held } = kitOf("The pipe leaks.", "Call me.");
   await run(read("Shorten it to 30 words at most", { target }), kit);
+  assert.deepEqual(held, [[{ of: "words", max: 11 }], [{ of: "words", max: 9 }]]);
   assert.deepEqual(prompts.map((prompt) => Number(/at most (\d+) words\)/.exec(prompt)[1])), [9, 8]);
   // A blank has no mistake in it, and a small model would talk about it.
   const fixed = kitOf(texts[0], long, texts[3], texts[4]);

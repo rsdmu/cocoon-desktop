@@ -1,7 +1,7 @@
 import type { Demand, Limit, Task, TaskInput, TaskKind } from "../types.js";
 import { demandsOf } from "./demands.js";
 import { rankKinds } from "./kind.js";
-import { askedLanguage, textOfInput } from "./language.js";
+import { askedLanguage } from "./language.js";
 import { limitsOf } from "./limits.js";
 import { countWords, plain } from "./words.js";
 
@@ -29,7 +29,6 @@ export function continued(input: TaskInput, previous: Task): Continued | null {
 
   if (input.target) {
     const kind: TaskKind = SHORTER.test(text) ? "shorten" : best?.kind === "translate" || askedLanguage(input.request) ? "translate" : best && ["simplify", "correct"].includes(best.kind) ? best.kind : "rewrite";
-    if (kind === "shorten" && !limits.some((l) => l.of === "words")) limits.push({ of: "words", max: Math.max(12, Math.round(countWords(textOfInput(input)) * 0.6)) });
     // « Shorter » is about the open text alone: with a file of before beside it, words of that file end up in the letter.
     return { input: kind === "rewrite" ? merged : { ...merged, sources: input.sources }, kind, demands: demandsOf(input.request), limits };
   }

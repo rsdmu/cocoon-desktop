@@ -37,13 +37,13 @@ function worked(task: Task, stretches: Stretch[]): Stretch[] {
   return kept.length ? kept : stretches;
 }
 
-/** « 60 words at most » for the whole is shared between the parts, each by its length. */
+/** « 60 words at most » for the whole is shared between the parts, each by its length. « Shorter » alone gives the model an aim, and no limit to be held to. */
 function shareOf(task: Task, text: string, all: number, still: number): { line: string; limit: number | null } {
   if (task.kind !== "shorten") return { line: "", limit: null };
   const asked = task.limits.find((l) => l.of === "words" && l.max);
   const words = countWords(text);
-  const limit = asked && "max" in asked && asked.max ? Math.max(6, Math.floor((Math.max(0, asked.max - still) * words) / Math.max(1, all))) : Math.max(6, Math.round(words * 0.6));
-  const aim = Math.max(5, Math.floor(limit * 0.9));
+  const limit = asked && "max" in asked && asked.max ? Math.max(6, Math.floor((Math.max(0, asked.max - still) * words) / Math.max(1, all))) : null;
+  const aim = Math.max(5, Math.floor((limit ?? words * 0.6) * 0.9));
   return { line: task.out === "fr" ? ` (au plus ${aim} mots)` : ` (at most ${aim} words)`, limit };
 }
 
@@ -69,7 +69,7 @@ async function changed(task: Task, text: string, all: number, evidence: Evidence
   const kept = whole ? task.limits : [];
   const limits: Task["limits"] = share.limit ? [...kept.filter((l) => l.of !== "words"), { of: "words", max: share.limit }] : kept;
   const mine: Task = { ...task, limits };
-  const prompt = joined(fence(task, text), task.kind === "correct" ? "" : orderOf({ ...mine, limits: share.limit ? [] : mine.limits }), ruleOf(task, share.line));
+  const prompt = joined(fence(task, text), task.kind === "correct" ? "" : orderOf({ ...mine, limits: share.line ? [] : mine.limits }), ruleOf(task, share.line));
   const line = Boolean(task.input.target) && inOneLine(text, task.input.request);
   const draft = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(text), ...(line ? { inPlaceOf: text } : {}) });
   // The paragraph as it was is better than a remark on it, or the half of one.
