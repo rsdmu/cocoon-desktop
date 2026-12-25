@@ -494,6 +494,13 @@ describe("what leaves the computer", () => {
     await next(box.bus, (e) => e.type === "approval");
     assert.match(box.sessions.get(box.session.id).messages.find((m) => m.id === assistant.id).text, /pictures of this email will not leave/);
   });
+  it("says before the yes what the file could not keep", async () => {
+    const box = setup({ connectors: [google()], lost: [{ en: "The chart is not in it.", fr: "Le graphique n’y est pas." }] });
+    box.start(letter);
+    const { assistant } = box.engine.send(box.session.id, { text: "Upload this to Drive" }, device);
+    await next(box.bus, (e) => e.type === "approval");
+    assert.match(box.sessions.get(box.session.id).messages.find((m) => m.id === assistant.id).text, /The chart is not in it\./);
+  });
   it("a no sends nothing", async () => {
     const box = setup({ connectors: [google()] });
     box.start(letter);

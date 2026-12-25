@@ -189,6 +189,8 @@ describe("Word", () => {
     for (const format of ["docx", "txt", "md"]) {
       const { receipt, again } = await saveCopy(doc, format);
       assert.match(receipt.unsupportedWarnings.join(" "), /picture could not be added/, format);
+      const { warnings } = await files.render(doc, format, { locale: "fr", images: () => null });
+      assert.deepEqual(warnings.map((one) => one.en), receipt.unsupportedWarnings, format);
       assert.match(again.content.blocks.at(-1).runs[0].text, /La porte bleue/, format);
     }
   });

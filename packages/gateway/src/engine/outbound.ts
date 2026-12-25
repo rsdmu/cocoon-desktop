@@ -96,8 +96,9 @@ export async function uploadDoc(run: Run): Promise<void> {
   if (!connector) return live.note(SAY.uploadOff(locale));
   const format = FORMAT_OF[doc.content.kind];
   const source = format ? null : run.deps.docs.source(doc.id);
-  const file = format ? await orStop(run.signal, run.deps.docs.download(doc.id, format, false)) : { bytes: source!.bytes, mime: source!.mime, fileName: `${doc.title}${source!.mime === "application/pdf" ? ".pdf" : ""}` };
+  const file = format ? await orStop(run.signal, run.deps.docs.download(doc.id, format, false)) : { bytes: source!.bytes, mime: source!.mime, fileName: `${doc.title}${source!.mime === "application/pdf" ? ".pdf" : ""}`, warnings: [] };
   const name = file.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim().slice(0, 200);
+  for (const warning of file.warnings) live.note(warning[locale]);
   await approveAndAct(run, connector, "upload_file", { name, mimeType: file.mime.split(";")[0]!.trim(), contentBase64: file.bytes.toString("base64") }, {
     title: SAY.askUpload(locale, name, connector.name),
     target: connector.name,
