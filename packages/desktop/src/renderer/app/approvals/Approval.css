@@ -44,13 +44,19 @@
 }
 
 .ap-card[data-status="pending"] > .ap-preview {
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
   min-height: calc(2 * var(--ct-leading-m) + 2 * var(--ct-space-3));
 }
 
-/* A hundred recipients slide too, once the message is as small as it gets. */
+/* Many recipients slide in their own place, half a line showing that there are more: the subject stays in sight. */
+.ap-card[data-status="pending"] .ap-facts dd {
+  max-height: calc(4.5 * var(--ct-leading-m));
+  overflow: auto;
+}
+
+/* A plugin may have many lines to say: once the message is as small as it gets, they slide too. */
 .ap-card[data-status="pending"] > .ap-facts {
-  flex: 0 0.001 auto;
+  flex: 0 1 auto;
   min-height: calc(3 * var(--ct-leading-m));
   overflow: auto;
 }
