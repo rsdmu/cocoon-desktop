@@ -37,6 +37,18 @@ export class Draft {
     }
   }
 
+  /** Changes to what stands there, as long as nobody touched the number of its slides. */
+  rework(step: (slides: Slide[]) => DocOp[]): void {
+    const { docs } = this.run.deps;
+    while (this.doc && !this.lost && !this.run.live.closed) {
+      const { content, revision } = docs.get(this.doc.id);
+      const ops = content.kind === "slides" && content.slides.length === this.count ? step(content.slides) : [];
+      if (!ops.length) return;
+      this.doc = docs.apply(this.doc.id, revision, ops, { deviceId: "cocoon", author: "cocoon" });
+      if (this.doc.content.kind === "slides") this.count = this.doc.content.slides.length;
+    }
+  }
+
   open(content: DocContent, title: string | undefined): void {
     const { run } = this;
     const kind: DocKind = content.kind;
@@ -53,13 +65,12 @@ export class Draft {
 }
 
 /** « title | point | point » as a slide; the first of a deck is its title page. */
-export function slideOf(line: string, first: boolean, old?: Slide): Slide | null {
-  const parts = cellsOf(line).map((p) => p.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+export function slideOf(line: string, first: boolean, most = 8): Slide | null {
+  const parts = cellsOf(line).map((p) => p.replace(/^[-•*]\s*/, "").replace(/^(?:Point|Bullet): (\S)/, (_, first: string) => first.toUpperCase()).trim()).filter(Boolean);
   // « SLIDE 1 — Title »: the form copied, not a title.
   const title = parts.shift()?.replace(/^(?:slide|diapo\w*)\s*\d+\s*(?:[:.–—-]\s*|$)/i, "").replace(/^(?:title|titre)\s*(?::\s*|$)/i, "");
   if (!title) return null;
-  const bullets = parts.slice(0, 8);
-  if (old) return { ...old, title, bullets, author: "cocoon" };
+  const bullets = parts.slice(0, most);
   return { id: newId("s"), layout: first && bullets.length <= 2 ? "title" : "content", title, bullets, notes: "", author: "cocoon" };
 }
 

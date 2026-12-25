@@ -23,7 +23,7 @@ export interface Edit {
 }
 
 const isNumber = (cell: Cell | undefined): boolean => typeof cell?.value === "number" || (Boolean(cell?.formula) && !cell?.error);
-const isEmpty = (cell: Cell | undefined): boolean => !cell || (!cell.formula && (cell.value === null || cell.value === ""));
+export const isEmpty = (cell: Cell | undefined): boolean => !cell || (!cell.formula && (cell.value === null || cell.value === ""));
 const width = (sheet: Sheet): number => sheet.rows.reduce((w, row) => Math.max(w, row.length), 0);
 
 function show(cell: Cell | undefined): string {
@@ -136,9 +136,19 @@ export function numbersIn(text: string): Set<number> {
   for (const raw of text.match(/\d(?:[\d\s\u00a0\u202f.,]*\d)?/g) ?? []) {
     const packed = raw.replace(/[\s\u00a0\u202f]/g, "");
     for (const one of [packed.replace(/,/g, ""), packed.replace(/\./g, "").replace(",", "."), packed.replace(",", ".")]) if (Number.isFinite(Number(one))) out.add(Number(one));
-    for (const part of raw.split(/[\s\u00a0\u202f]+/)) if (Number.isFinite(Number(part.replace(",", ".")))) out.add(Number(part.replace(",", ".")));
+    // « 15.50, 6 cans »: two numbers, and the comma belongs to the sentence.
+    for (const part of raw.split(/[\s\u00a0\u202f]+/).map((one) => one.replace(/[.,]+$/, ""))) if (part && Number.isFinite(Number(part.replace(",", ".")))) out.add(Number(part.replace(",", ".")));
   }
   return out;
+}
+
+const AMOUNT = "\\d{1,3}(?:[ \u00a0\u202f]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)*";
+const DOLLARS = new RegExp(`\\$\\s?(?:${AMOUNT})|(?<![\\d.,])(?:${AMOUNT})\\s?\\$`, "g");
+/** The numbers that were only ever given in dollars: « $52 an hour » is, « 14 hours » is not, and « 45 boxes at $45 » is both. */
+export function dollarsIn(text: string): Set<number> {
+  const plain = numbersIn(text.replace(DOLLARS, " | "));
+  const all = (text.match(DOLLARS) ?? []).map((one) => one.replace(/[$\s\u00a0\u202f]/g, ""));
+  return new Set(all.map((one) => Number(/,\d{1,2}$/.test(one) ? one.replace(/\./g, "").replace(",", ".") : one.replace(/,/g, ""))).filter((n) => !plain.has(n)));
 }
 
 function known(cell: Cell, given: Set<number>): boolean {
