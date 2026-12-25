@@ -97,8 +97,8 @@ def _model_value(value: Any) -> Any:
 # Functions younger than the file format: without this prefix in the file, Excel shows #NAME?.
 # The others keep the prefix they came with.
 _QUOTED = r"""\"[^\"]*\"|'(?:[^']|'')*'"""
-_NEWER = re.compile(rf"{_QUOTED}|(?<![\w.])(CONCAT|IFS|MINIFS|MAXIFS)(?=\()", re.IGNORECASE)
-_PREFIXED = re.compile(rf"{_QUOTED}|(_xlfn\.)(?=(?:CONCAT|IFS|MINIFS|MAXIFS)\()", re.IGNORECASE)
+_NEWER = re.compile(rf"{_QUOTED}|(?<![\w.])(CONCAT|IFS|MINIFS|MAXIFS|IFNA|DAYS|XLOOKUP)(?=\()", re.IGNORECASE)
+_PREFIXED = re.compile(rf"{_QUOTED}|(_xlfn\.)(?=(?:CONCAT|IFS|MINIFS|MAXIFS|IFNA|DAYS|XLOOKUP)\()", re.IGNORECASE)
 
 
 def _for_file(formula: str) -> str:
