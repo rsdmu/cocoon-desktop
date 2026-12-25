@@ -105,8 +105,20 @@ const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
 /** Something beside what is open, not a part of it: « a separate reminder », « un document à part ». */
 const APART = /\b(?:separate|second|another|separee?|deuxieme|autre)\b|\ba part\b|\bto go with\b/;
 const A_PART = new RegExp(String.raw`\b(?:${PIECE}|tables?|tableaux?|lists?|listes?|images?|photos?|slides?|diapo\w*)`);
-/** « Make it shorter », « fais-le en trois lignes », « a warmer version »: said of the answer above, when nothing is open. */
-const AGAIN = /^(?:make|write|turn|say|fais|faites|ecris|ecrivez|redige[rz]?)[- ](?:it|them|this|that|these|those|le|la|les|ca|cela)(?: (?:a (?:bit|little|lot)|much|even|sound|look|read|un peu|beaucoup|encore))* (?:more|less|again|in|without|one|two|three|\d+|short|simple|(?!paper|another|other|under|over|after)\w+er|plus|moins|en|sans|a nouveau|deux|trois|court|simple)\b|\b(?:shorter|simpler|longer|warmer|softer|clearer|friendlier) versions?\b|\bversions? (?:un peu )?(?:plus|moins)\b/;
+const MORE = String.raw`(?:(?:a (?:bit|little|lot)|much|even|sound|look|read|un peu|beaucoup|encore) )*(?:(?:short|long|simpl|clear|warm|soft|friendli|kind|strong|light|nic|firm|gentl|calm|polit|funni|bett|small|bigg|tight|smooth)er|(?:more|less|plus|moins) \w+|short|simple|courte?|simple)\b`;
+const HOW = String.raw`(?:${MORE}|(?:again|in|without|one|two|three|\d+|en|sans|a nouveau|deux|trois)\b)`;
+/** « Make it rhyme », « fais-le en trois lignes », « make the last one warmer »: said of the answer above, when nothing is open. */
+const AGAIN = new RegExp(
+  [
+    String.raw`^make it (?!(?:for|by|before|from)\b)\w`,
+    String.raw`^make (?:this|that) (?:an?|rhyme|flow|fit|work)\b`,
+    String.raw`^(?:make|write|say) (?:it|them|this|that|these|those) ${HOW}`,
+    String.raw`^(?:make|fais|faites) (?:the|each|both|all|my|le|la|les) (?:[^.;:]{2,40} )?${MORE}[^.;:]{0,20}$`,
+    String.raw`^(?:fais|faites|ecris|ecrivez|redige[rz]?)[- ](?:le|la|les|ca|cela) ${HOW}`,
+    String.raw`\b(?:shorter|simpler|longer|warmer|softer|clearer|friendlier) versions?\b`,
+    String.raw`\bversions? (?:un peu )?(?:plus|moins)\b`,
+  ].join("|"),
+);
 const N_REMINDER = /\b(?:follow-?up|reminder|rappel|relance)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
