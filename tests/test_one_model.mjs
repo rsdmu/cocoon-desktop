@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
@@ -12,6 +14,7 @@ import {
   SingleModelGuard,
   SingleModelInvariantError,
 } from "../packages/inference/dist/index.js";
+import { endLeftServer } from "../packages/inference/dist/leftServer.js";
 
 /**
  * Stands in for llama-server: writes down each launch, cannot use a GPU, and answers /health.
@@ -145,6 +148,22 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
         await runtime.start(options("a.gguf", { stateDir }));
         await runtime.stop();
       }
+    });
+    it("a note that names a whole group of programs ends none", async (t) => {
+      const props = http.createServer((_req, res) => res.end(JSON.stringify({ model_path: "a.gguf" }))).listen(0, "127.0.0.1");
+      await once(props, "listening");
+      const stateDir = fs.mkdtempSync(path.join(dir, "group-"));
+      const owner = dead();
+      const kill = process.kill.bind(process);
+      const ended = [];
+      // Nothing is really ended here, whatever the code does: such a number would stop this computer's session.
+      t.mock.method(process, "kill", (pid, signal) => (pid > 1 ? kill(pid, signal) : signal ? ended.push([pid, signal]) : true));
+      for (const pid of [-1, 0, 1]) {
+        fs.writeFileSync(path.join(stateDir, "engine-running.json"), JSON.stringify({ pid, port: props.address().port, model: "a.gguf", owner }));
+        await endLeftServer(stateDir);
+      }
+      props.close();
+      assert.deepEqual(ended, []);
     });
     it("keeps the note of the server that came after", async () => {
       const { note, stateDir, first } = await leave({});

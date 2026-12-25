@@ -57,9 +57,6 @@ export function createFiles({ bridge, grants, permissions, backups, settings, ho
       return { text, citations: citationsOf(places, opened.sourcePath!, path.basename(opened.sourcePath!)) };
     },
 
-    async render(doc, format, options) {
-      const { bytes, mime, fileName } = await make(doc, format, options.marked ?? false, options.locale);
-      return { bytes, mime, fileName };
-    },
+    render: (doc, format, options) => make(doc, format, options.marked ?? false, options.locale, options.images),
   };
 }

@@ -1,5 +1,5 @@
+import type { Images } from "@cocoon/gateway";
 import type { Block, CanvasDoc, Cell, Sheet, Slide, TextRun } from "@cocoon/shared";
-import type { AssetSource } from "./docxSync.js";
 import { chartSvg, rangeOf } from "./chart.js";
 import { escapeXml } from "./xml.js";
 
@@ -39,7 +39,11 @@ function htmlList(items: Array<Extract<Block, { type: "list_item" }>>): string {
   return out;
 }
 
-export function htmlBlocks(blocks: Block[], asset: AssetSource): string {
+type Image = NonNullable<ReturnType<Images>>;
+const inPage = (file: Image): string => `data:${file.mime};base64,${file.bytes.toString("base64")}`;
+
+/** `sourceOf` says where the page finds a picture: in itself, unless it travels beside the page. */
+export function htmlBlocks(blocks: Block[], images: Images, sourceOf: (file: Image, assetId: string) => string = inPage): string {
   let out = "";
   for (let i = 0; i < blocks.length; i += 1) {
     const b = blocks[i];
@@ -54,10 +58,10 @@ export function htmlBlocks(blocks: Block[], asset: AssetSource): string {
     else if (b.type === "quote") out += `<blockquote>${htmlRuns(b.runs)}</blockquote>`;
     else if (b.type === "table") out += htmlTable(b.headers, b.rows);
     else if (b.type === "image") {
-      const file = asset(b.assetId);
+      const file = images(b.assetId);
       const words = b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : "";
       out += file
-        ? `<figure><img alt="${esc(b.alt)}" src="data:${file.mime};base64,${file.bytes.toString("base64")}">${words}</figure>`
+        ? `<figure><img alt="${esc(b.alt)}" src="${esc(sourceOf(file, b.assetId))}">${words}</figure>`
         : `<p><em>${esc(b.caption || b.alt)}</em></p>`;
     } else out += `<p${b.align && b.align !== "left" ? ` class="${b.align}"` : ""}>${htmlRuns(b.runs)}</p>`;
   }
@@ -114,9 +118,9 @@ function htmlSlide(slide: Slide, locale: Locale): string {
   return `<section class="slide ${slide.layout}"><h1>${esc(slide.title).replace(/\n/g, "<br>")}</h1>${body}${table}${chart}${notes}</section>`;
 }
 
-function bodyOf(doc: CanvasDoc, locale: Locale, asset: AssetSource): { html: string; wide: boolean } {
+function bodyOf(doc: CanvasDoc, locale: Locale, images: Images): { html: string; wide: boolean } {
   const { content } = doc;
-  if (content.kind === "text") return { html: htmlBlocks(content.blocks, asset), wide: false };
+  if (content.kind === "text") return { html: htmlBlocks(content.blocks, images), wide: false };
   if (content.kind === "sheet") return { html: content.sheets.map((s) => htmlSheet(s, locale)).join(""), wide: true };
   if (content.kind === "slides") return { html: content.slides.map((s) => htmlSlide(s, locale)).join(""), wide: true };
   if (content.kind === "source") {
@@ -128,7 +132,7 @@ function bodyOf(doc: CanvasDoc, locale: Locale, asset: AssetSource): { html: str
   const line = (label: string, value: string) => (value ? `<tr><th>${label}</th><td>${esc(value)}</td></tr>` : "");
   const reply = email.replyTo ? `<blockquote><p>${esc(email.replyTo.from)} · ${esc(email.replyTo.date)}</p><p>${esc(email.replyTo.text).replace(/\n/g, "<br>")}</p></blockquote>` : "";
   return {
-    html: `<table class="mail">${line(words.to, email.to.join(", "))}${line(words.cc, email.cc.join(", "))}${line(words.subject, email.subject)}</table>${htmlBlocks(email.blocks, asset)}${reply}`,
+    html: `<table class="mail">${line(words.to, email.to.join(", "))}${line(words.cc, email.cc.join(", "))}${line(words.subject, email.subject)}</table>${htmlBlocks(email.blocks, images)}${reply}`,
     wide: false,
   };
 }
@@ -151,8 +155,8 @@ figure{margin:1em 0;break-inside:avoid}figcaption{font-size:9.5pt;color:#444;mar
 .slide{font-size:15pt}.slide h1{font-size:26pt}.slide.title{padding-top:50mm;text-align:center}.columns{display:grid;grid-template-columns:1fr 1fr;gap:10mm}
 aside{margin-top:8mm;padding-top:3mm;border-top:1px solid #bbb;font-size:10pt;color:#333;text-align:left}`;
 
-export function printPage(doc: CanvasDoc, locale: Locale, asset: AssetSource): string {
-  const { html, wide } = bodyOf(doc, locale, asset);
+export function printPage(doc: CanvasDoc, locale: Locale, images: Images): string {
+  const { html, wide } = bodyOf(doc, locale, images);
   return (
     `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"><title>${esc(doc.title)}</title>` +
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">` +
