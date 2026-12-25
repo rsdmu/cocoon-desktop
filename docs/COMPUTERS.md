@@ -18,7 +18,7 @@ Under 8 GB Cocoon does not start the model: it says so and offers no download. W
 
 One short letter, version 0.2.0, the model alone, nothing else asked of the computer.
 
-| Size | Computer | First word | Tokens a second | Peak memory of the model |
+| Size | Computer | First word | Tokens a second | Memory, one short letter |
 |---|---|---|---|---|
 | Small | Mac M2 Max, 32 GB | 0.8 s | 52 | 3.6 GiB |
 | Small | The same, without its graphics part | 4.1 s | 18 | 5.5 GiB |
@@ -31,12 +31,15 @@ One short letter, version 0.2.0, the model alone, nothing else asked of the comp
 
 A word is a little more than one token. On the slowest line, a letter of 150 words would take about three to four minutes (computed from the figures above, not timed).
 
-The memory of Small is not final: over a long series of requests on the Mac, the model took up to 9.2 GiB. The cause is being looked for, and it matters on a computer with 8 GB.
+That memory was read at one moment. It says too little when the computer is short of memory, and long use takes more.
 
-Sources: [MODEL_EVALUATION.md](MODEL_EVALUATION.md), [VM_TEST_REPORT.md](VM_TEST_REPORT.md).
+**Long use (measured).** After 48 questions on 48 documents, Small on the Mac M2 Max takes 1.8 GiB, and its model file 2.6 GiB, which the system can take back when it needs room: about 4.4 GiB in all. This was run on 32 GB, with the limit Cocoon sets on a computer with 8 GB: at most 256 MiB for the requests it has already read. The limit grows with the memory: 1 GiB with 16 GB, 3 GiB with 32 GB. Before it, the same questions took 9.5 GiB without the file.
+
+Sources: [MODEL_EVALUATION.md](MODEL_EVALUATION.md), [VM_TEST_REPORT.md](VM_TEST_REPORT.md); for long use, pull request #66.
 
 ## Never measured
 
+- Long use on a computer that really has 8 GB, on Windows or on Linux, and with Medium or Large.
 - Any laptop with 8 or 16 GB. A recent one should be faster than the rented servers; nobody has timed it.
 - Windows with Medium or Large. Windows or Linux on ARM.
 - A Mac with Intel, or with less than 32 GB.
