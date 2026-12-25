@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { strFromU8, unzipSync } from "fflate";
 import { load, repoRoot } from "./_dist.mjs";
 
 const { compose } = await load("services/compose.js");
@@ -178,6 +179,56 @@ describe("compose: the whole gateway", () => {
       assert.equal(again.content.kind, doc.content.kind);
     }
     await signed("POST", `/api/sessions/${session.id}/docs`, { path: "/etc/hosts" }, 403);
+    await cocoon.dispose();
+  });
+
+  it("a picture added to a text or an email is in every file made of it", async () => {
+    const { cocoon, url } = await start("picture");
+    const { signed, origin, token } = await client(url);
+    const headers = { Authorization: `Bearer ${token}` };
+    const png = fs.readFileSync(path.join(repoRoot, "examples/en/scanned-invoice.png"));
+    const gif = Buffer.from("R0lGODdhDAAGAIEAAMgeKAAAAAAAAAAAACwAAAAADAAGAAAIEAABCBxIsKDBgwgTKlxoMCAAOw==", "base64");
+    const session = await signed("POST", "/api/sessions", {});
+    const place = `/api/sessions/${session.id}/docs`;
+    const add = async (doc, bytes, id) => {
+      const { uploadId } = await (await fetch(`${origin}/api/uploads?name=facture`, { method: "POST", headers, body: bytes })).json();
+      const block = { id, type: "image", assetId: uploadId, alt: `Une facture ${id}`, caption: "La facture de mars", author: "user" };
+      return signed("POST", `/api/docs/${doc.id}/ops`, { baseRevision: doc.revision, ops: [{ op: "insert_block", afterId: null, block }] });
+    };
+    const save = async (doc, format, mode) => {
+      const { receipt } = await signed("POST", `/api/docs/${doc.id}/save`, { format, mode });
+      assert.deepEqual(receipt.unsupportedWarnings, []);
+      return receipt.targetPath;
+    };
+    const download = async (doc, format) => Buffer.from(await (await fetch(`${origin}/api/docs/${doc.id}/download?format=${format}`, { headers })).arrayBuffer());
+    const pictures = (bytes) => {
+      const zip = unzipSync(bytes);
+      const xml = strFromU8(zip["word/document.xml"]);
+      const target = new Map([...strFromU8(zip["word/_rels/document.xml.rels"]).matchAll(/Id="([^"]+)"[^>]*Target="(media[^"]+)"/g)].map((m) => [m[1], m[2]]));
+      return [...xml.matchAll(/r:embed="([^"]+)"/g)].map((m) => Buffer.from(zip[`word/${target.get(m[1])}`]));
+    };
+
+    // A new letter, saved twice; then that file opened, which has a picture and gets another one, saved twice.
+    const letter = await add(await signed("POST", place, { kind: "text" }), png, "b_i");
+    const file = await save(letter, "docx", "copy");
+    assert.equal(await save(letter, "docx", "overwrite"), file);
+    assert.deepEqual(pictures(fs.readFileSync(file)), [png]);
+    assert.match(strFromU8(unzipSync(fs.readFileSync(file))["word/document.xml"]), /descr="Une facture b_i"[\s\S]*La facture de mars/);
+    const opened = await add(await signed("POST", place, { path: file }), gif, "b_j");
+    assert.deepEqual(pictures(await download(opened, "docx")), [gif, png]);
+    for (let time = 0; time < 2; time += 1) assert.deepEqual(pictures(fs.readFileSync(await save(opened, "docx", "overwrite"))), [gif, png]);
+    // A file with words, a list and a table.
+    const example = await add(await signed("POST", place, { exampleId: "word-library-letter" }), png, "b_k");
+    assert.deepEqual(pictures(fs.readFileSync(await save(example, "docx", "copy"))), [png]);
+
+    const mail = await add(await signed("POST", place, { kind: "email" }), png, "b_m");
+    for (const bytes of [fs.readFileSync(await save(mail, "eml", "copy")), await download(mail, "eml")]) {
+      const raw = bytes.toString("latin1");
+      const [, id, picture] = /Content-Type: image\/png\r\n[\s\S]*?Content-ID: <([^>]+)>\r\n[\s\S]*?\r\n\r\n([\w+/=\r\n]+)/.exec(raw);
+      assert.deepEqual(Buffer.from(picture, "base64"), png);
+      const page = /Content-Type: text\/html[\s\S]*?\r\n\r\n([\w+/=\r\n]+)/.exec(raw)[1];
+      assert.ok(Buffer.from(page, "base64").toString().includes(`src="cid:${id}"`));
+    }
     await cocoon.dispose();
   });
 

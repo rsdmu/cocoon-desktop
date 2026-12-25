@@ -1,11 +1,10 @@
+import type { Images } from "@cocoon/gateway";
 import type { Bilingual, Block } from "@cocoon/shared";
 import { viewDocx, type Unit } from "./docxRead.js";
 import { newTable, syncTable } from "./docxTable.js";
 import { baseLook, pictureRun, setAlign, setKind, setRuns, type TextBlock } from "./docxWrite.js";
 import { warn } from "./words.js";
 import { append, child, detach, insertAfter, insertAt, isElement, xml, type XmlElement, type XmlNode } from "./xml.js";
-
-export type AssetSource = (assetId: string) => { mime: string; bytes: Buffer } | null;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** The key order of a block that came back from a request is not ours. */
@@ -40,15 +39,16 @@ function steady(order: number[]): Set<number> {
  * Makes a Word file say what the workspace says. Blocks are found again by their id; what did not
  * change is not touched, so styles, headers, pictures and comments stay as they were.
  */
-export function syncDocx(bytes: Buffer, key: string, blocks: Block[], asset: AssetSource, fresh = false): { bytes: Buffer; warnings: Bilingual[] } {
+export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Images, fresh = false): { bytes: Buffer; warnings: Bilingual[] } {
   const { pack, units } = viewDocx(bytes, key);
   if (fresh) for (const node of [...pack.body.children]) if (isElement(node) && node.name === "w:p") detach(node);
   const byId = new Map(units.map((u) => [u.block.id, u]));
   const warnings = new Set<Bilingual>();
-  // A table that became a paragraph, or the reverse, is a new piece in the old one's place.
+  // A table that became a paragraph, or the reverse, is a new piece in the old one's place; so is a picture put for another.
   const unitOf = (b: Block): Unit | null => {
     const unit = byId.get(b.id);
-    return unit && (isText(b) ? isText(unit.block) : unit.block.type === b.type) ? unit : null;
+    if (!unit || (isText(b) ? !isText(unit.block) : unit.block.type !== b.type)) return null;
+    return b.type === "image" && unit.block.type === "image" && unit.block.assetId !== b.assetId ? null : unit;
   };
   const kept = new Set(blocks.map(unitOf).filter((u): u is Unit => u !== null));
   const model = (b: Block): XmlElement | null => units.find((u) => !u.picture && kindOf(u.block) === kindOf(b))?.element ?? null;
@@ -112,9 +112,10 @@ export function syncDocx(bytes: Buffer, key: string, blocks: Block[], asset: Ass
     if (block.type === "table") return newTable(block.headers, block.rows);
     const paragraph = xml("<w:p/>");
     if (block.type === "image") {
-      const file = asset(block.assetId);
+      const file = images(block.assetId);
       if (file) append(paragraph, pictureRun(pack, file, block.alt));
-      else warnings.add(warn.imageLost);
+      if (!file) warnings.add(warn.imageLost);
+      else if (file.mime === "image/webp") warnings.add(warn.webp);
       if (!file || block.caption) {
         if (file) append(paragraph, xml("<w:r><w:br/></w:r>"));
         append(paragraph, ...captionRuns(block.caption || block.alt));

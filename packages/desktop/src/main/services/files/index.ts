@@ -58,7 +58,7 @@ export function createFiles({ bridge, grants, permissions, backups, settings, ho
     },
 
     async render(doc, format, options) {
-      const { bytes, mime, fileName } = await make(doc, format, options.marked ?? false, options.locale);
+      const { bytes, mime, fileName } = await make(doc, format, options.marked ?? false, options.locale, options.images);
       return { bytes, mime, fileName };
     },
   };

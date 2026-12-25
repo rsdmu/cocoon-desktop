@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import type { Images } from "@cocoon/gateway";
 import type { Bilingual, Block, EmailContent } from "@cocoon/shared";
 import { decode, readText, writeText } from "./plain.js";
 import { esc, htmlBlocks } from "./page.js";
@@ -184,22 +185,35 @@ function address(value: string): string {
   return `${ascii(name) ? `"${name.replace(/(["\\])/g, "\\$1")}"` : encoded(name)} <${m[2]}>`;
 }
 
-const wrap64 = (text: string): string => Buffer.from(text, "utf8").toString("base64").replace(/.{76}(?=.)/g, "$&\r\n");
+const wrap64 = (bytes: Buffer): string => bytes.toString("base64").replace(/.{76}(?=.)/g, "$&\r\n");
 
-/** An unsent message: Outlook and Mail open it ready to send. */
-export function writeMail(email: EmailContent, locale: "en" | "fr"): Buffer {
+/** An unsent message: Outlook and Mail open it ready to send. Its pictures travel beside the words, as mail programs want them. */
+export function writeMail(email: EmailContent, locale: "en" | "fr", images: Images): Buffer {
   const reply = email.replyTo;
   const said = reply
     ? locale === "fr" ? `Le ${reply.date}, ${reply.from} a écrit :` : `On ${reply.date}, ${reply.from} wrote:`
     : "";
   const body = (email.blocks as Block[]).length ? writeText(email.blocks).trimEnd() : "";
   const text = [body, ...(reply ? [said, reply.text.split("\n").map((l) => `> ${l}`).join("\n")] : [])].join("\n\n");
+  const mark = crypto.randomUUID();
+  const pictures = new Map<string, { id: string; mime: string; bytes: Buffer }>();
+  const beside: Parameters<typeof htmlBlocks>[2] = (file, assetId) => {
+    const picture = pictures.get(assetId) ?? { id: `${pictures.size + 1}.${mark}@cocoon`, ...file };
+    pictures.set(assetId, picture);
+    return `cid:${picture.id}`;
+  };
   const html =
-    `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"></head><body>${htmlBlocks(email.blocks, () => null)}` +
+    `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"></head><body>${htmlBlocks(email.blocks, images, beside)}` +
     `${reply ? `<p>${esc(said)}</p><blockquote>${esc(reply.text).replace(/\n/g, "<br>")}</blockquote>` : ""}</body></html>`;
-  const boundary = `cocoon-${crypto.randomUUID()}`;
-  const part = (type: string, content: string) =>
-    [`--${boundary}`, `Content-Type: ${type}; charset=UTF-8`, "Content-Transfer-Encoding: base64", "", wrap64(content.replace(/\r?\n/g, "\r\n"))];
+  const words = (type: string, content: string) =>
+    [`Content-Type: ${type}; charset=UTF-8`, "Content-Transfer-Encoding: base64", "", wrap64(Buffer.from(content.replace(/\r?\n/g, "\r\n"), "utf8"))];
+  const picture = ({ id, mime, bytes }: { id: string; mime: string; bytes: Buffer }) =>
+    [`Content-Type: ${mime}`, "Content-Transfer-Encoding: base64", `Content-ID: <${id}>`, "Content-Disposition: inline", "", wrap64(bytes)];
+  const together = (kind: string, parts: string[][]) => {
+    const boundary = `cocoon-${crypto.randomUUID()}`;
+    return [`Content-Type: multipart/${kind};\r\n boundary="${boundary}"`, "", ...parts.flatMap((part) => [`--${boundary}`, ...part]), `--${boundary}--`, ""];
+  };
+  const page = words("text/html", html);
   const lines = [
     `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
     ...(email.to.length ? [`To: ${email.to.map(address).join(",\r\n ")}`] : []),
@@ -207,12 +221,7 @@ export function writeMail(email: EmailContent, locale: "en" | "fr"): Buffer {
     `Subject: ${encoded(email.subject)}`,
     "X-Unsent: 1",
     "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative;\r\n boundary="${boundary}"`,
-    "",
-    ...part("text/plain", text),
-    ...part("text/html", html),
-    `--${boundary}--`,
-    "",
+    ...together("alternative", [words("text/plain", text), pictures.size ? together("related", [page, ...[...pictures.values()].map(picture)]) : page]),
   ];
   return Buffer.from(lines.join("\r\n"), "utf8");
 }
