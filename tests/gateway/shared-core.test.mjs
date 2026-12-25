@@ -101,8 +101,38 @@ describe("calculation", () => {
     assert.equal(calc("=MOD(B2-A2,1)*24", grid), 6.5);
     assert.equal(calc("=B3-A3", grid), "#VALUE!");
     assert.equal(calc('=IF(A1="08:00",1,0)', grid), 1);
-    assert.equal(calc("=SUM(A1:B1)", grid), 0);
+    assert.equal(calc("=SUM(A1:B1)*24", grid), 24.5);
+    assert.equal(calc("=SUM(A3:B3)*24", grid), 9.25);
     assert.equal(calc('=A1&" to "&B1', grid), "08:00 to 16:30");
+  });
+  test("hours compare, count and add up as numbers, not as words", () => {
+    const grid = [["9:00", "10:00", "Ann"], ["23:00", "00:30", "Bob"], ["10:15", "12:00", "Ann"], ["late", "26:30", "Bob"]];
+    const cases = {
+      "=A1<B1": true, "=IF(B1<A1,B1+1-A1,B1-A1)*24": 1, "=IF(B2<A2,B2+1-A2,B2-A2)*24": 1.5, '="09:00"=A1': true, "=A1<0.5": true,
+      "=MIN(A1:A3)": "09:00", "=MAX(A1:B3)": "23:00", "=MAX(B1:B4)": "26:30", "=COUNT(A1:A4)": 3, "=ISNUMBER(A1)": true, "=ISNUMBER(A4)": false, "=AVERAGE(A1,B1)*24": 9.5,
+      '=COUNTIF(A1:A4,"9:00")': 1, '=COUNTIF(A1:A4,">=10:00")': 2, '=SUMIF(C1:C4,"Ann",A1:A4)*24': 19.25, '=SUMIFS(B1:B4,C1:C4,"Bob")*24': 27,
+      "=MATCH(B1,B1:B4,0)": 1, "=SUMPRODUCT(B1:B3-A1:A3)*24": -19.75, "=SUMPRODUCT(B1:B4)*24": 49, "=A4<A1": false,
+    };
+    for (const [f, v] of Object.entries(cases)) assert.equal(calc(f, grid), v, f);
+    assert.equal(calc('=COUNTIF(A1:A2,">2026-01-01")', [["2026-03-01"], ["none"]]), 1);
+  });
+  test("SUMPRODUCT goes row by row into the functions of one cell", () => {
+    const grid = [["ab", 1, "2026-01-05"], [null, 2, "2026-02-10"], ["abc", 3, "2026-01-20"]];
+    const cases = {
+      "=SUMPRODUCT(--ISBLANK(A1:A3))": 1, "=SUMPRODUCT(--NOT(ISBLANK(A1:A3)))": 2, "=SUMPRODUCT(ISNUMBER(B1:B3)*B1:B3)": 6, "=SUMPRODUCT((MONTH(C1:C3)=1)*B1:B3)": 4,
+      "=SUMPRODUCT(LEN(A1:A3))": 5, '=SUMPRODUCT(IF(LEFT(A1:A3,1)="a",1,0)*B1:B3)': 4, "=SUMPRODUCT(B1:B3/MAX(B1:B3))": 2, "=SUMPRODUCT(B1:B3*SUM(B1:B3))": 36,
+      "=ISBLANK(A1:A3)": "#VALUE!", "=ISNUMBER(A1:A3)": "#VALUE!", "=ISBLANK(A2)": true,
+    };
+    for (const [f, v] of Object.entries(cases)) assert.equal(calc(f, grid), v, f);
+  });
+  test("a function Cocoon does not know is never hidden by another", () => {
+    for (const f of ['=ISNUMBER(SEARCH("a",A1))', '=IFERROR(SEARCH("a",A1),0)', '=ISBLANK(SEARCH("a",A1))', '=SUMPRODUCT(--ISNUMBER(SEARCH("a",A1:A2)))']) assert.equal(calc(f, [["a"], ["b"]]), "#NAME?", f);
+    assert.equal(calc("=ISNUMBER(1/0)"), false);
+  });
+  test("MATCH takes « * » and « ? » when it looks for the same words", () => {
+    const grid = [["Oak"], ["Birch"], ["Beech"]];
+    assert.equal(calc('=MATCH("b*",A1:A3,0)', grid), 2);
+    assert.equal(calc('=MATCH("b?e*",A1:A3,0)', grid), 3);
   });
   test("the new names in French", () => {
     const grid = [["a", 1], ["b", 2], ["a", 3]];
