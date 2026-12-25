@@ -178,7 +178,7 @@ def test_the_address_for_a_phone(person: Person) -> None:
     person.button("devices.copy", person.dialog).click()
     person.see(person.t("devices.copied"))
     assert page.evaluate("() => navigator.clipboard.readText()") == address.input_value()
-    # Closed, the code is given up: the next one is another.
+    # Closed and opened again, the code is another; that the first is then refused is in `journey_access.py`.
     was = address.input_value()
     person.dialog.get_by_role("button", name=re.compile(f"^{person.pick('Close', 'Fermer')}")).first.click()
     expect(page.get_by_role("dialog")).to_have_count(0)
