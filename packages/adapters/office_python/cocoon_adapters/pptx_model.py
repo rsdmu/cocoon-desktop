@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from math import ceil
 from pathlib import Path
 from typing import Any
 
@@ -150,7 +151,80 @@ def _set_paragraph(paragraph: Any, text: str) -> None:
         run._r.getparent().remove(run._r)
 
 
-def _set_table(slide: Any, want: dict[str, Any] | None, wide: float, top: float) -> None:
+# Sizes of the points, sizes of the cells and margins over and under these, in points and inches: the first that fit the page.
+# Some viewers do not follow smaller margins: these come last.
+_LOOKS = tuple((*sizes, 0.05) for sizes in ((18, 14), (18, 12), (16, 12), (16, 11), (14, 11), (14, 10), (12, 10), (12, 9))) + ((12, 9, 0.01), (10, 8, 0.01))
+
+
+def _tall(texts: list[str], width: float, size: float) -> float:
+    """Inches that these paragraphs take, each on as many lines as its words need."""
+    lines = sum(max(1, ceil(len(part) * size * 0.53 / 72 / width)) for text in texts for part in text.split("\n"))
+    return lines * size * 1.25 / 72
+
+
+def _size(shape: Any, default: float) -> float:
+    return next((r.font.size.pt for p in shape.text_frame.paragraphs for r in p.runs if r.font.size), default)
+
+
+def _row_heights(table: Any, size: float, margin: float) -> list[float]:
+    """A row is never lower than its text, whatever height it is given."""
+    widths = [max(0.3, column.width / 914400 - 0.2) for column in table.columns]
+    return [max(_tall([cell.text], width, size) for cell, width in zip(row.cells, widths)) + 2 * margin + 0.025 for row in table.rows]
+
+
+def _on_the_page(slide: Any, shape: Any, was: dict[str, Any], made: bool, high: float) -> None:
+    """The points, and under them the table or the chart. What the person has placed moves only when the change covers or cuts it."""
+    table = shape.table if shape.has_table else None
+    box = next((s for s in _text_shapes(slide) if _lines(s)), None)
+    above = box is not None and (made or box.top < shape.top) and box.left < shape.left + shape.width and shape.left < box.left + box.width
+    points, start, width = (_lines(box), box.top / 914400, box.width / 914400 - 0.2) if above else ([], 0.0, 1.0)
+    own = _size(box, 28 if box.is_placeholder else 18) if above else 18
+    now = (own, _size(table.cell(0, 0), 18) if table is not None else 14, 0.05)
+    end = high - 0.3
+
+    def placed(size: float, cells: float, margin: float) -> tuple[float, list[float]]:
+        under = start + _tall(points, width, size) + 0.2 if points else 0.0
+        return max(shape.top / 914400, under), _row_heights(table, cells, margin) if table is not None else [2.4]
+
+    looks = [(min(now[0], size), min(now[1], cells), margin) for size, cells, margin in _LOOKS]
+    if not made:
+        top, rows = placed(*now)
+        covered = top > shape.top / 914400 and _tall(points, width, own) > _tall(was["bullets"], width, own)
+        cut = table is not None and len(rows) > 1 + len(was["table"]["rows"]) and top + sum(rows) > end
+        if not covered and not cut:
+            return
+        looks.insert(0, now)
+    for look in looks:
+        size, cells, margin = look
+        top, rows = placed(*look)
+        if top + sum(rows) <= end:
+            break
+    if points and size != own:
+        _set_size(box.text_frame, size)
+    if points and made:
+        box.left, box.top, box.width, box.height = box.left, box.top, box.width, Inches(_tall(points, width, size) + 0.1)
+    shape.top = Inches(top)
+    if table is None:
+        shape.height = Inches(max(1.0, end - top))
+        return
+    airy = min(0.42, (end - top) / len(rows))
+    for row, height in zip(table.rows, rows):
+        row.height = Inches(max(height, airy))
+        for cell in row.cells:
+            cell.margin_top = cell.margin_bottom = Inches(margin)
+            _set_size(cell.text_frame, cells)
+
+
+def _set_size(frame: Any, size: float) -> None:
+    for paragraph in frame.paragraphs:
+        for run in paragraph.runs:
+            run.font.size = Pt(size)
+        if not paragraph.runs:  # an empty cell is as high as the letters it could hold
+            paragraph._p.get_or_add_endParaRPr().set("sz", str(int(size * 100)))
+
+
+def _set_table(slide: Any, want: dict[str, Any] | None, wide: float, top: float) -> bool:
+    """Whether the table is a new one."""
     shape = _first(slide, "has_table")
     rows = [want["headers"], *want["rows"]] if want else []
     columns = max((len(r) for r in rows), default=0)
@@ -168,21 +242,19 @@ def _set_table(slide: Any, want: dict[str, Any] | None, wide: float, top: float)
                     value = row[c_idx] if c_idx < len(row) else ""
                     if cell.text.strip() != value:
                         _set_lines(cell, value.split("\n"))
-            return
+            return False
         shape._element.getparent().remove(shape._element)
     if not want or not columns:
-        return
-    height = Inches(min(6.9 - top, 0.42 * len(rows)))
-    table = slide.shapes.add_table(len(rows), columns, Inches(0.8), Inches(top), Inches(wide - 1.6), height).table
+        return False
+    table = slide.shapes.add_table(len(rows), columns, Inches(0.8), Inches(top), Inches(wide - 1.6), Inches(1)).table
     for r_idx, row in enumerate(rows):
         for c_idx, value in enumerate(row):
-            cell = table.cell(r_idx, c_idx)
-            cell.text = value
-            for p in cell.text_frame.paragraphs:
-                p.font.size = Pt(14)
+            table.cell(r_idx, c_idx).text = value
+    return True
 
 
-def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float, top: float) -> None:
+def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float, top: float, high: float) -> bool:
+    """Whether the chart is a new one."""
     shape = _first(slide, "has_chart")
     if shape is not None:
         if want and (_model_chart(shape) or {}).get("type") == want["type"]:
@@ -191,7 +263,7 @@ def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float, top: float)
             for ser in want["series"]:
                 data.add_series(ser["name"], ser["values"])
             shape.chart.replace_data(data)
-            return
+            return False
         shape._element.getparent().remove(shape._element)
     if want:
         spec = {
@@ -201,12 +273,19 @@ def _set_chart(slide: Any, want: dict[str, Any] | None, wide: float, top: float)
             "leftInches": 0.8,
             "topInches": top,
             "widthInches": wide - 1.6,
-            "heightInches": 6.9 - top,
+            "heightInches": high - 0.3 - top,
         }
         _apply_chart_to_slide(slide, spec, [])
+    return bool(want)
 
 
-def _write_model_slide(slide: Any, want: dict[str, Any], wide: float) -> None:
+def _under_title(slide: Any, high: float) -> float:
+    title = slide.shapes.title
+    end = (title.top + title.height) / 914400 if title is not None else high
+    return (end if end < high * 0.45 else high * 0.2) + 0.1
+
+
+def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: float) -> None:
     now = _model_slide(slide, set())
     if want["title"] != now["title"]:
         if slide.shapes.title is not None:
@@ -220,8 +299,7 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float) -> None:
     right_now = now.get("bulletsRight") or []
     # The points of a slide with a table or a chart stand above it, across the slide.
     drawn = bool(want.get("table") or want.get("chart"))
-    points = [line for line in want.get("bullets") or [] if line.strip()]
-    top = 1.8 + (0.45 * len(points) + 0.1 if points else 0.1)
+    top = _under_title(slide, high)
     for key, current, index in (("bullets", now["bullets"], 0), ("bulletsRight", right_now, 1)):
         lines = want.get(key) or []
         if lines == current:
@@ -230,19 +308,22 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float) -> None:
         if spare is None:
             half = (wide - 1.8) / 2
             left = 0.8 if index == 0 else 1.0 + half
-            size = (wide - 1.6, 0.45 * len(points)) if drawn and index == 0 else (half, 4)
-            spare = slide.shapes.add_textbox(Inches(left), Inches(1.7 if drawn else 1.9), Inches(size[0]), Inches(size[1]))
+            size = (wide - 1.6, 0.45) if drawn and index == 0 else (half, 4)
+            spare = slide.shapes.add_textbox(Inches(left), Inches(top if drawn else 1.9), Inches(size[0]), Inches(size[1]))
             spare.text_frame.word_wrap = True
         if index == 1 and len(full) > 2:
             for extra in full[2:]:  # the right column was read from several boxes
                 _set_lines(extra, [])
         _set_lines(spare, lines)
-    if want.get("table") != now.get("table"):
-        # A short table leaves room for more points above it.
-        lines = 1 + len((want.get("table") or {}).get("rows") or [])
-        _set_table(slide, want.get("table"), wide, min(top, max(3.6, 6.9 - 0.42 * lines)))
-    if want.get("chart") != now.get("chart"):
-        _set_chart(slide, want.get("chart"), wide, min(top, 3.6))
+    changed = {key for key in ("bullets", "table", "chart") if want.get(key) != now.get(key)}
+    made = {
+        "table": "table" in changed and _set_table(slide, want.get("table"), wide, top),
+        "chart": "chart" in changed and _set_chart(slide, want.get("chart"), wide, top, high),
+    }
+    for key, new in made.items():
+        shape = _first(slide, f"has_{key}")
+        if shape is not None and changed & {"bullets", key}:
+            _on_the_page(slide, shape, now, new, high)
     if want.get("notes", "") != now["notes"]:
         slide.notes_slide.notes_text_frame.text = want.get("notes", "")
 
@@ -268,7 +349,7 @@ def pptx_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPoli
     target = policy.resolve_and_check(path, write=True)
     source = spec.get("sourcePath")
     deck = Presentation(str(policy.resolve_and_check(source, write=False))) if source else _wide_deck()
-    wide = deck.slide_width / 914400
+    wide, high = deck.slide_width / 914400, deck.slide_height / 914400
     originals = list(deck.slides)
     id_list = deck.slides._sldIdLst
     entries = list(id_list)
@@ -281,7 +362,7 @@ def pptx_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPoli
             layouts = deck.slide_layouts
             slide = deck.slides.add_slide(layouts[min(_LAYOUT_INDEX[want["layout"]], len(layouts) - 1)])
             entry = list(id_list)[-1]
-        _write_model_slide(slide, want, wide)
+        _write_model_slide(slide, want, wide, high)
         if index is None:
             for shape in list(slide.placeholders):  # no « Click to add text » left behind
                 if shape.has_text_frame and not shape.text_frame.text.strip():
