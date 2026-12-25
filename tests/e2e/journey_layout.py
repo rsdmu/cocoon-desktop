@@ -153,6 +153,7 @@ def test_words_are_readable(theme: str) -> None:
     pairs = [(ink, ground) for ink in ("ink", "ink-2", "ink-3") for ground in ("bg", "canvas", "surface", "sunken")]
     pairs += [(tone, ground) for tone in ("danger", "warning", "success", "info") for ground in ("bg", "surface", f"{tone}-soft")]
     pairs += [("on-solid", "solid"), ("on-tip", "tip"), ("ink", "accent-soft"), ("ink", "success-soft")]
+    pairs += [(ink, f"cell-{colour}") for ink in ("ink", "ink-2", "danger") for colour in ("red", "yellow", "green")]
     weak = [f"{ink} on {ground}: {contrast(colours[ink], colours[ground]):.2f}" for ink, ground in pairs if contrast(colours[ink], colours[ground]) < 4.5]
     # What is pressed or under the pointer lies over a ground.
     for ink in ("ink", "ink-2"):

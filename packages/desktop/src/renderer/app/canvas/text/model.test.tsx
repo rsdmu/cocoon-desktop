@@ -131,6 +131,15 @@ describe("the proposals", () => {
     expect(of(long, "The library will be closed.")).toBe(false);
     expect(of(long, "From March 3 to 21, our doors stay shut while the roof is repaired.")).toBe(true);
   });
+  it("cuts French words after the apostrophe, with either sign", () => {
+    const of = (a: string, b: string) => diffRuns([{ text: a }], [{ text: b }]).map((piece) => `${piece.kind}:${piece.text}`);
+    expect(of("Remercier l’équipe, puis", "Remercier d’abord les bénévoles, puis")).toEqual(["same:Remercier ", "del:l’équipe", "ins:d’abord les bénévoles", "same:, puis"]);
+    expect(of("qu'il vienne", "qu'elle vienne")).toEqual(["same:qu'", "del:il", "ins:elle", "same: vienne"]);
+    expect(of("I don’t know", "I do not know")).toEqual(["same:I ", "del:don’t", "ins:do not", "same: know"]);
+    // A quotation keeps its closing sign apart.
+    expect(of("the ‘old’ one", "the ‘new’ one")).toEqual(["same:the ‘", "del:old", "ins:new", "same:’ one"]);
+  });
+
   it("shows words that go and words that come", () => {
     const pieces = diffRuns([{ text: "the big old house" }], [{ text: "the small house" }]);
     expect(pieces.filter((x) => x.kind !== "ins").map((x) => x.text).join("")).toBe("the big old house");

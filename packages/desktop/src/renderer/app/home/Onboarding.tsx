@@ -1,8 +1,9 @@
+import { useEffect } from "react";
 import type { LocaleCode } from "@cocoon/shared";
 import { toastError } from "../../client/say.js";
 import { actions, client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
-import { useT } from "../../i18n/index.js";
+import { ownLocale, useT } from "../../i18n/index.js";
 import { Button, Segment } from "@cocoon/kit";
 import { gigabytes, isAtWork, isTight, sizeOf } from "./ModelSetup.js";
 
@@ -11,12 +12,18 @@ const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français
 /** The store already told the person when a setting was refused. */
 const finish = () => void actions.patchSettings({ onboarded: true }).catch(() => undefined);
 
+const speak = (locale: LocaleCode) => void actions.patchSettings({ locale }).catch(() => undefined);
+
 /** The first run is one screen: the language, what Cocoon promises, and the download it asks for. */
 export function Onboarding() {
   const t = useT(homeWords);
   const locale = useLocale();
   const model = useStore((s) => s.app?.model ?? null);
   const working = useStore((s) => isAtWork(s.modelProgress));
+  // It speaks the language of the computer from the first word; the choice stays below.
+  useEffect(() => {
+    if (ownLocale() !== locale) speak(ownLocale());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once: then the person chooses
   const size = model ? sizeOf(model, null) : 0;
   // Home says how it goes, and what to do when the disk is too full for it.
   const missing = model !== null && !model.ready && !working && !isTight(model, size);
@@ -34,7 +41,7 @@ export function Onboarding() {
         label={t("language")}
         value={locale}
         items={LANGUAGES}
-        onChange={(id) => void actions.patchSettings({ locale: id as LocaleCode }).catch(() => undefined)}
+        onChange={(id) => speak(id as LocaleCode)}
       />
       {missing ? (
         <div className="hm-first-acts">

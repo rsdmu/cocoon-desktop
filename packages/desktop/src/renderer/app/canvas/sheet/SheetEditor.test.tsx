@@ -93,12 +93,14 @@ describe("SheetEditor", () => {
 
   it("says a colour in a word, and shows the word of a proposed one", () => {
     const paint = (row: number, col: number, now: Cell) => ({ row, col, cell: now });
-    const op = { op: "set_cells" as const, sheetId: "one", cells: [paint(1, 1, { value: 4, fill: "red" }), paint(6, 6, { value: null, fill: "yellow" })] };
+    const op = { op: "set_cells" as const, sheetId: "one", cells: [paint(1, 1, { value: 4, fill: "red" }), paint(2, 1, { value: null, fill: "green" }), paint(6, 6, { value: null, fill: "yellow" })] };
     const set: ChangeSet = { id: "set", docId: doc.id, sessionId: "s", messageId: "m", baseRevision: 1, summary: "", createdAt: "", changes: [{ id: "c", op, before: "", after: "", reason: "", status: "pending" }] };
     render(<Held sets={[set]} />);
     expect(cell("B2").getAttribute("aria-label")).toBe("B2: 4, red instead of 4");
     expect(cell("B2").textContent).toBe("4red");
     expect(cell("B2").dataset.fill).toBe("red");
+    // A value that goes leaves a dash: the word of the colour does not take its place.
+    expect(cell("B3").textContent).toBe("6—green");
     // An empty cell can have a colour: it shows its word, not a dash.
     expect(cell("G7").textContent).toBe("yellow");
     expect(cell("G7").getAttribute("aria-label")).toBe("G7: yellow instead of nothing");
