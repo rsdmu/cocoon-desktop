@@ -29,9 +29,15 @@ export function ConnectorsPage({ id }: { id?: string }) {
   if (connectors.length === 0) return <State kind="failed" scene="plug" title={t("none")} line={t("noneLine")} />;
 
   // Web pages have no account: one press is the whole of it. An account first shows what it would read.
+  const failed = (error: unknown) => toast({ text: troubleOf(error, t, say), tone: "danger" });
+  // The word on the row does what it says; its panel then shows how it goes.
+  const need = (one: Connector) => {
+    if (one.state !== "signing_in") void client().connect(one.id).catch(failed);
+    open(one.id);
+  };
   const turn = (one: Connector, on: boolean) => {
     if (one.id !== "browser") return on ? open(one.id) : setLeaving(one);
-    void (on ? client().connect(one.id) : client().disconnect(one.id)).catch((error: unknown) => toast({ text: troubleOf(error, t, say).line, tone: "danger" }));
+    void (on ? client().connect(one.id) : client().disconnect(one.id)).catch(failed);
   };
   const asExtension = (one: Connector): Extension => {
     const act = actOf[one.state];
@@ -43,7 +49,7 @@ export function ConnectorsPage({ id }: { id?: string }) {
       need: act && (
         <>
           {one.state === "signing_in" ? <Pixels /> : null}
-          <Button onPress={() => open(one.id)}>{t(act)}</Button>
+          <Button onPress={() => need(one)}>{t(act)}</Button>
         </>
       ),
     };

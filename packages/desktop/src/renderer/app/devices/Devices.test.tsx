@@ -52,11 +52,15 @@ async function start(values: Partial<AppState> = {}, acts: Partial<Record<keyof 
 }
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 /** The question ignores a key already on its way. */
-const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 550)));
+let clock = 0;
+const settle = async () => { clock += 550; };
 
+// A slow machine must not arm it by itself: the time is that of the test.
+beforeEach(() => vi.spyOn(performance, "now").mockImplementation(() => clock));
 beforeEach(() => vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })));
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 

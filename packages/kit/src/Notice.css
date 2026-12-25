@@ -1,3 +1,4 @@
+/* Words on the page, never a box: the sign and the sentence are enough. */
 .ct-notice {
   --tone: var(--ct-ink-2);
   display: flex;
@@ -6,9 +7,6 @@
   gap: var(--ct-space-1) var(--ct-space-2);
   box-sizing: border-box;
   min-width: 0;
-  padding: var(--ct-space-3);
-  border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
   color: var(--ct-ink);
   font-size: var(--ct-text-s);
   line-height: var(--ct-leading-s);
@@ -71,40 +69,9 @@
   gap: var(--ct-space-2);
 }
 
-.ct-notice-close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--ct-h-s);
-  height: var(--ct-h-s);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ct-radius-s);
-  background: none;
-  color: var(--ct-ink-2);
-  cursor: pointer;
-}
-
-/* Without acts the row is one line of text: the cross reaches into the padding, not the height. */
-.ct-notice:not(.has-acts) .ct-notice-close {
-  margin: calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) calc(-1 * var(--ct-space-1h)) calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) 0;
-}
-
-.ct-notice-close:hover {
-  background: var(--ct-hover);
-  color: var(--ct-ink);
-}
-
-.ct-notice-close:focus-visible {
-  outline: var(--ct-ring);
-  outline-offset: var(--ct-ring-offset);
-}
-
-/* On a phone the acts take a line of their own, under the words; the cross stays at the top. */
+/* On a phone the acts take a line of their own, under the words. */
 @media (max-width: 480px) {
   .ct-notice-acts {
-    order: 1;
     flex-basis: 100%;
   }
 
@@ -112,18 +79,7 @@
     margin-top: 0;
   }
 
-  .ct-notice-close,
-  .ct-notice:not(.has-acts) .ct-notice-close {
-    margin: calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) calc(-1 * var(--ct-space-3)) calc((var(--ct-leading-s) - var(--ct-h-s)) / 2) 0;
-  }
-
   .ct-notice:not([data-tone="plain"]) .ct-notice-acts {
     margin: var(--ct-space-1) 0 0 calc(var(--ct-icon) + var(--ct-space-2));
-  }
-}
-
-@media (forced-colors: active) {
-  .ct-notice {
-    border: 1px solid CanvasText;
   }
 }

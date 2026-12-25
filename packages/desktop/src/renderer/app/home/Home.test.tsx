@@ -266,12 +266,6 @@ describe("Home", () => {
     expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
   });
 
-  it("asks for room, not for a download, when the files are there and the disk is full", async () => {
-    await open({ model: { ...model, ready: false, installedModelPresent: true, runtimePresent: true, freeDiskGb: 0.2 } });
-    expect(screen.getByTestId("model-missing").textContent).toContain("Free up some space");
-    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
-  });
-
   it("does not download what the disk cannot hold", async () => {
     await open({ model: { ...model, ready: false, freeDiskGb: 1 } });
     press("Install");

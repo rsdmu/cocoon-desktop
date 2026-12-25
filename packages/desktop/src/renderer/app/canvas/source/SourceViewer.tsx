@@ -117,7 +117,7 @@ export function SourceViewer({ doc }: EditorProps) {
               kind="failed" scene="none" title={t(source.why)} line={t(`${source.why}Line`)}
               acts={
                 <>
-                  {source.why === "absent" && <Button kind="quiet" icon="retry" onPress={again}>{t("again")}</Button>}
+                  {source.why === "absent" && <Button onPress={again}>{t("again")}</Button>}
                   {hasText && <Button kind="quiet" onPress={() => changeMode("text")}>{t("seeText")}</Button>}
                 </>
               }

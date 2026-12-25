@@ -3,6 +3,7 @@ import { useLocale } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
 import { Icon, toast } from "@cocoon/kit";
+import { go } from "../areas.js";
 import { openFiles } from "./openFiles.js";
 
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes("Files");
@@ -49,7 +50,7 @@ export function DropZone({ sessionId }: { sessionId: string }) {
       event.preventDefault();
       const items = [...(event.dataTransfer?.items ?? [])].filter((item) => item.kind === "file");
       if (items.some(isFolder)) {
-        toast({ tone: "warning", text: t("folderDrop") });
+        toast({ tone: "warning", text: t("folderDrop"), act: { label: t("folderAllow"), onPress: () => go({ page: "settings", section: "files" }) } });
         return;
       }
       const files = [...(event.dataTransfer?.files ?? [])];
