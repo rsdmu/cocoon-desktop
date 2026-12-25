@@ -27,19 +27,22 @@ const inSight = (item: HTMLElement | null) => item?.scrollIntoView?.({ block: "n
 /** One line: the cell's name, what it holds, the tools; and the functions that fit what is being typed. */
 export function FormulaBar({ name, colour, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
   const [goTo, setGoTo] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
   const nameId = useId();
   return (
     <div className="csh-formula">
       <input
-        id={nameId} className="csh-name" aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off"
-        onFocus={(e) => { setGoTo(name); e.currentTarget.select(); }} onBlur={() => setGoTo(null)}
-        onChange={(e) => setGoTo(e.target.value.toUpperCase())}
+        id={nameId} className="csh-name" aria-label={t("cellName")} value={goTo ?? name} spellCheck={false} autoComplete="off" aria-invalid={lost || undefined}
+        onFocus={(e) => { setGoTo(name); e.currentTarget.select(); }} onBlur={() => { setGoTo(null); setLost(false); }}
+        onChange={(e) => { setGoTo(e.target.value.toUpperCase()); setLost(false); }}
         onKeyDown={(e) => {
           const range = e.key === "Enter" ? readRange(goTo ?? "") : null;
           if (range) onGo(range);
+          else if (e.key === "Enter") setLost(true);
           if (e.key === "Escape") e.currentTarget.blur();
         }}
       />
+      {lost && <div className="csh-tip csh-lost" role="alert">{t("rangeBad")}</div>}
       {children}
       {colour && !editing && <span className="csh-colour" aria-hidden="true">{colour}</span>}
       {editing ? (
