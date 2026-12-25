@@ -170,7 +170,8 @@ export interface Change {
   after: string;
   /** Why, in the language of the conversation, when Cocoon said it. */
   reason?: string;
-  status: "pending" | "accepted" | "rejected" | "stale";
+  /** `replaced`: a later proposal says it again, with more; the person refused nothing. */
+  status: "pending" | "accepted" | "rejected" | "stale" | "replaced";
 }
 
 export interface ChangeSet {

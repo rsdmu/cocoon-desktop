@@ -10,6 +10,7 @@ import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { cellEdits, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { takeIn } from "./waiting.js";
 import { SAY, STEP } from "./words.js";
 
 const CHUNK_TOKENS = 700;
@@ -20,14 +21,15 @@ const MAX_CHUNKS = 40;
 function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []): void {
   check(run);
   const set = edits.length
-    ? run.deps.docs.propose({ docId: doc.id, sessionId: run.session.id, messageId: run.live.message.id, summary: clip(run.request.replace(/\s+/g, " ").trim(), 160), ops: edits })
+    ? run.deps.docs.propose({ docId: doc.id, sessionId: run.session.id, messageId: run.live.message.id, summary: clip(run.request.replace(/\s+/g, " ").trim(), 160), ...takeIn(run, doc.id, edits) })
     : null;
   run.live.message.docId = doc.id;
   const count = set?.changes.length ?? 0;
   if (set && count) {
     run.live.message.changeSetId = set.id;
-    run.live.note(count === 1 ? SAY.proposedOne(run.locale) : SAY.proposed(run.locale, String(count)));
+    run.live.note(run.waiting ? SAY.proposedWith(run.locale, String(count)) : count === 1 ? SAY.proposedOne(run.locale) : SAY.proposed(run.locale, String(count)));
   } else if (run.cut) sayNothing(run);
+  else if (edits.length && run.waiting) run.live.note(SAY.asBefore(run.locale));
   else if (!notes.length) run.live.note(SAY.noChange(run.locale));
   if (!count) run.wrote = false;
   for (const note of notes) run.live.note(note);

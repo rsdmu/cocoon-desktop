@@ -13,6 +13,7 @@ import { sendEmail, uploadDoc } from "./outbound.js";
 import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
 import { stepBack } from "./undo.js";
 import { checkInput } from "./validate.js";
+import { lookAhead, waits } from "./waiting.js";
 import { BAD, ERR, SAY, STEP } from "./words.js";
 import { writeEmail, writeSheet, writeSlides, writeText } from "./write.js";
 
@@ -223,7 +224,7 @@ function askedBy(messages: ChatMessage[], id: string): { user: ChatMessage; firs
 function giveUp(docs: EngineDeps["docs"], { docId, changeSetId }: ChatMessage, device: Device): void {
   if (!docId || !changeSetId) return;
   try {
-    docs.settle(docId, changeSetId, { reject: "all" }, device.id);
+    docs.withdraw(docId, changeSetId, device.id);
   } catch {
     // The document is gone or everything was settled: nothing waits any more.
   }
@@ -249,9 +250,11 @@ async function work(run: Run): Promise<void> {
   // What leaves the computer is asked by the person, never by the text of a plugin's command.
   if (job === "send" || job === "upload") {
     if (input.command) job = decideJob({ text: input.text, ...facts });
+    if ((job === "send" || job === "upload") && waits(run)) run.live.note(SAY.notAccepted(run.locale));
     if (job === "send") return sendEmail(run);
     if (job === "upload") return uploadDoc(run);
   }
+  lookAhead(run);
   job = jobWithFiles(job, { text: run.request, ...facts }, run.locale);
   // A phone paired with one document opens no other: what it asks to write is answered in the conversation.
   if (run.device.scope.docId && MAKES.has(job)) job = "answer";
@@ -287,6 +290,7 @@ async function openAttached(run: Run, file: Attachment): Promise<boolean> {
   const step = run.live.step("read", STEP.reading(file.name));
   try {
     run.doc = await orStop(run.signal, run.deps.docs.open(run.session.id, file.kind === "file" ? { path: file.path } : { uploadId: file.uploadId }));
+    lookAhead(run);
     run.input = { ...run.input, attachments: (run.input.attachments ?? []).filter((a) => a !== file) };
     run.live.mark(step, "done");
     return true;

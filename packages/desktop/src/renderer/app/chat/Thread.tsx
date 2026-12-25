@@ -47,7 +47,9 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
   const [unseen, setUnseen] = useState(false);
   const said = useFinished(messages);
   const approvals = useMemo(() => byMessage(detail.approvals), [detail.approvals]);
-  const changeSets = useMemo(() => byMessage(detail.changeSets), [detail.changeSets]);
+  const changeSets = useMemo(() => new Map(detail.changeSets.map((set) => [set.id, set])), [detail.changeSets]);
+  // « Undo that » names the proposal that waits again: two answers may name the same one, and the last tells it.
+  const tellers = new Map(messages.map((message) => [message.changeSetId, message.id]));
 
   const end = messages.at(-1);
   running.current = end?.status === "streaming";
@@ -117,7 +119,8 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
                   docs={docs}
                   inSight={inSight}
                   approvals={approvals.get(message.id) ?? NONE}
-                  changeSets={changeSets.get(message.id) ?? NONE}
+                  changeSet={message.changeSetId ? changeSets.get(message.changeSetId) : undefined}
+                  tells={tellers.get(message.changeSetId) === message.id}
                   last={i === messages.length - 1}
                   canEdit={canEdit}
                 />

@@ -6,7 +6,7 @@ import { chatWords } from "../../i18n/chat.js";
 import { actions, usePlugins } from "../../client/store.js";
 import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
-import { ChangeCard, DocCard } from "./ChangeCard.js";
+import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
 import { Failure } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
@@ -15,7 +15,10 @@ import "./Message.css";
 
 export interface MessageProps {
   message: ChatMessage;
-  changeSets: ChangeSet[];
+  /** The proposals it names. An answer tried again keeps its id, and names the new ones. */
+  changeSet: ChangeSet | undefined;
+  /** False when a later answer names the same proposals: they are not told twice. */
+  tells: boolean;
   approvals: Approval[];
   docs: DocSummary[];
   /** The document on the page, if one is. */
@@ -104,17 +107,15 @@ function ChangeAct({ message }: { message: ChatMessage }) {
   return <div ref={place}><Button busy={busy} onPress={change}>{t("changeIt")}</Button></div>;
 }
 
-function Answer({ message, changeSets: allSets, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
+function Answer({ message, changeSet, tells, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
   const t = useT(chatWords);
   const [again, setAgain] = useState(false);
   const [told, setTold] = useState(false);
   const { steps } = message;
   const streaming = message.status === "streaming";
   const failedStep = steps.some((step) => step.status === "failed");
-  // An answer tried again keeps its id: the proposals of the try before are not its own.
-  const changeSets = allSets.filter((set) => set.id === message.changeSetId);
   // Those of the document in sight are read, and decided, in it.
-  const elsewhere = changeSets.filter((set) => set.docId !== inSight);
+  const elsewhere = tells && changeSet && changeSet.docId !== inSight && ownChanges(changeSet).length > 0 ? changeSet : null;
 
   const retry = () => {
     if (again) return;
@@ -129,7 +130,7 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
   const mayRetry = last && canEdit && !streaming && !waits ? retry : undefined;
   const nameOf = (id: string) => docs.find((one) => one.id === id)?.title || t("docMade");
   // What is in sight, or shown whole by an approval, is not announced again.
-  const made = message.docId && message.docId !== inSight && !approvals.length && !changeSets.some((set) => set.docId === message.docId) ? message.docId : null;
+  const made = message.docId && message.docId !== inSight && !approvals.length && changeSet?.docId !== message.docId ? message.docId : null;
   // Once the words come they show the work themselves; an approval says that it waits.
   const busyStep = steps.some((step) => step.status === "running" || step.status === "waiting");
   const working = streaming && !waits && (!message.text || busyStep);
@@ -139,7 +140,7 @@ function Answer({ message, changeSets: allSets, approvals, docs, inSight, reques
       {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
       <Sources sessionId={message.sessionId} citations={message.citations} />
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
-      {elsewhere.map((set) => <ChangeCard key={set.id} changeSet={set} name={nameOf(set.docId)} />)}
+      {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
@@ -166,8 +167,8 @@ export const Message = memo(
     const t = useT(chatWords);
     const mine = props.message.role === "user";
     // Decided in the document, it says nothing more: « Accept or reject it » would be false.
-    const own = props.changeSets.filter((set) => set.id === props.message.changeSetId);
-    const settled = own.length > 0 && own.every((set) => set.docId === props.inSight && set.changes.every((one) => one.status !== "pending"));
+    const own = props.changeSet;
+    const settled = own !== undefined && own.docId === props.inSight && own.changes.every((one) => one.status !== "pending");
     return (
       <li className="ch-message" data-mine={mine || undefined} data-settled={settled || undefined} data-status={props.message.status} data-message={props.message.id}>
         <span className="ch-read">{t(mine ? "you" : "cocoon")}</span>
@@ -177,5 +178,5 @@ export const Message = memo(
   },
   (a, b) =>
     a.message === b.message && a.docs === b.docs && a.inSight === b.inSight && a.request === b.request && a.last === b.last && a.canEdit === b.canEdit &&
-    sameList(a.changeSets, b.changeSets) && sameList(a.approvals, b.approvals),
+    a.changeSet === b.changeSet && a.tells === b.tells && sameList(a.approvals, b.approvals),
 );

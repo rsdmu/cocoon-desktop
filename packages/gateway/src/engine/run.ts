@@ -4,6 +4,7 @@ import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type D
 import type { Live } from "./emitter.js";
 import { clip, fold, tokens, words } from "./language.js";
 import { systemPrompt, type Format } from "./prompt.js";
+import type { Waiting } from "./waiting.js";
 import { ERR, SAY } from "./words.js";
 
 export interface EngineDeps {
@@ -40,6 +41,8 @@ export interface Run {
   weak?: Bilingual | undefined;
   /** The model gave words that the person has now. */
   wrote?: boolean;
+  /** `doc` is the text to come: these changes of it are not accepted yet. */
+  waiting?: Waiting;
 }
 
 /** All that goes to the model stays under this: the smallest has 8192 in all, 2048 of them for its answer. */
