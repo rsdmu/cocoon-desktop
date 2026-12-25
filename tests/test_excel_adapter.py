@@ -13,6 +13,8 @@ from cocoon_adapters.excel_adapter import (
     excel_evaluate_formulas,
     excel_read,
 )
+from cocoon_adapters.docs_ocr import extract_document
+from cocoon_adapters.excel_model import excel_read_model, excel_write_model
 from cocoon_policy import (
     PathAccessDeniedError,
     PathPolicy,
@@ -238,3 +240,43 @@ def test_excel_detects_unsupported_and_blocks_dangerous_formulas(tmp_path: Path)
     outside = tmp_path / "unapproved.xlsx"
     with pytest.raises(PathAccessDeniedError):
         excel_read(outside, policy=policy)
+
+
+def test_one_cell_typed_far_away_makes_no_other_cell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    made = 0
+    get_cell = openpyxl.worksheet.worksheet.Worksheet._get_cell
+
+    def counted(ws, row, column):
+        nonlocal made
+        made += (row, column) not in ws._cells
+        assert made < 500, "the empty cells before the far one are made too"
+        return get_cell(ws, row, column)
+
+    monkeypatch.setattr(openpyxl.worksheet.worksheet.Worksheet, "_get_cell", counted)
+    # Row 60000, column ZZ (702), as the workspace gives it: empty rows, then a row filled up to the cell.
+    rows = [[{"value": 1}, {"value": 2}], *[[] for _ in range(59_998)], [*[{"value": None}] * 701, {"value": 7}]]
+    sheet = {"name": "Far", "rows": rows, "widths": [], "charts": []}
+    first, second = work / "first.xlsx", work / "second.xlsx"
+    excel_write_model(first, {"locale": "en", "sheets": [sheet]}, policy=policy)
+    excel_write_model(second, {"locale": "en", "sourcePath": str(first), "sheets": [{**sheet, "sourceIndex": 0}]}, policy=policy)
+    for path in (first, second):
+        read = excel_read_model(path, policy=policy)
+        assert (read["sheets"][0]["rows"], read["notes"]) == ([[{"value": 1}, {"value": 2}]], ["truncated"])
+        text = extract_document(path, policy=policy)["pages"][0]["text"]
+        assert "7" in text and "1 | 2" in text
+        saved = openpyxl.load_workbook(path)["Far"]
+        assert [(cell.coordinate, cell.value) for cell in saved._cells.values()] == [("A1", 1), ("B1", 2), ("ZZ60000", 7)]
+
+
+def test_what_was_not_shown_stays_in_the_file(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    source, target = work / "wide.xlsx", work / "saved.xlsx"
+    book = openpyxl.Workbook()
+    book.active["A1"], book.active["A2"], book.active.cell(1, 250).value = "shown", "taken out", "hidden"
+    book.save(source)
+    # The person takes A2 out and types in A1 and in column 260: the row is filled up to there.
+    row = [{"value": "typed"}, *[{"value": None}] * 258, {"value": "far"}]
+    excel_write_model(target, {"locale": "en", "sourcePath": str(source), "sheets": [{"name": "Sheet", "sourceIndex": 0, "rows": [row], "widths": [], "charts": []}]}, policy=policy)
+    saved = openpyxl.load_workbook(target)["Sheet"]
+    assert [saved["A1"].value, saved["A2"].value, saved.cell(1, 250).value, saved.cell(1, 260).value] == ["typed", None, "hidden", "far"]

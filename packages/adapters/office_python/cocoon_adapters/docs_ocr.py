@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import itertools
 import os
 import shutil
 import subprocess
@@ -20,6 +21,7 @@ from pypdf.errors import PyPdfError
 
 from cocoon_adapters import pdf_text
 from cocoon_adapters._upstream import locate_upstream_paths
+from cocoon_adapters.excel_adapter import cells_in
 from cocoon_adapters.pdf_layout import Box, Line, Word, union
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import sha256_file
@@ -368,9 +370,8 @@ def _extract_xlsx(canonical: Path) -> list[dict[str, Any]]:
     pages: list[dict[str, Any]] = []
     for idx, ws in enumerate(wb.worksheets, start=1):
         lines: list[dict[str, Any]] = []
-        for row_idx in range(1, ws.max_row + 1):
-            vals = [ws.cell(row=row_idx, column=c).value for c in range(1, ws.max_column + 1)]
-            non_empty = [str(v) for v in vals if v is not None and str(v).strip()]
+        for row_idx, cells in itertools.groupby(cells_in(ws), key=lambda cell: cell.row):
+            non_empty = [str(c.value) for c in cells if c.value is not None and str(c.value).strip()]
             if not non_empty:
                 continue
             lines.append(
