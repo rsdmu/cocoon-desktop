@@ -30,7 +30,7 @@ export class Draft {
     }
     const op: DocOp = "slide" in part ? { op: "insert_slide", afterId: this.last(), slide: part.slide } : { op: "insert_block", afterId: this.last(), block: part.block };
     try {
-      this.doc = run.deps.docs.apply(this.doc.id, run.deps.docs.get(this.doc.id).revision, [op], { deviceId: "cocoon", author: "cocoon" });
+      this.doc = run.deps.docs.apply(this.doc.id, run.deps.docs.get(this.doc.id).revision, [op], { deviceId: "cocoon", author: "cocoon", draft: true });
     } catch {
       // The person closed the document: nothing more is written in it.
       this.lost = true;

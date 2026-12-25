@@ -2,7 +2,7 @@ import { emptyContent } from "@cocoon/shared";
 import { GatewayError, type Bus, type DocsPort, type FilesPort, type GrantsPort, type SessionsPort, type SettingsPort, type Vault } from "./ports.js";
 import { adoptImages, imagesOf, readAsset } from "./docs/assets.js";
 import { createDecisions } from "./docs/decisions.js";
-import { createEdits } from "./docs/edits.js";
+import { createEdits, DRAFT } from "./docs/edits.js";
 import { createMaker } from "./docs/maker.js";
 import { createOpening } from "./docs/opening.js";
 import { toCanvas } from "./docs/record.js";
@@ -94,7 +94,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       const view = applyOps(record.present, stamped);
       adoptImages(vault, uploads, record, ops);
       if (ops.some((op) => op.op === "set_title")) record.autoTitle = false;
-      return commit(record, view, by, { label: labelOf(ops), key: editKey(ops) });
+      return commit(record, view, by, { label: labelOf(ops), key: by.draft ? DRAFT : editKey(ops) });
     },
 
     undo: (id, deviceId) => walk(id, deviceId, "undo"),
