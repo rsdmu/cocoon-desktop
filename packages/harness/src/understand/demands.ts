@@ -5,9 +5,9 @@ import { fold, ORDER, plain } from "./words.js";
 export function sentencesOf(text: string): string[] {
   const out: string[] = [];
   let from = 0;
-  for (const match of text.matchAll(/[.!?;]+["»”]?\s+|\n+/g)) {
+  for (const match of text.matchAll(/(?<![.!?;])[.!?;]+["»”]?\s+|\n+/g)) {
     const end = match.index + match[0].length;
-    if (!match[0].includes("\n") && /\b(?:[ap]\.m|mr|mrs|ms|dr|no|st|etc|approx|env|vs)\.\s*$/i.test(text.slice(from, end))) continue;
+    if (!match[0].includes("\n") && match[0].trim() === "." && /\b(?:[ap]\.m|mr|mrs|ms|dr|no|st|etc|approx|env|vs)$/i.test(text.slice(Math.max(from, match.index - 9), match.index))) continue;
     out.push(text.slice(from, end));
     from = end;
   }
@@ -19,7 +19,7 @@ export function sentencesOf(text: string): string[] {
 function clausesOf(sentence: string): string[] {
   const out: string[] = [];
   let from = 0;
-  for (const match of sentence.matchAll(/,?\s+(?:and|then|but|et|puis|mais)\s+/gi)) {
+  for (const match of sentence.matchAll(/(?:,|(?<!\s))\s+(?:and|then|but|et|puis|mais)\s+/gi)) {
     const next = match.index + match[0].length;
     if (match.index > from && ORDER.test(fold(sentence.slice(next)))) {
       out.push(sentence.slice(from, match.index));
@@ -49,5 +49,5 @@ function verbOf(clause: string): Demand["verb"] {
 /** One demand for each thing asked. The first says what the task is. */
 export function demandsOf(request: string, firstId = 1): Demand[] {
   const clauses = sentencesOf(request).flatMap(clausesOf).filter((clause) => /[\p{L}\p{N}]{2}/u.test(clause));
-  return clauses.map((text, i) => ({ id: `q${firstId + i}`, text: text.replace(/[\s,;]+$/, ""), verb: i === 0 && firstId === 1 && ORDER.test(plain(text)) ? "do" : verbOf(text) }));
+  return clauses.map((text, i) => ({ id: `q${firstId + i}`, text: text.replace(/(?<![\s,;])[\s,;]+$/, ""), verb: i === 0 && firstId === 1 && ORDER.test(plain(text)) ? "do" : verbOf(text) }));
 }

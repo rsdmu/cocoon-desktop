@@ -19,7 +19,7 @@ export function runsOf(text: string): TextRun[] {
 export const stripMarks = (text: string): string => runsOf(text).map((r) => r.text).join("");
 
 const isRow = (line: string): boolean => /^\s*\|.*\|\s*$/.test(line);
-const isRule = (line: string): boolean => /^\s*\|?[\s:|-]*-{2,}[\s:|-]*\|?\s*$/.test(line) && line.includes("|");
+const isRule = (line: string): boolean => /^[\s:|-]+$/.test(line) && line.includes("--") && line.includes("|");
 export const cellsOf = (line: string): string[] =>
   line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => stripMarks(c.replace(/\\\|/g, "|").trim()));
 

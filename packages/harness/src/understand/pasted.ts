@@ -4,7 +4,7 @@ import { countWords, plain } from "./words.js";
 const ON_A_TEXT: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate", "summary", "reply"]);
 
 /** « Translate “see you soon” into French »: one text between marks, soon after the verb. */
-const MARKED = /^([^«“"\n]{3,60})(?:«\s*([^«»]{2,600}?)\s*»|“([^“”]{2,600})”|"([^"\n]{2,600})")([^«“"\n]*)$/;
+const MARKED = /^([^«“"\n]{3,60})(?:«([^«»]{2,640})»|“([^“”]{2,600})”|"([^"\n]{2,600})")([^«“"\n]*)$/;
 export const ON_IT = /^(?:translat\w*|correct|proofread|fix|simplify|shorten|rephrase|reword|rewrite|summari[sz]e|make this|tradu\w*|corrige\w*|simplifi\w*|raccourci\w*|reformul\w*|reecri\w*|resume\w*|rend(?:s|ez) ce\w*)\b/;
 /** « Rewrite it for “Maison Rouge” », « change the title to “Notice” »: these marks hold a name or a detail. */
 const A_DETAIL = /\b(?:for|with|to|by|as|in|from|about|say|include|mention|add|pour|avec|par|a|comme|dans|sur|dire|inclu\w*|mentionn\w*|ajout\w*)$/;
@@ -21,7 +21,7 @@ export function marked(request: string, again: boolean): { order: string; text: 
   const found = request.trim().match(MARKED);
   if (!found) return null;
   const order = found[1]!.replace(/[\s:]+$/, "");
-  const text = (found[2] ?? found[3] ?? found[4])!;
+  const text = (found[2]?.trim() ?? found[3] ?? found[4])!;
   const said = plain(order);
   if (!ON_IT.test(said) || A_DETAIL.test(said) || (again && ONE_WORD.test(said))) return null;
   // « … in my letter: I recieve your parcel »: the text comes after.
