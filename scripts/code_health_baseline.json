@@ -1,12 +1,1 @@
-{
-  "long-file packages/adapters/docx/src/docxEngine.ts file": 861,
-  "long-file packages/desktop/src/main/updater.ts file": 639,
-  "long-file packages/inference/src/llamaServerRuntime.ts file": 979,
-  "long-file packages/inference/src/runtimeResolver.ts file": 885,
-  "long-file packages/model-adapters/src/genericAdapter.ts file": 712,
-  "long-function packages/inference/src/loopbackHttp.ts anonymous": 176,
-  "long-function packages/inference/src/loopbackHttp.ts postLoopbackSseChatCompletion": 184,
-  "long-function packages/inference/src/runtimeResolver.ts resolveRuntimeModel": 283,
-  "long-function packages/model-manager/src/downloader.ts anonymous": 168,
-  "long-function packages/model-manager/src/downloader.ts downloadHttpToPart": 180
-}
+{}

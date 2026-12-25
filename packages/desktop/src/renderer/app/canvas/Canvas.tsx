@@ -16,7 +16,7 @@ import { ReviewBar } from "./ReviewBar.js";
 import { SaveDialog } from "./SaveDialog.js";
 import { TopPanes } from "./TopPanes.js";
 import { useSaving } from "./useSaving.js";
-import { placeOfCitation, waitingIn, type Place } from "./work.js";
+import { placeOf, placeOfCitation, waitingIn, type Place } from "./work.js";
 import "./canvas.css";
 
 /** Under this width the acts done less often go in « More ». */
@@ -183,12 +183,15 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   usePrintInLight();
   useEffect(() => setHistoryOpen(false), [doc.id]);
 
+  const latestSets = useRef(sets);
+  latestSets.current = sets;
   const onReady = useCallback((docId: string) => {
     readyId.current = docId;
     const place = places.current.get(docId);
-    if (!place) return;
     places.current.delete(docId);
-    tell("reveal", { docId, ...place });
+    // A document that opens with changes waiting opens on the first one.
+    const [first] = waitingIn(latestSets.current);
+    if (place ?? first) tell("reveal", { docId, ...(place ?? placeOf(first.change.op)) });
   }, []);
 
   const { save, busy } = saving;

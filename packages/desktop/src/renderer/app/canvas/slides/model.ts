@@ -67,8 +67,9 @@ export function withLayout(slide: Slide, layout: Layout, names: { column: string
   const points = next.bullets.filter((b) => b.trim());
   // Points that became the lines of a table or a chart come back as points; the names given for want of any do not.
   const words = points.length ? points : linesOf(slide).filter((line, i) => line !== `${names.row} ${i + 1}`.trim());
-  if (layout === "content" || layout === "two_columns") {
-    if (!points.length) next.bullets = words.length ? words : [""];
+  if (layout !== "table" && layout !== "chart" && !points.length) {
+    // A title needs no empty line under it.
+    next.bullets = words.length || layout === "title" ? words : [""];
   }
   if (layout === "table" && !next.table) {
     next.table = {

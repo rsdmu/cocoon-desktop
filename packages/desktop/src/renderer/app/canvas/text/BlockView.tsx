@@ -15,7 +15,6 @@ export interface BlockActs {
   remove: (blockId: string) => void;
   /** Out of a table or an image, to the words above or under it. */
   leave: (blockId: string, by: 1 | -1) => void;
-  settle: (proposal: Proposal, yes: boolean) => void;
   dismiss: (proposal: Proposal) => void;
 }
 
@@ -42,7 +41,7 @@ export const BlockView = memo(function BlockView(props: Props) {
   const { block, kind, proposal, stale, held, lang, after, readOnly, canSettle, acts, docId, n, holder } = props;
   // What moves, and what is being written, keeps its own words.
   const shown = proposal && proposal.change.op.op !== "move_block" && !held;
-  const change = proposal ? <ChangeView docId={docId} block={block} kind={kind} n={n} proposal={proposal} held={held} after={after} canSettle={canSettle} acts={acts} /> : null;
+  const change = proposal ? <ChangeView docId={docId} block={block} kind={kind} n={n} proposal={proposal} held={held} after={after} canSettle={canSettle} /> : null;
   const own = shown ? change
     : readOnly ? <StaticBlock docId={docId} block={block} n={n} />
       : block.type === "table" ? <TableView block={block} acts={acts} />

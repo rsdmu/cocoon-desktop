@@ -4,8 +4,10 @@ import { waitingIn } from "../work.js";
 export interface Proposal { setId: string; change: Change }
 export interface ProposedCell { proposal: Proposal; cell: Cell | null }
 
-export function pendingOf(sets: ChangeSet[]): Proposal[] {
-  return waitingIn(sets).map(({ set, change }) => ({ setId: set.id, change }));
+/** Of two on one cell the last is drawn: the chosen one comes last, so what is seen is what is decided. */
+export function pendingOf(sets: ChangeSet[], chosen: string | null = null): Proposal[] {
+  const all = waitingIn(sets).map(({ set, change }) => ({ setId: set.id, change }));
+  return [...all.filter((one) => one.change.id !== chosen), ...all.filter((one) => one.change.id === chosen)];
 }
 
 /** The sheets as they would be with the proposed cells: a proposed formula shows its result, calculated here. */

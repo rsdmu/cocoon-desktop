@@ -52,6 +52,14 @@ describe("layouts", () => {
       const blank = withLayout(slide("2", { bullets: [""] }), layout, names);
       expect(withLayout(blank, "content", names).bullets).toEqual([""]);
     }
+    // Whatever the way: by a title, or by two columns.
+    for (const by of ["title", "two_columns"] as const) {
+      const on = withLayout(withLayout(slide("1"), "table", names), by, names);
+      expect(on.bullets).toEqual(["a", "b", "c"]);
+      expect(withLayout(on, "content", names).bullets).toEqual(["a", "b", "c"]);
+      expect(withLayout(on, "table", names).bullets).toEqual([]);
+    }
+    expect(withLayout(slide("3", { bullets: [""] }), "title", names).bullets).toEqual([]);
     expect(withLayout(withLayout(slide("1"), "table", names), "chart", names).chart?.labels).toEqual(["a", "b", "c"]);
   });
   it("keeps the points of a table with the first half, and reads them", () => {

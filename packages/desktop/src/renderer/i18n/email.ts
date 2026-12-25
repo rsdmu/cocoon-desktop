@@ -11,7 +11,7 @@ export const emailWords = words({
     ask: "Send this email with {account}.",
     asked: "Nothing leaves before you allow it.",
     connect: "Connect an account to send",
-    proposed: "Change", now: "Now", after: "Proposed", none: "Nobody", accept: "Accept", reject: "Reject",
+    proposed: "Change", now: "Now", after: "Proposed", none: "Nobody",
   },
   fr: {
     email: "Courriel", to: "À", cc: "Cc", subject: "Objet", body: "Message", noSubject: "Sans objet",
@@ -23,6 +23,6 @@ export const emailWords = words({
     ask: "Envoyez ce courriel avec {account}.",
     asked: "Rien ne part sans votre autorisation.",
     connect: "Connecter un compte pour envoyer",
-    proposed: "Modification", now: "Actuel", after: "Proposé", none: "Personne", accept: "Accepter", reject: "Refuser",
+    proposed: "Modification", now: "Actuel", after: "Proposé", none: "Personne",
   },
 });

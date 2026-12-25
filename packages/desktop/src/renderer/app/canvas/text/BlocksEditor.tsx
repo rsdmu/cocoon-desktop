@@ -4,6 +4,7 @@ import { actions, setSelection, useLocale, useSelection } from "../../../client/
 import { textWords } from "../../../i18n/text-editor.js";
 import { useT } from "../../../i18n/index.js";
 import { hear, tell } from "../../areas.js";
+import { useChosen } from "../chosen.js";
 import { BlockView, firstWords, type BlockActs } from "./BlockView.js";
 import { EditorCore } from "./core.js";
 import { quoted } from "./dom.js";
@@ -32,7 +33,6 @@ export function BlocksEditor(props: BlocksEditorProps) {
   const bar = useRef<HTMLDivElement>(null);
   const blocks = useSyncExternalStore(core.subscribe, core.getBlocks);
   const tools = useSyncExternalStore(core.subscribeTools, core.getTools);
-  const [said, setSaid] = useState("");
   const [pointing, setPointing] = useState(false);
   const [within, setWithin] = useState(false);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -70,9 +70,10 @@ export function BlocksEditor(props: BlocksEditorProps) {
   useSelectionOutside(core, docId, tools, within);
   useReveal(root, docId);
 
-  const acts = useActs(core, root, docId, setSaid, setGone);
+  const acts = useActs(core, root, docId, setGone);
   const live = useMemo(() => changeSets.map((set) => (set.changes.some((c) => gone.has(c.id)) ? { ...set, changes: set.changes.filter((c) => !gone.has(c.id)) } : set)), [changeSets, gone]);
-  const items = useMemo(() => layOut(blocks, live), [blocks, live]);
+  const chosen = useChosen();
+  const items = useMemo(() => layOut(blocks, live, chosen), [blocks, live, chosen]);
   const held = useHeld(core, items, tools.blockIds, within);
   const numbers = useMemo(() => numbering(items), [items]);
   const lang = languageOf(blocks, locale);
@@ -130,7 +131,6 @@ export function BlocksEditor(props: BlocksEditorProps) {
         <div className="cv-after" onMouseDown={(event) => { event.preventDefault(); acts.leave(blocks[blocks.length - 1].id, 1); }} />
       )}
       <p id={keysId} className="unseen">{t("keys")}</p>
-      <p className="unseen" role="status">{said}</p>
       {!readOnly && !tools.collapsed && !pointing && tools.words.trim() && within ? (
         <SelectionBar core={core} tools={tools} host={host} bar={bar} onLeave={left}
           acts={{ ask: () => ask("", false), shorten: () => ask(t("shortenAsk"), true), clearer: () => ask(t("clearerAsk"), true) }} />
@@ -140,10 +140,7 @@ export function BlocksEditor(props: BlocksEditorProps) {
   );
 }
 
-function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, docId: string, say: (text: string) => void, setGone: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>): BlockActs {
-  const t = useT(textWords);
-  const words = useRef(t);
-  words.current = t;
+function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, docId: string, setGone: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>): BlockActs {
   return useMemo<BlockActs>(() => {
     const leave = (blockId: string, by: 1 | -1) => {
       const { blocks } = core;
@@ -168,27 +165,12 @@ function useActs(core: EditorCore, root: React.RefObject<HTMLElement | null>, do
         const near = next[Math.max(0, i - 1)];
         core.commit({ blocks: next, sel: isText(near) ? caret(near.id, lengthOf(near)) : null }, { step: true });
       },
-      settle: (proposal, yes) => {
-        core.flush();
-        const all = [...(root.current?.querySelectorAll<HTMLElement>('[data-testid="accept"]') ?? [])];
-        const at = all.findIndex((el) => el.closest(".cv-change")?.contains(document.activeElement));
-        const { id } = proposal.change;
-        actions.settle(docId, proposal.setId, yes ? { accept: [id] } : { reject: [id] }).then(() => {
-          say(words.current(yes ? "accepted" : "rejected"));
-          if (at < 0) return;
-          // The next one to decide takes the focus of the one that left.
-          requestAnimationFrame(() => {
-            const left = [...(root.current?.querySelectorAll<HTMLElement>('[data-testid="accept"]') ?? [])];
-            (left[at] ?? left[left.length - 1] ?? root.current)?.focus({ preventScroll: left.length === 0 });
-          });
-        }, () => undefined);
-      },
       dismiss: (proposal) => {
         drop(proposal);
         void actions.settle(docId, proposal.setId, { reject: [proposal.change.id] }).catch(() => undefined);
       },
     };
-  }, [core, root, docId, say, setGone]);
+  }, [core, root, docId, setGone]);
 }
 
 /** The composer knows what is selected; the words stay lit while it is written in. */
