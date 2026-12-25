@@ -46,6 +46,15 @@
     }
   }
 
+  // A line of words has its whole height: its box does not take its foot.
+  for (const node of document.querySelectorAll("body *")) {
+    if (![...node.childNodes].some((one) => one.nodeType === 3 && one.textContent.trim()) || !seen(node)) continue;
+    const { overflowY, webkitLineClamp } = getComputedStyle(node);
+    if (/hidden|clip/.test(overflowY) && webkitLineClamp === "none" && node.scrollHeight > node.clientHeight + 1) {
+      found.push(`words cut: ${show(node)} ${node.clientHeight} of ${node.scrollHeight} px`);
+    }
+  }
+
   // A press goes to what is under it: no control covers another, and between two decisions each owns its own side.
   const words = [];
   /** What slides it, if something does. */

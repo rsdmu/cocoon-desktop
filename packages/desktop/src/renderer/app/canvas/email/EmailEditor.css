@@ -13,8 +13,8 @@
 .cv-mail input::placeholder { color: var(--ct-ink-3); opacity: 1; }
 .cv-mail-people { margin-top: var(--ct-space-3); padding-bottom: var(--ct-space-3); border-bottom: 1px solid var(--ct-line); }
 .cv-mail-people:focus-within { border-bottom-color: var(--ct-line-strong); }
-.cv-mail-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: var(--ct-space-2); align-items: start; cursor: text; }
-.cv-mail-row > label { color: var(--ct-ink-2); line-height: var(--ct-h); }
+.cv-mail-row { display: grid; grid-template-columns: 1.75em minmax(0, 1fr) auto; column-gap: var(--ct-space-1); align-items: start; cursor: text; }
+.cv-mail-row > label { white-space: nowrap; color: var(--ct-ink-2); line-height: var(--ct-h); }
 .cv-mail-names { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-1); min-width: 0; min-height: var(--ct-h); }
 .cv-mail-row > button { color: var(--ct-ink-2); }
 .cv-mail-names input { flex: 1 1 32px; min-width: 32px; height: var(--ct-h); padding: 0; border: 0; outline: 0; background: none; color: var(--ct-ink); font: inherit; font-size: var(--ct-text-field); }

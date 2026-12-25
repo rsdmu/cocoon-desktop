@@ -53,6 +53,30 @@ def test_work_at_every_width(people, cocoon: Cocoon, kind: str) -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("size", ["sizeLarge", "sizeLarger"])
+def test_larger_text(people, cocoon: Cocoon, size: str) -> None:
+    """The size a person chose in the settings: nothing cut, nothing out of reach, on a computer and on a phone."""
+    person: Person = people("fr")
+    person.begin(cocoon.url)
+    person.visit("settings")
+    person.page.get_by_role("radio", name=person.t(f"settings.{size}"), exact=True).check(force=True)
+    troubles: list[str] = []
+    for width in (390, 1440):
+        person.page.set_viewport_size({"width": width, "height": 800})
+        for page in PAGES:
+            person.visit(page)
+            expect(person.page.locator("h1").first).to_be_visible()
+            troubles += look(person, page)
+    person.visit("")
+    person.begin_work("Letter")
+    expect(person.work).to_be_visible()
+    for width in (390, 1440):
+        person.page.set_viewport_size({"width": width, "height": 800})
+        troubles += look(person, "Letter")
+    assert not troubles, "\n".join(troubles)
+
+
+@pytest.mark.slow
 def test_fingers(people, cocoon: Cocoon) -> None:
     person: Person = people("fr", viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     person.begin(cocoon.url)

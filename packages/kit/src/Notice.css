@@ -1,6 +1,5 @@
-/* Words on the page, never a box: the sign and the sentence are enough. */
+/* Words on the page, never a box and never a sign: the sentence is enough. */
 .ct-notice {
-  --tone: var(--ct-ink-2);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -8,33 +7,8 @@
   box-sizing: border-box;
   min-width: 0;
   color: var(--ct-ink);
-  font-size: var(--ct-text-s);
-  line-height: var(--ct-leading-s);
-}
-
-.ct-notice[data-tone="info"] {
-  --tone: var(--ct-info);
-}
-
-.ct-notice[data-tone="success"] {
-  --tone: var(--ct-success);
-}
-
-.ct-notice[data-tone="warning"] {
-  --tone: var(--ct-warning);
-}
-
-.ct-notice[data-tone="danger"] {
-  --tone: var(--ct-danger);
-}
-
-/* The icon stands in the middle of the first line. */
-.ct-notice-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  height: var(--ct-leading-s);
-  color: var(--tone);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
 }
 
 .ct-notice-told {
@@ -46,8 +20,8 @@
 }
 
 /* Beside its act, the first line stands at the middle of the button. */
-.ct-notice.has-acts :is(.ct-notice-icon, .ct-notice-told) {
-  margin-top: calc((var(--ct-h-s) - var(--ct-leading-s)) / 2);
+.ct-notice.has-acts .ct-notice-told {
+  margin-top: calc((var(--ct-h-s) - var(--ct-leading-m)) / 2);
 }
 
 .ct-notice p {
@@ -75,11 +49,7 @@
     flex-basis: 100%;
   }
 
-  .ct-notice.has-acts :is(.ct-notice-icon, .ct-notice-told) {
+  .ct-notice.has-acts .ct-notice-told {
     margin-top: 0;
-  }
-
-  .ct-notice:not([data-tone="plain"]) .ct-notice-acts {
-    margin: var(--ct-space-1) 0 0 calc(var(--ct-icon) + var(--ct-space-2));
   }
 }
