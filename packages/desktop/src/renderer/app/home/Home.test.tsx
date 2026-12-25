@@ -244,18 +244,17 @@ describe("Home", () => {
     expect(screen.queryByTestId("model-progress")).toBeNull();
   });
 
-  it("says before the download that the memory is too small, and still lets one choose", async () => {
+  it("offers no download when the memory is too small for any answer", async () => {
     await open({ model: { ...model, ready: false, totalRamGb: 3.8 } });
-    expect(screen.getByTestId("model-missing").textContent).toMatch(/has 4 GB of memory.*8 GB/);
-    press("Install");
-    expect(fake.prepareModel).toHaveBeenCalled();
+    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 8 GB of memory.*has 4 GB/);
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
     cleanup();
     // One sold with 8 GB says a little less.
     await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
     expect(screen.getByTestId("model-missing").textContent).not.toMatch(/memory/);
     cleanup();
     await open({ model: { ...model, ready: false, totalRamGb: 3.8 } }, { onboarded: false });
-    expect(screen.getByTestId("onboarding").textContent).toMatch(/has 4 GB of memory/);
+    expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
   });
 
   it("offers no download when it is Cocoon itself that misses a part", async () => {

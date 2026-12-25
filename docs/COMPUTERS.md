@@ -12,7 +12,7 @@ What Cocoon needs, and how fast it answers. **Measured** was run and written dow
 
 Download is the size of the model files. Disk is an estimate that adds the application. No graphics card is needed; with one of Apple, answers come much faster.
 
-Under 8 GB nothing was run. Cocoon says so before the download and lets the person choose. When the disk is too full, it says what the download takes and what is left, and does not start.
+Under 8 GB Cocoon does not start the model: it says so and offers no download. When the disk is too full, it says what the download takes and what is left, and does not start.
 
 ## How fast it answers (measured)
 
