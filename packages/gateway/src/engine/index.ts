@@ -8,6 +8,7 @@ import { decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
 import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
+import { stepBack } from "./undo.js";
 import { checkInput } from "./validate.js";
 import { BAD, ERR, SAY, STEP } from "./words.js";
 import { writeEmail, writeSheet, writeSlides, writeText } from "./write.js";
@@ -196,6 +197,7 @@ const NEEDS: Partial<Record<Job, "text" | "sheet" | "slides">> = { edit_text: "t
 
 async function work(run: Run): Promise<void> {
   const { deps, input } = run;
+  if (stepBack(run)) return;
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
   let job = decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.
