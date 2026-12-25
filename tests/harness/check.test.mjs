@@ -63,6 +63,19 @@ test("what stands around the work goes, what belongs to it stays", () => {
   assert.equal(checks.polish("Answer: we meet at noon.", b), "Answer: we meet at noon.");
 });
 
+test("the request copied into the text goes, a line that only looks like it stays", () => {
+  const asked = (request, out, source = "x") => ({ ...brief("rewrite", out, source), sources: [{ n: 0, text: request }, { n: 1, text: source }] });
+  const move = asked("Mention that the parking is free and move the date to the top", "en");
+  assert.equal(checks.polish("Hi all,\n\nRequest: Mention that the parking is free and move the date to the top.\n\nThe parking is free.", move), "Hi all,\n\nThe parking is free.");
+  const say = asked("Dis aussi que la salle ferme à midi et enlève mon numéro", "fr");
+  assert.equal(checks.polish("Bonjour,\n\n**Demande :** Dis aussi que la salle ferme à midi et enlève mon numéro.\n\nLa salle ferme à midi.", say), "Bonjour,\n\nLa salle ferme à midi.");
+  // An email that asks for something in these words, a form that has them, a text that starts with the label.
+  const chairs = asked("Write to the caretaker, we need ten more chairs in room 5 on Friday", "en");
+  for (const good of ["Hi Sam,\n\nRequest: ten more chairs in room 5.\n\nThanks,", "Request: see below."]) assert.equal(checks.polish(good, chairs), good);
+  const form = asked("Demande : remplacer le tapis de l’entrée", "fr", "Demande : remplacer le tapis de l’entrée\nDate : lundi");
+  assert.match(checks.polish("Demande : remplacer le tapis de l’entrée\nDate : mardi", form), /tapis/);
+});
+
 test("figures: new, lost, of another currency", () => {
   const source = "The hall has 38 reserved seats and 37 free seats on March 4, 2027. The deposit is $4.";
   const b = brief("summary", "en", source);

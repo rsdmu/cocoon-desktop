@@ -30,6 +30,19 @@ function withoutOrders(text: string, theirs: (part: string) => boolean): string 
   return kept || text;
 }
 
+/** « Request: move it to Friday », copied from the prompt into the text it is about. */
+function withoutRequest(text: string, request: string, theirs: (part: string) => boolean): string {
+  const wordsOf = (part: string): string[] => fold(part).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const asked = new Set(wordsOf(request));
+  const kept = text.split("\n").filter((line) => {
+    const label = /^[*_#>\s-]*(?:request|demande)[*_\s]*:/.exec(fold(line));
+    if (!label || asked.size < 4 || theirs(line)) return true;
+    const said = new Set(wordsOf(line.slice(line.indexOf(":") + 1)));
+    return [...asked].filter((word) => said.has(word)).length < asked.size * 0.8;
+  }).join("\n").trim();
+  return kept || text;
+}
+
 const introduces = (line: string): boolean => /[a-z]/.test(line) && LEAD.test(line);
 
 /** What the model says around the work: thinking, markers, « Here is the draft: », offers to change it. */
@@ -44,7 +57,7 @@ export function stripLeftovers(draft: string, brief: Brief): string {
     && !(brief.task.kind === "translate" && own.some((s) => /(?:^|\n)\s*(?:here|voici|below)/.test(s)))) text = text.slice(first.length).trim();
   const fenced = /^```[\w-]*\n([\s\S]*?)\n?```\s*$/.exec(text);
   if (fenced) text = fenced[1].trim();
-  text = withoutOrders(withoutRestart(text, theirs), theirs);
+  text = withoutRequest(withoutOrders(withoutRestart(text, theirs), theirs), brief.sources.find((s) => s.n === 0)?.text ?? "", theirs);
   for (let i = 0; i < 3 && paragraphs.length > 1; i++) {
     const cut = Math.max(text.lastIndexOf("\n\n"), text.lastIndexOf("\n---"));
     if (cut < 1) break;
