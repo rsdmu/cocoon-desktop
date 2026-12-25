@@ -589,8 +589,8 @@ describe("a request with no verb that code knows", () => {
     assert.equal(answers.filter((one) => one === "change").length, answers.length / 2);
     assert.ok(answers.length >= 8);
   });
-  it("takes the change without asking the model that cannot tell", async () => {
-    const model = judge(0, "nanbeige");
+  for (const family of ["nanbeige", "inkling"]) it(`takes the change without asking the model that cannot tell, ${family}`, async () => {
+    const model = judge(0, family);
     const { box, doc } = await open(model);
     const m = await box.ask("Thin it out", { docId: doc.id });
     assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);

@@ -99,7 +99,7 @@ export function FileDrop({ label, hint, accept = "", multiple = false, busy = fa
         }}
       />
       <p className="ct-drop-words" aria-hidden="true">{label}</p>
-      <Button icon="upload" busy={busy} onPress={open} aria-describedby={hint ? `${id}-hint` : undefined}>
+      <Button busy={busy} onPress={open} aria-describedby={hint ? `${id}-hint` : undefined}>
         {t(multiple ? "chooseFiles" : "chooseFile")}
       </Button>
       {hint && <p className="ct-drop-hint" id={`${id}-hint`}>{hint}</p>}

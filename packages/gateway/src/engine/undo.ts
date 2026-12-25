@@ -2,7 +2,7 @@ import { commandIn } from "./orders.js";
 import type { Run } from "./run.js";
 import { SAY } from "./words.js";
 
-const BACK = /^(?:undo|revert|cancel|go back|annule|defai[st]|reviens)/;
+const BACK = /^(?:undo|revert|restore|cancel|roll ?back|(?:go|come|switch|change) back|(?:put|take|bring) \w+ back|return|annule|defai[st]|revien|retourne|remet|restaure)/;
 const AGAIN = /^(?:redo|retabli[rst])/;
 
 /**

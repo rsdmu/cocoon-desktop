@@ -45,7 +45,7 @@ function CheckFile({ status, onStatus }: { status: UpdateStatus; onStatus: (stat
       <FileDrop label={t("checkFile")} hint={t("checkHint")} accept=".json" busy={busy} onFiles={(files) => void check(files[0])} />
       <div role="status">
         {available ? (
-          <Notice tone="info" title={t("available", { version: available.version })} acts={<Button href={`${SITE}/releases`} icon="external">{t("getIt")}</Button>}>
+          <Notice tone="info" title={t("available", { version: available.version })} acts={<Button href={`${SITE}/releases`}>{t("getIt")}</Button>}>
             <p>{say(available.notes)}</p>
             <p>{size(locale, available.sizeBytes)}</p>
           </Notice>

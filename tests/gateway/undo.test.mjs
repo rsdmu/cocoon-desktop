@@ -38,6 +38,20 @@ describe("going back in words", () => {
     assert.equal(await say("Can you redo it?"), "Done: the change is back.");
     assert.equal(now(), after);
   });
+  it("knows the longer forms, and « go back » to a place or a tone is no such thing", async () => {
+    for (const text of ["undo the thing you just did", "Go back to the earlier version", "put it back the way it was, please", "Reviens à la version précédente", "remets la version originale"]) {
+      const { box, doc, set, say, now } = await change();
+      box.docs.settle(doc.id, set, { accept: "all" }, device.id);
+      assert.match(await say(text), /last change is undone|dernière modification est annulée/, text);
+      assert.equal(now(), before, text);
+    }
+    const { box, doc, set, say, now } = await change();
+    box.docs.settle(doc.id, set, { accept: "all" }, device.id);
+    for (const text of ["go back to the last page", "Reviens à un ton plus doux"]) {
+      await say(text);
+      assert.equal(now(), after, text);
+    }
+  });
   it("goes back as many times as it is told, and says how many", async () => {
     const { box, doc, set, say, now } = await change();
     box.docs.settle(doc.id, set, { accept: "all" }, device.id);

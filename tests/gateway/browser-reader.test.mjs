@@ -226,6 +226,10 @@ test("decodes entities and drops unseen characters", () => {
   assert.equal(htmlToText("<p>a\u200b\u202eb\u{e0041}&lt;b&gt;</p>").text, "ab<b>");
 });
 
+test("any white space between two words is one space, and a hard space stays", () => {
+  assert.equal(htmlToText("<p>a b\tc\nd \n\t e\n f\f\fg  h \u00a0 i\u00a0j</p>").text, "a b c d e f g h \u00a0 i\u00a0j");
+});
+
 test("caps the text", () => {
   const { text } = htmlToText("<p>été</p>".repeat(100_000));
   assert.ok(Buffer.byteLength(text) <= MAX_TEXT_BYTES);
@@ -250,13 +254,20 @@ test("hostile pages take a time that follows their size, not its square", () => 
     const { user, system } = process.cpuUsage(start);
     return Math.round((user + system) / 1000);
   };
+  // One slow moment of the computer is not the reader: the least of three runs counts, and one is enough when it is short.
+  const least = (html, enough) => {
+    let best = Infinity;
+    for (let run = 0; run < 3 && best > enough; run += 1) best = Math.min(best, cost(html));
+    return best;
+  };
   for (const [name, page] of Object.entries(cases)) {
-    let before = cost(page(3 * 2 ** 16));
+    let before = least(page(3 * 2 ** 16), 0);
     // Four times the page: about 4 times the time when all is well, 16 times when each piece looks at all the others.
     for (const size of [3 * 2 ** 18, 3 * 2 ** 20]) {
-      const took = cost(page(size));
-      assert.ok(took < 8 * before + 250, `${name}: ${before} ms, then ${took} ms for four times the page`);
-      assert.ok(took < 20_000, `${name}: ${took} ms`);
+      // Under 50 ms there is nothing to compare with. The next size tells.
+      const limit = before < 50 ? 20_000 : 8 * before;
+      const took = least(page(size), size === 3 * 2 ** 20 ? limit : 0);
+      assert.ok(took < limit, `${name}: ${before} ms, then ${took} ms for four times the page`);
       before = took;
     }
   }

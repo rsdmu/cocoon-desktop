@@ -30,7 +30,7 @@
   box-sizing: border-box;
   min-width: 0;
   max-width: 280px;
-  height: var(--ct-h);
+  min-height: var(--ct-h);
   margin: 0;
   border: 0;
   border-radius: var(--ct-radius-s);

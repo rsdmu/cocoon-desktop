@@ -193,19 +193,26 @@ describe("settings", () => {
   it("starts with the defaults, keeps what changes and says it", () => {
     const settings = makeSettings();
     assert.equal(settings.get().saveFolder, path.join(dir, "Saved"));
-    settings.patch({ locale: "fr", chatWidth: 3, letterhead: { name: "Ève" } });
+    settings.patch({ locale: "fr", letterhead: { name: "Ève" } });
     assert.equal(only("settings").length, 1);
     const again = makeSettings().get();
     assert.equal(again.locale, "fr");
-    assert.equal(again.chatWidth, 0.6);
     assert.deepEqual(again.letterhead, { name: "Ève", signature: "" });
-    assert.equal(settings.patch({ chatWidth: 0 }).chatWidth, 0.25);
+  });
+
+  it("opens what an older version saved, without the settings that are gone", () => {
+    const { chatSide, ...now } = { ...makeSettings().get(), chatSide: "left" };
+    vault.write("app/settings", { ...now, chatSide, chatWidth: 0.4, locale: "fr", tone: "warm" });
+    const settings = makeSettings();
+    assert.deepEqual(settings.get(), { ...now, locale: "fr", tone: "warm" });
+    settings.patch({ theme: "dark" });
+    assert.deepEqual(makeSettings().get(), { ...now, locale: "fr", tone: "warm", theme: "dark" });
   });
 
   it("refuses every wrong value and changes nothing", () => {
     const settings = makeSettings();
     const wrong = [
-      { locale: "de" }, { theme: 1 }, { textSize: "huge" }, { chatSide: "top" }, { chatWidth: "1" }, { chatWidth: NaN },
+      { locale: "de" }, { theme: 1 }, { textSize: "huge" }, { chatSide: "left" },
       { tone: "rude" }, { terminology: "x" }, { terminology: [{ use: 1 }] }, { letterhead: null }, { saveFolder: "relative" },
       { saveFolder: "/a\0b" }, { exportStyle: "x" }, { keepHistoryDays: 7 }, { shortcuts: { send: "a b" } },
       { shortcuts: { unknown: "Enter" } }, { updatesOptIn: "yes" }, { onboarded: 1 }, { other: 1 },

@@ -24,8 +24,11 @@ const one = (kind: Kind, text: string, answer: string): string => `Open: ${THING
 const EXAMPLES = SHOWN.map(([kind, text, answer]) => one(kind, text, `: ${answer}`)).join("\n\n");
 /** A change is only proposed, but it takes the place of the answer: the model must lean well to that side. */
 const SURE = 0.7;
-/** The smallest model says « reply » to everything, right or wrong. The change is made: it can be refused with one press. */
-const CANNOT_TELL: ReadonlySet<string> = new Set(["nanbeige"]);
+/**
+ * The smallest model says « reply » to everything, right or wrong, and the medium one cannot answer in one word
+ * before it has thought. The change is made: it can be refused with one press.
+ */
+const CANNOT_TELL: ReadonlySet<string> = new Set(["nanbeige", "inkling"]);
 
 /** The change that a request without a known verb asks for, by the model's word; null when it wants an answer. */
 export async function asksForChange(run: Run, input: IntentInput): Promise<Job | null> {
