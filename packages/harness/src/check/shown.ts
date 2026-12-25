@@ -25,12 +25,24 @@ function wayOf(sentence: string, at: number): Way | undefined {
   return all.sort((a, b) => a.far - b.far)[0]?.way;
 }
 
-/** 1 when the figures of a text are told in the order of time, -1 when they are told the other way round, 0 when nobody can say. */
-function order(text: string): number {
+const MONTHS = /(?<![a-z])(?:(?:in|to|from|of|since|until|by) (?:march|may)|january|february|april|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?![a-z])/g;
+
+/**
+ * 1 when the two figures are told in the order of time, -1 when they are told the other way round, 0 when nobody can say.
+ * Two amounts side by side, « costs of $100 and sales of $140 », are no move: it takes « from … to », « then » or two dates.
+ */
+function order(draft: string, where: Span, a: Span, b: Span): number {
+  const text = draft.slice(where.start, where.end);
   const years = [...new Set([...text.matchAll(/(?<![\d$.,])(?:19|20)\d\d(?![\d.,]*\d|\s*[%$])/g)].map((m) => Number(m[0])))];
-  if (years.length < 2) return TURNED.test(fold(text)) ? 0 : 1;
-  const steps = new Set(years.slice(1).map((year, i) => Math.sign(year - years[i]!)));
-  return steps.size > 1 ? 0 : [...steps][0]!;
+  if (years.length > 1) {
+    const steps = new Set(years.slice(1).map((year, i) => Math.sign(year - years[i]!)));
+    return steps.size > 1 ? 0 : [...steps][0]!;
+  }
+  if (TURNED.test(fold(text))) return 0;
+  const [before, between] = [fold(draft.slice(where.start, a.start)), fold(draft.slice(a.end, b.start))];
+  const fromTo = /(?:^|[^a-z])(?:from|de)[\s*_$]*$/.test(before) && /(?:^|[^a-z])(?:to|a)[\s*_$]*$/.test(between);
+  const months = new Set([...fold(text).matchAll(MONTHS)].map((m) => m[0].replace(/^.* /, "")));
+  return fromTo || months.size > 1 || /(?<![a-z])(?:then|puis|ensuite)(?![a-z])|→|->/.test(between) ? 1 : 0;
 }
 
 const rounding = (f: Fact): number => 0.5 / 10 ** (/[.,](\d+)/.exec(f.raw)?.[1]!.length ?? 0) + 1e-9;
@@ -77,8 +89,7 @@ export function shown(one: Placed, all: Placed[], facts: Fact[], draft: string, 
   return [own, close].some((where) => {
     const beside = all.filter((p) => p !== one && holding([where], p.span) && p.fact.value && kindOf(p.fact) && !isYear(p.fact) && fits(p.fact) && known(p.fact));
     if (beside.length > FEW) return false;
-    const time = order(draft.slice(where.start, where.end));
-    const verdicts = beside.flatMap((a, i) => beside.slice(i + 1).flatMap((b) => (kindOf(a.fact) === kindOf(b.fact) ? [verdict(fact, a.fact, b.fact, way, time)] : [])));
+    const verdicts = beside.flatMap((a, i) => beside.slice(i + 1).flatMap((b) => (kindOf(a.fact) === kindOf(b.fact) ? [verdict(fact, a.fact, b.fact, way, order(draft, where, a.span, b.span))] : [])));
     return verdicts.includes(true) && !verdicts.includes(false);
   });
 }

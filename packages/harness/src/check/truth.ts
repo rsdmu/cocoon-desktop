@@ -29,18 +29,12 @@ function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
   const spans = place(draft, reader.sentences(draft));
   const all = placed(reader, draft, brief.task.out);
-  // What the answer worked out in sight may be said again further on.
-  const settled: Fact[] = [];
   return all.flatMap((one) => {
     const { fact, span } = one;
     const around = holding(spans, span) ?? span;
     // « 9 h » alone is an hour or a length: one reading that holds is enough.
     if (!fact.certain && all.some((other) => other.span.start === span.start && facts.some((f) => agrees(other.fact, f)))) return [];
-    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end))) return [];
-    if (settled.some((f) => agrees(fact, f)) || shown(one, all, facts, draft, spans)) {
-      settled.push(fact);
-      return [];
-    }
+    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end)) || shown(one, all, facts, draft, spans)) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);
