@@ -4,13 +4,13 @@
   "private": true,
   "description": "Cocoon: free, open-source assistant for office work that runs on your computer (macOS, Windows, Linux)",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "homepage": "https://github.com/cocoonlab/cocoon-desktop#readme",
   "bugs": {
-    "url": "https://github.com/cocoonlab/cocoon/issues"
+    "url": "https://github.com/cocoonlab/cocoon-desktop/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cocoonlab/cocoon.git"
+    "url": "git+https://github.com/cocoonlab/cocoon-desktop.git"
   },
   "workspaces": [
     "packages/shared",
