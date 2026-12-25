@@ -689,11 +689,11 @@ describe("a document never gives orders", () => {
 });
 
 describe("a request with no verb that code knows", () => {
-  /** A model that leans to a change by `p` when it is asked, and writes « REPLACE » when it works on the text. */
-  const judge = (p, family = "qwen4", works = p > 0.7) => {
+  /** A model that leans to a change by `p` when it is asked. What it writes after is a change only when a change was asked of it. */
+  const judge = (p, family = "qwen4") => {
     const asked = [];
     const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
-    return { ...saying(works ? "REPLACE b1: Thin." : "Because."), asked, local: async () => local };
+    return { ...saying("REPLACE b1: Thin."), asked, local: async () => local };
   };
   const open = async (model) => {
     const box = setup({ model });
@@ -718,7 +718,7 @@ describe("a request with no verb that code knows", () => {
     assert.ok(answers.length >= 8);
   });
   it("takes the change without asking the model that cannot tell", async () => {
-    const model = judge(0, "nanbeige", true);
+    const model = judge(0, "nanbeige");
     const { box, doc } = await open(model);
     const m = await box.ask("Thin it out", { docId: doc.id });
     assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);
