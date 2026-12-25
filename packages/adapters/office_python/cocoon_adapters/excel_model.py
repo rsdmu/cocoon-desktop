@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import colorsys
 import datetime as dt
 import re
 import zipfile
@@ -12,6 +13,7 @@ from typing import Any
 import openpyxl
 from openpyxl.cell.cell import MergedCell
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+from openpyxl.styles import PatternFill
 from openpyxl.styles.numbers import is_date_format
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.formula import ArrayFormula
@@ -39,6 +41,8 @@ _MODEL_FORMATS = {
     "date": "yyyy-mm-dd",
     "general": "General",
 }
+# The pale shades that Excel itself offers for bad, neutral and good.
+_FILLS = {"red": "FFFFC7CE", "yellow": "FFFFEB9C", "green": "FFC6EFCE"}
 MAX_MODEL_ROWS = 5000
 MAX_MODEL_COLUMNS = 200
 
@@ -110,6 +114,21 @@ def _formula_text(value: Any) -> str | None:
     return _PREFIXED.sub(lambda m: "" if m.group(1) else m.group(0), value)
 
 
+def _fill_of(cell: Any) -> str | None:
+    """Red, yellow or green, whatever the shade. Any other colour stays in the file and is not told."""
+    fill = cell.fill
+    if fill is None or fill.fill_type != "solid" or fill.fgColor.type != "rgb":
+        return None
+    red, green, blue = (int(str(fill.fgColor.rgb)[at : at + 2], 16) / 255 for at in (2, 4, 6))
+    hue, strength, light = colorsys.rgb_to_hsv(red, green, blue)
+    hue *= 360
+    if strength < 0.12 or light < 0.4:
+        return None
+    if hue < 15 or hue > 345:
+        return "red"
+    return "yellow" if 46 <= hue <= 68 else "green" if 80 <= hue <= 165 else None
+
+
 def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dict[str, Any] | None:
     formula = _formula_text(cell.value) if cell.data_type == "f" else None
     out: dict[str, Any] = {"value": None}
@@ -133,7 +152,21 @@ def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dic
         out["format"] = kind
     if cell.font is not None and cell.font.b:
         out["bold"] = True
+    fill = _fill_of(cell)
+    if fill:
+        out["fill"] = fill
     return None if out == {"value": None} else out
+
+
+def _content_edge(rows: list[list[Any]]) -> tuple[int, int]:
+    """Where the content ends, in rows and columns. A colour behind nothing is not content: people paint whole columns."""
+    filled = [
+        (r, c)
+        for r, row in enumerate(rows, start=1)
+        for c, cell in enumerate(row, start=1)
+        if cell and (cell["value"] is not None or set(cell) - {"value", "fill"})
+    ]
+    return max((r for r, _ in filled), default=0), max((c for _, c in filled), default=0)
 
 
 def _local_range(ref: str | None, sheet_name: str) -> str | None:
@@ -217,9 +250,12 @@ def excel_read_model(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
                     notes.add("uncalculated")
                 known = cached[ws.title].cell(row=r_idx, column=c_idx).value
                 row.append(_model_cell(cell, known, result))
+            rows.append(row)
+        last_row, last_col = _content_edge(rows)
+        rows = [row[:last_col] for row in rows[:last_row]]
+        for row in rows:
             while row and row[-1] is None:
                 row.pop()
-            rows.append(row)
         while rows and not rows[-1]:
             rows.pop()
         charts = [_model_chart(chart, ws.title) for chart in getattr(ws, "_charts", [])]
@@ -242,6 +278,13 @@ def excel_read_model(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
         if any(n.startswith(("xl/slicers/", "xl/externalLinks/", "xl/embeddings/")) for n in names):
             notes.add("shapes")
     return {"sheets": sheets, "notes": sorted(notes)}
+
+
+def _told_edge(ws: Worksheet) -> tuple[int, int]:
+    """The rows and columns of the file that were shown to the person when it was opened."""
+    height, width = min(ws.max_row, MAX_MODEL_ROWS), min(ws.max_column, MAX_MODEL_COLUMNS)
+    cells = ws.iter_rows(min_row=1, max_row=height, min_col=1, max_col=width)
+    return _content_edge([[_model_cell(cell, None, None) for cell in row] for row in cells])
 
 
 def _write_model_cell(
@@ -288,6 +331,9 @@ def _write_model_cell(
         font = copy(cell.font)
         font.b = bool(want.get("bold"))
         cell.font = font
+    colour = want.get("fill")
+    if colour != now.get("fill"):
+        cell.fill = PatternFill("solid", fgColor=_FILLS[colour]) if colour else PatternFill()
 
 
 def _rename_in_formula(formula: str, renamed: dict[str, str]) -> str:
@@ -398,6 +444,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
         rows = item.get("rows") or []
         from_file = bool(item.get("sourceName"))
         height = max(len(rows), min(ws.max_row, MAX_MODEL_ROWS) if from_file else 0)
+        told = _told_edge(ws) if from_file else (0, 0)
         for r_idx in range(height):
             row = rows[r_idx] if r_idx < len(rows) else []
             width = max(len(row), min(ws.max_column, MAX_MODEL_COLUMNS) if from_file else 0)
@@ -405,6 +452,8 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
                 want = row[c_idx] if c_idx < len(row) else None
                 if renamed and want and want.get("formula"):
                     want = {**want, "formula": _rename_in_formula(want["formula"], renamed)}
+                if want is None and (r_idx >= told[0] or c_idx >= told[1]):
+                    continue  # Never shown to the person, so nothing they did: its colour stays.
                 _write_model_cell(ws, r_idx + 1, c_idx + 1, want, names, handle, currency)
         widths = item.get("widths") or []
         for c_idx, width in enumerate(widths, start=1):

@@ -137,6 +137,7 @@ function parseCell(input: unknown, where: string): Cell {
   }
   if (o.format !== undefined) cell.format = one(o.format, ["general", "number", "currency", "percent", "date"], `${where}.format`);
   if (o.bold !== undefined && flag(o.bold, `${where}.bold`)) cell.bold = true;
+  if (o.fill !== undefined) cell.fill = one(o.fill, ["red", "yellow", "green"], `${where}.fill`);
   if (o.error !== undefined) cell.error = text(o.error, 20, `${where}.error`);
   if (o.author !== undefined) cell.author = author(o.author, `${where}.author`);
   return cell;
