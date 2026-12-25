@@ -158,8 +158,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     // Enforce automatic pre-flight memory & storage check BEFORE binding or spawning.
     if (!plan.memoryCheck.fits && !merged.allowMemoryFitOverride) {
-      this.status = "error";
-      this.lastError = plan.memoryCheck.blockingReason;
+      // A server that is already there goes on: the refusal is not its error.
+      if (!this.childProcess) {
+        this.status = "error";
+        this.lastError = plan.memoryCheck.blockingReason;
+      }
       throw new MemoryPreflightError(plan.model.modelPath, plan.hardware, plan.memoryCheck);
     }
 

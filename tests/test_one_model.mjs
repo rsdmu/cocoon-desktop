@@ -5,7 +5,12 @@ import path from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { LlamaServerRuntime, SingleModelGuard, SingleModelInvariantError } from "../packages/inference/dist/index.js";
+import {
+  LlamaServerRuntime,
+  MemoryPreflightError,
+  SingleModelGuard,
+  SingleModelInvariantError,
+} from "../packages/inference/dist/index.js";
 
 /** Stands in for llama-server: writes down each launch, cannot use a GPU, and answers /health. */
 const FAKE_SERVER = `#!/usr/bin/env node
@@ -92,5 +97,28 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     for (let i = 0; i < 100 && runtime.isRunning(); i++) await wait(20);
     assert.equal(guard.getActiveModelPath(), null);
     assert.equal((await runtime.start(options("b.gguf", { forceCpu: true }))).status, "ready");
+  });
+
+  it("leaves the running model as it is when another one does not fit in memory", async () => {
+    const { pid } = await runtime.start(options("a.gguf", { forceCpu: true }));
+    const tooSmall = { forceCpu: true, hardwareOverrides: { ...HARDWARE, totalRamGb: 2 } };
+    await assert.rejects(runtime.start(options("b.gguf", tooSmall)), MemoryPreflightError);
+
+    const health = await runtime.health();
+    assert.equal(health.status, "ready");
+    assert.equal(health.lastError, undefined);
+    assert.equal((await runtime.start(options("a.gguf", { forceCpu: true }))).pid, pid);
+    assert.equal(launches().length, 1);
+
+    await runtime.stop();
+    assert.equal(isAlive(pid), false);
+  });
+
+  it("says why when nothing runs and the model does not fit in memory", async () => {
+    const tooSmall = { hardwareOverrides: { ...HARDWARE, totalRamGb: 2 } };
+    await assert.rejects(runtime.start(options("a.gguf", tooSmall)), MemoryPreflightError);
+    const health = await runtime.health();
+    assert.equal(health.status, "error");
+    assert.match(health.lastError, /RAM/);
   });
 });
