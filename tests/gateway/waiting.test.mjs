@@ -114,6 +114,43 @@ describe("a request made while a change waits", () => {
     assert.equal(texts(box.docs.get(doc.id))[0], "Rosa, the plumber comes at 11.");
   });
 
+  it("what the person refused by hand since does not wait again, however far back « undo that » goes", async () => {
+    const box = setup({ model: saying("REPLACE b1: Rosa, the plumber comes at 11.\nREPLACE b2: Leave the key with Max.", "INSERT AFTER b2: See you.", "INSERT AFTER b1: He is on time.") });
+    const doc = box.start(note());
+    await box.ask("Change 9 to 11 and the pot to Max");
+    await box.ask("Add a last line");
+    const m = await box.ask("Add a sentence after the first paragraph");
+    const last = box.docs.changeSets(doc.id).find((set) => set.id === m.changeSetId);
+    box.docs.settle(doc.id, last.id, { reject: [last.changes.find((c) => /at 11/.test(c.after)).id] }, device.id);
+    const waits = () => box.docs.changeSets(doc.id).flatMap((set) => set.changes.filter((c) => c.status === "pending").map((c) => c.after));
+    await box.ask("Undo that");
+    assert.deepEqual(waits(), ["Leave the key with Max.", "See you."]);
+    await box.ask("Undo that");
+    assert.deepEqual(waits(), ["Leave the key with Max."]);
+  });
+
+  it("the same words in two places: only the one refused by hand stays refused", async () => {
+    const sheet = { kind: "sheet", sheets: [{ id: "s", name: "Sheet1", rows: [["Rent", 0], ["Food", 0], ["Bus", 5]].map((row) => row.map((value) => ({ value }))), charts: [] }] };
+    const slide = (id, title) => ({ id, layout: "content", title, bullets: ["Later"], notes: "", author: "user" });
+    for (const [content, asked, first, second] of [
+      [{ kind: "text", blocks: [p("b_a", "Day: open"), p("b_b", "Day: open"), p("b_c", "So long")] }, ["Change both days to Friday", "Change So long to See you"], "REPLACE b1: Day: Friday\nREPLACE b2: Day: Friday", "REPLACE b3: See you"],
+      [{ kind: "text", blocks: [p("b_a", "One"), p("b_b", "Two"), p("b_c", "So long")] }, ["Change the text: a line of stars under each of the first two", "Change So long to See you"], "INSERT AFTER b1: Stars\nINSERT AFTER b2: Stars", "REPLACE b3: See you"],
+      [sheet, ["Change the rent and the food to 9", "Change the bus to 6"], "CELL B1: 9\nCELL B2: 9", "CELL B3: 6"],
+      [{ kind: "slides", slides: [slide("s_a", "Day"), slide("s_b", "Day"), slide("s_c", "Bye")] }, ["Change both days to Friday on the first two slides", "Change the title of the third slide to See you"], "REPLACE s1: Friday | Later\nREPLACE s2: Friday | Later", "REPLACE s3: See you | Later"],
+    ]) {
+      const box = setup({ model: saying(first, second) });
+      const doc = box.start(content);
+      await box.ask(asked[0]);
+      const m = await box.ask(asked[1]);
+      const sets = () => box.docs.changeSets(doc.id);
+      const changes = sets().find((set) => set.id === m.changeSetId).changes;
+      assert.equal(changes.length, 3, asked[0]);
+      box.docs.settle(doc.id, m.changeSetId, { reject: [changes[0].id] }, device.id);
+      await box.ask("Undo that");
+      assert.deepEqual(sets()[0].changes.map((c) => c.status), ["rejected", "pending"], asked[0]);
+    }
+  });
+
   it("the open document, given again as an attachment, is read with what waits", async () => {
     const model = saying("REPLACE b1: Rosa, the plumber comes at 11.", "At 11.");
     const box = setup({ model });

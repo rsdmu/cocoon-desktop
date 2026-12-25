@@ -7,6 +7,8 @@ import type { View } from "./view.js";
 
 /** Edits closer than this, by the same hand on the same thing, are undone together. */
 const ONE_STEP_MS = 1500;
+/** The key of what Cocoon writes while it makes a document: all of it is one step, however long it takes. */
+export const DRAFT = "draft";
 
 /** The only way a live document changes: a new state, or a walk among the earlier ones. */
 export function createEdits({ find, store, tell, tellSets }: Records) {
@@ -42,7 +44,10 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
     const now = Date.now();
     const key = step.key ? `${by.author}:${by.deviceId}:${step.key}` : null;
     const last = lastEdit.get(record);
-    const joins = key !== null && last?.key === key && now - last.at < ONE_STEP_MS;
+    const drafts = step.key === DRAFT;
+    // Nobody touched it since it was made: a letter does not lose its last line by « undo that ».
+    const untouched = drafts && !record.undo.length;
+    const joins = untouched || (key !== null && last?.key === key && (drafts || now - last.at < ONE_STEP_MS));
     if (joins) {
       record.present = { ...record.present, ...view, at: new Date(now).toISOString() };
     } else {
