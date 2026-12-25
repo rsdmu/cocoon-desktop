@@ -385,6 +385,30 @@ describe("changes are proposals", () => {
     await box.ask("Rewrite this", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
     assert.match(box.docs.changeSets(doc.id)[0].changes[0].after, /is on Tuesday\. It will/);
   });
+  it("a table leaves a text only when the request names it, and is read when the request concerns it", async () => {
+    const dates = { id: "b_table", type: "table", headers: ["Visit", "Date"], rows: [["Bees", "May 4"]], author: "user" };
+    const notice = { kind: "text", blocks: [letter.blocks[0], dates, letter.blocks[2]] };
+    for (const [request, reads, deletes] of [
+      ["Make this letter shorter", false, false],
+      ["Rends cette lettre plus chaleureuse", false, false],
+      ["Translate this document to French", true, false],
+      ["Remove the second paragraph about the visit", true, false],
+      ["Corrige les fautes", true, false],
+      ["Correct the spelling in this document", true, false],
+      ["Make the table shorter", true, true],
+      ["Make this letter shorter and remove the table", true, true],
+      ["Raccourcis la lettre et enlève le tableau", true, true],
+      ["Rewrite this letter without the table", true, true],
+    ]) {
+      const model = saying("REPLACE b1: Hello Marie.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
+      const box = setup({ model });
+      const doc = box.start(notice);
+      await box.ask(request);
+      const { changes } = box.docs.changeSets(doc.id)[0];
+      assert.equal(JSON.stringify(model.calls[0]).includes("May 4"), reads, request);
+      assert.equal(changes.length, deletes ? 3 : 2, request);
+    }
+  });
   it("translates every block, asking again for what was skipped", async () => {
     const model = saying("REPLACE b1: Bonjour Marie.\nREPLACE b2: Le bureau est ouvert.", "Merci.");
     const box = setup({ model });
