@@ -12,11 +12,21 @@
 .cv-strip { width: 148px; flex: none; }
 /* The slide takes all the room there is; what stands under it keeps one line. */
 .cv-stage { flex: 1; min-width: 0; min-height: 0; container-type: size; overflow: auto; display: grid; align-content: safe center; justify-content: safe center; padding: var(--ct-space-1) var(--ct-space-1) 0 var(--ct-space-6); scrollbar-width: thin; scrollbar-color: var(--ct-line-strong) transparent; }
-.cv-stage-in { width: calc(min(100cqw, (100cqh - 60px) * 16 / 9) * var(--zoom, 1)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); padding-bottom: var(--ct-space-1); }
+.cv-stage-in { --under: 60px; width: calc(min(100cqw, (100cqh - var(--under)) * 16 / 9) * var(--zoom, 1)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); padding-bottom: var(--ct-space-1); }
+
+/* What is proposed, and the notes it changes, are seen without scrolling. */
+.cv-stage-in:has(.cv-proposal) { --under: 108px; }
+.cv-stage-in:has(.cv-notes-change) { --under: 132px; }
 
 .cv-under { display: flex; align-items: flex-start; gap: var(--ct-space-1); }
 .cv-notes { flex: 1; min-width: 0; box-sizing: border-box; min-height: var(--ct-h); max-height: 40cqh; padding: calc((var(--ct-h) - var(--ct-leading-m)) / 2) 0; border: 0; outline: 0; resize: none; field-sizing: content; background: none; color: var(--ct-ink-2); font: inherit; font-size: var(--ct-text-field); }
 .cv-notes:focus { color: var(--ct-ink); box-shadow: 0 1px 0 var(--ct-focus); }
+/* As in a text: what goes is struck, what comes is lit and underlined. */
+.cv-notes-change { overflow: auto; white-space: pre-wrap; color: var(--ct-ink); }
+.cv-notes-change:focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); box-shadow: none; }
+.cv-notes-change del { color: var(--ct-ink-3); }
+.cv-notes-change del + ins { margin-inline-start: 2px; }
+.cv-notes-change ins { background: var(--ct-success-soft); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .cv-notes::placeholder { color: var(--ct-ink-3); opacity: 1; }
 
 .cv-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-2) var(--ct-space-3); }

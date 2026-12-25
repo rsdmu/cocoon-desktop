@@ -104,6 +104,27 @@ describe("SlidesEditor", () => {
     expect(thumbs()[1].getAttribute("aria-label")).toContain("Delete");
   });
 
+  it("shows proposed notes under the slide, struck and lit, alone or with the slide", () => {
+    const table = { headers: ["Who"], rows: [["Ann"]] };
+    const now = slide("1", { layout: "table", table, notes: "Thank the team." });
+    const told = () => {
+      const notes = screen.getByRole("group", { name: "Notes changed" });
+      return [notes.querySelector("del")?.textContent, notes.querySelector("ins")?.textContent];
+    };
+    const { unmount } = render(<Held first={[now]} sets={[setOf({ op: "replace_slide", slideId: "1", slide: { ...now, notes: "Thank the volunteers.", author: "cocoon" } })]} />);
+    expect(told()).toEqual(["team", "volunteers"]);
+    // The slide itself does not change: nothing to compare, and it is said.
+    const box = screen.getByRole("region", { name: "Change" });
+    expect(within(box).getByText("Notes changed")).toBeTruthy();
+    expect(within(box).queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Speaker notes" })).toBeNull();
+    unmount();
+    render(<Held first={[now]} sets={[setOf({ op: "replace_slide", slideId: "1", slide: { ...now, table: { headers: ["Who"], rows: [["Bob"]] }, notes: "" } })]} />);
+    expect(told()).toEqual(["Thank the team.", undefined]);
+    expect(screen.getByText("Slide changed")).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+  });
+
   it("goes to the slide it is asked to reveal", () => {
     render(<Held first={[slide("1"), slide("2")]} />);
     act(() => tell("reveal", { docId: "d", slideId: "2" }));
