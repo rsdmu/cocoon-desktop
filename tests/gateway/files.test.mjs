@@ -315,9 +315,12 @@ describe("Excel and CSV", () => {
     assert.equal(kinds.trim(), "[['d', 'h:mm'], ['s', 'General'], ['d', '[h]:mm'], ['s', 'General']]");
   });
 
-  it("refuses a formula that reaches outside", async () => {
-    const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows: [[{ value: null, formula: '=WEBSERVICE("https://x.org")' }]], charts: [] }] });
-    await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), code("not_allowed"));
+  it("refuses a formula that looks outside or at no sheet, and says which", async () => {
+    for (const formula of ['=WEBSERVICE("https://x.org")', "=[autre.xlsx]A!A1", "=Mars!A1"]) {
+      const rows = [[{ value: 1 }, { value: 2 }], [{ value: null }, { value: null, formula }]];
+      const doc = draft({ kind: "sheet", sheets: [{ id: "n", name: "Feuille 1", rows, charts: [] }] });
+      await assert.rejects(files.render(doc, "xlsx", { locale: "en" }), (e) => code("not_allowed")(e) && /cell B2 of “Feuille 1” looks/.test(e.words.en) && /cellule B2 de « Feuille 1 » cherche/.test(e.words.fr), formula);
+    }
   });
 
   it("a column of amounts in a CSV is numbers, in French and in English, and what only looks like one stays words", async () => {
