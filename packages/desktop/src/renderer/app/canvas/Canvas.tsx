@@ -174,7 +174,10 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   const sets = useChanges(doc.id);
   const saving = useSaving(doc);
   const [rail, setRail] = useState<HTMLElement | null>(null);
-  const [zoom, setZoom] = useState(1);
+  // Each document keeps its own size: that of a slide says nothing of a letter.
+  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const zoom = sizes[doc.id] ?? 1;
+  const setZoom = useCallback((size: number) => setSizes((all) => ({ ...all, [doc.id]: size })), [doc.id]);
   const [asked, setAsked] = useState<"new" | "close" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
@@ -188,7 +191,10 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
 
   useCitations(session, places, readyId);
   usePrintInLight();
-  useEffect(() => setHistoryOpen(false), [doc.id]);
+  useEffect(() => {
+    setHistoryOpen(false);
+    setZooming(false);
+  }, [doc.id]);
 
   const latestSets = useRef(sets);
   latestSets.current = sets;
@@ -231,7 +237,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   const tools = <div ref={setRail} className="cv-rail" />;
   const slides = doc.content.kind === "slides";
   const max = slides ? SLIDE_ZOOM_MAX : ZOOM_MAX;
-  const zoomed = useMemo(() => ({ zoom: Math.min(zoom, max), setZoom }), [zoom, max]);
+  const zoomed = useMemo(() => ({ zoom, setZoom }), [zoom, setZoom]);
   const openZoom = () => {
     setZooming(true);
     // A slide too small to be read is made readable at once, not a tenth at a time.
@@ -267,7 +273,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             <div className="cv-work">
               <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
             </div>
-            {(zoomed.zoom !== 1 || (zooming && !tight)) && <ZoomPane max={max} onLeave={() => { setZooming(false); more.current?.focus(); }} />}
+            {(zoom !== 1 || (zooming && (!tight || slides))) && <ZoomPane max={max} onLeave={() => { setZooming(false); more.current?.focus(); }} />}
           </div>
           {narrow && tools}
           {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} place={decisions} />}

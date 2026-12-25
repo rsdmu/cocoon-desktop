@@ -482,6 +482,16 @@ def test_a_full_table_is_read_on_a_phone(people, cocoon: Cocoon, locale: str, tm
     cell.tap()
     expect(cell.get_by_role("textbox")).to_be_focused()
     expect(cell).to_be_in_viewport()
+    # A letter opened beside it has its own size; the slide keeps the one it was given.
+    person.button("canvas.more").click()
+    page.get_by_role("menuitem", name=person.t("canvas.newOrOpen")).click()
+    person.dialog.get_by_role("button", name=re.compile(f"^{re.escape(person.t('canvas.kind_text'))}")).first.click()
+    expect(person.work.locator(".cv-slides")).to_have_count(0)
+    expect(pane).to_have_count(0)
+    person.button("canvas.works").click()
+    page.get_by_role("menuitemradio", name=re.compile("postes")).or_(page.get_by_role("menuitemcheckbox", name=re.compile("postes"))).first.click()
+    expect(pane).to_be_visible()
+    assert cell.evaluate(height) >= 13.5
     pane.get_by_role("button", name=re.compile(re.escape(person.t("canvas.zoomReset")))).tap()
     expect(pane).to_have_count(0)
     assert cell.evaluate(height) < 6
