@@ -336,7 +336,7 @@ def _fake_python(root: pathlib.Path) -> pathlib.Path:
 def test_bundled_python_keeps_no_installer_and_no_folder_of_the_builder(tmp_path: pathlib.Path) -> None:
     root = _fake_python(tmp_path)
     lean_python.make_lean(root)
-    assert sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()) == [
+    assert sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()) == [
         "bin/python3.11", "lib/python3.11/_sysconfigdata__linux.py", "lib/python3.11/json/tool.py",
         "lib/python3.11/site-packages/pptx/pipeline.py", "lib/python3.11/site-packages/pypdfium2/__init__.py", "lib/python3.11/site-packages/threading_tools.py",
     ]
