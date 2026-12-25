@@ -162,4 +162,5 @@ export function senderOf(run: Run, sources: Source[]): string | null {
   return null;
 }
 
-export const addressesIn = (text: string): string[] => [...new Set(text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g) ?? [])];
+export const ADDRESSES = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+export const addressesIn = (text: string): string[] => [...new Set(text.match(ADDRESSES) ?? [])];

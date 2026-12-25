@@ -51,8 +51,9 @@ function freshest(held: ChatMessage | undefined, read: ChatMessage): ChatMessage
 export function putDetail(state: StoreState, detail: SessionDetail): StoreState {
   const held = state.details[detail.id];
   const messages = detail.messages.map((one) => freshest(held?.messages.find((m) => m.id === one.id), one));
+  const approvals = detail.approvals.map((one) => furthest(held?.approvals.find((a) => a.id === one.id), one));
   const waiting = held?.messages.filter((m) => m.id.startsWith(LOCAL)) ?? [];
-  let next: StoreState = { ...state, details: { ...state.details, [detail.id]: { ...detail, messages: [...messages, ...waiting] } } };
+  let next: StoreState = { ...state, details: { ...state.details, [detail.id]: { ...detail, approvals, messages: [...messages, ...waiting] } } };
   next = putSession(next, detail);
   for (const set of detail.changeSets) next = putChangeSet(next, set);
   return next;
@@ -107,8 +108,15 @@ export function dropDoc(state: StoreState, docId: string): StoreState {
   return { ...state, docs, changeSets };
 }
 
+/** What has left does not come back: a late reply never takes an approval back to an earlier step. */
+const STEP: Record<Approval["status"], number> = { pending: 0, approved: 1, done: 2, failed: 2, denied: 2, expired: 2 };
+const furthest = (held: Approval | undefined, read: Approval): Approval =>
+  held && (STEP[held.status] === 2 || STEP[held.status] > STEP[read.status]) ? held : read;
+
 export const putApproval = (state: StoreState, approval: Approval): StoreState =>
-  withDetail(state, approval.sessionId, (detail) => ({ ...detail, approvals: upsert(detail.approvals, approval) }));
+  withDetail(state, approval.sessionId, (detail) => ({
+    ...detail, approvals: upsert(detail.approvals, furthest(detail.approvals.find((one) => one.id === approval.id), approval)),
+  }));
 export const putConnector = (state: StoreState, connector: Connector): StoreState =>
   withApp(state, (app) => ({ connectors: upsert(app.connectors, connector) }));
 export const putPlugin = (state: StoreState, plugin: Plugin): StoreState =>
