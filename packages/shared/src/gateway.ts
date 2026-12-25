@@ -185,8 +185,6 @@ export const DEFAULT_SETTINGS: Settings = {
   locale: "en",
   theme: "system",
   textSize: "normal",
-  chatSide: "right",
-  chatWidth: 0.36,
   tone: "neutral",
   terminology: [],
   letterhead: { name: "", signature: "" },

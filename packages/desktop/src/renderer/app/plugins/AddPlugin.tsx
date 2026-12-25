@@ -75,11 +75,11 @@ export function AddPlugin({ onClose, onAdded }: AddPluginProps) {
               onFiles={(files) => takeFile(files[0])}
             />
             {picker ? (
-              <Button icon="folder" onPress={takeFolder} full>{t("add_folder")}</Button>
+              <Button onPress={takeFolder} full>{t("add_folder")}</Button>
             ) : (
               <div className="pg-path">
                 <Field label={t("add_path")} value={path} onChange={setPath} onEnter={takePath} autoComplete="off" />
-                {typed ? <Button icon="folder" onPress={takePath}>{t("add_path_act")}</Button> : null}
+                {typed ? <Button onPress={takePath}>{t("add_path_act")}</Button> : null}
               </div>
             )}
           </>
