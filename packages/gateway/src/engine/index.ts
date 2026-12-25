@@ -4,10 +4,12 @@ import { answer } from "./answer.js";
 import { editSheet, editSlides, editText } from "./edit.js";
 import { Live } from "./emitter.js";
 import { asksForChange } from "./doubt.js";
-import { decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
+import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
+import { createOffers } from "./offers.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
 import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
+import { stepBack } from "./undo.js";
 import { checkInput } from "./validate.js";
 import { BAD, ERR, SAY, STEP } from "./words.js";
 import { writeEmail, writeSheet, writeSlides, writeText } from "./write.js";
@@ -36,17 +38,18 @@ function docOf(docs: EngineDeps["docs"], session: SessionDetail, input: SendMess
 export function createEngine(deps: EngineDeps): Engine {
   const { sessions, docs, plugins, settings, bus } = deps;
   /** One answer at a time in a conversation. */
-  const running = new Map<string, { live: Live; abort: AbortController }>();
+  const running = new Map<string, { run: Run; abort: AbortController }>();
   /** The shortcut and the document of a request are not in the message: kept for « try again ». */
   const inputs = new Map<string, SendMessageInput>();
+  const offers = createOffers({ sessions, bus });
 
   bus.on((event) => {
     if (event.type !== "session_deleted") return;
-    const run = running.get(event.sessionId);
-    if (!run) return;
+    const work = running.get(event.sessionId);
+    if (!work) return;
     // Nothing more is written in a conversation that is gone.
-    run.live.closed = true;
-    run.abort.abort();
+    work.run.live.closed = true;
+    work.abort.abort();
     running.delete(event.sessionId);
   });
 
@@ -66,16 +69,16 @@ export function createEngine(deps: EngineDeps): Engine {
     const { request, locale } = requestOf(input);
     const abort = new AbortController();
     const live = new Live(message, bus, sessions);
-    running.set(session.id, { live, abort });
     const run: Run = { deps, live, signal: abort.signal, locale, settings: settings.get(), session, device, input, request, doc };
+    running.set(session.id, { run, abort });
     // Both messages are given back first; the work starts after.
     setImmediate(() => {
       // The conversation is free before the end is announced: the next request can follow at once.
       const free = () => {
-        if (running.get(session.id)?.live === live) running.delete(session.id);
+        if (running.get(session.id)?.run === run) running.delete(session.id);
       };
       work(run).then(
-        () => (sayCut(run), free(), live.close("done")),
+        () => (sayCut(run), offers.make(run), free(), live.close("done")),
         (error: unknown) => (free(), fail(live, error)),
       ).catch(() => {
         // The record could not be kept (disk full, conversation deleted): nothing is left to tell.
@@ -83,8 +86,10 @@ export function createEngine(deps: EngineDeps): Engine {
     });
   }
 
-  function halt(sessionId: string, { live, abort }: { live: Live; abort: AbortController }): void {
-    live.close("stopped", SAY.stopped(settings.get().locale));
+  function halt(sessionId: string, { run, abort }: { run: Run; abort: AbortController }): void {
+    // It was stopped: perhaps because an answer is not what the person wanted.
+    offers.make(run);
+    run.live.close("stopped", SAY.stopped(settings.get().locale));
     abort.abort();
     running.delete(sessionId);
   }
@@ -93,43 +98,56 @@ export function createEngine(deps: EngineDeps): Engine {
     if (running.has(sessionId)) throw new GatewayError("busy", ERR.busy);
   };
 
+  /** The request as it was sent, checked again for this device; as a change when it is worked on for the second time. */
+  function sentBefore(user: ChatMessage, device: Device, change: { answer: string; docId: string | undefined } | null): SendMessageInput {
+    const { text, attachments, selection, command } = user;
+    const input = checkInput(inputs.get(user.id) ?? { text, attachments, ...(selection ? { selection } : {}), ...(command ? { command } : {}) }, device);
+    return change ? { ...input, ...(change.docId ? { docId: change.docId } : {}), changes: change.answer } : input;
+  }
+
+  /** Writes the empty answer, then starts its work. */
+  function answerIn(sessionId: string, input: SendMessageInput, device: Device, assistant: ChatMessage): ChatMessage {
+    offers.withdraw(sessionId);
+    sessions.putMessage(assistant);
+    const answerNow = structuredClone(assistant);
+    begin(sessions.get(sessionId), input, device, assistant);
+    return answerNow;
+  }
+
+  /** « Change the document » under an answer: the same request again, this time as a change. */
+  function change(session: SessionDetail, answer: string, device: Device): { user: ChatMessage; assistant: ChatMessage } {
+    const docId = offers.docOf(session.id, answer);
+    if (!docId) throw new GatewayError("bad_request", BAD.changes);
+    const { user } = askedBy(session.messages, answer);
+    const input = sentBefore(user, device, { answer, docId });
+    docOf(docs, session, input, device);
+    requestOf(input);
+    return { user, assistant: answerIn(session.id, input, device, { ...blank(newId("m"), session.id, new Date().toISOString()), docId }) };
+  }
+
   return {
     send(sessionId, raw, device) {
       const input = checkInput(raw, device);
       const session = sessions.get(sessionId);
       free(sessionId);
+      if (input.changes) return change(session, input.changes, device);
       docOf(docs, session, input, device);
       requestOf(input);
       const now = Date.now();
-      const user: ChatMessage = {
-        id: newId("m"),
-        sessionId,
-        role: "user",
-        text: input.text.trim(),
-        createdAt: new Date(now).toISOString(),
-        status: "done",
-        steps: [],
-        citations: [],
-        attachments: input.attachments ?? [],
-        ...(input.selection ? { selection: input.selection } : {}),
-        ...(input.command ? { command: input.command } : {}),
-        ...tiedTo(device),
-      };
+      const user = asking(sessionId, input, new Date(now).toISOString(), device);
       const assistant = { ...blank(newId("m"), sessionId, new Date(now + 1).toISOString()), ...tiedTo(device) };
       inputs.set(user.id, input);
       if (inputs.size > 500) inputs.delete(inputs.keys().next().value!);
       sessions.putMessage(user);
-      sessions.putMessage(assistant);
-      const answerNow = structuredClone(assistant);
-      begin(sessions.get(sessionId), input, device, assistant);
-      return { user, assistant: answerNow };
+      return { user, assistant: answerIn(sessionId, input, device, assistant) };
     },
 
     stop(messageId) {
-      for (const [sessionId, run] of running) {
-        if (run.live.message.id !== messageId) continue;
-        halt(sessionId, run);
-        return structuredClone(run.live.message);
+      for (const [sessionId, work] of running) {
+        const { message } = work.run.live;
+        if (message.id !== messageId) continue;
+        halt(sessionId, work);
+        return structuredClone(message);
       }
       return sessions.getMessage(messageId);
     },
@@ -138,37 +156,21 @@ export function createEngine(deps: EngineDeps): Engine {
       const { sessionId } = sessions.getMessage(messageId);
       free(sessionId);
       const session = sessions.get(sessionId);
-      const at = session.messages.findIndex((m) => m.id === messageId);
-      const asked = session.messages[at]?.role === "user" ? at : at - 1;
-      const user = session.messages[asked];
-      if (user?.role !== "user") throw new GatewayError("bad_request", BAD.retry);
-      const old = session.messages[asked + 1];
-      const input = checkInput(
-        inputs.get(user.id) ?? { text: user.text, attachments: user.attachments, ...(user.selection ? { selection: user.selection } : {}), ...(user.command ? { command: user.command } : {}) },
-        device,
-      );
+      const { user, old, first } = askedBy(session.messages, messageId);
+      const input = sentBefore(user, device, old && first && old !== first ? { answer: first.id, docId: old.docId } : null);
       docOf(docs, session, input, device);
       requestOf(input);
       // Trying again gives up the changes proposed before: not those of a document out of reach.
       if (device.scope.docId && old?.docId && old.docId !== device.scope.docId) throw new GatewayError("not_allowed", BAD.computer);
-      if (old?.role === "assistant" && old.changeSetId && old.docId) {
-        try {
-          docs.settle(old.docId, old.changeSetId, { reject: "all" }, device.id);
-        } catch {
-          // The document is gone or everything was settled: nothing waits any more.
-        }
-      }
+      if (old) giveUp(docs, old, device);
       // The same id: the new answer takes the place of the old one on every screen.
-      const again = old?.role === "assistant" ? old : null;
-      const assistant = { ...blank(again?.id ?? newId("m"), sessionId, again?.createdAt ?? new Date().toISOString()), ...tiedTo(device) };
-      sessions.putMessage(assistant);
-      const answerNow = structuredClone(assistant);
-      begin(sessions.get(sessionId), input, device, assistant);
-      return { user, assistant: answerNow };
+      const own = input.changes && input.docId ? { docId: input.docId } : tiedTo(device);
+      const assistant = { ...blank(old?.id ?? newId("m"), sessionId, old?.createdAt ?? new Date().toISOString()), ...own };
+      return { user, assistant: answerIn(sessionId, input, device, assistant) };
     },
 
     dispose() {
-      for (const [sessionId, run] of running) halt(sessionId, run);
+      for (const [sessionId, work] of running) halt(sessionId, work);
     },
   };
 }
@@ -191,13 +193,47 @@ const blank = (id: string, sessionId: string, createdAt: string): ChatMessage =>
   id, sessionId, role: "assistant", text: "", createdAt, status: "streaming", steps: [], citations: [], attachments: [],
 });
 
+const asking = (sessionId: string, input: SendMessageInput, createdAt: string, device: Device): ChatMessage => ({
+  id: newId("m"),
+  sessionId,
+  role: "user",
+  text: input.text.trim(),
+  createdAt,
+  status: "done",
+  steps: [],
+  citations: [],
+  attachments: input.attachments ?? [],
+  ...(input.selection ? { selection: input.selection } : {}),
+  ...(input.command ? { command: input.command } : {}),
+  ...tiedTo(device),
+});
+
+/** The request behind a message and the answer to try again. A request has two answers when the second one is a change. */
+function askedBy(messages: ChatMessage[], id: string): { user: ChatMessage; first: ChatMessage | null; old: ChatMessage | null } {
+  const at = messages.findIndex((m) => m.id === id);
+  const asked = messages.findLastIndex((m, i) => i <= at && m.role === "user");
+  if (asked < 0) throw new GatewayError("bad_request", BAD.retry);
+  const answerAt = (i: number): ChatMessage | null => (messages[i]?.role === "assistant" ? messages[i]! : null);
+  return { user: messages[asked]!, first: answerAt(asked + 1), old: answerAt(Math.max(at, asked + 1)) };
+}
+
+function giveUp(docs: EngineDeps["docs"], { docId, changeSetId }: ChatMessage, device: Device): void {
+  if (!docId || !changeSetId) return;
+  try {
+    docs.settle(docId, changeSetId, { reject: "all" }, device.id);
+  } catch {
+    // The document is gone or everything was settled: nothing waits any more.
+  }
+}
+
 const MAKES = new Set<Job>(["write", "new_email", "new_slides", "new_sheet"]);
 const NEEDS: Partial<Record<Job, "text" | "sheet" | "slides">> = { edit_text: "text", edit_sheet: "sheet", edit_slides: "slides" };
 
 async function work(run: Run): Promise<void> {
   const { deps, input } = run;
+  if (stepBack(run)) return;
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
-  let job = decideJob({ text: run.request, ...facts });
+  let job = input.changes && run.doc ? changeOf(run.doc.content.kind) : decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.
   if (job === "send" || job === "upload") {
     if (input.command) job = decideJob({ text: input.text, ...facts });

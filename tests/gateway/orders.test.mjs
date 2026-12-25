@@ -13,7 +13,7 @@ describe("a sentence with a document open", () => {
       "open full screen", "plein écran s'il te plaît", "begin my presentation now", "lance le diaporama", "go to the last page", "va à la diapo 6"]);
   });
   it("the same verbs with a part of the text are an order", () => {
-    all("order", ["stop calling her madam", "Save the garden story for the end", "cancel the Thursday visit", "share the cost between the four families", "go back to a softer tone", "Reviens à un ton plus léger",
+    all("order", ["undo that and use a warmer tone", "stop calling her madam", "Save the garden story for the end", "cancel the Thursday visit", "share the cost between the four families", "go back to a softer tone", "Reviens à un ton plus léger",
       "restore some hope in the last lines", "start the presentation with the budget", "arrête de répéter son nom", "print the names in capitals", "Save this sentence, drop the rest", "jump to the end of the story much sooner than you do", "scroll down and thin out the last part", "va à la diapo 6 et allège-la"]);
     assert.equal(saidOf("go to the last page and tell me who signs"), "question");
   });

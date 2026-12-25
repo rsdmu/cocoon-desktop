@@ -57,7 +57,8 @@ function message(body: Json): SendMessageInput {
     const command = object(body.command);
     input.command = { pluginId: id(command.pluginId), commandId: id(command.commandId) };
   }
-  if (!input.text.trim() && !input.attachments?.length && !input.command) throw badRequest();
+  if (body.changes !== undefined) input.changes = id(body.changes);
+  if (!input.text.trim() && !input.attachments?.length && !input.command && !input.changes) throw badRequest();
   return input;
 }
 
@@ -118,6 +119,7 @@ export const sessionRoutes: Route[] = [
     guard.session(param("id"));
     const input = message(await body());
     assertReach(guard, input);
+    if (input.changes) ownMessage(guard, services.sessions.getMessage(input.changes));
     return new Reply(202, services.engine.send(param("id"), input, device));
   }),
   scoped("POST", "/api/messages/:id/stop", ({ services, guard, param }) => {

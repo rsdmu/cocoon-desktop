@@ -38,7 +38,12 @@ function isSelection(s: unknown): s is Selection {
 /** Everything in a request comes from a screen: only known fields of the right shape go on. */
 export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (!isObject(raw) || typeof raw.text !== "string") throw bad();
-  const { text, attachments = [], selection, shortcut, command, docId } = raw;
+  const { text, attachments = [], selection, shortcut, command, docId, changes } = raw;
+  if (changes !== undefined) {
+    // The request is already written: nothing comes with it.
+    if (!str(changes, 200) || text.trim()) throw bad();
+    return { text: "", changes };
+  }
   if (text.length > MAX_TEXT) throw new GatewayError("too_large", BAD.long);
   if (!text.trim() && command === undefined) throw bad(BAD.empty);
   if (!Array.isArray(attachments) || !attachments.every(isAttachment)) throw bad();
