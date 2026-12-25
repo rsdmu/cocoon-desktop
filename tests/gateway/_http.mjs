@@ -27,7 +27,7 @@ export const TALK = [
   said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1" }),
 ];
 export const SETTINGS = {
-  locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, chatSide: "left",
+  locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, exportStyle: "marked",
   letterhead: { name: "PRIVATE", signature: "PRIVATE" }, terminology: [{ use: "PRIVATE", insteadOf: "x" }], saveFolder: "/PRIVATE",
 };
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -67,9 +67,6 @@ const CHECKS: { [K in keyof Settings]: Check<K> } = {
   locale: oneOf("en", "fr"),
   theme: oneOf("system", "light", "dark"),
   textSize: oneOf("normal", "large", "larger"),
-  chatSide: oneOf("right", "left"),
-  chatWidth: (value) =>
-    typeof value === "number" && Number.isFinite(value) ? Math.min(0.6, Math.max(0.25, value)) : undefined,
   tone: oneOf("neutral", "warm", "formal", "plain"),
   terminology,
   letterhead: (value, current) => {
