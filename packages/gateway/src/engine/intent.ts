@@ -105,6 +105,8 @@ const NEW = /\b(?:new|another|nouveau|nouvelle|nouvel|autre)\b/;
 /** Something beside what is open, not a part of it: « a separate reminder », « un document à part ». */
 const APART = /\b(?:separate|second|another|separee?|deuxieme|autre)\b|\ba part\b|\bto go with\b/;
 const A_PART = new RegExp(String.raw`\b(?:${PIECE}|tables?|tableaux?|lists?|listes?|images?|photos?|slides?|diapo\w*)`);
+/** « Make it shorter », « fais-le en trois lignes », « a warmer version »: said of the answer above, when nothing is open. */
+const AGAIN = /^(?:make|write|turn|say|fais|faites|ecris|ecrivez|redige[rz]?)[- ](?:it|them|this|that|these|those|le|la|les|ca|cela)(?: (?:a (?:bit|little|lot)|much|even|sound|look|read|un peu|beaucoup|encore))* (?:more|less|again|in|without|one|two|three|\d+|short|simple|(?!paper|another|other|under|over|after)\w+er|plus|moins|en|sans|a nouveau|deux|trois|court|simple)\b|\b(?:shorter|simpler|longer|warmer|softer|clearer|friendlier) versions?\b|\bversions? (?:un peu )?(?:plus|moins)\b/;
 const N_REMINDER = /\b(?:follow-?up|reminder|rappel|relance)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
@@ -212,7 +214,7 @@ export function decideJob(input: IntentInput): Job {
   if (file === "sheet" && (edits || TOTAL.test(t))) return "edit_sheet";
   if (file === "slides" && edits) return "edit_slides";
   if (file === "text" && edits) return "edit_text";
-  return makes ? "write" : "answer";
+  return makes && (input.attachments.length || !AGAIN.test(t)) ? "write" : "answer";
 }
 
 /**
