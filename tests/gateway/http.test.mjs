@@ -395,6 +395,8 @@ describe("a phone", () => {
       const { before, after, differences } = answer.compared;
       assert.deepEqual([before.sourcePath, after.sourcePath], ["lease.docx", "doc:doc_1"]);
       assert.deepEqual(differences.map((d) => [d.before, d.after, d.from?.sourcePath, d.to?.sourcePath]), [["Rent: 900", "Rent: 950", "lease.docx", "doc:doc_1"], ["No pets.", "", "lease.docx", undefined]]);
+      const turned = body.messages.find((m) => m.id === "m_last").compared;
+      assert.deepEqual([turned.before, turned.after, ...turned.differences.flatMap((d) => [d.from, d.to])].map((one) => one.sourcePath), ["doc:doc_1", "lease.docx", "doc:doc_1", "lease.docx"]);
     }
     const places = (set) => set.changes.map((change) => change.sources?.map((one) => [one.sourcePath, one.fileName]));
     const hidden = [[["lease.docx", "lease.docx"], ["doc:doc_1", "doc_1"]], undefined];
