@@ -171,6 +171,7 @@ describe("answers that wait while more is asked", () => {
     assert.deepEqual(edits(cell(1, 1, "a", "Phone"), cell(2, 1, "b"), cell(1, 1, "c", "Phone")), [cell(1, 1, "c", "Phone"), cell(2, 1, "b")]);
     const whole = { op: "replace_block", blockId: "t", block: person() };
     const other = { ...cell(1, 1, "a"), blockId: "u" };
+    assert.deepEqual(edits(cell(1, 1, "a"), other), [cell(1, 1, "a"), other], "the same place in two tables");
     assert.deepEqual(edits(cell(1, 1, "a"), other, whole), [other, whole]);
     assert.deepEqual(edits(whole, cell(1, 1, "a")), [whole, cell(1, 1, "a")]);
   });
