@@ -122,7 +122,7 @@ const amounts: Rule[] = [
 ];
 
 const RULES: Rule[] = [...contacts, ...dates, ...times, ...amounts];
-const NOT_FACTS = [/\[\d+(?:\s?[,;–-]\s?\d+)*\]/g, /^\s*(?:\d+[.)]|#+)\s/gm];
+const NOT_FACTS = [/\[\d+(?:\s?[,;–-]\s?\d+)*\]/g, /^[^\S\n]*(?:\d+[.)]|#+)\s/gm];
 
 function sentenceIndex(text: string): (at: number) => string {
   let from = 0;

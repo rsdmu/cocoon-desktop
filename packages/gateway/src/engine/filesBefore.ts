@@ -20,14 +20,14 @@ const SOMEONE = /\b(?:he|she|him|her|they|them|their|(?<!fait-|faut-|s'|-t-)(?:i
 const MAY_I = /\b(?:can|may|must|should|could|am|are) (?:i|we)\b|\bdo (?:i|we) (?:have|need) to\b|\b(?:puis-je|peut-on|dois-je|doit-on|est-ce qu(?:e je|'on|e nous) (?:peux|peut|dois|doit|pouvons|devons))\b/;
 const DEFINES = /^(?:what(?:'s| is| are) an? |define |c'est quoi |qu'est-ce qu(?:e c'est qu')?'?une? )/;
 const A_THING = /\b(?:an?|une?|des|some) (?:\S+ )?\S+[\s.!]*$/;
-const QUOTED = /[«“"][^»”"]+[»”"]/;
+const QUOTED = /[«“"][^«»“”"]+[»”"]/;
 
 const about = (text: string): string[] => words(text).filter((word) => (word.length > 1 || /\d/.test(word)) && !HELP.has(word) && !HELP.has(stem(word)));
 const root = (word: string): string => (/\d/.test(word) ? word : stem(word).slice(0, 5));
 const rootsOf = (text: string): Set<string> => new Set(about(text).filter((word) => !TIME.has(word) && !/^\d{1,2}$/.test(word)).map(root));
 
 /** « Write to Lise », and Lise is in the file. */
-const namesOf = (text: string): string[] => (text.match(/(?<=\S\s+)\p{Lu}[\p{L}-]+/gu) ?? []).flatMap(about);
+const namesOf = (text: string): string[] => (text.match(/\p{Lu}(?<=\S\s+\p{Lu})[\p{L}-]+/gu) ?? []).flatMap(about);
 
 /** « Thank you », « undo that »: nothing has to be read for these. */
 export const needsReading = (request: string): boolean => !["talk", "command"].includes(saidOf(request));

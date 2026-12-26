@@ -281,7 +281,7 @@ export function editableKind(attachment: Attachment): "text" | "sheet" | "slides
 }
 
 const INSERT = /\b(?:add|insert|continue|append|ajoute[rz]?|insere[rz]?|continue[rz]?|poursui\w*)\b/;
-const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[rz]?)\s+(?:this|that|these|the selection|it|ce|cet|cette|ces|la selection|le|ca)?\s*(?:paragraphs?|passages?|sections?|blocks?|lines?|sentences?|text|paragraphes?|blocs?|lignes?|texte)?[\s.!]*$/;
+const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[rz]?)(?=\s)(?:\s+(?:this|that|these|the selection|it|ce|cet|cette|ces|la selection|le|ca))?(?:\s+(?:paragraphs?|passages?|sections?|blocks?|lines?|sentences?|text|paragraphes?|blocs?|lignes?|texte))?[\s.!]*$/;
 const WHOLE = /\b(?:translate|proofread|simplify|shorten|shorter|condense|rewrite|rephrase|reword|improve|polish|correct|fix|formal|friendlier|warmer|clearer|simpler|longer|traduis\w*|traduire|corrige\w*|simplifi\w*|simple|raccourci\w*|court|courte|abreg\w*|condens\w*|reecri\w*|reformul\w*|amelior\w*|formel|formelle|clair|claire|chaleureu(?:x|se)|allong\w*)\b/;
 const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sentence|intro\w*|conclusion|premier|premiere|deuxieme|troisieme|dernier|derniere|paragraphe|titre|phrase)\b/;
 

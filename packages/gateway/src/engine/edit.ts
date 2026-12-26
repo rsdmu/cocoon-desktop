@@ -50,8 +50,8 @@ function cleanPassage(raw: string): string {
   }
   const lines = text.split("\n");
   if (lines.length > 1 && isPreamble(lines[0]!)) text = lines.slice(1).join("\n").trim();
-  const quoted = /^(["“«])\s*([\s\S]*?)\s*(["”»])$/.exec(text);
-  return quoted && !/["“”«»]/.test(quoted[2]!) ? quoted[2]! : text;
+  const within = text.length > 1 && /^["“«]/.test(text) && /["”»]$/.test(text) ? text.slice(1, -1) : null;
+  return within !== null && !/["“”«»]/.test(within) ? within.trim() : text;
 }
 
 /** Changes the words from `start` to `end` and keeps the look of what stands around. */
