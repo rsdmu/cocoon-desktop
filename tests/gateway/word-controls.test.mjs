@@ -106,6 +106,47 @@ describe("content controls of a Word file", () => {
     assert.deepEqual([narrower.blocks, /w:sdt/.test(narrower.body)], [[[["a"]]], false]);
   });
 
+  it("a box to tick says the same by its sign and by its state, and is a box no more with other words", () => {
+    const box = (sign, state, states = "") => `<w:sdt><w:sdtPr><w14:checkbox>${state}${states}</w14:checkbox></w:sdtPr><w:sdtContent>${r(sign)}</w:sdtContent></w:sdt>`;
+    const checked = (n) => `<w14:checked w14:val="${n}"/>`;
+    const own = '<w14:checkedState w14:val="25A0" w14:font="Arial"/><w14:uncheckedState w14:val="25A1" w14:font="Arial"/>';
+    const line = (...of) => p(box(...of), r(" Parking"));
+    const to = (from, sign) => written(word(from), say(`${sign} Parking`)).body;
+    assert.equal(to(line("☐", checked(0)), "☒"), line("☒", checked(1)));
+    assert.equal(to(line("☐", ""), "☑"), line("☑", checked(1)));
+    assert.equal(to(line("☒", checked(1)), "☐"), line("☐", checked(0)));
+    assert.equal(to(line("□", checked(0), own), "■"), line("■", checked(1), own));
+    assert.equal(to(line("■", checked(1), own), "□"), line("□", checked(0), own));
+    assert.equal(to(line("☐", checked(0)), "☐"), line("☐", checked(0)));
+    assert.doesNotMatch(to(line("☐", checked(0)), "No"), /checkbox/);
+    const inCell = (of) => table(row(cell(p(r("Parking"))), cell(of)));
+    const around = (sign, n) => box(sign, checked(n)).replace(/(<w:sdtContent>)(.*)(<\/w:sdtContent>)/, (_, a, words, b) => `${a}${p(words)}${b}`);
+    assert.equal(written(word(inCell(around("☐", 0))), put(0, 1, "☑")).body, inCell(around("☑", 1)));
+  });
+
+  it("a date that changed does not keep the old one in its properties", () => {
+    const date = (full, day) => p(r("On "), `<w:sdt><w:sdtPr><w:date${full}><w:dateFormat w:val="d MMMM yyyy"/></w:date></w:sdtPr><w:sdtContent>${r(day)}</w:sdtContent></w:sdt>`);
+    const full = ' w:fullDate="2025-03-01T00:00:00Z"';
+    assert.equal(written(word(date(full, "1 March 2025")), say("On 2 June 2026")).body, date("", "2 June 2026"));
+    assert.equal(written(word(date(full, "1 March 2025")), say("From 1 March 2025")).body, date(full, "1 March 2025").replace("On ", "From "));
+  });
+
+  it("the number of a control stays its own: copied rows and columns have none", () => {
+    const own = (n) => `<w:id w:val="${n}"/>`;
+    const bytes = word(table(row(cell(p(r("a"))), cell(p(answeredControl(r("1"), own(7))))), row(cell(p(r("b"))), cell(p(answeredControl(r("2"), own(8)))))));
+    const ids = (body) => [...body.matchAll(/<w:id w:val="(\d+)"/g)].map((m) => m[1]);
+    const longer = written(bytes, (block) => ({ ...block, rows: [["b", "2"], ["c", "3"], ["d", "4"]] }));
+    assert.deepEqual([longer.blocks, ids(longer.body)], [[[["a", "1"], ["b", "2"], ["c", "3"], ["d", "4"]]], ["7", "8"]]);
+    const wider = written(bytes, (block) => ({ ...block, headers: ["a", "1", "x"], rows: [["b", "2", "y"]] }));
+    assert.deepEqual([wider.blocks, ids(wider.body)], [[[["a", "1", "x"], ["b", "2", "y"]]], ["7", "8"]]);
+  });
+
+  it("words written after a control do not cut it in two", () => {
+    const end = '<w:bookmarkEnd w:id="1"/>';
+    const { body } = written(word(p(r("Name: "), answeredControl(r("Ana") + end, '<w:id w:val="7"/>'), r("."))), say("Name: Ana Ruiz."));
+    assert.equal(body, p(r("Name: "), answeredControl(r("Ana") + end, '<w:id w:val="7"/>'), r(" Ruiz.")));
+  });
+
   it("a picture before the words stays before the new ones", () => {
     const mark = '<w:bookmarkStart w:id="1" w:name="top"/>';
     assert.equal(written(word(p(mark, r("Old"))), say("New")).body, p(mark, r("New")));

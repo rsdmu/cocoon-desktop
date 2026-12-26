@@ -1,3 +1,4 @@
+import { copyOf } from "./docxControl.js";
 import { cellText, inside, readTable, rowCells } from "./docxRead.js";
 import { plainChars, setChars } from "./docxWrite.js";
 import { child, childrenOf, clone, detach, escapeXml, insertAfter, insertAt, topOf, xml, type XmlElement } from "./xml.js";
@@ -20,7 +21,7 @@ function setCell(cell: XmlElement, text: string): void {
     paragraphs.push(...inside(cell, ["w:p"]));
   }
   while (paragraphs.length < lines.length) {
-    const copy = clone(paragraphs.at(-1)!);
+    const copy = copyOf(paragraphs.at(-1)!);
     insertAfter(paragraphs.at(-1)!, copy);
     paragraphs.push(copy);
   }
@@ -45,7 +46,7 @@ function unmerge(row: XmlElement, wanted: string[]): void {
     detach(span);
     let last = owner;
     for (let i = cells.indexOf(owner) + 1; i < cells.length && cells[i] === null; i += 1) {
-      const copy = clone(owner);
+      const copy = copyOf(owner);
       setCell(copy, "");
       insertAfter(topOf(last, row), copy);
       last = copy;
@@ -58,7 +59,7 @@ function setRow(row: XmlElement, wanted: string[]): void {
   const cells = inside(row, ["w:tc"]);
   const width = rowCells(row).length;
   for (let i = width; i < wanted.length; i += 1) {
-    const copy = clone(cells.at(-1)!);
+    const copy = copyOf(cells.at(-1)!);
     const props = child(copy, "w:tcPr");
     const span = props && child(props, "w:gridSpan");
     if (span) detach(span);
@@ -120,7 +121,7 @@ export function syncTable(table: XmlElement, headers: string[], rows: string[][]
     const source = from[j];
     // A new row looks like the one above it, but never like the header.
     const near = from.slice(0, j).findLast((x) => x) ?? Math.min(1, elements.length - 1);
-    const row = source !== null ? elements[source] : clone(templates[near]);
+    const row = source !== null ? elements[source] : copyOf(templates[near]);
     if (last) follow(last, row, from.slice(j + 1));
     else if (source === null) insertAt(table, table.children.indexOf(topOf(elements[0], table)), row);
     setRow(row, cells);

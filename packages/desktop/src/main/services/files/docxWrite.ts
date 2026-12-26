@@ -2,7 +2,7 @@ import path from "node:path";
 import { strToU8 } from "fflate";
 import type { Block, TextRun } from "@cocoon/shared";
 import type { DocxPackage } from "./docxParts.js";
-import { answered, isAsking, lookOfAnswer, shellOf } from "./docxControl.js";
+import { answered, isAsking, lookOfAnswer, release, shellOf } from "./docxControl.js";
 import { atomsOf, flagsOf, type Atom, type Wrap } from "./docxRead.js";
 import {
   all, append, attr, child, clone, detach, escapeXml, insertAt, isElement, parseXml, writeXml, xml,
@@ -119,6 +119,8 @@ export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<X
     const base = lookOfAnswer(paragraph, like);
     // Words typed at the edge of a link are not part of it.
     const wrap = replaced ? replaced.wrap : before && after && before.wrap === after.wrap ? before.wrap : null;
+    // Written after a control: its last marks stay in it, or it would be cut in two.
+    while (before?.wrap && wrap !== before.wrap && atoms[at]?.node && atoms[at].wrap === before.wrap) result.push(atoms[at++]);
     for (; j < end; j += 1) result.push({ char: chars[j].char, look: styled(base, chars[j]), wrap });
     j -= 1;
   }
@@ -152,7 +154,8 @@ function rebuild(paragraph: XmlElement, atoms: Atom[], changed: ReadonlySet<Wrap
   const inRun = new Map(atoms.filter((a) => a.node).map((a) => [a.node!, a.node!.parent?.name === "w:r"]));
   const props = child(paragraph, "w:pPr");
   paragraph.children = props ? [props] : [];
-  const holderOf = holders(paragraph, changed);
+  const changedShells: XmlElement[] = [];
+  const holderOf = holders(paragraph, (wrap, shell) => changed.has(wrap) && changedShells.push(shell));
   let holder = paragraph;
   let run: XmlElement | null = null;
   let last: Atom | null = null;
@@ -184,10 +187,11 @@ function rebuild(paragraph: XmlElement, atoms: Atom[], changed: ReadonlySet<Wrap
     }
     last = atom;
   }
+  changedShells.forEach(release);
 }
 
 /** Makes the links and the controls again around the words that stood in them. */
-function holders(paragraph: XmlElement, changed: ReadonlySet<Wrap | null>): (wrap: Wrap | null) => XmlElement {
+function holders(paragraph: XmlElement, tell: (wrap: Wrap, shell: XmlElement) => void): (wrap: Wrap | null) => XmlElement {
   const made = new Map<Wrap, { shell: XmlElement; holder: XmlElement }>();
   const holderOf = (wrap: Wrap | null): XmlElement => {
     if (!wrap) return paragraph;
@@ -195,8 +199,9 @@ function holders(paragraph: XmlElement, changed: ReadonlySet<Wrap | null>): (wra
     const old = made.get(wrap);
     // Only while nothing else came after it: the order of the words comes first.
     if (old && around.children.at(-1) === old.shell) return old.holder;
-    const one = shellOf(wrap.element, changed.has(wrap));
+    const one = shellOf(wrap.element, old !== undefined);
     append(around, one.shell);
+    tell(wrap, one.shell);
     made.set(wrap, one);
     return one.holder;
   };
