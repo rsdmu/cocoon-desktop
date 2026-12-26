@@ -99,6 +99,29 @@ def test_the_fields_of_a_pdf_are_written_by_hand(person: Person, cocoon: Cocoon,
 
 
 @pytest.mark.account
+@pytest.mark.parametrize("way", ["wheel", "end"])
+def test_letters_of_a_pdf_are_kept_wherever_one_scrolls(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path, way: str) -> None:
+    form(person, cocoon, tmp_path)
+    page, pages = person.page, person.work.locator(".cv-src-scroll")
+    field(person, "Name").click()
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Ana", delay=20)
+    if way == "end":
+        # On a Mac this key scrolls to the last page; elsewhere it goes to the end of the words.
+        page.keyboard.press("End")
+        page.wait_for_timeout(400)
+    else:
+        pages.hover()
+        page.mouse.wheel(0, 9000)
+        expect(person.work.locator(".cv-src-sheet[data-page='4']")).to_be_in_viewport(timeout=LONG)
+        expect(field(person, "Name")).not_to_be_in_viewport()
+    page.wait_for_timeout(300)
+    page.keyboard.type(" Diaz", delay=20)
+    expect(field(person, "Name")).to_have_value("Ana Diaz")
+    expect(field(person, "Name")).to_be_in_viewport()
+
+
+@pytest.mark.account
 def test_each_answer_of_a_pdf_is_decided_alone(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
     form(person, cocoon, tmp_path)
     propose(person, cocoon, ("f0", "Ana Diaz"), ("f1", "514 555-0199"), ("f3", "on"), ("f4", "Telephone"), ("f8", "438 555-0100"))

@@ -53,7 +53,7 @@ export function Fields({ page, box, scale, form, readOnly }: Props) {
 
   return (
     <div
-      ref={layer} className="cv-src-fields light" role="group" aria-label={t("toFill", { page })} style={{ ...box, ["--cv-point" as string]: `${scale}px` }} onKeyDown={onKeyDown}
+      ref={layer} className="cv-src-fields light" data-fields={page} role="group" aria-label={t("toFill", { page })} style={{ ...box, ["--cv-point" as string]: `${scale}px` }} onKeyDown={onKeyDown}
       onFocus={({ target }) => setWriting(target.matches("input[type=text], textarea") ? target.dataset.field ?? null : null)}
       onBlur={() => setWriting(null)}
     >
@@ -133,10 +133,11 @@ function Buttons({ field, name, answer, chosen, readOnly, write }: OneProps) {
             </NewMark>
           );
         }
+        const on = field.value === option;
         return (
           <span key={option} className="cv-f-one" style={placeAt(box)}>
-            {field.was !== undefined && <span className="cv-f-mark" data-round="">{field.value === option && <i />}</span>}
-            <input type="radio" name={field.id} aria-label={option} checked={field.value === option} disabled={readOnly} onChange={() => write(field, option, true)} />
+            {answer && on ? <span className="cv-f-mark" data-round="" data-goes=""><Icon name="close" /></span> : field.was !== undefined && <span className="cv-f-mark" data-round="">{on && <i />}</span>}
+            <input type="radio" name={field.id} aria-label={option} checked={on} disabled={readOnly} onChange={() => write(field, option, true)} />
           </span>
         );
       })}
