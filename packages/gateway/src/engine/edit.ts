@@ -5,7 +5,7 @@ import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout 
 import { isPreamble, textOf } from "./draft.js";
 import { giveAnswer, sayDoubts, viaHarness } from "./harness.js";
 import { decideJob, editShape, plain, someSlides, wantsTotals, wholeDeck } from "./intent.js";
-import { clip, tokens } from "./language.js";
+import { clip, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { saidOf } from "./orders.js";
@@ -147,6 +147,14 @@ function peopleIn(run: Run, email: EmailContent): Edit[] | null {
   return [{ op: { op: "set_email", [field]: [...new Set([...email[field], ...people])] } }];
 }
 
+const FOR_WORDS = /^(?:explain|expli\w*|tell|dis|dites|check|verifie\w*|list|liste\w*|count|compte\w*|compare\w*|summari[sz]e|sum up|resume\w*|find|trouve\w*)\b/;
+
+/** Something is asked that is no change of the text: « is it too long? ». « Hello », « if possible » and thanks ask nothing. */
+function asksElse(text: string, doc: CanvasDoc): boolean {
+  const one = (sentence: string): boolean => (/\?\s*$/.test(sentence) && words(sentence).length > 2) || FOR_WORDS.test(plain(sentence)) || ["tell", "command"].includes(saidOf(sentence));
+  return text.split(/(?<=[.!?;\n])\s*/).filter(Boolean).some(one) || !["answer", "edit_text"].includes(decideJob({ text, doc, attachments: [] }));
+}
+
 /**
  * What code changes by itself in an email: its subject, its people. « Make it shorter, and change the subject to Visit »:
  * the subject waits in `run.also`, and the request becomes what is left to do.
@@ -154,13 +162,13 @@ function peopleIn(run: Run, email: EmailContent): Edit[] | null {
 function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
   if (doc.content.kind !== "email") return null;
   const { email } = doc.content;
-  const given = subjectIn(run.input.text, email.subject);
+  const isChange = (text: string): boolean => decideJob({ text, doc, attachments: [] }) === "edit_text";
+  const given = subjectIn(run.input.text, email.subject, isChange);
   if (!given) return peopleIn(run, email);
   const edits: Edit[] = [{ op: { op: "set_email", subject: clip(given.subject, 200) } }];
   const text = given.rest.join("\n");
-  const more = text !== "" && !run.input.command && decideJob({ text, doc, attachments: [] }) === "edit_text";
-  // « Hello », « thank you »: nothing more to do.
-  if (!more && (!text || run.input.command || ["talk", "fact"].includes(saidOf(text)))) return edits;
+  const more = isChange(text);
+  if (run.input.command || !(more || asksElse(text, doc))) return edits;
   run.also = { edits, asked: run.request };
   // A question beside a change: one answer does one of the two, and says so.
   if (!more) return [];

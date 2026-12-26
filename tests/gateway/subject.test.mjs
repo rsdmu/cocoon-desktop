@@ -45,7 +45,7 @@ describe("the subject of an email, as the request gives it", () => {
     for (const [text, old, want] of [
       ["Change the subject from Lunch to go to Picnic plans", "Lunch to go", "Picnic plans"], ["Change l’objet de Repas pour emporter à Pique-nique", "Repas pour emporter", "Pique-nique"],
       ["Remplace l’objet Repas pour emporter par Pique-nique", "Repas pour emporter", "Pique-nique"], ["Change the subject to Lunch to go to the park", "Lunch to go", "Lunch to go to the park"],
-    ]) assert.deepEqual(subjectIn(text, old), { subject: want, rest: [] }, text);
+    ]) assert.deepEqual(subjectIn(text, old, () => false), { subject: want, rest: [] }, text);
   });
 
   it("keeps words of its own that look like another order", async () => {
@@ -54,6 +54,12 @@ describe("the subject of an email, as the request gives it", () => {
       ["Change the subject to Gate closed. Do not enter.", "Gate closed. Do not enter."], ["Change the subject to Bread, soup and tea", "Bread, soup and tea"],
       ["Change the subject to “Stop and add a line”", "Stop and add a line"], ["Change the subject to “Swan Lake” tickets", "“Swan Lake” tickets"],
       ["Change the subject to The “Nutcracker” show", "The “Nutcracker” show"],
+      // Said to the person who gets the email, or of something that is no part of it.
+      ["Change the subject to Snow tonight, move your bike before the end of the day", "Snow tonight, move your bike before the end of the day"],
+      ["Change the subject to Moving day, change the message of your answering machine", "Moving day, change the message of your answering machine"],
+      ["Change the subject to Come and make it a summer to remember", "Come and make it a summer to remember"], ["Change the subject to Wash up; change of water at the last line", "Wash up; change of water at the last line"],
+      ["Change l’objet pour Tempête, rentre ton vélo et ajoute une couverture à la fin", "Tempête, rentre ton vélo et ajoute une couverture à la fin"],
+      ["Change l’objet pour Congé, changez le message de votre boîte vocale", "Congé, changez le message de votre boîte vocale"],
       ["Change l’objet pour Venez et ajoutez votre nom", "Venez et ajoutez votre nom"], ["Change l’objet pour Corrigé et remis", "Corrigé et remis"],
     ]) {
       const got = await ask(text);
@@ -72,6 +78,36 @@ describe("the subject of an email, as the request gives it", () => {
     }
   });
 
+  it("is left alone when the request says so", async () => {
+    for (const text of [
+      "Don’t change the subject to another one, make the text shorter", "Do not set the subject to Picnic plans", "Shorten the text without changing the subject to something new",
+      "Ne modifie pas l’objet pour Pique-nique", "Raccourcis le texte sans remplacer l’objet par un autre", "Raccourcis le texte, mais ne change pas l’objet pour autant",
+    ]) assert.equal((await ask(text)).subject, null, text);
+    for (const [text, want] of [
+      ["Don’t forget to change the subject to Picnic plans", "Picnic plans"], ["N’oublie pas de changer l’objet pour Pique-nique", "Pique-nique"],
+      ["Ne touche pas au texte, change l’objet pour Pique-nique", "Pique-nique"], ["Don’t make it longer, change the subject to Picnic plans", "Picnic plans"],
+    ]) assert.equal((await ask(text)).subject, want, text);
+  });
+
+  it("is asked politely, and nothing else is said to be missing", async () => {
+    for (const [text, want] of [
+      ["Pourrais-tu changer l’objet pour Pique-nique ?", "Pique-nique"], ["S’il vous plaît, changez l’objet pour Pique-nique", "Pique-nique"], ["Bonjour, modifie l’objet pour « Pique-nique »", "Pique-nique"],
+      ["Would you change the subject to Picnic plans?", "Picnic plans"], ["Hello there, please change the subject to Picnic plans", "Picnic plans"], ["If you can, change the subject to Picnic plans", "Picnic plans"],
+      ["Now let’s change the subject to Picnic plans", "Picnic plans"], ["Change the subject to “Picnic plans”. Thank you, have a good day!", "Picnic plans"],
+      // The question is the subject's own.
+      ["Could you change the subject to Who brings the salad?", "Who brings the salad?"],
+    ]) {
+      const got = await ask(text);
+      assert.deepEqual([got.subject, got.calls], [want, 0], text);
+      assert.doesNotMatch(got.said, /not done|pas fait/, text);
+    }
+  });
+
+  it("may hold any letter, also the one that hides the quotes", () => {
+    assert.equal(subjectIn("Change the subject to \uE000 Picnic plans", "", () => false).subject.trim().endsWith("Picnic plans"), true);
+    assert.equal(subjectIn("\uE000 Change the subject to “Picnic plans” \uE000", "", () => false).subject.includes("Picnic plans"), true);
+  });
+
   it("is found with other verbs, and with none", async () => {
     for (const [text, want] of [
       ["Rewrite the subject to: Picnic plans", "Picnic plans"], ["Please update the subject line of the email to Picnic plans", "Picnic plans"], ["Make the subject: Picnic plans", "Picnic plans"],
@@ -87,6 +123,8 @@ describe("the subject of an email, as the request gives it", () => {
       ["Change the subject to Picnic plans and make it warmer", "Picnic plans", "make it warmer"],
       ["Change the subject to “Picnic plans”. Then shorten the first paragraph.", "Picnic plans", "shorten the first paragraph."],
       ["Shorten the text and change the subject to:\n\nPicnic plans\n", "Picnic plans", "Shorten the text"],
+      ["Change the subject to Picnic plans and add a line about the salad", "Picnic plans", "add a line about the salad"], ["Could you make it warmer and change the subject to Picnic plans?", "Picnic plans", "make it warmer"],
+      ["Change l’objet pour Pique-nique et enlève la dernière phrase", "Pique-nique", "enlève la dernière phrase"], ["Peux-tu changer l’objet pour Pique-nique et raccourcir le texte ?", "Pique-nique", "raccourcir le texte"],
       ["Raccourcis-le et change l’objet pour Pique-nique", "Pique-nique", "Raccourcis-le"],
       ["Change l’objet pour Pique-nique, puis rends-le plus chaleureux", "Pique-nique", "rends-le plus chaleureux"],
     ]) {
