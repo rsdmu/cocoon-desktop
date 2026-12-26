@@ -6,7 +6,7 @@ import { matchKeys, useCoarse, type MenuItem, isComposing } from "@cocoon/kit";
 import { go, hrefOf, type ChatPlace } from "../areas.js";
 import { ConnectorPicker } from "../connectors/Connectors.js";
 import { Chips } from "./composer/Chips.js";
-import { changeDraft, draftKey, useDraft } from "./composer/drafts.js";
+import { changeDraft, draftKey, goOnIn, useDraft } from "./composer/drafts.js";
 import { Add, Send } from "./composer/Foot.js";
 import { optionId, Suggest } from "./composer/Suggest.js";
 import { useAround } from "./composer/useAround.js";
@@ -43,6 +43,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
 
   const { sending, stopping, refusal, setRefusal, send, stop } = useSend(sessionId, (sent) => {
     setTold(t("sent"));
+    if (!sessionId) goOnIn(sent);
     if (onSent) onSent(sent);
     else if (!sessionId) go({ page: "session", sessionId: sent });
   });

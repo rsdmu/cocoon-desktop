@@ -159,3 +159,34 @@ def test_keyboard_only(person: Person, cocoon: Cocoon) -> None:
     page.keyboard.press("ControlOrMeta+s")
     person.see(re.compile(re.escape(person.t("canvas.savedAs", file=""))), timeout=LONG)
     assert cocoon.saved(".docx").stat().st_size > 1000
+
+
+def test_one_types_straight_on(people, cocoon: Cocoon, locale: str) -> None:
+    """After « Start », after the first request and in a new one, the words land in the message field."""
+    person: Person = people(locale)
+    person.begin(cocoon.url)
+    page = person.page
+    expect(person.composer).to_be_focused()
+    page.keyboard.type(person.pick("Good morning", "Bonjour"))
+    page.keyboard.press("Enter")
+    page.wait_for_url(re.compile("#/s/"), timeout=LONG)
+    expect(person.composer).to_be_focused()
+    page.keyboard.type(person.pick("And then", "Et ensuite"))
+    expect(person.composer).to_have_value(person.pick("And then", "Et ensuite"))
+    person.answered()
+    expect(person.composer).to_be_focused()
+    first = page.url
+    page.keyboard.press("ControlOrMeta+n")
+    page.wait_for_function("was => location.href !== was", arg=first)
+    expect(person.composer).to_be_focused()
+    expect(person.composer).to_have_value("")
+
+
+def test_no_keyboard_over_the_answer_of_a_phone(people, cocoon: Cocoon, locale: str) -> None:
+    person: Person = people(locale, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    person.begin(cocoon.url)
+    expect(person.composer).not_to_be_focused()
+    person.ask(person.pick("Good morning", "Bonjour"))
+    person.page.wait_for_url(re.compile("#/s/"), timeout=LONG)
+    person.answered()
+    expect(person.composer).not_to_be_focused()
