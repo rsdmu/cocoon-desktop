@@ -446,6 +446,20 @@ describe("sessions", () => {
     assert.throws(() => createApprovals({ sessions: second, bus }).decide(second.get(id).approvals[0].id, true), code("bad_request"));
   });
 
+  it("gives the comparison of an answer again after a restart, whole", () => {
+    const first = world().sessions;
+    const { id } = first.create({ origin: "desktop" });
+    const [older, newer] = ["a.docx", "b.docx"].map((fileName) => ({ sourcePath: `/me/${fileName}`, fileName }));
+    const at = (file, excerpt) => ({ ...file, location: "paragraph 2", excerpt });
+    const compared = {
+      before: older, after: newer, notes: [{ en: "The pictures are not compared.", fr: "Les images ne sont pas comparées." }],
+      differences: [{ id: "d_1", kind: "changed", before: "At nine.", after: "At ten.", from: at(older, "At nine."), to: at(newer, "At ten.") }],
+    };
+    first.putMessage(message(id, { id: "m_both", role: "assistant", compared }));
+    vault = openVault();
+    assert.deepEqual(world().sessions.getMessage("m_both").compared, compared);
+  });
+
   it("follows its documents and drops the orphans once", () => {
     const { sessions, dropped } = world({ docs: { d_1: doc("d_1"), d_2: doc("d_2") } });
     const a = sessions.create({ origin: "desktop" }).id;

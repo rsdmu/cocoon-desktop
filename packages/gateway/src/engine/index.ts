@@ -5,6 +5,7 @@ import { answer } from "./answer.js";
 import { editSheet, editSlides, editText } from "./edit.js";
 import { Live } from "./emitter.js";
 import { weakLanguage } from "./harness.js";
+import { compare } from "./compare/index.js";
 import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
@@ -257,6 +258,7 @@ async function work(run: Run): Promise<void> {
     if (job === "send") return sendEmail(run);
     if (job === "upload") return uploadDoc(run);
   }
+  if (!input.command && !input.changes && !input.shortcut && (await compare(run))) return;
   lookAhead(run);
   job = jobWithFiles(job, { text: run.request, ...facts }, run.locale);
   // A phone paired with one document opens no other: what it asks to write is answered in the conversation.

@@ -4,7 +4,7 @@ import { viewDocx, type Unit } from "./docxRead.js";
 import { newTable, syncTable } from "./docxTable.js";
 import { baseLook, pictureRun, setAlign, setKind, setRuns, type TextBlock } from "./docxWrite.js";
 import { warn } from "./words.js";
-import { append, child, detach, insertAfter, insertAt, isElement, xml, type XmlElement, type XmlNode } from "./xml.js";
+import { append, child, detach, insertAfter, insertAt, isElement, topOf, xml, type XmlElement, type XmlNode } from "./xml.js";
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** The key order of a block that came back from a request is not ours. */
@@ -154,13 +154,6 @@ function describe(picture: XmlNode, alt: string): void {
 }
 
 const xmlAttr = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-
-/** The ancestor that stands directly in the body: a new piece never slips into a content control. */
-function topOf(node: XmlNode, body: XmlElement): XmlNode {
-  let at = node;
-  while (at.parent && at.parent !== body) at = at.parent;
-  return at;
-}
 
 /** Takes away what the person deleted. A paragraph that ends a section stays, empty. */
 function clean(units: Unit[], kept: Set<Unit>): void {

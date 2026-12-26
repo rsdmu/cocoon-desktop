@@ -291,13 +291,13 @@
   outline-offset: var(--ct-ring-offset);
 }
 
-/* Several changes to decide on take the whole line, under the answer. */
-.ch-chat[data-place="foot"] .ch-now:has(.cv-review-all) {
+/* Several changes to decide on, or the words one was read from, take the whole line, under the answer. */
+.ch-chat[data-place="foot"] .ch-now:has(.cv-review-all, .cv-review-from) {
   flex-direction: column;
   align-items: stretch;
 }
 
-.ch-chat[data-place="foot"] .ch-now:has(.cv-review-all) > .ch-room {
+.ch-chat[data-place="foot"] .ch-now:has(.cv-review-all, .cv-review-from) > .ch-room {
   flex: 0 1 auto;
 }
 
@@ -321,18 +321,18 @@
 
 /* Wide enough, what Cocoon says stands beside the line where one asks. A question keeps the whole width. */
 @media (max-height: 520px) and (min-width: 600px) {
-  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all)) {
+  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all, .cv-review-from)) {
     flex-direction: row;
     align-items: flex-end;
   }
 
-  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all)) .ch-now {
+  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all, .cv-review-from)) .ch-now {
     flex: 2 1 0;
     flex-direction: row;
     padding-inline-end: 0;
   }
 
-  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all)) .ch-dock {
+  .ch-chat[data-place="foot"]:not([data-earlier], :has(.ap-card, .cv-review-all, .cv-review-from)) .ch-dock {
     flex: 3 1 0;
   }
 
