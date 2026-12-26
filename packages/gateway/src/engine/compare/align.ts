@@ -306,8 +306,15 @@ export function align(a: readonly Piece[], b: readonly Piece[]): Aligned {
   const arrived = new Map([...moved].map(([i, j]) => [j, i]));
   const rows: Row[] = [];
   let [kept, renumbered, retouched] = [0, 0, 0];
-  const isSame = (from: readonly Piece[], to: readonly Piece[]): void => {
+  /** The same words under another column are not the same. */
+  const inOtherCells = ([one, ...more]: readonly Piece[], [two, ...rest]: readonly Piece[]): boolean =>
+    !more.length && !rest.length && !!one?.cells && one.cells.length === two?.cells?.length && one.cells.some((cell, i) => cell !== two.cells![i]);
+  const isSame = (from: readonly Piece[], to: readonly Piece[], row: Omit<Row, "kind">): void => {
     kept += 2 * weight(from);
+    if (inOtherCells(from, to)) {
+      rows.push({ kind: "changed", ...row });
+      return;
+    }
     if (from[0]!.lead && to[0]!.lead && from[0]!.lead !== to[0]!.lead) renumbered += 1;
     if (strictOf(from) !== strictOf(to)) retouched += 1;
   };
@@ -323,21 +330,23 @@ export function align(a: readonly Piece[], b: readonly Piece[]): Aligned {
       const row = { from: from.slice(x, x + m), to: to.slice(y, y + n), at: to[y] ?? b1 };
       [x, y] = [x + m, y + n];
       if (!m || !n) rows.push({ kind: m ? "removed" : "added", ...row });
-      else if (keyOf(old) === keyOf(now)) isSame(old, now);
+      else if (keyOf(old) === keyOf(now)) isSame(old, now, row);
       else {
         kept += words.like(words.bag(old), words.bag(now)) * (weight(old) + weight(now));
         rows.push({ kind: "changed", ...row });
       }
     }
     for (const j of range(b0, b1)) if (arrived.has(j)) {
-      isSame([a[arrived.get(j)!]!], [b[j]!]);
-      rows.push({ kind: "moved", from: [arrived.get(j)!], to: [j], at: j });
+      const row = { from: [arrived.get(j)!], to: [j], at: j };
+      const before = rows.length;
+      isSame([a[row.from[0]!]!], [b[j]!], row);
+      if (rows.length === before) rows.push({ kind: "moved", ...row });
     }
   };
   let [x, y] = [0, 0];
   for (const [i, j] of [...pairs, [a.length, b.length] as Pair]) {
     if (i > x || j > y) gap(x, i, y, j);
-    if (i < a.length && j < b.length) isSame([a[i]!], [b[j]!]);
+    if (i < a.length && j < b.length) isSame([a[i]!], [b[j]!], { from: [i], to: [j], at: j });
     [x, y] = [i + 1, j + 1];
   }
   rows.sort((p, q) => p.at - q.at);

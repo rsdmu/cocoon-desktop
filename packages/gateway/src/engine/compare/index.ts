@@ -3,9 +3,9 @@ import { clip } from "../language.js";
 import { Aborted, check, orStop, type Run } from "../run.js";
 import { APART, SAY, STEP } from "../words.js";
 import { align, type Aligned, type Found } from "./align.js";
-import { asksToCompare, asksToSwap, saysVersions } from "./ask.js";
+import { asksToCompare, saysVersions, turned } from "./ask.js";
 import { olderOf, type Named, type Why } from "./older.js";
-import { marginsOf, read, type Piece, type Read } from "./pieces.js";
+import { read, type Piece, type Read } from "./pieces.js";
 
 interface Version extends Named {
   sourcePath: string;
@@ -136,6 +136,7 @@ function notesOf(versions: readonly [Loaded, Loaded], { found, renumbered, retou
     ...(retouched ? [APART.retouched(retouched)] : []),
     ...(older.pictures || newer.pictures ? [APART.pictures] : []),
     ...(older.margins || newer.margins ? [APART.margins] : []),
+    ...(older.loose || newer.loose ? [APART.loose] : []),
     ...versions.flatMap(({ name, silent }) => (silent.length ? [APART.silent(name, silent.slice(0, 12).join(", ") + (silent.length > 12 ? "…" : ""), silent.length > 1)] : [])),
     ...[...warnings.values()].map(({ words, names }) => APART.told([...names].join(" + "), words)),
   ];
@@ -150,18 +151,13 @@ const TAKEN: Record<Why, (typeof SAY)["olderSaid"]> = { said: SAY.olderSaid, nam
 export async function compare(run: Run): Promise<boolean> {
   const { live, locale, request } = run;
   const last = before(run).findLast((m) => m.role === "assistant")?.compared;
-  const swaps = last !== undefined && asksToSwap(request);
-  if (!swaps && !asksToCompare(request)) return false;
+  const turn = last && !run.input.attachments?.length ? turned(request, [last.before.fileName, last.after.fileName]) : null;
   const versions = versionsOf(run);
-  if (!versions) return false;
+  if (!versions || (turn === null && !asksToCompare(request, versions.map((one) => one.name)))) return false;
   const steps = live.message.steps.length;
   const opened = [await load(run, versions[0]), await load(run, versions[1])];
-  const margins = new Set(opened.flatMap((one) => (one ? [...marginsOf(one.content)] : [])));
-  const pages = opened.every((one) => one?.content.kind === "source");
-  const loaded = opened.map((one): Loaded | null => {
-    const found = one && read(one.content, margins, pages);
-    return found && { ...one, ...found };
-  });
+  const texts = opened.every((one) => one !== null) ? read(opened.map((one) => one.content)) : [];
+  const loaded = texts.map((found, i): Loaded | null => found && { ...opened[i]!, ...found });
   const [first, second] = loaded;
   const elsewhere = (): boolean => {
     // The answer that comes instead reads the files again, and says so.
@@ -174,21 +170,24 @@ export async function compare(run: Run): Promise<boolean> {
     live.say(SAY.noWords(locale, empty.name));
     return true;
   }
-  const { older, why } = swaps ? { older: first.sourcePath === last.after.sourcePath ? 0 : 1, why: "said" as const } : olderOf(request, [first, second]);
+  const { older, why } = last && turn !== null
+    ? { older: first.sourcePath === (turn ? last.after : last.before).sourcePath ? 0 : 1, why: "said" as const }
+    : olderOf(request, [first, second]);
   const [was, is] = older === 0 ? [first, second] : [second, first];
   const step = live.step("think", STEP.comparing);
   // The steps are shown before the work, which holds everything else.
   await new Promise((resolve) => setImmediate(resolve));
   const aligned = align(was.pieces, is.pieces);
   check(run);
-  if (!swaps && aligned.alike < (saysVersions(request) ? SAID_VERSIONS : VERSIONS)) return elsewhere();
+  if (turn === null && aligned.alike < (saysVersions(request) ? SAID_VERSIONS : VERSIONS)) return elsewhere();
+  const notes = notesOf([was, is], aligned);
   live.message.compared = {
     before: { sourcePath: was.sourcePath, fileName: was.name },
     after: { sourcePath: is.sourcePath, fileName: is.name },
     differences: aligned.found.slice(0, MOST_LISTED).map((one, i) => differenceOf(one, i, was, is)),
-    notes: notesOf([was, is], aligned),
+    notes,
   } satisfies Comparison;
   live.mark(step, "done");
-  live.say(aligned.found.length ? TAKEN[why](locale, was.name) : SAY.sameWords(locale));
+  live.say(aligned.found.length ? TAKEN[why](locale, was.name) : (notes.length ? SAY.sameButNotes : SAY.sameWords)(locale));
   return true;
 }
