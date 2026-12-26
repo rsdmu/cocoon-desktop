@@ -254,6 +254,8 @@ export interface DevicesPort {
   ask(kind: ClientKind, name: string): AskResult;
   askState(id: string, secret: string): AskState;
   pair(sessionId: string, docId: string | null): Promise<PairingOffer>;
+  /** The code is no longer shown: it opens nothing. A phone that used it before still waits for its answer. */
+  endPairing(): void;
   decide(id: string, approved: boolean): Device;
   revoke(id: string): void;
   /** Null when the token is unknown, revoked or expired. */

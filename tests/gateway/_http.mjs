@@ -108,6 +108,7 @@ export function fakes() {
         ask: { id: "a_1", secret: "s", code: "1234" },
         askState: { status: "waiting" },
         pair: {},
+        endPairing: undefined,
         decide: {},
         revoke: undefined,
         seen: undefined,

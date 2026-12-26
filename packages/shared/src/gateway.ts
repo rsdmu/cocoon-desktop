@@ -87,6 +87,7 @@ export const GATEWAY = {
  *
  *        GET    /api/devices                                        → Device[]
  *        POST   /api/devices/pair         {sessionId, docId?}       → PairingOffer       opens the phone listener
+ *        DELETE /api/devices/pair                                   → 204                ends the code shown; a phone that asked goes on waiting
  *        POST   /api/devices/:id/decide   {approved}                → Device
  *        DELETE /api/devices/:id                                    → 204                revokes at once
  *        GET    /api/word                                           → WordStatus
