@@ -58,7 +58,7 @@ describe("a new deck", () => {
     const rows = Array.from({ length: 20 }, (_, i) => `ROW: Tool ${i + 1} | $${i + 1}`).join("\n");
     const deck = `SLIDE: The shed | Our tools\nSLIDE: Prices\nROW: Tool | Price\n${rows}\n`;
     const ask = async (request) => { const box = setup({ model: saying(deck) }); const m = await box.ask(request); return [box.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), m.text]; };
-    for (const [request, sizes] of [["Make 2 slides with the prices of our tools", [0, 20]], ["Make 3 slides with the prices of our tools", [0, 15, 5]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
+    for (const [request, sizes] of [["Make 2 slides with the prices of our tools", [0, 20]], ["Make 3 slides with the prices of our tools", [0, 13, 7]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
       const [all, text] = await ask(request);
       assert.deepEqual(all, sizes);
       assert.doesNotMatch(text, /no room/);

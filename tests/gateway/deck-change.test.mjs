@@ -158,6 +158,13 @@ describe("slides that change", () => {
     const tools = DECKS["20 rows"];
     const [moved, ...more] = slideEdits(["Tools", ...deckLines(tools).slice(1)].join("\n"), new Set(), "en", { before: beforeOf([tools]), after: "s" });
     assert.deepEqual([moved.slide.table.rows.length, more], [20, []]);
+    const copy = slideEdits(deckLines(tools).join("\n"), new Set(), "en", { before: beforeOf([tools]), after: "s" });
+    assert.deepEqual(copy.map((op) => [op.slide.bullets.length, op.slide.table?.rows.length]), [[1, 20]], "nor parted from its points");
+    // Beside a chart a table has half the width: ten short rows have room there, ten long ones do not.
+    const year = DECKS["a table and a chart"];
+    const beside = (cell) => slideEdits(["Year | Good", "ROW: Month | Visits", ...upTo(10, (n) => `ROW: ${cell} ${n} | ${n}`), deckLines(year).at(-1)].join("\n"), new Set(), "en", { before: beforeOf([year]), after: "s" });
+    const shape = (ops) => ops.map((op) => [op.slide.table?.rows.length ?? 0, Boolean(op.slide.chart)]);
+    assert.deepEqual([shape(beside("Day")), shape(beside("Visits of the whole neighbourhood on day"))], [[[10, true]], [[10, false], [0, true]]]);
   });
 
   it("a deck written anew proposes only what differs", () => {
