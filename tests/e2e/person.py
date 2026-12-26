@@ -198,4 +198,7 @@ class Person:
 def meet(browser: Browser, locale: str, **options: object) -> tuple[BrowserContext, Person]:
     settings = {"viewport": {"width": 1440, "height": 900}, "locale": TAGS[locale], "reduced_motion": "reduce", **options}
     context = browser.new_context(**settings)
+    if browser.browser_type.name == "webkit":
+        # Without a script of its own in the page, about one `fill` in a hundred just after the first run writes nothing there.
+        context.add_init_script("0")
     return context, Person(context.new_page(), locale)
