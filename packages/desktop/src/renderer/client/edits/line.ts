@@ -30,6 +30,8 @@ const TRIES = 3;
  */
 export class EditLine {
   private sending: Part | null = null;
+  /** Sent behind `sending`, without its answer, by a page that was going away. */
+  private ahead: Array<{ part: Part; answer: Promise<CanvasDoc | null> }> = [];
   private queue: Part[] = [];
   /** Came while a request was on its way: looked at when it lands. */
   private newer: CanvasDoc | null = null;
@@ -65,9 +67,10 @@ export class EditLine {
     this.endIfEmpty();
   }
 
-  /** Sends now, without the timer. `leaving`: a page that goes away may hear no answer, so all that waits leaves in one request. */
+  /** Sends now, without the timer. `leaving`: a page that goes away may hear no answer, so all that waits leaves in one request, even behind another. */
   hurry(leaving = false): Promise<void> {
     if (leaving && this.queue.length > 1) this.queue = [{ ops: this.queue.flatMap((part) => part.ops).reduce(coalesce, [] as DocOp[]), step: false }];
+    if (leaving && this.sending && this.queue[0]) this.sendAhead(this.queue[0]);
     clearTimeout(this.timer);
     this.timer = undefined;
     this.running ??= this.send().finally(() => {
@@ -75,6 +78,29 @@ export class EditLine {
       if (this.queue.length) this.plan(this.wait);
     });
     return this.running;
+  }
+
+  /** Each edit adds one to the revision: this one is written on the one the edits before it will make. */
+  private sendAhead(part: Part): void {
+    this.queue = this.queue.slice(1);
+    const answer = this.client.applyOps(this.server.id, this.server.revision + 1 + this.ahead.length, part.ops, part.step);
+    this.ahead.push({ part, answer: answer.catch(() => null) });
+  }
+
+  /** The page is still there: the last document those requests made. A refused one waits again, before the rest. */
+  private async heardAhead(): Promise<CanvasDoc | null> {
+    let doc: CanvasDoc | null = null;
+    const refused: Part[] = [];
+    // One more may leave while these are awaited.
+    for (let at = 0; at < this.ahead.length; at += 1) {
+      const { part, answer } = this.ahead[at];
+      const made = await answer;
+      if (made) doc = made;
+      else refused.push(part);
+    }
+    this.ahead = [];
+    this.queue = [...refused, ...this.queue];
+    return doc;
   }
 
   /** Ends when everything has landed; throws when the link is off and something still waits. */
@@ -104,9 +130,11 @@ export class EditLine {
       this.queue = this.queue.slice(1);
       this.sending = part;
       try {
-        this.land(await this.client.applyOps(this.server.id, this.server.revision, part.ops, part.step));
+        const doc = await this.client.applyOps(this.server.id, this.server.revision, part.ops, part.step);
+        this.land((await this.heardAhead()) ?? doc);
         stale = 0;
       } catch (cause) {
+        await this.heardAhead();
         const error = asClientError(cause);
         if (error.code === "offline" || error.code === "busy") return this.keep();
         const now = error.code === "stale" ? await this.current(error.doc) : null;
@@ -121,7 +149,7 @@ export class EditLine {
   }
 
   private all(): Part[] {
-    return this.sending ? [this.sending, ...this.queue] : this.queue;
+    return [...(this.sending ? [this.sending] : []), ...this.ahead.map(({ part }) => part), ...this.queue];
   }
 
   private takeAll(): Part[] {
