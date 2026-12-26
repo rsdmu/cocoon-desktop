@@ -1,11 +1,12 @@
 import { newId, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
 import { DeckReader, LEAD, keyOf, read, type Before, type DeckOptions } from "./deck.js";
+import { untied } from "./deckFigures.js";
 import { slideOf } from "./draft.js";
 import { fold } from "./language.js";
 
 /** A deck that is changed: how the model sees it, and what its lines change. What is given back word for word changes nothing. */
 
-const flat = (text: string): string => text.replace(/[|\n]/g, " ").trim();
+const flat = (text: string): string => untied(text).replace(/[|\n]/g, " ").trim();
 const flatName = (text: string): string => text.replace(/[|;,=\s]+/g, " ").trim();
 /** A slide without a title: its first point must not become one. */
 const NO_TITLE = "…";

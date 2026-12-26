@@ -1,5 +1,5 @@
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
-import { alike, bare, commas, inDollars, ofGiven, ofItsLine, worked, workedOut, written, yearly } from "./deckFigures.js";
+import { alike, bare, commas, inDollars, ofGiven, ofItsLine, tied, untied, worked, workedOut, written, yearly } from "./deckFigures.js";
 import { capital, cutRows, inWords, ownName, partsOf, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
 import { slideOf } from "./draft.js";
 import { fold, languageOf } from "./language.js";
@@ -294,8 +294,8 @@ export class DeckReader {
   }
 
   /** A text of the deck that is changed. */
-  private readonly knows = (text: string): boolean => this.options.before?.texts.has(text.trim()) ?? false;
-  private readonly was = (text: string): string => this.options.before?.texts.get(text.trim()) ?? text;
+  private readonly knows = (text: string): boolean => this.options.before?.texts.has(untied(text).trim()) ?? false;
+  private readonly was = (text: string): string => this.options.before?.texts.get(untied(text).trim()) ?? text;
 
   /** The tables of the open slide, a long one in parts, and what its rows say that is no row of one. */
   private tables({ rows: lines, starts: at }: Open): { tables: Table[][]; said: string[] } {
@@ -386,11 +386,19 @@ export class DeckReader {
     if (all.length) all[0] = ownTable ? { table: ownTable } : { chart: ownChart };
     if (both) all[0] = { ...all[0], ...all.splice(tables.length, 1)[0] };
     const [first, ...next] = this.laid(words, all, speaks);
-    out.push(first!);
+    out.push(this.onOneLine(first!, speaks));
     this.ids.push(first!.id);
-    if (split || free) out.push(...next);
-    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: one }));
+    if (split || free) out.push(...next.map((one) => this.onOneLine(one, speaks)));
+    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: this.onOneLine(one, speaks) }));
     this.cover = false;
+  }
+
+  /** The slide with its amounts and its hours each on one line. What the person has stays as it is. */
+  private onOneLine(slide: Slide, speaks: LocaleCode): Slide {
+    const theirs = new Set(this.options.before?.texts.values());
+    const own = (text: string): string => (theirs.has(text) ? text : tied(text, speaks));
+    const { table } = slide;
+    return { ...slide, title: own(slide.title), bullets: slide.bullets.map(own), ...(table ? { table: { ...table, headers: table.headers.map(own), rows: table.rows.map((row) => row.map(own)) } } : {}) };
   }
 
   /** The slide with what it draws, then what has no room there. */

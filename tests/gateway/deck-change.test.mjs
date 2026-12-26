@@ -35,6 +35,7 @@ const DECKS = {
   "titles only": slide("s", "To fill in", [], { layout: "table", table: { headers: ["Name", "Phone"], rows: [] } }),
   "no title": slide("s", "", ["A quiet slide", "Two points"]),
   "a number in the title": slide("s", "Slide 3: Costs", ["Rope"]),
+  "amounts on one line": slide("s", "Le budget\u00a0: 5\u00a0000\u00a0$", ["11\u202f400\u00a0$ en mai", "De 7 h 30 à 9\u00a0h", "Il reste 300 $", "12,5\u00a0$ par sac"], { layout: "table", table: { headers: ["Poste", "Coût\u00a0$"], rows: [["Le quai", "1\u00a0250 $"]] } }),
   "a pie in words": slide("s", "Fruit", ["Pie", "Apple = 3", "Pear = 4"]),
   "a pie of answers": slide("s", "Answers", [], { layout: "chart", chart: { type: "pie", labels: ["Books = yes", "Films", "Total"], series: [{ name: "% of people; all", values: [80, 41, 121] }] } }),
 };
@@ -62,6 +63,14 @@ describe("slides that change", () => {
     const reader = new DeckReader(new Set(), "en");
     const [again] = [...reader.push(`SLIDE: ${deckLines(slide("s2", "Year", [], { layout: "chart", chart: bar })).join("\n")}`), ...reader.end()];
     assert.deepEqual(again.chart, bar);
+  });
+
+  it("a model reads ordinary spaces, and what it changes has its amounts on one line", () => {
+    const old = DECKS["amounts on one line"];
+    assert.deepEqual(deckLines(old), ["Le budget : 5 000 $ | 11 400 $ en mai | De 7 h 30 à 9 h | Il reste 300 $ | 12,5 $ par sac", "ROW: Poste | Coût $", "ROW: Le quai | 1 250 $"]);
+    assert.deepEqual(one(old, deckLines(old).join("\n").replace(/ (?=[$h:0-9])/g, "\u00a0")), [], "nor when it writes them itself");
+    const [op] = one(old, deckLines(old).join("\n").replace("11 400", "12 400"));
+    assert.deepEqual([op.slide.title, op.slide.bullets, op.slide.table], [old.title, ["12\u00a0400\u00a0$ en mai", ...old.bullets.slice(1)], old.table]);
   });
 
   it("one cell changes, one point goes: the rest of the slide stays", () => {
