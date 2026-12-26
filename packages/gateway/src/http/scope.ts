@@ -3,6 +3,7 @@ import {
   readSourceRef,
   type AppState,
   type CanvasDoc,
+  type ChangeSet,
   type ChatMessage,
   type Comparison,
   type Device,
@@ -93,7 +94,7 @@ export function detailFor(guard: Guard, session: SessionDetail): SessionDetail {
   return {
     ...sessionFor(guard, session),
     messages: shown.map((message) => messageFor(guard, message)),
-    changeSets: session.changeSets.filter((set) => guard.sees(session.id, set.docId)),
+    changeSets: session.changeSets.filter((set) => guard.sees(session.id, set.docId)).map((set) => changesFor(guard, set)),
     approvals: session.approvals.filter((approval) => ids.has(approval.messageId)),
   };
 }
@@ -127,6 +128,12 @@ export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
     ...(message.compared ? { compared: comparisonFor(message.compared) } : {}),
     attachments: message.attachments.map((one) => ("path" in one ? { ...one, path: one.name } : one)),
   };
+}
+
+/** The same for where the new words were read. */
+export function changesFor(guard: Guard, set: ChangeSet): ChangeSet {
+  if (!guard.narrow) return set;
+  return { ...set, changes: set.changes.map((change) => (change.sources ? { ...change, sources: change.sources.map(nameOnly) } : change)) };
 }
 
 /** Paths of this computer say who the person is and how they file things: not for a phone. */
@@ -180,7 +187,7 @@ export function eventFor(guard: Guard, device: Device, event: GatewayEvent): Gat
     case "doc_closed":
       return guard.sees(event.sessionId, event.docId) ? event : null;
     case "changes":
-      return guard.sees(event.sessionId, event.changeSet.docId) ? event : null;
+      return guard.sees(event.sessionId, event.changeSet.docId) ? { ...event, changeSet: changesFor(guard, event.changeSet) } : null;
     case "approval":
       return guard.seesPart(event.approval.sessionId, event.approval.messageId) ? event : null;
     case "device":

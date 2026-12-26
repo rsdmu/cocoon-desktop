@@ -1,4 +1,4 @@
-import { describeOp, newId, type Change, type ChangeSet, type DocOp, type LocaleCode } from "@cocoon/shared";
+import { describeOp, newId, type Change, type ChangeSet, type Citation, type DocOp, type LocaleCode } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import type { Footing, Proposal } from "./record.js";
 import { isOp } from "./validate.js";
@@ -13,7 +13,7 @@ const changesNothing = (before: View, after: View, op: DocOp): boolean =>
 export function buildProposal(
   view: View,
   baseRevision: number,
-  input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }> },
+  input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string; sources?: Citation[] }> },
   locale: LocaleCode,
 ): Proposal {
   const changes: Change[] = [];
@@ -21,7 +21,7 @@ export function buildProposal(
   /** The document before each kept change, to find what a later one stands on. */
   const views: View[] = [];
   let working = view;
-  for (const { op: raw, reason } of input.ops) {
+  for (const { op: raw, reason, sources } of input.ops) {
     if (!isOp(raw)) continue;
     const op = stamp(raw, "cocoon");
     const state = stateOf(working, op);
@@ -47,7 +47,7 @@ export function buildProposal(
       if (needed) footing[id].needs = needed.id;
     }
     views.push(working);
-    changes.push({ id, op, ...words, ...(reason ? { reason } : {}), status: "pending" });
+    changes.push({ id, op, ...words, ...(reason ? { reason } : {}), ...(sources?.length ? { sources } : {}), status: "pending" });
     working = next;
   }
   const set: ChangeSet = {

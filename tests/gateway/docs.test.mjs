@@ -212,6 +212,18 @@ test("a proposal never touches the document and drops what is impossible", () =>
   assert.equal(docs.changeSets(doc.id).length, 1);
 });
 
+test("a change says where its words were read, before and after it is accepted, and after a restart", () => {
+  const { dir, docs, session, start } = setup();
+  const doc = start(p("a", "Name:"), p("b", "Town:"));
+  const read = { sourcePath: "/ok/card.docx", fileName: "card.docx", location: "paragraph 2", excerpt: "Ana Ruiz" };
+  const ops = [{ op: replace("a", "Name: Ana Ruiz"), sources: [read] }, { op: replace("b", "Town: Laval"), reason: "Asked.", sources: [] }];
+  const set = docs.propose({ docId: doc.id, sessionId: session, messageId: "m_1", summary: "s", ops });
+  const told = (one) => one.changes.map((change) => [change.sources, change.reason, change.status]);
+  assert.deepEqual(told(set), [[[read], undefined, "pending"], [undefined, "Asked.", "pending"]]);
+  assert.deepEqual(told(docs.settle(doc.id, set.id, { accept: "all" }, "d").changeSet), [[[read], undefined, "accepted"], [undefined, "Asked.", "accepted"]]);
+  assert.deepEqual(told(setup(dir).docs.changeSets(doc.id)[0])[0][0], [read]);
+});
+
 test("accepting all is one undo step; undoing it puts the suggestions back", () => {
   const { docs, start, propose, statuses, events } = setup();
   const doc = start(p("a", "one"), p("b", "two"));
