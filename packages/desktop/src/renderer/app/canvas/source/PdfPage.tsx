@@ -46,7 +46,8 @@ export const PdfPage = memo(function PdfPage({ pdf, number, scale, box, label, h
         const viewport = page.getViewport({ scale: scale * sharp });
         canvas.width = Math.max(1, Math.floor(viewport.width));
         canvas.height = Math.max(1, Math.floor(viewport.height));
-        const drawing = page.render({ canvas, viewport, annotationMode: AnnotationMode.DISABLE });
+        // With what was written over the page: the answers of a form, a stamp, words underlined.
+        const drawing = page.render({ canvas, viewport, annotationMode: AnnotationMode.ENABLE });
         task = drawing;
         await drawing.promise;
         if (gone) return;
