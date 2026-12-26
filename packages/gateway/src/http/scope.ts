@@ -4,6 +4,7 @@ import {
   type AppState,
   type CanvasDoc,
   type ChatMessage,
+  type Comparison,
   type Device,
   type GatewayEvent,
   type SessionDetail,
@@ -108,12 +109,22 @@ export function requestOf(guard: Guard, sessions: Ports["sessions"], answer: Cha
   return asked && !guard.seesMessage(asked) ? messageFor(guard, asked) : null;
 }
 
+const nameOnly = <T extends { sourcePath: string; fileName: string }>(one: T): T => (readSourceRef(one.sourcePath).kind === "file" ? { ...one, sourcePath: one.fileName } : one);
+
+const comparisonFor = ({ before, after, differences, notes }: Comparison): Comparison => ({
+  before: nameOnly(before),
+  after: nameOnly(after),
+  differences: differences.map((one) => ({ ...one, ...(one.from ? { from: nameOnly(one.from) } : {}), ...(one.to ? { to: nameOnly(one.to) } : {}) })),
+  notes,
+});
+
 /** The name of a file is enough on a phone: its place on this computer is not said. */
 export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
   if (!guard.narrow) return message;
   return {
     ...message,
-    citations: message.citations.map((one) => (readSourceRef(one.sourcePath).kind === "file" ? { ...one, sourcePath: one.fileName } : one)),
+    citations: message.citations.map(nameOnly),
+    ...(message.compared ? { compared: comparisonFor(message.compared) } : {}),
     attachments: message.attachments.map((one) => ("path" in one ? { ...one, path: one.name } : one)),
   };
 }

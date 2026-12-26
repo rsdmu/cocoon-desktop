@@ -392,6 +392,9 @@ describe("a phone", () => {
       const [ask, answer] = body.messages;
       assert.deepEqual(ask.attachments.map((a) => a.name), ["tax.pdf", "b"]);
       assert.deepEqual(answer.citations.map((c) => c.sourcePath), ["lease.docx", "doc:doc_1"]);
+      const { before, after, differences } = answer.compared;
+      assert.deepEqual([before.sourcePath, after.sourcePath], ["lease.docx", "doc:doc_1"]);
+      assert.deepEqual(differences.map((d) => [d.before, d.after, d.from?.sourcePath, d.to?.sourcePath]), [["Rent: 900", "Rent: 950", "lease.docx", "doc:doc_1"], ["No pets.", "", "lease.docx", undefined]]);
     }
     assert.equal((await phone("GET", "/api/sessions/s_1")).body.messages.length, TALK.length, "a phone of the whole conversation has all of it");
     assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /Users\/me\/tax\.pdf.*Users\/me\/lease\.docx/);
