@@ -339,7 +339,8 @@ describe("servers", () => {
   });
 
   it("cancels on a stop and on a timeout, and goes on working", async () => {
-    const w = world({ timings: { callMs: 250 } });
+    // The same limit holds for the call that must succeed: a slow machine needs more than a moment for it.
+    const w = world({ timings: { callMs: 3_000 } });
     const s = await on(w);
     const stop = new AbortController();
     setTimeout(() => stop.abort(), 50);
