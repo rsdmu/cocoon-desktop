@@ -7,6 +7,7 @@ import type {
   PendingApprovalRequest,
   TaskShortcut,
 } from "./types.js";
+import type { FormField } from "./formField.js";
 
 /**
  * The workspace: one conversation on the right, one piece of work on the left.
@@ -92,7 +93,7 @@ export interface EmailContent {
   replyTo?: { from: string; subject: string; date: string; text: string };
 }
 
-/** A read-only source: a PDF, a scan or an image, with its words found on this computer. */
+/** A source: a PDF, a scan or an image, with its words found on this computer. Only the fields of a form can be written. */
 export interface SourcePage {
   number: number;
   text: string;
@@ -105,7 +106,7 @@ export type DocContent =
   | { kind: "sheet"; sheets: Sheet[] }
   | { kind: "slides"; slides: Slide[] }
   | { kind: "email"; email: EmailContent }
-  | { kind: "source"; mime: string; pages: SourcePage[] };
+  | { kind: "source"; mime: string; pages: SourcePage[]; fields?: FormField[] };
 
 export type DocKind = DocContent["kind"];
 
@@ -160,6 +161,8 @@ export type DocOp =
    * `beside`: the words of the label the answer belongs to; when they are not in its row or its column any more, the op is stale.
    */
   | { op: "set_table_cells"; blockId: string; cells: TableCell[]; beside?: string; author?: Author }
+  /** Fields of a PDF form. One op for each answer. `beside`: the name of the field, when its label does not say enough. */
+  | { op: "set_fields"; fields: Array<{ id: string; value: string }>; beside?: string }
   | { op: "set_cells"; sheetId: string; cells: Array<{ row: number; col: number; cell: Cell | null }> }
   | { op: "insert_rows" | "delete_rows" | "insert_cols" | "delete_cols"; sheetId: string; at: number; count: number }
   | { op: "add_sheet"; sheet: Sheet; at?: number }

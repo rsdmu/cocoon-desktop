@@ -1,4 +1,4 @@
-import { applyDocOps, newId, runsText, tableCells, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
+import { applyDocOps, fieldValues, newId, runsText, tableCells, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
 import { keepsPlace, putCells } from "./cells.js";
 
 /** The same function as the gateway, plus the title, which is not in the content. */
@@ -36,6 +36,7 @@ function join(a: DocOp, b: DocOp): DocOp | null {
     // The same cells written again. Those of another cell stay apart: one may be lost without the other.
     return a.cells.length === b.cells.length && a.cells.every((one, i) => one.row === b.cells[i].row && one.col === b.cells[i].col) ? b : null;
   }
+  if (a.op === "set_fields" && b.op === "set_fields" && same(a.fields.map((one) => one.id), b.fields.map((one) => one.id))) return b;
   if (a.op === "replace_slide" && b.op === "replace_slide" && a.slideId === b.slideId && a.slide.id === a.slideId) return b;
   if (a.op === "insert_slide" && b.op === "replace_slide" && a.slide.id === b.slideId) return { ...a, slide: b.slide };
   if (a.op === "set_charts" && b.op === "set_charts" && a.sheetId === b.sheetId) return b;
@@ -91,6 +92,7 @@ export function fitOf(op: DocOp, base: CanvasDoc, now: CanvasDoc): Fit {
       if (was && was.rows.length !== is.rows.length && was.rows.slice(0, deepest + 1).some((row, i) => !typed(row[0], is.rows[i]?.[0]))) return "clash";
       return op.cells.every((c) => !was || typed(was.rows[c.row]?.[c.col], is.rows[c.row]?.[c.col])) ? "fits" : "clash";
     }
+    case "set_fields": return both((content) => fieldValues(content, op) ?? undefined, op.fields.map((one) => one.value));
     case "insert_rows": case "delete_rows": case "insert_cols": case "delete_cols":
       return both((content) => sheet(op.sheetId)(content)?.rows.map((row) => row.map((one) => one?.formula ?? one?.value)));
     case "add_sheet": return sheet(op.sheet.id)(now.content) ? "done" : "fits";

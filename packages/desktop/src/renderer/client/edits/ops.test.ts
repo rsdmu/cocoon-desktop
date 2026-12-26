@@ -56,3 +56,22 @@ describe("cells of a table written on an older document", () => {
     expect(lost.map(wordsOf)).toEqual(["Marie"]);
   });
 });
+
+describe("fields of a form written on an older document", () => {
+  const form = (...values: string[]): CanvasDoc => {
+    const fields = values.map((value, i) => ({ id: `f${i}`, page: 1, box: [0, 0, 0.1, 0.1], label: `Field ${i}`, type: "text", value }));
+    return { id: "d", title: "Form", revision: 1, content: { kind: "source", mime: "application/pdf", pages: [], fields } } as unknown as CanvasDoc;
+  };
+  const typed = (i: number, value: string): DocOp => ({ op: "set_fields", fields: [{ id: `f${i}`, value }] });
+
+  it("fits when another field was written, is done when the words are there, and clashes on the same field", () => {
+    expect(fitOf(typed(1, "514"), form("", ""), form("Marie", ""))).toBe("fits");
+    expect(fitOf(typed(1, "514"), form("", ""), form("", "514"))).toBe("done");
+    expect(fitOf(typed(1, "514"), form("", ""), form("", "438"))).toBe("clash");
+    expect(fitOf(typed(2, "514"), form("", ""), form("", ""))).toBe("clash");
+  });
+
+  it("joins the letters of one field, and never those of two", () => {
+    expect([typed(1, "5"), typed(1, "51"), typed(0, "M"), typed(1, "514")].reduce(coalesce, [] as DocOp[])).toEqual([typed(1, "51"), typed(0, "M"), typed(1, "514")]);
+  });
+});

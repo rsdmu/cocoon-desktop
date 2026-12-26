@@ -15,7 +15,7 @@ const PATH = 4096;
 const UPLOADS_AT_ONCE = 3;
 
 const OPS: ReadonlySet<string> = new Set<DocOp["op"]>([
-  "set_title", "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_cells", "insert_rows", "delete_rows",
+  "set_title", "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_fields", "set_cells", "insert_rows", "delete_rows",
   "insert_cols", "delete_cols", "add_sheet", "rename_sheet", "delete_sheet", "set_charts", "replace_slide", "insert_slide",
   "delete_slide", "move_slide", "set_email",
 ]);
