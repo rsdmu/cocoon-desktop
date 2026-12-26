@@ -142,7 +142,8 @@ def _glyphs(textpage: Any) -> Iterator[_Glyph | None]:
         if not pdfium_c.FPDFText_GetLooseCharBox(textpage, index, rect) or rect.top - rect.bottom < 0.5:
             pdfium_c.FPDFText_GetCharBox(textpage, index, left, right, bottom, top)
             rect.left, rect.right, rect.bottom, rect.top = left.value, right.value, bottom.value, top.value
-        degrees = round(math.degrees(pdfium_c.FPDFText_GetCharAngle(textpage, index))) % 360
+        # PDFium turns with the clock, the places of a PDF against it.
+        degrees = round(-math.degrees(pdfium_c.FPDFText_GetCharAngle(textpage, index))) % 360
         nearest = round(degrees / 90) * 90
         angle = nearest % 360 if abs(degrees - nearest) <= 10 else degrees
         yield _Glyph(char, rect.left, rect.bottom, rect.right, rect.top, angle)

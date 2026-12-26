@@ -272,6 +272,18 @@ def test_pdf_turned_page_keeps_order_and_boxes_on_the_displayed_page(tmp_path: P
         assert 0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height
 
 
+@pytest.mark.parametrize("rotation", [0, 90, 270])
+@pytest.mark.parametrize("turn", [90, 180, 270])
+def test_pdf_turned_text_is_read_from_its_first_word_and_its_first_line(tmp_path: Path, turn: int, rotation: int) -> None:
+    """A wide page kept as a turned one, or a note in a margin: `turn` 90 on a page of `rotation` 90 is upright for the reader."""
+    approved, policy = _folder(tmp_path)
+    words = ["First line of the wide page", "Second line of the wide page"]
+    down = {90: (18, 0), 180: (0, -18), 270: (-18, 0)}[turn]
+    texts = [(300 + down[0] * index, 400 + down[1] * index, line) for index, line in enumerate(words)]
+    path = PdfMaker().page(texts, rotation=rotation, turn=turn).save(approved / "wide.pdf")
+    assert [line["text"] for line in extract_document(path, policy=policy)["pages"][0]["lines"]] == words
+
+
 def test_pdf_page_with_text_and_a_scan_keeps_both(tmp_path: Path) -> None:
     approved, policy = _folder(tmp_path)
     scan = _render_text_image(approved / "scan.png", ["FACTURE 2026-4410", "Entretien du chauffage"])
