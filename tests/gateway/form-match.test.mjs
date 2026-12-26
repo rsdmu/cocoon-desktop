@@ -209,6 +209,57 @@ describe("whose it is", () => {
     assert.deepEqual(answers(blank("Phone", "Dog walker", "Phone"), [notes]), [tel, "Luc Roy", "418 555-0999"]);
   });
 
+  it("nor does what they ask for, or their car; someone in the plural is still someone", () => {
+    for (const label of ["Preferred session", "Days available", "Position applied for", "Make and model", "Plate", "Program of study", "Course requested", "Cours choisi", "Jours disponibles", "Marque et modèle", "Programme d’études", "Loisirs particuliers", "Session demandée", "Current position", "Emploi actuel"]) assert.deepEqual(answers(blank("Name", label, "Phone"), [NADIA]), ["Nadia Fortin", null, tel], label);
+    for (const other of ["Kids’ club leader", "Girls' coach", "Parents’ employer", "Sports program", "Fire department", "Preferred clinic", "Desired school", "Programme de garde", "École demandée", "Garderie souhaitée"]) assert.deepEqual(answers(blank("Name", other, "Phone"), [NADIA]), ["Nadia Fortin", null, null], other);
+  });
+
+  it("a label that ends before a name waits for someone, whatever it starts with", () => {
+    const waits = ["Class led by", "Hours agreed with", "Medication prescribed by", "Plate registered to", "Number of visits made by", "Hours spent with whom", "Cours suivi avec", "Niveau évalué par", "Plaque au nom de", "Permis délivré à", "Heures passées avec qui", "Langue enseignée par (nom)"];
+    for (const other of waits) assert.deepEqual(answers(blank("Name", other, "Phone"), [NADIA]), ["Nadia Fortin", null, null], other);
+    for (const own of ["Relationship to", "Lien avec", "Position applied for", "Course applied for"]) assert.deepEqual(answers(blank("Name", own, "Phone"), [NADIA]), ["Nadia Fortin", null, "418 555-0123"], own);
+  });
+
+  it("the present job stands under a title of its own; after a parent, it may be the parent's", () => {
+    const job = (title) => [`# ${title}`, "Employer: Lévis Library", "Position: Clerk"];
+    const [contact, father] = [["# Emergency contact", "Name: Omar Roy"], ["# Father", "Name: Omar Roy"]];
+    const form = blank("Name", "Employer", "Position");
+    for (const title of ["Current employment", "Present job", "Emploi actuel"]) {
+      assert.deepEqual(answers(form, [file("Name: Nadia Fortin", ...job(title))]), ["Nadia Fortin", "Lévis Library", "Clerk"], title);
+      assert.deepEqual(answers(form, [file("Name: Nadia Fortin", ...contact, ...job(title))]), ["Nadia Fortin", "Lévis Library", "Clerk"], title);
+      assert.deepEqual(answers(form, [file("Name: Nadia Fortin", ...father, ...job(title))]), ["Nadia Fortin", null, null], title);
+      const parts = (who) => [...blank("Name"), `# ${who}`, ...blank("Name"), `# ${title}`, ...blank("Employer", "Position")];
+      assert.deepEqual(answers(parts("Emergency contact"), [file("Name: Nadia Fortin", ...job(title))]), ["Nadia Fortin", null, "Lévis Library", "Clerk"], title);
+      assert.deepEqual(answers(parts("Spouse"), [file("Name: Nadia Fortin", ...job(title))]), ["Nadia Fortin", null, null, null], title);
+    }
+    assert.deepEqual(answers(["# Father", ...blank("Position, current employer")], [file("Name: Nadia Fortin", ...job("Present job"))]), [null]);
+    const both = file("Name: Nadia Fortin", ...job("Current employment"), "# Previous employment", "Employer: Old Mill Bakery", "Position: Baker");
+    assert.deepEqual(answers(form, [both]), ["Nadia Fortin", "Lévis Library", "Clerk"]);
+    assert.deepEqual(answers(["# Current employment", ...blank("Employer", "Position"), "# Previous employment", ...blank("Employer", "Position")], [both]), ["Lévis Library", "Clerk", "Old Mill Bakery", "Baker"]);
+  });
+
+  it("an employer is of the one named before, and a job is of the person; an earlier one stays an earlier one", () => {
+    const now = file("Name: Nadia Fortin", "Phone: 418 555-0123", "Employer: Lévis Library", "Position: Clerk", "Phone: 418 555-0177");
+    const cv = file("Name: Nadia Fortin", "Phone: 418 555-0123", "# Work experience", "Employer: Old Mill Bakery", "Position: Baker", "Phone: 418 555-0166", "# Education", "School: Cégep de Lévis");
+    for (const labels of [["Employer", "Position", "Phone"], ["Current employer", "Job title", "Phone"], ["Employeur actuel", "Poste", "Téléphone"]]) {
+      assert.deepEqual(answers(blank(...labels), [now]), ["Lévis Library", "Clerk", "418 555-0177"], labels.join());
+      assert.deepEqual(answers(blank(...labels), [cv]), [null, null, null], labels.join());
+      assert.deepEqual(answers(["# Emploi actuel", ...blank(...labels)], [now]), ["Lévis Library", "Clerk", "418 555-0177"], labels.join());
+      assert.deepEqual(answers(["# Current job", ...blank(...labels)], [cv]), [null, null, null], labels.join());
+      assert.deepEqual(answers(blank("Mother’s name", ...labels), [now]), [null, null, null, null], labels.join());
+    }
+    assert.deepEqual(answers(blank("Position"), [now]), ["Clerk"]);
+    assert.deepEqual(answers(["# Previous job", ...blank("Employer", "Position", "Phone")], [cv]), ["Old Mill Bakery", "Baker", "418 555-0166"]);
+    assert.deepEqual(answers(blank("Employer"), [file("Name: Nadia Fortin", "# Work experience", "Name of the employer: Old Mill Bakery")]), [null]);
+    for (const title of ["Current job", "Emploi actuel"]) assert.deepEqual(answers([`# ${title}`, ...blank("Phone")], [NADIA]), [null], title);
+    const mother = file("Mother: Lise Roy", "Employer: Acme", "Phone: 418 555-0155", "Position: Nurse");
+    assert.deepEqual(answers(blank("Mother", "Employer", "Phone"), [mother]), ["Lise Roy", "Acme", "418 555-0155"]);
+    assert.deepEqual(answers(blank("Mother", "Position"), [mother]), ["Lise Roy", "Nurse"]);
+    assert.deepEqual(answers(blank("Mother’s name", "Employer"), [file("# Mother", "Name: Lise Roy", "Employer: Acme")]), ["Lise Roy", "Acme"]);
+    assert.deepEqual(answers(blank("Spouse’s employer", "Position", "Date of birth"), [now, NADIA]), [null, null, null]);
+    assert.deepEqual(answers(blank("Newsletter", "Employer"), [now]), [null, "Lévis Library"]);
+  });
+
   it("also when the line about someone else is answered already", () => {
     assert.deepEqual(answers(["Emergency contact: Lise Roy", `Phone: ${LINE}`], [NADIA]), [null]);
     assert.deepEqual(answers([`Emergency contact: Lise Roy  Phone: ${LINE}`], [NADIA]), [null]);

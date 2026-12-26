@@ -115,7 +115,7 @@ export function factsIn(content: DocContent, base: { sourcePath: string; fileNam
   const under = (title: string, level: number): void => {
     part = title;
     // « Health » is still about the same person; « Pine Plumbing » may not be.
-    if (!ofTheSame(title)) who = isOwn(title) ? first : null;
+    if (!ofTheSame(title)) who = isOwn(title) || roleOf(title) === "employer" ? first : null;
     // « 12 Elm Street », under « Emergency contact: Luc Roy », is no title: what follows is still about Luc.
     if (level || roleOf(title) || isOwn(title)) order.start();
     if (roleOf(title) || isOwn(title) || (level && level <= about.level)) about = { title, level: level || about.level };

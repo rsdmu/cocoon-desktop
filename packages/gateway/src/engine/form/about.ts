@@ -1,6 +1,6 @@
 import { fold } from "../language.js";
 import { askedBy, under, type Asked } from "./labels.js";
-import { maySayWho, ofTheSame } from "./whom.js";
+import { maySayWho, ofTheSame, roleOf } from "./whom.js";
 
 /** Whom a line is about is often said by the one before it: « Emergency contact: ____ », then « Phone: ____ ». */
 
@@ -9,9 +9,9 @@ const PLACES = /^(?:address|mailing address|city|province|postal code|country|we
 /** « Previous address »: still the same person, at another place. */
 const ELSEWHERE = /^(?:before|billing|delivery|studies)$/;
 
-/** Never of a school nor of a shop: « School: ____ », then « Allergies: ____ ». */
-const OF_ONE = /^(?:birth date|birth place|allergies|health card|social insurance number)$/;
-const PLACE_OF = /^(?:employer|company|school)$/;
+/** Never of a school nor of a shop: « School: ____ », then « Allergies: ____ »; « Employer: ____ », then « Position: ____ ». */
+const OF_ONE = /^(?:birth date|birth place|allergies|health card|social insurance number|job)$/;
+const PLACE_OF = /(?:^|\+)(?:employer|company|school)$/;
 
 interface About {
   role: string;
@@ -34,7 +34,7 @@ const NOBODYS = /^(?:yes|no|oui|non|none|aucune?|n\/a|(?=(?:\D*\d){1,6}\D*$)[\d\
  */
 function namedBy({ key, known, role }: Asked, label: string, value: string | undefined, now: About): About | null {
   const words = label.replace(/\s+/g, " ").trim();
-  if (!known || role === "event") {
+  if (!known || /^event(?:\+studies)?$/.test(role)) {
     if (words.length > 70 || (value !== undefined && NOBODYS.test(value.trim()))) return null;
     if (ofTheSame(words) && !(value !== undefined && A_NAME.test(value.trim()) && !/\b(?:name|nick|alias|nom|prenom|surnom)/.test(fold(words)))) return null;
     return { role: role || key, label: words };
@@ -55,28 +55,41 @@ export interface Met {
   again: boolean;
 }
 
+const KIN = /mother|father|parent|guardian|spouse|co-|brother|sister/;
+
 /** Follows the lines of a form or of a file, one after the other. */
 export function follow(): { start(): void; meet(label: string, title: string, part?: string, value?: string): Met } {
   let now = NOBODY;
   /** The last one who is a person. */
   let person = NOBODY;
   const met = new Set<string>();
+  /** « Current employment » is the person's; after « Mother », it may be hers. */
+  let before = "";
+  const after = (title: string): string => {
+    if (roleOf(title) === "employer" && KIN.test(roleOf(before))) return `${before}: ${title}`;
+    before = title;
+    return title;
+  };
   return {
     start: () => {
       now = person = NOBODY;
     },
-    meet: (label, title, part = title, value) => {
+    meet: (label, heading, part = heading, value) => {
+      const title = after(heading);
       const asked = askedBy(label);
       if (!asked) {
         if (maySayWho(label) || (value !== undefined && A_NAME.test(value.trim()))) now = { role: fold(label).trim() || "other", label: label.trim() };
         return { asked, about: "", again: false };
       }
       const next = namedBy(asked, label, value, now);
-      if (next) now = next;
+      // « Employer », after « Mother: ____ », is the mother's.
+      const theirs = next?.role === "employer" && !asked.role && person.role !== "" && roleOf(person.label) === person.role;
+      if (next) now = theirs ? { ...next, role: `${person.role}+employer` } : next;
       if (!PLACE_OF.test(now.role)) person = now;
+      else if (!theirs && now.role.includes("+")) person = { role: now.role.replace(PLACE_OF, ""), label: now.label };
       // Words of its own, « Breed », say enough; and what names someone is about nobody else.
-      const own = !asked.known || next !== null || (now.places && !PLACES.test(asked.key));
-      const whom = PLACE_OF.test(now.role) && OF_ONE.test(asked.key) ? person : now;
+      const own = !asked.known || (next !== null && !theirs) || (now.places && !PLACES.test(asked.key));
+      const whom = theirs || (PLACE_OF.test(now.role) && OF_ONE.test(asked.key)) ? person : now;
       const whose = under(own ? asked : { ...asked, role: asked.role || whom.role }, title);
       const id = `${whose.key}\n${whose.role}\n${fold(part)}`;
       const again = met.has(id);
