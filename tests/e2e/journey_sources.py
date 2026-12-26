@@ -8,7 +8,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from pdf_files import PdfMaker, stacked
+from pdf_files import PdfMaker, stacked, write_in
 
 from .person import LONG, Person
 from .server import ROOT
@@ -29,6 +29,18 @@ def test_a_source_opens_its_page(person: Person) -> None:
 
 
 @pytest.mark.slow
+def test_the_answers_of_a_filled_form_are_seen(person: Person, tmp_path: pathlib.Path) -> None:
+    path = PdfMaker().page([(72, 150, "Name:")]).save(tmp_path / "Filled.pdf")
+    write_in(path, "Nadia Fortin", (120, 636, 320, 656))
+    person.open_file(path)
+    expect(person.work.locator("canvas").first).to_be_visible(timeout=LONG)
+    # The dots of the page where the answer stands: 612 by 792 points, from the top.
+    dark = """() => { const one = document.querySelector(".cv-src-sheet canvas"); const by = one.width / 612;
+      const { data } = one.getContext("2d").getImageData(120 * by, 136 * by, 200 * by, 20 * by);
+      let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 90) n += 1; return n; }"""
+    assert person.page.evaluate(dark) > 50
+
+
 def test_a_scan_is_read_here(person: Person) -> None:
     person.open_file(ROOT / SCANS[person.locale])
     expect(person.work.locator("img, canvas").first).to_be_visible(timeout=LONG)
