@@ -53,3 +53,62 @@
 .cv-review-told ins {
   background: var(--ct-success-soft);
 }
+
+/* Where the words were read: over the word that accepts them, so that they are checked first. */
+.cv-review-from {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  max-height: calc(4 * var(--ct-leading-s));
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.cv-review-from button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ct-space-3);
+  max-width: 100%;
+  margin: 0;
+  padding: var(--ct-space-1) 0;
+  border: 0;
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.cv-review-from q {
+  color: var(--ct-ink);
+}
+
+/* A thin space that does not break stands inside French quotes. */
+.cv-review-from q:lang(fr) {
+  quotes: "«\202f" "\202f»";
+}
+
+.cv-review-from button:hover span {
+  color: var(--ct-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cv-review-from button:focus-visible {
+  outline: var(--ct-ring);
+}
+
+@media (pointer: coarse) {
+  .cv-review-from button {
+    min-height: var(--ct-h);
+    align-items: center;
+  }
+}

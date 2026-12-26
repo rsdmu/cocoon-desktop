@@ -88,16 +88,45 @@ export function useCitations(sessionId: string): void {
     },
     [sessionId, say, t],
   );
+  /** « Review », « Open »: a document of this request that is not on the page comes on it, at that place. */
+  const show = useCallback(
+    async ({ docId, ...place }: Place & { docId: string }, before: Promise<void> | null) => {
+      const mine = ++turn.current;
+      await before;
+      if (mine !== turn.current) return;
+      if (place.blockId || place.range || place.slideId || place.page) places.set(docId, place);
+      try {
+        await client().patchSession(sessionId, { activeDocId: docId });
+      } catch (error) {
+        places.delete(docId);
+        toast({ text: error instanceof ClientError ? say(error.words) : t("sourceFailed"), tone: "danger" });
+      }
+    },
+    [sessionId, say, t],
+  );
+
+  const after = useCallback((act: (before: Promise<void> | null) => Promise<void>) => {
+    const run = act(last.current).finally(() => {
+      if (last.current !== run) return;
+      last.current = null;
+      fresh.current.clear();
+    });
+    last.current = run;
+  }, []);
+  useEffect(
+    () => hear("reveal", (to) => {
+      const now = getState().details[sessionId];
+      // The editor on the page answers for its own document.
+      if (!now || to.docId === standing || to.docId === now.activeDocId || !now.docs.some((one) => one.id === to.docId)) return;
+      after((before) => show(to, before));
+    }),
+    [after, show, sessionId],
+  );
   useEffect(
     () => hear("citation", ({ sessionId: asked, citation }) => {
       if (asked !== sessionId) return;
-      const run = open(citation, last.current).finally(() => {
-        if (last.current !== run) return;
-        last.current = null;
-        fresh.current.clear();
-      });
-      last.current = run;
+      after((before) => open(citation, before));
     }),
-    [open, sessionId],
+    [after, open, sessionId],
   );
 }

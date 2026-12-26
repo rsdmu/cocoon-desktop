@@ -280,6 +280,19 @@ describe("Proposals", () => {
     await waitFor(() => expect(fake.settle).toHaveBeenCalledTimes(1));
   });
 
+  it("quotes where the words of a change were read, and leads there", async () => {
+    const card = { sourcePath: "/Users/a/Card.pdf", fileName: "Card.pdf", location: "page 1", excerpt: "Phone: 514 555-0199" };
+    await scene({ changes: [{ ...change("1"), sources: [card] }, change("2")] });
+    const heard = vi.fn();
+    const stop = hear("citation", heard);
+    const from = within(screen.getByTestId("cv-review")).getByRole("list", { name: "Read from" });
+    fireEvent.click(within(from).getByRole("button", { name: /514 555-0199.*Card\.pdf, page 1/ }));
+    stop();
+    expect(heard).toHaveBeenCalledWith({ sessionId: "c1", citation: card });
+    press("Next change");
+    expect(screen.queryByRole("list", { name: "Read from" })).toBeNull();
+  });
+
   it("puts Save away while they wait", async () => {
     await scene({ changes: [change("1")] });
     expect(screen.queryByTestId("cv-save")).toBeNull();
@@ -338,6 +351,24 @@ describe("The frame", () => {
     await waitFor(() => expect(screen.getByTestId("editor").textContent).toBe("d2"));
     expect(fake.openDoc).toHaveBeenCalledWith("c1", { path: "/Users/a/Report.pdf" });
     await waitFor(() => expect(seen).toHaveBeenCalledWith({ docId: "d2", page: 3, excerpt: "the roof" }));
+    stop();
+  });
+
+  it("brings on the page a document of the request that is not there, at its place", async () => {
+    const fake = await scene();
+    await act(async () => tell("citation", { sessionId: "c1", citation: { sourcePath: "/Users/a/Report.pdf", fileName: "Report.pdf", location: "page 3", excerpt: "the roof" } }));
+    await waitFor(() => expect(screen.getByTestId("editor").textContent).toBe("d2"));
+    const seen = vi.fn();
+    const stop = hear("reveal", seen);
+    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1" }));
+    await waitFor(() => expect(screen.getByTestId("editor").textContent).toContain("d1"));
+    expect(fake.patchSession).toHaveBeenLastCalledWith("c1", { activeDocId: "d1" });
+    await waitFor(() => expect(seen).toHaveBeenCalledTimes(2));
+    expect(seen).toHaveBeenLastCalledWith({ docId: "d1", blockId: "b-1" });
+    // On the page, it is its editor that answers.
+    const asked = fake.patchSession.mock.calls.length;
+    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1" }));
+    expect(fake.patchSession).toHaveBeenCalledTimes(asked);
     stop();
   });
 
