@@ -35,8 +35,8 @@ export function createOpener({ grants, stash, office }: { grants: GrantsPort; st
         return opened;
       }
       if (SOURCES[ext]) {
-        const { pages, warnings } = await office.openSource(bytes, ext);
-        return { content: { kind: "source", mime: SOURCES[ext], pages }, warnings };
+        const { pages, fields, warnings } = await office.openSource(bytes, ext);
+        return { content: { kind: "source", mime: SOURCES[ext], pages, ...(fields.length ? { fields } : {}) }, warnings };
       }
       if (ext === ".eml") {
         const { email, warnings } = openMail(bytes, key);

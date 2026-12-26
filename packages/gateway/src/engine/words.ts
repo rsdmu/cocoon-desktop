@@ -63,6 +63,7 @@ export const SAY = {
   proposedWith: s((n) => (n === "1" ? "I propose one change, with what was waiting. Accept or reject it." : `I propose ${n} changes, with those that were waiting. Accept or reject them.`), (n) => (n === "1" ? "Je propose une modification, avec ce qui attendait. Acceptez-la ou refusez-la." : `Je propose ${n} modifications, avec celles qui attendaient. Acceptez-les ou refusez-les.`)),
   notFound: s((t) => `I did not find an answer for these, so I left them empty: ${t}.`, (t) => `Je n’ai pas trouvé de réponse pour ceci, je l’ai donc laissé vide : ${t}.`),
   several: s((t) => `Your files give more than one answer, so I chose none: ${t}.`, (t) => `Vos fichiers donnent plus d’une réponse, je n’en ai donc choisi aucune : ${t}.`),
+  unfit: s((t) => `These answers do not fit in their field, so I left it empty: ${t}.`, (t) => `Ces réponses n’entrent pas dans leur champ, que j’ai donc laissé vide : ${t}.`),
   personal: s((t) => `Left to you: ${t}.`, (t) => `À remplir par vous : ${t}.`),
   formAsks: s((t) => `This form asks for: ${t}. Attach a file that holds the answers, or write them to me, like “Phone: 514 555-0100”.`, (t) => `Ce formulaire demande : ${t}. Joignez un fichier qui contient les réponses, ou écrivez-les-moi, comme « Téléphone : 514 555-0100 ».`),
   noLabels: s(() => "This form does not say what its blanks are for, so I filled in none.", () => "Ce formulaire ne dit pas à quoi servent ses espaces à remplir : je n’en ai rempli aucun."),

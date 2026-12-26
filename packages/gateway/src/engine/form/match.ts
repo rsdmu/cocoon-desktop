@@ -5,6 +5,7 @@ import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
 import { isLastName, POSTAL, sameTitle, type Asked } from "./labels.js";
+import { fitting } from "./pdf.js";
 
 export interface Found {
   value: string;
@@ -15,6 +16,8 @@ export interface Matched {
   found: Map<Field, Found>;
   /** The files say more than one thing. */
   several: Map<Field, string[]>;
+  /** The answer is known, and its field does not take it: too long, or not among its choices. */
+  unfit: Map<Field, string>;
   missing: Field[];
   /** What was said and read that answers something. */
   used: Set<Fact>;
@@ -126,7 +129,7 @@ function ofOne(facts: readonly Fact[], said: readonly Fact[]): readonly Fact[] {
  */
 export function match(fields: readonly Field[], given: readonly Fact[], said: readonly Fact[]): Matched {
   const files = ofOne(given, said);
-  const out: Matched = { found: new Map(), several: new Map(), missing: [], used: new Set() };
+  const out: Matched = { found: new Map(), several: new Map(), unfit: new Map(), missing: [], used: new Set() };
   const open = fields.filter((field) => !field.personal);
   const wanted = new Map(byNeighbours(open.flatMap((field) => wantedOf(field) ?? [])).map((one) => [one.field, one]));
   for (const field of open) {
@@ -148,7 +151,9 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     }
     if (values.size === 1) {
       const [{ value, from }] = [...values.values()] as [Says];
-      out.found.set(field, { value, sources: once(from.flatMap(({ source }) => source ?? [])) });
+      const fit = field.pdf ? fitting(field.pdf, one!.key, value) : value;
+      if (fit === null) out.unfit.set(field, value);
+      else out.found.set(field, { value: fit, sources: once(from.flatMap(({ source }) => source ?? [])) });
     } else if (values.size > 1) out.several.set(field, [...values.values()].map(({ value }) => value));
     else out.missing.push(field);
   }

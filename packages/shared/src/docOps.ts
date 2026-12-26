@@ -12,7 +12,7 @@ export * from "./docOps/error.js";
 export * from "./docOps/diff.js";
 export * from "./docOps/parse.js";
 export * from "./docOps/markdown.js";
-export { fieldValues } from "./docOps/fields.js";
+export { fieldValues, pagesNow, putBack } from "./docOps/fields.js";
 export { sameCells, tableCells, type CellsOp } from "./docOps/table.js";
 
 /** Changes to a document. The gateway and the interface run the same code, so both see the same result. */

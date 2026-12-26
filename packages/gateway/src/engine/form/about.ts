@@ -9,6 +9,10 @@ const PLACES = /^(?:address|mailing address|city|province|postal code|country|we
 /** « Previous address »: still the same person, at another place. */
 const ELSEWHERE = /^(?:before|billing|delivery|studies)$/;
 
+/** Never of a school nor of a shop: « School: ____ », then « Allergies: ____ ». */
+const OF_ONE = /^(?:birth date|birth place|allergies|health card|social insurance number)$/;
+const PLACE_OF = /^(?:employer|company|school)$/;
+
 interface About {
   role: string;
   /** The words that named it. */
@@ -54,10 +58,12 @@ export interface Met {
 /** Follows the lines of a form or of a file, one after the other. */
 export function follow(): { start(): void; meet(label: string, title: string, part?: string, value?: string): Met } {
   let now = NOBODY;
+  /** The last one who is a person. */
+  let person = NOBODY;
   const met = new Set<string>();
   return {
     start: () => {
-      now = NOBODY;
+      now = person = NOBODY;
     },
     meet: (label, title, part = title, value) => {
       const asked = askedBy(label);
@@ -67,13 +73,15 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
       }
       const next = namedBy(asked, label, value, now);
       if (next) now = next;
+      if (!PLACE_OF.test(now.role)) person = now;
       // Words of its own, « Breed », say enough; and what names someone is about nobody else.
       const own = !asked.known || next !== null || (now.places && !PLACES.test(asked.key));
-      const whose = under(own ? asked : { ...asked, role: asked.role || now.role }, title);
+      const whom = PLACE_OF.test(now.role) && OF_ONE.test(asked.key) ? person : now;
+      const whose = under(own ? asked : { ...asked, role: asked.role || whom.role }, title);
       const id = `${whose.key}\n${whose.role}\n${fold(part)}`;
       const again = met.has(id);
       met.add(id);
-      return { asked: whose, about: own || asked.role ? "" : now.label, again };
+      return { asked: whose, about: own || asked.role ? "" : whom.label, again };
     },
   };
 }

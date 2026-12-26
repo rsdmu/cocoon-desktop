@@ -1,5 +1,5 @@
 import type { FormField } from "../formField.js";
-import type { DocContent, DocOp } from "../workspace.js";
+import type { DocContent, DocOp, SourcePage } from "../workspace.js";
 import { DocOpError } from "./error.js";
 
 export type FieldsOp = Extract<DocOp, { op: "set_fields" }>;
@@ -27,12 +27,11 @@ function fitted(field: FormField, value: string): string {
   return text;
 }
 
-function written(field: FormField, value: string): FormField {
-  const { was, ...now } = field;
+function holding({ was, ...field }: FormField, value: string): FormField {
   const file = was ?? field.value;
-  const next = fitted(field, value);
-  return next === file ? { ...now, value: next } : { ...now, value: next, was: file };
+  return value === file ? { ...field, value } : { ...field, value, was: file };
 }
+const written = (field: FormField, value: string): FormField => holding(field, fitted(field, value));
 
 export function withFields(content: Source, op: FieldsOp): Source {
   byId(content, op);
@@ -59,4 +58,27 @@ export function fieldValues(content: DocContent, op: FieldsOp): string[] | null 
   const all = new Map((content.fields ?? []).map((field) => [field.id, field]));
   const now = op.fields.map(({ id }) => all.get(id));
   return now.every((field) => field !== undefined) ? now.map(({ value }) => value) : null;
+}
+
+const squeezed = (text: string): string => text.replace(/\s+/g, "");
+
+/** The words of a page with the answer of one of its fields: in the place of the one before, else under the page when it is not to be read there. */
+function withAnswer(text: string, field: FormField): string {
+  const { type, label, value, was, boxes } = field;
+  if (type === "check" || boxes) return !value ? text : `${text}\n${type === "check" ? `☒ ${label}` : label ? `${label}: ${value}` : value}`;
+  const at = was && was.trim().length > 1 ? text.indexOf(was) : -1;
+  if (at >= 0 && text.indexOf(was!, at + 1) < 0) return text.slice(0, at) + value + text.slice(at + was!.length);
+  if (!value.trim() || (was === undefined && squeezed(text).includes(squeezed(value)))) return text;
+  return `${text}\n${label ? `${label}: ${value}` : value}`;
+}
+
+/** The pages with the answers of their fields as they stand. A tick, and letters that the file does not draw, are not in the words of its pages. */
+export function pagesNow({ pages, fields = [] }: Source): SourcePage[] {
+  return fields.length ? pages.map((page) => ({ ...page, text: fields.filter((field) => field.page === page.number && field.type !== "signature").reduce(withAnswer, page.text) })) : pages;
+}
+
+/** An earlier copy of the same form, told as what was written in the one of now: « was » still says what the original holds. */
+export function putBack(now: Source, earlier: Source): Source {
+  const held = new Map((earlier.fields ?? []).map((field) => [field.id, field.value]));
+  return { ...now, fields: (now.fields ?? []).map((field) => (held.has(field.id) ? holding(field, held.get(field.id)!) : field)) };
 }

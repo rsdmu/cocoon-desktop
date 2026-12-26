@@ -9,8 +9,9 @@ import { SAY, STEP } from "../words.js";
 import { asksToFill, mayAskToFill, maySayMore, type Filling } from "./ask.js";
 import { filledRuns, filledText, type Answer } from "./blanks.js";
 import { factsIn, type Fact } from "./facts.js";
-import { fieldsOf, type Field } from "./fields.js";
+import { fieldsOf, type Field, type Halves } from "./fields.js";
 import { match, type Found, type Matched } from "./match.js";
+import { fieldsOfPdf } from "./pdf.js";
 import { roleOf } from "./whom.js";
 
 interface Opened extends Given {
@@ -19,6 +20,7 @@ interface Opened extends Given {
 }
 
 const blocksOf = (content: DocContent): Block[] => (content.kind === "text" ? content.blocks : content.kind === "email" ? content.email.blocks : []);
+const asksIn = (content: DocContent, halves?: Halves): Field[] => (content.kind === "source" ? fieldsOfPdf(content.fields ?? []) : fieldsOf(blocksOf(content), halves));
 /** « Phone: » alone may be a title: two of them do not make a form. */
 const sureOf = (fields: readonly Field[]): number => fields.filter((field) => !field.loose).length;
 const FEWEST = 2;
@@ -59,6 +61,13 @@ function listed(run: Run, fields: readonly Field[], more: (field: Field) => stri
   return [...names.slice(0, MOST_NAMED), ...(rest > 0 ? [SAY.andMore(run.locale, String(rest))] : [])].join(", ");
 }
 
+/** One change for each field of a PDF. */
+const pdfEdits = (run: Run, found: ReadonlyMap<Field, Found>): Edit[] =>
+  [...found].map(([field, { value, sources }]) => {
+    const title = whose(field);
+    return { op: { op: "set_fields", fields: [{ id: field.blockId, value }], ...(title ? { beside: field.label + title } : {}) }, ...(sources.length ? { sources } : { reason: SAY.youSaid(run.locale) }) };
+  });
+
 /** One change for each paragraph and for each cell, with the places its answers were read at. */
 function editsOf(run: Run, blocks: readonly Block[], found: ReadonlyMap<Field, Found>): Edit[] {
   const all = [...found];
@@ -87,7 +96,7 @@ function editsOf(run: Run, blocks: readonly Block[], found: ReadonlyMap<Field, F
   });
 }
 
-function notesOf(run: Run, fields: readonly Field[], { found, several, missing, used }: Matched, searched: boolean, said: readonly Fact[]): string[] {
+function notesOf(run: Run, fields: readonly Field[], { found, several, unfit, missing, used }: Matched, searched: boolean, said: readonly Fact[]): string[] {
   const { locale } = run;
   const say = (words: string, text: (words: string) => string): string[] => (words ? [text(words)] : []);
   const both = (values: readonly string[]): string => ` (${values.slice(0, 3).map((value) => clip(value, 40)).join(" / ")}${values.length > 3 ? " / …" : ""})`;
@@ -95,12 +104,14 @@ function notesOf(run: Run, fields: readonly Field[], { found, several, missing, 
   return [
     ...say(unused.map(({ label, value }) => `${clip(label, 40)} (${clip(value, 40)})`).join(", "), (words) => SAY.noPlace(locale, words)),
     ...say(listed(run, [...several.keys()], (field) => both(several.get(field)!)), (words) => SAY.several(locale, words)),
-    ...say(listed(run, missing), (words) => (found.size || several.size || searched ? SAY.notFound(locale, words) : SAY.formAsks(locale, words))),
+    ...say(listed(run, [...unfit.keys()], (field) => ` (${clip(unfit.get(field)!, 40)})`), (words) => SAY.unfit(locale, words)),
+    ...say(listed(run, missing), (words) => (found.size || several.size || unfit.size || searched ? SAY.notFound(locale, words) : SAY.formAsks(locale, words))),
     ...say(listed(run, fields.filter((field) => field.personal)), (words) => SAY.personal(locale, words)),
   ];
 }
 
-const isText = (doc: CanvasDoc | null): doc is CanvasDoc => doc?.content.kind === "text" || doc?.content.kind === "email";
+/** Something one can write in: a text, or a PDF with fields. */
+const isOpen = (doc: CanvasDoc | null): doc is CanvasDoc => doc?.content.kind === "text" || doc?.content.kind === "email" || (doc?.content.kind === "source" && !!doc.content.fields);
 
 /** What was read, and which of them is the form: the one with the most to write in. */
 async function formAmong(run: Run): Promise<{ form: Opened; others: Opened[] } | null> {
@@ -109,12 +120,12 @@ async function formAmong(run: Run): Promise<{ form: Opened; others: Opened[] } |
   const opened = await read(run);
   // A phone paired with one document opens no other, and what comes from a service is no document to write in.
   const can = ({ file }: Opened): boolean => !file || ((file.kind === "file" || file.kind === "upload") && !run.device.scope.docId);
-  const counts = (opened ?? []).map((one) => (can(one) ? sureOf(fieldsOf(blocksOf(one.content))) : 0));
+  const counts = (opened ?? []).map((one) => (can(one) ? sureOf(asksIn(one.content)) : 0));
   const most = Math.max(0, ...counts);
   if (!opened || most < FEWEST) return null;
   const form = opened[counts.indexOf(most)]!;
   const names = attached(run).files.map((file) => file.name);
-  if (!asking(run, names, fieldsOf(blocksOf(form.content)))) return null;
+  if (!asking(run, names, asksIn(form.content))) return null;
   if (form.file) {
     // It was read a moment ago: one line says so.
     live.message.steps.splice(first + opened.filter((one) => one.file).indexOf(form), 1);
@@ -131,14 +142,14 @@ function asking(run: Run, names: readonly string[], fields: readonly Field[]): F
 
 function fill(run: Run, doc: CanvasDoc, fields: readonly Field[], matched: Matched, searched: boolean, said: readonly Fact[]): void {
   const notes = notesOf(run, fields, matched, searched, said);
-  propose(run, doc, editsOf(run, blocksOf(doc.content), matched.found), notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]);
+  propose(run, doc, doc.content.kind === "source" ? pdfEdits(run, matched.found) : editsOf(run, blocksOf(doc.content), matched.found), notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]);
 }
 
-const fieldsIn = (run: Run, doc: CanvasDoc): Field[] => fieldsOf(blocksOf(doc.content), run.deps.docs.halves(doc.id));
+const fieldsIn = (run: Run, doc: CanvasDoc): Field[] => asksIn(doc.content, run.deps.docs.halves(doc.id));
 
 /** « My phone is 514 555-0199 », when the open form asks for a phone. Each answer has its place, or it is no answer to a form. */
 function fillMore(run: Run): boolean {
-  if (!isText(run.doc) || run.input.attachments?.length) return false;
+  if (!isOpen(run.doc) || run.input.attachments?.length) return false;
   const fields = fieldsIn(run, run.doc);
   const said = asking(run, [], fields)?.said ?? [];
   const matched = match(fields, [], said);
@@ -163,7 +174,7 @@ export async function fillForm(run: Run): Promise<boolean> {
   if ((!run.doc && !files.length) || !asksToFill(request, files.map((file) => file.name), () => true)?.asked) return false;
   const steps = live.message.steps.length;
   const chosen = await formAmong(run);
-  if (!chosen || !isText(run.doc)) {
+  if (!chosen || !isOpen(run.doc)) {
     // The answer that comes instead reads the files again, and says so.
     live.message.steps.length = steps;
     return false;

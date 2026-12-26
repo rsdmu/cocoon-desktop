@@ -1,11 +1,13 @@
-import { blockText, type Block } from "@cocoon/shared";
+import { blockText, type Block, type FormField } from "@cocoon/shared";
 import { ANY_BOX, blanksIn, isBlank, type Blank } from "./blanks.js";
 import { follow, type Met } from "./about.js";
 import { askedBy, isDate, isForOffice, isPersonal, isWhom, type Asked } from "./labels.js";
 import { roleOf } from "./whom.js";
 
 export interface Field extends Blank {
+  /** Its paragraph or its table; in a PDF, its own name. */
   blockId: string;
+  pdf?: FormField;
   /** In a table: its cell, and the label beside or above it. */
   cell?: { row: number; col: number };
   beside?: string;
@@ -210,9 +212,12 @@ export function fieldsOf(blocks: readonly Block[], halves: Halves = {}): Field[]
     const below = /^\s*\(/.test(under) || isPersonal(under) ? title(under.replace(/^\s*\(|\)\s*$/g, "")) : "";
     out.push(...inText(block, { label: below || (/^\s*\(/.test(over) ? "" : title(over)) }, part, meet));
   });
-  // The date beside a signature is the day one signs. « Town: » alone is a question when it is one of the usual ones.
-  return out
+  return settled(out);
+}
+
+/** The date beside a signature is the day one signs. « Town: » alone is a question when it is one of the usual ones. */
+export const settled = (fields: readonly Field[]): Field[] =>
+  fields
     .map(({ loose, ...field }): Field => (loose && !askedBy(field.label)?.known ? { ...field, loose } : field))
     .filter((field) => !isForOffice(field.part) && !isForOffice(field.label))
     .map((field, i, all) => (!field.personal && isDate(field.label) && all.some((other, j) => Math.abs(i - j) <= 2 && other.personal && isPersonal(other.label)) ? { ...field, personal: true } : field));
-}
