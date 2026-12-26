@@ -92,7 +92,7 @@ function OneSlide({ deck, place, readOnly, onPresent }: OneSlideProps) {
         <Notes slide={slide} next={next} onChange={mine ? deck.write : undefined} />
         {table && (
           <Menu
-            label={t("layout_table")} side="bottom-end" items={tableActs(slide, cell, setCell, deck.write, t)}
+            label={t("layout_table")} side="bottom-end" items={tableActs(slide, cell, setCell, (next) => deck.write(next, true), t)}
             trigger={({ ref, onPress, expanded }) => <Button ref={ref} kind="plain" onPress={onPress} aria-expanded={expanded}>{t("layout_table")}</Button>}
           />
         )}

@@ -304,7 +304,7 @@ describe("The frame", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Offer" } });
     fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Enter" });
     await screen.findByRole("button", { name: /Rename: Offer/ });
-    await waitFor(() => expect(fake.applyOps).toHaveBeenCalledWith("d1", 2, [{ op: "set_title", title: "Offer" }]));
+    await waitFor(() => expect(fake.applyOps).toHaveBeenCalledWith("d1", 2, [{ op: "set_title", title: "Offer" }], false));
   });
 
   it("asks before it closes work no file has", async () => {

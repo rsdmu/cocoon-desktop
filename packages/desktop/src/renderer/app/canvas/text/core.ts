@@ -42,7 +42,7 @@ export class EditorCore {
   /** Asked by an act of the editor: the page puts the caret back once the blocks are drawn. */
   wantSel = false;
   root: HTMLElement | null = null;
-  onOps: (ops: DocOp[]) => void = () => undefined;
+  onOps: (ops: DocOp[], step: boolean) => void = () => undefined;
   /** Draws at once, so that the caret can be put in what was just made. */
   drawNow: (act: () => void) => void = (act) => act();
 
@@ -83,7 +83,7 @@ export class EditorCore {
     this.emit();
   }
 
-  flush = (): void => {
+  flush = (step = false): void => {
     window.clearTimeout(this.timer);
     this.timer = 0;
     this.since = 0;
@@ -91,7 +91,7 @@ export class EditorCore {
     const ops = diffBlocks(this.base, this.blocks);
     this.dirty = false;
     this.base = this.blocks;
-    if (ops.length) this.onOps(ops);
+    if (ops.length) this.onOps(ops, step);
   };
 
   private touch(): void {
@@ -99,7 +99,7 @@ export class EditorCore {
     const now = Date.now();
     this.since ||= now;
     window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(this.flush, Math.max(0, Math.min(PAUSE_MS, this.since + LONGEST_MS - now)));
+    this.timer = window.setTimeout(() => this.flush(), Math.max(0, Math.min(PAUSE_MS, this.since + LONGEST_MS - now)));
   }
 
   /* ───────── Changes made here ───────── */
@@ -118,7 +118,7 @@ export class EditorCore {
     this.drawNow(() => this.emit());
     if (this.wantSel) this.restoreSel();
     this.readTools();
-    if (options.step) this.flush();
+    if (options.step) this.flush(true);
   }
 
   setBlock(block: Block, options?: { step?: boolean }): void {

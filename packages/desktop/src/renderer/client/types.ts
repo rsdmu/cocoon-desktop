@@ -27,7 +27,8 @@ export interface CocoonClient {
   openDoc(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string } | { kind: DocKind; title?: string }): Promise<CanvasDoc>;
   doc(id: string): Promise<CanvasDoc>;
   closeDoc(id: string, sessionId: string): Promise<void>;
-  applyOps(id: string, baseRevision: number, ops: DocOp[]): Promise<CanvasDoc>;
+  /** `step`: undone alone, never joined to the edit before or after. */
+  applyOps(id: string, baseRevision: number, ops: DocOp[], step?: boolean): Promise<CanvasDoc>;
   undo(id: string): Promise<CanvasDoc>;
   redo(id: string): Promise<CanvasDoc>;
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }): Promise<{ doc: CanvasDoc; changeSet: ChangeSet }>;

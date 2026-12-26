@@ -255,7 +255,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     openDoc: (one, input) => post(`${session(one)}/docs`, input),
     doc: (one) => get(doc(one)),
     closeDoc: (one, sessionId) => remove(doc(one), { session: sessionId }),
-    applyOps: (one, baseRevision, ops) => post<CanvasDoc>(`${doc(one)}/ops`, { baseRevision, ops }),
+    applyOps: (one, baseRevision, ops, step) => post<CanvasDoc>(`${doc(one)}/ops`, { baseRevision, ops, ...(step ? { step } : {}) }),
     undo: (one) => post(`${doc(one)}/undo`),
     redo: (one) => post(`${doc(one)}/redo`),
     settle: (one, setId, choice) => post(`${doc(one)}/changes/${id(setId)}`, choice),

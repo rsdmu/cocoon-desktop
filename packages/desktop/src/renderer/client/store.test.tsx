@@ -80,6 +80,32 @@ describe("edit", () => {
     expect(words(await mock.doc("d_letter"), "b_date")).toBe("kept");
   });
 
+  it("sends an act that is undone alone by itself, also after the link was off", async () => {
+    const real = mock.applyOps.bind(mock);
+    const send = vi.spyOn(mock, "applyOps").mockRejectedValueOnce(new ClientError("offline", { en: "off", fr: "off" })).mockImplementation(real);
+    void actions.edit("d_letter", [write("b_date", "a")]);
+    void actions.edit("d_letter", [write("b_date", "typed")]);
+    await expect(client().undo("d_letter")).rejects.toMatchObject({ code: "offline" });
+    void actions.edit("d_letter", [write("b_date", "BOLD")], { step: true });
+    void actions.edit("d_letter", [write("b_date", "BOLD a")]);
+    await actions.edit("d_letter", [write("b_date", "BOLD and more")]);
+    expect(send.mock.calls.slice(1).map(([, , ops, step]) => [ops.length, step])).toEqual([[1, false], [1, true], [1, false]]);
+    await actions.undo("d_letter");
+    expect(words(letter(), "b_date")).toBe("BOLD");
+    await actions.undo("d_letter");
+    expect(words(letter(), "b_date")).toBe("typed");
+  });
+
+  it("sends all that waits in one request when the page goes away", async () => {
+    const send = vi.spyOn(mock, "applyOps");
+    void actions.edit("d_letter", [write("b_date", "typed")]);
+    const last = actions.edit("d_letter", [write("b_hello", "bold")], { step: true });
+    window.dispatchEvent(new Event("pagehide"));
+    expect(send.mock.calls.map(([, , ops]) => ops.length)).toEqual([2]);
+    window.dispatchEvent(new Event("pageshow"));
+    await last;
+  });
+
   it("goes back to the gateway's document when the change is refused", async () => {
     vi.spyOn(mock, "applyOps").mockRejectedValue(new ClientError("not_allowed", { en: "no", fr: "non" }));
     const before = words(letter(), "b_date");

@@ -53,7 +53,7 @@ export function createEdits(client: CocoonClient) {
     return line;
   };
 
-  function edit(docId: string, ops: DocOp[]): Promise<CanvasDoc> {
+  function edit(docId: string, ops: DocOp[], step = false): Promise<CanvasDoc> {
     const doc = getState().docs[docId];
     if (doc && !ops.length) return Promise.resolve(doc);
     let landed: Promise<CanvasDoc>;
@@ -62,8 +62,8 @@ export function createEdits(client: CocoonClient) {
       // Refused before anything is queued when an op makes no sense on what is shown.
       applyToDoc(doc, ops);
       const line = lineOf(doc);
-      landed = line.add(ops);
-      if (leaving) void line.hurry();
+      landed = line.add(ops, step);
+      if (leaving) void line.hurry(true);
     } catch (error) {
       toastError(error);
       landed = Promise.reject(asClientError(error));
@@ -74,7 +74,7 @@ export function createEdits(client: CocoonClient) {
   }
 
   const hurry = (): void => {
-    for (const line of [...lines.values()]) void line.hurry();
+    for (const line of [...lines.values()]) void line.hurry(leaving);
   };
 
   return {

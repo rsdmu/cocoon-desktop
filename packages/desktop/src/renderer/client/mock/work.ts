@@ -111,7 +111,7 @@ export class OfficeWork extends Office {
       this.touch(detail, { activeDocId: detail.activeDocId === id ? (detail.docs.at(-1)?.id ?? null) : detail.activeDocId });
     });
   }
-  applyOps(id: string, baseRevision: number, ops: DocOp[]): Promise<CanvasDoc> {
+  applyOps(id: string, baseRevision: number, ops: DocOp[], _step?: boolean): Promise<CanvasDoc> {
     return this.reply(() => {
       const doc = this.found(id);
       if (doc.revision !== baseRevision) throw new ClientError("stale", clientWords.conflict, structuredClone(doc));
