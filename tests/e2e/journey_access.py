@@ -137,6 +137,10 @@ def shown_address(person: Person) -> str:
     return field.input_value()
 
 
+# As Chrome and Firefox say it, then the engine of Safari.
+REFUSED = ("ERROR_CONNECTION_REFUSED", "ERR_CONNECTION_REFUSED", "Could not connect to the server")
+
+
 def opens_nothing(person: Person, people, address: str) -> None:
     phone: Person = people(person.locale, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, ignore_https_errors=True)
     phone.link_is_cut = True
@@ -144,7 +148,7 @@ def opens_nothing(person: Person, people, address: str) -> None:
         phone.open(address)
     except Error as error:
         # With no code and no phone, the computer does not even answer.
-        assert "ERR_CONNECTION_REFUSED" in str(error), error
+        assert any(words in str(error) for words in REFUSED), error
     else:
         phone.see(phone.t("shell.signedOutTitle"), timeout=LONG)
     expect(phone.composer).to_have_count(0)
