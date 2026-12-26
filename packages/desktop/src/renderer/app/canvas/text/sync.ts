@@ -38,7 +38,7 @@ export function rebase(base: Block[], local: Block[], remote: Block[]): Block[] 
   for (const op of diffBlocks(base, local)) {
     if (op.op === "delete_block") out = out.filter((b) => b.id !== op.blockId);
     else if (op.op === "replace_block") {
-      if (indexOf(out, op.blockId) >= 0) out = out.map((b) => (b.id === op.blockId ? op.block : b));
+      if (indexOf(out, op.blockId) >= 0) out = out.map((b) => (b.id === op.blockId ? cellsKept(base.find((one) => one.id === b.id), op.block, b) : b));
       else out = putAfter(out, before(local, op.blockId), op.block);
     } else if (op.op === "insert_block") out = putAfter(out.filter((b) => b.id !== op.block.id), op.afterId, op.block);
     else if (op.op === "move_block") {
@@ -47,6 +47,16 @@ export function rebase(base: Block[], local: Block[], remote: Block[]): Block[] 
     }
   }
   return out;
+}
+
+/** In a table of the same size, only the cells written here win: an answer accepted beside them stays. */
+function cellsKept(base: Block | undefined, local: Block, remote: Block): Block {
+  if (base?.type !== "table" || local.type !== "table" || remote.type !== "table") return local;
+  const [was, mine, theirs] = [base, local, remote].map((one) => [one.headers, ...one.rows]);
+  const alike = (a: string[][], b: string[][]) => a.length === b.length && a.every((row, i) => row.length === b[i].length);
+  if (!alike(was, mine) || !alike(was, theirs)) return local;
+  const [headers, ...rows] = mine.map((row, r) => row.map((text, c) => (text === was[r][c] ? theirs[r][c] : text)));
+  return { ...local, headers, rows };
 }
 
 const before = (blocks: Block[], id: string): string | null => blocks[indexOf(blocks, id) - 1]?.id ?? null;

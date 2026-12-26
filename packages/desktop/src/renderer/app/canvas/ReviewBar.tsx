@@ -9,7 +9,7 @@ import { choose, chosenNow, useChosen } from "./chosen.js";
 import { answerCommands } from "../shell/commands.js";
 import { ReadFrom } from "./ReadFrom.js";
 import { bring, useRest, useSight } from "./sight.js";
-import { waitingIn, type Waiting } from "./work.js";
+import { waitingIn, wordsOfChange, type Waiting } from "./work.js";
 import "./ReviewBar.css";
 
 type Verb = "accept" | "reject";
@@ -112,7 +112,9 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   const step = (by: number) => {
     const to = (index + by + total) % total;
     const { change } = waiting[to];
-    setSaid(t("changeRead", { action: change.reason ?? "", before: change.before || t("nothing"), after: change.after || t("nothing") }).trim());
+    const { label, before, after } = wordsOfChange(change);
+    const action = [label, change.reason].filter(Boolean).join(". ");
+    setSaid(t("changeRead", { action, before: before || t("nothing"), after: after || t("nothing") }).trim());
     show(to);
   };
 
@@ -194,6 +196,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     [current, settle],
   );
 
+  const told = sight.told && current ? wordsOfChange(current.change) : null;
   const one = total === 1;
   // With only one, its message can take it back.
   const decide = (verb: Verb) => void (one ? !resting() && check() && settleAll(verb) : settle(verb));
@@ -202,9 +205,9 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
       <p className="unseen" role="status">{said}</p>
       {current && place && createPortal(
         <div ref={bar} className="cv-review" role="toolbar" aria-label={t("review")} data-testid="cv-review">
-          {sight.told && (
+          {told && (
             <p className="cv-review-told">
-              {current.change.before && <del>{current.change.before}</del>} {current.change.after && <ins>{current.change.after}</ins>}
+              {told.label} {told.before && <del>{told.before}</del>} {told.after && <ins>{told.after}</ins>}
             </p>
           )}
           <ReadFrom set={current.set} change={current.change} />

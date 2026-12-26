@@ -1,4 +1,4 @@
-import { runsText, type Block, type Change } from "@cocoon/shared";
+import { describeOp, runsText, type Block, type Change } from "@cocoon/shared";
 import type { WordContext, WordParagraph, WordTable } from "./office.js";
 import { editMarks, editText } from "./editText.js";
 import { plain, readDocument, type Abilities, type Place } from "./readDoc.js";
@@ -18,6 +18,18 @@ export function byId(places: Place[], id: string, aliases: Aliases): Place | und
   return places.find((place) => place.block.id === real || place.keys.includes(real));
 }
 
+type CellsOp = Extract<Change["op"], { op: "set_table_cells" }>;
+
+/** The cells still stand beside their label, with the words that were read. */
+function cellsRead(place: Place, op: CellsOp, before: string): boolean {
+  if (!place.table) return false;
+  try {
+    return plain(describeOp({ kind: "text", blocks: [{ ...place.block, id: op.blockId }] }, op).before) === plain(before);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The paragraph a proposal is about: by its id, else by its words when only one place has them.
  * The words must still be those that were read.
@@ -26,7 +38,7 @@ export function findTarget(places: Place[], { op, before }: Change, aliases: Ali
   if (!("blockId" in op)) return undefined;
   const wanted = plain(before);
   // A move also tells the paragraph above, which may have changed since.
-  const reads = (place: Place) => (op.op === "move_block" ? wanted.endsWith(plain(place.text)) : plain(place.text) === wanted);
+  const reads = (place: Place) => (op.op === "set_table_cells" ? cellsRead(place, op, before) : op.op === "move_block" ? wanted.endsWith(plain(place.text)) : plain(place.text) === wanted);
   const named = byId(places, op.blockId, aliases);
   if (named) return reads(named) ? named : undefined;
   const alike = places.filter(reads);
@@ -169,7 +181,7 @@ export async function applyChange(context: WordContext, change: Change, all: rea
     await context.sync();
     return "done";
   }
-  if (op.op !== "replace_block" && op.op !== "insert_block" && op.op !== "delete_block" && op.op !== "move_block") return "unsupported";
+  if (op.op !== "replace_block" && op.op !== "insert_block" && op.op !== "delete_block" && op.op !== "move_block" && op.op !== "set_table_cells") return "unsupported";
   const { places } = await readDocument(context, can);
 
   if (op.op === "insert_block") {
@@ -184,6 +196,11 @@ export async function applyChange(context: WordContext, change: Change, all: rea
   const target = findTarget(places, change, aliases);
   if (!target) return "changed";
   if (op.op === "replace_block") return replace(context, target, op.block, can);
+  if (op.op === "set_table_cells") {
+    for (const { row, col, text } of op.cells) target.table!.getCell(row, col).value = text;
+    await context.sync();
+    return "done";
+  }
   if (op.op === "delete_block") {
     (target.table ?? target.paragraph).delete();
     await context.sync();

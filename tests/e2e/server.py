@@ -104,6 +104,12 @@ class Cocoon:
         self._process.stdin.write("late\n")
         self._process.stdin.flush()
 
+    def propose(self, session_id: str, ops: list[dict]) -> None:
+        """With `WITH_ACCOUNT`: changes that wait for a yes on the document in sight, one for each of `ops`."""
+        assert self._process and self._process.stdin
+        self._process.stdin.write(json.dumps({"sessionId": session_id, "ops": ops}) + "\n")
+        self._process.stdin.flush()
+
     def saved(self, suffix: str) -> pathlib.Path:
         """The newest file of that kind in the folder where Cocoon saves, by default beside its data."""
         folder = self.folder / "data" / "outputs"

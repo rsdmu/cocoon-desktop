@@ -114,6 +114,21 @@ describe("the bridge", () => {
     expect(await bridge.apply(mixed, [mixed])).toBe("unsupported");
   });
 
+  it("writes an answer in its cell only, beside its own label", async () => {
+    const { fake, bridge } = bridgeOf([t([["Name", ""], ["Phone", ""], ["Address", ""]]), p("End")]);
+    const { blocks } = await bridge.read("");
+    const answer = (row: number, beside: string, text: string) =>
+      change({ op: "set_table_cells", blockId: blocks[0].id, cells: [{ row, col: 1, text }], beside }, `${beside} |`, `${beside} | ${text}`);
+    const [name, phone, wrong] = [answer(0, "Name", "Ana"), answer(1, "Phone", "514"), answer(2, "Phone", "514")];
+    expect(await bridge.apply(phone, [name, phone])).toBe("done");
+    expect(await bridge.apply(name, [name, phone])).toBe("done");
+    expect(fake.texts()[0]).toBe("Name | Ana\nPhone | 514\nAddress | ");
+    // The cell holds other words by now, or stands beside another label.
+    expect(await bridge.apply(phone, [phone])).toBe("changed");
+    expect(await bridge.apply(wrong, [wrong])).toBe("changed");
+    expect(await bridge.goTo(answer(2, "Address", "12 Elm"))).toBe(true);
+  });
+
   it("inserts at the cursor with styles and gives the person's tracking back", async () => {
     const { fake, bridge } = bridgeOf([p("A"), p("B")], { tracking: "TrackAll" });
     fake.choose({ chars: [], items: [fake.doc.items[0]] });

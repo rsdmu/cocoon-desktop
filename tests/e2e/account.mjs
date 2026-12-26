@@ -1,5 +1,6 @@
 // Cocoon as `npm run serve` starts it, with a false Google on this computer: nothing goes out, no browser opens.
-// What would have left is written, one line each, in `left.jsonl` beside the data. « late » on the entry: eleven minutes pass.
+// What would have left is written, one line each, in `left.jsonl` beside the data. On the entry, « late »: eleven minutes pass;
+// a line of JSON: Cocoon proposes these changes on the document in sight, as its assistant would.
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -44,6 +45,7 @@ async function signIn(address) {
 const realNow = Date.now;
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (line === "late") Date.now = () => realNow() + 11 * 60_000;
+  else propose(JSON.parse(line));
 });
 
 const { compose } = await load("services/compose.js");
@@ -53,6 +55,11 @@ const cocoon = compose({
   dataDir: values.data, ownDataDir: true, host: createNodeHost(signIn), keeper: createFileKeeper(values.data),
   version: "0.0.0", model: "scripted", ports: { port: Number(values.port), wordPort: 0, phonePort: 0 }, client: { kind: "browser", name: "Cocoon" },
 });
+/** With the services of the gateway: the scripted assistant never fills a form. */
+function propose({ sessionId, ops }) {
+  const { docs, sessions } = cocoon.services;
+  docs.propose({ docId: sessions.get(sessionId).activeDocId, sessionId, messageId: "m_test", summary: "", ops });
+}
 process.on("SIGTERM", () => void cocoon.dispose().finally(() => process.exit(0)));
 const { url } = await cocoon.start();
 process.stdout.write(`${JSON.stringify({ url })}\n`);

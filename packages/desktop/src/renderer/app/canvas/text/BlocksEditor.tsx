@@ -120,7 +120,7 @@ export function BlocksEditor(props: BlocksEditorProps) {
               key={block.id}
               docId={docId} block={block} kind={item.kind} n={numbers.get(block.id)}
               lang={blockLanguage(block, lang)} holder={blank ? (placeholder ?? t("placeholder")) : undefined}
-              proposal={proposal} stale={item.kind === "block" ? item.stale : undefined} held={held === block.id}
+              proposal={proposal} stale={item.kind === "block" ? item.stale : undefined} cells={item.kind === "block" ? item.cells : undefined} held={held === block.id}
               after={move ? firstWords(blocks[indexOf(blocks, move)]) : undefined}
               readOnly={readOnly} canSettle={!readOnly} acts={acts}
             />
@@ -215,7 +215,8 @@ function useReveal(root: React.RefObject<HTMLElement | null>, docId: string): vo
   useEffect(() => hear("reveal", (to) => {
     if (to.docId !== docId || !to.blockId) return;
     const id = quoted(to.blockId);
-    const el = root.current?.querySelector<HTMLElement>(`[data-bid=${id}],[data-pid=${id}]`);
+    const block = root.current?.querySelector<HTMLElement>(`[data-bid=${id}],[data-pid=${id}]`);
+    const el = (to.cell && block?.querySelector<HTMLElement>(`[data-cell="${to.cell}"]`)) || block;
     if (!el) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });

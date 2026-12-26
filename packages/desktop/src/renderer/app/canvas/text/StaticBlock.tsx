@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import type { Block, TextRun } from "@cocoon/shared";
-import type { Piece } from "./proposals.js";
+import { diffRuns, rewritten, type CellProposal, type Piece } from "./proposals.js";
 import { cellAt, figures, widthOf } from "./table.js";
 import { Picture } from "./ImageView.js";
 
@@ -17,6 +17,14 @@ function Words({ pieces }: { pieces: Array<TextRun & { kind?: Piece["kind"] }> }
   });
 }
 
+/** The words of a cell with what goes and what comes, by words when that is easier to read. */
+export function CellWords({ was, now }: { was: string; now: string }) {
+  if (was === now) return now;
+  const pieces = diffRuns([{ text: was }], [{ text: now }]);
+  if (!rewritten(pieces)) return <Words pieces={pieces} />;
+  return <><del className="cv-del">{was}</del> <ins className="cv-ins">{now}</ins></>;
+}
+
 interface Props {
   docId: string;
   block: Block;
@@ -25,16 +33,19 @@ interface Props {
   pieces?: Piece[];
   /** What the table would replace: the cells that change show both. */
   before?: Block;
+  /** Answers proposed in the cells of a table. */
+  cells?: Map<string, CellProposal>;
 }
 
-export function StaticBlock({ docId, block, n, pieces, before }: Props) {
+export function StaticBlock({ docId, block, n, pieces, before, cells }: Props) {
   if (block.type === "image") return <Picture docId={docId} block={block} />;
   if (block.type === "table") {
     const was = before?.type === "table" ? before : null;
     const cell = (row: number, col: number) => {
       const now = cellAt(block, row, col);
-      const old = was ? cellAt(was, row, col) : now;
-      return old === now ? now : <>{old ? <del className="cv-del">{old}</del> : null}{old && now ? " " : null}{now ? <ins className="cv-ins">{now}</ins> : null}</>;
+      const comes = cells?.get(`${row}:${col}`);
+      if (comes) return <div data-change={comes.id} data-cell={`${row}:${col}`}><CellWords was={now} now={comes.text} /></div>;
+      return <CellWords was={was ? cellAt(was, row, col) : now} now={now} />;
     };
     const cols = Array.from({ length: widthOf(block) }, (_, i) => i);
     const inFigures = figures(block);
