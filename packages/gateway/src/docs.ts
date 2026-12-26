@@ -1,6 +1,6 @@
 import { emptyContent } from "@cocoon/shared";
 import { GatewayError, type Bus, type DocsPort, type FilesPort, type GrantsPort, type SessionsPort, type SettingsPort, type Vault } from "./ports.js";
-import { adoptImages, imagesOf, readAsset } from "./docs/assets.js";
+import { adoptImages, imagesOf, originalOf, readAsset } from "./docs/assets.js";
 import { createDecisions } from "./docs/decisions.js";
 import { createEdits, DRAFT } from "./docs/edits.js";
 import { createMaker } from "./docs/maker.js";
@@ -104,13 +104,13 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
     async download(id, format, marked) {
       checkFormat(format);
       const record = find(id);
-      return files.render(toCanvas(record), format, { marked, locale: settings.get().locale, images: imagesOf(vault, record) });
+      return files.render(toCanvas(record), format, { marked, locale: settings.get().locale, images: imagesOf(vault, record), original: () => originalOf(vault, record) });
     },
 
     source(id) {
       const record = find(id);
       const { content } = record.present;
-      const bytes = record.hasSource ? vault.readBytes(`docsource/${id}`) : null;
+      const bytes = originalOf(vault, record);
       if (!bytes || content.kind !== "source") throw new GatewayError("not_found", WORDS.notSource);
       return { bytes, mime: content.mime };
     },

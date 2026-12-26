@@ -46,6 +46,9 @@ export const imagesOf = (vault: Vault, record: DocRecord): Images => (assetId) =
   return bytes ? { bytes, mime: kept.mime } : null;
 };
 
+/** The bytes of the PDF or the image that a document was opened from. */
+export const originalOf = (vault: Vault, record: DocRecord): Buffer | null => (record.hasSource ? vault.readBytes(`docsource/${record.id}`) : null);
+
 /** An editor shows a new image before its edit is written here: until then the upload answers. */
 export function readAsset(vault: Vault, uploads: Uploads, record: DocRecord, assetId: string): { bytes: Buffer; mime: string } {
   const missing = new GatewayError("not_found", WORDS.assetMissing);

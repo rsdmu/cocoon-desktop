@@ -1,4 +1,4 @@
-import { blockText, type Block, type DocContent, type SourcePage } from "@cocoon/shared";
+import { blockText, pagesNow, type Block, type DocContent, type SourcePage } from "@cocoon/shared";
 
 /** One sentence, one line or one row of a version: the smallest thing that is shown as different. */
 export interface Piece {
@@ -286,7 +286,8 @@ function readOne(content: DocContent, around: Around): Read | null {
 }
 
 /** Both versions in reading order. Null for what is not compared here: a sheet, or slides. */
-export function read(contents: readonly DocContent[]): Array<Read | null> {
+export function read(given: readonly DocContent[]): Array<Read | null> {
+  const contents = given.map((one) => (one.kind === "source" ? { ...one, pages: pagesNow(one) } : one));
   const around: Around = {
     aside: new Set(contents.flatMap((one) => [...marginsOf(one)])),
     hyphened: new Set(contents.flatMap(hyphenedIn)),

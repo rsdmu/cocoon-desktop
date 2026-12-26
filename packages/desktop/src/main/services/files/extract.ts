@@ -1,5 +1,5 @@
 import type { Citation, DocContent } from "@cocoon/shared";
-import { blockText } from "@cocoon/shared";
+import { blockText, pagesNow } from "@cocoon/shared";
 
 /** Plain words with the place of each: « page 3 », « paragraph 5 », « Budget!B4 ». */
 const letters = (col: number): string => (col >= 26 ? letters(Math.floor(col / 26) - 1) : "") + String.fromCharCode(65 + (col % 26));
@@ -9,7 +9,7 @@ export function wordsOf(content: DocContent): Array<{ location: string; text: st
     return content.blocks.map((b, i) => ({ location: `${b.type === "table" ? "table, block" : "paragraph"} ${i + 1}`, text: blockText(b) }));
   }
   if (content.kind === "source") {
-    return content.pages.map((p) => ({ location: `page ${p.number}`, text: p.text }));
+    return pagesNow(content).map((p) => ({ location: `page ${p.number}`, text: p.text }));
   }
   if (content.kind === "slides") {
     return content.slides.map((s, i) => ({

@@ -1,0 +1,217 @@
+"""PDF forms: what each field asks, whose part it stands in, and the values written as a browser would."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from pypdf.constants import UserAccessPermissions
+
+from cocoon_adapters.docs_ocr import extract_document
+from cocoon_adapters.pdf_form import PdfFormError, pdf_form_read, pdf_form_write
+from cocoon_adapters.pdf_text import open_pdf
+from cocoon_policy.paths import PathPolicy
+from pdf_files import PdfMaker, stacked
+from pdf_forms import COMB, HEIGHT, READ_ONLY, SEVERAL_LINES, WIDTH, FormMaker, kept
+
+
+@pytest.fixture
+def policy(tmp_path: Path) -> PathPolicy:
+    made = PathPolicy()
+    made.grant(tmp_path, kind="directory")
+    return made
+
+
+def card(rotation: int = 0) -> FormMaker:
+    """One field of each kind."""
+    made = FormMaker(rotation)
+    made.say(50, 60, "Library card", 18)
+    made.say(50, 100, "Full name").text("Text1", 50, 104)
+    made.say(300, 100, "Postal code").text("Text2", 300, 104, 120, flags=COMB, most=6)
+    made.say(50, 154, "Phone:").text("Text3", 90, 142, 150)
+    made.text("Text4", 300, 142, 150).say(300, 172, "(date of birth)", 9)
+    made.say(50, 200, "Remarks").text("Text5", 50, 204, 400, 60, flags=SEVERAL_LINES)
+    made.check("Check Box6", 50, 290).say(68, 300, "I want the newsletter")
+    made.say(50, 330, "Member already?").radio("Group7", {"0": (150, 320), "1": (210, 320)}).say(166, 330, "Yes").say(226, 330, "No")
+    made.say(50, 360, "Province").choice("Dropdown8", 110, 348, [("QC", "Quebec"), ("ON", "Ontario")])
+    made.say(300, 360, "Card number").text("Text9", 375, 348, 100, flags=READ_ONLY, value="A-204")
+    return made.say(50, 400, "Signature").signature("Signature10", 50, 404)
+
+
+def read(path: Path, policy: PathPolicy) -> dict[str, dict]:
+    found = pdf_form_read(path, policy=policy)
+    assert found["why"] is None
+    return {one["id"]: one for one in found["fields"]}
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_each_field_has_the_words_printed_near_it_and_its_place(tmp_path: Path, policy: PathPolicy, rotation: int) -> None:
+    fields = read(card(rotation).save(tmp_path / "card.pdf"), policy)
+    assert [(one["label"], one["type"], one["value"]) for one in fields.values()] == [
+        ("Full name", "text", ""),
+        ("Postal code", "text", ""),
+        ("Phone", "text", ""),
+        ("(date of birth)", "text", ""),
+        ("Remarks", "text", ""),
+        ("I want the newsletter", "check", ""),
+        ("Member already?", "choice", ""),
+        ("Province", "choice", ""),
+        ("Card number", "text", "A-204"),
+        ("Signature", "signature", ""),
+    ]
+    assert fields["Text1"]["box"] == [round(v, 4) for v in (50 / WIDTH, 104 / HEIGHT, 200 / WIDTH, 18 / HEIGHT)]
+    assert (fields["Text2"]["most"], fields["Text5"]["lines"], fields["Text9"]["locked"]) == (6, True, True)
+    assert fields["Group7"]["options"] == ["Yes", "No"]
+    assert [box[0] for box in fields["Group7"]["boxes"]] == [round(150 / WIDTH, 4), round(210 / WIDTH, 4)]
+    assert fields["Dropdown8"]["options"] == ["Quebec", "Ontario"]
+    assert {one.get("title") for one in fields.values()} == {"Library card"}
+
+
+def test_the_words_of_the_file_come_first_unless_they_say_nothing(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Name").text("a", 50, 104, tip="Name of the parent")
+    made.say(50, 150, "Town").text("b", 50, 154, tip="Text2")
+    made.say(50, 200, "Email").text("c", 50, 204, tip="Write here the address at which we may reach you, and check that it has no mistake, for we will write to it.")
+    made.text("form1[0].#subform[0].HomePhone[0]", 50, 500).text("Text12", 50, 600)
+    fields = read(made.save(tmp_path / "tips.pdf"), policy)
+    assert [one["label"] for one in fields.values()] == ["Name of the parent", "Town", "Email", "Home Phone", ""]
+
+
+def test_a_label_is_of_the_closest_field_and_not_of_the_next_one(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    made.say(50, 100, "Town").text("a", 80, 88, 30).text("b", 114, 88, 60).text("unseen", 180, 88, 60, hidden=True)
+    made.check("c", 50, 140).say(66, 150, "Cat").check("d", 100, 140).say(116, 150, "Dog")
+    made.say(50, 200, "Phone ______").text("e", 90, 188, 100)
+    made.say(50, 250, "Street").text("f", 50, 254, 200, 9).text("g", 50, 264, 200, 9)
+    made.say(90, 300, "Write clearly").say(50, 316, "Email").text("h", 90, 304)
+    made.say(84, 372, "Copy", sideways=True).text("i", 90, 354)
+    fields = read(made.save(tmp_path / "near.pdf"), policy)
+    assert [one["label"] for one in fields.values()] == ["Town", "", "Cat", "Dog", "Phone", "Street", "", "Email", ""]
+
+
+def test_titles_and_the_order_one_fills_them(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    # The file holds its fields in no order at all.
+    made.text("p2", 90, 238, 100).text("n2", 390, 98, 100).text("n1", 90, 98, 100).text("p3", 390, 128, 100).text("p1", 90, 128, 100).text("m", 90, 308, 100)
+    made.say(50, 40, "Camp registration", 20)
+    made.say(50, 80, "Child", 15).say(350, 80, "Emergency contact", 15)
+    made.say(50, 110, "Name").say(350, 110, "Name").say(50, 140, "Phone").say(350, 140, "Phone")
+    made.say(50, 200, "DOCTOR").say(50, 220, "The one who follows the child").say(50, 250, "Phone")
+    made.say(350, 250, "Cell").text("c", 390, 238, 100)
+    made.say(50, 268, "Two contacts at most.").say(50, 280, "Please write clearly for we read every form by hand and we thank you very much for it").say(50, 320, "Allergies")
+    fields = read(made.save(tmp_path / "camp.pdf"), policy)
+    assert [(name, one["title"], one.get("near")) for name, one in fields.items()] == [
+        ("n1", "Child", None),
+        ("p1", "Child", None),
+        ("n2", "Emergency contact", None),
+        ("p3", "Emergency contact", None),
+        ("c", "Emergency contact", None),
+        ("p2", "DOCTOR", ["The one who follows the child"]),
+        ("m", "DOCTOR", ["The one who follows the child"]),
+    ]
+
+
+VALUES = {"Text1": "Zoé Côté-Œuvrard", "Text2": "J8X1A1", "Text3": "418 555-0123", "Text5": "First line\nSecond line", "Check Box6": "on", "Group7": "No", "Dropdown8": "Ontario"}
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_what_is_written_is_kept_drawn_and_read_by_others(tmp_path: Path, policy: PathPolicy, rotation: int) -> None:
+    source = card(rotation).save(tmp_path / "card.pdf")
+    before = source.read_bytes()
+    target = tmp_path / "filled.pdf"
+    assert pdf_form_write(target, source, VALUES, policy=policy) == {"undrawn": []}
+    assert source.read_bytes() == before
+    fields = read(target, policy)
+    assert {name: fields[name]["value"] for name in VALUES} == VALUES
+    assert (fields["Text4"]["value"], fields["Text9"]["value"]) == ("", "A-204")
+    others = kept(target)
+    assert (others["Text1"], others["Check Box6"], others["Group7"], others["Dropdown8"]) == ("Zoé Côté-Œuvrard", "/Yes", "/1", "ON")
+    text = extract_document(target, policy=policy, lang="eng")["plainText"]
+    assert "Zoé Côté-Œuvrard" in text and "Second line" in text
+    # Each value stands in its own box: there is ink there now, and none was before.
+    for name in VALUES:
+        assert _ink(target, fields[name]["box"]) > _ink(source, fields[name]["box"]), name
+
+
+def _ink(path: Path, box: list[float]) -> int:
+    with open_pdf(path) as document:
+        image = document[0].render(scale=2, grayscale=True, may_draw_forms=True).to_pil()
+    left, top, width, height = box
+    part = image.crop(tuple(round(v) for v in (left * image.width, top * image.height, (left + width) * image.width, (top + height) * image.height)))
+    return sum(part.histogram()[:128])
+
+
+def test_a_filled_form_can_be_changed_and_emptied(tmp_path: Path, policy: PathPolicy) -> None:
+    first, second = tmp_path / "first.pdf", tmp_path / "second.pdf"
+    pdf_form_write(first, card().save(tmp_path / "card.pdf"), VALUES, policy=policy)
+    changes = {"Text1": "Nadia Fortin", "Text3": "", "Check Box6": "", "Group7": "Yes", "Dropdown8": "Quebec"}
+    pdf_form_write(second, first, changes, policy=policy)
+    fields = read(second, policy)
+    assert {name: fields[name]["value"] for name in VALUES} == {**VALUES, **changes}
+    pdf_form_write(tmp_path / "again.pdf", first, VALUES, policy=policy)
+    assert {name: one["value"] for name, one in read(tmp_path / "again.pdf", policy).items() if name in VALUES} == VALUES
+
+
+def test_curly_signs_are_typed_as_a_keyboard_does_and_undrawn_letters_are_told(tmp_path: Path, policy: PathPolicy) -> None:
+    source = FormMaker().say(50, 100, "Remarks").text("a", 50, 104).say(50, 150, "Name").text("b", 50, 154, value="Nguyễn", drawn="Nguyn").save(tmp_path / "form.pdf")
+    out = pdf_form_write(tmp_path / "out.pdf", source, {"a": "L’été – « bien » … “oui”", "b": "Nguyễn"}, policy=policy)
+    assert out == {"undrawn": ["Name"]}
+    assert kept(tmp_path / "out.pdf") == {"a": "L'été - « bien » ... \"oui\"", "b": "Nguyễn"}
+
+
+def test_a_label_can_stand_far_from_its_field(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for i, label in enumerate(["Family name:", "Street and number:", "Town:"]):
+        made.say(50, 100 + 30 * i, label).text(f"f{i}", 220, 88 + 30 * i)
+    made.say(50, 220, "Send me the newsletter").check("news", 215, 210)
+    made.say(50, 300, "Work").say(300, 282, "Cell").text("cell", 300, 288).text("last", 520, 288, 60)
+    fields = read(made.save(tmp_path / "far.pdf"), policy)
+    assert [one["label"] for one in fields.values()] == ["Family name", "Street and number", "Town", "Send me the newsletter", "Cell", "last"]
+
+
+def test_the_reader_of_documents_gives_the_form_with_the_pages(tmp_path: Path, policy: PathPolicy, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from cocoon_adapters import cli
+
+    path = str(card().save(tmp_path / "card.pdf"))
+    ask = cli._build_handlers(SimpleNamespace(policy=policy, tessdata_dir=None))["docs_extract_and_ocr"]  # type: ignore[arg-type]
+    assert "form" not in ask({"path": path})
+    assert len(ask({"path": path, "form": True})["form"]["fields"]) == 10
+
+    def broken(*_args: object, **_more: object) -> None:
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(cli, "pdf_form_read", broken)
+    out = ask({"path": path, "form": True})
+    assert out["form"] == {"fields": [], "why": "unread"} and "Library card" in out["plainText"]
+
+
+def test_what_cannot_be_written_is_refused_by_name(tmp_path: Path, policy: PathPolicy) -> None:
+    source = card().save(tmp_path / "card.pdf")
+    for name, value, said in [("Text9", "B", "Card number » cannot"), ("Signature10", "Nadia", "Signature » cannot"), ("Dropdown8", "Alberta", "Alberta"), ("Text2", "J8X 1A1 and more", "Postal code"), ("nothing", "x", "nothing")]:
+        with pytest.raises(PdfFormError, match=said):
+            pdf_form_write(tmp_path / "out.pdf", source, {name: value}, policy=policy)
+
+
+def test_forms_that_cannot_be_filled_without_harm_say_why(tmp_path: Path, policy: PathPolicy) -> None:
+    signed = FormMaker().say(50, 100, "Name").text("a", 50, 104).signature("s", 50, 200, signed=True).save(tmp_path / "signed.pdf")
+    adobe = FormMaker().text("a", 50, 104)
+    adobe.more = {"XFA": "<xdp/>"}
+    closed = card().save(tmp_path / "closed.pdf", "owner", UserAccessPermissions.PRINT)
+    fillable = card().save(tmp_path / "fillable.pdf", "owner", UserAccessPermissions.PRINT | UserAccessPermissions.FILL_FORM_FIELDS)
+    plain = PdfMaker().page(stacked(["No form here"])).save(tmp_path / "plain.pdf")
+    whys = [pdf_form_read(path, policy=policy)["why"] for path in (signed, adobe.save(tmp_path / "adobe.pdf"), closed, fillable, plain)]
+    assert whys == ["signed", "adobe", "protected", None, None]
+    assert pdf_form_read(plain, policy=policy)["fields"] == []
+    for path in (signed, closed, plain):
+        with pytest.raises(PdfFormError):
+            pdf_form_write(tmp_path / "out.pdf", path, {"a": "x"}, policy=policy)
+
+
+def test_fields_on_two_pages_and_one_field_shown_twice(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Name").text("a", 50, 104).page().say(50, 100, "Town").text("b", 50, 104)
+    source = made.save(tmp_path / "two.pdf")
+    fields = read(source, policy)
+    assert [(one["page"], one["label"]) for one in fields.values()] == [(1, "Name"), (2, "Town")]
+    pdf_form_write(tmp_path / "out.pdf", source, {"a": "Nadia", "b": "Lévis"}, policy=policy)
+    assert [one["value"] for one in read(tmp_path / "out.pdf", policy).values()] == ["Nadia", "Lévis"]

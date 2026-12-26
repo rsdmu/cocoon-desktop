@@ -1,5 +1,6 @@
 import {
   blockText,
+  pagesNow,
   type Attachment,
   type CanvasDoc,
   type ChatMessage,
@@ -34,7 +35,7 @@ function passagesOfContent(content: DocContent, base: { sourcePath: string; file
     case "sheet":
       return [...(figures ? figuresOf(content.sheets, base, locale) : []), ...sheetPassages(content.sheets, base)];
     case "source":
-      return content.pages.flatMap((page) => passagesOf(page.text, base, () => at.page(page.number)));
+      return pagesNow(content).flatMap((page) => passagesOf(page.text, base, () => at.page(page.number)));
     case "slides":
       return content.slides.flatMap((slide, i) => {
         const table = slide.table ? [slide.table.headers, ...slide.table.rows].map((r) => r.join(" | ")) : [];

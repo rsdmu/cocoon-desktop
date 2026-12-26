@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { CanvasDoc, EditReceipt, HistoryEntry, SaveInput } from "@cocoon/shared";
+import { putBack, type CanvasDoc, type EditReceipt, type HistoryEntry, type SaveInput } from "@cocoon/shared";
 import { GatewayError, type DocsPort, type FilesPort, type GrantsPort, type Vault } from "../ports.js";
-import { imagesOf, keepAsset } from "./assets.js";
+import { imagesOf, keepAsset, originalOf } from "./assets.js";
 import type { Edits } from "./edits.js";
 import { toCanvas, type DocRecord } from "./record.js";
 import { PERSON, type Records } from "./records.js";
@@ -56,7 +56,7 @@ export function createSaving({ vault, files, grants, records, edits }: SavingDep
         wanted = { ...input, mode: "copy" }; // Nothing of this format to write over yet.
       }
     }
-    const receipt = await files.save(doc, wanted, expected, imagesOf(vault, record));
+    const receipt = await files.save(doc, wanted, expected, imagesOf(vault, record), () => originalOf(vault, record));
     find(id); // Refuses a document deleted while the file was being written.
     // The person may have gone on writing: only what was given to the file is saved.
     record.savedPath = receipt.targetPath;
@@ -87,7 +87,9 @@ export function createSaving({ vault, files, grants, records, edits }: SavingDep
     for (const asset of file.assets ?? []) keepAsset(vault, record, asset);
     // The commit adds one to the revision: that one is what stands in the file.
     record.savedRevision = record.revision + 1;
-    return commit(record, { title: record.present.title, content: file.content, layout: {} }, PERSON, { label: LABELS.restored });
+    const { content } = record.present;
+    const read = content.kind === "source" && file.content.kind === "source" && content.fields ? putBack(content, file.content) : file.content;
+    return commit(record, { title: record.present.title, content: read, layout: {} }, PERSON, { label: LABELS.restored });
   };
 
   return {
