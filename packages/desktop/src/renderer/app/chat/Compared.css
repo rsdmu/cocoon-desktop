@@ -57,8 +57,11 @@ button.ch-diff {
   cursor: pointer;
 }
 
-button.ch-diff:hover {
-  background: var(--ct-hover);
+/* The place is where a press leads: it answers the pointer, as a link does. */
+button.ch-diff:hover .ch-diff-place {
+  color: var(--ct-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 button.ch-diff:focus-visible {

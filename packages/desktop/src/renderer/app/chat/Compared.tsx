@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Bilingual, ChatMessage, Citation } from "@cocoon/shared";
+import type { Comparison, Difference } from "@cocoon/shared";
 import { useLocale } from "../../client/store.js";
 import { chatWords, counted } from "../../i18n/chat.js";
 import { plural, useSay, useT } from "../../i18n/index.js";
@@ -7,25 +7,6 @@ import { tell } from "../areas.js";
 import { diffRuns, rewritten, type Piece } from "../canvas/text/proposals.js";
 import { placeOf } from "./Sources.js";
 import "./Compared.css";
-
-export interface Difference {
-  id: string;
-  kind: "changed" | "added" | "removed";
-  before: string;
-  after: string;
-  /** In plain words, when they could be checked. */
-  say?: string;
-  from?: Citation;
-  to?: Citation;
-}
-export interface ComparedVersions {
-  before: { sourcePath: string; fileName: string };
-  after: { sourcePath: string; fileName: string };
-  differences: Difference[];
-  notes: Bilingual[];
-}
-
-export const comparedOf = (message: ChatMessage) => (message as ChatMessage & { compared?: ComparedVersions }).compared;
 
 const SHOWN = 6;
 /** What stands on each side of a change, so that one knows where it is. */
@@ -44,6 +25,7 @@ function near(pieces: Piece[]): Piece[] {
 
 function piecesOf({ kind, before, after }: Difference): Piece[] {
   if (kind === "added") return [{ kind: "ins", text: after }];
+  if (kind === "moved") return [{ kind: "same", text: after }];
   if (kind === "removed") return [{ kind: "del", text: before }];
   const pieces = diffRuns([{ text: before }], [{ text: after }]);
   return rewritten(pieces) ? [{ kind: "del", text: before }, { kind: "same", text: " " }, { kind: "ins", text: after }] : near(pieces);
@@ -58,13 +40,16 @@ function Words({ one }: { one: Difference }) {
   );
 }
 
+const KINDS = { added: "diffAdded", removed: "diffRemoved", moved: "diffMoved" } as const;
+
 function Row({ one, sessionId }: { one: Difference; sessionId: string }) {
   const t = useT(chatWords);
   const locale = useLocale();
   // What is gone stands only in the old version.
   const citation = one.to ?? one.from;
-  const place = citation ? placeOf(citation.location, locale) : "";
-  const kind = one.kind === "changed" ? null : t(one.kind === "added" ? "diffAdded" : "diffRemoved");
+  const placed = (one.kind === "moved" ? [one.from, one.to] : [citation]).flatMap((at) => (at?.location ? [placeOf(at.location, locale)] : []));
+  const place = [...new Set(placed)].join(" → ");
+  const kind = one.kind === "changed" ? null : t(KINDS[one.kind]);
   const inside = (
     <>
       {one.say && <span className="ch-diff-say">{one.say}</span>}
@@ -77,11 +62,11 @@ function Row({ one, sessionId }: { one: Difference; sessionId: string }) {
 }
 
 /** The same list in plain text, to copy: an answer to a landlord begins there. */
-export const comparedText = ({ differences }: ComparedVersions): string =>
-  differences.map(({ say, before, after }) => `- ${say ? `${say} ` : ""}${[before, after].filter(Boolean).map((one) => `« ${one} »`).join(" → ")}`).join("\n");
+export const comparedText = ({ differences }: Comparison): string =>
+  differences.map(({ kind, say, before, after }) => `- ${say ? `${say} ` : ""}${(kind === "moved" ? [after] : [before, after]).filter(Boolean).map((one) => `« ${one} »`).join(" → ")}`).join("\n");
 
 /** All that differs between two versions, in the order one reads. A press shows the place. */
-export function Compared({ sessionId, compared }: { sessionId: string; compared: ComparedVersions }) {
+export function Compared({ sessionId, compared }: { sessionId: string; compared: Comparison }) {
   const t = useT(chatWords);
   const say = useSay();
   const locale = useLocale();

@@ -5,7 +5,6 @@ import { useLocale } from "../../client/store.js";
 import { plural, useT } from "../../i18n/index.js";
 import { chatWords, counted } from "../../i18n/chat.js";
 import { plainText } from "./markdown.js";
-import { comparedOf } from "./Compared.js";
 import { Message } from "./Message.js";
 import "./Thread.css";
 
@@ -31,7 +30,7 @@ function useFinished(messages: ChatMessage[]): string {
         if (message.status === "stopped") setSaid(t("stopped"));
         // A failure is a notice, which says itself.
         else if (message.status === "done") {
-          const found = comparedOf(message);
+          const found = message.compared;
           const count = found && (found.differences.length ? plural(locale, found.differences.length, ...counted.differences[locale]) : t("noDifference"));
           setSaid([`${t("cocoon")}.`, plainText(message.text), count].filter(Boolean).join(" "));
         }
@@ -67,8 +66,11 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
     atEnd.current = true;
     el.scrollTop = el.scrollHeight;
     // A list of differences is read from its first line.
-    const first = end && comparedOf(end) && list.current?.lastElementChild;
-    if (first) el.scrollTop += Math.min(0, first.getBoundingClientRect().top - el.getBoundingClientRect().top);
+    const first = end?.compared && list.current?.lastElementChild;
+    const at = document.activeElement;
+    // The difference one pressed stays in sight when its document opens over the list.
+    if (first && at !== first && first.contains(at)) at?.scrollIntoView({ block: "nearest" });
+    else if (first) el.scrollTop += Math.min(0, first.getBoundingClientRect().top - el.getBoundingClientRect().top);
     lastTop.current = el.scrollTop;
     setUnseen(false);
   };

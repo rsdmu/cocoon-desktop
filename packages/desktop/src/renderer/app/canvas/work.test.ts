@@ -31,6 +31,13 @@ describe("Places in the work", () => {
     expect(placeOfCitation(cited("paragraph 9"), text)).toEqual({});
   });
 
+  it("finds quoted words where they are now, when a line was added above", () => {
+    const line = (id: string, words: string) => ({ id, type: "paragraph" as const, runs: [{ text: words }], author: "source" as const });
+    const text = doc({ kind: "text", blocks: [line("n", "New line."), line("a", "Dear Ana,"), line("b", "The rent is due.")] });
+    expect(placeOfCitation({ ...cited("paragraph 2"), excerpt: "The rent is due." }, text)).toEqual({ blockId: "b" });
+    expect(placeOfCitation({ ...cited("paragraph 2"), excerpt: "Gone since." }, text)).toEqual({ blockId: "a" });
+  });
+
   it("writes over an original only in its own format", () => {
     const text: DocContent = { kind: "text", blocks: [] };
     expect(originalFormat(doc(text, "/a/Letter.DOCX"))).toBe("docx");

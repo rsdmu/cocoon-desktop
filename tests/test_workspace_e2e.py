@@ -14,13 +14,14 @@ pytest.register_assert_rewrite(
     "e2e.journey_remove", "e2e.journey_save", "e2e.journey_access", "e2e.journey_sheet",
     "e2e.journey_write", "e2e.journey_slides", "e2e.journey_composer", "e2e.journey_settings", "e2e.journey_open",
     "e2e.journey_home", "e2e.journey_email", "e2e.journey_ways",
-    "e2e.journey_told", "e2e.journey_outside", "e2e.journey_many", "e2e.journey_compose",
+    "e2e.journey_told", "e2e.journey_outside", "e2e.journey_many", "e2e.journey_compose", "e2e.journey_compared",
 )
 
 from e2e.fixtures import browser, cocoon, locale, people, person  # noqa: E402, F401
 from e2e.journey_access import *  # noqa: E402, F403
 from e2e.journey_approvals import *  # noqa: E402, F403
 from e2e.journey_compose import *  # noqa: E402, F403
+from e2e.journey_compared import *  # noqa: E402, F403
 from e2e.journey_composer import *  # noqa: E402, F403
 from e2e.journey_email import *  # noqa: E402, F403
 from e2e.journey_home import *  # noqa: E402, F403

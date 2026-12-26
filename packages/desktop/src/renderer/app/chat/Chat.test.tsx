@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type AppState, type ChangeSet, type ChatMessage, type GatewayEvent, type SessionDetail } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type Bilingual, type ChangeSet, type ChatMessage, type Difference, type GatewayEvent, type SessionDetail } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
 import type { CocoonClient } from "../../client/types.js";
 import { hear } from "../areas.js";
@@ -91,11 +91,11 @@ describe("Chat", () => {
   describe("two versions compared", () => {
     const cite = (fileName: string, page: number) => ({ sourcePath: `/${fileName}`, fileName, location: `page ${page}`, excerpt: "x" });
     const file = (fileName: string) => ({ sourcePath: `/${fileName}`, fileName });
-    const added = (n: number) => ({ id: `${n}`, kind: "added", before: "", after: `Line ${n}`, to: cite("new.docx", n) });
-    const answer = (differences: object[], notes: object[] = []) =>
-      say("a1", "assistant", "It costs more.", { compared: { before: file("old.docx"), after: file("new.docx"), differences, notes } } as Partial<ChatMessage>);
-    const rent = { id: "r", kind: "changed", say: "The rent goes up.", before: "A rent of $1,240 a month.", after: "A rent of $1,300 a month.", from: cite("old.docx", 1), to: cite("new.docx", 2) };
-    const gone = { id: "g", kind: "removed", before: "Heating is included.", after: "", from: cite("old.docx", 3) };
+    const added = (n: number) => ({ id: `${n}`, kind: "added" as const, before: "", after: `Line ${n}`, to: cite("new.docx", n) });
+    const answer = (differences: Difference[], notes: Bilingual[] = []) =>
+      say("a1", "assistant", "It costs more.", { compared: { before: file("old.docx"), after: file("new.docx"), differences, notes } });
+    const rent = { id: "r", kind: "changed" as const, say: "The rent goes up.", before: "A rent of $1,240 a month.", after: "A rent of $1,300 a month.", from: cite("old.docx", 1), to: cite("new.docx", 2) };
+    const gone = { id: "g", kind: "removed" as const, before: "Heating is included.", after: "", from: cite("old.docx", 3) };
 
     it("says each difference, and shows it in the new version, or in the old one when it is gone", async () => {
       await open(session([answer([rent, gone])]));
@@ -107,6 +107,13 @@ describe("Chat", () => {
       fireEvent.click(screen.getByRole("button", { name: /Removed · page 3/ }));
       stop();
       expect(heard.mock.calls.map(([one]) => one.citation)).toEqual([rent.to, gone.from]);
+    });
+
+    it("says where moved words were and are, and marks none of them", async () => {
+      const words = "Heating is included.";
+      await open(session([answer([{ id: "m", kind: "moved", before: words, after: words, from: cite("old.docx", 3), to: cite("new.docx", 5) }])]));
+      expect(screen.getByRole("button", { name: /Moved · page 3 → page 5/ }).querySelector("del, ins")).toBeNull();
+      expect(screen.getAllByText(words)).toHaveLength(1);
     });
 
     it("shows the first ones, then all", async () => {

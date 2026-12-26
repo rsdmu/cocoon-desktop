@@ -7,7 +7,7 @@ import { actions, usePlugins } from "../../client/store.js";
 import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
 import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
-import { Compared, comparedOf, comparedText } from "./Compared.js";
+import { Compared, comparedText } from "./Compared.js";
 import { Failure } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
@@ -112,8 +112,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const t = useT(chatWords);
   const [again, setAgain] = useState(false);
   const [told, setTold] = useState(false);
-  const { steps } = message;
-  const compared = comparedOf(message);
+  const { steps, compared } = message;
   const streaming = message.status === "streaming";
   const failedStep = steps.some((step) => step.status === "failed");
   // Those of the document in sight are read, and decided, in it.
@@ -141,7 +140,8 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {text && <Markdown text={text} streaming={streaming} />}
       {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
-      <Sources sessionId={message.sessionId} citations={message.citations} />
+      {/* Each difference already leads to its place. */}
+      {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}

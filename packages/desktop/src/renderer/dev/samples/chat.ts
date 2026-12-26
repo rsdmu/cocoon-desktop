@@ -1,4 +1,4 @@
-import type { Approval, ChatMessage, DocKind, ErrorCode, LocaleCode, SessionDetail } from "@cocoon/shared";
+import type { Approval, ChatMessage, Difference, DocKind, ErrorCode, LocaleCode, SessionDetail } from "@cocoon/shared";
 
 /** Invented conversations, for looking at the parts. */
 export const CASES = ["answers", "working", "approval", "failed", "empty", "long", "compared", "same"] as const;
@@ -69,12 +69,13 @@ export function sampleSession(name: Case, id: string, locale: LocaleCode): Sessi
     const [old, now] = fr ? ["Bail 2025.docx", "Bail 2026.docx"] : ["Lease 2025.docx", "Lease 2026.docx"];
     const cite = (fileName: string, location: string) => ({ sourcePath: `/${fileName}`, fileName, location, excerpt: "" });
     const [from, to] = [(p: number) => cite(old, `page ${p}`), (p: number) => cite(now, `page ${p}`)];
-    const differences = name === "same" ? [] : fr ? [
+    const differences: Difference[] = name === "same" ? [] : fr ? [
       { id: "1", kind: "changed", say: "Le loyer augmente de 60 $ par mois.", before: "Le locataire paie un loyer mensuel de 1 240 $, le premier jour de chaque mois, par virement au compte du bailleur.", after: "Le locataire paie un loyer mensuel de 1 300 $, le premier jour de chaque mois, par virement au compte du bailleur.", from: from(1), to: to(1) },
       { id: "2", kind: "changed", say: "Vous devez prévenir trois mois avant de partir, au lieu de deux.", before: "Un avis écrit de deux mois est requis.", after: "Un avis écrit de trois mois est requis.", from: from(2), to: to(2) },
       { id: "3", kind: "added", say: "Les animaux ne sont plus permis.", before: "", after: "Aucun animal n’est permis dans le logement ni dans les espaces communs.", to: to(3) },
       { id: "4", kind: "removed", before: "Le bailleur fournit le chauffage et l’eau chaude.", after: "", from: from(3) },
       { id: "5", kind: "changed", before: "Le stationnement extérieur est inclus.", after: "Une place est offerte à l’arrière, au tarif affiché par le gestionnaire de l’immeuble.", from: from(4), to: to(4) },
+      { id: "9", kind: "moved", before: "Le locataire assure ses biens.", after: "Le locataire assure ses biens.", from: from(2), to: to(5) },
       { id: "6", kind: "changed", before: "Fait à Laval, le 3 juin 2025.", after: "Fait à Laval, le 2 juin 2026.", from: from(5), to: to(5) },
       { id: "7", kind: "added", before: "", after: "Annexe B", to: to(6) },
       { id: "8", kind: "added", before: "", after: "Règlement de l’immeuble", to: to(6) },
@@ -84,6 +85,7 @@ export function sampleSession(name: Case, id: string, locale: LocaleCode): Sessi
       { id: "3", kind: "added", say: "Pets are no longer allowed.", before: "", after: "No animal is allowed in the dwelling or in the common areas.", to: to(3) },
       { id: "4", kind: "removed", before: "The landlord provides heating and hot water.", after: "", from: from(3) },
       { id: "5", kind: "changed", before: "Outdoor parking is included.", after: "One space is offered at the back, at the rate posted by the manager of the building.", from: from(4), to: to(4) },
+      { id: "9", kind: "moved", before: "The tenant insures their belongings.", after: "The tenant insures their belongings.", from: from(2), to: to(5) },
       { id: "6", kind: "changed", before: "Signed in Laval on June 3, 2025.", after: "Signed in Laval on June 2, 2026.", from: from(5), to: to(5) },
       { id: "7", kind: "added", before: "", after: "Schedule B", to: to(6) },
       { id: "8", kind: "added", before: "", after: "Rules of the building", to: to(6) },
@@ -92,7 +94,7 @@ export function sampleSession(name: Case, id: string, locale: LocaleCode): Sessi
     const compared = { before: { sourcePath: `/${old}`, fileName: old }, after: { sourcePath: `/${now}`, fileName: now }, differences, notes };
     detail.messages = [
       said("user", fr ? "Qu’est-ce qui a changé?" : "What changed?", { attachments: [old, now].map((file) => ({ kind: "file" as const, path: `/${file}`, name: file })) }),
-      said("assistant", name === "same" ? "" : fr ? "Le nouveau bail coûte plus cher et vous engage davantage." : "The new lease costs more and binds you more.", { compared } as Partial<ChatMessage>),
+      said("assistant", name === "same" ? "" : fr ? "Le nouveau bail coûte plus cher et vous engage davantage." : "The new lease costs more and binds you more.", { compared }),
     ];
   } else if (name === "long") {
     detail.messages = Array.from({ length: 500 }, (_, i) => (i % 2 ? said("assistant", WORDS[locale], { steps }) : said("user", `${i / 2 + 1}. ${ask.text}`)));
