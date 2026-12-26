@@ -84,6 +84,27 @@ describe("a new deck", () => {
     assert.match((await part.ask("Make slides on our fees, with a chart: raft 22, tern 18, skua 30")).text, /not in its chart: Fee \(Skua\)/);
   });
 
+  it("a deck that would have more than twenty slides says what is not in it", async () => {
+    const ask = async (words, request = "Make slides on the tools we lend", locale = "en") => {
+      const box = setup({ model: saying(words) });
+      const m = await box.ask(request, { locale });
+      return [box.docs.get(m.docId).content.slides, m.text];
+    };
+    const tools = (count) => Array.from({ length: count }, (_, i) => `SLIDE: Tool ${i + 1} | Sharp | Clean`).join("\n");
+    const [all, quiet] = await ask(tools(20));
+    assert.equal(all.length, 20);
+    assert.doesNotMatch(quiet, /at most|not in it/);
+    const [most, said] = await ask(`${tools(22)}\nSLIDE: Thank you\n`);
+    assert.equal(most.length, 20);
+    assert.match(said, /A new deck has at most 20 slides\. This is not in it: Tool 21 \(2 points\); Tool 22 \(2 points\)\. Ask for it in a second deck\./, "a title alone is no slide");
+    assert.match((await ask(tools(29)))[1], /Tool 26 \(2 points\); and 3 more\./);
+    const rows = Array.from({ length: 40 }, (_, i) => `ROW: Outil ${i + 1} | ${i + 1} $`).join("\n");
+    const [slides, french] = await ask(`${tools(18)}\nSLIDE: Les prix de nos outils\nROW: Outil | Prix\n${rows}\n`, "Fais des diapos sur les outils que nous prêtons", "fr");
+    const there = slides.flatMap((s) => s.table?.rows ?? []).length;
+    assert.ok(there > 0 && there < 40);
+    assert.match(french, new RegExp(`a au plus 20 diapositives\\. Ceci n’y est pas : Les prix de nos outils \\(${40 - there} autres lignes\\)\\. Demandez-le`));
+  });
+
   it("has the totals of an attached table, worked out over every row; an answer about it is asked as before", async () => {
     const rows = [["Garden", "Bees"], ["North", 120], ["South", 80], ["Hill", 100]].map((row) => row.map((value) => ({ value, author: "source" })));
     const input = { opened: { "/ok/bees.csv": { kind: "sheet", sheets: [{ id: "s", name: "bees", rows, charts: [] }] } }, texts: { "/ok/bees.csv": "Garden,Bees\nNorth,120\nSouth,80\nHill,100" } };

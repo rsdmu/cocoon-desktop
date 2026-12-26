@@ -51,6 +51,7 @@ export const SAY = {
   notesStay: s(() => "The speaker notes are not changed.", () => "Les notes de présentation ne sont pas changées."),
   drawingsGone: s((t) => `These slides lose their table or their chart: ${t}.`, (t) => `Ces diapositives perdent leur tableau ou leur graphique : ${t}.`),
   noRoom: s((t) => `This had no room in the number of slides you asked for: ${t}. With more slides, it can be there.`, (t) => `Ceci n’avait pas de place dans le nombre de diapositives demandé : ${t}. Avec plus de diapositives, ce sera possible.`),
+  noMore: s((n, t) => `A new deck has at most ${n} slides. This is not in it: ${t}. Ask for it in a second deck.`, (n, t) => `Une nouvelle présentation a au plus ${n} diapositives. Ceci n’y est pas : ${t}. Demandez-le dans une deuxième présentation.`),
   chartPart: s((t) => `Some lines of a table are not in its chart: ${t}.`, (t) => `Des lignes d’un tableau ne sont pas dans son graphique : ${t}.`),
   unsureChart: s((t) => `These values of a chart are not in your files: ${t}. Please check them.`, (t) => `Ces valeurs d’un graphique ne sont pas dans vos fichiers : ${t}. Vérifiez-les.`),
   wroteSheet: s((t) => `I made the sheet “${t}”. The totals are formulas.`, (t) => `J’ai préparé la feuille « ${t} ». Les totaux sont des formules.`),

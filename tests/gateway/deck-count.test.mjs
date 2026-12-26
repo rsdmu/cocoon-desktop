@@ -32,10 +32,18 @@ describe("the number of slides that was asked for", () => {
     let now = [slide("a"), slide("b"), slide("c")];
     for (let ops = towards(now, { slides: 4, most: true }, over); ops.length; ops = towards(now, { slides: 4, most: true }, over)) now = applyDocOps({ kind: "slides", slides: now }, ops).slides;
     assert.deepEqual(now.map((s) => s.id), ["a", "b", "p", "c"]);
-    assert.equal(saysOver(over, "en"), "q (a chart); r (2 points)");
-    assert.equal(saysOver([more("p", "b", { table: { ...table, rows: [["Bus", "$4"]] } })], "fr"), "p (un tableau de 1 ligne)");
+    assert.equal(saysOver(over.map((one) => one.slide), "en"), "q (a chart); r (2 points)");
+    assert.equal(saysOver([more("p", "b", { table: { ...table, rows: [["Bus", "$4"]] } }).slide], "fr"), "p (un tableau de 1 ligne)");
     assert.equal(towards(now, { slides: 6, most: true }, over).length, 1);
     assert.deepEqual(over.map((o) => o.slide.id), ["r"], "a slide that is not there has nothing after it");
+  });
+  it("what is not there is said once for a table or points that went over several slides", () => {
+    const [bus, day] = [{ title: "Prices (continued)", table }, { title: "Prices", table: { headers: ["Day"], rows: [["Monday"]] } }].map((own) => slide("x", 0, own));
+    assert.equal(saysOver([bus, bus, day], "en"), "Prices (a table of 4 rows); Prices (a table of 1 row)");
+    assert.equal(saysOver([bus, bus, day], "en", [{ ...bus, title: "Prices" }]), "Prices (4 more rows); Prices (a table of 1 row)");
+    assert.equal(saysOver([slide("a", 6, { title: "Rules" }), slide("b", 1, { title: "Rules (continued)" })], "en"), "Rules (7 points)");
+    assert.equal(saysOver(Array.from({ length: 7 }, (_, i) => slide(`s${i}`, 1)), "fr").split("; ").at(-1), "et 1 autre");
+    assert.equal(saysOver([slide("c", 0, { chart }), slide("d", 0, { title: "About c", chart })], "en"), "About c (a chart); About c (a chart)");
   });
   it("a few points without room come after all the rest, and go back on their slide when its chart has left it", () => {
     const over = [{ after: "b", slide: slide("p", 1) }];

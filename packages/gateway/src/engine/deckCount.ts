@@ -41,15 +41,29 @@ export function countAsked(request: string): boolean {
   return [...text.matchAll(COUNTED)].some((m) => !LOOSE.test(text.slice(0, m.index).trimEnd()));
 }
 
-/** « Prices (continued) »: a table of 6 rows. What was left out for lack of slides, for the person. */
-export function saysOver(over: Over[], locale: LocaleCode): string {
+/** More than this in one sentence is not read. */
+const MOST_SAID = 6;
+
+/** « Prices (a table of 6 rows) »: what is not in the deck `slides`, for the person. A table or points that went over several slides are said once. */
+export function saysOver(over: Slide[], locale: LocaleCode, slides: Slide[] = []): string {
   const fr = locale === "fr";
   const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
-  return over.map(({ slide: { title, table, chart, bullets } }) => {
-    const what = table ? (fr ? `un tableau de ${many(table.rows.length, "ligne", "lignes")}` : `a table of ${many(table.rows.length, "row", "rows")}`)
-      : chart ? (fr ? "un graphique" : "a chart") : many(bullets.length, "point", "points");
-    return `${title.replace(/ \((?:suite|continued)\)$/, "")} (${what})`;
-  }).join("; ");
+  const name = (title: string): string => title.replace(/ \((?:suite|continued)\)$/, "");
+  const key = ({ id, title, table, chart }: Slide): string => JSON.stringify([name(title), table ? table.headers : chart ? id : ""]);
+  const begun = new Set(slides.filter((one) => one.table).map(key));
+  const parts = new Map<string, Slide[]>();
+  for (const slide of over) parts.set(key(slide), [...(parts.get(key(slide)) ?? []), slide]);
+  const said = [...parts].map(([of, all]) => {
+    const [{ title, table, chart }] = all as [Slide];
+    const rows = all.reduce((sum, one) => sum + (one.table?.rows.length ?? 0), 0);
+    const points = all.reduce((sum, one) => sum + one.bullets.length, 0);
+    const what = table && begun.has(of) ? (fr ? many(rows, "autre ligne", "autres lignes") : many(rows, "more row", "more rows"))
+      : table ? (fr ? `un tableau de ${many(rows, "ligne", "lignes")}` : `a table of ${many(rows, "row", "rows")}`)
+      : chart ? (fr ? "un graphique" : "a chart") : many(points, "point", "points");
+    return `${name(title)} (${what})`;
+  });
+  const more = said.length - MOST_SAID;
+  return [...said.slice(0, MOST_SAID), ...(more > 0 ? [fr ? `et ${many(more, "autre", "autres")}` : `and ${more} more`] : [])].join("; ");
 }
 
 const MAX_TITLE = 70;
