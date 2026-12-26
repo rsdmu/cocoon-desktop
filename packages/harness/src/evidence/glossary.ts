@@ -155,8 +155,8 @@ const MONTH = "january|february|march|april|may|june|july|august|september|octob
 const COUNT = `(?<!(?:${MONTH}) )\\d{1,3}|half|few|several|some|many|more|extra|couple of|within|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\\w+)?|hundred`;
 const PAID = "sick|parental|unpaid|paid|annual|maternity|paternity|medical|family|bereavement|personal|take|takes|taking|took|taken|request|on|of|the|my|your|his|her|our|their";
 
-/** « The last three minutes of the board », « several minutes to approve »: counted, and still a document. « Of the board meeting » is time. */
-const IN_WRITING = String.raw`(?! (?:of (?:(?:the|our|your|this|that) )?(?:\w+ )?(?:board|committee|council|assembly)\b(?! (?:game|meeting|session)s?\b)|(?:adopted|approved|signed)\b|to (?:adopt|approve|sign|review)\b))`;
+/** « The last three minutes of the board », « 12 minutes adopted »: counted, and still a document. « Of the board meeting », « two minutes to sign » are time. */
+const IN_WRITING = String.raw`(?! (?:of (?:(?:the|our|your|this|that) )?(?:\w+ )?(?:board|committee|council|assembly)\b(?! (?:game|meeting|session)s?\b)|(?:adopted|approved|signed)\b))`;
 
 /** The same English letters with another sense, folded: the entry is not read there. « 25 minutes » are no « procès-verbal ». */
 export const OTHER_SENSE: Readonly<Record<string, RegExp>> = {
