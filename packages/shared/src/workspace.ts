@@ -213,6 +213,34 @@ export interface RunStep {
   endedAt?: string;
 }
 
+/** One place where two versions of a text do not say the same. */
+export interface Difference {
+  id: string;
+  /** `moved`: the same words at another place. A passage that moved and changed is `changed`. */
+  kind: "changed" | "added" | "removed" | "moved";
+  /**
+   * The sentence, the line or the row that differs, whole, in its exact words: `diffWords` says which ones changed.
+   * `before` is empty for what was added, `after` for what was removed.
+   */
+  before: string;
+  after: string;
+  /** In plain words, by the model and checked. Absent: the exact words stand alone. */
+  say?: string;
+  /** Where it stands: `from` in the older version, `to` in the newer one. */
+  from?: Citation;
+  to?: Citation;
+}
+
+/** Two versions of one text side by side. Code found every difference, not the model. */
+export interface Comparison {
+  before: { sourcePath: string; fileName: string };
+  after: { sourcePath: string; fileName: string };
+  /** In the order of the newer version; what was removed stands where it was. Empty: the words are the same. */
+  differences: Difference[];
+  /** What the list does not hold: pictures, a page without words, a numbering that changed, or too many differences to list. */
+  notes: Bilingual[];
+}
+
 export interface ChatMessage {
   id: string;
   sessionId: string;
@@ -223,6 +251,8 @@ export interface ChatMessage {
   /** Assistant only. */
   steps: RunStep[];
   citations: Citation[];
+  /** The answer compares two versions. */
+  compared?: Comparison;
   changeSetId?: string;
   /** The document this answer made or changed. From a phone paired with one document: that one, on its request too. */
   docId?: string;
