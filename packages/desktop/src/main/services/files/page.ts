@@ -1,5 +1,5 @@
 import type { Images } from "@cocoon/gateway";
-import type { Block, CanvasDoc, Cell, Sheet, Slide, TextRun } from "@cocoon/shared";
+import { pagesNow, type Block, type CanvasDoc, type Cell, type Sheet, type Slide, type TextRun } from "@cocoon/shared";
 import { chartSvg, rangeOf } from "./chart.js";
 import { escapeXml } from "./xml.js";
 
@@ -125,7 +125,7 @@ function bodyOf(doc: CanvasDoc, locale: Locale, images: Images): { html: string;
   if (content.kind === "slides") return { html: content.slides.map((s) => htmlSlide(s, locale)).join(""), wide: true };
   if (content.kind === "source") {
 
-    return { html: content.pages.map((p) => `<section class="page"><h3>Page ${p.number}</h3><p>${esc(p.text).replace(/\n/g, "<br>")}</p></section>`).join(""), wide: false };
+    return { html: pagesNow(content).map((p) => `<section class="page"><h3>Page ${p.number}</h3><p>${esc(p.text).replace(/\n/g, "<br>")}</p></section>`).join(""), wide: false };
   }
   const { email } = content;
   const words = locale === "fr" ? { to: "À", cc: "Cc", subject: "Objet" } : { to: "To", cc: "Cc", subject: "Subject" };

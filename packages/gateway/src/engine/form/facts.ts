@@ -1,4 +1,4 @@
-import { blockText, cellText, type Block, type Citation, type DocContent, type LocaleCode } from "@cocoon/shared";
+import { blockText, cellText, pagesNow, type Block, type Citation, type DocContent, type LocaleCode } from "@cocoon/shared";
 import { clip } from "../language.js";
 import { blanksIn } from "./blanks.js";
 import { topOfCv } from "./cv.js";
@@ -46,7 +46,16 @@ function linesOf(content: DocContent, locale: LocaleCode): Line[] {
       const { blocks, replyTo } = content.email;
       return [...(replyTo?.text ?? "").split("\n").map((text): Line => ({ cells: null, text, place: "email" })), ...ofBlocks(blocks)];
     }
-    case "source": return content.pages.flatMap((page) => page.text.split("\n").map((text): Line => ({ cells: text.includes(" | ") ? text.split(" | ") : null, text, place: `page ${page.number}` })));
+    case "source": {
+      const answered = (content.fields ?? []).filter(({ type, value }) => value.trim() && type !== "check" && type !== "signature");
+      // A form that was filled in says its answers by itself: the words of its page may only be the questions.
+      if (answered.length > 1) return answered.flatMap(({ label, value, part = "", page }, i): Line[] => {
+        const place = `page ${page}`;
+        const title = part && part !== answered[i - 1]?.part ? [{ cells: null, text: part, place, title: 2 }] : [];
+        return [...title, { cells: [label, value], text: `${label}: ${value}`, place }];
+      });
+      return pagesNow(content).flatMap((page) => page.text.split("\n").map((text): Line => ({ cells: text.includes(" | ") ? text.split(" | ") : null, text, place: `page ${page.number}` })));
+    }
     case "sheet": return content.sheets.flatMap((sheet) => sheet.rows.slice(0, 2000).map((row, r): Line => {
       const cells = row.map((cell) => cellText(cell, locale));
       return { cells, text: cells.filter(Boolean).join(" | "), place: `${sheet.name}!A${r + 1}`, top: r === 0 };

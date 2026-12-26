@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Bilingual, CanvasDoc, DocContent, ExportFormat } from "@cocoon/shared";
+import { pagesNow, type Bilingual, type CanvasDoc, type DocContent, type ExportFormat, type FormField } from "@cocoon/shared";
 import type { HostPort, Images, Rendered, SettingsPort } from "@cocoon/gateway";
 import { newMark, signChanges } from "./docxAuthors.js";
 import { viewDocx } from "./docxRead.js";
@@ -14,7 +14,7 @@ import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
 import { fail, warn } from "./words.js";
 
 /** From the work on the left to the bytes of a file. */
-export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images) => Promise<Rendered>;
+export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images, original?: () => Buffer | null) => Promise<Rendered>;
 
 /** A name that every system accepts, with the accents of the title. */
 export function safeName(title: string): string {
@@ -27,7 +27,7 @@ export function safeName(title: string): string {
 function blocksOf(content: DocContent): Extract<DocContent, { kind: "text" }>["blocks"] {
   if (content.kind === "text") return content.blocks;
   if (content.kind === "email") return content.email.blocks;
-  if (content.kind === "source") return content.pages.flatMap((p) => readText(p.text, `${p.number}`).map((b) => ({ ...b, id: `p${p.number}_${b.id}` })));
+  if (content.kind === "source") return pagesNow(content).flatMap((p) => readText(p.text, `${p.number}`).map((b) => ({ ...b, id: `p${p.number}_${b.id}` })));
   if (content.kind !== "slides") return [];
   return content.slides.flatMap((s) => [
     { id: `${s.id}_t`, type: "heading" as const, level: 2 as const, runs: [{ text: s.title }], author: s.author },
@@ -70,7 +70,13 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
     return { bytes: signChanges(compared, mark, original, blocks, person), warnings: made.warnings };
   }
 
-  return async function make(doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images): Promise<Rendered> {
+  /** The very file that was opened, with what was written in its fields since. */
+  async function withFields(original: Buffer, fields: readonly FormField[]): Promise<{ bytes: Buffer; warnings: Bilingual[] }> {
+    const written = fields.filter((field) => field.was !== undefined);
+    return written.length ? office.fillPdf(original, Object.fromEntries(written.map(({ id, value }) => [id, value]))) : { bytes: original, warnings: [] };
+  }
+
+  return async function make(doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images, original?: () => Buffer | null): Promise<Rendered> {
     const { content } = doc;
     if (!BECOMES[content.kind].includes(format)) throw fail.cannotBecome(format);
     const done = (bytes: Buffer, warnings: Bilingual[] = []): Rendered => ({ bytes, warnings, mime: MIME[format], fileName: `${safeName(doc.title)}.${format}` });
@@ -80,6 +86,11 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
         return done(bytes, warnings);
       }
       if (format === "pdf") {
+        const same = content.kind === "source" && content.mime === MIME.pdf && original?.();
+        if (same) {
+          const { bytes, warnings } = await withFields(same, content.fields ?? []);
+          return done(bytes, warnings);
+        }
         if (!host.abilities().pdf) throw fail.noPdf();
         return done(await host.printPdf(printPage(doc, locale, images)));
       }

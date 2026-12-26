@@ -29,6 +29,8 @@ export const warn = {
   sourceGone: w("The original file could not be used. A new file was made, without the original styles.", "Le fichier d’origine n’a pas pu être utilisé. Un nouveau fichier a été créé, sans les styles d’origine."),
   imageLost: w("A picture could not be added. Its description is there instead.", "Une image n’a pas pu être ajoutée. Sa description la remplace."),
   webp: w("A WebP picture is in the file. Some programs, among them older versions of Word, do not show this format.", "Une image WebP est dans le fichier. Certains logiciels, dont d’anciennes versions de Word, n’affichent pas ce format."),
+  undrawn: (labels: string) =>
+    w(`These answers may not show in full on the form, though they are in the file: ${labels}. Shorten them, or look at them before you send it.`, `Ces réponses peuvent ne pas paraître au complet sur le formulaire, même si elles sont dans le fichier : ${labels}. Raccourcissez-les, ou vérifiez-les avant de l’envoyer.`),
   notMarked: w("There is no original Word file to compare with. The changes are not marked.", "Il n’y a pas de fichier Word d’origine à comparer. Les changements ne sont pas marqués."),
 } as const;
 
@@ -50,6 +52,20 @@ export const SLIDE_NOTES: Record<string, Bilingual> = {
   pictures: w("The pictures stay in the file but are not shown here.", "Les images restent dans le fichier, mais ne sont pas affichées ici."),
   drawings: w("Drawings, videos and grouped shapes stay in the file but are not shown here.", "Les dessins, les vidéos et les formes groupées restent dans le fichier, mais ne sont pas affichés ici."),
   animations: w("The animations stay in the file but are not shown here.", "Les animations restent dans le fichier, mais ne sont pas affichées ici."),
+};
+
+/** A PDF form that is read, and cannot be filled in. */
+export const FORM_NOTES: Record<string, Bilingual> = {
+  adobe: w(
+    "This form was made for Adobe Reader only. You can read it here, but not fill it in.",
+    "Ce formulaire est fait pour Adobe Reader seulement. Vous pouvez le lire ici, mais pas le remplir.",
+  ),
+  signed: w(
+    "This form is signed. A change would cancel the signature, so it cannot be filled in here.",
+    "Ce formulaire est signé. Une modification annulerait la signature : il ne peut donc pas être rempli ici.",
+  ),
+  protected: w("The author of this form does not allow changes. It cannot be filled in here.", "L’auteur de ce formulaire ne permet pas de le modifier. Il ne peut pas être rempli ici."),
+  unread: w("The fields of this form could not be read. It cannot be filled in here.", "Les champs de ce formulaire n’ont pas pu être lus. Il ne peut pas être rempli ici."),
 };
 
 export const fail = {
@@ -93,6 +109,11 @@ export const fail = {
     )),
   notWritten: () =>
     new GatewayError("internal", w("The file could not be written. Your work is still here.", "Le fichier n’a pas pu être écrit. Votre travail est toujours ici.")),
+  notFilled: (label = "") =>
+    new GatewayError("unsupported", w(
+      `This form did not take the answer${label ? ` in “${label}”` : ""}. Emojis are often the reason: take them out, then save again. No file was written.`,
+      `Ce formulaire n’a pas accepté la réponse${label ? ` dans « ${label} »` : ""}. Les émojis en sont souvent la cause : retirez-les, puis enregistrez de nouveau. Aucun fichier n’a été écrit.`,
+    )),
   noBackup: () =>
     new GatewayError("not_found", w("There is no earlier version of this file.", "Il n’y a pas de version antérieure de ce fichier.")),
   notFoundNorRead: (names: string[]) => {

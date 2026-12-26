@@ -156,8 +156,8 @@ export interface FilesPort {
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
   searchFolders(query: string, folders: string[]): Promise<Citation[]>;
-  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images }): Promise<Rendered>;
-  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images): Promise<EditReceipt>;
+  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images; original?: () => Buffer | null }): Promise<Rendered>;
+  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
   restore(receipt: EditReceipt): Promise<EditReceipt>;
 }

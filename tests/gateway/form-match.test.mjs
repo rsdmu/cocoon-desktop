@@ -104,6 +104,11 @@ describe("the answers", () => {
   it("of a child or a student are those of the child, not of the parent who wrote", () => {
     const parent = file("Name: Nadia Fortin", "Phone: 418 555-0123", "School: École des Pins");
     assert.deepEqual(answers(["# Student", `Name: ${LINE}`, `School: ${LINE}`, "# Parent", `Name: ${LINE}`], [parent]), [null, "École des Pins", null]);
+    // A school has a phone, and no allergies nor birth date: these are of the one before it.
+    const child = file("# Child", "Name: Zoé Fortin", "School: École des Pins", "Allergies: peanuts", "Phone: 418 555-0150", "# Emergency", "Contact: Omar Haddad", "Employer: Acme", "Date of birth: 4 May 1980");
+    assert.deepEqual(filled(["# Child", `Name: ${LINE}`, `School: ${LINE}`, `Allergies: ${LINE}`, `Birth date: ${LINE}`, `Phone: ${LINE}`], [child]).map(([, answer]) => answer), ["Zoé Fortin", "École des Pins", "peanuts", null, "418 555-0150"]);
+    assert.deepEqual(answers(["# Child", `Allergies: ${LINE}`, `Phone: ${LINE}`], [child]), ["peanuts", null], "the phone is of the school");
+    assert.deepEqual(answers(["# Contact", `Emergency contact: ${LINE}`, "# Child", `School: ${LINE}`, `Allergies: ${LINE}`], [child]), [null, "École des Pins", "peanuts"]);
     assert.deepEqual(answers(["# Student", `Name: ${LINE}`, `Student number: ${LINE}`], [file("Name: Léo Roy", "Student number: 7781")]), ["Léo Roy", "7781"]);
     assert.deepEqual(answers(["# Child", `Name: ${LINE}`, "# Other", `Allergies: ${LINE}`], [file("# Child", "Name: Léo Roy", "Allergies: nuts")]), ["Léo Roy", "nuts"]);
   });

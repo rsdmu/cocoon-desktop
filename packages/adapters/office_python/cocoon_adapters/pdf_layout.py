@@ -51,7 +51,7 @@ class Line:
 
 
 @dataclass
-class _Fragment:
+class Fragment:
     """Words that follow each other on one baseline, without a wide gap."""
 
     words: list[Word]
@@ -68,7 +68,11 @@ class _Fragment:
     def size(self) -> float:
         return max(self.v1 - self.v0, 1.0)
 
-    def add(self, other: "_Fragment") -> None:
+    @property
+    def text(self) -> str:
+        return " ".join(word.text for word in self.words)
+
+    def add(self, other: "Fragment") -> None:
         self.words.extend(other.words)
         self.u0, self.u1 = min(self.u0, other.u0), max(self.u1, other.u1)
         self.v0, self.v1 = min(self.v0, other.v0), max(self.v1, other.v1)
@@ -79,16 +83,16 @@ def union(boxes: Iterable[Box]) -> Box:
     return (min(lefts), min(tops), max(rights), max(bottoms))
 
 
-def _same_baseline(a: _Fragment, b: _Fragment) -> bool:
+def _same_baseline(a: Fragment, b: Fragment) -> bool:
     overlap = min(a.v1, b.v1) - max(a.v0, b.v0)
     return overlap >= 0.55 * min(a.size, b.size)
 
 
-def _fragments(words: list[Word]) -> list[_Fragment]:
-    done: list[_Fragment] = []
-    still_open: list[_Fragment] = []
+def fragments_of(words: list[Word]) -> list[Fragment]:
+    done: list[Fragment] = []
+    still_open: list[Fragment] = []
     for word in sorted(words, key=lambda w: (w.u0, w.v0)):
-        piece = _Fragment([word], word.u0, word.v0, word.u1, word.v1)
+        piece = Fragment([word], word.u0, word.v0, word.u1, word.v1)
         near = [f for f in still_open if f.u1 >= piece.u0 - 1.0 * f.size]
         done.extend(f for f in still_open if f.u1 < piece.u0 - 1.0 * f.size)
         still_open = near
@@ -102,8 +106,8 @@ def _fragments(words: list[Word]) -> list[_Fragment]:
     return done + still_open
 
 
-def _rows(fragments: list[_Fragment]) -> list[list[_Fragment]]:
-    rows: list[list[_Fragment]] = []
+def _rows(fragments: list[Fragment]) -> list[list[Fragment]]:
+    rows: list[list[Fragment]] = []
     for piece in sorted(fragments, key=lambda f: (f.middle, f.u0)):
         if rows and _same_baseline(rows[-1][0], piece):
             rows[-1].append(piece)
@@ -114,7 +118,7 @@ def _rows(fragments: list[_Fragment]) -> list[list[_Fragment]]:
     return rows
 
 
-def _reads_as_column(side: list[_Fragment], depth: int) -> bool:
+def _reads_as_column(side: list[Fragment], depth: int) -> bool:
     """Prose fills its column; the cells of a table are short, and are better read along the row."""
     if len(side) < MIN_COLUMN_LINES:
         return False
@@ -126,22 +130,22 @@ def _reads_as_column(side: list[_Fragment], depth: int) -> bool:
     return depth < 3 and _find_gutter(side, depth + 1) is not None
 
 
-def _is_table(rows: list[list[_Fragment]]) -> bool:
+def _is_table(rows: list[list[Fragment]]) -> bool:
     pieces = [piece for row in rows for piece in row]
     words = sum(len(piece.words) for piece in pieces)
     return len(rows) >= 2 and all(len(row) >= 2 for row in rows) and words < 3 * len(pieces)
 
 
-def _cut_at_white(band: list[_Fragment]) -> list[list[_Fragment]]:
+def _cut_at_white(band: list[Fragment]) -> list[list[Fragment]]:
     """A table, a page number or a heading beside columns crosses no gutter: the white around it sets it apart."""
-    blocks: list[list[list[_Fragment]]] = []
+    blocks: list[list[list[Fragment]]] = []
     bottom = -math.inf
     for row in _rows(band):
         if not blocks or min(f.v0 for f in row) - bottom > 1.2 * row[0].size:
             blocks.append([])
         blocks[-1].append(row)
         bottom = max(bottom, *(f.v1 for f in row))
-    parts: list[list[_Fragment]] = []
+    parts: list[list[Fragment]] = []
     after_other = True
     for block in blocks:
         other = len(block) == 1 or _is_table(block)
@@ -152,17 +156,17 @@ def _cut_at_white(band: list[_Fragment]) -> list[list[_Fragment]]:
     return parts
 
 
-def _bands(fragments: list[_Fragment], gutter: float) -> list[tuple[_Fragment | None, list[_Fragment]]]:
+def _bands(fragments: list[Fragment], gutter: float) -> list[tuple[Fragment | None, list[Fragment]]]:
     """Cut the page at each line that crosses the gutter (a title, a footer): [(crossing line, what follows)]."""
     crossing = sorted((f for f in fragments if f.u0 < gutter < f.u1), key=lambda f: f.middle)
     rest = sorted((f for f in fragments if not f.u0 < gutter < f.u1), key=lambda f: f.middle)
-    bands: list[tuple[_Fragment | None, list[_Fragment]]] = [(None, [])]
+    bands: list[tuple[Fragment | None, list[Fragment]]] = [(None, [])]
     for piece in crossing:
         while rest and rest[0].middle < piece.middle:
             bands[-1][1].append(rest.pop(0))
         bands.append((piece, []))
     bands[-1][1].extend(rest)
-    cut: list[tuple[_Fragment | None, list[_Fragment]]] = []
+    cut: list[tuple[Fragment | None, list[Fragment]]] = []
     for piece, band in bands:
         parts = _cut_at_white(band) or [[]]
         cut.append((piece, parts[0]))
@@ -170,7 +174,7 @@ def _bands(fragments: list[_Fragment], gutter: float) -> list[tuple[_Fragment | 
     return cut
 
 
-def _split(band: list[_Fragment], gutter: float, depth: int) -> tuple[list[_Fragment], list[_Fragment]] | None:
+def _split(band: list[Fragment], gutter: float, depth: int) -> tuple[list[Fragment], list[Fragment]] | None:
     left = [f for f in band if f.u1 <= gutter]
     right = [f for f in band if f.u0 >= gutter]
     if len(left) < MIN_COLUMN_LINES or len(right) < MIN_COLUMN_LINES:
@@ -180,7 +184,7 @@ def _split(band: list[_Fragment], gutter: float, depth: int) -> tuple[list[_Frag
     return None
 
 
-def _find_gutter(fragments: list[_Fragment], depth: int = 0) -> float | None:
+def _find_gutter(fragments: list[Fragment], depth: int = 0) -> float | None:
     """The vertical white band with the most prose on both sides, or None for a page of one column."""
     if len(fragments) < 2 * MIN_COLUMN_LINES:
         return None
@@ -200,12 +204,12 @@ def _find_gutter(fragments: list[_Fragment], depth: int = 0) -> float | None:
     return best[1] if best else None
 
 
-def _reading_order(fragments: list[_Fragment], depth: int = 0) -> list[list[_Fragment]]:
+def _reading_order(fragments: list[Fragment], depth: int = 0) -> list[list[Fragment]]:
     gutter = _find_gutter(fragments) if depth < 6 else None
     if gutter is None:
         return _rows(fragments)
-    ordered: list[list[_Fragment]] = []
-    plain: list[_Fragment] = []
+    ordered: list[list[Fragment]] = []
+    plain: list[Fragment] = []
     for crossing, band in _bands(fragments, gutter):
         if crossing is not None:
             plain.append(crossing)
@@ -268,7 +272,7 @@ def lines_in_reading_order(words: list[Word]) -> list[Line]:
     for group in sorted(by_turn.values(), key=len, reverse=True):
         rows = [
             [sorted(piece.words, key=lambda w: w.u0) for piece in row]
-            for row in _reading_order(_fragments(group))
+            for row in _reading_order(fragments_of(group))
         ]
         _join_hyphens(rows)
         lines.extend(_line(cells) for cells in rows if cells)
