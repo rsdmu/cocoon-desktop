@@ -61,6 +61,14 @@ class FormMaker:
         self.contents._data += f"BT /Helv {size} Tf {turn} {left} {bottom} Tm ({escaped}) Tj ET\n".encode("cp1252")
         return self
 
+    def draw(self, x: float, y: float, width: float, height: float, grey: float | None = None) -> "FormMaker":
+        """The outline of a box, or a box filled with a grey: 0 is black, 1 is white. Without a height, a line."""
+        (x0, y0), (x1, y1) = self._point(x, y), self._point(x + width, y + height)
+        # At half its size, and shown twice as large.
+        box = " ".join(str(v / 2) for v in (min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)))
+        self.contents._data += f"q 2 0 0 2 0 0 cm 0.25 w {box} re S Q\n".encode() if grey is None else f"q 2 0 0 2 0 0 cm {grey} g {box} re f Q\n".encode()
+        return self
+
     def _widget(self, box: tuple[float, float, float, float], entries: dict[str, Any], top: bool = True) -> Any:
         x, y, width, height = box
         (x0, y0), (x1, y1) = self._point(x, y), self._point(x + width, y + height)

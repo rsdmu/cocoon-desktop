@@ -86,7 +86,8 @@ def test_a_label_is_of_the_closest_field_and_not_of_the_next_one(tmp_path: Path,
     made.say(90, 300, "Write clearly").say(50, 316, "Email").text("h", 90, 304)
     made.say(84, 372, "Copy", sideways=True).text("i", 90, 354)
     fields = read(made.save(tmp_path / "near.pdf"), policy)
-    assert [one["label"] for one in fields.values()] == ["Town", "", "Cat", "Dog", "Phone", "Street", "", "Email", ""]
+    # The second line for the street is still the street.
+    assert [one["label"] for one in fields.values()] == ["Town", "", "Cat", "Dog", "Phone", "Street", "Street", "Email", ""]
 
 
 def test_titles_and_the_order_one_fills_them(tmp_path: Path, policy: PathPolicy) -> None:
@@ -109,6 +110,88 @@ def test_titles_and_the_order_one_fills_them(tmp_path: Path, policy: PathPolicy)
         ("p2", "DOCTOR", ["The one who follows the child"]),
         ("m", "DOCTOR", ["The one who follows the child"]),
     ]
+
+
+def _labels(made: FormMaker, path: Path, policy: PathPolicy, key: str = "label") -> list[str]:
+    return [one.get(key, "") for one in read(made.save(path), policy).values()]
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_a_field_in_a_drawn_cell_takes_the_words_of_its_cell(tmp_path: Path, policy: PathPolicy, rotation: int) -> None:
+    made = FormMaker(rotation).draw(50, 100, 250, 40).draw(300, 100, 250, 40).draw(50, 140, 250, 40).draw(300, 140, 250, 40)
+    # The words of the next row stand closer to the first field than its own.
+    made.say(54, 110, "Town").text("a", 54, 120, 240, 18).say(304, 110, "Postal").say(304, 119, "code").text("b", 340, 120, 200, 18)
+    made.say(54, 150, "Street").text("c", 90, 142, 200, 18).say(304, 152, "Buzzer").say(304, 176, "(if any)").text("d", 350, 156, 190, 12)
+    assert _labels(made, tmp_path / "cells.pdf", policy) == ["Town", "Postal code", "Street", "Buzzer (if any)"]
+
+
+def test_words_that_touch_over_a_line_are_in_two_cells_and_a_white_box_draws_none(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().draw(50, 100, 100, 30).draw(150, 100, 150, 30).say(110, 110, "Town of").say(151, 110, "Birth year").text("a", 54, 113, 90, 14).text("b", 154, 113, 140, 14)
+    assert _labels(made, tmp_path / "touch.pdf", policy) == ["Town of", "Birth year"]
+    hidden = FormMaker().say(50, 112, "Town").draw(90, 98, 300, 24, grey=1).text("a", 100, 100, 100).say(210, 112, "in capitals")
+    assert _labels(hidden, tmp_path / "white.pdf", policy) == ["Town"]
+    ticks = FormMaker().draw(40, 96, 500, 0).draw(40, 122, 500, 0).draw(86, 102, 10, 10).draw(300, 102, 10, 10)
+    ticks.say(50, 112, "Town").text("a", 100, 100, 100).say(210, 112, "in capitals")
+    assert _labels(ticks, tmp_path / "ticks.pdf", policy) == ["Town"]
+
+
+def test_two_fields_of_one_cell_have_each_its_label(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().draw(50, 100, 500, 40).say(54, 112, "Town").text("a", 54, 116, 200).say(300, 112, "Street").text("b", 300, 116, 200)
+    assert _labels(made, tmp_path / "two.pdf", policy) == ["Town", "Street"]
+
+
+def test_a_row_of_a_table_is_named_by_its_line_and_a_column_by_its_heading(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for row, name in enumerate(["Town", "Street", "Buzzer"]):
+        made.draw(50, 100 + 30 * row, 100, 30).draw(150, 100 + 30 * row, 200, 30).say(54, 112 + 30 * row, name).text(name, 200, 104 + 30 * row, 140, 24)
+    assert _labels(made, tmp_path / "rows.pdf", policy) == ["Town", "Street", "Buzzer"]
+    made = FormMaker().draw(50, 100, 100, 24).draw(150, 100, 200, 24).say(54, 116, "Season").say(154, 116, "Winter only")
+    made.draw(50, 124, 100, 24).draw(150, 124, 200, 24).say(54, 140, "Rink").text("rink", 154, 126, 190, 20)
+    assert _labels(made, tmp_path / "over.pdf", policy) == ["Rink"]
+    made = FormMaker()
+    for at, name in enumerate(["Medicine", "How often"]):
+        made.draw(50 + 200 * at, 100, 200, 20).say(54 + 200 * at, 114, name)
+        for row in range(3):
+            made.draw(50 + 200 * at, 120 + 24 * row, 200, 24).text(f"{name}{row}", 54 + 200 * at, 122 + 24 * row, 190, 20)
+    # Far under the table, a field alone is not of its column.
+    made.text("Text9", 54, 420, 190, 20)
+    assert _labels(made, tmp_path / "columns.pdf", policy) == ["Medicine", "How often"] * 3 + [""]
+
+
+def test_a_label_over_or_under_is_the_closer_one(tmp_path: Path, policy: PathPolicy) -> None:
+    under = FormMaker().text("a", 50, 88).say(50, 118, "Town").text("b", 50, 138).say(50, 168, "Street")
+    assert _labels(under, tmp_path / "under.pdf", policy) == ["Town", "Street"]
+    over = FormMaker().say(50, 100, "Town").text("a", 50, 104).say(50, 134, "Street").text("b", 50, 138)
+    assert _labels(over, tmp_path / "over.pdf", policy) == ["Town", "Street"]
+    next_one = FormMaker().text("Text1", 50, 100).say(50, 134, "Town").text("b", 50, 138)
+    assert _labels(next_one, tmp_path / "next.pdf", policy) == ["", "Town"]
+    long = FormMaker().say(50, 88, "Name of the person who").say(50, 100, "picks up the child").text("a", 50, 104)
+    assert _labels(long, tmp_path / "long.pdf", policy) == ["Name of the person who picks up the child"]
+    money = FormMaker().say(50, 100, "Amount paid").say(180, 100, "$").text("a", 190, 88, 80).say(50, 130, "Balance due").text("b", 380, 118, 80)
+    for x in range(130, 370, 20):
+        money.say(x, 130, ".")
+    assert _labels(money, tmp_path / "money.pdf", policy) == ["Amount paid", "Balance due"]
+
+
+def test_both_names_of_a_field_are_given_when_they_differ(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Phone").text("a", 50, 104, tip="Enter the number of the clinic").say(50, 150, "Town").text("b", 50, 154, tip="To wn")
+    fields = read(made.save(tmp_path / "both.pdf"), policy)
+    assert [(one["label"], one.get("also")) for one in fields.values()] == [("Enter the number of the clinic", "Phone"), ("Town", None)]
+
+
+def test_a_heading_on_a_strip_and_what_is_said_under_it(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for at, name in ((80, "Part A: Your home (write in capitals, leave no line empty, and use one sheet for each home)"), (240, "Part B: Where we write to you")):
+        made.draw(40, at, 520, 18, grey=0.8).say(50, at + 13, name)
+    made.say(50, 120, "Town").text("a", 50, 124).say(50, 274, "Fill in only if it is different from your home.").say(50, 300, "Town").text("b", 50, 304)
+    made.say(50, 340, "ANSWER IN CAPITALS").say(50, 370, "Street").text("c", 50, 374)
+    fields = read(made.save(tmp_path / "strips.pdf"), policy)
+    assert [(one["title"], one.get("near")) for one in fields.values()] == [("Part A: Your home", None), ("Part B: Where we write to you", ["Fill in only if it is different from your home."]), ("Part B: Where we write to you", ["ANSWER IN CAPITALS", "Fill in only if it is different from your home."])]
+
+
+def test_a_title_over_the_label_counts_though_its_field_starts_far_to_the_right(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(200, 60, "Registration", 20).say(50, 90, "Child", 15).say(50, 112, "Nickname").text("a", 200, 100)
+    assert _labels(made, tmp_path / "title.pdf", policy, "title") == ["Child"]
 
 
 VALUES = {"Text1": "Zoé Côté-Œuvrard", "Text2": "J8X1A1", "Text3": "418 555-0123", "Text5": "First line\nSecond line", "Check Box6": "on", "Group7": "No", "Dropdown8": "Ontario"}
