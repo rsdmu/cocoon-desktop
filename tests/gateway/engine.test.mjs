@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { takesLess } from "./_clock.mjs";
 import { budget, cite, device, google, letter, mail, next, p, root, saying, setup, words } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
@@ -507,13 +508,12 @@ describe("changes are proposals", () => {
       [fill("Change the subject", " ", "to Skating"), "Skating"], [fill("Change the ", "subject ", "to Skating"), null],
       [fill("Change the subject to ", "to ", "x\ny"), null], [fill("Change the subject to ", ": ", "x\ny"), null], [fill("Change the subject to ", "« ", "x\ny"), null],
     ]) {
-      const box = setup({ model: saying("REPLACE b1: See you.") });
-      const doc = box.start(mail());
-      const from = performance.now();
-      await box.ask(text, { docId: doc.id });
-      const took = performance.now() - from;
-      assert.ok(took < 1000, `${Math.round(took)} ms for ${JSON.stringify(text.slice(0, 40))}`);
-      if (want) assert.equal(box.docs.changeSets(doc.id)[0].changes[0].op.subject, want);
+      await takesLess(1000, async () => {
+        const box = setup({ model: saying("REPLACE b1: See you.") });
+        const doc = box.start(mail());
+        await box.ask(text, { docId: doc.id });
+        if (want) assert.equal(box.docs.changeSets(doc.id)[0].changes[0].op.subject, want);
+      }, JSON.stringify(text.slice(0, 40)));
     }
   });
 });

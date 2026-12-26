@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { takesLess } from "./_clock.mjs";
 import { device, p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
@@ -205,13 +206,13 @@ describe("a request to compare", () => {
     for (const request of ["Hello", "Thank you!", "We received updated bylaws.", "We received updated bylaws. Are they legal?", "We got back yesterday. What changed?", "We received updated bylaws and have to vote. What changed?", "I got a new job. What changed?", "I got new bylaws. What changed in the law?", "Hello, tell Nora what changed. Thanks", "Thanks, now translate the new one", "I changed the contract. Thanks",
       "Bonjour", "Merci beaucoup", "J’ai reçu le nouveau règlement. Que dois-je répondre ?", "Voici les deux versions. Qu’est-ce qui a changé et laquelle est la meilleure ?", "Merci de comparer nos prix", "Remercie-les pour la nouvelle version"]) assert.equal(asksToCompare(request, names), false, request);
   });
-  it("takes no time, however long", () => {
-    const from = performance.now();
-    for (const word of ["the ", "the new ", "and ", "compare ", "version ", "it's ", "you got ", "no, ", "@0 ", "les deux ", "hello ", "thank you ", "i got ", "my new ", "from the "]) {
+  it("takes no time, however long", async () => {
+    const read = (word) => {
       const long = `what changed ${word.repeat(400)}`;
       for (const request of [long, long.slice(0, 299), word.repeat(400), word.repeat(400).slice(0, 299)]) { asksToCompare(request, ["the.docx", "new.docx"]); turned(request, ["the.docx", "new.docx"]); }
-    }
-    assert.ok(performance.now() - from < 1000);
+    };
+    const words = ["the ", "the new ", "and ", "compare ", "version ", "it's ", "you got ", "no, ", "@0 ", "les deux ", "hello ", "thank you ", "i got ", "my new ", "from the "];
+    await takesLess(1000, () => words.forEach(read));
   });
   it("after a comparison, says in many ways which one is the older", () => {
     const names = ["Bylaws 2024.docx", "Bylaws 2025.docx"];

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { takesLess } from "./_clock.mjs";
 import { p } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
@@ -323,28 +324,25 @@ describe("writing in the places", () => {
 });
 
 describe("long and odd texts", () => {
-  it("take no time", () => {
+  it("take no time", async () => {
     const bits = ["_ ", "__|", ". ", "…", "[a ", "(a ", "a: ", "click here ", "my a is ", "mon a est ", "\u2002", "12 ", "a@b.", "1 a, ", "Aa ", "☐ ", ", ", " | ", "first name ", "of the mother's "];
-    const from = performance.now();
-    for (const bit of bits) {
+    const read = (bit) => {
       const long = bit.repeat(Math.ceil(20000 / bit.length));
       fieldsOf(blocks(long, [[long, ""], ["", long]]));
       match(fieldsOf(blocks(`Name: ${LINE}`)), facts([file("SKILLS", long, "LANGUAGES"), pdf(long, "SKILLS", "LANGUAGES")]), factsSaid(long));
       asksToFill(`fill in the form with ${long}`.slice(0, 1500), ["a.docx"], wanted => wanted.known);
       askedBy(long);
       dateLike(long, long);
-    }
-    const spent = performance.now() - from;
-    assert.ok(spent < 4000, `${Math.round(spent)} ms`);
+    };
+    await takesLess(4000, () => bits.forEach(read));
   });
 
-  it("many fields and many facts too", () => {
+  it("many fields and many facts too", async () => {
     const rows = Array.from({ length: 1500 }, (_, i) => `Question ${i}: ${LINE}`);
     const said = Array.from({ length: 1500 }, (_, i) => `Question ${i}: answer ${i}`);
-    const from = performance.now();
-    const all = answers(rows, [file(...said)]);
-    const spent = performance.now() - from;
-    assert.deepEqual([all.length, all[7], all.at(-1)], [1500, "answer 7", "answer 1499"]);
-    assert.ok(spent < 3000, `${Math.round(spent)} ms`);
+    await takesLess(3000, () => {
+      const all = answers(rows, [file(...said)]);
+      assert.deepEqual([all.length, all[7], all.at(-1)], [1500, "answer 7", "answer 1499"]);
+    });
   });
 });

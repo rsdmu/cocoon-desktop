@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { takesLess } from "./_clock.mjs";
 import { mail, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 import { profileFor } from "../../packages/harness/dist/index.js";
@@ -190,11 +191,6 @@ describe("the subject of an email, as the request gives it", () => {
     for (const text of [
       fill("", "change the subject ", "to Tea"), fill("", "change the subject\n"), fill("", "subject: “” "), fill("Change the subject to ", "“"), fill("Change the subject to ", "« » "),
       fill("Change the subject to ", "and "), fill("Change the subject to ", "a, make it "), fill("", ". ", "change the subject to Tea"), fill("", "and ", "change the subject to Tea"), fill("", "l’objet à ", "Tea"),
-    ]) {
-      const from = performance.now();
-      await ask(text);
-      const took = performance.now() - from;
-      assert.ok(took < 1000, `${Math.round(took)} ms for ${JSON.stringify(text.slice(0, 40))}`);
-    }
+    ]) await takesLess(1000, () => ask(text), JSON.stringify(text.slice(0, 40)));
   });
 });
