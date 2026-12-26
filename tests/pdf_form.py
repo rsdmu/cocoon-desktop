@@ -29,6 +29,8 @@ class FormMaker:
     def add(self, label: str, kind: str, page: int, box: Rect, value: str = "", **more: Any) -> "FormMaker":
         left, top, width, height = box
         self.pages[page - 1].append((left, top - 5, label))
+        if more.get("part"):
+            self.pages[page - 1].append((left, top - 40, more["part"].upper()))
         self.fields.append({"id": f"f{len(self.fields)}", "page": page, "box": self._share(box), "label": label, "type": kind, "value": value, **more})
         return self
 

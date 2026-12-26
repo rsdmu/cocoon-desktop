@@ -29,7 +29,6 @@ def form(person: Person, cocoon: Cocoon, folder: pathlib.Path) -> None:
         .add("Phone", "text", 4, (72, 500, 220, 18), part="Emergency contact")
         .save()
     )
-    (cocoon.folder / "fields.json").write_text(json.dumps({"Form.pdf": fields}), "utf-8")
     person.open_file(folder / "Form.pdf")
     expect(field(person, "Name")).to_be_visible(timeout=LONG)
 
@@ -87,7 +86,7 @@ def test_the_fields_of_a_pdf_are_written_by_hand(person: Person, cocoon: Cocoon,
     # The last page is not drawn yet: Tab goes there all the same, and back.
     field(person, "Province").focus()
     person.page.keyboard.press("Tab")
-    far = field(person, "Emergency contact, Phone")
+    far = field(person, "EMERGENCY CONTACT, Phone")
     expect(far).to_be_focused(timeout=LONG)
     expect(far).to_be_in_viewport()
     person.page.keyboard.press("Shift+Tab")
@@ -126,4 +125,28 @@ def test_each_answer_of_a_pdf_is_decided_alone(person: Person, cocoon: Cocoon, t
     expect(field(person, "Name")).to_have_value("Ana Diaz")
     field(person, "Province").focus()
     person.page.keyboard.press("Tab")
-    expect(field(person, "Emergency contact, Phone")).to_have_value("438 555-0100", timeout=LONG)
+    expect(field(person, "EMERGENCY CONTACT, Phone")).to_have_value("438 555-0100", timeout=LONG)
+
+
+@pytest.mark.account
+def test_a_filled_pdf_is_saved_in_its_own_fields(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
+    from pypdf import PdfReader
+
+    form(person, cocoon, tmp_path)
+    field(person, "Name").fill("Ana Diaz")
+    field(person, "I agree").check()
+    field(person, "Telephone").check()
+    field(person, "Province").select_option("Quebec")
+    person.save_copy()
+    first = cocoon.saved(".pdf")
+    values = {name: one.get("/V") for name, one in PdfReader(first).get_fields().items()}
+    print(values)
+    assert "Ana Diaz" in values.values()
+    assert len(PdfReader(first).pages) == 4
+    field(person, "Name").fill("Ana Roy Diaz")
+    expect(field(person, "Name")).to_have_value("Ana Roy Diaz")
+    person.save_copy()
+    print([str(p) for p in first.parent.iterdir()])
+    person.page.reload()
+    expect(field(person, "Name")).to_have_value("Ana Roy Diaz", timeout=LONG)
+    expect(field(person, "Telephone")).to_be_checked()
