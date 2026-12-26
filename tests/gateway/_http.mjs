@@ -25,12 +25,14 @@ const compared = {
   before: { sourcePath: lease.sourcePath, fileName: lease.fileName }, after: { sourcePath: draft.sourcePath, fileName: draft.fileName }, notes: [],
   differences: [{ id: "d_1", kind: "changed", before: "Rent: 900", after: "Rent: 950", from: lease, to: draft }, { id: "d_2", kind: "removed", before: "No pets.", after: "", from: lease }],
 };
+/** The same, once the lease is the newer one. */
+const turned = { before: compared.after, after: compared.before, notes: [], differences: [{ id: "d_1", kind: "changed", before: "Rent: 950", after: "Rent: 900", from: draft, to: lease }] };
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
   said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared }),
   said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
   said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
-  said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1" }),
+  said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1", compared: turned }),
   said("m_doubt", "user", "a change of ONE"), said("m_reply", "assistant", "said NOTHING of it"), said("m_change", "assistant", "changed ONE", { docId: "doc_1" }),
 ];
 export const SETTINGS = {
