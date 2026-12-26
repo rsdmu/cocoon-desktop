@@ -4,6 +4,7 @@ import { actions, useLocale, useMe, useSettings, useStore } from "../../client/s
 import { translate, useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
 import { Toasts, leaveToasts, toast } from "@cocoon/kit";
+import { goOnIn } from "../chat/composer/drafts.js";
 import { go, type Route } from "../areas.js";
 import { nameOf } from "../names.js";
 import { useAppearance } from "./appearance.js";
@@ -89,6 +90,7 @@ async function startConversation(): Promise<void> {
   starting = true;
   try {
     const { id } = await actions.newSession();
+    goOnIn(id);
     go({ page: "session", sessionId: id });
   } catch {
     // Already said in a toast.
