@@ -22,7 +22,7 @@ const CHUNK_BLOCKS = 10;
 const MAX_CHUNKS = 40;
 
 /** Puts the changes in front of the person. Nothing in the document moves until they accept. */
-function propose(run: Run, doc: CanvasDoc, found: Edit[], notes: string[] = []): void {
+export function propose(run: Run, doc: CanvasDoc, found: Edit[], notes: string[] = []): void {
   check(run);
   const edits = [...(run.also?.edits ?? []), ...found];
   const set = edits.length

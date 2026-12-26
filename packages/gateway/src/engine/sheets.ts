@@ -7,6 +7,7 @@ import {
   recalculate,
   toA1,
   type Cell,
+  type Citation,
   type DocOp,
   type LocaleCode,
   type Selection,
@@ -20,6 +21,8 @@ import type { Directive } from "./protocol.js";
 export interface Edit {
   op: DocOp;
   reason?: string;
+  /** Where its words were read. */
+  sources?: Citation[];
 }
 
 const isNumber = (cell: Cell | undefined): boolean => typeof cell?.value === "number" || (Boolean(cell?.formula) && !cell?.error);

@@ -1,4 +1,5 @@
-import type { Attachment, Bilingual, CanvasDoc, ChatMessage, Citation, Comparison, Difference, DocContent } from "@cocoon/shared";
+import type { Bilingual, Citation, Comparison, Difference, DocContent } from "@cocoon/shared";
+import { attached, before, ofDoc, ofFile, type Given } from "../given.js";
 import { clip } from "../language.js";
 import { Aborted, check, orStop, type Run } from "../run.js";
 import { APART, SAY, STEP } from "../words.js";
@@ -7,10 +8,7 @@ import { asksToCompare, saysVersions, turned } from "./ask.js";
 import { olderOf, type Named, type Why } from "./older.js";
 import { read, type Piece, type Read } from "./pieces.js";
 
-interface Version extends Named {
-  sourcePath: string;
-  load(): Promise<{ content: DocContent; warnings: Bilingual[] }>;
-}
+type Version = Given & Named;
 type Opened = Version & { content: DocContent; warnings: Bilingual[] };
 type Loaded = Opened & Read;
 
@@ -22,54 +20,10 @@ const MOST_LISTED = 200;
 const MOST_TEXT = 1200;
 const AROUND = 160;
 
-const isUnchanged = (doc: CanvasDoc): boolean => doc.origin === "file" && doc.revision === doc.savedRevision;
-
-const ofDoc = (doc: CanvasDoc, open: boolean): Version => ({
-  name: doc.title,
-  open,
-  sourcePath: doc.sourcePath && isUnchanged(doc) ? doc.sourcePath : `doc:${doc.id}`,
-  load: async () => ({ content: doc.content, warnings: doc.warnings }),
-});
-
-function ofFile(run: Run, file: Attachment): Version | null {
-  const { files, grants, docs, connectors } = run.deps;
-  const named = { name: file.name, open: false };
-  switch (file.kind) {
-    case "file": {
-      const load = async () => files.open(grants.assert(file.path, "read"));
-      try {
-        return { ...named, sourcePath: grants.assert(file.path, "read"), load };
-      } catch {
-        return { ...named, sourcePath: file.path, load };
-      }
-    }
-    case "upload":
-      return { ...named, sourcePath: `upload:${file.uploadId}`, load: async () => files.openUpload(docs.getUpload(file.uploadId).name, docs.getUpload(file.uploadId).bytes) };
-    case "doc":
-      return ofDoc(docs.get(file.docId), false);
-    case "connector":
-      return file.itemId ? {
-        ...named,
-        sourcePath: `${file.connectorId}:${file.itemId}`,
-        load: async () => {
-          const { text } = await connectors.read(file, run.signal);
-          return { content: { kind: "text", blocks: text.split("\n").filter((line) => line.trim()).map((line, i) => ({ id: `b${i}`, type: "paragraph", runs: [{ text: line }], author: "source" })) }, warnings: [] };
-        },
-      } : null;
-    default:
-      return null;
-  }
-}
-
-const before = (run: Run): ChatMessage[] => run.session.messages.slice(0, run.session.messages.findIndex((m) => m.id === run.live.message.id));
-
 /** The two versions the request is about: two files, or one file and the open document. */
 function versionsOf(run: Run): [Version, Version] | null {
-  const now = run.input.attachments ?? [];
-  const given = now.length ? now : (before(run).slice(0, -1).findLast((m) => m.role === "user" && m.attachments.length)?.attachments ?? []);
-  // A phone reads what was sent to the conversation, never a path of the computer.
-  const files = given.filter((file) => run.device.kind !== "phone" || file.kind === "upload" || now.length > 0);
-  if (files.length < 1 || files.length > 2 || files.length < given.length) return null;
+  const { files, hidden } = attached(run);
+  if (files.length < 1 || files.length > 2 || hidden) return null;
   const found = files.map((file) => ofFile(run, file));
   if (found.some((one) => one === null)) return null;
   const versions = found as Version[];

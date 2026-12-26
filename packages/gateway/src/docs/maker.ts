@@ -58,6 +58,7 @@ export function createMaker(deps: { vault: Vault; sessions: SessionsPort; settin
         proposals: [],
         assets,
         hasSource: source !== undefined,
+        ...(file?.halves ? { halves: file.halves } : {}),
       });
       try {
         adopt(sessionId, id);
