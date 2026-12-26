@@ -10,7 +10,7 @@ const DRAWN_MS = 1500;
 
 /** The kinds an editor draws where they stand. Of the others, the foot says the words. */
 const DRAWN = new Set([
-  "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_cells",
+  "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_cells", "set_fields",
   "replace_slide", "insert_slide", "delete_slide", "move_slide", "set_email",
 ]);
 

@@ -5,7 +5,7 @@ import { ClientError } from "../../client/types.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { toast, type SaveMarkProps } from "@cocoon/kit";
-import { NATIVE_FORMAT, type ExportChoice } from "./work.js";
+import { formatOf, type ExportChoice } from "./work.js";
 
 /** What the person is asked before or after a save. `stale`: the file changed since it was opened. */
 export type Asking = { kind: "copy" } | { kind: "over" } | { kind: "stale"; path: string } | null;
@@ -42,7 +42,7 @@ export function useSaving(doc: CanvasDoc): Saving {
   const [done, setDone] = useState(false);
   const [asking, ask] = useState<Asking>(null);
   const running = useRef(false);
-  const format = NATIVE_FORMAT[doc.content.kind];
+  const format = formatOf(doc.content);
 
   useEffect(() => {
     if (!done) return;

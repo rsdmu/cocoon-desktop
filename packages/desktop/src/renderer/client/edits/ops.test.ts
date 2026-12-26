@@ -74,4 +74,10 @@ describe("fields of a form written on an older document", () => {
   it("joins the letters of one field, and never those of two", () => {
     expect([typed(1, "5"), typed(1, "51"), typed(0, "M"), typed(1, "514")].reduce(coalesce, [] as DocOp[])).toEqual([typed(1, "51"), typed(0, "M"), typed(1, "514")]);
   });
+
+  it("gives the words back in their field, and nowhere when the field is gone", () => {
+    expect(wordsOf(typed(1, "514"))).toBe("514");
+    expect(forced(typed(1, "514"), form("", "438"))).toEqual(typed(1, "514"));
+    expect(forced(typed(2, "514"), form("", ""))).toBeNull();
+  });
 });
