@@ -28,7 +28,6 @@ def test_a_source_opens_its_page(person: Person) -> None:
     expect(person.work.locator(".cv-src-marks > *").first).to_be_visible()
 
 
-@pytest.mark.slow
 def test_the_answers_of_a_filled_form_are_seen(person: Person, tmp_path: pathlib.Path) -> None:
     path = PdfMaker().page([(72, 150, "Name:")]).save(tmp_path / "Filled.pdf")
     write_in(path, "Nadia Fortin", (120, 636, 320, 656))
@@ -41,6 +40,7 @@ def test_the_answers_of_a_filled_form_are_seen(person: Person, tmp_path: pathlib
     assert person.page.evaluate(dark) > 50
 
 
+@pytest.mark.slow
 def test_a_scan_is_read_here(person: Person) -> None:
     person.open_file(ROOT / SCANS[person.locale])
     expect(person.work.locator("img, canvas").first).to_be_visible(timeout=LONG)
