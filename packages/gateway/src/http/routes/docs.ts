@@ -4,7 +4,7 @@ import { GatewayError } from "../../ports.js";
 import { UPLOAD_LIMIT, cleanName, entryId, flag, id, ids, list, maybe, object, oneOf, readUpload, text, type Json, whole } from "../body.js";
 import { HttpError, badRequest, notAllowed } from "../errors.js";
 import { Reply, admin, noContent, scoped, type Route } from "../router.js";
-import { docFor, type Guard } from "../scope.js";
+import { changesFor, docFor, type Guard } from "../scope.js";
 
 const FORMATS = ["docx", "xlsx", "pptx", "eml", "pdf", "md", "txt", "csv"] as const;
 const KINDS = ["text", "sheet", "slides", "email", "source"] as const;
@@ -124,7 +124,7 @@ export const docRoutes: Route[] = [
         { ...(accept === undefined ? {} : { accept }), ...(reject === undefined ? {} : { reject }) },
         device.id,
       );
-      return { ...settled, doc: docFor(guard, settled.doc) };
+      return { changeSet: changesFor(guard, settled.changeSet), doc: docFor(guard, settled.doc) };
     });
   }),
   scoped("POST", "/api/docs/:id/save", async ({ services, guard, param, body }) => {
