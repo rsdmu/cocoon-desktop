@@ -41,6 +41,19 @@ test("a word is translated by its sense, and only with a cue", () => {
   assert.equal(evidence.terms("Our clients", "en", "en", [{ use: "members", insteadOf: "clients" }])[0].use, "members");
 });
 
+test("the same letters with another sense give no word", () => {
+  const uses = (words) => evidence.terms(words, "en", "fr", []).map((t) => t.use);
+  for (const words of [
+    "The van is 40 minutes late, so wait at the meeting spot.", "It takes a few minutes, and we are all meeting on the board walk.", "Within minutes we were meeting again.", "They're also meeting the board for twenty-five minutes.",
+    "Call the store in order to deliver it.", "Please leave the sick bird in its box.", "You must leave by the annual fair.",
+  ]) assert.deepEqual(uses(words), [], words);
+  for (const [words, use] of [
+    ["The board approved the minutes in two minutes.", "procès-verbal"], ["The June 12 minutes of the board are signed.", "procès-verbal"], ["Send the minutes after the board vote.", "procès-verbal"],
+    ["The meeting is at noon.", "réunion"], ["We are meeting before the general meeting.", "réunion"], ["Your order will ship today. Call in order to change it.", "commande"],
+    ["Annual leave this year ends in May.", "congé"], ["Her request for leave is here.", "congé"], ["The committee needs a chair. Stack the chairs after.", "présidence"], ["The chairs of both boards agree.", "présidence"],
+  ]) assert.ok(uses(words).includes(use), words);
+});
+
 test("sums and what is left come from code, total rows counted once", async () => {
   const rows = ["| Room | Seats | Reserved |", "|---|---|---|", "| North | 40 | 21 |", "| South | 35 | 17 |", "| Total | 75 | 38 |"];
   const e = await prepare("How many seats are reserved in total, and how many are left?", [text([rows.join("\n")])]);
