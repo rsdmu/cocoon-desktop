@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 
 import pptx
+import pytest
+from playwright.sync_api import Locator, expect
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
-from playwright.sync_api import Locator, expect
 
 from .person import Person
 from .server import Cocoon
@@ -118,6 +119,8 @@ def test_each_layout_is_in_the_file(person: Person, cocoon: Cocoon) -> None:
 
 def test_what_is_typed_follows_what_is_pasted(person: Person) -> None:
     """Within a line the spaces and the dashes count; at its start, a bullet and blanks do not."""
+    if person.engine == "firefox":
+        pytest.skip("Firefox empties the clipboard of a paste made by a script")
     begin(person, "Titre")
     title = part(person, "title")
     for before, pasted, after in (
@@ -453,9 +456,9 @@ def test_nothing_is_left_out_of_what_is_shown(person: Person, tmp_path) -> None:
         expect(show).to_have_count(0)
 
 
-def two_fingers(page, x: float, y: float) -> float:
+def two_fingers(person: Person, x: float, y: float) -> float:
     """Two fingers go apart round a point. How much larger the page is then: it follows a little after the fingers."""
-    touch = page.context.new_cdp_session(page)
+    page, touch = person.page, person.wire()
     for step in range(13):
         apart = 20 + 10 * step
         points = [{"x": x - apart, "y": y, "id": 0}, {"x": x + apart, "y": y, "id": 1}]
@@ -512,7 +515,7 @@ def test_a_full_table_is_read_on_a_phone(people, cocoon: Cocoon, locale: str, tm
     expect(pane).to_have_count(0)
     assert cell.evaluate(height) < 6
     box = person.work.locator(".cv-stage-slide").bounding_box()
-    assert two_fingers(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2) > 2, page.evaluate(
+    assert two_fingers(person, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2) > 2, page.evaluate(
         """() => { const chain = []; for (let el = document.querySelector(".cv-stage-slide"); el; el = el.parentElement) chain.push(getComputedStyle(el).touchAction);
         return [document.querySelector("meta[name=viewport]").content, chain.join(" "), innerWidth, visualViewport.width].join(" | "); }""")
 

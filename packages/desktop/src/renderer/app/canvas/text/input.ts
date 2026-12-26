@@ -138,7 +138,7 @@ function beforeInput(root: HTMLElement, core: EditorCore, event: InputEvent): vo
       const edit = shortcut(blocks, sel);
       if (edit) { event.preventDefault(); core.commit(edit, { step: true }); return; }
     }
-    if (plain && !core.marks && text !== "\n" && isText(blocks[indexOf(blocks, sel.focus.blockId)])) return;
+    if (plain && !core.marks && text !== "\n" && core.inText() && isText(blocks[indexOf(blocks, sel.focus.blockId)])) return;
     event.preventDefault();
     if (!plain) core.flush();
     core.type(text);

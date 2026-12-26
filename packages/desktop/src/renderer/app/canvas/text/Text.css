@@ -253,7 +253,9 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   transition: opacity var(--ct-dur-1) var(--ct-ease);
 }
 
+/* Pressed: Safari takes the focus from the cell before it gives it to the button, which must still be there. */
 .cv-table-box:focus-within .cv-table-acts,
+.cv-table-acts:active,
 .cv-table-acts:has([aria-expanded="true"]) {
   visibility: visible;
   opacity: 1;

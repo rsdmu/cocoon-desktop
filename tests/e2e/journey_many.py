@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from .journey_save import more
-from .person import LONG, Person
+from .person import LINE_END, LONG, Person
 from .server import ROOT, Cocoon
 
 LETTERS = {"en": "examples/en/library-renovation-letter.docx", "fr": "examples/fr/avis-bibliotheque.docx"}
@@ -24,7 +24,7 @@ def test_other_works_beside_the_first(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")
     address = page.url
-    person.work.locator("[contenteditable='true']").first.fill("La bibliothèque ouvre lundi.")
+    person.write("La bibliothèque ouvre lundi.")
     seen = {
         "text": person.work.locator("[contenteditable='true']"), "sheet": person.work.get_by_role("grid"),
         "slides": person.work.get_by_role("region", name=person.t("slides.emptyTitle"), exact=True),
@@ -55,10 +55,10 @@ def test_saved_again_over_its_own_copy(person: Person, cocoon: Cocoon) -> None:
 
     person.begin_work("Letter")
     paper = person.work.locator("[contenteditable='true']").first
-    paper.fill("Première version")
+    person.write("Première version")
     person.save_copy()
     file = cocoon.saved(".docx")
-    paper.press("End")
+    paper.press(LINE_END)
     person.page.keyboard.type(" puis la seconde")
     person.button("canvas.save", person.work).click()
     for _ in range(80):
@@ -72,7 +72,7 @@ def test_saved_again_over_its_own_copy(person: Person, cocoon: Cocoon) -> None:
 def test_the_versions_are_read_again(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")
-    person.work.locator("[contenteditable='true']").first.fill("Bonjour")
+    person.write("Bonjour")
     person.link_is_cut = True
     where = re.compile(r"/api/docs/[^/]+/history")
     page.route(where, lambda route: route.fulfill(status=500, json={"error": {}}))
@@ -119,7 +119,7 @@ def test_a_proposal_whose_words_were_changed(person: Person, way: str) -> None:
     review = page.get_by_role("toolbar", name=person.t("canvas.review"))
     expect(review).to_be_visible(timeout=LONG)
     person.answered()
-    page.keyboard.press("End")
+    page.keyboard.press(LINE_END)
     page.keyboard.type(" Merci")
     stale = person.work.get_by_role("group", name=person.t("text.stale"), exact=True)
     expect(stale).to_be_visible(timeout=LONG)
@@ -171,7 +171,7 @@ def test_redo_when_the_bar_is_narrow(person: Person) -> None:
 def test_a_work_that_did_not_open(person: Person) -> None:
     page = person.page
     person.begin_work("Letter")
-    person.work.locator("[contenteditable='true']").first.fill("Bonjour")
+    person.write("Bonjour")
     person.button("canvas.undo", person.work).wait_for()
     page.wait_for_timeout(1500)
     person.link_is_cut = True

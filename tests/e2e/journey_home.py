@@ -151,7 +151,7 @@ def test_what_is_done_to_a_conversation(person: Person) -> None:
 
 def test_an_answer_is_copied_and_asked_again(person: Person) -> None:
     page = person.page
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     ask_from_home(person, "Question alpha")
     answer = person.talk.locator("li:not([data-mine])[data-message]").last
     answer.hover()  # What is done to an answer shows when one comes near.

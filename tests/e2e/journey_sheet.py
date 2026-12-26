@@ -241,7 +241,7 @@ def test_sum_and_fill(person: Person, cocoon: Cocoon) -> None:
 
 
 def test_cells_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
-    person.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     fill(person, "1 2")
     press = person.page.keyboard.press
     cell(person, "A1").click()

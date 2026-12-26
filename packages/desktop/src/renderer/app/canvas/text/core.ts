@@ -213,11 +213,23 @@ export class EditorCore {
     return anchor && focus ? { anchor, focus } : null;
   }
 
+  /**
+   * Both ends stand in the words themselves. When a line changes its form its element is another one, and the
+   * browser leaves the caret beside it: a letter written there by Safari or Firefox would be in no line.
+   */
+  inText(): boolean {
+    const found = document.getSelection();
+    return [found?.anchorNode, found?.focusNode].every((node) => {
+      const words = (node instanceof Element ? node : node?.parentElement)?.closest("[data-text]");
+      return !!words && !!this.root?.contains(words);
+    });
+  }
+
   restoreSel(): void {
     this.wantSel = false;
     if (!this.root || !this.sel) return;
     const now = this.domSel();
-    if (now && this.focused() && JSON.stringify(now) === JSON.stringify(this.sel) && !cellOf(document.activeElement)) return;
+    if (now && this.inText() && this.focused() && JSON.stringify(now) === JSON.stringify(this.sel) && !cellOf(document.activeElement)) return;
     const a = toPoint(this.root, this.sel.anchor);
     const f = toPoint(this.root, this.sel.focus);
     if (!a || !f) return;

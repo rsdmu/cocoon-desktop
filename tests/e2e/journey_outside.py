@@ -118,7 +118,7 @@ def later(minutes: float) -> str:
 
 def test_a_sign_in_with_a_code(person: Person) -> None:
     page = person.page
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     page.add_init_script("window.opened = []; window.open = (...all) => { window.opened.push(all); return null; };")
     sign_in = {"url": "https://microsoft.com/devicelogin", "code": "ABCD1234", "expiresAt": later(9)}
     calls = Outside(page, "connectors")

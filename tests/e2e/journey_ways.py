@@ -27,7 +27,8 @@ def test_the_first_key_goes_to_the_page(person: Person) -> None:
     expect(person.composer).to_be_visible()
     skip = person.button("shell.skip")
     page.evaluate("() => document.activeElement?.blur()")
-    page.keyboard.press("Tab")
+    # In Safari, Tab stops at the buttons with Option, unless the person asked for them all.
+    page.keyboard.press("Alt+Tab" if person.engine == "webkit" else "Tab")
     expect(skip).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator("#main")).to_be_focused()
@@ -81,7 +82,7 @@ def test_web_pages_from_their_panel(person: Person) -> None:
 def test_the_values_of_an_account(person: Person) -> None:
     """Asked of an administrator, given, replaced, left as they were."""
     page = person.page
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     person.visit("connections/microsoft_365")
     panel = side(person, "Microsoft 365")
     person.button("connector.adminCopy", panel).click()
@@ -164,7 +165,7 @@ def test_a_plugin_is_read_before_it_is_allowed(person: Person, cocoon: Cocoon, t
 
 def test_the_address_for_a_phone(person: Person) -> None:
     page = person.page
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     person.visit("devices")
     # Nothing to give yet: the act leads to where one begins.
     person.button("devices.phonesStart").click()

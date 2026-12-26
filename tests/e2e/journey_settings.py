@@ -124,7 +124,7 @@ def test_a_choice_that_is_not_saved_is_tried_again(person: Person) -> None:
 
 def test_about(person: Person) -> None:
     page = person.page
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     person.visit("settings/about")
     for key in ("privacy", "terms", "licences"):
         person.button(f"settings.{key}").click()
