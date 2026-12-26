@@ -183,6 +183,8 @@ export async function writeEmail(run: Run): Promise<void> {
   closing(run, material, prompt.cut);
 }
 
+const MAX_SLIDES = 20;
+
 export async function writeSlides(run: Run): Promise<void> {
   const material = await gather(run, { doc: aboutDoc(run), figures: true });
   if (unreadable(run, material)) return;
@@ -194,12 +196,14 @@ export async function writeSlides(run: Run): Promise<void> {
   const filter = new CitationFilter(prompt.passages);
   // A title page waits for a slide that says something: a deck of titles is not a deck.
   let cover: Slide | null = null;
+  const beyond: Slide[] = [];
   const add = (slide: Slide | null) => {
-    if (!slide || draft.count >= 20) return;
+    if (!slide) return;
     if (!slide.bullets.length && !slide.table && !slide.chart) {
       if (!draft.count) cover ??= slide;
       return;
     }
+    if (draft.count >= MAX_SLIDES) return void beyond.push(slide);
     if (cover) draft.add({ slide: cover });
     title ||= cover?.title ?? slide.title;
     cover = null;
@@ -226,7 +230,8 @@ export async function writeSlides(run: Run): Promise<void> {
   if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);
   run.live.note(SAY.wroteSlides(run.locale, String(draft.count), title));
-  if (deck.over.length) run.live.note(SAY.noRoom(run.locale, saysOver(deck.over, run.locale)));
+  if (deck.over.length) run.live.note(SAY.noRoom(run.locale, saysOver(deck.over.map((one) => one.slide), run.locale)));
+  if (beyond.length) run.live.note(SAY.noMore(run.locale, String(MAX_SLIDES), saysOver(beyond, run.locale, draft.doc.content.kind === "slides" ? draft.doc.content.slides : [])));
   const partial = deck.leftOut();
   if (partial.length) run.live.note(SAY.chartPart(run.locale, partial.join("; ")));
   if (deck.unsure.length) run.live.note(SAY.unsureChart(run.locale, deck.unsure.slice(0, 6).join("; ")));
