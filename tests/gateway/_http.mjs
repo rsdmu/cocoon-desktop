@@ -19,9 +19,15 @@ export const doc = (id, more = {}) => ({ id, title: id, revision: 3, sourcePath:
 export const summary = (id, docs) => ({ id, title: id, activeDocId: docs[0] ?? null, docs: docs.map((d) => ({ id: d, title: d, sourcePath: `/Users/me/${d}.docx` })) });
 const said = (id, role, text, more = {}) => ({ id, sessionId: "s_1", role, text, status: "done", steps: [], citations: [], attachments: [], ...more });
 const cited = [{ sourcePath: "/Users/me/lease.docx", fileName: "lease.docx", location: "page 1", excerpt: "" }, { sourcePath: "doc:doc_1", fileName: "doc_1", location: "", excerpt: "" }];
+const [lease, draft] = cited;
+/** The lease on the computer beside the draft in Cocoon. */
+const compared = {
+  before: { sourcePath: lease.sourcePath, fileName: lease.fileName }, after: { sourcePath: draft.sourcePath, fileName: draft.fileName }, notes: [],
+  differences: [{ id: "d_1", kind: "changed", before: "Rent: 900", after: "Rent: 950", from: lease, to: draft }, { id: "d_2", kind: "removed", before: "No pets.", after: "", from: lease }],
+};
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
-  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited }),
+  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared }),
   said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
   said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
   said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1" }),

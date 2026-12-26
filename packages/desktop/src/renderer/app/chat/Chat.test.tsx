@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type AppState, type ChangeSet, type ChatMessage, type GatewayEvent, type SessionDetail } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type Bilingual, type ChangeSet, type ChatMessage, type Difference, type GatewayEvent, type SessionDetail } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
 import type { CocoonClient } from "../../client/types.js";
 import { hear } from "../areas.js";
@@ -86,6 +86,49 @@ describe("Chat", () => {
     fireEvent.click(screen.getByRole("button", { name: "report.pdf, page 3" }));
     stop();
     expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation });
+  });
+
+  describe("two versions compared", () => {
+    const cite = (fileName: string, page: number) => ({ sourcePath: `/${fileName}`, fileName, location: `page ${page}`, excerpt: "x" });
+    const file = (fileName: string) => ({ sourcePath: `/${fileName}`, fileName });
+    const added = (n: number) => ({ id: `${n}`, kind: "added" as const, before: "", after: `Line ${n}`, to: cite("new.docx", n) });
+    const answer = (differences: Difference[], notes: Bilingual[] = []) =>
+      say("a1", "assistant", "It costs more.", { compared: { before: file("old.docx"), after: file("new.docx"), differences, notes } });
+    const rent = { id: "r", kind: "changed" as const, say: "The rent goes up.", before: "A rent of $1,240 a month.", after: "A rent of $1,300 a month.", from: cite("old.docx", 1), to: cite("new.docx", 2) };
+    const gone = { id: "g", kind: "removed" as const, before: "Heating is included.", after: "", from: cite("old.docx", 3) };
+
+    it("says each difference, and shows it in the new version, or in the old one when it is gone", async () => {
+      await open(session([answer([rent, gone])]));
+      expect(screen.getByText(/old\.docx/).textContent).toContain("2 differences");
+      expect([...document.querySelectorAll(".ch-diffs del, .ch-diffs ins")].map((one) => one.textContent)).toEqual(["1,240", "1,300", "Heating is included."]);
+      const heard = vi.fn();
+      const stop = hear("citation", heard);
+      fireEvent.click(screen.getByRole("button", { name: /The rent goes up/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Removed · page 3/ }));
+      stop();
+      expect(heard.mock.calls.map(([one]) => one.citation)).toEqual([rent.to, gone.from]);
+    });
+
+    it("says where moved words were and are, and marks none of them", async () => {
+      const words = "Heating is included.";
+      await open(session([answer([{ id: "m", kind: "moved", before: words, after: words, from: cite("old.docx", 3), to: cite("new.docx", 5) }])]));
+      expect(screen.getByRole("button", { name: /Moved · page 3 → page 5/ }).querySelector("del, ins")).toBeNull();
+      expect(screen.getAllByText(words)).toHaveLength(1);
+    });
+
+    it("shows the first ones, then all", async () => {
+      await open(session([answer(Array.from({ length: 40 }, (_, i) => added(i + 1)))]));
+      expect(document.querySelectorAll(".ch-diffs > li")).toHaveLength(6);
+      fireEvent.click(screen.getByRole("button", { name: "34 more" }));
+      expect(document.querySelectorAll(".ch-diffs > li")).toHaveLength(40);
+    });
+
+    it("says that nothing differs, and what was not compared", async () => {
+      await open(session([answer([], [both("Two pictures were not compared.")])]));
+      expect(screen.getByText("The words are the same.")).toBeTruthy();
+      expect(screen.getByText("Two pictures were not compared.")).toBeTruthy();
+      expect(document.querySelector(".ch-diffs")).toBeNull();
+    });
   });
 
   it("counts the changes, goes to the first that waits, and leaves the yes or no to the work", async () => {

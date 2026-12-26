@@ -1,4 +1,4 @@
-import type { CanvasDoc, Change, ChangeSet, Citation, DocKind, DocOp, ExportFormat } from "@cocoon/shared";
+import { runsText, type Block, type CanvasDoc, type Change, type ChangeSet, type Citation, type DocKind, type DocOp, type ExportFormat } from "@cocoon/shared";
 import type { IconName } from "@cocoon/kit";
 
 export type Place = { blockId?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; excerpt?: string };
@@ -104,7 +104,11 @@ export function placeOfCitation(citation: Citation, doc: CanvasDoc): Place {
   }
   const blocks = content.kind === "email" ? content.email.blocks : content.blocks;
   const nth = number(/(?:paragraph|paragraphe)\s*(\d+)/i);
-  const block = nth === null ? undefined : blocks[nth - 1];
+  const words = (citation.excerpt ?? "").trim();
+  const holds = (one: Block | undefined) => !!one && "runs" in one && words !== "" && runsText(one.runs).includes(words);
+  const there = nth === null ? undefined : blocks[nth - 1];
+  // The text may have been written in since: the words say it better than the number.
+  const block = holds(there) ? there : (blocks.find(holds) ?? there);
   return block ? { blockId: block.id } : {};
 }
 

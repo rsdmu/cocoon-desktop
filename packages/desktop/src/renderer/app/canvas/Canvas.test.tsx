@@ -7,6 +7,7 @@ import { ClientError, type CocoonClient } from "../../client/types.js";
 import { Toasts } from "@cocoon/kit";
 import { hear, tell, type EditorProps } from "../areas.js";
 import { runCommand } from "../shell/commands.js";
+import { useCitations } from "./citations.js";
 import { Canvas } from "./Canvas.js";
 import { choose as chooseChange } from "./chosen.js";
 
@@ -89,6 +90,8 @@ async function scene({ doc: over, changes = [], canEdit = true, pdf = true, phon
 /** The page gives a place, at its foot, to what is decided. */
 function Page() {
   const [place, setPlace] = useState<HTMLElement | null>(null);
+  // The page listens for what is quoted: it may hold no document yet.
+  useCitations("c1");
   return <><Canvas sessionId="c1" decisions={place} earlier={false} onEarlier={() => undefined} /><div ref={setPlace} /></>;
 }
 

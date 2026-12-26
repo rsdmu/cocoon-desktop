@@ -140,6 +140,14 @@ describe("the proposals", () => {
     expect(of("the ‘old’ one", "the ‘new’ one")).toEqual(["same:the ‘", "del:old", "ins:new", "same:’ one"]);
   });
 
+  it("takes an amount as one word", () => {
+    const of = (a: string, b: string) => diffRuns([{ text: a }], [{ text: b }]).filter((one) => one.kind !== "same").map((one) => one.text);
+    expect(of("a rent of $1,240 a month", "a rent of $1,300 a month")).toEqual(["1,240", "1,300"]);
+    expect(of("un loyer de 1\u00a0240,50\u00a0$", "un loyer de 1\u00a0300,50\u00a0$")).toEqual(["1\u00a0240,50", "1\u00a0300,50"]);
+    expect(of("4.5 %", "4.7 %")).toEqual(["4.5", "4.7"]);
+    expect(of("on June 3, 2025.", "on June 2, 2026.")).toEqual(["3", "2", "2025", "2026"]);
+  });
+
   it("shows words that go and words that come", () => {
     const pieces = diffRuns([{ text: "the big old house" }], [{ text: "the small house" }]);
     expect(pieces.filter((x) => x.kind !== "ins").map((x) => x.text).join("")).toBe("the big old house");

@@ -35,11 +35,15 @@ export function layOut(blocks: Block[], sets: ChangeSet[], chosen: string | null
 export interface Piece extends TextRun { kind: "same" | "del" | "ins" }
 interface Token { text: string; marks: string; run: TextRun }
 
-/** Words, spaces and signs. The apostrophe goes with the letters before it: « l’ », « d’ », « qu’ ». */
+/** An amount is one word: from « 1 240,50 » to « 1 300,50 », nobody reads « 240 » and « 300 ». */
+const AMOUNT = String.raw`(?<![\p{L}\p{N}])(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+)(?![\p{L}\p{N}])`;
+const TOKEN = new RegExp(String.raw`${AMOUNT}|[\p{L}\p{N}]+(?:['’](?=\p{L}))?|\s+|[^\p{L}\p{N}\s]`, "gu");
+
+/** Words, amounts, spaces and signs. The apostrophe goes with the letters before it: « l’ », « d’ », « qu’ ». */
 function tokens(runs: TextRun[]): Token[] {
   const out: Token[] = [];
   for (const run of runs) {
-    for (const text of run.text.match(/[\p{L}\p{N}]+(?:['’](?=\p{L}))?|\s+|[^\p{L}\p{N}\s]/gu) ?? []) {
+    for (const text of run.text.match(TOKEN) ?? []) {
       out.push({ text, marks: MARKS.map((m) => (run[m] ? 1 : 0)).join(""), run });
     }
   }
