@@ -25,8 +25,6 @@ const compared = {
   before: { sourcePath: lease.sourcePath, fileName: lease.fileName }, after: { sourcePath: draft.sourcePath, fileName: draft.fileName }, notes: [],
   differences: [{ id: "d_1", kind: "changed", before: "Rent: 900", after: "Rent: 950", from: lease, to: draft }, { id: "d_2", kind: "removed", before: "No pets.", after: "", from: lease }],
 };
-/** A blank filled with the lease of the computer, another with the draft in Cocoon, and one the person asked for. */
-export const changeSet = (id, docId) => ({ id, docId, changes: [{ id: "c_1", before: "Name:", after: "Name: Ana", sources: cited }, { id: "c_2", before: "a", after: "b" }] });
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
   said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared }),
@@ -39,6 +37,8 @@ export const SETTINGS = {
   locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, exportStyle: "marked",
   letterhead: { name: "PRIVATE", signature: "PRIVATE" }, terminology: [{ use: "PRIVATE", insteadOf: "x" }], saveFolder: "/PRIVATE",
 };
+/** A blank filled with the lease of the computer, another with the draft in Cocoon, and one the person asked for. */
+export const changeSet = (id, docId) => ({ id, docId, changes: [{ id: "c_1", before: "Name:", after: "Name: Ana", sources: cited }, { id: "c_2", before: "a", after: "b" }] });
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Every call is noted, so that a refused request can be shown to have reached nothing. */
