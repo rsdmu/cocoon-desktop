@@ -504,7 +504,7 @@ describe("changes are proposals", () => {
     const fill = (start, run, end) => start + run.repeat(Math.floor((20_000 - start.length - end.length) / run.length)) + end;
     for (const [text, want] of [
       [fill("Change the subject to: ", " ", "Skating"), "Skating"], [fill("Change the subject to: ", " ", "Skating\n\nThanks"), null], [fill("Change l’objet pour :", "\u00a0\n", "Patinage"), "Patinage"],
-      [fill("Change the subject", " ", "to Skating"), "Skating"], [fill("Change the ", "subject ", "to Skating"), "Skating"],
+      [fill("Change the subject", " ", "to Skating"), "Skating"], [fill("Change the ", "subject ", "to Skating"), null],
       [fill("Change the subject to ", "to ", "x\ny"), null], [fill("Change the subject to ", ": ", "x\ny"), null], [fill("Change the subject to ", "« ", "x\ny"), null],
     ]) {
       const box = setup({ model: saying("REPLACE b1: See you.") });

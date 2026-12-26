@@ -61,6 +61,7 @@ export const SAY = {
   asBefore: s(() => "The text stays as it was: I took back the changes that were waiting.", () => "Le texte reste comme il était : j’ai retiré les modifications qui attendaient."),
   notAccepted: s(() => "Some changes still wait for your yes: they are not in what leaves. To send them too, accept them first, then ask again.", () => "Des modifications attendent encore votre accord : elles ne sont pas dans cet envoi. Pour les envoyer aussi, acceptez-les d’abord, puis redemandez."),
   noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
+  onlySubject: s(() => "Only the subject changes. The rest of your request is not done: ask for it again, on its own.", () => "Seul l’objet change. Le reste de votre demande n’est pas fait : redemandez-le, tout seul."),
   undo: s((n) => (n === "1" ? "Done: the last change is undone." : `Done: the last ${n} changes are undone.`), (n) => (n === "1" ? "C’est fait : la dernière modification est annulée." : `C’est fait : les ${n} dernières modifications sont annulées.`)),
   redo: s((n) => (n === "1" ? "Done: the change is back." : `Done: ${n} changes are back.`), (n) => (n === "1" ? "C’est fait : la modification est rétablie." : `C’est fait : ${n} modifications sont rétablies.`)),
   waitsAgain: s(() => "What was waiting before it waits for your yes again.", () => "Ce qui attendait avant attend de nouveau votre accord."),
