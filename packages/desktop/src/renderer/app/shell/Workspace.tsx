@@ -4,6 +4,7 @@ import { useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
 import { Button, State } from "@cocoon/kit";
 import { go, type Route } from "../areas.js";
+import { useCitations } from "../canvas/citations.js";
 import { area } from "./Boundary.js";
 import { DropZone } from "./DropZone.js";
 import { PageBar } from "./PageBar.js";
@@ -74,6 +75,7 @@ function Page({ sessionId }: { sessionId: string }) {
   // One plain fact and not the session: its words change many times a second.
   const hasWork = useStore(({ details: { [sessionId]: session } }) => !!session && (session.activeDocId !== null || session.docs.length > 0));
   const { earlier, setEarlier, foot, page } = usePage(hasWork);
+  useCitations(sessionId);
   const [decisions, setDecisions] = useState<HTMLElement | null>(null);
   return (
     <div className="sh-work" data-mode={hasWork ? "document" : "alone"}>

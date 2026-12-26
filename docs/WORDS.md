@@ -10,6 +10,7 @@ One name for one thing, everywhere a person reads. A new string uses these.
 | source | source | A file or page Cocoon read, and shows only. |
 | draft | brouillon | A document that is in no file. |
 | change | modification | What Cocoon proposes in the document. Never « suggestion », « proposal ». |
+| difference | différence | What is not the same in two versions of a document. Not a « change », which Cocoon proposes. |
 | accept · reject | accepter · refuser | The answer to a change. |
 | approval | autorisation | The yes before anything leaves the computer. |
 | allow · refuse | autoriser · refuser | The answer for a file, a device or a plugin. |
