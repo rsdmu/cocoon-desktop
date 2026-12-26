@@ -1,5 +1,5 @@
 import type { Block, Change } from "@cocoon/shared";
-import { applyChange, byId, findTarget, insertBlocks, type Aliases, type Outcome } from "./applyChange.js";
+import { applyChange, byId, findTarget, insertBlocks, type Aliases, type Outcome, type Tables } from "./applyChange.js";
 import { documentTitle, supports, type OfficeApi, type WordApi, type WordContext } from "./office.js";
 import { readDocument, type Abilities } from "./readDoc.js";
 import { createTurns } from "./turns.js";
@@ -39,6 +39,7 @@ export function createBridge(office: OfficeApi, word: WordApi): Bridge {
   /** What each paragraph of Word belongs to, from the last reading: a cell belongs to its table. */
   let blockOf = new Map<string, string>();
   let byText = new Map<string, string>();
+  let tables: Tables = new Map();
   const turns = createTurns();
   const run = <T,>(act: (context: WordContext) => Promise<T>): Promise<T> => turns(() => word.run(act));
 
@@ -83,6 +84,7 @@ export function createBridge(office: OfficeApi, word: WordApi): Bridge {
         const { places, cut } = await readDocument(context, can);
         blockOf = new Map(places.flatMap((place) => place.keys.map((key) => [key, place.block.id] as const)));
         byText = new Map(places.map((place) => [place.text.trim(), place.block.id]));
+        tables = new Map(places.flatMap(({ table, block }) => (table ? [[block.id, block] as const] : [])));
         return { title: documentTitle(office, untitled), blocks: places.map((place) => place.block), cut };
       }),
 
@@ -123,7 +125,7 @@ export function createBridge(office: OfficeApi, word: WordApi): Bridge {
       };
     },
 
-    apply: (change, all) => write((context) => applyChange(context, change, all, can, aliases)),
+    apply: (change, all) => write((context) => applyChange(context, change, all, can, aliases, tables)),
 
     goTo: (change) =>
       run(async (context) => {

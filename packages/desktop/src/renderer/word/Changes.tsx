@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { diffWords, runsText, type Block, type Change, type ChangeSet, type DocOp, type DocSummary } from "@cocoon/shared";
 import { Button, Icon, IconButton, toast } from "@cocoon/kit";
+import { wordsOfChange } from "../app/canvas/work.js";
 import { useRest } from "../app/canvas/sight.js";
 import { toastError } from "../client/say.js";
 import { actions, client, useLocale } from "../client/store.js";
@@ -36,6 +37,7 @@ function Diff({ before, after }: { before: string; after: string }) {
 
 const OP_WORDS: Partial<Record<DocOp["op"], "replaceOp" | "insertOp" | "deleteOp" | "moveOp" | "titleOp">> = {
   replace_block: "replaceOp",
+  set_table_cells: "replaceOp",
   insert_block: "insertOp",
   delete_block: "deleteOp",
   move_block: "moveOp",
@@ -54,6 +56,7 @@ export function ChangeDock({ link, waiting, shown, onShow }: { link: Link; waiti
   const { set, change } = shown;
   const at = waiting.indexOf(shown);
   const problem = problems[change.id];
+  const words = wordsOfChange(change);
 
   // The buttons pressed belong to the next change now: its name takes the focus.
   useEffect(() => {
@@ -95,8 +98,9 @@ export function ChangeDock({ link, waiting, shown, onShow }: { link: Link; waiti
         )}
       </header>
       <div className="wd-dock-body" tabIndex={0} role="group" aria-labelledby="wd-change">
+        {words.label && <p className="wd-quiet">{words.label}</p>}
         {/* A move says where it goes: the paragraph above, then the one that moves. */}
-        {change.op.op === "move_block" ? <p className="wd-diff">{change.after}</p> : <Diff before={change.before} after={change.after} />}
+        {change.op.op === "move_block" ? <p className="wd-diff">{change.after}</p> : <Diff before={words.before} after={words.after} />}
         {change.reason && <p className="wd-quiet">{change.reason}</p>}
       </div>
       {problem && <p className="wd-problem" role="alert"><Icon name="warning" /><span>{problemWords[problem][locale]}</span></p>}

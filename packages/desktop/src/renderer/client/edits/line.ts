@@ -7,7 +7,7 @@ import { rebase } from "./rebase.js";
 export interface LineEvents {
   show(doc: CanvasDoc): void;
   /** Ops that someone else's change has pushed out. */
-  lost(docId: string, ops: DocOp[]): void;
+  lost(docId: string, ops: DocOp[], was: CanvasDoc): void;
   /** Refused for good: what waited has been dropped. */
   failed(error: ClientError): void;
   /** Nothing waits any more. */
@@ -141,7 +141,7 @@ export class EditLine {
         if (!now) return this.drop(error);
         stale += 1;
         const parts = this.takeAll();
-        if (stale >= TRIES) this.on.lost(now.id, parts.flatMap((one) => one.ops));
+        if (stale >= TRIES) this.on.lost(now.id, parts.flatMap((one) => one.ops), this.server);
         this.moveTo(now, stale >= TRIES ? [] : parts);
       }
     }
@@ -169,13 +169,14 @@ export class EditLine {
   }
 
   private moveTo(doc: CanvasDoc, parts: Part[]): void {
-    const { kept, lost } = rebase(this.server, parts.flatMap((part) => part.ops), doc);
+    const was = this.server;
+    const { kept, lost } = rebase(was, parts.flatMap((part) => part.ops), doc);
     const stays = new Set(kept);
     this.server = doc;
     this.queue = parts.map((part) => ({ ...part, ops: part.ops.filter((op) => stays.has(op)) })).filter((part) => part.ops.length);
     this.newer = null;
     this.show();
-    if (lost.length) this.on.lost(doc.id, lost);
+    if (lost.length) this.on.lost(doc.id, lost, was);
   }
 
   /** Nothing the person wrote is dropped for a lost link: it stays on the screen and goes again later. */

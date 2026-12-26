@@ -1,10 +1,11 @@
 import { runsText, type Block, type Change, type ChangeSet, type TextRun } from "@cocoon/shared";
+import { cellKey } from "../work.js";
 import { isText, MARKS, type Mark } from "./model.js";
 
 export interface Proposal { setId: string; change: Change }
 export type Item =
   /** A block that stands, with the proposal that would change or remove it. */
-  | { kind: "block"; block: Block; proposal?: Proposal; stale?: Proposal }
+  | { kind: "block"; block: Block; proposal?: Proposal; stale?: Proposal; /** Of a table: the answers that wait, each in its cell. */ cells?: Proposal[] }
   /** A block that would be added here. */
   | { kind: "new"; block: Block; proposal: Proposal };
 
@@ -26,10 +27,31 @@ export function layOut(blocks: Block[], sets: ChangeSet[], chosen: string | null
         if (item?.kind !== "block") continue;
         if (status === "stale") item.stale ??= proposal;
         else if (!item.proposal || change.id === chosen) item.proposal = proposal;
+      } else if (op.op === "set_table_cells" && status === "pending") {
+        const item = items[find(op.blockId)];
+        if (item?.kind === "block" && item.block.type === "table") (item.cells ??= []).push(proposal);
       }
     }
   }
+  // The whole table or its cells: one of the two is drawn, the one the words at the foot decide on.
+  for (const item of items) {
+    if (item.kind !== "block" || !item.cells || !item.proposal || item.proposal.change.op.op === "move_block") continue;
+    if (item.cells.some((one) => one.change.id === chosen)) delete item.proposal;
+    else delete item.cells;
+  }
   return items;
+}
+
+export interface CellProposal { id: string; text: string }
+
+/** What would come in each cell. Of two for one cell, the chosen one is drawn. */
+export function cellsOf(proposals: Proposal[] | undefined, chosen: string | null): Map<string, CellProposal> {
+  const out = new Map<string, CellProposal>();
+  for (const { change } of proposals ?? []) {
+    if (change.op.op !== "set_table_cells") continue;
+    for (const cell of change.op.cells) if (!out.has(cellKey(cell)) || change.id === chosen) out.set(cellKey(cell), { id: change.id, text: cell.text });
+  }
+  return out;
 }
 
 export interface Piece extends TextRun { kind: "same" | "del" | "ins" }

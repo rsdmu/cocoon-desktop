@@ -1,4 +1,4 @@
-import { runsText, type Block, type Change } from "@cocoon/shared";
+import { applyDocOps, describeOp, runsText, sameCells, type Block, type Change } from "@cocoon/shared";
 import type { WordContext, WordParagraph, WordTable } from "./office.js";
 import { editMarks, editText } from "./editText.js";
 import { plain, readDocument, type Abilities, type Place } from "./readDoc.js";
@@ -9,6 +9,9 @@ export type Outcome = "done" | "changed" | "unsupported";
 /** The id a block has in Cocoon → the one Word gives it, when they are not the same. */
 export type Aliases = Map<string, string>;
 
+/** The tables of the last reading, which is what Cocoon knows of them. */
+export type Tables = Map<string, Block>;
+
 type TextBlock = Exclude<Block, { type: "table" } | { type: "image" }>;
 
 const isText = (block: Block): block is TextBlock => block.type !== "table" && block.type !== "image";
@@ -16,6 +19,18 @@ const isText = (block: Block): block is TextBlock => block.type !== "table" && b
 export function byId(places: Place[], id: string, aliases: Aliases): Place | undefined {
   const real = aliases.get(id) ?? id;
   return places.find((place) => place.block.id === real || place.keys.includes(real));
+}
+
+type CellsOp = Extract<Change["op"], { op: "set_table_cells" }>;
+
+/** The cells still stand beside their label, with the words that were read. */
+function cellsRead(place: Place, op: CellsOp, before: string): boolean {
+  if (!place.table) return false;
+  try {
+    return plain(describeOp({ kind: "text", blocks: [{ ...place.block, id: op.blockId }] }, op).before) === plain(before);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -26,7 +41,7 @@ export function findTarget(places: Place[], { op, before }: Change, aliases: Ali
   if (!("blockId" in op)) return undefined;
   const wanted = plain(before);
   // A move also tells the paragraph above, which may have changed since.
-  const reads = (place: Place) => (op.op === "move_block" ? wanted.endsWith(plain(place.text)) : plain(place.text) === wanted);
+  const reads = (place: Place) => (op.op === "set_table_cells" ? cellsRead(place, op, before) : op.op === "move_block" ? wanted.endsWith(plain(place.text)) : plain(place.text) === wanted);
   const named = byId(places, op.blockId, aliases);
   if (named) return reads(named) ? named : undefined;
   const alike = places.filter(reads);
@@ -162,14 +177,14 @@ async function replace(context: WordContext, place: Place, block: Block, can: Ab
 }
 
 /** Does one proposal in Word. Nothing outside it is written. */
-export async function applyChange(context: WordContext, change: Change, all: readonly Change[], can: Abilities, aliases: Aliases): Promise<Outcome> {
+export async function applyChange(context: WordContext, change: Change, all: readonly Change[], can: Abilities, aliases: Aliases, tables: Tables): Promise<Outcome> {
   const { op } = change;
   if (op.op === "set_title") {
     context.document.properties.title = op.title;
     await context.sync();
     return "done";
   }
-  if (op.op !== "replace_block" && op.op !== "insert_block" && op.op !== "delete_block" && op.op !== "move_block") return "unsupported";
+  if (op.op !== "replace_block" && op.op !== "insert_block" && op.op !== "delete_block" && op.op !== "move_block" && op.op !== "set_table_cells") return "unsupported";
   const { places } = await readDocument(context, can);
 
   if (op.op === "insert_block") {
@@ -184,6 +199,17 @@ export async function applyChange(context: WordContext, change: Change, all: rea
   const target = findTarget(places, change, aliases);
   if (!target) return "changed";
   if (op.op === "replace_block") return replace(context, target, op.block, can);
+  if (op.op === "set_table_cells") {
+    // Lines may have changed places since Cocoon read them: another « Phone » is not this one.
+    const { block } = target;
+    const known = tables.get(block.id);
+    if (known && !sameCells(known, block, op)) return "changed";
+    for (const { row, col, text } of op.cells) target.table!.getCell(row, col).value = text;
+    await context.sync();
+    const written = applyDocOps({ kind: "text", blocks: [block] }, [{ ...op, blockId: block.id }]);
+    if (written.kind === "text") tables.set(block.id, written.blocks[0]);
+    return "done";
+  }
   if (op.op === "delete_block") {
     (target.table ?? target.paragraph).delete();
     await context.sync();
