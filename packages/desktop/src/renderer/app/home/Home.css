@@ -156,9 +156,10 @@
 @media (max-height: 520px) {
   .hm-first {
     padding-block: var(--ct-space-2) var(--ct-space-4);
-    gap: var(--ct-space-4);
+    gap: var(--ct-space-3);
   }
   .hm-first > :last-child { margin-top: 0; }
+  .hm-first > .hm-first-acts { gap: 0; }
 }
 
 @media (max-width: 760px) {

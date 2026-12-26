@@ -250,26 +250,40 @@ describe("Toasts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   });
 
-  it("in a narrow window, makes way for what opens, but for what can be undone or was just told", () => {
-    vi.useFakeTimers();
-    narrow = true;
-    const page = (open: boolean) => <><Toasts /><Dialog open={open} onClose={() => undefined} title="Rename">Name</Dialog></>;
-    const { rerender } = render(page(false));
-    act(() => {
-      toast({ text: "Exported" });
-      toast({ text: "Deleted", act: { label: "Undo", onPress: () => undefined } });
+  describe("in a narrow window, when something opens over the page", () => {
+    /** Told, `wait` ms go by, a dialog opens. Is it still there? */
+    const kept = (input: Parameters<typeof toast>[0], wait = 2000, meanwhile = () => undefined as void): boolean => {
+      vi.useFakeTimers();
+      narrow = true;
+      const page = (open: boolean) => <><Toasts /><Dialog open={open} onClose={() => undefined} title="Rename">Name</Dialog></>;
+      const { rerender } = render(page(false));
+      act(() => { toast(input); meanwhile(); });
+      act(() => vi.advanceTimersByTime(wait));
+      rerender(page(true));
+      const still = screen.queryByText(input.text) !== null;
+      act(() => vi.advanceTimersByTime(8000));
+      const close = screen.queryAllByRole("button", { name: "Close" }).find((one) => one.closest(".ct-toast"));
+      if (close) fireEvent.click(close);
+      return still;
+    };
+    const undo = { label: "Undo", onPress: () => undefined };
+
+    it("good news makes way, unless it was just told", () => {
+      expect(kept({ text: "Exported", tone: "success" })).toBe(false);
+      cleanup();
+      expect(kept({ text: "Closed" }, 500)).toBe(true);
     });
-    act(() => vi.advanceTimersByTime(2000));
-    act(() => void toast({ text: "Closed" }));
-    rerender(page(true));
-    // One is drawn, the others are folded.
-    fireEvent.click(screen.getByRole("button", { name: "1 more" }));
-    expect(screen.queryByText("Exported")).toBeNull();
-    expect(screen.queryByText("Deleted")).not.toBeNull();
-    expect(screen.queryByText("Closed")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    act(() => vi.advanceTimersByTime(6500));
-    expect(screen.queryByText("Closed")).toBeNull();
+    it("an undo stays, even one whose time is counted", () => {
+      expect(kept({ text: "Deleted", act: undo })).toBe(true);
+      cleanup();
+      expect(kept({ text: "Slide deleted", stay: false, act: undo })).toBe(true);
+    });
+    it("an error stays, even one that came along from the page before", () => {
+      expect(kept({ text: "Not found", tone: "danger" }, 2000, leaveToasts)).toBe(true);
+    });
+    it("a warning stays", () => {
+      expect(kept({ text: "Image too large", tone: "warning" })).toBe(true);
+    });
   });
 
   it("says the same words once, and folds more than three", () => {
