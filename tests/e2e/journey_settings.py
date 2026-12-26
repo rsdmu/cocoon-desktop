@@ -112,7 +112,8 @@ def test_a_choice_that_is_not_saved_is_tried_again(person: Person) -> None:
     expect(size).to_be_visible()
     person.link_is_cut = True
     page.route("**/api/settings", lambda route: route.fulfill(status=500, json={"error": {}}))
-    size.check(force=True)
+    # Refused at once, it may be back before one looks whether it was checked.
+    size.click(force=True)
     again = page.locator(".st-saved").get_by_role("button")
     expect(again).to_contain_text(person.t("settings.notSaved"))
     page.unroute("**/api/settings")
