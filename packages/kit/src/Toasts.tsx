@@ -49,11 +49,11 @@ export function leaveToasts(): void {
   write(told.filter((one) => !old(one) || now - one.at < JUST_MS).map((one) => (old(one) ? { ...one, stay: false } : one)));
 }
 
-// In a narrow window a toast lies over the title of what opens, and its way out. Good news leaves; what went wrong
-// and what can be undone stay, even when their time is counted.
+// In a narrow window a toast lies over the title of what opens, and its way out. Good news leaves, unless
+// it asks to stay; what went wrong and what can be undone stay, even when their time is counted.
 onModal(() => {
   const now = Date.now();
-  const old = (one: Told) => !one.act && one.tone !== "danger" && one.tone !== "warning" && now - one.at >= JUST_MS;
+  const old = (one: Told) => !stays(one) && !one.act && one.tone !== "danger" && one.tone !== "warning" && now - one.at >= JUST_MS;
   if (isNarrow() && told.some(old)) write(told.filter((one) => !old(one)));
 });
 

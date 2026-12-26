@@ -268,7 +268,9 @@ describe("Toasts", () => {
     };
     const undo = { label: "Undo", onPress: () => undefined };
 
-    it("good news makes way, unless it was just told", () => {
+    it("good news makes way, unless it was just told or asks to stay", () => {
+      expect(kept({ text: "Restart Cocoon", tone: "success", stay: true })).toBe(true);
+      cleanup();
       expect(kept({ text: "Exported", tone: "success" })).toBe(false);
       cleanup();
       expect(kept({ text: "Closed" }, 500)).toBe(true);
