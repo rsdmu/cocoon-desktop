@@ -53,6 +53,7 @@ Object.assign(client(), {
     setWord("off");
     return word;
   },
+  endPairing: async () => undefined,
   pairPhone: async () => ({
     url: "https://192.168.1.24:47612/#k=7vQ2mXc9TfLw4KzR8nBd", qr,
     expiresAt: new Date(Date.now() + Number(query.get("left") ?? 300) * 1000).toISOString(),
