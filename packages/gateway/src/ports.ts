@@ -174,7 +174,7 @@ export interface DocsPort {
   undo(id: string, deviceId: string): CanvasDoc;
   redo(id: string, deviceId: string): CanvasDoc;
   /** `instead`: proposals that still wait, and that this one says again with more. They become `replaced`. */
-  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }>; instead?: string[] }): ChangeSet;
+  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string; sources?: Citation[] }>; instead?: string[] }): ChangeSet;
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }, deviceId: string): { doc: CanvasDoc; changeSet: ChangeSet };
   /** Takes back what a proposal still asks; what it had taken the place of waits again, as far as it fits, and its set is returned. */
   withdraw(docId: string, setId: string, deviceId: string): ChangeSet | null;
