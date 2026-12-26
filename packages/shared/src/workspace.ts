@@ -170,6 +170,8 @@ export interface Change {
   after: string;
   /** Why, in the language of the conversation, when Cocoon said it. */
   reason?: string;
+  /** Where the new words were read, when they come from a file: the answer to a blank of a form. */
+  sources?: Citation[];
   /** `replaced`: a later proposal says it again, with more; the person refused nothing. */
   status: "pending" | "accepted" | "rejected" | "stale" | "replaced";
 }

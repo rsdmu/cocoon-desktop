@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { load, repoRoot } from "./_dist.mjs";
-import { DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
+import { changeSet, DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
 
 const { createGateway } = await load("gateway/server.js");
 const { createEventHub } = await load("gateway/http/sse.js");
@@ -396,6 +396,12 @@ describe("a phone", () => {
       assert.deepEqual([before.sourcePath, after.sourcePath], ["lease.docx", "doc:doc_1"]);
       assert.deepEqual(differences.map((d) => [d.before, d.after, d.from?.sourcePath, d.to?.sourcePath]), [["Rent: 900", "Rent: 950", "lease.docx", "doc:doc_1"], ["No pets.", "", "lease.docx", undefined]]);
     }
+    const places = (set) => set.changes.map((change) => change.sources?.map((one) => [one.sourcePath, one.fileName]));
+    const hidden = [[["lease.docx", "lease.docx"], ["doc:doc_1", "doc_1"]], undefined];
+    assert.deepEqual((await phone("GET", "/api/sessions/s_1")).body.changeSets.map(places), [hidden, hidden]);
+    const settled = await phone("POST", "/api/docs/doc_1/changes/c1", { accept: "all" });
+    assert.deepEqual([places(settled.body.changeSet), /Users\/me/.test(settled.text)], [hidden, false]);
+    assert.match((await ask(port, "POST", "/api/docs/doc_1/changes/c1", { json: { accept: "all" } })).text, /Users\/me\/lease\.docx/);
     assert.equal((await phone("GET", "/api/sessions/s_1")).body.messages.length, TALK.length, "a phone of the whole conversation has all of it");
     assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /Users\/me\/tax\.pdf.*Users\/me\/lease\.docx/);
   });
@@ -426,6 +432,7 @@ describe("events", () => {
     ]) services.bus.emit(event);
     services.bus.emit({ type: "settings", settings: SETTINGS });
     services.bus.emit({ type: "doc", sessionId: "s_1", doc: doc("doc_2") });
+    for (const id of ["doc_9", "doc_2", "doc_1"]) services.bus.emit({ type: "changes", sessionId: id === "doc_9" ? "s_2" : "s_1", changeSet: changeSet(`of ${id}`, id) });
     services.bus.emit({ type: "session", session: summary("s_1", ["doc_2", "doc_1"]) });
     for (const messageId of ["m_two", "m_none", "m_gone", "m_one"]) {
       const message = TALK.find((m) => m.id === messageId);
@@ -437,11 +444,12 @@ describe("events", () => {
     for (const stream of [all, one]) await stream.until((e) => e.type === "delta" && e.text === "m_one");
     const seen = (stream) => stream.events.map((e) => e.type).filter((type) => type !== "ping" && type !== "hello");
     const part = ["message", "step", "approval", "delta"];
-    assert.deepEqual(seen(all), ["settings", "doc", "session", ...part, ...part, ...part.slice(1), ...part]);
+    assert.deepEqual(seen(all), ["settings", "doc", "changes", "changes", "session", ...part, ...part, ...part.slice(1), ...part]);
     // What was asked comes first: only its answer says which document it is about.
-    assert.deepEqual(seen(one), ["settings", "session", "message", ...part]);
+    assert.deepEqual(seen(one), ["settings", "changes", "session", "message", ...part]);
     assert.deepEqual(one.events.filter((e) => e.type === "message").map((e) => e.message.id), ["m_1", "m_one"]);
     assert.deepEqual(one.events.filter((e) => e.messageId).map((e) => e.messageId), ["m_one", "m_one"]);
+    assert.deepEqual(one.events.filter((e) => e.type === "changes").map(({ changeSet: set }) => [set.id, set.changes[0].sources[0].sourcePath]), [["of doc_1", "lease.docx"]]);
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);
     assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|Users\/me/);

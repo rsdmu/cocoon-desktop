@@ -25,6 +25,8 @@ const compared = {
   before: { sourcePath: lease.sourcePath, fileName: lease.fileName }, after: { sourcePath: draft.sourcePath, fileName: draft.fileName }, notes: [],
   differences: [{ id: "d_1", kind: "changed", before: "Rent: 900", after: "Rent: 950", from: lease, to: draft }, { id: "d_2", kind: "removed", before: "No pets.", after: "", from: lease }],
 };
+/** A blank filled with the lease of the computer, another with the draft in Cocoon, and one the person asked for. */
+export const changeSet = (id, docId) => ({ id, docId, changes: [{ id: "c_1", before: "Name:", after: "Name: Ana", sources: cited }, { id: "c_2", before: "a", after: "b" }] });
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
   said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared }),
@@ -68,7 +70,7 @@ export function fakes() {
       ...group("sessions", {
         list: all,
         create: (input) => ({ ...summary("s_3", []), ...input }),
-        get: (id) => ({ ...find(id), messages: id === "s_1" ? TALK : [], approvals: id === "s_1" ? [{ id: "a_one", messageId: "m_one" }, { id: "a_two", messageId: "m_two" }] : [], changeSets: [{ id: "c1", docId: "doc_1" }, { id: "c2", docId: "doc_2" }] }),
+        get: (id) => ({ ...find(id), messages: id === "s_1" ? TALK : [], approvals: id === "s_1" ? [{ id: "a_one", messageId: "m_one" }, { id: "a_two", messageId: "m_two" }] : [], changeSets: [changeSet("c1", "doc_1"), changeSet("c2", "doc_2")] }),
         patch: (id, values) => ({ ...find(id), ...values }),
         remove: undefined,
         removeAll: undefined,
@@ -92,7 +94,7 @@ export function fakes() {
       },
       undo: same,
       redo: same,
-      settle: (id) => ({ doc: doc(id), changeSet: { id: "c1" } }),
+      settle: (id) => ({ doc: doc(id), changeSet: changeSet("c1", id) }),
       save: (id) => ({ receipt: {}, fileName: "a.docx", doc: doc(id) }),
       download: (_id, format) => ({ bytes: Buffer.from("PK"), mime: "application/zip", fileName: 'Été "1"\r\n(a/b).docx', warnings: format === "txt" ? [{ en: "No image.", fr: "L’image\r\nmanque." }] : [] }),
       history: () => [{ id: "h_rev", kind: "revision" }, { id: "h_file", kind: "file" }],
