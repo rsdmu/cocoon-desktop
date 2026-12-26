@@ -119,3 +119,15 @@ export function towards(slides: Slide[], { slides: wanted, most }: Count, over: 
   }
   return [];
 }
+
+/** The rows of a long table that got no slide of their own stay under the others: a full slide says more than one without them. */
+export function rejoined(slides: Slide[], over: Over[]): DocOp[] {
+  for (const [i, { after, slide, rest }] of over.entries()) {
+    const own = slides.find((one) => one.id === after);
+    if (!rest || !own?.table || !slide.table) continue;
+    over.splice(i, 1);
+    for (const one of over) if (one.after === slide.id) one.after = own.id;
+    return [{ op: "replace_slide", slideId: own.id, slide: { ...own, table: { ...own.table, rows: [...own.table.rows, ...slide.table.rows] } } }];
+  }
+  return [];
+}

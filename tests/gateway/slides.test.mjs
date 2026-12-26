@@ -58,14 +58,17 @@ describe("a new deck", () => {
     const rows = Array.from({ length: 20 }, (_, i) => `ROW: Tool ${i + 1} | $${i + 1}`).join("\n");
     const deck = `SLIDE: The shed | Our tools\nSLIDE: Prices\nROW: Tool | Price\n${rows}\n`;
     const ask = async (request) => { const box = setup({ model: saying(deck) }); const m = await box.ask(request); return [box.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), m.text]; };
-    const [two, said] = await ask("Make 2 slides with the prices of our tools");
-    assert.deepEqual(two, [0, 14]);
-    assert.match(said, /This had no room in the number of slides you asked for: Prices \(a table of 6 rows\)\./);
-    for (const [request, sizes] of [["Make 3 slides with the prices of our tools", [0, 14, 6]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
+    for (const [request, sizes] of [["Make 2 slides with the prices of our tools", [0, 20]], ["Make 3 slides with the prices of our tools", [0, 13, 7]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
       const [all, text] = await ask(request);
       assert.deepEqual(all, sizes);
       assert.doesNotMatch(text, /no room/);
     }
+    const many = setup({ model: saying(`${deck}${rows.replaceAll("Tool", "Part")}`) });
+    assert.deepEqual(many.docs.get((await many.ask("Make 2 slides with the prices of our tools")).docId).content.slides.map((s) => s.table?.rows.length ?? 0), [0, 40], "what follows the rows that follow");
+    const two = setup({ model: saying(`${deck}\nROW: Boat | Fee | Place\nROW: Raft | $22 | Lake\nROW: Tern | $18 | River\n`) });
+    const m = await two.ask("Make 2 slides with the prices of our tools");
+    assert.deepEqual(two.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), [0, 20]);
+    assert.match(m.text, /This had no room in the number of slides you asked for: Prices \(a table of 2 rows\)\./);
     const part = setup({ model: saying("SLIDE: Fees | New\nROW: Boat | Fee\nROW: Raft | $22\nROW: Tern | $18\nROW: Skua | $30\nCHART: bar | Fee | Raft = 22 | Tern = 18") });
     assert.match((await part.ask("Make slides on our fees, with a chart: raft 22, tern 18, skua 30")).text, /not in its chart: Fee \(Skua\)/);
   });

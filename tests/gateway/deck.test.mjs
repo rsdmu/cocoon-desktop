@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 
 const { DeckReader, asksChart, asksNotes } = await load("gateway/engine/deck.js");
+const { holds, partsOf } = await load("gateway/engine/deckRoom.js");
 const { countAsked, slideCount } = await load("gateway/engine/deckCount.js");
 const { ofGiven, ofItsLine, workedOut } = await load("gateway/engine/deckFigures.js");
 const { dollarsIn, numbersIn } = await load("gateway/engine/sheets.js");
@@ -174,7 +175,18 @@ SLIDE: Thank you | See you soon`,
     const sizes = (slides) => slides.map((s) => [s.title, s.table.headers.join(), s.table.rows.length, s.table.rows[0][0]]);
     assert.deepEqual(sizes(read(text, { split: true }).slides), [["Our tools", "Tool,Price", 10, "Tool 1"], ["Our tools (continued)", "Tool,Price", 10, "Tool 11"]]);
     const { slides, over } = read(text);
-    assert.deepEqual([sizes(slides), sizes(over.map((o) => o.slide)), over[0].after === slides[0].id], [[["Our tools", "Tool,Price", 14, "Tool 1"]], [["Our tools (continued)", "Tool,Price", 6, "Tool 15"]], true]);
+    assert.deepEqual([sizes(slides), sizes(over.map((o) => o.slide)), over[0].after === slides[0].id], [[["Our tools", "Tool,Price", 13, "Tool 1"]], [["Our tools (continued)", "Tool,Price", 7, "Tool 14"]], true]);
+    assert.equal(over[0].rest, true);
+    const lent = "Lent for one week at a time, to be brought back dry and clean, and paid for when it is lost or broken by the person who took it";
+    const tall = (count, before = "") => read(`SLIDE: Our tools${before}\nROW: Tool | Rule\n${Array.from({ length: count }, (_, i) => `ROW: Tool ${i + 1} | ${lent}`).join("\n")}`, { split: true }).slides.map((s) => [s.bullets.length, s.table?.rows.length ?? 0]);
+    assert.deepEqual([tall(8), tall(9)], [[[0, 8]], [[0, 5], [0, 4]]], "rows of two lines take the place of more");
+    assert.deepEqual([tall(6, " | One | Two"), tall(7, " | One | Two")], [[[2, 6]], [[2, 0], [0, 7]]], "and the points above take theirs");
+    const wordy = read(`SLIDE: The tools of the shed and their prices | One | Two | Three\nROW: Tool | Price\n${rows.split("\n").slice(0, 13).join("\n")}`, { split: true }).slides;
+    assert.deepEqual(wordy.map((s) => s.table?.rows.length ?? 0), [7, 6], "« (continued) » would take the title to a second line: two slides, not three");
+    const mixed = read(`SLIDE: Our tools\nROW: Tool | Rule\n${Array.from({ length: 19 }, (_, i) => `ROW: Tool ${i + 1} | ${i < 2 ? `${lent}, ${lent}, ${lent}` : "None"}`).join("\n")}`, { split: true }).slides;
+    assert.deepEqual(mixed.map((s) => s.table.rows.length), [6, 13], "about as long as one another, unless that takes one slide more");
+    const huge = read(`SLIDE: Our tools\nROW: Tool | Rule\nROW: Rope | ${Array(12).fill(lent).join(", ")}`, { split: true }).slides;
+    assert.deepEqual(huge.map((s) => s.layout), ["table"], "a row taller than a slide has one, and no empty slide before it");
     const named = read(`SLIDE: The shed\nROW: Tools of the shed | Price\n${rows}`, { split: true, cover: true }).slides;
     assert.deepEqual(named.map((s) => s.title), ["The shed", "Tools of the shed (continued)"]);
     const points = `SLIDE: Rules | ${Array.from({ length: 11 }, (_, i) => `Rule ${i + 1}`).join(" | ")}`;
@@ -182,6 +194,24 @@ SLIDE: Thank you | See you soon`,
     assert.deepEqual([read(points).slides[0].bullets.length, read(points).over[0].slide.bullets], [8, ["Rule 9", "Rule 10", "Rule 11"]]);
     const months = `SLIDE: Days\nCHART: line | Visits | ${Array.from({ length: 31 }, (_, i) => `${i + 1} = ${i}`).join(" | ")}`;
     assert.equal(read(months).slides[0].chart.labels.length, 31);
+  });
+
+  it("a table has the rows that are drawn on its slide, under points, beside a chart, and under a long title", () => {
+    const most = (cell, count, chart, title = "Our tools") => {
+      const rows = Array.from({ length: 30 }, () => [cell, cell]);
+      const points = Array(count).fill("One line");
+      return rows.findIndex((_, i) => !holds({ headers: rows[0], rows: rows.slice(0, i + 1) }, { title, points, chart })) + 1;
+    };
+    // Measured where a slide is drawn, on a telephone: the row of titles counts.
+    const [one, two, half] = ["Rope", "A rope of ten metres, to be brought back dry and clean, and coiled as it was found", "A rope of ten metres, to be brought back dry"];
+    const each = (cell, chart) => [0, 1, 2, 3].map((count) => most(cell, count, chart));
+    assert.deepEqual([each(one, false), each(two, false)], [[14, 12, 11, 10], [9, 7, 7, 6]]);
+    assert.deepEqual([each(one, true), each(half, true)], [[14, 11, 10, 9], [9, 7, 6, 5]]);
+    const long = "What each of our tools costs for one week in 2026";
+    assert.deepEqual([most(one, 0, false, long), most(one, 2, false, long)], [12, 10]);
+    const table = { headers: ["Tool"], rows: Array.from({ length: 24 }, (_, i) => [`Tool ${i}`]) };
+    const sizes = (titles) => partsOf(table, false, titles).map((part) => part.rows.length);
+    assert.deepEqual([sizes(["Tools", "Tools (continued)"]), sizes(["Tools", long]), sizes([long, "Tools"])], [[13, 11], [13, 11], [11, 13]]);
   });
 
   it("a second table or a chart without a slide of its own is not lost either", () => {
