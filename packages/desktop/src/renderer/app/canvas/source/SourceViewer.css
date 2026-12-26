@@ -7,8 +7,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
-  /* What takes the focus never stands under a pane. */
-  scroll-padding-block: calc(var(--cv-room-top, 0px) + var(--ct-space-4)) calc(var(--cv-room-bottom, 0px) + var(--ct-space-4));
   padding:
     calc(var(--cv-room-top, var(--ct-gut)) + var(--ct-space-1))
     max(var(--ct-gut), var(--cv-room-right, 0px) + var(--ct-space-2))
@@ -75,16 +73,19 @@
 /* The fields of a form, over the picture of the page. Paper is white by night too. */
 .cv-src-fields { position: absolute; pointer-events: none; color: var(--ct-ink); }
 .cv-src-fields > *,
-.cv-f-one { position: absolute; box-sizing: border-box; pointer-events: auto; }
+.cv-f-one,
+.cv-f-comes { position: absolute; box-sizing: border-box; pointer-events: auto; }
+/* What takes the focus never stands under a pane. */
+.cv-src-fields :is(.cv-f, .cv-f-one > input, .cv-f-comes) { scroll-margin-block: calc(var(--cv-room-top, 0px) + var(--ct-space-4)) calc(var(--cv-room-bottom, 0px) + var(--ct-space-4)); }
 .cv-src-fields > [role="radiogroup"] { inset: 0; pointer-events: none; }
 
 /* What the file holds is seen in its picture: a field shows its own words only once they are others, or being written. */
 .cv-f {
   margin: 0;
   padding: 0 0.2em;
-  border: 0;
-  border-radius: 2px;
-  background: transparent;
+  /* The line that is printed around it stays seen. */
+  border: var(--cv-point) solid transparent;
+  background: transparent padding-box;
   color: transparent;
   font: inherit;
   line-height: 1.2;
@@ -92,10 +93,10 @@
   appearance: none;
   outline: none;
 }
-.cv-f[data-empty] { background: color-mix(in srgb, var(--ct-accent) 10%, transparent); }
+.cv-f[data-empty] { background-color: color-mix(in srgb, var(--ct-accent) 10%, transparent); }
 .cv-f:enabled:not(:read-only, :focus):hover,
-select.cv-f:enabled:not(:focus):hover { background: color-mix(in srgb, var(--ct-accent) 16%, transparent); }
-.cv-f:is([data-own], :focus) { background: var(--ct-surface); color: var(--ct-ink); }
+select.cv-f:enabled:not(:focus):hover { background-color: color-mix(in srgb, var(--ct-accent) 16%, transparent); }
+.cv-f:is([data-own], :focus) { background-color: var(--ct-surface); color: var(--ct-ink); }
 .cv-f:focus { outline: 2px solid var(--ct-accent); }
 .cv-f > option { background: var(--ct-surface); color: var(--ct-ink); }
 
@@ -110,10 +111,15 @@ select.cv-f:enabled:not(:focus):hover { background: color-mix(in srgb, var(--ct-
 .cv-f-mark > svg { width: 100%; height: 100%; }
 .cv-f-mark > i { width: 50%; height: 50%; border-radius: var(--ct-radius-full); background: currentcolor; }
 
-.cv-f-comes { z-index: 1; overflow-wrap: anywhere; border-radius: 2px; background: var(--ct-success-soft); line-height: 1.2; cursor: default; outline: none; }
-.cv-f-comes[data-words] { display: flow-root; padding: 0 0.2em; }
-.cv-f-comes[data-lines] { white-space: pre-wrap; }
-.cv-f-comes .cv-f-mark { background: none; color: var(--ct-success); border-color: currentcolor; }
+.cv-f-comes { z-index: 1; overflow-wrap: anywhere; border: var(--cv-point) solid transparent; background: var(--ct-success-soft) padding-box; line-height: 1.2; cursor: default; outline: none; }
+.cv-f-comes[data-words] { display: grid; align-content: center; padding: 0 0.2em; }
+.cv-f-comes[data-lines] { align-content: start; white-space: pre-wrap; }
+.cv-f-comes .cv-ins { background: none; }
+/* The one decided at the foot is read whole, over its neighbours. */
+.cv-f-comes[aria-current] { z-index: 2; }
+.cv-f-comes .cv-f-mark {
+  inset: calc(-1 * var(--cv-point));
+  background: none; color: var(--ct-success); border-color: currentcolor; }
 .cv-f-comes .cv-f-mark[data-goes] { color: var(--ct-danger); }
 .cv-f-comes:is([aria-current], :focus-visible) { outline: 1px solid var(--ct-ink); outline-offset: 1px; }
 

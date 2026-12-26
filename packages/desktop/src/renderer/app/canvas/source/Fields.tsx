@@ -53,7 +53,7 @@ export function Fields({ page, box, scale, form, readOnly }: Props) {
 
   return (
     <div
-      ref={layer} className="cv-src-fields light" role="group" aria-label={t("toFill", { page })} style={{ ...box }} onKeyDown={onKeyDown}
+      ref={layer} className="cv-src-fields light" role="group" aria-label={t("toFill", { page })} style={{ ...box, ["--cv-point" as string]: `${scale}px` }} onKeyDown={onKeyDown}
       onFocus={({ target }) => setWriting(target.matches("input[type=text], textarea") ? target.dataset.field ?? null : null)}
       onBlur={() => setWriting(null)}
     >
@@ -74,37 +74,27 @@ interface OneProps { field: FormField; name: string; answer?: Comes; chosen: boo
 
 const looks = (field: FormField) => ({ "data-own": field.was !== undefined || undefined, "data-empty": field.value === "" || undefined });
 
-/** As the gateway keeps it: a line only where the form has several, and no space at the ends of one. */
-const kept = (field: FormField, text: string) => (field.lines ? text.replace(/\r\n?/g, "\n") : text.replace(/\s*[\r\n]+\s*/g, " ").trim());
-
 function Words({ field, name, readOnly, fontSize, write }: OneProps) {
-  // What is typed stands as it is typed, « Ana » and its space, as long as the document holds those words.
-  const [draft, setDraft] = useState("");
-  const value = kept(field, draft) === field.value ? draft : field.value;
   const Tag = field.lines ? "textarea" : "input";
   return (
     <Tag
       className="cv-f" data-field={field.id} {...looks(field)} aria-label={name} style={{ ...placeAt(field.box), fontSize }}
-      {...(field.lines ? {} : { type: "text" })} value={value} maxLength={field.most} readOnly={readOnly} autoComplete="off"
-      onChange={(event) => {
-        const text = event.currentTarget.value;
-        setDraft(text);
-        if (kept(field, text) !== field.value) write(field, text);
-      }}
-      onBlur={() => setDraft("")}
+      {...(field.lines ? {} : { type: "text" })} value={field.value} maxLength={field.most} readOnly={readOnly} autoComplete="off"
+      onChange={(event) => write(field, event.currentTarget.value)}
     />
   );
 }
 
 function Choice({ field, name, readOnly, fontSize, write }: OneProps) {
-  // A form can let one write what is not in its list: what it holds is shown with the rest.
-  const options = [...new Set(["", ...(field.options ?? []), field.value])];
+  // A form can hold what is not in its list: that is shown with the rest, and can be put back.
+  const file = field.was ?? field.value;
+  const options = [...new Set(["", ...(field.options ?? []), field.value, file])];
   return (
     <select
       className="cv-f" data-field={field.id} {...looks(field)} aria-label={name} disabled={readOnly} style={{ ...placeAt(field.box), fontSize }}
-      value={field.value} onChange={(event) => write(field, event.currentTarget.value)}
+      value={field.value} onChange={(event) => write(field, event.currentTarget.value, true)}
     >
-      {options.map((one) => <option key={one} value={one} disabled={one !== "" && !field.options?.includes(one)}>{one}</option>)}
+      {options.map((one) => <option key={one} value={one} disabled={one !== "" && one !== file && !field.options?.includes(one)}>{one}</option>)}
     </select>
   );
 }
@@ -123,7 +113,7 @@ function Tick({ field, name, answer, chosen, readOnly, write }: OneProps) {
   return (
     <span className="cv-f-one" data-field={field.id} style={placeAt(field.box)}>
       {field.was !== undefined && <span className="cv-f-mark">{on && <Icon name="check" />}</span>}
-      <input type="checkbox" aria-label={name} checked={on} disabled={readOnly} onChange={(event) => write(field, event.currentTarget.checked ? "on" : "")} />
+      <input type="checkbox" aria-label={name} checked={on} disabled={readOnly} onChange={(event) => write(field, event.currentTarget.checked ? "on" : "", true)} />
     </span>
   );
 }
@@ -146,7 +136,7 @@ function Buttons({ field, name, answer, chosen, readOnly, write }: OneProps) {
         return (
           <span key={option} className="cv-f-one" style={placeAt(box)}>
             {field.was !== undefined && <span className="cv-f-mark" data-round="">{field.value === option && <i />}</span>}
-            <input type="radio" name={field.id} aria-label={option} checked={field.value === option} disabled={readOnly} onChange={() => write(field, option)} />
+            <input type="radio" name={field.id} aria-label={option} checked={field.value === option} disabled={readOnly} onChange={() => write(field, option, true)} />
           </span>
         );
       })}
@@ -168,7 +158,7 @@ function NewMark({ field, box, answer, chosen, label, children }: MarkProps) {
   );
 }
 
-/** Words that wait. They may be longer than the field: they go past it, never out of the page. */
+/** Words that wait. They may be longer than the field: they go on under it. */
 function NewWords({ field, name, answer, chosen, fontSize }: OneProps & { answer: Comes }) {
   const t = useT(sourceWords);
   const [left, top, width, height] = field.box;
@@ -176,10 +166,10 @@ function NewWords({ field, name, answer, chosen, fontSize }: OneProps & { answer
     <div
       className="cv-f-comes" role="group" tabIndex={0} aria-label={`${name}. ${t("proposes")}`} aria-current={chosen || undefined}
       data-words="" data-lines={field.lines} data-field={field.id} data-change={answer.id}
-      style={{ left: share(left), top: share(top), minWidth: share(width), maxWidth: share(field.lines ? width : 1 - left), minHeight: share(height), fontSize }}
+      style={{ left: share(left), top: share(top), width: share(width), minHeight: share(height), fontSize }}
       onFocus={() => choose(answer.id)} onClick={() => choose(answer.id)}
     >
-      <CellWords was={field.value} now={answer.value} />
+      <span><CellWords was={field.value} now={answer.value} /></span>
     </div>
   );
 }

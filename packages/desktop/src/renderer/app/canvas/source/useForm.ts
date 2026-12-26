@@ -17,7 +17,8 @@ export interface Form {
   /** The field that takes the focus as soon as its page is drawn. */
   wanted: string | null;
   onWanted: () => void;
-  write: (field: FormField, value: string) => void;
+  /** `step`: a tick, a choice: one act, that « Undo » takes back alone. */
+  write: (field: FormField, value: string, step?: boolean) => void;
   /** To the field after this one, or before it. False where there is none. */
   step: (field: FormField, by: 1 | -1) => boolean;
 }
@@ -65,8 +66,8 @@ export function useForm(doc: CanvasDoc, sets: ChangeSet[], ready: boolean, view:
     if (next) setAsked({ id: next.id, focus: true });
     return next !== undefined;
   }, [fields]);
-  const write = useCallback((field: FormField, value: string) => {
-    void actions.edit(docId, [{ op: "set_fields", fields: [{ id: field.id, value }] }]).catch(() => undefined);
+  const write = useCallback((field: FormField, value: string, alone = false) => {
+    void actions.edit(docId, [{ op: "set_fields", fields: [{ id: field.id, value }] }], { step: alone }).catch(() => undefined);
   }, [docId]);
   const onWanted = useCallback(() => setAsked(null), []);
 
