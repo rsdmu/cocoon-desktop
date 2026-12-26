@@ -2,7 +2,7 @@ import type { Outcome } from "@cocoon/harness";
 import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
 import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
-import { countAsked, countWanted, saysOver, slideCount, towards } from "./deckCount.js";
+import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
 import { fold } from "./language.js";
@@ -221,6 +221,7 @@ export async function writeSlides(run: Run): Promise<void> {
   const wanted = countWanted(run.request);
   if (spoken) draft.rework((slides) => deck.spoken(slides));
   if (wanted) draft.rework((slides) => towards(slides, wanted, deck.over));
+  draft.rework((slides) => rejoined(slides, deck.over));
   run.live.mark(step, "done");
   if (!draft.doc) return sayNothing(run);
   cite(run, filter.used);

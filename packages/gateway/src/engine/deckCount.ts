@@ -89,22 +89,37 @@ function parted(slides: Slide[]): DocOp[] {
 const drawn = (slide: Slide): boolean => Boolean(slide.table ?? slide.chart);
 const MAX_POINTS = 8;
 
+/** What came after a slide, or went on from it, does so from another one: the first has gone into it. */
+function goOnFrom(over: Over[], gone: string, own: string): void {
+  for (const one of over) {
+    if (one.after === gone) one.after = own;
+    if (one.rest === gone) one.rest = own;
+  }
+}
+
 /** Points that had no room beside a table or a chart: back on their slide when it draws nothing any more. */
 function back(slides: Slide[], over: Over[]): DocOp[] {
   for (const [i, { after, slide }] of over.entries()) {
     const own = slides.find((one) => one.id === after);
     if (!own || drawn(slide) || drawn(own) || own.bulletsRight || own.bullets.length + slide.bullets.length > MAX_POINTS) continue;
     over.splice(i, 1);
+    goOnFrom(over, slide.id, own.id);
     return [{ op: "replace_slide", slideId: own.id, slide: { ...own, bullets: [...own.bullets, ...slide.bullets] } }];
   }
   return [];
 }
 
-/** What had no room gets a slide of its own. */
-function added(slides: Slide[], over: Over[], fits: (slide: Slide) => boolean): DocOp[] {
-  const at = over.findIndex(({ after, slide }) => fits(slide) && slides.some((one) => one.id === after));
-  const [next] = at < 0 ? [] : over.splice(at, 1);
-  return next ? [{ op: "insert_slide", afterId: next.after, slide: next.slide }] : [];
+/** What had no room gets a slide of its own, after the one it follows. Rows that go on may have none yet: it is then after theirs. */
+function added(slides: Slide[], over: Over[], fits: (one: Over) => boolean): DocOp[] {
+  const place = (after: string): string | undefined => {
+    if (slides.some((one) => one.id === after)) return after;
+    const rows = over.find(({ slide, rest }) => rest && slide.id === after);
+    return rows && place(rows.after);
+  };
+  const at = over.findIndex((one) => fits(one) && place(one.after));
+  if (at < 0) return [];
+  const afterId = place(over[at]!.after)!;
+  return [{ op: "insert_slide", afterId, slide: over.splice(at, 1)[0]!.slide }];
 }
 
 /** One step towards the number that was asked for; nothing when it is there, or cannot be reached without loss. */
@@ -112,10 +127,23 @@ export function towards(slides: Slide[], { slides: wanted, most }: Count, over: 
   const again = back(slides, over);
   if (again.length || slides.length === wanted) return again;
   if (slides.length > wanted) return joined(slides);
-  // A table or a chart that had no room comes first, a few points last.
-  for (const step of [() => added(slides, over, drawn), () => (most ? [] : parted(slides)), () => added(slides, over, () => true)]) {
+  // A table or a chart that had no room comes first, then a few points. The rows that go on can stay with the others: they come last.
+  const goesOn = over.some((one) => one.rest);
+  for (const step of [() => added(slides, over, (one) => drawn(one.slide) && !one.rest), () => (most || goesOn ? [] : parted(slides)), () => added(slides, over, (one) => !one.rest), () => added(slides, over, () => true)]) {
     const ops = step();
     if (ops.length) return ops;
+  }
+  return [];
+}
+
+/** The rows of a long table that got no slide of their own stay under the others: a full slide says more than one without them. */
+export function rejoined(slides: Slide[], over: Over[]): DocOp[] {
+  for (const [i, { slide, rest }] of over.entries()) {
+    const own = slides.find((one) => one.id === rest);
+    if (!own?.table || !slide.table) continue;
+    over.splice(i, 1);
+    goOnFrom(over, slide.id, own.id);
+    return [{ op: "replace_slide", slideId: own.id, slide: { ...own, table: { ...own.table, rows: [...own.table.rows, ...slide.table.rows] } } }];
   }
   return [];
 }
