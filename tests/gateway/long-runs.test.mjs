@@ -21,38 +21,53 @@ const { facts } = await harness("evidence/facts.js");
 
 /** The gateway does one thing at a time. A rule that tries every way to share out a long run of spaces stops every screen. */
 const MOST = 700;
-const run = (start, bit, end = "x", size = 60_000) => start + bit.repeat(Math.floor(size / bit.length)) + end;
-async function quick(what, work) {
+const LONG = 60_000;
+const run = (start, bit, end = "x", size = LONG) => start + bit.repeat(Math.floor(size / bit.length)) + end;
+const time = async (work, size) => {
   const from = performance.now();
-  const result = await work();
-  const took = performance.now() - from;
-  assert.ok(took < MOST, `${what}: ${Math.round(took)} ms`);
-  return result;
+  await work(size);
+  return performance.now() - from;
+};
+/**
+ * Over the limit, the machine may be slow or busy: a text four times shorter then takes about four times less. With a rule
+ * that tries every way, it takes sixteen times less. Each length is taken twice, and the better time counts.
+ */
+async function quick(what, work, size = LONG, most = MOST) {
+  const took = await time(work, size);
+  if (took < most) return;
+  const [long, short] = [Math.min(took, await time(work, size)), Math.min(await time(work, size / 4), await time(work, size / 4))];
+  assert.ok(long < 8 * short, `${what}: ${Math.round(long)} ms, and ${Math.round(short)} ms for a text four times shorter`);
+  assert.ok(long < 10_000, `${what}: ${Math.round(long)} ms`);
 }
 
 describe("long runs of one thing hold nothing up", () => {
   for (const [what, work] of [
-    ["what to delete", () => editShape(run("delete", " "))],
-    ["a line of dashes in a table", () => blocksOf(`| a | b |\n${run("|", "-", "x |")}\n| 1 | 2 |`)],
-    ["a calculation after words", () => workedOut(run("", "a ;"), "en")],
-    ["the number of a slide", () => slideOf(run("diapo", "1"), false)],
-    ["a request about files of before", () => goesOn(run("", "«"), "The rink opens at nine.")],
-    ["names in a request about files", () => goesOn(run("What about", " "), "The rink opens at nine.")],
-    ["addresses", () => addressesIn(run("", "a", ""))],
-    ["sentences of a request, full stops", () => sentencesOf(run("", "."))],
-    ["sentences of a request, abbreviations", () => sentencesOf(run("", "mr. "))],
-    ["demands, spaces", () => demandsOf(run("Write", " "))],
-    ["demands, commas", () => demandsOf(run("Write it", ","))],
-    ["words between marks", () => quotedIn(run("«", " "))],
-    ["a text between marks", () => marked(run("Résume «", " "), false)],
-    ["sentences of a text", () => sentences(run("", "!"))],
-    ["facts, empty lines", () => facts(run("", "\n"), "en", "source")],
+    ["what to delete", (size) => editShape(run("delete", " ", "x", size))],
+    ["a line of dashes in a table", (size) => blocksOf(`| a | b |\n${run("|", "-", "x |", size)}\n| 1 | 2 |`)],
+    ["a calculation after words", (size) => workedOut(run("", "a ;", "x", size), "en")],
+    ["the number of a slide", (size) => slideOf(run("diapo", "1", "x", size), false)],
+    ["a request about files of before", (size) => goesOn(run("", "«", "x", size), "The rink opens at nine.")],
+    ["names in a request about files", (size) => goesOn(run("What about", " ", "x", size), "The rink opens at nine.")],
+    ["addresses", (size) => addressesIn(run("", "a", "", size))],
+    ["sentences of a request, full stops", (size) => sentencesOf(run("", ".", "x", size))],
+    ["sentences of a request, abbreviations", (size) => sentencesOf(run("", "mr. ", "x", size))],
+    ["demands, spaces", (size) => demandsOf(run("Write", " ", "x", size))],
+    ["demands, commas", (size) => demandsOf(run("Write it", ",", "x", size))],
+    ["words between marks", (size) => quotedIn(run("«", " ", "x", size))],
+    ["a text between marks", (size) => marked(run("Résume «", " ", "x", size), false)],
+    ["sentences of a text", (size) => sentences(run("", "!", "x", size))],
+    ["facts, empty lines", (size) => facts(run("", "\n", "x", size), "en", "source")],
   ]) it(what, () => quick(what, work));
 
   it("a passage from the model, all spaces between two marks", async () => {
-    const box = setup({ model: { ...saying(""), generate: async ({ onDelta }) => (onDelta(run('"', " ", "x", 8000)), run('"', " ", "x", 8000)) } });
+    let length = 0;
+    const box = setup({ model: { ...saying(""), generate: async ({ onDelta }) => (onDelta(run('"', " ", "x", length)), run('"', " ", "x", length)) } });
     const doc = box.start(letter);
-    await quick("an edit", () => box.ask("Make the first paragraph warmer", { docId: doc.id, selection: { docId: doc.id, blockIds: ["b_one"], text: "" } }));
+    await quick("an edit", (size) => ((length = size), box.ask("Make the first paragraph warmer", { docId: doc.id, selection: { docId: doc.id, blockIds: ["b_one"], text: "" } })), 8000);
+  });
+
+  it("a rule that tries every way is found, whatever the machine", async () => {
+    await assert.rejects(quick("spaces at the end", (size) => / +$/.test(run("", " ", "x", size)), 20_000, 0), /four times shorter/);
   });
 
   it("requests as long as allowed, from the first word to the answer", async () => {
