@@ -198,9 +198,16 @@ describe("a request to compare", () => {
     for (const request of ["What is the difference between a tenant and a guest?", "What is the difference between a draft and a report?", "What changed in Quebec this year?", "List the changes that we have to make", "Compare the two and say which one is safer", "Tell me what changed and who should sign", "Find the differences and fix them", "What changed in the rent?", "What is new in accounting?", "Compare these two with the bylaws of the city",
       "Quelle est la différence entre un locataire et un invité ?", "Qu’est-ce qui a changé dans la loi ?", "Compare ces deux baux et dis-moi lequel est le plus avantageux", "Trouve les changements et refais la lettre", "Quelles sont les différences entre les deux villes ?"]) assert.equal(asksToCompare(request, names), false, request);
   });
+  it("is known when people are polite and say where the files come from", () => {
+    const names = ["Bylaws 2024.docx", "Bylaws 2025.docx"];
+    for (const request of ["Hello! What is different? Thank you so much for your help.", "Hi there, compare these two, thanks a lot", "We received updated bylaws from the city last week. What did they change?", "Nora sent me her version yesterday. Can you show me the differences?", "I have both files. What was removed? Have a nice day", "The board sent us new bylaws last week, what was removed?", "I have two versions of a recipe. Show me the differences", "I kept the old one and got a new one. What changed?", "Here's the first draft and the final one. What was added?", "Good evening, someone changed my text and I would like to know what was removed",
+      "Bonjour ! La ville nous a envoyé un nouveau règlement hier. Quelles sont les différences ? Merci beaucoup", "Je viens de recevoir la version finale du contrat. Peux-tu me dire ce qui a été modifié ? Bonne journée !", "Ma sœur a corrigé mon texte, qu’est-ce qu’elle a changé ? Merci d’avance", "Je vous envoie les deux versions. Compare-les, svp"]) assert.equal(asksToCompare(request, names), true, request);
+    for (const request of ["Hello", "Thank you!", "We received updated bylaws.", "We received updated bylaws. Are they legal?", "We got back yesterday. What changed?", "We received updated bylaws and have to vote. What changed?", "I got a new job. What changed?", "I got new bylaws. What changed in the law?", "Hello, tell Nora what changed. Thanks", "Thanks, now translate the new one", "I changed the contract. Thanks",
+      "Bonjour", "Merci beaucoup", "J’ai reçu le nouveau règlement. Que dois-je répondre ?", "Voici les deux versions. Qu’est-ce qui a changé et laquelle est la meilleure ?", "Merci de comparer nos prix", "Remercie-les pour la nouvelle version"]) assert.equal(asksToCompare(request, names), false, request);
+  });
   it("takes no time, however long", () => {
     const from = performance.now();
-    for (const word of ["the ", "the new ", "and ", "compare ", "version ", "it's ", "you got ", "no, ", "@0 ", "les deux "]) {
+    for (const word of ["the ", "the new ", "and ", "compare ", "version ", "it's ", "you got ", "no, ", "@0 ", "les deux ", "hello ", "thank you ", "i got ", "my new ", "from the "]) {
       const long = `what changed ${word.repeat(400)}`;
       for (const request of [long, long.slice(0, 299), word.repeat(400), word.repeat(400).slice(0, 299)]) { asksToCompare(request, ["the.docx", "new.docx"]); turned(request, ["the.docx", "new.docx"]); }
     }
@@ -209,7 +216,7 @@ describe("a request to compare", () => {
   it("after a comparison, says in many ways which one is the older", () => {
     const names = ["Bylaws 2024.docx", "Bylaws 2025.docx"];
     for (const request of ["The other way round.", "No, it's the other way around", "You have them backwards", "Sorry, wrong way round", "The other one is the old one", "no, the other is older", "2024 is the newer one", "Bylaws 2025 is the original", "Swap them",
-      "C’est l’inverse", "Non, c’est l’autre qui est l’ancienne version", "2025 est l’ancien", "Vous les avez à l’envers", "you swapped them"]) assert.equal(turned(request, names), 1, request);
+      "C’est l’inverse", "Non, c’est l’autre qui est l’ancienne version", "2025 est l’ancien", "Vous les avez à l’envers", "you swapped them", "Hello, it’s the other way round, thank you very much!"]) assert.equal(turned(request, names), 1, request);
     for (const request of ["2024 is the older one", "Yes, the other one is the new one", "Bylaws 2025 est la nouvelle version"]) assert.equal(turned(request, names), 0, request);
     for (const request of ["Swap the two paragraphs", "Inverse la phrase", "Say it the other way round in French", "The new one is better", "Is the other one older than the law?", "2025 is the new deadline for the taxes", "The other one is older and has to be signed", "You have them", "You did it, thanks", "Vous les avez"]) assert.equal(turned(request, names), null, request);
   });
