@@ -47,7 +47,7 @@ export default function ChatArea() {
         <Button onPress={write}>Write</Button>
       </div>
       <div style={{ flex: 1, minHeight: 0, alignSelf: "flex-end", width: "min(420px, 100% - 2 * var(--ct-gut))", margin: "0 var(--ct-gut) var(--ct-gut)", overflow: "hidden", borderRadius: "var(--ct-radius-l)", background: "var(--ct-surface)", boxShadow: "var(--ct-shadow-float)" }}>
-        {shown && <Chat key={name} sessionId={SESSION(name)} place="foot" />}
+        {shown && <Chat key={name} sessionId={SESSION(name)} place={query.get("place") === "alone" ? "alone" : "foot"} />}
       </div>
       <Toasts />
     </div>

@@ -7,6 +7,7 @@ import { actions, usePlugins } from "../../client/store.js";
 import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
 import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
+import { Compared, comparedOf, comparedText } from "./Compared.js";
 import { Failure } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
@@ -112,6 +113,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const [again, setAgain] = useState(false);
   const [told, setTold] = useState(false);
   const { steps } = message;
+  const compared = comparedOf(message);
   const streaming = message.status === "streaming";
   const failedStep = steps.some((step) => step.status === "failed");
   // Those of the document in sight are read, and decided, in it.
@@ -138,6 +140,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
     <>
       {text && <Markdown text={text} streaming={streaming} />}
       {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
+      {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       <Sources sessionId={message.sessionId} citations={message.citations} />
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
@@ -146,9 +149,9 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
       {told && <StepsList steps={steps} />}
-      {!streaming && (text || ended || message.status === "stopped") && (
+      {!streaming && (text || compared || ended || message.status === "stopped") && (
         <div className="ch-acts" data-last={last || undefined}>
-          {text && <CopyAct text={text} />}
+          {(text || (compared && compared.differences.length > 0)) && <CopyAct text={compared ? `${text}\n\n${comparedText(compared)}`.trim() : text} />}
           {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
           {steps.length > 0 && (!failedStep || ended) && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
         </div>

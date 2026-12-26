@@ -1,0 +1,91 @@
+/* What differs between two versions: the plain words first, the exact words under them. */
+.ch-compared {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--ct-space-2);
+  width: 100%;
+}
+
+.ch-compared > p {
+  margin: 0;
+}
+
+/* Its words, not its ground, stand on the edge of the list. */
+.ch-compared > .ch-more {
+  margin-inline-start: calc(-1 * var(--ct-space-2));
+}
+
+.ch-compared-of,
+.ch-diff-place {
+  margin: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+  overflow-wrap: anywhere;
+}
+
+.ch-diffs {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ch-diffs > li + li {
+  border-top: 1px solid var(--ct-line);
+}
+
+.ch-diff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-1);
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--ct-space-3) 0;
+  border: 0;
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.ch-diff {
+  cursor: pointer;
+}
+
+button.ch-diff:hover {
+  background: var(--ct-hover);
+}
+
+button.ch-diff:focus-visible {
+  outline: var(--ct-ring);
+}
+
+.ch-diff-say + .ch-diff-words {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ch-diff-words del {
+  color: var(--ct-ink-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.ch-diff-words ins {
+  border-radius: 2px;
+  background: var(--ct-success-soft);
+  color: var(--ct-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.ch-diff-words del + ins {
+  margin-inline-start: 2px;
+}

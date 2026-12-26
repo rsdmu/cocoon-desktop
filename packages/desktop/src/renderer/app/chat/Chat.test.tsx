@@ -88,6 +88,42 @@ describe("Chat", () => {
     expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation });
   });
 
+  describe("two versions compared", () => {
+    const cite = (fileName: string, page: number) => ({ sourcePath: `/${fileName}`, fileName, location: `page ${page}`, excerpt: "x" });
+    const file = (fileName: string) => ({ sourcePath: `/${fileName}`, fileName });
+    const added = (n: number) => ({ id: `${n}`, kind: "added", before: "", after: `Line ${n}`, to: cite("new.docx", n) });
+    const answer = (differences: object[], notes: object[] = []) =>
+      say("a1", "assistant", "It costs more.", { compared: { before: file("old.docx"), after: file("new.docx"), differences, notes } } as Partial<ChatMessage>);
+    const rent = { id: "r", kind: "changed", say: "The rent goes up.", before: "A rent of $1,240 a month.", after: "A rent of $1,300 a month.", from: cite("old.docx", 1), to: cite("new.docx", 2) };
+    const gone = { id: "g", kind: "removed", before: "Heating is included.", after: "", from: cite("old.docx", 3) };
+
+    it("says each difference, and shows it in the new version, or in the old one when it is gone", async () => {
+      await open(session([answer([rent, gone])]));
+      expect(screen.getByText(/old\.docx/).textContent).toContain("2 differences");
+      expect([...document.querySelectorAll(".ch-diffs del, .ch-diffs ins")].map((one) => one.textContent)).toEqual(["1,240", "1,300", "Heating is included."]);
+      const heard = vi.fn();
+      const stop = hear("citation", heard);
+      fireEvent.click(screen.getByRole("button", { name: /The rent goes up/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Removed · page 3/ }));
+      stop();
+      expect(heard.mock.calls.map(([one]) => one.citation)).toEqual([rent.to, gone.from]);
+    });
+
+    it("shows the first ones, then all", async () => {
+      await open(session([answer(Array.from({ length: 40 }, (_, i) => added(i + 1)))]));
+      expect(document.querySelectorAll(".ch-diffs > li")).toHaveLength(6);
+      fireEvent.click(screen.getByRole("button", { name: "34 more" }));
+      expect(document.querySelectorAll(".ch-diffs > li")).toHaveLength(40);
+    });
+
+    it("says that nothing differs, and what was not compared", async () => {
+      await open(session([answer([], [both("Two pictures were not compared.")])]));
+      expect(screen.getByText("The words are the same.")).toBeTruthy();
+      expect(screen.getByText("Two pictures were not compared.")).toBeTruthy();
+      expect(document.querySelector(".ch-diffs")).toBeNull();
+    });
+  });
+
   it("counts the changes, goes to the first that waits, and leaves the yes or no to the work", async () => {
     await open(session([say("a1", "assistant", "Here", { changeSetId: "c", docId: "d" })], { changeSets: [changes] }));
     expect(screen.getByText("3 changes proposed · 1 accepted · Lease 2026")).toBeTruthy();

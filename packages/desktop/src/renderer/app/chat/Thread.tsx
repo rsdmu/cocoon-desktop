@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatMessage, SessionDetail } from "@cocoon/shared";
 import { Button } from "@cocoon/kit";
-import { useT } from "../../i18n/index.js";
-import { chatWords } from "../../i18n/chat.js";
+import { useLocale } from "../../client/store.js";
+import { plural, useT } from "../../i18n/index.js";
+import { chatWords, counted } from "../../i18n/chat.js";
 import { plainText } from "./markdown.js";
+import { comparedOf } from "./Compared.js";
 import { Message } from "./Message.js";
 import "./Thread.css";
 
@@ -19,6 +21,7 @@ function byMessage<T extends { messageId: string }>(list: readonly T[]): Map<str
 /** The finished answer, once: a reader is never given it word by word. */
 function useFinished(messages: ChatMessage[]): string {
   const t = useT(chatWords);
+  const locale = useLocale();
   const writing = useRef(new Set<string>());
   const [said, setSaid] = useState("");
   useEffect(() => {
@@ -27,10 +30,14 @@ function useFinished(messages: ChatMessage[]): string {
       else if (writing.current.delete(message.id)) {
         if (message.status === "stopped") setSaid(t("stopped"));
         // A failure is a notice, which says itself.
-        else if (message.status === "done") setSaid(`${t("cocoon")}. ${plainText(message.text)}`);
+        else if (message.status === "done") {
+          const found = comparedOf(message);
+          const count = found && (found.differences.length ? plural(locale, found.differences.length, ...counted.differences[locale]) : t("noDifference"));
+          setSaid([`${t("cocoon")}.`, plainText(message.text), count].filter(Boolean).join(" "));
+        }
       }
     }
-  }, [messages, t]);
+  }, [messages, t, locale]);
   return said;
 }
 
@@ -59,6 +66,9 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
     if (!el) return;
     atEnd.current = true;
     el.scrollTop = el.scrollHeight;
+    // A list of differences is read from its first line.
+    const first = end && comparedOf(end) && list.current?.lastElementChild;
+    if (first) el.scrollTop += Math.min(0, first.getBoundingClientRect().top - el.getBoundingClientRect().top);
     lastTop.current = el.scrollTop;
     setUnseen(false);
   };
