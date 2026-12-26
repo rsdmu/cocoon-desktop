@@ -121,12 +121,22 @@ export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, wor
     return map;
   }, [hits]);
 
-  const shown: number[] = [];
-  for (let i = range[0]; i <= Math.min(range[1], sizes.length - 1); i += 1) shown.push(i);
+  // The page one writes in stays drawn wherever one scrolls: the field, and the letters typed, would go with it.
+  const [held, setHeld] = useState<number | null>(null);
+  const close = Array.from({ length: Math.min(range[1], sizes.length - 1) - range[0] + 1 }, (_, i) => range[0] + i);
+  const shown = held === null || close.includes(held) ? close : [...close, held].sort((a, b) => a - b);
 
   return (
     <div ref={scroller} className="cv-src-scroll" tabIndex={0} role="group" aria-label={label} onScroll={look}>
-      <div className="cv-src-column" style={{ width, height: col.height }}>
+      <div
+        className="cv-src-column" style={{ width, height: col.height }}
+        onFocus={({ target }) => {
+          const page = target.closest<HTMLElement>("[data-fields]")?.dataset.fields;
+          setHeld(page ? Number(page) - 1 : null);
+        }}
+        // Another window took the keys: the field has them again on the way back.
+        onBlur={({ target }) => { if (document.activeElement !== target) setHeld(null); }}
+      >
         {room.width > 0 && shown.map((i) => (
           <Fragment key={i}>
             <PdfPage
