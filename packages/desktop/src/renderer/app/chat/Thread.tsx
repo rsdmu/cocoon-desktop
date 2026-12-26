@@ -105,7 +105,7 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
   let request = "";
   return (
     <div className="ch-room">
-      <div ref={log} className="ch-log" role="region" aria-label={t("thread")} tabIndex={0} onScroll={onScroll}>
+      <div ref={log} className="ch-log" role="group" aria-label={t("thread")} tabIndex={0} onScroll={onScroll}>
         {(all || messages.length <= 2) && <p className="ch-ai">{t("aiLine")}</p>}
         {messages.length === 0 ? empty : (
           <ol ref={list} className="ch-list">

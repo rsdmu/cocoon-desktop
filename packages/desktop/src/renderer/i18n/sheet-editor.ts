@@ -19,7 +19,6 @@ export const chartWords = words({
 
 export const sheetWords = words({
   en: {
-    grid: "Sheet {name}",
     gridHelp: "Arrows move, F2 edits. Escape, then Tab, leaves the grid.",
     selectAll: "Select all",
     column: "Column {name}",
@@ -116,7 +115,6 @@ export const sheetWords = words({
     readOnly: "View only",
   },
   fr: {
-    grid: "Feuille {name}",
     gridHelp: "Les flèches déplacent, F2 modifie. Échap, puis Tab, quitte la grille.",
     selectAll: "Tout sélectionner",
     column: "Colonne {name}",

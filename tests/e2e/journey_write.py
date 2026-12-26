@@ -47,7 +47,7 @@ def rail(person: Person) -> Locator:
 
 
 def styled(person: Person, key: str) -> None:
-    rail(person).get_by_role("button", name=re.compile(f"^{person.t('text.style')}, ")).click()
+    rail(person).get_by_role("button", name=re.compile(f"^{person.t('text.style')}")).click()
     name = re.compile(f"^{re.escape(person.t(f'text.{key}'))}")
     person.page.get_by_role("menuitemradio", name=name).or_(person.page.get_by_role("menuitemcheckbox", name=name)).click()
 
