@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { applyDocOps, tableGround, type Author, type Block, type Cell, type DocContent, type DocOp, type Sheet, type Slide } from "@cocoon/shared";
+import { applyDocOps, tableCells, type Author, type Block, type Cell, type DocContent, type DocOp, type Sheet, type Slide } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { WORDS } from "./words.js";
 
@@ -55,8 +55,9 @@ export function stateOf(view: View, op: DocOp): string | null {
     case "move_block":
       return itemState(blocksOf(content), op.blockId, op.afterId);
     case "set_table_cells": {
-      const ground = tableGround(blocksOf(content).find((b) => b.id === op.blockId), op);
-      return ground && digest(ground);
+      // Its own words; `sameCells` says whether it is still beside the same ones.
+      const now = tableCells(blocksOf(content).find((b) => b.id === op.blockId), op);
+      return now && digest(now);
     }
     case "insert_block":
       return op.afterId === null || blocksOf(content).some((b) => b.id === op.afterId) ? "here" : null;

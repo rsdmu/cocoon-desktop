@@ -1,4 +1,4 @@
-import { applyDocOps, runsText, tableGround, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
+import { applyDocOps, runsText, sameCells, tableCells, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
 
 /** The same function as the gateway, plus the title, which is not in the content. */
 export function applyToDoc(doc: CanvasDoc, ops: DocOp[]): CanvasDoc {
@@ -65,9 +65,10 @@ export function fitOf(op: DocOp, base: CanvasDoc, now: CanvasDoc): Fit {
     case "replace_block": return both(block(op.blockId), op.block);
     case "delete_block": return block(op.blockId)(now.content) ? both(block(op.blockId)) : "done";
     case "set_table_cells": {
-      const [was, is] = [base, now].map(({ content }) => tableGround(block(op.blockId)(content), op));
-      if (!is) return "clash";
-      return same(is.words, op.cells.map((c) => c.text)) ? "done" : !was || same(was, is) ? "fits" : "clash";
+      const [old, table] = [block(op.blockId)(base.content), block(op.blockId)(now.content)];
+      const is = tableCells(table, op);
+      if (!is || (old && !sameCells(old, table, op))) return "clash";
+      return same(is, op.cells.map((c) => c.text)) ? "done" : !old || same(tableCells(old, op), is) ? "fits" : "clash";
     }
     case "insert_block": return placed(!!block(op.block.id)(now.content), op.afterId, block);
     case "move_block": return block(op.blockId)(now.content) && placed(false, op.afterId, block) === "fits" ? "fits" : "clash";
@@ -122,7 +123,7 @@ export function forced(op: DocOp, now: CanvasDoc): DocOp | null {
     case "set_cells": case "set_charts": case "rename_sheet":
       return sheetsOf(now.content).some((s) => s.id === op.sheetId) ? op : null;
     case "set_table_cells":
-      return tableGround(blocks.find((b) => b.id === op.blockId), op) ? op : null;
+      return tableCells(blocks.find((b) => b.id === op.blockId), op) ? op : null;
     case "set_title": case "set_email": case "add_sheet":
       return op;
     default:

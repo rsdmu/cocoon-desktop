@@ -28,8 +28,10 @@ describe("cells of a table written on an older document", () => {
   });
 
   it("is put again onto the document of now, or told as lost with its words", () => {
-    const { kept, lost } = rebase(base, [answer(0, "Marie", "Name"), op], doc(["Name", "Luc"], ["Phone", ""]));
-    expect(kept).toEqual([op]);
+    const headed = doc(["", "Answer"], ["Name", ""], ["Phone", ""]);
+    const phone = answer(2, "514", "Phone");
+    const { kept, lost } = rebase(headed, [answer(1, "Marie", "Name"), phone], doc(["", "Answer"], ["Name", "Luc"], ["Phone", ""]));
+    expect(kept).toEqual([phone]);
     expect(lost.map(wordsOf)).toEqual(["Marie"]);
   });
 });

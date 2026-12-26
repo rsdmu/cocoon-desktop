@@ -14,6 +14,7 @@ const doc = (block, kind = "text") => {
   return kind === "email" ? { kind, email: { to: [], cc: [], subject: "Form", blocks } } : { kind, blocks };
 };
 const person = () => table(["Name", ""], ["Phone", ""], ["Address", ""], ["Email", ""]);
+const person1 = () => [["Name", ""], ["Phone", ""], ["Email", ""]];
 const grid = (d) => { const t = (d.content?.email ?? d.content?.blocks ? (d.content.email ?? d.content).blocks : d.blocks).find((b) => b.id === "t"); return [t.headers, ...t.rows]; };
 const refused = (why) => (e) => e instanceof DocOpError && e.reason === why;
 
@@ -162,6 +163,87 @@ describe("a table that changed under its answers", () => {
     const two = table(["Phone", ""], ["Phone", ""], ["Email", ""]);
     assert.equal(waiting(two, cell(1, 1, "514", "Phone"), ["Phone", ""], ["Phone", ""], ["Phone", ""], ["Email", ""]).statuses(), "stale");
     assert.equal(waiting(person(), cell(1, 1, "514"), ["Name", ""], ["Other", ""], ["Phone", ""], ["Address", ""], ["Email", ""]).statuses(), "stale");
+  });
+});
+
+describe("the words around an answer", () => {
+  /** What becomes of the answer once the table reads otherwise. */
+  const after = (before, op, now, first = []) => {
+    const form = asked(doc(table(...before)), op, ...first);
+    for (const { id } of form.set.changes.slice(1)) form.settle({ accept: [id] });
+    form.rewrite(...now);
+    return form.statuses().split(",")[0];
+  };
+  const costs = [["Item", "Amount"], ["Taxi", ""], ["Hotel", ""]];
+  const parents = [["Father", ""], ["Phone", ""], ["Mother", ""], ["Phone", ""]];
+  const phones = [["", "Home", "Work"], ["Phone", "", ""], ["Hours", "", ""]];
+
+  it("no longer hold when what is asked has changed places", () => {
+    for (const [why, before, op, now] of [
+      ["two rows under a heading", costs, cell(1, 1, "18.40", "Amount"), [costs[0], costs[2], costs[1]]],
+      ["two rows, no label told", person1(), cell(1, 1, "514"), [["Name", ""], ["Email", ""], ["Phone", ""]]],
+      ["two parts", parents, cell(1, 1, "514", "Phone"), [parents[2], parents[3], parents[0], parents[1]]],
+      ["two parts, further down", [["Father", ""], ["Phone", ""], ["Email", ""], ["Mother", ""], ["Phone", ""], ["Email", ""]], cell(2, 1, "a@example.org", "Email"), [["Mother", ""], ["Phone", ""], ["Email", ""], ["Father", ""], ["Phone", ""], ["Email", ""]]],
+      ["two columns", phones, cell(1, 1, "514", "Phone"), [["", "Work", "Home"], ...phones.slice(1)]],
+      ["two years", [["", "2025", "2026"], ["Rent", "", ""]], cell(1, 1, "820", "Rent"), [["", "2026", "2025"], ["Rent", "", ""]]],
+      ["a column more before", phones, cell(1, 1, "514", "Phone"), [["", "Mobile", "Home", "Work"], ["Phone", "", "", ""], ["Hours", "", "", ""]]],
+      ["headings in the middle", [["Name", "Marie", "Roy"], phones[0], phones[1]], cell(2, 1, "514", "Phone"), [["Name", "Marie", "Roy"], ["", "Work", "Home"], phones[1]]],
+    ]) {
+      const [size, stays] = [after(before, op, before.with(0, [...before[0]])), after(before, op, now)];
+      assert.deepEqual([size, stays], ["pending", "stale"], why);
+    }
+  });
+
+  it("no longer hold when the row or the column has a twin, and one of them moved", () => {
+    const twins = [["", "Name", "Born"], ["Child", "", ""], ["Pet", "", ""]];
+    assert.equal(after(twins, cell(1, 2, "2019", "Born"), [twins[0], twins[1], twins[1], twins[2]]), "stale", "the same row was added above");
+    const bare = [["Phone", "", ""], ["Email", "x@example.org", ""]];
+    assert.equal(after(bare, cell(0, 2, "514", "Phone"), [["Phone", "", ""], ["Email", "", "x@example.org"]]), "stale", "two columns without a heading");
+    assert.equal(after(bare, cell(0, 2, "514", "Phone"), [["Phone", "438", ""], bare[1]]), "pending");
+    assert.equal(after(twins, cell(1, 2, "2019", "Born"), [...twins, ["Fish", "", ""]]), "pending", "another row, under");
+    assert.equal(after(bare, cell(0, 2, "514", "Phone"), [...bare.map((row) => [...row, ""])]), "stale", "a column more");
+  });
+
+  it("no longer hold when a heading, a part or the label is another one", () => {
+    assert.equal(after(phones, cell(1, 1, "514", "Phone"), [["", "Emergency", "Work"], ...phones.slice(1)]), "stale");
+    assert.equal(after([["", "2025", "2026"], ["Rent", "", "900"]], cell(1, 1, "820", "Rent"), [["", "2027", "2026"], ["Rent", "", "900"]]), "stale");
+    assert.equal(after([["", "Home"], ["Phone", ""]], cell(1, 1, "514", "Phone"), [["", "Emergency"], ["Phone", ""]]), "stale");
+    assert.equal(after(parents, cell(1, 1, "514", "Phone"), [["Guardian", ""], ...parents.slice(1)]), "stale");
+    assert.equal(after(costs, cell(1, 1, "18.40", "Amount"), [costs[0], ["Train", ""], costs[2]]), "stale");
+  });
+
+  it("still hold when blanks around are filled, a box is ticked, or a value above is corrected", () => {
+    const before = [["Child", "☐ Yes ☐ No"], ["Parent", "Click or tap here to enter text."], ["Signature: ______", "Date: [date]"], ["Taxi", "18.40"], ["Email", ""]];
+    const now = [["Child", "☒ Yes ☐ No"], ["Parent", "Marie Roy"], ["Signature: M. Roy", "Date: 3 May"], ["Taxi", "19.40"], ["Email", ""]];
+    assert.equal(after(before, cell(4, 1, "a@example.org", "Email"), now), "pending");
+    const spent = [["Item", "Date", "Amount", "Paid"], ["Taxi", "3 May", "18.40", ""], ["Hotel", "", "", "☐ Yes ☐ No"]];
+    assert.equal(after(spent, cell(2, 2, "120", "Hotel"), [spent[0], ["Taxi", "4 May", "19.40", ""], ["Hotel", "", "", "☒ Yes ☐ No"]]), "pending", "an amount and a date corrected, a box of the row ticked");
+    assert.equal(after([["Name", "Marie Roi"], ["City", "Laval"], ["Email", ""]], cell(2, 1, "a@example.org", "Email"), [["Name", "Marie Roy"], ["City", "Montréal"], ["Email", ""]]), "pending", "two other answers corrected");
+    assert.equal(after(before, cell(4, 1, "a@example.org", "Email"), now.with(2, ["Date: 3 May", "Signature: M. Roy"])), "stale");
+  });
+
+  it("a row with no words of its own must hold what its answers put there, and nothing else", () => {
+    const list = [["Name", "Born"], ["", ""], ["", ""]];
+    const born = cell(1, 1, "3 May 2019", "Born");
+    const zoe = cell(1, 0, "Zoé", "Name");
+    assert.equal(after(list, born, [list[0], ["Zoé", ""], ["", ""]], [zoe]), "pending", "its own answer");
+    assert.equal(after(list, born, [list[0], ["", ""], ["Zoé", ""]], [zoe]), "stale", "the row went down");
+    assert.equal(after(list, born, [list[0], ["Luc", ""], ["", ""]]), "stale", "someone else was written there");
+    assert.equal(after(list, born, [list[0], ["", ""], ["", ""], ["", ""]]), "stale", "a row more");
+  });
+
+  it("an answer in a table that is itself proposed waits for the table", () => {
+    const form = asked(doc(table(["Name", ""], ["City", ""])), { op: "replace_block", blockId: "t", block: table(["Phone", ""], ["Name", ""]) }, cell(1, 1, "Marie"));
+    const [whole, answer] = form.set.changes;
+    assert.throws(() => form.settle({ accept: [answer.id] }));
+    form.write({ op: "set_title", title: "Another title" });
+    assert.equal(form.statuses(), "pending,pending");
+    form.settle({ accept: [whole.id, answer.id] });
+    assert.deepEqual(form.grid(), [["Phone", ""], ["Name", "Marie"]]);
+    const other = asked(doc(table(["Name", ""])), { op: "replace_block", blockId: "t", block: table(["Phone", ""], ["Name", ""]) }, cell(1, 1, "Marie", "Name"));
+    other.settle({ reject: [other.set.changes[0].id] });
+    other.write({ op: "set_title", title: "x" });
+    assert.equal(other.statuses(), "rejected,stale");
   });
 });
 

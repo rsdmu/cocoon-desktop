@@ -5,11 +5,13 @@ import { MAX_COLS, MAX_ROWS, adjustFormula, cellText, columnName, normalizeFormu
 import type { ShapeChange } from "./formula.js";
 import { DocOpError } from "./docOps/error.js";
 import { slideText } from "./docOps/markdown.js";
+import { describeCells, withCells } from "./docOps/table.js";
 
 export * from "./docOps/error.js";
 export * from "./docOps/diff.js";
 export * from "./docOps/parse.js";
 export * from "./docOps/markdown.js";
+export { sameCells, tableCells, type CellsOp } from "./docOps/table.js";
 
 /** Changes to a document. The gateway and the interface run the same code, so both see the same result. */
 
@@ -56,7 +58,7 @@ function applyOne(content: DocContent, op: DocOp): DocContent {
         op.op === "replace_block" ? replaceIn(blocks, op.blockId, op.block)
         : op.op === "insert_block" ? insertIn(blocks, op.afterId, op.block)
         : op.op === "delete_block" ? deleteIn(blocks, op.blockId)
-        : op.op === "set_table_cells" ? replaceIn(blocks, op.blockId, filled(find(blocks, op.blockId), op))
+        : op.op === "set_table_cells" ? replaceIn(blocks, op.blockId, withCells(find(blocks, op.blockId), op))
         : moveIn(blocks, op.blockId, op.afterId);
       if (content.kind === "email") return { ...content, email: { ...content.email, blocks: next } };
       return { kind: "text", blocks: next };
@@ -142,53 +144,6 @@ function moveIn<T extends Item>(items: T[], id: string, afterId: string | null):
   if (afterId === id) return items;
   const rest = deleteIn(items, id);
   return spliced(rest, afterId === null ? 0 : indexIn(rest, afterId) + 1, 0, item);
-}
-
-/* ───────── Tables in a text ───────── */
-
-type CellsOp = Extract<DocOp, { op: "set_table_cells" }>;
-type Table = Extract<Block, { type: "table" }>;
-const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-
-/**
- * What an op on cells stands on: their words now, and their place beside the label. Null when the block is not a table,
- * when a cell is not in it, or when the label is not in the row nor above in the column any more: the cell is another one.
- */
-export function tableGround(block: Block | undefined, op: CellsOp): { words: string[]; place: unknown } | null {
-  if (block?.type !== "table" || !op.cells.length) return null;
-  const grid = [block.headers, ...block.rows];
-  const label = op.beside?.trim();
-  const seen = label ? grid.flatMap((line, row) => line.flatMap((words, col) => (sameWords(words, label) ? [[row, col]] : []))) : [];
-  const words: string[] = [];
-  let sure = seen.length === 1;
-  for (const { row, col } of op.cells) {
-    const now = grid[row]?.[col];
-    if (now === undefined || (label && !seen.some(([r, c]) => (r === row ? c !== col : c === col && r! < row)))) return null;
-    words.push(now);
-    sure &&= seen[0]![0] === row;
-  }
-  // One label, in the row itself: rows may come and go around it. Else only a table of the same size is the same one.
-  return { words, place: sure ? seen : [seen, grid.length, block.headers.length] };
-}
-
-function filled(block: Block, op: CellsOp): Table {
-  if (!tableGround(block, op)) throw new DocOpError("not_found", `These cells are not in ${op.blockId}`);
-  const table = block as Table;
-  const put = (line: string[], row: number): string[] =>
-    line.map((words, col) => op.cells.findLast((cell) => cell.row === row && cell.col === col)?.text ?? words);
-  return { ...table, headers: put(table.headers, 0), rows: table.rows.map((line, i) => put(line, i + 1)), author: op.author ?? table.author };
-}
-
-/** « Phone | » and « Phone | 514 555-0199 »: the label and its cells, or their whole rows when no label is told. */
-function describeCells(block: Block, op: CellsOp): { before: string; after: string } {
-  const label = op.beside?.trim();
-  const lines = ({ headers, rows }: Table): string => {
-    const grid = [headers, ...rows];
-    if (label) return [label, ...op.cells.map(({ row, col }) => grid[row]![col])].join(" | ").trimEnd();
-    return [...new Set(op.cells.map(({ row }) => row))].map((row) => grid[row]!.join(" | ").trimEnd()).join("\n");
-  };
-  const after = lines(filled(block, op));
-  return { before: lines(block as Table), after };
 }
 
 /* ───────── Sheets ───────── */
