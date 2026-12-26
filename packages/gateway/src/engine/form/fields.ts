@@ -1,6 +1,7 @@
 import { blockText, type Block } from "@cocoon/shared";
 import { ANY_BOX, blanksIn, isBlank, type Blank } from "./blanks.js";
-import { askedBy, isDate, isForOffice, isPersonal, isWhom, roleOf } from "./labels.js";
+import { follow, type Met } from "./about.js";
+import { askedBy, isDate, isForOffice, isPersonal, isWhom, roleOf, type Asked } from "./labels.js";
 
 export interface Field extends Blank {
   blockId: string;
@@ -9,8 +10,12 @@ export interface Field extends Blank {
   beside?: string;
   /** What the form asks, in its own words. */
   label: string;
-  /** The same with the heading of its column: « Home Phone ». */
-  asks?: string;
+  /** The question that it is, and about whom. */
+  asked: Asked | null;
+  /** The line before it that said about whom: « Emergency contact ». */
+  about: string;
+  /** Asked before under the same title: nothing says whose it is. */
+  again: boolean;
   /** The title it stands under: « Emergency contact ». */
   part: string;
   /** Rows to fill under headings: nothing says which row is whose. */
@@ -57,17 +62,30 @@ function around(text: string, blanks: readonly Blank[], i: number): string {
   return named(rest.replace(/^[\s(]+|[)\s]+$/g, ""));
 }
 
-function inText(block: Exclude<Block, { type: "table" | "image" }>, near: { label: string }, part: string): Field[] {
+type Meet = (label: string, part: string) => Met;
+const UNSAID = { asked: null, about: "", again: false };
+const MOST_LABELS = 40;
+
+/** « Emergency contact: Luc Roy  Phone: »: the answered ones say whom the next is about. The last is left to its blank. */
+function meetAnswered(text: string, part: string, meet: Meet): void {
+  const colons = [...text.matchAll(/:(?=\s*\S)/g)].slice(0, MOST_LABELS);
+  for (const { index } of colons) meet(lastLabel(text.slice(Math.max(0, index - 160), index)), part);
+}
+
+function inText(block: Exclude<Block, { type: "table" | "image" }>, near: { label: string }, part: string, meet: Meet): Field[] {
   const text = blockText(block);
   const blanks = blanksIn(text, block.runs);
-  const base = { blockId: block.id, part };
+  const base = { blockId: block.id, part, ...UNSAID };
   if (ANY_BOX.test(text)) return [{ ...base, from: 0, to: 0, label: boxLabel(text), personal: true }];
   // « I, ____, declare that… »: a sentence that one signs.
   const sworn = isPersonal(text) && text.length > 60;
-  return blanks.map((blank, i): Field => {
+  const out = blanks.map((blank, i): Field => {
     const label = around(text, blanks, i) || near.label;
-    return { ...base, ...blank, label, ...(sworn || isPersonal(label) ? { personal: true } : {}) };
+    meetAnswered(text.slice(blanks[i - 1]?.to ?? 0, blank.from), part, meet);
+    return { ...base, ...blank, label, ...meet(label, part), ...(sworn || isPersonal(label) ? { personal: true } : {}) };
   });
+  meetAnswered(text.slice(blanks.at(-1)?.to ?? 0), part, meet);
+  return out;
 }
 
 /** A label is short and says no value: « Phone », not « 514 555-0199 ». */
@@ -77,7 +95,7 @@ const isLabel = (text: string): boolean => /\p{L}{2}/u.test(text) && oneLine(tex
 export const isHeading = (line: readonly string[]): boolean =>
   line.length > 1 && line.slice(1).every((cell) => cell.trim() && !ANY_BOX.test(cell)) && (!line[0]!.trim() || (isLabel(line[0]!) && (!known(line[0]!) || line.slice(1).every(known))));
 
-function inTable(block: Extract<Block, { type: "table" }>, halves: readonly string[], above: string): Field[] {
+function inTable(block: Extract<Block, { type: "table" }>, halves: readonly string[], above: string, meet: Meet, start: () => void): Field[] {
   const grid = [block.headers, ...block.rows];
   const hidden = new Set(halves);
   const isHalf = (row: number, col: number): boolean => hidden.has(`${row}:${col}`);
@@ -86,13 +104,22 @@ function inTable(block: Extract<Block, { type: "table" }>, halves: readonly stri
   let part = above;
   let heads: string[] | null = null;
   let listed = false;
+  const met = new Map<string, Met>();
+  const metAt = (row: number, col: number): Met => {
+    const key = `${row}:${col}`;
+    if (!met.has(key)) met.set(key, meet(grid[row]![col]!, part));
+    return met.get(key)!;
+  };
   grid.forEach((line, row) => {
     const words = line.flatMap((cell, col) => (cell.trim() ? [col] : []));
-    const base = { blockId: block.id };
+    const base = { blockId: block.id, ...UNSAID };
     const first = line[0]!.trim() && isLabel(line[0]!) ? line[0]! : "";
     if (first && words.length === 1 && line.length > 1) {
       const wide = line.every((_, col) => col === 0 || isHalf(row, col));
-      if (wide || isForOffice(first) || isWhom(first)) part = named(first);
+      if (wide || isForOffice(first) || isWhom(first)) {
+        part = named(first);
+        start();
+      }
       // « Father » before rows about him, where his name is asked.
       const next = grid.slice(row + 1).findIndex((other) => other.some((cell) => cell.trim() && isWhom(cell)));
       const about = grid.slice(row + 1, next < 0 ? undefined : row + 1 + next).flat();
@@ -109,7 +136,7 @@ function inTable(block: Extract<Block, { type: "table" }>, halves: readonly stri
       if (!labels || listed) return;
       if (rows === 1 || (rows < 0 && row === grid.length - 1)) {
         over.forEach((cell, col) => {
-          if (cell.trim() && free(row, col)) out.push(kept({ ...base, part, from: 0, to: 0, cell: { row, col }, label: named(cell), beside: cell }));
+          if (cell.trim() && free(row, col)) out.push(kept({ ...base, part, from: 0, to: 0, cell: { row, col }, label: named(cell), beside: cell, ...metAt(row - 1, col) }));
         });
       } else {
         listed = true;
@@ -118,6 +145,7 @@ function inTable(block: Extract<Block, { type: "table" }>, halves: readonly stri
       return;
     }
 
+    let value = false;
     line.forEach((cell, col) => {
       const at = { ...base, part, cell: { row, col } };
       const left = line.slice(0, col).findLastIndex((other) => other.trim());
@@ -129,15 +157,23 @@ function inTable(block: Extract<Block, { type: "table" }>, halves: readonly stri
       }
       const heading = heads?.[col]?.trim() && first && col > 0 ? heads[col]! : "";
       const label = heading ? `${named(heading)} (${named(first)})` : named(beside);
-      const more = heading ? { asks: `${named(heading)} ${named(first)}`, beside: first } : { beside };
+      const more = (): Partial<Field> => (heading ? { ...meet(`${named(heading)} ${named(first)}`, part), beside: first } : { beside, ...(left >= 0 ? metAt(row, left) : {}) });
       const blanks = blanksIn(cell);
       blanks.forEach((blank, i) => {
         const own = around(cell, blanks, i);
-        out.push(kept({ ...at, ...blank, label: own || label, ...(own ? {} : more) }));
+        out.push(kept({ ...at, ...blank, label: own || label, ...(own ? meet(own, part) : more()) }));
       });
+      // « Spouse | Luc Roy »: the label says whom the next rows are about, its answer does not.
+      if (cell.trim() && !blanks.some((one) => !one.loose)) {
+        if (value && !known(cell)) value = false;
+        else if (isLabel(cell)) {
+          metAt(row, col);
+          value = true;
+        }
+      }
       // The first free cell after a label is its answer; the next ones only when a heading says what they are.
       const next = left >= 0 && line.slice(left + 1, col).every((_, i) => isHalf(row, left + 1 + i));
-      if (!blanks.length && free(row, col) && (heading || (beside && next))) out.push(kept({ ...at, from: 0, to: 0, label, ...more }));
+      if (!blanks.length && free(row, col) && (heading || (beside && next))) out.push(kept({ ...at, from: 0, to: 0, label, ...more() }));
     });
   });
   return out;
@@ -149,6 +185,7 @@ const kept = (field: Field): Field => (isPersonal(field.label) ? { ...field, per
 export function fieldsOf(blocks: readonly Block[], halves: Halves = {}): Field[] {
   const out: Field[] = [];
   let part = "";
+  const { meet, start } = follow();
   const textAt = (i: number): string => {
     const block = blocks[i];
     return !block || block.type === "table" || block.type === "image" ? "" : blockText(block);
@@ -157,19 +194,20 @@ export function fieldsOf(blocks: readonly Block[], halves: Halves = {}): Field[]
   blocks.forEach((block, i) => {
     if (block.type === "image") return;
     if (block.type === "table") {
-      out.push(...inTable(block, halves[block.id] ?? [], part));
+      out.push(...inTable(block, halves[block.id] ?? [], part, meet, start));
       return;
     }
     const text = blockText(block);
     const next = blocks[i + 1];
     if (block.type === "heading" || (introduces(text) && next?.type === "table") || (!blanksIn(text).length && title(text) && (isWhom(text) || isForOffice(text)))) {
       part = named(text);
+      start();
       return;
     }
     // « (address) » or « Signature » stands under its line; any other name stands above.
     const [over, under] = [textAt(i - 1), textAt(i + 1)];
     const below = /^\s*\(/.test(under) || isPersonal(under) ? title(under.replace(/^\s*\(|\)\s*$/g, "")) : "";
-    out.push(...inText(block, { label: below || (/^\s*\(/.test(over) ? "" : title(over)) }, part));
+    out.push(...inText(block, { label: below || (/^\s*\(/.test(over) ? "" : title(over)) }, part, meet));
   });
   // The date beside a signature is the day one signs. « Town: » alone is a question when it is one of the usual ones.
   return out

@@ -10,7 +10,7 @@ import { asksToFill, mayAskToFill, maySayMore, type Filling } from "./ask.js";
 import { filledRuns, filledText, type Answer } from "./blanks.js";
 import { factsIn, type Fact } from "./facts.js";
 import { fieldsOf, type Field } from "./fields.js";
-import { askedBy, roleOf } from "./labels.js";
+import { roleOf } from "./labels.js";
 import { match, type Found, type Matched } from "./match.js";
 
 interface Opened extends Given {
@@ -46,9 +46,15 @@ async function read(run: Run): Promise<Opened[] | null> {
   return out;
 }
 
+/** « Phone (Emergency contact) »: whom it is about, when its own words do not say it. */
+function whose({ personal, part, label, about }: Field): string {
+  const title = about || (roleOf(part) && !roleOf(label) ? part : "");
+  return title && !personal ? ` (${clip(title, 40)})` : "";
+}
+
 /** The names of the fields, as the form writes them, in one line. */
 function listed(run: Run, fields: readonly Field[], more: (field: Field) => string = () => ""): string {
-  const names = [...new Set(fields.filter((field) => field.label && !field.loose).map((field) => clip(field.label, 60).replace(/[.;]+$/, "") + (!field.personal && roleOf(field.part) && !roleOf(field.label) ? ` (${clip(field.part, 40)})` : "") + more(field)))];
+  const names = [...new Set(fields.filter((field) => field.label && !field.loose).map((field) => clip(field.label, 60).replace(/[.;]+$/, "") + whose(field) + more(field)))];
   const rest = names.length - MOST_NAMED;
   return [...names.slice(0, MOST_NAMED), ...(rest > 0 ? [SAY.andMore(run.locale, String(rest))] : [])].join(", ");
 }
@@ -81,11 +87,13 @@ function editsOf(run: Run, blocks: readonly Block[], found: ReadonlyMap<Field, F
   });
 }
 
-function notesOf(run: Run, fields: readonly Field[], { found, several, missing }: Matched, searched: boolean): string[] {
+function notesOf(run: Run, fields: readonly Field[], { found, several, missing, used }: Matched, searched: boolean, said: readonly Fact[]): string[] {
   const { locale } = run;
   const say = (words: string, text: (words: string) => string): string[] => (words ? [text(words)] : []);
   const both = (values: readonly string[]): string => ` (${values.slice(0, 3).map((value) => clip(value, 40)).join(" / ")}${values.length > 3 ? " / …" : ""})`;
+  const unused = said.filter((fact) => !used.has(fact));
   return [
+    ...say(unused.map(({ label, value }) => `${clip(label, 40)} (${clip(value, 40)})`).join(", "), (words) => SAY.noPlace(locale, words)),
     ...say(listed(run, [...several.keys()], (field) => both(several.get(field)!)), (words) => SAY.several(locale, words)),
     ...say(listed(run, missing), (words) => (found.size || several.size || searched ? SAY.notFound(locale, words) : SAY.formAsks(locale, words))),
     ...say(listed(run, fields.filter((field) => field.personal)), (words) => SAY.personal(locale, words)),
@@ -117,12 +125,12 @@ async function formAmong(run: Run): Promise<{ form: Opened; others: Opened[] } |
 
 /** What the request asks of this form; null when it says something that is not for a form. */
 function asking(run: Run, names: readonly string[], fields: readonly Field[]): Filling | null {
-  const keys = new Set(fields.map((field) => askedBy(field.asks ?? field.label)?.key));
+  const keys = new Set(fields.map((field) => field.asked?.key));
   return asksToFill(run.request, names, (fact) => fact.known || keys.has(fact.key));
 }
 
-function fill(run: Run, doc: CanvasDoc, fields: readonly Field[], matched: Matched, searched: boolean): void {
-  const notes = notesOf(run, fields, matched, searched);
+function fill(run: Run, doc: CanvasDoc, fields: readonly Field[], matched: Matched, searched: boolean, said: readonly Fact[]): void {
+  const notes = notesOf(run, fields, matched, searched, said);
   propose(run, doc, editsOf(run, blocksOf(doc.content), matched.found), notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]);
 }
 
@@ -134,10 +142,9 @@ function fillMore(run: Run): boolean {
   const fields = fieldsIn(run, run.doc);
   const said = asking(run, [], fields)?.said ?? [];
   const matched = match(fields, [], said);
-  const taken = new Set([...matched.found.values()].map(({ value }) => value));
-  if (!said.length || !said.every(({ value }) => taken.has(value))) return false;
+  if (!said.length || !said.every((fact) => matched.used.has(fact))) return false;
   run.live.mark(run.live.step("think", STEP.filling(run.doc.title)), "done");
-  fill(run, run.doc, fields, matched, true);
+  fill(run, run.doc, fields, matched, true, said);
   return true;
 }
 
@@ -166,9 +173,10 @@ export async function fillForm(run: Run): Promise<boolean> {
   await new Promise((resolve) => setImmediate(resolve));
   const fields = fieldsIn(run, doc);
   const facts = chosen.others.flatMap((one): Fact[] => factsIn(one.content, { sourcePath: one.sourcePath, fileName: one.name }, locale));
-  const matched = match(fields, facts, asking(run, files.map((file) => file.name), fields)?.said ?? []);
+  const said = asking(run, files.map((file) => file.name), fields)?.said ?? [];
+  const matched = match(fields, facts, said);
   check(run);
   live.mark(step, "done");
-  fill(run, doc, fields, matched, chosen.others.length > 0);
+  fill(run, doc, fields, matched, chosen.others.length > 0, said);
   return true;
 }

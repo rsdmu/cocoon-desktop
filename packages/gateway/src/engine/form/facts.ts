@@ -3,7 +3,8 @@ import { clip } from "../language.js";
 import { blanksIn } from "./blanks.js";
 import { topOfCv } from "./cv.js";
 import { isHeading } from "./fields.js";
-import { askedBy, fits, isDate, isLastName, isOwn, roleOf, under, type Asked } from "./labels.js";
+import { follow, isCard, isName, isTheirs, type Met, ofTheSame, type Person, personNamed } from "./about.js";
+import { askedBy, fits, isDate, isLastName, isOwn, roleOf, type Asked } from "./labels.js";
 
 /** Something a file or the request says of someone: « Phone: 514 555-0199 ». */
 export interface Fact extends Asked {
@@ -13,6 +14,8 @@ export interface Fact extends Asked {
   part: string;
   /** Null when the person said it in the request. */
   source: Citation | null;
+  /** The person of the file it is about, when one is named. */
+  who?: Person;
 }
 
 interface Line {
@@ -87,11 +90,10 @@ function pairsOf(cells: readonly string[], heads: readonly string[] | null, alon
 /** « Name | Phone » over what it says; « Name | Marie » is no heading. */
 const isHead = (cells: readonly string[]): boolean => (cells.length === 2 ? cells.every(known) : isHeading(cells));
 
-function factOf(label: string, value: string, part: string, source: Citation | null, about = part): Fact[] {
-  const asked = askedBy(label);
+function factOf({ asked }: Met, label: string, value: string, part: string, source: Citation | null): Fact[] {
   const words = oneLine(value).replace(/[;,]$/, "");
   if (!asked || !words || isDate(label) || blanksIn(words).length || /[\u2610-\u2612]/.test(words) || !fits(asked.key, words)) return [];
-  return [{ ...under(asked, about), label: oneLine(label), value: words, part, source }];
+  return [{ ...asked, label: oneLine(label), value: words, part, source }];
 }
 
 /** All that a file says as a label and its value. Nothing is read between the lines. */
@@ -102,7 +104,28 @@ export function factsIn(content: DocContent, base: { sourcePath: string; fileNam
   let about = { title: "", level: 0 };
   const under = (title: string, level: number): void => {
     part = title;
+    // « Health » is still about the same person; « Pine Plumbing » may not be.
+    if (!ofTheSame(title)) who = isOwn(title) ? first : null;
+    // « 12 Elm Street », under « Emergency contact: Luc Roy », is no title: what follows is still about Luc.
+    if (level || roleOf(title) || isOwn(title)) order.start();
     if (roleOf(title) || isOwn(title) || (level && level <= about.level)) about = { title, level: level || about.level };
+  };
+  const cv = topOfCv(lines, base);
+  const order = follow();
+  // Whose lines these are: the last one named, until a title or a sentence comes between.
+  let first: Person | null = cv ? { ...(cv.facts[0]?.key === "name" ? { full: cv.facts[0].value } : {}) } : null;
+  let who = first;
+  /** Said beside no name, after one was named. */
+  const apart = new Set<Fact>();
+  let paired = 0;
+  const told = (pairs: ReadonlyArray<[string, string]>, source: Citation): Fact[] => {
+    paired += pairs.length ? 1 : 0;
+    return pairs.flatMap(([label, value]) => factOf(order.meet(label, about.title, part, value), label, value, part, source)).map((fact) => {
+      if (!fact.role && isName(fact)) who = personNamed(who, fact);
+      first ??= who;
+      if (first && !who) apart.add(fact);
+      return who ? { ...fact, who } : fact;
+    });
   };
   let heads: string[] | null = null;
   let headsAt = -1;
@@ -119,23 +142,30 @@ export function factsIn(content: DocContent, base: { sourcePath: string; fileNam
       // One row under its headings; a list of people has more, and is about none of them.
       const after = lines[i + 1];
       const alone = headsAt === i - 1 && (!after?.cells || !!after.top || !after.text.trim());
-      return pairsOf(cells, heads, alone).flatMap(([label, value]) => factOf(label, value, part, source, about.title));
+      return told(pairsOf(cells, heads, alone), source);
     }
     const words = cells ? cells.join(" ") : text;
     const pairs = pairsIn(words);
     // « Emergency contact », « Mother: »: what comes under it is about them.
     if (line.title || (!pairs.length && oneLine(words).length <= 60 && !/[.!?,;]\s*$/.test(words))) under(oneLine(words).replace(/\s*:$/, ""), line.title ?? 0);
-    return pairs.flatMap(([label, value]) => factOf(label, value, part, source, about.title));
+    else if (!pairs.length) who = null;
+    // All that stands above the first part of a CV is about who wrote it.
+    if (cv && i < cv.until) who = first;
+    return told(pairs, source);
   });
+  // Before any name, a phone is the person's in their own notes, not in a letter nor on an invoice.
+  const card = !cv && isCard(lines.map(({ text }) => text), paired);
+  const theirs = facts.filter((fact) => fact.role || !isTheirs(fact) || fact.who || (card && !apart.has(fact)));
   const whose = ({ role, part: title }: Fact): string => `${role}\n${title}`;
-  const firsts = new Set(facts.filter((fact) => fact.key === "first name").map(whose));
-  return [...facts, ...topOfCv(lines, base)].map((fact) => (firsts.has(whose(fact)) && isLastName(fact.key, fact.label) ? { ...fact, key: "last name" } : fact));
+  const firsts = new Set(theirs.filter((fact) => fact.key === "first name").map(whose));
+  const top = (cv?.facts ?? []).map((fact): Fact => ({ ...fact, who: first! }));
+  return [...theirs, ...top].map((fact) => (firsts.has(whose(fact)) && isLastName(fact.key, fact.label) ? { ...fact, key: "last name" } : fact));
 }
 
 const STOP = "(?=\\s*(?:[;\\n!?]|\\.(?:\\s|$)|,? (?:and|et) (?:my|our|mon|ma|mes|notre|nos)\\b|$))";
 const MINE = [
-  new RegExp(`(?<![\\p{L}'])(?:my|our) ([\\p{L}' -]{2,50}?) (?:is|are) (\\S.{0,200}?)${STOP}`, "giu"),
-  new RegExp(`(?<![\\p{L}'])(?:mon|ma|mes|notre|nos) ([\\p{L}'’ -]{2,50}?) (?:est|sont) (\\S.{0,200}?)${STOP}`, "giu"),
+  new RegExp(`(?<![\\p{L}'])(?:my|our) ([\\p{L}' -]{2,50}?) (?:is|are) (?:called |named )?(\\S.{0,200}?)${STOP}`, "giu"),
+  new RegExp(`(?<![\\p{L}'])(?:mon|ma|mes|notre|nos) ([\\p{L}'’ -]{2,50}?) (?:est|sont|s['’]appelle(?:nt)?) (\\S.{0,200}?)${STOP}`, "giu"),
 ];
 const CALLED = new RegExp(`(?<![\\p{L}'])(?:i am called|je m['’]appelle|call me) (\\S.{0,80}?)${STOP}`, "giu");
 
@@ -144,5 +174,8 @@ export function factsSaid(request: string): Fact[] {
   const said = MINE.flatMap((form) => [...request.matchAll(form)].map((match): [string, string] => [match[1]!, match[2]!]));
   const names = [...request.matchAll(CALLED)].map((match): [string, string] => ["name", match[1]!]);
   const lines = request.split(/\n|(?<=[.!?;])\s+|,\s+(?=\p{L}[\p{L} ]{1,30}\s?:\s)/u).flatMap((line) => pairsIn(line.replace(/[.;]$/, "")));
-  return [...said, ...names, ...lines].flatMap(([label, value]) => factOf(label, value, "", null));
+  // « My wife is …, and my phone is … »: each says whose it is. The lines follow each other, as in a file.
+  const alone = [...said, ...names].flatMap(([label, value]) => factOf(follow().meet(label, ""), label, value, "", null));
+  const after = follow();
+  return [...alone, ...lines.flatMap(([label, value]) => factOf(after.meet(label, ""), label, value, "", null))];
 }

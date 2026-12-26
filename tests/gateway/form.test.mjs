@@ -82,6 +82,20 @@ describe("a form", () => {
     assert.deepEqual(said(work, m)[0], [`Name: ${LINE}  Phone: ${LINE}`, `Name: Nadia Fortin  Phone: ${LINE}`]);
   });
 
+  it("says whom an empty place is about, and what was told that has no place", async () => {
+    const work = box();
+    const doc = work.start(text(`Name: ${LINE}`, `Phone: ${LINE}`, `Emergency contact: ${LINE}`, `Phone: ${LINE}`), "Card");
+    const m = await work.ask("Fill in this form, my wife's phone is 418 555-0177", { docId: doc.id, attachments: [file("me.docx")] });
+    assert.equal(m.text, "I propose 2 changes. Accept or reject them.\n\nI found no place in this form for: wife's phone (418 555-0177).\n\nI did not find an answer for these, so I left them empty: Emergency contact, Phone (Emergency contact).");
+  });
+
+  it("an answer that is written in another way was used", async () => {
+    const work = box();
+    const doc = work.start(text(`First name: ${LINE}  Last name: ${LINE}`, `Date of birth (YYYY-MM-DD): ${LINE}`), "Card");
+    const m = await work.ask("My name is Nadia Fortin and my date of birth is 3 May 1980", { docId: doc.id });
+    assert.deepEqual([m.text, changes(work, m).map(({ after }) => after)], ["I propose 2 changes. Accept or reject them.", ["First name: Nadia  Last name: Fortin", "Date of birth (YYYY-MM-DD): 1980-05-03"]]);
+  });
+
   it("the word of the person comes before the files", async () => {
     const work = box();
     const m = await work.ask("Fill in this form with me.docx, my phone is 418 555-0150", both);
@@ -102,7 +116,7 @@ describe("a form", () => {
 
   it("is not opened for a request that tells something it does not ask", async () => {
     const work = box();
-    const m = await work.ask("Fill in this form, my dog is called Rex", both);
+    const m = await work.ask("Fill in this form, my car is blue", both);
     assert.deepEqual([m.changeSetId, m.steps.some((step) => /Looking for the answers/.test(step.label.en))], [undefined, false]);
     assert.deepEqual(work.sessions.get(work.session.id).docs, []);
   });
