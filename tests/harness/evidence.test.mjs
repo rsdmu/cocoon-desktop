@@ -45,12 +45,13 @@ test("the same letters with another sense give no word", () => {
   const uses = (words) => evidence.terms(words, "en", "fr", []).map((t) => t.use);
   for (const words of [
     "The van is 40 minutes late, so wait at the meeting spot.", "It takes a few minutes, and we are all meeting on the board walk.", "Within minutes we were meeting again.", "They're also meeting the board for twenty-five minutes.",
-    "Call the store in order to deliver it.", "Please leave the sick bird in its box.", "You must leave by the annual fair.",
+    "The last five minutes of the board game were long.", "It rained in the first ten minutes of the board session.", "They have been meeting the board since noon.", "Call the store in order to deliver it.", "Please leave the sick bird in its box.", "You must leave by the annual fair.",
   ]) assert.deepEqual(uses(words), [], words);
   for (const [words, use] of [
-    ["The board approved the minutes in two minutes.", "procès-verbal"], ["The June 12 minutes of the board are signed.", "procès-verbal"], ["Send the minutes after the board vote.", "procès-verbal"],
+    ["The board approved the minutes in two minutes.", "procès-verbal"], ["The June 12 minutes are ready for the board.", "procès-verbal"], ["Send the minutes after the board vote.", "procès-verbal"],
+    ["The last two minutes of the school board are signed.", "procès-verbal"], ["The committee has a few minutes to approve.", "procès-verbal"], ["Attached are the 3 minutes adopted by the board.", "procès-verbal"],
     ["The meeting is at noon.", "réunion"], ["We are meeting before the general meeting.", "réunion"], ["Your order will ship today. Call in order to change it.", "commande"],
-    ["Annual leave this year ends in May.", "congé"], ["Her request for leave is here.", "congé"], ["The committee needs a chair. Stack the chairs after.", "présidence"], ["The chairs of both boards agree.", "présidence"],
+    ["Annual leave this year ends in May.", "congé"], ["Her request for leave is here.", "congé"], ["Taking leave this week needs a sick note.", "congé"], ["They may leave without pay if a child is sick.", "congé"], ["The committee needs a chair. Stack the chairs after.", "présidence"], ["The chairs of both boards agree.", "présidence"], ["The committee chairs spoke.", "présidence"], ["New chairs were appointed by the board.", "présidence"],
   ]) assert.ok(uses(words).includes(use), words);
 });
 
