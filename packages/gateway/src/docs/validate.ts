@@ -70,6 +70,7 @@ const OPS: Record<DocOp["op"], Check> = {
   insert_block: shape({ afterId: after, block }),
   delete_block: shape({ blockId: id }),
   move_block: shape({ blockId: id, afterId: after }),
+  set_table_cells: shape({ blockId: id, cells: list(shape({ row: int(0, MAX_ROW - 1), col: int(0, MAX_COL - 1), text: str })), beside: opt(str), author: opt(author) }),
   set_cells: shape({ sheetId: id, cells: list(shape({ row: int(0, MAX_ROW - 1), col: int(0, MAX_COL - 1), cell: nullable(cell) })) }),
   insert_rows: lines,
   delete_rows: lines,

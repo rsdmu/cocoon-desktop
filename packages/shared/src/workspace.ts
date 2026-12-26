@@ -142,6 +142,12 @@ export interface DocSummary {
   unsaved: boolean;
 }
 
+export interface TableCell {
+  row: number;
+  col: number;
+  text: string;
+}
+
 /** What a person does by hand. Ids of new blocks are made by the client (`newId("b")`). */
 export type DocOp =
   | { op: "set_title"; title: string }
@@ -149,6 +155,11 @@ export type DocOp =
   | { op: "insert_block"; afterId: string | null; block: Block }
   | { op: "delete_block"; blockId: string }
   | { op: "move_block"; blockId: string; afterId: string | null }
+  /**
+   * Cells of a table in a text; row 0 is its headers. One op for each answer of a form, so that each is accepted alone.
+   * `beside`: the words of the label the answer belongs to; when they are not in its row or its column any more, the op is stale.
+   */
+  | { op: "set_table_cells"; blockId: string; cells: TableCell[]; beside?: string; author?: Author }
   | { op: "set_cells"; sheetId: string; cells: Array<{ row: number; col: number; cell: Cell | null }> }
   | { op: "insert_rows" | "delete_rows" | "insert_cols" | "delete_cols"; sheetId: string; at: number; count: number }
   | { op: "add_sheet"; sheet: Sheet; at?: number }

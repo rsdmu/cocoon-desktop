@@ -250,6 +250,8 @@ describe("routes", () => {
     const typed = [{ op: "set_title", title: "Offer" }];
     const mine = { deviceId: "d_desk", author: "user" };
     await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed }, ["docs.apply", "doc_1", 3, typed, mine, { step: false }]);
+    const inTable = [{ op: "set_table_cells", blockId: "b", cells: [{ row: 1, col: 1, text: "514 555-0199" }], beside: "Phone" }];
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: inTable }, ["docs.apply", "doc_1", 3, inTable, mine, { step: false }]);
     await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed, step: true }, ["docs.apply", "doc_1", 3, typed, mine, { step: true }]);
     await passes("DELETE", "/api/docs/doc_1?session=s_1", undefined, ["docs.close", "doc_1", "s_1"], 204);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);

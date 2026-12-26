@@ -276,6 +276,16 @@ function parseOp(input: unknown, where: string): DocOp {
       return { op, blockId: id(o.blockId, at("blockId")) };
     case "move_block":
       return { op, blockId: id(o.blockId, at("blockId")), afterId: idOrNull(o.afterId, at("afterId")) };
+    case "set_table_cells":
+      return {
+        op,
+        blockId: id(o.blockId, at("blockId")),
+        cells: array(o.cells, LIMITS.cells, at("cells"), (item, w) => {
+          const c = object(item, w);
+          return { row: whole(c.row, 0, MAX_ROWS - 1, `${w}.row`), col: whole(c.col, 0, MAX_COLS - 1, `${w}.col`), text: text(c.text, LIMITS.text, `${w}.text`) };
+        }),
+        ...(o.beside === undefined ? {} : { beside: text(o.beside, LIMITS.text, at("beside")) }),
+      };
     case "set_cells":
       return {
         op,

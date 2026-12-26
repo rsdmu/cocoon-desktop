@@ -55,6 +55,8 @@ function about(op: DocOp): string | null {
       return `email ${Object.keys(op).sort().join()}`;
     case "set_cells":
       return `cells ${op.sheetId} ${op.cells.map((c) => `${c.row}:${c.col}`).join()}`;
+    case "set_table_cells":
+      return `cells ${op.blockId} ${op.cells.map((c) => `${c.row}:${c.col}`).join()}`;
     case "replace_block":
     case "delete_block":
       return op.blockId;
@@ -72,9 +74,11 @@ function about(op: DocOp): string | null {
 
 /** A paragraph changed twice is one change, from what the person has to the last words: never two to accept for one. */
 export function joined(edits: Edit[]): Edit[] {
-  const out: Edit[] = [];
+  let out: Edit[] = [];
   for (const edit of edits) {
     const { op } = edit;
+    // The whole table written again holds its cells.
+    if (op.op === "replace_block" || op.op === "delete_block") out = out.filter(({ op: old }) => old.op !== "set_table_cells" || old.blockId !== op.blockId);
     const key = about(op);
     const at = key === null ? -1 : out.findLastIndex((one) => about(one.op) === key);
     const old = out[at]?.op;
