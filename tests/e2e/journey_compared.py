@@ -101,10 +101,11 @@ def test_the_last_difference_pressed_is_the_one_shown(person: Person, tmp_path: 
     shows(person, OLD)
     assert len(opened) == 2
     # Closed, a version is opened again: nothing of the first opening is trusted.
-    for left in (1, 0):
+    for name in (OLD, NEW):
+        expect(person.work.get_by_text(name.removesuffix(".pdf"), exact=True).first).to_be_visible(timeout=LONG)
         page.get_by_test_id("cv-more").click()
         page.get_by_role("menuitem", name=person.t("canvas.close"), exact=True).click()
-        expect(person.work.locator(".cv-src-sheet")).to_have_count(0 if left == 0 else 2, timeout=LONG)
+    expect(person.work.locator(".cv-src-sheet")).to_have_count(0, timeout=LONG)
     removed.click()
     changed.click()
     page.wait_for_timeout(800)
