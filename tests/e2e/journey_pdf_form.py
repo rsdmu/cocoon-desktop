@@ -121,6 +121,13 @@ def test_letters_of_a_pdf_are_kept_wherever_one_scrolls(person: Person, cocoon: 
     page.keyboard.type(" Diaz", delay=20)
     expect(field(person, "Name")).to_have_value("Ana Diaz")
     expect(field(person, "Name")).to_be_in_viewport()
+    # Tab from a field out of sight goes to the next one, as from any other.
+    person.work.locator(".cv-src-scroll").evaluate("one => { one.scrollTop = one.scrollHeight }")
+    expect(field(person, "Name")).not_to_be_in_viewport()
+    page.wait_for_timeout(300)
+    page.keyboard.press("Tab")
+    page.keyboard.type("514", delay=20)
+    expect(field(person, "Phone")).to_have_value("514")
 
 
 @pytest.mark.account
@@ -137,7 +144,6 @@ def test_each_answer_of_a_pdf_is_decided_alone(person: Person, cocoon: Cocoon, t
     press(person, "accept")
     expect(field(person, "I agree")).to_be_checked(timeout=LONG)
     press(person, "reject")
-    expect(field(person, "Email")).to_be_checked(timeout=LONG)
     # The last one is three pages down: it is shown before it is decided.
     far = person.work.locator('[data-field="f8"][data-change]')
     expect(far).to_be_in_viewport(timeout=LONG)
@@ -145,6 +151,7 @@ def test_each_answer_of_a_pdf_is_decided_alone(person: Person, cocoon: Cocoon, t
     # The first one waits still, and is shown again.
     expect(comes(person)).to_have_count(1, timeout=LONG)
     expect(comes(person)).to_contain_text("Diaz")
+    expect(field(person, "Email")).to_be_checked()
     press(person, "accept")
     expect(review(person)).to_have_count(0, timeout=LONG)
     expect(field(person, "Name")).to_have_value("Ana Diaz")
