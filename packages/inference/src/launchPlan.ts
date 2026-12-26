@@ -20,6 +20,7 @@ import {
 } from "./runtimeGuard.js";
 import type { RuntimeExecutionMode, RuntimeStartOptions } from "./runtimeInterface.js";
 import { resolveRuntimeModel, type ResolvedModelSelection } from "./runtimeResolver.js";
+import { resolveTuning } from "./tuning.js";
 import { resolveLlamaServerBinary, type ResolvedLlamaServerBinary } from "./serverBinary.js";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -209,6 +210,7 @@ export function buildLlamaServerLaunchPlan(
     modelPath: model.modelPath,
     pleShardPath: model.pleShardPath,
     draftModelPath: model.draftModelPath,
+    tuningPath: resolveTuning(options.tuningPath ?? env.COCOON_TUNING_PATH),
     contextTokens,
     maxOutputTokens,
     threads,

@@ -1,3 +1,4 @@
+import { leftUnfilled } from "@cocoon/harness";
 import { newId, type Attachment, type CanvasDoc, type ChatMessage, type Device, type SendMessageInput, type SessionDetail } from "@cocoon/shared";
 import { GatewayError, type EnginePort } from "../ports.js";
 import { answer } from "./answer.js";
@@ -245,6 +246,8 @@ async function work(run: Run): Promise<void> {
   if (stepBack(run)) return;
   // A small model answers thanks with everything it knows of the last file.
   if (!input.shortcut && !input.attachments?.length && isThanks(run.request) && !justAsked(run)) return run.live.say(SAY.welcome(run.locale));
+  // The model would translate the emptiness, or the answer above.
+  if (!run.doc && !input.attachments?.length && !input.command && leftUnfilled(run.request)) return run.live.say(SAY.noText(run.locale));
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
   let job = input.changes && run.doc ? changeOf(run.doc.content.kind) : decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.

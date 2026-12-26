@@ -58,16 +58,51 @@ describe("a new deck", () => {
     const rows = Array.from({ length: 20 }, (_, i) => `ROW: Tool ${i + 1} | $${i + 1}`).join("\n");
     const deck = `SLIDE: The shed | Our tools\nSLIDE: Prices\nROW: Tool | Price\n${rows}\n`;
     const ask = async (request) => { const box = setup({ model: saying(deck) }); const m = await box.ask(request); return [box.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), m.text]; };
-    const [two, said] = await ask("Make 2 slides with the prices of our tools");
-    assert.deepEqual(two, [0, 14]);
-    assert.match(said, /This had no room in the number of slides you asked for: Prices \(a table of 6 rows\)\./);
-    for (const [request, sizes] of [["Make 3 slides with the prices of our tools", [0, 14, 6]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
+    for (const [request, sizes] of [["Make 2 slides with the prices of our tools", [0, 20]], ["Make 3 slides with the prices of our tools", [0, 13, 7]], ["Make slides with the prices of our tools", [0, 10, 10]]]) {
       const [all, text] = await ask(request);
       assert.deepEqual(all, sizes);
       assert.doesNotMatch(text, /no room/);
     }
+    const many = setup({ model: saying(`${deck}${rows.replaceAll("Tool", "Part")}`) });
+    assert.deepEqual(many.docs.get((await many.ask("Make 2 slides with the prices of our tools")).docId).content.slides.map((s) => s.table?.rows.length ?? 0), [0, 40], "what follows the rows that follow");
+    const two = setup({ model: saying(`${deck}\nROW: Boat | Fee | Place\nROW: Raft | $22 | Lake\nROW: Tern | $18 | River\n`) });
+    const m = await two.ask("Make 2 slides with the prices of our tools");
+    assert.deepEqual(two.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), [0, 20]);
+    assert.match(m.text, /This had no room in the number of slides you asked for: Prices \(a table of 2 rows\)\./);
+    // Points that have no room come between the rows and those that go on; a chart comes after them.
+    const shown = async (words, count) => {
+      const box = setup({ model: saying(`SLIDE: The shed | What we lend\n${words}`) });
+      const made = await box.ask(`Write ${count} slides on what the shed lends`);
+      return [box.docs.get(made.docId).content.slides.slice(1).map((s) => s.table?.rows.length ?? (s.chart ? "chart" : s.bullets.length)), /no room/.test(made.text)];
+    };
+    const wide = Array.from({ length: 11 }, (_, i) => `ROW: Saw ${i + 1} | To be cleaned and oiled after each use, then hung on the wall of the shed with its name facing the door, and its guard on`).join("\n");
+    const under = `SLIDE: Saws | Sharp | Oiled | Dry | Named | Hung\nROW: Saw | Care\n${wide}`;
+    assert.deepEqual([await shown(under, 2), await shown(under, 3), await shown(under, 4)], [[[11], true], [[11, 2], false], [[8, 2, 3], false]]);
+    const before = `SLIDE: Prices | Paid in cash | No change\nROW: Price of the tool | Now\n${rows}\nCHART: bar | Loans | May = 31 | June = 44`;
+    assert.deepEqual([await shown(before, 2), await shown(before, 3), await shown(before, 4)], [[[20], true], [[20, "chart"], false], [[13, 7, "chart"], false]]);
     const part = setup({ model: saying("SLIDE: Fees | New\nROW: Boat | Fee\nROW: Raft | $22\nROW: Tern | $18\nROW: Skua | $30\nCHART: bar | Fee | Raft = 22 | Tern = 18") });
     assert.match((await part.ask("Make slides on our fees, with a chart: raft 22, tern 18, skua 30")).text, /not in its chart: Fee \(Skua\)/);
+  });
+
+  it("a deck that would have more than twenty slides says what is not in it", async () => {
+    const ask = async (words, request = "Make slides on the tools we lend", locale = "en") => {
+      const box = setup({ model: saying(words) });
+      const m = await box.ask(request, { locale });
+      return [box.docs.get(m.docId).content.slides, m.text];
+    };
+    const tools = (count) => Array.from({ length: count }, (_, i) => `SLIDE: Tool ${i + 1} | Sharp | Clean`).join("\n");
+    const [all, quiet] = await ask(tools(20));
+    assert.equal(all.length, 20);
+    assert.doesNotMatch(quiet, /at most|not in it/);
+    const [most, said] = await ask(`${tools(22)}\nSLIDE: Thank you\n`);
+    assert.equal(most.length, 20);
+    assert.match(said, /A new deck has at most 20 slides\. This is not in it: Tool 21 \(2 points\); Tool 22 \(2 points\)\. Ask for it in a second deck\./, "a title alone is no slide");
+    assert.match((await ask(tools(29)))[1], /Tool 26 \(2 points\); and 3 more\./);
+    const rows = Array.from({ length: 40 }, (_, i) => `ROW: Outil ${i + 1} | ${i + 1} $`).join("\n");
+    const [slides, french] = await ask(`${tools(18)}\nSLIDE: Les prix de nos outils\nROW: Outil | Prix\n${rows}\n`, "Fais des diapos sur les outils que nous prêtons", "fr");
+    const there = slides.flatMap((s) => s.table?.rows ?? []).length;
+    assert.ok(there > 0 && there < 40);
+    assert.match(french, new RegExp(`a au plus 20 diapositives\\. Ceci n’y est pas : Les prix de nos outils \\(${40 - there} autres lignes\\)\\. Demandez-le`));
   });
 
   it("has the totals of an attached table, worked out over every row; an answer about it is asked as before", async () => {

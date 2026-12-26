@@ -1,9 +1,9 @@
 import { sourceIds } from "../model/grammar.js";
 import type { Evidence, Finding, Kit, Piece, Recipe, Task, Verdict } from "../types.js";
 import { countWords } from "../understand/words.js";
-import { grouped, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
+import { grouped, noText, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
 import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
-import { NOTE, part, SAY } from "./words.js";
+import { part, SAY } from "./words.js";
 
 const WHOLE_STYLE = /\b(?:tone|ton|formal|formel\w*|warm\w*|friendl\w*|clear\w*|polish|improve|am[ée]lior\w*|clair\w*|chaleureu\w*|rewrite|r[ée][ée]cri\w*|reformul\w*|rephrase|reword|tutoie\w*|vouvoie\w*)\b/i;
 
@@ -79,7 +79,7 @@ export const rewrite: Recipe = {
   kinds: ["rewrite", "shorten", "simplify", "correct"],
   async run(task, kit) {
     const stretches = stretchesOf(task);
-    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], empty: true, citations: [], findings: [], notes: [] };
+    if (!stretches.length) return noText(task);
     const evidence = await prepare(kit, task);
     const notes = omissions(evidence);
     const all = wordsOf(stretches);

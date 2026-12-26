@@ -150,3 +150,19 @@ walk-in clinic|clinique sans rendez-vous||
 appointment|rendez-vous||
 `),
 ];
+
+const MONTH = "january|february|march|april|may|june|july|august|september|october|november|december";
+const COUNT = `(?<!(?:${MONTH}) )\\d{1,3}|half|few|several|some|many|more|extra|couple of|within|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\\w+)?|hundred`;
+const PAID = "sick|parental|unpaid|paid|annual|maternity|paternity|medical|family|bereavement|personal|take|takes|taking|took|taken|request|on|of|the|my|your|his|her|our|their";
+
+/** « The last three minutes of the board », « 12 minutes adopted »: counted, and still a document. « Of the board meeting », « two minutes to sign » are time. */
+const IN_WRITING = String.raw`(?! (?:of (?:(?:the|our|your|this|that) )?(?:\w+ )?(?:board|committee|council|assembly)\b(?! (?:game|meeting|session)s?\b)|(?:adopted|approved|signed)\b))`;
+
+/** The same English letters with another sense, folded: the entry is not read there. « 25 minutes » are no « procès-verbal ». */
+export const OTHER_SENSE: Readonly<Record<string, RegExp>> = {
+  minutes: new RegExp(`(?<![a-z0-9])(?:${COUNT})[ -]minutes\\b${IN_WRITING}|\\bminutes (?:late|away|long|ago)\\b`, "g"),
+  meeting: /\bmeeting (?:point|place|spot|up)\b|(?:\b(?:are|is|am|be|been|were|was)|'re|'m) (?:(?:still|all|also|now|not|only|just) )?meeting\b/g,
+  order: /\bin order (?:to|that|for)\b/g,
+  chair: /(?<!\b(?:committee|board|council|panel) )\bchairs\b(?! (?:of|(?:(?:are|were|will be) )?(?:elected|appointed|chosen))\b)/g,
+  leave: new RegExp(`(?:\\b(?:please|will|can|could|must|should|may|not|don't|never|i|you|we|they)|'ll) leave\\b(?! with(?:out)? pay)|(?<!\\b(?:${PAID}) )\\bleave (?:the|an?|my|your|his|her|our|their|it|them|us|me|this|that|early|now)\\b`, "g"),
+};
