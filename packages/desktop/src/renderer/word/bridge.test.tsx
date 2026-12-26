@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "@cocoon/shared";
 import { pieceEdits } from "./editText.js";
-import { p, t, type FakeParagraph } from "./testing/fakeWord.js";
+import { p, t, type FakeParagraph, type FakeTable } from "./testing/fakeWord.js";
 import { bridgeOf, change, para } from "./testing/tools.js";
 
 describe("pieceEdits", () => {
@@ -127,6 +127,22 @@ describe("the bridge", () => {
     expect(await bridge.apply(phone, [phone])).toBe("changed");
     expect(await bridge.apply(wrong, [wrong])).toBe("changed");
     expect(await bridge.goTo(answer(2, "Address", "12 Elm"))).toBe(true);
+  });
+
+  it("never writes an answer beside the same label of another part", async () => {
+    const { fake, bridge } = bridgeOf([t([["Father", ""], ["Phone", ""], ["Mother", ""], ["Phone", ""]])]);
+    const { blocks } = await bridge.read("");
+    const answer = (row: number, text: string) =>
+      change({ op: "set_table_cells", blockId: blocks[0].id, cells: [{ row, col: 1, text }], beside: "Phone" }, "Phone |", `Phone | ${text}`);
+    const [father, mother] = [answer(1, "514"), answer(3, "438")];
+    expect(await bridge.apply(father, [father, mother])).toBe("done");
+    const { values } = fake.doc.items[0] as FakeTable;
+    values.splice(0, 4, ["Mother", ""], ["Phone", ""], ["Father", ""], ["Phone", ""]);
+    expect(await bridge.apply(mother, [father, mother])).toBe("changed");
+    expect(values.map((row) => row[1])).toEqual(["", "", "", ""]);
+    values.splice(0, 4, ["Father", ""], ["Phone", "514"], ["Mother", ""], ["Phone", ""]);
+    expect(await bridge.apply(mother, [father, mother])).toBe("done");
+    expect(values[3][1]).toBe("438");
   });
 
   it("inserts at the cursor with styles and gives the person's tracking back", async () => {
