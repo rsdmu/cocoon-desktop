@@ -32,10 +32,12 @@ const time = async (work, size) => {
  * Over the limit, the machine may be slow or busy: a text four times shorter then takes about four times less. With a rule
  * that tries every way, it takes sixteen times less. Each length is taken twice, and the better time counts.
  */
-async function quick(what, work, size = LONG, most = MOST) {
+async function quick(what, work, size = LONG) {
   const took = await time(work, size);
-  if (took < most) return;
-  const [long, short] = [Math.min(took, await time(work, size)), Math.min(await time(work, size / 4), await time(work, size / 4))];
+  if (took < MOST) return;
+  fair(what, Math.min(took, await time(work, size)), Math.min(await time(work, size / 4), await time(work, size / 4)));
+}
+function fair(what, long, short) {
   assert.ok(long < 8 * short, `${what}: ${Math.round(long)} ms, and ${Math.round(short)} ms for a text four times shorter`);
   assert.ok(long < 10_000, `${what}: ${Math.round(long)} ms`);
 }
@@ -66,8 +68,11 @@ describe("long runs of one thing hold nothing up", () => {
     await quick("an edit", (size) => ((length = size), box.ask("Make the first paragraph warmer", { docId: doc.id, selection: { docId: doc.id, blockIds: ["b_one"], text: "" } })), 8000);
   });
 
-  it("a rule that tries every way is found, whatever the machine", async () => {
-    await assert.rejects(quick("spaces at the end", (size) => / +$/.test(run("", " ", "x", size)), 20_000, 0), /four times shorter/);
+  it("a rule that tries every way is found, and a slow machine is not blamed", () => {
+    // Given times, and not a slow rule on the clock: a busy machine measures anything.
+    for (const [long, short] of [[1600, 100], [800, 100], [9000, 700]]) assert.throws(() => fair("a rule", long, short), /four times shorter/);
+    assert.throws(() => fair("a rule", 10_000, 2500), /10000 ms$/);
+    for (const [long, short] of [[799, 100], [2800, 700], [9999, 2500]]) assert.doesNotThrow(() => fair("a rule", long, short));
   });
 
   it("requests as long as allowed, from the first word to the answer", async () => {
