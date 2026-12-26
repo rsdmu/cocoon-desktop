@@ -163,6 +163,7 @@ out = Path(sys.argv[2])
 form().save(out / "club.pdf")
 form().signature("seal", 300, 344, signed=True).save(out / "signed.pdf")
 FormMaker().say(50, 100, "Pool rules").save(out / "rules.pdf")
+FormMaker().say(50, 100, "Notes").text("notes", 50, 104, 200, 60, flags=1 << 12, value="One Two").say(50, 200, "Province").choice("prov", 50, 204, [("ON", "Ontario"), ("QC", "Quebec")]).save(out / "notes.pdf")
 `;
 
 describe("a real PDF form", () => {
@@ -247,20 +248,45 @@ describe("a real PDF form", () => {
     assert.match(doc.warnings.map((one) => one.en).join(), /signed. A change would cancel the signature/);
   });
 
-  it("tells of the answers whose letters some programs do not draw", async () => {
-    const bridge = { runPythonAdapter: async (_id, command, { path: target }) => {
-      if (command === "pdf_form_write") fs.writeFileSync(target, "%PDF");
-      return { ok: true, json: { ok: true, result: { undrawn: ["Full name"] } } };
-    } };
-    const { bytes, warnings } = await createOffice(bridge, { root: folder, withFolder: (work) => work(folder) }).fillPdf(Buffer.from("%PDF"), { name: "Nguyễn" });
+  const filling = (json) => createOffice({ runPythonAdapter: async (_id, command, { path: target }) => {
+    if (command === "pdf_form_write") fs.writeFileSync(target, "%PDF");
+    return command === "pdf_form_write" ? { ok: !json.error, json } : { ok: true, json: { ok: true, result: {} } };
+  } }, { root: folder, withFolder: (work) => work(folder) }).fillPdf(Buffer.from("%PDF"), { name: "Nguyễn" });
+
+  it("holds the lines one typed, and a list put back to empty", async () => {
+    const work = make();
+    const own = path.join(folder, "lines.pdf");
+    fs.copyFileSync(path.join(folder, "notes.pdf"), own);
+    const doc = await work.docs.open(work.session.id, { path: own });
+    type(work, doc, "notes", "One\nTwo");
+    type(work, doc, "prov", "Quebec");
+    await work.docs.save(doc.id, { format: "pdf", mode: "overwrite" });
+    const next = make();
+    const again = await next.docs.open(next.session.id, { path: own });
+    assert.deepEqual(held(again), { notes: "One\nTwo", prov: "Quebec" });
+    type(next, again, "prov", "");
+    await next.docs.save(again.id, { format: "pdf", mode: "overwrite" });
+    assert.deepEqual(held(await make().files.open(own)), { notes: "One\nTwo" });
+  });
+
+  it("tells of the answers that do not show in full", async () => {
+    const { bytes, warnings } = await filling({ ok: true, result: { undrawn: ["Full name"] } });
     assert.equal(bytes.toString(), "%PDF");
     assert.deepEqual(warnings.map((one) => /: Full name\./.test(one.en) && /: Full name\./.test(one.fr)), [true]);
   });
 
   it("names the answer that it could not take, and writes nothing", async () => {
+    const named = (e) => e.code === "unsupported" && /in “Town”/.test(e.words.en) && /dans « Town »/.test(e.words.fr);
+    await assert.rejects(filling({ ok: false, error: { code: "PdfFormError", message: "The field « Town » could not be filled with « x »." } }), named);
+    // An emoji is taken on some computers, and not on others.
     const work = make();
     const doc = await work.docs.open(work.session.id, { path: path.join(folder, "club.pdf") });
     type(work, doc, "town", "Lévis 😀");
-    await assert.rejects(work.docs.download(doc.id, "pdf", false), (e) => e.code === "unsupported" && /in “Town”/.test(e.words.en) && /dans « Town »/.test(e.words.fr));
+    const out = await work.docs.download(doc.id, "pdf", false).catch((error) => error);
+    if (out instanceof Error) assert.ok(named(out), out.message);
+    else {
+      fs.writeFileSync(path.join(folder, "emoji.pdf"), out.bytes);
+      assert.deepEqual(held(await make().files.open(path.join(folder, "emoji.pdf"))), { town: "Lévis 😀" });
+    }
   });
 });
