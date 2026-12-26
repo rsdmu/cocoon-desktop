@@ -61,6 +61,7 @@ export interface DocRecord {
   proposals: Proposal[];
   assets: Record<string, { name: string; mime: string }>;
   hasSource: boolean;
+  halves?: Record<string, string[]>;
 }
 
 type PackedVersion = Omit<Version, "content"> & { content: Packed };

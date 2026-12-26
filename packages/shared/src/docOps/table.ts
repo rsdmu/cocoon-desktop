@@ -71,6 +71,11 @@ export function sameCells(was: Block | undefined, now: Block | undefined, op: Ce
     const [before, after] = [old[row]?.[col] ?? "", new_[row]?.[col] ?? ""];
     return own.has(at(row, col)) || (answer === undefined && blank ? stands(before, after) : sameWords(answer ?? before, after));
   };
+  /** Its words stand, or it holds the answer it got: « Phone: Click here to enter text. » becomes « Phone: 514 555-0199 ». */
+  const still = (row: number, col: number): boolean => {
+    const [answer, now] = [put.get(at(row, col)), new_[row]?.[col]];
+    return stands(old[row]![col], now) || (answer !== undefined && now !== undefined && sameWords(answer, now));
+  };
   const label = op.beside && plain(op.beside);
   /**
    * The words of a cell when they may be a heading. In a list of labels and answers, « Name | Marie » above « Phone | »
@@ -85,9 +90,9 @@ export function sameCells(was: Block | undefined, now: Block | undefined, op: Ce
 
   return op.cells.every(({ row, col }) => {
     const [line, here] = [old[row], new_[row]];
-    if (!line || !here || !line.every((words, i) => own.has(at(row, i)) || stands(words, here[i]))) return false;
+    if (!line || !here || !line.every((_, i) => own.has(at(row, i)) || still(row, i))) return false;
     const above = old.slice(0, row).map((_, i) => i);
-    if (!above.every((i) => stands(old[i]![0], new_[i]![0]) && (!heads(i, col, row) || stands(old[i]![col], new_[i]![col])))) return false;
+    if (!above.every((i) => still(i, 0) && (!heads(i, col, row) || still(i, col)))) return false;
 
     const words = fixed[row]!.map((word, i) => (own.has(at(row, i)) ? "" : word));
     const rowKnown = fixed.every((other, i) => i === row || words.some((word, j) => word && word !== other[j])) && new_.every((other, i) => i === row || words.some((word, j) => word && line[j] !== other[j]));

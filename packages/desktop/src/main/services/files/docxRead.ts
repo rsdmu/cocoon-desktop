@@ -122,11 +122,24 @@ export function readTable(table: XmlElement): string[][] {
   return rows.map((r) => [...r, ...Array<string>(width - r.length).fill("")]);
 }
 
+/** The cells that a merged one covers, and those that a short row does not have: they read as empty. */
+function halvesOf(table: XmlElement): string[] {
+  const rows = inside(table, ["w:tr"]).map(rowCells);
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  return rows.flatMap((row, r) => Array.from({ length: width }, (_, c) => {
+    const cell = row[c];
+    const props = cell && child(cell, "w:tcPr");
+    const merge = props && child(props, "w:vMerge");
+    return !cell || (merge && attr(merge, "w:val") !== "restart") ? `${r}:${c}` : "";
+  }).filter(Boolean));
+}
+
 export interface DocxView {
   pack: DocxPackage;
   units: Unit[];
   assets: Array<{ id: string; mime: string; bytes: Buffer }>;
   warnings: Bilingual[];
+  halves: Record<string, string[]>;
 }
 
 /** `key` names the file (the start of its SHA-256): the same file always gives the same ids. */
@@ -135,12 +148,15 @@ export function viewDocx(bytes: Uint8Array, key: string): DocxView {
   const units: Unit[] = [];
   const assets = new Map<string, { id: string; mime: string; bytes: Buffer }>();
   const seen = new Set<Bilingual>();
+  const halves: Record<string, string[]> = {};
 
   inside(pack.body, ["w:p", "w:tbl"]).forEach((element, index) => {
     const id = `s${key}_${index}`;
     if (element.name === "w:tbl") {
       const [headers = [], ...rows] = readTable(element);
       if (all(element, "w:gridSpan").length || all(element, "w:vMerge").length) seen.add(warn.mergedCells);
+      const covered = halvesOf(element);
+      if (covered.length) halves[id] = covered;
       units.push({ element, block: { id, type: "table", headers, rows, author: "source" } });
       return;
     }
@@ -164,7 +180,7 @@ export function viewDocx(bytes: Uint8Array, key: string): DocxView {
   });
 
   for (const w of warningsOf(pack)) seen.add(w);
-  return { pack, units, assets: [...assets.values()], warnings: [...seen] };
+  return { pack, units, assets: [...assets.values()], warnings: [...seen], halves };
 }
 
 type WithoutId<T> = T extends unknown ? Omit<T, "id" | "author"> : never;
@@ -197,7 +213,7 @@ function warningsOf(pack: DocxPackage): Bilingual[] {
   return found.filter(([yes]) => yes).map(([, w]) => w);
 }
 
-export function openDocx(bytes: Buffer, key: string): Pick<OpenedFile, "content" | "warnings" | "assets"> {
-  const { units, assets, warnings } = viewDocx(bytes, key);
-  return { content: { kind: "text", blocks: units.map((u) => u.block) }, warnings, assets };
+export function openDocx(bytes: Buffer, key: string): Pick<OpenedFile, "content" | "warnings" | "assets" | "halves"> {
+  const { units, assets, warnings, halves } = viewDocx(bytes, key);
+  return { content: { kind: "text", blocks: units.map((u) => u.block) }, warnings, assets, ...(Object.keys(halves).length ? { halves } : {}) };
 }

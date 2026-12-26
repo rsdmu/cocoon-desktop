@@ -21,7 +21,7 @@ export const waits = (run: Run): boolean => run.doc !== null && pending(run, run
 export function lookAhead(run: Run): void {
   const { doc } = run;
   if (!doc) return;
-  const wanted = pending(run, doc.id).map(({ change: { id, op, reason } }) => ({ id, edit: { op, ...(reason ? { reason } : {}) } }));
+  const wanted = pending(run, doc.id).map(({ change: { id, op, reason, sources } }) => ({ id, edit: { op, ...(reason ? { reason } : {}), ...(sources ? { sources } : {}) } }));
   let view: View = { title: doc.title, content: doc.content, layout: {} };
   const edits = wanted.filter(({ edit }) => {
     try {
