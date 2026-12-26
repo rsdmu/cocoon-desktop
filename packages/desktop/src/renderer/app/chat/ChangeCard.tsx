@@ -40,7 +40,7 @@ function WorkLine({ children, act, onPress }: { children: string; act?: string; 
 }
 
 const show = (place: Parameters<typeof tell<"reveal">>[1]) => {
-  tell("reveal", place);
+  tell("reveal", { ...place, asked: true });
 };
 
 /** What is left of the proposals of one answer: a change that a later answer took in is told there, not here. */

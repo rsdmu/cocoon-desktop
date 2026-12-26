@@ -35,8 +35,8 @@ export function layOut(blocks: Block[], sets: ChangeSet[], chosen: string | null
 export interface Piece extends TextRun { kind: "same" | "del" | "ins" }
 interface Token { text: string; marks: string; run: TextRun }
 
-/** An amount is one word: from « 1 240,50 » to « 1 300,50 », nobody reads « 240 » and « 300 ». */
-const AMOUNT = String.raw`(?<![\p{L}\p{N}]|\d[.,])(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+)(?![\p{L}\p{N}]|[.,]\d)`;
+/** An amount or an hour is one word: from « 1 240,50 » to « 1 300,50 », nobody reads « 240 » and « 300 ». */
+const AMOUNT = String.raw`(?<![\p{L}\p{N}]|\d[.,])(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d{1,2}(?:[ \u00a0\u202f]?h(?:[ \u00a0\u202f]?\d{2})?|:\d{2}))(?![\p{L}\p{N}]|[.,]\d)`;
 const TOKEN = new RegExp(String.raw`${AMOUNT}|[\p{L}\p{N}]+(?:['’](?=\p{L}))?|\s+|[^\p{L}\p{N}\s]`, "gu");
 
 /** Words, amounts, spaces and signs. The apostrophe goes with the letters before it: « l’ », « d’ », « qu’ ». */
