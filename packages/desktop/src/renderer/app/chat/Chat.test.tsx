@@ -152,7 +152,7 @@ describe("Chat", () => {
     const stop = hear("reveal", heard);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     stop();
-    expect(heard).toHaveBeenCalledWith({ docId: "d", blockId: "b1" });
+    expect(heard).toHaveBeenCalledWith({ docId: "d", blockId: "b1", asked: true });
     expect(screen.queryByRole("button", { name: "Accept all" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject all" })).toBeNull();
   });
