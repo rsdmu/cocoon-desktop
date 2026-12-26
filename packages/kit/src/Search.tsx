@@ -4,6 +4,7 @@ import { useKitWords } from "./words.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { SearchProps } from "./props.js";
+import { isComposing } from "./behaviour/keys.js";
 import "./Search.css";
 
 /** Long enough that a count is read once, and none while one types. */
@@ -27,7 +28,7 @@ export function Search({ label, value, onChange, found, placeholder, autoFocus, 
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event.nativeEvent)) return;
     if (event.key === "Enter" && onEnter) {
       event.preventDefault();
       onEnter();

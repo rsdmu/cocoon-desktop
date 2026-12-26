@@ -1,5 +1,5 @@
 import type { Settings } from "@cocoon/shared";
-import { matchKeys } from "@cocoon/kit";
+import { matchKeys, isComposing } from "@cocoon/kit";
 
 /**
  * The acts of the whole window: from the keyboard, from the menu of the system, from a button.
@@ -34,7 +34,7 @@ const asking = () => !!document.querySelector("[aria-modal='true']");
 
 /** What a page or an editor already answered is left alone; so are the keys of a word being composed. */
 export function pressed(event: KeyboardEvent, shortcuts: Settings["shortcuts"]): void {
-  if (event.defaultPrevented || event.isComposing || asking()) return;
+  if (event.defaultPrevented || isComposing(event) || asking()) return;
   if (!writing(event.target) && matchKeys(event, "?")) {
     event.preventDefault();
     runCommand("shortcuts");

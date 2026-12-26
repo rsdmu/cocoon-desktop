@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Chip } from "@cocoon/kit";
+import { Chip, isComposing } from "@cocoon/kit";
 import { useT } from "../../../i18n/index.js";
 import { emailWords } from "../../../i18n/email.js";
 import { addAddresses, addressOf, nameOf } from "./address.js";
@@ -52,7 +52,7 @@ export function AddressField({ label, value, readOnly, onChange, autoFocus, end 
               take(text ? `${text}${pasted}` : pasted);
             }}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
+              if (isComposing(e.nativeEvent)) return;
               if (e.key === "Enter" || e.key === "," || e.key === ";" || (e.key === " " && /@.+\../.test(text) && !text.includes("<"))) {
                 // A comma inside "Roy, Luc" belongs to the name.
                 if ((text.split('"').length - 1) % 2 === 1 && e.key !== "Enter") return;

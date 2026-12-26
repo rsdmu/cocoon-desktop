@@ -2,7 +2,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { composerWords } from "../../i18n/composer.js";
 import { useLocale } from "../../client/store.js";
 import { number, useSay, useT } from "../../i18n/index.js";
-import { matchKeys, useCoarse, type MenuItem } from "@cocoon/kit";
+import { matchKeys, useCoarse, type MenuItem, isComposing } from "@cocoon/kit";
 import { go, hrefOf, type ChatPlace } from "../areas.js";
 import { ConnectorPicker } from "../connectors/Connectors.js";
 import { Chips } from "./composer/Chips.js";
@@ -68,7 +68,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // While an accent or a word is being composed, every key belongs to it.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isComposing(event.nativeEvent)) return;
     if (!lists.onKey(event)) {
       if (event.key === "Backspace" && command && !sending && event.currentTarget.selectionEnd === 0) return dropCommand();
       // The Enter of a phone breaks the line: its button sends.

@@ -4,6 +4,7 @@ import { useKitWords } from "./words.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { FieldProps } from "./props.js";
+import { isComposing } from "./behaviour/keys.js";
 import "./Field.css";
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -49,7 +50,7 @@ export function Field(props: FieldProps) {
 
   /** In an area Enter breaks the line; with Ctrl or Cmd it is the act. */
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing || !onEnter) return;
+    if (event.key !== "Enter" || isComposing(event.nativeEvent) || !onEnter) return;
     if (as === "area" && !event.metaKey && !event.ctrlKey) return;
     event.preventDefault();
     onEnter();

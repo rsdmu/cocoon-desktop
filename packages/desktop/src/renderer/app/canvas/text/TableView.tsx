@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { textWords } from "../../../i18n/text-editor.js";
 import { useT } from "../../../i18n/index.js";
-import { IconButton, Menu, type MenuItem } from "@cocoon/kit";
+import { IconButton, Menu, type MenuItem, isComposing } from "@cocoon/kit";
 import type { BlockActs } from "./BlockView.js";
 import { mapOffset } from "./sync.js";
 import { addCol, addRow, cellAt, figures, pasteCells, removeCol, removeRow, setCell, widthOf, type Table } from "./table.js";
@@ -35,7 +35,7 @@ export function TableView({ block, acts }: { block: Table; acts: BlockActs }) {
   };
   const keys = (event: KeyboardEvent) => {
     const here = place(event.target);
-    if (!here || event.nativeEvent.isComposing) return;
+    if (!here || isComposing(event.nativeEvent)) return;
     const [row, col] = here;
     const last = block.rows.length - 1;
     const run = (act: () => void) => { event.preventDefault(); act(); };
