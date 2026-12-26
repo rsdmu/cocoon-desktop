@@ -1,16 +1,23 @@
-import { cellText, readTable, rowCells } from "./docxRead.js";
+import { cellText, inside, readTable, rowCells } from "./docxRead.js";
 import { plainChars, setChars } from "./docxWrite.js";
-import { child, childrenOf, clone, detach, escapeXml, insertAfter, insertAt, xml, type XmlElement } from "./xml.js";
+import { child, childrenOf, clone, detach, escapeXml, insertAfter, insertAt, topOf, xml, type XmlElement } from "./xml.js";
+
+/** Takes a row or a cell away, with the content control that held nothing else. */
+function remove(piece: XmlElement, from: XmlElement): void {
+  let last = piece;
+  while (last.parent && last.parent !== from && inside(last.parent, [piece.name]).length === 1) last = last.parent;
+  detach(last);
+}
 
 /** Changes the cells of a Word table in place, so that its borders, colours and widths stay. */
 function setCell(cell: XmlElement, text: string): void {
   if (cellText(cell) === text) return;
   const lines = text.split("\n");
-  const paragraphs = childrenOf(cell, "w:p");
+  const paragraphs = inside(cell, ["w:p"]);
   if (paragraphs.length === 0) {
     cell.children.push(xml("<w:p/>"));
     cell.children.at(-1)!.parent = cell;
-    paragraphs.push(...childrenOf(cell, "w:p"));
+    paragraphs.push(...inside(cell, ["w:p"]));
   }
   while (paragraphs.length < lines.length) {
     const copy = clone(paragraphs.at(-1)!);
@@ -40,7 +47,7 @@ function unmerge(row: XmlElement, wanted: string[]): void {
     for (let i = cells.indexOf(owner) + 1; i < cells.length && cells[i] === null; i += 1) {
       const copy = clone(owner);
       setCell(copy, "");
-      insertAfter(last, copy);
+      insertAfter(topOf(last, row), copy);
       last = copy;
     }
   });
@@ -48,17 +55,17 @@ function unmerge(row: XmlElement, wanted: string[]): void {
 
 function setRow(row: XmlElement, wanted: string[]): void {
   unmerge(row, wanted);
-  const cells = childrenOf(row, "w:tc");
+  const cells = inside(row, ["w:tc"]);
   const width = rowCells(row).length;
   for (let i = width; i < wanted.length; i += 1) {
     const copy = clone(cells.at(-1)!);
     const props = child(copy, "w:tcPr");
     const span = props && child(props, "w:gridSpan");
     if (span) detach(span);
-    insertAfter(cells.at(-1)!, copy);
+    insertAfter(topOf(cells.at(-1)!, row), copy);
     cells.push(copy);
   }
-  while (rowCells(row).length > wanted.length && childrenOf(row, "w:tc").length > 1) detach(childrenOf(row, "w:tc").at(-1)!);
+  while (rowCells(row).length > wanted.length && inside(row, ["w:tc"]).length > 1) remove(inside(row, ["w:tc"]).at(-1)!, row);
   rowCells(row).forEach((cell, col) => cell && setCell(cell, wanted[col] ?? ""));
 }
 
@@ -96,10 +103,17 @@ export function syncTable(table: XmlElement, headers: string[], rows: string[][]
   const width = Math.max(1, headers.length, ...rows.map((r) => r.length));
   const wanted = [headers, ...rows].map((r) => [...r, ...Array<string>(width - r.length).fill("")]);
   const old = readTable(table);
-  const elements = childrenOf(table, "w:tr");
+  const elements = inside(table, ["w:tr"]);
   if (!elements.length) return;
   const from = matchRows(old, wanted);
   let last: XmlElement | null = null;
+  /** A row goes with its control. A new one goes into a control only between two rows of it. */
+  const follow = (before: XmlElement, row: XmlElement, rest: Array<number | null>): void => {
+    const top = topOf(before, table);
+    const next = rest.find((x) => x !== null);
+    const within = !row.parent && next !== undefined && topOf(elements[next!], table) === top;
+    insertAfter(within ? before : top, within ? row : topOf(row, table));
+  };
   const used = new Set<XmlElement>();
   const templates = elements.map(clone);
   wanted.forEach((cells, j) => {
@@ -107,13 +121,13 @@ export function syncTable(table: XmlElement, headers: string[], rows: string[][]
     // A new row looks like the one above it, but never like the header.
     const near = from.slice(0, j).findLast((x) => x) ?? Math.min(1, elements.length - 1);
     const row = source !== null ? elements[source] : clone(templates[near]);
-    if (last) insertAfter(last, row);
-    else if (source === null) insertAt(table, table.children.indexOf(elements[0]), row);
+    if (last) follow(last, row, from.slice(j + 1));
+    else if (source === null) insertAt(table, table.children.indexOf(topOf(elements[0], table)), row);
     setRow(row, cells);
     used.add(row);
     last = row;
   });
-  for (const row of elements) if (!used.has(row)) detach(row);
+  for (const row of elements) if (!used.has(row)) remove(row, table);
 
   const grid = child(table, "w:tblGrid");
   if (!grid) return;

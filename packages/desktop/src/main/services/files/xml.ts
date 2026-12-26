@@ -122,5 +122,12 @@ export function insertAfter(anchor: XmlNode, node: XmlNode): void {
   insertAt(anchor.parent, anchor.parent.children.indexOf(anchor) + 1, node);
 }
 
+/** The ancestor that stands directly in `parent`: a new piece never slips into a content control. */
+export function topOf(node: XmlNode, parent: XmlElement): XmlNode {
+  let at = node;
+  while (at.parent && at.parent !== parent) at = at.parent;
+  return at;
+}
+
 export const clone = (node: XmlElement): XmlElement => xml(writeXml(node));
 
