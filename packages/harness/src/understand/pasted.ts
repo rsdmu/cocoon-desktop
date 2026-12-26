@@ -30,6 +30,16 @@ export function marked(request: string, again: boolean): { order: string; text: 
   return { order: `${order}${found[5]}`, text };
 }
 
+const UNFILLED = /^([^«“"\n]{3,60})(?:«[\s.…]*»|“[\s.…]*”|"[\s.…]*")([^«“"\n]*)$/;
+
+/** « Translate “ ” into French »: the text was to come between the marks, and nothing is there. */
+export function leftUnfilled(request: string): boolean {
+  const found = request.trim().match(UNFILLED);
+  if (!found) return false;
+  const said = plain(found[1]!.replace(/[\s:]+$/, ""));
+  return ON_IT.test(said) && !A_DETAIL.test(said) && !/:\s/.test(found[2]!) && countWords(found[2]!) <= 8;
+}
+
 /** « Correct this: … »: the pasted text is material, not part of the order. */
 export function unpasted(input: TaskInput, kind: TaskKind): TaskInput {
   if (input.sources.length || input.target || !ON_A_TEXT.has(kind)) return input;

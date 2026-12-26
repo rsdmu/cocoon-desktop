@@ -82,6 +82,7 @@ export const SAY = {
   tooLong: s(() => "This is too long to write in one go. Ask for one part at a time.", () => "C’est trop long à écrire d’un coup. Demandez une partie à la fois."),
   cut: s(() => "This stops before its end: it was too long to write in one go. Ask for the rest, or for one part at a time.", () => "Ceci s’arrête avant la fin : c’était trop long à écrire d’un coup. Demandez la suite, ou une partie à la fois."),
   weak: s((l) => `I write ${l} poorly, and I cannot check it. Have someone who knows ${l} read it before you use it.`, (l) => `J’écris mal en ${l}, et je ne peux pas le vérifier. Faites lire ce texte par quelqu’un qui connaît cette langue avant de l’utiliser.`),
+  noText: s(() => "There is nothing between your quotation marks. Paste the text there, or attach a file.", () => "Il n’y a rien entre vos guillemets. Collez-y le texte, ou joignez un fichier."),
   welcome: s(() => "You’re welcome.", () => "Avec plaisir."),
   stopped: s(() => "Stopped", () => "Arrêté"),
   noEmail: s(() => "There is no email to send here. Ask me to write one first.", () => "Il n’y a pas de courriel à envoyer ici. Demandez-moi d’abord d’en rédiger un."),
