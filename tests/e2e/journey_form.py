@@ -125,6 +125,8 @@ def slow(person: Person, wait: int) -> None:
 @pytest.mark.parametrize("wait", [600, 900])
 def test_what_is_written_while_answers_leave_stays_with_them(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path, wait: int) -> None:
     form(person, cocoon, tmp_path, more=4)
+    # An answer and a letter cross on their way: the gateway says « stale », the browser writes it down, the page starts again from there.
+    person.link_is_cut = True
     slow(person, wait)
     accept = review(person).get_by_role("button", name=person.t("canvas.accept"), exact=True)
     for line in range(4):
