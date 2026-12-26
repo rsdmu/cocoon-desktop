@@ -1,5 +1,6 @@
 import { fold } from "../language.js";
 import { askedBy, under, type Asked } from "./labels.js";
+import { maySayWho, ofTheSame } from "./whom.js";
 
 /** Whom a line is about is often said by the one before it: « Emergency contact: ____ », then « Phone: ____ ». */
 
@@ -18,11 +19,10 @@ interface About {
 
 const NOBODY: About = { role: "", label: "" };
 
-/** « Gender », « T-shirt size », « Reason for the visit »: said of the same person. */
-const OF_THE_SAME = /\b(?:numbers?|no|num|numeros?|codes?|id|types?|kind|categor(?:y|ie)|levels?|niveau|grade|class|classe|groupe?|section|departe?ment|dates?|days?|jours?|month|mois|year|annee|time|hours?|heures?|age|duration|duree|start|end|debut|fin|arrival|arrivee|departure|depart|genders?|genre|sexe?|pronouns?|pronoms?|citizenship|citoyennete|nationalit(?:y|e)|race|breed|languages?|langues?|marital|matrimonial|civile?|civilite|status|statut|situation|nickname|surnom|alias|maiden|middle|preferred|usuel|jeune fille|naissance|birth|hobb(?:y|ies)|loisirs?|interests?|interets?|diet|dietary|food|alimentaires?|regime|medications?|medicaments?|medical|medicaux|health|sante|conditions?|illness(?:es)?|maladies?|height|weight|sizes?|taille|poids|grandeur|colou?rs?|couleurs?|availabilit(?:y|ies)|disponibilites?|salary|salaire|wages?|income|revenus?|rent|loyer|price|prix|cost|cout|fees?|frais|amount|montant|total|budget|payment|paiement|plan|forfait|membership|abonnement|adhesion|licen[cs]es?|permis|permit|passport|passeport|skills?|competences?|experience|diplomas?|diplomes?|degree|training|formation|education|studies|etudes|occupation|profession|reasons?|raisons?|motif|purpose|objecti(?:ve|f)s?|goals?|notes?|remarks?|remarques?|comments?|commentaires?|instructions?|needs?|besoins?|preferences?|questions?|floor|etage|units?|apartment|appartement|logement|apt|app|suite|bureau|room|chambre|county|comte|regions?|district|quartier|neighbou?rhood|secteur|ext|extension|poste|fax|telecopieur|linkedin|facebook|instagram|relationship|relation|lien|salutation|initials?|initiales?|shift|quart|activit(?:y|ies|e|es)|courses?|cours|program(?:me|s|mes)?|projects?|projets?|products?|produits?|services?|options?|choice|choix|quantit(?:y|e)|experience|allerg(?:y|ies|ie)|signature|years?|children|enfants a charge|dependants?|hobbies|website|city|town|ville)\b|^(?:how|what|when|where|why|which|do|does|are|have|has|is|did|will|would|can|combien|quand|pourquoi|comment|avez|etes|est-ce|quel(?:le)?s?|depuis|since)\b|\?\s*$/;
-export const ofTheSame = (label: string): boolean => OF_THE_SAME.test(fold(label));
-/** « Vet: Dr. Lee », not « Lunch: at noon ». */
-const NAMED = /^\p{Lu}[^\d:;!?]{1,60}$/u;
+/** « Luc Tremblay »: a name, whatever its label says. */
+const A_NAME = /^\p{Lu}[\p{L}'’.-]{0,30}(?: (?:de |du |des |la |le |van |von )?\p{Lu}[\p{L}'’.-]{0,30}){1,3}$/u;
+/** « Newsletter: yes », « Badge: 4412 »: this names nobody. */
+const NOBODYS = /^(?:yes|no|oui|non|none|aucune?|n\/a|(?=(?:\D*\d){1,6}\D*$)[\d\s.,$%/-]{1,14})$/i;
 
 /**
  * Whom the lines after this one are about; null when it does not say. A label of no known kind that does not say
@@ -31,7 +31,8 @@ const NAMED = /^\p{Lu}[^\d:;!?]{1,60}$/u;
 function namedBy({ key, known, role }: Asked, label: string, value: string | undefined, now: About): About | null {
   const words = label.replace(/\s+/g, " ").trim();
   if (!known || role === "event") {
-    if (ofTheSame(words) || words.length > 70 || (value !== undefined && !NAMED.test(value.trim()))) return null;
+    if (words.length > 70 || (value !== undefined && NOBODYS.test(value.trim()))) return null;
+    if (ofTheSame(words) && !(value !== undefined && A_NAME.test(value.trim()) && !/\b(?:name|nick|alias|nom|prenom|surnom)/.test(fold(words)))) return null;
     return { role: role || key, label: words };
   }
   if (role) return { role, label: words, ...(ELSEWHERE.test(role) && !NAMES.test(key) ? { places: true } : {}) };
@@ -60,7 +61,10 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
     },
     meet: (label, title, part = title, value) => {
       const asked = askedBy(label);
-      if (!asked) return { asked, about: "", again: false };
+      if (!asked) {
+        if (maySayWho(label) || (value !== undefined && A_NAME.test(value.trim()))) now = { role: fold(label).trim() || "other", label: label.trim() };
+        return { asked, about: "", again: false };
+      }
       const next = namedBy(asked, label, value, now);
       if (next) now = next;
       // Words of its own, « Breed », say enough; and what names someone is about nobody else.

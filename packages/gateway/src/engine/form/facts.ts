@@ -3,8 +3,9 @@ import { clip } from "../language.js";
 import { blanksIn } from "./blanks.js";
 import { topOfCv } from "./cv.js";
 import { isHeading } from "./fields.js";
-import { follow, isCard, isName, isTheirs, type Met, ofTheSame, type Person, personNamed } from "./about.js";
-import { askedBy, fits, isDate, isLastName, isOwn, roleOf, type Asked } from "./labels.js";
+import { follow, isCard, isName, isTheirs, type Met, type Person, personNamed } from "./about.js";
+import { askedBy, fits, isDate, isLastName, isOwn, type Asked } from "./labels.js";
+import { ofTheSame, roleOf } from "./whom.js";
 
 /** Something a file or the request says of someone: « Phone: 514 555-0199 ». */
 export interface Fact extends Asked {

@@ -10,8 +10,8 @@ import { asksToFill, mayAskToFill, maySayMore, type Filling } from "./ask.js";
 import { filledRuns, filledText, type Answer } from "./blanks.js";
 import { factsIn, type Fact } from "./facts.js";
 import { fieldsOf, type Field } from "./fields.js";
-import { roleOf } from "./labels.js";
 import { match, type Found, type Matched } from "./match.js";
+import { roleOf } from "./whom.js";
 
 interface Opened extends Given {
   file: Attachment | null;
