@@ -134,8 +134,10 @@ export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, wor
           const page = target.closest<HTMLElement>("[data-fields]")?.dataset.fields;
           setHeld(page ? Number(page) - 1 : null);
         }}
-        // Another window took the keys: the field has them again on the way back.
-        onBlur={({ target }) => { if (document.activeElement !== target) setHeld(null); }}
+        // Let go only when the keys go elsewhere: not to the next field, nor to another window, from which one comes back.
+        onBlur={({ target, currentTarget, relatedTarget }) => {
+          if (document.activeElement !== target && !currentTarget.contains(relatedTarget)) setHeld(null);
+        }}
       >
         {room.width > 0 && shown.map((i) => (
           <Fragment key={i}>

@@ -55,15 +55,6 @@ const cocoon = compose({
   dataDir: values.data, ownDataDir: true, host: createNodeHost(signIn), keeper: createFileKeeper(values.data),
   version: "0.0.0", model: "scripted", ports: { port: Number(values.port), wordPort: 0, phonePort: 0 }, client: { kind: "browser", name: "Cocoon" },
 });
-// The fields of a PDF, until the gateway reads them itself: `fields.json` beside the data, by the name of the file.
-const { files } = cocoon.services;
-const { openUpload } = files;
-files.openUpload = async (name, bytes) => {
-  const opened = await openUpload.call(files, name, bytes);
-  const known = path.join(path.dirname(values.data), "fields.json");
-  const fields = fs.existsSync(known) ? JSON.parse(fs.readFileSync(known, "utf8"))[name] : undefined;
-  return fields && opened.content.kind === "source" ? { ...opened, content: { ...opened.content, fields } } : opened;
-};
 /** With the services of the gateway: the scripted assistant never fills a form. */
 function propose({ sessionId, ops }) {
   const { docs, sessions } = cocoon.services;
