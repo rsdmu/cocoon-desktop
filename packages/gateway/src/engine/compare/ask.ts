@@ -1,6 +1,7 @@
 import { fold } from "../language.js";
 import { PLEASE } from "../orders.js";
 import { ageTold, filesNamed, marked, olderSaid } from "./said.js";
+import { courtesy, story, THANKS } from "./told.js";
 
 const DIFFERENCES = "(?:differences?|changes|changements?|modifications?|ecarts?)";
 const DONE = "(?:changed|modified|different|added|removed|deleted|replaced|moved)";
@@ -32,7 +33,7 @@ const ASKS: readonly RegExp[] = [
   `(?:are|is) (?:(?:these|those|both|the|two|this|that|my|our|files?|versions?|documents?|contracts?|texts?|leases?|letters?|ones?) ){1,5}(?:exactly |really |still )?(?:the same(?: (?:text|thing|document|file|version|contract|letter|words?))?|identical|different)`,
   "(?:are|is) (?:they|it)(?: (?:both|all|exactly|really|still))* (?:the same(?: (?:text|thing|document|file|version|contract|letter|words?))?|identical|different)",
   `(?:est-ce que |est-ce )?(?:c'est|ce sont|sont-(?:ils|elles)|(?:(?:les|ces|deux|mes|nos|ils|elles|fichiers?|versions?|documents?|textes?|contrats?|baux|lettres?) ){1,4}sont)(?: (?:bien|vraiment|exactement|encore|toujours|tous|toutes|les deux))* (?:la meme chose|le meme (?:texte|document|fichier|contrat)|la meme version|les memes?|identiques?|pareil(?:le)?s?|differente?s?)`,
-  "compare[rz]?",
+  "compare[rz]?(?:-les)?",
 ].map((form) => new RegExp(`^(?:${form})(?![a-z0-9])`));
 
 /** Words that ask for nothing more. */
@@ -54,7 +55,7 @@ function bare(request: string): string {
   let text = request.trim();
   for (let before = ""; before !== text; ) {
     before = text;
-    text = text.replace(PLEASE, "").replace(TELL, "").trim();
+    text = text.slice(courtesy(text)).replace(/^[\s,.!?;:-]+/, "").replace(PLEASE, "").replace(TELL, "").trim();
   }
   return text;
 }
@@ -73,13 +74,15 @@ export function asksToCompare(request: string, names: readonly string[] = []): b
   for (;;) {
     rest = bare(rest);
     const ask = Math.max(...ASKS.map((form) => form.exec(rest)?.[0].length ?? 0));
-    const known = ask || ageTold(rest) || filesGiven(rest);
+    const known = ask || ageTold(rest) || Math.max(filesGiven(rest), story(rest));
     if (!known) return asked && !rest;
     asked ||= ask > 0;
     rest = rest.slice(known);
     for (let before = ""; before !== rest; ) {
       before = rest;
-      rest = rest.replace(DONE_TOO, "").replace(ALSO, "");
+      const gap = /^[ ,]*/.exec(rest)![0].length;
+      const polite = courtesy(rest.slice(gap));
+      rest = rest.slice(polite && gap + polite).replace(asked ? DONE_TOO : "", "").replace(ALSO, "");
       rest = rest.slice(filesNamed(rest));
     }
     if (/^[\s.?!,;:]*$/.test(rest)) return asked;
@@ -97,7 +100,7 @@ export const saysVersions = (request: string): boolean => {
 
 /** « The other way round », « you got it backwards », « c'est l'inverse »: said of the comparison just above. */
 const TURN = "(?:(?:exactly|just|plutot|justement) )?(?:(?:the )?(?:other|wrong|opposite) way(?: (?:a?round|about))?|(?:the )?(?:opposite|reverse|reversed|backwards?|inverted|swapped)|l'inverse|inverses?|le contraire|a l'envers|dans (?:l'autre|le mauvais) sens)";
-const REGRETS = /(?:[ ,]+(?:sorry|please|thanks|desolee?|merci|svp|stp))?[ .!]*$/;
+const REGRETS = new RegExp(`(?:[ ,.!]+(?:sorry|please|desolee?|svp|stp|${THANKS}))?[ .!]*$`);
 const TURNS = [
   new RegExp(`^(?:(?:it's|it is|its|c'est|this is|that's) )?${TURN}$`),
   new RegExp(`^(?:i think |je crois que )?(?:you|tu|vous)(?:'ve|'re)?(?: (?:have|has|are|as|avez|les|l'))*(?: ?(?:got|had|did|put|read|took|mis|pris|fait|compris))?(?: (?:it|them|this|that|les|ca|cela))? ${TURN}$`),
