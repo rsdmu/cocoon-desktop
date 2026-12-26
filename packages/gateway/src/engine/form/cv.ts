@@ -23,10 +23,12 @@ const PIECES = /\t+| {3,}|\s[|•·–—]\s/;
 /** Two to four words that begin as names do. */
 const NAME = /^\p{Lu}[\p{L}'’.-]{0,30}(?: (?:de |du |des |la |le |van |von |da |dos )?\p{Lu}[\p{L}'’.-]{0,30}){1,3}$/u;
 
-export function topOfCv(lines: ReadonlyArray<{ text: string; place: string }>, base: { sourcePath: string; fileName: string }): Fact[] {
+/** `until`: the line where its first part starts; what stands above it is about the person. Null when the file is no CV. */
+export function topOfCv(lines: ReadonlyArray<{ text: string; place: string }>, base: { sourcePath: string; fileName: string }): { facts: Fact[]; until: number } | null {
   const said = lines.filter(({ text }) => text.trim());
   const kinds = said.map(({ text }) => (text.length <= 60 ? kindOf(text) : -1));
-  if (new Set(kinds.filter((kind) => kind >= 0)).size < 2) return [];
+  if (new Set(kinds.filter((kind) => kind >= 0)).size < 2) return null;
+  const until = lines.indexOf(said[kinds.findIndex((kind) => kind >= 0)]!);
   const top = said.slice(0, Math.min(kinds.findIndex((kind) => kind >= 0), TOP)).filter(({ text }) => !OWN.test(fold(text).trim()));
   const fact = (key: string, value: string, line: { text: string; place: string }): Fact => {
     const source: Citation = { ...base, location: line.place, excerpt: line.text.replace(/\s+/g, " ").trim().slice(0, 280) };
@@ -44,10 +46,10 @@ export function topOfCv(lines: ReadonlyArray<{ text: string; place: string }>, b
   });
   const [first, second] = top;
   const name = first?.text.split(PIECES)[0]!.trim().replace(/\s+/g, " ") ?? "";
-  if (!first || !NAME.test(name)) return out;
+  if (!first || !NAME.test(name)) return { facts: out, until };
   // « Office Manager » may stand first too: the email, the file or the line under it has to agree.
   const words = fold(name).split(/[^a-z]+/).filter((word) => word.length > 2);
   const seen = [base.fileName, ...out.filter(({ key }) => key === "email").map(({ value }) => value.split("@")[0]!)].map(fold);
   const near = !!second && out.some(({ source }) => source!.excerpt === second.text.replace(/\s+/g, " ").trim().slice(0, 280));
-  return near || words.some((word) => seen.some((text) => text.includes(word))) ? [fact("name", name, first), ...out] : out;
+  return { facts: near || words.some((word) => seen.some((text) => text.includes(word))) ? [fact("name", name, first), ...out] : out, until };
 }

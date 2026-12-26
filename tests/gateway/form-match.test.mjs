@@ -52,7 +52,7 @@ describe("the places to fill", () => {
   it("in a table stand beside a label, under it, or where a row and a column meet", () => {
     assert.deepEqual(labels([["Name", "", "Phone", ""], ["City", "", "", ""]]), ["Name", "Phone", "City"]);
     assert.deepEqual(labels([["First name", "Last name"], ["", ""], ["City", "Postal code"], ["", ""]]), ["First name", "Last name", "City", "Postal code"]);
-    assert.deepEqual(fieldsOf(blocks([["", "Home", "Work"], ["Phone", "", ""]])).map((field) => field.asks), ["Home Phone", "Work Phone"]);
+    assert.deepEqual(fieldsOf(blocks([["", "Home", "Work"], ["Phone", "", ""]])).map((field) => field.asked.key), ["home phone", "work phone"]);
     assert.deepEqual(labels([["Name", "Phone"], ["Omar", "418 555-0100"]]), []);
   });
 
@@ -138,6 +138,106 @@ describe("the answers", () => {
   });
 });
 
+describe("whose it is", () => {
+  const NADIA = file("Name: Nadia Fortin", "Phone: 418 555-0123", "Email: nadia@example.org", "Address: 8 Pine Road, Lévis, QC G6V 2B3", "Date of birth: 3 May 1980");
+  const blank = (...labels) => labels.map((label) => `${label}: ${LINE}`);
+  const [tel, street, born] = ["418 555-0123", "8 Pine Road, Lévis, QC G6V 2B3", "3 May 1980"];
+
+  it("in a form, a line about someone else is about them until the person is named again, or a title comes", () => {
+    for (const [labels, wanted] of [
+      [["Name", "Phone", "Emergency contact", "Phone"], ["Nadia Fortin", tel, null, null]],
+      [["Nom", "Téléphone", "Personne à joindre en cas d’urgence", "Téléphone"], ["Nadia Fortin", tel, null, null]],
+      [["Employer", "Address", "Phone"], [null, null, null]],
+      [["Employeur", "Adresse", "Téléphone"], [null, null, null]],
+      [["Landlord", "Address", "Tenant", "Address", "Phone"], [null, null, null, null, null]],
+      [["Propriétaire", "Adresse", "Locataire", "Adresse", "Téléphone"], [null, null, null, null, null]],
+      [["Child’s name", "Date of birth", "Address", "Parent’s name", "Phone"], [null, null, null, null, null]],
+      [["Nom de l’enfant", "Date de naissance", "Adresse", "Nom du parent", "Téléphone"], [null, null, null, null, null]],
+      [["Mother’s name", "Phone", "Father’s name", "Phone"], [null, null, null, null]],
+      [["Nom de la mère", "Téléphone", "Nom du père", "Téléphone"], [null, null, null, null]],
+      [["Pet’s name", "Breed", "Date of birth"], [null, null, null]],
+      [["Nom de l’animal", "Race", "Date de naissance"], [null, null, null]],
+      [["Witness name", "Address", "Insurance company", "Phone"], [null, null, null, null]],
+      [["Nom du témoin", "Adresse", "Compagnie d’assurance", "Téléphone"], [null, null, null, null]],
+      [["School", "Phone", "Name", "Phone"], [null, null, "Nadia Fortin", tel]],
+      [["Name", "Company", "Address", "Phone"], ["Nadia Fortin", null, null, tel]],
+      [["Previous address", "City", "Phone", "Current address", "City"], [null, null, tel, street, "Lévis"]],
+    ]) {
+      assert.deepEqual(answers(blank(...labels), [NADIA]), wanted, labels.join());
+      assert.deepEqual(answers([blank(...labels).join("  ")], [NADIA]), wanted, `${labels.join()}, on one line`);
+      assert.deepEqual(answers([labels.map((label) => [label, ""])], [NADIA]), wanted, `${labels.join()}, in a table`);
+    }
+  });
+
+  it("so are those whom no list of words knows", () => {
+    const others = ["Veterinarian", "Dog walker", "Bank", "Clinic", "Baby’s name", "Name of the club", "Reference 1", "Parent 2", "Person authorized to pick up the child", "Referred by", "Garderie", "Notaire", "Nom du chien", "Promeneur", "Nom de la troupe", "Référence 2", "Personne autorisée à venir chercher l’enfant", "Recommandé par"];
+    for (const other of others) assert.deepEqual(answers(blank(other, "Phone", "Address", "Name", "Email"), [NADIA]), [null, null, null, "Nadia Fortin", "nadia@example.org"], other);
+    for (const [title, wanted] of [["Veterinarian", null], ["Garderie", null], ["Bank details", null], ["Daycare registration form", tel], ["Formulaire d’adhésion à la clinique", tel], ["Your details", tel]]) assert.deepEqual(answers([`# ${title}`, ...blank("Phone")], [NADIA]), [wanted], title);
+  });
+
+  it("what is said of the same person changes nothing", () => {
+    for (const label of ["Gender", "T-shirt size", "Preferred language", "Reason for the visit", "How did you hear of us?", "Member number", "Relationship", "Place of birth", "Taille", "Langue parlée", "Motif de la demande", "Numéro de membre", "État civil", "Lieu de naissance"]) assert.deepEqual(answers(blank("Name", label, "Phone"), [NADIA]), ["Nadia Fortin", null, tel], label);
+    for (const label of ["Applicant’s name", "Name of the participant", "Member", "Nom du demandeur", "Candidate"]) assert.deepEqual(answers(blank("Vet", "Phone", label, "Phone"), [NADIA]), [null, null, "Nadia Fortin", tel], label);
+    const notes = file("Name: Nadia Fortin", "Favourite colour: blue", "Lunch: at noon", "Phone: 418 555-0123", "Dog walker: Luc Roy", "Phone: 418 555-0999");
+    assert.deepEqual(answers(blank("Phone", "Dog walker", "Phone"), [notes]), [tel, "Luc Roy", "418 555-0999"]);
+  });
+
+  it("also when the line about someone else is answered already", () => {
+    assert.deepEqual(answers(["Emergency contact: Lise Roy", `Phone: ${LINE}`], [NADIA]), [null]);
+    assert.deepEqual(answers([`Emergency contact: Lise Roy  Phone: ${LINE}`], [NADIA]), [null]);
+    assert.deepEqual(answers([[["Conjoint", "Omar Roy"], ["Téléphone", ""]]], [NADIA]), [null]);
+    assert.deepEqual(answers([[["Name", "Nadia Fortin"], ["Phone", ""]]], [NADIA]), [tel]);
+  });
+
+  it("a title gives the person back, and the same question twice under one title is answered once", () => {
+    assert.deepEqual(answers([...blank("Emergency contact", "Phone"), "# About you", ...blank("Phone", "Date of birth")], [NADIA]), [null, null, tel, born]);
+    assert.deepEqual(answers(blank("Phone", "Email", "Phone"), [NADIA]), [tel, "nadia@example.org", null]);
+    assert.deepEqual(answers(["Phone: 418 555-0100", `Phone: ${LINE}`], [NADIA]), [null], "the first is answered already");
+  });
+
+  it("their own answers go to them", () => {
+    const all = file("Name: Nadia Fortin", "Phone: 418 555-0123", "Emergency contact: Lise Roy", "Phone: 418 555-0188", "Employer: Lévis Library", "Address: 5 Main Street, Lévis, QC G6V 1A1");
+    assert.deepEqual(answers(blank("Name", "Phone", "Emergency contact", "Phone", "Employer", "Address"), [all]), ["Nadia Fortin", tel, "Lise Roy", "418 555-0188", "Lévis Library", "5 Main Street, Lévis, QC G6V 1A1"]);
+    assert.deepEqual(answers(blank("Nom", "Téléphone", "Adresse"), [all]), ["Nadia Fortin", tel, null]);
+    assert.deepEqual(answers(blank("Emergency contact", "Phone"), [file("Name: Nadia Fortin", "Emergency contact: Luc Roy", "12 Elm Street", "Phone: 418 555-0999")]), ["Luc Roy", "418 555-0999"]);
+    assert.deepEqual(answers(blank("Member number", "Numéro de membre"), [file("Name: Nadia Fortin", "Member number: 4412", "Numéro de membre : 4412")]), ["4412", "4412"]);
+  });
+
+  it("in a file, what follows someone else is theirs", () => {
+    const you = blank("Name", "Phone", "Date of birth", "City");
+    for (const [what, content, wanted] of [
+      ["after an emergency contact", file("Name: Nadia Fortin", "Emergency contact: Luc Roy", "Phone: 418 555-0999"), ["Nadia Fortin", null, null, null]],
+      ["the same in French", file("Nom : Nadia Fortin", "Personne à joindre en cas d’urgence : Luc Roy", "Téléphone : 418 555-0999"), ["Nadia Fortin", null, null, null]],
+      ["with a line of address between", file("Name: Nadia Fortin", "Emergency contact: Luc Roy", "12 Elm Street", "Phone: 418 555-0999"), ["Nadia Fortin", null, null, null]],
+      ["in a table", file([["Name", "Nadia Fortin"], ["Spouse", "Luc Roy"], ["Phone", "418 555-0999"], ["Date of birth", "4 June 1979"]]), ["Nadia Fortin", null, null, null]],
+      ["in a table in French", file([["Nom", "Nadia Fortin"], ["Conjoint", "Luc Roy"], ["Téléphone", "418 555-0999"], ["Date de naissance", "4 juin 1979"]]), ["Nadia Fortin", null, null, null]],
+      ["under a title, and a name without a label", file("Name: Nadia Fortin", "City: Lévis", "Date of birth: 3 May 1980", "Emergency contact", "Luc Roy", "Phone: 418 555-0999"), ["Nadia Fortin", null, "3 May 1980", "Lévis"]],
+      ["the same in French", file("Nom : Nadia Fortin", "Ville : Lévis", "Date de naissance : 3 mai 1980", "Conjoint", "Luc Roy", "Téléphone : 418 555-0999"), ["Nadia Fortin", null, "3 mai 1980", "Lévis"]],
+      ["after a title that is no one’s", file("Name: Nadia Fortin", "Email: nadia@example.org", "City: Lévis", "Pine Plumbing", "Phone: 418 555-0999"), ["Nadia Fortin", null, null, "Lévis"]],
+      ["under a list of numbers", file("Name: Nadia Fortin", "City: Lévis", "Vet", "Phone: 418 555-0999"), ["Nadia Fortin", null, null, "Lévis"]],
+      ["after a title on the same person", file("Name: Nadia Fortin", "Health", "Date of birth: 3 May 1980", "City: Lévis"), ["Nadia Fortin", null, "3 May 1980", "Lévis"]],
+      ["the name last", file("Phone: 418 555-0123", "City: Lévis", "Name: Nadia Fortin"), ["Nadia Fortin", tel, null, "Lévis"]],
+      ["two people", file("Name: Nadia Fortin", "Phone: 418 555-0123", "Name: Paul Tremblay", "City: Laval"), ["several", null, null, null]],
+      ["two people in French", file("Nom : Nadia Fortin", "Téléphone : 418 555-0123", "Nom : Paul Tremblay", "Ville : Laval"), ["several", null, null, null]],
+      ["a letter", file("Pine School", "100 School Street, Laval, QC H7A 1A1", "Tel. 450 555-0100", "Dear Nadia Fortin,", "The school opens on Monday.", "City: Laval"), [null, null, null, null]],
+      ["a letter in French", pdf("École des Pins", "Tél. : 450 555-0100", "Ville : Laval", "Chère Nadia Fortin,", "L’école ouvre lundi."), [null, null, null, null]],
+      ["an invoice", pdf("Pine Plumbing", "Phone: 450 555-0100", "Email: info@pine.example", "Invoice: 1204", "Bill to: Nadia Fortin", "City: Laval"), [null, null, null, null]],
+      ["an invoice in French", pdf("Plomberie des Pins", "Téléphone : 450 555-0100", "Courriel : info@pins.example", "Facture : 1204", "Facturer à : Nadia Fortin"), [null, null, null, null]],
+      ["a leaflet", file("Lévis Library", "Open every day until nine, and on Sundays until five.", "Phone: 418 555-0177", "Come and see us."), [null, null, null, null]],
+      ["one’s own notes, without a name", file("Phone: 418 555-0123", "City: Lévis"), [null, tel, null, "Lévis"]],
+    ]) assert.deepEqual(answers(you, [content]), wanted, what);
+  });
+
+  it("of two people in the files, the request may say which", () => {
+    assert.deepEqual(answers(blank("Pet’s name", "Name"), [NADIA], "My dog is called Rex"), ["Rex", "Nadia Fortin"]);
+    assert.deepEqual(answers(blank("Nom de l’animal", "Nom"), [NADIA], "Mon chien s’appelle Rex"), ["Rex", "Nadia Fortin"]);
+    const two = file("Name: Nadia Fortin", "Phone: 418 555-0123", "Name: Paul Tremblay", "City: Laval", "Phone: 418 555-0166");
+    assert.deepEqual(answers(blank("Name", "Phone", "City"), [two], "My name is Paul Tremblay"), ["Paul Tremblay", "418 555-0166", "Laval"]);
+    assert.deepEqual(answers(blank("Name", "Phone"), [NADIA], "My name is Paul Tremblay"), ["Paul Tremblay", null]);
+    assert.deepEqual(answers(blank("Name", "Phone", "Email"), [file("Name: Nadia Fortin", "Phone: 418 555-0123"), file("Name: FORTIN, Nadia", "Email: nadia@example.org")])[2], "nadia@example.org", "one person, written in two ways");
+  });
+});
+
 describe("the top of a CV", () => {
   const CV = ["Nadia Fortin", "8 Pine Road, Lévis, QC G6V 2B3", "418 555-0123 • nadia.fortin@example.org", "EXPERIENCE", "Clerk, City Hall, 2019–2024", "Phone: 418 555-0111", "EDUCATION", "Diploma, 2018"];
   const form = [`Full name: ${LINE}`, `Address: ${LINE}`, `Phone: ${LINE}`, `Email: ${LINE}`];
@@ -147,6 +247,13 @@ describe("the top of a CV", () => {
     assert.deepEqual(answers(form, [file(...CV)]), all);
     assert.deepEqual(answers(form, [pdf(...CV)]), all);
     assert.deepEqual(answers(form, [file("Curriculum vitae", "Nadia Fortin", "8, chemin des Pins", "Lévis (Québec) G6V 2B3", "nadia.fortin@example.org", "FORMATION", "DEC, 2018", "COMPÉTENCES", "Anglais")]), ["Nadia Fortin", "8, chemin des Pins, Lévis (Québec) G6V 2B3", null, "nadia.fortin@example.org"]);
+  });
+
+  it("reads what has a label there, and leaves what a job says of itself", () => {
+    const labelled = ["Nadia Fortin", "Cell: 418 555-0123 | Date of birth: 3 May 1980", "Experience", "Pine Bakery, Lévis", "Work phone: 418 555-0111", "City: Laval", "Education", "Diploma, 2018"];
+    assert.deepEqual(answers([`Name: ${LINE}`, `Cell: ${LINE}`, `Date of birth: ${LINE}`, `Work phone: ${LINE}`, `City: ${LINE}`], [file(...labelled)]), ["Nadia Fortin", "418 555-0123", "3 May 1980", null, null]);
+    const french = ["Nadia Fortin", "Cellulaire : 418 555-0123 | Date de naissance : 3 mai 1980", "Expérience", "Boulangerie des Pins, Lévis", "Ville : Laval", "Formation", "DEC, 2018"];
+    assert.deepEqual(answers([`Nom : ${LINE}`, `Cellulaire : ${LINE}`, `Date de naissance : ${LINE}`, `Ville : ${LINE}`], [file(...french)]), ["Nadia Fortin", "418 555-0123", "3 mai 1980", null]);
   });
 
   it("a trade is no name, and a letter is no CV", () => {
@@ -160,14 +267,14 @@ describe("the request", () => {
   const wanted = (fact) => fact.known;
 
   it("is to fill in a form, said in many ways", () => {
-    for (const request of ["Fill in this form", "Please fill out the form with my CV.", "Can you fill in this application using my resume?", "Hi! Could you complete this form for me with the info in my cv.pdf? Thanks", "Fill the blanks from these files", "I need to fill in this form, my email is nadia@example.org and my phone is 418 555-0123", "Fill permit form.docx with my cv.pdf", "Use my CV to fill in the form", "Fill in what you can and leave the rest empty", "Put my information in this form", "Fill in this form. Name: Nadia Fortin, phone: 418 555-0123",
-      "Remplis ce formulaire", "Peux-tu remplir la fiche d’inscription avec mon CV ?", "Bonjour, complétez ce formulaire à partir de ces documents, s’il vous plaît. Merci !", "Voici mon CV. Remplis le formulaire avec.", "Peux-tu m’aider à remplir ce formulaire ?", "Mets mes coordonnées dans cette fiche", "Remplissez les champs vides avec les renseignements de ma lettre", "Remplis ce formulaire. Je m’appelle Nadia Fortin et mon courriel est nadia@example.org"]) assert.equal(asksToFill(request, names, wanted)?.asked, true, request);
+    for (const request of ["Fill in this form", "Please fill out the form with my CV.", "Can you fill in this application using my resume?", "Hi! Could you complete this form for me with the info in my cv.pdf? Thanks", "Fill the blanks from these files", "I need to fill in this form, my email is nadia@example.org and my phone is 418 555-0123", "Fill permit form.docx with my cv.pdf", "Use my CV to fill in the form", "I would like this form filled in with my information", "Fill in as much of this form as possible", "Fill in what you can and leave the rest empty", "Put my information in this form", "Fill in this form. Name: Nadia Fortin, phone: 418 555-0123",
+      "Remplis ce formulaire", "Peux-tu remplir la fiche d’inscription avec mon CV ?", "Complète la fiche avec mon CV", "J’aimerais remplir ce formulaire", "Remplis ce formulaire autant que possible", "Remplis le plus de champs possible", "Bonjour, complétez ce formulaire à partir de ces documents, s’il vous plaît. Merci !", "Voici mon CV. Remplis le formulaire avec.", "Peux-tu m’aider à remplir ce formulaire ?", "Mets mes coordonnées dans cette fiche", "Remplissez les champs vides avec les renseignements de ma lettre", "Remplis ce formulaire. Je m’appelle Nadia Fortin et mon courriel est nadia@example.org"]) assert.equal(asksToFill(request, names, wanted)?.asked, true, request);
     assert.deepEqual(asksToFill("Fill in this form, my phone is 418 555-0123", names, wanted).said.map(({ key, value, source }) => [key, value, source]), [["phone", "418 555-0123", null]]);
   });
 
   it("is something else when it asks for more, or for another thing", () => {
-    for (const request of ["Fill in this form and send it to the school", "Complete my letter", "Fill the glass with water", "How do I fill in this form?", "Write a form to fill in", "Finish this text", "Finish it", "Complete this", "Fill in this form in French", "Complete the sentence", "Is this form complete?", "Fill in this form with a made-up person", "Translate this form", "Use my CV to write a letter", "Write my name in this form", "Add a line to this form", "Write down the information in this form",
-      "Comment remplir ce formulaire ?", "Termine ma phrase", "Termine-le", "Remplis ce formulaire et résume-le", "Complète mon texte avec une conclusion", "Fais un formulaire à remplir", "Écris le résumé dans une fiche"]) assert.notEqual(asksToFill(request, names, wanted)?.asked, true, request);
+    for (const request of ["Fill in this form and send it to the school", "Complete my letter", "Fill the glass with water", "How do I fill in this form?", "Write a form to fill in", "Finish this text", "Finish it", "Complete this", "Fill in this form in French", "Complete the sentence", "Is this form complete?", "Fill in this form with a made-up person", "Translate this form", "Use my CV to write a letter", "I need this form", "I need this form filled out and sent", "Write my name in this form", "Add a line to this form", "Write down the information in this form",
+      "Comment remplir ce formulaire ?", "Termine ma phrase", "Termine-le", "Remplis ce formulaire et résume-le", "Complète mon texte avec une conclusion", "Complète ma phrase", "J’ai besoin de ce formulaire", "Fais un formulaire à remplir", "Écris le résumé dans une fiche"]) assert.notEqual(asksToFill(request, names, wanted)?.asked, true, request);
   });
 
   it("may be the answers alone", () => {

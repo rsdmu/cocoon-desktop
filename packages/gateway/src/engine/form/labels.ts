@@ -39,8 +39,8 @@ const ROLES: ReadonlyArray<[string, RegExp]> = [
   ["father", /\b(?:father|dad|pere|papa)\b/],
   ["guardian", /\b(?:(?:legal )?guardian|tut(?:eur|rice)(?: legale?)?)\b/],
   ["parent", /\bparents?\b/],
-  ["child", /\b(?:child|kid|daughter|(?:my|your|our) son|son(?=')|enfant|fille|fils)\b/],
-  ["student", /\b(?:student|pupil|eleve|etudiante?)\b/],
+  ["child", /\b(?:child|kid|daughter|(?:my|your|our) son|son(?=')|baby|infant|enfant|bebe|fille|fils)\b/],
+  ["student", /\b(?:student|pupil|patient|eleve|etudiante?|patiente)\b/],
   ["spouse", /\b(?:spouse|husband|wife|partner|conjointe?|epou(?:x|se)|mari|femme)\b/],
   ["doctor", /\b(?:(?:family )?doctor|physician|pediatrician|dentist|medecin(?: de famille)?|pediatre|dentiste)\b/],
   ["reference", /\b(?:references?|referee|repondante?)\b/],
@@ -57,24 +57,47 @@ const ROLES: ReadonlyArray<[string, RegExp]> = [
   ["grandparent", /\b(?:grand-?(?:parent|mother|father)|grand[- ]?(?:mere|pere))s?\b/],
   ["second", /\b(?:co-?applicant|co-?signer|codemandeu(?:r|se)|cosignataire|beneficiary|beneficiaire|second (?:applicant|contact)|other (?:applicant|person)|autre (?:personne|demandeur))\b/],
   ["lawyer", /\b(?:lawyer|notary|attorney|avocate?|notaire)\b/],
-  ["insurer", /\b(?:insurer|insurance (?:company|broker)|assureur|compagnie d'assurances?|courtier)\b/],
+  ["insurer", /\b(?:insurer|insurance(?: (?:company|broker|agent))?|assureur|(?:compagnie d')?assurances?)\b/],
   // Not a person: « Activity », « Billing address ».
   ["event", /\b(?:event|activity|activite|evenement|project|projet|course|cours|program(?:me)?|product|produit|service)\b/],
   ["company", /\b(?:about the (?:company|business|organi[sz]ation)|(?:company|business|organi[sz]ation) (?:information|details|profile)|(?:renseignements|informations) sur (?:l'(?:entreprise|organisme)|la (?:compagnie|societe)))\b/],
-  ["place", /\b(?:property|premises|vehicle|immeuble|logement|lieux loues|vehicule|animal|pet)\b/],
+  ["place", /\b(?:property|premises|vehicle|immeuble|logement|lieux loues|vehicule|animal|pet|dog|cat|chien(?:ne)?)\b/],
   ["delivery", /\b(?:delivery|shipping|ship to|livraison|expedition)\b/],
-  ["billing", /\b(?:billing|bill to|invoice|payment|bank|facturation|paiement|banque|bancaires?)\b/],
+  ["billing", /\b(?:billing|bill to|invoice|payment|bank account|facturation|paiement|bancaires?)\b/],
   ["before", /\b(?:previous|former|past|experience|employment history|work history|precedente?s?|anterieure?s?|ancien(?:ne)?s?|(?:last|latest|current|present) (?:job|employment|position)|dernier (?:emploi|poste)|(?:emploi|poste) (?:actuel|occupe)|experiences?)\b/],
   ["studies", /\b(?:education|formation|etudes|scolarite)\b/],
   ["contact", /\b(?:contact person|person to contact|personne[- ]ressource|personne a (?:joindre|contacter))\b/],
 ];
+
+/** Others who have a phone and an address of their own. In « Daycare registration form » the word names the form, and nobody. */
+const OTHERS: ReadonlyArray<[string, RegExp]> = [
+  ["vet", /\b(?:vet|veterinarian|veterinaire)\b/],
+  ["bank", /\b(?:bank|financial institution|banque|caisse|institution financiere)\b/],
+  ["clinic", /\b(?:clinic|hospital|clinique|hopital)\b/],
+  ["pharmacy", /\b(?:pharmac(?:y|ist)|pharmacien(?:ne)?|pharmacie)\b/],
+  ["daycare", /\b(?:day ?care(?: centre| center)?|garderie|service de garde)\b/],
+  ["contractor", /\b(?:contractor|supplier|entrepreneure?|fournisseur|broker|courti(?:er|ere)|accountant|comptable)\b/],
+  ["caregiver", /\b(?:caregiver|baby-?sitter|nanny|gardien(?:ne)?|proche aidante?)\b/],
+  ["roommate", /\b(?:room-?mate|colocataire)\b/],
+  ["friend", /\b(?:friend|neighbou?r|relative|next of kin|amie?|voisine?|plus proche parent)\b/],
+  ["agent", /\b(?:agent|representative|representante?|mandataire|interpreter|interprete)\b/],
+  ["heir", /\b(?:executor|heir|trustee|liquidat(?:eur|rice)|executeur|heritiere?)\b/],
+  ["customer", /\b(?:customer|client|cliente)\b/],
+  ["recipient", /\b(?:recipient|sender|donor|sponsor|destinataire|expedit(?:eur|rice)|donat(?:eur|rice)|commanditaire)\b/],
+  ["deceased", /\b(?:deceased|defunte?|personne decedee)\b/],
+  ["principal", /\b(?:principal|directeur|directrice)\b/],
+  ["venue", /\b(?:venue|location|place of the|lieu de (?:l'|la ))\b/],
+];
+const A_FORM = /\b(?:forms?|application|registration|request|enrolment|questionnaire|agreement|contract|formulaire|fiche|demande|inscription|adhesion|contrat|entente|bail)\b/;
+/** « Applicant's name »: of the one who fills in the form. */
+const ONESELF = /(?:\b(?:of|for|de|du|d'|des) ?(?:(?:the|la|le|l') ?)?)?(?<!co-?)\b(?:applicant|candidate?|participante?|member|registrant|employee|demandeu(?:r|se)|requerante?|membre|employee?)\b(?:'s?(?![a-z]))?/g;
 
 const evened = (text: string): string => fold(text.replace(/(?<![\p{L}\p{N}])[Nn][°ºo]\.?(?= )/gu, "no")).replace(/[«»"“”*#]/g, " ").replace(/\s+/g, " ").trim();
 
 /** About whom: « Mother's phone », « Personne à joindre en cas d'urgence ». Empty for the person the form is about. */
 export function roleOf(text: string): string {
   const words = evened(text);
-  const roles = ROLES.flatMap(([role, form]) => (form.test(words) ? [role] : []));
+  const roles = [...ROLES, ...(A_FORM.test(words) ? [] : OTHERS)].flatMap(([role, form]) => (form.test(words) ? [role] : []));
   // « Person to contact in an emergency » is the emergency contact.
   return (roles.length > 1 ? roles.filter((role) => role !== "contact") : roles).slice(0, 3).join("+");
 }
@@ -93,7 +116,7 @@ function asked(label: string): string {
 
 function withoutRole(words: string): string {
   let rest = words;
-  for (const [, form] of ROLES) rest = rest.replace(new RegExp(`(?:\\b(?:of|for|de|du|pour|d'|a) ?(?:(?:the|your|my|la|le|l'|votre|mon|ma) ?)?)?${form.source}(?:'s?\\b)?`, "g"), " ");
+  for (const [, form] of [...ROLES, ...OTHERS]) rest = rest.replace(new RegExp(`(?:\\b(?:of|for|de|du|pour|d'|a) ?(?:(?:the|your|my|la|le|l'|votre|mon|ma) ?)?)?${form.source}(?:'s?\\b)?`, "g"), " ");
   return rest.replace(/^[\s/,&-]+|[\s/,&-]+$|\b(?:or|ou)\b|(?<= )\/(?= )/g, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -120,13 +143,17 @@ export function isWhom(label: string): boolean {
 
 /** What a label asks for. Null when it says too little: « Date », « Other ». */
 export function askedBy(label: string): Asked | null {
-  const words = asked(label);
+  const all = asked(label);
+  const own = all.replace(ONESELF, " ").replace(/\s+/g, " ").trim();
+  // « Member number » is a question of its own.
+  const words = own !== all && (!own || KEYS.some(([, form]) => form.test(own))) ? own || "name" : all;
   const whole = KEYS.find(([, form]) => form.test(words))?.[0];
   // « Employer: Acme » is a company, « Employer's phone » is the phone of the employer.
   if (whole) return { key: whole, known: true, role: "" };
   const role = roleOf(words);
   const rest = role ? withoutRole(words) : words;
-  if (role && !rest) return { key: "name", known: true, role };
+  // « Reference 1 », « Parent 2 ».
+  if (role && !/[^\d#]/.test(rest)) return { key: "name", known: true, role };
   const key = KEYS.find(([, form]) => form.test(rest))?.[0];
   if (key) return under({ key, known: true, role }, "");
   // « Student number »: known by the same words only.

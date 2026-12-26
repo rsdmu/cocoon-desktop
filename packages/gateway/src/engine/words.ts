@@ -66,6 +66,7 @@ export const SAY = {
   personal: s((t) => `Left to you: ${t}.`, (t) => `À remplir par vous : ${t}.`),
   formAsks: s((t) => `This form asks for: ${t}. Attach a file that holds the answers, or write them to me, like “Phone: 514 555-0100”.`, (t) => `Ce formulaire demande : ${t}. Joignez un fichier qui contient les réponses, ou écrivez-les-moi, comme « Téléphone : 514 555-0100 ».`),
   noLabels: s(() => "This form does not say what its blanks are for, so I filled in none.", () => "Ce formulaire ne dit pas à quoi servent ses espaces à remplir : je n’en ai rempli aucun."),
+  noPlace: s((t) => `I found no place in this form for: ${t}.`, (t) => `Je n’ai pas trouvé de place dans ce formulaire pour : ${t}.`),
   andMore: s((n) => `${n} more`, (n) => `${n} de plus`),
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
   asBefore: s(() => "The text stays as it was: I took back the changes that were waiting.", () => "Le texte reste comme il était : j’ai retiré les modifications qui attendaient."),
