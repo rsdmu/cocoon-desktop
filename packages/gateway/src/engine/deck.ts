@@ -170,8 +170,8 @@ export const keyOf = (lines: string[]): string => lines.map((line) => line.repla
 export interface Over {
   after: string;
   slide: Slide;
-  /** The rows that follow, of the table of the slide before. */
-  rest?: boolean;
+  /** The slide with the rows before these, of the same table. */
+  rest?: string;
 }
 
 const titleOf = (line: string): string => stripMarks(line.split("|")[0]!).trim();
@@ -388,12 +388,12 @@ export class DeckReader {
       else if (!this.wantsChart && [...inChart].every((n) => figures.includes(n))) charts = [];
     }
     if (charts.length) this.unsure.push(...drawn.flatMap((one) => one.unsure));
-    const rest = new Set<Slide["table"]>();
-    const drawings = (parts: Table[]): Drawing[] => parts.map((part, i) => {
-      const table = alike(part, speaks, this.knows);
-      if (i) rest.add(table);
-      return { table };
-    });
+    const rowsBefore = new Map<Slide["table"], Slide["table"]>();
+    const drawings = (parts: Table[]): Drawing[] => {
+      const all = parts.map((part) => alike(part, speaks, this.knows));
+      all.forEach((table, i) => i && rowsBefore.set(table, all[i - 1]));
+      return all.map((table) => ({ table }));
+    };
     const [tables, chartsOf, others] = [drawings(own), charts.map((chart): Drawing => ({ chart })), later.flatMap(drawings)];
     // The chart that was asked for goes first, when there is room for one of the two only.
     const all = !split && !free && this.wantsChart ? [...chartsOf, ...tables, ...others] : [...tables, ...chartsOf, ...others];
@@ -405,7 +405,13 @@ export class DeckReader {
     out.push(first!);
     this.ids.push(first!.id);
     if (split || free) out.push(...next);
-    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: one, ...(rest.has(one.table) ? { rest: true } : {}) }));
+    else {
+      const laid = [first!, ...next];
+      next.forEach((one, i) => {
+        const rest = one.table && laid.find(({ table }) => table && table === rowsBefore.get(one.table))?.id;
+        this.over.push({ after: laid[i]!.id, slide: one, ...(rest ? { rest } : {}) });
+      });
+    }
     this.cover = false;
   }
 
@@ -430,7 +436,9 @@ export class DeckReader {
       const own = this.cover && name && name.length <= 60 ? name : "";
       const title = own && !named.has(own) ? own : go(own || slide.title);
       named.add(own);
-      return drawn({ ...slide, id: newId("s"), title, bullets: [], notes: "" }, one);
+      // The rows were counted under the title that goes on: a longer name does not take the place of one.
+      const long = one.table && !holds(one.table, { title }) && holds(one.table, { title: go(slide.title) });
+      return drawn({ ...slide, id: newId("s"), title: long ? go(slide.title) : title, bullets: [], notes: "" }, one);
     };
     const room = Math.max(3, ROOM - (first.table ? first.table.rows.length + 1 : CHART_ROOM));
     const full = slide.bullets.length > (this.cover ? 0 : room) || (first.table && !holds(first.table, { title: slide.title, points: slide.bullets }));
