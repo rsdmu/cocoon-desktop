@@ -1,4 +1,4 @@
-import type { Bilingual, CanvasDoc, ChangeSet, DocOrigin } from "@cocoon/shared";
+import type { Bilingual, Block, CanvasDoc, ChangeSet, DocOrigin } from "@cocoon/shared";
 import type { Vault } from "../ports.js";
 import { createPacker, unpack, type Packed } from "./pack.js";
 import type { View } from "./view.js";
@@ -34,6 +34,8 @@ export interface Footing {
 export interface Proposal {
   set: ChangeSet;
   footing: Record<string, Footing>;
+  /** The tables its answers were made for, by block: an answer is taken only while its cell is still the same one. */
+  tables?: Record<string, Block>;
   instead?: Replaced[];
 }
 
