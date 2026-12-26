@@ -93,6 +93,11 @@ export function buildCommonLlamaServerArgs(
     args.push("--model-draft", draftModelPath, "-ngld", String(gpuLayers));
   }
 
+  const tuningPath = ctx.tuningPath?.trim();
+  if (tuningPath) {
+    args.push("--lora", tuningPath);
+  }
+
   args.push(
     "--host",
     host,

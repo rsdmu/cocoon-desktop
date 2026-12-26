@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -648,5 +648,47 @@ describe("The memory kept for prompts that were read before", () => {
     for (const tier of ["small", "medium", "large"]) assert.equal(cache(tier, 32), "3072", tier);
     assert.deepEqual([4, 7.75, 8, 16, 24, 128].map((ram) => cache("small", ram)), ["256", "256", "256", "1024", "2048", "8192"]);
     assert.equal(cache("small", 32, { cachePrompt: false }), undefined, "nothing is kept, so nothing is limited");
+  });
+});
+
+describe("Cocoon Launch Plan — the training of a model, in a file beside it", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-tuning-"));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = (name, words = "GGUF and the rest") => {
+    fs.writeFileSync(path.join(dir, name), words);
+    return path.join(dir, name);
+  };
+  const binaryPath = file("llama-server");
+  fs.chmodSync(binaryPath, 0o755);
+  const modelPath = file("model.gguf");
+  const args = (tier, more) =>
+    buildLlamaServerLaunchPlan({
+      tier, binaryPath, modelPath, skipHardwareHostProbes: true, env: {}, ...more,
+      hardwareOverrides: { totalRamGb: 32, freeRamGb: 30, storage: { targetDir: dir, freeDiskGb: 100, isSsd: true, detectionMethod: "test" } },
+    }).args;
+
+  it("loads it for each size, when it is named by the caller or by the environment", () => {
+    const tuning = file("tuning é 1.gguf");
+    for (const tier of ["small", "medium", "large"]) {
+      const plain = args(tier);
+      assert.equal(plain.includes("--lora"), false, tier);
+      for (const more of [{ tuningPath: tuning }, { env: { COCOON_TUNING_PATH: tuning } }]) {
+        const tuned = args(tier, more);
+        assert.equal(getFlagValue(tuned, "--lora"), tuning, tier);
+        assert.deepEqual(tuned.filter((one) => one !== "--lora" && one !== tuning), plain, "nothing else changes");
+      }
+    }
+  });
+
+  it("is off with an empty name, whatever the environment says", () => {
+    assert.equal(args("small", { tuningPath: "", env: { COCOON_TUNING_PATH: file("other.gguf") } }).includes("--lora"), false);
+    assert.equal(args("small", { env: { COCOON_TUNING_PATH: "  " } }).includes("--lora"), false);
+  });
+
+  it("refuses a file that cannot be one, before the server starts", () => {
+    assert.throws(() => args("small", { tuningPath: path.join(dir, "gone.gguf") }), /not found/);
+    assert.throws(() => args("small", { tuningPath: file("notes.txt", "Hello") }), /Not a GGUF file/);
+    assert.throws(() => args("small", { tuningPath: file("empty.gguf", "") }), /Not a GGUF file/);
+    assert.throws(() => args("small", { tuningPath: file("a,b.gguf") }), /comma/);
   });
 });
