@@ -112,6 +112,34 @@ def test_larger_text(people, cocoon: Cocoon, size: str) -> None:
     assert not troubles, "\n".join(troubles)
 
 
+@pytest.mark.parametrize("size", [(720, 450), (640, 360)])
+def test_zoomed_twice(people, cocoon: Cocoon, size: tuple[int, int]) -> None:
+    """A browser zoomed to 200 % on a laptop: half of its window, with a mouse."""
+    width, height = size
+    person: Person = people("fr", viewport={"width": width, "height": height}, device_scale_factor=2)
+    person.open(cocoon.url)
+    person.choose_language()
+    start = person.button("home.begin").or_(person.button("home.later"))
+    expect(start).to_be_in_viewport(ratio=1)
+    troubles = look(person, "first run")
+    start.click()
+    for page in PAGES:
+        person.visit(page)
+        expect(person.page.locator("h1").first).to_be_visible()
+        troubles += look(person, page)
+    for kind in ("Letter", "Sheet", "Slides"):
+        person.visit("")
+        person.begin_work(kind)
+        expect(person.page.locator(".cv-room")).to_be_visible()
+        expect(person.composer).to_be_in_viewport(ratio=1)
+        troubles += look(person, kind)
+        if kind == "Sheet":
+            grid = person.page.get_by_role("grid").bounding_box()
+            second = person.page.locator("[role=gridcell][id$='-A2']").bounding_box()
+            assert second["y"] + second["height"] <= grid["y"] + grid["height"], "two rows are whole"
+    assert not troubles, "\n".join(troubles)
+
+
 @pytest.mark.slow
 def test_fingers(people, cocoon: Cocoon) -> None:
     person: Person = people("fr", viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

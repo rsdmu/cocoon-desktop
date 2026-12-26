@@ -250,6 +250,28 @@ describe("Toasts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   });
 
+  it("in a narrow window, makes way for what opens, but for what can be undone or was just told", () => {
+    vi.useFakeTimers();
+    narrow = true;
+    const page = (open: boolean) => <><Toasts /><Dialog open={open} onClose={() => undefined} title="Rename">Name</Dialog></>;
+    const { rerender } = render(page(false));
+    act(() => {
+      toast({ text: "Exported" });
+      toast({ text: "Deleted", act: { label: "Undo", onPress: () => undefined } });
+    });
+    act(() => vi.advanceTimersByTime(2000));
+    act(() => void toast({ text: "Closed" }));
+    rerender(page(true));
+    // One is drawn, the others are folded.
+    fireEvent.click(screen.getByRole("button", { name: "1 more" }));
+    expect(screen.queryByText("Exported")).toBeNull();
+    expect(screen.queryByText("Deleted")).not.toBeNull();
+    expect(screen.queryByText("Closed")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    act(() => vi.advanceTimersByTime(6500));
+    expect(screen.queryByText("Closed")).toBeNull();
+  });
+
   it("says the same words once, and folds more than three", () => {
     render(<Toasts />);
     const onPress = vi.fn();

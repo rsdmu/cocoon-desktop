@@ -187,6 +187,12 @@ function listen(on: boolean): void {
 
 /* ── In and out ── */
 
+const opened = new Set<() => void>();
+/** Calls back each time something that holds the page opens. */
+export function onModal(listener: () => void): void {
+  opened.add(listener);
+}
+
 function openerNow(): () => HTMLElement | null {
   const find = rememberFocus();
   // Opened from a menu that goes away: the focus comes back to what opened the menu.
@@ -246,6 +252,7 @@ export function useLayer(ref: RefObject<HTMLElement | null>, options: LayerOptio
     settlePage();
     settleKeyboard();
     enter(one);
+    if (one.options.kind === "modal") for (const listener of opened) listener();
     return () => {
       const home = node.parentElement;
       const inside = node.contains(document.activeElement);

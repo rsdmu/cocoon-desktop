@@ -51,4 +51,4 @@
 @media print { .csh-formula, .csh-foot, .csh-over { display: none; } }
 
 /* A phone held sideways has no room for these words over the cells. */
-@media (max-height: 520px) { .csh-blank { display: none; } }
+@media (max-height: 520px) { .csh-blank { display: none; } .csh-sheet { padding-top: 0; } }
