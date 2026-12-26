@@ -21,8 +21,8 @@ const KEYS: ReadonlyArray<[string, RegExp]> = [
   ["country", one("country|pays")],
   ["birth date", one("(?:date of birth|birth ?date|date of birthday|birthday|dob|born(?: on)?|date de naissance|ne\\(?e?\\)? le|nee? le|naissance)")],
   ["birth place", one("place of birth|birth ?place|lieu de naissance")],
-  ["job", one("occupation|profession|job(?: title)?|position|poste(?: occupe)?|metier|emploi|fonction|titre du poste|titre d'emploi")],
-  ["organization", one("employer|company(?: name)?|organi[sz]ation(?: name)?|business(?: name)?|employeur|entreprise|compagnie|societe|organisme|organisation|(?:nom de l'|raison sociale|nom de la )(?:entreprise|organisme|organisation|compagnie|societe)?")],
+  ["job", one("(?:(?:current|present) )?(?:occupation|profession|job(?: title)?|position)|poste(?: (?:occupe|actuel))?|metier|emploi(?: actuel)?|(?:fonction|occupation)(?: actuelle)?|titre du poste|titre d'emploi")],
+  ["organization", one("(?:(?:current|present) )?employer|employeur actuel|company(?: name)?|organi[sz]ation(?: name)?|business(?: name)?|employeur|entreprise|compagnie|societe|organisme|organisation|(?:nom de l'|raison sociale|nom de la )(?:entreprise|organisme|organisation|compagnie|societe)?")],
   ["social insurance number", one("(?:social insurance|sin) ?(?:number|no)?|numero d'assurance sociale|nas")],
   ["health card", one("health (?:card|insurance) ?(?:number|no)?|medicare (?:card )?(?:number|no)?|numero d'assurance[- ]maladie|(?:no|numero) de carte d'assurance[- ]maladie|carte (?:d'assurance[- ]maladie|soleil)|ramq|nam")],
   ["website", one("web ?site|site (?:web|internet)|url")],
@@ -55,17 +55,21 @@ export interface Asked {
   role: string;
 }
 
-/** « Name », under « Employer », is a company. */
+/** « Name », under « Employer », is a company; « Position » is the person's. Under « Experience », both are of an earlier job. */
 export const under = (asked: Asked, title: string): Asked => {
-  const role = asked.role || roleOf(title);
-  return role === "employer" && /^(?:name|organization)$/.test(asked.key) ? { ...asked, key: "organization", role: "" } : { ...asked, role };
+  const titled = roleOf(title);
+  const role = asked.role || titled;
+  if (role !== "employer") return { ...asked, role };
+  if (asked.key === "name" || asked.key === "organization") return { ...asked, key: "organization", role: "" };
+  if (asked.key === "job") return { ...asked, role: titled === "employer" ? "" : titled };
+  return { ...asked, role: titled === "before" ? "employer+before" : role };
 };
 
 /** « Mother », « Renseignements sur le père »: whom the next lines are about. Not « Name of the mother », which asks. */
 export function isWhom(label: string): boolean {
   const words = asked(label);
   if (!roleOf(words) || words.length > 60) return false;
-  const rest = withoutRole(words);
+  const rest = withoutRole(words).replace(/^(?:current|present|actuel(?:le)?)$/, "");
   return !rest || !KEYS.some(([, form]) => form.test(rest) || form.test(words));
 }
 
