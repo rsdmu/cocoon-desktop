@@ -430,7 +430,9 @@ describe("events", () => {
     const seen = (stream) => stream.events.map((e) => e.type).filter((type) => type !== "ping" && type !== "hello");
     const part = ["message", "step", "approval", "delta"];
     assert.deepEqual(seen(all), ["settings", "doc", "session", ...part, ...part, ...part.slice(1), ...part]);
-    assert.deepEqual(seen(one), ["settings", "session", ...part]);
+    // What was asked comes first: only its answer says which document it is about.
+    assert.deepEqual(seen(one), ["settings", "session", "message", ...part]);
+    assert.deepEqual(one.events.filter((e) => e.type === "message").map((e) => e.message.id), ["m_1", "m_one"]);
     assert.deepEqual(one.events.filter((e) => e.messageId).map((e) => e.messageId), ["m_one", "m_one"]);
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);

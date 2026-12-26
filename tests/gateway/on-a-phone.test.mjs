@@ -85,9 +85,28 @@ describe("a phone paired with one document, while the computer asks", () => {
       own.length = 0;
       const kept = await box.ask(request, { docId: text.id });
       assert.equal(kept.docId, text.id, request);
-      assert.equal(own.find((e) => e.type === "message")?.message.status, "streaming", request);
+      assert.equal(own.find((e) => e.type === "message" && e.message.role === "assistant")?.message.status, "streaming", request);
       assert.equal(shown(own).text, kept.text, request);
     }
+    assert.deepEqual(ofAnswers(another), []);
+    close();
+  });
+
+  it("what was asked on the computer comes with the answer, once, and before it", async () => {
+    const box = setup({ model: saying("REPLACE b1: Hello Marie. See you Monday.") });
+    const [text, email] = [box.start(letter), box.start(mail())];
+    const { streams: [own, another], close } = phones(box, [text.id, email.id]);
+    const attachments = [{ kind: "doc", docId: text.id, name: "Work" }];
+    for (const request of ["Shorten the first paragraph", "Shorten the second paragraph"]) {
+      own.length = 0;
+      await box.ask(request, { docId: text.id, attachments });
+      assert.deepEqual(own.filter((e) => e.type === "message").map((e) => (e.message.role === "user" ? e.message.text : e.message.status)).filter((one, i, all) => one !== all[i - 1]), [request, "streaming", "done"]);
+    }
+    // Its own requests come by themselves, once.
+    own.length = 0;
+    const { assistant } = box.engine.send(box.session.id, { text: "Shorten the first paragraph" }, { ...device, id: "phone_0", kind: "phone", scope: phoneScope(box.session.id, text.id) });
+    await box.ended(assistant.id);
+    assert.equal(own.filter((e) => e.type === "message" && e.message.role === "user").length, 1);
     assert.deepEqual(ofAnswers(another), []);
     close();
   });
