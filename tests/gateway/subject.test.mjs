@@ -78,6 +78,14 @@ describe("the subject of an email, as the request gives it", () => {
     }
   });
 
+  it("changes after a word that only starts like a refusal", () => {
+    for (const lead of [
+      "I need to", "We need you to", "You needed to", "For the next email,", "Next,", "Next time you", "Another thing:", "I noticed the typo,", "Note to self,", "Nothing else,", "As noted,", "Donate or not?", "It is not clear so", "Without delay",
+    ]) assert.equal(subjectIn(`${lead} change the subject to Picnic plans`, "Visit", () => false)?.subject, "Picnic plans", lead);
+    for (const lead of ["Pour notre visite,", "Notre équipe veut", "Nettoie le texte et", "Je note :", "Nous voulons", "C’est net :", "Nos amis veulent", "Il n’est pas clair donc", "Sans attendre"]) assert.equal(subjectIn(`${lead} change l’objet pour Pique-nique`, "Visite", () => false)?.subject, "Pique-nique", lead);
+    for (const text of ["Never change the subject to Picnic plans", "Avoid changing the subject to Picnic plans", "Ne change pas l’objet pour Pique-nique", "Évite de changer l’objet pour Pique-nique", "N’change pas l’objet pour Pique-nique"]) assert.equal(subjectIn(text, "Visit", () => false), null, text);
+  });
+
   it("is left alone when the request says so", async () => {
     for (const text of [
       "Don’t change the subject to another one, make the text shorter", "Do not set the subject to Picnic plans", "Shorten the text without changing the subject to something new",
@@ -105,6 +113,7 @@ describe("the subject of an email, as the request gives it", () => {
 
   it("may hold any letter, also the one that hides the quotes", () => {
     assert.equal(subjectIn("Change the subject to \uE000 Picnic plans", "", () => false).subject.trim().endsWith("Picnic plans"), true);
+    assert.equal(subjectIn("Change the subject to \uE000“Swan Lake” tickets", "", () => false).subject, "\uE000“Swan Lake” tickets");
     assert.equal(subjectIn("\uE000 Change the subject to “Picnic plans” \uE000", "", () => false).subject.includes("Picnic plans"), true);
   });
 

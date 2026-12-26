@@ -17,8 +17,8 @@ const WORD = String.raw`(?!(?:and|then|et|puis)\b)[^\s.,;:!?]+`;
 const ORDERED = new RegExp(String.raw`\b(?:chang(?:e|es|ez|er|ing)|set|rewrite|rename|replace|update|put|edit|modify|switch|correct|fix|turn|adjust|translate|remplace[rz]?|modifie[rz]?|mets|mettez|mettre|renomme[rz]?|corrige[rz]?|passe[rz]?|ajuste[rz]?|tradui(?:s|re|sez)|r[eé][eé]cri(?:s|re|vez))(?:\s${WORD}(?:\s(?:and|et)(?=\s(?:the|l)\b))?){0,4}\s?$`, "i");
 /** « Don't change the », « without changing the », « change pas l' »: hands off the subject. « Don't forget to change it » asks for it. */
 const REFUSED = new RegExp(
-  String.raw`(?:(?<!\bwhy )\b(?:do not|don['’]?t|never|not|without|avoid|instead of|rather than|sans|au lieu de|plutôt que de)|(?:^|\s)évite[rz]? de|(?<!\bpourquoi )\bne|\bn['’])(?!\s?(?:forget|hesitate|oubli|hésit))` +
-    String.raw`(?:\s?(?!(?:and|then|but|just|only|et|puis|mais|juste|seulement|plutôt)\b)[^\s.,;:!?]+){0,3}\s?$`,
+  String.raw`(?:(?<!\bwhy )\b(?:do not|don['’]?t|never|not|without|avoid(?:ing)?|instead of|rather than|sans|au lieu de|plutôt que de)\b|(?:^|\s)évite[rz]? de\b|(?<!\bpourquoi )\bne\b|\bn['’])(?!\s?(?:forget|hesitate|delay|oubli|hésit|attendre|tarder|délai))` +
+    String.raw`(?:\s?(?!(?:and|then|but|just|only|so|et|puis|mais|juste|seulement|plutôt|donc|alors)\b)[^\s.,;:!?]+){0,3}\s?$`,
   "i",
 );
 const NOT_IT = /\b(?:not|never|but|pas|jamais|mais)\b/i;
