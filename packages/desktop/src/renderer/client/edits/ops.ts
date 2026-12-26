@@ -36,6 +36,7 @@ function join(a: DocOp, b: DocOp): DocOp | null {
     // The same cells written again. Those of another cell stay apart: one may be lost without the other.
     return a.cells.length === b.cells.length && a.cells.every((one, i) => one.row === b.cells[i].row && one.col === b.cells[i].col) ? b : null;
   }
+  if (a.op === "set_fields" && b.op === "set_fields" && same(a.fields.map((one) => one.id), b.fields.map((one) => one.id))) return b;
   if (a.op === "replace_slide" && b.op === "replace_slide" && a.slideId === b.slideId && a.slide.id === a.slideId) return b;
   if (a.op === "insert_slide" && b.op === "replace_slide" && a.slide.id === b.slideId) return { ...a, slide: b.slide };
   if (a.op === "set_charts" && b.op === "set_charts" && a.sheetId === b.sheetId) return b;

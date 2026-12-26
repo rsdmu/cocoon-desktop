@@ -16,11 +16,13 @@ function fitted(field: FormField, value: string): string {
   const { type, options = [], boxes, lines, most, locked } = field;
   const file = field.was ?? field.value;
   if (locked || type === "signature") throw new DocOpError("locked", `The field ${field.id} is not to be written`);
+  // The file may hold what its own rules would not take: that can always be put back.
+  if (value === file) return value;
   if (type === "check" && value !== "" && value !== "on") throw new DocOpError("invalid", `Not a tick: ${value}`);
   // Buttons turn from one to another; none of them can be let go again.
   if (type === "choice" && !options.includes(value) && (value !== "" || (boxes && file !== ""))) throw new DocOpError("invalid", `Not an option: ${value}`);
   if (type !== "text") return value;
-  const text = lines ? value.replace(/\r\n?/g, "\n") : value.replace(/\s*[\r\n]+\s*/g, " ").trim();
+  const text = lines ? value.replace(/\r\n?/g, "\n") : value.replace(/\s*[\r\n]+\s*/g, " ");
   if (most && text.length > most) throw new DocOpError("too_large", `The field ${field.id} holds ${most} letters`);
   return text;
 }

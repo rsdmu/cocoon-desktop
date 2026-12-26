@@ -42,7 +42,8 @@ describe("the fields of a form", () => {
 
   it("takes only what the field can hold", () => {
     const now = (id, value) => of(write(form(), set(id, value)), id).value;
-    assert.equal(now("Name", " Marie\nRoy "), "Marie Roy", "one line");
+    assert.equal(now("Name", "Marie\nRoy"), "Marie Roy", "one line");
+    assert.equal(now("Name", "Marie "), "Marie ", "the space before the next word, as one types");
     assert.equal(now("Health", "Peanuts\r\nMilk"), "Peanuts\nMilk");
     assert.equal(now("Phone", "514 555-0199"), "514 555-0199");
     assert.equal(now("Consent", "on"), "on");
@@ -53,6 +54,21 @@ describe("the fields of a form", () => {
       ["Signature", "Marie Roy", "locked"], ["File number", "A-13", "locked"], ["Fax", "x", "not_found"],
     ]) assert.throws(() => write(form(), set(id, value)), refused(why), `${id}: ${value}`);
     assert.equal(of(write(form(), set("Town", "Laval"), set("Town", "")), "Town").value, "", "a list can be left empty again");
+  });
+
+  it("can always put back what the file holds, even what its own rules would not take", () => {
+    const odd = form([
+      field("Town", { type: "choice", options: ["Laval"], value: "Québec" }), field("Code", { most: 3, value: "J8X 1A1" }),
+      field("Name", { value: " Marie\nRoy " }), field("Paid by", { type: "choice", options: ["Cash"], boxes: [[0, 0, 0.1, 0.1]], value: "Cheque" }),
+      field("Seal", { type: "signature", value: "M. Roy" }),
+    ]);
+    for (const [id, other] of [["Town", "Laval"], ["Code", "J8X"], ["Name", "Luc"], ["Paid by", "Cash"]]) {
+      const changed = write(odd, set(id, other));
+      assert.equal(of(changed, id).value, other);
+      assert.deepEqual(write(changed, set(id, of(odd, id).value)), odd, id);
+      assert.deepEqual(write(odd, set(id, of(odd, id).value)), odd, id);
+    }
+    assert.throws(() => write(odd, set("Seal", "M. Roy")), refused("locked"));
   });
 
   it("is for a form only", () => {
