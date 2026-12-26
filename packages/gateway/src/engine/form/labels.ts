@@ -61,7 +61,7 @@ export const under = (asked: Asked, title: string): Asked => {
   const role = asked.role || titled;
   if (role !== "employer") return { ...asked, role };
   if (asked.key === "name" || asked.key === "organization") return { ...asked, key: "organization", role: "" };
-  if (asked.key === "job") return { ...asked, role: titled === "employer" ? "" : titled };
+  if (asked.key === "job") return { ...asked, role: "" };
   return { ...asked, role: titled === "before" ? "employer+before" : role };
 };
 
