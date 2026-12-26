@@ -10,6 +10,7 @@ export const STEP = {
   thinking: b("Thinking", "Réflexion"),
   writing: b("Writing", "Rédaction"),
   editing: (name: string) => b(`Preparing changes to ${name}`, `Préparation des modifications de ${name}`),
+  comparing: b("Comparing the two versions", "Comparaison des deux versions"),
   calculating: b("Checking the formulas", "Vérification des formules"),
   tool: (name: string) => b(`Using ${name}`, `Utilisation de ${name}`),
   approval: b("Waiting for your approval", "En attente de votre accord"),
@@ -84,6 +85,13 @@ export const SAY = {
   tooLong: s(() => "This is too long to write in one go. Ask for one part at a time.", () => "C’est trop long à écrire d’un coup. Demandez une partie à la fois."),
   cut: s(() => "This stops before its end: it was too long to write in one go. Ask for the rest, or for one part at a time.", () => "Ceci s’arrête avant la fin : c’était trop long à écrire d’un coup. Demandez la suite, ou une partie à la fois."),
   weak: s((l) => `I write ${l} poorly, and I cannot check it. Have someone who knows ${l} read it before you use it.`, (l) => `J’écris mal en ${l}, et je ne peux pas le vérifier. Faites lire ce texte par quelqu’un qui connaît cette langue avant de l’utiliser.`),
+  olderSaid: s((t) => `“${t}” is the older version, as you said.`, (t) => `« ${t} » est la version la plus ancienne, comme vous l’avez dit.`),
+  olderName: s((t) => `I took “${t}” as the older version, from the names of the files. If it is the other way round, tell me.`, (t) => `J’ai pris « ${t} » comme version la plus ancienne, d’après le nom des fichiers. Si c’est l’inverse, dites-le-moi.`),
+  olderOpen: s((t) => `I took the open document, “${t}”, as the older version. If it is the other way round, tell me.`, (t) => `J’ai pris le document ouvert, « ${t} », comme version la plus ancienne. Si c’est l’inverse, dites-le-moi.`),
+  olderAdded: s((t) => `I took “${t}” as the older version, because you added it first. If it is the other way round, tell me.`, (t) => `J’ai pris « ${t} » comme version la plus ancienne, car vous l’avez ajouté en premier. Si c’est l’inverse, dites-le-moi.`),
+  sameWords: s(() => "The two versions say the same thing, word for word.", () => "Les deux versions disent la même chose, mot pour mot."),
+  sameButNotes: s(() => "I found no word that changed. Read the notes: they say what else differs, or what I could not compare.", () => "Je n’ai trouvé aucun mot qui a changé. Lisez les notes : elles disent ce qui diffère d’autre, ou ce que je n’ai pas pu comparer."),
+  noWords: s((t) => `I found no words in ${t}, so I cannot compare the two.`, (t) => `Je n’ai trouvé aucun mot dans ${t} : je ne peux donc pas comparer les deux.`),
   noText: s(() => "There is nothing between your quotation marks. Paste the text there, or attach a file.", () => "Il n’y a rien entre vos guillemets. Collez-y le texte, ou joignez un fichier."),
   welcome: s(() => "You’re welcome.", () => "Avec plaisir."),
   stopped: s(() => "Stopped", () => "Arrêté"),
@@ -107,6 +115,18 @@ export const SAY = {
   expired: s(() => "The approval expired. Nothing left this computer.", () => "La demande d’accord a expiré. Rien n’a quitté cet ordinateur."),
   sendFailed: s((t) => `It was not sent. ${t}`, (t) => `L’envoi a échoué. ${t}`),
   uploadFailed: s((t) => `It was not uploaded. ${t}`, (t) => `Le téléversement a échoué. ${t}`),
+};
+
+/** What the list of the differences does not hold. */
+export const APART = {
+  pictures: b("The pictures are not compared.", "Les images ne sont pas comparées."),
+  margins: b("Headers, footers and page numbers are not compared.", "Les en-têtes, les pieds de page et les numéros de page ne sont pas comparés."),
+  loose: b("In a PDF, an empty cell of a table cannot be seen: check that each number stands in the right column.", "Dans un PDF, une case vide d’un tableau ne se voit pas : vérifiez que chaque nombre est dans la bonne colonne."),
+  silent: (name: string, pages: string, many: boolean) => b(`${name}: no words could be read on ${many ? "pages" : "page"} ${pages}.`, `${name} : aucun mot n’a pu être lu ${many ? "aux pages" : "à la page"} ${pages}.`),
+  renumbered: (n: number) => b(n === 1 ? "One paragraph has another number; its words are the same." : `${n} paragraphs have another number; their words are the same.`, n === 1 ? "Un paragraphe a changé de numéro; ses mots sont les mêmes." : `${n} paragraphes ont changé de numéro; leurs mots sont les mêmes.`),
+  retouched: (n: number) => b(n === 1 ? "In one sentence, only capitals or punctuation changed." : `In ${n} sentences, only capitals or punctuation changed.`, n === 1 ? "Dans une phrase, seules les majuscules ou la ponctuation ont changé." : `Dans ${n} phrases, seules les majuscules ou la ponctuation ont changé.`),
+  more: (n: number) => b(n === 1 ? "One more difference is not listed." : `${n} more differences are not listed.`, n === 1 ? "Une autre différence n’est pas dans la liste." : `${n} autres différences ne sont pas dans la liste.`),
+  told: (names: string, words: Bilingual) => b(`${names}: ${words.en}`, `${names} : ${words.fr}`),
 };
 
 export const FACT = {

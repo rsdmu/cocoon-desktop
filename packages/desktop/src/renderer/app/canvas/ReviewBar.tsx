@@ -7,6 +7,7 @@ import { useT } from "../../i18n/index.js";
 import { Button, IconButton, toast } from "@cocoon/kit";
 import { choose, chosenNow, useChosen } from "./chosen.js";
 import { answerCommands } from "../shell/commands.js";
+import { ReadFrom } from "./ReadFrom.js";
 import { bring, useRest, useSight } from "./sight.js";
 import { waitingIn, type Waiting } from "./work.js";
 import "./ReviewBar.css";
@@ -53,7 +54,7 @@ function useCurrent(docId: string, waiting: Waiting[]): number {
   const first = useRef(current);
   first.current = current;
   useEffect(() => {
-    if (some && first.current && !writing()) bring(docId, first.current.change);
+    if (some && first.current && !writing()) bring(docId, first.current.change, false);
   }, [some, docId]);
   return index;
 }
@@ -206,6 +207,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
               {current.change.before && <del>{current.change.before}</del>} {current.change.after && <ins>{current.change.after}</ins>}
             </p>
           )}
+          <ReadFrom set={current.set} change={current.change} />
           {!one && (
             <span className="cv-review-all">
               <span className="cv-review-at">
