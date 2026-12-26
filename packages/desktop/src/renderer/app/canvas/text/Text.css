@@ -231,6 +231,13 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   outline-offset: -1px;
 }
 
+.cv-cell-proposed[aria-current],
+.cv-cell-proposed:focus-visible {
+  border-radius: var(--ct-radius-xs);
+  outline: 1px solid var(--ct-ink);
+  outline-offset: -1px;
+}
+
 .cv-glass {
   display: flex;
   align-items: center;

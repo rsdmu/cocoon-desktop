@@ -4,7 +4,7 @@ import { blocksToHtml, htmlToBlocks, textToBlocks } from "./clipboard.js";
 import { drawRuns, readRuns } from "./dom.js";
 import { languageOf } from "./language.js";
 import { caret, indent, insertBlocks, isText, mergeBack, removeRange, selectedText, setMark, shortcut, splitBlock } from "./model.js";
-import { diffRuns, layOut, rewritten } from "./proposals.js";
+import { cellsOf, diffRuns, layOut, rewritten } from "./proposals.js";
 import { diffBlocks, keepObjects, mapOffset, rebase } from "./sync.js";
 import { addCol, pasteCells, removeRow, type Table } from "./table.js";
 
@@ -75,6 +75,17 @@ describe("the way in and out", () => {
     const local = [p("a", "1 typed"), p("b", "2")];
     expect(show(rebase(base, local, [p("z", "0"), p("a", "remote"), p("b", "2 remote")]))).toEqual(["paragraph:0", "paragraph:1 typed", "paragraph:2 remote"]);
     expect(show(rebase(base, local, [p("b", "2")]))).toEqual(["paragraph:1 typed", "paragraph:2"]);
+  });
+  it("sends the letters of a cell on that cell alone", () => {
+    const wrote = { ...table, rows: [["1", "2!"]], author: "user" } as Table;
+    expect(diffBlocks([table], [wrote])).toEqual([{ op: "set_table_cells", blockId: "t", cells: [{ row: 1, col: 1, text: "2!" }], beside: "1" }]);
+    expect(diffBlocks([table], [addCol(table, 1)])).toMatchObject([{ op: "replace_block" }]);
+  });
+  it("does not put letters beside another label when lines changed places", () => {
+    const of = (...rows: string[][]): Table => ({ ...table, headers: ["", ""], rows });
+    const [base, now] = [of(["Father", ""], ["Phone", ""], ["Mother", ""], ["Phone", ""]), of(["Mother", ""], ["Phone", ""], ["Father", ""], ["Phone", ""])];
+    const mine = of(["Father", ""], ["Phone", "514"], ["Mother", ""], ["Phone", ""]);
+    expect(rebase([base], [mine], [now])).toEqual([mine]);
   });
   it("keeps the same objects for the same words", () => {
     const prev = [p("a", "1"), p("b", "2")];
@@ -164,6 +175,26 @@ describe("the proposals", () => {
       expect(pieces.filter((x) => x.kind !== "ins").map((x) => x.text).join("")).toBe(a);
       expect(pieces.filter((x) => x.kind !== "del").map((x) => x.text).join("")).toBe(b);
     }
+  });
+  it("lays each answer in its cell, or the whole table when that is the one chosen", () => {
+    const answer = (id: string, row: number, text: string) => ({ id, status: "pending", op: { op: "set_table_cells", blockId: table.id, cells: [{ row, col: 1, text }] } });
+    const whole = { id: "w", status: "pending", op: { op: "replace_block", blockId: table.id, block: table } };
+    const of = (chosen: string | null, ...changes: unknown[]) => {
+      const [item] = layOut([table], [{ id: "s", changes } as unknown as ChangeSet], chosen);
+      return item.kind === "block" ? [item.proposal?.change.id, ...cellsOf(item.cells, chosen)] : [];
+    };
+    const [head, first, again] = [answer("1", 0, "x"), answer("2", 1, "y"), answer("3", 1, "z")];
+    expect(of(null, head, first, again)).toEqual([undefined, ["-1:1", { id: "1", text: "x" }], ["0:1", { id: "2", text: "y" }]]);
+    expect(of("3", head, first, again)).toEqual([undefined, ["-1:1", { id: "1", text: "x" }], ["0:1", { id: "3", text: "z" }]]);
+    expect(of(null, first, whole)).toEqual(["w"]);
+    expect(of("2", first, whole)).toEqual([undefined, ["0:1", { id: "2", text: "y" }]]);
+    expect(of(null, { ...first, status: "stale" })).toEqual([undefined]);
+  });
+  it("keeps an answer accepted in one cell while another is written", () => {
+    const at = (one: string, two: string) => ({ ...table, headers: ["A", one], rows: [["1", two]] });
+    expect(rebase([at("", "")], [at("", "mine")], [at("theirs", "")])).toMatchObject([{ headers: ["A", "theirs"], rows: [["1", "mine"]] }]);
+    expect(rebase([at("", "")], [at("", "mine")], [at("", "theirs")])).toMatchObject([{ rows: [["1", "mine"]] }]);
+    expect(rebase([at("", "")], [at("", "mine")], [addCol(at("theirs", ""), 1)])).toMatchObject([{ headers: ["A", ""], rows: [["1", "mine"]] }]);
   });
   it("stands them where they would apply", () => {
     const set = { id: "s", changes: [

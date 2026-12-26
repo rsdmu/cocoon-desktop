@@ -1,7 +1,7 @@
 import { runsText, type Block, type CanvasDoc, type Change, type ChangeSet, type Citation, type DocKind, type DocOp, type ExportFormat } from "@cocoon/shared";
 import type { IconName } from "@cocoon/kit";
 
-export type Place = { blockId?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; excerpt?: string };
+export type Place = { blockId?: string; cell?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; excerpt?: string };
 
 export const KIND_ICON: Record<DocKind, IconName> = {
   text: "text-doc", sheet: "sheet", slides: "slides", email: "email", source: "scan",
@@ -46,6 +46,17 @@ export function columnName(col: number): string {
   return out;
 }
 
+/** The name of a cell of a table in a text: its editor counts the rows from under the headings. */
+export const cellKey = ({ row, col }: { row: number; col: number }): string => `${row - 1}:${col}`;
+
+/** The words of a change. An answer in a table is told as « Phone », then what was there and what comes. */
+export function wordsOfChange({ op, before, after }: Change): { label?: string; before: string; after: string } {
+  const label = op.op === "set_table_cells" ? op.beside?.trim() : undefined;
+  if (!label) return { before, after };
+  const bare = (words: string) => (words.startsWith(label) ? words.slice(label.length).replace(/^\s*\|\s*/, "") : words);
+  return { label, before: bare(before), after: bare(after) };
+}
+
 /** Where a proposal stands in the work, for `tell("reveal")`. */
 export function placeOf(op: DocOp): Place {
   switch (op.op) {
@@ -55,6 +66,8 @@ export function placeOf(op: DocOp): Place {
       return { blockId: op.blockId };
     case "insert_block":
       return { blockId: op.block.id };
+    case "set_table_cells":
+      return { blockId: op.blockId, ...(op.cells[0] ? { cell: cellKey(op.cells[0]) } : {}) };
     case "set_cells": {
       if (op.cells.length === 0) return {};
       const rows = op.cells.map((c) => c.row);

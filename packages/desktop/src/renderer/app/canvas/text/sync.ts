@@ -1,4 +1,5 @@
 import { runsText, type Block, type DocOp } from "@cocoon/shared";
+import { cellsWritten, keepsPlace, putCells } from "../../../client/edits/cells.js";
 import { indexOf, isText, type Pos, type Sel } from "./model.js";
 
 const same = (a: Block | undefined, b: Block | undefined): boolean => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
@@ -22,7 +23,11 @@ export function diffBlocks(base: Block[], next: Block[]): DocOp[] {
         order.splice(order.indexOf(block.id), 1);
         order.splice(i, 0, block.id);
       }
-      if (!same(was, block)) ops.push({ op: "replace_block", blockId: block.id, block });
+      if (!same(was, block)) {
+        const written = was.type === "table" && block.type === "table" ? cellsWritten(was, block) : null;
+        if (!written) ops.push({ op: "replace_block", blockId: block.id, block });
+        else if (written.cells.length) ops.push(written);
+      }
     }
     afterId = block.id;
   });
@@ -31,7 +36,8 @@ export function diffBlocks(base: Block[], next: Block[]): DocOp[] {
 
 /**
  * A new revision comes while letters typed here are not sent yet. They are put on top of it,
- * and what is written here wins over the same block: a typed letter is never lost.
+ * and what is written here wins over the same block: a typed letter is never lost. In a table it wins
+ * over the same cell only: an answer accepted beside it stays, unless lines changed places meanwhile.
  */
 export function rebase(base: Block[], local: Block[], remote: Block[]): Block[] {
   let out = [...remote];
@@ -40,6 +46,11 @@ export function rebase(base: Block[], local: Block[], remote: Block[]): Block[] 
     else if (op.op === "replace_block") {
       if (indexOf(out, op.blockId) >= 0) out = out.map((b) => (b.id === op.blockId ? op.block : b));
       else out = putAfter(out, before(local, op.blockId), op.block);
+    } else if (op.op === "set_table_cells") {
+      const at = (blocks: Block[]) => blocks[indexOf(blocks, op.blockId)];
+      const [now, mine] = [at(out), at(local)];
+      const next = now?.type === "table" && keepsPlace(at(base), now, op) ? putCells(now, op) : mine;
+      out = now ? out.map((b) => (b === now ? next : b)) : putAfter(out, before(local, op.blockId), mine);
     } else if (op.op === "insert_block") out = putAfter(out.filter((b) => b.id !== op.block.id), op.afterId, op.block);
     else if (op.op === "move_block") {
       const block = out.find((b) => b.id === op.blockId);

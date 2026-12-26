@@ -7,7 +7,7 @@ import { Toasts } from "@cocoon/kit";
 
 /**
  * The text alone. `&state=empty`: a new draft. `&state=long`: 300 blocks. `&state=read`: only shown.
- * `&state=kinds`: every kind of block and of proposal. Else the letter of the invented office.
+ * `&state=form`: answers that wait in the cells of a table. `&state=kinds`: every kind of block and of proposal. Else the letter of the invented office.
  */
 export default function TextArea() {
   const query = new URLSearchParams(location.search);
@@ -26,7 +26,7 @@ export default function TextArea() {
   useEffect(() => {
     if (!doc || ready || doc.content.kind !== "text") return;
     setReady(true);
-    const next = state === "empty" ? [] : state === "long" ? long(fr) : state === "kinds" ? kinds(fr) : null;
+    const next = state === "empty" ? [] : state === "long" ? long(fr) : state === "kinds" ? kinds(fr) : state === "form" ? form(fr) : null;
     if (!next) return;
     void actions.edit(doc.id, [
       ...doc.content.blocks.map((b) => ({ op: "delete_block" as const, blockId: b.id })),
@@ -39,7 +39,7 @@ export default function TextArea() {
     <RailSlotContext.Provider value={rail}>
       <ZoomContext.Provider value={{ zoom, setZoom }}>
         <div style={{ position: "relative", height: "100vh", background: "var(--ct-canvas)", ...room }}>
-          <TextEditor doc={doc} sessionId="s_letter" changeSets={state === "kinds" ? [proposals(fr)] : state === "long" ? [] : sets} readOnly={state === "read"} />
+          <TextEditor doc={doc} sessionId="s_letter" changeSets={state === "kinds" ? [proposals(fr)] : state === "form" ? [answers(fr)] : state === "long" ? [] : sets} readOnly={state === "read"} />
           <div ref={setRail} style={{ position: "absolute", display: "flex", left: 12, ...(wide ? { top: 64, maxHeight: "calc(100% - 140px)" } : { bottom: 8, right: 12 }) }} />
           <Toasts />
         </div>
@@ -83,6 +83,25 @@ function proposals(fr: boolean): ChangeSet {
       change("c5", { op: "replace_block", blockId: "k_11", block: line("k_11", t("Thank you for your patience.", "Merci de votre patience."), "cocoon") }, { status: "stale" }),
       change("c6", { op: "replace_block", blockId: "k_4", block: { id: "k_4", type: "heading", level: 3, runs: [{ text: t("What changes", "Ce qui change") }], author: "cocoon" } }),
     ],
+  };
+}
+
+function form(fr: boolean): Block[] {
+  const t = (en: string, french: string) => (fr ? french : en);
+  const rows = [[t("Phone", "Téléphone"), ""], [t("Address", "Adresse"), ""], [t("Date of birth", "Date de naissance"), "____ / __ / __"], [t("Signature", "Signature"), ""]];
+  return [
+    { id: "f_1", type: "heading", level: 1, runs: [{ text: t("Registration", "Inscription") }], author: "source" },
+    { id: "f_2", type: "table", headers: [t("Name", "Nom"), ""], rows, author: "source" },
+  ];
+}
+
+function answers(fr: boolean): ChangeSet {
+  const t = (en: string, french: string) => (fr ? french : en);
+  const one = (row: number, beside: string, text: string): Change =>
+    ({ id: `a${row}`, op: { op: "set_table_cells", blockId: "f_2", cells: [{ row, col: 1, text }], beside }, before: `${beside} |`, after: `${beside} | ${text}`, status: "pending" });
+  return {
+    ...proposals(fr), id: "cs_form",
+    changes: [one(0, t("Name", "Nom"), "Ana Roy"), one(1, t("Phone", "Téléphone"), "514 555-0199"), one(2, t("Address", "Adresse"), "12, rue des Ormes\nLaval"), one(3, t("Date of birth", "Date de naissance"), "1980 / 04 / 12")],
   };
 }
 
