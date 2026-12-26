@@ -112,7 +112,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   const step = (by: number) => {
     const to = (index + by + total) % total;
     const { change } = waiting[to];
-    const { label, before, after } = wordsOfChange(change);
+    const { label, before, after } = wordsOfChange(change, doc.content);
     const action = [label, change.reason].filter(Boolean).join(". ");
     setSaid(t("changeRead", { action, before: before || t("nothing"), after: after || t("nothing") }).trim());
     show(to);
@@ -196,7 +196,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     [current, settle],
   );
 
-  const told = sight.told && current ? wordsOfChange(current.change) : null;
+  const told = sight.told && current ? wordsOfChange(current.change, doc.content) : null;
   const one = total === 1;
   // With only one, its message can take it back.
   const decide = (verb: Verb) => void (one ? !resting() && check() && settleAll(verb) : settle(verb));

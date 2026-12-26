@@ -75,6 +75,26 @@
   }
 }
 
+/* What comes and what goes, in every editor. */
+.cv-ins {
+  border-radius: 2px;
+  background: var(--ct-success-soft);
+  color: var(--ct-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.cv-del + .cv-ins {
+  margin-inline-start: 2px;
+}
+
+.cv-del {
+  color: var(--ct-ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
 /* On paper, only the work: everything beside its line of ancestors goes, and they stop cutting it. */
 @media print {
   body:has(.cv-work) :not(:has(.cv-work), .cv-work, .cv-work *) {

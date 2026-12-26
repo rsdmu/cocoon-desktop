@@ -1,6 +1,6 @@
 import { words } from "./index.js";
 
-/** A PDF, a scan or an image: looked at, never changed. */
+/** A PDF, a scan or an image: looked at, and written in only where a form asks. */
 export const sourceWords = words({
   en: {
     pages: "Pages of {title}",
@@ -37,6 +37,11 @@ export const sourceWords = words({
     noTextAllLine: "It holds only images.",
     toldWords: "Page {page}. Quoted words highlighted.",
     toldPage: "Page {page}.",
+    toFill: "To fill in, page {page}",
+    field: "Answer {n}",
+    proposes: "Edit",
+    ticked: "Ticked",
+    unticked: "Not ticked",
   },
   fr: {
     pages: "Pages de {title}",
@@ -73,5 +78,10 @@ export const sourceWords = words({
     noTextAllLine: "Il contient seulement des images.",
     toldWords: "Page {page}. Mots cités surlignés.",
     toldPage: "Page {page}.",
+    toFill: "À remplir, page {page}",
+    field: "Réponse {n}",
+    proposes: "Modifier",
+    ticked: "Coché",
+    unticked: "Non coché",
   },
 });

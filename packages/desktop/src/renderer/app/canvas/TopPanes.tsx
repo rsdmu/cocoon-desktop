@@ -9,7 +9,7 @@ import { DocTabs } from "./DocTabs.js";
 import { senderOf } from "./email/address.js";
 import { ExportMenu } from "./ExportMenu.js";
 import type { Saving } from "./useSaving.js";
-import { fileNameOf, originalFormat } from "./work.js";
+import { fileNameOf, isForm, originalFormat } from "./work.js";
 import "./TopPanes.css";
 
 interface NameProps { doc: CanvasDoc; readOnly: boolean; /** A save lasts. */ saving: boolean }
@@ -157,7 +157,7 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
     before.push({ id: "as", label: t("saveCopyAs"), icon: "copy", onPress: () => saving.ask({ kind: "copy" }) });
     if (originalFormat(doc)) before.push({ id: "over", label: t("saveOver"), icon: "file", onPress: () => saving.ask({ kind: "over" }) });
   }
-  if (doc.content.kind !== "source") before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
+  if (doc.content.kind !== "source" || isForm(doc.content)) before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
   // Under a narrow bar a text fills the room already; a slide is small there.
   if (!tight || doc.content.kind === "slides") before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
 

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { Fragment, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import type { FieldBox } from "@cocoon/shared";
 import type { Hit } from "./find.js";
 import { POINT, column, mostSeen, near, type PageSize } from "./layout.js";
 import type { PDFDocumentProxy, PageWords } from "./pdf.js";
@@ -7,7 +8,8 @@ import { useFit } from "./useFit.js";
 import { useRoom } from "./useRoom.js";
 
 export interface ViewHandle {
-  goTo: (page: number) => void;
+  /** `spot`: what must be seen on it, instead of its head. */
+  goTo: (page: number, spot?: FieldBox) => void;
   fit: () => void;
 }
 
@@ -22,14 +24,19 @@ export interface PdfViewProps {
   words: (page: number) => Promise<PageWords>;
   onPage: (page: number) => void;
   onFitted: (fitted: boolean) => void;
+  /** What is laid over a page: the fields of a form. */
+  over?: (page: number, box: PageBox, scale: number) => ReactNode;
   ref: Ref<ViewHandle>;
 }
+
+/** Where a page stands in the column, in pixels. */
+export interface PageBox { top: number; left: number; width: number; height: number }
 
 const GAP = 16;
 const NONE: Hit[] = [];
 
 /** The pages in one column. Only those near the window exist. */
-export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, words, onPage, onFitted, ref }: PdfViewProps) {
+export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, words, onPage, onFitted, over, ref }: PdfViewProps) {
   const { scroller, room } = useRoom();
   const sizes = useSizes(pdf, first);
   // The usual page fills the room: one wide plan among them must not make all the others tiny.
@@ -67,28 +74,46 @@ export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, wor
 
   // One time for each place asked: zooming later must not bring the person back to it.
   const placed = useRef<{ hit: Hit; part: number } | null>(null);
-  const goTo = useCallback((page: number) => {
+  const width = Math.max(col.width, room.width);
+  const boxOf = useCallback(
+    (i: number): PageBox => ({ top: col.tops[i], left: Math.round((width - col.widths[i]) / 2), width: col.widths[i], height: col.heights[i] }),
+    [col, width],
+  );
+  /** Brings a height of the column in the clear part, unless it is there. */
+  const bringLine = useCallback((y: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    const clear = el.clientHeight - room.top - room.bottom;
+    if (y < el.scrollTop + 24 || y > el.scrollTop + clear - 48) el.scrollTop = Math.max(0, y - clear / 3);
+  }, [scroller, room]);
+
+  const goTo = useCallback((page: number, spot?: FieldBox) => {
     const el = scroller.current;
     const top = col.tops[page - 1];
     if (!el || top === undefined) return;
+    if (spot) {
+      const sheet = boxOf(page - 1);
+      bringLine(top + spot[1] * sheet.height);
+      // Enlarged, a page is wider than the room.
+      const [from, to] = [sheet.left + spot[0] * sheet.width, sheet.left + (spot[0] + spot[2]) * sheet.width];
+      if (from < el.scrollLeft || to > el.scrollLeft + room.width) el.scrollLeft = Math.max(0, from - 24);
+      return look();
+    }
     const known = placed.current;
     // Back to a match already found: to its line, not to the head of its page.
     const line = known && known.hit === current && known.hit.page === page ? known.part * col.heights[page - 1] - el.clientHeight / 4 : 0;
     el.scrollTop = Math.max(0, top + line);
     look();
-  }, [scroller, col, look, current]);
+  }, [scroller, col, look, current, boxOf, bringLine, room]);
 
   useImperativeHandle(ref, () => ({ goTo, fit }), [goTo, fit]);
 
   const onPlace = useCallback((page: number, hit: Hit, part: number) => {
-    const el = scroller.current;
-    if (!el || placed.current?.hit === hit) return;
+    if (!scroller.current || placed.current?.hit === hit) return;
     placed.current = { hit, part };
-    const y = col.tops[page - 1] + part * col.heights[page - 1];
-    const clear = el.clientHeight - room.top - room.bottom;
-    if (y < el.scrollTop + 24 || y > el.scrollTop + clear - 48) el.scrollTop = Math.max(0, y - clear / 3);
+    bringLine(col.tops[page - 1] + part * col.heights[page - 1]);
     look();
-  }, [scroller, col, room, look]);
+  }, [scroller, col, bringLine, look]);
 
   const byPage = useMemo(() => {
     const map = new Map<number, Hit[]>();
@@ -96,7 +121,6 @@ export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, wor
     return map;
   }, [hits]);
 
-  const width = Math.max(col.width, room.width);
   const shown: number[] = [];
   for (let i = range[0]; i <= Math.min(range[1], sizes.length - 1); i += 1) shown.push(i);
 
@@ -104,19 +128,21 @@ export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, wor
     <div ref={scroller} className="cv-src-scroll" tabIndex={0} role="group" aria-label={label} onScroll={look}>
       <div className="cv-src-column" style={{ width, height: col.height }}>
         {room.width > 0 && shown.map((i) => (
-          <PdfPage
-            key={i}
-            pdf={pdf}
-            number={i + 1}
-            scale={scale}
-            box={{ top: col.tops[i], left: Math.round((width - col.widths[i]) / 2), width: col.widths[i], height: col.heights[i] }}
-            label={pageLabel(i + 1)}
-            hits={byPage.get(i + 1) ?? NONE}
-            current={current?.page === i + 1 ? current : null}
-            edge={edge === i + 1}
-            words={words}
-            onPlace={onPlace}
-          />
+          <Fragment key={i}>
+            <PdfPage
+              pdf={pdf}
+              number={i + 1}
+              scale={scale}
+              box={boxOf(i)}
+              label={pageLabel(i + 1)}
+              hits={byPage.get(i + 1) ?? NONE}
+              current={current?.page === i + 1 ? current : null}
+              edge={edge === i + 1}
+              words={words}
+              onPlace={onPlace}
+            />
+            {over?.(i + 1, boxOf(i), scale)}
+          </Fragment>
         ))}
       </div>
     </div>

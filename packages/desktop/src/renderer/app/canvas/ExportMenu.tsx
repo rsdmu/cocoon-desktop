@@ -5,7 +5,7 @@ import { canvasWords } from "../../i18n/canvas.js";
 import { useT } from "../../i18n/index.js";
 import { IconButton, Menu, type MenuItem } from "@cocoon/kit";
 import type { Saving } from "./useSaving.js";
-import { exportsOf, NATIVE_FORMAT } from "./work.js";
+import { exportsOf, formatOf } from "./work.js";
 
 interface Props {
   doc: CanvasDoc;
@@ -35,7 +35,7 @@ export function ExportMenu({ doc, saving, before, whole, canEdit, moreRef, onNew
 
   const items: MenuItem[] = [...before];
   if (before.length) items.push({ id: "l0", kind: "line" });
-  const ways = exportsOf(kind).filter((way) => !saves || way.format !== NATIVE_FORMAT[kind]);
+  const ways = exportsOf(kind).filter((way) => !saves || way.format !== formatOf(doc.content));
   if (ways.length) {
     items.push({ id: "t", kind: "title", label: t("exportAs") });
     for (const way of ways) {

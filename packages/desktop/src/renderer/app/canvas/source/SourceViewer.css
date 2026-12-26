@@ -7,6 +7,8 @@
   overflow: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
+  /* What takes the focus never stands under a pane. */
+  scroll-padding-block: calc(var(--cv-room-top, 0px) + var(--ct-space-4)) calc(var(--cv-room-bottom, 0px) + var(--ct-space-4));
   padding:
     calc(var(--cv-room-top, var(--ct-gut)) + var(--ct-space-1))
     max(var(--ct-gut), var(--cv-room-right, 0px) + var(--ct-space-2))
@@ -69,6 +71,58 @@
 .cv-src-words br::selection { background: transparent; }
 .cv-src-end { position: absolute; inset: 100% 0 0; cursor: default; -webkit-user-select: none; user-select: none; }
 .cv-src-words.is-selecting > .cv-src-end { top: 0; }
+
+/* The fields of a form, over the picture of the page. Paper is white by night too. */
+.cv-src-fields { position: absolute; pointer-events: none; color: var(--ct-ink); }
+.cv-src-fields > *,
+.cv-f-one { position: absolute; box-sizing: border-box; pointer-events: auto; }
+.cv-src-fields > [role="radiogroup"] { inset: 0; pointer-events: none; }
+
+/* What the file holds is seen in its picture: a field shows its own words only once they are others, or being written. */
+.cv-f {
+  margin: 0;
+  padding: 0 0.2em;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: transparent;
+  font: inherit;
+  line-height: 1.2;
+  resize: none;
+  appearance: none;
+  outline: none;
+}
+.cv-f[data-empty] { background: color-mix(in srgb, var(--ct-accent) 10%, transparent); }
+.cv-f:enabled:not(:read-only, :focus):hover,
+select.cv-f:enabled:not(:focus):hover { background: color-mix(in srgb, var(--ct-accent) 16%, transparent); }
+.cv-f:is([data-own], :focus) { background: var(--ct-surface); color: var(--ct-ink); }
+.cv-f:focus { outline: 2px solid var(--ct-accent); }
+.cv-f > option { background: var(--ct-surface); color: var(--ct-ink); }
+
+.cv-f-one > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cv-f-one > input:disabled { cursor: default; }
+/* A little more than the box that is printed, for the hand. */
+.cv-f-one > input:enabled { inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); }
+.cv-f-one:hover:has(> input:enabled) { background: color-mix(in srgb, var(--ct-accent) 16%, transparent); }
+.cv-f-one:has(> input:focus-visible) { outline: 2px solid var(--ct-accent); outline-offset: 2px; }
+.cv-f-mark { position: absolute; inset: 0; display: grid; place-items: center; box-sizing: border-box; border: 1px solid var(--ct-ink); background: var(--ct-surface); }
+.cv-f-mark[data-round] { border-radius: var(--ct-radius-full); }
+.cv-f-mark > svg { width: 100%; height: 100%; }
+.cv-f-mark > i { width: 50%; height: 50%; border-radius: var(--ct-radius-full); background: currentcolor; }
+
+.cv-f-comes { z-index: 1; overflow-wrap: anywhere; border-radius: 2px; background: var(--ct-success-soft); line-height: 1.2; cursor: default; outline: none; }
+.cv-f-comes[data-words] { display: flow-root; padding: 0 0.2em; }
+.cv-f-comes[data-lines] { white-space: pre-wrap; }
+.cv-f-comes .cv-f-mark { background: none; color: var(--ct-success); border-color: currentcolor; }
+.cv-f-comes .cv-f-mark[data-goes] { color: var(--ct-danger); }
+.cv-f-comes:is([aria-current], :focus-visible) { outline: 1px solid var(--ct-ink); outline-offset: 1px; }
+
+@media (forced-colors: active) {
+  .cv-f { border: 1px solid FieldText; background: Field; color: FieldText; }
+}
+@media print {
+  .cv-f:not([data-own]) { background: none; }
+}
 
 /* The text alone, on one sheet to read. */
 .cv-src-text {

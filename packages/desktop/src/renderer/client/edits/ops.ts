@@ -36,6 +36,9 @@ function join(a: DocOp, b: DocOp): DocOp | null {
     // The same cells written again. Those of another cell stay apart: one may be lost without the other.
     return a.cells.length === b.cells.length && a.cells.every((one, i) => one.row === b.cells[i].row && one.col === b.cells[i].col) ? b : null;
   }
+  if (a.op === "set_fields" && b.op === "set_fields" && a.beside === b.beside) {
+    return a.fields.length === b.fields.length && a.fields.every((one, i) => one.id === b.fields[i].id) ? b : null;
+  }
   if (a.op === "replace_slide" && b.op === "replace_slide" && a.slideId === b.slideId && a.slide.id === a.slideId) return b;
   if (a.op === "insert_slide" && b.op === "replace_slide" && a.slide.id === b.slideId) return { ...a, slide: b.slide };
   if (a.op === "set_charts" && b.op === "set_charts" && a.sheetId === b.sheetId) return b;
@@ -141,6 +144,8 @@ export function forced(op: DocOp, now: CanvasDoc, was?: CanvasDoc): DocOp | null
       if (tableCells(there(now), op) && (!was || keepsPlace(there(was), there(now), op))) return op;
       return { op: "insert_block", afterId: blocks.at(-1)?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text: wordsOf(op) }], author: "user" } };
     }
+    case "set_fields":
+      return fieldValues(now.content, op) ? op : null;
     case "set_title": case "set_email": case "add_sheet":
       return op;
     default:
@@ -154,6 +159,7 @@ export function wordsOf(op: DocOp): string {
   if (op.op === "replace_slide" || op.op === "insert_slide") return op.slide.title || op.slide.bullets.join(" ") || op.slide.id;
   if (op.op === "set_cells") return op.cells.map((c) => c.cell?.formula ?? c.cell?.value ?? "").join(" ").trim();
   if (op.op === "set_table_cells") return op.cells.map((c) => c.text).join(" ").trim();
+  if (op.op === "set_fields") return op.fields.map((one) => one.value).join(" ").trim();
   if (op.op === "set_title") return op.title;
   if (op.op === "set_email") return op.subject ?? [...(op.to ?? []), ...(op.cc ?? [])].join(" ");
   return "";

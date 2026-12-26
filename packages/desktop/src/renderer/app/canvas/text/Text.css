@@ -320,19 +320,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   outline-offset: var(--ct-space-1);
 }
 
-.cv-ins {
-  border-radius: 2px;
-  background: var(--ct-success-soft);
-  color: var(--ct-ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
-.cv-del + .cv-ins {
-  margin-inline-start: 2px;
-}
-
 /* A whole text that comes: its ground and its edge say it, and its words read as they will. */
 .cv-added {
   display: block;
@@ -351,7 +338,6 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   margin-top: var(--ct-space-2);
 }
 
-.cv-del,
 .cv-gone {
   color: var(--ct-ink-3);
   text-decoration: line-through;
