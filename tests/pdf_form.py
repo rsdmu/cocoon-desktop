@@ -103,7 +103,9 @@ class FormMaker:
             words = f"BT /Helv 11 Tf 0 g 3 {height - 13:.2f} Td ({field['value']}) Tj ET" if field["value"] else ""
             own["AP"] = _names(N=look(words))
         rect = ArrayObject([FloatObject(one) for one in (left, HEIGHT - top - height, left + width, HEIGHT - top)])
-        widget = self.writer._add_object(_names(Type=NameObject("/Annot"), Subtype=NameObject("/Widget"), F=NumberObject(4), Rect=rect, **own))
+        # The edge is told too, as real forms do: who writes the field draws it again from this.
+        edge = _names(BC=ArrayObject([FloatObject(0.5)]))
+        widget = self.writer._add_object(_names(Type=NameObject("/Annot"), Subtype=NameObject("/Widget"), F=NumberObject(4), Rect=rect, MK=edge, **own))
         page = self.writer.pages[field["page"] - 1]
         page.setdefault(NameObject("/Annots"), ArrayObject()).append(widget)
         return widget

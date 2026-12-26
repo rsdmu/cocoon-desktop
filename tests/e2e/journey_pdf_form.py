@@ -2,21 +2,23 @@
 
 from __future__ import annotations
 
-import json
 import pathlib
 import re
 
+import docx
 import pytest
 from playwright.sync_api import Locator, expect
+from pypdf import PdfReader
 
 from pdf_form import FormMaker
 
+from .journey_composer import add, items
 from .person import LONG, Person
 from .server import Cocoon
 
 
 def form(person: Person, cocoon: Cocoon, folder: pathlib.Path) -> None:
-    fields = (
+    (
         FormMaker(folder / "Form.pdf", pages=4)
         .add("Name", "text", 1, (72, 100, 220, 18), "Ana Roy")
         .add("Phone", "text", 1, (320, 100, 160, 18), most=12)
@@ -151,25 +153,91 @@ def test_each_answer_of_a_pdf_is_decided_alone(person: Person, cocoon: Cocoon, t
     expect(field(person, "EMERGENCY CONTACT, Phone")).to_have_value("438 555-0100", timeout=LONG)
 
 
-@pytest.mark.account
-def test_a_filled_pdf_is_saved_in_its_own_fields(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
-    from pypdf import PdfReader
+def answers(file: pathlib.Path) -> dict[str, str]:
+    """What the file holds, by the question it prints."""
+    return {str(one.get("/TU")): str(one.get("/V", "")).lstrip("/") for one in PdfReader(file).get_fields().values()}
 
+
+def test_a_filled_pdf_is_saved_in_its_own_fields(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
     form(person, cocoon, tmp_path)
+    given = (tmp_path / "Form.pdf").read_bytes()
     field(person, "Name").fill("Ana Diaz")
+    field(person, "Remarks").fill("One\nTwo")
     field(person, "I agree").check()
     field(person, "Telephone").check()
     field(person, "Province").select_option("Quebec")
     person.save_copy()
     first = cocoon.saved(".pdf")
-    values = {name: one.get("/V") for name, one in PdfReader(first).get_fields().items()}
-    print(values)
-    assert "Ana Diaz" in values.values()
+    held = answers(first)
+    assert (held["Name"], held["I agree"], held["Contact"], held["Province"], held["File number"]) == ("Ana Diaz", "on", "Telephone", "Quebec", "A-12")
+    assert held["Remarks"].split() == ["One", "Two"]
     assert len(PdfReader(first).pages) == 4
+
+    # Written again in the same copy, and there when one comes back.
     field(person, "Name").fill("Ana Roy Diaz")
-    expect(field(person, "Name")).to_have_value("Ana Roy Diaz")
     person.save_copy()
-    print([str(p) for p in first.parent.iterdir()])
+    person.until("() => !document.querySelector('[data-testid=cv-save]')")
+    assert answers(first)["Name"] == "Ana Roy Diaz"
+    assert len(list(first.parent.rglob("*.pdf"))) == 1
     person.page.reload()
     expect(field(person, "Name")).to_have_value("Ana Roy Diaz", timeout=LONG)
     expect(field(person, "Telephone")).to_be_checked()
+    assert (tmp_path / "Form.pdf").read_bytes() == given
+
+    # The copy opens as a form that holds these answers.
+    person.button("canvas.back").click()
+    person.page.wait_for_url(lambda url: "#/s/" not in url)
+    person.open_file(first)
+    expect(field(person, "Name")).to_have_value("Ana Roy Diaz", timeout=LONG)
+    expect(field(person, "I agree")).to_be_checked()
+    expect(person.work.locator(".cv-src-sheet[data-page='1'] canvas")).to_be_visible(timeout=LONG)
+
+
+def test_a_pdf_form_is_filled_from_a_file(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
+    """The request, the form and the file with the answers; each answer with the place it was read; the file saved."""
+    page = person.page
+    blank, mine = tmp_path / "Registration.pdf", tmp_path / "About me.docx"
+    (
+        FormMaker(blank, pages=2)
+        .add("Name", "text", 1, (72, 100, 220, 18))
+        .add("Phone", "text", 1, (320, 100, 160, 18))
+        .add("Allergies", "text", 1, (72, 150, 408, 18))
+        .add("I agree to the rules", "check", 1, (72, 200, 12, 12))
+        .add("Signature", "signature", 1, (72, 250, 200, 30))
+        .add("Email", "text", 2, (72, 500, 220, 18))
+        .save()
+    )
+    file = docx.Document()
+    for line in ("Name: Nadia Fortin", "Phone: 418 555-0123", "Email: nadia@example.org"):
+        file.add_paragraph(line)
+    file.save(mine)
+    with page.expect_file_chooser() as chooser:
+        add(person, "composer.attachFiles")
+    chooser.value.set_files([mine, blank])
+    expect(items(person)).to_have_count(2)
+    person.ask(person.pick("Fill in this form with my information", "Remplis ce formulaire avec mes informations"))
+    page.wait_for_url("**/#/s/**", timeout=LONG)
+    person.answered()
+    # What was not found, and what only the person may write, is named.
+    for left in ("Allergies", "Signature", "I agree to the rules"):
+        expect(person.talk).to_contain_text(left)
+    expect(review(person)).to_contain_text("1 / 3", timeout=LONG)
+    expect(comes(person)).to_have_text(["Nadia Fortin", "418 555-0123", "nadia@example.org"])
+    read = review(person).get_by_role("list", name=person.t("canvas.readFrom")).get_by_role("button")
+    press(person, "accept")
+    expect(review(person)).to_contain_text("1 / 2", timeout=LONG)
+    press(person, "accept")
+    # The last one is on the next page, with its own source; one goes to it and comes back.
+    expect(comes(person)).to_have_text(["nadia@example.org"], timeout=LONG)
+    expect(comes(person)).to_be_in_viewport(timeout=LONG)
+    expect(read).to_have_count(1)
+    read.click()
+    expect(person.work.locator(".cv-pulse")).to_have_text("Email: nadia@example.org", timeout=LONG)
+    person.button("chat.review", person.talk).click()
+    expect(comes(person)).to_be_in_viewport(timeout=LONG)
+    press(person, "accept")
+    expect(review(person)).to_have_count(0, timeout=LONG)
+    person.save_copy()
+    held = answers(cocoon.saved(".pdf"))
+    assert (held["Name"], held["Phone"], held["Email"], held["Allergies"]) == ("Nadia Fortin", "418 555-0123", "nadia@example.org", "")
+    assert held["I agree to the rules"] in ("", "Off")
