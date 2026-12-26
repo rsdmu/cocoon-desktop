@@ -18,21 +18,26 @@ export interface Piece {
   /** The paragraph or the table it is in: what is added together is told together. */
   part: number;
   row: boolean;
+  /** The words of each cell, the empty ones too: « paid » and « due » are only told apart by the column. Null for a PDF, which has no cells. */
+  cells: string[] | null;
 }
 
-/** A sign that counts as a word is one that changes what is said: an amount, a sign before a number, a ticked box. */
-const WORD = /[\p{L}\p{M}\p{N}]+(?:['.,:/-][\p{L}\p{M}\p{N}]+)*|[$€£¥%‰°§+=<>±×÷☐☑☒✓✗✔✘]|-(?=\d)/gu;
+/** A sign counts as a word when it changes what is said: a currency, « ≤ », a sign before a number, a box ticked or not, an exponent. */
+const WORD = /[\p{L}\p{M}\p{N}]+(?:['.,:/-][\p{L}\p{M}\p{N}]+)*|(?!\|)[\p{Sc}\p{Sm}\p{So}%‰§^]|-(?=\d)/gu;
+const wordsIn = (text: string): string[] => text.toLowerCase().match(WORD) ?? [];
+/** « 10² » is not « 102 ». */
+const RAISED = /[\u00b2\u00b3\u00b9\u2070-\u208e]/g;
 const SAME_SIGN: ReadonlyArray<[RegExp, string]> = [[/[’‘ʼ]/g, "'"], [/[“”«»„]/g, '"'], [/[‐‑‒–—−]/g, "-"], [/…/g, "..."]];
 
 /** One way to write each sign: two programs never write quotes, dashes and spaces alike. */
 function evened(text: string): string {
-  let out = text.replace(/[\u00ad\u200b-\u200d\ufeff]/g, "").normalize("NFKC");
+  let out = text.replace(/[\u00ad\u200b-\u200d\ufeff]/g, "").replace(RAISED, "^$&").normalize("NFKC");
   for (const [sign, one] of SAME_SIGN) out = out.replace(sign, one);
   return out.replace(/\s+/g, " ").trim();
 }
 
 /** « 3. », « b) », « (iv) », and the bullets: where a line stands, not what it says. « 820. » is the end of a sentence. */
-const BULLET = /^(?:[•●○▪■◦·*]|-(?=\s))\s*/;
+const BULLET = /^(?:[•●○▪■◦·*]|[-‣⁃►▶▸➢➤➔→⇒◆◇❖\uf0a7\uf0b7\uf0d8\uf076](?=\s))\s*/;
 const NUMBER = /^(?:\(?(?:\d{1,3}(?:\.\d{1,3})*|[ivxl]{1,6}|[a-z])\)|\d{1,2}(?:\.\d{1,3})*\.)(?=\s|$)/i;
 /** « 3.1 Rent », « Article 5 Rent »: without a stop, only before a capital. « 3.5 hours » is an amount, « Section 3 applies » a sentence. */
 const LEVELS = /^\d{1,3}(?:\.\d{1,3})+(?=\s+\p{Lu})/u;
@@ -61,17 +66,18 @@ interface Line {
   place: string;
   part: number;
   row?: boolean;
+  cells?: string[];
   /** Where the words go on at another place: over the page. */
   turns?: Array<{ at: number; place: string }>;
 }
 
-function pieceOf({ text, place, part, row = false }: Line, first: boolean, excerpt = text): Piece {
+function pieceOf({ text, place, part, row = false, cells }: Line, first: boolean, excerpt = text): Piece {
   const tabbed = first && !row ? TABBED.exec(text) : null;
   const own = evened(tabbed ? text.slice(tabbed[0].length) : text);
   const { lead, rest } = tabbed ? { lead: (tabbed[1] ?? "").toLowerCase().replace(/[().]+$|^\(/g, ""), rest: own } : first && !row ? leadOf(own) : { lead: "", rest: own };
-  const words = rest.toLowerCase().match(WORD) ?? [];
+  const words = wordsIn(rest);
   const shown = text.replace(/\s+/g, " ").trim().replace(first && !row ? BULLET : /^$/, "");
-  return { text: shown, words, key: words.join(" "), strict: rest, lead, place, excerpt: excerpt.replace(/\s+/g, " ").trim(), part, row };
+  return { text: shown, words, key: words.join(" "), strict: rest, lead, place, excerpt: excerpt.replace(/\s+/g, " ").trim(), part, row, cells: cells?.map((cell) => wordsIn(evened(cell)).join(" ")) ?? null };
 }
 
 /** A stop after these does not end a sentence. */
@@ -123,13 +129,14 @@ const linesOfBlocks = (blocks: readonly Block[], place: (n: number) => string): 
   blocks.flatMap((block, i): Line[] => {
     const at = { place: place(i + 1), part: i };
     if (block.type === "image") return [];
-    if (block.type === "table") return [block.headers, ...block.rows].map((row) => ({ ...at, text: row.map((cell) => cell.replace(/\s+/g, " ").trim()).join(" | "), row: true }));
+    if (block.type === "table") return [block.headers, ...block.rows].map((row) => ({ ...at, text: row.map((cell) => cell.replace(/\s+/g, " ").trim()).join(" | "), row: true, cells: row }));
     return blockText(block).split("\n").map((text) => ({ ...at, text }));
   });
 
 const EDGE = 3;
 const MOST_NUMBERS = 6;
 const PAGE_NUMBER = /^[-\s]*(?:page\s*\d{1,4}\s*(?:(?:\/|of|de|sur)\s*\d{1,4})?|\d{1,4}\s*(?:\/|of|de|sur)\s*\d{1,4})[-\s]*$/i;
+const ONLY_PAGE = /(?:^|\s)(?:page\s*1\s*(?:\/|of|de|sur)\s*1|1\s*\/\s*1)[-\s]*$/i;
 const PAGE_IN_LINE = /(?<![\p{L}\p{N}])(?:page\s*\d{1,4}(?:\s*(?:\/|of|de|sur)\s*\d{1,4})?|\d{1,4}\s*\/\s*\d{1,4}$)/iu;
 /** A line at an edge of a page, as it is and with each of its numbers counted from the page: only a page number grows with them. */
 function facesOf(line: string, page: number): { face: string; words: string }[] {
@@ -144,7 +151,7 @@ function facesOf(line: string, page: number): { face: string; words: string }[] 
 const linesOf = (page: SourcePage): string[] => page.text.split("\n").map((line) => line.trim()).filter(Boolean);
 
 /** What comes back at the top or at the foot of the pages, but for the number of the page: the headers and the footers. */
-export function marginsOf(content: DocContent): Set<string> {
+function marginsOf(content: DocContent): Set<string> {
   const seen = new Map<string, number>();
   if (content.kind !== "source") return new Set();
   const pages = content.pages.map((page) => ({ number: page.number, lines: linesOf(page) })).filter(({ lines }) => lines.length);
@@ -168,8 +175,20 @@ const startsItem = (line: string, before: string, short: boolean): boolean => {
   return BULLET.test(line) || (number !== "" && (short || STOPS.test(before) || (JOINS.test(before) && number.endsWith(")"))));
 };
 
+/** « responsible » cut at the end of a line: the « - » goes, unless the word is written with it elsewhere. « Well-/known » keeps it. */
+const CUT = /[\p{L}\p{N}]+-$/u;
+const HYPHENED = /[\p{L}\p{N}-]+/gu;
+/** No word that is cut in two is longer. */
+const LONGEST = 60;
+function joined(line: string, next: string, hyphened: ReadonlySet<string>): string {
+  const head = CUT.exec(evened(line.slice(-LONGEST)))?.[0];
+  if (!head || !/^\p{Ll}/u.test(next)) return `${line} ${next}`;
+  const tail = /^[\p{L}\p{N}]+/u.exec(next.slice(0, LONGEST))![0];
+  return hyphened.has(`${head}${tail}`.toLowerCase()) ? line + next : line.replace(/.$/u, "") + next;
+}
+
 /** A PDF only has the lines of its pages: they are joined again as they were written. A header is given once, before the text. */
-function linesOfPages(pages: readonly SourcePage[], aside: ReadonlySet<string>): { lines: Line[]; margins: Line[] } {
+function linesOfPages(pages: readonly SourcePage[], { aside, hyphened }: Around): { lines: Line[]; margins: Line[] } {
   const out: Line[] = [];
   const margins = new Map<string, Line>();
   let part = -1;
@@ -179,7 +198,9 @@ function linesOfPages(pages: readonly SourcePage[], aside: ReadonlySet<string>):
   const isMargin = (line: string, at: number, of: number, page: number): boolean => {
     if (at >= EDGE && at < of - EDGE) return false;
     if (PAGE_NUMBER.test(line) || (pages.length > 1 && line === String(page))) return true;
-    const found = facesOf(line, page).find(({ face }) => aside.has(face));
+    // A letter of one page has a footer too: « Lease — 1/1 ».
+    const alone = pages.length === 1 && ONLY_PAGE.test(line) ? { words: line } : undefined;
+    const found = facesOf(line, page).find(({ face }) => aside.has(face)) ?? alone;
     if (!found) return false;
     const bare = evened(line).replace(PAGE_IN_LINE, "");
     const text = (bare === evened(line) ? found.words : bare).replace(/^[\s|,–—·•-]+|[\s|,–—·•-]+$/g, "");
@@ -201,7 +222,7 @@ function linesOfPages(pages: readonly SourcePage[], aside: ReadonlySet<string>):
       const goesOn = open && last && !row && !startsItem(line, before, short) && !ends && (i > 0 || (!STOPS.test(before) && (!short || /^\p{Ll}/u.test(line))));
       if (goesOn) {
         if (i === 0) (last.turns ??= []).push({ at: last.text.length, place: `page ${number}` });
-        last.text += ` ${line}`;
+        last.text = joined(last.text, line, hyphened);
       } else {
         if (!row || !last?.row) part += 1;
         out.push({ text: line, place: `page ${number}`, part, ...(row ? { row } : {}) });
@@ -213,6 +234,16 @@ function linesOfPages(pages: readonly SourcePage[], aside: ReadonlySet<string>):
   return { lines: out, margins: [...margins.values()] };
 }
 
+/** What both versions together tell of each. */
+interface Around {
+  /** The headers and the footers. */
+  aside: ReadonlySet<string>;
+  /** The words written with a « - ». */
+  hyphened: ReadonlySet<string>;
+  /** Both are PDFs: their headers can be compared. */
+  pages: boolean;
+}
+
 export interface Read {
   pieces: Piece[];
   /** What is there and cannot be compared. */
@@ -221,22 +252,25 @@ export interface Read {
   margins: boolean;
   /** The pages without a word that could be read. */
   silent: number[];
+  /** Rows of a PDF: a cell that is empty cannot be seen there. */
+  loose: boolean;
 }
 
-/**
- * A version in reading order; null for what is not compared here, a sheet or slides. `aside`: the headers and footers
- * of both versions. `both`: the other one is a PDF as well, so that they can be compared.
- */
-export function read(content: DocContent, aside: ReadonlySet<string> = marginsOf(content), both = false): Read | null {
+const hyphenedIn = (content: DocContent): string[] =>
+  (content.kind === "source" ? content.pages.map((page) => page.text) : content.kind === "text" ? content.blocks.map(blockText) : [])
+    .flatMap((text) => (evened(text).toLowerCase().match(HYPHENED) ?? []).filter((word) => /[^-]-[^-]/.test(word)));
+
+function readOne(content: DocContent, around: Around): Read | null {
   const of = (lines: Line[], blocks: readonly Block[] = [], more: Partial<Read> = {}): Read =>
-    ({ pieces: piecesOf(lines), pictures: blocks.some((block) => block.type === "image"), margins: false, silent: [], ...more });
+    ({ pieces: piecesOf(lines), pictures: blocks.some((block) => block.type === "image"), margins: false, silent: [], loose: false, ...more });
   const nth = (n: number): string => `paragraph ${n}`;
   switch (content.kind) {
     case "text":
       return of(linesOfBlocks(content.blocks, nth), content.blocks);
     case "source": {
-      const { lines, margins } = linesOfPages(content.pages, aside);
-      return of(both ? [...margins, ...lines] : lines, [], { margins: !both && margins.length > 0, silent: content.pages.filter((page) => !page.text.trim()).map((page) => page.number) });
+      const { lines, margins } = linesOfPages(content.pages, around);
+      const silent = content.pages.filter((page) => !page.text.trim()).map((page) => page.number);
+      return of(around.pages ? [...margins, ...lines] : lines, [], { margins: !around.pages && margins.length > 0, silent, loose: lines.some((line) => line.row) });
     }
     case "email": {
       const { subject, blocks, replyTo } = content.email;
@@ -249,4 +283,14 @@ export function read(content: DocContent, aside: ReadonlySet<string> = marginsOf
     default:
       return null;
   }
+}
+
+/** Both versions in reading order. Null for what is not compared here: a sheet, or slides. */
+export function read(contents: readonly DocContent[]): Array<Read | null> {
+  const around: Around = {
+    aside: new Set(contents.flatMap((one) => [...marginsOf(one)])),
+    hyphened: new Set(contents.flatMap(hyphenedIn)),
+    pages: contents.every((one) => one.kind === "source"),
+  };
+  return contents.map((one) => readOne(one, around));
 }

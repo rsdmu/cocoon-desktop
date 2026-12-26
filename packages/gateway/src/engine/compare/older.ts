@@ -1,4 +1,5 @@
 import { fold } from "../language.js";
+import { NEW, OLD, olderSaid } from "./said.js";
 
 /** What is known of a version before its words are compared. */
 export interface Named {
@@ -10,39 +11,6 @@ export interface Named {
 
 /** What told which one is the older: the person, the names of the files, or nothing but the order they came in. */
 export type Why = "said" | "name" | "open" | "added";
-
-const OLD = String.raw`(?:old|older|oldest|original|previous|earlier|initial|first|before|ancien(?:ne)?|precedente?|originale|initiale?|premiere?|vieux|vieille|avant|d'origine)`;
-const NEW = String.raw`(?:new|newer|newest|latest|recent|revised|updated|modified|amended|final|after|last|nouveau|nouvelle|nouvel|recente?|revisee?|modifiee?|corrigee?|finale?|derniere?|apres|a jour)`;
-const THING = String.raw`(?:(?:version|file|one|contract|draft|copy|document|text|fichier|contrat|texte|copie|brouillon|celui|celle) )?`;
-const IS = String.raw`(?:is|was|est|etait|=|:)`;
-
-const bareName = (name: string): string => fold(name).replace(/\.[a-z0-9]{2,5}$/, "").replace(/[^a-z0-9']+/g, " ").trim();
-
-/** « From A to B », « B is the new one », « A est l'ancienne version ». */
-function fromWords(request: string, names: readonly [Named, Named]): 0 | 1 | null {
-  const [first, second] = names.map(({ name }) => bareName(name));
-  if (!first || !second || first === second) return null;
-  let text = ` ${fold(request).replace(/\.(?:docx?|pdf|txt|md|eml|xlsx|pptx)\b/g, " ").replace(/[^a-z0-9'=:.;?!]+/g, " ")} `;
-  // The longer name first: « lease 2 » holds « lease ».
-  const marks = [{ name: first, mark: "@0" }, { name: second, mark: "@1" }].sort((x, y) => y.name.length - x.name.length);
-  for (const { name, mark } of marks) text = text.split(` ${name}`).join(` ${mark}`);
-  text = text
-    .replace(/\b(?:the |le |la )?(?:first|premiere?)(?: (?:one|file|document|fichier))?(?= (?:is|was|est|etait)\b)/g, "@0")
-    .replace(/\b(?:the |le |la )?(?:second|other|deuxieme|seconde?|autre)(?: (?:one|file|document|fichier))?(?= (?:is|was|est|etait)\b)/g, "@1");
-  const older = (i: 0 | 1): boolean => {
-    const [me, other] = [`@${i}(?!\\d)`, `@${1 - i}(?!\\d)`];
-    return [
-      `${me} ${IS} (?:[\\w']+ ){0,2}${OLD}\\b`,
-      `\\b${OLD} ${THING}(?:${IS} )?${me}`,
-      `${other} ${IS} (?:[\\w']+ ){0,2}${NEW}\\b`,
-      `\\b${NEW} ${THING}(?:${IS} )?${other}`,
-      `\\b(?:from|since|depuis|de) ${THING}${me}`,
-      `${me} (?:to|vers|a) ${THING}${other}`,
-    ].some((form) => new RegExp(form).test(text));
-  };
-  const [zero, one] = [older(0), older(1)];
-  return zero === one ? null : zero ? 0 : 1;
-}
 
 /** « 2026-01-31 », « 20260131 », « 31-01-2026 », « 2026 », as one number that grows with time. */
 function dateIn(name: string): number | null {
@@ -72,7 +40,9 @@ function fromNames(names: readonly [Named, Named]): 0 | 1 | null {
   if (da !== null && db !== null && da !== db) return sooner(da, db);
   const says = (name: string, word: string): boolean => new RegExp(String.raw`(?:^|[^a-z])${word}(?![a-z])`).test(name);
   const age = (name: string): number => Number(says(name, NEW)) - Number(says(name, OLD));
-  if (age(a) !== age(b)) return sooner(age(a), age(b));
+  // « New York lease » and « Boston lease » are two names; « lease » and « new lease » are one.
+  const apart = (name: string): string => name.replace(new RegExp(String.raw`(?<![a-z])(?:${NEW}|${OLD})(?![a-z])`, "g"), " ").replace(/[^a-z0-9]+/g, " ").trim();
+  if (age(a) !== age(b) && apart(a) === apart(b)) return sooner(age(a), age(b));
   // « Contract » and « contract v2 »: the one without a number came first.
   if ((va === null) !== (vb === null)) return va === null ? 0 : 1;
   // « Lease 1 » and « lease 2 »: the same name, and a number at its end.
@@ -82,7 +52,7 @@ function fromNames(names: readonly [Named, Named]): 0 | 1 | null {
 
 /** The index of the older one, and what told it. */
 export function olderOf(request: string, names: readonly [Named, Named]): { older: 0 | 1; why: Why } {
-  const said = fromWords(request, names);
+  const said = olderSaid(request, [names[0].name, names[1].name]);
   if (said !== null) return { older: said, why: "said" };
   const named = fromNames(names);
   if (named !== null) return { older: named, why: "name" };

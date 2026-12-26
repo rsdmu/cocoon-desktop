@@ -3,17 +3,16 @@ import { describe, it } from "node:test";
 import { device, p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { asksToCompare, asksToSwap } = await load("gateway/engine/compare/ask.js");
+const { asksToCompare, turned } = await load("gateway/engine/compare/ask.js");
 const { olderOf } = await load("gateway/engine/compare/older.js");
-const { marginsOf, read } = await load("gateway/engine/compare/pieces.js");
+const { read } = await load("gateway/engine/compare/pieces.js");
 const { align } = await load("gateway/engine/compare/align.js");
 
 const text = (...lines) => ({ kind: "text", blocks: lines.map((line, i) => (Array.isArray(line) ? { id: `b${i}`, type: "table", headers: line[0], rows: line.slice(1), author: "source" } : p(`b${i}`, line))) });
 const pdf = (...pages) => ({ kind: "source", mime: "application/pdf", pages: pages.map((lines, i) => ({ number: i + 1, ocr: false, text: lines.join("\n") })) });
 const between = (a, b) => {
-  const aside = new Set([...marginsOf(a), ...marginsOf(b)]);
-  const pages = a.kind === "source" && b.kind === "source";
-  return align(read(a, aside, pages).pieces, read(b, aside, pages).pieces);
+  const [older, newer] = read([a, b]);
+  return align(older.pieces, newer.pieces);
 };
 const said = (pieces) => pieces.map((one) => one.text).join(" / ");
 const found = (a, b) => between(a, b).found.map(({ kind, from, to }) => [kind, said(from), said(to)]);
@@ -68,13 +67,20 @@ describe("what differs between two versions", () => {
   });
 
   it("an amount, a sign or a reference is a word, wherever it stands", () => {
-    const pairs = [["3.5 hours of work", "4.5 hours of work"], ["12 chairs", "15 chairs"], ["Section 3 applies to guests.", "Section 4 applies to guests."], ["It costs 40 $.", "It costs 40 €."], ["A change of 5 %.", "A change of -5 %."], ["500.", "600."], ["☐ I agree", "☑ I agree"], ["See clause 4.", "See clause 5."], ["1,200 people", "1,300 people"]];
+    const pairs = [["3.5 hours of work", "4.5 hours of work"], ["12 chairs", "15 chairs"], ["Section 3 applies to guests.", "Section 4 applies to guests."], ["It costs 40 $.", "It costs 40 €."], ["A change of 5 %.", "A change of -5 %."], ["500.", "600."], ["☐ I agree", "☑ I agree"], ["□ Yes", "▣ Yes"], ["a load < 40 kg", "a load > 40 kg"], ["at least ≥ 3 people", "at least ≠ 3 people"], ["It costs ₴90", "It costs ₺90"], ["an area of 5³", "an area of 53"], ["See clause 4.", "See clause 5."], ["1,200 people", "1,300 people"]];
     for (const [a, b] of pairs) assert.deepEqual(found(text("The first line stays.", a), text("The first line stays.", b)), [["changed", a, b]], `${a} | ${b}`);
   });
 
   it("the rows of a table are compared one by one", () => {
     const [head, desk, lamp] = [["Thing", "Price"], ["Desk", "210 $"], ["Lamp", "35 $"]];
     assert.deepEqual(found(text("Prices", [head, desk, lamp]), text("Prices", [head, ["Desk", "225 $"], lamp, ["Chair", "60 $"]])), [["changed", "Desk | 210 $", "Desk | 225 $"], ["added", "", "Chair | 60 $"]]);
+  });
+
+  it("an amount that goes to another column of a table is a change", () => {
+    const bill = (...row) => text("Bills", [["Name", "Owed", "Received"], row, ["Total", "", "75"]]);
+    assert.deepEqual(found(bill("Omar", "75", ""), bill("Omar", "", "75")), [["changed", "Omar | 75 |", "Omar | | 75"]]);
+    assert.deepEqual(found(bill("Omar", "75", ""), bill("Omar", "75", "")), []);
+    assert.deepEqual(found(text("Bills", [["Name", "Owed"], ["Omar", "75"]]), text("Bills", [["Name", "Owed", ""], ["Omar", "75", ""]])), []);
   });
 
   it("short lines that share no word go together by their place", () => {
@@ -99,7 +105,7 @@ describe("a PDF is read as it was written", () => {
     const wide = pdf(["Lease 2025", ...LONG, "Page 1 of 3"], ["Lease 2025", "820. It is paid on the first day.", "Page 2 of 3"], ["Lease 2025", "The tenant receives two keys.", "Page 3 of 3"]);
     const { found: rows, retouched } = between(text(whole, "The tenant receives two keys."), wide);
     assert.deepEqual([rows, retouched], [[], 0]);
-    assert.equal(read(wide).margins, true);
+    assert.deepEqual(read([wide, text("Hello.")]).map((one) => one.margins), [true, false]);
   });
 
   it("the header of a PDF is compared once with the one of the other, without the number of the page", () => {
@@ -115,6 +121,21 @@ describe("a PDF is read as it was written", () => {
     assert.deepEqual(found(bills(310, 310, 310), bills(320, 320, 320)), [["changed", "Total: $310", "Total: $320"]]);
   });
 
+  it("a word cut at the end of a line is the same word, and one written with a hyphen keeps it", () => {
+    const cut = pdf(["The members may use the work-", "shop on the week-end and the well-", "known garden for an after-", "noon."]);
+    const whole = (more = "") => text(`The members may use the workshop on the week-end and the well-known garden for an ${more}afternoon.`);
+    assert.deepEqual([found(cut, whole()), found(whole(), cut)], [[], []]);
+    assert.deepEqual(found(cut, whole("early ")).map(([kind]) => kind), ["changed"]);
+    assert.deepEqual(found(cut, pdf(["The members may use the workshop on the", "week-end and the well-known garden for", "an afternoon."])), []);
+  });
+
+  it("the footer of a letter of one page is a footer", () => {
+    const letter = (foot) => pdf(["Dear Omar,", "The roof is repaired on the first of May.", foot]);
+    assert.deepEqual(found(text("Dear Omar,", "The roof is repaired on the first of May."), letter("Letter to Omar - 1/1")), []);
+    assert.deepEqual(found(letter("Page 1 of 1"), letter("Letter of May, page 1 / 1")), [["added", "", "Letter of May"]]);
+    assert.equal(found(text("Dear Omar,", "The roof is repaired on the first of May."), letter("Total: 1200")).length, 1);
+  });
+
   it("no amount is lost at the start of a line or of a page", () => {
     const at = (amount) => pdf([...LONG, `${amount}. It is paid on the first day.`]);
     assert.deepEqual(found(at("820"), at("845")).map(([kind, a, b]) => [kind, a.slice(-4), b.slice(-4)]), [["changed", "820.", "845."]]);
@@ -123,7 +144,7 @@ describe("a PDF is read as it was written", () => {
   });
 
   it("the words of a sentence over two pages are at the page that holds the most of them", () => {
-    const { pieces } = read(pdf(LONG, ["820. It is paid on the first day."]));
+    const [{ pieces }] = read([pdf(LONG, ["820. It is paid on the first day."])]);
     const [, rent, paid] = pieces;
     assert.deepEqual([rent.place, rent.excerpt, paid.place], ["page 1", "The rent for each month is", "page 2"]);
   });
@@ -155,6 +176,7 @@ describe("the older of the two", () => {
     assert.deepEqual(older("What changed?", "lease.docx", "lease.docx"), [0, "added"]);
     assert.deepEqual(older("What changed?", "Plan 2025 A.docx", "Plan 2025 B.docx"), [0, "added"]);
     assert.deepEqual(older("What changed?", "Room 12.docx", "Offer 3.docx"), [0, "added"]);
+    assert.deepEqual(older("What changed?", "New Haven rules.docx", "Granby rules.docx"), [0, "added"]);
   });
 });
 
@@ -169,9 +191,27 @@ describe("a request to compare", () => {
       "Que dois-je changer ?", "Écris un courriel sur ce qui a changé", "Mets les différences dans un tableau", "Compare ces deux baux et écris une lettre à Nora", "Les changements sont bons", "Annule les changements", "Qu'est-ce que ça change pour moi ?", "Qui a signé ?"];
     for (const request of others) assert.equal(asksToCompare(request), false, request);
   });
-  it("« the other way round » is the whole of what is said", () => {
-    for (const request of ["The other way round.", "No, it's the other way around", "C’est l’inverse", "Swap them"]) assert.equal(asksToSwap(request), true, request);
-    for (const request of ["Swap the two paragraphs", "Inverse la phrase", "Say it the other way round in French"]) assert.equal(asksToSwap(request), false, request);
+  it("is about the two files, by any name, and about nothing else", () => {
+    const names = ["Bylaws 2024.docx", "Bylaws 2025.docx"];
+    for (const request of ["What changed between the old version and the new one?", "Differences from Bylaws 2024 to Bylaws 2025?", "What was added in 2025?", "Compare these two recipes, please", "What changed? The second one is the original.", "What was added and what was removed?", "Here are two versions of our lease. What changed?", "whats new in the second file", "Has anything been removed?",
+      "Quelles sont les différences entre l’ancien bail et le nouveau ?", "Ce sont deux versions du contrat, qu’est-ce qui a changé ?", "Qu’est-ce qui a changé dans la nouvelle version, svp ?", "Compare Bylaws 2024 avec Bylaws 2025"]) assert.equal(asksToCompare(request, names), true, request);
+    for (const request of ["What is the difference between a tenant and a guest?", "What is the difference between a draft and a report?", "What changed in Quebec this year?", "List the changes that we have to make", "Compare the two and say which one is safer", "Tell me what changed and who should sign", "Find the differences and fix them", "What changed in the rent?", "What is new in accounting?", "Compare these two with the bylaws of the city",
+      "Quelle est la différence entre un locataire et un invité ?", "Qu’est-ce qui a changé dans la loi ?", "Compare ces deux baux et dis-moi lequel est le plus avantageux", "Trouve les changements et refais la lettre", "Quelles sont les différences entre les deux villes ?"]) assert.equal(asksToCompare(request, names), false, request);
+  });
+  it("takes no time, however long", () => {
+    const from = performance.now();
+    for (const word of ["the ", "the new ", "and ", "compare ", "version ", "it's ", "you got ", "no, ", "@0 ", "les deux "]) {
+      const long = `what changed ${word.repeat(400)}`;
+      for (const request of [long, long.slice(0, 299), word.repeat(400), word.repeat(400).slice(0, 299)]) { asksToCompare(request, ["the.docx", "new.docx"]); turned(request, ["the.docx", "new.docx"]); }
+    }
+    assert.ok(performance.now() - from < 1000);
+  });
+  it("after a comparison, says in many ways which one is the older", () => {
+    const names = ["Bylaws 2024.docx", "Bylaws 2025.docx"];
+    for (const request of ["The other way round.", "No, it's the other way around", "You have them backwards", "Sorry, wrong way round", "The other one is the old one", "no, the other is older", "2024 is the newer one", "Bylaws 2025 is the original", "Swap them",
+      "C’est l’inverse", "Non, c’est l’autre qui est l’ancienne version", "2025 est l’ancien", "Vous les avez à l’envers", "you swapped them"]) assert.equal(turned(request, names), 1, request);
+    for (const request of ["2024 is the older one", "Yes, the other one is the new one", "Bylaws 2025 est la nouvelle version"]) assert.equal(turned(request, names), 0, request);
+    for (const request of ["Swap the two paragraphs", "Inverse la phrase", "Say it the other way round in French", "The new one is better", "Is the other one older than the law?", "2025 is the new deadline for the taxes", "The other one is older and has to be signed", "You have them", "You did it, thanks", "Vous les avez"]) assert.equal(turned(request, names), null, request);
   });
 });
 
@@ -201,6 +241,10 @@ describe("the answer", () => {
     const m = await ask("C’est l’inverse");
     assert.deepEqual([m.compared.before.fileName, m.compared.differences[0].before], ["lease 2026.docx", "The rent is $845 a month."]);
     assert.match(m.text, /^«\u202flease 2026\.docx\u202f» est la version la plus ancienne, comme vous l’avez dit\.$/);
+    const back = await ask("No, 2025 is the older one");
+    assert.deepEqual([back.compared.before.fileName, back.text], ["lease 2025.docx", "“lease 2025.docx” is the older version, as you said."]);
+    assert.equal((await ask("Yes, 2026 is the newer one")).compared.before.fileName, "lease 2025.docx");
+    assert.equal((await ask("What changed in the tax rules?")).compared, undefined);
   });
 
   it("compares the open document with a file, as it is on the screen", async () => {
@@ -217,7 +261,7 @@ describe("the answer", () => {
     files.open = async (target) => ({ ...(await open(target)), warnings: [{ en: "The footnotes are not shown.", fr: "Les notes ne sont pas affichées." }] });
     const m = await ask("What changed?", { attachments: [file("lease 2025.docx"), { ...file("lease 2025.docx"), name: "copy.docx" }] });
     assert.deepEqual(m.compared.differences, []);
-    assert.equal(m.text, "The two versions say the same thing, word for word.");
+    assert.match(m.text, /^I found no word that changed\. Read the notes/);
     assert.deepEqual(m.compared.notes, [{ en: "lease 2025.docx + copy.docx: The footnotes are not shown.", fr: "lease 2025.docx + copy.docx : Les notes ne sont pas affichées." }]);
   });
 
@@ -256,6 +300,13 @@ describe("the answer", () => {
     const told = async (...names) => { const { compared } = await ask("What changed?", { attachments: names.map(file) }); return [compared.differences.map((d) => [d.before, d.after]), compared.notes.map((note) => note.en)]; };
     assert.deepEqual(await told("a.pdf", "b.pdf"), [[["March", "June"]], []]);
     assert.deepEqual(await told("a.pdf", "c.docx"), [[], ["Headers, footers and page numbers are not compared."]]);
+  });
+
+  it("says « word for word » only when nothing at all differs", async () => {
+    const files = { "/ok/a.docx": text("3. Keep the door closed."), "/ok/b.docx": text("3. Keep the door closed."), "/ok/c.docx": text("4. Keep the door closed."), "/ok/d.docx": text("3. Keep the Door closed!"), "/ok/e.pdf": pdf(["Name | Owed", "Omar | 75"]), "/ok/f.docx": text([["Name", "Owed"], ["Omar", "75"]]) };
+    const { ask } = setup({ opened: files });
+    const told = async (...names) => { const { text: words, compared } = await ask("What changed?", { attachments: names.map(file) }); return [/word for word/.test(words), compared.differences.length, compared.notes.length]; };
+    assert.deepEqual([await told("a.docx", "b.docx"), await told("a.docx", "c.docx"), await told("a.docx", "d.docx"), await told("e.pdf", "f.docx")], [[true, 0, 0], [false, 0, 1], [false, 0, 1], [false, 0, 1]]);
   });
 
   it("a phone cannot make the computer read a file again", async () => {

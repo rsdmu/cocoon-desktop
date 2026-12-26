@@ -90,6 +90,7 @@ export const SAY = {
   olderOpen: s((t) => `I took the open document, “${t}”, as the older version. If it is the other way round, tell me.`, (t) => `J’ai pris le document ouvert, « ${t} », comme version la plus ancienne. Si c’est l’inverse, dites-le-moi.`),
   olderAdded: s((t) => `I took “${t}” as the older version, because you added it first. If it is the other way round, tell me.`, (t) => `J’ai pris « ${t} » comme version la plus ancienne, car vous l’avez ajouté en premier. Si c’est l’inverse, dites-le-moi.`),
   sameWords: s(() => "The two versions say the same thing, word for word.", () => "Les deux versions disent la même chose, mot pour mot."),
+  sameButNotes: s(() => "I found no word that changed. Read the notes: they say what else differs, or what I could not compare.", () => "Je n’ai trouvé aucun mot qui a changé. Lisez les notes : elles disent ce qui diffère d’autre, ou ce que je n’ai pas pu comparer."),
   noWords: s((t) => `I found no words in ${t}, so I cannot compare the two.`, (t) => `Je n’ai trouvé aucun mot dans ${t} : je ne peux donc pas comparer les deux.`),
   noText: s(() => "There is nothing between your quotation marks. Paste the text there, or attach a file.", () => "Il n’y a rien entre vos guillemets. Collez-y le texte, ou joignez un fichier."),
   welcome: s(() => "You’re welcome.", () => "Avec plaisir."),
@@ -120,6 +121,7 @@ export const SAY = {
 export const APART = {
   pictures: b("The pictures are not compared.", "Les images ne sont pas comparées."),
   margins: b("Headers, footers and page numbers are not compared.", "Les en-têtes, les pieds de page et les numéros de page ne sont pas comparés."),
+  loose: b("In a PDF, an empty cell of a table cannot be seen: check that each number stands in the right column.", "Dans un PDF, une case vide d’un tableau ne se voit pas : vérifiez que chaque nombre est dans la bonne colonne."),
   silent: (name: string, pages: string, many: boolean) => b(`${name}: no words could be read on ${many ? "pages" : "page"} ${pages}.`, `${name} : aucun mot n’a pu être lu ${many ? "aux pages" : "à la page"} ${pages}.`),
   renumbered: (n: number) => b(n === 1 ? "One paragraph has another number; its words are the same." : `${n} paragraphs have another number; their words are the same.`, n === 1 ? "Un paragraphe a changé de numéro; ses mots sont les mêmes." : `${n} paragraphes ont changé de numéro; leurs mots sont les mêmes.`),
   retouched: (n: number) => b(n === 1 ? "In one sentence, only capitals or punctuation changed." : `In ${n} sentences, only capitals or punctuation changed.`, n === 1 ? "Dans une phrase, seules les majuscules ou la ponctuation ont changé." : `Dans ${n} phrases, seules les majuscules ou la ponctuation ont changé.`),
