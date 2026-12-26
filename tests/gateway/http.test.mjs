@@ -247,6 +247,10 @@ describe("routes", () => {
     const save = { format: "docx", mode: "copy", marked: true };
     await passes("POST", "/api/docs/doc_1/save", save, ["docs.save", "doc_1", save]);
     await passes("POST", "/api/docs/doc_1/changes/set_1", { accept: "all" }, ["docs.settle", "doc_1", "set_1", { accept: "all" }, "d_desk"]);
+    const typed = [{ op: "set_title", title: "Offer" }];
+    const mine = { deviceId: "d_desk", author: "user" };
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed }, ["docs.apply", "doc_1", 3, typed, mine, { step: false }]);
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed, step: true }, ["docs.apply", "doc_1", 3, typed, mine, { step: true }]);
     await passes("DELETE", "/api/docs/doc_1?session=s_1", undefined, ["docs.close", "doc_1", "s_1"], 204);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
     await passes("POST", "/api/model/prepare", {}, ["system.prepareModel", false], 202);
@@ -254,6 +258,7 @@ describe("routes", () => {
     for (const [method, target, json, status] of [
       ["PATCH", "/api/settings", { other: 1 }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [{ op: "format_disk" }] }, 400],
+      ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], step: "yes" }, 400],
       ["POST", "/api/grants/path", { path: "relative", kind: "file" }, 400],
       ["POST", "/api/connectors/other/connect", {}, 404],
     ]) assert.equal((await ask(port, method, target, { json })).status, status, target);

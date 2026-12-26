@@ -165,6 +165,23 @@ test("undo, redo, and one step for edits that follow each other", async () => {
   assert.deepEqual(words(docs.undo(doc.id, "dev")), ["new", "0"]);
 });
 
+test("an act sent as a step of its own is undone alone", () => {
+  const { docs, start } = setup();
+  const doc = start(p("a", "0"));
+  let live = doc;
+  const edit = (text, options) => (live = docs.apply(doc.id, live.revision, [replace("a", text)], by, options));
+  const back = () => words(live = docs.undo(doc.id, "dev"))[0];
+  edit("typed");
+  edit("bold", { step: true });
+  edit("italic", { step: true });
+  edit("typed after");
+  edit("typed on", { step: false });
+  assert.deepEqual([back(), back(), back(), back()], ["italic", "bold", "typed", "0"]);
+  assert.equal(live.canUndo, false);
+  assert.equal(words(docs.redo(doc.id, "dev"))[0], "typed");
+  assert.equal(words(docs.redo(doc.id, "dev"))[0], "bold");
+});
+
 test("undo is 100 deep in memory, 20 after a restart", () => {
   const one = setup();
   const doc = one.start(p("a", "0"), p("b", "0"));
