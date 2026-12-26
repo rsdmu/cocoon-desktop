@@ -227,3 +227,19 @@ def test_a_source_opened_while_an_answer_leaves_stays(person: Person, tmp_path: 
     expect(lines).to_be_visible(timeout=LONG)
     page.wait_for_timeout(2500)
     expect(lines).to_be_visible()
+
+
+def test_the_phone_of_someone_else_is_left_empty(person: Person, tmp_path: pathlib.Path) -> None:
+    """After « Emergency contact », a phone is not the one of the person who fills the form."""
+    page = person.page
+    blank = word(tmp_path / "Registration.docx", ["Registration", "Name: ____", "Phone: ____", "Emergency contact: ____", "Phone: ____"])
+    mine = word(tmp_path / "About me.docx", ["Name: Nadia Fortin", "Phone: 418 555-0123"])
+    with page.expect_file_chooser() as chooser:
+        add(person, "composer.attachFiles")
+    chooser.value.set_files([blank, mine])
+    expect(items(person)).to_have_count(2)
+    person.ask(person.pick("Fill in this form with my information", "Remplis ce formulaire avec mes informations"))
+    page.wait_for_url("**/#/s/**", timeout=LONG)
+    person.answered()
+    expect(person.work.locator(".cv-change ins")).to_have_text(["Nadia Fortin", "418 555-0123"], timeout=LONG)
+    expect(person.talk).to_contain_text("Phone (Emergency contact)")
