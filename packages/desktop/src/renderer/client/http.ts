@@ -101,8 +101,8 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
         headers: { ...bearer(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
         body: sent,
         cache: "no-store",
-        // The last words typed still leave when the page is closed or read again.
-        keepalive: sent !== undefined && sent.length < KEEPALIVE_CHARS,
+        // The last words typed, or a last act, still leave when the page is closed or read again.
+        keepalive: method !== "GET" && (sent?.length ?? 0) < KEEPALIVE_CHARS,
       });
     } catch {
       throw offline();
@@ -296,6 +296,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
 
     devices: () => get("/api/devices"),
     pairPhone: (sessionId, docId) => post("/api/devices/pair", { sessionId, docId: docId ?? undefined }),
+    endPairing: () => remove("/api/devices/pair"),
     decideDevice: (one, approved) => post(`/api/devices/${id(one)}/decide`, { approved }),
     revokeDevice: (one) => remove(`/api/devices/${id(one)}`),
     word: () => get("/api/word"),

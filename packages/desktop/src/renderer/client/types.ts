@@ -66,6 +66,8 @@ export interface CocoonClient {
 
   devices(): Promise<Device[]>;
   pairPhone(sessionId: string, docId?: string | null): Promise<PairingOffer>;
+  /** The code shown opens nothing any more. A phone that already asked goes on waiting. */
+  endPairing(): Promise<void>;
   decideDevice(id: string, approved: boolean): Promise<Device>;
   revokeDevice(id: string): Promise<void>;
   word(): Promise<WordStatus>;
