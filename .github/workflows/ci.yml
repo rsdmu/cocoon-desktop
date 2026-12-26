@@ -61,8 +61,13 @@ jobs:
         run: npm run test:ui
 
   end-to-end:
-    name: End to End (Chromium)
+    name: End to End (Chromium, ${{ matrix.part }})
     needs: interface-and-code-health
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every other test each: a new one falls into a half by itself.
+        part: ["1/2", "2/2"]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -83,6 +88,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Walk through Cocoon as a person would
+        env:
+          COCOON_PART: ${{ matrix.part }}
         run: npm run test:e2e
 
   cross-platform-build-and-test:
