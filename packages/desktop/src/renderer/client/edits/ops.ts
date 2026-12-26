@@ -1,4 +1,4 @@
-import { applyDocOps, runsText, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
+import { applyDocOps, runsText, tableGround, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
 
 /** The same function as the gateway, plus the title, which is not in the content. */
 export function applyToDoc(doc: CanvasDoc, ops: DocOp[]): CanvasDoc {
@@ -64,6 +64,11 @@ export function fitOf(op: DocOp, base: CanvasDoc, now: CanvasDoc): Fit {
       return now.title === op.title ? "done" : now.title === base.title ? "fits" : "clash";
     case "replace_block": return both(block(op.blockId), op.block);
     case "delete_block": return block(op.blockId)(now.content) ? both(block(op.blockId)) : "done";
+    case "set_table_cells": {
+      const [was, is] = [base, now].map(({ content }) => tableGround(block(op.blockId)(content), op));
+      if (!is) return "clash";
+      return same(is.words, op.cells.map((c) => c.text)) ? "done" : !was || same(was, is) ? "fits" : "clash";
+    }
     case "insert_block": return placed(!!block(op.block.id)(now.content), op.afterId, block);
     case "move_block": return block(op.blockId)(now.content) && placed(false, op.afterId, block) === "fits" ? "fits" : "clash";
     case "replace_slide": return both(slide(op.slideId), op.slide);
@@ -116,6 +121,8 @@ export function forced(op: DocOp, now: CanvasDoc): DocOp | null {
       return { ...op, afterId: slides.some((s) => s.id === op.afterId) ? op.afterId : (slides.at(-1)?.id ?? null) };
     case "set_cells": case "set_charts": case "rename_sheet":
       return sheetsOf(now.content).some((s) => s.id === op.sheetId) ? op : null;
+    case "set_table_cells":
+      return tableGround(blocks.find((b) => b.id === op.blockId), op) ? op : null;
     case "set_title": case "set_email": case "add_sheet":
       return op;
     default:
@@ -128,6 +135,7 @@ export function wordsOf(op: DocOp): string {
   if (op.op === "replace_block" || op.op === "insert_block") return "runs" in op.block ? runsText(op.block.runs) : op.block.type;
   if (op.op === "replace_slide" || op.op === "insert_slide") return op.slide.title || op.slide.bullets.join(" ") || op.slide.id;
   if (op.op === "set_cells") return op.cells.map((c) => c.cell?.formula ?? c.cell?.value ?? "").join(" ").trim();
+  if (op.op === "set_table_cells") return op.cells.map((c) => c.text).join(" ").trim();
   if (op.op === "set_title") return op.title;
   if (op.op === "set_email") return op.subject ?? [...(op.to ?? []), ...(op.cc ?? [])].join(" ");
   return "";

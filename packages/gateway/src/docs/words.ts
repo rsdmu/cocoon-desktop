@@ -49,6 +49,7 @@ const OP_LABELS: Record<DocOp["op"], Bilingual> = {
   insert_block: { en: "Text added", fr: "Texte ajouté" },
   delete_block: { en: "Text removed", fr: "Texte supprimé" },
   move_block: { en: "Text moved", fr: "Texte déplacé" },
+  set_table_cells: { en: "Cells changed", fr: "Cellules modifiées" },
   set_cells: { en: "Cells changed", fr: "Cellules modifiées" },
   insert_rows: { en: "Rows added", fr: "Lignes ajoutées" },
   delete_rows: { en: "Rows removed", fr: "Lignes supprimées" },
