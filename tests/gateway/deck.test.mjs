@@ -176,7 +176,7 @@ SLIDE: Thank you | See you soon`,
     assert.deepEqual(sizes(read(text, { split: true }).slides), [["Our tools", "Tool,Price", 10, "Tool 1"], ["Our tools (continued)", "Tool,Price", 10, "Tool 11"]]);
     const { slides, over } = read(text);
     assert.deepEqual([sizes(slides), sizes(over.map((o) => o.slide)), over[0].after === slides[0].id], [[["Our tools", "Tool,Price", 13, "Tool 1"]], [["Our tools (continued)", "Tool,Price", 7, "Tool 14"]], true]);
-    assert.equal(over[0].rest, true);
+    assert.equal(over[0].rest, slides[0].id);
     const lent = "Lent for one week at a time, to be brought back dry and clean, and paid for when it is lost or broken by the person who took it";
     const tall = (count, before = "") => read(`SLIDE: Our tools${before}\nROW: Tool | Rule\n${Array.from({ length: count }, (_, i) => `ROW: Tool ${i + 1} | ${lent}`).join("\n")}`, { split: true }).slides.map((s) => [s.bullets.length, s.table?.rows.length ?? 0]);
     assert.deepEqual([tall(8), tall(9)], [[[0, 8]], [[0, 5], [0, 4]]], "rows of two lines take the place of more");
@@ -189,6 +189,9 @@ SLIDE: Thank you | See you soon`,
     assert.deepEqual(huge.map((s) => s.layout), ["table"], "a row taller than a slide has one, and no empty slide before it");
     const named = read(`SLIDE: The shed\nROW: Tools of the shed | Price\n${rows}`, { split: true, cover: true }).slides;
     assert.deepEqual(named.map((s) => s.title), ["The shed", "Tools of the shed (continued)"]);
+    // A slide after the title page is named after its rows, unless that name takes the height of one of them.
+    const byRows = (count) => read(`SLIDE: The shed | Our tools\nROW: Tool | Price\n${Array.from({ length: count }, (_, i) => `ROW: A${i + 1} | $${i}`).join("\n")}`, { split: true, cover: true }).slides.map((s) => [s.title, s.table?.rows.length]);
+    assert.deepEqual([byRows(3)[1], byRows(11)[1], byRows(12)[1]], [["A1, A2, A3", 3], ["A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11", 11], ["The shed (continued)", 12]]);
     const points = `SLIDE: Rules | ${Array.from({ length: 11 }, (_, i) => `Rule ${i + 1}`).join(" | ")}`;
     assert.deepEqual(read(points, { split: true }).slides.map((s) => [s.title, s.bullets.length]), [["Rules", 6], ["Rules (continued)", 5]]);
     assert.deepEqual([read(points).slides[0].bullets.length, read(points).over[0].slide.bullets], [8, ["Rule 9", "Rule 10", "Rule 11"]]);

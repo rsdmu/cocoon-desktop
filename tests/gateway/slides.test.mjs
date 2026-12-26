@@ -69,6 +69,17 @@ describe("a new deck", () => {
     const m = await two.ask("Make 2 slides with the prices of our tools");
     assert.deepEqual(two.docs.get(m.docId).content.slides.map((s) => s.table?.rows.length ?? 0), [0, 20]);
     assert.match(m.text, /This had no room in the number of slides you asked for: Prices \(a table of 2 rows\)\./);
+    // Points that have no room come between the rows and those that go on; a chart comes after them.
+    const shown = async (words, count) => {
+      const box = setup({ model: saying(`SLIDE: The shed | What we lend\n${words}`) });
+      const made = await box.ask(`Write ${count} slides on what the shed lends`);
+      return [box.docs.get(made.docId).content.slides.slice(1).map((s) => s.table?.rows.length ?? (s.chart ? "chart" : s.bullets.length)), /no room/.test(made.text)];
+    };
+    const wide = Array.from({ length: 11 }, (_, i) => `ROW: Saw ${i + 1} | To be cleaned and oiled after each use, then hung on the wall of the shed with its name facing the door, and its guard on`).join("\n");
+    const under = `SLIDE: Saws | Sharp | Oiled | Dry | Named | Hung\nROW: Saw | Care\n${wide}`;
+    assert.deepEqual([await shown(under, 2), await shown(under, 3), await shown(under, 4)], [[[11], true], [[11, 2], false], [[8, 2, 3], false]]);
+    const before = `SLIDE: Prices | Paid in cash | No change\nROW: Price of the tool | Now\n${rows}\nCHART: bar | Loans | May = 31 | June = 44`;
+    assert.deepEqual([await shown(before, 2), await shown(before, 3), await shown(before, 4)], [[[20], true], [[20, "chart"], false], [[13, 7, "chart"], false]]);
     const part = setup({ model: saying("SLIDE: Fees | New\nROW: Boat | Fee\nROW: Raft | $22\nROW: Tern | $18\nROW: Skua | $30\nCHART: bar | Fee | Raft = 22 | Tern = 18") });
     assert.match((await part.ask("Make slides on our fees, with a chart: raft 22, tern 18, skua 30")).text, /not in its chart: Fee \(Skua\)/);
   });
