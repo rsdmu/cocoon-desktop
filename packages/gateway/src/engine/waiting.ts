@@ -57,6 +57,8 @@ function about(op: DocOp): string | null {
       return `cells ${op.sheetId} ${op.cells.map((c) => `${c.row}:${c.col}`).join()}`;
     case "set_table_cells":
       return `cells ${op.blockId} ${op.cells.map((c) => `${c.row}:${c.col}`).join()}`;
+    case "set_fields":
+      return `fields ${op.fields.map((field) => field.id).join()}`;
     case "replace_block":
     case "delete_block":
       return op.blockId;

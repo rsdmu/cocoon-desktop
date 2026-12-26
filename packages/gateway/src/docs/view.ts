@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { applyDocOps, tableCells, type Author, type Block, type Cell, type DocContent, type DocOp, type Sheet, type Slide } from "@cocoon/shared";
+import { applyDocOps, fieldValues, tableCells, type Author, type Block, type Cell, type DocContent, type DocOp, type Sheet, type Slide } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { WORDS } from "./words.js";
 
@@ -57,6 +57,10 @@ export function stateOf(view: View, op: DocOp): string | null {
     case "set_table_cells": {
       // Its own words; `sameCells` says whether it is still beside the same ones.
       const now = tableCells(blocksOf(content).find((b) => b.id === op.blockId), op);
+      return now && digest(now);
+    }
+    case "set_fields": {
+      const now = fieldValues(content, op);
       return now && digest(now);
     }
     case "insert_block":
@@ -129,7 +133,7 @@ export function applyOps(view: View, ops: DocOp[]): View {
       title = op.title.trim();
       continue;
     }
-    if (content.kind === "source") throw new GatewayError("not_allowed", WORDS.readOnly);
+    if (content.kind === "source" && op.op !== "set_fields") throw new GatewayError("not_allowed", WORDS.readOnly);
     if (stateOf({ title, content, layout }, op) === null) {
       throw new GatewayError("bad_request", WORDS.badChange);
     }
@@ -153,6 +157,7 @@ export function editKey(ops: DocOp[]): string | null {
   if (!op || ops.length !== 1) return null;
   if (op.op === "replace_block") return `block:${op.blockId}`;
   if (op.op === "set_table_cells" && op.cells.length === 1) return `cell:${op.blockId}:${op.cells[0]!.row}:${op.cells[0]!.col}`;
+  if (op.op === "set_fields" && op.fields.length === 1) return `field:${op.fields[0]!.id}`;
   if (op.op === "replace_slide") return `slide:${op.slideId}`;
   if (op.op === "set_title") return "title";
   if (op.op === "set_email") return `email:${Object.keys(op).sort().join()}`;
