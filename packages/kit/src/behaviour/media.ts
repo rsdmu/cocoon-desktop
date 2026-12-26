@@ -16,7 +16,9 @@ function useMedia(query: string): boolean {
 }
 
 /** A phone, or a window as narrow as one: the same 760 px as the tokens. */
-export const useNarrow = () => useMedia("(max-width: 760px)");
+const NARROW = "(max-width: 760px)";
+export const useNarrow = () => useMedia(NARROW);
+export const isNarrow = (): boolean => matches(NARROW)?.matches ?? false;
 /** A finger. */
 export const useCoarse = () => useMedia("(pointer: coarse)");
 export const useReducedMotion = () => useMedia("(prefers-reduced-motion: reduce)");

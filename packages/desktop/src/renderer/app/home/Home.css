@@ -152,6 +152,16 @@
 /* The language is a state, what comes after it a decision: they stand apart. */
 .hm-first > :last-child { margin-top: var(--ct-space-6); }
 
+/* A low window, or a page zoomed twice: the way in stays in sight. */
+@media (max-height: 520px) {
+  .hm-first {
+    padding-block: var(--ct-space-2) var(--ct-space-4);
+    gap: var(--ct-space-3);
+  }
+  .hm-first > :last-child { margin-top: 0; }
+  .hm-first > .hm-first-acts { gap: 0; }
+}
+
 @media (max-width: 760px) {
   .hm-page {
     padding-top: var(--ct-space-8);

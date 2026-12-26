@@ -250,6 +250,44 @@ describe("Toasts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   });
 
+  describe("in a narrow window, when something opens over the page", () => {
+    /** Told, `wait` ms go by, a dialog opens. Is it still there? */
+    const kept = (input: Parameters<typeof toast>[0], wait = 2000, meanwhile = () => undefined as void): boolean => {
+      vi.useFakeTimers();
+      narrow = true;
+      const page = (open: boolean) => <><Toasts /><Dialog open={open} onClose={() => undefined} title="Rename">Name</Dialog></>;
+      const { rerender } = render(page(false));
+      act(() => { toast(input); meanwhile(); });
+      act(() => vi.advanceTimersByTime(wait));
+      rerender(page(true));
+      const still = screen.queryByText(input.text) !== null;
+      act(() => vi.advanceTimersByTime(8000));
+      const close = screen.queryAllByRole("button", { name: "Close" }).find((one) => one.closest(".ct-toast"));
+      if (close) fireEvent.click(close);
+      return still;
+    };
+    const undo = { label: "Undo", onPress: () => undefined };
+
+    it("good news makes way, unless it was just told or asks to stay", () => {
+      expect(kept({ text: "Restart Cocoon", tone: "success", stay: true })).toBe(true);
+      cleanup();
+      expect(kept({ text: "Exported", tone: "success" })).toBe(false);
+      cleanup();
+      expect(kept({ text: "Closed" }, 500)).toBe(true);
+    });
+    it("an undo stays, even one whose time is counted", () => {
+      expect(kept({ text: "Deleted", act: undo })).toBe(true);
+      cleanup();
+      expect(kept({ text: "Slide deleted", stay: false, act: undo })).toBe(true);
+    });
+    it("an error stays, even one that came along from the page before", () => {
+      expect(kept({ text: "Not found", tone: "danger" }, 2000, leaveToasts)).toBe(true);
+    });
+    it("a warning stays", () => {
+      expect(kept({ text: "Image too large", tone: "warning" })).toBe(true);
+    });
+  });
+
   it("says the same words once, and folds more than three", () => {
     render(<Toasts />);
     const onPress = vi.fn();

@@ -4,7 +4,8 @@ import { Button } from "./Button.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { IconName, ToastInput } from "./props.js";
-import { useNarrow } from "./behaviour/media.js";
+import { onModal } from "./behaviour/layer.js";
+import { isNarrow, useNarrow } from "./behaviour/media.js";
 import { say } from "./behaviour/say.js";
 import "./behaviour/opens.css";
 import "./Toasts.css";
@@ -13,7 +14,7 @@ interface Told extends ToastInput { id: number; left: number; at: number }
 
 const LIFE_MS = 6000;
 const TICK_MS = 250;
-/** Told this shortly before the page changes, it is why the page changes. */
+/** Told this shortly before the page changes or a dialog opens, it is why. */
 const JUST_MS = 1000;
 /** How many are drawn; the others are one press away. On a phone each one covers the page. */
 const MOST = 3;
@@ -47,6 +48,14 @@ export function leaveToasts(): void {
   const now = Date.now();
   write(told.filter((one) => !old(one) || now - one.at < JUST_MS).map((one) => (old(one) ? { ...one, stay: false } : one)));
 }
+
+// In a narrow window a toast lies over the title of what opens, and its way out. Good news leaves, unless
+// it asks to stay; what went wrong and what can be undone stay, even when their time is counted.
+onModal(() => {
+  const now = Date.now();
+  const old = (one: Told) => !stays(one) && !one.act && one.tone !== "danger" && one.tone !== "warning" && now - one.at >= JUST_MS;
+  if (isNarrow() && told.some(old)) write(told.filter((one) => !old(one)));
+});
 
 /** Time passes for what is drawn and not read just now. */
 function pass(): void {

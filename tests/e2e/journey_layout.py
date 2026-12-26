@@ -8,6 +8,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from .journey_outside import state
 from .journey_text import LETTERS
 from .person import LONG, Person
 from .server import ROOT, Cocoon
@@ -109,6 +110,47 @@ def test_larger_text(people, cocoon: Cocoon, size: str) -> None:
     for width in (390, 1440):
         person.page.set_viewport_size({"width": width, "height": 800})
         troubles += look(person, "Letter")
+    assert not troubles, "\n".join(troubles)
+
+
+@pytest.mark.parametrize("size", [(720, 450), (640, 360)])
+def test_first_run_zoomed_twice(people, cocoon: Cocoon, locale: str, size: tuple[int, int]) -> None:
+    """With the assistant still to install: its download, and the way in without it."""
+    person: Person = people(locale, viewport={"width": size[0], "height": size[1]}, device_scale_factor=2)
+    state(person, lambda said: said["model"].update(ready=False, installedModelPresent=False))
+    person.open(cocoon.url)
+    person.choose_language()
+    for word in ("home.getAndStart", "home.later"):
+        expect(person.button(word)).to_be_in_viewport(ratio=1)
+    troubles = look(person, "first run")
+    assert not troubles, "\n".join(troubles)
+
+
+@pytest.mark.parametrize("size", [(720, 450), (640, 360)])
+def test_zoomed_twice(people, cocoon: Cocoon, size: tuple[int, int]) -> None:
+    """A browser zoomed to 200 % on a laptop: half of its window, with a mouse."""
+    width, height = size
+    person: Person = people("fr", viewport={"width": width, "height": height}, device_scale_factor=2)
+    person.open(cocoon.url)
+    person.choose_language()
+    start = person.button("home.begin").or_(person.button("home.later"))
+    expect(start).to_be_in_viewport(ratio=1)
+    troubles = look(person, "first run")
+    start.click()
+    for page in PAGES:
+        person.visit(page)
+        expect(person.page.locator("h1").first).to_be_visible()
+        troubles += look(person, page)
+    for kind in ("Letter", "Sheet", "Slides"):
+        person.visit("")
+        person.begin_work(kind)
+        expect(person.page.locator(".cv-room")).to_be_visible()
+        expect(person.composer).to_be_in_viewport(ratio=1)
+        troubles += look(person, kind)
+        if kind == "Sheet":
+            grid = person.page.get_by_role("grid").bounding_box()
+            second = person.page.locator("[role=gridcell][id$='-A2']").bounding_box()
+            assert second["y"] + second["height"] <= grid["y"] + grid["height"], "two rows are whole"
     assert not troubles, "\n".join(troubles)
 
 

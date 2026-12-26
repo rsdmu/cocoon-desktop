@@ -57,7 +57,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
   const t = useT(sheetWords);
   const locale = useLocale();
   const narrow = useNarrow();
-  const coarse = useCoarse() || narrow;
+  const coarse = useCoarse();
   const { zoom } = useZoom();
   const root = useRef<HTMLDivElement>(null);
   const grid = useRef<GridHandle>(null);
