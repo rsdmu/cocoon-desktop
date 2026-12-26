@@ -72,3 +72,28 @@ class PdfMaker:
 
 def stacked(lines: Iterable[str], *, left: float = 72, top: float = 72, step: float = 18) -> list[Placed]:
     return [(left, top + index * step, line) for index, line in enumerate(lines)]
+
+
+def write_in(path: Path, words: str, box: tuple[float, float, float, float]) -> None:
+    """Adds a field of a form to the first page, already filled with `words`. `box`: left, bottom, right, top, in points."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, NumberObject, StreamObject, TextStringObject
+
+    def names(**values: Any) -> DictionaryObject:
+        return DictionaryObject({NameObject(f"/{key}"): value for key, value in values.items()})
+
+    writer = PdfWriter(clone_from=PdfReader(path))
+    font = writer._add_object(names(Type=NameObject("/Font"), Subtype=NameObject("/Type1"), BaseFont=NameObject("/Helvetica")))
+    fonts = names(Font=names(Helv=font))
+    look = StreamObject()
+    look._data = f"/Tx BMC q BT /Helv 12 Tf 0 g 2 6 Td ({words}) Tj ET Q EMC".encode()
+    size = ArrayObject([FloatObject(one) for one in (0, 0, box[2] - box[0], box[3] - box[1])])
+    look.update(names(Type=NameObject("/XObject"), Subtype=NameObject("/Form"), BBox=size, Resources=fonts))
+    field = writer._add_object(names(
+        Type=NameObject("/Annot"), Subtype=NameObject("/Widget"), FT=NameObject("/Tx"), T=TextStringObject("Name"),
+        V=TextStringObject(words), F=NumberObject(4), DA=TextStringObject("/Helv 12 Tf 0 g"),
+        Rect=ArrayObject([FloatObject(one) for one in box]), AP=names(N=writer._add_object(look)),
+    ))
+    writer.pages[0][NameObject("/Annots")] = ArrayObject([field])
+    writer.root_object[NameObject("/AcroForm")] = names(Fields=ArrayObject([field]), DR=fonts, DA=TextStringObject("/Helv 12 Tf 0 g"))
+    writer.write(path)
