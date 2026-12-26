@@ -22,9 +22,27 @@ from cocoon_adapters.excel_adapter import (
 )
 from cocoon_adapters.excel_model import excel_read_model, excel_write_model
 from cocoon_adapters.mcp_server import AdapterRuntime
+from cocoon_adapters.pdf_form import pdf_form_read, pdf_form_write
 from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
 from cocoon_adapters.pptx_model import pptx_read_model, pptx_write_model
 from cocoon_policy.paths import PolicyError
+
+
+def _read_document(rt: AdapterRuntime, a: dict[str, Any]) -> dict[str, Any]:
+    out = extract_document(
+        a["path"],
+        policy=rt.policy,
+        lang=str(a.get("lang", "eng+fra")),
+        max_ocr_pages=int(a.get("maxOcrPages", 10)),
+        start_page=int(a.get("startPage", 1)),
+        tessdata_dir=rt.tessdata_dir,
+    )
+    if a.get("form"):
+        try:
+            out["form"] = pdf_form_read(a["path"], policy=rt.policy)
+        except Exception:  # The pages were read: a form that cannot be is no reason to refuse them.
+            out["form"] = {"fields": [], "why": "unread"}
+    return out
 
 
 def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], Any]]:
@@ -66,14 +84,8 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
         "pptx_read_model": lambda a: pptx_read_model(a["path"], policy=rt.policy),
         "pptx_write_model": lambda a: pptx_write_model(a["path"], a["spec"], policy=rt.policy),
         # Docs, OCR & Search
-        "docs_extract_and_ocr": lambda a: extract_document(
-            a["path"],
-            policy=rt.policy,
-            lang=str(a.get("lang", "eng+fra")),
-            max_ocr_pages=int(a.get("maxOcrPages", 10)),
-            start_page=int(a.get("startPage", 1)),
-            tessdata_dir=rt.tessdata_dir,
-        ),
+        "docs_extract_and_ocr": lambda a: _read_document(rt, a),
+        "pdf_form_write": lambda a: pdf_form_write(a["path"], a["source"], a["values"], policy=rt.policy),
         "docs_index_folder": lambda a: rt.search_index(a.get("indexPath")).index_folder(
             a["folderPath"],
             lang=str(a.get("lang", "eng+fra")),
