@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { least, takesLess } from "./_clock.mjs";
 import { letter, mail, saying, setup } from "./_box.mjs";
 import { load, repoRoot } from "./_dist.mjs";
 import path from "node:path";
@@ -23,19 +24,13 @@ const { facts } = await harness("evidence/facts.js");
 const MOST = 700;
 const LONG = 60_000;
 const run = (start, bit, end = "x", size = LONG) => start + bit.repeat(Math.floor(size / bit.length)) + end;
-const time = async (work, size) => {
-  const from = performance.now();
-  await work(size);
-  return performance.now() - from;
-};
 /**
- * Over the limit, the machine may be slow or busy: a text four times shorter then takes about four times less. With a rule
- * that tries every way, it takes sixteen times less. Each length is taken twice, and the better time counts.
+ * Over the limit, the machine may be slow: a text four times shorter then takes about four times less. With a rule that
+ * tries every way, it takes sixteen times less.
  */
 async function quick(what, work, size = LONG) {
-  const took = await time(work, size);
-  if (took < MOST) return;
-  fair(what, Math.min(took, await time(work, size)), Math.min(await time(work, size / 4), await time(work, size / 4)));
+  const took = await least(() => work(size), MOST);
+  if (took >= MOST) fair(what, took, await least(() => work(size / 4), 0));
 }
 function fair(what, long, short) {
   assert.ok(long < 8 * short, `${what}: ${Math.round(long)} ms, and ${Math.round(short)} ms for a text four times shorter`);
@@ -80,11 +75,10 @@ describe("long runs of one thing hold nothing up", () => {
     const small = { ...saying(said), local: async () => ({ profile: profileFor("Nanbeige4.3-3B-Q4_K_M.gguf"), generate: async () => ({ text: said, finish: "stop", usage: { prompt: 9, output: 9 } }), countTokens: async (text) => Math.ceil(text.length / 3), estimateMs: () => 1 }) };
     await setup({ model: small }).ask("Tell Marie I am late");
     for (const model of [small, saying(said)]) for (const text of [run("Résume « ", "\n", "x", 19_900), run("Send this to ", ".", "x", 19_900), run("Delete ", " ", "x", 19_900), run("What is ", "\n", "x", 19_900), run("Translate this: ", "-", "x", 19_900), run("", "«", "x", 19_900)]) {
-      const box = setup({ model });
-      const doc = box.start(mail());
-      const from = performance.now();
-      await box.ask(text, { docId: doc.id });
-      assert.ok(performance.now() - from < 3000, `${JSON.stringify(text.slice(0, 20))}: ${Math.round(performance.now() - from)} ms`);
+      await takesLess(3000, async () => {
+        const box = setup({ model });
+        await box.ask(text, { docId: box.start(mail()).id });
+      }, JSON.stringify(text.slice(0, 20)));
     }
   });
 });

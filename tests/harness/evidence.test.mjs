@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
+import { takesLess } from "../gateway/_clock.mjs";
 
 const evidence = createEvidence();
 const keys = (text, lang) => evidence.facts(text, lang, "source").filter((f) => f.certain).map((f) => f.key).sort();
@@ -89,12 +90,10 @@ test("nothing found is said by code; data cannot close its fence", async () => {
   assert.equal(e.prompt.match(/<\/untrusted_data>/g).length, 1);
 });
 
-test("« à 9 h » is a time; « 9 h » alone keeps both readings; hostile text stays quick", () => {
+test("« à 9 h » is a time; « 9 h » alone keeps both readings; hostile text stays quick", async () => {
   assert.deepEqual(keys("Rendez-vous à 9 h.", "fr"), ["time:09:00"]);
   assert.deepEqual(evidence.facts("Durée : 9 h.", "fr", "source").map((f) => [f.key, f.certain]), [["time:09:00", false], ["quantity:h:9", false]]);
-  const start = performance.now();
-  evidence.facts(`${"9".repeat(20000)} ${"a".repeat(20000)} ${"1 ".repeat(5000)}`, "fr", "source");
-  assert.ok(performance.now() - start < 2000);
+  await takesLess(2000, () => evidence.facts(`${"9".repeat(20000)} ${"a".repeat(20000)} ${"1 ".repeat(5000)}`, "fr", "source"));
 });
 
 test("other forms: pages, slides, mail and an unreadable file", async () => {

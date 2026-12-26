@@ -1,5 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { takesLess } from "./_clock.mjs";
 import * as core from "../../packages/shared/dist/index.js";
 
 const { applyDocOps, blocksToMarkdown, cellText, contentToMarkdown, describeOp, diffWords, DocOpError, emptyContent, markdownToBlocks,
@@ -183,12 +184,10 @@ describe("calculation", () => {
     assert.equal(next[0].rows[1], once[0].rows[1]);
     assert.equal(next[1], once[1]);
   });
-  test("a running total 20 000 rows deep, quickly", () => {
+  test("a running total 20 000 rows deep, quickly", async () => {
     // Each cell needs the one below it, so the first one read depends on all the others.
     const rows = Array.from({ length: 20_000 }, (_, i) => [0.01, i < 19_999 ? `=B${i + 2}+A${i + 1}` : "=A20000"]);
-    const start = performance.now();
-    assert.equal(recalculate([sheet(rows)])[0].rows[0][1].value, 200);
-    assert.ok(performance.now() - start < SLOW);
+    await takesLess(SLOW, () => assert.equal(recalculate([sheet(rows)])[0].rows[0][1].value, 200));
   });
   test("hostile formulas end", () => {
     assert.equal(calc(`=${"(".repeat(4_000)}1${")".repeat(4_000)}`), "#NAME?");
@@ -380,15 +379,11 @@ describe("diffWords", () => {
     for (let i = 0; i < 400; i += 1) holds(words(rnd(30), 6), words(rnd(30), 6));
     for (let i = 0; i < 4; i += 1) holds(words(1_500, 900), words(1_500, 900));
   });
-  test("5000 words quickly", () => {
+  test("5000 words quickly", async () => {
     const a = Array.from({ length: 5_000 }, (_, i) => `mot${i % 700}`);
     const near = a.map((w, i) => (i % 40 ? w : "autre"));
     const far = a.map((_, i) => `x${(i * 7) % 900}`);
-    for (const b of [near, far, [...a].reverse()]) {
-      const start = performance.now();
-      holds(a.join(" "), b.join(" "));
-      assert.ok(performance.now() - start < SLOW, `${performance.now() - start} ms`);
-    }
+    for (const b of [near, far, [...a].reverse()]) await takesLess(SLOW, () => holds(a.join(" "), b.join(" ")));
   });
 });
 
@@ -422,12 +417,8 @@ describe("markdown", () => {
     assert.equal(markdownToBlocks(`${"long ".repeat(14)}\nsuite`, "cocoon").length, 1);
     assert.deepEqual(markdownToBlocks("", "cocoon"), []);
   });
-  test("junk does not hang", () => {
-    for (const junk of ["*", "_a ", "**a ", "[", "<u>", "`", "* a*b ", "*a **b ", "|", "- ", "> "]) {
-      const start = performance.now();
-      markdownToBlocks(junk.repeat(20_000), "cocoon");
-      assert.ok(performance.now() - start < SLOW, `${JSON.stringify(junk)}: ${performance.now() - start} ms`);
-    }
+  test("junk does not hang", async () => {
+    for (const junk of ["*", "_a ", "**a ", "[", "<u>", "`", "* a*b ", "*a **b ", "|", "- ", "> "]) await takesLess(SLOW, () => markdownToBlocks(junk.repeat(20_000), "cocoon"), JSON.stringify(junk));
   });
   test("writes what it reads", () => {
     const blocks = [
