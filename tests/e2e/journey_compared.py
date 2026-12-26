@@ -100,3 +100,14 @@ def test_the_last_difference_pressed_is_the_one_shown(person: Person, tmp_path: 
     page.wait_for_timeout(800)
     shows(person, OLD)
     assert len(opened) == 2
+    # Closed, a version is opened again: nothing of the first opening is trusted.
+    for left in (1, 0):
+        page.get_by_test_id("cv-more").click()
+        page.get_by_role("menuitem", name=person.t("canvas.close"), exact=True).click()
+        expect(person.work.locator(".cv-src-sheet")).to_have_count(0 if left == 0 else 2, timeout=LONG)
+    removed.click()
+    changed.click()
+    page.wait_for_timeout(800)
+    shows(person, NEW)
+    expect(page.locator(".ct-toast-danger")).to_have_count(0)
+    assert len(opened) == 4
