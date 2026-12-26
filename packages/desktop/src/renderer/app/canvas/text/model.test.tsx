@@ -76,6 +76,17 @@ describe("the way in and out", () => {
     expect(show(rebase(base, local, [p("z", "0"), p("a", "remote"), p("b", "2 remote")]))).toEqual(["paragraph:0", "paragraph:1 typed", "paragraph:2 remote"]);
     expect(show(rebase(base, local, [p("b", "2")]))).toEqual(["paragraph:1 typed", "paragraph:2"]);
   });
+  it("sends the letters of a cell on that cell alone", () => {
+    const wrote = { ...table, rows: [["1", "2!"]], author: "user" } as Table;
+    expect(diffBlocks([table], [wrote])).toEqual([{ op: "set_table_cells", blockId: "t", cells: [{ row: 1, col: 1, text: "2!" }], beside: "1" }]);
+    expect(diffBlocks([table], [addCol(table, 1)])).toMatchObject([{ op: "replace_block" }]);
+  });
+  it("does not put letters beside another label when lines changed places", () => {
+    const of = (...rows: string[][]): Table => ({ ...table, headers: ["", ""], rows });
+    const [base, now] = [of(["Father", ""], ["Phone", ""], ["Mother", ""], ["Phone", ""]), of(["Mother", ""], ["Phone", ""], ["Father", ""], ["Phone", ""])];
+    const mine = of(["Father", ""], ["Phone", "514"], ["Mother", ""], ["Phone", ""]);
+    expect(rebase([base], [mine], [now])).toEqual([mine]);
+  });
   it("keeps the same objects for the same words", () => {
     const prev = [p("a", "1"), p("b", "2")];
     expect(keepObjects(prev, structuredClone(prev))).toBe(prev);

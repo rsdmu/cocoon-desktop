@@ -110,6 +110,37 @@ def test_writing_beside_the_answers_leaves_them(person: Person, cocoon: Cocoon, 
     assert saved(person, cocoon) == ["Luc", "514 555-0199", "12 Elm Street", "ana@example.org"]
 
 
+def slow(person: Person, wait: int) -> None:
+    """Every change takes this long to leave, as from a phone."""
+    person.page.add_init_script(
+        f"""const real = window.fetch; window.fetch = async (address, init) => {{
+        if (init?.method === "POST") await new Promise((done) => setTimeout(done, {wait}));
+        return real(address, init); }};"""
+    )
+    person.page.reload()
+    expect(review(person)).to_be_visible(timeout=LONG)
+
+
+@pytest.mark.account
+@pytest.mark.parametrize("wait", [600, 900])
+def test_what_is_written_while_answers_leave_stays_with_them(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path, wait: int) -> None:
+    form(person, cocoon, tmp_path, more=4)
+    slow(person, wait)
+    accept = review(person).get_by_role("button", name=person.t("canvas.accept"), exact=True)
+    for line in range(4):
+        cell = person.work.locator(f"[data-cell='{line - 1}:1']")
+        expect(accept).to_be_enabled()
+        person.page.wait_for_timeout(700)
+        accept.click()
+        cell.click()
+        person.page.keyboard.type(f"mine {line}")
+        expect(waiting(person)).to_have_count(3 - line, timeout=LONG)
+    # Nothing was given back: both stay, on the page and in the file.
+    person.page.wait_for_timeout(3 * wait)
+    expect(person.page.locator(".ct-toast").get_by_role("button", name=person.pick("Restore my text", "Rétablir mon texte"))).to_have_count(0)
+    assert saved(person, cocoon) == [f"mine {n}" for n in range(4)] + [text for _, text in ROWS]
+
+
 @pytest.mark.account
 def test_an_answer_far_down_a_long_form_is_shown_first(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
     labels = form(person, cocoon, tmp_path, more=60)

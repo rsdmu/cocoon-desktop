@@ -5,7 +5,7 @@ import { asClientError, clientWords, localeNow, toastError } from "../say.js";
 import { getState, update } from "../state.js";
 import type { CocoonClient } from "../types.js";
 import { EditLine, type LineEvents } from "./line.js";
-import { applyToDoc, forced, wordsOf } from "./ops.js";
+import { applyToDoc, coalesce, forced, wordsOf } from "./ops.js";
 
 const show = (doc: CanvasDoc): void => update((state) => putDoc(state, doc));
 
@@ -23,12 +23,12 @@ export function createEdits(client: CocoonClient) {
   /** The page is going away: an editor can still give its last words, and no timer will run after them. */
   let leaving = false;
 
-  const giveBack = (docId: string, lost: DocOp[]): void => {
+  const giveBack = (docId: string, lost: DocOp[], was: CanvasDoc): void => {
     const locale = localeNow();
     const written = lost.filter((op) => wordsOf(op) !== "");
     const restore = () => {
       const now = getState().docs[docId];
-      const ops = now ? written.map((op) => forced(op, now)).filter((op) => op !== null) : [];
+      const ops = now ? written.reduce(coalesce, [] as DocOp[]).map((op) => forced(op, now, was)).filter((op) => op !== null) : [];
       if (ops.length) void edit(docId, ops);
     };
     toast({
