@@ -211,6 +211,7 @@ function useHeld(core: EditorCore, items: Item[], here: string[], within: boolea
 }
 
 function useReveal(root: React.RefObject<HTMLElement | null>, docId: string): void {
+  const timer = useRef(0);
   useEffect(() => hear("reveal", (to) => {
     if (to.docId !== docId || !to.blockId) return;
     const id = quoted(to.blockId);
@@ -218,10 +219,13 @@ function useReveal(root: React.RefObject<HTMLElement | null>, docId: string): vo
     if (!el) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-    el.classList.remove("cv-pulse");
+    // One place at a time: the one shown before says nothing more.
+    const rest = () => root.current?.querySelectorAll(".cv-pulse").forEach((one) => one.classList.remove("cv-pulse"));
+    rest();
     void el.offsetWidth;
     el.classList.add("cv-pulse");
-    window.setTimeout(() => el.classList.remove("cv-pulse"), 1800);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(rest, 1800);
   }), [root, docId]);
 }
 
