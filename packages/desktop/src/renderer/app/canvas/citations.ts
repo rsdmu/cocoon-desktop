@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { readSourceRef, type Citation } from "@cocoon/shared";
+import { readSourceRef, type CanvasDoc, type Citation } from "@cocoon/shared";
 import { toast } from "@cocoon/kit";
 import { client } from "../../client/store.js";
 import { getState } from "../../client/state.js";
@@ -12,8 +12,8 @@ import { placeOfCitation, type Place } from "./work.js";
 /** Where to go in a document whose editor does not stand yet, and the one that stands. */
 const places = new Map<string, Place>();
 let standing: string | null = null;
-/** An upload has no name of its own once opened: a second press goes to the same document. */
-const opened = new Map<string, string>();
+/** What each source became once opened. An upload has no name of its own: a second press goes to the same document. */
+const opened = new Map<string, CanvasDoc>();
 
 export function stands(docId: string): Place | undefined {
   standing = docId;
@@ -23,49 +23,74 @@ export function stands(docId: string): Place | undefined {
 }
 export const standsNoMore = (): void => void (standing = null);
 
-/** Opens what an answer quotes, and goes there once its editor stands. The page may hold no document yet. */
+/** Long enough for a document that comes back on the page. */
+const SETTLED_MS = 3000;
+
+/**
+ * Opens what an answer quotes, and goes there once its editor stands. The page may hold no document yet.
+ * One press at a time: an opening that ends late would put its document over the one pressed after it.
+ */
 export function useCitations(sessionId: string): void {
   const t = useT(canvasWords);
   const say = useSay();
   const turn = useRef(0);
+  const last = useRef<Promise<void> | null>(null);
 
   const open = useCallback(
-    async (citation: Citation) => {
+    async (citation: Citation, before: Promise<void> | null) => {
       const mine = ++turn.current;
-      const { app, details, docs: known } = getState();
-      const now = details[sessionId];
-      if (!app || !now) return;
       const source = readSourceRef(citation.sourcePath);
-      const words = () => toast({ text: `« ${citation.excerpt} »` });
+      const key = `${sessionId} ${citation.sourcePath}`;
+      const words = () => void toast({ text: `« ${citation.excerpt} »` });
       // A mail or a page of a connection has no place here: its words are the source.
       if (source.kind === "item") return words();
-      const held = now.docs.find((one) => {
-        if (source.kind === "file") return one.sourcePath === source.path || known[one.id]?.savedPath === source.path;
-        return one.id === (source.kind === "upload" ? opened.get(source.id) : source.id);
-      });
+      const heldNow = () => {
+        const { details, docs: known } = getState();
+        return details[sessionId]?.docs.find((one) => {
+          if (source.kind === "file") return one.sourcePath === source.path || known[one.id]?.savedPath === source.path;
+          return one.id === (source.kind === "upload" ? opened.get(key)?.id : source.id);
+        });
+      };
+      const inSight = getState().docs[heldNow()?.id ?? ""];
+      if (inSight && standing === inSight.id) {
+        tell("reveal", { docId: inSight.id, ...placeOfCitation(citation, inSight) });
+        if (!before) return;
+      }
+      await before;
+      // Another source was pressed meanwhile: the last one wins.
+      if (mine !== turn.current) return;
+      const { app, details, docs: known } = getState();
+      if (!app || !details[sessionId]) return;
+      const held = heldNow();
+      // Opened by the press before: the list of documents may not say it yet.
+      const fresh = before ? opened.get(key) : undefined;
       // A document closed since has no way back: its words are shown instead.
       // Nor has a file of the computer, seen from a phone.
       const away = app.me.kind === "phone" && (source.kind === "file" || app.me.scope.docId !== null);
-      if (!held && (source.kind === "doc" || away)) return words();
+      if (!held && !fresh && (source.kind === "doc" || away)) return words();
       try {
         const from = source.kind === "file" ? { path: source.path } : { uploadId: source.id };
-        const doc = held ? (known[held.id] ?? (await client().doc(held.id))) : await client().openDoc(now.id, from);
-        if (source.kind === "upload") opened.set(source.id, doc.id);
-        // Another source was pressed meanwhile: the last one wins.
+        const doc = held ? (known[held.id] ?? (await client().doc(held.id))) : (fresh ?? (await client().openDoc(sessionId, from)));
+        opened.set(key, doc);
         if (mine !== turn.current) return;
         const place = placeOfCitation(citation, doc);
-        if (standing === doc.id) return tell("reveal", { docId: doc.id, ...place });
+        if (!before && standing === doc.id) return void tell("reveal", { docId: doc.id, ...place });
         places.set(doc.id, place);
-        if (getState().details[now.id]?.activeDocId !== doc.id) await client().patchSession(now.id, { activeDocId: doc.id });
+        // After another press, what this window knows of the active document may be late.
+        if (before || getState().details[sessionId]?.activeDocId !== doc.id) await client().patchSession(sessionId, { activeDocId: doc.id });
+        if (before && standing === doc.id) tell("reveal", { docId: doc.id, ...place });
+        window.setTimeout(() => { if (places.get(doc.id) === place && standing === doc.id) places.delete(doc.id); }, SETTLED_MS);
       } catch (error) {
-        toast({ text: error instanceof ClientError ? say(error.words) : t("sourceFailed"), tone: "danger" });
+        if (mine === turn.current) toast({ text: error instanceof ClientError ? say(error.words) : t("sourceFailed"), tone: "danger" });
       }
     },
     [sessionId, say, t],
   );
   useEffect(
     () => hear("citation", ({ sessionId: asked, citation }) => {
-      if (asked === sessionId) void open(citation);
+      if (asked !== sessionId) return;
+      const run = open(citation, last.current).finally(() => { if (last.current === run) last.current = null; });
+      last.current = run;
     }),
     [open, sessionId],
   );

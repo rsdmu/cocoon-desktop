@@ -34,6 +34,8 @@ describe("Places in the work", () => {
   it("finds quoted words where they are now, when a line was added above", () => {
     const line = (id: string, words: string) => ({ id, type: "paragraph" as const, runs: [{ text: words }], author: "source" as const });
     const text = doc({ kind: "text", blocks: [line("n", "New line."), line("a", "Dear Ana,"), line("b", "The rent is due.")] });
+    const twice = doc({ kind: "text", blocks: [line("x", "Agreed."), line("n", "One."), line("m", "Two."), line("y", "Agreed.")] });
+    expect(placeOfCitation({ ...cited("paragraph 3"), excerpt: "Agreed." }, twice)).toEqual({ blockId: "y" });
     expect(placeOfCitation({ ...cited("paragraph 2"), excerpt: "The rent is due." }, text)).toEqual({ blockId: "b" });
     expect(placeOfCitation({ ...cited("paragraph 2"), excerpt: "Gone since." }, text)).toEqual({ blockId: "a" });
   });

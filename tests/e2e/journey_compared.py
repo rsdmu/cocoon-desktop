@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pathlib
 
-from playwright.sync_api import expect
+from playwright.sync_api import Locator, expect
 
 from pdf_files import PdfMaker, stacked
 
@@ -19,10 +19,11 @@ def lease(path: pathlib.Path, rent: str, last: str) -> pathlib.Path:
     return PdfMaker().page(stacked(["The lease begins in July."])).page(stacked([f"The rent is ${rent} a month.", last])).save(path)
 
 
-def test_a_difference_shows_its_place_in_either_version(person: Person, tmp_path: pathlib.Path) -> None:
+def two_leases(person: Person, folder: pathlib.Path) -> list[str]:
+    """The answer compares two real files. What is given back: each opening of a file from then on."""
     page = person.page
     messages = sent(person)
-    files = [lease(tmp_path / OLD, "1,240", "Heating is included."), lease(tmp_path / NEW, "1,300", "No pets.")]
+    files = [lease(folder / OLD, "1,240", "Heating is included."), lease(folder / NEW, "1,300", "No pets.")]
     with page.expect_file_chooser() as chooser:
         add(person, "composer.attachFiles")
     chooser.value.set_files(files)
@@ -49,14 +50,53 @@ def test_a_difference_shows_its_place_in_either_version(person: Person, tmp_path
 
     told(person, compare)
     opened: list[str] = []
-    page.on("request", lambda one: opened.append(one.url) if one.method == "POST" and one.url.endswith("/docs") else None)
-    rows = page.get_by_role("region", name=person.t("chat.differences")).get_by_role("listitem")
+    person.page.on("request", lambda one: opened.append(one.url) if one.method == "POST" and one.url.endswith("/docs") else None)
+    return opened
+
+
+def rows_of(person: Person) -> Locator:
+    return person.page.get_by_role("region", name=person.t("chat.differences")).get_by_role("listitem")
+
+
+def shows(person: Person, name: str) -> None:
+    expect(person.work.get_by_text(name.removesuffix(".pdf"), exact=True).first).to_be_visible(timeout=LONG)
+    expect(person.work.locator(".cv-src-sheet[data-page='2'] .cv-src-marks > *").first).to_be_visible(timeout=LONG)
+
+
+def test_a_difference_shows_its_place_in_either_version(person: Person, tmp_path: pathlib.Path) -> None:
+    opened = two_leases(person, tmp_path)
+    rows = rows_of(person)
     expect(rows).to_have_count(2)
     expect(rows.first.locator("ins")).to_have_text("1,300")
-    marks = person.work.locator(".cv-src-sheet[data-page='2'] .cv-src-marks > *")
     for row, name in ((rows.first, NEW), (rows.last, OLD), (rows.first, NEW)):
         row.get_by_role("button").click()
-        expect(person.work.get_by_text(name.removesuffix(".pdf")).first).to_be_visible(timeout=LONG)
-        expect(marks.first).to_be_visible(timeout=LONG)
+        shows(person, name)
         expect(row).to_be_in_viewport()
     assert len(opened) == 2, "Each version is opened once, however often one presses"
+
+
+def test_the_last_difference_pressed_is_the_one_shown(person: Person, tmp_path: pathlib.Path) -> None:
+    page = person.page
+    opened = two_leases(person, tmp_path)
+    changed, removed = (rows_of(person).nth(n).get_by_role("button") for n in range(2))
+    # Twice at once on a version that is not open yet.
+    changed.dblclick()
+    shows(person, NEW)
+    assert len(opened) == 1, "A double press opened the file twice"
+    # The other version, then this one again before the other could open: slowly, then as it comes.
+    page.route("**/docs", lambda route: (page.wait_for_timeout(600), route.continue_()))
+    removed.click()
+    changed.click()
+    page.wait_for_timeout(2000)
+    shows(person, NEW)
+    page.unroute("**/docs")
+    # Both are open now.
+    removed.click()
+    changed.click()
+    page.wait_for_timeout(800)
+    shows(person, NEW)
+    changed.click()
+    removed.click()
+    page.wait_for_timeout(800)
+    shows(person, OLD)
+    assert len(opened) == 2

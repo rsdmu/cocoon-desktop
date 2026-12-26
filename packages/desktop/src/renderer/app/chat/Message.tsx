@@ -151,7 +151,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {told && <StepsList steps={steps} />}
       {!streaming && (text || compared || ended || message.status === "stopped") && (
         <div className="ch-acts" data-last={last || undefined}>
-          {(text || (compared && compared.differences.length > 0)) && <CopyAct text={compared ? `${text}\n\n${comparedText(compared)}`.trim() : text} />}
+          {(text || (compared && compared.differences.length > 0)) && <CopyAct text={compared ? `${text}\n\n${comparedText(compared, t)}`.trim() : text} />}
           {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
           {steps.length > 0 && (!failedStep || ended) && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
         </div>

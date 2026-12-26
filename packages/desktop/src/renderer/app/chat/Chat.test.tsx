@@ -116,6 +116,20 @@ describe("Chat", () => {
       expect(screen.getAllByText(words)).toHaveLength(1);
     });
 
+    it("copies what came and what went with a word for each", async () => {
+      const writeText = vi.fn(async (_text: string) => undefined);
+      vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+      const moved = { id: "m", kind: "moved" as const, before: "Same.", after: "Same.", from: cite("old.docx", 1), to: cite("new.docx", 2) };
+      await open(session([answer([rent, gone, added(1), moved])]));
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy" })));
+      vi.unstubAllGlobals();
+      expect(writeText.mock.calls[0][0].split("\n")).toEqual([
+        "It costs more.", "",
+        "- The rent goes up. Changed: « A rent of $1,240 a month. » → « A rent of $1,300 a month. »",
+        "- Removed: « Heating is included. »", "- Added: « Line 1 »", "- Moved: « Same. »",
+      ]);
+    });
+
     it("shows the first ones, then all", async () => {
       await open(session([answer(Array.from({ length: 40 }, (_, i) => added(i + 1)))]));
       expect(document.querySelectorAll(".ch-diffs > li")).toHaveLength(6);

@@ -144,6 +144,7 @@ describe("the proposals", () => {
     const of = (a: string, b: string) => diffRuns([{ text: a }], [{ text: b }]).filter((one) => one.kind !== "same").map((one) => one.text);
     expect(of("a rent of $1,240 a month", "a rent of $1,300 a month")).toEqual(["1,240", "1,300"]);
     expect(of("un loyer de 1\u00a0240,50\u00a0$", "un loyer de 1\u00a0300,50\u00a0$")).toEqual(["1\u00a0240,50", "1\u00a0300,50"]);
+    expect(of("2025.12.26", "2026.12.26")).toEqual(["2025", "2026"]);
     expect(of("4.5 %", "4.7 %")).toEqual(["4.5", "4.7"]);
     expect(of("on June 3, 2025.", "on June 2, 2026.")).toEqual(["3", "2", "2025", "2026"]);
   });

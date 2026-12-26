@@ -107,8 +107,9 @@ export function placeOfCitation(citation: Citation, doc: CanvasDoc): Place {
   const words = (citation.excerpt ?? "").trim();
   const holds = (one: Block | undefined) => !!one && "runs" in one && words !== "" && runsText(one.runs).includes(words);
   const there = nth === null ? undefined : blocks[nth - 1];
-  // The text may have been written in since: the words say it better than the number.
-  const block = holds(there) ? there : (blocks.find(holds) ?? there);
+  // The text may have been written in since: the words say it better than the number, and the nearest are the right ones.
+  const far = (one: Block) => Math.abs(blocks.indexOf(one) + 1 - (nth ?? 1));
+  const block = holds(there) ? there : (blocks.filter(holds).sort((a, b) => far(a) - far(b))[0] ?? there);
   return block ? { blockId: block.id } : {};
 }
 

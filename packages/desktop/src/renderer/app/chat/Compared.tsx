@@ -61,9 +61,15 @@ function Row({ one, sessionId }: { one: Difference; sessionId: string }) {
   return <button type="button" className="ch-diff" onClick={() => tell("citation", { sessionId, citation })}>{inside}</button>;
 }
 
-/** The same list in plain text, to copy: an answer to a landlord begins there. */
-export const comparedText = ({ differences }: Comparison): string =>
-  differences.map(({ kind, say, before, after }) => `- ${say ? `${say} ` : ""}${(kind === "moved" ? [after] : [before, after]).filter(Boolean).map((one) => `« ${one} »`).join(" → ")}`).join("\n");
+/** The same list in plain text, to copy: an answer to a landlord begins there. Nothing is struck there: a word says what came and what went. */
+export function comparedText({ differences }: Comparison, t: (key: "diffAdded" | "diffRemoved" | "diffMoved" | "diffChanged" | "diffCopied", values?: Record<string, string>) => string): string {
+  return differences
+    .map(({ kind, say, before, after }) => {
+      const words = (kind === "changed" ? [before, after] : [after || before]).map((one) => `« ${one} »`).join(" → ");
+      return `- ${say ? `${say} ` : ""}${t("diffCopied", { kind: t(kind === "changed" ? "diffChanged" : KINDS[kind]), words })}`;
+    })
+    .join("\n");
+}
 
 /** All that differs between two versions, in the order one reads. A press shows the place. */
 export function Compared({ sessionId, compared }: { sessionId: string; compared: Comparison }) {
