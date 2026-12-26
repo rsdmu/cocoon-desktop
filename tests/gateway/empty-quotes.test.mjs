@@ -14,12 +14,16 @@ it("asks for the text when nothing stands between the quotes, also after another
   for (const [text, want] of [
     ["Translate “ ” into French", EN], ["Please translate “” into French", EN], ["Correct this: \"  \"", EN], ["Shorten « … »", EN],
     ["Traduis «\u00a0\u00a0» en anglais", FR], ["Corrige les fautes : «  »", FR], ["Peux-tu résumer “...” en trois lignes ?", FR],
+    ["Sum up “”", EN], ["Translate to French “”", EN], ["Translate '' into plain English, please", EN], ["Proofread “ \"", EN], ["Rewrite the following text: “”", EN], ["Shorten this paragraph “ ” to two lines.", EN],
+    ["Traduis en anglais « »", FR], ["Traduis-moi ce texte « » en anglais svp", FR], ["Reformule la phrase suivante « … »", FR],
   ]) assert.equal((await box.ask(text)).text, want, text);
   assert.equal(model.calls.length, calls, "no model is asked");
 });
 
 it("leaves the requests that have a text, or that speak of the quotes", async () => {
   for (const text of [
+    "Rewrite the last answer without any “”", "Simplify it and take out the “…”", "Correct the « » in the second line", "Fix “” in it", "Translate it to French with « »", "Rewrite to say “”", "Shorten your answer: “”", "Rephrase the “” part",
+    "Reformule ta réponse sans « »", "Corrige-la et mets des « » partout", "Traduis-le avec des « » au lieu des “”", "Résume ta réponse : « »", "Corrige les « » du titre",
     "Translate “no” into French", "Translate “…and then?” into French", "Correct this “”: I recieve your parcel", "Rewrite it with “”", "What does “” mean in a formula?",
     "Traduis « Bonjour… » en anglais", "Fix “” in this line that I paste here, the hall are closed on Fridays",
   ]) {
