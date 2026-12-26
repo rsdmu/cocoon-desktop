@@ -113,7 +113,7 @@ describe("the subject of an email, as the request gives it", () => {
 
   it("may hold any letter, also the one that hides the quotes", () => {
     assert.equal(subjectIn("Change the subject to \uE000 Picnic plans", "", () => false).subject.trim().endsWith("Picnic plans"), true);
-    assert.equal(subjectIn("Change the subject to \uE000“Swan Lake” tickets", "", () => false).subject, "\uE000“Swan Lake” tickets");
+    assert.equal(subjectIn("Change the subject to \uE000 Oh, “Go” signs", "", () => false).subject, "\uE000 Oh, “Go” signs");
     assert.equal(subjectIn("\uE000 Change the subject to “Picnic plans” \uE000", "", () => false).subject.includes("Picnic plans"), true);
   });
 
