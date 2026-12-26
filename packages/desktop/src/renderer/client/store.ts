@@ -197,8 +197,8 @@ export const actions = {
       update((s) => addMessage(addMessage(s, answer.user), answer.assistant));
       return answer;
     }))),
-  /** Shown at once. The promise ends when the gateway has it; a failure has already been said. */
-  edit: (docId: string, ops: DocOp[]): Promise<CanvasDoc> => now().edits.edit(docId, ops),
+  /** Shown at once. The promise ends when the gateway has it; a failure has already been said. `step`: « undo » takes back this alone. */
+  edit: (docId: string, ops: DocOp[], how: { step?: boolean } = {}): Promise<CanvasDoc> => now().edits.edit(docId, ops, how.step),
   undo: (docId: string): Promise<CanvasDoc> => quiet(said(client().undo(docId))),
   redo: (docId: string): Promise<CanvasDoc> => quiet(said(client().redo(docId))),
   settle: (docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }) =>

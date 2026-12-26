@@ -166,8 +166,11 @@ export interface DocsPort {
   fromWord(input: { sessionId: string; title: string; content: DocContent; docId?: string }): CanvasDoc;
   get(id: string): CanvasDoc;
   close(id: string, sessionId: string): void;
-  /** Throws `stale` with the current doc when `baseRevision` is not the live one. */
-  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }): CanvasDoc;
+  /**
+   * Throws `stale` with the current doc when `baseRevision` is not the live one.
+   * `step`: these ops are undone alone, joined neither to the edit before nor to the one after.
+   */
+  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }, options?: { step?: boolean }): CanvasDoc;
   undo(id: string, deviceId: string): CanvasDoc;
   redo(id: string, deviceId: string): CanvasDoc;
   /** `instead`: proposals that still wait, and that this one says again with more. They become `replaced`. */

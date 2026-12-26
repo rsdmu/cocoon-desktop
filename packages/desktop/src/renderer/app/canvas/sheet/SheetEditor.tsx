@@ -36,7 +36,8 @@ export function SheetEditor({ doc, changeSets, readOnly }: EditorProps) {
   const sheets = doc.content.kind === "sheet" ? doc.content.sheets : NO_SHEETS;
   const [chosen, setChosen] = useState<string | null>(null);
   const sheet = sheets.find((s) => s.id === chosen) ?? sheets[0];
-  const edit = useCallback((ops: DocOp[]) => void actions.edit(doc.id, ops).catch(() => undefined), [doc.id]);
+  // In a sheet each entry and each press is an act: undone one by one, however fast they come.
+  const edit = useCallback((ops: DocOp[]) => void actions.edit(doc.id, ops, { step: true }).catch(() => undefined), [doc.id]);
   if (sheet) return <SheetWork doc={doc} sheets={sheets} sheet={sheet} changeSets={changeSets} readOnly={readOnly} edit={edit} onSheet={setChosen} />;
   const add = () => edit([{ op: "add_sheet", sheet: newSheet(sheets, t) }]);
   return (

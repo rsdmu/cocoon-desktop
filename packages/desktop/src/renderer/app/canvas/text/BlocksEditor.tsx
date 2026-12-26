@@ -57,11 +57,12 @@ export function BlocksEditor(props: BlocksEditorProps) {
     const follow = () => core.follow();
     const hide = () => core.flush();
     document.addEventListener("selectionchange", follow);
-    window.addEventListener("pagehide", hide);
+    // Before the store, which then sends these words with the rest.
+    window.addEventListener("pagehide", hide, true);
     return () => {
       off();
       document.removeEventListener("selectionchange", follow);
-      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pagehide", hide, true);
       core.flush();
       core.root = null;
     };

@@ -180,6 +180,20 @@ def test_lines_are_joined(person: Person, cocoon: Cocoon) -> None:
     assert list(saved(person, cocoon)) == ["TroisQuatre"]
 
 
+def test_an_act_is_undone_alone(person: Person) -> None:
+    """At once after the words: the bold goes, the words stay."""
+    begin(person, "Bonjour")
+    person.page.keyboard.press(f"{MOD}+a")
+    person.page.keyboard.press(f"{MOD}+b")
+    bold = paper(person).locator("strong, b")
+    expect(bold).to_have_text("Bonjour")
+    person.page.keyboard.press(f"{MOD}+z")
+    expect(bold).to_have_count(0)
+    expect(paper(person)).to_contain_text("Bonjour")
+    person.page.keyboard.press(f"{MOD}+z")
+    expect(paper(person)).not_to_contain_text("Bonjour")
+
+
 def paste_plain(person: Person) -> None:
     """Mod+Shift+V. On a Mac a driven browser needs to be told which command these keys are."""
     mac = person.page.evaluate("navigator.platform.startsWith('Mac')")

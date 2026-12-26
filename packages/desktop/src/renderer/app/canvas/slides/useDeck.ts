@@ -36,13 +36,14 @@ export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
   useEffect(() => () => setSelection(null), []);
 
   // A failed write has already been said by the store.
-  const edit = (...ops: DocOp[]) => void actions.edit(doc.id, ops).catch(() => undefined);
+  const send = (ops: DocOp[], step: boolean) => void actions.edit(doc.id, ops, { step }).catch(() => undefined);
+  const edit = (...ops: DocOp[]) => send(ops, true);
   const insert = (afterId: string | null, slide: Slide) => {
     edit({ op: "insert_slide", afterId, slide });
     pick(slide.id);
   };
   const key = (slideId: string) => `${doc.id}/${slideId}`;
-  const write = (next: Slide) => edit({ op: "replace_slide", slideId: next.id, slide: next });
+  const write = (next: Slide, step = false) => send([{ op: "replace_slide", slideId: next.id, slide: next }], step);
 
   return {
     slides, places, place, at, said, pick, write,
@@ -81,7 +82,7 @@ export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
       const names: Names = { column: t("column"), row: t("row"), figure: (n) => (locale === "fr" ? String(n).replace(".", ",") : String(n)) };
       const kept = leaving(from, names, left.get(key(which)));
       left.set(key(which), kept);
-      write(withLayout(from, layout, names, kept));
+      write(withLayout(from, layout, names, kept), true);
     },
     split(slide: Slide, room: Room | null) {
       const parts = splitSlide(slide, room);

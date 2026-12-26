@@ -215,6 +215,20 @@ def test_how_a_number_is_shown(person: Person, cocoon: Cocoon) -> None:
     assert "$" in row[1].number_format and "%" in row[2].number_format and row[4].is_date
 
 
+def test_each_entry_is_undone_alone(person: Person) -> None:
+    person.begin_work("Sheet")
+    page = person.page
+    page.get_by_role("grid").focus()
+    page.keyboard.type("4")
+    page.keyboard.press("Enter")
+    page.keyboard.type("5")
+    page.keyboard.press("Enter")
+    expect(cell(person, "A2")).to_have_text("5")
+    page.keyboard.press("ControlOrMeta+z")
+    expect(cell(person, "A2")).to_have_text("")
+    expect(cell(person, "A1")).to_have_text("4")
+
+
 def test_sum_and_fill(person: Person, cocoon: Cocoon) -> None:
     fill(person, "1 2 3", "4 5 6")
     cell(person, "A3").click()

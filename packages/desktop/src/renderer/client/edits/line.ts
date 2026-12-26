@@ -14,6 +14,9 @@ export interface LineEvents {
   empty(line: EditLine): void;
 }
 
+/** What leaves in one request. `step`: one act of the person, that « undo » takes back alone. */
+interface Part { ops: DocOp[]; step: boolean }
+
 const GATHER_MS = 250;
 const FIRST_WAIT_MS = 1000;
 const LAST_WAIT_MS = 10_000;
@@ -21,12 +24,15 @@ const TRIES = 3;
 
 /**
  * What the person does by hand in one document: shown at once, sent behind. One request is on its
- * way at a time; what is typed meanwhile waits, joined, and goes with the next one.
+ * way at a time; what is typed meanwhile waits, joined, and goes with the next one. An act that is
+ * a step of its own is joined to nothing, before or after.
  * The screen shows the last document of the gateway + what is on its way + what waits.
  */
 export class EditLine {
-  private sending: DocOp[] = [];
-  private queue: DocOp[] = [];
+  private sending: Part | null = null;
+  /** Sent behind `sending`, without its answer, by a page that was going away. */
+  private ahead: Array<{ part: Part; answer: Promise<CanvasDoc | null> }> = [];
+  private queue: Part[] = [];
   /** Came while a request was on its way: looked at when it lands. */
   private newer: CanvasDoc | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,8 +47,10 @@ export class EditLine {
     private readonly on: LineEvents,
   ) {}
 
-  add(ops: DocOp[]): Promise<CanvasDoc> {
-    this.queue = ops.reduce(coalesce, this.queue);
+  add(ops: DocOp[], step = false): Promise<CanvasDoc> {
+    const last = this.queue.at(-1);
+    if (last && !step && !last.step) last.ops = ops.reduce(coalesce, last.ops);
+    else this.queue.push({ ops: ops.reduce(coalesce, [] as DocOp[]), step });
     this.show();
     this.plan(this.wait || GATHER_MS);
     return new Promise((done, failed) => this.waiting.push({ done, failed }));
@@ -59,8 +67,10 @@ export class EditLine {
     this.endIfEmpty();
   }
 
-  /** Sends now, without the timer. */
-  hurry(): Promise<void> {
+  /** Sends now, without the timer. `leaving`: a page that goes away may hear no answer, so all that waits leaves in one request, even behind another. */
+  hurry(leaving = false): Promise<void> {
+    if (leaving && this.queue.length > 1) this.queue = [{ ops: this.queue.flatMap((part) => part.ops).reduce(coalesce, [] as DocOp[]), step: false }];
+    if (leaving && this.sending && this.queue[0]) this.sendAhead(this.queue[0]);
     clearTimeout(this.timer);
     this.timer = undefined;
     this.running ??= this.send().finally(() => {
@@ -68,6 +78,29 @@ export class EditLine {
       if (this.queue.length) this.plan(this.wait);
     });
     return this.running;
+  }
+
+  /** Each edit adds one to the revision: this one is written on the one the edits before it will make. */
+  private sendAhead(part: Part): void {
+    this.queue = this.queue.slice(1);
+    const answer = this.client.applyOps(this.server.id, this.server.revision + 1 + this.ahead.length, part.ops, part.step);
+    this.ahead.push({ part, answer: answer.catch(() => null) });
+  }
+
+  /** The page is still there: the last document those requests made. A refused one waits again, before the rest. */
+  private async heardAhead(): Promise<CanvasDoc | null> {
+    let doc: CanvasDoc | null = null;
+    const refused: Part[] = [];
+    // One more may leave while these are awaited.
+    for (let at = 0; at < this.ahead.length; at += 1) {
+      const { part, answer } = this.ahead[at];
+      const made = await answer;
+      if (made) doc = made;
+      else refused.push(part);
+    }
+    this.ahead = [];
+    this.queue = [...refused, ...this.queue];
+    return doc;
   }
 
   /** Ends when everything has landed; throws when the link is off and something still waits. */
@@ -87,41 +120,47 @@ export class EditLine {
   }
 
   private show(): void {
-    const ops = [...this.sending, ...this.queue];
+    const ops = this.all().flatMap((part) => part.ops);
     this.on.show(ops.length ? { ...applyToDoc(this.server, ops), canUndo: true, canRedo: false } : this.server);
   }
 
   private async send(): Promise<void> {
     let stale = 0;
-    while (this.queue.length && !this.closed) {
-      this.sending = this.queue;
-      this.queue = [];
+    for (let part = this.queue[0]; part && !this.closed; part = this.queue[0]) {
+      this.queue = this.queue.slice(1);
+      this.sending = part;
       try {
-        this.land(await this.client.applyOps(this.server.id, this.server.revision, this.sending));
+        const doc = await this.client.applyOps(this.server.id, this.server.revision, part.ops, part.step);
+        this.land((await this.heardAhead()) ?? doc);
         stale = 0;
       } catch (cause) {
+        await this.heardAhead();
         const error = asClientError(cause);
         if (error.code === "offline" || error.code === "busy") return this.keep();
         const now = error.code === "stale" ? await this.current(error.doc) : null;
         if (!now) return this.drop(error);
         stale += 1;
-        const ops = this.takeAll();
-        if (stale >= TRIES) this.on.lost(now.id, ops);
-        this.moveTo(now, stale >= TRIES ? [] : ops);
+        const parts = this.takeAll();
+        if (stale >= TRIES) this.on.lost(now.id, parts.flatMap((one) => one.ops));
+        this.moveTo(now, stale >= TRIES ? [] : parts);
       }
     }
     this.endIfEmpty();
   }
 
-  private takeAll(): DocOp[] {
-    const ops = [...this.sending, ...this.queue];
-    this.sending = [];
+  private all(): Part[] {
+    return [...(this.sending ? [this.sending] : []), ...this.ahead.map(({ part }) => part), ...this.queue];
+  }
+
+  private takeAll(): Part[] {
+    const parts = this.all();
+    this.sending = null;
     this.queue = [];
-    return ops;
+    return parts;
   }
 
   private land(doc: CanvasDoc): void {
-    this.sending = [];
+    this.sending = null;
     this.wait = 0;
     this.server = doc;
     if (this.newer && this.newer.revision > doc.revision) this.moveTo(this.newer, this.queue);
@@ -129,10 +168,11 @@ export class EditLine {
     this.newer = null;
   }
 
-  private moveTo(doc: CanvasDoc, ops: DocOp[]): void {
-    const { kept, lost } = rebase(this.server, ops, doc);
+  private moveTo(doc: CanvasDoc, parts: Part[]): void {
+    const { kept, lost } = rebase(this.server, parts.flatMap((part) => part.ops), doc);
+    const stays = new Set(kept);
     this.server = doc;
-    this.queue = kept;
+    this.queue = parts.map((part) => ({ ...part, ops: part.ops.filter((op) => stays.has(op)) })).filter((part) => part.ops.length);
     this.newer = null;
     this.show();
     if (lost.length) this.on.lost(doc.id, lost);
@@ -159,7 +199,7 @@ export class EditLine {
   }
 
   private endIfEmpty(): void {
-    if (this.sending.length || this.queue.length) return;
+    if (this.sending || this.queue.length) return;
     this.on.empty(this);
     for (const one of this.waiting.splice(0)) one.done(this.server);
   }

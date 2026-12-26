@@ -25,7 +25,7 @@ export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProp
   const cc = copied || email.cc.length > 0;
 
   // A failed write has already been said by the store.
-  const edit = (ops: DocOp[]) => void actions.edit(doc.id, ops).catch(() => undefined);
+  const edit = (ops: DocOp[], step = false) => void actions.edit(doc.id, ops, { step }).catch(() => undefined);
   const set = (fields: Fields) => edit([{ op: "set_email", ...fields }]);
   const fields = changeSets.flatMap((one) => one.changes.filter((c) => c.status === "pending" && c.op.op === "set_email").map((change) => ({ setId: one.id, change })));
   const proposals = (name: keyof Fields) => fields

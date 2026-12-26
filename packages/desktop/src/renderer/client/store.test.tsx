@@ -80,6 +80,81 @@ describe("edit", () => {
     expect(words(await mock.doc("d_letter"), "b_date")).toBe("kept");
   });
 
+  it("sends an act that is undone alone by itself, also after the link was off", async () => {
+    const real = mock.applyOps.bind(mock);
+    const send = vi.spyOn(mock, "applyOps").mockRejectedValueOnce(new ClientError("offline", { en: "off", fr: "off" })).mockImplementation(real);
+    void actions.edit("d_letter", [write("b_date", "a")]);
+    void actions.edit("d_letter", [write("b_date", "typed")]);
+    await expect(client().undo("d_letter")).rejects.toMatchObject({ code: "offline" });
+    void actions.edit("d_letter", [write("b_date", "BOLD")], { step: true });
+    void actions.edit("d_letter", [write("b_date", "BOLD a")]);
+    await actions.edit("d_letter", [write("b_date", "BOLD and more")]);
+    expect(send.mock.calls.slice(1).map(([, , ops, step]) => [ops.length, step])).toEqual([[1, false], [1, true], [1, false]]);
+    await actions.undo("d_letter");
+    expect(words(letter(), "b_date")).toBe("BOLD");
+    await actions.undo("d_letter");
+    expect(words(letter(), "b_date")).toBe("typed");
+  });
+
+  it("sends all that waits in one request when the page goes away", async () => {
+    const send = vi.spyOn(mock, "applyOps");
+    void actions.edit("d_letter", [write("b_date", "typed")]);
+    const last = actions.edit("d_letter", [write("b_hello", "bold")], { step: true });
+    window.dispatchEvent(new Event("pagehide"));
+    expect(send.mock.calls.map(([, , ops]) => ops.length)).toEqual([2]);
+    window.dispatchEvent(new Event("pageshow"));
+    await last;
+  });
+
+  describe("a page that goes away while a change is on its way", () => {
+    /** The first request has no answer until `answer()`. */
+    const slow = () => {
+      const real = mock.applyOps.bind(mock);
+      let answer = () => undefined as void;
+      const send = vi.spyOn(mock, "applyOps").mockImplementationOnce((...args) => {
+        const made = real(...args);
+        return new Promise((done, failed) => { answer = () => void made.then(done, failed); });
+      });
+      return { send, answer: () => answer() };
+    };
+    const leave = async (send: ReturnType<typeof slow>["send"]) => {
+      void actions.edit("d_letter", [write("b_date", "one")]);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+      void actions.edit("d_letter", [write("b_date", "bold")], { step: true });
+      const last = actions.edit("d_letter", [write("b_date", "bold two")]);
+      window.dispatchEvent(new Event("pagehide"));
+      return last;
+    };
+
+    it("sends the rest at once, and goes on well if it comes back", async () => {
+      const { send, answer } = slow();
+      const last = leave(send);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      expect(send.mock.calls.map(([, base]) => base)).toEqual([3, 4]);
+      // Words given after that leave too.
+      void actions.edit("d_letter", [write("b_hello", "last words")]);
+      expect(send.mock.calls.map(([, base]) => base)).toEqual([3, 4, 5]);
+      window.dispatchEvent(new Event("pageshow"));
+      expect(words(letter(), "b_date")).toBe("bold two");
+      answer();
+      await last;
+      expect([words(letter(), "b_date"), words(letter(), "b_hello")]).toEqual(["bold two", "last words"]);
+      expect(letter().revision).toBe(6);
+      expect(send).toHaveBeenCalledTimes(3);
+    });
+
+    it("sends the rest again when it was refused", async () => {
+      const { send, answer } = slow();
+      send.mockRejectedValueOnce(new ClientError("offline", { en: "off", fr: "off" }));
+      const last = leave(send);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      window.dispatchEvent(new Event("pageshow"));
+      answer();
+      await last;
+      expect(words(await mock.doc("d_letter"), "b_date")).toBe("bold two");
+    });
+  });
+
   it("goes back to the gateway's document when the change is refused", async () => {
     vi.spyOn(mock, "applyOps").mockRejectedValue(new ClientError("not_allowed", { en: "no", fr: "non" }));
     const before = words(letter(), "b_date");
