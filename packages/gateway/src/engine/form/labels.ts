@@ -1,4 +1,4 @@
-import { fold } from "../language.js";
+import { evened, roleOf, withoutRole } from "./whom.js";
 
 /** What a label of a form asks for, in both languages. Two labels with the same key ask for the same thing, when they are about the same person. */
 
@@ -33,74 +33,8 @@ const KEYS: ReadonlyArray<[string, RegExp]> = [
 /** Said on many forms for many things: the same word is not the same question. */
 const VAGUE = one("dates?|numbers?|no|numero|total|amount|montant|others?|autres?|notes?|remarks?|remarques?|comments?|commentaires?|descriptions?|titles?|titre|details?|yes|oui|non|items?|answers?|reponses?|type|status|statut|reason|raison|motif|time|heure|age|questions?|value|valeur|signature|from|to|de|a|subject|objet|re|cc|page|tel que|if yes|si oui|please specify|precisez|specify");
 
-const ROLES: ReadonlyArray<[string, RegExp]> = [
-  ["emergency", /\b(?:in case of (?:an )?emergency|emergency(?: contact)?(?: person)?|(?:personne|contact)(?: a (?:joindre|contacter|prevenir|aviser))?(?: en cas)? d'urgence|(?:personne )?a (?:joindre|contacter|prevenir|aviser) en cas d'urgence|en cas d'urgence|urgence)\b/],
-  ["mother", /\b(?:mother|mom|mere|maman)\b/],
-  ["father", /\b(?:father|dad|pere|papa)\b/],
-  ["guardian", /\b(?:(?:legal )?guardian|tut(?:eur|rice)(?: legale?)?)\b/],
-  ["parent", /\bparents?\b/],
-  ["child", /\b(?:child|kid|daughter|(?:my|your|our) son|son(?=')|baby|infant|enfant|bebe|fille|fils)\b/],
-  ["student", /\b(?:student|pupil|patient|eleve|etudiante?|patiente)\b/],
-  ["spouse", /\b(?:spouse|husband|wife|partner|conjointe?|epou(?:x|se)|mari|femme)\b/],
-  ["doctor", /\b(?:(?:family )?doctor|physician|pediatrician|dentist|medecin(?: de famille)?|pediatre|dentiste)\b/],
-  ["reference", /\b(?:references?|referee|repondante?)\b/],
-  ["supervisor", /\b(?:supervisor|manager|superviseure?|superieure?(?: immediate?)?|gestionnaire)\b/],
-  ["employer", /\b(?:employer|employeur)\b/],
-  ["landlord", /\b(?:landlord|lessor|proprietaire|locateur|bailleur)\b/],
-  ["tenant", /\b(?:tenant|lessee|locataire|preneur)\b/],
-  ["seller", /\b(?:seller|vendor|vendeu(?:r|se))\b/],
-  ["buyer", /\b(?:buyer|purchaser|acheteu(?:r|se)|acquereur)\b/],
-  ["witness", /\b(?:witness|temoin)\b/],
-  ["teacher", /\b(?:teacher|enseignante?|professeure?)\b/],
-  ["coach", /\b(?:coach|instructor|entraineure?|moniteur|monitrice)\b/],
-  ["sibling", /\b(?:sibling|brother|sister|frere|soeur)\b/],
-  ["grandparent", /\b(?:grand-?(?:parent|mother|father)|grand[- ]?(?:mere|pere))s?\b/],
-  ["second", /\b(?:co-?applicant|co-?signer|codemandeu(?:r|se)|cosignataire|beneficiary|beneficiaire|second (?:applicant|contact)|other (?:applicant|person)|autre (?:personne|demandeur))\b/],
-  ["lawyer", /\b(?:lawyer|notary|attorney|avocate?|notaire)\b/],
-  ["insurer", /\b(?:insurer|insurance(?: (?:company|broker|agent))?|assureur|(?:compagnie d')?assurances?)\b/],
-  // Not a person: « Activity », « Billing address ».
-  ["event", /\b(?:event|activity|activite|evenement|project|projet|course|cours|program(?:me)?|product|produit|service)\b/],
-  ["company", /\b(?:about the (?:company|business|organi[sz]ation)|(?:company|business|organi[sz]ation) (?:information|details|profile)|(?:renseignements|informations) sur (?:l'(?:entreprise|organisme)|la (?:compagnie|societe)))\b/],
-  ["place", /\b(?:property|premises|vehicle|immeuble|logement|lieux loues|vehicule|animal|pet|dog|cat|chien(?:ne)?)\b/],
-  ["delivery", /\b(?:delivery|shipping|ship to|livraison|expedition)\b/],
-  ["billing", /\b(?:billing|bill to|invoice|payment|bank account|facturation|paiement|bancaires?)\b/],
-  ["before", /\b(?:previous|former|past|experience|employment history|work history|precedente?s?|anterieure?s?|ancien(?:ne)?s?|(?:last|latest|current|present) (?:job|employment|position)|dernier (?:emploi|poste)|(?:emploi|poste) (?:actuel|occupe)|experiences?)\b/],
-  ["studies", /\b(?:education|formation|etudes|scolarite)\b/],
-  ["contact", /\b(?:contact person|person to contact|personne[- ]ressource|personne a (?:joindre|contacter))\b/],
-];
-
-/** Others who have a phone and an address of their own. In « Daycare registration form » the word names the form, and nobody. */
-const OTHERS: ReadonlyArray<[string, RegExp]> = [
-  ["vet", /\b(?:vet|veterinarian|veterinaire)\b/],
-  ["bank", /\b(?:bank|financial institution|banque|caisse|institution financiere)\b/],
-  ["clinic", /\b(?:clinic|hospital|clinique|hopital)\b/],
-  ["pharmacy", /\b(?:pharmac(?:y|ist)|pharmacien(?:ne)?|pharmacie)\b/],
-  ["daycare", /\b(?:day ?care(?: centre| center)?|garderie|service de garde)\b/],
-  ["contractor", /\b(?:contractor|supplier|entrepreneure?|fournisseur|broker|courti(?:er|ere)|accountant|comptable)\b/],
-  ["caregiver", /\b(?:caregiver|baby-?sitter|nanny|gardien(?:ne)?|proche aidante?)\b/],
-  ["roommate", /\b(?:room-?mate|colocataire)\b/],
-  ["friend", /\b(?:friend|neighbou?r|relative|next of kin|amie?|voisine?|plus proche parent)\b/],
-  ["agent", /\b(?:agent|representative|representante?|mandataire|interpreter|interprete)\b/],
-  ["heir", /\b(?:executor|heir|trustee|liquidat(?:eur|rice)|executeur|heritiere?)\b/],
-  ["customer", /\b(?:customer|client|cliente)\b/],
-  ["recipient", /\b(?:recipient|sender|donor|sponsor|destinataire|expedit(?:eur|rice)|donat(?:eur|rice)|commanditaire)\b/],
-  ["deceased", /\b(?:deceased|defunte?|personne decedee)\b/],
-  ["principal", /\b(?:principal|directeur|directrice)\b/],
-  ["venue", /\b(?:venue|location|place of the|lieu de (?:l'|la ))\b/],
-];
-const A_FORM = /\b(?:forms?|application|registration|request|enrolment|questionnaire|agreement|contract|formulaire|fiche|demande|inscription|adhesion|contrat|entente|bail)\b/;
 /** « Applicant's name »: of the one who fills in the form. */
 const ONESELF = /(?:\b(?:of|for|de|du|d'|des) ?(?:(?:the|la|le|l') ?)?)?(?<!co-?)\b(?:applicant|candidate?|participante?|member|registrant|employee|demandeu(?:r|se)|requerante?|membre|employee?)\b(?:'s?(?![a-z]))?/g;
-
-const evened = (text: string): string => fold(text.replace(/(?<![\p{L}\p{N}])[Nn][°ºo]\.?(?= )/gu, "no")).replace(/[«»"“”*#]/g, " ").replace(/\s+/g, " ").trim();
-
-/** About whom: « Mother's phone », « Personne à joindre en cas d'urgence ». Empty for the person the form is about. */
-export function roleOf(text: string): string {
-  const words = evened(text);
-  const roles = [...ROLES, ...(A_FORM.test(words) ? [] : OTHERS)].flatMap(([role, form]) => (form.test(words) ? [role] : []));
-  // « Person to contact in an emergency » is the emergency contact.
-  return (roles.length > 1 ? roles.filter((role) => role !== "contact") : roles).slice(0, 3).join("+");
-}
 
 /** The words that ask, without the number, the hint nor the politeness around them. */
 function asked(label: string): string {
@@ -112,12 +46,6 @@ function asked(label: string): string {
     .replace(/^(?:(?:your|the|my|our|his|her|their|votre|vos|mon|ma|mes|notre|nos|ton|ta|le|la|les|son|sa) |l')+/, "")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function withoutRole(words: string): string {
-  let rest = words;
-  for (const [, form] of [...ROLES, ...OTHERS]) rest = rest.replace(new RegExp(`(?:\\b(?:of|for|de|du|pour|d'|a) ?(?:(?:the|your|my|la|le|l'|votre|mon|ma) ?)?)?${form.source}(?:'s?\\b)?`, "g"), " ");
-  return rest.replace(/^[\s/,&-]+|[\s/,&-]+$|\b(?:or|ou)\b|(?<= )\/(?= )/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export interface Asked {

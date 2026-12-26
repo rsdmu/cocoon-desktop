@@ -1,7 +1,8 @@
 import { blockText, type Block } from "@cocoon/shared";
 import { ANY_BOX, blanksIn, isBlank, type Blank } from "./blanks.js";
 import { follow, type Met } from "./about.js";
-import { askedBy, isDate, isForOffice, isPersonal, isWhom, roleOf, type Asked } from "./labels.js";
+import { askedBy, isDate, isForOffice, isPersonal, isWhom, type Asked } from "./labels.js";
+import { roleOf } from "./whom.js";
 
 export interface Field extends Blank {
   blockId: string;
