@@ -146,7 +146,8 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
         const next = waiting[index + 1] ?? waiting[index - 1];
         if (next) {
           choose(next.change.id);
-          bring(doc.id, next.change);
+          // Not a press: a source opened meanwhile stays.
+          bring(doc.id, next.change, false);
         }
       } catch {
         // The store said why; the proposal still waits.
