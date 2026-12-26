@@ -378,17 +378,9 @@ summary {
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: var(--ct-space-2);
   min-height: var(--ct-h);
   font: 500 var(--ct-text-mark) / var(--ct-leading-m) var(--ct-font-mark);
   text-decoration: none;
-}
-
-.mark {
-  width: 22px;
-  height: 18px;
-  fill: currentColor;
-  shape-rendering: crispEdges;
 }
 
 .bar-nav {
