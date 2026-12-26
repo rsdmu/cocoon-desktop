@@ -25,6 +25,11 @@ export const standsNoMore = (): void => void (standing = null);
 
 /** Long enough for a document that comes back on the page. */
 const SETTLED_MS = 3000;
+/** A place no editor took, because its document never left the page, is not gone to later. */
+function forgetLater(docId: string): void {
+  const place = places.get(docId);
+  window.setTimeout(() => { if (places.get(docId) === place && standing === docId) places.delete(docId); }, SETTLED_MS);
+}
 
 /**
  * Opens what an answer quotes, and goes there once its editor stands. The page may hold no document yet.
@@ -81,7 +86,7 @@ export function useCitations(sessionId: string): void {
         // After another press, what this window knows of the active document may be late.
         if (before || getState().details[sessionId]?.activeDocId !== doc.id) await client().patchSession(sessionId, { activeDocId: doc.id });
         if (before && standing === doc.id) tell("reveal", { docId: doc.id, ...place });
-        window.setTimeout(() => { if (places.get(doc.id) === place && standing === doc.id) places.delete(doc.id); }, SETTLED_MS);
+        forgetLater(doc.id);
       } catch (error) {
         if (mine === turn.current) toast({ text: error instanceof ClientError ? say(error.words) : t("sourceFailed"), tone: "danger" });
       }
@@ -90,13 +95,14 @@ export function useCitations(sessionId: string): void {
   );
   /** « Review », « Open »: a document of this request that is not on the page comes on it, at that place. */
   const show = useCallback(
-    async ({ docId, ...place }: Place & { docId: string }, before: Promise<void> | null) => {
+    async ({ docId, asked: _asked, ...place }: Place & { docId: string; asked?: boolean }, before: Promise<void> | null) => {
       const mine = ++turn.current;
       await before;
       if (mine !== turn.current) return;
       if (place.blockId || place.range || place.slideId || place.page) places.set(docId, place);
       try {
         await client().patchSession(sessionId, { activeDocId: docId });
+        forgetLater(docId);
       } catch (error) {
         places.delete(docId);
         toast({ text: error instanceof ClientError ? say(error.words) : t("sourceFailed"), tone: "danger" });
@@ -116,8 +122,10 @@ export function useCitations(sessionId: string): void {
   useEffect(
     () => hear("reveal", (to) => {
       const now = getState().details[sessionId];
-      // The editor on the page answers for its own document.
-      if (!now || to.docId === standing || to.docId === now.activeDocId || !now.docs.some((one) => one.id === to.docId)) return;
+      // What the page shows by itself moves nothing.
+      if (!to.asked || !now?.docs.some((one) => one.id === to.docId)) return;
+      // The editor on the page answers for its own document, unless a file pressed before is about to take its place.
+      if (to.docId === now.activeDocId && !last.current) return;
       after((before) => show(to, before));
     }),
     [after, show, sessionId],

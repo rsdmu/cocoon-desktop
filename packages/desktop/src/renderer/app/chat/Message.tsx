@@ -45,7 +45,7 @@ function short(text: string): string {
 }
 
 const reveal = (selection: Selection) => {
-  tell("reveal", { docId: selection.docId, blockId: selection.blockIds?.[0], range: selection.range, slideId: selection.slideId });
+  tell("reveal", { docId: selection.docId, blockId: selection.blockIds?.[0], range: selection.range, slideId: selection.slideId, asked: true });
 };
 
 function Mine({ message }: { message: ChatMessage }) {

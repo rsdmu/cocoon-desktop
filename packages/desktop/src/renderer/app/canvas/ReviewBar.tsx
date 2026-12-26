@@ -54,7 +54,7 @@ function useCurrent(docId: string, waiting: Waiting[]): number {
   const first = useRef(current);
   first.current = current;
   useEffect(() => {
-    if (some && first.current && !writing()) bring(docId, first.current.change);
+    if (some && first.current && !writing()) bring(docId, first.current.change, false);
   }, [some, docId]);
   return index;
 }

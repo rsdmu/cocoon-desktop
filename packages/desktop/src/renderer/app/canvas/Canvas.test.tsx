@@ -360,14 +360,14 @@ describe("The frame", () => {
     await waitFor(() => expect(screen.getByTestId("editor").textContent).toBe("d2"));
     const seen = vi.fn();
     const stop = hear("reveal", seen);
-    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1" }));
+    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1", asked: true }));
     await waitFor(() => expect(screen.getByTestId("editor").textContent).toContain("d1"));
     expect(fake.patchSession).toHaveBeenLastCalledWith("c1", { activeDocId: "d1" });
     await waitFor(() => expect(seen).toHaveBeenCalledTimes(2));
     expect(seen).toHaveBeenLastCalledWith({ docId: "d1", blockId: "b-1" });
     // On the page, it is its editor that answers.
     const asked = fake.patchSession.mock.calls.length;
-    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1" }));
+    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1", asked: true }));
     expect(fake.patchSession).toHaveBeenCalledTimes(asked);
     stop();
   });
