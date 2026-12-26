@@ -163,7 +163,7 @@ out = Path(sys.argv[2])
 form().save(out / "club.pdf")
 form().signature("seal", 300, 344, signed=True).save(out / "signed.pdf")
 FormMaker().say(50, 100, "Pool rules").save(out / "rules.pdf")
-FormMaker().say(50, 100, "Notes").text("notes", 50, 104, 200, 60, flags=1 << 12, value="One Two").say(50, 200, "Province").choice("prov", 50, 204, [("ON", "Ontario"), ("QC", "Quebec")]).save(out / "notes.pdf")
+FormMaker().say(50, 40, "Holiday request of the club").say(50, 100, "Notes").text("notes", 50, 104, 200, 60, flags=1 << 12, value="One Two").say(50, 200, "Province").choice("prov", 50, 204, [("ON", "Ontario"), ("QC", "Quebec")]).save(out / "notes.pdf")
 `;
 
 describe("a real PDF form", () => {
