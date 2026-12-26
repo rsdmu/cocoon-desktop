@@ -4,7 +4,7 @@ import { blanksIn } from "./blanks.js";
 import { topOfCv } from "./cv.js";
 import { isHeading } from "./fields.js";
 import { follow, isCard, isName, isTheirs, type Met, type Person, personNamed } from "./about.js";
-import { askedBy, fits, isDate, isLastName, isOwn, type Asked } from "./labels.js";
+import { askedBy, fits, isDate, isLastName, isOwn, ofBirth, type Asked } from "./labels.js";
 import { ofTheSame, roleOf } from "./whom.js";
 
 /** Something a file or the request says of someone: « Phone: 514 555-0199 ». */
@@ -130,7 +130,9 @@ export function factsIn(content: DocContent, base: { sourcePath: string; fileNam
   let paired = 0;
   const told = (pairs: ReadonlyArray<[string, string]>, source: Citation): Fact[] => {
     paired += pairs.length ? 1 : 0;
-    return pairs.flatMap(([label, value]) => factOf(order.meet(label, about.title, part, value), label, value, part, source)).map((fact) => {
+    // « Town », under « Place of birth », is not where one lives.
+    const title = ofBirth(part) && about.title !== part ? [about.title, part].filter(Boolean).join(". ") : about.title;
+    return pairs.flatMap(([label, value]) => factOf(order.meet(label, title, part, value), label, value, part, source)).map((fact) => {
       if (!fact.role && isName(fact)) who = personNamed(who, fact);
       first ??= who;
       if (first && !who) apart.add(fact);

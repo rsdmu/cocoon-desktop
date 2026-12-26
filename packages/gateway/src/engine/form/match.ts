@@ -4,8 +4,11 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { isLastName, POSTAL, sameTitle, type Asked } from "./labels.js";
+import { asked, isLastName, isOnlyWhom, isOwn, POSTAL, sameTitle, takesPart, type Asked } from "./labels.js";
+import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
+import { piecesOf } from "./pieces.js";
+import { evened } from "./whom.js";
 
 export interface Found {
   value: string;
@@ -29,9 +32,11 @@ interface Says {
 }
 
 /** A mobile is a phone; what is asked as a mobile is not any phone. */
-const ALSO: Readonly<Record<string, readonly string[]>> = { phone: ["cell", "home phone"], address: ["mailing address"], "mailing address": ["address"] };
+const ALSO: Readonly<Record<string, readonly string[]>> = { phone: ["cell", "home phone"], address: ["mailing address"], "mailing address": ["address"], organization: ["business name"] };
 /** « 12 Elm Street, Gatineau, QC J8X 1A1 », « …, Gatineau (Québec) J8X 1A1 ». */
 const PLACE = /^(\S.{2,80}?), ([\p{L}][\p{L} .'’-]{1,40}?),? \(?(QC|ON|NB|NS|PE|NL|MB|SK|AB|BC|YT|NT|NU|Qu[ée]bec|Ontario|Manitoba|Alberta|Saskatchewan|Nouveau-Brunswick|New Brunswick|Nova Scotia|British Columbia)\)?,? ([a-z]\d[a-z][ -]?\d[a-z]\d)$/iu;
+/** « 85, rue des Érables »; not « 12 Elm Street, apt. 4 », of which nobody says where the rest goes. */
+const STREET = /^(\d{1,6}[a-z]?(?:-\d{1,6})?),? ((?!.*(?:,|\b(?:apt|app|unit|suite|bureau|no)\b|#|\d))\p{L}.{2,60})$/iu;
 const PLACES = ["address", "city", "province", "postal code"];
 const same = (key: string, value: string): string => (/phone|cell/.test(key) ? value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "") : fold(value).replace(/[^\p{L}\p{N}@]+/gu, " ").trim());
 
@@ -39,7 +44,19 @@ interface Wanted extends Asked {
   field: Field;
 }
 
-const wantedOf = (field: Field): Wanted | null => field.asked && { ...field.asked, field };
+const NUMBER = /^(?:(?:street|civic|house|building) (?:number|no)|(?:numero|no)(?: (?:civique|de (?:porte|rue)))?|number)$/;
+const NAME = /^(?:street(?: name)?|(?:nom de (?:la )?)?rue)$/;
+const PLACE_OR_PHONE = /^(?:home|work|business|maison|domicile|residence|travail|bureau|bur|affaires)$/;
+/** « Number » and « Street », one beside the other, share an address. */
+function wantedOf(field: Field, i: number, all: readonly Field[]): Wanted[] {
+  const [before, after] = [all[i - 1], all[i + 1]].map((one) => (one?.part === field.part ? one : undefined));
+  const [is, was, next] = [field, before, after].map((one) => (one ? asked(one.label) : ""));
+  const street = NUMBER.test(is!) && NAME.test(next!) ? after?.asked : NUMBER.test(was!) && NAME.test(is!) ? field.asked : null;
+  if (street) return [{ ...street, key: NUMBER.test(is!) ? "street number" : "street name", field }];
+  // « Home » is a phone beside « Cell », and maybe an address elsewhere.
+  if (PLACE_OR_PHONE.test(is!) && !/\b(?:tele)?phones?\b/.test(evened(`${field.part} ${piecesOf(field.label).about}`)) && !all.some((one) => one.part === field.part && /phone|cell/.test(one.asked?.key ?? "") && !PLACE_OR_PHONE.test(asked(one.label)))) return [];
+  return field.asked ? [{ ...field.asked, field }] : [];
+}
 
 /** « Roy, Marie », « Marie ROY », or the order that the label itself says. Null when nothing says which word is the family name. */
 function nameParts({ label, value }: Fact): { first: string; last: string } | null {
@@ -56,12 +73,20 @@ function nameParts({ label, value }: Fact): { first: string; last: string } | nu
   return /^(?:prenoms?\b.*nom|first|given|(?:\p{L}+'s )?(?:full |legal )?name$|name of)/u.test(said) ? { first: a, last: b } : null;
 }
 
+/** « Surname, first name », « Nom et prénom ». */
+const LAST_FIRST = /(?:\b(?:last|family) names?|\bsurname|\bnoms?)\b.*\b(?:first|given|prenoms?)\b/;
+
 /** What the files say of it, and what follows from that without a guess. */
 function saying({ key, role, field }: Wanted, facts: readonly Fact[]): Says[] {
   const about = facts.filter((fact) => fact.role === role);
   const plain = (keys: readonly string[]): Says[] => about.filter((fact) => keys.includes(fact.key)).map((fact) => ({ value: fact.value, from: [fact] }));
   const direct = plain([key]);
-  if (direct.length) return direct;
+  const lastFirst = key === "name" && LAST_FIRST.test(evened(field.label));
+  const named = (first: string, last: string): string => (lastFirst ? `${last}${/(?:name|nom)\w*(?: de famille)?,/i.test(field.label) ? "," : ""} ${first}` : `${first} ${last}`);
+  if (direct.length) return !lastFirst ? direct : direct.map((one) => {
+    const parts = nameParts(one.from[0]!);
+    return parts ? { ...one, value: named(parts.first, parts.last) } : one;
+  });
   if (ALSO[key]) return plain(ALSO[key]);
   const names = (): Says[] => about.filter((fact) => fact.key === "name").flatMap((fact) => {
     const parts = nameParts(fact);
@@ -71,13 +96,23 @@ function saying({ key, role, field }: Wanted, facts: readonly Fact[]): Says[] {
   if (key === "name") {
     const [first, last] = [plain(["first name"]), plain(["last name"])];
     if (!first.length || !last.length) return [];
-    const turned = /^(?:last|family|surname|noms?\b.*prenom)/.test(fold(field.label));
-    return first.flatMap((a) => last.map((z) => ({ value: turned ? `${z.value}${/,/.test(field.label) ? "," : ""} ${a.value}` : `${a.value} ${z.value}`, from: [...a.from, ...z.from] })));
+    return first.flatMap((a) => last.map((z) => ({ value: named(a.value, z.value), from: [...a.from, ...z.from] })));
   }
   if (key === "city" || key === "province") return plain(["address", "mailing address"]).flatMap(({ value, from }) => {
     const parts = PLACE.exec(value);
     return parts ? [{ value: parts[PLACES.indexOf(key) + 1]!, from }] : [];
   });
+  if (key === "street number" || key === "street name") return plain(["address", "mailing address"]).flatMap(({ value, from }) => {
+    const parts = STREET.exec(PLACE.exec(value)?.[1] ?? value);
+    return parts ? [{ value: parts[key === "street number" ? 1 : 2]!, from }] : [];
+  });
+  if (key === "business name") return plain(["organization"]).filter(({ from }) => !/employ/i.test(from[0]!.label));
+  if (key === "birth city") return plain(["birth place"]).filter(({ value }) => !/[,(]/.test(value));
+  if (key === "birth place") return plain(["birth city"]);
+  if (key === "town line") {
+    const [city, province, code] = ["city", "province", "postal code"].map((one) => saying({ key: one, known: true, role, field }, facts));
+    return city!.length === 1 && province!.length === 1 && code!.length === 1 ? [{ value: `${city![0]!.value}, ${province![0]!.value} ${code![0]!.value}`, from: [...city!, ...province!, ...code!].flatMap(({ from }) => from) }] : [];
+  }
   if (key === "postal code") return plain(["address", "mailing address"]).flatMap(({ value, from }) => {
     const code = POSTAL.exec(value)?.[0];
     return code ? [{ value: code, from }] : [];
@@ -85,19 +120,66 @@ function saying({ key, role, field }: Wanted, facts: readonly Fact[]): Says[] {
   return [];
 }
 
+const OF_A_PLACE = /^(?:address|mailing address|street number|street name|city|province|postal code|country|town line)$/;
+/** « Mailing address » and « Home address »: one person may have both, and often they are one. */
+function placeOf({ label, part }: { label: string; part: string }): string {
+  const said = evened(`${part} ${piecesOf(label).about} ${label}`);
+  return /\b(?:mailing|postal address|(?:adresse )?postale|correspondance)\b/.test(said) ? "mailing" : /\b(?:home|domicile|residen\w+)\b/.test(said) ? "home" : "";
+}
+/** What the files say of this place: a home and a mailing address that differ are never mixed. */
+function ofThePlace({ key, field }: Wanted, facts: readonly Fact[]): readonly Fact[] {
+  const place = OF_A_PLACE.test(key) ? placeOf(field) : "";
+  const mailing = (fact: Fact): boolean => OF_A_PLACE.test(fact.key) && placeOf(fact) === "mailing";
+  const right = !place ? [] : facts.filter((fact) => OF_A_PLACE.test(fact.key) && mailing(fact) === (place === "mailing"));
+  return right.length ? right : facts;
+}
+/** « Last name, from section 1 »: the same answer once more. */
+const isCopy = ({ label }: Field): boolean => /\bfrom section \d|\bde la section \d/.test(evened(label));
+
+const YOURS = /\b(?:you|your|yourself|votre|vos|vous|me|moi|personal|personnel(?:le)?s?)\b/;
+
+/** The same question under two titles is two questions: « Delivery » and « Billing ». */
+function askedTwice(one: Wanted, all: readonly Wanted[]): boolean {
+  if (isCopy(one.field)) return false;
+  const place = OF_A_PLACE.test(one.key) ? placeOf(one.field) : "";
+  return all.some((other) => {
+    if (other.key !== one.key || other.role !== one.role || sameTitle(other.field.part, one.field.part) || isCopy(other.field)) return false;
+    // « The child », and further on « Identification of the child ».
+    if (isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) return false;
+    // « About you », and further on « Your identity (continued) »; « Name » under any other title is not theirs.
+    if (isOwn(one.field.part) && (isOwn(other.field.part) || YOURS.test(evened(one.field.part)))) return false;
+    const there = place && placeOf(other.field);
+    return !there || there === place;
+  });
+}
+
 /** Of whom the files may speak when the form says « Allergies » after a part on the child, or « Student ». */
 const PERSONS = /parent|mother|father|guardian|child/;
 const ONE_CHILD = /^(?:allergies|school|health card|birth date|birth place)$/;
 
 /** The roles under which an answer may stand, the closest first. */
-function rolesFor({ key, known, role }: Wanted, all: readonly Wanted[]): string[] {
+function rolesFor({ key, known, role, field }: Wanted, all: readonly Wanted[]): string[] {
   const has = (form: RegExp): boolean => all.some((other) => form.test(other.role));
   const youngs = /^(?:school|allergies)$/.test(key) ? [""] : [];
   if (role === "child") return ["child", "student", ...youngs];
   // On a form about a student alone, the student is the one who fills it in.
   if (role === "student") return ["student", "child", ...(has(PERSONS) ? youngs : [""])];
-  if (role === "" && has(/^(?:child|student)$/) && (!known || ONE_CHILD.test(key))) return ["", "child", "student"];
+  // « Adult / parent / guardian »: the one who fills it in.
+  if (/adult/.test(role) && /^(?:(?:adult|parent|guardian)\+?)+$/.test(role)) return [role, "adult", ""];
+  // « Your date of birth » is not the child's.
+  if (role === "" && !YOURS.test(evened(`${field.part} ${field.label}`)) && has(/^(?:child|student)$/) && (!known || ONE_CHILD.test(key))) return ["", "child", "student"];
   return [role];
+}
+
+/** « Participant », on a form that also asks for a parent: the child of the files, unless they are about an adult too. */
+function takingPart(wanted: Wanted[], facts: readonly Fact[]): Wanted[] {
+  const takes = ({ role, field }: Wanted): boolean => role === "" && takesPart(`${field.part} ${field.label}`);
+  const parents = wanted.some(({ role }) => /parent|mother|father|guardian|adult/.test(role));
+  const another = wanted.some((one) => one.role === "" && isName(one) && !takes(one));
+  if (!(parents || another) || !facts.some(({ role }) => role === "child")) return wanted;
+  const adult = facts.some((fact) => !fact.role && isName(fact));
+  if (adult && !parents) return wanted;
+  return wanted.map((one) => (takes(one) ? { ...one, role: adult ? "participant" : "child" } : one));
 }
 
 const once = (sources: readonly Citation[]): Citation[] => sources.filter((one, i) => sources.findIndex((other) => other.sourcePath === one.sourcePath && other.location === one.location && other.excerpt === one.excerpt) === i);
@@ -131,16 +213,17 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
   const files = ofOne(given, said);
   const out: Matched = { found: new Map(), several: new Map(), unfit: new Map(), missing: [], used: new Set() };
   const open = fields.filter((field) => !field.personal);
-  const wanted = new Map(byNeighbours(open.flatMap((field) => wantedOf(field) ?? [])).map((one) => [one.field, one]));
+  const wanted = new Map(takingPart(byNeighbours(open.flatMap(wantedOf)), files).map((one) => [one.field, one]));
   for (const field of open) {
     const one = field.choice || field.again ? undefined : wanted.get(field);
-    // The same question under two titles is two questions: « Delivery » and « Billing ».
-    const twice = !!one && [...wanted.values()].some((other) => other.key === one.key && other.role === one.role && !sameTitle(other.field.part, field.part));
+    const twice = !!one && askedTwice(one, [...wanted.values()]);
+    // Left as the form says, unless the files give another address under this very title.
+    if (one && !twice && OF_A_PLACE.test(one.key) && onlyIfDifferent(field.part) && !files.some((fact) => fact.part && sameTitle(fact.part, field.part))) continue;
     const here = twice ? files.filter((fact) => sameTitle(fact.part, field.part)) : files;
     const roles = one ? rolesFor(one, [...wanted.values()]) : [];
-    const answers = [twice ? [] : said, here].flatMap((facts) => roles.map((role) => saying({ ...one!, role }, facts))).find((some) => some.length) ?? [];
+    const answers = [twice ? [] : said, here].flatMap((facts) => roles.map((role) => saying({ ...one!, role }, ofThePlace(one!, facts.filter((fact) => fact.role === role))))).find((some) => some.length) ?? [];
     // « Address, City, Postal code »: the town has its own place.
-    const street = one?.key === "address" && ["city", "postal code"].every((key) => [...wanted.values()].some((other) => other.key === key && other.role === one.role && other.field.part === field.part));
+    const street = one && /^(?:mailing )?address$/.test(one.key) && ["city", "postal code"].every((key) => [...wanted.values()].some((other) => other.key === key && other.role === one.role && other.field.part === field.part));
     const values = new Map<string, Says>();
     for (const answer of answers) {
       const value = one!.key === "birth date" ? dateLike(answer.value, field.label) : (street && PLACE.exec(answer.value)?.[1]) || answer.value;

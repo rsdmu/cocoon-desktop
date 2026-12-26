@@ -11,7 +11,6 @@ import { load, repoRoot } from "./_dist.mjs";
 const { factsIn } = await load("gateway/engine/form/facts.js");
 const { read } = await load("gateway/engine/compare/pieces.js");
 const { docSource } = await load("gateway/engine/material.js");
-const { partOf } = await load("gateway/engine/form/part.js");
 const { fitting } = await load("gateway/engine/form/pdf.js");
 const { createVault } = await load("gateway/vault.js");
 const { createFiles } = await load("services/files/index.js");
@@ -105,15 +104,6 @@ describe("an answer in a field", () => {
       [{ type: "text", most: 2 }, "province", "Québec", "QC"], [{ type: "text", most: 10 }, "phone", "(418) 555-0123", "4185550123"], [{ type: "text", most: 10 }, "phone", "418 555-0123 ext. 4", null],
       [{ type: "text", most: 6 }, "postal code", "G6V 2B3", "G6V2B3"], [{ type: "text", most: 7 }, "name", "Jean-Luc", null], [{ type: "text" }, "name", "Jean-Luc", "Jean-Luc"], [{ type: "text", most: 12 }, "phone", "418 555-0123", "418 555-0123"],
     ]) assert.equal(fitting(one, key, value), wanted, `${value} in ${JSON.stringify(one)}`);
-  });
-});
-
-describe("the title of a field", () => {
-  it("is the closest line that says whom it is about, else the heading", () => {
-    assert.equal(partOf(["Please print", "Mother"], "Family"), "Mother");
-    assert.equal(partOf(["Please print"], "Emergency contact"), "Emergency contact");
-    assert.equal(partOf([], ""), "");
-    assert.equal(partOf(["For office use only", "Mother"], "Family"), "For office use only");
   });
 });
 

@@ -1,5 +1,5 @@
 import { fold } from "../language.js";
-import { askedBy, under, type Asked } from "./labels.js";
+import { asked as whatIsAsked, askedBy, isOwn, under, type Asked } from "./labels.js";
 import { maySayWho, ofTheSame, roleOf } from "./whom.js";
 
 /** Whom a line is about is often said by the one before it: « Emergency contact: ____ », then « Phone: ____ ». */
@@ -36,7 +36,7 @@ function namedBy({ key, known, role }: Asked, label: string, value: string | und
   const words = label.replace(/\s+/g, " ").trim();
   if (!known || /^event(?:\+studies)?$/.test(role)) {
     if (words.length > 70 || (value !== undefined && NOBODYS.test(value.trim()))) return null;
-    if (ofTheSame(words) && !(value !== undefined && A_NAME.test(value.trim()) && !/\b(?:name|nick|alias|nom|prenom|surnom)/.test(fold(words)))) return null;
+    if (ofTheSame(whatIsAsked(label), words) && !(value !== undefined && A_NAME.test(value.trim()) && !/\b(?:name|nick|alias|nom|prenom|surnom)/.test(fold(words)))) return null;
     return { role: role || key, label: words };
   }
   if (role) return { role, label: words, ...(ELSEWHERE.test(role) && !NAMES.test(key) ? { places: true } : {}) };
@@ -67,7 +67,8 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
   let before = "";
   const after = (title: string): string => {
     if (roleOf(title) === "employer" && KIN.test(roleOf(before))) return `${before}: ${title}`;
-    before = title;
+    // « Address » or « Education », between the two, names nobody.
+    if (isOwn(title) || (roleOf(title) && !ELSEWHERE.test(roleOf(title)))) before = title;
     return title;
   };
   return {
@@ -90,8 +91,9 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
       // Words of its own, « Breed », say enough; and what names someone is about nobody else.
       const own = !asked.known || (next !== null && !theirs) || (now.places && !PLACES.test(asked.key));
       const whom = theirs || (PLACE_OF.test(now.role) && OF_ONE.test(asked.key)) ? person : now;
-      const whose = under(own ? asked : { ...asked, role: asked.role || whom.role }, title);
-      const id = `${whose.key}\n${whose.role}\n${fold(part)}`;
+      const whose = under(own ? asked : { ...asked, role: asked.role || (asked.self && whom.role === "employer" ? "" : whom.role) }, title);
+      // « Contact (if different) » is still under « Contact ».
+      const id = `${whose.key}\n${whose.role}\n${fold(part).replace(/ \((?:if|si) [^)]{0,60}\)$/, "")}`;
       const again = met.has(id);
       met.add(id);
       return { asked: whose, about: own || asked.role ? "" : whom.label, again };
