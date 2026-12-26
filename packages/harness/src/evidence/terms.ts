@@ -1,5 +1,5 @@
 import type { Lang, OwnTerm, TermHit } from "../types.js";
-import { GLOSSARY } from "./glossary.js";
+import { GLOSSARY, OTHER_SENSE } from "./glossary.js";
 import { fold, sentences } from "./text.js";
 
 /** The words to use for what the text says; a word with several senses is offered only with its cue. */
@@ -15,10 +15,12 @@ export function terms(text: string, from: Lang, to: Lang, own: OwnTerm[]): TermH
   const known = new Set(hits.map((h) => fold(h.source)));
   const all = sentences(text).map(fold);
   for (const entry of GLOSSARY) {
-    const source = entry[from].find((term) => says(whole, term));
+    const other = from === "en" ? OTHER_SENSE[entry.en[0]!] : undefined;
+    const read = (folded: string): string => (other ? folded.replace(other, " ") : folded);
+    const source = entry[from].find((term) => says(read(whole), term));
     if (!source || known.has(fold(source))) continue;
     if (entry.cues) {
-      const near = all.some((s, i) => says(s, source) && entry.cues!.some((cue) => [all[i - 1], s, all[i + 1]].some((x) => x !== undefined && (/^\W/.test(cue) ? x.includes(cue) : new RegExp(`(?<![a-z])${cue}`).test(x)))));
+      const near = all.some((s, i) => says(read(s), source) && entry.cues!.some((cue) => [all[i - 1], s, all[i + 1]].some((x) => x !== undefined && (/^\W/.test(cue) ? x.includes(cue) : new RegExp(`(?<![a-z])${cue}`).test(x)))));
       if (!near) continue;
     }
     known.add(fold(source));

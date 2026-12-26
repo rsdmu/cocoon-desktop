@@ -8,7 +8,7 @@ import { Button, Dialog, Skeleton, State, toast, useNarrow } from "@cocoon/kit";
 import { hear, tell } from "../areas.js";
 import { useWholeActs } from "../chat/acts.js";
 import { answerCommands } from "../shell/commands.js";
-import { RailSlotContext, ZoomContext } from "./context.js";
+import { RailSlotContext, SLIDE_ZOOM_MAX, ZOOM_MAX, ZoomContext } from "./context.js";
 import { Frame, ZoomPane } from "./Frame.js";
 import { History } from "./History.js";
 import { NewWork } from "./NewWork.js";
@@ -141,6 +141,10 @@ function usePrintInLight() {
   }, []);
 }
 
+/** Narrower than this, the smallest text of a slide is under 8 pixels; at the other width it has 14. */
+const SMALL_SLIDE = 640;
+const READ_SLIDE = 1120;
+
 function useTight() {
   const [tight, setTight] = useState(false);
   const ref = useCallback((bar: HTMLElement | null) => {
@@ -170,7 +174,10 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   const sets = useChanges(doc.id);
   const saving = useSaving(doc);
   const [rail, setRail] = useState<HTMLElement | null>(null);
-  const [zoom, setZoom] = useState(1);
+  // Each document keeps its own size: that of a slide says nothing of a letter.
+  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const zoom = sizes[doc.id] ?? 1;
+  const setZoom = useCallback((size: number) => setSizes((all) => ({ ...all, [doc.id]: size })), [doc.id]);
   const [asked, setAsked] = useState<"new" | "close" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
@@ -184,7 +191,10 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
 
   useCitations(session, places, readyId);
   usePrintInLight();
-  useEffect(() => setHistoryOpen(false), [doc.id]);
+  useEffect(() => {
+    setHistoryOpen(false);
+    setZooming(false);
+  }, [doc.id]);
 
   const latestSets = useRef(sets);
   latestSets.current = sets;
@@ -225,7 +235,15 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   const close = () => (!source && doc.revision !== doc.savedRevision ? setAsked("close") : closeNow());
 
   const tools = <div ref={setRail} className="cv-rail" />;
-  const zoomed = useMemo(() => ({ zoom, setZoom }), [zoom]);
+  const slides = doc.content.kind === "slides";
+  const max = slides ? SLIDE_ZOOM_MAX : ZOOM_MAX;
+  const zoomed = useMemo(() => ({ zoom, setZoom }), [zoom, setZoom]);
+  const openZoom = () => {
+    setZooming(true);
+    // A slide too small to be read is made readable at once, not a tenth at a time.
+    const wide = slides && zoom === 1 ? canvas.current?.querySelector(".cv-stage-slide")?.getBoundingClientRect().width ?? 0 : 0;
+    if (wide > 0 && wide < SMALL_SLIDE) setZoom(Math.min(max, Math.round((2 * READ_SLIDE) / wide) / 2));
+  };
   return (
     <div ref={canvas} className="cv-canvas" data-phone={narrow || undefined} data-tight={tight || undefined} data-review={waiting || undefined}>
       <RailSlotContext value={rail}>
@@ -245,7 +263,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             onEarlier={onEarlier}
             whole={whole.items}
             onHistory={() => setHistoryOpen(true)}
-            onZoom={() => setZooming(true)}
+            onZoom={openZoom}
             onChoose={choose}
             onNew={() => setAsked("new")}
             onReveal={reveal}
@@ -255,7 +273,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             <div className="cv-work">
               <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
             </div>
-            {(zoom !== 1 || (zooming && !tight)) && <ZoomPane onLeave={() => { setZooming(false); more.current?.focus(); }} />}
+            {(zoom !== 1 || (zooming && (!tight || slides))) && <ZoomPane max={max} onLeave={() => { setZooming(false); more.current?.focus(); }} />}
           </div>
           {narrow && tools}
           {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} place={decisions} />}

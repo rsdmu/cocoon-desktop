@@ -1,17 +1,19 @@
-import { blockText, newId, type Block, type CanvasDoc, type DocOp, type Selection, type Slide, type TextRun } from "@cocoon/shared";
+import { blockText, newId, type Block, type CanvasDoc, type DocOp, type EmailContent, type Selection, type Slide, type TextRun } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
 import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout } from "./deckChange.js";
 import { isPreamble, textOf } from "./draft.js";
 import { giveAnswer, sayDoubts, viaHarness } from "./harness.js";
-import { editShape, plain, someSlides, wantsTotals, wholeDeck } from "./intent.js";
-import { clip, tokens } from "./language.js";
+import { decideJob, editShape, plain, someSlides, wantsTotals, wholeDeck } from "./intent.js";
+import { clip, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
+import { saidOf } from "./orders.js";
 import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { cellEdits, dollarsIn, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { subjectIn } from "./subject.js";
 import { takeIn } from "./waiting.js";
 import { SAY, STEP } from "./words.js";
 
@@ -20,12 +22,13 @@ const CHUNK_BLOCKS = 10;
 const MAX_CHUNKS = 40;
 
 /** Puts the changes in front of the person. Nothing in the document moves until they accept. */
-function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []): void {
+function propose(run: Run, doc: CanvasDoc, found: Edit[], notes: string[] = []): void {
   check(run);
+  const edits = [...(run.also?.edits ?? []), ...found];
   const set = edits.length
-    ? run.deps.docs.propose({ docId: doc.id, sessionId: run.session.id, messageId: run.live.message.id, summary: clip(run.request.replace(/\s+/g, " ").trim(), 160), ...takeIn(run, doc.id, edits) })
+    ? run.deps.docs.propose({ docId: doc.id, sessionId: run.session.id, messageId: run.live.message.id, summary: clip((run.also?.asked ?? run.request).replace(/\s+/g, " ").trim(), 160), ...takeIn(run, doc.id, edits) })
     : null;
-  run.live.message.docId = doc.id;
+  run.live.about(doc.id);
   const count = set?.changes.length ?? 0;
   if (set && count) {
     run.live.message.changeSetId = set.id;
@@ -34,6 +37,7 @@ function propose(run: Run, doc: CanvasDoc, edits: Edit[], notes: string[] = []):
   else if (edits.length && run.waiting) run.live.note(SAY.asBefore(run.locale));
   else if (!notes.length) run.live.note(SAY.noChange(run.locale));
   if (!count) run.wrote = false;
+  else if (run.also && !found.length) run.live.note(SAY.onlySubject(run.locale));
   for (const note of notes) run.live.note(note);
 }
 
@@ -50,8 +54,8 @@ function cleanPassage(raw: string): string {
   }
   const lines = text.split("\n");
   if (lines.length > 1 && isPreamble(lines[0]!)) text = lines.slice(1).join("\n").trim();
-  const quoted = /^(["“«])\s*([\s\S]*?)\s*(["”»])$/.exec(text);
-  return quoted && !/["“”«»]/.test(quoted[2]!) ? quoted[2]! : text;
+  const within = text.length > 1 && /^["“«]/.test(text) && /["”»]$/.test(text) ? text.slice(1, -1) : null;
+  return within !== null && !/["“”«»]/.test(within) ? within.trim() : text;
 }
 
 /** Changes the words from `start` to `end` and keeps the look of what stands around. */
@@ -135,16 +139,42 @@ function blockEdits(blocks: Block[], acts: Directive[]): Edit[] {
   return edits;
 }
 
-/** « change the subject to … », « add marie@… in cc »: code does it, word for word. */
-function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
-  if (doc.content.kind !== "email") return null;
-  const { email } = doc.content;
-  const subject = /\b(?:subject|objet)\b.*?(?:\bto\b|\bpar\b|\bpour\b|\ben\b|:)\s*["“«]?\s*(.+?)\s*["”»]?\s*$/i.exec(run.input.text);
-  if (subject && !/\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i.test(subject[1]!)) return [{ op: { op: "set_email", subject: clip(subject[1]!, 200) } }];
+/** « Add marie@… in cc »: code does it, word for word. */
+function peopleIn(run: Run, email: EmailContent): Edit[] | null {
   const people = addressesIn(run.input.text);
   if (!people.length || !/\b(?:add|put|ajoute[rz]?|mets|mettez)\b/.test(plain(run.input.text))) return null;
   const field = /\bcc\b/i.test(run.input.text) ? "cc" : "to";
   return [{ op: { op: "set_email", [field]: [...new Set([...email[field], ...people])] } }];
+}
+
+const FOR_WORDS = /^(?:explain|expli\w*|tell|dis|dites|check|verifie\w*|list|liste\w*|count|compte\w*|compare\w*|summari[sz]e|sum up|resume\w*|find|trouve\w*)\b/;
+
+/** Something is asked that is no change of the text: « is it too long? ». « Hello », « if possible » and thanks ask nothing. */
+function asksElse(text: string, doc: CanvasDoc): boolean {
+  const one = (sentence: string): boolean => (/\?\s*$/.test(sentence) && words(sentence).length > 2) || FOR_WORDS.test(plain(sentence)) || ["tell", "command"].includes(saidOf(sentence));
+  return text.split(/(?<=[.!?;\n])\s*/).filter(Boolean).some(one) || !["answer", "edit_text"].includes(decideJob({ text, doc, attachments: [] }));
+}
+
+/**
+ * What code changes by itself in an email: its subject, its people. « Make it shorter, and change the subject to Visit »:
+ * the subject waits in `run.also`, and the request becomes what is left to do.
+ */
+function emailFields(run: Run, doc: CanvasDoc): Edit[] | null {
+  if (doc.content.kind !== "email") return null;
+  const { email } = doc.content;
+  const isChange = (text: string): boolean => decideJob({ text, doc, attachments: [] }) === "edit_text";
+  const given = subjectIn(run.input.text, email.subject, isChange);
+  if (!given) return peopleIn(run, email);
+  const edits: Edit[] = [{ op: { op: "set_email", subject: clip(given.subject, 200) } }];
+  const text = given.rest.join("\n");
+  const more = isChange(text);
+  if (run.input.command || !(more || asksElse(text, doc))) return edits;
+  run.also = { edits, asked: run.request };
+  // A question beside a change: one answer does one of the two, and says so.
+  if (!more) return [];
+  run.request = text;
+  run.input = { ...run.input, text };
+  return peopleIn(run, email);
 }
 
 const label = (block: Block, i: number): string => {
@@ -204,6 +234,9 @@ async function editChecked(run: Run, doc: CanvasDoc, blocks: Block[], targets: n
   if (!outcome) return false;
   if (outcome.kind !== "edit") {
     giveAnswer(run, outcome, material.sources, docSource(doc, run.locale));
+    const also = run.also?.edits;
+    delete run.also;
+    if (also) propose(run, doc, also);
     return true;
   }
   const edits = outcome.pieces.flatMap((piece) => {

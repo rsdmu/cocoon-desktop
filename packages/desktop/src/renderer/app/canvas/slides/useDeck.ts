@@ -3,13 +3,18 @@ import type { CanvasDoc, ChangeSet, DocOp, Slide } from "@cocoon/shared";
 import { toast } from "@cocoon/kit";
 import { useT } from "../../../i18n/index.js";
 import { slidesWords } from "../../../i18n/slides.js";
-import { actions, setSelection } from "../../../client/store.js";
+import { actions, setSelection, useLocale } from "../../../client/store.js";
 import { hear } from "../../areas.js";
-import { afterAt, blankSlide, copySlide, placesOf, slideText, splitSlide, withLayout, type Layout, type Place } from "./model.js";
+import { afterAt, blankSlide, copySlide, drawn, leaving, placesOf, slideText, withLayout, type Layout, type Left, type Names, type Place } from "./model.js";
+import { splitSlide, type Room } from "./split.js";
+
+/** By document and slide: the tables and charts of the layouts that were left. Kept while the window is open, never saved. */
+const left = new Map<string, Left>();
 
 /** Which slide is shown, and what is done to the slides. The drawing is elsewhere. */
 export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
   const t = useT(slidesWords);
+  const locale = useLocale();
   const slides = useMemo(() => (doc.content.kind === "slides" ? doc.content.slides : []), [doc.content]);
   const places = useMemo(() => placesOf(slides, changeSets), [slides, changeSets]);
   const [picked, pick] = useState(() => places[0]?.id ?? "");
@@ -36,6 +41,7 @@ export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
     edit({ op: "insert_slide", afterId, slide });
     pick(slide.id);
   };
+  const key = (slideId: string) => `${doc.id}/${slideId}`;
   const write = (next: Slide) => edit({ op: "replace_slide", slideId: next.id, slide: next });
 
   return {
@@ -48,7 +54,10 @@ export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
     copy(from: string) {
       const slide = slides.find((s) => s.id === from);
       if (!slide) return;
-      insert(from, copySlide(slide));
+      const copy = copySlide(slide);
+      const kept = left.get(key(from));
+      if (kept) left.set(key(copy.id), structuredClone(kept));
+      insert(from, copy);
       say(t("copied"));
     },
     move(which: string, to: number) {
@@ -68,11 +77,20 @@ export function useDeck(doc: CanvasDoc, changeSets: ChangeSet[]) {
     },
     layout(which: string, layout: Layout) {
       const from = slides.find((s) => s.id === which);
-      if (from && from.layout !== layout) write(withLayout(from, layout, { column: t("column"), row: t("row") }));
+      if (!from || from.layout === layout) return;
+      const names: Names = { column: t("column"), row: t("row"), figure: (n) => (locale === "fr" ? String(n).replace(".", ",") : String(n)) };
+      const kept = leaving(from, names, left.get(key(which)));
+      left.set(key(which), kept);
+      write(withLayout(from, layout, names, kept));
     },
-    split(slide: Slide) {
-      const halves = splitSlide(slide);
-      if (halves) edit({ op: "replace_slide", slideId: slide.id, slide: halves[0] }, { op: "insert_slide", afterId: slide.id, slide: halves[1] });
+    split(slide: Slide, room: Room | null) {
+      const parts = splitSlide(slide, room);
+      if (!parts) return;
+      const [first, ...others] = parts;
+      // Its lines are now on several slides: the table they came from would say them twice.
+      if (!drawn(slide).table) left.delete(key(slide.id));
+      edit({ op: "replace_slide", slideId: slide.id, slide: first }, ...others.map((one, i): DocOp => ({ op: "insert_slide", afterId: parts[i].id, slide: one })));
+      say(t("splitDone", { n: parts.length }));
     },
   };
 }

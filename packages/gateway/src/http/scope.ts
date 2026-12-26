@@ -97,6 +97,17 @@ export function detailFor(guard: Guard, session: SessionDetail): SessionDetail {
   };
 }
 
+/**
+ * What was asked, when only the answer says which document it is about: the request was sent before anyone knew.
+ * Null when the phone has it already.
+ */
+export function requestOf(guard: Guard, sessions: Ports["sessions"], answer: ChatMessage): ChatMessage | null {
+  if (answer.role !== "assistant") return null;
+  const { messages } = sessions.get(answer.sessionId);
+  const asked = messages.slice(0, messages.findIndex((one) => one.id === answer.id)).findLast((one) => one.role === "user");
+  return asked && !guard.seesMessage(asked) ? messageFor(guard, asked) : null;
+}
+
 /** The name of a file is enough on a phone: its place on this computer is not said. */
 export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
   if (!guard.narrow) return message;

@@ -53,8 +53,7 @@ export class Draft {
     const { run } = this;
     const kind: DocKind = content.kind;
     this.doc = run.deps.docs.start(run.session.id, { kind, content, author: "cocoon", ...(title ? { title } : {}) });
-    run.live.message.docId = this.doc.id;
-    run.live.save();
+    run.live.about(this.doc.id);
   }
 
   private last(): string | null {
@@ -68,7 +67,7 @@ export class Draft {
 export function slideOf(line: string, first: boolean, most = 8): Slide | null {
   const parts = cellsOf(line).map((p) => p.replace(/^[-•*]\s*/, "").replace(/^(?:Point|Bullet): (\S)/, (_, first: string) => first.toUpperCase()).trim()).filter(Boolean);
   // « SLIDE 1 — Title »: the form copied, not a title.
-  const title = parts.shift()?.replace(/^(?:slide|diapo\w*)\s*\d+\s*(?:[:.–—-]\s*|$)/i, "").replace(/^(?:title|titre)\s*(?::\s*|$)/i, "");
+  const title = parts.shift()?.replace(/^(?:slide|diapo[a-z]*)\s*\d+\s*(?:[:.–—-]\s*|$)/i, "").replace(/^(?:title|titre)\s*(?::\s*|$)/i, "");
   if (!title) return null;
   const bullets = parts.slice(0, most);
   return { id: newId("s"), layout: first && bullets.length <= 2 ? "title" : "content", title, bullets, notes: "", author: "cocoon" };
@@ -80,7 +79,7 @@ export function slidesFromMarkdown(text: string): string[] {
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     const heading = /^(?:#{1,4}\s+|\*\*(?=(?:slide|diapo)))(.+?)\**:?$/i.exec(line);
-    if (heading) out.push(stripMarks(heading[1]!).replace(/^(?:slide|diapo\w*)\s*\d*\s*[:.–-]\s*/i, "").replace(/\|/g, "/"));
+    if (heading) out.push(stripMarks(heading[1]!).replace(/^(?:slide|diapo[a-z]*)\s*\d*\s*[:.–-]\s*/i, "").replace(/\|/g, "/"));
     else if (out.length && /^(?:[-*•]|\d+[.)])\s+/.test(line)) out[out.length - 1] += ` | ${stripMarks(line.replace(/^(?:[-*•]|\d+[.)])\s+/, "")).replace(/\|/g, "/")}`;
   }
   return out;

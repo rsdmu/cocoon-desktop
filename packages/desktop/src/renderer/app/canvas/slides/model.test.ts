@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeSet, DocOp, Slide } from "@cocoon/shared";
-import { afterAt, copySlide, placesOf, readNumber, slideText, splitSlide, withLayout } from "./model.js";
+import { afterAt, copySlide, drawn, leaving, placesOf, readNumber, slideText, withLayout, type Layout, type Left } from "./model.js";
+import { shares, splitSlide } from "./split.js";
 
 const slide = (id: string, more: Partial<Slide> = {}): Slide => ({ id, layout: "content", title: id, bullets: ["a", "b", "c"], notes: "", author: "source", ...more });
 const set = (...ops: DocOp[]): ChangeSet => ({
   id: "set", docId: "d", sessionId: "s", messageId: "m", baseRevision: 1, summary: "", createdAt: "",
   changes: ops.map((op, i) => ({ id: `c${i}`, op, before: "", after: "", status: "pending" as const })),
 });
-const names = { column: "Column", row: "Item" };
+const names = { column: "Column", row: "Item", figure: String };
 
 describe("the strip", () => {
   it("puts proposed slides where they would stand, in order", () => {
@@ -66,6 +67,85 @@ describe("layouts", () => {
     const full = slide("1", { layout: "table", bullets: ["Paid late"], table: { headers: ["Who"], rows: [["Ann"], ["Bo"]] } });
     expect(splitSlide(full)!.map((one) => one.bullets)).toEqual([["Paid late"], []]);
     expect(slideText(full)).toBe("1\nWho\nAnn\nBo\nPaid late");
+  });
+  it("shows a table and a chart that share a slide, and keeps nothing unseen for the file", () => {
+    const table = { headers: ["Who", "Paid"], rows: [["Ann", "120"], ["Bo", ""]] };
+    const chart = { type: "bar" as const, labels: ["May"], series: [{ name: "Loans", values: [4] }] };
+    const both = slide("1", { layout: "chart", bullets: ["Late"], table, chart });
+    expect(drawn(both)).toEqual({ table, chart });
+    expect(slideText(both)).toBe("1\nWho | Paid\nAnn | 120\nBo | \nLoans: May 4\nLate");
+    const alone = withLayout(both, "table", names);
+    expect([alone.table, alone.chart, alone.bullets]).toEqual([table, undefined, ["Late"]]);
+    const points = withLayout(both, "content", names);
+    expect([points.table, points.chart, points.bullets]).toEqual([undefined, undefined, ["Late", "Ann · 120", "Bo", "May · 4"]]);
+    const [one, two] = splitSlide(both)!;
+    expect([one.chart, one.layout, one.bullets]).toEqual([chart, "chart", ["Late"]]);
+    expect([two.chart, two.layout, two.table?.rows]).toEqual([undefined, "table", [["Bo", ""]]]);
+  });
+  describe("a layout that comes back", () => {
+    const table = { headers: ["Who", "Paid"], rows: [["Ann", "120"], ["Bo", ""]] };
+    const chart = { type: "bar" as const, labels: ["Apr", "May"], series: [{ name: "Loans", values: [4, 9] }] };
+    /** As the window does it: what is left is remembered beside the slide. */
+    const through = (from: Slide, ...layouts: Layout[]) => {
+      let left: Left | undefined;
+      return layouts.reduce((now, layout) => {
+        left = leaving(now, names, left);
+        return withLayout(now, layout, names, left);
+      }, from);
+    };
+    const held = ({ layout, bullets, table, chart }: Slide) => ({ layout, bullets, table, chart });
+    const onlyChart = slide("1", { layout: "chart", bullets: ["Late"], chart });
+    const onlyTable = slide("1", { layout: "table", bullets: ["Late"], table });
+    const both = slide("1", { layout: "chart", bullets: ["Late"], table, chart });
+
+    it.each([
+      ["chart", onlyChart, ["table"]], ["chart", onlyChart, ["content"]], ["chart", onlyChart, ["two_columns", "title", "table"]], ["chart", onlyChart, ["table", "content"]], ["table", onlyTable, ["chart", "content"]],
+      ["table", onlyTable, ["content"]], ["table", onlyTable, ["chart"]], ["table", onlyTable, ["title", "chart", "two_columns"]],
+      ["chart", both, ["table"]], ["chart", both, ["content"]], ["chart", both, ["table", "content"]],
+    ] as Array<[Layout, Slide, Layout[]]>)("%s is as it was (%#)", (layout, from, by) => {
+      expect(held(through(from, ...by, layout))).toEqual(held(from));
+      // On the way, nothing that is not seen is in the slide.
+      const away = through(from, ...by);
+      expect([away.table, away.chart]).toEqual([drawn(away).table, drawn(away).chart]);
+    });
+    it("says a chart with its figures, and each series by its name when there are several", () => {
+      expect(through(onlyChart, "content").bullets).toEqual(["Late", "Apr · 4", "May · 9"]);
+      const two = { ...chart, series: [...chart.series, { name: "Returns", values: [3, 0] }] };
+      expect(through(slide("1", { layout: "chart", bullets: [], chart: two }), "content").bullets).toEqual(["Apr · Loans 4 · Returns 3", "May · Loans 9 · Returns 0"]);
+    });
+    it("keeps a line that is written twice", () => {
+      const twice = { headers: ["Who", "Paid"], rows: [["Ann", "120"], ["Ann", "120"], ["Late", ""]] };
+      const from = slide("1", { layout: "table", bullets: ["Late", "Ann"], table: twice });
+      expect(through(from, "content").bullets).toEqual(["Late", "Ann", "Ann · 120", "Ann · 120", "Late"]);
+      expect(held(through(from, "content", "table"))).toEqual(held(from));
+      const points = slide("1", { bullets: ["a", "a", "b"] });
+      expect(through(points, "table").table?.rows).toEqual([["a", ""], ["a", ""], ["b", ""]]);
+      for (const by of ["table", "chart"] as const) expect(through(points, by, "content").bullets).toEqual(["a", "a", "b"]);
+    });
+    it("keeps what was written meanwhile", () => {
+      const left = leaving(onlyTable, names);
+      const points = withLayout(onlyTable, "content", names, left);
+      const more = { ...points, bullets: [...points.bullets, "Cy"] };
+      expect(withLayout(more, "table", names, left)).toMatchObject({ table, bullets: ["Late", "Cy"] });
+      // By a chart that holds only names: the new one is not lost with it.
+      expect(through(onlyTable, "chart").bullets).toEqual(["Late"]);
+      const bare = { type: "bar" as const, labels: ["Ann", "Cy"], series: [{ name: "Column 1", values: [0, 0] }] };
+      const from = slide("1", { layout: "chart", bullets: [], chart: bare });
+      expect(withLayout(from, "table", names, leaving(from, names, { table }))).toMatchObject({ table, bullets: ["Cy"] });
+    });
+  });
+  it("cuts into as many slides as every line needs, about as full as one another", () => {
+    const lines = (n: number, height = 10) => Array<number>(n).fill(height);
+    expect(shares({ lines: lines(20), first: 50, rest: 50 })).toEqual([5, 5, 5, 5]);
+    expect(shares({ lines: lines(6), first: 50, rest: 50 })).toEqual([3, 3]);
+    // Points above the table take room on the first slide only.
+    expect(shares({ lines: lines(8), first: 20, rest: 60 })).toEqual([2, 6]);
+    expect(shares({ lines: [10, 90, 10], first: 50, rest: 50 })).toEqual([1, 1, 1]);
+    const rows = Array.from({ length: 12 }, (_, i) => [`r${i}`]);
+    const parts = splitSlide(slide("1", { layout: "table", bullets: ["Paid late"], notes: "n", table: { headers: ["Who"], rows } }), { lines: lines(12), first: 30, rest: 50 })!;
+    expect(parts.flatMap((one) => one.table!.rows)).toEqual(rows);
+    expect(parts.map((one) => [one.table!.headers, one.bullets, one.notes])).toEqual([[["Who"], ["Paid late"], "n"], [["Who"], [], ""], [["Who"], [], ""]]);
+    expect(new Set(parts.map((one) => one.id)).size).toBe(3);
   });
   it("cuts a full slide in two and copies without sharing", () => {
     const [one, two] = splitSlide(slide("1", { notes: "n" }))!;

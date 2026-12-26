@@ -78,9 +78,16 @@ export function stepBack({ input, doc, device, deps: { docs }, session, live, lo
     live.say(SAY.withdrawn(locale));
     if (before) {
       // Shown under this answer: « undo that » once more takes that one back too.
-      Object.assign(live.message, { docId: doc.id, changeSetId: before.id });
+      live.message.changeSetId = before.id;
+      live.about(doc.id);
       live.note(SAY.waitsAgain(locale));
     }
+    return true;
+  }
+  // « Shorter », and nothing was found to change, or the email was sent: going back would undo an older change without a word.
+  const idle = last?.docId === doc.id && !last.changeSetId && last.createdAt > doc.createdAt && !device.scope.docId;
+  if (idle && way === "undo" && times === 1) {
+    live.say(SAY.nothingDone(locale));
     return true;
   }
   let done = 0;

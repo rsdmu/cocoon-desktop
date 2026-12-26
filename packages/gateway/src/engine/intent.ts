@@ -31,6 +31,8 @@ const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]
 const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|know|understand|savoir|comprendre|check|verifie[rz]?)\b/;
 const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
 const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add(?! up\b)|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
+/** « Set the subject to Skating »: with an email open. */
+const SET_SUBJECT = /\b(?:set|rename|switch|renomme[rz]?) (?:(?:the|this|its) |l')(?:e-?mail(?:'s)? )?(?:subject|objet)\b/;
 /** « … and tell me if it is safe to sign »: an opinion is asked for, wherever it stands in the request. */
 const OPINION = /\b(?:tell (?:me|us)|let (?:me|us) know|dis[- ]moi|dites[- ]moi|(?:me|nous) dire|(?:i|we|i'd|we'd|i would|we would) (?:want|need|like) to know|(?:veux|voudrais|aimerais) savoir)\b/;
 /** « Make this letter shorter » names what is there; « make a letter » does not. */
@@ -174,7 +176,7 @@ export function decideJob(input: IntentInput): Job {
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
   const said = kind && kind !== "source" ? saidOf(input.text) : null;
   const question = !wished && !part && (said === null ? isQuestion(input.text) : said === "question" || said === "command" || wantsWords(t) || (said === "tell" && !input.shortcut && !EDIT.test(t)));
-  const edits = wished || part || EDIT.test(t) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
+  const edits = wished || part || EDIT.test(t) || (kind === "email" && SET_SUBJECT.test(t)) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
   // « Ne t'en fais pas » makes nothing.
   const makes = MAKE.test(t) && !/^ne (?:t'|vous )en fai/.test(t);
 
@@ -281,7 +283,7 @@ export function editableKind(attachment: Attachment): "text" | "sheet" | "slides
 }
 
 const INSERT = /\b(?:add|insert|continue|append|ajoute[rz]?|insere[rz]?|continue[rz]?|poursui\w*)\b/;
-const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[rz]?)\s+(?:this|that|these|the selection|it|ce|cet|cette|ces|la selection|le|ca)?\s*(?:paragraphs?|passages?|sections?|blocks?|lines?|sentences?|text|paragraphes?|blocs?|lignes?|texte)?[\s.!]*$/;
+const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[rz]?)(?=\s)(?:\s+(?:this|that|these|the selection|it|ce|cet|cette|ces|la selection|le|ca))?(?:\s+(?:paragraphs?|passages?|sections?|blocks?|lines?|sentences?|text|paragraphes?|blocs?|lignes?|texte))?[\s.!]*$/;
 const WHOLE = /\b(?:translate|proofread|simplify|shorten|shorter|condense|rewrite|rephrase|reword|improve|polish|correct|fix|formal|friendlier|warmer|clearer|simpler|longer|traduis\w*|traduire|corrige\w*|simplifi\w*|simple|raccourci\w*|court|courte|abreg\w*|condens\w*|reecri\w*|reformul\w*|amelior\w*|formel|formelle|clair|claire|chaleureu(?:x|se)|allong\w*)\b/;
 const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sentence|intro\w*|conclusion|premier|premiere|deuxieme|troisieme|dernier|derniere|paragraphe|titre|phrase)\b/;
 

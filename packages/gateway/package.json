@@ -3,13 +3,13 @@
   "version": "0.3.0",
   "description": "The local gateway of Cocoon: conversations, documents, approvals, connections, plugins and devices over HTTP and events, behind typed ports",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "homepage": "https://github.com/cocoonlab/cocoon-desktop#readme",
   "bugs": {
-    "url": "https://github.com/cocoonlab/cocoon/issues"
+    "url": "https://github.com/cocoonlab/cocoon-desktop/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "url": "git+https://github.com/cocoonlab/cocoon-desktop.git",
     "directory": "packages/gateway"
   },
   "type": "module",

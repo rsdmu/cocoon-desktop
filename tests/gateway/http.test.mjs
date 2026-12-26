@@ -308,7 +308,7 @@ describe("a phone", () => {
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
-      ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"],
+      ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
       ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
       ["GET", "/api/diagnostics"], ["GET", "/api/licences"], ["GET", "/api/updates"], ["POST", "/api/updates/check", { uploadId: "u" }], ["POST", "/api/updates/rollback"],
@@ -430,13 +430,21 @@ describe("events", () => {
     const seen = (stream) => stream.events.map((e) => e.type).filter((type) => type !== "ping" && type !== "hello");
     const part = ["message", "step", "approval", "delta"];
     assert.deepEqual(seen(all), ["settings", "doc", "session", ...part, ...part, ...part.slice(1), ...part]);
-    assert.deepEqual(seen(one), ["settings", "session", ...part]);
+    // What was asked comes first: only its answer says which document it is about.
+    assert.deepEqual(seen(one), ["settings", "session", "message", ...part]);
+    assert.deepEqual(one.events.filter((e) => e.type === "message").map((e) => e.message.id), ["m_1", "m_one"]);
     assert.deepEqual(one.events.filter((e) => e.messageId).map((e) => e.messageId), ["m_one", "m_one"]);
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);
     assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|Users\/me/);
     all.end();
     one.end();
+  });
+
+  it("ends the code of a phone, and takes « pair » for no device", async () => {
+    const before = calls.length;
+    assert.equal((await ask(port, "DELETE", "/api/devices/pair")).status, 204);
+    assert.deepEqual(calls.slice(before).filter(([name]) => name !== "devices.seen"), [["devices.endPairing"]]);
   });
 
   it("ends at once when the device is revoked, and when its token expires", async () => {
