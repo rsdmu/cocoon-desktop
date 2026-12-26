@@ -88,7 +88,7 @@ export function Grid(p: GridProps) {
 
   return (
     <div
-      ref={scroller} className="csh-grid" role="grid" tabIndex={0} aria-label={t("grid", { name: sheet.name })} aria-describedby={`${id}-help`}
+      ref={scroller} className="csh-grid" role="grid" tabIndex={0} aria-label={sheet.name} aria-describedby={`${id}-help`}
       aria-rowcount={rows + 1} aria-colcount={cols + 1} aria-multiselectable="true" aria-readonly={p.readOnly}
       aria-activedescendant={`${id}-${toA1(sel.anchor.row, sel.anchor.col)}`}
       onKeyDown={p.onKeyDown} {...pointer.handlers}

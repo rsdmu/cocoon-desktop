@@ -77,7 +77,7 @@ export function Shelf({ title, act, groups, chosen, kind, onOpen, onTurn, childr
                 end={one.need ?? (
                   <>
                     {one.busy ? <Pixels /> : one.note}
-                    <Choice as="switch" label={<span className="ex-heard">{t("turn", { name: one.name })}</span>} checked={one.on} busy={one.busy} onChange={(on) => onTurn(one.id, on)} />
+                    <Choice as="switch" label={<span className="ex-heard">{one.name}</span>} checked={one.on} busy={one.busy} onChange={(on) => onTurn(one.id, on)} />
                   </>
                 )}
               />

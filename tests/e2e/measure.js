@@ -26,11 +26,15 @@
     }
     return false;
   };
+  // One goes from one part of the page to the next by their names.
+  const parts = [...document.querySelectorAll("main, nav, [role='region'], [role='grid'], section[aria-label]")].filter(seen).map((node) => node.getAttribute("aria-label") ?? "").filter(Boolean);
+  for (const name of new Set(parts)) if (parts.filter((one) => one === name).length > 1) found.push(`two parts of the page have one name: ${name}`);
   const controls = "button, a[href], input:not([type='hidden']):not([type='file']), select, textarea, [role='button'], [role='switch'], [role='radio'], [role='tab'], [contenteditable='true']";
   const least = touch ? 44 : 24;
   for (const node of document.querySelectorAll(controls)) {
     if (!seen(node)) continue;
     if (!nameOf(node)) found.push(`no name: ${show(node)}`);
+    if (/^(.+?)[,:]? \1$/.test(nameOf(node))) found.push(`its name is said twice: ${show(node)}`);
     const box = node.getBoundingClientRect();
     if ((box.left < -1 || box.right > wide + 1) && !slides(node)) found.push(`outside the window: ${show(node)} ${Math.round(box.left)}–${Math.round(box.right)}`);
     // A radio or a switch is pressed by its whole label; a link inside a sentence is as high as its line.

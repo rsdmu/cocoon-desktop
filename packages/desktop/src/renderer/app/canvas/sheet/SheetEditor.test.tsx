@@ -39,7 +39,7 @@ afterEach(cleanup);
 describe("SheetEditor", () => {
   it("is a grid that tells its size and its active cell", async () => {
     render(<Held />);
-    const grid = screen.getByRole("grid", { name: "Sheet One" });
+    const grid = screen.getByRole("grid", { name: "One" });
     expect(Number(grid.getAttribute("aria-rowcount"))).toBeGreaterThan(100);
     grid.focus();
     await userEvent.keyboard("{ArrowDown}{ArrowRight}");
@@ -109,7 +109,7 @@ describe("SheetEditor", () => {
   it("goes to a place asked from the conversation, on its own sheet", async () => {
     render(<Held />);
     tell("reveal", { docId: doc.id, range: { sheetId: "two", a1: "C3:D4" } });
-    await waitFor(() => expect(screen.getByRole("grid", { name: "Sheet Two" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("grid", { name: "Two" })).toBeTruthy());
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Cell" }).value).toBe("C3");
   });
 
