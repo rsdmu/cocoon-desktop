@@ -9,6 +9,7 @@ import docx
 import pytest
 from playwright.sync_api import Locator, expect
 
+from .journey_composer import add, items
 from .person import LONG, Person
 from .server import Cocoon
 
@@ -155,3 +156,74 @@ def test_an_answer_far_down_a_long_form_is_shown_first(person: Person, cocoon: C
     person.button("canvas.previous", review(person)).click()
     expect(cells.last).to_be_in_viewport(timeout=LONG)
     expect(cells.last).to_have_attribute("aria-current", "true")
+
+
+def word(path: pathlib.Path, lines: list[str], table: list[tuple[str, str]] | None = None, last: str = "") -> pathlib.Path:
+    file = docx.Document()
+    for line in lines:
+        file.add_paragraph(line)
+    if table:
+        rows = file.add_table(len(table), 2).rows
+        for row, words in zip(rows, table, strict=True):
+            row.cells[0].text, row.cells[1].text = words
+    if last:
+        file.add_paragraph(last)
+    file.save(path)
+    return path
+
+
+def test_a_form_is_filled_from_a_file(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
+    """The request, the form and the file with the answers; each answer with the place it was read; the file saved."""
+    page = person.page
+    blank = word(tmp_path / "Registration.docx", ["Registration", "Name: ____  Phone: ____"], [("Email", ""), ("Allergies", "")], "Signature: ____")
+    mine = word(tmp_path / "About me.docx", ["Name: Nadia Fortin", "Phone: 418 555-0123", "Email: nadia@example.org"])
+    with page.expect_file_chooser() as chooser:
+        add(person, "composer.attachFiles")
+    chooser.value.set_files([mine, blank])
+    expect(items(person)).to_have_count(2)
+    person.ask(person.pick("Fill in this form with my information", "Remplis ce formulaire avec mes informations"))
+    page.wait_for_url("**/#/s/**", timeout=LONG)
+    person.answered()
+    expect(person.work).to_contain_text("Registration", timeout=LONG)
+    expect(person.talk).to_contain_text("Allergies")
+    expect(person.talk).to_contain_text("Signature")
+    expect(review(person)).to_contain_text("1 / 2")
+    expect(person.work.locator(".cv-change ins")).to_have_text(["Nadia Fortin", "418 555-0123"])
+    # Each blank of the line says where its answer was read.
+    read = review(person).get_by_role("list", name=person.t("canvas.readFrom")).get_by_role("button")
+    expect(read).to_contain_text(["Name: Nadia Fortin", "Phone: 418 555-0123"])
+    decide(person, "accept", 1)
+    # The second answer has its own source.
+    expect(read).to_have_count(1, timeout=LONG)
+    read.click()
+    expect(person.work.locator(".cv-pulse")).to_have_text("Email: nadia@example.org", timeout=LONG)
+    person.button("chat.review", person.talk).click()
+    expect(waiting(person)).to_be_in_viewport(timeout=LONG)
+    decide(person, "accept", 0)
+    person.save_copy()
+    file = docx.Document(str(cocoon.saved(".docx")))
+    assert [one.text for one in file.paragraphs if one.text] == ["Registration", "Name: Nadia Fortin  Phone: 418 555-0123", "Signature: ____"]
+    assert [[one.text for one in row.cells] for row in file.tables[0].rows] == [["Email", "nadia@example.org"], ["Allergies", ""]]
+
+
+def test_a_source_opened_while_an_answer_leaves_stays(person: Person, tmp_path: pathlib.Path) -> None:
+    """« Accept », then at once the source beside it: the next answer does not take the page back."""
+    page = person.page
+    blank = word(tmp_path / "Registration.docx", ["Registration", "Name: ____"], [("Email", ""), ("Allergies", "")])
+    mine = word(tmp_path / "About me.docx", ["Name: Nadia Fortin", "Email: nadia@example.org"])
+    with page.expect_file_chooser() as chooser:
+        add(person, "composer.attachFiles")
+    chooser.value.set_files([mine, blank])
+    expect(items(person)).to_have_count(2)
+    person.ask(person.pick("Fill in this form with my information", "Remplis ce formulaire avec mes informations"))
+    page.wait_for_url("**/#/s/**", timeout=LONG)
+    person.answered()
+    expect(review(person)).to_contain_text("1 / 2", timeout=LONG)
+    slow(person, 900)
+    page.wait_for_timeout(700)
+    review(person).get_by_role("button", name=person.t("canvas.accept"), exact=True).click()
+    review(person).get_by_role("list", name=person.t("canvas.readFrom")).get_by_role("button").click()
+    lines = person.work.get_by_role("textbox", name="About me")
+    expect(lines).to_be_visible(timeout=LONG)
+    page.wait_for_timeout(2500)
+    expect(lines).to_be_visible()
