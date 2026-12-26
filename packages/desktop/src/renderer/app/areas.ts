@@ -86,7 +86,7 @@ interface AreaEvents {
   /** A source was pressed in the conversation: the canvas opens it at that place. */
   citation: { sessionId: string; citation: Citation };
   /** Go to a block, a cell range or a slide of the work. */
-  reveal: { docId: string; blockId?: string; /** A cell of that table, « row:column » as its editor counts them. */ cell?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; /** The words quoted, to find them on that page of a source. */ excerpt?: string; /** By a press: it takes the place of what was pressed before and still opens. */ asked?: boolean };
+  reveal: { docId: string; blockId?: string; /** A cell of that table, « row:column » as its editor counts them. */ cell?: string; /** A field of a PDF form. */ field?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; /** The words quoted, to find them on that page of a source. */ excerpt?: string; /** By a press: it takes the place of what was pressed before and still opens. */ asked?: boolean };
   /** Words put in the composer: an example, a command, « ask about this ». */
   compose: { text: string; focus?: boolean; /** The command `text` names, when it is known: the composer can take it as chosen. */ command?: { pluginId: string; commandId: string } };
 }

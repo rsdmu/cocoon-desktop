@@ -142,6 +142,8 @@ export function forced(op: DocOp, now: CanvasDoc, was?: CanvasDoc): DocOp | null
       if (tableCells(there(now), op) && (!was || keepsPlace(there(was), there(now), op))) return op;
       return { op: "insert_block", afterId: blocks.at(-1)?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text: wordsOf(op) }], author: "user" } };
     }
+    case "set_fields":
+      return fieldValues(now.content, op) ? op : null;
     case "set_title": case "set_email": case "add_sheet":
       return op;
     default:
@@ -155,6 +157,7 @@ export function wordsOf(op: DocOp): string {
   if (op.op === "replace_slide" || op.op === "insert_slide") return op.slide.title || op.slide.bullets.join(" ") || op.slide.id;
   if (op.op === "set_cells") return op.cells.map((c) => c.cell?.formula ?? c.cell?.value ?? "").join(" ").trim();
   if (op.op === "set_table_cells") return op.cells.map((c) => c.text).join(" ").trim();
+  if (op.op === "set_fields") return op.fields.map((one) => one.value).join(" ").trim();
   if (op.op === "set_title") return op.title;
   if (op.op === "set_email") return op.subject ?? [...(op.to ?? []), ...(op.cc ?? [])].join(" ");
   return "";

@@ -4,6 +4,7 @@ import { useT } from "../../../i18n/index.js";
 import { Button, State, matchKeys } from "@cocoon/kit";
 import type { EditorProps } from "../../areas.js";
 import { AskHere } from "./AskHere.js";
+import { Fields } from "./Fields.js";
 import { ImageView } from "./ImageView.js";
 import type { ViewHandle } from "./PdfView.js";
 import { SourceBar, type Mode } from "./SourceBar.js";
@@ -11,14 +12,15 @@ import { TextView } from "./TextView.js";
 import type { Hit } from "./find.js";
 import type { PDFDocumentProxy, PageWords } from "./pdf.js";
 import { useFind, type Find } from "./useFind.js";
+import { useForm } from "./useForm.js";
 import { useGoal } from "./useGoal.js";
 import { useSource } from "./useSource.js";
 import "./SourceViewer.css";
 
 const NONE: Hit[] = [];
 
-/** A PDF, a scan or an image: read, searched, quoted; never changed. */
-export function SourceViewer({ doc }: EditorProps) {
+/** A PDF, a scan or an image: read, searched, quoted; written in only where a form asks. */
+export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
   const t = useT(sourceWords);
   const content = doc.content.kind === "source" ? doc.content : null;
   const mime = content?.mime ?? "";
@@ -64,6 +66,12 @@ export function SourceViewer({ doc }: EditorProps) {
     if (hit.page !== seen.current || find.hits.length === 1) goTo(hit.page);
   });
 
+  const toSheet = useCallback(() => {
+    forget();
+    setMode("page");
+  }, [forget]);
+  const form = useForm(doc, changeSets, mode === "page" && pdf !== null, view, toSheet);
+
   const { open: finding, setOpen, go } = find;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -107,6 +115,7 @@ export function SourceViewer({ doc }: EditorProps) {
           ref={view} pdf={source.pdf} first={source.first} label={label}
           pageLabel={(number) => t("pageOf", { page: number, count })}
           hits={hits} current={current} edge={edge} words={words} onPage={onPage} onFitted={setFitted}
+          over={form.fields.length ? (number, box, scale) => <Fields page={number} box={box} scale={scale} form={form} readOnly={readOnly} /> : undefined}
         />
       ) : source.state === "image" ? (
         <ImageView ref={view} url={source.url} size={source.size} turned={turned} label={label} edge={edge !== null || current !== null} onFitted={setFitted} />

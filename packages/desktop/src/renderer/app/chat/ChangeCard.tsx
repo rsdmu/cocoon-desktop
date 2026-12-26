@@ -23,7 +23,7 @@ export function placeOfChange(docId: string, change: Change | undefined): Parame
     const to = a1(Math.max(...rows), Math.max(...cols));
     return { docId, range: { sheetId: op.sheetId, a1: from === to ? from : `${from}:${to}` } };
   }
-  if (op.op === "set_table_cells") return { docId, ...placeOf(op) };
+  if (op.op === "set_table_cells" || op.op === "set_fields") return { docId, ...placeOf(op) };
   if ("blockId" in op) return { docId, blockId: op.blockId };
   if ("slideId" in op) return { docId, slideId: op.slideId };
   if (op.op === "insert_block") return { docId, blockId: op.afterId ?? undefined };

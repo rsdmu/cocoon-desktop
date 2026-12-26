@@ -17,7 +17,7 @@ import { ReviewBar } from "./ReviewBar.js";
 import { SaveDialog } from "./SaveDialog.js";
 import { TopPanes } from "./TopPanes.js";
 import { useSaving } from "./useSaving.js";
-import { placeOf, waitingIn } from "./work.js";
+import { isForm, placeOf, waitingIn } from "./work.js";
 import "./canvas.css";
 
 /** Under this width the acts done less often go in « More ». */
@@ -114,7 +114,7 @@ function useTight() {
 function typingElsewhere(canvas: HTMLElement | null): boolean {
   const at = document.activeElement;
   if (!(at instanceof HTMLElement) || !(at.isContentEditable || at.matches("input, textarea"))) return false;
-  return !canvas?.contains(at) || at.matches(".cv-name-field");
+  return !canvas?.contains(at) || at.matches(".cv-name-field, .cv-src-bar input");
 }
 
 interface WorkProps extends Omit<CanvasProps, "sessionId"> { session: SessionDetail; doc: CanvasDoc; canEdit: boolean }
@@ -137,7 +137,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   const canvas = useRef<HTMLDivElement>(null);
   const [zooming, setZooming] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
-  const source = doc.content.kind === "source";
+  const source = doc.content.kind === "source" && !isForm(doc.content);
   const readOnly = !canEdit || source;
   const waiting = !readOnly && waitingIn(sets).length > 0;
 
