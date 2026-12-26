@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import math
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -37,8 +38,9 @@ class PdfMaker:
         size: float = 12,
         pictures: Iterable[tuple[Path, tuple[float, float, float, float]]] = (),
         rotation: int = 0,
+        turn: int = 0,
     ) -> "PdfMaker":
-        """`pictures`: (file, (left, top, right, bottom)). `rotation` turns the page as a viewer shows it."""
+        """`pictures`: (file, (left, top, right, bottom)). `rotation` turns the page as a viewer shows it, `turn` each text, against the clock."""
         page = self.document.new_page(width, height)
         for file, (left, top, right, bottom) in pictures:
             with Image.open(file) as source:
@@ -49,18 +51,19 @@ class PdfMaker:
             picture.set_matrix(matrix)
             page.insert_obj(picture)
         for left, baseline, text in texts:
-            self._write(page, left, height - baseline, text, size)
+            self._write(page, left, height - baseline, text, size, turn)
         page.gen_content()
         page.set_rotation(rotation)
         page.close()
         return self
 
-    def _write(self, page: Any, x: float, y: float, text: str, size: float) -> None:
+    def _write(self, page: Any, x: float, y: float, text: str, size: float, turn: int = 0) -> None:
         item = pdfium_c.FPDFPageObj_CreateTextObj(self.document, self.font, size)
         encoded = (text + "\0").encode("utf-16-le")
         units = (ctypes.c_ushort * (len(encoded) // 2)).from_buffer_copy(encoded)
         assert pdfium_c.FPDFText_SetText(item, units)
-        pdfium_c.FPDFPageObj_Transform(item, 1, 0, 0, 1, x, y)
+        cos, sin = round(math.cos(math.radians(turn))), round(math.sin(math.radians(turn)))
+        pdfium_c.FPDFPageObj_Transform(item, cos, sin, -sin, cos, x, y)
         pdfium_c.FPDFPage_InsertObject(page, item)
 
     def save(self, path: Path) -> Path:

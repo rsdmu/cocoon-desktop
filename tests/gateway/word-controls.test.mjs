@@ -152,3 +152,18 @@ describe("content controls of a Word file", () => {
     assert.equal(written(word(p(mark, r("Old"))), say("New")).body, p(mark, r("New")));
   });
 });
+
+describe("the merged cells of a Word table", () => {
+  const like = (props, text = "") => `<w:tc><w:tcPr>${props}</w:tcPr>${p(r(text))}</w:tc>`;
+
+  it("are told apart from the empty ones: across, down, and where a row is short", () => {
+    const wide = table(row(like('<w:gridSpan w:val="2"/>', "Child")), row(cell(p(r("Name"))), cell(p())), row(like('<w:vMerge w:val="restart"/>', "Notes"), cell(p())), row(like("<w:vMerge/>"), cell(p())), row(cell(p(r("Town")))));
+    const { content, halves } = openDocx(word(p(r("Card")), wide), "k");
+    assert.deepEqual(words(content.blocks[1]), [["Child", ""], ["Name", ""], ["Notes", ""], ["", ""], ["Town", ""]]);
+    assert.deepEqual(halves, { [content.blocks[1].id]: ["0:1", "3:0", "4:1"] });
+  });
+
+  it("are not spoken of when there are none", () => {
+    assert.equal("halves" in openDocx(word(table(row(cell(p(r("Name"))), cell(p())))), "k"), false);
+  });
+});

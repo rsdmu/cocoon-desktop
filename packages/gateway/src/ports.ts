@@ -134,6 +134,8 @@ export interface OpenedFile {
   sourcePath: string | null;
   sourceSha256: string | null;
   assets?: Array<{ id: string; mime: string; bytes: Buffer }>;
+  /** Cells that are the other half of a merged one, by block, as « row:column »: they show as empty, and nobody can write there. */
+  halves?: Record<string, string[]>;
 }
 
 /** An image of a document, by the id its block names; null when its bytes are not there. */
@@ -179,6 +181,8 @@ export interface DocsPort {
   /** Takes back what a proposal still asks; what it had taken the place of waits again, as far as it fits, and its set is returned. */
   withdraw(docId: string, setId: string, deviceId: string): ChangeSet | null;
   changeSets(docId: string): ChangeSet[];
+  /** The cells that were the other half of a merged one when the file was opened, by block. */
+  halves(id: string): Record<string, string[]>;
   save(id: string, input: SaveInput): Promise<SaveResult>;
   download(id: string, format: ExportFormat, marked: boolean): Promise<Rendered>;
   history(id: string): HistoryEntry[];

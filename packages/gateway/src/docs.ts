@@ -119,5 +119,6 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
 
     putUpload: (name, bytes) => uploads.put(name, bytes),
     getUpload: (uploadId) => uploads.get(uploadId),
+    halves: (id) => find(id).halves ?? {},
   };
 }

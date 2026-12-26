@@ -232,6 +232,18 @@ describe("the words around an answer", () => {
     assert.equal(after(list, born, [list[0], ["", ""], ["", ""], ["", ""]]), "stale", "a row more");
   });
 
+  it("a cell with its own label, however its blank is drawn, may be answered before the ones under it", () => {
+    const [name, city] = [cell(0, 0, "Name: Marie"), cell(1, 0, "City: Laval")];
+    for (const blank of ["|__|__|__|", "[your answer]", "Tap here", "- - - -"]) {
+      const card = [[`Name: ${blank}`, ""], [`City: ${blank}`, ""]];
+      const form = asked(doc(table(...card)), name, city);
+      form.settle({ accept: [form.set.changes[0].id] });
+      form.settle({ accept: [form.set.changes[1].id] });
+      assert.deepEqual([form.statuses(), form.grid()], ["accepted,accepted", [["Name: Marie", ""], ["City: Laval", ""]]], blank);
+      assert.equal(after(card, city, [["Phone: 514", ""], card[1]]), "stale", "another cell stands above");
+    }
+  });
+
   it("an answer in a table that is itself proposed waits for the table", () => {
     const form = asked(doc(table(["Name", ""], ["City", ""])), { op: "replace_block", blockId: "t", block: table(["Phone", ""], ["Name", ""]) }, cell(1, 1, "Marie"));
     const [whole, answer] = form.set.changes;
