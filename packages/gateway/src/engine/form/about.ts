@@ -55,17 +55,27 @@ export interface Met {
   again: boolean;
 }
 
+const KIN = /mother|father|parent|guardian|spouse|co-|brother|sister/;
+
 /** Follows the lines of a form or of a file, one after the other. */
 export function follow(): { start(): void; meet(label: string, title: string, part?: string, value?: string): Met } {
   let now = NOBODY;
   /** The last one who is a person. */
   let person = NOBODY;
   const met = new Set<string>();
+  /** « Current employment » is the person's; after « Mother », it may be hers. */
+  let before = "";
+  const after = (title: string): string => {
+    if (roleOf(title) === "employer" && KIN.test(roleOf(before))) return `${before}: ${title}`;
+    before = title;
+    return title;
+  };
   return {
     start: () => {
       now = person = NOBODY;
     },
-    meet: (label, title, part = title, value) => {
+    meet: (label, heading, part = heading, value) => {
+      const title = after(heading);
       const asked = askedBy(label);
       if (!asked) {
         if (maySayWho(label) || (value !== undefined && A_NAME.test(value.trim()))) now = { role: fold(label).trim() || "other", label: label.trim() };

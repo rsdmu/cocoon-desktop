@@ -120,14 +120,19 @@ export const maySayWho = (label: string): boolean => /^(?:from|to|de|a|cc|others
 /** About the one before, though they name someone: « Relationship to the child », « Number of children », « Student number ». */
 const AS_BEFORE = /^(?:relationship|relation|lien|parente|number of|nombre d)|^(?:vehicle|car) (?:make|model|year|colou?r|type|plate|make and model)$|^(?:marque|modele|annee|couleur|marque et modele) (?:du vehicule|de la voiture)$|^(?:student|patient|customer|client) (?:number|no|id|code)$|^(?:numero|no|code) (?:de |d')(?:etudiante?|eleve|patiente?|cliente?)$/;
 
+/** « Session given by », « Plaque au nom de »: a name comes next, whatever stands before. */
+const WAITS = /(?:^| )(?:by|with|for|of|to|par|avec|de|a|pour|chez)(?: (?:whom?|qui))?$/;
+const TIE = /^(?:relationship|relation|lien|parente)\b/;
+
 /** Is it said of the same person as the line before? « Health card » is, « Health provider » is not. When in doubt, no. */
 export function ofTheSame(label: string): boolean {
   const said = evened(label).replace(/\([^)]{0,80}\)?/g, " ").replace(/[\s:;,.?!…_-]+$/, "").trim();
+  const wanted = said.replace(ASKED_FOR, "");
+  if (WAITS.test(wanted) && !TIE.test(said)) return false;
   if (AS_BEFORE.test(said) || OF_ONESELF.test(said)) return true;
   // « Education level », « Years of experience »: of these words, only some name others.
   const role = roleOf(said).split("+").some((one) => !/^(?:event|studies|before)?$/.test(one));
   if (role) return false;
-  const wanted = said.replace(ASKED_FOR, "");
   if ([said, wanted].some((one) => ALONE.has(one) || ENGLISH.has(one) || FRENCH.has(one)) || HOW.test(said)) return true;
   const french = FRENCH_WORDS.test(said) || /[àâçéèêëîïôùû]/i.test(label);
   const head = french ? /^(?:(?:votre|vos|la|le|les) |l')?([a-z'-]+)/.exec(said)?.[1] : / ?([a-z'-]+)$/.exec(said.replace(/ (?:of|for|to|in|on|at|with|by|from|per|spoken|requested|required)\b.*$/, ""))?.[1];
