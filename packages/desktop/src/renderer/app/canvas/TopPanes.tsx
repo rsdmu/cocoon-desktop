@@ -3,7 +3,7 @@ import type { CanvasDoc, DocSummary } from "@cocoon/shared";
 import { actions, useConnectors, useMe, useSettings } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
-import { Button, IconButton, Popover, type MenuItem } from "@cocoon/kit";
+import { Button, IconButton, Popover, type MenuItem, isComposing } from "@cocoon/kit";
 import { go } from "../areas.js";
 import { DocTabs } from "./DocTabs.js";
 import { senderOf } from "./email/address.js";
@@ -52,7 +52,7 @@ function Name({ doc, readOnly, saving }: NameProps) {
     if (title && title !== doc.title) void actions.edit(doc.id, [{ op: "set_title", title }]).catch(() => undefined);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event.nativeEvent)) return;
     if (event.key !== "Enter" && event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();

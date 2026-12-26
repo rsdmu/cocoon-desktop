@@ -50,6 +50,18 @@ export function ariaKeys(keys: string, mac = onApple()): string {
 
 type KeyPress = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"> & { code?: string };
 
+/**
+ * An accent or a word is being composed: every key belongs to it. Safari ends the word just before
+ * the Enter that chose it, and only the number 229 still tells that this Enter was not for the page.
+ */
+export const isComposing = (event: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean => event.isComposing || event.keyCode === 229;
+
+/** The letter of a key: on a Russian, a Greek or an Arabic keyboard, the Latin one of the same place, as for ⌘C. */
+export function letterOf({ key, code }: Pick<KeyPress, "key" | "code">): string {
+  const other = key.length === 1 && /\p{L}/u.test(key) && !/\p{Script=Latin}/u.test(key);
+  return (other && /^Key([A-Z])$/.exec(code ?? "")?.[1]?.toLowerCase()) || key;
+}
+
 /** Is this press one of these keys? Every modifier counts: Mod+S is not Mod+Shift+S. */
 export function matchKeys(event: KeyPress, keys: string, mac = onApple()): boolean {
   return ways(keys).some((way) => {
@@ -59,7 +71,7 @@ export function matchKeys(event: KeyPress, keys: string, mac = onApple()): boole
     const meta = held.has("Meta") || (held.has("Mod") && mac);
     const control = held.has("Control") || held.has("Ctrl") || (held.has("Mod") && !mac);
     if (event.metaKey !== meta || event.ctrlKey !== control) return false;
-    const pressed = event.key === " " ? "Space" : event.key;
+    const pressed = event.key === " " ? "Space" : letterOf(event);
     const letter = /^[a-z0-9]$/i.test(key);
     const signs = key.length === 1 && !letter;
     // `?` or `/` may need Shift or Alt on some keyboards (`/` on a French one): the sign itself is enough.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SessionDetail } from "@cocoon/shared";
-import { IconButton, Menu } from "@cocoon/kit";
+import { IconButton, Menu, isComposing } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { toastError } from "../../client/say.js";
@@ -54,7 +54,7 @@ function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; wri
       onChange={(event) => setValue(event.target.value)}
       onBlur={() => writing && keep()}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
+        if (isComposing(event.nativeEvent)) return;
         if (event.key === "Enter") {
           // Else the same key presses the name, which has the focus by then, and opens the field again.
           event.preventDefault();
