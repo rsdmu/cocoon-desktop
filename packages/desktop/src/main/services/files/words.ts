@@ -30,7 +30,7 @@ export const warn = {
   imageLost: w("A picture could not be added. Its description is there instead.", "Une image n’a pas pu être ajoutée. Sa description la remplace."),
   webp: w("A WebP picture is in the file. Some programs, among them older versions of Word, do not show this format.", "Une image WebP est dans le fichier. Certains logiciels, dont d’anciennes versions de Word, n’affichent pas ce format."),
   undrawn: (labels: string) =>
-    w(`Some programs may not show all the letters of these answers, though they are in the file: ${labels}. Look at them before you send it.`, `Certains logiciels peuvent ne pas montrer toutes les lettres de ces réponses, même si elles sont dans le fichier : ${labels}. Vérifiez-les avant de l’envoyer.`),
+    w(`These answers may not show in full on the form, though they are in the file: ${labels}. Shorten them, or look at them before you send it.`, `Ces réponses peuvent ne pas paraître au complet sur le formulaire, même si elles sont dans le fichier : ${labels}. Raccourcissez-les, ou vérifiez-les avant de l’envoyer.`),
   notMarked: w("There is no original Word file to compare with. The changes are not marked.", "Il n’y a pas de fichier Word d’origine à comparer. Les changements ne sont pas marqués."),
 } as const;
 

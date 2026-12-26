@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 from pypdf.constants import UserAccessPermissions
 
 from cocoon_adapters.docs_ocr import extract_document
@@ -12,7 +13,7 @@ from cocoon_adapters.pdf_form import PdfFormError, pdf_form_read, pdf_form_write
 from cocoon_adapters.pdf_text import open_pdf
 from cocoon_policy.paths import PathPolicy
 from pdf_files import PdfMaker, stacked
-from pdf_forms import COMB, HEIGHT, READ_ONLY, SEVERAL_LINES, WIDTH, FormMaker, kept
+from pdf_forms import COMB, HEIGHT, PASSWORD, READ_ONLY, SEVERAL_LINES, WIDTH, FormMaker, kept
 
 
 @pytest.fixture
@@ -158,6 +159,65 @@ def test_curly_signs_are_typed_as_a_keyboard_does_and_undrawn_letters_are_told(t
     assert kept(tmp_path / "out.pdf") == {"a": "L'été - « bien » ... \"oui\"", "b": "Nguyễn"}
 
 
+def test_line_breaks_count_where_a_field_has_several_lines(tmp_path: Path, policy: PathPolicy) -> None:
+    source = FormMaker().text("a", 50, 104, 200, 60, flags=SEVERAL_LINES, value="One Two").text("b", 50, 204, value="One Two").save(tmp_path / "form.pdf")
+    pdf_form_write(tmp_path / "out.pdf", source, {"a": "One\nTwo", "b": "One\nTwo  three"}, policy=policy)
+    assert {name: one["value"] for name, one in read(tmp_path / "out.pdf", policy).items()} == {"a": "One\nTwo", "b": "One Two  three"}
+
+
+def test_signs_that_would_be_drawn_wrong_are_typed_as_a_keyboard_does(tmp_path: Path, policy: PathPolicy) -> None:
+    source = FormMaker().text("a", 50, 104, 300, 60, flags=SEVERAL_LINES).save(tmp_path / "form.pdf")
+    out = pdf_form_write(tmp_path / "out.pdf", source, {"a": "\u2022 10\u202f000\u00a0$\tco\u2011op\nCafe\u0301\u200b"}, policy=policy)
+    assert (kept(tmp_path / "out.pdf")["a"], out) == ("- 10 000 $ co-op\r\nCafé", {"undrawn": []})
+
+
+def test_an_answer_cut_on_paper_is_told_and_one_that_fits_is_not(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Remarks").say(54, 115, "in a few words").text("a", 50, 104, 200, 40, flags=SEVERAL_LINES, size=11)
+    source = made.say(50, 200, "Name").text("b", 50, 204, 100, size=11, value="Zoé Roy", drawn="Zoé Roy").save(tmp_path / "form.pdf")
+    made = FormMaker().say(50, 100, "Code").say(130, 116, "abcdef").text("c", 50, 104, 70, size=11).say(50, 200, "Secret").text("d", 50, 204, flags=PASSWORD)
+    other = made.say(50, 300, "Notes").say(52, 316, "abcdef").text("e", 50, 304, 60, size=11).save(tmp_path / "other.pdf")
+    assert pdf_form_write(tmp_path / "out.pdf", other, {"c": "Anticonstitutionnellement", "d": "abc", "e": "mmmmm abcdef"}, policy=policy) == {"undrawn": ["Code", "Notes"]}
+    for values, cut in [
+        ({"a": "We come back on Monday. " * 12}, ["Remarks"]),
+        ({"a": "one\ntwo\nthree\nfour\nfive"}, ["Remarks"]),
+        ({"b": "Maximilienne de la Durantaye"}, ["Name"]),
+        ({"a": "in a few words", "b": "Ana Diaz-Roy"}, []),
+        ({"a": "one well-\nknown well-" + "known" * 5}, []),
+        ({"b": ""}, []),
+    ]:
+        assert pdf_form_write(tmp_path / "out.pdf", source, values, policy=policy) == {"undrawn": cut}, values
+
+
+def test_a_list_is_emptied_and_answered_again(tmp_path: Path, policy: PathPolicy) -> None:
+    pdf_form_write(tmp_path / "one.pdf", card().save(tmp_path / "card.pdf"), {"Dropdown8": "Ontario"}, policy=policy)
+    pdf_form_write(tmp_path / "two.pdf", tmp_path / "one.pdf", {"Dropdown8": "", "Text1": "Nadia"}, policy=policy)
+    fields = read(tmp_path / "two.pdf", policy)
+    assert (fields["Dropdown8"]["value"], fields["Text1"]["value"], kept(tmp_path / "two.pdf")["Dropdown8"]) == ("", "Nadia", "")
+    assert _ink(tmp_path / "two.pdf", fields["Dropdown8"]["box"]) == _ink(tmp_path / "card.pdf", fields["Dropdown8"]["box"])
+    pdf_form_write(tmp_path / "three.pdf", tmp_path / "two.pdf", {"Dropdown8": "Quebec"}, policy=policy)
+    assert kept(tmp_path / "three.pdf")["Dropdown8"] == "QC"
+
+
+def test_a_length_said_by_the_group_of_a_field_is_known(tmp_path: Path, policy: PathPolicy) -> None:
+    source = FormMaker().grouped("a", 50, 104, 8).grouped("b", 50, 154, 400).text("c", 50, 204, most=5).save(tmp_path / "form.pdf")
+    assert [one.get("most") for one in read(source, policy).values()] == [8, None, 5]
+    pdf_form_write(tmp_path / "out.pdf", source, {"a": "2026/12/"}, policy=policy)
+    assert [one["value"] for one in read(tmp_path / "out.pdf", policy).values()] == ["2026/12/", "", ""]
+
+
+@pytest.mark.parametrize("password", ["", "owner"])
+def test_the_second_copy_that_adobe_adds_does_not_hide_the_answers(tmp_path: Path, policy: PathPolicy, password: str) -> None:
+    made = card().adobe()
+    source = made.save(tmp_path / "tax.pdf", password, UserAccessPermissions.PRINT | UserAccessPermissions.FILL_FORM_FIELDS)
+    root = PdfReader(source).trailer["/Root"]
+    assert "/XFA" in root["/AcroForm"] and "/Perms" in root
+    pdf_form_write(tmp_path / "out.pdf", source, VALUES, policy=policy)
+    assert {name: one["value"] for name, one in read(tmp_path / "out.pdf", policy).items() if name in VALUES} == VALUES
+    again = PdfReader(tmp_path / "out.pdf")
+    assert "/XFA" not in again.trailer["/Root"]["/AcroForm"] and "/Perms" not in again.trailer["/Root"]
+    assert again.is_encrypted == bool(password) and kept(tmp_path / "out.pdf")["Text1"] == VALUES["Text1"]
+
+
 def test_a_label_can_stand_far_from_its_field(tmp_path: Path, policy: PathPolicy) -> None:
     made = FormMaker()
     for i, label in enumerate(["Family name:", "Street and number:", "Town:"]):
@@ -188,15 +248,14 @@ def test_the_reader_of_documents_gives_the_form_with_the_pages(tmp_path: Path, p
 
 def test_what_cannot_be_written_is_refused_by_name(tmp_path: Path, policy: PathPolicy) -> None:
     source = card().save(tmp_path / "card.pdf")
-    for name, value, said in [("Text9", "B", "Card number » cannot"), ("Signature10", "Nadia", "Signature » cannot"), ("Dropdown8", "Alberta", "Alberta"), ("Text2", "J8X 1A1 and more", "Postal code"), ("nothing", "x", "nothing")]:
+    for name, value, said in [("Text9", "B", "Card number » cannot"), ("Signature10", "Nadia", "Signature » cannot"), ("Dropdown8", "Alberta", "Alberta"), ("Text2", "J8X 1A1 and more", "Postal code"), ("nothing", "x", "nothing"), ("nowhere", "x", "nowhere")]:
         with pytest.raises(PdfFormError, match=said):
             pdf_form_write(tmp_path / "out.pdf", source, {name: value}, policy=policy)
 
 
 def test_forms_that_cannot_be_filled_without_harm_say_why(tmp_path: Path, policy: PathPolicy) -> None:
     signed = FormMaker().say(50, 100, "Name").text("a", 50, 104).signature("s", 50, 200, signed=True).save(tmp_path / "signed.pdf")
-    adobe = FormMaker().text("a", 50, 104)
-    adobe.more = {"XFA": "<xdp/>"}
+    adobe = FormMaker().text("a", 50, 104).adobe(whole=True)
     closed = card().save(tmp_path / "closed.pdf", "owner", UserAccessPermissions.PRINT)
     fillable = card().save(tmp_path / "fillable.pdf", "owner", UserAccessPermissions.PRINT | UserAccessPermissions.FILL_FORM_FIELDS)
     plain = PdfMaker().page(stacked(["No form here"])).save(tmp_path / "plain.pdf")

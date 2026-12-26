@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, NumberObject, StreamObject, TextStringObject
+from pypdf.generic import ArrayObject, BooleanObject, DictionaryObject, FloatObject, NameObject, NumberObject, StreamObject, TextStringObject
 
 WIDTH, HEIGHT = 612, 792
-READ_ONLY, SEVERAL_LINES, COMB, RADIO, LIST = 1, 1 << 12, 1 << 24, 1 << 15 | 1 << 14, 1 << 17
+READ_ONLY, SEVERAL_LINES, PASSWORD, COMB, RADIO, LIST = 1, 1 << 12, 1 << 13, 1 << 24, 1 << 15 | 1 << 14, 1 << 17
 
 
 def _pdf(value: Any) -> Any:
@@ -17,7 +17,9 @@ def _pdf(value: Any) -> Any:
         return DictionaryObject({NameObject(f"/{key}"): _pdf(one) for key, one in value.items()})
     if isinstance(value, (list, tuple)):
         return ArrayObject([_pdf(one) for one in value])
-    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+    if isinstance(value, bool):
+        return BooleanObject(value)
+    if not isinstance(value, (int, float, str)):
         return value
     if isinstance(value, int):
         return NumberObject(value)
@@ -33,6 +35,7 @@ class FormMaker:
         self.font = self.writer._add_object(_pdf({"Type": "/Font", "Subtype": "/Type1", "BaseFont": "/Helvetica", "Encoding": "/WinAnsiEncoding"}))
         self.fields: list[Any] = []
         self.more: dict[str, Any] = {}
+        self.root: dict[str, Any] = {}
         self.page()
 
     def page(self) -> "FormMaker":
@@ -78,13 +81,27 @@ class FormMaker:
     def _states(self, on: str) -> dict[str, Any]:
         return {"AS": "/Off", "AP": {"N": {on: self._drawn("0 0 12 12 re f"), "Off": self._drawn("")}}}
 
-    def text(self, name: str, x: float, y: float, width: float = 200, height: float = 18, *, tip: str = "", flags: int = 0, most: int = 0, value: str = "", drawn: str = "", hidden: bool = False) -> "FormMaker":
+    def text(self, name: str, x: float, y: float, width: float = 200, height: float = 18, *, tip: str = "", flags: int = 0, most: int = 0, value: str = "", drawn: str = "", hidden: bool = False, size: int = 0) -> "FormMaker":
         more = {**({"TU": tip} if tip else {}), **({"MaxLen": most} if most else {}), **({"V": value} if value else {}), **({"F": 2} if hidden else {})}
         if drawn:
             look = self._drawn(f"BT /Helv 11 Tf 2 5 Td ({drawn}) Tj ET", width, height)
             look.get_object().update(_pdf({"Resources": {"Font": {"Helv": self.font}}}))
             more["AP"] = {"N": look}
-        self._widget((x, y, width, height), {"FT": "/Tx", "T": name, "Ff": flags, "DA": "/Helv 0 Tf 0 g".replace("/Helv", " /Helv"), **more})
+        self._widget((x, y, width, height), {"FT": "/Tx", "T": name, "Ff": flags, "DA": f" /Helv {size} Tf 0 g", **more})
+        return self
+
+    def grouped(self, name: str, x: float, y: float, most: int, width: float = 200) -> "FormMaker":
+        """A field whose name and length are said by its group, as Word's forms do."""
+        parent = self.writer._add_object(_pdf({"FT": "/Tx", "T": name, "MaxLen": most, "Kids": []}))
+        parent.get_object()["/Kids"].append(self._widget((x, y, width, 18), {"Parent": parent, "DA": " /Helv 11 Tf 0 g"}, top=False))
+        self.fields.append(parent)
+        return self
+
+    def adobe(self, whole: bool = False) -> "FormMaker":
+        """The second copy of the fields, and the right to change the form; `whole`: with nothing else to show."""
+        self.more = {"XFA": ["preamble", self._drawn("<xdp>/XFA [1 0 R]</xdp>"), "template", self._drawn("<template/>")]}
+        rights = _pdf({"Type": "/Sig", "Filter": "/Adobe.PPKLite", "ByteRange": [0, 1, 2, 3], "Contents": "sealed"})
+        self.root = {"Perms": {"UR3": self.writer._add_object(rights)}, **({"NeedsRendering": True} if whole else {})}
         return self
 
     def check(self, name: str, x: float, y: float, *, tip: str = "") -> "FormMaker":
@@ -111,6 +128,7 @@ class FormMaker:
     def save(self, path: Path, password: str = "", permissions: int | None = None) -> Path:
         form = {"Fields": self.fields, "DR": {"Font": {"Helv": self.font}}, "DA": " /Helv 0 Tf 0 g", **self.more}
         self.writer._root_object[NameObject("/AcroForm")] = self.writer._add_object(_pdf(form))
+        self.writer._root_object.update(_pdf(self.root))
         if password:
             self.writer.encrypt("", password, permissions_flag=permissions)
         self.writer.write(str(path))
