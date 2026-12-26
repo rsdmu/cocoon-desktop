@@ -8,8 +8,10 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 from urllib.parse import urlsplit
 
+import pytest
 from playwright.sync_api import Browser, BrowserContext, Locator, Page, expect
 
 from .server import ROOT
@@ -19,6 +21,8 @@ PATIENCE = float(os.environ.get("COCOON_E2E_PATIENCE", "1"))
 WAIT = int(8_000 * PATIENCE)
 LONG = int(20_000 * PATIENCE)
 expect.set_options(timeout=WAIT)
+# On a Mac « Home » and « End » move the page and not the caret, except in Chrome.
+LINE_START, LINE_END = ("Meta+ArrowLeft", "Meta+ArrowRight") if sys.platform == "darwin" else ("Home", "End")
 TAGS = {"en": "en-CA", "fr": "fr-CA"}
 
 
@@ -41,8 +45,13 @@ class Person:
         self.link_is_cut = False
         page.set_default_timeout(WAIT)
         page.on("console", self._console)
-        page.on("pageerror", lambda error: self.troubles.append(f"page error: {error}"))
+        page.on("pageerror", self._broke)
         page.on("request", self._request)
+
+    def _broke(self, error) -> None:
+        # Said by the engine of Safari where the others are silent: a size is only told one frame later.
+        if "ResizeObserver loop completed" not in str(error):
+            self.troubles.append(f"page error: {error}")
 
     def _console(self, message) -> None:
         if message.type != "error" or (self.link_is_cut and "Failed to load resource" in message.text):
@@ -154,6 +163,27 @@ class Person:
                 return
             self.page.wait_for_timeout(100)
         raise AssertionError(f"Never true: {script}")
+
+    @property
+    def engine(self) -> str:
+        return self.page.context.browser.browser_type.name
+
+    def with_clipboard(self) -> None:
+        """The test reads and writes the clipboard: only Chromium lets it."""
+        if self.engine != "chromium":
+            pytest.skip("The clipboard is only read in Chromium")
+        self.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+
+    def wire(self):
+        """Fingers and input methods, as the system sends them."""
+        if self.engine != "chromium":
+            pytest.skip("Only Chromium can be sent these")
+        return self.page.context.new_cdp_session(self.page)
+
+    def write(self, words: str) -> None:
+        """In the text that is open, with the keys: `fill` writes the page of Firefox in a way no person can."""
+        self.work.locator("[contenteditable='true']").first.click()
+        self.page.keyboard.type(words)
 
     def save_copy(self) -> None:
         """Saves with the one solid act of the work, whichever name it has now."""

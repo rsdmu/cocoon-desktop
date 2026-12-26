@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dialog, Menu, Panel, Popover, Toasts, ToolRail, leaveToasts, toast, type MenuItem } from "./index.js";
 import { placeBeside } from "./behaviour/anchor.js";
 import { letterTo, stepBy } from "./behaviour/roving.js";
+import { focusPressed } from "./behaviour/stops.js";
 import { fitTools } from "./ToolRail.js";
 
 let narrow = false;
@@ -300,5 +301,17 @@ describe("where things go", () => {
     const letters = { typed: "", at: -Infinity };
     expect(letterTo("e", 0, ["Ab", "Écrire", "Envoyer"], letters, 1)).toBe(1);
     expect(letterTo("n", 1, ["Ab", "Écrire", "Envoyer"], letters, 2)).toBe(2);
+  });
+});
+
+describe("Safari", () => {
+  it("gives the focus to a button that is pressed, but not to one that keeps it elsewhere", () => {
+    document.addEventListener("mousedown", focusPressed);
+    render(<><button type="button">One</button><div onMouseDown={(event) => event.preventDefault()}><button type="button">Two</button></div></>);
+    fireEvent.mouseDown(screen.getByText("One"));
+    expect(document.activeElement).toBe(screen.getByText("One"));
+    fireEvent.mouseDown(screen.getByText("Two"));
+    expect(document.activeElement).toBe(screen.getByText("One"));
+    document.removeEventListener("mousedown", focusPressed);
   });
 });

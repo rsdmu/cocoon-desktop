@@ -41,7 +41,7 @@ def test_a_proposed_subject_and_address(person: Person) -> None:
 
 def test_the_copy_and_the_way_to_an_account(person: Person) -> None:
     page = person.page
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     person.begin_work("Email")
     person.work.locator("[contenteditable='true']").last.fill("Bonjour Paul, à mardi.")
     person.button("email.copy", person.work).click()

@@ -149,7 +149,7 @@ def test_a_word_being_composed_is_never_sent(person: Person) -> None:
     page = person.page
     messages = sent(person)
     person.composer.click()
-    wire = page.context.new_cdp_session(page)
+    wire = person.wire()
     enter = {"key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 229}
     wire.send("Input.imeSetComposition", {"text": "とう", "selectionStart": 2, "selectionEnd": 2})
     wire.send("Input.dispatchKeyEvent", {"type": "rawKeyDown", **enter})

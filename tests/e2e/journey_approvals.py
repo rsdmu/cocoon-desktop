@@ -133,7 +133,7 @@ def test_every_question_is_whole_when_low(person: Person, kind: str) -> None:
     elsewhere = kind.startswith("computer")
     if "letter" in kind:
         person.begin_work("Letter")
-        person.work.locator("[contenteditable='true']").first.fill("La bibliothèque ouvre lundi.")
+        person.write("La bibliothèque ouvre lundi.")
     person.ask("Question alpha")
     page.wait_for_url(re.compile("#/s/"), timeout=LONG)
     person.answered()

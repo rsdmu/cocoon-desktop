@@ -63,6 +63,26 @@ describe("the text editor", { timeout: 60_000 }, () => {
     expect(next.contains(document.getSelection()!.anchorNode)).toBe(true);
   });
 
+  it("puts the caret in the words when a line changes its form, and writes itself what would fall beside", () => {
+    render(<Page />);
+    const line = wordsOf("b_hello");
+    put(line, 0);
+    before("insertText", "-");
+    act(() => {
+      (line.firstChild as Text).insertData(0, "-");
+      document.getSelection()!.collapse(line.firstChild, 1);
+      line.dispatchEvent(new InputEvent("input", { inputType: "insertText", bubbles: true }));
+    });
+    expect(before("insertText", " ").defaultPrevented).toBe(true);
+    const item = wordsOf("b_hello");
+    expect(item.tagName).toBe("LI");
+    expect(item.contains(document.getSelection()!.anchorNode)).toBe(true);
+    // The browser put the caret beside the words all the same.
+    act(() => { document.getSelection()!.collapse(document.querySelector('[data-bid="b_hello"]'), 0); document.dispatchEvent(new Event("selectionchange")); });
+    expect(before("insertText", "A").defaultPrevented).toBe(true);
+    expect(wordsOf("b_hello").textContent).toMatch(/^A/);
+  });
+
   it("takes one pasted line as it is, with the look of the words before it, whatever break ends it", () => {
     render(<Page />);
     const paste = (text: string) => {
