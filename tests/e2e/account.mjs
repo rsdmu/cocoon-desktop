@@ -1,6 +1,7 @@
 // Cocoon as `npm run serve` starts it, with a false Google on this computer: nothing goes out, no browser opens.
 // What would have left is written, one line each, in `left.jsonl` beside the data. On the entry, « late »: eleven minutes pass;
-// « hold » and « go »: the assistant thinks and writes nothing, then goes on; a line of JSON: Cocoon proposes these changes on the document in sight, as its assistant would.
+// « hold » and « go »: the assistant thinks and writes nothing, then goes on; a line of JSON: Cocoon proposes these
+// changes on the document in sight, as its assistant would, or tells how the download of the assistant goes.
 import fs from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
@@ -63,7 +64,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (line === "late") Date.now = () => realNow() + 11 * 60_000;
   else if (line === "hold") going = new Promise((done) => { go = done; });
   else if (line === "go") go();
-  else propose(JSON.parse(line));
+  else tell(JSON.parse(line));
 });
 
 const { compose } = await load("services/compose.js");
@@ -73,9 +74,10 @@ const cocoon = compose({
   dataDir: values.data, ownDataDir: true, host: createNodeHost(signIn), keeper: createFileKeeper(values.data),
   version: "0.0.0", model: "scripted", ports: { port: Number(values.port), wordPort: 0, phonePort: 0 }, client: { kind: "browser", name: "Cocoon" },
 });
-/** With the services of the gateway: the scripted assistant never fills a form. */
-function propose({ sessionId, ops }) {
-  const { docs, sessions } = cocoon.services;
+/** With the services of the gateway: the scripted assistant never fills a form, and is never downloaded. */
+function tell({ download, sessionId, ops }) {
+  const { bus, docs, sessions, system } = cocoon.services;
+  if (download) return bus.emit({ type: "model", status: { ...system.model(), ...download.status }, progress: download.progress });
   docs.propose({ docId: sessions.get(sessionId).activeDocId, sessionId, messageId: "m_test", summary: "", ops });
 }
 process.on("SIGTERM", () => void cocoon.dispose().finally(() => process.exit(0)));
