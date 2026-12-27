@@ -8,7 +8,7 @@ import type { FilesPort, GrantsPort, Images, SettingsPort } from "@cocoon/gatewa
 import { safeName, type Make } from "./make.js";
 import { isRefusal } from "./office.js";
 import { sha256 } from "./stash.js";
-import { fail } from "./words.js";
+import { fail } from "./refusals.js";
 
 /** Writes to the person's folders: a copy never replaces, a replacement always keeps a backup. */
 export interface SaverDeps {

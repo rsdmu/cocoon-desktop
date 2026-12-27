@@ -1,4 +1,4 @@
-import { blockText, newId, type Block, type CanvasDoc, type DocOp, type EmailContent, type Selection, type Slide } from "@cocoon/shared";
+import { blockText, newId, runsOf, type Block, type CanvasDoc, type DocOp, type EmailContent, type Selection, type Slide } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
 import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout } from "./deckChange.js";
@@ -9,7 +9,7 @@ import { aboveTheClosing, ofItself } from "./itself.js";
 import { decideJob, editShape, plain, someSlides, wholeDeck } from "./intent.js";
 import { kept, type Kept } from "./kept.js";
 import { clip, fold, tokens, words } from "./language.js";
-import { blocksOf, cellsOf, replaceRange, runsOf, stripMarks } from "./markdown.js";
+import { blocksOf, cellsOf, replaceRange, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";

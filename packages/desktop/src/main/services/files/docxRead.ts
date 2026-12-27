@@ -100,8 +100,16 @@ export function joinRuns(runs: TextRun[]): TextRun[] {
   return out;
 }
 
-const runsOf = (atoms: Atom[]): TextRun[] =>
-  joinRuns(atoms.filter((a) => a.char !== undefined).map((a) => ({ text: a.char!, ...flagsOf(a.look) })));
+function runsOf(atoms: Atom[]): TextRun[] {
+  const runs: TextRun[] = [];
+  let look: string | null = null;
+  for (const atom of atoms) {
+    if (atom.char === undefined) continue;
+    if (atom.look === look) runs.at(-1)!.text += atom.char;
+    else runs.push({ text: atom.char, ...flagsOf((look = atom.look)) });
+  }
+  return joinRuns(runs);
+}
 
 export const cellText = (cell: XmlElement): string =>
   all(cell, "w:p").map((p) => atomsOf(p).map((a) => a.char ?? "").join("")).join("\n").trim();
@@ -166,7 +174,8 @@ export function viewDocx(bytes: Uint8Array, key: string): DocxView {
       const blip = all(atom.node, "a:blip")[0];
       const file = blip ? pack.target(attr(blip, "r:embed")) : null;
       const mime = file ? PICTURES[path.posix.extname(file).toLowerCase()] : undefined;
-      if (file && !mime) seen.add(warn.oddPictures);
+      if ((file && !mime) || (atom.node.name === "w:pict" && all(atom.node, "v:imagedata").length)) seen.add(warn.oddPictures);
+      if (blip && !file && attr(blip, "r:link")) seen.add(warn.linkedPictures);
       if (!file || !mime || !pack.files[file]) return;
       const assetId = `a${key}_${path.posix.basename(file).replace(/[^\w.-]/g, "")}`;
       assets.set(assetId, { id: assetId, mime, bytes: Buffer.from(pack.files[file]) });

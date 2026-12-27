@@ -36,7 +36,7 @@ function letters(bytes: Buffer, charset: string | undefined): string {
 }
 
 const quotedPrintable = (text: string): Buffer =>
-  Buffer.from(text.replace(/[ \t]+(?=\r?\n|$)/g, "").replace(/=\r?\n/g, "").replace(/=([\dA-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(Number.parseInt(h, 16))), "latin1");
+  Buffer.from(text.replace(/(?<![ \t])[ \t]+(?=\r?\n|$)/g, "").replace(/=\r?\n/g, "").replace(/=([\dA-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(Number.parseInt(h, 16))), "latin1");
 
 function header(raw: string | undefined): string {
   if (!raw) return "";
@@ -53,20 +53,32 @@ const parameter = (value: string | undefined, name: string): string | undefined 
   return m ? m[1] ?? m[2] : undefined;
 };
 
+/** Without what stands from each `open` to its `close`. One that never closes stays, and is looked for once. */
+function without(html: string, open: string, close: string): string {
+  const [opens, closes] = [new RegExp(open, "gi"), new RegExp(close, "gi")];
+  let out = "";
+  let at = 0;
+  for (let from = opens.exec(html); from; from = opens.exec(html)) {
+    closes.lastIndex = opens.lastIndex;
+    if (!closes.exec(html)) break;
+    out += html.slice(at, from.index);
+    at = opens.lastIndex = closes.lastIndex;
+  }
+  return out + html.slice(at);
+}
+
 const plainFromHtml = (html: string): string =>
   unescapeXml(
-    html
-      .replace(/<(script|style|head|title)\b[\s\S]*?<\/\1>/gi, "")
-      .replace(/<!--[\s\S]*?-->/g, "")
+    without(["script", "style", "head", "title"].reduce((rest, tag) => without(rest, `<${tag}\\b`, `</${tag}>`), html), "<!--", "-->")
       .replace(/\s+/g, " ")
       .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<li\b[^>]*>/gi, "\n• ")
+      .replace(/<li\b[^<>]*>/gi, "\n• ")
       .replace(/<\/(p|div|h[1-6]|table|ul|ol|blockquote)>/gi, "\n\n")
       .replace(/<\/tr>/gi, "\n")
       .replace(/<\/t[dh]>/gi, "\t")
-      .replace(/<[^>]*>/g, "")
+      .replace(/<[^<>]*>/g, "")
       .replace(/&nbsp;/g, "\u00a0"),
-  ).replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  ).replace(/(?<![ \t])[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
 interface Found {
   plain: string[];
