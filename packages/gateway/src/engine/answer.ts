@@ -2,14 +2,14 @@ import { understand, type TaskKind } from "@cocoon/harness";
 import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { CitationFilter, fence, numberSources, rank, type Source } from "./context.js";
-import { goesOn } from "./filesBefore.js";
+import { goesOn, standsAlone } from "./filesBefore.js";
 import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
-import { gather } from "./material.js";
+import { docSource, gather } from "./material.js";
 import { waitForYes } from "./outbound.js";
-import { userPrompt } from "./prompt.js";
 import { LineProtocol, parseArgs, type Directive } from "./protocol.js";
 import { askedOfModel, check, cite, generate, history, orStop, roomFor, sayNothing, system, type Run } from "./run.js";
+import { orderIn, voiceOf } from "./voice.js";
 import { FACT, SAY, STEP } from "./words.js";
 
 const MAX_TOOLS = 8;
@@ -57,15 +57,24 @@ function withSelection(run: Run, sources: Source[]): Source[] {
 /** The last question of the conversation and its answer. */
 const lastWords = (run: Run): string => history(run).slice(-2).map((turn) => turn.content).join("\n");
 
+/** A question of its own is answered as if nothing was open and nothing was said. */
+function isApart(run: Run): boolean {
+  const { shortcut, attachments, selection } = run.input;
+  if (shortcut || attachments?.length || selection?.text.trim()) return false;
+  const open = run.doc ? docSource(run.doc, run.locale).passages.map((passage) => passage.text) : [];
+  return standsAlone(run.request, [...open, lastWords(run)].join("\n"));
+}
+
 export async function answer(run: Run): Promise<void> {
-  const about = run.doc !== null;
+  const apart = isApart(run);
+  const about = run.doc !== null && !apart;
   const material = await gather(run, { doc: about, folders: run.input.shortcut === "documents" && !about && run.device.kind !== "phone" });
   if (!material.sources.length && material.problems.length) return run.live.note(material.problems.join(" "));
 
   const tools = toolsFor(run);
   if (!wantsTool(run, tools) || material.sources.length) {
     const sources = withSelection(run, material.sources);
-    const outcome = await viaHarness(run, { sources, apart: !goesOn(run.request, lastWords(run)) });
+    const outcome = await viaHarness(run, { sources, apart: apart || !goesOn(run.request, lastWords(run)) });
     if (outcome) {
       giveAnswer(run, outcome, sources);
       if (!run.live.message.text.trim()) sayNothing(run);
@@ -73,12 +82,14 @@ export async function answer(run: Run): Promise<void> {
       return;
     }
   }
-  const past = history(run);
+  const past = apart ? [] : history(run);
   const picked = run.input.selection?.text.trim() ? fence("selection", clip(run.input.selection.text, 3000)) : "";
-  const format = material.sources.length || tools.length ? "answer" : "talk";
-  const systemText = system(run, format, tools.length ? { tools: tools.map(toolLine) } : {});
+  // Told to answer from the data when there is none, a model says that the data does not hold the answer.
+  const format = material.sources.length || picked ? "answer" : tools.length ? "withTools" : "talk";
+  const voice = voiceOf(run, format);
+  const systemText = system(run, format, voice, tools.map(toolLine));
   const numbered = numberSources(material.sources, `${run.request} ${clip(run.input.selection?.text ?? "", 300)}`, roomFor(systemText, run.request, picked, ...past.map((t) => t.content)));
-  const messages = [...past, { role: "user" as const, content: userPrompt(run.locale, askedOfModel(run), [numbered.prompt, picked]) }];
+  const messages = [...past, { role: "user" as const, content: orderIn(run, voice, [numbered.prompt, picked], askedOfModel(run)) }];
   const filter = new CitationFilter(numbered.passages);
   const thinking = run.live.step("think", STEP.thinking);
 
@@ -118,7 +129,7 @@ export async function answer(run: Run): Promise<void> {
     if (result === null) break;
     messages.push(
       { role: "assistant", content: `${said}\nUSE ${tool} ${args}`.trim() },
-      { role: "user", content: userPrompt(run.locale, run.request, [fence(`${tool} result`, clip(result, RESULT_CHARS))]) },
+      { role: "user", content: orderIn(run, voice, [fence(`${tool} result`, clip(result, RESULT_CHARS))]) },
     );
   }
   run.live.mark(thinking, "done");

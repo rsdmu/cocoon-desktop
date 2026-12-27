@@ -56,6 +56,42 @@ export function isAbout(request: string, files: string, open: string | null): bo
 /** Does a request go on with what was said just before? If not, the task of before is over. */
 export const goesOn = (request: string, said: string): boolean => needsReading(request) && isAbout(request, said, null);
 
+/** Cooking, mending, words, sums, the wide world: what anybody could ask, with no file at all. */
+const GENERAL = new RegExp(
+  [
+    "how (?:do|can|would|should) (?:i|you|we|one) (?:best )?[a-z]+ (?!(?:the|my|our|your|his|her|their)\\b)[a-zœ]",
+    "how (?:long|many|much) (?:do(?:es)? it take|do (?:i|you|we)|should (?:i|you|we)|to) .*\\b(?:an?|some) [a-z]",
+    "how to [a-z]+ (?!(?:the|my|our|your|this|that)\\b)[a-zœ]",
+    "what(?:'s| is| are) (?:an? |the (?:capital|population|currency|height|meaning|definition|opposite|plural|difference between)\\b)",
+    "what does (?:the word )?\\S+ mean",
+    "who (?:invented|discovered) [a-z]",
+    "who (?:was|is|wrote|painted) (?!(?:the|my|our|this|that|in|on|at|responsible)\\b)[a-z]",
+    "(?:give me |do you have |find me )?(?:a |an )(?:good |easy |quick |simple )*(?:recipe|joke|riddle)\\b",
+    "tell me a (?:joke|riddle|story)\\b",
+    "comment (?:(?:est-ce qu'|qu')?(?:on|je|tu|vous) (?:peux |peut |pouvez |fais(?:ait)? |fait |faites )?(?:pour )?|(?:puis-je|peut-on|dois-je|doit-on|fait-on) (?:pour )?|faire (?:pour )?)?[a-z]+(?:er|ir|re)? (?:cuire |bouillir |pousser )?(?:une?|des|du|de l'|de la) [a-zœ]",
+    "(?:c'est quoi|qu'est-ce que c'est qu'|qu'est-ce qu') ?(?:une?|des|du) [a-z]",
+    "que (?:veut dire|signifie) [a-z]",
+    "qui (?:etait|a (?:invente|ecrit|peint|decouvert)) [a-z]",
+    "quelle est la (?:capitale|population|monnaie|definition|difference entre)\\b",
+    "(?:donne[rz]?[- ]moi |(?:tu |vous )?(?:as-tu |avez-vous )?)?une (?:bonne |petite |simple )*(?:recette|blague|devinette)\\b",
+    "raconte[rz]?[- ](?:moi|nous) une (?:blague|histoire|devinette)\\b",
+    "(?:what(?:'s| is) |how much is |combien (?:font|fait) |calcule[rz]? |calculate )?[\\d.,]+ ?(?:%|percent|pour cent|plus|minus|times|divided by|fois|moins|divise par|[+x*/×÷-]) ?(?:of |de )?[\\d.,]+[ ?.]*$",
+  ].map((way) => `^(?:${way})`).join("|"),
+);
+/** Done with an office, a club or a shop, or said in a letter: a file may well say how. */
+const WITH_SOMEONE = /\b(?:apply|register|enrol\w*|sign|join|cancel|renew|book|reserve|pay|claim|file|submit|request|report|contact|reach|return|get|obtain|receive|access|enter|complain\w*|complaint|refund|appeal|vote|refer|qualify|inscri\w*|annul\w*|renouvel\w*|reserv\w*|pay\w*|reclam\w*|demand\w*|signal\w*|contact\w*|joindre|retourn\w*|rembours\w*|obten\w*|avoir|recevoir|plainte|adher\w*|resili\w*|permi[st]|permits?|licen[cs]es?|licences?|keys?|cles?|cards?|cartes?|forms?|formulaires?)\b/;
+
+/**
+ * « How do I boil an egg? », with a report open: a question that stands on its own, and no word of it is in what the
+ * person was reading. Given the report, a model speaks of the report. In doubt, the file stays.
+ */
+export function standsAlone(request: string, known: string): boolean {
+  const text = fold(request).trim().replace(/^(?:(?:hey|hi|hello|ok|okay|so|and|by the way|quick question|please|bonjour|salut|allo|sinon|au fait|alors|dis|et)[,:! ]+)+/, "");
+  if (!GENERAL.test(text) || WITH_SOMEONE.test(text) || QUOTED.test(text) || REFERS.test(text.replace("does it take", "")) || SOMEONE.test(text)) return false;
+  const there = rootsOf(known);
+  return !about(text).some((word) => there.has(root(word)));
+}
+
 export interface Before {
   /** What stands in the files of before. */
   files: string;

@@ -2,16 +2,25 @@ import type { Both, Lang, TaskInput, TaskKind } from "../types.js";
 import { languagesOfTheWork, NAMES, OTHERS } from "./named.js";
 import { fold, plain } from "./words.js";
 
-const FR = new Set("le la les un une des du de et est sont ce cette ces mon ma mes votre vos notre nos au aux pour dans avec sur que qui quoi quand comment je tu il elle nous vous ils elles pas ne plus fais faites peux courriel ecris redige traduis".split(" "));
-const EN = new Set("the a an and is are this that these those my your our to for in with on what who when how why i you he she we they not more do does make can could please write draft of it".split(" "));
+/** The small words of each language, and those that people start a request with. */
+export const SMALL_WORDS: Record<Lang, ReadonlySet<string>> = {
+  fr: new Set(
+    ("le la les un une des du de et est sont ce cet cette ces ca cela ceci mon ma mes votre vos notre nos tes ta te toi moi leur leurs sa ses au aux pour dans avec sans sur sous chez entre vers par mais donc comme depuis pendant avant apres que qui quoi quand comment combien pourquoi quel quelle quels quelles je tu il elle on nous vous ils elles se y pas ne ni plus moins tres trop aussi encore deja s'il " +
+      "fais faites peux peut pouvez pourrais veux voudrais dois doit faut ont avoir etre ete ecris ecrivez redige redigez resume resumer explique expliquez donne donnez trouve trouvez montre dis dites propose prepare preparez ajoute ajoutez enleve retire remplace garde traduis traduisez corrige corrigez raccourcis raccourcir reponds repondez cree mets mettez courriel lettre texte phrase phrases mots merci bonjour svp diapositives feuille tableau").split(" "),
+  ),
+  en: new Set(
+    ("the a an and is are was were be been this that these those there my your our their his her its me him them us to for in into with without on at by from about before after between what who whom when where why which how i you he she we they it not no more less too very also just only or but if so of " +
+      "do does did make makes can could should would will must have has had need want give tell find show explain compare please write draft rewrite summarize summarise email letter thanks thank hello add remove replace keep translate fix check shorten shorter reply answer sort slides sheet text sentence sentences words list").split(" "),
+  ),
+};
 
 /** The language of a short text; the fallback when its words do not say. */
 export function languageOf(text: string, fallback: Lang): Lang {
-  let fr = (text.match(/[éèêàùçœ]/gi) ?? []).length;
+  let fr = (text.match(/[éèêëàâùûçœîïô]/gi) ?? []).length;
   let en = 0;
   for (const word of fold(text).match(/[a-z]+/g) ?? []) {
-    if (FR.has(word)) fr += 1;
-    if (EN.has(word)) en += 1;
+    if (SMALL_WORDS.fr.has(word)) fr += 1;
+    if (SMALL_WORDS.en.has(word)) en += 1;
   }
   return fr === en ? fallback : fr > en ? "fr" : "en";
 }

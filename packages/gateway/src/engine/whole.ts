@@ -4,9 +4,9 @@ import { dropMarks, isPreamble } from "./draft.js";
 import { fold, tokens, words } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
 import type { Material } from "./material.js";
-import { userPrompt } from "./prompt.js";
 import { generate, history, roomFor, system, type Run } from "./run.js";
 import type { Edit } from "./sheets.js";
+import { orderIn, voiceOf } from "./voice.js";
 import { STEP } from "./words.js";
 
 /**
@@ -97,16 +97,18 @@ export function differences(old: Block[], fresh: Block[], request = ""): Edit[] 
 }
 
 /** The changes to propose, or null when this text is not for this way: too long, with an image, or cut before its end. */
-export async function editWhole(run: Run, doc: CanvasDoc, blocks: Block[], material: Material, translating: boolean): Promise<Edit[] | null> {
+export async function editWhole(run: Run, doc: CanvasDoc, blocks: Block[], material: Material): Promise<Edit[] | null> {
   const email = doc.content.kind === "email" ? doc.content.email : null;
   const old = blocks.filter((block) => blockText(block).trim());
-  const text = `${email ? `${run.locale === "fr" ? "Objet : " : "Subject: "}${email.subject}\n\n` : ""}${blocksToMarkdown(old)}`;
+  const voice = voiceOf(run, "again");
+  const format = voice.translates ? (email ? "emailTranslation" : "translation") : email ? "emailAgain" : "again";
+  const text = `${email ? `${voice.locale === "fr" ? "Objet : " : "Subject: "}${email.subject}\n\n` : ""}${blocksToMarkdown(old)}`;
   if (!old.length || blocks.some((block) => block.type === "image") || tokens(text) > SHORT) return null;
   const step = run.live.step("write", STEP.editing(doc.title));
-  const systemText = system(run, email ? "emailAgain" : "again", { translating });
+  const systemText = system(run, format, voice);
   const past = history(run);
   const numbered = numberSources(material.sources, run.request, roomFor(systemText, run.request, text, ...past.map((turn) => turn.content)));
-  const full = await generate(run, systemText, [...past, { role: "user", content: userPrompt(run.locale, run.request, [numbered.prompt, fence(doc.title, text)]) }]);
+  const full = await generate(run, systemText, [...past, { role: "user", content: orderIn(run, voice, [numbered.prompt, fence(doc.title, text)]) }]);
   const fresh = blocksOf(full).map(dropMarks).filter((block) => blockText(block).trim());
   while (fresh.length && isPreamble(blockText(fresh[0]!))) fresh.shift();
   const named = SUBJECT.exec(fresh[0] ? blockText(fresh[0]) : "");

@@ -1,4 +1,4 @@
-import { leftUnfilled } from "@cocoon/harness";
+import { languageOf, leftUnfilled } from "@cocoon/harness";
 import { newId, type Attachment, type CanvasDoc, type ChatMessage, type Device, type SendMessageInput, type SessionDetail } from "@cocoon/shared";
 import { GatewayError, type EnginePort } from "../ports.js";
 import { answer } from "./answer.js";
@@ -9,7 +9,6 @@ import { compare } from "./compare/index.js";
 import { fillForm } from "./form/index.js";
 import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
-import { languageOf } from "./language.js";
 import { createOffers } from "./offers.js";
 import { isThanks } from "./orders.js";
 import { sendEmail, uploadDoc } from "./outbound.js";

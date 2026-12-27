@@ -33,6 +33,8 @@ const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\
 const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|take (?:out|off|away)|delete|add(?! up\b)|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
 /** « Set the subject to Skating »: with an email open. */
 const SET_SUBJECT = /\b(?:set|rename|switch|renomme[rz]?) (?:(?:the|this|its) |l')(?:e-?mail(?:'s)? )?(?:subject|objet)\b/;
+/** « Find a better subject », « trouve-lui un objet »: one is wanted, and there is one place for it. */
+const FIND_SUBJECT = /^(?:find|think (?:of|up)|come up with|give|trouve[rz]?|cherche[rz]?|donne[rz]?)(?:[- ](?:me|it|this|moi|lui|nous))? (?:an?|une?) (?:[\w'-]+ ){0,3}(?:subject(?: line)?|objet)(?: [\w'-]+){0,3}[\s.!?]*$/;
 /** « … and tell me if it is safe to sign »: an opinion is asked for, wherever it stands in the request. */
 const OPINION = /\b(?:tell (?:me|us)|let (?:me|us) know|dis[- ]moi|dites[- ]moi|(?:me|nous) dire|(?:i|we|i'd|we'd|i would|we would) (?:want|need|like) to know|(?:veux|voudrais|aimerais) savoir)\b/;
 /** « Make this letter shorter » names what is there; « make a letter » does not. */
@@ -171,7 +173,8 @@ export function decideJob(input: IntentInput): Job {
   const whole = fold(input.text).trim().replace(HELLO, "");
   const onText = kind === "text" || kind === "email";
   const asks = /\?\s*$/.test(whole);
-  const wished = Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole))));
+  const retitles = kind === "email" && FIND_SUBJECT.test(t);
+  const wished = retitles || (Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole)))));
   // « Could we have a title on this? » is asked politely. « Il faut une signature ? » is a question.
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
   const said = kind && kind !== "source" ? saidOf(input.text) : null;
