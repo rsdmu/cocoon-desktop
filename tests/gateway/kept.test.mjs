@@ -109,6 +109,80 @@ for (const family of ["qwen4", "inkling"]) describe(`what a change keeps, ${fami
       assert.deepEqual(got.lines, LETTER.map((line, i) => changes[i + 1] ?? line).filter(Boolean), `${request}: ${got.said}`);
     }
   });
+  it("a figure that the model works out is taken, and named", async () => {
+    for (const [request, changes, names] of [
+      ["Raise the prices of the seats by 20%", { 3: "Seats cost $18 for neighbours and $30 for visitors." }, ["$18", "$30"]],
+      ["Raise the seats by $5", { 3: "Seats cost $20 for neighbours and $30 for visitors." }, ["$20", "$30"]],
+      ["Double the price of the costumes", { 4: "Please pay the $80 for the costumes before April 28." }, ["$80"]],
+      ["Postpone the choir by one week", { 2: "The choir sings on Tuesday, May 19 at 7 p.m. in Cedar Hall." }, ["May 19"]],
+    ]) {
+      const got = await edit(family, LETTER, request, like(LETTER, changes));
+      assert.deepEqual(got.lines, LETTER.map((line, i) => changes[i + 1] ?? line), `${request}: ${got.said}`);
+      assert.match(got.said, /Check this before you accept/);
+      for (const name of names) assert.ok(got.said.includes(name), `${name}: ${got.said}`);
+    }
+    // Given by the person, there is nothing to look at.
+    const got = await edit(family, LETTER, "Raise the price of the costumes to $45", like(LETTER, { 4: "Please pay the $45 for the costumes before April 28." }));
+    assert.deepEqual([got.lines[3], /Check/.test(got.said)], ["Please pay the $45 for the costumes before April 28.", false]);
+    const day = await edit(family, LETTER, "Sorry, the choir will sing on April 28", like(LETTER, { 2: "The choir sings on April 28 at 7 p.m. in Cedar Hall." }));
+    assert.deepEqual([day.lines[1], /Check/.test(day.said)], ["The choir sings on April 28 at 7 p.m. in Cedar Hall.", false], day.said);
+  });
+  it("right figures in another place are named: prices, days, a price and a payment, in one paragraph or in two", async () => {
+    for (const [lines, request, changes, names] of [
+      [LETTER, "Make it warmer", { 3: "It is only $25 for neighbours and $15 for visitors, a lovely evening!" }, ["$25", "$15"]],
+      [LETTER, "Make it warmer", { 2: "Come and hear the choir on April 28 at 7 p.m. in Cedar Hall!", 4: "Please kindly pay the $40 for the costumes before May 12." }, ["April 28", "May 12"]],
+      [LETTER, "Make it warmer", { 3: "Seats cost just $40 for neighbours and $25 for visitors.", 4: "Please kindly pay the $15 for the costumes before April 28." }, ["$40", "$15"]],
+      [LETTRE, "Rends-la plus chaleureuse", { 3: "Les places sont à 25 $ pour les voisins et à 15 $ pour les visiteurs, quelle joie !" }, ["25 $", "15 $"]],
+      [LETTRE, "Rends-la plus chaleureuse", { 2: "Quelle joie : la chorale chante le 28 avril à 19 h à la salle Cartier !", 4: "Merci mille fois de payer les 40 $ des costumes avant le 12 mai." }, ["28 avril", "12 mai"]],
+    ]) {
+      const got = await edit(family, lines, request, like(lines, changes));
+      assert.match(got.said, /Check this before you accept|À vérifier avant d’accepter/, got.said);
+      for (const name of names) assert.ok(got.said.replaceAll("\u00a0", " ").replace(/[“”]/g, " ").includes(` ${name} `), `${name}: ${got.said}`);
+    }
+  });
+  it("in a list, the figure of the next line is named on each", async () => {
+    const stalls = Array.from({ length: 12 }, (_, i) => `Stall ${"ABCDEFGHIJKL"[i]} is kept by ${["Ali", "Bea", "Carl", "Dina", "Eli", "Fay", "Gus", "Hana", "Ivan", "Jade", "Kai", "Lea"][i]} and costs $${20 + i * 3}.`);
+    const shifted = stalls.map((line, i) => line.replace(/\$\d+/, `$${20 + ((i + 1) % 12) * 3}`).replace("costs", "costs only"));
+    const got = await edit(family, stalls, "Make it warmer", shifted.join("\n\n"));
+    assert.match(got.said, /Check this before you accept/, got.said);
+    const right = await edit(family, stalls, "Make it warmer", stalls.map((line) => line.replace("costs", "costs only")).join("\n\n"));
+    assert.doesNotMatch(right.said, /Check/, right.said);
+  });
+  it("the same figures in turned, joined or moved sentences are not named", async () => {
+    const hall = ["Hello Sam,", "The big hall upstairs is $15 for neighbours, $25 for visitors.", "Best regards,", "Ines Caron"];
+    const turned = await edit(family, hall, "Make it warmer", like(hall, { 2: "The big hall upstairs is $25 for visitors, and only $15 for you, dear neighbours!" }));
+    assert.doesNotMatch(turned.said, /Check/, turned.said);
+    for (const [lines, request, changes] of [
+      [LETTER, "Make it warmer", { 3: "Visitors pay $25 for a seat, and neighbours like you only $15!" }],
+      [LETTER, "Make it warmer", { 3: "For neighbours, a seat is $15; for visitors, it is $25." }],
+      [LETTER, "Make it shorter", { 3: "Seats cost $15 for neighbours, $25 for visitors; please pay the $40 for the costumes before April 28.", 4: "" }],
+      [LETTER, "Make it warmer", { 2: "In Cedar Hall, at 7 p.m. on Tuesday, May 12, the choir will sing for you!" }],
+      [LETTER, "Make it friendlier", { 3: "Seats cost $25 for visitors, but only $15 for neighbours like you!" }],
+      [LETTER, "Make it warmer", { 3: "Seats cost $15 for you – $25 for visitors." }],
+      [LETTRE, "Rends-la plus chaleureuse", { 3: "Les visiteurs paient 25 $, et nos chers voisins, seulement 15 $ !" }],
+    ]) {
+      const got = await edit(family, lines, request, like(lines, changes));
+      assert.deepEqual([got.lines, /Check|vérifier/.test(got.said)], [lines.map((line, i) => changes[i + 1] ?? line).filter(Boolean), false], got.said);
+    }
+  });
+  it("a year that nobody gave is named, and one that stands in the text is not", async () => {
+    const got = await edit(family, LETTER, "Make it more formal", like(LETTER, { 4: "Kindly pay the $40 for the costumes before April 28, 2031." }));
+    assert.match(got.said, /Check this before you accept: “April 28, 2031”/);
+    const lines = ["The 2031 season opens soon.", "The choir sings on May 12.", "Best regards,", "Ines Caron"];
+    const known = await edit(family, lines, "Make it warmer", like(lines, { 2: "What a joy: the choir sings on May 12, 2031!" }));
+    assert.deepEqual([known.lines[1], /Check/.test(known.said)], ["What a joy: the choir sings on May 12, 2031!", false]);
+  });
+  it("a figure said in words is still there, and the other way round", async () => {
+    for (const [line, fresh] of [["The hall holds 60 people.", "Our lovely hall holds sixty people."], ["The hall holds sixty people.", "Our lovely hall holds 60 people."], ["La salle a 12 tables.", "Notre belle salle a douze tables."]]) {
+      const lines = ["Hello Sam,", line, "Best regards,", "Ines Caron"];
+      const got = await edit(family, lines, "Make it warmer", like(lines, { 2: fresh }));
+      assert.deepEqual([got.lines[1], got.calls], [fresh, 1], got.said);
+    }
+  });
+  it("when nothing can be kept, only the paragraphs that were refused are asked again", async () => {
+    const got = await edit(family, LETTER, "Make it warmer", like(LETTER, { 4: "Please pay for the costumes soon." }), "Please pay for the costumes, dear friend.");
+    assert.deepEqual([got.lines, got.calls], [LETTER, 2], got.said);
+  });
   it("a letter brought down to one sentence may lose a figure, and the conversation names it", async () => {
     const got = await edit(family, LETTER, "Shorten it to two sentences", like(LETTER, { 3: "Seats start at $15.", 4: "", 5: "" }));
     assert.deepEqual(got.lines, [...LETTER.slice(0, 2), "Seats start at $15.", ...LETTER.slice(5)]);
