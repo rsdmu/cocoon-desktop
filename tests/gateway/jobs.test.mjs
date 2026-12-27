@@ -166,6 +166,22 @@ describe("the job is decided by code", () => {
     ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
     ["Write a separate notice for the lobby", text, "write"],
     ["Make a second table under the first one", text, "edit_text"],
+    ["Draft an invitation: the chess club opens on May 3", text, "write"],
+    ["Could you make a poster for the plant sale?", email, "write"],
+    ["Write a message to the coach about Saturday", text, "write"],
+    ["Prepare a table of supplies: rope $12, tape $4", text, "new_sheet"],
+    ["Rédige une annonce : cours de guitare le mardi", email, "write"],
+    ["Fais un tableau des achats : corde 12 $, ruban 4 $", text, "new_sheet"],
+    ["Écris une carte pour les 60 ans de Paul à la fin de juin", text, "write"],
+    // A part of what is open, or made of what it says.
+    ["Write a poem in this letter", text, "edit_text"],
+    ["Écris une annonce à la fin du courriel", email, "edit_text"],
+    ["Write a note to the parents at the bottom", text, "edit_text"],
+    ["Make a table of these dates", text, "edit_text"],
+    ["Fais un tableau des dates", email, "edit_text"],
+    ["Make a table", text, "edit_text"],
+    ["Turn this into a poster", text, "edit_text"],
+    ["Write a closing sentence for the volunteers", text, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }

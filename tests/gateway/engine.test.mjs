@@ -126,6 +126,20 @@ describe("new work", () => {
     assert.deepEqual(doc.content.blocks.map((b) => b.type), ["heading", "paragraph", "list_item", "list_item"]);
     assert.equal(doc.content.blocks[1].runs[1].bold, true);
   });
+  it("a text beside the open letter leaves the letter alone, and knows what it says of the same thing", async () => {
+    const letter = { kind: "text", blocks: [p("b1", "Dear all,"), p("b2", "The plant sale is on May 23 in the old barn."), p("b3", "Regards,")] };
+    for (const [request, knows] of [["Make a poster for the plant sale", true], ["Write a birthday card for Uncle Ray", false]]) {
+      const seen = [];
+      const model = saying("# Plant sale\n\nCome and see.");
+      const box = setup({ model: { ...model, generate: (input) => (seen.push(JSON.stringify(input)), model.generate(input)) } });
+      const { id } = box.start(letter);
+      const m = await box.ask(request, { docId: id });
+      assert.ok(m.docId && m.docId !== id, request);
+      assert.deepEqual(box.docs.get(id).content, letter);
+      assert.equal(box.docs.changeSets(id).length, 0);
+      assert.equal(seen.some((one) => /old barn/.test(one)), knows, request);
+    }
+  });
   it("answers an email of a connected account", async () => {
     const box = setup({ connectors: [google()] });
     const m = await box.ask("Reply to this email", { attachments: [{ kind: "connector", connectorId: "google_workspace", name: "Visit", itemId: "1" }] });

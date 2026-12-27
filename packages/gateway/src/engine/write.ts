@@ -1,13 +1,14 @@
 import type { Outcome } from "@cocoon/harness";
-import { parseA1, toA1, type Slide, type Block, type EmailContent } from "@cocoon/shared";
+import { parseA1, toA1, type Block, type CanvasDoc, type EmailContent, type Slide } from "@cocoon/shared";
 import { CitationFilter, fence, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
 import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
-import { fold } from "./language.js";
+import { besideOpen } from "./intent.js";
+import { fold, keywords } from "./language.js";
 import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
-import { addressesIn, gather, senderOf, type Material } from "./material.js";
+import { addressesIn, docSource, gather, senderOf, type Material } from "./material.js";
 import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { sheetActs } from "./sheetActs.js";
@@ -19,8 +20,17 @@ import { SAY, STEP, UNTITLED } from "./words.js";
 
 const ABOUT_OPEN = /\b(?:this|it|that|these|open|current|above|ce|cet|cette|ces|ouvert|ouverte|ci-dessus|ceci|cela)\b/;
 
+/** « Make a poster for the bake sale », beside a letter on the bake sale: the day and the place are in it. */
+function saidInOpen(run: Run, doc: CanvasDoc): boolean {
+  const beside = doc.content.kind === "text" || doc.content.kind === "email" ? besideOpen(run.request) : null;
+  if (!beside) return false;
+  const known = new Set(keywords(docSource(doc, run.locale).passages.map(({ text }) => text).join("\n")));
+  const asking = new Set(keywords(beside.asked));
+  return keywords(run.request).some((word) => known.has(word) && !asking.has(word));
+}
+
 /** The open document is material only when the request points at it, or when it is a PDF. */
-const aboutDoc = (run: Run): boolean => Boolean(run.doc && (run.doc.content.kind === "source" || run.input.selection || ABOUT_OPEN.test(fold(run.request))));
+const aboutDoc = (run: Run): boolean => Boolean(run.doc && (run.doc.content.kind === "source" || run.input.selection || ABOUT_OPEN.test(fold(run.request)) || saidInOpen(run, run.doc)));
 
 /** Nothing could be read of what was attached: the work would be invented, so it is not made. */
 function unreadable(run: Run, material: Material): boolean {

@@ -50,6 +50,18 @@ function near(a: string, b: string): boolean {
   return alike >= Math.max(3, x.length - 3) && Math.abs(x.length - y.length) <= 2;
 }
 
+/**
+ * « From $80 to $120 » translated « de 120 $ à 80 $ »: the words beside a figure are in another language, so only the
+ * order tells. A figure that stands twice is left out: which one it is, nobody knows.
+ */
+function turned(was: Said[], now: Said[]): Said[] {
+  const placed = now.flatMap((one) => {
+    const at = one.kind === "name" ? [] : was.flatMap((other, i) => (other.kind !== "name" && same(one, other) ? [i] : []));
+    return at.length === 1 && now.filter((other) => same(one, other)).length === 1 ? [{ one, at: at[0]! }] : [];
+  });
+  return placed.filter(({ one, at }, i) => placed.some((other, k) => was[other.at]!.kind === was[at]!.kind && other.one !== one && k < i !== other.at < at)).map(({ one }) => one);
+}
+
 /** A new figure is worked out from the old one: « a week later », « raise the prices by 10 % ». */
 const WORKS_OUT = /\b(?:by|each|every|all|both|double|half|twice|triple|later|earlier|after|before|back|forward|sooner|next|raise|increase|lower|reduce|percent|tax|round|convert|conver\w+|chaque|tou[ts]e?s?|moitie|plus tard|plus tot|augment\w*|baiss\w*|diminu\w*|redui\w*|hauss\w*|report\w*|repouss\w*|avanc\w*|devanc\w*|decal\w*|arrondi\w*|postpone|delay|reschedule|prochaine?|halve|bump|shift|push|doubl\w*|tripl\w*|retard\w*)\b|%/;
 /** « Raise it by $5 »: what goes up is of the kind of what is added. */
@@ -111,7 +123,7 @@ export function kept(blocks: Block[], edits: Edit[], { request, given, shape, tr
     const sameWords = translating || theirs.filter((word) => mine.has(word)).length * 2 >= mine.size;
     const came = now.filter((one) => sameWords && one.kind !== "name" && !free(one.kind) && ![...was.said, ...wanted].some((other) => same(one, other)) && before.some((other) => same(one, other))
       && was.said.some((other) => other.kind === one.kind && !now.some((left) => same(other, left))));
-    return [...fromNobody, ...came].map(({ raw }) => raw);
+    return [...fromNobody, ...came, ...(translating ? turned(was.said, now) : [])].map(({ raw }) => raw);
   };
 
   /** The old figure in the place of the one that the model got wrong. */

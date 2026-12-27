@@ -68,6 +68,29 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 /** « Ten tables and forty chairs », « write to the hall »: tables to sit at, or a message to write. */
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
+/** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
+const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`);
+const OWN_TABLE = new RegExp(`^${MAKE_TABLE.source}(?=\\s*:|\\s+\\w)`);
+const THE_TEXT = String.raw`(?:the|this|my|la|le|ce|cette|mon|ma|l')\s?(?:\w+ )?(?:letter|text|e-?mail|document|doc|page|paragraph|signature|title|lettre|texte|courriel|paragraphe|titre)\b`;
+/** « In this letter », « at the end »: it is for the open text. « At the end of May » is not. */
+const INSIDE = new RegExp(String.raw`\b(?:in|into|to|for|under|after|before|below|above|dans|a|pour|sous|apres|avant) ${THE_TEXT}`);
+const INSIDE_AT = new RegExp(String.raw`\b(?:at the (?:top|end|bottom|start|beginning|very end)|a la (?:toute )?fin|au (?:tout )?debut|en (?:haut|bas))\b(?! (?:of|de|d')(?! ?${THE_TEXT})| du (?!(?:\w+ )?(?:texte|courriel|document|paragraphe|titre)\b))|\b(?:here|ici)[\s.!]*$`);
+const goesInside = (t: string): boolean => INSIDE.test(t) || INSIDE_AT.test(t);
+/** « A table of these dates », « un tableau des coûts »: made of what the letter says, unless the request gives it. */
+const MADE_OF_IT = /\b(?:of|with|from|de|avec) (?:the|these|those|this|all|both|ces|cette|ce|tou(?:s|tes)|la|les|l')\b|\b(?:des|du)\b/;
+const ONE_MORE_TABLE = /\b(?:first|second|third|last|other|another|premiere?|deuxieme|troisieme|derniere?|autre)\b/;
+
+/** What is asked for beside the open letter, and the words that ask for it; null when it is a part of the letter. */
+export function besideOpen(text: string): { job: "write" | "new_sheet"; asked: string } | null {
+  const t = plain(text);
+  const [order = "", ...given] = t.split(/ ?: /);
+  if (goesInside(order)) return null;
+  const own = OWN_TEXT.exec(t);
+  if (own) return { job: "write", asked: own[0] };
+  const table = N_DOC.test(t) || ONE_MORE_TABLE.test(order) || (MADE_OF_IT.test(order) && !given.length) ? null : OWN_TABLE.exec(t);
+  return table && { job: "new_sheet", asked: table[0] };
+}
+
 const NEED_SHEET = naming(new RegExp(`(?:${N_SHEET.source}|${N_TABLE.source})(?!\\s+(?:\\w+ed|back|from)\\b)`), String.raw`(?:${COUNT}|(?:the|le|la|l'|mon|my|our|notre)\s*)`);
 const NEED_ANY = new RegExp(`${NEED}${COUNT}`);
 /** Texts of every day. « I want an invitation » asks for one; « thank you for the invitation » does not. */
@@ -209,14 +232,17 @@ export function decideJob(input: IntentInput): Job {
   // With a sheet attached, a table beside the data is worked out from the data itself.
   if (table || (!kind && !N_DOC.test(t) && MAKE_TABLE.test(t))) return file === "sheet" ? "edit_sheet" : "new_sheet";
 
-  if (input.selection && (kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
+  if (input.selection && onText && (edits || makes)) return "edit_text";
+  const own = onText ? besideOpen(input.text) : null;
+  if (own) return own.job;
   if (file === "text" && edits && CHANGE_THIS.test(t)) return "edit_text";
   // A note to the people of a list, a text beside the slides: nobody writes those inside.
   const beside = makes && N_TEXT.test(t) && ((kind === "sheet" && !TOTAL.test(t)) || (kind === "slides" && !N_SLIDES.test(t)));
   const apart = kind && !wished && !part && (makes || said === "wish") && APART.test(t) && !A_PART.test(t) && !TOTAL.test(t);
   if (beside || apart) return N_REMINDER.test(t) ? "new_email" : "write";
   const named = !wished && !part && (kind ? NEED_DOC : NEED_TEXT).test(whole);
-  if (named || (N_DOC.test(t) && makes && !(edits && kind === "text"))) return "write";
+  // « Write a poem in this letter » names the letter, and asks for no other.
+  if (named || (N_DOC.test(t) && makes && !(edits && kind === "text") && !(onText && goesInside(t)))) return "write";
 
   if (kind === "sheet" && (edits || makes || TOTAL.test(t) || SHEET_WORK.test(t) || asksColour(t))) return "edit_sheet";
   if (kind === "slides" && (edits || makes || DECK_ANEW(t))) return "edit_slides";
