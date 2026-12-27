@@ -24,7 +24,7 @@ const HINT = new RegExp(
 );
 /** « First name, 20 characters », « Date of birth as 2-digit month … », « State from the drop-down list ». */
 const HOW_IT_IS_WRITTEN = new RegExp(
-  ",? (?:up to |jusqu'a |maximum |max )?\\d+ (?:digits?|chiffres?|characters?|caracteres?)\\b.*$|,? as (?:a )?\\d.*$|,? if (?:any|applicable)$|,? s'il y a lieu$|,? if outside .*$" +
+  ",? (?:if|si) (?:(?:it|elle|il) (?:is|est) )?different.*$|,? (?:up to |jusqu'a |maximum |max )?\\d+ (?:digits?|chiffres?|characters?|caracteres?)\\b.*$|,? as (?:a )?\\d.*$|,? if (?:any|applicable)$|,? s'il y a lieu$|,? if outside .*$" +
     "| (?:from|in) the (?:drop.?down|list|menu)\\b.*$| (?:a partir (?:de la|du)|dans (?:la|le)) (?:liste|menu)\\b.*$| from section \\d+$| de la section \\d+$" +
     "| inscrite?s? (?:dans|sur) (?:le|votre) passeport$| (?:as )?(?:it appears|shown|written) (?:in|on) (?:the |your )?passport$",
 );
@@ -34,15 +34,17 @@ export const bare = (text: string): string =>
     // « Phone (work) » is the phone at work.
     .replace(/\b((?:tele)?phone(?: number)?) \((home|work|business|cell|mobile|other)\)/g, "$2 $1")
     .replace(/\((travail|bureau|maison|domicile|residence|cellulaire|mobile|autre)\)/g, " $1 ")
-    .replace(/\([^)]{0,300}\)?/g, " ")
+    // One that never ends is a sentence of the page.
+    .replace(/\([^()]{0,300}\)/g, " ")
+    .replace(/\([^)]{0,300}\)|\([^)]{0,40}$/g, " ")
     // « ☐ Mr ☐ Mrs Name »
     .replace(/[☐□❏❑] ?\S+/gu, " ")
     .replace(/^(?:\(?(?:\d{1,2}(?:\.\d{1,2})*|[a-z])[.)]\s+)+/, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s:;,.?!…_/)}-]+|[\s:;,.?!…_/-]+$/g, "");
 
-/** « 4a Mailing address », and not « 2e contact ». */
-const LINE_NUMBER = /^\d{1,2}(?:\.\d{1,2})?[a-df-z]?\s+(?=[a-z]{3})/;
+/** « 4a Mailing address », « 1 a Your name », and not « 2e contact ». */
+const LINE_NUMBER = /^\d{1,2}(?:\.\d{1,2})?(?: ?[a-df-z])?\s+(?=[a-z]{3})/;
 /** A paragraph that explains: what it asks is said first. */
 const PROSE = 90;
 
@@ -60,6 +62,8 @@ export function piecesOf(label: string): Pieces {
     .filter((one) => !HINT.test(one))
     .map((one) => one.replace(LINE_NUMBER, "").replace(HOW_IT_IS_WRITTEN, "").trim())
     // « Section 1. », « 3. »: a number, and nothing asked.
+    // « Address. If you have a P.O. box, see page 2. »
+    .filter((one, i) => i === 0 || !/^(?:if|si|s'il) /.test(one))
     .filter((one) => one && !/^(?:\d{1,2}(?:\.\d{1,2})?|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
   if (said.some((one) => one.length > PROSE)) return { own: said[0]!.split(/ [–—] /)[0]!, about: "" };
   return { own: said.at(-1) ?? "", about: said.slice(0, -1).join(". ") };

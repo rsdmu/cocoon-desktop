@@ -1,35 +1,13 @@
 // What the fields of real forms ask: long names, two names, parts of an address, the same person under two titles.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { p } from "./_box.mjs";
 import { load } from "./_dist.mjs";
+import { answers, formOf, NADIA, OMAR, ZOE } from "./_form.mjs";
 
-const { factsIn } = await load("gateway/engine/form/facts.js");
 const { askedBy, isOwn, isPersonal } = await load("gateway/engine/form/labels.js");
-const { match } = await load("gateway/engine/form/match.js");
 const { asField } = await load("gateway/engine/form/part.js");
-const { fieldsOfPdf, fitting } = await load("gateway/engine/form/pdf.js");
+const { fitting } = await load("gateway/engine/form/pdf.js");
 const { dateLike } = await load("gateway/engine/form/dates.js");
-
-/** « # Title » starts a part of the form; a list is a field that says more than its label. */
-function formOf(...lines) {
-  let title = "";
-  return lines.flatMap((line, i) => {
-    if (typeof line === "string" && line.startsWith("# ")) return (title = line.slice(2)), [];
-    const [label, more = {}] = [line].flat();
-    return [asField({ id: `f${i}`, page: 1, box: [0.1, 0.1, 0.2, 0.02], type: "text", value: "", label, title, ...more })];
-  });
-}
-/** What each field gets: its answer, or null. */
-function answers(form, lines) {
-  const facts = factsIn({ kind: "text", blocks: lines.map((line, i) => (line.startsWith("# ") ? { ...p(`b${i}`, line.slice(2)), type: "heading", level: 2 } : p(`b${i}`, line))) }, { sourcePath: "/ok/me.docx", fileName: "me.docx" }, "en");
-  const { found } = match(fieldsOfPdf(form), facts, []);
-  const got = new Map([...found].map(([field, { value }]) => [field.blockId, value]));
-  return form.map(({ id }) => got.get(id) ?? null);
-}
-const NADIA = ["First name: Nadia", "Last name: Fortin", "Date of birth: 3 May 1980", "Address: 8 Pine Road, Lévis, QC G6V 2B3", "Phone: 418 555-0123", "Work phone: 418 555-0177"];
-const ZOE = ["# Child", "First name: Zoé", "Last name: Haddad", "Date of birth: 14 June 2017"];
-const OMAR = ["# Father", "First name: Omar", "Last name: Haddad", "Phone: 418 555-0166"];
 
 describe("the long name of a field", () => {
   it("says what is asked, of whom, and how to write it", () => {
@@ -43,6 +21,10 @@ describe("the long name of a field", () => {
       ["Name of the taxpayer. If you own a shop alone, write your own name here, then the name of the shop on the line under this one, as it stands on the permit that the town gave you.", "name"],
       ["Translator's phone", "phone", "interpreter"], ["Health insurance number", "health card"], ["Common-law partner's first name", "first name", "spouse"], ["Dependant's name", "name", "family"], ["Relationship to the child", "relationship"], ["Lien avec l’enfant", "relationship"],
       ["☐ Mr ☐ Mrs Last name(s)", "last name"], [") Cell number: (", "cell"], ["Petitioner/Applicant legal last name", "last name"], ["Province / Territoire", "province"], ["Phone numbers. Business. 10 digits.", "work phone"], ["Téléphones. Résidence.", "home phone"],
+      ["Last, First, Middle", "name"], ["Last name, first name", "name"], ["Nom tel qu’il paraît sur le bail", "name"], ["Best phone number", "phone"], ["Daytime phone", "phone"], ["No téléphone cellulaire", "cell"], ["No téléphone résidence", "home phone"], ["Courriel personnel", "email"],
+      ["Street number and name", "address"], ["Adresse courante", "address"], ["Adresse permanente", "address"], ["Ville, village ou municipalité", "city"], ["City, town, or post office", "city"], ["ZIP code or postal code", "postal code"], ["ZIP / Postal code", "postal code"], ["State or province", "province"],
+      ["City, town or post office, state, and ZIP code", "town line"], ["Ville, province et code postal", "town line"], ["Province ou territoire (au Canada)", "province"], ["Date naissance", "birth date"], ["Nom de l’organisme", "business name"], ["Nom de la société", "business name"], ["1 a Your name", "name"], ["Town. The place where the boat sleeps at night in the winter and where its owner pays the harbour fee, as a rule.", "city"], ["Address. If you have a P.O. box, see page 2.", "address"],
+      ["Name of the person completing this sheet", "name"], ["Nom de la personne qui remplit cette fiche", "name"], ["Nom de la contribuable", "name"], ["Veteran's first name", "first name"], ["Co-applicant's first name", "first name", "co-applicant"],
     ]) assert.deepEqual([askedBy(label)?.known ? askedBy(label).key : null, askedBy(label)?.role ?? ""], [key, role], label);
     assert.equal(askedBy("Téléphone au bureau. Poste.").known, false, "in French, also the job");
     assert.equal(askedBy("Poste actuel").key, "job");

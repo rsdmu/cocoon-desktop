@@ -1,6 +1,7 @@
 import type { FormField } from "@cocoon/shared";
 import { fold } from "../language.js";
 import { follow } from "./about.js";
+import { shortDate } from "./dates.js";
 import { settled, type Field } from "./fields.js";
 import { askedBy, isOfASigner, isPersonal, ofBirth } from "./labels.js";
 import { dayForm } from "./pieces.js";
@@ -51,6 +52,8 @@ export function fitting({ type, label, options = [], most }: FormField, key: str
   const [day] = key === "birth date" ? /^(?:\d{4}([-/. ])\d\d\1\d\d|\d\d([-/. ])\d\d\2\d{4})$/.exec(value) ?? [] : [];
   // « 03/04/1990 », where the year comes first: which one is the month is not known.
   if (day && dayForm(label) && /^[ya]/i.test(dayForm(label)) !== /^\d{4}/.test(day)) return null;
+  const iso = shortDate(value);
+  if (iso && iso.length <= most) return iso;
   const shorter = day ? day.replace(/\D/g, "") : province ? province[0]!.toUpperCase() : NUMBERS.test(key) ? value.replace(/[\s().-]/g, "") : value;
   return shorter.length <= most ? shorter : null;
 }

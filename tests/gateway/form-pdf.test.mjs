@@ -103,6 +103,7 @@ describe("an answer in a field", () => {
       [choice("Colombie-Britannique"), "province", "BC", "Colombie-Britannique"], [choice("small", "large"), "size", "Large", "large"], [choice("Yes", "No"), "province", "Peru", null], [choice("", "QC"), "province", "Québec", "QC"],
       [{ type: "text", most: 2 }, "province", "Québec", "QC"], [{ type: "text", most: 10 }, "phone", "(418) 555-0123", "4185550123"], [{ type: "text", most: 10 }, "phone", "418 555-0123 ext. 4", null],
       [{ type: "text", most: 6 }, "postal code", "G6V 2B3", "G6V2B3"], [{ type: "text", most: 7 }, "name", "Jean-Luc", null], [{ type: "text" }, "name", "Jean-Luc", "Jean-Luc"], [{ type: "text", most: 12 }, "phone", "418 555-0123", "418 555-0123"],
+      [{ type: "text", label: "Born", most: 8 }, "birth date", "3 May 1980", null], [{ type: "text", label: "Born", most: 10 }, "birth date", "3 September 1980", "1980-09-03"], [{ type: "text", label: "Arrival", most: 10 }, "arrival", "3 September 2020", "2020-09-03"],
     ]) assert.equal(fitting(one, key, value), wanted, `${value} in ${JSON.stringify(one)}`);
   });
 });

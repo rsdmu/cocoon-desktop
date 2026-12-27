@@ -18,6 +18,12 @@ function dayIn(text: string): [year: number, month: number, day: number] | null 
   return at >= 1 && at <= 12 && date.getUTCDate() === Number(found[2]) ? [Number(found[0]), at, Number(found[2])] : null;
 }
 
+/** « 1988-03-14 » for « March 14, 1988 », where a field has no room for it. Empty when the day is not sure. */
+export function shortDate(value: string): string {
+  const day = dayIn(value);
+  return day ? day.map((part) => String(part).padStart(2, "0")).join("-") : "";
+}
+
 /** The form says how it wants its dates: « (YYYY-MM-DD) », « (jj/mm/aaaa) ». Else the date stays as it was written. */
 export function dateLike(value: string, label: string): string {
   const wanted = /^(yyyy|aaaa|yy|aa|dd|jj|mm)([ ./-]?)(yyyy|aaaa|dd|jj|mm)\2(yyyy|aaaa|yy|aa|dd|jj|mm)$/i.exec(dayForm(label));

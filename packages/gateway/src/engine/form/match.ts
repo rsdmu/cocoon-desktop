@@ -4,7 +4,7 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { asked, isLastName, isOnlyWhom, isOwn, POSTAL, sameTitle, takesPart, type Asked } from "./labels.js";
+import { asked, isLastName, isOnlyWhom, isOwn, OF_A_PLACE, POSTAL, sameTitle, takesPart, type Asked } from "./labels.js";
 import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
 import { piecesOf } from "./pieces.js";
@@ -73,8 +73,8 @@ function nameParts({ label, value }: Fact): { first: string; last: string } | nu
   return /^(?:prenoms?\b.*nom|first|given|(?:\p{L}+'s )?(?:full |legal )?name$|name of)/u.test(said) ? { first: a, last: b } : null;
 }
 
-/** « Surname, first name », « Nom et prénom ». */
-const LAST_FIRST = /(?:\b(?:last|family) names?|\bsurname|\bnoms?)\b.*\b(?:first|given|prenoms?)\b/;
+/** « Surname, first name », « Name (Last, First) », « Nom et prénom ». */
+const LAST_FIRST = /\b(?:last|family|surname)\b.*\b(?:first|given)\b|\bnom(?:s|\(s\))?(?: de famille)?(?: ?[,/&-] ?| et (?:les? )?| )prenom/;
 
 /** What the files say of it, and what follows from that without a guess. */
 function saying({ key, role, field }: Wanted, facts: readonly Fact[]): Says[] {
@@ -82,7 +82,7 @@ function saying({ key, role, field }: Wanted, facts: readonly Fact[]): Says[] {
   const plain = (keys: readonly string[]): Says[] => about.filter((fact) => keys.includes(fact.key)).map((fact) => ({ value: fact.value, from: [fact] }));
   const direct = plain([key]);
   const lastFirst = key === "name" && LAST_FIRST.test(evened(field.label));
-  const named = (first: string, last: string): string => (lastFirst ? `${last}${/(?:name|nom)\w*(?: de famille)?,/i.test(field.label) ? "," : ""} ${first}` : `${first} ${last}`);
+  const named = (first: string, last: string): string => (lastFirst ? `${last}${/(?:name|nom|last|family)\w*(?: de famille)?,/i.test(field.label) ? "," : ""} ${first}` : `${first} ${last}`);
   if (direct.length) return !lastFirst ? direct : direct.map((one) => {
     const parts = nameParts(one.from[0]!);
     return parts ? { ...one, value: named(parts.first, parts.last) } : one;
@@ -120,11 +120,10 @@ function saying({ key, role, field }: Wanted, facts: readonly Fact[]): Says[] {
   return [];
 }
 
-const OF_A_PLACE = /^(?:address|mailing address|street number|street name|city|province|postal code|country|town line)$/;
 /** « Mailing address » and « Home address »: one person may have both, and often they are one. */
 function placeOf({ label, part }: { label: string; part: string }): string {
   const said = evened(`${part} ${piecesOf(label).about} ${label}`);
-  return /\b(?:mailing|postal address|(?:adresse )?postale|correspondance)\b/.test(said) ? "mailing" : /\b(?:home|domicile|residen\w+)\b/.test(said) ? "home" : "";
+  return /\b(?:mailing|postal address|(?:adresse )?postale|correspondance)\b/.test(said) ? "mailing" : /\b(?:home|physical|domicile|residen\w+)\b/.test(said) ? "home" : "";
 }
 /** What the files say of this place: a home and a mailing address that differ are never mixed. */
 function ofThePlace({ key, field }: Wanted, facts: readonly Fact[]): readonly Fact[] {
@@ -158,17 +157,36 @@ const PERSONS = /parent|mother|father|guardian|child/;
 const ONE_CHILD = /^(?:allergies|school|health card|birth date|birth place)$/;
 
 /** The roles under which an answer may stand, the closest first. */
-function rolesFor({ key, known, role, field }: Wanted, all: readonly Wanted[]): string[] {
+function rolesFor({ key, known, role, field }: Wanted, all: readonly Wanted[], files: readonly Fact[]): string[] {
+  const [ofAdult, ofChild] = ["", "child"].map((who) => files.some((fact) => fact.role === who && isName(fact)));
   const has = (form: RegExp): boolean => all.some((other) => form.test(other.role));
   const youngs = /^(?:school|allergies)$/.test(key) ? [""] : [];
   if (role === "child") return ["child", "student", ...youngs];
   // On a form about a student alone, the student is the one who fills it in.
   if (role === "student") return ["student", "child", ...(has(PERSONS) ? youngs : [""])];
+  // The child of a form that asks for a parent; else the one the files are about, when they are about one.
+  if (role === "patient") return ["patient", ...(has(PERSONS) || !ofAdult ? ["child"] : []), ...(has(PERSONS) || ofChild ? [] : [""])];
   // « Adult / parent / guardian »: the one who fills it in.
   if (/adult/.test(role) && /^(?:(?:adult|parent|guardian)\+?)+$/.test(role)) return [role, "adult", ""];
-  // « Your date of birth » is not the child's.
-  if (role === "" && !YOURS.test(evened(`${field.part} ${field.label}`)) && has(/^(?:child|student)$/) && (!known || ONE_CHILD.test(key))) return ["", "child", "student"];
+  // « Your date of birth » is not the child's, nor the one beside the name of someone else.
+  const beside = all.some((other) => other.role === "" && isName(other) && other.field.part === field.part);
+  if (role === "" && !beside && !YOURS.test(evened(`${field.part} ${field.label}`)) && has(/^(?:child|student)$/) && (!known || ONE_CHILD.test(key))) return ["", "child", "student"];
   return [role];
+}
+
+const TO_ME = /\b(?:to|with) (?:you|me|(?:the )?applicant)\b|\bavec (?:vous|moi|l[ae] demandeu(?:r|se))\b/;
+/** « Name », « Date of birth », « Relationship to you »: of a relative, whom the title may not say. */
+function ofRelatives(wanted: Wanted[]): Wanted[] {
+  const theirs = new Set<Wanted>();
+  wanted.forEach((one, i) => {
+    const here = (at: number): Wanted | undefined => (wanted[at]?.field.part === one.field.part && !wanted[at]?.role ? wanted[at] : undefined);
+    if (one.key !== "relationship" || !here(i) || !(TO_ME.test(evened(one.field.label)) || /^(?:relationship|lien|lien de parente|parente)$/.test(asked(one.field.label)))) return;
+    let from = [i - 1, i - 2, i - 3, i - 4].find((at) => here(at) && isName(here(at)!));
+    if (from === undefined || here(from)!.self || here(from)!.yours) return;
+    if (/^(?:first|last)/.test(here(from)!.key) && /^(?:first|last)/.test(here(from - 1)?.key ?? "") && here(from)!.key !== here(from - 1)!.key) from--;
+    for (let at = from; here(at); at++) theirs.add(here(at)!);
+  });
+  return wanted.map((one) => (theirs.has(one) ? { ...one, role: "relative" } : one));
 }
 
 /** « Participant », on a form that also asks for a parent: the child of the files, unless they are about an adult too. */
@@ -185,9 +203,12 @@ function takingPart(wanted: Wanted[], facts: readonly Fact[]): Wanted[] {
 const once = (sources: readonly Citation[]): Citation[] => sources.filter((one, i) => sources.findIndex((other) => other.sourcePath === one.sourcePath && other.location === one.location && other.excerpt === one.excerpt) === i);
 
 function byNeighbours(wanted: Wanted[]): Wanted[] {
-  return wanted.map((one) => {
-    const beside = isLastName(one.key, one.field.label) && wanted.some((other) => other.key === "first name" && other.role === one.role && other.field.part === one.field.part);
-    return beside ? { ...one, key: "last name" } : one;
+  const near = (one: Wanted, other: Wanted | undefined, key: string): boolean => other?.key === key && other.role === one.role && other.field.part === one.field.part;
+  return wanted.map((one, i) => {
+    const first = wanted.some((other) => near(one, other, "first name"));
+    // « Tenant's name (first, last) » in two boxes, of which only the second says « Last name ».
+    if (one.key === "name" && !first && /\bfirst\b.*\blast\b/i.test(one.field.label) && [1, 2].some((after) => near(one, wanted[i + after], "last name"))) return { ...one, key: "first name" };
+    return first && !/\b(?:first|pr[ée]nom)/i.test(one.field.label) && isLastName(one.key, one.field.label) ? { ...one, key: "last name" } : one;
   });
 }
 
@@ -213,14 +234,17 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
   const files = ofOne(given, said);
   const out: Matched = { found: new Map(), several: new Map(), unfit: new Map(), missing: [], used: new Set() };
   const open = fields.filter((field) => !field.personal);
-  const wanted = new Map(takingPart(byNeighbours(open.flatMap(wantedOf)), files).map((one) => [one.field, one]));
+  const wanted = new Map(takingPart(ofRelatives(byNeighbours(open.flatMap(wantedOf))), files).map((one) => [one.field, one]));
   for (const field of open) {
     const one = field.choice || field.again ? undefined : wanted.get(field);
     const twice = !!one && askedTwice(one, [...wanted.values()]);
-    // Left as the form says, unless the files give another address under this very title.
-    if (one && !twice && OF_A_PLACE.test(one.key) && onlyIfDifferent(field.part) && !files.some((fact) => fact.part && sameTitle(fact.part, field.part))) continue;
+    // Left as the form says, unless the files give another address under this very title, or two of them.
+    if (one && !twice && OF_A_PLACE.test(one.key)) {
+      if (onlyIfDifferent(field.part) && !files.some((fact) => fact.part && sameTitle(fact.part, field.part))) continue;
+      if (onlyIfDifferent(field.label) && new Set(files.filter((fact) => /address$/.test(fact.key) && fact.role === one.role).map(({ value }) => fold(value))).size < 2) continue;
+    }
     const here = twice ? files.filter((fact) => sameTitle(fact.part, field.part)) : files;
-    const roles = one ? rolesFor(one, [...wanted.values()]) : [];
+    const roles = one ? rolesFor(one, [...wanted.values()], files) : [];
     const answers = [twice ? [] : said, here].flatMap((facts) => roles.map((role) => saying({ ...one!, role }, ofThePlace(one!, facts.filter((fact) => fact.role === role))))).find((some) => some.length) ?? [];
     // « Address, City, Postal code »: the town has its own place.
     const street = one && /^(?:mailing )?address$/.test(one.key) && ["city", "postal code"].every((key) => [...wanted.values()].some((other) => other.key === key && other.role === one.role && other.field.part === field.part));

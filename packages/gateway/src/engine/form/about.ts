@@ -1,11 +1,18 @@
 import { fold } from "../language.js";
 import { asked as whatIsAsked, askedBy, isOwn, under, type Asked } from "./labels.js";
-import { maySayWho, ofTheSame, roleOf } from "./whom.js";
+import { piecesOf } from "./pieces.js";
+import { CARE_OF, mayName, maySayWho, ofTheSame, roleOf } from "./whom.js";
 
 /** Whom a line is about is often said by the one before it: « Emergency contact: ____ », then « Phone: ____ ». */
 
 const NAMES = /^(?:first |last )?name$/;
 const PLACES = /^(?:address|mailing address|city|province|postal code|country|website)$/;
+/** « Mother's maiden name », asked to know who someone is: the next lines are still theirs. */
+const MAIDEN = /\bmaiden\b|\bbirth name\b|\bjeune fille\b|\b(?:at|a la) (?:birth|naissance)\b/;
+/** « Mother's last name », then « First name ». */
+const PAIR = /^(?:first name last name|last name first name)$/;
+/** « Address used on your last return », « Adresse où les travaux auront lieu »: the town after it goes with it. */
+const AT_ANOTHER = /^(?:the |l')?(?:address|adresse) (?:used|at|on|during|where|when|before|after|shown|as shown|utilisee|ou|lors|au moment|pendant|avant|apres|indiquee)\b/;
 /** « Previous address »: still the same person, at another place. */
 const ELSEWHERE = /^(?:before|billing|delivery|studies)$/;
 
@@ -29,18 +36,22 @@ const A_NAME = /^\p{Lu}[\p{L}'’.-]{0,30}(?: (?:de |du |des |la |le |van |von )
 const NOBODYS = /^(?:yes|no|oui|non|none|aucune?|n\/a|(?=(?:\D*\d){1,6}\D*$)[\d\s.,$%/-]{1,14})$/i;
 
 /**
- * Whom the lines after this one are about; null when it does not say. A label of no known kind that does not say
- * something of the same person may name another: « Dog walker: ____ », then « Phone: ____ ».
+ * Whom the lines after this one are about; null when it does not say. A label of no known kind may name another:
+ * « Dog walker: ____ », then « Phone: ____ ». On a form, only when it can name someone; in a file, when in doubt.
  */
-function namedBy({ key, known, role }: Asked, label: string, value: string | undefined, now: About): About | null {
+function namedBy({ key, known, role, yours }: Asked, label: string, value: string | undefined, now: About): About | null {
   const words = label.replace(/\s+/g, " ").trim();
+  if (MAIDEN.test(fold(words))) return null;
   if (!known || /^event(?:\+studies)?$/.test(role)) {
-    if (words.length > 70 || (value !== undefined && NOBODYS.test(value.trim()))) return null;
+    if (AT_ANOTHER.test(fold(words))) return { role: "another place", label: words, places: true };
+    // « Part 2. Permission given to a neighbour of your choice. Name of the neighbour »
+    const said = words.length > 70 ? whatIsAsked(label) : words;
+    if (said.length > 70 || CARE_OF.test(fold(words)) || (value === undefined ? !role && !mayName(said) : NOBODYS.test(value.trim()))) return null;
     if (ofTheSame(whatIsAsked(label), words) && !(value !== undefined && A_NAME.test(value.trim()) && !/\b(?:name|nick|alias|nom|prenom|surnom)/.test(fold(words)))) return null;
     return { role: role || key, label: words };
   }
   if (role) return { role, label: words, ...(ELSEWHERE.test(role) && !NAMES.test(key) ? { places: true } : {}) };
-  if (NAMES.test(key)) return NOBODY;
+  if (NAMES.test(key) || (yours && key !== "relationship")) return NOBODY;
   if (key === "organization") return /employ/i.test(label) ? { role: "employer", label: words } : { role: "company", label: words, places: true };
   if (key === "school") return { role: "school", label: words };
   return /address/.test(key) && ELSEWHERE.test(now.role) ? NOBODY : null;
@@ -62,6 +73,9 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
   let now = NOBODY;
   /** The last one who is a person. */
   let person = NOBODY;
+  /** « Your name » was asked: the form speaks to one person, and names the others. */
+  let toYou = false;
+  let last: Asked | null = null;
   const met = new Set<string>();
   /** « Current employment » is the person's; after « Mother », it may be hers. */
   let before = "";
@@ -74,6 +88,8 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
   return {
     start: () => {
       now = person = NOBODY;
+      toYou = false;
+      last = null;
     },
     meet: (label, heading, part = heading, value) => {
       const title = after(heading);
@@ -82,7 +98,13 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
         if (maySayWho(label) || (value !== undefined && A_NAME.test(value.trim()))) now = { role: fold(label).trim() || "other", label: label.trim() };
         return { asked, about: "", again: false };
       }
-      const next = namedBy(asked, label, value, now);
+      toYou ||= !!asked.yours;
+      // « Your job », « Your spouse's job », then « Mailing address »: of the one it speaks to.
+      if (toYou && now.role === "spouse" && !asked.role && PLACES.test(asked.key)) now = person = NOBODY;
+      const paired = !asked.role && !asked.yours && !!last?.role && PAIR.test(`${last.key} ${asked.key}`);
+      const next = paired ? null : namedBy(asked, label, value, now);
+      last = asked;
+      const idOf = ({ key, role }: Asked): string => `${key}\n${role}\n${fold(part).replace(/ \((?:(?:if|si) [^)]{0,60}|continued|cont'?d|suite)\)$/, "")}`;
       // « Employer », after « Mother: ____ », is the mother's.
       const theirs = next?.role === "employer" && !asked.role && person.role !== "" && roleOf(person.label) === person.role;
       if (next) now = theirs ? { ...next, role: `${person.role}+employer` } : next;
@@ -93,7 +115,7 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
       const whom = theirs || (PLACE_OF.test(now.role) && OF_ONE.test(asked.key)) ? person : now;
       const whose = under(own ? asked : { ...asked, role: asked.role || (asked.self && whom.role === "employer" ? "" : whom.role) }, title);
       // « Contact (if different) » is still under « Contact ».
-      const id = `${whose.key}\n${whose.role}\n${fold(part).replace(/ \((?:if|si) [^)]{0,60}\)$/, "")}`;
+      const id = idOf(whose);
       const again = met.has(id);
       met.add(id);
       return { asked: whose, about: own || asked.role ? "" : whom.label, again };
