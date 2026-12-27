@@ -40,12 +40,19 @@ function inBlock(block: Block): Spot[] {
 /** Rewrites every line of a slide that is seen. It names each one, so it also lists them. */
 function eachLine(slide: Slide, say: (part: string, text: string) => string): Slide {
   const next: Slide = { ...slide, title: say("title", slide.title), bullets: slide.bullets.map((text, i) => say(`left-${i}`, text)) };
-  const { table } = drawn(slide);
+  const { table, chart } = drawn(slide);
   if (slide.bulletsRight && slide.layout !== "title" && slide.layout !== "content") next.bulletsRight = slide.bulletsRight.map((text, i) => say(`right-${i}`, text));
   if (table) {
     next.table = {
       headers: table.headers.map((text, col) => say(`cell--1-${col}`, text)),
       rows: table.rows.map((line, row) => line.map((text, col) => say(`cell-${row}-${col}`, text))),
+    };
+  }
+  if (chart) {
+    next.chart = {
+      ...chart,
+      labels: chart.labels.map((text, i) => say(`label-${i}`, text)),
+      series: chart.series.map((one, i) => ({ ...one, name: say(`series-${i}`, one.name) })),
     };
   }
   next.notes = say("notes", slide.notes);
@@ -82,14 +89,14 @@ export function spotsOf(content: DocContent, locale: LocaleCode): Spot[] {
     case "email": return [{ key: "subject", text: content.email.subject, place: {} }, ...content.email.blocks.flatMap(inBlock)];
     case "slides": return content.slides.flatMap(inSlide);
     case "sheet":
-      return content.sheets.flatMap((sheet) => sheet.rows.flatMap((line, row) => line.flatMap((cell, col) => {
+      return content.sheets.flatMap((sheet) => [...sheet.rows.flatMap((line, row) => line.flatMap((cell, col) => {
         // A line read from a file can have holes.
         if (!cell) return [];
         const { text, fixed } = shownOf(cell, locale);
         if (!text) return [];
         const a1 = toA1(row, col);
         return [{ key: `${sheet.id}/${a1}`, text, place: { range: { sheetId: sheet.id, a1 } }, fixed }];
-      })));
+      })), ...sheet.charts.map(({ id, title, labelsRange }) => ({ key: `${sheet.id}/${id}`, text: title, place: { range: { sheetId: sheet.id, a1: labelsRange.split(":")[0] } } }))]);
     case "source": return [];
   }
 }
@@ -203,7 +210,12 @@ export function replaceOps(content: DocContent, hits: readonly Hit[], query: str
           const own = puts.get(`${sheet.id}/${toA1(row, col)}`);
           return own ? [{ row, col, cell: putInCell(cell, own, locale) }] : [];
         }));
-        return cells.length ? [setCells(sheet.id, cells)] : [];
+        const charts = sheet.charts.map((chart) => {
+          const own = puts.get(`${sheet.id}/${chart.id}`);
+          return own ? { ...chart, title: written(chart.title, own) } : chart;
+        });
+        const titled = charts.some((chart, i) => chart !== sheet.charts[i]);
+        return [...(cells.length ? [setCells(sheet.id, cells)] : []), ...(titled ? [{ op: "set_charts", sheetId: sheet.id, charts } as const] : [])];
       });
     case "source": return [];
   }
