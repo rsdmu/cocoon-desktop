@@ -11,13 +11,27 @@ export const isSummed = (sheet: Sheet, columns: number[]): boolean => sheet.rows
 const SUM_CELL = /^=\s*(?:SUM|SOMME)\(/i;
 
 const MOST_NAMES = 60;
+/** « <18 », « A* »: SUMIF would read a sign and not a name. */
+const SIGN = /[<>=*?~]/;
+/** The small table, the rows it adds up, and each column with the one it comes from. */
+export interface ByName { cells: Placed[]; rows: number[]; columns: Array<{ from: number; to: number }> }
+
+/** What the small table gives in all, against the rows it is made of: a name that a spreadsheet reads in another way would lack its figures. */
+export function missedBy(sheet: Sheet, { cells, rows, columns }: ByName): boolean {
+  const sum = (values: Array<Cell | undefined>): number => values.reduce((all, cell) => all + (isNumber(cell) ? cell!.value as number : 0), 0);
+  return columns.some(({ from, to }) => {
+    const [given, made] = [sum(rows.map((r) => sheet.rows[r]?.[from])), sum(cells.filter((p) => p.col === to && p.cell?.formula).map((p) => sheet.rows[p.row]?.[to]))];
+    return Math.abs(given - made) > 1e-6 * Math.max(1, Math.abs(given));
+  });
+}
+
 /** A small table beside the sheet: each name of a column once, with the sum of its rows. Rows without a name have their own line. */
-export function sumsBy(sheet: Sheet, columns: number[], by: number, locale: LocaleCode): Placed[] {
+export function sumsBy(sheet: Sheet, columns: number[], by: number, locale: LocaleCode): ByName | null {
   const table = tableAt(sheet, { startRow: 0, endRow: sheet.rows.length - 1, startCol: Math.min(by, ...columns), endCol: Math.max(by, ...columns) });
   const rows = rowsOf(sheet, { startRow: 0, endRow: 0, startCol: table.from, endCol: table.to }, table);
   const [first, last] = [rows[0], rows.at(-1)];
   const sums = columns.filter((col) => col !== by && rows.some((r) => isNumber(sheet.rows[r]![col])));
-  if (first === undefined || last === undefined || !sums.length) return [];
+  if (first === undefined || last === undefined || !sums.length) return null;
   const names = new Map<string, Cell | undefined>();
   // SUMIF does not see capitals, and sees accents and spaces: a name is the same here when it is the same there.
   for (const r of rows) {
@@ -27,21 +41,23 @@ export function sumsBy(sheet: Sheet, columns: number[], by: number, locale: Loca
   }
   // A subtotal between the rows has no name either, and would be added to those without one.
   const mixed = names.has("") && sheet.rows.some((row, r) => r > first && r < last && !rows.includes(r) && isEmpty(row[by]) && sums.some((col) => isNumber(row[col])));
-  if (mixed || names.size > MOST_NAMES || ![...names.keys()].some(Boolean)) return [];
+  if (mixed || names.size > MOST_NAMES || ![...names.keys()].some(Boolean)) return null;
   const free = width(sheet) + 1;
   const titles = titlesOver(sheet, first, table);
   const author = "cocoon" as const;
   const heads = titles === null ? [] : [by, ...sums].map((col, i): Placed => ({ row: titles, col: free + i, cell: { value: sheet.rows[titles]![col]?.value ?? null, bold: true, author } }));
   const area = (col: number, fixed: string): string => `${fixed}${columnName(col)}$${first + 1}:${fixed}${columnName(col)}$${last + 1}`;
-  return [...heads, ...[...names].flatMap(([name, cell], i): Placed[] => {
+  const signs = [...names.keys()].some((name) => SIGN.test(name));
+  const cells = [...heads, ...[...names].flatMap(([name, cell], i): Placed[] => {
     const row = first + i;
     const label: Cell = name ? { value: cell!.value, author, ...(cell!.format ? { format: cell!.format } : {}) } : { value: locale === "fr" ? "(vide)" : "(blank)", author };
     const test = name ? `$${columnName(free)}${row + 1}` : '""';
     return [{ row, col: free, cell: label }, ...sums.map((col, n): Placed => {
       const format = rows.map((r) => sheet.rows[r]![col]?.format).find(Boolean);
-      return { row, col: free + 1 + n, cell: { value: null, formula: `=SUMIF(${area(by, "$")},${test},${area(col, "")})`, author, ...(format ? { format } : {}) } };
+      return { row, col: free + 1 + n, cell: { value: null, formula: signs ? `=SUMPRODUCT((${area(by, "$")}=${test})*1,${area(col, "")})` : `=SUMIF(${area(by, "$")},${test},${area(col, "")})`, author, ...(format ? { format } : {}) } };
     })];
   })];
+  return { cells, rows, columns: sums.map((from, n) => ({ from, to: free + 1 + n })) };
 }
 
 /**

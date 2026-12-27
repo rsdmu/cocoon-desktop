@@ -21,6 +21,8 @@ function toldOf(run: Run, work: SheetWork): string[] {
     ...(work.refused ? [SAY.badFormula(locale, String(work.refused))] : []),
     ...notCounted(run, work.unread()),
     ...work.extents.map((area) => SAY.sorted(locale, area)),
+    ...work.unsorted.slice(0, 1).map((cell) => SAY.notSorted(locale, cell)),
+    ...(work.moved.length ? [SAY.readsMoved(locale, work.moved.slice(0, 5).join(", ") + (work.moved.length > 5 ? "…" : ""))] : []),
     ...work.copies.map((name) => SAY.copied(locale, name)),
     ...work.coloured().map(({ fill, rows }) => SAY.coloured(locale, fill, rows.length ? SAY.rows(locale, String(rows.length), rows.join(", ")) : SAY.noRow(locale))),
     ...(asksColour(run.request) && namesInk(run.request) ? [SAY.threeColours(locale)] : []),

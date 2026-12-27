@@ -47,7 +47,7 @@ export function isTotal(sheet: Sheet, r: number, table: Table): boolean {
   const row = sheet.rows[r] ?? [];
   const cells = filled(row, table);
   const label = cells[0]?.value;
-  if (typeof label !== "string") return false;
+  if (typeof label !== "string" || !saysTotal(label, true)) return false;
   const others = cells.slice(1);
   const adds = (!others.length && table.to > table.from) || others.some((c) => SUMS.test(c.formula ?? "")) || row.some((cell, col) => {
     if (typeof cell.value !== "number" || col < table.from || col > table.to) return false;

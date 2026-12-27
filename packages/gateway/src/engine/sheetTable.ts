@@ -25,14 +25,27 @@ const ABOVE = /\b(SUM|SOMME|AVERAGE|MOYENNE|MIN|MAX|COUNT|NB|COUNTA|NBVAL)\(\s*(
 const NAMES = new RegExp(String.raw`"[^"]*"|\[([^\]]+)\]|${COLUMN}([A-Z])(?::([A-Z]))?(?![\p{L}\p{N}_(!:.])`, "gu");
 const words = (text: string): string => fold(stripMarks(text)).replace(/[^\p{L}\p{N}%]+/gu, " ").trim();
 
+/** « =Quantity*Price » for « =[Quantity]*[Price] »: the titles of the table and the names of its lines, the longest first. */
+function bareNames(grid: string[][]): RegExp | null {
+  const said = [...grid[0]!, ...grid.slice(1).map((line) => line[0] ?? "")]
+    .map((title) => stripMarks(title).replace(/\s*[([].*$/, "").trim())
+    // « B2 » already means something else, and so does « B ».
+    .filter((name) => /^\p{L}/u.test(name) && words(name).length > 1 && !/^[A-Za-z]{1,3}\d+$/.test(name) && !/["*/+]/.test(name));
+  const names = [...new Set(said)].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
+  return names.length ? new RegExp(`"[^"]*"|\\[[^\\]]*\\]|(?<![\\p{L}\\p{N}_$.!'])(${names.join("|")})(?![\\p{L}\\p{N}_(!:.])`, "giu") : null;
+}
+
 class Names {
   private readonly heads: string[];
+  private readonly bare: RegExp | null;
 
   constructor(private readonly grid: string[][]) {
     this.heads = grid[0]!.map(words);
+    this.bare = bareNames(grid);
   }
 
-  addressed(formula: string, row: number, col: number): string {
+  addressed(written: string, row: number, col: number): string {
+    const formula = this.bare ? written.replace(this.bare, (all, name?: string) => (name ? `[${name}]` : all)) : written;
     return formula
       .replace(ABOVE, (all, fn: string, letter?: string, name?: string) => {
         const said = letter ? letter.charCodeAt(0) - 65 : this.heads.indexOf(words(name!));
@@ -69,7 +82,9 @@ class Names {
   }
 
   private named(name: string, row: number, col: number): string | null {
-    const head = this.heads.indexOf(name);
+    // « Price » for the column « Price ($ CAD) », when no other starts like it.
+    const like = this.heads.flatMap((head, i) => (head.startsWith(`${name} `) ? [i] : []));
+    const head = this.heads.includes(name) ? this.heads.indexOf(name) : like.length === 1 ? like[0]! : -1;
     if (head >= 0 && head !== col) return toA1(row, head);
     const order = [...Array.from({ length: row - 1 }, (_, i) => row - 1 - i), ...Array.from({ length: this.grid.length - row - 1 }, (_, i) => row + 1 + i)].filter((r) => r > 0);
     const found = order.find((r) => words(this.label(r)) === name) ?? order.find((r) => words(this.label(r)).startsWith(name));
@@ -250,12 +265,15 @@ const PLAIN_TOTAL = /^\W*(?:sub-?total|sous-total|grand total|totals?|totaux|tot
 
 /** Rates and shares are never added up; a price is not, when another column multiplies it. */
 const EACH = /(?<![a-z])(?:unit|unite|unitaire|each|chacun|rate|taux|tarif|per|percent|pourcent\w*|marg\w*)(?![a-z])|%/;
+/** « =Qty*Pric »: a multiplication by something that is no cell. What it was meant to multiply is not known, so no price is added up. */
+const LOST_NAME = /\*.*[\p{L}_]{2,}|[\p{L}_]{2,}.*\*/u;
+const multipliesWhat = (formula: string): boolean => LOST_NAME.test(formula.replace(/"[^"]*"|'[^']*'!|[\p{L}.]+(?=\()|\$?[A-Z]{1,2}\$?\d+/gu, " "));
 const PRICE = /(?<![a-z])(?:prices?|prix|costs?|couts?)(?![a-z])/;
 function addsUp(rows: Cell[][], c: number): boolean {
   const title = fold(String(rows[0]?.[c]?.value ?? ""));
   const letter = toA1(0, c).replace(/\d+$/, "");
   const factor = new RegExp(`(?<![A-Z])${letter}\\d+\\s*\\*|\\*\\s*${letter}\\d+`);
-  return !EACH.test(title) && !(PRICE.test(title) && rows.some((row) => row.some((cell) => cell?.formula && factor.test(cell.formula))));
+  return !EACH.test(title) && !(PRICE.test(title) && rows.some((row) => row.some((cell) => cell?.formula && (factor.test(cell.formula) || multipliesWhat(cell.formula)))));
 }
 
 /** « Tape, a flat 45 »: no quantity, so the amount is the 45 and not zero. One that was `asked` for again may still come. */

@@ -89,6 +89,8 @@ export const SAY = {
   badFormula: s((n) => (n === "1" ? "I left out one thing I could not check." : `I left out ${n} things I could not check.`), (n) => (n === "1" ? "J’ai écarté un élément que je n’ai pas pu vérifier." : `J’ai écarté ${n} éléments que je n’ai pas pu vérifier.`)),
   notRead: s((list) => `Not counted, because there is no number I can read: ${list}.`, (list) => `Non compté, faute d’un nombre que je peux lire : ${list}.`),
   sorted: s((area) => `I sorted the cells ${area} and nothing else.`, (area) => `J’ai trié les cellules ${area} et rien d’autre.`),
+  notSorted: s((cell) => `I did not sort: the formula in ${cell} depends on the order of the rows, and its figures would be wrong.`, (cell) => `Je n’ai pas trié : la formule de ${cell} dépend de l’ordre des lignes, et ses chiffres seraient faux.`),
+  readsMoved: s((cells) => `To check (${cells}): only some of the rows that I sorted are read there, and they hold other figures now.`, (cells) => `À vérifier (${cells}) : seulement certaines des lignes triées y sont lues, et elles contiennent maintenant d’autres chiffres.`),
   copied: s((t) => `The tab “${t}” is a copy of the values: it does not follow the first sheet.`, (t) => `L’onglet « ${t} » est une copie des valeurs : il ne suit pas la première feuille.`),
   coloured: s((fill, rows) => `${{ red: "Red", yellow: "Yellow", green: "Green" }[fill]}: ${rows}.`, (fill, rows) => `${{ red: "Rouge", yellow: "Jaune", green: "Vert" }[fill]} : ${rows}.`),
   threeColours: s(() => "A cell can be red, yellow or green.", () => "Une cellule peut être rouge, jaune ou verte."),
