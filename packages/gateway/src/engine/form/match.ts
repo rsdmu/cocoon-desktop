@@ -4,12 +4,12 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { asked, isCopy, isLastName, isOnlyWhom, isOwn, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
+import { asked, isAddress, isApplicant, isCopy, isLastName, isOfOneself, isOnlyWhom, isOwn, isSameSelf, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
 import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
-import { counted, ofPerson, peopleIn, type Wanted } from "./persons.js";
-import { piecesOf } from "./pieces.js";
-import { holdsTown, placeIn, postalIn } from "./places.js";
+import { counted, listed, ofPerson, overPreparer, peopleIn, type Wanted } from "./persons.js";
+import { isRow, piecesOf } from "./pieces.js";
+import { holdsTown, landAsked, landIn, placeIn, postalIn } from "./places.js";
 import { digitsIn, unitIn, type Unit } from "./split.js";
 import { evened, roleOf } from "./whom.js";
 
@@ -47,7 +47,8 @@ const PLACE_OR_PHONE = /^(?:home|work|business|maison|domicile|residence|travail
 const OTHER_HOME = /\b(?:second(?:ary|e|aire)?|2nd|other|deuxieme|autre) (?:home|household|foyer|domicile|menage|maison)\b/;
 /** « Number » and « Street », one beside the other, share an address. */
 function wantedOf(field: Field, i: number, all: readonly Field[]): Wanted[] {
-  if (OTHER_HOME.test(evened(`${field.part} ${field.label}`))) return [];
+  // « Name. Row 1 », in a list of nobody knows whom.
+  if (OTHER_HOME.test(evened(`${field.part} ${field.label}`)) || (isRow(field.label) && !field.asked?.role)) return [];
   const [before, after] = [all[i - 1], all[i + 1]].map((one) => (one?.part === field.part ? one : undefined));
   const [is, was, next] = [field, before, after].map((one) => (one ? asked(one.label) : ""));
   const street = NUMBER.test(is!) && NAME.test(next!) ? after?.asked : NUMBER.test(was!) && NAME.test(is!) ? field.asked : null;
@@ -144,14 +145,115 @@ function ofThePlace({ key, field }: Wanted, facts: readonly Fact[]): readonly Fa
   return right.length ? right : facts;
 }
 
+/** « U.S. mailing address », « Address outside Canada »: is that where the files say that the person lives? */
+function isThere({ field, role }: Wanted, files: readonly Fact[]): boolean {
+  const asks = landAsked(`${field.part}. ${field.label}`);
+  if (!asks) return true;
+  const land = landIn(files.filter((fact) => fact.role === role && OF_A_PLACE.test(fact.key)));
+  return asks.away ? !!asks.land && !!land && land !== asks.land : !land || land === asks.land;
+}
+
+/** « Your mailing address. 8. City », under the title of another column: of that address all the same. */
+function titlesOf({ label, part }: Field): string[] {
+  const over = piecesOf(label).about.split(". ").at(-1)!;
+  return isAddress(over) ? [part, over] : [part];
+}
+const ofTheSame = (one: Wanted, other: Wanted): boolean => other.role === one.role && other.field.pdf?.page === one.field.pdf?.page && titlesOf(one.field).some((title) => titlesOf(other.field).some((also) => sameTitle(title, also)));
+const IN_A_TOWN = /^(?:city|province|postal code|town line)$/;
+const A_STREET = /^(?:mailing )?address$/;
+/** The street over a town. */
+const streetOver = (one: Wanted, all: readonly Wanted[]): Wanted | undefined => all.slice(0, all.indexOf(one)).findLast((other) => A_STREET.test(other.key) && ofTheSame(one, other));
+
+/** « Street address », then « City » on one of the next lines, whatever title stands between them. */
+function isOverTown(one: Wanted, all: readonly Wanted[]): boolean {
+  const next = all.slice(all.indexOf(one) + 1).slice(0, 4);
+  return /\b(?:street|rue)\b/.test(evened(one.field.label)) && next.some((other) => /^(?:city|town line)$/.test(other.key) && other.role === one.role && other.field.pdf?.page === one.field.pdf?.page);
+}
+
+/** The parts of one address are filled together, or not at all: a town goes with its street, or with the province beside it. */
+function isUnsure(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
+  if (!IN_A_TOWN.test(one.key)) return askedTwice(one, all, files);
+  const street = streetOver(one, all);
+  if (street) return askedTwice(street, all, files);
+  const here = all.filter((other) => ofTheSame(one, other));
+  return askedTwice(one, all, files) || (!here.some(({ key }) => A_STREET.test(key)) && here.some((other) => IN_A_TOWN.test(other.key) && askedTwice(other, all, files)));
+}
+
+/** « Street », then « City », « State » and « ZIP Code » beside it or on the next lines, whatever title each was given. */
+function piecesOver(all: readonly Wanted[]): Map<Wanted, Wanted[]> {
+  const out = new Map<Wanted, Wanted[]>();
+  for (const one of all) {
+    const [x, y] = one.field.pdf?.box ?? [];
+    if (!IN_A_TOWN.test(one.key) || x === undefined || y === undefined) continue;
+    const over = all.flatMap((other) => {
+      const [left, top, width] = other.field.pdf?.box ?? [];
+      if (!A_STREET.test(other.key) || other.field.pdf!.page !== one.field.pdf!.page || left === undefined || top === undefined) return [];
+      const down = y - top;
+      // On its line, or under it: in the same column, or further along the next line of the same part.
+      const along = x < left + width! + 0.05 || (down < 0.06 && other.field.part === one.field.part);
+      return (Math.abs(down) < 0.008 && x > left) || (down > 0 && down < 0.12 && x > left - 0.14 && along) ? [{ other, far: Math.max(down, 0) + Math.abs(x - left) / 20 }] : [];
+    });
+    const street = over.sort((a, b) => a.far - b.far)[0]?.other;
+    const about = ({ field }: Wanted): string => piecesOf(field.label).about;
+    if (street && (one.role === street.role || (about(one) !== "" && sameTitle(about(one), about(street))))) out.set(street, [...(out.get(street) ?? []), one]);
+  }
+  return out;
+}
+
+function isLineOver(one: Wanted, other: Wanted): boolean {
+  const [[left, top] = [], [x, y] = []] = [one.field.pdf?.box, other.field.pdf?.box];
+  return A_STREET.test(one.key) && one.role === other.role && one.field.part === other.field.part && one.field.pdf?.page === other.field.pdf?.page
+    && left !== undefined && Math.abs(left - x!) < 0.02 && y! > top! && y! - top! < 0.09;
+}
+
+/** « VT », « 05401 » */
+const abroad = (value: string): boolean => landIn([{ key: "province", value }]) === "us" || /^\d{5}(?:-\d{4})?$/.test(value);
+const [OF_THE_US, OF_CANADA] = [/\b(?:state|zip)\b/, /\b(?:province|postal)\b/];
+/** What stands beside a street follows it, and each part is written once. */
+function inOnePiece(out: Matched, all: readonly Wanted[], files: readonly Fact[], by: ReadonlyMap<Field, readonly Fact[]>, put: (field: Field, key: string, says: Says) => void): void {
+  const pieces = piecesOver(all);
+  for (const [nearest, others] of pieces) {
+    // « Address » on two lines: the first one holds the street. With a town of its own, it is another address.
+    const street = out.found.has(nearest.field) ? nearest : all.find((other) => out.found.has(other.field) && !pieces.has(other) && isLineOver(other, nearest));
+    if (!street) continue;
+    const from = by.get(street.field) ?? [];
+    const near = files.filter((fact) => from.some((given) => given === fact || (given.role === fact.role && given.part === fact.part && IN_A_TOWN.test(fact.key))));
+    for (const key of new Set(others.map((one) => one.key))) {
+      const said = saying({ key, known: true, role: from[0]!.role, field: street.field }, near);
+      if (new Set(said.map(({ value }) => same(key, value))).size !== 1) continue;
+      // « State » and « ZIP Code », then « Province » and « Postal Code »: one of the two pairs.
+      const twins = others.filter((one) => one.key === key);
+      const fits = twins.filter(({ field }) => (abroad(said[0]!.value) ? OF_THE_US : OF_CANADA).test(evened(field.label)));
+      for (const one of fits.length ? twins : []) if (!fits.includes(one) && out.found.delete(one.field)) out.missing.push(one.field);
+      const [right] = [...fits, ...twins];
+      if (twins.some(({ field }) => out.found.has(field)) || !out.missing.includes(right!.field)) continue;
+      put(right!.field, key, said[0]!);
+    }
+  }
+  // « ZIP Code », and « Postal Code » near it that was read under another title: the same code, once.
+  const codes = all.filter(({ key, field }) => key === "postal code" && field.pdf && out.found.has(field));
+  for (const one of codes) {
+    const { value } = out.found.get(one.field)!;
+    const own = abroad(value) ? OF_THE_US : OF_CANADA;
+    const isOwn = ({ field }: Wanted): boolean => own.test(evened(field.label));
+    const near = ({ role, field }: Wanted): boolean => role === one.role && field.pdf!.page === one.field.pdf!.page && Math.abs((field.pdf!.box?.[1] ?? 1) - (one.field.pdf!.box?.[1] ?? 0)) < 0.09;
+    if (!isOwn(one) && codes.some((other) => isOwn(other) && near(other) && out.found.get(other.field)?.value === value) && out.found.delete(one.field)) out.missing.push(one.field);
+  }
+}
+
 /** The same question under two titles is two questions: « Delivery » and « Billing ». */
-function askedTwice(one: Wanted, all: readonly Wanted[]): boolean {
-  if (isCopy(one.field.label)) return false;
+function askedTwice(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
+  const again = ({ head, label }: Field): boolean => !!head || isCopy(label);
+  if (again(one.field)) return false;
   const place = OF_A_PLACE.test(one.key) ? placeOf(one.field) : "";
   return all.some((other) => {
-    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || isCopy(other.field.label)) return false;
+    // « Your name », whatever else is asked; « Mailing address (if different) », « Phone. Row 1 »: no other question.
+    if ((one.yours && (isOfOneself(one.key) || (OF_A_PLACE.test(one.key) && !other.yours))) || (OF_A_PLACE.test(one.key) && (onlyIfDifferent(other.field.part) || !isThere(other, files))) || (!isRow(one.field.label) && isRow(other.field.label))) return false;
+    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || (place && ofTheSame(one, other)) || again(other.field)) return false;
+    // « Applicant », and further on « Worksheet »
+    if (isApplicant(one.field.part) && !isApplicant(other.field.part)) return false;
     // « The child », and further on « Identification of the child ».
-    if (isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) return false;
+    if ((isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) || isSameSelf(one.field.part, other.field.part)) return false;
     // « About you », and further on « Your identity (continued) »; « Name » under any other title is not theirs.
     if (isOwn(one.field.part) && (isOwn(other.field.part) || TO_YOU.test(evened(one.field.part)))) return false;
     const there = place && placeOf(other.field);
@@ -247,14 +349,24 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
   const files = ofOne(given, said);
   const out: Matched = { found: new Map(), several: new Map(), unfit: new Map(), missing: [], used: new Set() };
   const open = fields.filter((field) => !field.personal);
-  const wanted = new Map(counted(takingPart(ofRelatives(byNeighbours(open.flatMap(wantedOf))), files)).map((one) => [one.field, one]));
+  const rows = listed(open);
+  const wanted = new Map(counted(takingPart(ofRelatives(byNeighbours(overPreparer(open.flatMap((field, i) => (rows.has(field) ? [] : wantedOf(field, i, open))), fields))), files)).map((one) => [one.field, one]));
   const people = peopleIn(files);
+  const by = new Map<Field, readonly Fact[]>();
+  const put = (field: Field, key: string, { value, from }: Says, street = false): void => {
+    const fit = street && holdsTown(value) ? null : field.digits ? digitsIn(value, field.digits) : field.pdf ? fitting(field.pdf, key, value) : value;
+    if (fit === null) out.unfit.set(field, value);
+    else out.found.set(field, { value: fit, sources: once(from.flatMap(({ source }) => source ?? [])) });
+    by.set(field, from);
+    for (const fact of from) out.used.add(fact);
+  };
   for (const field of open) {
     const asks = field.choice ? undefined : wanted.get(field);
     const one = field.again && asks?.which === undefined ? undefined : asks;
     const theirs = one && ofPerson(one, people, files, [...wanted.values()]);
-    const twice = !!one && askedTwice(one, [...wanted.values()]);
+    const twice = !!one && isUnsure(one, [...wanted.values()], files);
     // Left as the form says, unless the files give another address under this very title, or two of them.
+    if (one && OF_A_PLACE.test(one.key) && !isThere(one, files)) continue;
     if (one && !twice && OF_A_PLACE.test(one.key)) {
       if (onlyIfDifferent(field.part) && !files.some((fact) => fact.part && sameTitle(fact.part, field.part))) continue;
       if (onlyIfDifferent(field.label) && new Set(files.filter((fact) => /address$/.test(fact.key) && fact.role === one.role).map(({ value }) => fold(value))).size < 2) continue;
@@ -267,7 +379,7 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     const answers = !theirs || theirs.length < 2 || theirs.every((facts) => found.some(({ from }) => from.some((fact) => facts.includes(fact)))) ? found : [];
     // « Address, City, Postal code »: the town has its own place.
     const beside = (key: string): boolean => [...wanted.values()].some((other) => other.key === key && other.role === one!.role && other.field.part === field.part);
-    const street = one && /^(?:mailing )?address$/.test(one.key) && (isStreet(field.label) || beside("city") || beside("town line"));
+    const street = one && /^(?:mailing )?address$/.test(one.key) && (isStreet(field.label) || beside("city") || beside("town line") || isOverTown(one, [...wanted.values()]));
     const values = new Map<string, Says>();
     for (const answer of answers) {
       const value = one!.key === "birth date" ? dateLike(answer.value, field.label) : (street && placeIn(answer.value)?.address) || answer.value;
@@ -277,12 +389,11 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
       for (const fact of answer.from) out.used.add(fact);
     }
     if (values.size === 1) {
-      const [{ value, from }] = [...values.values()] as [Says];
-      const fit = street && holdsTown(value) ? null : field.digits ? digitsIn(value, field.digits) : field.pdf ? fitting(field.pdf, one!.key, value) : value;
-      if (fit === null) out.unfit.set(field, value);
-      else out.found.set(field, { value: fit, sources: once(from.flatMap(({ source }) => source ?? [])) });
+      put(field, one!.key, [...values.values()][0]!, !!street);
     } else if (values.size > 1) out.several.set(field, [...values.values()].map(({ value }) => value));
     else out.missing.push(field);
   }
+  inOnePiece(out, [...wanted.values()], files, by, put);
+  out.missing = out.missing.filter((field) => !out.found.has(field) && !out.unfit.has(field));
   return out;
 }

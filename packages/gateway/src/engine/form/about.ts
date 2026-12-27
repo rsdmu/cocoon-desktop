@@ -1,5 +1,5 @@
 import { fold } from "../language.js";
-import { asked as whatIsAsked, askedBy, isOwn, ofTheWriter, under, type Asked } from "./labels.js";
+import { asked as whatIsAsked, askedBy, isOnlyThere, isOwn, ofTheWriter, under, type Asked } from "./labels.js";
 import { numbered } from "./pieces.js";
 import { CARE_OF, mayName, maySayWho, ofTheSame, roleOf } from "./whom.js";
 
@@ -44,7 +44,7 @@ const NOBODYS = /^(?:yes|no|oui|non|none|aucune?|n\/a|(?=(?:\D*\d){1,6}\D*$)[\d\
  */
 function namedBy({ key, known, role, yours }: Asked, label: string, value: string | undefined, now: About): About | null {
   const words = label.replace(/\s+/g, " ").trim();
-  if (MAIDEN.test(fold(words))) return null;
+  if (MAIDEN.test(fold(words)) || isOnlyThere(label)) return null;
   if (!known || /^event(?:\+studies)?$/.test(role)) {
     if (AT_ANOTHER.test(fold(words))) return { role: "another place", label: words, places: true };
     // « Part 2. Permission given to a neighbour of your choice. Name of the neighbour »

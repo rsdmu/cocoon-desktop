@@ -44,4 +44,27 @@ export function placeIn(value: string): Place | null {
 export const holdsTown = (value: string): boolean => new RegExp(`\\p{L}{3}.*, (?!(?:apt|app|unit|suite|room|bureau|floor|etage|étage|porte)\\b)\\p{L}(?:[\\p{L} .'’-]{2,}|[\\p{L} .'’-]+[ ,]+(?:${CODE}))$`, "iu").test(value);
 /** « J8X 1A1 », anywhere in an address; five digits may be the number of a house. */
 export const postalIn = (value: string): string | undefined => new RegExp(`\\b${CANADA.source}\\b`, "i").exec(value)?.[0] ?? placeIn(value)?.["postal code"];
+
+type Land = "us" | "ca" | "other" | "";
+/** « Outside of the United States », « U.S. mailing address », « foreign address »: where an address has to be, or not. Null when a title says nothing of it. */
+export function landAsked(title: string): { away: boolean; land: Land } | null {
+  const said = evened(title.replace(/\bU\. ?S\.?(?: ?A\.?)?(?!\w)|\bUSA?\b/g, "United States"));
+  const landOf = (words: string): Land => (/canad/.test(words) ? "ca" : "us");
+  const out = /(?<!\b(?:if|si) )\b(?:outside(?: of)?|not in|hors|en dehors|a l'exterieur)(?: du| des| de)? ?(?:the )?(united states|etats-unis|canada)\b/.exec(said);
+  if (out) return { away: true, land: landOf(out[1]!) };
+  // Not « If you have a foreign address, also complete … ».
+  if (/(?<!\b(?:if|si) (?:[a-z]+ ){0,3})\bforeign (?:(?:mailing|home|street|residential) )?(?:address|province|state|country|city|postal)|\b(?:adresse (?:a l'etranger|etrangere)|address (?:abroad|overseas)|overseas address)\b/.test(said)) return { away: true, land: "" };
+  const inside = /\b(united states|canadian) (?:(?:mailing|home|physical|street|residential|residence|permanent) )?address\b|\b(?:address|residence|adresse)(?: \w+)? (?:in|within|au|aux) (?:the )?(united states|canada|etats-unis)\b|\badresse (canadienne|americaine)\b|\b(?:live|lived|living|reside|resided|residing|stay|stayed|habite\w*|reside\w*|vecu) (?:in|within|au|aux) (?:the )?(united states|canada|etats-unis)\b/.exec(said);
+  return inside ? { away: false, land: landOf(inside.slice(1).find(Boolean)!) } : null;
+}
+/** The country of an address, by its country, its province or its code. Empty when it is not said, or said twice. */
+export function landIn(parts: ReadonlyArray<{ key: string; value: string }>): Land {
+  const of = ({ key, value }: { key: string; value: string }): Land => {
+    if (key === "country") return /^canada$/.test(evened(value)) ? "ca" : /^(?:the )?(?:u\.? ?s\.?(?: ?a\.?)?|united states.*|(?:les )?etats-unis.*)$/.test(evened(value)) ? "us" : "other";
+    const province = provinceOf(key === "province" ? value : (placeIn(value)?.province ?? ""));
+    return province ? (PROVINCES.includes(province) ? "ca" : "us") : /address|postal/.test(key) && new RegExp(`\\b${CANADA.source}\\b`, "i").test(value) ? "ca" : "";
+  };
+  const said = new Set(parts.map(of).filter(Boolean));
+  return said.size === 1 ? [...said][0]! : "";
+}
 export const isPostal = (value: string): boolean => new RegExp(`^(?:${CODE})$`, "i").test(value);
