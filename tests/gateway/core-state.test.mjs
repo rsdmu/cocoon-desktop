@@ -526,6 +526,14 @@ describe("sessions", () => {
     next.settings.patch({ keepHistoryDays: null });
     assert.equal(world().settings.get().keepHistoryDays, null);
   });
+  it("the 90 days that an older Cocoon wrote for everybody are no choice", () => {
+    for (const [saved, days] of [[90, null], [30, 30], [365, 365], [0, 0]]) {
+      const { settings } = world();
+      vault.write("app/settings", { ...settings.get(), saveFolder: "", tone: "warm", keepHistoryDays: saved });
+      const next = world().settings;
+      assert.deepEqual([next.get().keepHistoryDays, next.get().tone], [days, "warm"]);
+    }
+  });
 
   it("keeps nothing after the app closes when the setting is 0", () => {
     const { sessions, settings } = world();

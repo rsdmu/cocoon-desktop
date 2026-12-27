@@ -112,6 +112,8 @@ export function createSettings({
   const saved = vault.read<unknown>(RECORD);
   if (isRecord(saved)) {
     for (const [key, value] of Object.entries(saved)) if (isKey(key)) setChecked(stored, key, value);
+    // Before « until I delete them », 90 days were written for everybody: nobody can say who chose them, so nothing is deleted.
+    if (saved.keepHistoryDays === 90 && saved.daysChosen !== true) stored.keepHistoryDays = null;
   }
 
   const get = (): Settings => {
@@ -120,7 +122,7 @@ export function createSettings({
   };
 
   const keep = (next: Settings): Settings => {
-    vault.write(RECORD, next);
+    vault.write(RECORD, { ...next, daysChosen: true });
     stored = next;
     const settings = get();
     bus.emit({ type: "settings", settings });
