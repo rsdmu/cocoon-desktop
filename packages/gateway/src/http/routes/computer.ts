@@ -41,6 +41,8 @@ export const computerRoutes: Route[] = [
     await services.host.reveal(services.grants.assert(wanted, "read"));
     return noContent;
   }),
+  admin("GET", "/api/replaced", ({ services }) => services.files.copies()),
+  admin("DELETE", "/api/replaced", ({ services }) => services.files.deleteCopies()),
 
   scoped("GET", "/api/settings", ({ services, guard }) => settingsFor(guard, services.settings.get())),
   admin("PATCH", "/api/settings", async ({ services, body }) => {

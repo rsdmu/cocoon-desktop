@@ -295,6 +295,12 @@ describe("routes", () => {
     assert.equal((await ask(port, "POST", "/api/grants", { token: WEB, json: { kind: "folder" } })).status, 501);
     assert.equal((await ask(port, "GET", "/api/state", { token: WEB })).body.host.nativePicker, false);
   });
+
+  it("says what room the copies of replaced files take, and deletes them", async () => {
+    for (const token of [DESK, WEB]) assert.deepEqual((await ask(port, "GET", "/api/replaced", { token })).body, { files: 2, bytes: 5000 });
+    const res = await ask(port, "DELETE", "/api/replaced");
+    assert.deepEqual([res.status, res.body], [200, { files: 0, bytes: 0 }]);
+  });
 });
 
 describe("a phone", () => {
@@ -313,7 +319,7 @@ describe("a phone", () => {
       ["DELETE", "/api/docs/doc_1?session=s_1"], ["POST", "/api/docs/word", {}],
       ["POST", "/api/docs/doc_1/save", { ...copy, mode: "overwrite" }], ["POST", "/api/docs/doc_1/save", { ...copy, path: "/tmp/x" }],
       ["POST", "/api/approvals/a_1", { approved: true }],
-      ["GET", "/api/grants"], ["POST", "/api/grants", { kind: "file" }], ["POST", "/api/grants/path", { path: "/", kind: "folder" }], ["DELETE", "/api/grants/g_1"], ["POST", "/api/reveal", { path: "/a" }],
+      ["GET", "/api/grants"], ["POST", "/api/grants", { kind: "file" }], ["POST", "/api/grants/path", { path: "/", kind: "folder" }], ["DELETE", "/api/grants/g_1"], ["POST", "/api/reveal", { path: "/a" }], ["GET", "/api/replaced"], ["DELETE", "/api/replaced"],
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],

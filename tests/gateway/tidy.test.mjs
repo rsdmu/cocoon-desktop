@@ -49,6 +49,26 @@ describe("the copies made before a file is replaced", () => {
     tidy.dispose();
     assert.deepEqual([...backups.kept()], []);
   });
+  it("are counted, and leave when the person says so; the files they were made for stay", async () => {
+    assert.deepEqual(backups.size(), { files: 0, bytes: 0 });
+    const target = path.join(folder, "letter.txt");
+    fs.writeFileSync(target, "a".repeat(5000));
+    for (const content of ["b".repeat(3000), "the last words"]) await backups.writeAtomicWithBackup({ targetPath: target, content, summary: "x" });
+    const { files, bytes } = backups.size();
+    assert.equal(files, 2);
+    assert.ok(bytes >= 8000 && bytes < 8200, `${bytes}`);
+    vault.write("docs/d1", { title: "a document" });
+    assert.deepEqual(backups.clear(), { files: 0, bytes: 0 });
+    assert.equal(fs.readFileSync(target, "utf8"), "the last words");
+    assert.deepEqual(vault.read("docs/d1"), { title: "a document" });
+  });
+  it("one that the disk does not let go stays counted, and keeps none of the others", () => {
+    const [stuck, first, last] = [old(2), old(3), old(1)];
+    for (const name of [stuck, first, last]) vault.writeBytes(`backups/${name}`, Buffer.from("before"));
+    const held = new LocalBackupManager(folder, { ...vault, remove: (name) => { if (name.endsWith(stuck)) throw new Error("busy"); vault.remove(name); } });
+    assert.equal(held.clear().files, 1);
+    assert.deepEqual([...backups.kept()], [stuck]);
+  });
   it("can still be given back, sealed until then", async () => {
     const target = path.join(folder, "letter.txt");
     fs.writeFileSync(target, "the first words");

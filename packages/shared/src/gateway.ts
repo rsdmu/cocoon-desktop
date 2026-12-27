@@ -70,6 +70,8 @@ export const GATEWAY = {
  *        POST   /api/grants/path          {path, kind}              → FileGrant          typed path, this computer only
  *        DELETE /api/grants/:id                                     → 204
  *        POST   /api/reveal               {path}                    → 204                shows the file in its folder
+ *        GET    /api/replaced                                       → ReplacedCopies     the copies made before a file is replaced
+ *        DELETE /api/replaced                                       → ReplacedCopies     deletes them; what could not be deleted is still counted
  *
  *        GET    /api/connectors                                     → Connector[]
  *        PUT    /api/connectors/:id/setup {values: Record<string,string>} → Connector
@@ -124,6 +126,12 @@ export interface Example {
   title: { en: string; fr: string };
   prompt: { en: string; fr: string };
   shortcut: "email" | "word" | "excel" | "powerpoint" | "documents";
+}
+
+/** The copies made before a file is replaced, and the room they take on the disk. */
+export interface ReplacedCopies {
+  files: number;
+  bytes: number;
 }
 
 export interface HostAbilities {

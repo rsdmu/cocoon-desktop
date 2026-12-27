@@ -48,7 +48,7 @@ To end access, disconnect in Cocoon. Cocoon asks Google to cancel it. Microsoft 
 
 - Conversations and their working documents: until you delete them, unless you choose 0, 30, 90 or 365 days in Settings. You can delete them all at any time.
 - Phone: access ends after 12 hours at most, or when the computer is locked.
-- Copies of replaced files: for the time chosen in the same setting. Deleting conversations leaves them. The values you entered to set up a connection: until you delete Cocoon's data folder.
+- Copies of replaced files: for the time chosen in the same setting, or until you delete them there. Deleting conversations leaves them. The values you entered to set up a connection: until you delete Cocoon's data folder.
 - On Windows, the uninstaller asks whether to delete that folder too, and keeps it unless you say yes. On a Mac and on Linux it stays. To erase everything yourself, delete `cocoon-state` in the application data folder of your account. Files you saved elsewhere stay.
 
 ## Automated decisions
