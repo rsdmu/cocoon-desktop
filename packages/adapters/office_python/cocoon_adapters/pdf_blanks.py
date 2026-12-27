@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from pathlib import Path
 from statistics import median
+from typing import Any
 
-from cocoon_adapters.pdf_labels import Button, Field
+from cocoon_adapters.pdf_form import described, displayed
+from cocoon_adapters.pdf_labels import Button, Field, name_fields
 from cocoon_adapters.pdf_layout import Box, Fragment, Word, fragments_of
-from cocoon_adapters.pdf_rules import Rules
+from cocoon_adapters.pdf_rules import Rules, read_rules
+from cocoon_adapters.pdf_text import Frame, open_page, open_pdf, read_words
+from cocoon_policy.paths import PathPolicy
 
 TYPED = re.compile(r"_{3,}|\.{6,}|…{2,}")
 """« ______ » and « ........ »."""
@@ -26,6 +31,8 @@ BESIDE, ACROSS, ABOVE, UNDER = 40.0, 250.0, 16.0, 12.0
 MOST_WORDS = 8
 """Of a label: more is a sentence."""
 MOST_BLANKS = 600
+"""Of a page."""
+MOST_PAGES = 30
 
 
 @dataclass
@@ -219,3 +226,19 @@ def blanks_on(page: int, words: list[Word], rules: Rules, size: tuple[float, flo
     for i, box in enumerate(ticks[:MOST_BLANKS]):
         fields.append(Field(f"{page + 1}:t{i}", page, "check", 0, "", box, size, buttons=[Button(None, page, box, "on")]))
     return fields, kept
+
+
+def pdf_blanks_read(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
+    """The places to write in, named as the fields of a form are. A page that is only a picture has no words to name them."""
+    fields: list[Field] = []
+    words: dict[int, list[Word]] = {}
+    rules: dict[int, Rules] = {}
+    with open_pdf(policy.resolve_and_check(path, write=False)) as document:
+        for index in range(min(len(document), MOST_PAGES)):
+            with open_page(document, index) as page:
+                frame = Frame(page)
+                here = [displayed(word) for word in read_words(page, frame) if word.turn == frame.rotation]
+                rules[index] = read_rules(page, frame)
+            found, words[index] = blanks_on(index, here, rules[index], (frame.width, frame.height))
+            fields += found
+    return {"fields": [described(one) for one in name_fields(fields, words, rules)]}

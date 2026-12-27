@@ -8,15 +8,20 @@ export interface Given {
   open: boolean;
   sourcePath: string;
   load(): Promise<{ content: DocContent; warnings: Bilingual[] }>;
+  /** Of a PDF: where its bytes are, to look for the lines printed on it. */
+  blanksFrom?: () => string | Buffer;
 }
 
 const isUnchanged = (doc: CanvasDoc): boolean => doc.origin === "file" && doc.revision === doc.savedRevision;
 
-export const ofDoc = (doc: CanvasDoc, open: boolean): Given => ({
+const isPdf = (name: string): boolean => /\.pdf$/i.test(name);
+
+export const ofDoc = (doc: CanvasDoc, open: boolean, docs?: Run["deps"]["docs"]): Given => ({
   name: doc.title,
   open,
   sourcePath: doc.sourcePath && isUnchanged(doc) ? doc.sourcePath : `doc:${doc.id}`,
   load: async () => ({ content: doc.content, warnings: doc.warnings }),
+  ...(docs && doc.content.kind === "source" && doc.content.mime === "application/pdf" ? { blanksFrom: () => docs.source(doc.id).bytes } : {}),
 });
 
 export function ofFile(run: Run, file: Attachment): Given | null {
@@ -26,13 +31,13 @@ export function ofFile(run: Run, file: Attachment): Given | null {
     case "file": {
       const load = async () => files.open(grants.assert(file.path, "read"));
       try {
-        return { ...named, sourcePath: grants.assert(file.path, "read"), load };
+        return { ...named, sourcePath: grants.assert(file.path, "read"), load, ...(isPdf(file.path) ? { blanksFrom: () => grants.assert(file.path, "read") } : {}) };
       } catch {
         return { ...named, sourcePath: file.path, load };
       }
     }
     case "upload":
-      return { ...named, sourcePath: `upload:${file.uploadId}`, load: async () => files.openUpload(docs.getUpload(file.uploadId).name, docs.getUpload(file.uploadId).bytes) };
+      return { ...named, sourcePath: `upload:${file.uploadId}`, load: async () => files.openUpload(docs.getUpload(file.uploadId).name, docs.getUpload(file.uploadId).bytes), ...(isPdf(file.name) ? { blanksFrom: () => docs.getUpload(file.uploadId).bytes } : {}) };
     case "doc":
       return ofDoc(docs.get(file.docId), false);
     case "connector":

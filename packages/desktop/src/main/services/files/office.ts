@@ -28,6 +28,8 @@ export interface Office {
   openSource(bytes: Buffer, ext: string): Promise<{ pages: SourcePage[]; fields: FormField[]; warnings: Bilingual[] }>;
   writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<Buffer>;
   writeSlides(slides: Slide[], source: Original | null): Promise<Buffer>;
+  /** The places to write in on a form that is only printed. */
+  readBlanks(bytes: Buffer): Promise<FormField[]>;
   /** The form as it was, with these fields filled. */
   fillPdf(original: Buffer, values: Record<string, string>): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
   newDocx(title: string): Promise<Buffer>;
@@ -146,6 +148,8 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
         const fields = (form?.fields ?? []).map(asField);
         return { pages, fields, warnings: [...warnings] };
       }),
+
+    readBlanks: (bytes) => reading(bytes, ".pdf", async (file) => (await run<{ fields: ReadField[] }>("pdf_blanks_read", { path: file })).fields.map(asField)),
 
     async writeSheet(sheets, source, locale) {
       const spec = {

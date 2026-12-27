@@ -22,6 +22,7 @@ import type {
   ErrorCode,
   ExportFormat,
   FileGrant,
+  FormField,
   GatewayEvent,
   HelloResult,
   HistoryEntry,
@@ -153,6 +154,8 @@ export interface Rendered {
 export interface FilesPort {
   open(path: string): Promise<OpenedFile>;
   openUpload(name: string, bytes: Buffer): Promise<OpenedFile>;
+  /** The places to write in on a PDF that is only printed: a granted path, or the bytes of the file. None of them can be typed in. */
+  blanks(from: string | Buffer): Promise<FormField[]>;
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
   searchFolders(query: string, folders: string[]): Promise<Citation[]>;
