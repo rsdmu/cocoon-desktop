@@ -131,7 +131,7 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Save:/ }));
     fireEvent.keyDown(window, { key: "F8", code: "F8" });
     await waitFor(() => expect(now().shortcuts.save).toBe("F8"));
-    fireEvent.click(screen.getByRole("button", { name: /^Search:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Search on home, in a PDF:/ }));
     fireEvent.keyDown(window, { key: "F8", code: "F8" });
     expect(await screen.findByText(/“Save”/)).toBeTruthy();
     expect(fake.patchSettings).toHaveBeenCalledTimes(1);

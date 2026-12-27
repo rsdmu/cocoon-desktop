@@ -51,6 +51,27 @@ def test_an_answer_becomes_a_change(person: Person, cocoon: Cocoon) -> None:
     expect(change).to_have_count(0)
 
 
+def test_reject_all_is_taken_back(person: Person) -> None:
+    page = person.page
+    person.open_file(ROOT / LETTERS[person.locale])
+    before = paper(person).inner_text()
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    waiting = person.work.locator(".cv-change")
+    many = waiting.count()
+    assert many > 1
+    person.button("canvas.rejectAll", review).click()
+    expect(review).to_have_count(0)
+    expect(waiting).to_have_count(0)
+    person.button("canvas.undo", page.locator(".ct-toast")).click()
+    expect(review).to_be_visible(timeout=LONG)
+    expect(waiting).to_have_count(many)
+    person.button("canvas.rejectAll", review).click()
+    expect(paper(person)).to_have_text(before, use_inner_text=True)
+
+
 def test_two_requests_in_a_row(person: Person) -> None:
     """The second is asked before the first has its yes: it is done on the text to come, and one yes gives both."""
     page = person.page

@@ -126,9 +126,12 @@ def test_a_proposal_whose_words_were_changed(person: Person, way: str) -> None:
     expect(review).to_have_count(0)
     if way == "read":
         person.button("text.staleShow", stale).click()
-        expect(stale.locator("ins")).to_be_visible()
-        person.button("text.staleHide", stale).click()
+        late = stale.locator(".cv-late")
+        expect(late).to_be_visible()
+        # Not in the green of what comes: these words will not.
         expect(stale.locator("ins")).to_have_count(0)
+        person.button("text.staleHide", stale).click()
+        expect(late).to_have_count(0)
     else:
         person.button("text.dismiss", stale).click()
         expect(stale).to_have_count(0)
