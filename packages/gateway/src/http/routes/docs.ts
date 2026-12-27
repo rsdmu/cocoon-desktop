@@ -1,8 +1,8 @@
 import path from "node:path";
 import type { Block, DocOp, DocOrigin, SaveInput } from "@cocoon/shared";
 import { GatewayError } from "../../ports.js";
-import { UPLOAD_LIMIT, cleanName, entryId, flag, id, ids, list, maybe, object, oneOf, readUpload, text, type Json, whole } from "../body.js";
-import { HttpError, badRequest, notAllowed } from "../errors.js";
+import { cleanName, entryId, flag, id, ids, list, maybe, object, oneOf, readUpload, sizeOf, text, type Json, whole } from "../body.js";
+import { badRequest, notAllowed } from "../errors.js";
 import { Reply, admin, noContent, scoped, type Route } from "../router.js";
 import { changesFor, docFor, type Guard } from "../scope.js";
 
@@ -11,8 +11,6 @@ const KINDS = ["text", "sheet", "slides", "email", "source"] as const;
 const HOSTS = ["word"] as const satisfies readonly DocOrigin[];
 const TITLE = 400;
 const PATH = 4096;
-/** Each upload is held in memory until it is whole. */
-const UPLOADS_AT_ONCE = 3;
 
 const OPS: ReadonlySet<string> = new Set<DocOp["op"]>([
   "set_title", "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_fields", "set_cells", "insert_rows", "delete_rows",
@@ -58,19 +56,22 @@ async function withDoc<T>(guard: Guard, run: () => T | Promise<T>): Promise<T> {
   }
 }
 
-let uploading = 0;
-
 export const docRoutes: Route[] = [
-  scoped("POST", "/api/sessions/:id/docs", async ({ services, guard, param, body }) => {
+  scoped("POST", "/api/sessions/:id/docs", async ({ res, services, guard, portion, param, body }) => {
     const sessionId = param("id");
     guard.newDoc(sessionId);
     const from = await body();
+    portion.doc();
     const { docs } = services;
     if (from.kind !== undefined) {
       const title = maybe(from, "title", () => text(from, "title", TITLE, 0));
       return docFor(guard, docs.start(sessionId, { kind: oneOf(from.kind, KINDS), ...(title ? { title } : {}), author: "user" }));
     }
-    if (from.uploadId !== undefined) return docFor(guard, await docs.open(sessionId, { uploadId: id(from.uploadId) }));
+    if (from.uploadId !== undefined) {
+      const uploadId = id(from.uploadId);
+      await portion.turn(res);
+      return docFor(guard, await docs.open(sessionId, { uploadId }));
+    }
     guard.admin();
     if (from.exampleId !== undefined) return docs.open(sessionId, { exampleId: id(from.exampleId) });
     return docs.open(sessionId, { path: absolutePath(from) });
@@ -127,21 +128,25 @@ export const docRoutes: Route[] = [
       return { changeSet: changesFor(guard, settled.changeSet), doc: docFor(guard, settled.doc) };
     });
   }),
-  scoped("POST", "/api/docs/:id/save", async ({ services, guard, param, body }) => {
+  scoped("POST", "/api/docs/:id/save", async ({ res, services, guard, portion, param, body }) => {
     guard.doc(param("id"), true);
     const input = saveInput(await body());
     // From a phone: a copy in the usual folder. Where else, and over what, is decided at the computer.
     if (input.mode === "overwrite" || input.path !== undefined) guard.admin();
+    portion.copy();
+    await portion.turn(res);
     return withDoc(guard, async () => {
       const saved = await services.docs.save(param("id"), input);
       return { ...saved, doc: docFor(guard, saved.doc) };
     });
   }),
-  scoped("GET", "/api/docs/:id/download", async ({ services, guard, param, query }) => {
+  scoped("GET", "/api/docs/:id/download", async ({ res, services, guard, portion, param, query }) => {
     guard.doc(param("id"));
     const marked = ["1", "true"].includes(query.get("marked") ?? "");
     const { locale } = services.settings.get();
-    const file = await services.docs.download(param("id"), oneOf(query.get("format"), FORMATS), marked);
+    const format = oneOf(query.get("format"), FORMATS);
+    await portion.turn(res);
+    const file = await services.docs.download(param("id"), format, marked);
     return new Reply(200, undefined, { bytes: file.bytes, mime: file.mime, name: file.fileName, warnings: file.warnings.map((one) => one[locale]) });
   }),
   scoped("GET", "/api/docs/:id/history", ({ services, guard, param }) => {
@@ -158,29 +163,18 @@ export const docRoutes: Route[] = [
     }
     return withDoc(guard, async () => docFor(guard, await services.docs.restore(param("id"), entry)));
   }),
-  scoped("GET", "/api/docs/:id/source", ({ services, guard, param }) => {
+  scoped("GET", "/api/docs/:id/source", async ({ res, services, guard, portion, param }) => {
     guard.doc(param("id"));
+    await portion.turn(res);
     return new Reply(200, undefined, services.docs.source(param("id")));
   }),
   scoped("GET", "/api/docs/:id/assets/:assetId", ({ services, guard, param }) => {
     guard.doc(param("id"));
     return new Reply(200, undefined, services.docs.asset(param("id"), param("assetId")));
   }),
-  scoped("POST", "/api/uploads", async ({ req, services, query }) => {
+  scoped("POST", "/api/uploads", ({ req, services, portion, query }) => {
     const name = cleanName((query.get("name") ?? "").split(/[/\\]/).pop()!, 255);
-    if (uploading >= UPLOADS_AT_ONCE) {
-      throw new HttpError(
-        "busy",
-        { en: "Other files are still being added. Wait, then try again.", fr: "D’autres fichiers s’ajoutent encore. Attendez, puis réessayez." },
-        429,
-        { "Retry-After": "2" },
-      );
-    }
-    uploading += 1;
-    try {
-      return services.docs.putUpload(name, await readUpload(req, UPLOAD_LIMIT));
-    } finally {
-      uploading -= 1;
-    }
+    const size = sizeOf(req);
+    return portion.file(size, async () => services.docs.putUpload(name, await readUpload(req, size)));
   }),
 ];
