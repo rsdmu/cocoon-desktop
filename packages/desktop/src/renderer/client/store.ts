@@ -183,6 +183,22 @@ async function changeNow(sessionId: string, answerId: string): Promise<{ user: C
   return answer;
 }
 
+/**
+ * `doc` is what a step made: `over` is called once something else is written after it, whoever writes.
+ * False when that is already so, and « undo » would take back another step.
+ */
+export function untilChanged(doc: CanvasDoc, over: () => void): boolean {
+  const made = getState().docs[doc.id];
+  if (made?.revision !== doc.revision || now().edits.waits(doc.id)) return false;
+  const stop = stateCell.subscribe(() => {
+    const held = getState().docs[doc.id];
+    if (held?.content === made.content && held.title === made.title) return;
+    stop();
+    over();
+  });
+  return true;
+}
+
 export const actions = {
   openSession: (id: string): Promise<SessionDetail> => quiet(said(readSession(id))),
   newSession: (title?: string): Promise<SessionDetail> => quiet(said(client().createSession(title))),
