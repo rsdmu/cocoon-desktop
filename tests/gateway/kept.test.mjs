@@ -199,9 +199,9 @@ for (const family of ["qwen4", "inkling"]) describe(`what a change keeps, ${fami
     const said = async (lines, request, answer) => (await edit(family, lines, request, answer)).said;
     const prices = await said(LETTER, "Translate it to French", like(LETTRE, { 3: "Les places coûtent 25 $ pour les voisins et 15 $ pour les visiteurs." }));
     assert.ok(/25 \$/.test(prices) && /15 \$/.test(prices), prices);
-    const RUN = ["The bus leaves on June 3 and comes back on June 9.", "The desk is open from 8 a.m. to 4 p.m. and lunch is at noon.", "On June 14, 30 children visit, and 12 adults."];
-    const COURSE = ["Le car part le 3 juin et revient le 9 juin.", "Le bureau est ouvert de 8 h à 16 h et le dîner est à midi.", "Le 14 juin, 30 enfants viennent, avec 12 adultes."];
-    assert.doesNotMatch(await said(RUN, "Translate it to French", COURSE.join("\n\n")), /juin|\d h|30|12/);
+    const RUN = ["The bus leaves on June 3 and comes back on June 9.", "The desk is open from 8 a.m. to 4 p.m. and lunch is at noon.", "On June 14, 30 children visit, and 12 adults.", "On July 2, the fee of $18 is due."];
+    const COURSE = ["Le car part le 3 juin et revient le 9 juin.", "Le bureau est ouvert de 8 h à 16 h et le dîner est à midi.", "Le 14 juin, 30 enfants viennent, avec 12 adultes.", "Les frais de 18 $ sont dus le 2 juillet."];
+    assert.doesNotMatch(await said(RUN, "Translate it to French", COURSE.join("\n\n")), /juin|juillet|\d h|30|12|18/);
     assert.match(await said(RUN, "Translate it to French", like(COURSE, { 1: "Le car part le 9 juin et revient le 3 juin." })), /9 juin.*3 juin/);
     assert.match(await said(RUN, "Translate it to French", like(COURSE, { 2: "Le bureau est ouvert de 16 h à 8 h et le dîner est à midi." })), /16 h.*8 h/);
     // In French only, a sentence that is turned round is no translation: the words beside the figures decide.

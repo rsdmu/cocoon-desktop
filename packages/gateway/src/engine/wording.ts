@@ -73,7 +73,7 @@ export function changesWording(request: string, open: string): boolean {
   const about = new Set(keywords(open));
   const sentences = sentencesOf(request);
   // « Is it a problem? The meeting is on March 12. »: an answer is waited for.
-  const asks = sentences.some((one) => sentence(one) === "question" && !TO_READER.test(one.replace(PLEASE, "")));
+  const asks = sentences.some((one) => sentence(one) === "question");
   const facts = asks ? [] : sentences.map((one) => one.replace(OOPS, "")).filter((one) => /\d|\b(?:noon|midnight|midi|minuit)\b/.test(one) && ["order", "fact"].includes(sentence(one)) && !NOT_OF_IT.test(one.replace(PLEASE, "")));
   return saysOtherwise(open, facts.join("\n")) || sentences.some((one) => {
     const said = sentence(one);

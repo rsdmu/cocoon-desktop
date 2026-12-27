@@ -58,7 +58,7 @@ describe("an order about the words of the open text", () => {
     const VISIT = "Dear Mr. Wu,\n\nYour visit with the plumber is on Monday at 9 a.m. My inspection comes after.\n\nVotre visite avec le plombier est lundi.\n\nRegards,\n\nNoor";
     const wrong = (texts, wanted) => assert.deepEqual(texts.filter((text) => changesWording(text, VISIT) !== wanted), [], String(wanted));
     wrong(["Postpone my visit with Carla to Friday", "Move my dentist visit to Friday", "Push the visit with my landlord to 3 p.m.", "Reporte ma visite avec Carla à vendredi", "Déplace la visite chez le dentiste à vendredi"], false);
-    wrong(["Postpone the visit to Friday", "Move the visit with the plumber to Friday", "Move my inspection to Friday", "Reporte la visite avec le plombier à vendredi", "Reporte la visite à vendredi", "Raise the tone with my landlord"], true);
+    wrong(["Postpone the visit to Friday", "Move the visit with the plumber to Friday", "Move my inspection to Friday", "Reporte la visite avec le plombier à vendredi", "Reporte la visite à vendredi", "Raise the tone with my landlord", "Drop my inspection with Carla"], true);
   });
   it("a question, a thing to be told, a command, small talk or a refusal changes nothing", () => {
     none(["Tell me who comes", "Remind me what the code is", "Did we mention the hall?", "Dis-moi si c’est clair", "Précise-moi ce que tu veux dire", "What should it say?", "Print it", "Undo that", "Thanks, it reads well", "Coupe pas la phrase sur le code, dis-moi à quoi elle sert", "Save the file", "Say something funny", "What a day, my car broke down", "Ask me later"]);
