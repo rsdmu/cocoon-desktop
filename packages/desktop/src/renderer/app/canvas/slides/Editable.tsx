@@ -24,7 +24,7 @@ export function Editable({ value, label, className, placeholder, onChange, onKey
     if (ref.current && ref.current.textContent !== value) ref.current.textContent = value;
   }, [value]);
 
-  if (!onChange) return <div className={`cv-words ${className ?? ""}`}>{value}</div>;
+  if (!onChange) return <div className={`cv-words ${className ?? ""}`} data-part={part}>{value}</div>;
 
   const paste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
