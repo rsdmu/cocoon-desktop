@@ -202,7 +202,7 @@ function follow(wire: Wire, isMe: (deviceId: string) => boolean, onEvent: (event
 }
 
 /** `fetch` does not say how much has left: only this older way does. */
-function upload(wire: Wire, file: File, onProgress?: (part: number) => void): ReturnType<CocoonClient["upload"]> {
+function upload(wire: Wire, file: File, onProgress?: (part: number) => void, stop?: AbortSignal): ReturnType<CocoonClient["upload"]> {
   return new Promise((done, refused) => {
     const request = new XMLHttpRequest();
     request.open("POST", wire.address("/api/uploads", { name: file.name }));
@@ -216,6 +216,7 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void): Re
       onProgress?.(1);
       done(body as { uploadId: string; name: string; size: number });
     };
+    stop?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);
   });
 }
@@ -271,7 +272,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     sourceUrl: (one) => wire.url(`${doc(one)}/source`),
     assetUrl: (one, assetId) => wire.url(`${doc(one)}/assets/${id(assetId)}`),
     sendWordDoc: (input) => post("/api/docs/word", input),
-    upload: (file, onProgress) => upload(wire, file, onProgress),
+    upload: (file, onProgress, stop) => upload(wire, file, onProgress, stop),
 
     decide: (one, approved, reason) => post(`/api/approvals/${id(one)}`, { approved, reason }),
 

@@ -10,8 +10,16 @@ export function attach(key: string, attachment: Attachment): void {
   changeDraft(key, (draft) => ({ items: [...draft.items, { key: newId("a"), name: attachment.name, attachment }] }));
 }
 
+/** What is on its way to the gateway, to stop it when it is taken away: it would keep a place from the next one. */
+const onTheWay = new Map<string, AbortController>();
+
 export function detach(key: string, itemKey: string): void {
   changeDraft(key, (draft) => ({ items: draft.items.filter((item) => item.key !== itemKey) }));
+  onTheWay.get(itemKey)?.abort();
+}
+
+export function detachAll(key: string): void {
+  for (const item of readDraft(key).items) detach(key, item.key);
 }
 
 function patchItem(itemKey: string, values: Partial<DraftItem>): void {
@@ -41,11 +49,15 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** Another window or a phone may hold the three places: the file waits, it did not fail. */
 async function send(itemKey: string, file: File): Promise<{ uploadId: string; name: string } | null> {
   while (holderOf(itemKey)) {
+    const stop = new AbortController();
+    onTheWay.set(itemKey, stop);
     try {
-      return await client().upload(file, (part) => patchItem(itemKey, { part }));
+      return await client().upload(file, (part) => patchItem(itemKey, { part }), stop.signal);
     } catch (error) {
       if (!(error instanceof ClientError && error.code === "busy")) throw error;
       await new Promise((go) => setTimeout(go, BUSY_MS));
+    } finally {
+      onTheWay.delete(itemKey);
     }
   }
   return null;

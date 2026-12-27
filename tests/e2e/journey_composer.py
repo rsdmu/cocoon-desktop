@@ -6,7 +6,7 @@ import base64
 import json
 import re
 
-from playwright.sync_api import Locator, expect
+from playwright.sync_api import Locator, Route, expect
 
 from .journey_links import turn_on
 from .journey_remove import DOT
@@ -199,3 +199,54 @@ def test_many_files_at_once(person: Person) -> None:
     expect(count).to_have_count(0)
     expect(person.composer).to_be_focused()
     expect(person.composer).to_have_value("Lis ces fichiers")
+
+
+def held_uploads(person: Person) -> list[Route]:
+    """No file gets to the gateway until its route is let go."""
+    held: list[Route] = []
+    person.page.route("**/api/uploads*", held.append)
+    return held
+
+
+def reach(person: Person, held: list[Route], count: int) -> None:
+    for _ in range(80):
+        if len(held) >= count:
+            return
+        person.page.wait_for_timeout(100)
+    raise AssertionError(f"{len(held)} files left, not {count}")
+
+
+def test_a_file_taken_away_leaves_its_place(person: Person) -> None:
+    held = held_uploads(person)
+    drop_many(person.composer, ["a.txt", "b.txt", "c.txt", "d.txt"], 20)
+    expect(items(person)).to_have_count(4)
+    reach(person, held, 3)
+    remove(person, items(person).first)
+    # The fourth leaves at once, though not one of the first three has arrived.
+    reach(person, held, 4)
+    assert "d.txt" in held[3].request.url
+    for route in held[1:]:
+        route.continue_()
+    expect(items(person)).to_have_text(["b.txt", "c.txt", "d.txt"])
+    expect(person.page.locator(".ch-refusal")).to_have_count(0)
+
+
+def test_files_on_their_way_follow_the_words(person: Person) -> None:
+    """Dropped on home, then a document is begun: they arrive in its conversation."""
+    held = held_uploads(person)
+    names = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"]
+    drop_many(person.composer, names, 20)
+    person.composer.fill("Lis ces fichiers")
+    reach(person, held, 3)
+    person.begin_work("Letter")
+    expect(items(person)).to_have_count(5)
+    expect(person.composer).to_have_value("Lis ces fichiers")
+    # As the first ones arrive, the last ones leave and are held in their turn.
+    for n in range(5):
+        reach(person, held, max(3, n + 1))
+        held[n].continue_()
+    expect(items(person)).to_have_text(names)
+    messages = sent(person)
+    person.button("composer.send").click()
+    person.answered()
+    assert [one["name"] for one in messages[0]["attachments"]] == names
