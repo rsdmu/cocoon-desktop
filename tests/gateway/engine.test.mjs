@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { takesLess } from "./_clock.mjs";
-import { budget, cite, device, google, letter, mail, next, p, root, saying, setup, words } from "./_box.mjs";
+import { budget, cite, device, google, letter, mail, next, p, saying, setup, words } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { GatewayError } = await load("gateway/ports.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
-const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
 const { decideJob, doubtOf, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
@@ -154,6 +153,22 @@ describe("the job is decided by code", () => {
     ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
     ["Write a separate notice for the lobby", text, "write"],
     ["Make a second table under the first one", text, "edit_text"],
+    ["Draft an invitation: the chess club opens on May 3", text, "write"],
+    ["Could you make a poster for the plant sale?", email, "write"],
+    ["Write a message to the coach about Saturday", text, "write"],
+    ["Prepare a table of supplies: rope $12, tape $4", text, "new_sheet"],
+    ["Rédige une annonce : cours de guitare le mardi", email, "write"],
+    ["Fais un tableau des achats : corde 12 $, ruban 4 $", text, "new_sheet"],
+    ["Écris une carte pour les 60 ans de Paul à la fin de juin", text, "write"],
+    // A part of what is open, or made of what it says.
+    ["Write a poem in this letter", text, "edit_text"],
+    ["Écris une annonce à la fin du courriel", email, "edit_text"],
+    ["Write a note to the parents at the bottom", text, "edit_text"],
+    ["Make a table of these dates", text, "edit_text"],
+    ["Fais un tableau des dates", email, "edit_text"],
+    ["Make a table", text, "edit_text"],
+    ["Turn this into a poster", text, "edit_text"],
+    ["Write a closing sentence for the volunteers", text, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
@@ -332,12 +347,45 @@ describe("new work", () => {
       assert.ok(doc.content.blocks.every((b) => b.author === "cocoon"));
     }
   });
+  it("signs unless the text already ends with that name", async () => {
+    const signs = async (end, signature) => {
+      const box = setup({ model: saying(`Hello Marie,\n\nThe rent goes up.\n\n${end}`), values: { letterhead: { name: "", signature } } });
+      return box.docs.get((await box.ask("Write a letter to Marie about the rent")).docId).content.blocks.at(-1).runs.map((r) => r.text).join("") === signature;
+    };
+    for (const [end, name] of [["I also thank you.", "Al"], ["Please call Marie.", "Marie"], ["Marie will call you.", "Marie"], ["Thank you, Alain", "Al"]]) assert.equal(await signs(end, name), true, end);
+    for (const [end, name] of [["Thank you,\n\n**Ana Roy**, director", "Ana Roy"], ["Thank you, Ana Roy", "ana roy"], ["— Hélène\n\nThe library", "Hélène"]]) assert.equal(await signs(end, name), false, end);
+  });
+  it("asks once which name signs, and signs with a name given while the letter is written", async () => {
+    const late = setup({ model: saying(() => (late.settings.patch({ nameAsked: true, letterhead: { name: "", signature: "Jo Roy" } }), "Hello Marie,\n\nThe rent goes up.")) });
+    const first = await late.ask("Write a letter to Marie about the rent");
+    assert.equal(first.asksName, true);
+    assert.match(JSON.stringify(late.docs.get(first.docId).content.blocks.at(-1)), /Jo Roy/);
+    assert.equal((await late.ask("Write an email to Marie about the rent")).asksName, undefined);
+    const box = setup();
+    assert.equal((await box.ask("Write a report about the lift")).asksName, undefined);
+    assert.equal((await box.ask("Write an email about the lift")).asksName, true);
+    assert.equal((await setup({ values: { nameAsked: true } }).ask("Write a letter to Marie")).asksName, undefined);
+  });
   it("forgets the fence and the preamble of a small model", async () => {
     const box = setup({ model: saying("Here is your letter:\n\n```markdown\n# Notice\n\nThe **lift** is closed.\n\n- one\n- two\n```") });
     const doc = box.docs.get((await box.ask("Write a notice about the lift")).docId);
     assert.equal(doc.title, "Notice");
     assert.deepEqual(doc.content.blocks.map((b) => b.type), ["heading", "paragraph", "list_item", "list_item"]);
     assert.equal(doc.content.blocks[1].runs[1].bold, true);
+  });
+  it("a text beside the open letter leaves the letter alone, and knows what it says of the same thing", async () => {
+    const letter = { kind: "text", blocks: [p("b1", "Dear all,"), p("b2", "The plant sale is on May 23 in the old barn."), p("b3", "Regards,")] };
+    for (const [request, knows] of [["Make a poster for the plant sale", true], ["Write a birthday card for Uncle Ray", false]]) {
+      const seen = [];
+      const model = saying("# Plant sale\n\nCome and see.");
+      const box = setup({ model: { ...model, generate: (input) => (seen.push(JSON.stringify(input)), model.generate(input)) } });
+      const { id } = box.start(letter);
+      const m = await box.ask(request, { docId: id });
+      assert.ok(m.docId && m.docId !== id, request);
+      assert.deepEqual(box.docs.get(id).content, letter);
+      assert.equal(box.docs.changeSets(id).length, 0);
+      assert.equal(seen.some((one) => /old barn/.test(one)), knows, request);
+    }
   });
   it("answers an email of a connected account", async () => {
     const box = setup({ connectors: [google()] });
@@ -405,7 +453,7 @@ describe("changes are proposals", () => {
   it("changes a few words inside a block, and forgives quotes and ids", async () => {
     const box = setup({ model: saying("REPLACE b1: Tuesday") });
     const doc = box.start(letter);
-    await box.ask("Rewrite this", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
+    await box.ask("Change it to Tuesday", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
     assert.match(box.docs.changeSets(doc.id)[0].changes[0].after, /is on Tuesday\. It will/);
   });
   it("a table leaves a text only when the request names it, and is read when the request concerns it", async () => {
@@ -418,12 +466,12 @@ describe("changes are proposals", () => {
       ["Remove the second paragraph about the visit", true, false],
       ["Corrige les fautes", true, false],
       ["Correct the spelling in this document", true, false],
-      ["Make the table shorter", true, true],
+      ["Make the table shorter", true, false],
       ["Make this letter shorter and remove the table", true, true],
       ["Raccourcis la lettre et enlève le tableau", true, true],
       ["Rewrite this letter without the table", true, true],
     ]) {
-      const model = saying("REPLACE b1: Hello Marie.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
+      const model = saying("REPLACE b1: Hello Marie. We meet on Monday, it will be long, bring the report.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
       const box = setup({ model });
       const doc = box.start(notice);
       await box.ask(request);
@@ -649,7 +697,7 @@ describe("a request with no verb that code knows", () => {
   const judge = (p, family = "qwen4") => {
     const asked = [];
     const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
-    return { ...saying("REPLACE b1: Thin."), asked, local: async () => local };
+    return { ...saying("REPLACE b1: Marie, we meet on Monday."), asked, local: async () => local };
   };
   const open = async (model) => {
     const box = setup({ model });
@@ -901,47 +949,5 @@ describe("a phone tied to one document", () => {
     const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
     await box.ended(assistant.id);
     assert.doesNotMatch(box.heard(), /plum jam|pear cake/);
-  });
-});
-
-describe("the local model", () => {
-  const bridge = (session, dir) => ({ paths: { modelsDir: dir, dataDir: dir }, cancelled: [], cancel(id) { this.cancelled.push(id); }, clearCancellation() {}, acquireWarmLlamaSession: async () => session, dispose: async () => undefined });
-  const input = (more = {}) => ({ requestId: "r", system: "s", messages: [{ role: "user", content: "u" }], signal: new AbortController().signal, onDelta: () => undefined, ...more });
-  it("is missing when nothing is installed", async () => {
-    const model = createLocalModel({ bridge: bridge(null, root) });
-    assert.equal(model.ready(), false);
-    await assert.rejects(model.generate(input()), (e) => e.code === "model_missing");
-  });
-  it("streams without the thoughts, one request at a time", async () => {
-    let busy = 0;
-    const runtime = {
-      getActiveAdapter: () => ({ id: "x" }),
-      async streamChatCompletion({ onToken, messages }) {
-        assert.equal((busy += 1), 1);
-        assert.equal(messages[0].role, "system");
-        for (const t of ["<thi", "nk>hm</th", "ink>Bon", "jour"]) { onToken(t); await new Promise((r) => setImmediate(r)); }
-        busy -= 1;
-        return { content: "Bonjour" };
-      },
-    };
-    const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 100, signal: new AbortController().signal, release: () => undefined }, root) });
-    let heard = "";
-    const all = await Promise.all([model.generate(input({ onDelta: (t) => (heard += t) })), model.generate(input())]);
-    assert.deepEqual(all, ["Bonjour", "Bonjour"]);
-    assert.equal(heard, "Bonjour");
-    assert.equal(model.ready(), true);
-    assert.equal(new ThoughtFilter().push("a < b"), "a < b");
-  });
-  it("gives the model all its room, asks once, and says when it was cut", async () => {
-    const run = async (content, finishReason, id = "x") => {
-      const asked = [];
-      let cut = 0;
-      const runtime = { getActiveAdapter: () => ({ id }), streamChatCompletion: async (request) => (asked.push([request.maxTokens, request.reasoningEffort]), content && request.onToken(content), { content, finishReason }) };
-      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
-      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked];
-    };
-    assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
   });
 });

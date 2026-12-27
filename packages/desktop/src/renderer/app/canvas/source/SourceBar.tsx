@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { sourceWords } from "../../../i18n/source.js";
 import { useT } from "../../../i18n/index.js";
-import { IconButton, Menu, Search, type MenuItem } from "@cocoon/kit";
+import { IconButton, Menu, type MenuItem } from "@cocoon/kit";
+import { FindBar } from "../find/FindBar.js";
 import type { Find } from "./useFind.js";
 
 export type Mode = "page" | "text";
@@ -60,7 +61,14 @@ export function SourceBar(props: SourceBarProps) {
     was.current = find.open;
   }, [find.open]);
 
-  if (find.open) return <FindBar find={find} />;
+  if (find.open) {
+    return (
+      <FindBar
+        query={find.query} count={find.hits.length} at={find.at} more={find.busy || find.cut} busy={find.busy}
+        onQuery={find.setQuery} go={find.go} onClose={() => find.setOpen(false)}
+      />
+    );
+  }
   const text = mode === "text";
   const ways: MenuItem[] = [
     ...(text ? [] : [{ id: "fit", label: t("fit"), checked: props.fitted, onPress: props.onFit }]),
@@ -112,31 +120,5 @@ function PageField({ page, count, onPage }: { page: number; count: number; onPag
       />
       <span aria-hidden="true">{t("of", { count })}</span>
     </label>
-  );
-}
-
-function FindBar({ find }: { find: Find }) {
-  const t = useT(sourceWords);
-  const { hits, at, busy, query } = find;
-  const said = !query.trim() ? ""
-    : hits.length ? t(busy || find.cut ? "matchMany" : "match", { at: at + 1, count: hits.length })
-    : t(busy ? "finding" : "noMatch");
-  const none = hits.length === 0 ? t("noMatch") : undefined;
-  const onKeyDown = (event: KeyboardEvent) => {
-    // The first Escape empties the field; the kit keeps that one for itself.
-    if (event.key === "Escape") find.setOpen(false);
-    else if (event.key === "Enter" && event.shiftKey && event.target instanceof HTMLInputElement) find.go(-1);
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  return (
-    <div className="cv-src-bar is-find" role="search" aria-label={t("find")} onKeyDownCapture={(event) => event.shiftKey && event.key === "Enter" && onKeyDown(event)} onKeyDown={onKeyDown}>
-      <Search label={t("find")} value={query} onChange={find.setQuery} found={said} autoFocus onEnter={() => find.go(1)} />
-      <span className="cv-src-count" aria-hidden="true">{said}</span>
-      <IconButton icon="chevron-up" label={t("findBefore")} keys="Shift+Enter" why={none} onPress={() => find.go(-1)} />
-      <IconButton icon="chevron-down" label={t("findAfter")} keys="Enter" why={none} onPress={() => find.go(1)} />
-      <IconButton icon="close" label={t("findClose")} keys="Escape" onPress={() => find.setOpen(false)} />
-    </div>
   );
 }

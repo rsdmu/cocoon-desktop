@@ -47,7 +47,7 @@ const FELT = /^(?:(?:can't|cant|couldn't|couldnt|didn't|didnt|haven't|havent|won
 const HANDS_OFF = /\b(?:(?:don't|do not|dont|without) (?:chang|touch|edit|modif)\w*(?: (?:anything|it|a thing|a word))?|(?:ne )?(?:change|touche|modifie)[rz]? (?:rien|pas)|sans (?:rien )?(?:changer|toucher|modifier)|leave it (?:as|alone))\b/;
 const OPINION = /\b(?:your (?:opinion|thoughts|take)|what (?:do )?you think|(?:ton|votre) (?:avis|opinion)|ce que (?:tu|vous) (?:en )?pens\w*)\b/;
 
-function sentence(words: string): Said {
+export function sentence(words: string): Said {
   if (TELL_ME.test(words)) return "wish";
   if (TO_KNOW.test(words)) return "question";
   const bare = words.replace(PLEASE, "").replace(WAY_THERE, "");
@@ -66,11 +66,15 @@ const THANKS = /^(?:(?:oh|ah|wow|ok|okay|great|good|nice|perfect|excellent|aweso
 /** Thanks and nothing more. « No thanks » and « thank Luc for me » are something else. */
 export const isThanks = (text: string): boolean => THANKS.test(fold(text).replace(/[^\p{L}\p{N}']+/gu, " ").trim());
 
+const folded = (text: string): string => fold(text).trim().replace(/’/g, "'");
+export const sentencesOf = (text: string): string[] =>
+  (folded(text).match(/[^.?!;\n]+(?:[.?!;\n]+(?!\s|$)[^.?!;\n]+)*[.?!;]*/g) ?? []).map((one) => one.trim()).filter((one) => /\w/.test(one));
+
 /** What a message wants of the open document: an « order » or a « fact » may change it, a « wish » is for a thing. */
 export function saidOf(text: string): Said {
-  const whole = fold(text).trim().replace(/’/g, "'");
+  const whole = folded(text);
   if (HANDS_OFF.test(whole) && OPINION.test(whole)) return "question";
-  const kinds = (whole.match(/[^.?!;\n]+(?:[.?!;\n]+(?!\s|$)[^.?!;\n]+)*[.?!;]*/g) ?? []).map((one) => one.trim()).filter((one) => /\w/.test(one)).map(sentence);
+  const kinds = sentencesOf(text).map(sentence);
   return (["order", "command", "question", "tell", "wish", "fact"] as const).find((kind) => kinds.includes(kind)) ?? "talk";
 }
 

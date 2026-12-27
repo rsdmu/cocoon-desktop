@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createLlamaModel, loopbackTransport, profileFor, type LocalModel } from "@cocoon/harness";
+import { createLlamaModel, loopbackTransport, profileFor, withoutMarks, type LocalModel } from "@cocoon/harness";
 import type { AdapterBridge } from "../adapterBridge.js";
 import { ENGINE_ERRORS, GatewayError, type ModelPort } from "@cocoon/gateway";
 
@@ -122,11 +122,14 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         input.onDelta(words);
       };
       try {
-        const thinks = session.runtime.getActiveAdapter()?.id !== "nanbeige-4.3";
+        const small = session.runtime.getActiveAdapter()?.id === "nanbeige-4.3";
+        // A tuned model learned to answer at once: to let it think would ask it for what it never saw.
+        const atOnce = small || session.runtime.isTuned();
         const done = await session.runtime.streamChatCompletion({
-          messages: [{ role: "system", content: input.system }, ...input.messages],
+          messages: [{ role: "system" as const, content: input.system }, ...input.messages].map((one) => ({ ...one, content: withoutMarks(one.content) })),
           maxTokens: session.maxOutputTokens,
-          ...(thinks ? {} : { reasoningEffort: "off" as const, chatTemplateKwargs: { enable_thinking: false } }),
+          ...(atOnce ? { reasoningEffort: "off" as const } : {}),
+          ...(small ? { chatTemplateKwargs: { enable_thinking: false } } : {}),
           signal: session.signal,
           timeoutMs: TIMEOUT_MS,
           onToken: (delta) => give(thoughts.push(delta)),

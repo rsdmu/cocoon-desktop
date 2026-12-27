@@ -226,7 +226,10 @@ describe("Cocoon Model Adapters — Inkling-2-Mini GSQ-RCO (16 GB tier)", () => 
     assert.equal(inklingAdapter.id, "inkling-2-mini");
     assert.equal(inklingAdapter.family, "inkling-2-mini");
     assert.equal(inklingAdapter.supportsLazyPleSsd, false);
-    assert.equal(inklingAdapter.supportsReasoningEffort, false);
+    assert.equal(inklingAdapter.supportsReasoningEffort, true);
+    // Without a word the template asks for « high »; it knows no « off ».
+    const effort = (reasoningEffort) => inklingAdapter.buildChatPayload({ messages: [], reasoningEffort }).reasoning_effort;
+    assert.deepEqual([undefined, "off", "high"].map(effort), ["low", "none", "high"]);
     assert.equal(getFlagValue(gpuArgs, "--model-draft"), draftPath);
     assert.equal(getFlagValue(gpuArgs, "-ngld"), "99");
     assert.equal(getFlagValue(gpuArgs, "--reasoning-format"), "deepseek");
@@ -309,13 +312,6 @@ describe("Cocoon Model Adapters — Inkling-2-Mini GSQ-RCO (16 GB tier)", () => 
     assert.equal(truncatedThink.content, "Preliminary note.");
     assert.equal(truncatedThink.reasoningContent, "Still computing variance across sheets...");
     assert.equal(truncatedThink.finishReason, "length");
-
-    // Inkling does not emit unsupported reasoning_effort in OpenAI payloads.
-    const inklingPayload = inklingAdapter.buildChatPayload({
-      messages: [{ role: "user", content: "Summarize Q4." }],
-      reasoningEffort: "high",
-    });
-    assert.equal("reasoning_effort" in inklingPayload, false);
   });
 });
 
@@ -344,6 +340,8 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
     assert.equal(getFlagValue(gpuArgs, "-c"), "8192");
     assert.equal(getFlagValue(gpuArgs, "-t"), "4");
     assert.equal(getFlagValue(gpuArgs, "-b"), "512");
+    // Its file asks for a first token that its own template already writes, spelled in another way.
+    assert.equal(getFlagValue(gpuArgs, "--override-kv"), "tokenizer.ggml.add_bos_token=bool:false");
 
     const boundedCpuArgs = nanbeigeAdapter.buildServerArgs(
       makeBaseContext({

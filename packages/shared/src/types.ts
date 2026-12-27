@@ -137,7 +137,12 @@ export interface ModelReadinessStatus {
   storageIsSsd: boolean;
   freeDiskGb: number;
   totalRamGb: number;
+  /** What is already on the disk of the version for this computer: it is not downloaded twice. */
+  keptBytes: number;
 }
+
+/** Why the files of the assistant did not arrive, by what the person can do about it. */
+export type SetupFailure = "network" | "space" | "damaged" | "other";
 
 export interface ModelSetupProgressEvent {
   operation: "install" | "upgrade" | "rollback";
@@ -149,6 +154,8 @@ export interface ModelSetupProgressEvent {
     | "done"
     | "error"
     | "cancelled";
+  /** Only with the phase `error`. */
+  why?: SetupFailure;
   filename?: string;
   bytesDownloaded: number;
   totalBytes: number;

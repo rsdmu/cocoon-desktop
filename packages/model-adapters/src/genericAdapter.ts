@@ -23,6 +23,8 @@ export interface CommonServerArgsOptions {
   readonly draftModelPath?: string;
   readonly reasoningFormat?: "deepseek" | "none" | "deepseek-legacy";
   readonly reasoningEffortFlag?: ReasoningEffort;
+  /** What the file of the model says wrongly, said again: `key=type:value`. */
+  readonly overrideKv?: string;
 }
 
 export interface LocalizedSpecialtyPrompt {
@@ -31,7 +33,8 @@ export interface LocalizedSpecialtyPrompt {
 }
 
 export interface BuildPayloadOptions {
-  readonly reasoningEffort?: ReasoningEffort;
+  /** As the template of the model names it. */
+  readonly reasoningEffort?: ReasoningEffort | "none";
 }
 
 function normalizePositiveInt(value: number, min: number, max: number, fallback: number): number {
@@ -116,6 +119,8 @@ export function buildCommonLlamaServerArgs(
   if (typeof options.batchSize === "number" && options.batchSize > 0) {
     args.push("-b", String(Math.floor(options.batchSize)));
   }
+
+  if (options.overrideKv) args.push("--override-kv", options.overrideKv);
 
   args.push("--parallel", "1", "--jinja");
 

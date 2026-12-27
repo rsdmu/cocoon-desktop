@@ -17,8 +17,8 @@ describe("another language", () => {
     assert.deepEqual(model.calls.map(told), [
       "Write in Spanish.",
       "Écrivez en espagnol.",
-      "Write in the language that is asked for.",
-      "Write in English.",
+      "Écrivez dans la langue demandée.",
+      "Write in the language of the text.",
       "Write in English. Only the text that is asked for in Spanish is in Spanish.",
     ]);
   });

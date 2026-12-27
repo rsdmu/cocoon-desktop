@@ -105,6 +105,7 @@ export function fakes() {
       asset: () => ({ bytes: Buffer.from("x"), mime: "text/html\r\nX-Bad: 1" }),
       putUpload: (name, bytes) => ({ uploadId: "u_1", name, size: bytes.length }),
     }),
+    files: group("files", { copies: { files: 2, bytes: 5000 }, deleteCopies: { files: 0, bytes: 0 } }),
     engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {} }),
     approvals: group("approvals", { decide: {} }),
     connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),
