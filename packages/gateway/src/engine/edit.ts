@@ -13,7 +13,7 @@ import { blocksOf, cellsOf, replaceRange, runsOf, stripMarks } from "./markdown.
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
-import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
+import { check, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { dollarsIn, numbersIn, type Edit } from "./sheets.js";
 import { asksOnlySubject, subjectIn } from "./subject.js";
 import { withoutTopic } from "./topic.js";
@@ -49,9 +49,10 @@ export function propose(run: Run, doc: CanvasDoc, found: Edit[], notes: string[]
 /** What a model wrote, once its figures, dates and names are compared with those of the text. */
 function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], material: Material): Kept {
   const { letterhead } = run.settings;
-  const given = [doc.title, doc.content.kind === "email" ? doc.content.email.subject : "", letterhead.name, letterhead.signature, ...history(run).map(({ content }) => content), ...material.sources.flatMap(({ passages }) => passages.map(({ text }) => text))];
+  const translating = TRANSLATE.test(plain(run.request)) || voiceOf(run, "again").translates === true;
+  const given = [doc.title, doc.content.kind === "email" ? doc.content.email.subject : "", letterhead.name, letterhead.signature, ...(run.told ?? []), ...history(run).map(({ content }) => content), ...material.sources.flatMap(({ passages }) => passages.map(({ text }) => text))];
   const asked = run.input.text || run.request;
-  const safe = kept(blocks, found, { request: asked, given, shape: editShape(asked), translating: TRANSLATE.test(plain(run.request)) || voiceOf(run, "again").translates === true, locale: run.locale });
+  const safe = kept(blocks, found, { request: asked, given, shape: editShape(asked), translating, locale: run.locale });
   return { ...safe, notes: [...material.problems, ...safe.notes] };
 }
 
@@ -402,7 +403,7 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   const voice = voiceOf(run, "slideEdits");
   const lines = slides.map(slideLine);
   const deck = slides.map((slide) => `SLIDE: ${deckLines(slide).join("\n")}`).join("\n");
-  const words = [run.request, deck, ...material.sources.flatMap((s) => s.passages.map((p) => p.text))].join("\n");
+  const words = [...saidByThem(run), deck, ...material.sources.flatMap((s) => s.passages.map((p) => p.text))].join("\n");
   const [given, dollars, before] = [numbersIn(words), dollarsIn(words), beforeOf(slides)];
   const without = wantsWithout(run.request);
   const suggest = (ops: DocOp[], notes: string[]): void => {

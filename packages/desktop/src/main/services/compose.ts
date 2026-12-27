@@ -35,6 +35,7 @@ import { createFiles } from "./files/index.js";
 import { createTidy } from "./files/tidy.js";
 import { createGrants } from "./grants.js";
 import { defaultSaveFolder, resolveGatewayPaths, type GatewayPaths } from "./paths.js";
+import { contentStays } from "./removal.js";
 import { createSystem } from "./system.js";
 
 /**
@@ -229,6 +230,7 @@ export function compose(input: ComposeInput): Composed {
     lock: () => devices.lock(),
 
     async start() {
+      contentStays(input.dataDir);
       sweep();
       const daily = setInterval(sweep, DAY_MS);
       daily.unref();

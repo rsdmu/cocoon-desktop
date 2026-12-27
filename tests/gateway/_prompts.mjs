@@ -74,7 +74,10 @@ const HOLA = { kind: "text", blocks: [p("b1", "Hola Marta,"), p("b2", "La reuni�
 const LONG = { kind: "text", blocks: Array.from({ length: 14 }, (_, i) => p(`l${i}`, `Part ${i + 1}. The hall is rented by the hour, the key is at the desk, and the floor is swept before leaving. ${"The next group must find the room as it was. ".repeat(4)}`)) };
 const DECK = { kind: "slides", slides: [{ id: "s1", layout: "title", title: "The library", bullets: [], notes: "" }, { id: "s2", layout: "content", title: "Hours", bullets: ["Open on Monday", "Closed on Sunday"], notes: "" }, { id: "s3", layout: "content", title: "Cards", bullets: ["A card is free"], notes: "" }] };
 
-/** Name, requests in a row, and what is open. Written for this list: none is a case of a measure. */
+const KEPT = ["I work on Tuesdays and Thursdays", "My dog is called Biscuit", "Keep my emails short"];
+const GARDES = ["Je travaille le mardi et le jeudi", "Mon chien s’appelle Biscuit", "Garde mes courriels courts"];
+
+/** Name, requests in a row, what is open, the settings, and what the person asked to remember. Written for this list: none is a case of a measure. */
 const TALKS = [
   ["ask-en", ["Why do leaves turn red in autumn?"]],
   ["ask-fr", ["Pourquoi la neige est-elle blanche ?"]],
@@ -154,6 +157,17 @@ const TALKS = [
   ["app-in-french-sheet", ["Ajoute une ligne de total"], budget, { locale: "fr" }],
   ["app-in-french-slides", ["Fais 4 diapos sur la bibliothèque"], null, { locale: "fr" }],
   ["terms", ["Write an email to our clients about the new hours"], null, { terminology: [{ use: "members", insteadOf: "clients" }], letterhead: { name: "Rivière Arts Centre", signature: "Ana Roy" } }],
+  ["memory-ask-en", ["What day is best for a walk in the park?"], null, {}, KEPT],
+  ["memory-ask-fr", ["Quel jour choisir pour une promenade au parc ?"], null, {}, GARDES],
+  ["memory-docqa-en", [["When does the garden open?", file("garden.txt")]], null, {}, KEPT],
+  ["memory-email-en", ["Write an email to the team: the potluck is on the 20th"], null, {}, KEPT],
+  ["memory-email-fr", ["Écris un courriel à l’école : Léa sera absente jeudi"], null, {}, GARDES],
+  ["memory-letter-fr", ["Rédige une lettre à la ville pour demander un passage piéton près du parc"], null, {}, GARDES],
+  ["memory-shorter-en", ["Make it shorter"], letter, {}, KEPT],
+  ["memory-slides-en", ["Make 5 slides about the library for new families"], null, {}, KEPT],
+  // A translation adds nothing, and a sheet is made of its own figures.
+  ["memory-translate-doc", ["Translate this letter into English"], LETTRE, {}, GARDES],
+  ["memory-sheet-edit", ["Add a column with the difference between 2026 and 2025"], budget, {}, KEPT],
 ];
 
 /** Every request to the server, in order, for each conversation of the list. */
@@ -176,9 +190,9 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
     const bridge = { paths: { modelsDir: dir, dataDir: dir }, cancel: () => undefined, clearCancellation: () => undefined, acquireWarmLlamaSession: async () => session, dispose: async () => undefined };
     const model = createLocalModel({ bridge });
     const sent = [];
-    for (const [title, requests, open, values] of TALKS) {
+    for (const [title, requests, open, values, told] of TALKS) {
       fs.writeFileSync(at(`${name}.sent`), "");
-      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values } });
+      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: { about: () => told } } : {}) });
       const doc = open && box.start(structuredClone(open));
       for (const one of requests) {
         const [text, more] = Array.isArray(one) ? one : [one];

@@ -14,6 +14,7 @@ import type {
   Connector,
   ConnectorId,
   ConnectorItem,
+  ContentAfter,
   Device,
   DeviceScope,
   DocContent,
@@ -93,6 +94,8 @@ export interface HostPort {
   abilities(): HostAbilities;
   pick(kind: "file" | "folder"): Promise<string[]>;
   reveal(path: string): Promise<void>;
+  /** Takes the app away and quits a moment later. Refused by the system: throws, with everything as it was. */
+  remove(content: ContentAfter): Promise<void>;
   openExternal(url: string): Promise<void>;
   /** HTML, already complete and without scripts → a PDF. */
   printPdf(html: string): Promise<Buffer>;
@@ -219,6 +222,12 @@ export interface ModelPort {
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;
   dispose(): Promise<void>;
+}
+
+/** What the person asked Cocoon to remember. Never from a file, a page, an email or an answer. */
+export interface MemoryPort {
+  /** What may serve this request, the best first, in the person's words. A phone and a conversation without memory get nothing. */
+  about(input: { request: string; sessionId: string; device: Device }): string[];
 }
 
 export interface EnginePort {
