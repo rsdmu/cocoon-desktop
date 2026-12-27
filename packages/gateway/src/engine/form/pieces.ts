@@ -8,7 +8,7 @@ const SHORT = /(?:^|[\s.(/])(?:no|num|t[ée]l|cell?|bur|trav|dom|r[ée]s|apt|app
 function sentences(label: string): string[] {
   const out: string[] = [];
   let from = 0;
-  for (const end of label.matchAll(/[.:;]+,?\s+(?=\(?[\p{Lu}\d«"])/gu)) {
+  for (const end of label.matchAll(/[.:;?]+,?\s+(?=\(?[\p{Lu}\d«"])/gu)) {
     const said = label.slice(from, end.index);
     if (SHORT.test(said)) continue;
     out.push(said);
@@ -64,7 +64,7 @@ export function piecesOf(label: string): Pieces {
     // « Section 1. », « 3. »: a number, and nothing asked.
     // « Address. If you have a P.O. box, see page 2. », and not « If yes, give the name of the club. Town ».
     .filter((one, i, all) => i === 0 || (i < all.length - 1 && /\bn(?:ame|om)s?\b/.test(one)) || !/^(?:if|si|s'il) /.test(one))
-    .filter((one) => one && !/^(?:\d{1,2}(?:\.(?:\d{1,2}|[a-z]))?|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
+    .filter((one) => one && !/^(?:\d{1,2}(?:\.(?:\d{1,2}|[a-z]))?|[a-z]|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
   if (said.some((one) => one.length > PROSE)) {
     // « Child 1. If yes, enter the date on which … »
     const first = Math.max(0, said.findIndex((one) => !roleOf(one) || /[a-z]/.test(withoutRole(one))));
@@ -86,7 +86,11 @@ export function dayForm(label: string): string {
 }
 
 const A_PERSON = /\b(child|enfant|parent|guardian|tuteur|tutrice|contact|r[ée]f[ée]rence|person|personne|guest|invit[ée]e?|participante?|witness|t[ée]moin|dependa?nt|personne [àa] charge|member|membre|student|[ée]l[èe]ve)(\(e?s\))?[ _]?(?:#|n[°ºo]\.?|number|num[ée]ro)? ?([1-9])\b/iu;
-const AT_THE_END = /[ _#([]+([1-9])[\])]?[. ]*$/;
+/** « Name. Row 2 », « Children's last name Row2 » */
+const A_ROW = /[\s.,]*\b(?:row|rang[ée]e) ?#?([1-9])\b/i;
+export const isRow = (label: string): boolean => A_ROW.test(label);
+/** « Phone 2 », and not « see page 2 ». */
+const AT_THE_END = /(?<!\b(?:pages?|section|box|item|case))[ _#([]+([1-9])[\])]?[. ]*$/i;
 /** « Parent/Guardian #1 Name », « Phone_2 »: which one, and the words without the number. */
 export function numbered(label: string): { plain: string; nth?: number; ofPerson?: true } {
   const person = A_PERSON.exec(label);
@@ -95,6 +99,8 @@ export function numbered(label: string): { plain: string; nth?: number; ofPerson
     // « Relation to child 1 » is said of a contact.
     return /^\W*(?:relation|lien)/i.test(label) ? { plain } : { plain, nth: Number(person[3]), ofPerson: true };
   }
+  const row = A_ROW.exec(label);
+  if (row) return { plain: label.replace(row[0], ""), nth: Number(row[1]) };
   const last = AT_THE_END.exec(label);
   return last ? { plain: label.slice(0, last.index), nth: Number(last[1]) } : { plain: label };
 }

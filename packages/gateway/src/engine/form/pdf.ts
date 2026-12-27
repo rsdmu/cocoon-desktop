@@ -1,6 +1,6 @@
 import type { FormField } from "@cocoon/shared";
 import { fold } from "../language.js";
-import { follow, type Met } from "./about.js";
+import { follow, isName, type Met } from "./about.js";
 import { shortDate } from "./dates.js";
 import { settled, type Field } from "./fields.js";
 import { askedBy, isCopy, isOfASigner, isOwn, isPersonal, ofBirth, TO_YOU } from "./labels.js";
@@ -24,6 +24,9 @@ function listsOf(all: readonly FormField[]): (one: FormField) => boolean {
   return (one) => lines.get(columnOf(one))! >= LINES_OF_A_LIST && !roleOf(`${one.part ?? ""}. ${one.label}`) && !isOwn(one.part ?? "") && !TO_YOU.test(fold(one.part ?? ""));
 }
 
+/** « Name », at the head of the next pages, over any title: the same as on the first one, of a company maybe. */
+const HEAD = 0.1;
+
 /** The fields of a PDF that are still to be filled, in the order one fills them. A box to tick and a signature are the person's. */
 export function fieldsOfPdf(all: readonly FormField[]): Field[] {
   const { meet, start } = follow();
@@ -33,6 +36,7 @@ export function fieldsOfPdf(all: readonly FormField[]): Field[] {
   const shared = shares(all);
   const isListed = listsOf(all);
   let whole: Met | undefined;
+  let named: Met["asked"] = null;
   return settled(all.flatMap((one): Field[] => {
     const { id, label, part = "", type, boxes, locked } = one;
     if (part !== title) {
@@ -50,7 +54,10 @@ export function fieldsOfPdf(all: readonly FormField[]): Field[] {
     // « Month », « Day » and « Year » are one question, and so are the three boxes of a number.
     if (!first || first === one) whole = meet(unit ? wholeDate(label) : label, here, isCopy(label) ? part : here, value || undefined);
     const met = unit && whole!.asked ? { ...whole!, asked: { ...whole!.asked, key: `birth ${unit}`, role: roleOf(first!.label) || whole!.asked.role } } : whole!;
-    return locked || value ? [] : [{ ...base, ...met, ...(isListed(one) ? { again: true } : {}), ...(digits ? { digits } : {}), ...(isPersonal(label) || isOfASigner(part) ? { personal: true } : {}) }];
+    const head = !!met.asked && !!named && isName(met.asked) && one.page > 1 && !part && one.box[1] < HEAD && !met.asked.role;
+    if (met.asked && isName(met.asked)) named ??= met.asked;
+    if (head && !met.asked!.self && !met.asked!.yours) met.asked = { ...met.asked!, role: named!.role };
+    return locked || value ? [] : [{ ...base, ...met, ...(isListed(one) ? { again: true } : {}), ...(digits ? { digits } : {}), ...(head ? { head } : {}), ...(isPersonal(label) || isOfASigner(part) ? { personal: true } : {}) }];
   }));
 }
 
