@@ -114,7 +114,7 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
     lastTop.current = el.scrollTop;
   };
 
-  let request = "";
+  let request: ChatMessage | undefined;
   return (
     <div className="ch-room">
       <div ref={log} className="ch-log" role="group" aria-label={t("thread")} tabIndex={0} onScroll={onScroll}>
@@ -122,7 +122,7 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
         {messages.length === 0 ? empty : (
           <ol ref={list} className="ch-list">
             {messages.map((message, i) => {
-              if (message.role === "user") request = message.text;
+              if (message.role === "user") request = message;
               return (
                 <Message
                   key={message.id}

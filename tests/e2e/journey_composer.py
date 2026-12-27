@@ -74,6 +74,15 @@ def test_files_are_added_and_taken_away(person: Person, tmp_path) -> None:
     [message] = messages
     assert [one["name"] for one in message["attachments"]] == ["Ordre du jour.txt", "plan.png"]
     expect(items(person)).to_have_count(0)
+    # Put otherwise, the request comes back with its files, once.
+    for _ in range(2):
+        person.talk.locator("li").last.hover()
+        person.button("chat.editRequest", person.talk).last.click()
+        expect(items(person)).to_have_text(["Ordre du jour.txt", "plan.png"])
+    person.composer.press("Enter")
+    person.until("() => !document.querySelector(\"[data-testid='composer-stop']\")")
+    expect(items(person)).to_have_count(0)
+    assert messages[1]["attachments"] == message["attachments"]
 
 
 def test_the_two_signs_from_the_menu(person: Person) -> None:
