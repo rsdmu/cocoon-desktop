@@ -23,6 +23,14 @@ export const FORMAT = {
     en: "Write only the email. First line: Subject: and the subject. Then an empty line, then the message. Do not invent names, dates or amounts.",
     fr: "Écrivez seulement le courriel. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. N’inventez ni nom, ni date, ni montant.",
   },
+  again: {
+    en: "Write the whole document again with the change that is asked, in Markdown. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
+    fr: "Réécrivez tout le document avec le changement demandé, en Markdown. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
+  emailAgain: {
+    en: "Write the whole email again with the change that is asked. First line: Subject: and the subject. Then an empty line, then the message. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
+    fr: "Réécrivez tout le courriel avec le changement demandé. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
   passage: {
     en: "Write only the new version of the passage. No quotes, no comment.",
     fr: "Écrivez seulement la nouvelle version du passage. Sans guillemets ni commentaire.",
@@ -30,6 +38,10 @@ export const FORMAT = {
   addition: {
     en: "Write only the text to add. No quotes, no comment.",
     fr: "Écrivez seulement le texte à ajouter. Sans guillemets ni commentaire.",
+  },
+  subject: {
+    en: "Write only the subject of this email: one line, ten words at most. No quotes, no comment.",
+    fr: "Écrivez seulement l’objet de ce courriel : une ligne, dix mots au plus. Sans guillemets ni commentaire.",
   },
   blocks: {
     en: "Each block has an id, like b3. Write one line for each block to change, and nothing else:\nREPLACE b3: the new text\nINSERT AFTER b3: the text to add\nDELETE b5\nChange only what is asked. Use only the ids shown.",

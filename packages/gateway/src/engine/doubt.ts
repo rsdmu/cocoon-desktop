@@ -4,6 +4,7 @@ import { doubtOf, type IntentInput, type Job } from "./intent.js";
 import { clip } from "./language.js";
 import { docSource } from "./material.js";
 import { check, orStop, teller, type Run } from "./run.js";
+import { changesWording } from "./wording.js";
 
 type Kind = CanvasDoc["content"]["kind"];
 const THING: Partial<Record<Kind, string>> = { sheet: "spreadsheet", text: "text", email: "email draft", slides: "slide deck" };
@@ -32,6 +33,8 @@ const SURE = 0.7;
 export async function asksForChange(run: Run, input: IntentInput): Promise<Job | null> {
   if (!run.doc) return null;
   const open = docSource(run.doc, run.locale).passages.map((p) => p.text).join("\n");
+  const { kind } = run.doc.content;
+  if ((kind === "text" || kind === "email") && !input.shortcut && changesWording(input.text, open)) return "edit_text";
   const maybe = doubtOf("answer", input, open);
   // With a model that cannot tell, a doubt gives an answer: « what a day » must not rewrite a letter.
   const model = maybe && (await teller(run));

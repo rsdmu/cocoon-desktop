@@ -12,7 +12,7 @@ const read = (request, more = {}) => understand({ request, ui: "en", sources: []
 
 /** Answers in turn; the checks let everything through: they have their own tests. */
 function kitOf(...answers) {
-  const prompts = [], shapes = [];
+  const prompts = [], shapes = [], held = [];
   const model = {
     profile: profileFor("Nanbeige4.3-3B"),
     countTokens: async (text) => Math.ceil(text.length / 3),
@@ -23,8 +23,8 @@ function kitOf(...answers) {
       return { text: answers.shift() ?? "", finish: "stop", usage: { prompt: 0, output: 0 } };
     },
   };
-  const checks = { polish: (t) => t, verify: () => [], settle: async (text) => ({ text, findings: [], status: "clean", rounds: 0 }) };
-  return { prompts, shapes, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
+  const checks = { polish: (t) => t, verify: () => [], settle: async (text, { task }) => (held.push(task.limits), { text, findings: [], status: "clean", rounds: 0 }) };
+  return { prompts, shapes, held, kit: { model, checks, evidence: createEvidence(), io: { signal: new AbortController().signal, emit() {} } } };
 }
 const run = (task, kit) => recipes.find((r) => r.kinds.includes(task.kind)).run(task, kit);
 
@@ -194,6 +194,99 @@ test("a follow-up keeps what was asked before", () => {
   const blocks = [{ id: "b1", kind: "paragraph", text: "The picnic is on June 6 at the park and everyone is welcome to come." }];
   assert.equal(read("Shorter please", { previous: first, target: { blocks } }).kind, "shorten");
   assert.deepEqual([read("Now in French", { previous: first, target: { blocks } })].map((t) => [t.kind, t.out])[0], ["translate", "fr"]);
+});
+
+test("« shorter » works on the sentences, and on the open text alone", async () => {
+  const long = "I am writing because the pipe above our kitchen has been leaking since Monday, and the water now reaches the cupboard.";
+  const texts = ["Dear [name of the owner],", long, "[phone number]", "Warm regards,", "Please call me before Friday so that we can agree on a day for the repair, whatever the hour."];
+  const target = { blocks: texts.map((text, i) => ({ id: `b${i}`, kind: "paragraph", text })) };
+  const previous = read("How many members came?", { sources: notes("212 members came in May.") });
+  for (const [request, answers, changed] of [
+    ["Shorter please", ["The pipe above our kitchen leaks.", "Please call me before Friday."], ["b1", "b4"]],
+    // What is not shorter is not taken.
+    ["Shorter please", [`${long} Really.`, "Please call me before Friday."], ["b4"]],
+    ["Raccourcis", ["The pipe above our kitchen leaks.", "Please call me before Friday."], ["b1", "b4"]],
+    ["Make it simpler", ["The pipe leaks.", "Call me."], ["b1", "b4"]],
+  ]) {
+    const { kit, prompts, held } = kitOf(...answers);
+    const task = read(request, { previous, target });
+    assert.deepEqual(task.input.sources, [], request);
+    assert.deepEqual((await run(task, kit)).pieces.map((piece) => piece.blockId), changed, request);
+    // No number was given: the model has an aim, and what is shorter is not asked for again and again.
+    assert.deepEqual([prompts.length, held], [2, [[], []]], request);
+  }
+  // The words that stay are counted in what is asked for: 30 in all leave 22 for the two sentences.
+  const { kit, prompts, held } = kitOf("The pipe leaks.", "Call me.");
+  await run(read("Shorten it to 30 words at most", { target }), kit);
+  assert.deepEqual(held, [[{ of: "words", max: 11 }], [{ of: "words", max: 9 }]]);
+  assert.deepEqual(prompts.map((prompt) => Number(/at most (\d+) words\)/.exec(prompt)[1])), [9, 8]);
+  // A blank has no mistake in it, and a small model would talk about it.
+  const fixed = kitOf(texts[0], long, texts[3], texts[4]);
+  await run(read("Correct the spelling", { target }), fixed.kit);
+  assert.deepEqual([fixed.prompts.length, fixed.prompts.some((prompt) => prompt.includes("[phone number]"))], [4, false]);
+  // One short line alone is what the person means, and a change of facts may need the file.
+  const one = kitOf("See you Friday.");
+  await run(read("Shorter please", { target: { blocks: [{ id: "b0", kind: "paragraph", text: "I will see you on Friday then." }] } }), one.kit);
+  assert.equal(one.prompts.length, 1);
+  assert.equal(read("Add how many members came", { previous, target }).input.sources.length, 1);
+});
+
+test("a paragraph of an open letter is asked for alone, and stays as it was when it is only talked about", async () => {
+  const old = "The office will be closed on Friday because the floor will be painted.";
+  const target = { blocks: [{ id: "b0", kind: "paragraph", text: "Hello all," }, { id: "b1", kind: "paragraph", text: old }, { id: "b2", kind: "paragraph", text: "Lou Marsh" }] };
+  const warm = async (answer, request = "Make it warmer", finish = "stop", blocks = target) => {
+    const { kit, prompts, shapes } = kitOf(answer);
+    const { generate } = kit.model;
+    kit.model.generate = async (ask) => ({ ...(await generate(ask)), finish });
+    const { pieces } = await run(read(request, { target: blocks }), kit);
+    return { texts: pieces.map((one) => one.text), asked: prompts.length, shaped: Boolean(shapes[0]) };
+  };
+  const good = "We will paint the floor on Friday, so the office stays closed that day.";
+  // A greeting and a name have no tone to change.
+  assert.deepEqual(await warm(good), { texts: [good], asked: 1, shaped: true });
+  assert.deepEqual((await warm(`Dear friends, ${good.toLowerCase()} Warm regards, [Your name]`)).texts, [`${good[0]}${good.slice(1).toLowerCase()}`]);
+  for (const talk of ["Your request has no revised text to work on.", "I kept it, with no new information.", "Le texte fourni est déjà clair."]) assert.deepEqual((await warm(talk)).texts, [], talk);
+  assert.deepEqual((await warm(good, undefined, "length")).texts, [], "cut in the middle");
+  assert.deepEqual((await warm(`${good}\n\nIs that better?`)).texts, []);
+  assert.deepEqual((await warm("L’école est fermée vendredi. Bien à vous,".normalize("NFD"))).texts, ["L’école est fermée vendredi."]);
+  // What the checks made of it is looked at too.
+  const mended = kitOf(good);
+  mended.kit.checks.settle = async () => ({ text: "There is no original text to correct.", findings: [], status: "clean", rounds: 1 });
+  assert.deepEqual((await run(read("Make it warmer", { target }), mended.kit)).pieces, []);
+  // The order itself in the place of the paragraph, and not words that only look like it.
+  const firm = "Make the note firmer, but keep it polite.";
+  assert.deepEqual((await warm("Neighbours, make the note firmer, but keep it polite: no one comes in.", firm)).texts, []);
+  assert.deepEqual((await warm("The office is closed on Friday. Please keep out of the room.", firm)).texts.length, 1);
+  assert.deepEqual((await warm("We heat the office on Friday to make it warmer.")).texts, ["We heat the office on Friday to make it warmer."]);
+  // Good words that look like these stay.
+  const one = (text) => ({ blocks: [target.blocks[0], { id: "b1", kind: "paragraph", text }] });
+  const kept = "Dear neighbours, come and read the original text of the lease at the desk, it is free.";
+  assert.deepEqual((await warm(kept, undefined, "stop", one("Dear neighbours, the original text of the lease is at the desk, and it is free to read there."))).texts, [kept]);
+  assert.deepEqual((await warm("The revised version of the plan is at the desk, and the office is closed on Friday.")).texts.length, 1);
+  assert.deepEqual((await warm(`Hello friends! ${good}`, "Make it warmer and say hello to them")).texts, [`Hello friends! ${good}`]);
+  assert.deepEqual((await warm("The original text of the lease stays at the desk.", "Make it friendlier and say that the original text of the lease stays at the desk")).texts, ["The original text of the lease stays at the desk."]);
+  assert.deepEqual((await warm(`${good} Best regards, Lou`, undefined, "stop", one(`${old} Best regards,`))).texts, [`${good} Best regards, Lou`]);
+  assert.deepEqual((await warm(`${good} Best regards,`, undefined, "stop", one(`${old} Best regards,`))).texts, [`${good} Best regards,`]);
+  assert.deepEqual(await warm(`${good}\nThe door as well.`, undefined, "stop", one(`${old}\nThe door too.`)), { texts: [`${good}\nThe door as well.`], asked: 1, shaped: false });
+  // The first and the last words have no tone of their own, however long; a spelling mistake they may have.
+  const around = ["Dear members of the garden committee,", old, "En attendant, la salle reste fermée.", "Au plaisir de vous voir en juin,", "En attendant votre réponse,", "En vous remerciant de votre aide,", "Hoping to see you there,", "Thanking you in advance,", "Hello to all who came to the garden", "Looking forward to the whole summer,", "Veuillez agréer, Madame, mes salutations distinguées.", "Dear readers, the garden is open to all."];
+  const letter = { blocks: around.map((text, i) => ({ id: `a${i}`, kind: "paragraph", text })) };
+  for (const [request, asked] of [...["Make it firmer", "Rends-la plus ferme", "Make it more polite", "Fais ça plus poli", "Make it softer", "Rends-la plus douce", "Make it more casual", "Make it sound professional", "Rends ça plus professionnel"].map((one) => [one, 4]), ["Correct the spelling", around.length]]) {
+    const { kit, prompts } = kitOf(...around.map(() => good));
+    await run(read(request, { target: letter }), kit);
+    assert.deepEqual([prompts.length, ...[around[2], around.at(-1), "Hello to all who came to the garden"].map((text) => prompts.some((prompt) => prompt.includes(text)))], [asked, true, true, true], request);
+  }
+  // A name is changed when it is what the person speaks of.
+  const named = kitOf("3", "Omar Haddad");
+  assert.deepEqual((await run(read("Put Omar Haddad in the place of Lou Marsh", { target }), named.kit)).pieces.map((p) => [p.blockId, p.text]), [["b2", "Omar Haddad"]]);
+  // In the chat there is no letter around the words.
+  const chat = kitOf(good);
+  chat.kit.model.generate = async ({ shape }) => (chat.shapes.push(shape), { text: good, finish: "length", usage: { prompt: 0, output: 0 } });
+  assert.equal((await run(read(`Make this warmer: ${old}`), chat.kit)).text, good);
+  assert.equal(chat.shapes[0], undefined);
+  // A list takes more than one line.
+  const list = await warm("- Friday: closed\n- The floor is painted", "Rewrite it as a list");
+  assert.deepEqual([list.shaped, list.texts.at(-1)], [false, "- Friday: closed\n- The floor is painted"]);
 });
 
 test("an answer quotes the passage itself, and says when there is none", async () => {

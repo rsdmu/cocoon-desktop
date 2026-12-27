@@ -47,10 +47,36 @@ function withForm(messages: Message[], ask: string | undefined): Message[] {
 ${ask}` } : one)) : messages;
 }
 
+/** What the answer must look like. Without thoughts, some models are first held to the tokens that open an answer. */
+function grammarOf({ shape }: GenerateRequest, opening: readonly string[] | undefined): string | undefined {
+  if (!opening) return shape?.grammar;
+  const rest = shape ? shape.grammar.replace(/^root ::=/m, "answer ::=") : "answer ::= [^\\x00]*";
+  return `root ::= ${opening.join(" ")} answer\n${rest}`;
+}
+
+/** Takes the opening off the first words, however they are cut. */
+function withoutOpening(opening: string): (delta: string) => string {
+  let held: string | null = "";
+  return (delta) => {
+    if (held === null) return delta;
+    held += delta;
+    if (opening.startsWith(held) && held !== opening) return "";
+    const words = held.startsWith(opening) ? held.slice(opening.length) : held;
+    held = null;
+    return words;
+  };
+}
+
+const thinks = (request: GenerateRequest, { thinking }: ModelProfile): boolean => Boolean(request.think && thinking.on && !request.shape);
+
 function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
   // An ordinary grammar holds from the first token, so it would hold the thoughts too.
-  const think = Boolean(request.think && profile.thinking.on && !request.shape);
+  const think = thinks(request, profile);
+  const opening = think ? undefined : profile.thinking.opening;
+  const grammar = grammarOf(request, opening);
+  // Room beside the answer: for the thoughts, or for the opening. A question of one word has none to lend.
   const budget = think ? (profile.thinking.budgetTokens ?? 0) : 0;
+  const beside = budget + (opening?.length ?? 0);
   const limit = Math.min(request.maxTokens, request.shape?.maxTokens ?? Infinity, profile.contextTokens);
   return {
     messages: withForm(foldSystem(request.messages, profile.systemRole), request.shape?.ask),
@@ -59,10 +85,10 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
     // Frames while a long prompt is read: silence then means trouble.
     return_progress: true,
     cache_prompt: true,
-    max_tokens: limit + budget,
+    max_tokens: limit + beside,
     ...samplingFields({ ...profile.sampling[request.kind], ...request.sampling }),
     ...(think ? { ...profile.thinking.on, ...(budget ? { thinking_budget_tokens: budget } : {}) } : profile.thinking.off),
-    ...(request.shape ? { grammar: request.shape.grammar } : {}),
+    ...(grammar ? { grammar } : {}),
     ...(request.stop?.length ? { stop: request.stop } : {}),
     ...(request.seed === undefined ? {} : { seed: request.seed }),
     ...(request.topProbs ? { logprobs: true, top_logprobs: request.topProbs } : {}),
@@ -78,6 +104,8 @@ export function createLlamaModel({ transport, profile, silenceMs = SILENCE_MS }:
     const stopper = new AbortController();
     const guard = createGuard();
     const probs: Probs = [];
+    const opening = (!thinks(request, profile) && profile.thinking.opening) || [];
+    const clean = withoutOpening(opening.join(""));
     const usage: GenerateResult["usage"] = { prompt: 0, output: 0 };
     let text = "";
     let ended: Finish | undefined;
@@ -107,9 +135,9 @@ export function createLlamaModel({ transport, profile, silenceMs = SILENCE_MS }:
       if (!pick) return;
       serverEnd = pick.finish_reason ?? serverEnd;
       for (const token of pick.logprobs?.content ?? []) {
-        probs.push({ token: token.token ?? "", p: probability(token), top: (token.top_logprobs ?? []).map((one) => ({ token: one.token ?? "", p: probability(one) })) });
+        if (!opening.includes(token.token ?? "")) probs.push({ token: token.token ?? "", p: probability(token), top: (token.top_logprobs ?? []).map((one) => ({ token: one.token ?? "", p: probability(one) })) });
       }
-      const delta = pick.delta?.content;
+      const delta = clean(pick.delta?.content ?? "");
       if (!delta) return;
       text += delta;
       usage.output += 1;
