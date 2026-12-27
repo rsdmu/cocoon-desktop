@@ -30,7 +30,7 @@
 .cv-find-line > * { flex: none; }
 /* Words that decide have air around them, and end where the icons do. */
 .cv-find-line + .cv-find-line { gap: var(--ct-space-4); padding-inline-end: var(--ct-space-2); }
-.cv-canvas[data-phone] .cv-find-line + .cv-find-line { gap: var(--ct-space-2); padding-inline-end: var(--ct-space-1); }
+.cv-canvas[data-phone] .cv-find-line + .cv-find-line { gap: var(--ct-space-1h); padding-inline-end: 0; }
 .cv-find-line > .ct-search, .cv-find-line > .ct-field { flex: 1 1 0; min-width: 0; width: auto; }
 .cv-src-count { padding: 0 var(--ct-space-2); color: var(--ct-ink-2); font-size: var(--ct-text-s); font-variant-numeric: var(--ct-figures); white-space: nowrap; }
 
