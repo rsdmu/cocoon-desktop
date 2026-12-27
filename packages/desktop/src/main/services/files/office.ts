@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Bilingual, Cell, FormField, Sheet, SheetChart, Slide, SourcePage } from "@cocoon/shared";
 import type { AdapterBridge } from "../../adapterBridge.js";
-import { GatewayError, partOf } from "@cocoon/gateway";
+import { asField, GatewayError, type ReadField } from "@cocoon/gateway";
 import type { Original, Stash } from "./stash.js";
 import { fail, FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
 
@@ -15,9 +15,8 @@ interface RawSheet {
   charts: Array<Omit<SheetChart, "id"> | null>;
 }
 type RawSlide = Omit<Slide, "id" | "author">;
-/** `near`: the lines over the field, up to its heading, the closest first. */
 interface RawForm {
-  fields: Array<Omit<FormField, "part" | "was"> & { title?: string; near?: string[] }>;
+  fields: ReadField[];
   /** There is a form, and why nobody can fill it in here. */
   why: string | null;
 }
@@ -144,10 +143,7 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
         if (pages.some((p) => p.ocr && p.text.trim())) warnings.add(warn.ocr);
         if (!pages.some((p) => p.text.trim())) warnings.add(warn.noText);
         if (form?.why) warnings.add(FORM_NOTES[form.why] ?? FORM_NOTES.unread!);
-        const fields = (form?.fields ?? []).map(({ title, near, ...field }): FormField => {
-          const part = partOf(near ?? [], title ?? "");
-          return { ...field, ...(part ? { part } : {}) };
-        });
+        const fields = (form?.fields ?? []).map(asField);
         return { pages, fields, warnings: [...warnings] };
       }),
 

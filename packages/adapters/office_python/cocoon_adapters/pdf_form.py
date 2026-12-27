@@ -18,6 +18,7 @@ except Exception:  # pragma: no cover - the other adapters must load even where 
 from cocoon_adapters.pdf_adobe import NotFound, fields_only
 from cocoon_adapters.pdf_labels import Button, Field, name_fields, one_line
 from cocoon_adapters.pdf_layout import Box, Word, union
+from cocoon_adapters.pdf_rules import Rules, read_rules
 from cocoon_adapters.pdf_text import Frame, inside, open_page, open_pdf, read_words
 from cocoon_policy.paths import PathPolicy, PolicyError
 
@@ -84,6 +85,7 @@ def _collect(document: Any) -> tuple[list[Field], dict[int, Any]]:
     form = document.formenv
     found: dict[str, Field] = {}
     words: dict[int, list[Word]] = {}
+    rules: dict[int, Rules] = {}
     pages: dict[int, Any] = {}
     for index in range(len(document)):
         page = document.get_page(index)
@@ -93,6 +95,7 @@ def _collect(document: Any) -> tuple[list[Field], dict[int, Any]]:
         pages[index] = page
         frame = Frame(page)
         words[index] = [_displayed(word) for word in read_words(page, frame) if word.turn == frame.rotation]
+        rules[index] = read_rules(page, frame)
         for number, (annot, kind) in enumerate(widgets):
             if len(found) >= MAX_FIELDS:
                 break
@@ -115,7 +118,7 @@ def _collect(document: Any) -> tuple[list[Field], dict[int, Any]]:
     for one in fields:
         if len({button.export for button in one.buttons}) > 1:
             one.kind = "choice"
-    fields = name_fields(fields, words)
+    fields = name_fields(fields, words, rules)
     for one in fields:
         if one.buttons:
             on = [i for i, button in enumerate(one.buttons) if pdfium_c.FPDFAnnot_IsChecked(form, button.annot)]
@@ -169,8 +172,12 @@ def _shown(one: Field) -> dict[str, Any]:
         "type": one.kind,
         "value": one.value,
     }
+    if one.also:
+        out["also"] = one.also[:300]
     if one.title:
         out["title"] = one.title
+    if one.over:
+        out["over"] = one.over
     if one.near:
         out["near"] = one.near
     if one.kind == "choice":

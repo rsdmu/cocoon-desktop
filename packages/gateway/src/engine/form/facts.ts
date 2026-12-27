@@ -4,7 +4,7 @@ import { blanksIn } from "./blanks.js";
 import { topOfCv } from "./cv.js";
 import { isHeading } from "./fields.js";
 import { follow, isCard, isName, isTheirs, type Met, type Person, personNamed } from "./about.js";
-import { askedBy, fits, isDate, isLastName, isOwn, type Asked } from "./labels.js";
+import { type Asked, askedBy, fits, isAddress, isDate, isLastName, isOwn, ofBirth } from "./labels.js";
 import { ofTheSame, roleOf } from "./whom.js";
 
 /** Something a file or the request says of someone: « Phone: 514 555-0199 ». */
@@ -114,8 +114,8 @@ export function factsIn(content: DocContent, base: { sourcePath: string; fileNam
   let about = { title: "", level: 0 };
   const under = (title: string, level: number): void => {
     part = title;
-    // « Health » is still about the same person; « Pine Plumbing » may not be.
-    if (!ofTheSame(title)) who = isOwn(title) || roleOf(title) === "employer" ? first : null;
+    // « Health » and « Mailing address » are still about the same person; « Pine Plumbing » may not be.
+    if (!ofTheSame(title) && !isAddress(title)) who = isOwn(title) || roleOf(title) === "employer" ? first : null;
     // « 12 Elm Street », under « Emergency contact: Luc Roy », is no title: what follows is still about Luc.
     if (level || roleOf(title) || isOwn(title)) order.start();
     if (roleOf(title) || isOwn(title) || (level && level <= about.level)) about = { title, level: level || about.level };
@@ -130,7 +130,9 @@ export function factsIn(content: DocContent, base: { sourcePath: string; fileNam
   let paired = 0;
   const told = (pairs: ReadonlyArray<[string, string]>, source: Citation): Fact[] => {
     paired += pairs.length ? 1 : 0;
-    return pairs.flatMap(([label, value]) => factOf(order.meet(label, about.title, part, value), label, value, part, source)).map((fact) => {
+    // « Town », under « Place of birth », is not where one lives.
+    const title = ofBirth(part) && about.title !== part ? [about.title, part].filter(Boolean).join(". ") : about.title;
+    return pairs.flatMap(([label, value]) => factOf(order.meet(label, title, part, value), label, value, part, source)).map((fact) => {
       if (!fact.role && isName(fact)) who = personNamed(who, fact);
       first ??= who;
       if (first && !who) apart.add(fact);

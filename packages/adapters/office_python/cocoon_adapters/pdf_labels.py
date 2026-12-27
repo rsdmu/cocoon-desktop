@@ -7,19 +7,38 @@ from dataclasses import dataclass, field
 from statistics import median
 from typing import Any
 
-from cocoon_adapters.pdf_layout import Box, Fragment, Word, fragments_of
+from cocoon_adapters.pdf_layout import Box, Fragment, Word, fragments_of, union
+from cocoon_adapters.pdf_rules import Rules
 
 MAX_TITLE = 80
+MAX_LOUD = 130
+"""Larger than the labels, a longer line is still a heading."""
 MAX_TIP = 100
 MOST_LINES = 6
-CLOSE, FAR = 60, 300
+MOST_WORDS = 160
+MOST_ON_ROW = 8
+CLOSE, FAR, NEAR_HEAD = 60, 300, 40
 """From a label to its field: in a form set in columns the two can stand far apart."""
-"""Names that a program gave: they say nothing of what is asked."""
 NO_NAME = re.compile(
     r"^(?:text|champ|field|textfield|texte|zone de texte|case|check ?box|button|bouton|radio|untitled|undefined"
-    r"|sans titre|fill|group|groupe|combo ?box|list ?box|dropdown|liste|page|form|topmostsubform|[a-z]{0,2})[\s\d]*$",
+    r"|sans titre|\w*bar ?code\w*|fill|group|groupe|combo ?box|list ?box|dropdown|liste|page|form|topmostsubform|[a-z]{0,2})[\s\d]*$"
+    r"|^champ de (?:texte|saisie)[\s\d]*$|^\w*(?:radio ?button|button ?group)|^liste d.roulante[\s\d]*$",
     re.I,
 )
+"""Names that a program gave: they say nothing of what is asked."""
+IF_DIFFERENT = re.compile(r"\b(?:if|si)\b.{0,60}\bdiff[eé]rente?\b", re.I)
+"""« Fill in only if it is different from your home address »: said once, in a line that is no heading."""
+GOES_ON = re.compile(r"[)\-–—]+")
+"""« ( 819 ) 555-0142 »: between two fields of one number."""
+ITS_NAME = re.compile(r"(?:form|formulaire)\s+[\w/-]{1,12}(?:\s\(.{4,30}\))?$|omb (?:no|number)\b.*", re.I)
+"""« Form 9465 », in a corner of the page: the name of the form is over nothing."""
+BULLETS = "•▪●◦‣■►"
+NUMBERED = re.compile(r"\W?(?:\d{1,2}|[A-Z])\W")
+PART = re.compile(r"(?:part|section|step|partie|étape|volet)\W{0,2}\w{1,3}\W?$", re.I)
+"""« Part A: », and its name comes after."""
+UNDER = re.compile(r"(\d{1,2})\.\d{1,2}\b(?![.,]?\d)")
+OVER = re.compile(r"(?:(?:part|section|step|partie|étape|volet)\s+)?(\d{1,2})\b(?!\s?[.,/-]?\d)", re.I)
+"""« 2.1 Address » stands under « Section 2 » or « 2. The club »."""
 
 
 @dataclass
@@ -42,8 +61,14 @@ class Field:
     size: tuple[float, float]
     value: str = ""
     label: str = ""
+    also: str = ""
+    """Its other name: its maker gave one, and the page prints another."""
+    left: float = 0.0
+    """Where its label starts, or itself."""
     title: str = ""
     """The heading it stands under."""
+    over: str = ""
+    """The heading over that heading: « Section 2. The club », over « 2.1 Address »."""
     near: list[str] = field(default_factory=list)
     """The lines between that heading and the field that belong to no field, the closest first."""
     most: int = 0
@@ -73,6 +98,9 @@ def _follow(words: list[Word], edge: float, first_gap: float, leftwards: bool, w
         low, high = (word.box[2], edge) if leftwards else (edge, word.box[0])
         if any(low - 1 <= (wall[0] + wall[2]) / 2 <= high + 1 for wall in walls):
             break
+        # « Home: (___)________ Cell: »: a printed blank ends what is asked before it.
+        if out and "___" in word.text:
+            break
         out.append(word)
         edge = word.box[0] if leftwards else word.box[2]
     return out[::-1] if leftwards else out
@@ -83,37 +111,192 @@ def _on_line(words: list[Word], top: float, bottom: float) -> list[Word]:
 
 
 def _said(words: list[Word]) -> str:
-    text = one_line(" ".join(w.text for w in words))
+    text = one_line(" ".join(w.text for w in words if not re.fullmatch(r"[._…]+", w.text)))
     return re.sub(r"[\s_.…]*[:_.…]$", "", text) if len(text) > 1 else ""
 
 
 def _beside(box: Box, words: list[Word], walls: list[Box], reach: float = CLOSE) -> list[Word]:
+    """The words that end at the left of a field: of several lines, the one that stands the closest to its middle."""
     first_line = min(box[3], box[1] + 24)
     level = [wall for wall in walls if wall[1] < first_line and wall[3] > box[1]]
-    return _follow(_on_line(words, box[1] - 1, first_line + 1), box[0], reach, True, level)
+    edge, middle = box[0], (box[1] + first_line) / 2
+    lines = sorted(_by_line(_on_line(words, box[1] - 1, first_line + 1)), key=lambda line: abs((line[0].box[1] + line[0].box[3]) / 2 - middle))
+    for line in lines:
+        edge = box[0]
+        # Past « $ » or « 4(a) », which stand between a question and its field.
+        for _ in range(3):
+            said = _follow(line, edge, reach, True, level)
+            if not said or _speaks(_said(said)):
+                break
+            edge = said[0].box[0]
+            line = [word for word in line if word.box[2] <= edge + 1]
+        if said:
+            return said
+    return []
 
 
-def _over(box: Box, words: list[Word], walls: list[Box], under: bool = False) -> list[Word]:
-    """The line just above the field, or just under it, from where the field starts."""
+def _by_line(words: list[Word]) -> list[list[Word]]:
+    lines: list[list[Word]] = []
+    for word in sorted(words, key=lambda w: (w.box[1] + w.box[3], w.box[0])):
+        last = lines[-1][0] if lines else None
+        if last and (word.box[1] + word.box[3]) / 2 < last.box[3] - 0.2 * (last.box[3] - last.box[1]):
+            lines[-1].append(word)
+        else:
+            lines.append([word])
+    return [sorted(line, key=lambda w: w.box[0]) for line in lines]
+
+
+def _gap(line: list[Word], box: Box) -> float:
+    """How far a line stands from a field, over it or under it."""
+    return max(box[1] - max(w.box[3] for w in line), min(w.box[1] for w in line) - box[3])
+
+
+def _over(box: Box, pieces: list[Fragment], walls: list[Box], under: bool = False) -> list[Word]:
+    """The line just above the field, or just under it."""
     near = [
-        w
-        for w in words
+        (p, w)
+        for p in pieces
+        for w in p.words
         if w.box[2] > box[0] and w.box[0] < box[2] and (0 <= w.box[1] - box[3] + 3 <= 12 if under else 0 <= box[1] - w.box[3] + 3 <= 16)
     ]
     if not near:
         return []
-    closest = min(near, key=lambda w: w.box[1] if under else -w.box[3])
+    piece, closest = min(near, key=lambda one: (one[1].box[1] if under else -one[1].box[3], one[1].box[0]))
     middle = (closest.box[1] + closest.box[3]) / 2
-    line = [w for w in near if w.box[1] <= middle <= w.box[3]]
     # Another field stands between: the words are about that one.
     low, high = min(box[3], closest.box[3]) - 1, max(box[1], closest.box[1]) + 1
     if any(wall[0] < box[2] and wall[2] > box[0] and low <= (wall[1] + wall[3]) / 2 <= high for wall in walls):
         return []
-    return _follow(line, min(w.box[0] for w in line), 1, False, [])
+    first = min((p for p, w in near if w.box[1] <= middle <= w.box[3]), key=lambda p: p.u0, default=piece)
+    # Two labels close to each other: each is over its own field.
+    level = [wall for wall in walls if wall[1] < box[3] and wall[3] > box[1]]
+    left = max((wall[2] for wall in level if wall[2] <= box[0] + 1), default=0.0)
+    right = min((wall[0] for wall in level if wall[0] >= box[2] - 1), default=1e6)
+    line: list[Word] = []
+    for word in first.words:
+        apart = not line or word.box[0] - line[-1].box[2] > 0.5 * (word.box[3] - word.box[1])
+        if apart and line and word.box[0] >= right - 3:
+            break
+        # One heading over the parts of a number has no wide gap, and is over each of them.
+        line = [word] if apart and word.box[0] <= max(left, box[0]) + 3 else [*line, word]
+    return line
+
+
+def _closest(box: Box, pieces: list[Fragment], walls: list[Box]) -> list[Word]:
+    """The line over the field or under it. Of two, the one that stands closer, and that no other field is closer to."""
+    said = []
+    for under in (False, True):
+        line = _over(box, pieces, walls, under)
+        if not _speaks(_said(line)):
+            continue
+        gap, left, right = _gap(line, box), line[0].box[0], line[-1].box[2]
+        others = [_gap(line, wall) for wall in walls if wall[0] < right and wall[2] > left and (wall[1] > box[1]) == under and wall[1] != box[1]]
+        if not any(-3 <= other and max(0, other) < max(0, gap) - 3 for other in others):
+            said.append((gap + (4 if under else 0), line))
+    return min(said, key=lambda one: one[0])[1] if said else []
+
+
+def _next_to(box: Box, words: list[Word], pieces: list[Fragment], walls: list[Box]) -> list[Word]:
+    beside, close = _first(_beside(box, words, walls)), _closest(box, pieces, walls)
+    # A note in the margin stands farther than the label right under the field; a sentence there is no label.
+    far = bool(beside) and box[0] - beside[-1].box[2] > 8 and not beside[-1].text.endswith(":")
+    if close and (not beside or (far and (close[0].box[1] > box[1] or len(beside) > MOST_ON_ROW) and _gap(close, box) <= 5 and abs(close[0].box[0] - box[0]) < 6)):
+        return close
+    return beside
+
+
+def _speaks(text: str) -> bool:
+    """« Name », and not « $ », « 3. » nor « / / »."""
+    return bool(re.search(r"[^\W\d_]{2}", text))
 
 
 def _first(*choices: list[Word]) -> list[Word]:
-    return next((words for words in choices if _said(words)), [])
+    return next((words for words in choices if _speaks(_said(words))), [])
+
+
+def _starts_small(line: list[Word]) -> bool:
+    """« code (if any) »: the end of what the line above began."""
+    letter = re.search(r"\w", line[0].text)
+    return bool(letter) and letter[0].islower() and not re.match(r"\W?\w[.)]", line[0].text)
+
+
+def _whole(line: list[Word], pieces: list[Fragment]) -> list[Word]:
+    """A line, with those above it that it goes on from."""
+    out = list(line)
+    for _ in range(MOST_LINES):
+        if not out or not _starts_small(out):
+            break
+        left, top, right = out[0].box[0], min(w.box[1] for w in out[:3]), max(w.box[2] for w in out)
+        size = out[0].box[3] - out[0].box[1]
+        over = [p for p in pieces if -3 <= top - p.v1 <= 0.8 * size and p.u0 < right and p.u1 > left and abs(p.size - size) < 0.3 * size]
+        if not over:
+            break
+        out = min(over, key=lambda p: abs(p.u0 - left)).words + out
+    return out
+
+
+def _middle_in(box: Box, area: Box) -> bool:
+    return area[0] <= (box[0] + box[2]) / 2 <= area[2] and area[1] <= (box[1] + box[3]) / 2 <= area[3]
+
+
+def _in_cell(box: Box, pieces: list[Fragment], others: list[Box], rules: Rules) -> list[Word]:
+    """All that is printed with a field in a cell of its own; in a cell of several, what stands closest."""
+    cell, sides = rules.cell(box)
+    if sides < 3:
+        return []
+    own = (box[0] + 1, box[1] + 2, box[2] - 1, box[3] - 1)
+    # A line that goes past the cell is about more than it.
+    lines = [p for p in pieces if cell[0] - 3 <= p.u0 and p.u1 <= cell[2] + 3 and cell[1] - 2 <= p.middle <= cell[3] + 2]
+    here = [w for p in sorted(lines, key=lambda p: (p.middle, p.u0)) for w in p.words if not _middle_in(w.box, own)]
+    beside = _beside(box, here, others, FAR)
+    if any(_middle_in(other, cell) for other in others):
+        return _next_to(box, here, lines, others)
+    ended = _said(beside)
+    alone = _speaks(ended) and not _starts_small(beside) and not ended.endswith(".") and not beside[-1].text.endswith(".")
+    return beside if alone or len(here) > MOST_WORDS else here
+
+
+def _on_row(box: Box, words: list[Word], others: list[Box], rules: Rules) -> list[Word]:
+    """In a table, what stands on the same line: what is over it, or under it, is of another row."""
+    line = _beside(box, words, others, FAR) if rules.cell(box)[1] == 4 else []
+    return line if 0 < len(line) <= MOST_ON_ROW and line[0].text[0].isupper() else []
+
+
+def _is_answer(word: Word, box: Box, others: list[Box], rules: Rules) -> bool:
+    """« From: ___ To: today »: in a table, printed after a field of the same row, where the next row has a field."""
+    if word.box[2] > box[0] + 3 or not box[1] <= (word.box[1] + word.box[3]) / 2 <= box[3]:
+        return False
+    if not any(abs(other[1] - box[1]) < 4 and other[2] <= word.box[0] + 3 for other in others):
+        return False
+    (left, _, right, _), sides = rules.cell(word.box)
+    column = [rules.cell(other)[0] for other in others if left - 3 <= other[0] and other[2] <= right + 3 and other[2] - other[0] > 0.6 * (right - left) and 3 < abs(other[1] - box[1]) <= NEAR_HEAD]
+    return sides == 4 and any(abs(cell[0] - left) < 3 and abs(cell[2] - right) < 3 for cell in column)
+
+
+def _asks(piece: Fragment, walls: list[Box]) -> bool:
+    """« Sex: ☐ F ☐ M »: a field follows on the same line."""
+    return any(wall[1] < piece.middle < wall[3] and -3 <= wall[0] - piece.u1 <= CLOSE for wall in walls)
+
+
+def _over_column(box: Box, pieces: list[Fragment], others: list[Box], rules: Rules) -> list[Word]:
+    """The heading of the column a field is in, over the fields of the other rows."""
+    cell, sides = rules.cell(box)
+    left, right = (cell[0], cell[2]) if sides == 4 else (box[0], box[2])
+    column = [p for p in pieces if p.v1 <= box[1] + 3 and p.u1 > left and p.u0 < right]
+    elsewhere = [other for other in others if abs(other[0] - box[0]) >= 6]
+    out: list[Fragment] = []
+    for piece in sorted(column, key=lambda p: -p.middle):
+        # Words that go past the column are about more than it; those before another field are of that one.
+        if _asks(piece, elsewhere) or (out and out[0].v0 - piece.v1 > 0.8 * piece.size) or piece.u0 < left - 4 or piece.u1 > right + 4:
+            break
+        if out or _speaks(piece.text):
+            out.insert(0, piece)
+    if not out:
+        return []
+    rows = [other for other in others if other[0] < right and other[2] > left and out[-1].v1 - 3 <= other[1] < box[1] - 3]
+    column = sorted([*rows, box], key=lambda row: row[1])
+    aligned = all(abs(row[0] - box[0]) < 6 for row in rows) and all(low[1] - high[3] <= NEAR_HEAD for high, low in zip(column, column[1:]))
+    return [w for p in out for w in p.words] if aligned and (len(rows) > 1 or (rows and sides == 4) or box[1] - out[-1].v1 < NEAR_HEAD) else []
 
 
 def _from_name(name: str) -> str:
@@ -122,12 +305,12 @@ def _from_name(name: str) -> str:
     return "" if NO_NAME.match(words) or not re.search(r"[^\W\d_]{3}", words) else words
 
 
-def _name(one: Field, fields: list[Field], words: dict[int, list[Word]]) -> list[Word]:
-    """Give a field its label, and its buttons theirs; the words that were taken for it."""
+def _name(one: Field, fields: dict[int, list[Field]], words: dict[int, list[Word]], pieces: list[Fragment], rules: Rules) -> list[Word]:
+    """Give a field its label, and its buttons theirs; the words that were taken for it. `fields`: those of each page."""
     taken: list[Word] = []
 
     def walls(page: int, but: Any) -> list[Box]:
-        others = [box for other in fields if other is not one for box in other.boxes(page)]
+        others = [box for other in fields[page] if other is not one for box in other.boxes(page)]
         return others + [b.box for b in one.buttons if b is not but and b.page == page]
 
     for button in one.buttons:
@@ -135,17 +318,33 @@ def _name(one: Field, fields: list[Field], words: dict[int, list[Word]]) -> list
         line = _on_line(here, button.box[1] - 3, button.box[3] + 3)
         level = [wall for wall in walls(button.page, button) if wall[1] < button.box[3] and wall[3] > button.box[1]]
         after, before = _follow(line, button.box[2], 14, False, level), _follow(line, button.box[0], CLOSE, True, level)
-        beside = _first(after, before)
+        # « ☐ M.  ☐ Mme »
+        beside = after if re.fullmatch(r"[^\W\d_]", _said(after).rstrip(".")) else _first(after, before)
         button.label = _said(beside)
         taken += beside
     printed = one.buttons[0].label if one.kind == "check" else ""
     if one.kind != "check":
-        here, others = words[one.page], [box for other in fields if other is not one for box in other.boxes(one.page)]
-        asked = _first(_beside(one.box, here, others), _over(one.box, here, others), _over(one.box, here, others, under=True), _beside(one.box, here, others, FAR))
+        others = [box for other in fields[one.page] if other is not one for box in other.boxes(one.page)]
+        # A strip that ends well before the field holds a heading, and not its label.
+        strips = [band for band in rules.bands if one.box[0] - band[2] > 10]
+        here = [w for w in words[one.page] if not any(_middle_in(w.box, strip) for strip in strips) and not _is_answer(w, one.box, others, rules)]
+        asked = _first(
+            _in_cell(one.box, pieces, others, rules),
+            _on_row(one.box, here, others, rules),
+            _whole(_next_to(one.box, here, pieces, others), pieces),
+            _whole(_beside(one.box, here, others, FAR), pieces),
+            _over_column(one.box, pieces, others, rules),
+        )
         printed = _said(asked)
+        one.left = min([one.box[0], *(w.box[0] for w in asked)])
         taken += asked
-    tip = "" if NO_NAME.match(one.tip) or (len(one.tip) > MAX_TIP and printed) else one.tip
-    one.label = tip or printed or _from_name(one.id)
+    tip = "" if NO_NAME.match(one.tip) or not _speaks(one.tip) else one.tip
+    if re.sub(r"\W", "", tip) == re.sub(r"\W", "", printed):
+        # « Nom de fam i lle »: the page writes it better.
+        tip = ""
+    both = [tip, printed] if len(tip) <= MAX_TIP or len(printed) > MAX_TIP else [printed, tip]
+    one.label, one.also = [*filter(None, both), "", ""][:2]
+    one.label = one.label or _from_name(one.id)
     if one.kind == "choice" and one.buttons:
         labels = [button.label for button in one.buttons]
         clear = all(labels) and len(set(labels)) == len(labels)
@@ -153,34 +352,96 @@ def _name(one: Field, fields: list[Field], words: dict[int, list[Word]]) -> list
     return taken
 
 
-def _over_it(box: Box, rows: list[list[Fragment]]) -> list[Fragment]:
-    """The lines over a field, the closest first: of each row, the piece that starts over the field or before it."""
+def _goes_on(one: Field, fields: list[Field], words: list[Word]) -> Field | None:
+    """The field before it, when the two hold one number: « ( 819 ) 555-0142 »."""
+    level = [w for w in _on_line(words, one.box[1] - 1, one.box[3] + 1) if w.box[2] <= one.box[0] + 3]
+    last = max(level, key=lambda w: w.box[2], default=None)
+    if one.kind != "text" or one.tip or not last or not GOES_ON.fullmatch(last.text) or one.box[0] - last.box[2] > 14:
+        return None
+    before = [f for f in fields if f.kind == "text" and f.page == one.page and abs(f.box[1] - one.box[1]) < 4 and -3 <= last.box[0] - f.box[2] <= 14]
+    return before[0] if before else None
+
+
+def _over_it(box: Box, rows: list[list[Fragment]], middle: float, strong: set[int]) -> list[Fragment]:
+    """The lines over a field, the closest first: of each row, the piece that starts over the field or before it, or a title in the middle of the page."""
     out = []
     for row in reversed(rows):
-        if row[0].v1 > box[1] + 3:
+        if row[0].v1 > box[1] + max(3, min(6, 0.4 * (box[3] - box[1]))):
             continue
         starts = [piece for piece in row if piece.u0 <= box[0] + 12]
-        out.append(starts[-1] if starts else row[0])
+        if starts or row[0].u0 < max(box[2], box[0] + 150) or abs(row[0].u0 + row[0].u1 - 2 * middle) < 80:
+            out.append(starts[-1] if starts else row[0])
+            # « C. Applicant   Applicant is:  ☐ Owner »: the heading of the row, with other words after it.
+            out += [piece for piece in starts[:-1] if id(piece) in strong and id(starts[-1]) not in strong][-1:]
     return out
 
 
-def _strong(pieces: list[Fragment], labels: list[Word]) -> set[int]:
-    """The headings: larger than the labels, or in capitals where the labels are not."""
+def _strong(pieces: list[Fragment], labels: list[Word], bands: list[Box]) -> set[int]:
+    """The headings: on a strip of their own, unless it hangs under another and is a note in small letters; or larger than the labels, or in capitals where the labels are not."""
+    firsts: list[tuple[Box, Fragment]] = []
+    for band in bands:
+        lines = sorted((piece for piece in pieces if _middle_in(piece.words[0].box, band)), key=lambda p: (round(p.middle), p.u0))
+        if lines and not _starts_small(lines[0].words):
+            firsts.append((band, lines[0]))
+    on_strips = {id(p) for band, p in firsts if not any(-3 <= band[1] - over[3] <= 3 and band[0] < over[2] and band[2] > over[0] and p.size < 0.85 * o.size for over, o in firsts)}
+    if len(on_strips) > 1:
+        return on_strips
+
+    def capitals(piece: Fragment) -> bool:
+        """« OTHER CONTACTS (besides the parents) »"""
+        said = piece.text.split(" (")[0]
+        return said.isupper() and sum(c.isalpha() for c in said) > 3
+
     usual = median([w.box[3] - w.box[1] for w in labels] or [0.0])
     loud = bool(labels) and sum(w.text.isupper() for w in labels) > len(labels) / 2
-    return {
+    return on_strips | {
         id(piece)
         for piece in pieces
-        if (usual and piece.size >= 1.15 * usual) or (not loud and piece.text.isupper() and sum(c.isalpha() for c in piece.text) > 3)
+        if (usual and piece.size >= 1.15 * usual) or (not loud and capitals(piece))
     }
 
 
-def _place(fields: list[Field], words: list[Word], taken: list[Word]) -> list[Field]:
-    """Give the fields of a page their titles, and put them in the order one fills them: title by title, line by line."""
+def _as_title(piece: Fragment, bands: list[Box], usual: float) -> Fragment | None:
+    """« Section 1. Information: complete this section … »: on a strip, the heading is what stands before."""
+    if len(piece.text) <= (MAX_LOUD if usual and piece.size >= 1.15 * usual else MAX_TITLE):
+        return None if piece.text.endswith((".", ",", ";")) or piece.text[0] in BULLETS or ITS_NAME.match(piece.text) or not _speaks(piece.text) else piece
+    if len(piece.words) < 2 or not any(_middle_in(piece.words[0].box, band) for band in bands):
+        # « __________ »: a line to write on, and no title.
+        return None
+    said = [" ".join(w.text for w in piece.words[: i + 1]) for i in range(min(14, len(piece.words)))]
+    end = next((i for i, w in enumerate(piece.words[:14]) if i and not PART.match(said[i]) and (w.text.endswith(":") or w.text.startswith(("(", "–", "—")))), None)
+    if end is None:
+        if not NUMBERED.match(piece.text) and not PART.match(said[1]):
+            # A sentence says how to fill the form, and is over nothing.
+            return None
+        end = next(i for i in range(len(piece.words)) if len(" ".join(w.text for w in piece.words[: i + 2])) > MAX_TITLE)
+        if not end:
+            # « 3. __________ »
+            return None
+    words = piece.words[: end + 1 if piece.words[end].text.endswith(":") else end]
+    return Fragment(words, *union([w.box for w in words]))
+
+
+def _before_a_box(piece: Fragment, ticks: list[Box], bands: list[Box]) -> Fragment | None:
+    """« Owner (if the same as the tenant, tick here ☐) », on a strip: the heading of its part, though a box took it for its label."""
+    at = next((i for i, w in enumerate(piece.words) if i and w.text.startswith("(")), 0)
+    after = [box for box in ticks if at and box[0] > piece.words[at].box[0] and box[1] < piece.middle < box[3] + 3]
+    if not after or not any(_middle_in(piece.words[0].box, band) for band in bands):
+        return None
+    return Fragment(piece.words[:at], *union([w.box for w in piece.words[:at]]))
+
+
+def _place(fields: list[Field], words: list[Word], taken: list[Word], bands: list[Box], heads: dict[str, str], before: Field | None) -> list[Field]:
+    """Give the fields of a page their titles, and put them in the order one fills them: title by title, line by line.
+    `heads`: the numbered headings so far. `before`: the last field of the page before."""
     used = {id(word) for word in taken}
-    pieces = [piece for piece in fragments_of(words) if len(piece.text) <= MAX_TITLE and not any(id(w) in used for w in piece.words)]
-    pieces = [piece for piece in pieces if re.search(r"[^\W\d_]{2}", piece.text) and not piece.text.endswith((".", ",", ";"))]
-    strong = _strong(pieces, taken)
+    walls = [box for one in fields for box in one.boxes(one.page)]
+
+    ticks = [button.box for one in fields if one.kind == "check" for button in one.buttons]
+    free = [head for piece in fragments_of(words) if (head := _before_a_box(piece, ticks, bands) if any(id(w) in used for w in piece.words) else piece)]
+    usual = median([w.box[3] - w.box[1] for w in taken] or [0.0])
+    pieces = [title for piece in free if (title := _as_title(piece, bands, usual))]
+    strong = _strong([piece for piece in pieces if not _asks(piece, walls)], taken, bands)
     rows: list[list[Fragment]] = []
     for piece in sorted(pieces, key=lambda p: (p.middle, p.u0)):
         if rows and abs(rows[-1][0].middle - piece.middle) < 0.5 * piece.size:
@@ -188,21 +449,50 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word]) -> list[Fi
             rows[-1].sort(key=lambda p: p.u0)
         else:
             rows.append([piece])
+
+    def crossed(title: Fragment, box: Box) -> bool:
+        """Something as wide as the page stands between: the heading of a column ends there."""
+        everything = [*walls, *((p.u0, p.v0, p.u1, p.v1) for p in free)]
+        return any(w[0] < title.u0 - 5 and w[2] > title.u0 + 5 and title.v1 <= (w[1] + w[3]) / 2 < box[1] for w in everything)
+
+    def strip(piece: Fragment) -> int:
+        return next((i for i, band in enumerate(bands) if _middle_in(piece.words[0].box, band)), -1)
+
+    middle = (min((p.u0 for p in free), default=0.0) + max((p.u1 for p in free), default=0.0)) / 2
     places: dict[int, tuple[float, float]] = {}
     for one in fields:
-        over = _over_it(one.box, rows)
+        over = _over_it(one.box, rows, middle, strong)
         at = next((i for i, piece in enumerate(over) if id(piece) in strong), len(over))
-        if at < len(over) and over[at].u1 < one.box[0] - 40:
+        if at < len(over) and over[at].u1 < one.left - 40:
             # Two parts side by side: the title over this column, and not one that stands lower in the other column.
             left = over[at].u1
             mine = [piece for piece in over if piece.u0 > left]
-            column = next((i for i, p in enumerate(mine) if id(p) in strong and abs(p.u0 - one.box[0]) < 60), None)
-            if column is not None:
+            column = next((i for i, p in enumerate(mine) if id(p) in strong and abs(p.u0 - one.left) < 60), None)
+            if column is not None and not crossed(mine[column], one.box):
                 over, at = mine, column
         one.near = [_said(piece.words) for piece in over[: min(at, MOST_LINES)]]
+        height = over[at].v0 if at < len(over) else 0
+        one.near += [p.text[:200] for p in free if height - 3 <= p.v0 < one.box[1] and IF_DIFFERENT.search(p.text)][-1:]
         if at < len(over):
-            one.title = _said(over[at].words)
+            title = [over[at]]
+            for piece in over[at + 1 :]:
+                far = piece.u0 >= title[0].u1 or piece.u1 <= title[0].u0 or id(piece) not in strong or title[0].v0 - piece.v1 > 0.9 * piece.size
+                if far or strip(piece) != strip(title[0]) or abs(title[0].size - piece.size) > 1:
+                    # « Section 2. The club », and « Address » right under it.
+                    one.over = "" if far else _said(piece.words)
+                    break
+                title.insert(0, piece)
+            one.title = _said([w for piece in title for w in piece.words])
+            number = UNDER.match(one.title)
+            if number:
+                higher = (_said(piece.words) for piece in over[at + 1 :] if id(piece) in strong and (its := OVER.match(piece.text)) and its[1] == number[1])
+                one.over = next(higher, heads.get(number[1], one.over))
             places[id(one)] = (over[at].middle, over[at].u0)
+    for one in fields:
+        if before and not one.title and not any(p.v0 < one.box[1] and _speaks(p.text) for p in free):
+            # Nothing stands over it: the part goes on from the page before.
+            one.title, one.over = before.title, before.over
+    heads.update({its[1]: _said(piece.words) for piece in pieces if id(piece) in strong and (its := OVER.match(piece.text))})
     ordered = sorted(fields, key=lambda f: (places.get(id(f), (0.0, 0.0)), f.box[1]))
     lines: list[list[Field]] = []
     for one in ordered:
@@ -214,9 +504,29 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word]) -> list[Fi
     return [one for line in lines for one in sorted(line, key=lambda f: f.box[0])]
 
 
-def name_fields(fields: list[Field], words: dict[int, list[Word]]) -> list[Field]:
+def name_fields(fields: list[Field], words: dict[int, list[Word]], rules: dict[int, Rules]) -> list[Field]:
     """Label every field, and give them in the order one fills them. `words`: those of each page, upright as displayed."""
     taken: dict[int, list[Word]] = {}
+    # Dots lead from a question to its field, and say nothing.
+    words = {page: [w for w in words[page] if w.text.strip(".…")] for page in words}
+    pieces = {page: [part for piece in fragments_of(words[page]) for part in rules[page].parted(piece)] for page in words}
+    on = {page: [f for f in fields if f.boxes(page)] for page in words}
     for one in fields:
-        taken.setdefault(one.page, []).extend(_name(one, fields, words))
-    return [one for page in sorted(taken) for one in _place([f for f in fields if f.page == page], words[page], taken[page])]
+        taken.setdefault(one.page, []).extend(_name(one, on, words, pieces[one.page], rules[one.page]))
+    for one in fields:
+        first = _goes_on(one, on[one.page], words[one.page])
+        if first:
+            one.label, one.also = first.label, first.also
+    out: list[Field] = []
+    heads: dict[str, str] = {}
+    for page in sorted(taken):
+        here = [f for f in fields if f.page == page]
+        try:
+            out += _place(here, words[page], taken[page], rules[page].bands, heads, out[-1] if out else None)
+        except Exception:  # The form is still there to fill by hand.
+            for one in here:
+                # « Name », without its title « Mother », would be taken for the person's.
+                one.label = one.also = one.title = one.over = ""
+                one.near = []
+            out += sorted(here, key=lambda f: (f.box[1], f.box[0]))
+    return out

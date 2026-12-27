@@ -86,7 +86,8 @@ def test_a_label_is_of_the_closest_field_and_not_of_the_next_one(tmp_path: Path,
     made.say(90, 300, "Write clearly").say(50, 316, "Email").text("h", 90, 304)
     made.say(84, 372, "Copy", sideways=True).text("i", 90, 354)
     fields = read(made.save(tmp_path / "near.pdf"), policy)
-    assert [one["label"] for one in fields.values()] == ["Town", "", "Cat", "Dog", "Phone", "Street", "", "Email", ""]
+    # The second line for the street is still the street.
+    assert [one["label"] for one in fields.values()] == ["Town", "", "Cat", "Dog", "Phone", "Street", "Street", "Email", ""]
 
 
 def test_titles_and_the_order_one_fills_them(tmp_path: Path, policy: PathPolicy) -> None:
@@ -97,7 +98,7 @@ def test_titles_and_the_order_one_fills_them(tmp_path: Path, policy: PathPolicy)
     made.say(50, 80, "Child", 15).say(350, 80, "Emergency contact", 15)
     made.say(50, 110, "Name").say(350, 110, "Name").say(50, 140, "Phone").say(350, 140, "Phone")
     made.say(50, 200, "DOCTOR").say(50, 220, "The one who follows the child").say(50, 250, "Phone")
-    made.say(350, 250, "Cell").text("c", 390, 238, 100)
+    made.say(350, 250, "Cell phone").text("c", 430, 238, 100)
     made.say(50, 268, "Two contacts at most.").say(50, 280, "Please write clearly for we read every form by hand and we thank you very much for it").say(50, 320, "Allergies")
     fields = read(made.save(tmp_path / "camp.pdf"), policy)
     assert [(name, one["title"], one.get("near")) for name, one in fields.items()] == [
@@ -109,6 +110,251 @@ def test_titles_and_the_order_one_fills_them(tmp_path: Path, policy: PathPolicy)
         ("p2", "DOCTOR", ["The one who follows the child"]),
         ("m", "DOCTOR", ["The one who follows the child"]),
     ]
+
+
+def _labels(made: FormMaker, path: Path, policy: PathPolicy, key: str = "label") -> list[str]:
+    return [one.get(key, "") for one in read(made.save(path), policy).values()]
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_a_field_in_a_drawn_cell_takes_the_words_of_its_cell(tmp_path: Path, policy: PathPolicy, rotation: int) -> None:
+    made = FormMaker(rotation).draw(50, 100, 250, 40).draw(300, 100, 250, 40).draw(50, 140, 250, 40).draw(300, 140, 250, 40)
+    # The words of the next row stand closer to the first field than its own.
+    made.say(54, 110, "Town").text("a", 54, 120, 240, 18).say(304, 110, "Postal").say(304, 119, "code").text("b", 340, 120, 200, 18)
+    made.say(54, 150, "Street").text("c", 90, 142, 200, 18).say(304, 152, "Buzzer").say(304, 176, "(if any)").text("d", 350, 156, 190, 12)
+    assert _labels(made, tmp_path / "cells.pdf", policy) == ["Town", "Postal code", "Street", "Buzzer (if any)"]
+
+
+def test_words_that_touch_over_a_line_are_in_two_cells_and_a_white_box_draws_none(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().draw(50, 100, 100, 30).draw(150, 100, 150, 30).say(110, 110, "Town of").say(151, 110, "Birth year").text("a", 54, 113, 90, 14).text("b", 154, 113, 140, 14)
+    assert _labels(made, tmp_path / "touch.pdf", policy) == ["Town of", "Birth year"]
+    hidden = FormMaker().say(50, 112, "Town").draw(90, 98, 300, 24, grey=1).text("a", 100, 100, 100).say(210, 112, "in capitals")
+    assert _labels(hidden, tmp_path / "white.pdf", policy) == ["Town"]
+    ticks = FormMaker().draw(40, 96, 500, 0).draw(40, 122, 500, 0).draw(86, 102, 10, 10).draw(300, 102, 10, 10)
+    ticks.say(50, 112, "Town").text("a", 100, 100, 100).say(210, 112, "in capitals")
+    assert _labels(ticks, tmp_path / "ticks.pdf", policy) == ["Town"]
+
+
+def test_two_fields_of_one_cell_have_each_its_label(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().draw(50, 100, 500, 40).say(54, 112, "Town").text("a", 54, 116, 200).say(300, 112, "Street").text("b", 300, 116, 200)
+    assert _labels(made, tmp_path / "two.pdf", policy) == ["Town", "Street"]
+
+
+def test_a_row_of_a_table_is_named_by_its_line_and_a_column_by_its_heading(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for row, name in enumerate(["Town", "Street", "Buzzer"]):
+        made.draw(50, 100 + 30 * row, 100, 30).draw(150, 100 + 30 * row, 200, 30).say(54, 112 + 30 * row, name).text(name, 200, 104 + 30 * row, 140, 24)
+    assert _labels(made, tmp_path / "rows.pdf", policy) == ["Town", "Street", "Buzzer"]
+    made = FormMaker().draw(50, 100, 100, 24).draw(150, 100, 200, 24).say(54, 116, "Season").say(154, 116, "Winter only")
+    made.draw(50, 124, 100, 24).draw(150, 124, 200, 24).say(54, 140, "Rink").text("rink", 154, 126, 190, 20)
+    assert _labels(made, tmp_path / "over.pdf", policy) == ["Rink"]
+    made = FormMaker()
+    for at, name in enumerate(["Medicine", "How often"]):
+        made.draw(50 + 200 * at, 100, 200, 20).say(54 + 200 * at, 114, name)
+        for row in range(3):
+            made.draw(50 + 200 * at, 120 + 24 * row, 200, 24).text(f"{name}{row}", 54 + 200 * at, 122 + 24 * row, 190, 20)
+    # Far under the table, a field alone is not of its column.
+    made.text("Text9", 54, 420, 190, 20)
+    assert _labels(made, tmp_path / "columns.pdf", policy) == ["Medicine", "How often"] * 3 + [""]
+
+
+def test_a_label_over_or_under_is_the_closer_one(tmp_path: Path, policy: PathPolicy) -> None:
+    under = FormMaker().text("a", 50, 88).say(50, 118, "Town").text("b", 50, 138).say(50, 168, "Street")
+    assert _labels(under, tmp_path / "under.pdf", policy) == ["Town", "Street"]
+    over = FormMaker().say(50, 100, "Town").text("a", 50, 104).say(50, 134, "Street").text("b", 50, 138)
+    assert _labels(over, tmp_path / "over.pdf", policy) == ["Town", "Street"]
+    next_one = FormMaker().text("Text1", 50, 100).say(50, 134, "Town").text("b", 50, 138)
+    assert _labels(next_one, tmp_path / "next.pdf", policy) == ["", "Town"]
+    long = FormMaker().say(50, 88, "Name of the person who").say(50, 100, "picks up the child").text("a", 50, 104)
+    assert _labels(long, tmp_path / "long.pdf", policy) == ["Name of the person who picks up the child"]
+    money = FormMaker().say(50, 100, "Amount paid").say(180, 100, "$").text("a", 190, 88, 80).say(50, 130, "Balance due").text("b", 380, 118, 80)
+    for x in range(130, 370, 20):
+        money.say(x, 130, ".")
+    assert _labels(money, tmp_path / "money.pdf", policy) == ["Amount paid", "Balance due"]
+
+
+def test_both_names_of_a_field_are_given_when_they_differ(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Phone").text("a", 50, 104, tip="Enter the number of the clinic").say(50, 150, "Town").text("b", 50, 154, tip="To wn")
+    fields = read(made.save(tmp_path / "both.pdf"), policy)
+    assert [(one["label"], one.get("also")) for one in fields.values()] == [("Enter the number of the clinic", "Phone"), ("Town", None)]
+
+
+def test_a_heading_on_a_strip_and_what_is_said_under_it(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for at, name in ((80, "Part A: Your home (write in capitals, leave no line empty, and use one sheet for each home)"), (240, "Part B: Where we write to you")):
+        made.draw(40, at, 520, 18, grey=0.8).say(50, at + 13, name)
+    made.say(50, 120, "Town").text("a", 50, 124).say(50, 274, "Fill in only if it is different from your home.").say(50, 300, "Town").text("b", 50, 304)
+    made.say(50, 340, "ANSWER IN CAPITALS").say(50, 370, "Street").text("c", 50, 374)
+    fields = read(made.save(tmp_path / "strips.pdf"), policy)
+    assert [(one["title"], one.get("near")) for one in fields.values()] == [("Part A: Your home", None), ("Part B: Where we write to you", ["Fill in only if it is different from your home."]), ("Part B: Where we write to you", ["ANSWER IN CAPITALS", "Fill in only if it is different from your home."])]
+
+
+def test_a_title_over_the_label_counts_though_its_field_starts_far_to_the_right(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(100, 60, "Registration", 20).say(50, 90, "Child", 15).say(50, 112, "Nickname").text("a", 200, 100)
+    assert _labels(made, tmp_path / "title.pdf", policy, "title") == ["Child"]
+
+
+def _titles(made: FormMaker, path: Path, policy: PathPolicy) -> dict[str, str]:
+    return {name: one.get("title", "") for name, one in read(made.save(path), policy).items()}
+
+
+def test_what_is_over_nothing_is_no_title(tmp_path: Path, policy: PathPolicy) -> None:
+    for i, line in enumerate(["Form B-12", "Formulaire 40 (rev. mai 2026)", "OMB No. 15-0074", "\u2022 BRING A PHOTO"]):
+        made = FormMaker().say(50, 60, "Your boat", 16).say(50, 90, line, 16).say(50, 130, "Town").text("a", 50, 134)
+        assert _titles(made, tmp_path / f"{i}.pdf", policy) == {"a": "Your boat"}, line
+    kept_ones = FormMaker().say(50, 60, "Your boat", 16).say(50, 100, "Form of payment", 16).say(50, 130, "Town").text("a", 50, 134)
+    assert _titles(kept_ones, tmp_path / "kept.pdf", policy) == {"a": "Form of payment"}
+
+
+def test_a_note_or_a_sentence_on_a_strip_is_no_title(tmp_path: Path, policy: PathPolicy) -> None:
+    def strips(second: str, size: float = 11, at: int = 98) -> FormMaker:
+        made = FormMaker().draw(40, 40, 520, 18, grey=0.8).say(50, 53, "Who sails").draw(40, 80, 520, 18, grey=0.8).say(50, 93, "Where the boat sleeps")
+        return made.draw(40, at, 520, 18, grey=0.9).say(50, at + 13, second, size).say(50, 150, "Town").text("a", 50, 154)
+
+    long = "Write the town where the boat spends the winter and not the one where it was built by its first owner"
+    assert _titles(strips("As written on the deed", 8), tmp_path / "note.pdf", policy) == {"a": "Where the boat sleeps"}
+    assert _titles(strips(long, at=115), tmp_path / "long.pdf", policy) == {"a": "Where the boat sleeps"}
+    assert _titles(strips("Its harbour"), tmp_path / "title.pdf", policy) == {"a": "Its harbour"}
+    assert _titles(strips("As written on the deed", 8, at=115), tmp_path / "apart.pdf", policy) == {"a": "As written on the deed"}
+    assert _titles(strips("4. " + long, at=115), tmp_path / "number.pdf", policy)["a"].startswith("4. Write the town where")
+
+
+def test_a_blank_to_write_on_that_is_drawn_on_a_strip_is_no_title(tmp_path: Path, policy: PathPolicy) -> None:
+    for i, blank in enumerate(["_" * 90, "3. " + "_" * 90, "-" * 85]):
+        made = FormMaker().say(50, 40, "Your boat", 16).draw(40, 60, 540, 16, 0.7).say(44, 72, blank, 8).say(50, 110, "Town").text("a", 100, 98)
+        assert _titles(made, tmp_path / f"{i}.pdf", policy) == {"a": "Your boat"}, blank
+
+
+def test_a_page_whose_titles_cannot_be_found_is_still_given(tmp_path: Path, policy: PathPolicy, monkeypatch: pytest.MonkeyPatch) -> None:
+    from cocoon_adapters import pdf_labels
+
+    made = FormMaker().say(50, 60, "Skipper", 16).say(50, 130, "Town").text("b", 100, 118).say(50, 100, "Name").text("a", 100, 88)
+    made.page().say(50, 60, "Boat", 16).say(50, 130, "Colour").text("c", 100, 118)
+    path = made.save(tmp_path / "boat.pdf")
+    place = pdf_labels._place
+
+    def faulty(fields: list, *rest: object) -> list:
+        if fields[0].page == 0:
+            raise IndexError("no")
+        return place(fields, *rest)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(pdf_labels, "_place", faulty)
+    fields = read(path, policy)
+    # Without « Skipper », nobody knows whose name it is: the label is not given either.
+    assert [(name, one["label"], one.get("title", "")) for name, one in fields.items()] == [("a", "", ""), ("b", "", ""), ("c", "Colour", "Boat")]
+
+
+def test_a_title_may_have_words_after_it_or_stand_in_the_middle(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 60, "BOAT").say(50, 80, "Colour").text("c", 100, 68)
+    made.say(50, 130, "C. SKIPPER", 11).say(200, 130, "The skipper is:").check("owner", 300, 120).say(316, 130, "the owner").say(50, 160, "Town of birth, as it was named then").text("a", 250, 148)
+    titles = _titles(made, tmp_path / "after.pdf", policy)
+    assert (titles["c"], titles["a"]) == ("BOAT", "C. SKIPPER")
+    made = FormMaker().say(50, 60, "BOAT").say(290, 100, "CREW").say(50, 700, "Bring this sheet to the harbour with a picture of the boat, before the end of the month of May.").say(50, 130, "Town").text("a", 100, 118, 80).say(50, 160, "Phone").text("b", 100, 148, 440)
+    assert _titles(made, tmp_path / "middle.pdf", policy) == {"a": "CREW", "b": "CREW"}
+    made = FormMaker().say(50, 60, "BOAT").say(420, 100, "OFFICE").say(50, 130, "Town").text("a", 100, 118, 80).say(420, 130, "File").text("b", 450, 118, 90)
+    assert _titles(made, tmp_path / "side.pdf", policy) == {"a": "BOAT", "b": "OFFICE"}
+    made = FormMaker().say(50, 60, "BOAT").say(200, 100, "RIGGING").say(50, 130, "Town").text("a", 100, 118, 60)
+    assert _titles(made, tmp_path / "close.pdf", policy) == {"a": "RIGGING"}
+    made = FormMaker().say(50, 60, "BOAT").say(50, 100, "CONTACTS (besides the owner)").say(50, 130, "Town").text("a", 100, 118, 80)
+    assert _titles(made, tmp_path / "note.pdf", policy) == {"a": "CONTACTS (besides the owner)"}
+    made = FormMaker().say(50, 60, "BOAT").say(50, 100, "CREW").say(50, 114, "Town").text("a", 90, 102, 100, 16).say(250, 114, "Street").text("b", 290, 98.5, 100, 19)
+    assert _titles(made, tmp_path / "low.pdf", policy) == {"a": "CREW", "b": "CREW"}
+
+
+def test_a_heading_under_another_one_is_given_with_it(tmp_path: Path, policy: PathPolicy) -> None:
+    def over(made: FormMaker, name: str = "over") -> list[tuple[str, str]]:
+        return [(one["title"], one.get("over", "")) for one in read(made.save(tmp_path / f"{name}.pdf"), policy).values()]
+
+    under = FormMaker().say(50, 60, "Boat", 16).draw(40, 80, 520, 18, grey=0.8).say(50, 93, "THE CREW").say(50, 112, "HARBOUR").say(50, 140, "Town").text("a", 100, 128)
+    assert over(under) == [("HARBOUR", "THE CREW")]
+    far = FormMaker().say(50, 60, "Boat", 16).draw(40, 80, 520, 18, grey=0.8).say(50, 93, "THE CREW").say(50, 200, "HARBOUR").say(50, 230, "Town").text("a", 100, 218)
+    assert over(far) == [("HARBOUR", "")]
+    # The number tells, however far the first heading is, on this page or on the one before.
+    made = FormMaker().say(50, 60, "Section 2. The skipper", 16).say(50, 90, "2.1 Name", 13).say(50, 120, "First name").text("a", 120, 108)
+    made.say(50, 200, "2.2 Harbour", 13).say(50, 230, "Town").text("b", 100, 218).say(50, 300, "3. The boat", 16).say(50, 330, "Colour").text("c", 100, 318)
+    made.say(50, 400, "5.1 Its port", 13).say(50, 430, "Town").text("p", 100, 418)
+    made.page().say(50, 60, "3.1 Its harbour", 13).say(50, 90, "Town").text("d", 100, 78).say(50, 160, "4.1 Its sails", 13).say(50, 190, "Colour").text("e", 100, 178)
+    assert over(made) == [("2.1 Name", "Section 2. The skipper"), ("2.2 Harbour", "Section 2. The skipper"), ("3. The boat", ""), ("5.1 Its port", ""), ("3.1 Its harbour", "3. The boat"), ("4.1 Its sails", "")]
+
+
+def test_a_part_goes_on_over_the_page(tmp_path: Path, policy: PathPolicy) -> None:
+    first = FormMaker().say(50, 60, "Skipper", 16).say(50, 100, "Name").text("a", 100, 88)
+    on = first.page().say(50, 60, "Town").text("b", 100, 48).say(50, 120, "Boat", 16).say(50, 160, "Colour").text("c", 100, 148)
+    assert _titles(on, tmp_path / "on.pdf", policy) == {"a": "Skipper", "b": "Skipper", "c": "Boat"}
+    both = FormMaker().say(50, 60, "Section 2. The skipper", 16).say(50, 90, "2.1 Address", 13).say(50, 120, "Street").text("a", 100, 108).page().say(50, 60, "Town").text("b", 100, 48)
+    assert [one.get("over") for one in read(both.save(tmp_path / "both.pdf"), policy).values()] == ["Section 2. The skipper"] * 2
+    # Something is said over it: nobody knows whether the part goes on.
+    first = FormMaker().say(50, 60, "Skipper", 16).say(50, 100, "Name").text("a", 100, 88)
+    said = first.page().say(50, 60, "Tell us now where we may write to you, so that the harbour can answer in time.").say(50, 120, "Town").text("b", 100, 108)
+    assert _titles(said, tmp_path / "said.pdf", policy) == {"a": "Skipper", "b": ""}
+
+
+def test_a_long_heading_counts_when_it_is_larger_than_the_labels(tmp_path: Path, policy: PathPolicy) -> None:
+    long = "The person who looks after the boat while its owner is away for the winter, or for longer"
+    for size, title in ((13, long), (10, "Boat")):
+        made = FormMaker().say(50, 60, "Boat", 16).say(50, 100, long, size).say(50, 140, "Town").text("a", 100, 128)
+        assert _titles(made, tmp_path / f"{size}.pdf", policy) == {"a": title}
+
+
+def test_a_box_may_be_named_by_one_letter(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "SKIPPER").check("m", 106, 90).say(122, 100, "M.").check("f", 150, 90).say(166, 100, "Mme").say(50, 130, "Town").text("a", 100, 118)
+    assert _labels(made, tmp_path / "m.pdf", policy) == ["M", "Mme", "Town"]
+    alone = FormMaker().say(50, 100, "Motor").check("m", 86, 90)
+    assert _labels(alone, tmp_path / "alone.pdf", policy) == ["Motor"]
+
+
+def test_two_titles_side_by_side_are_not_one(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().draw(40, 60, 520, 16, grey=0.7).say(260, 72, "WHO")
+    for x, name in ((40, "Tenant"), (300, "Owner (if the same as the tenant, tick here")):
+        made.draw(x, 77, 260, 16, grey=0.85).say(x + 6, 89, name)
+    made.check("same", 530, 79).say(544, 89, ")")
+    for x in (46, 306):
+        made.say(x, 112, "Name").text(f"n{x}", x + 80, 100, 140).say(x, 134, "Home harbour").text(f"t{x}", x + 80, 122, 140)
+    titles = _titles(made, tmp_path / "sides.pdf", policy)
+    assert {name: titles[name] for name in ("n46", "t46", "n306", "t306")} == {"n46": "Tenant", "t46": "Tenant", "n306": "Owner", "t306": "Owner"}
+
+
+def test_titles_on_two_lines_are_one_only_when_one_is_over_the_other(tmp_path: Path, policy: PathPolicy) -> None:
+    over = FormMaker().say(50, 60, "The person who", 16).say(50, 78, "sails the boat", 16).say(50, 110, "Town").text("a", 100, 98, 300)
+    assert _titles(over, tmp_path / "over.pdf", policy) == {"a": "The person who sails the boat"}
+    apart = FormMaker().say(300, 60, "Season 2026", 16).say(50, 78, "Skipper", 16).say(50, 110, "Town").text("a", 100, 98, 300)
+    assert _titles(apart, tmp_path / "apart.pdf", policy) == {"a": "Skipper"}
+    tick = FormMaker().draw(40, 47, 520, 18, grey=0.8).say(50, 60, "Boat").draw(40, 97, 520, 18, grey=0.8).check("m", 46, 99).say(62, 110, "Motor (if any)").say(50, 140, "Town").text("a", 100, 128)
+    assert _titles(tick, tmp_path / "tick.pdf", policy)["a"] == "Boat"
+
+
+def test_a_number_in_two_boxes_and_a_blank_to_write_on(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Phone").say(100, 100, "(").text("area", 106, 88, 30).say(138, 100, ")").text("rest", 146, 88, 90)
+    made.say(50, 140, "Town").text("a", 90, 128, 60).say(156, 140, "Buzzer").text("Text9", 200, 128, 60)
+    made.say(50, 220, "Home phone:").say(130, 220, "(", 8).text("one", 134, 208, 60)
+    made.say(50, 180, "Boat no. ________ Harbour").text("h", 260, 168)
+    assert {name: one["label"] for name, one in read(made.save(tmp_path / "two.pdf"), policy).items()} == {"area": "Phone", "rest": "Phone", "a": "Town", "Text9": "Buzzer", "h": "Harbour", "one": "Home phone"}
+
+
+def test_words_that_are_not_the_label_of_a_field(tmp_path: Path, policy: PathPolicy) -> None:
+    strip = FormMaker().draw(40, 80, 120, 40, grey=0.8).say(50, 104, "Harbour").text("Text1", 200, 92).say(50, 160, "Town").text("a", 100, 148)
+    assert _labels(strip, tmp_path / "strip.pdf", policy) == ["", "Town"]
+    near = FormMaker().draw(40, 80, 156, 40, grey=0.8).say(50, 104, "Harbour").text("Text1", 200, 92)
+    assert _labels(near, tmp_path / "near.pdf", policy) == ["Harbour"]
+    # « Sex: ☐ » asks for its own box, and is over the next field by chance.
+    other = FormMaker().say(60, 100, "Motor").check("m", 96, 90).text("Text2", 60, 118, 90).text("Text3", 60, 140, 90)
+    assert _labels(other, tmp_path / "other.pdf", policy)[1:] == ["", ""]
+    code = FormMaker().say(50, 104, "Town").text("a", 100, 92).text("b", 400, 700, tip="BarCode 1")
+    assert _labels(code, tmp_path / "code.pdf", policy) == ["Town", ""]
+
+
+def test_an_answer_that_is_printed_in_a_table_is_no_label(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for row in range(3):
+        for column in range(3):
+            made.draw(50 + 160 * column, 100 + 30 * row, 160, 30)
+    made.say(54, 118, "From").say(214, 118, "today").text("r0", 374, 104, 150, 22)
+    made.text("x0", 100, 104, 100, 22)
+    for row in (1, 2):
+        for column in range(3):
+            made.text(f"c{row}{column}", 54 + 160 * column, 104 + 30 * row, 150, 22)
+    fields = read(made.save(tmp_path / "table.pdf"), policy)
+    assert fields["r0"]["label"] != "today"
 
 
 VALUES = {"Text1": "Zoé Côté-Œuvrard", "Text2": "J8X1A1", "Text3": "418 555-0123", "Text5": "First line\nSecond line", "Check Box6": "on", "Group7": "No", "Dropdown8": "Ontario"}
