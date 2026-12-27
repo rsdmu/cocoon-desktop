@@ -1,21 +1,45 @@
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { BrowserWindow, dialog, safeStorage, session, shell, type OpenDialogOptions, type Session } from "electron";
-import { safeExternal } from "./hostNode.js";
+import { promisify } from "node:util";
+import { app, BrowserWindow, dialog, safeStorage, session, shell, type OpenDialogOptions, type Session } from "electron";
+import { safeExternal, startApart } from "./hostNode.js";
+import { createRemoval, type Removal } from "./removal.js";
 import { createFileKeeper, GatewayError, type HostPort, type KeyKeeper } from "@cocoon/gateway";
 
 const FILE_TYPES = ["docx", "xlsx", "pptx", "pdf", "eml", "txt", "md", "csv", "png", "jpg", "jpeg", "tif", "tiff"];
 const PRINT_TIMEOUT_MS = 30_000;
 const PRINT_SCHEME = "cocoon-print";
+/** The page hears that all is well before Cocoon quits. */
+const QUIT_AFTER_MS = 500;
 
 /** The strictest page there is: its own styles and pictures given in the text, nothing fetched, nothing run. */
 const PRINT_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
 
+/** Only an installed Cocoon with its content in the usual place: no other folder may ever be deleted. */
+function removalHere(): Removal | null {
+  const folder = app.getPath("userData");
+  if (!app.isPackaged || process.env.COCOON_DATA_DIR || folder !== path.join(app.getPath("appData"), app.getName())) return null;
+  return createRemoval({
+    platform: process.platform,
+    program: process.execPath,
+    appImage: process.env.APPIMAGE,
+    home: os.homedir(),
+    user: os.userInfo().uid,
+    folder,
+    run: async (command, args) => void (await promisify(execFile)(command, args)),
+    leave: startApart,
+    trash: (target) => shell.trashItem(target),
+  });
+}
+
 export function createElectronHost(deps: { getWindow: () => BrowserWindow | null; locale: () => "en" | "fr" }): HostPort {
   const { getWindow } = deps;
   const waiting = new Map<string, string>();
+  const removal = removalHere();
   let printing: Session | null = null;
 
   /** One session in memory, apart from the window's: it knows the pages to print and nothing else. */
@@ -37,7 +61,7 @@ export function createElectronHost(deps: { getWindow: () => BrowserWindow | null
   };
 
   return {
-    abilities: () => ({ nativePicker: true, pdf: true, reveal: true }),
+    abilities: () => ({ nativePicker: true, pdf: true, reveal: true, ...(removal ? { removal: removal.choices } : {}) }),
 
     async pick(kind) {
       const french = deps.locale() === "fr";
@@ -65,6 +89,12 @@ export function createElectronHost(deps: { getWindow: () => BrowserWindow | null
         });
       }
       shell.showItemInFolder(full);
+    },
+
+    async remove(content) {
+      if (!removal) throw new Error("This Cocoon cannot remove itself.");
+      await removal.begin(content);
+      setTimeout(() => app.quit(), QUIT_AFTER_MS);
     },
 
     async openExternal(url) {

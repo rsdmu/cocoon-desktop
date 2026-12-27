@@ -1,6 +1,6 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type AppState, type Settings, type UpdateStatus } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type ContentAfter, type RemovalResult, type Settings, type UpdateStatus } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
 import type { CocoonClient } from "../../client/types.js";
 import { Toasts } from "@cocoon/kit";
@@ -32,6 +32,7 @@ async function open(section: SettingsSection, given: { settings?: Partial<Settin
       return (settings = { ...settings, ...first });
     }),
     deleteAllSessions: vi.fn(async () => undefined),
+    copies: vi.fn(async () => ({ files: 0, bytes: 0 })),
     revokeGrant: vi.fn(async () => undefined),
     pick: vi.fn(async () => ({ grants: app.grants, picked: ["/Users/a/Letters"] })),
     grantPath: vi.fn(async (path: string) => ({ id: "g2", path, kind: "directory", grantedAt: "", readOnly: false })),
@@ -128,6 +129,57 @@ describe("SettingsPage", () => {
     fireEvent.change(keep, { target: { value: "always" } });
     await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: null }));
     expect(fake.patchSettings).toHaveBeenCalledTimes(3);
+  });
+
+  it("removes Cocoon with the choice made for the content, and says why it could not", async () => {
+    const removeApp = vi.fn(async (): Promise<RemovalResult> => ({ ok: false, why: "busy" }));
+    const host = { nativePicker: true, pdf: true, reveal: true, removal: ["keep", "days90", "delete"] as ContentAfter[] };
+    await open("privacy", { app: { host }, client: { removeApp } });
+    fireEvent.click(screen.getByText("Advanced"));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole<HTMLInputElement>("radio", { name: /^Keep my requests/ }).checked).toBe(true);
+    fireEvent.click(dialog.getByRole("radio", { name: /90 days/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    await dialog.findByText(/^An answer is being written/);
+    expect(removeApp).toHaveBeenCalledExactlyOnceWith("days90");
+    // To delete, one press is not enough.
+    removeApp.mockResolvedValue({ ok: true });
+    fireEvent.click(dialog.getByRole("radio", { name: /^Delete them now/ }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Remove|^Hold/ }));
+    expect(removeApp).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes the copies of replaced files, held, and only where there are some", async () => {
+    const deleteCopies = vi.fn(async () => ({ files: 1, bytes: 2_000_000 }));
+    await open("privacy", { client: { copies: async () => ({ files: 3, bytes: 12_400_000 }), deleteCopies } });
+    fireEvent.click(screen.getByText("Advanced"));
+    await screen.findByText(/^12 MB/);
+    const act = screen.getByRole("button", { name: /Copies of replaced files/ });
+    // A second press counts only after the time of a drumming finger.
+    const twice = async () => {
+      fireEvent.click(act);
+      await new Promise((go) => setTimeout(go, 800));
+      fireEvent.click(act);
+    };
+    fireEvent.click(act);
+    expect(deleteCopies).not.toHaveBeenCalled();
+    fireEvent.keyDown(act, { key: "Escape" });
+    await twice();
+    // One is left: it is said, and still counted.
+    await screen.findByText("Some could not be deleted. Try again.");
+    await screen.findByText(/^2 MB/);
+    deleteCopies.mockResolvedValue({ files: 0, bytes: 0 });
+    await waitFor(() => expect(act.getAttribute("aria-busy")).toBeNull());
+    await twice();
+    await waitFor(() => expect(screen.queryByText("Copies of replaced files")).toBeNull());
+  });
+
+  it("does not offer to remove Cocoon where the window cannot", async () => {
+    await open("privacy");
+    fireEvent.click(screen.getByText("Advanced"));
+    await screen.findByText("Delete all requests and drafts");
+    expect(screen.queryByText("Remove Cocoon")).toBeNull();
   });
 
   it("changes a shortcut, tells a conflict, and swaps", async () => {

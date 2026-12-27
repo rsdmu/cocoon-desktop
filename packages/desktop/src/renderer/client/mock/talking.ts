@@ -1,5 +1,5 @@
 import {
-  newId, type Approval, type CanvasDoc, type ChangeSet, type ChatMessage, type RunStep, type SendMessageInput, type SessionDetail,
+  newId, type Approval, type CanvasDoc, type ChangeSet, type ChatMessage, type ReplacedCopies, type RunStep, type SendMessageInput, type SessionDetail,
   type SessionSummary,
 } from "@cocoon/shared";
 import { both, p } from "./fixtures/make.js";
@@ -13,6 +13,7 @@ type Pair = { user: ChatMessage; assistant: ChatMessage };
 /** The right side of the mock: conversations, answers that come word by word, approvals. */
 export class OfficeTalk extends OfficeWork {
   private readonly stopped = new Set<string>();
+  private kept: ReplacedCopies = { files: 3, bytes: 12_400_000 };
 
   sessions(query = ""): Promise<SessionSummary[]> {
     const wanted = query.trim().toLowerCase();
@@ -43,6 +44,12 @@ export class OfficeTalk extends OfficeWork {
       this.held.app.sessions = this.held.details.map(summaryOfSession);
       this.emit({ type: "session_deleted", sessionId: id });
     });
+  }
+  copies(): Promise<ReplacedCopies> {
+    return this.reply(() => this.kept);
+  }
+  deleteCopies(): Promise<ReplacedCopies> {
+    return this.reply(() => (this.kept = { files: 0, bytes: 0 }));
   }
   async deleteAllSessions(): Promise<void> {
     for (const { id } of [...this.held.details]) await this.deleteSession(id);

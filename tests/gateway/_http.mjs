@@ -150,7 +150,7 @@ export function fakes() {
       updates: () => ({ currentVersion: "1.2.3" }),
       examples: () => [{ id: "e" }],
     },
-    host: { abilities: () => ({ nativePicker: true, pdf: true, reveal: true }), ...group("host", { pick: ["/a/b"], reveal: undefined }) },
+    host: { abilities: () => ({ nativePicker: true, pdf: true, reveal: true, removal: ["keep", "delete"] }), ...group("host", { pick: ["/a/b"], reveal: undefined, remove: undefined }) },
   };
   return { services, calls, people, listeners };
 }

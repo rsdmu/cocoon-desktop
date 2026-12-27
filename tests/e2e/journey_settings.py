@@ -51,6 +51,44 @@ def test_every_line_opens_its_place(person: Person) -> None:
     expect(page.get_by_role("heading", name=person.t("home.title"))).to_be_visible()
 
 
+def test_cocoon_is_removed_with_what_one_says_of_the_content(person: Person) -> None:
+    """The window alone can: its choices are given here, and nothing is removed."""
+    page = person.page
+    asked: list[str] = []
+
+    def state(route: Route) -> None:
+        answer = route.fetch()
+        body = answer.json()
+        body["host"]["removal"] = ["keep", "days90", "delete"]
+        route.fulfill(response=answer, json=body)
+
+    def remove(route: Route) -> None:
+        asked.append(route.request.post_data_json["content"])
+        route.fulfill(json={"ok": False, "why": "failed"})
+
+    person.visit("settings")
+    advanced(person)
+    expect(page.get_by_text(person.t("settings.deleteAll"), exact=True)).to_be_visible()
+    expect(page.get_by_text(person.t("settings.remove"), exact=True)).to_have_count(0)
+    page.route("**/api/state", state)
+    page.route("**/api/app/remove", remove)
+    page.reload()
+    page.get_by_text(person.t("settings.advanced"), exact=True).click()
+    person.button("settings.removeYes").click()
+    # Kept, unless one says otherwise.
+    expect(person.dialog.get_by_role("radio").first).to_be_checked()
+    act = person.button("settings.removeYes", person.dialog)
+    act.click()
+    person.see(person.t("settings.removeFailed"), person.dialog)
+    assert asked == ["keep"]
+    person.dialog.get_by_role("radio").last.check(force=True)
+    act.click()
+    page.wait_for_timeout(300)
+    assert asked == ["keep"], "one press deleted"
+    person.button("settings.cancel", person.dialog).click()
+    expect(person.dialog).to_have_count(0)
+
+
 def test_choices_are_kept(person: Person) -> None:
     page = person.page
     person.visit("settings")

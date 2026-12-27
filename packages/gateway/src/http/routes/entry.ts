@@ -1,4 +1,4 @@
-import type { AppState, ClientKind } from "@cocoon/shared";
+import type { AppState, ClientKind, Device, HostAbilities } from "@cocoon/shared";
 import { cleanName, oneOf, text, type Json } from "../body.js";
 import { notAllowed, notFound } from "../errors.js";
 import { open, scoped, streaming, type OpenContext, type Route } from "../router.js";
@@ -14,6 +14,13 @@ function kindAt(context: OpenContext, body: Json): ClientKind {
   // A phone comes in by its own door, and nobody else does.
   if ((context.door === "phone") !== (kind === "phone")) throw notAllowed();
   return kind;
+}
+
+/** The picker opens in front of the person, and the app is taken away, only from the window. */
+function hostFor(device: Device, abilities: HostAbilities): HostAbilities {
+  if (device.kind === "desktop") return abilities;
+  const { removal: _removal, ...rest } = abilities;
+  return { ...rest, nativePicker: false };
 }
 
 /** How a screen comes in, and what it finds first. */
@@ -50,8 +57,7 @@ export const entryRoutes: Route[] = [
       examples: system.examples(),
       model: system.model(),
       me: { deviceId: device.id, kind: device.kind, scope: device.scope },
-      // The picker opens in front of the person only when they are in the window.
-      host: { ...host.abilities(), nativePicker: device.kind === "desktop" && host.abilities().nativePicker },
+      host: hostFor(device, host.abilities()),
     };
     return stateFor(guard, device, state);
   }),
