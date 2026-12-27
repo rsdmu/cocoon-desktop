@@ -37,6 +37,12 @@ describe("rows in another order", () => {
       [["Month", "Paid", "So far"], ["May", 10, "=SUM($B$2:B2)"], ["June", 20, "=SUM($B$2:B3)"], ["July", 5, "=SUM($B$2:B4)"]],
     ]) assert.equal(after(book(rows), "SORT A2:C4 BY A DESC").work.unsorted.length, 1);
   });
+  it("are left as they are too when a cell beside them stands between the two", () => {
+    const list = book([["Name", "Hours", "Pay", null, "Bonus"], ["Zoe", 5, "=B2*10+E2", null, "=B2*2"], ["Al", 15, "=B3*10+E3", null, "=B3*2"]]);
+    const { work, values, out } = after(list, "SORT A2:C3 BY A\nCOLOUR A2:A3 RED WHERE =B2>10");
+    assert.deepEqual(out[0].rows.map((row) => row[0].fill ?? null), [null, null, "red"], "the row that is there, not the one of the order that was not made");
+    assert.deepEqual([work.unsorted, values[0].slice(1)], [["C3"], [["Zoe", 5, 60, null, 10], ["Al", 15, 180, null, 30]]]);
+  });
   it("what was asked of the first rows of that order is not done either", () => {
     const till = book([["Day", "Sold", "Cash"], [1, 40, "=B2"], [2, 10, "=C2+B3"], [3, 60, "=C3+B4"]]);
     const { work, out } = after(till, "SORT A2:C4 BY B DESC\nCOLOUR A2:C2 GREEN\nCOLOUR A2:C4 RED WHERE =B2>50");
@@ -98,7 +104,7 @@ describe("a new table", () => {
   const made = (text, given) => sheetFromTable(text, "T", new Set(given), "en");
   const table = (amount, price = "Price") => `| Item | Quantity | ${price} | Amount |\n|---|---|---|---|\n| Rope | 3 | 20 | ${amount} |\n| Tape | 4 | 5 | ${amount} |\n| Total | | | |`;
   it("reads the titles of its columns without brackets", () => {
-    for (const [amount, price] of [["=Quantity*Price"], ["=quantity * unit price", "Unit price ($)"], ["=[Quantity]*Price"]]) {
+    for (const [amount, price] of [["=Quantity*Price"], ["=quantity * unit price", "Unit price ($)"], ["=[Quantity]*Price"], ["=Quantity*Price", "Price (CAD)"]]) {
       const { sheet, wrong } = made(table(amount, price), [3, 20, 4, 5]);
       assert.deepEqual([wrong.length, ...sheet.rows.slice(1).map((row) => row[3].value)], [0, 60, 20, 80], amount);
     }
