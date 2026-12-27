@@ -5,7 +5,7 @@ import { hear } from "../app/areas.js";
 import { Chat } from "../app/chat/Chat.js";
 import { toastError } from "../client/say.js";
 import { useChanges, useLocale, useSelection, useSession, useStore } from "../client/store.js";
-import { plural, useT } from "../i18n/index.js";
+import { number, plural, useT } from "../i18n/index.js";
 import { wordCounted, wordWords } from "../i18n/word.js";
 import { ChangeDock, isAt, MadeDock, type Waiting } from "./Changes.js";
 import type { Link } from "./link.js";
@@ -73,7 +73,7 @@ export function Pane({ link }: { link: Link }) {
       ) : sync === "failed" ? (
         <div className="wd-strip" role="status"><span>{t("syncFailed")}</span><Button onPress={readAgain}>{t("tryAgain")}</Button></div>
       ) : cut ? (
-        <p className="wd-strip" role="status">{t("cut", { n: new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA").format(MAX_PARAGRAPHS) })}</p>
+        <p className="wd-strip" role="status">{t("cut", { n: number(locale, MAX_PARAGRAPHS) })}</p>
       ) : null}
       {/* Always there, so that a screen reader hears it when it fills. */}
       <p className="wd-read" role="status">{waiting.length > 0 && plural(locale, waiting.length, wordCounted.waiting[locale][0], wordCounted.waiting[locale][1])}</p>
