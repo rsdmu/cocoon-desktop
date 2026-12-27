@@ -1,4 +1,4 @@
-"""The limits of speed, on a processor made four times slower: the window is there in 2 s, a key shows in 100 ms."""
+"""The limits of speed on a slow computer, the same everywhere: the window is there in 2 s, a key shows in 100 ms."""
 
 from __future__ import annotations
 
@@ -13,6 +13,17 @@ from .person import LONG, Person
 
 USABLE_S = 2
 KEY_MS = 100
+# What the work below takes on the slow computer: four times the time of a Mac with an M processor.
+SLOW_MS = 72
+WORK = """() => {
+  const once = () => {
+    const start = performance.now();
+    const words = new Map();
+    for (let n = 0; n < 300000; n += 1) { const word = `w${n % 5000}`; words.set(word, (words.get(word) ?? 0) + word.length); }
+    return performance.now() - start;
+  };
+  return Math.min(...Array.from({ length: 7 }, once));
+}"""
 WATCH = """window.took = [];
 new PerformanceObserver((list) => { for (const one of list.getEntries()) if (one.name === "keydown") window.took.push(one.duration); })
   .observe({ type: "event", durationThreshold: 16 });"""
@@ -21,7 +32,10 @@ only_chrome = pytest.mark.skipif(os.environ.get("COCOON_BROWSER", "chromium") !=
 
 
 def slowed(person: Person) -> None:
-    person.page.context.new_cdp_session(person.page).send("Emulation.setCPUThrottlingRate", {"rate": 4})
+    """A computer that is slow already is slowed less, one that is slower still is not slowed at all."""
+    rate = max(1, SLOW_MS / person.page.evaluate(WORK))
+    print(f"slowed {rate:.1f} times")
+    person.page.context.new_cdp_session(person.page).send("Emulation.setCPUThrottlingRate", {"rate": rate})
     person.page.add_init_script(WATCH)
 
 
