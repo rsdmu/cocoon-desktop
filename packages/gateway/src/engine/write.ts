@@ -1,22 +1,33 @@
 import type { Outcome } from "@cocoon/harness";
-import { isSigned, type Slide, type Block, type EmailContent } from "@cocoon/shared";
+import { isSigned, type Block, type CanvasDoc, type EmailContent, type Slide } from "@cocoon/shared";
 import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
 import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
 import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
-import { fold } from "./language.js";
+import { besideOpen } from "./intent.js";
+import { fold, keywords } from "./language.js";
 import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
-import { addressesIn, gather, senderOf, type Material } from "./material.js";
-import { SPEAK, userPrompt, type Format } from "./prompt.js";
+import { addressesIn, docSource, gather, senderOf, type Material } from "./material.js";
+import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { dollarsIn, numbersIn, sheetFromTable } from "./sheets.js";
+import { orderIn, voiceOf, type Voice } from "./voice.js";
 import { SAY, STEP, UNTITLED } from "./words.js";
 
 const ABOUT_OPEN = /\b(?:this|it|that|these|open|current|above|ce|cet|cette|ces|ouvert|ouverte|ci-dessus|ceci|cela)\b/;
 
+/** « Make a poster for the bake sale », beside a letter on the bake sale: the day and the place are in it. */
+function saidInOpen(run: Run, doc: CanvasDoc): boolean {
+  const beside = doc.content.kind === "text" || doc.content.kind === "email" ? besideOpen(run.request) : null;
+  if (!beside) return false;
+  const known = new Set(keywords(docSource(doc, run.locale).passages.map(({ text }) => text).join("\n")));
+  const asking = new Set(keywords(beside.asked));
+  return keywords(run.request).some((word) => known.has(word) && !asking.has(word));
+}
+
 /** The open document is material only when the request points at it, or when it is a PDF. */
-const aboutDoc = (run: Run): boolean => Boolean(run.doc && (run.doc.content.kind === "source" || run.input.selection || ABOUT_OPEN.test(fold(run.request))));
+const aboutDoc = (run: Run): boolean => Boolean(run.doc && (run.doc.content.kind === "source" || run.input.selection || ABOUT_OPEN.test(fold(run.request)) || saidInOpen(run, run.doc)));
 
 /** Nothing could be read of what was attached: the work would be invented, so it is not made. */
 function unreadable(run: Run, material: Material): boolean {
@@ -25,14 +36,14 @@ function unreadable(run: Run, material: Material): boolean {
   return true;
 }
 
-function prepare(run: Run, format: Format, sources: Source[], extra: string[] = []): { system: string; messages: Array<{ role: "user" | "assistant"; content: string }>; passages: Passage[]; cut: string[] } {
-  const systemText = system(run, format);
+function prepare(run: Run, format: Format, voice: Voice, sources: Source[], extra: string[] = []): { system: string; messages: Array<{ role: "user" | "assistant"; content: string }>; passages: Passage[]; cut: string[] } {
+  const systemText = system(run, format, voice);
   const past = history(run);
   const room = roomFor(systemText, run.request, ...extra, ...past.map((t) => t.content));
   const numbered = numberSources(sources, run.request, room);
   return {
     system: systemText,
-    messages: [...past, { role: "user", content: userPrompt(run.locale, run.request, [numbered.prompt, ...extra]) }],
+    messages: [...past, { role: "user", content: orderIn(run, voice, [numbered.prompt, ...extra]) }],
     passages: numbered.passages,
     cut: numbered.cut,
   };
@@ -95,7 +106,7 @@ export async function writeText(run: Run): Promise<void> {
   if (isLetter) askName(run);
   const outcome = await viaHarness(run, { sources: material.sources, hint: isLetter ? "letter" : /\b(?:summar\w*|resum\w*)\b/.test(fold(run.request)) ? "summary" : "report" });
   if (outcome) return writeOutcome(run, material, outcome, isLetter);
-  const prompt = prepare(run, "write", material.sources);
+  const prompt = prepare(run, "write", voiceOf(run, "write", material.sources), material.sources);
   const step = run.live.step("write", STEP.writing);
   const draft = new Draft(run, undefined, (part) => ({ kind: "text", blocks: "block" in part ? [part.block] : [] }));
   const filter = new CitationFilter(prompt.passages);
@@ -141,7 +152,7 @@ export async function writeEmail(run: Run): Promise<void> {
   const material = await gather(run, { doc: Boolean(answered) || aboutDoc(run) });
   if (unreadable(run, material)) return;
   askName(run);
-  const prompt = prepare(run, "email", material.sources);
+  const prompt = prepare(run, "email", voiceOf(run, "email", material.sources), material.sources);
   const reply = /\b(?:reply|respond|answer|repond\w*|reponse)\b/.test(fold(run.request));
   const original = answered?.replyTo ?? (reply && answered ? { from: "", subject: answered.subject, date: "", text: answered.blocks.map(textOf).join("\n") } : undefined);
   // Addresses come from the person or from the head of the message, never from the model.
@@ -199,7 +210,8 @@ export async function writeSlides(run: Run): Promise<void> {
   const material = await gather(run, { doc: aboutDoc(run), figures: true });
   if (unreadable(run, material)) return;
   const spoken = asksNotes(run.request);
-  const prompt = prepare(run, "slides", material.sources, [...slideCount(run.request, run.locale), ...(spoken ? [SPEAK[run.locale]] : [])]);
+  const voice = voiceOf(run, "slides", material.sources);
+  const prompt = prepare(run, "slides", voice, material.sources, [...slideCount(run.request, voice.locale), ...(spoken ? [SPEAK[voice.locale]] : [])]);
   const step = run.live.step("write", STEP.writing);
   let title = "";
   const draft = new Draft(run, undefined, (part) => ({ kind: "slides", slides: "slide" in part ? [part.slide] : [] }));
@@ -221,7 +233,7 @@ export async function writeSlides(run: Run): Promise<void> {
   };
   const words = [run.request, ...prompt.passages.map((p) => p.text)].join("\n");
   const given = numbersIn(words);
-  const deck = new DeckReader(given, run.locale, { cover: true, notes: spoken, chart: asksChart(run.request), dollars: dollarsIn(words), words, split: !countAsked(run.request) });
+  const deck = new DeckReader(given, voice.locale, { cover: true, notes: spoken, chart: asksChart(run.request), dollars: dollarsIn(words), words, split: !countAsked(run.request) });
   const full = await generate(run, prompt.system, prompt.messages, (d) => deck.push(filter.push(d)).forEach(add));
   [...deck.push(filter.end()), ...deck.end()].forEach(add);
   const fromLines = (lines: string[]) => lines.forEach((line) => add(slideOf(line, draft.count === 0 && !cover)));
@@ -251,7 +263,8 @@ export async function writeSlides(run: Run): Promise<void> {
 export async function writeSheet(run: Run): Promise<void> {
   const material = await gather(run, { doc: aboutDoc(run) });
   if (unreadable(run, material)) return;
-  const prompt = prepare(run, "table", material.sources);
+  const voice = voiceOf(run, "table", material.sources);
+  const prompt = prepare(run, "table", voice, material.sources);
   const step = run.live.step("write", STEP.writing);
   const full = wholeOnes(run, (await generate(run, prompt.system, prompt.messages)).split("\n")).join("\n");
   run.live.mark(step, "done");
@@ -259,7 +272,7 @@ export async function writeSheet(run: Run): Promise<void> {
   const given = numbersIn([run.request, ...prompt.passages.map((p) => p.text)].join("\n"));
   const heading = /^#{1,3}\s+(.+)$/m.exec(full)?.[1];
   const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[run.locale];
-  const made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*\|)/g, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, run.locale);
+  const made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*\|)/g, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, voice.locale);
   run.live.mark(checking, made ? "done" : "failed");
   if (!made) return sayNothing(run);
   new Draft(run, title, () => ({ kind: "sheet", sheets: [made.sheet] })).open({ kind: "sheet", sheets: [made.sheet] }, title);

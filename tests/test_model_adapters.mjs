@@ -340,6 +340,8 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
     assert.equal(getFlagValue(gpuArgs, "-c"), "8192");
     assert.equal(getFlagValue(gpuArgs, "-t"), "4");
     assert.equal(getFlagValue(gpuArgs, "-b"), "512");
+    // Its file asks for a first token that its own template already writes, spelled in another way.
+    assert.equal(getFlagValue(gpuArgs, "--override-kv"), "tokenizer.ggml.add_bos_token=bool:false");
 
     const boundedCpuArgs = nanbeigeAdapter.buildServerArgs(
       makeBaseContext({

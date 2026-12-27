@@ -47,7 +47,7 @@ export function saying(...answers) {
 }
 
 let boxes = 0;
-export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok" } = {}) {
+export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."] } = {}) {
   const bus = createBus();
   const dir = path.join(root, `box${(boxes += 1)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -96,7 +96,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
   const plugins = {
     list: () => [...new Set(tools.map((t) => t.pluginId))].map((id) => ({ id, manifest: { name: { en: id, fr: id }, permissions: { network } } })),
     tools: () => tools,
-    guidance: () => ["Say “client”, never “customer”."],
+    guidance: () => guidance,
     command: (_p, id) => {
       if (id !== "brief") throw new GatewayError("not_found", { en: "x", fr: "x" });
       return { id, prompt: { en: "Write a letter about {{input}}", fr: "Rédigez une lettre sur {{input}}" } };

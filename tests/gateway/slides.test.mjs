@@ -140,7 +140,7 @@ describe("a deck that is open", () => {
     const m = await box.ask("Translate these slides to French");
     const ops = box.docs.changeSets(doc.id)[0].changes.map((c) => c.op);
     assert.deepEqual(ops.map((op) => [op.op, op.slideId]), [["replace_slide", "s_a"], ["replace_slide", "s_b"], ["delete_slide", "s_c"]]);
-    assert.deepEqual([ops[1].slide.table.rows, ops[1].slide.notes], [[["Lundi", "9 h"]], "Smile"]);
+    assert.deepEqual([ops[1].slide.table.rows, ops[1].slide.notes], [[["Lundi", "9\u00a0h"]], "Smile"]);
     assert.match(asked(model), /ROW: Monday \| 9:00/);
     assert.match(m.text, /notes are not changed/);
   });

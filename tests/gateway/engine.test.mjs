@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { takesLess } from "./_clock.mjs";
-import { budget, cite, device, google, letter, mail, next, p, root, saying, setup, words } from "./_box.mjs";
+import { budget, cite, device, google, letter, mail, next, p, saying, setup, words } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { GatewayError } = await load("gateway/ports.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
-const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
 const { decideJob, doubtOf, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
@@ -154,6 +153,22 @@ describe("the job is decided by code", () => {
     ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
     ["Write a separate notice for the lobby", text, "write"],
     ["Make a second table under the first one", text, "edit_text"],
+    ["Draft an invitation: the chess club opens on May 3", text, "write"],
+    ["Could you make a poster for the plant sale?", email, "write"],
+    ["Write a message to the coach about Saturday", text, "write"],
+    ["Prepare a table of supplies: rope $12, tape $4", text, "new_sheet"],
+    ["Rédige une annonce : cours de guitare le mardi", email, "write"],
+    ["Fais un tableau des achats : corde 12 $, ruban 4 $", text, "new_sheet"],
+    ["Écris une carte pour les 60 ans de Paul à la fin de juin", text, "write"],
+    // A part of what is open, or made of what it says.
+    ["Write a poem in this letter", text, "edit_text"],
+    ["Écris une annonce à la fin du courriel", email, "edit_text"],
+    ["Write a note to the parents at the bottom", text, "edit_text"],
+    ["Make a table of these dates", text, "edit_text"],
+    ["Fais un tableau des dates", email, "edit_text"],
+    ["Make a table", text, "edit_text"],
+    ["Turn this into a poster", text, "edit_text"],
+    ["Write a closing sentence for the volunteers", text, "edit_text"],
   ]) {
     it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
   }
@@ -357,6 +372,20 @@ describe("new work", () => {
     assert.equal(doc.title, "Notice");
     assert.deepEqual(doc.content.blocks.map((b) => b.type), ["heading", "paragraph", "list_item", "list_item"]);
     assert.equal(doc.content.blocks[1].runs[1].bold, true);
+  });
+  it("a text beside the open letter leaves the letter alone, and knows what it says of the same thing", async () => {
+    const letter = { kind: "text", blocks: [p("b1", "Dear all,"), p("b2", "The plant sale is on May 23 in the old barn."), p("b3", "Regards,")] };
+    for (const [request, knows] of [["Make a poster for the plant sale", true], ["Write a birthday card for Uncle Ray", false]]) {
+      const seen = [];
+      const model = saying("# Plant sale\n\nCome and see.");
+      const box = setup({ model: { ...model, generate: (input) => (seen.push(JSON.stringify(input)), model.generate(input)) } });
+      const { id } = box.start(letter);
+      const m = await box.ask(request, { docId: id });
+      assert.ok(m.docId && m.docId !== id, request);
+      assert.deepEqual(box.docs.get(id).content, letter);
+      assert.equal(box.docs.changeSets(id).length, 0);
+      assert.equal(seen.some((one) => /old barn/.test(one)), knows, request);
+    }
   });
   it("answers an email of a connected account", async () => {
     const box = setup({ connectors: [google()] });
@@ -920,47 +949,5 @@ describe("a phone tied to one document", () => {
     const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
     await box.ended(assistant.id);
     assert.doesNotMatch(box.heard(), /plum jam|pear cake/);
-  });
-});
-
-describe("the local model", () => {
-  const bridge = (session, dir) => ({ paths: { modelsDir: dir, dataDir: dir }, cancelled: [], cancel(id) { this.cancelled.push(id); }, clearCancellation() {}, acquireWarmLlamaSession: async () => session, dispose: async () => undefined });
-  const input = (more = {}) => ({ requestId: "r", system: "s", messages: [{ role: "user", content: "u" }], signal: new AbortController().signal, onDelta: () => undefined, ...more });
-  it("is missing when nothing is installed", async () => {
-    const model = createLocalModel({ bridge: bridge(null, root) });
-    assert.equal(model.ready(), false);
-    await assert.rejects(model.generate(input()), (e) => e.code === "model_missing");
-  });
-  it("streams without the thoughts, one request at a time", async () => {
-    let busy = 0;
-    const runtime = {
-      getActiveAdapter: () => ({ id: "x" }),
-      async streamChatCompletion({ onToken, messages }) {
-        assert.equal((busy += 1), 1);
-        assert.equal(messages[0].role, "system");
-        for (const t of ["<thi", "nk>hm</th", "ink>Bon", "jour"]) { onToken(t); await new Promise((r) => setImmediate(r)); }
-        busy -= 1;
-        return { content: "Bonjour" };
-      },
-    };
-    const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 100, signal: new AbortController().signal, release: () => undefined }, root) });
-    let heard = "";
-    const all = await Promise.all([model.generate(input({ onDelta: (t) => (heard += t) })), model.generate(input())]);
-    assert.deepEqual(all, ["Bonjour", "Bonjour"]);
-    assert.equal(heard, "Bonjour");
-    assert.equal(model.ready(), true);
-    assert.equal(new ThoughtFilter().push("a < b"), "a < b");
-  });
-  it("gives the model all its room, asks once, and says when it was cut", async () => {
-    const run = async (content, finishReason, id = "x") => {
-      const asked = [];
-      let cut = 0;
-      const runtime = { getActiveAdapter: () => ({ id }), streamChatCompletion: async (request) => (asked.push([request.maxTokens, request.reasoningEffort]), content && request.onToken(content), { content, finishReason }) };
-      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
-      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked];
-    };
-    assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
   });
 });

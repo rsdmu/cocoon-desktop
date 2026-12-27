@@ -12,8 +12,12 @@ export const FORMAT = {
     fr: "Répondez en quelques phrases courtes. Après chaque fait tiré des données, écrivez son numéro, comme [1]. N’utilisez que les numéros affichés. Si les données ne contiennent pas la réponse, dites-le.",
   },
   talk: {
-    en: "Answer in a few short sentences, from what you know. This message needs no file: do not speak of files, data or sources, and do not go back on your earlier answers.",
-    fr: "Répondez en quelques phrases courtes, avec ce que vous savez. Ce message n’a besoin d’aucun fichier : ne parlez ni de fichiers, ni de données, ni de sources, et ne revenez pas sur vos réponses précédentes.",
+    en: "Answer in a few short sentences, from what you know. This message needs no file: do not speak of files, data or sources, not even those of your earlier answers.",
+    fr: "Répondez en quelques phrases courtes, avec ce que vous savez. Ce message n’a besoin d’aucun fichier : ne parlez ni de fichiers, ni de données, ni de sources, même ceux de vos réponses précédentes.",
+  },
+  withTools: {
+    en: "Answer in a few short sentences, from what you know and from what the tools find. If you do not know, say so.",
+    fr: "Répondez en quelques phrases courtes, avec ce que vous savez et ce que trouvent les outils. Si vous ne savez pas, dites-le.",
   },
   write: {
     en: "Write only the document, in Markdown. First line: # and the title. Do not invent names, dates or amounts: write [to fill in] instead. No comment before or after.",
@@ -30,6 +34,14 @@ export const FORMAT = {
   emailAgain: {
     en: "Write the whole email again with the change that is asked. First line: Subject: and the subject. Then an empty line, then the message. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
     fr: "Réécrivez tout le courriel avec le changement demandé. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
+  translation: {
+    en: "Translate the whole document, in Markdown: the titles and the tables too, in natural words. Keep the order of the paragraphs, the names, the numbers and the amounts. Add nothing and leave nothing out. No comment before or after.",
+    fr: "Traduisez tout le document, en Markdown : les titres et les tableaux aussi, avec des mots naturels. Gardez l’ordre des paragraphes, les noms, les nombres et les montants. N’ajoutez rien et n’oubliez rien. Aucun commentaire avant ou après.",
+  },
+  emailTranslation: {
+    en: "Translate the whole email. First line: Subject: and the subject. Then an empty line, then the message, in natural words. Keep the order of the paragraphs, the names, the numbers and the amounts. Add nothing and leave nothing out. No comment before or after.",
+    fr: "Traduisez tout le courriel. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message, avec des mots naturels. Gardez l’ordre des paragraphes, les noms, les nombres et les montants. N’ajoutez rien et n’oubliez rien. Aucun commentaire avant ou après.",
   },
   passage: {
     en: "Write only the new version of the passage. No quotes, no comment.",
@@ -65,6 +77,8 @@ export const FORMAT = {
   },
 } satisfies Record<string, Pair>;
 export type Format = keyof typeof FORMAT;
+/** Cocoon answers the person. All the others write something to keep. */
+export const SPEAKS: ReadonlySet<Format> = new Set<Format>(["answer", "talk", "withTools"]);
 
 const TONE: Record<Settings["tone"], Pair> = {
   neutral: { en: "Clear and neutral tone.", fr: "Ton clair et neutre." },
@@ -87,19 +101,22 @@ export interface SystemInput {
   today: string;
   /** « Name/tool: what it does {arguments} » */
   tools?: string[];
-  /** A translation sets its own language. */
-  translating?: boolean;
+  /** Who reads the text is a friend or of the family, or the text says « tu » already. */
+  familiar?: boolean;
+  /** The text to change is in a language of its own: neither English nor French can be named. */
+  itsOwn?: boolean;
   /** The language that the request names, when it is neither English nor French. */
   abroad?: (Bilingual & { alone: boolean }) | null;
 }
 
 /** In a conversation, only what is asked for is in the other language: the person may not read it. */
-function languageLine({ locale, format, translating, abroad }: SystemInput): string {
+function languageLine({ locale, format, abroad, familiar, itsOwn }: SystemInput): string {
   const fr = locale === "fr";
-  const talks = format === "answer" || format === "talk";
+  const talks = SPEAKS.has(format);
   if (abroad?.alone && !talks) return fr ? `Écrivez en ${abroad.fr}.` : `Write in ${abroad.en}.`;
-  if (translating || (abroad && !talks)) return fr ? "Écrivez dans la langue demandée." : "Write in the language that is asked for.";
-  const usual = fr ? "Écrivez en français du Québec, au « vous »." : "Write in English.";
+  if (abroad && !talks) return fr ? "Écrivez dans la langue demandée." : "Write in the language that is asked for.";
+  if (itsOwn && !abroad) return fr ? "Écrivez dans la langue du texte." : "Write in the language of the text.";
+  const usual = fr ? `Écrivez en français du Québec, au « ${familiar ? "tu" : "vous"} ».` : "Write in English.";
   if (!abroad) return usual;
   return `${usual} ${fr ? `Seul le texte demandé en ${abroad.fr} est en ${abroad.fr}.` : `Only the text that is asked for in ${abroad.en} is in ${abroad.en}.`}`;
 }
@@ -108,7 +125,7 @@ export function systemPrompt(input: SystemInput): string {
   const { locale, settings, guidance, format, today, tools = [] } = input;
   const fr = locale === "fr";
   const lines = [
-    fr ? "Vous êtes Cocoon, un assistant pour le travail de bureau." : "You are Cocoon, an assistant for office work.",
+    fr ? "Vous êtes Cocoon, un assistant pour les tâches de tous les jours, au travail et à la maison." : "You are Cocoon, an assistant for everyday tasks, at work and at home.",
     languageLine(input),
     TONE[settings.tone][locale],
     fr

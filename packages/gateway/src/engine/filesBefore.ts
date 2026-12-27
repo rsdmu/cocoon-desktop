@@ -56,6 +56,47 @@ export function isAbout(request: string, files: string, open: string | null): bo
 /** Does a request go on with what was said just before? If not, the task of before is over. */
 export const goesOn = (request: string, said: string): boolean => needsReading(request) && isAbout(request, said, null);
 
+/** What one does in any kitchen and no paper says: « sublet », « repair », « paint » and « add someone » are not here. */
+const AT_HOME =
+  "(?:boil|bake|cook|fry|grill|roast|steam|poach|peel|chop|freeze|thaw|defrost|reheat|melt|whip|knead|clean|wash|dry|iron|fold|sew|knit|tie|draw|spell|pronounce|say|count|convert|grow|make|remove (?=(?:an? |some )?(?:\\S+ )?(?:stains?|smells?|gum|wax|rust|splinters?|stickers?|grease|ink|mou?ld)\\b))(?:(?<= )| )";
+const CHEZ_SOI =
+  "(?:(?:cuire|bouillir|rotir|griller|frire|eplucher|hacher|congeler|degeler|decongeler|rechauffer|fondre|petrir|nettoyer|laver|secher|repasser|plier|coudre|tricoter|dessiner|epeler|prononcer|convertir|cultiver) |enlever (?=(?:une? |des |du |de la |de l'|les |la )(?:\\S+ )?(?:taches?|odeurs?|gomme|cire|rouille|echardes?|etiquettes?|graisse|encre|moisissures?)\\b))";
+/** Cooking, mending, words, sums, the wide world: what anybody could ask, with no file at all. */
+const GENERAL = new RegExp(
+  [
+    `how (?:(?:do|can|would|should) (?:i|you|we|one) (?:best )?|to )${AT_HOME}(?!(?:the|my|our|your|his|her|their|this|that)\\b)[a-zœ]`,
+    `how long (?:does it take to|do (?:i|you|we)|should (?:i|you|we)|to) ${AT_HOME}(?:an?|some) [a-z]`,
+    "what(?:'s| is| are) (?:an? |the (?:capital|population|currency|meaning|definition|opposite|plural|difference between)\\b)",
+    "what does (?:the word )?\\S+ mean",
+    "who invented [a-z]",
+    "(?:give me |do you have |find me )?(?:a |an )(?:good |easy |quick |simple )*(?:recipe|joke|riddle)\\b",
+    "tell me a (?:joke|riddle|story)\\b",
+    `comment (?:est-ce qu(?:e |'))?(?:(?:on|je|tu|vous|puis-je|peut-on|dois-je|doit-on) )?(?:(?:peux|peut|pouvez|dois|doit) )?(?:(?:fais|fait|faites|faire|fait-on) )?(?:pour )?${CHEZ_SOI}?(?:une? |des |du |de l'|de la )[a-zœ]`,
+    "(?:c'est quoi|qu'est-ce que c'est qu'|qu'est-ce qu') ?(?:une?|des|du) [a-z]",
+    "que (?:veut dire|signifie) [a-z]",
+    "qui a invente [a-z]",
+    "quelle est la (?:capitale|population|monnaie|definition|difference entre)\\b",
+    "(?:donne[rz]?[- ]moi |(?:tu |vous )?(?:as-tu |avez-vous )?)?une (?:bonne |petite |simple )*(?:recette|blague|devinette)\\b",
+    "raconte[rz]?[- ](?:moi|nous) une (?:blague|histoire|devinette)\\b",
+    "(?:what(?:'s| is) |how much is |combien (?:font|fait) |calcule[rz]? |calculate )?[\\d.,]+ ?(?:%|percent|pour cent|plus|minus|times|divided by|fois|moins|divise par|[+x*/×÷-]) ?(?:of |de )?[\\d.,]+[ ?.]*$",
+  ].map((way) => `^(?:${way})`).join("|"),
+);
+/** « Who painted the Mona Lisa? », « Qui a écrit Les Misérables ? »: a known work has a capital, a fence that somebody painted has none. */
+const A_WORK = /(?:^|\s)(?:[Ww]ho (?:wrote|painted|composed)|[Qq]ui a (?:écrit|peint|composé)) (?:(?:[Tt]he|[Aa]n?|[Ll][ea]s?|[Uu]ne?) |[Ll]['’])?\p{Lu}(?!.*['’]s\b)\D*$/u;
+/** Done with an office, a club or a shop, or said in a letter: a file may well say how. */
+const WITH_SOMEONE = /\b(?:apply|register|enrol\w*|sign|join|cancel|renew|book|reserve|pay|claim|file|submit|request|report|contact|reach|return|get|obtain|receive|access|enter|complain\w*|complaint|refund|appeal|vote|refer|qualify|inscri\w*|annul\w*|renouvel\w*|reserv\w*|pay\w*|reclam\w*|demand\w*|signal\w*|contact\w*|joindre|retourn\w*|rembours\w*|obten\w*|avoir|recevoir|plainte|adher\w*|resili\w*|permi[st]|permits?|licen[cs]es?|licences?|keys?|cles?|cards?|cartes?|forms?|formulaires?|appointments?|rendez-vous|deposits?|depots?|transfers?|virements?|cop(?:y|ies?)|motions?|offers?|offres?|propos\w*|changes?|changements?|modifications?|exceptions?|donations?|dons?)\b/;
+
+/**
+ * « How do I boil an egg? », with a report open: a question that stands on its own, and no word of it is in what the
+ * person was reading. Given the report, a model speaks of the report. In doubt, the file stays.
+ */
+export function standsAlone(request: string, known: string): boolean {
+  const text = fold(request).trim().replace(/^(?:(?:hey|hi|hello|ok|okay|so|and|by the way|quick question|please|bonjour|salut|allo|sinon|au fait|alors|dis|et)[,:! ]+)+/, "");
+  if (!(GENERAL.test(text) || A_WORK.test(request.trim())) || WITH_SOMEONE.test(text) || QUOTED.test(text) || REFERS.test(text.replace("does it take", "")) || SOMEONE.test(text)) return false;
+  const there = rootsOf(known);
+  return !about(text).some((word) => there.has(root(word)));
+}
+
 export interface Before {
   /** What stands in the files of before. */
   files: string;
