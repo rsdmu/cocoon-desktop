@@ -34,8 +34,10 @@ function Name({ doc, readOnly, saving }: NameProps) {
   const name = doc.title || t("untitled");
   const path = doc.savedPath ?? doc.sourcePath;
   const file = path ? fileNameOf(path) : "";
+  // What is only read is no draft of anyone.
+  const unsaved = () => (doc.content.kind === "source" && !isForm(doc.content) ? "" : t(doc.origin === "word" ? "where_word" : "where_draft"));
   // The name of the file only when it is not the name of the work said twice.
-  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : t(doc.origin === "word" ? "where_word" : "where_draft");
+  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : unsaved();
   const second = saving ? t("saving") : [where, readOnly && doc.content.kind !== "source" ? t("viewOnly") : ""].filter(Boolean).join(" · ");
 
   useEffect(() => {
