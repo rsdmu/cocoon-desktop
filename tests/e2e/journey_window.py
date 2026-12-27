@@ -160,6 +160,30 @@ def test_the_download_stops_and_goes_on(person: Person, cocoon: Cocoon) -> None:
 
 
 @pytest.mark.account
+def test_a_download_that_failed_says_why(person: Person, cocoon: Cocoon) -> None:
+    page = person.page
+    missing = page.get_by_test_id("model-missing")
+    for why, word in (("network", "modelNetwork"), ("space", "modelFull"), ("damaged", "modelDamaged"), ("other", "modelFailedLine")):
+        cocoon.download("error", why=why)
+        expect(missing.get_by_role("alert")).to_contain_text(person.t(f"home.{word}"))
+        expect(person.button("home.retry", missing)).to_be_enabled()
+    # Too little room closes the act. What is on the disk already is not counted twice; and room made elsewhere is seen.
+    again = missing.get_by_role("button")
+    cocoon.download(None, freeDiskGb=0.5)
+    expect(missing).to_contain_text(re.compile(person.pick("Free up", "Libérez")))
+    expect(again).to_have_attribute("aria-disabled", "true")
+    model: dict = {}
+    Outside(page, "model").answers["model"] = lambda: {**model, "ready": False, "freeDiskGb": 0.5, "keptBytes": 10**15}
+    state(person, lambda said: model.update(said["model"], installedModelPresent=False, runtimePresent=True))
+    page.reload()
+    expect(person.composer).to_be_visible(timeout=LONG)
+    cocoon.download(None, freeDiskGb=0.5)
+    expect(again).to_have_attribute("aria-disabled", "true")
+    page.evaluate("() => window.dispatchEvent(new Event('focus'))")
+    expect(again).not_to_have_attribute("aria-disabled", "true")
+
+
+@pytest.mark.account
 def test_the_message_field_leads_to_the_assistant(person: Person, cocoon: Cocoon) -> None:
     cocoon.download(None)
     person.composer.fill("Bonjour")

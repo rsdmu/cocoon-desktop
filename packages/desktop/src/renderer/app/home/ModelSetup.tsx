@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MODEL_TIERS, type LocaleCode, type ModelReadinessStatus, type ModelSetupProgressEvent } from "@cocoon/shared";
 import { isWeak, LEAST_GB } from "../../client/assistant.js";
 import { toastError } from "../../client/say.js";
@@ -9,6 +9,10 @@ import { Button, Progress } from "@cocoon/kit";
 import "./ModelSetup.css";
 
 const GIGA = 1e9;
+
+/** Sent by the gateway once it knows them: until then a failure has no reason, and nothing is known to be kept. */
+type Failed = ModelSetupProgressEvent & { why?: "network" | "space" | "damaged" | "other" };
+const keptOf = (model: ModelReadinessStatus & { keptBytes?: number }): number => model.keptBytes ?? 0;
 
 export function gigabytes(locale: LocaleCode, bytes: number): string {
   const digits = bytes >= 10 * GIGA ? 0 : 1;
@@ -35,8 +39,30 @@ function phaseWords(t: Say, { phase, totalBytes }: ModelSetupProgressEvent): str
 const AT_WORK = new Set<ModelSetupProgressEvent["phase"]>(["checking", "downloading", "verifying", "activating"]);
 export const isAtWork = (progress: ModelSetupProgressEvent | null): boolean => progress !== null && AT_WORK.has(progress.phase);
 
-/** The download does not fit in the room that is left. */
-export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 && model.freeDiskGb * GIGA < size;
+/** What is still to come: what an earlier download left on the disk is not taken twice. */
+export const leftOf = (model: ModelReadinessStatus, size: number) => Math.max(0, size - keptOf(model));
+
+/** What is still to come does not fit in the room that is left. */
+export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 && model.freeDiskGb * GIGA < leftOf(model, size);
+
+/** One sentence for each reason, with what to do. */
+const FAILED = { network: "modelNetwork", space: "modelFull", damaged: "modelDamaged", other: "modelFailedLine" } as const;
+const failedWords = (t: Say, { why = "other" }: Failed): string => t(FAILED[why]);
+
+/** What is asked of the computer again while its disk is full: the person makes room elsewhere, then comes back. */
+const LOOK_MS = 15_000;
+function useRoom(tight: boolean): void {
+  useEffect(() => {
+    if (!tight) return;
+    const look = () => void client().model().catch(() => undefined);
+    const timer = setInterval(look, LOOK_MS);
+    window.addEventListener("focus", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", look);
+    };
+  }, [tight]);
+}
 
 /** What answers is not there, though its files are: only the installer of Cocoon brings it back, no download does. */
 export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadinessStatus) => installedModelPresent && !runtimePresent;
@@ -62,6 +88,10 @@ export function ModelSetup() {
     setAsked(true);
     act().catch(toastError).finally(() => setAsked(false));
   };
+
+  const size = model ? sizeOf(model, progress) : 0;
+  const tight = model !== null && !model.ready && isTight(model, size);
+  useRoom(tight);
 
   if (!model) return null;
   if (progress && isAtWork(progress)) {
@@ -91,15 +121,16 @@ export function ModelSetup() {
     );
   }
 
-  const failed = progress?.phase === "error";
-  const size = sizeOf(model, progress);
-  const amount = gigabytes(locale, size);
-  const noRoom = isTight(model, size) ? t("modelSpace", { size: amount, free: gigabytes(locale, model.freeDiskGb * GIGA) }) : undefined;
+  const failed = progress?.phase === "error" ? progress : null;
+  const left = leftOf(model, size);
+  const amount = gigabytes(locale, left);
+  const noRoom = tight ? t("modelSpace", { size: amount, free: gigabytes(locale, model.freeDiskGb * GIGA) }) : undefined;
+  const takes = left > 0 ? t(left < size ? "getRest" : "getSize", { size: amount }) : t("getOnce");
   return (
     <div className="hm-model" data-testid="model-missing">
       <div role={failed ? "alert" : undefined}>
         <h2>{failed ? t("modelFailed") : t("modelTitle")}</h2>
-        <p id="hm-model-why">{noRoom ?? (failed ? t("modelFailedLine") : size > 0 ? t("getSize", { size: amount }) : t("getOnce"))}</p>
+        <p id="hm-model-why">{noRoom ?? (failed ? failedWords(t, failed) : takes)}</p>
       </div>
       <Button kind="solid" busy={asked} why={noRoom} aria-describedby="hm-model-why" onPress={() => run(() => client().prepareModel())}>
         {failed ? t("retry") : t("modelGet")}
