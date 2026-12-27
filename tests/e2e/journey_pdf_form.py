@@ -248,3 +248,31 @@ def test_a_pdf_form_is_filled_from_a_file(person: Person, cocoon: Cocoon, tmp_pa
     held = answers(cocoon.saved(".pdf"))
     assert (held["Name"], held["Phone"], held["Email"], held["Allergies"]) == ("Nadia Fortin", "418 555-0123", "nadia@example.org", "")
     assert held["I agree to the rules"] in ("", "Off")
+
+
+def test_the_answers_of_a_pdf_are_found(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
+    """What was written in the fields is searched like the words of the page, and marked in its place."""
+    form(person, cocoon, tmp_path)
+    page = person.page
+    field(person, "Remarks").fill("Livrer le vendredi")
+    page.keyboard.press("ControlOrMeta+f")
+    search = person.work.get_by_role("searchbox")
+    mark = person.work.locator(".cv-src-marks > i[data-current]")
+
+    def stands_on(name: str) -> None:
+        expect(mark).to_have_count(1)
+        one, other = mark.bounding_box(), field(person, name).bounding_box()
+        assert abs(one["x"] - other["x"]) < 3 and abs(one["y"] - other["y"]) < 3, (one, other)
+
+    search.fill("ana")
+    expect(person.work.get_by_text(person.t("source.match", at=1, count=1), exact=True).first).to_be_attached()
+    stands_on("Name")
+    search.fill("vendredi")
+    stands_on("Remarks")
+    # Written again while the search is open: the page does not move, and the new words are found.
+    field(person, "Remarks").fill("Livrer le lundi")
+    expect(field(person, "Remarks")).to_be_focused()
+    search.fill("lundi")
+    stands_on("Remarks")
+    search.fill("jeudi")
+    expect(mark).to_have_count(0)
