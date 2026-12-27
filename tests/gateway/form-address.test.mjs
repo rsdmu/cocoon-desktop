@@ -82,6 +82,11 @@ describe("whose address it is", () => {
       assert.deepEqual(answers(formOf("# Claim", ["Your name", at(0.1)], title, theirs[0], [yours, at(0.88)]), US).slice(1), [null, null], title);
     }
   });
+  it("the first line of the preparer's own part is theirs, when only the box beside it says so", () => {
+    const at = (x, y) => ({ box: [x, y, 0.3, 0.02] });
+    const page = formOf("# Part 5. Signature", ["Print your full name", at(0.4, 0.4)], "# Part 6. Preparer's information, if other than you", ["Print your full name", at(0.4, 0.6)], ["Preparer's information. Date of signature", at(0.8, 0.6)], ["Preparer's information. Telephone number", at(0.4, 0.66)]);
+    assert.deepEqual([0, 1, 3].map((i) => answers(page, US)[i]), ["Nadia Fortin", null, null]);
+  });
   it("a numbered list is of other people when the writer is asked elsewhere", () => {
     const rows = ["1. Name", "1. Street address", "2. Name", "2. Street address", "3. Name", "3. Street address"];
     assert.ok(answers(formOf("Your name", "Your phone", ...rows), US).slice(2).every((one) => one === null));

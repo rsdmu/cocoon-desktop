@@ -343,7 +343,7 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
   const out: Matched = { found: new Map(), several: new Map(), unfit: new Map(), missing: [], used: new Set() };
   const open = fields.filter((field) => !field.personal);
   const rows = listed(open);
-  const wanted = new Map(counted(takingPart(ofRelatives(byNeighbours(overPreparer(open.flatMap((field, i) => (rows.has(field) ? [] : wantedOf(field, i, open)))))), files)).map((one) => [one.field, one]));
+  const wanted = new Map(counted(takingPart(ofRelatives(byNeighbours(overPreparer(open.flatMap((field, i) => (rows.has(field) ? [] : wantedOf(field, i, open))), fields))), files)).map((one) => [one.field, one]));
   const people = peopleIn(files);
   const by = new Map<Field, readonly Fact[]>();
   const put = (field: Field, key: string, { value, from }: Says, street = false): void => {

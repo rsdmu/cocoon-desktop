@@ -165,10 +165,12 @@ export function ofPerson({ role, which, key, field }: Wanted, people: readonly S
 }
 
 /** « Your address », over the first line of the page that says « Preparer's … »: of the writer, though the title nearby is the preparer's. */
-export function overPreparer(wanted: Wanted[]): Wanted[] {
-  const theirs = wanted.filter((one) => !one.yours && one.role === "interpreter" && roleOf(evened(one.field.label)) === "interpreter");
+export function overPreparer(wanted: Wanted[], fields: readonly Field[]): Wanted[] {
+  const yours = new Set(wanted.flatMap((one) => (one.yours ? [one.field] : [])));
+  // « Preparer's Information. Date », beside « Print your full name »: nothing is written there, and it says whose line it is.
+  const theirs = fields.filter((field) => field.pdf && !yours.has(field) && roleOf(evened(field.label)) === "interpreter");
   const isOver = ({ field: { pdf } }: Wanted): boolean => {
-    const lines = theirs.flatMap(({ field }) => (pdf && field.pdf?.page === pdf.page ? [field.pdf.box[1]] : []));
+    const lines = theirs.flatMap((field) => (pdf && field.pdf!.page === pdf.page ? [field.pdf!.box[1]] : []));
     return lines.length > 0 && lines.every((y) => y > pdf!.box[1] + 0.02);
   };
   return wanted.map((one) => (one.yours && one.role === "interpreter" && isOver(one) ? { ...one, role: "" } : one));
