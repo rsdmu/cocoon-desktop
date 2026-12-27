@@ -22,7 +22,8 @@ export function useFind(count: number, textOf: (page: number) => Promise<string>
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ hits: Hit[]; busy: boolean }>({ hits: [], busy: false });
   const [current, setCurrent] = useState<Hit | null>(null);
-  const folds = useRef(new Map<number, Fold>());
+  /** By page. What is written in a form changes the words of its page: they are read again then. */
+  const folds = useRef(new Map<number, { from: string; words: Fold }>());
   const tell = useRef(onHit);
   tell.current = onHit;
 
@@ -37,19 +38,18 @@ export function useFind(count: number, textOf: (page: number) => Promise<string>
     let gone = false;
     const start = setTimeout(async () => {
       const byPage = new Map<number, Hit[]>();
-      const from = Math.max(1, pageNow());
+      const first = Math.max(1, pageNow());
       let chosen = false;
       let total = 0;
       const show = (busy: boolean) => setResult({ hits: [...byPage.keys()].sort((a, b) => a - b).flatMap((page) => byPage.get(page) ?? []), busy });
       setResult({ hits: [], busy: true });
       for (let i = 0; i < count && total < MOST; i += 1) {
-        const page = ((from - 1 + i) % count) + 1;
-        let words = folds.current.get(page);
-        if (!words) {
-          words = fold(await textOf(page).catch(() => ""));
-          if (gone) return;
-          folds.current.set(page, words);
-        }
+        const page = ((first - 1 + i) % count) + 1;
+        const from = await textOf(page).catch(() => "");
+        if (gone) return;
+        const known = folds.current.get(page);
+        const words = known?.from === from ? known.words : fold(from);
+        folds.current.set(page, { from, words });
         const found = findIn(page, words, query, MOST - total);
         if (found.length) {
           byPage.set(page, found);
