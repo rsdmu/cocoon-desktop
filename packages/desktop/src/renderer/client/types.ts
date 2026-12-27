@@ -42,7 +42,7 @@ export interface CocoonClient {
   sourceUrl(docId: string): Promise<string>;
   assetUrl(docId: string, assetId: string): Promise<string>;
   sendWordDoc(input: { sessionId: string; title: string; blocks: Block[]; docId?: string }): Promise<CanvasDoc>;
-  upload(file: File, onProgress?: (part: number) => void): Promise<{ uploadId: string; name: string; size: number }>;
+  upload(file: File, onProgress?: (part: number) => void, stop?: AbortSignal): Promise<{ uploadId: string; name: string; size: number }>;
 
   decide(approvalId: string, approved: boolean, reason?: string): Promise<Approval>;
 

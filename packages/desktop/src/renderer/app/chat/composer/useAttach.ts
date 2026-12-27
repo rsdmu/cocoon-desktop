@@ -5,8 +5,8 @@ import { ClientError } from "../../../client/types.js";
 import { composerWords } from "../../../i18n/composer.js";
 import { useSay, useT } from "../../../i18n/index.js";
 import { toast } from "@cocoon/kit";
-import { changeDraft, readDraft, type DraftItem } from "./drafts.js";
-import { attach, baseName, detach, dropped, pastedFiles, refuseFolder, retryUpload, uploadFiles } from "./files.js";
+import { readDraft, type DraftItem } from "./drafts.js";
+import { attach, baseName, detach, detachAll, dropped, pastedFiles, refuseFolder, retryUpload, uploadFiles } from "./files.js";
 
 const carriesFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes("Files");
 
@@ -52,7 +52,7 @@ export function useAttach({ key, still, tell, focus }: AttachInput) {
       focus();
     },
     removeAll: () => {
-      changeDraft(key, () => ({ items: [] }));
+      detachAll(key);
       tell(t("removedAll"));
       focus();
     },
