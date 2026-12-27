@@ -37,12 +37,14 @@ function Desk() {
     ...BLANKS.map(({ kind, icon, word }) => ({ id: kind, icon, label: t(word), why, onPress: () => void startBlank(kind) })),
     { id: "then", kind: "line" },
     { id: "open", icon: "folder", label: t("openFile"), why, onPress: () => void openFile() },
-    ...(remembers && !noMemory ? [{ id: "memory", icon: "eye-off" as const, label: t("withoutMemory"), onPress: () => changeDraft(draftKey(null), () => ({ noMemory: true, madeSession: null })) }] : []),
   ];
+  const last: MenuItem[] = remembers && !noMemory ? [
+    { id: "memory", icon: "eye-off" as const, label: t("withoutMemory"), onPress: () => changeDraft(draftKey(null), () => ({ noMemory: true, madeSession: null })) },
+  ] : [];
   return (
     <div className="hm-page">
       <h1>{t("title")}</h1>
-      <Composer sessionId={null} place="alone" begin={{ items: begin, busy: busy !== null }} onSent={(sessionId) => go({ page: "session", sessionId })} />
+      <Composer sessionId={null} place="alone" begin={{ items: begin, last, busy: busy !== null }} onSent={(sessionId) => go({ page: "session", sessionId })} />
       {here && missing && <ModelSetup />}
       {isNew ? <Examples busy={busy} onTry={(example) => void tryExample(example)} /> : <Conversations />}
     </div>
