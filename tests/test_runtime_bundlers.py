@@ -10,6 +10,7 @@ import re
 import stat
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -430,20 +431,136 @@ def test_uninstalling_on_windows_keeps_the_data_unless_the_person_says_yes() -> 
     main = (desktop / "src" / "main" / "main.ts").read_text(encoding="utf-8")
     assert 'path.join(app.getPath("userData"), "cocoon-state")' in main and "setPath" not in main and "setName" not in main
 
-    # Nothing is deleted before the question; « No » is the answer by default, and when nobody can answer.
-    lines = [line.strip() for line in script.splitlines() if not line.strip().startswith(";")]
-    asks = next(i for i, line in enumerate(lines) if line.startswith("MessageBox"))
-    assert "MB_YESNO" in lines[asks] and "MB_DEFBUTTON2" in lines[asks]
-    assert lines[asks].endswith("/SD IDNO IDNO cocoonDataStays")
-    deletes = [i for i, line in enumerate(lines) if line.startswith(("RMDir", "Delete"))]
-    assert deletes and asks < min(deletes) and max(deletes) < lines.index("cocoonDataStays:")
-    assert lines.index("${ifNot} ${isUpdated}") < asks
+    # The task of Windows speaks of the same folder and of the note that Cocoon takes away when it opens.
+    later = (desktop / "assets" / "installer" / "later.ps1").read_text(encoding="utf-8")
+    removal = (desktop / "src" / "main" / "services" / "removal.ts").read_text(encoding="utf-8")
+    assert f"$folder = '%APPDATA%\\{folder}'" in later and 'const NOTE = "removed"' in removal
+    assert '$note = "$folder\\cocoon-state\\removed"' in later and "AddDays(90)" in later and "KEPT_DAYS = 90" in removal
 
-    # Installed for everybody, the data is still in the person's folder; the rest runs as it was, whatever the answer.
-    person, everybody = lines.index("SetShellVarContext current"), lines.index("SetShellVarContext all")
-    assert person < next(i for i, line in enumerate(lines) if "$APPDATA" in line)
-    assert lines[lines.index("cocoonDataStays:") + 1 : everybody] == ["${endIf}", '${if} $installMode == "all"']
-    assert lines[person - 1] == '${if} $installMode == "all"' and lines[everybody + 1 :] == ["${endIf}", "${endIf}", "!macroend"]
+    data, note, models = "RMDir /r $R7", "Delete $R7\\cocoon-state\\removed", "RMDir /r $R7\\cocoon-state\\models"
+    empty = "RMDir $APPDATA\\@cocoon"
+    keep, later_on, now = [note, models], [note, "later.ps1", models], [note, data, empty, models]
+    for mode in ("CurrentUser", "all"):
+        # Nobody to answer, or « No »: it stays. « Yes » then « No »: in 90 days. « Yes » twice: now.
+        assert _uninstall(script, mode=mode) == (keep, 1)
+        assert _uninstall(script, mode=mode, answers=["IDNO"]) == (keep, 1)
+        assert _uninstall(script, mode=mode, answers=["IDYES", "IDNO"]) == (later_on, 2)
+        assert _uninstall(script, mode=mode, answers=["IDYES", "IDYES"]) == (now, 2)
+        # Answered in Cocoon's window: no question is put twice.
+        assert _uninstall(script, mode=mode, given="keep") == (keep, 0)
+        assert _uninstall(script, mode=mode, given="days90") == (later_on, 0)
+        assert _uninstall(script, mode=mode, given="delete") == (now, 0)
+        assert _uninstall(script, mode=mode, given="something else") == (keep, 0)
+        # Windows refuses the task: it is said, and all stays.
+        assert _uninstall(script, mode=mode, given="days90", planned=False) == (later_on, 1)
+        # An update, or no data: nothing is asked and nothing is touched.
+        assert _uninstall(script, mode=mode, updated=True) == ([], 0)
+        assert _uninstall(script, mode=mode, there=False) == ([], 0)
 
-    # Both languages say where the data is, for the day the person wants it gone.
-    assert [line.endswith('$R7"') for line in lines if line.startswith("StrCpy $R8")] == [True, True]
+
+def _uninstall(
+    script: str, *, mode: str, answers: list[str] | None = None, given: str = "", updated: bool = False, there: bool = True, planned: bool = True
+) -> tuple[list[str], int]:
+    """Follows the macro as NSIS would, for the few instructions it has; anything else fails. What was deleted, and how many boxes were shown."""
+    lines = [line.strip() for line in script.splitlines()]
+    lines = [line for line in lines if line and not line.startswith(";")]
+    lines = lines[lines.index("!macro customUnInstall") + 1 : lines.index("!macroend")]
+    values = {"$installMode": mode, "$LANGUAGE": "1033", "$APPDATA": "$APPDATA"}
+    did: list[str] = []
+    stack: list[str] = []
+    blocks: list[list[bool]] = []  # Is it open, and was one of its branches taken already?
+    shown, everybody, at = 0, mode == "all", 0
+    said = list(answers or [])
+
+    def value(text: str) -> str:
+        text = text.strip('"')
+        for name in sorted(values, key=len, reverse=True):
+            text = text.replace(name, values[name])
+        return text
+
+    def true(test: str) -> bool:
+        if test == "${isUpdated}":
+            return updated
+        if test.startswith("${FileExists}"):
+            assert value(test.split(" ", 1)[1]) == "$APPDATA\\@cocoon\\desktop\\cocoon-state\\*.*"
+            return there
+        left, sign, right = re.fullmatch(r'(\S+) (==|!=) "?([^"]*)"?', test).groups()
+        return (values[left] == right) == (sign == "==")
+
+    while at < len(lines):
+        word, _, rest = lines[at].partition(" ")
+        at += 1
+        if word in ("${if}", "${ifNot}"):
+            # Inside a branch that was not taken, nothing is even looked at.
+            open_ = all(before for before, _ in blocks) and true(rest) != (word == "${ifNot}")
+            blocks.append([open_, open_ or not all(before for before, _ in blocks)])
+        elif word == "${orIf}":
+            open_ = blocks[-1][0] or (not blocks[-1][1] and true(rest))
+            blocks[-1] = [open_, blocks[-1][1] or open_]
+        elif word == "${elseIf}":
+            open_ = not blocks[-1][1] and true(rest)
+            blocks[-1] = [open_, blocks[-1][1] or open_]
+        elif word == "${endIf}":
+            blocks.pop()
+        elif not all(open_ for open_, _ in blocks) or word.endswith(":") or word in ("ClearErrors", "InitPluginsDir", "File"):
+            continue
+        elif word == "SetShellVarContext":
+            everybody = rest == "all"
+        elif word == "Push":
+            stack.append(values.get(rest, f"kept {rest}"))
+        elif word == "Pop":
+            values[rest] = stack.pop()
+        elif word == "StrCpy":
+            name, text = rest.split(" ", 1)
+            values[name] = value(text)
+        elif word == "${GetParameters}":
+            values[rest] = f'"C:\\Uninstall Cocoon.exe" --content={given}' if given else ""
+        elif word == "${GetOptions}":
+            values[rest.rsplit(" ", 1)[1]] = given
+        elif word == "nsExec::Exec":
+            assert "-File \"$PLUGINSDIR\\later.ps1\"" in rest
+            did.append("later.ps1")
+            stack.append("0" if planned else "1")
+        elif word == "MessageBox":
+            shown += 1
+            if "MB_YESNO" in rest:
+                assert "MB_DEFBUTTON2" in rest and "/SD IDNO IDNO " in rest
+                if (said.pop(0) if said else "IDNO") == "IDNO":
+                    at = lines.index(rest.rsplit(" ", 1)[1] + ":") + 1
+            else:
+                assert rest.endswith("/SD IDOK")
+        else:
+            assert word in ("RMDir", "Delete"), word
+            assert not everybody, "the data is that of the person, not of everybody"
+            did.append(" ".join([word, *rest.replace('"', "").split()]))
+    # The rest of the uninstaller finds everything as it was.
+    assert not blocks and not stack and everybody == (mode == "all")
+    assert values.get("$R5", "kept $R5") == "kept $R5" and values.get("$R6", "kept $R6") == "kept $R6"
+    return did, shown
+
+
+@pytest.mark.skipif(sys.platform != "win32" or not os.environ.get("CI"), reason="writes a task in Windows: only on a machine made for tests")
+def test_what_stays_leaves_in_90_days_unless_cocoon_opens_again() -> None:
+    folder = pathlib.Path(os.environ["APPDATA"], "@cocoon", "desktop")
+    note = folder / "cocoon-state" / "removed"
+    script = REPO_ROOT / "packages" / "desktop" / "assets" / "installer" / "later.ps1"
+
+    def windows(command: str) -> str:
+        done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, timeout=120)
+        return done.stdout.strip()
+
+    for opened_again in (True, False):
+        note.parent.mkdir(parents=True, exist_ok=True)
+        (note.parent / "letter").write_text("words", encoding="utf-8")
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)], check=True, timeout=120)
+        assert abs(int(note.read_text(encoding="ascii")) - time.time() - 90 * 86400) < 7200
+        start = windows("([DateTime](Get-ScheduledTask 'Cocoon content').Triggers[0].StartBoundary - (Get-Date)).TotalDays")
+        assert 89 < float(start.replace(",", ".")) < 91
+        if opened_again:
+            note.unlink()
+        windows("Start-ScheduledTask 'Cocoon content'")
+        limit = time.time() + 60
+        while time.time() < limit and windows("(Get-ScheduledTask 'Cocoon content' -ErrorAction SilentlyContinue).TaskName"):
+            time.sleep(1)
+        assert not windows("(Get-ScheduledTask 'Cocoon content' -ErrorAction SilentlyContinue).TaskName"), "the task leaves too"
+        assert folder.exists() == opened_again

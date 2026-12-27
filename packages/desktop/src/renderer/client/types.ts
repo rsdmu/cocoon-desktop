@@ -1,7 +1,7 @@
 import type {
-  Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ConnectorId,
+  Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
   ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult, MemoryLine,
-  HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, SaveInput, SaveResult, SendMessageInput, SessionDetail,
+  HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
   SessionSummary, Settings, UpdateStatus, WordStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
 
@@ -20,6 +20,9 @@ export interface CocoonClient {
   patchSession(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): Promise<SessionSummary>;
   deleteSession(id: string): Promise<void>;
   deleteAllSessions(): Promise<void>;
+  copies(): Promise<ReplacedCopies>;
+  /** Gives what is left: a copy that could not be deleted still counts. */
+  deleteCopies(): Promise<ReplacedCopies>;
   send(sessionId: string, input: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
   stop(messageId: string): Promise<ChatMessage>;
   retry(messageId: string): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
@@ -58,6 +61,8 @@ export interface CocoonClient {
   grantPath(path: string, kind: "file" | "folder"): Promise<FileGrant>;
   revokeGrant(id: string): Promise<void>;
   reveal(path: string): Promise<void>;
+  /** Cocoon leaves this computer, then quits. Only where `host.removal` says how. */
+  removeApp(content: ContentAfter): Promise<RemovalResult>;
 
   connectors(): Promise<Connector[]>;
   setupConnector(id: ConnectorId, values: Record<string, string>): Promise<Connector>;

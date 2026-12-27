@@ -14,6 +14,7 @@ import type {
   Connector,
   ConnectorId,
   ConnectorItem,
+  ContentAfter,
   Device,
   DeviceScope,
   DocContent,
@@ -92,6 +93,8 @@ export interface HostPort {
   abilities(): HostAbilities;
   pick(kind: "file" | "folder"): Promise<string[]>;
   reveal(path: string): Promise<void>;
+  /** Takes the app away and quits a moment later. Refused by the system: throws, with everything as it was. */
+  remove(content: ContentAfter): Promise<void>;
   openExternal(url: string): Promise<void>;
   /** HTML, already complete and without scripts → a PDF. */
   printPdf(html: string): Promise<Buffer>;

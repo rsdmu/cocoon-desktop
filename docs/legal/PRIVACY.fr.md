@@ -49,7 +49,7 @@ Pour mettre fin à l’accès, déconnectez le compte dans Cocoon. Cocoon demand
 - Conversations et leurs documents de travail : jusqu’à ce que vous les supprimiez, sauf si vous choisissez 0, 30, 90 ou 365 jours dans les paramètres. Vous pouvez tout supprimer à tout moment.
 - Téléphone : l’accès se termine après 12 heures au plus, ou quand l’ordinateur est verrouillé.
 - Copies des fichiers remplacés : pendant le temps choisi au même endroit, ou jusqu’à ce que vous les y supprimiez. Supprimer les conversations les laisse. Valeurs entrées pour configurer une connexion : jusqu’à ce que vous supprimiez le dossier de données de Cocoon.
-- Sous Windows, le programme de désinstallation demande s’il faut supprimer aussi ce dossier et le garde, sauf si vous dites oui. Sur Mac et sous Linux, il reste. Pour tout effacer vous-même, supprimez `cocoon-state` dans le dossier de données d’application de votre compte. Les fichiers enregistrés ailleurs restent.
+- Quand vous retirez Cocoon, depuis ses paramètres ou avec le programme de désinstallation de Windows, il demande ce que devient ce que vous avez fait : le garder, le supprimer dans 90 jours ou le supprimer maintenant. Sauf si vous en décidez autrement, tout reste. Les 90 jours ne sont pas offerts sous Linux et ne comptent plus si vous rouvrez Cocoon. Si vous mettez vous-même l’application Mac à la corbeille, rien n’est demandé et tout reste. Pour tout effacer vous-même, supprimez `cocoon-state` dans le dossier de données d’application de votre compte. Les fichiers enregistrés ailleurs restent.
 
 ## Décisions automatisées
 

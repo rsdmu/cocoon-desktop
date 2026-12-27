@@ -77,6 +77,7 @@ export const GATEWAY = {
  *        POST   /api/grants/path          {path, kind}              → FileGrant          typed path, this computer only
  *        DELETE /api/grants/:id                                     → 204
  *        POST   /api/reveal               {path}                    → 204                shows the file in its folder
+ *        POST   /api/app/remove           {content: ContentAfter}   → RemovalResult      Cocoon leaves this computer, then quits; its window only (501 elsewhere)
  *        GET    /api/replaced                                       → ReplacedCopies     the copies made before a file is replaced
  *        DELETE /api/replaced                                       → ReplacedCopies     deletes them; what could not be deleted is still counted
  *
@@ -135,6 +136,12 @@ export interface Example {
   shortcut: "email" | "word" | "excel" | "powerpoint" | "documents";
 }
 
+/** What becomes of what the person made in Cocoon, once the app is removed: it stays, leaves after 90 days, or leaves now. */
+export type ContentAfter = "keep" | "days90" | "delete";
+
+/** `busy`: an answer is being written. `failed`: the system refused; nothing has changed. */
+export type RemovalResult = { ok: true } | { ok: false; why: "busy" | "failed" };
+
 /** The copies made before a file is replaced, and the room they take on the disk. */
 export interface ReplacedCopies {
   files: number;
@@ -147,6 +154,8 @@ export interface HostAbilities {
   /** The window can write a PDF by itself; else the browser prints it. */
   pdf: boolean;
   reveal: boolean;
+  /** The window can remove Cocoon from this computer, and leaves these choices for the content. Absent: it cannot. */
+  removal?: ContentAfter[];
 }
 
 export interface AppState {
