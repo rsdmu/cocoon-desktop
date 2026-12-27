@@ -139,7 +139,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   return (
     <>
       {text && <Markdown text={text} streaming={streaming} />}
-      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} since={message.createdAt} />}
+      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       {/* Each difference already leads to its place. */}
       {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}

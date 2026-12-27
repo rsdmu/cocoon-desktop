@@ -53,10 +53,15 @@ def test_a_long_wait_is_stopped_at_once(person: Person, cocoon: Cocoon) -> None:
     expect(person.talk.get_by_text(person.t("chat.stepsFailed"))).to_have_count(0)
     # The request is still there, and one press asks it again.
     expect(person.talk.locator("[data-mine]").last).to_contain_text(QUESTION)
-    cocoon.go()
     again = person.button("chat.tryAgain", person.talk)
     expect(again).to_have_css("opacity", "1")
+    # Asked again after a while, the time begins again with it.
+    person.page.wait_for_timeout(6000)
     again.click()
+    expect(person.button("composer.stop")).to_be_visible()
+    person.page.wait_for_timeout(1500)
+    expect(person.talk.locator(".ch-steps-time")).to_have_count(0)
+    cocoon.go()
     person.answered()
     expect(person.talk.locator("li:not([data-mine])[data-message]").last).not_to_contain_text(person.t("chat.stopped"))
 
