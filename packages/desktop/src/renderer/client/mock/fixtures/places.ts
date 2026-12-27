@@ -139,7 +139,7 @@ export function model(ready: boolean): ModelReadinessStatus {
   return {
     ready, recommendedTier: "medium", recommendedVariantId: "medium-q4", activeTier: ready ? "medium" : null, activeVariantId: ready ? "medium-q4" : null,
     activeQuantization: ready ? "Q4" : null, installedModelPresent: ready, runtimePresent: true, canUpgradePrecision: ready, upgradeTargetQuantization: ready ? "Q6" : null,
-    canRollback: false, rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 212, totalRamGb: 16,
+    canRollback: false, rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 212, totalRamGb: 16, keptBytes: 0,
   };
 }
 

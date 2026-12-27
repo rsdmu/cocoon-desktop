@@ -203,6 +203,31 @@ export async function downloadVerifiedFile(
   };
 }
 
+/** Files wait here until all of a version are verified. */
+const stagingOf = (variant: ModelVariantSpec, modelsDir: string): string =>
+  path.join(modelsDir, ".staging", `${sanitizeKey(variant.id)}-${sanitizeKey(variant.revision.slice(0, 12))}`);
+
+const bytesAt = (file: string): number => {
+  try {
+    const stat = fs.statSync(file);
+    return stat.isFile() ? stat.size : 0;
+  } catch {
+    return 0; // Not there, or not readable: nothing is kept.
+  }
+};
+
+/** What an earlier download of this version left: its whole files, and the part of the next one. */
+export function bytesKept(variant: ModelVariantSpec, modelsDir: string): number {
+  const stageDir = stagingOf(variant, path.resolve(modelsDir));
+  return variant.files.reduce((sum, { filename, sizeBytes }) => {
+    const staged = path.join(stageDir, filename);
+    if ([path.join(modelsDir, filename), staged].some((file) => bytesAt(file) === sizeBytes)) return sum + sizeBytes;
+    const part = bytesAt(`${staged}.part`);
+    // More than the file holds is not this file: it is taken again from the start.
+    return part > sizeBytes ? sum : sum + part;
+  }, 0);
+}
+
 /**
  * Download and verify ALL shards of a model variant (`model` + optional `ple_ssd` shard)
  * atomically via a staging directory so failed/tampered shards never pollute `modelsDir`.
@@ -219,8 +244,7 @@ export async function downloadVariant(
   const resolvedModelsDir = path.resolve(modelsDir);
   fs.mkdirSync(resolvedModelsDir, { recursive: true });
 
-  const stageKey = `${sanitizeKey(variant.id)}-${sanitizeKey(variant.revision.slice(0, 12))}`;
-  const stageDir = path.join(resolvedModelsDir, ".staging", stageKey);
+  const stageDir = stagingOf(variant, resolvedModelsDir);
 
   const pendingCommits: Array<{ stagedPath: string; finalPath: string }> = [];
   const results: InstalledModelFile[] = [];
