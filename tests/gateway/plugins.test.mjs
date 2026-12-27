@@ -41,6 +41,7 @@ function world(over = {}) {
     write: (k, v) => void store.set(k, JSON.stringify(v)),
     remove: (k) => void store.delete(k),
     list: (folder) => [...store.keys()].filter((k) => k.startsWith(`${folder}/`)).map((k) => k.slice(folder.length + 1)),
+    size: () => 0,
     readBytes: () => null,
     writeBytes: () => undefined,
   };

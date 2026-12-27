@@ -141,6 +141,7 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
     remove(name) {
       fs.rmSync(fileOf(name), { force: true });
     },
+    size: (name) => fs.statSync(fileOf(name), { throwIfNoEntry: false })?.size ?? 0,
     list(folder) {
       const parts = checked(folder);
       let entries: fs.Dirent[];

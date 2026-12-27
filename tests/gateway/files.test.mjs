@@ -531,6 +531,11 @@ describe("Saving", () => {
     assert.equal(restored.targetPath, target);
     assert.equal(sha(fs.readFileSync(target)), sha(original));
     await assert.rejects(files.restore({ ...receipt, revisionId: "rev-none" }), code("not_found"));
+    assert.equal(files.copies().files, 2);
+    assert.deepEqual(files.deleteCopies(), { files: 0, bytes: 0 });
+    assert.ok(files.receipts(target).every((one) => one.backupPath === null));
+    await assert.rejects(files.restore(receipt), code("not_found"));
+    assert.equal(sha(fs.readFileSync(target)), sha(original), "the file itself stays");
   });
 
   it("stays inside the granted places and says what it cannot open", async () => {
