@@ -77,6 +77,25 @@ def test_find_and_replace_in_a_letter(person: Person, cocoon: Cocoon) -> None:
     expect(paper).to_contain_text("Signed by the lessee.")
 
 
+def test_the_undo_of_replace_all_takes_back_that_only(person: Person) -> None:
+    page = person.page
+    person.begin_work("Letter")
+    person.write("The tenant pays the tenant.")
+    paper = person.work.locator("[contenteditable='true']").first
+    undo = page.locator(".ct-toast").get_by_role("button", name=person.t("find.undo"), exact=True)
+    look_for(person, "tenant")
+    stands(person, 1, 2)
+    by(person, "renter")
+    person.button("find.all", bar(person)).click()
+    expect(undo).to_be_visible()
+    # Something else is written: it is the last step now, and the word that would take it back is gone.
+    paper.click()
+    page.keyboard.press("ControlOrMeta+End")
+    page.keyboard.type(" Thanks.")
+    expect(undo).to_have_count(0)
+    expect(paper).to_contain_text("The renter pays the renter. Thanks.")
+
+
 def test_replace_leaves_what_is_calculated(person: Person) -> None:
     fill(person, "Rent 40", "Heat 2", "Sum =B1")
     look_for(person, "40")

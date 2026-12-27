@@ -6,7 +6,7 @@ import { blocksOf } from "./edits/ops.js";
 import type { MockClient } from "./mock/client.js";
 import { startMock } from "./mock/start.js";
 import { getState } from "./state.js";
-import { ClientError, actions, client, useMessage, useMessageIds, useSession } from "./store.js";
+import { ClientError, actions, client, untilChanged, useMessage, useMessageIds, useSession } from "./store.js";
 
 const words = (doc: CanvasDoc, id: string): string => {
   const block = blocksOf(doc.content).find((one) => one.id === id);
@@ -174,6 +174,23 @@ describe("edit", () => {
     await actions.undo("d_letter");
     expect(words(letter(), "b_date")).toBe(before);
     expect(letter().canRedo).toBe(true);
+  });
+
+  it("knows a step as the last one until something else is written, here or elsewhere", async () => {
+    const over = vi.fn();
+    const made = await actions.edit("d_letter", [write("b_date", "all replaced")], { step: true });
+    expect(untilChanged(made, over)).toBe(true);
+    mock.emit({ type: "doc", sessionId: "s_letter", doc: structuredClone(letter()), by: { deviceId: "x", author: "user" } });
+    await mock.save("d_letter", { mode: "copy" } as never).catch(() => undefined);
+    expect(over).not.toHaveBeenCalled();
+    void actions.edit("d_letter", [write("b_date", "typed after")]);
+    expect(over).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not take what was typed before a step landed for the step", async () => {
+    const step = actions.edit("d_letter", [write("b_date", "all replaced")], { step: true });
+    void actions.edit("d_letter", [write("b_intro", "typed meanwhile")]);
+    expect(untilChanged(await step, vi.fn())).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import { actions, useLocale } from "../../../client/store.js";
 import { findWords } from "../../../i18n/find.js";
 import { useT } from "../../../i18n/index.js";
 import { tell } from "../../areas.js";
+import { toastUndoable } from "../undoable.js";
 import { step, type Fold } from "../source/find.js";
 import { mark, unmark } from "./marks.js";
 import { hitsIn, like, replaceOps, spotsOf, type Hit } from "./spots.js";
@@ -112,7 +113,7 @@ export function useWorkFind(doc: CanvasDoc, root: RefObject<HTMLElement | null>)
       const text = kept === 0 ? done : t(kept === 1 ? "leftOne" : "left", { done, n: kept });
       if (count === 0) return void toast({ text });
       put(hits, by).then(
-        () => toast({ text, tone: "success", act: { label: t("undo"), onPress: () => void actions.undo(doc.id).catch(() => undefined) }, stay: false }),
+        (made) => toastUndoable(made, t("undo"), { text, tone: "success", stay: false }),
         // The store said why.
         () => undefined,
       );
