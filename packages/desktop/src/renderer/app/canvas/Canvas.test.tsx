@@ -130,7 +130,7 @@ describe("Saving", () => {
     const fake = await scene();
     press("Save a copy");
     await waitFor(() => expect(fake.save).toHaveBeenCalledWith("d1", { mode: "copy", marked: false, format: "docx" }));
-    await screen.findByText("Saved as Letter.docx");
+    await screen.findByText("Saved as Letter.docx, in Cocoon");
     await act(async () => void runCommand("save"));
     await waitFor(() => expect(fake.save).toHaveBeenLastCalledWith("d1", { mode: "overwrite", path: "/Users/a/Cocoon/Letter.docx", marked: false, format: "docx" }));
   });
@@ -143,7 +143,7 @@ describe("Saving", () => {
       return { ...result, receipt: { ...result.receipt, unsupportedWarnings: ["A picture could not be added."] } };
     });
     press("Save a copy");
-    const told = await screen.findByText("Saved as Letter.docx. A picture could not be added.");
+    const told = await screen.findByText("Saved as Letter.docx, in Cocoon. A picture could not be added.");
     expect(told.closest(".ct-toast-warning")).not.toBeNull();
   });
 
@@ -225,6 +225,12 @@ describe("Proposals", () => {
     const toast = screen.getByText("All changes accepted").closest("li, [class*='toast']") as HTMLElement;
     fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(fake.undo).toHaveBeenCalledTimes(1));
+  });
+
+  it("speaks of one change when there was one", async () => {
+    await scene({ changes: [change("1")] });
+    press("Accept");
+    await screen.findByText("Change accepted");
   });
 
   it("decides the one that is shown by its own word", async () => {

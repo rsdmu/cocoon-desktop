@@ -16,6 +16,10 @@ export interface Answers {
 
 const boxOf = ({ options, value, boxes, box }: FormField): FieldBox => boxes?.[options?.indexOf(value) ?? -1] ?? box;
 
+/** All that is written in the fields: it changes with each of them. */
+export const writtenIn = ({ content }: CanvasDoc): string =>
+  content.kind === "source" ? JSON.stringify(content.fields?.map((field) => field.value)) ?? "" : "";
+
 /** What was written in the fields of a PDF is not in its words: it is added to them, for the search and for the sources. */
 export function useAnswers(doc: CanvasDoc): Answers {
   const fields = useRef<FormField[]>([]);

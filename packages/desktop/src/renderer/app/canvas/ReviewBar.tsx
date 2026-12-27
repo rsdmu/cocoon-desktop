@@ -169,14 +169,15 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     try {
       let stale = 0;
       // Each set decided is one step of undo, taken or refused.
-      let steps = 0;
+      const steps: number[] = [];
       for (const set of new Set(waiting.map((one) => one.set))) {
         const ids = waitingIn([set]).map((one) => one.change.id);
         const { changeSet } = await actions.settle(doc.id, set.id, { [verb]: "all" });
         stale += countOf(changeSet, ids, "stale");
-        if (countOf(changeSet, ids, verb === "accept" ? "accepted" : "rejected") > 0) steps += 1;
+        steps.push(countOf(changeSet, ids, `${verb}ed`));
       }
-      if (steps > 0) toast({ text: t(verb === "accept" ? "acceptedMany" : "rejectedMany"), tone: verb === "accept" ? "success" : undefined, act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps) }, stay: false });
+      const done = steps.reduce((sum, n) => sum + n, 0);
+      if (done > 0) toast({ text: t(`${verb}ed${done === 1 ? "One" : "Many"}`), tone: verb === "accept" ? "success" : undefined, act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps.filter(Boolean).length) }, stay: false });
       tellStale(stale);
       after();
     } catch {
@@ -188,8 +189,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   };
 
   useEffect(
-    () =>
-      answerCommands((command) => {
+    () => answerCommands((command) => {
         if (!current || (command !== "acceptChange" && command !== "rejectChange")) return false;
         void settle(command === "acceptChange" ? "accept" : "reject");
         return true;

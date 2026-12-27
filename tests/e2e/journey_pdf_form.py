@@ -271,6 +271,8 @@ def test_the_answers_of_a_pdf_are_found(person: Person, cocoon: Cocoon, tmp_path
     stands_on("Remarks")
     # Written again while the search is open: the page does not move, and the new words are found.
     field(person, "Remarks").fill("Livrer le lundi")
+    expect(person.work.get_by_text(person.t("source.match", at=1, count=1), exact=True)).to_have_count(0)
+    expect(mark).to_have_count(0)
     expect(field(person, "Remarks")).to_be_focused()
     search.fill("lundi")
     stands_on("Remarks")
