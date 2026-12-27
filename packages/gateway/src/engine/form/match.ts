@@ -189,8 +189,9 @@ function piecesOver(all: readonly Wanted[]): Map<Wanted, Wanted[]> {
       const [left, top, width] = other.field.pdf?.box ?? [];
       if (!A_STREET.test(other.key) || other.field.pdf!.page !== one.field.pdf!.page || left === undefined || top === undefined) return [];
       const down = y - top;
-      // On its line, or under it in the same column.
-      return (Math.abs(down) < 0.008 && x > left) || (down > 0 && down < 0.12 && x > left - 0.14 && x < left + width! + 0.05) ? [{ other, far: Math.max(down, 0) + Math.abs(x - left) / 20 }] : [];
+      // On its line, or under it: in the same column, or further along the next line of the same part.
+      const along = x < left + width! + 0.05 || (down < 0.06 && other.field.part === one.field.part);
+      return (Math.abs(down) < 0.008 && x > left) || (down > 0 && down < 0.12 && x > left - 0.14 && along) ? [{ other, far: Math.max(down, 0) + Math.abs(x - left) / 20 }] : [];
     });
     const street = over.sort((a, b) => a.far - b.far)[0]?.other;
     const about = ({ field }: Wanted): string => piecesOf(field.label).about;
@@ -222,10 +223,9 @@ function inOnePiece(out: Matched, all: readonly Wanted[], files: readonly Fact[]
         // « State » and « ZIP Code », then « Province » and « Postal Code »: one of the two pairs.
         const twins = others.filter((one) => one.key === key);
         const fits = twins.filter(({ field }) => (abroad(said[0]!.value) ? /\b(?:state|zip)\b/ : /\b(?:province|postal)\b/).test(evened(field.label)));
+        for (const one of fits.length ? twins : []) if (!fits.includes(one) && out.found.delete(one.field)) out.missing.push(one.field);
         const [right] = [...fits, ...twins];
-        const beside = twins.some(({ field }) => out.found.has(field) && !(fits.length && twins.length > fits.length && !fits.some((one) => one.field === field)));
-        if (beside || !out.missing.includes(right!.field)) continue;
-        for (const { field } of twins) if (out.found.delete(field)) out.missing.push(field);
+        if (twins.some(({ field }) => out.found.has(field)) || !out.missing.includes(right!.field)) continue;
         put(right!.field, key, said[0]!);
       }
     } else if (out.missing.includes(street.field) && !out.several.has(street.field)) {

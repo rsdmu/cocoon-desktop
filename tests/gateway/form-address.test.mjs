@@ -53,6 +53,10 @@ describe("the parts of one address", () => {
     const form = formOf("# Mailing address", ...address(LABELS[0], "two lines"), ["Province", { box: [0.1, 0.38, 0.2, 0.02] }], ["Postal Code", { box: [0.35, 0.38, 0.2, 0.02] }]);
     assert.deepEqual(answers(form, US), ["8 Pine Road", "Albany", "NY", "12207", null, null]);
     assert.deepEqual(answers(form, CA), ["8 Pine Road", "Lévis", null, null, "QC", "G6V 2B3"]);
+    // « Apt. » ends the line of the street, and « ZIP Code » stands under it, past the end of the street.
+    const wide = formOf("# Mailing address", ["Street number and name", { box: [0.1, 0.3, 0.5, 0.02] }], ["City", { box: [0.1, 0.35, 0.5, 0.02] }], ["State", { box: [0.62, 0.35, 0.08, 0.02] }], ["ZIP Code", { box: [0.74, 0.35, 0.2, 0.02] }], ["Province", { box: [0.1, 0.4, 0.28, 0.02] }], ["Postal Code", { box: [0.4, 0.4, 0.17, 0.02] }]);
+    assert.deepEqual(answers(wide, US), ["8 Pine Road", "Albany", "NY", "12207", null, null]);
+    assert.deepEqual(answers(wide, CA), ["8 Pine Road", "Lévis", null, null, "QC", "G6V 2B3"]);
   });
 });
 
