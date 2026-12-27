@@ -90,6 +90,13 @@ def test_a_lasting_wish_is_kept_after_a_yes(person: Person) -> None:
     person.see(re.compile(re.escape(signed)))
 
 
+def test_a_word_to_use_is_found_where_it_is_said_to_be(person: Person) -> None:
+    ask_from_home(person, person.pick("Remember to always say “client”, not “customer”.", "Retiens de toujours dire « client », pas « acheteur »."))
+    expect(last_answer(person)).to_contain_text(person.t("settings.writing"))
+    person.visit("settings/writing")
+    expect(person.page.get_by_role("textbox", name=person.t("settings.use"))).to_have_value("client", timeout=LONG)
+
+
 def test_a_conversation_begins_without_memory(person: Person) -> None:
     page = person.page
     made: list[object] = []

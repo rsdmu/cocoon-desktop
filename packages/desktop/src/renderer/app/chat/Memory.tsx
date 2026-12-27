@@ -19,14 +19,14 @@ function useAct(): [boolean, (act: () => Promise<unknown>) => void] {
   }];
 }
 
-/** Kept, at the person's own request. It stays in the conversation, with the way back. */
+/** Kept, at the person's own request, in the memory or in the settings: the page to look for it is named. The way back stays. */
 export function Remembered({ message, remembered }: { message: ChatMessage; remembered: NonNullable<ChatMessage["remembered"]> }) {
   const t = useT(chatWords);
   const mayUndo = useMe().kind !== "phone";
   const [busy, act] = useAct();
   return (
     <div className="ch-work">
-      <p role="status">{remembered.undone ? t("notRemembered") : t("remembered", { text: ended(remembered.text) })}</p>
+      <p role="status">{remembered.undone ? t("notRemembered") : t(remembered.where === "writing" ? "rememberedWriting" : "remembered", { text: ended(remembered.text) })}</p>
       {!remembered.undone && mayUndo && <Button busy={busy} onPress={() => act(() => client().undoRemembered(message.id))}>{t("undo")}</Button>}
     </div>
   );

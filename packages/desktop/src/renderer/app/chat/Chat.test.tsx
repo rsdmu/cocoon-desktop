@@ -99,6 +99,11 @@ describe("Chat", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
+  it("names the page of the settings that keeps a word to use", async () => {
+    await open(session([say("a1", "assistant", "", { remembered: { id: "w1", text: "Always say “client”, not “customer”", where: "writing" } })]));
+    screen.getByText("Kept in “Signature and vocabulary”: Always say “client”, not “customer”.");
+  });
+
   it("offers to remember, once, under the last answer only", async () => {
     const offered = say("a1", "assistant", "It is signed.", { offer: { id: "o", text: "Always sign “The team”?" } });
     await open(session([offered]));
