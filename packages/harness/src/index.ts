@@ -15,3 +15,4 @@ export { understand } from "./understand/index.js";
 export { writesToSomeone } from "./understand/someone.js";
 export { isClosing } from "./recipes/ending.js";
 export { recipes } from "./recipes/index.js";
+export { linesThatFit, toldBlock, usesMemory } from "./recipes/told.js";

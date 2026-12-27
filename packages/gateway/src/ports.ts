@@ -221,6 +221,12 @@ export interface ModelPort {
   dispose(): Promise<void>;
 }
 
+/** What the person asked Cocoon to remember. Never from a file, a page, an email or an answer. */
+export interface MemoryPort {
+  /** What may serve this request, the best first, in the person's words. A phone and a conversation without memory get nothing. */
+  about(input: { request: string; sessionId: string; device: Device }): string[];
+}
+
 export interface EnginePort {
   send(sessionId: string, input: SendMessageInput, device: Device): { user: ChatMessage; assistant: ChatMessage };
   stop(messageId: string): ChatMessage;

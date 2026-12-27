@@ -27,14 +27,15 @@ function mend(draft: Fact, facts: Fact[], lang: Lang): { fix: string; expected: 
 
 function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const facts = ledger(reader, brief);
+  const known = [...facts, ...(brief.told?.facts ?? [])];
   const spans = place(draft, reader.sentences(draft));
   const all = placed(reader, draft, brief.task.out);
   return all.flatMap((one) => {
     const { fact, span } = one;
     const around = holding(spans, span) ?? span;
     // « 9 h » alone is an hour or a length: one reading that holds is enough.
-    if (!fact.certain && all.some((other) => other.span.start === span.start && facts.some((f) => agrees(other.fact, f)))) return [];
-    if (facts.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end)) || shown(one, all, facts, draft, spans)) return [];
+    if (!fact.certain && all.some((other) => other.span.start === span.start && known.some((f) => agrees(other.fact, f)))) return [];
+    if (known.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end)) || shown(one, all, facts, draft, spans)) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);
@@ -91,7 +92,7 @@ function keptWords(reader: Reader, draft: string, brief: Brief): Finding[] {
 }
 
 function newNames(reader: Reader, draft: string, brief: Brief): Finding[] {
-  const known = stems(allSources(brief));
+  const known = stems(`${allSources(brief)}\n${brief.told?.text ?? ""}`);
   const names = reader.facts(draft, brief.task.out, "source").filter((f) => f.kind === "name");
   return [...new Map(names.map((f) => [f.key, f])).values()].flatMap((fact) => {
     const words = stems(fact.raw);
