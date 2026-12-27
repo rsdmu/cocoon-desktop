@@ -25,7 +25,7 @@ const HINT = new RegExp(
 /** « First name, 20 characters », « Date of birth as 2-digit month … », « State from the drop-down list ». */
 const HOW_IT_IS_WRITTEN = new RegExp(
   ",? (?:if|si) (?:(?:it|elle|il) (?:is|est) )?different.*$|,? (?:up to |jusqu'a |maximum |max )?\\d+ (?:digits?|chiffres?|characters?|caracteres?)\\b.*$|,? as (?:a )?\\d.*$|,? if (?:any|applicable)$|,? s'il y a lieu$|,? if outside .*$" +
-    "| (?:from|in) the (?:drop.?down|list|menu)\\b.*$| (?:a partir (?:de la|du)|dans (?:la|le)) (?:liste|menu)\\b.*$| from section \\d+$| de la section \\d+$" +
+    "| (?:from|in) the (?:drop.?down|list|menu)\\b.*$| (?:a partir (?:de la|du)|dans (?:la|le)) (?:liste|menu)\\b.*$|,? (?:from|de la) section \\d+$" +
     "| inscrite?s? (?:dans|sur) (?:le|votre) passeport$| (?:as )?(?:it appears|shown|written) (?:in|on) (?:the |your )?passport$",
 );
 
@@ -62,9 +62,9 @@ export function piecesOf(label: string): Pieces {
     .filter((one) => !HINT.test(one))
     .map((one) => one.replace(LINE_NUMBER, "").replace(HOW_IT_IS_WRITTEN, "").trim())
     // « Section 1. », « 3. »: a number, and nothing asked.
-    // « Address. If you have a P.O. box, see page 2. »
-    .filter((one, i) => i === 0 || !/^(?:if|si|s'il) /.test(one))
-    .filter((one) => one && !/^(?:\d{1,2}(?:\.\d{1,2})?|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
+    // « Address. If you have a P.O. box, see page 2. », and not « If yes, give the name of the club. Town ».
+    .filter((one, i, all) => i === 0 || (i < all.length - 1 && /\bn(?:ame|om)s?\b/.test(one)) || !/^(?:if|si|s'il) /.test(one))
+    .filter((one) => one && !/^(?:\d{1,2}(?:\.(?:\d{1,2}|[a-z]))?|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
   if (said.some((one) => one.length > PROSE)) return { own: said[0]!.split(/ [–—] /)[0]!, about: "" };
   return { own: said.at(-1) ?? "", about: said.slice(0, -1).join(". ") };
 }

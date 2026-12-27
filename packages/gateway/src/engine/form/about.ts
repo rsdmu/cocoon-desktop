@@ -76,6 +76,8 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
   /** « Your name » was asked: the form speaks to one person, and names the others. */
   let toYou = false;
   let last: Asked | null = null;
+  /** « Builder ____ » came just before: the « Last name » and the « First name » after it are the builder's. */
+  let naming = false;
   const met = new Set<string>();
   /** « Current employment » is the person's; after « Mother », it may be hers. */
   let before = "";
@@ -90,6 +92,7 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
       now = person = NOBODY;
       toYou = false;
       last = null;
+      naming = false;
     },
     meet: (label, heading, part = heading, value) => {
       const title = after(heading);
@@ -102,7 +105,9 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
       // « Your job », « Your spouse's job », then « Mailing address »: of the one it speaks to.
       if (toYou && now.role === "spouse" && !asked.role && PLACES.test(asked.key)) now = person = NOBODY;
       const paired = !asked.role && !asked.yours && !!last?.role && PAIR.test(`${last.key} ${asked.key}`);
-      const next = paired ? null : namedBy(asked, label, value, now);
+      const held = naming && NAMES.test(asked.key) && !asked.yours;
+      const next = paired || held ? null : namedBy(asked, label, value, now);
+      naming = held || (value === undefined && !!next?.role && !/\b(?:name|nom|prenom)/.test(fold(label)) && (!asked.known || asked.key === "name"));
       last = asked;
       const idOf = ({ key, role }: Asked): string => `${key}\n${role}\n${fold(part).replace(/ \((?:(?:if|si) [^)]{0,60}|continued|cont'?d|suite)\)$/, "")}`;
       // « Employer », after « Mother: ____ », is the mother's.

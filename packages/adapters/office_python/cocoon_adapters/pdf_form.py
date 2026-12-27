@@ -176,6 +176,8 @@ def _shown(one: Field) -> dict[str, Any]:
         out["also"] = one.also[:300]
     if one.title:
         out["title"] = one.title
+    if one.over:
+        out["over"] = one.over
     if one.near:
         out["near"] = one.near
     if one.kind == "choice":

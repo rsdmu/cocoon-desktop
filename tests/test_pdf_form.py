@@ -219,6 +219,31 @@ def test_a_note_or_a_sentence_on_a_strip_is_no_title(tmp_path: Path, policy: Pat
     assert _titles(strips("4. " + long, at=115), tmp_path / "number.pdf", policy)["a"].startswith("4. Write the town where")
 
 
+def test_a_blank_to_write_on_that_is_drawn_on_a_strip_is_no_title(tmp_path: Path, policy: PathPolicy) -> None:
+    for i, blank in enumerate(["_" * 90, "3. " + "_" * 90, "-" * 85]):
+        made = FormMaker().say(50, 40, "Your boat", 16).draw(40, 60, 540, 16, 0.7).say(44, 72, blank, 8).say(50, 110, "Town").text("a", 100, 98)
+        assert _titles(made, tmp_path / f"{i}.pdf", policy) == {"a": "Your boat"}, blank
+
+
+def test_a_page_whose_titles_cannot_be_found_is_still_given(tmp_path: Path, policy: PathPolicy, monkeypatch: pytest.MonkeyPatch) -> None:
+    from cocoon_adapters import pdf_labels
+
+    made = FormMaker().say(50, 60, "Skipper", 16).say(50, 130, "Town").text("b", 100, 118).say(50, 100, "Name").text("a", 100, 88)
+    made.page().say(50, 60, "Boat", 16).say(50, 130, "Colour").text("c", 100, 118)
+    path = made.save(tmp_path / "boat.pdf")
+    place = pdf_labels._place
+
+    def faulty(fields: list, *rest: object) -> list:
+        if fields[0].page == 0:
+            raise IndexError("no")
+        return place(fields, *rest)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(pdf_labels, "_place", faulty)
+    fields = read(path, policy)
+    # Without « Skipper », nobody knows whose name it is: the label is not given either.
+    assert [(name, one["label"], one.get("title", "")) for name, one in fields.items()] == [("a", "", ""), ("b", "", ""), ("c", "Colour", "Boat")]
+
+
 def test_a_title_may_have_words_after_it_or_stand_in_the_middle(tmp_path: Path, policy: PathPolicy) -> None:
     made = FormMaker().say(50, 60, "BOAT").say(50, 80, "Colour").text("c", 100, 68)
     made.say(50, 130, "C. SKIPPER", 11).say(200, 130, "The skipper is:").check("owner", 300, 120).say(316, 130, "the owner").say(50, 160, "Town of birth, as it was named then").text("a", 250, 148)
@@ -234,6 +259,48 @@ def test_a_title_may_have_words_after_it_or_stand_in_the_middle(tmp_path: Path, 
     assert _titles(made, tmp_path / "note.pdf", policy) == {"a": "CONTACTS (besides the owner)"}
     made = FormMaker().say(50, 60, "BOAT").say(50, 100, "CREW").say(50, 114, "Town").text("a", 90, 102, 100, 16).say(250, 114, "Street").text("b", 290, 98.5, 100, 19)
     assert _titles(made, tmp_path / "low.pdf", policy) == {"a": "CREW", "b": "CREW"}
+
+
+def test_a_heading_under_another_one_is_given_with_it(tmp_path: Path, policy: PathPolicy) -> None:
+    def over(made: FormMaker, name: str = "over") -> list[tuple[str, str]]:
+        return [(one["title"], one.get("over", "")) for one in read(made.save(tmp_path / f"{name}.pdf"), policy).values()]
+
+    under = FormMaker().say(50, 60, "Boat", 16).draw(40, 80, 520, 18, grey=0.8).say(50, 93, "THE CREW").say(50, 112, "HARBOUR").say(50, 140, "Town").text("a", 100, 128)
+    assert over(under) == [("HARBOUR", "THE CREW")]
+    far = FormMaker().say(50, 60, "Boat", 16).draw(40, 80, 520, 18, grey=0.8).say(50, 93, "THE CREW").say(50, 200, "HARBOUR").say(50, 230, "Town").text("a", 100, 218)
+    assert over(far) == [("HARBOUR", "")]
+    # The number tells, however far the first heading is, on this page or on the one before.
+    made = FormMaker().say(50, 60, "Section 2. The skipper", 16).say(50, 90, "2.1 Name", 13).say(50, 120, "First name").text("a", 120, 108)
+    made.say(50, 200, "2.2 Harbour", 13).say(50, 230, "Town").text("b", 100, 218).say(50, 300, "3. The boat", 16).say(50, 330, "Colour").text("c", 100, 318)
+    made.say(50, 400, "5.1 Its port", 13).say(50, 430, "Town").text("p", 100, 418)
+    made.page().say(50, 60, "3.1 Its harbour", 13).say(50, 90, "Town").text("d", 100, 78).say(50, 160, "4.1 Its sails", 13).say(50, 190, "Colour").text("e", 100, 178)
+    assert over(made) == [("2.1 Name", "Section 2. The skipper"), ("2.2 Harbour", "Section 2. The skipper"), ("3. The boat", ""), ("5.1 Its port", ""), ("3.1 Its harbour", "3. The boat"), ("4.1 Its sails", "")]
+
+
+def test_a_part_goes_on_over_the_page(tmp_path: Path, policy: PathPolicy) -> None:
+    first = FormMaker().say(50, 60, "Skipper", 16).say(50, 100, "Name").text("a", 100, 88)
+    on = first.page().say(50, 60, "Town").text("b", 100, 48).say(50, 120, "Boat", 16).say(50, 160, "Colour").text("c", 100, 148)
+    assert _titles(on, tmp_path / "on.pdf", policy) == {"a": "Skipper", "b": "Skipper", "c": "Boat"}
+    both = FormMaker().say(50, 60, "Section 2. The skipper", 16).say(50, 90, "2.1 Address", 13).say(50, 120, "Street").text("a", 100, 108).page().say(50, 60, "Town").text("b", 100, 48)
+    assert [one.get("over") for one in read(both.save(tmp_path / "both.pdf"), policy).values()] == ["Section 2. The skipper"] * 2
+    # Something is said over it: nobody knows whether the part goes on.
+    first = FormMaker().say(50, 60, "Skipper", 16).say(50, 100, "Name").text("a", 100, 88)
+    said = first.page().say(50, 60, "Tell us now where we may write to you, so that the harbour can answer in time.").say(50, 120, "Town").text("b", 100, 108)
+    assert _titles(said, tmp_path / "said.pdf", policy) == {"a": "Skipper", "b": ""}
+
+
+def test_a_long_heading_counts_when_it_is_larger_than_the_labels(tmp_path: Path, policy: PathPolicy) -> None:
+    long = "The person who looks after the boat while its owner is away for the winter, or for longer"
+    for size, title in ((13, long), (10, "Boat")):
+        made = FormMaker().say(50, 60, "Boat", 16).say(50, 100, long, size).say(50, 140, "Town").text("a", 100, 128)
+        assert _titles(made, tmp_path / f"{size}.pdf", policy) == {"a": title}
+
+
+def test_a_box_may_be_named_by_one_letter(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "SKIPPER").check("m", 106, 90).say(122, 100, "M.").check("f", 150, 90).say(166, 100, "Mme").say(50, 130, "Town").text("a", 100, 118)
+    assert _labels(made, tmp_path / "m.pdf", policy) == ["M", "Mme", "Town"]
+    alone = FormMaker().say(50, 100, "Motor").check("m", 86, 90)
+    assert _labels(alone, tmp_path / "alone.pdf", policy) == ["Motor"]
 
 
 def test_two_titles_side_by_side_are_not_one(tmp_path: Path, policy: PathPolicy) -> None:

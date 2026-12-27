@@ -3,7 +3,7 @@ import { fold } from "../language.js";
 import { follow } from "./about.js";
 import { shortDate } from "./dates.js";
 import { settled, type Field } from "./fields.js";
-import { askedBy, isOfASigner, isPersonal, ofBirth } from "./labels.js";
+import { askedBy, isCopy, isOfASigner, isPersonal, ofBirth } from "./labels.js";
 import { dayForm } from "./pieces.js";
 
 /** The fields of a PDF that are still to be filled, in the order one fills them. A box to tick and a signature are the person's. */
@@ -24,8 +24,8 @@ export function fieldsOfPdf(all: readonly FormField[]): Field[] {
     // « Place of birth » stands over a town, a province and a country, and over nothing after them.
     birth = ofBirth(part) && (part !== before || birth) && /^(?:city|province|country)$/.test(askedBy(label)?.key ?? "");
     before = part;
-    const here = ofBirth(part) && !birth ? part.split(". ").slice(0, -1).join(". ") : part;
-    const met = meet(label, here, here, value || undefined);
+    const here = isCopy(label) ? "" : ofBirth(part) && !birth ? part.split(". ").slice(0, -1).join(". ") : part;
+    const met = meet(label, here, isCopy(label) ? part : here, value || undefined);
     return locked || value ? [] : [{ ...base, ...met, ...(isPersonal(label) || isOfASigner(part) ? { personal: true } : {}) }];
   }));
 }
