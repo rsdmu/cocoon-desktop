@@ -279,6 +279,12 @@ describe("Home", () => {
     expect(fake.prepareModel).not.toHaveBeenCalled();
     expect(screen.getByTestId("model-missing").textContent).toContain("Free up some space");
   });
+
+  it("tries when the room on the disk could not be read", async () => {
+    await open({ model: { ...model, ready: false, freeDiskGb: 0 } });
+    press("Install");
+    expect(fake.prepareModel).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a download begun before", () => {
