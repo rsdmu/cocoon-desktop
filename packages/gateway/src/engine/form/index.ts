@@ -152,15 +152,16 @@ function asking(run: Run, names: readonly string[], fields: readonly Field[]): F
 }
 
 function fill(run: Run, doc: CanvasDoc, fields: readonly Field[], matched: Matched, searched: boolean, said: readonly Fact[], printed = false): void {
-  // A printed line may be no blank: only what code knows how to ask is named as empty.
-  const notes = notesOf(run, fields, printed ? { ...matched, missing: matched.missing.filter((field) => field.asked?.known) } : matched, searched, said, printed);
   if (printed) {
     run.live.about(doc.id);
-    if (matched.found.size) sayWhatToWrite(run, matched.found, whose);
+    const left = new Set(sayWhatToWrite(run, fields, matched.found, whose));
+    // A printed line may be no blank: only what code knows how to ask is named as empty.
+    const notes = notesOf(run, fields, { ...matched, missing: matched.missing.filter((field) => field.asked?.known && left.has(field)) }, searched, said, printed);
     for (const note of notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]) run.live.note(note);
     if (doc.content.kind === "source" && doc.content.pages.length > PAGES_READ) run.live.note(SAY.pagesRead(run.locale, String(PAGES_READ)));
     return;
   }
+  const notes = notesOf(run, fields, matched, searched, said, printed);
   propose(run, doc, doc.content.kind === "source" ? pdfEdits(run, matched.found) : editsOf(run, blocksOf(doc.content), matched.found), notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]);
 }
 

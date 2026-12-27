@@ -49,11 +49,36 @@ describe("a form that is only printed", () => {
     assert.deepEqual(work.looked, [at("club.pdf")]);
   });
 
+  it("says to check each line before writing it", async () => {
+    assert.match((await ask(box(CLUB))).text, /This is what to write on it\. Check each line against the form before you write it\.\n/);
+  });
+
+  it("gives once an answer that a page asks for several times, and says so", async () => {
+    const HOME = { "me.docx": text("Name: Nadia Fortin", "City: Halifax", "Province: Nova Scotia", "Phone: 418 555-0123") };
+    const said = async (...blanks) => (await ask(box([blank("Name"), ...blanks.map(([label, more], i) => blank(label, { id: `n${i}`, ...more }))], HOME))).text;
+    const AGAIN = " (asked more than once on this page: check where it goes)";
+    const twice = await said(["City"], ["Province"], ["CITY:"], ["Phone", { page: 2 }]);
+    assert.ok(twice.includes(`- City: Halifax [2]${AGAIN}\n- Province: Nova Scotia [3]\n\n**Page 2**\n- Phone: 418 555-0123 [4]`), twice);
+    assert.equal(twice.split("asked more than once").length, 2);
+    assert.doesNotMatch(twice, /I did not find/);
+    // A whole address asked twice: one line for each part of it.
+    const address = [["Street Number and Name"], ["City or Town"], ["Province"]];
+    const both = (await ask(box([blank("Name"), ...[...address, ...address].map(([label], i) => blank(label, { id: `n${i}` }))], { "me.docx": text("Name: Nadia Fortin", "Address: 8 Pine Road", "City: Halifax", "Province: Nova Scotia") }))).text.split("\n").filter((line) => line.startsWith("- "));
+    assert.deepEqual(both, ["- Name: Nadia Fortin [1]", `- Street Number and Name: 8 Pine Road [2]${AGAIN}`, `- City or Town: Halifax [3]${AGAIN}`, `- Province: Nova Scotia [4]${AGAIN}`]);
+    // Two titles tell them apart.
+    const titled = await said(["City", { part: "Home address" }], ["City", { part: "Mailing address" }]);
+    assert.match(titled, /- City \(Home address\): Halifax \[2\]/);
+    assert.doesNotMatch(titled, /asked more than once/);
+    // So do two pages.
+    const paged = await said(["City", { part: "Home address" }], ["City", { part: "Mailing address", page: 2 }]);
+    assert.match(paged, /- City: Halifax \[2\]\n\n\*\*Page 2\*\*\n- City: Halifax \[2\]/);
+  });
+
   it("speaks French, and joins an answer of two lines", async () => {
     const work = box([blank("Nom"), blank("Adresse", { lines: true })], { "moi.docx": text("Nom : Zoé Côté", "Adresse : 8, rue du Pin, Lévis (Québec) G6V 2B3") });
     work.settings.patch({ locale: "fr" });
     const m = await ask(work, "Remplis ce formulaire avec moi.docx", "club.pdf", "moi.docx");
-    assert.match(m.text, /^Ce formulaire est seulement imprimé/);
+    assert.match(m.text, /^Ce formulaire est seulement imprimé.*Vérifiez chaque ligne sur le formulaire avant de l’écrire\.\n/);
     assert.match(m.text, /- Nom\u00a0: Zoé Côté \[1\]\n- Adresse\u00a0: 8, rue du Pin/);
   });
 
