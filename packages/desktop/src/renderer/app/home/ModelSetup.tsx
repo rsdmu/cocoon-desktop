@@ -5,7 +5,7 @@ import { toastError } from "../../client/say.js";
 import { client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
 import { useT } from "../../i18n/index.js";
-import { Button, Progress } from "@cocoon/kit";
+import { Button, Progress, tagOf } from "@cocoon/kit";
 import "./ModelSetup.css";
 
 const GIGA = 1e9;
@@ -16,8 +16,7 @@ const keptOf = (model: ModelReadinessStatus & { keptBytes?: number }): number =>
 
 export function gigabytes(locale: LocaleCode, bytes: number): string {
   const digits = bytes >= 10 * GIGA ? 0 : 1;
-  const tag = locale === "fr" ? "fr-CA" : "en-CA";
-  return new Intl.NumberFormat(tag, { style: "unit", unit: "gigabyte", maximumFractionDigits: digits }).format(bytes / GIGA);
+  return new Intl.NumberFormat(tagOf(locale), { style: "unit", unit: "gigabyte", maximumFractionDigits: digits }).format(bytes / GIGA);
 }
 
 /** What the download takes: the size it announced, else that of the version for this computer. */

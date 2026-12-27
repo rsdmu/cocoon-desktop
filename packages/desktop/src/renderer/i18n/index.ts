@@ -1,5 +1,5 @@
 import type { Bilingual, LocaleCode } from "@cocoon/shared";
-import { translate, type T, type Words } from "@cocoon/kit";
+import { tagOf, translate, type T, type Words } from "@cocoon/kit";
 import { useLocale } from "../client/store.js";
 
 export { translate, words } from "@cocoon/kit";
@@ -19,7 +19,7 @@ export function useSay(): (both: Bilingual) => string {
   return (both) => both[locale];
 }
 
-export const number = (locale: LocaleCode, n: number): string => new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA").format(n);
+export const number = (locale: LocaleCode, n: number): string => new Intl.NumberFormat(tagOf(locale)).format(n);
 
 /** « 3 changes », « 1 change », « 0 modification » : French counts zero as one. */
 export function plural(locale: LocaleCode, n: number, one: string, many: string): string {
@@ -34,7 +34,7 @@ export function nights(from: number, to: number): number {
 }
 
 export function when(locale: LocaleCode, iso: string, now = Date.now()): string {
-  const tag = locale === "fr" ? "fr-CA" : "en-CA";
+  const tag = tagOf(locale);
   const then = new Date(iso);
   const minutes = Math.round((now - then.getTime()) / 60000);
   if (minutes < 1) return locale === "fr" ? "à l’instant" : "just now";

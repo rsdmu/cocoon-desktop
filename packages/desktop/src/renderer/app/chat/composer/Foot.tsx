@@ -30,7 +30,7 @@ export function Add({ begin, busy, nativePicker, onPick, onFiles, onSign }: AddP
   const t = useT(composerWords);
   const files = useRef<HTMLInputElement>(null);
   const items: MenuItem[] = [
-    ...(begin ? [...begin, { id: "then", kind: "line" as const }] : []),
+    ...(begin ?? []),
     { id: "file", label: t("attachFiles"), icon: "file", onPress: () => (nativePicker ? onPick("file") : files.current?.click()) },
     ...(nativePicker ? [{ id: "folder", label: t("attachFolder"), icon: "folder" as const, onPress: () => onPick("folder") }] : []),
     { id: "mention", label: t(begin ? "groupAccounts" : "mention"), icon: "link", keys: "@", onPress: () => onSign("@") },
