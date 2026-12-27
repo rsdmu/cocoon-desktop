@@ -160,7 +160,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
-      {!streaming && remembered && <Remembered message={message} remembered={remembered} />}
+      {!streaming && <Remembered message={message} />}
       {!streaming && offer && !remembered && last && canEdit && <Offer message={message} offer={offer} />}
       {told && <StepsList steps={steps} />}
       {!streaming && (text || compared || ended || message.status === "stopped") && (

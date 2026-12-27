@@ -19,15 +19,19 @@ function useAct(): [boolean, (act: () => Promise<unknown>) => void] {
   }];
 }
 
-/** Kept, at the person's own request, in the memory or in the settings: the page to look for it is named. The way back stays. */
-export function Remembered({ message, remembered }: { message: ChatMessage; remembered: NonNullable<ChatMessage["remembered"]> }) {
+/** Kept or deleted at the person's own request, with the way back. What went into the settings names its page. */
+export function Remembered({ message }: { message: ChatMessage }) {
   const t = useT(chatWords);
   const mayUndo = useMe().kind !== "phone";
   const [busy, act] = useAct();
+  const { remembered, forgotten } = message;
+  const told = remembered ?? forgotten;
+  if (!told) return null;
+  const said = !remembered ? "forgotten" : remembered.where === "writing" ? "rememberedWriting" : "remembered";
   return (
     <div className="ch-work">
-      <p role="status">{remembered.undone ? t("notRemembered") : t(remembered.where === "writing" ? "rememberedWriting" : "remembered", { text: ended(remembered.text) })}</p>
-      {!remembered.undone && mayUndo && <Button busy={busy} onPress={() => act(() => client().undoRemembered(message.id))}>{t("undo")}</Button>}
+      <p role="status">{told.undone ? t(remembered ? "notRemembered" : "notForgotten") : t(said, { text: ended(told.text) })}</p>
+      {!told.undone && mayUndo && <Button busy={busy} onPress={() => act(() => client().undoRemembered(message.id))}>{t("undo")}</Button>}
     </div>
   );
 }

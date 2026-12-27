@@ -99,6 +99,16 @@ describe("Chat", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
+  it("says what is forgotten, with the way back", async () => {
+    const gone = say("a1", "assistant", "", { forgotten: { id: "m1", text: "My colleague is Ana Roy", createdAt: "2026-12-27T12:00:00Z" } });
+    await open(session([say("u1", "user", "Forget Ana"), gone]));
+    screen.getByText("Forgotten: My colleague is Ana Roy.");
+    fake.undoRemembered.mockResolvedValue({ ...gone, forgotten: { ...gone.forgotten, undone: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Still remembered.");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
   it("names the page of the settings that keeps a word to use", async () => {
     await open(session([say("a1", "assistant", "", { remembered: { id: "w1", text: "Always say “client”, not “customer”", where: "writing" } })]));
     screen.getByText("Kept in “Signature and vocabulary”: Always say “client”, not “customer”.");

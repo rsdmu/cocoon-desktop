@@ -57,7 +57,7 @@ export class OfficeTalk extends OfficeWork {
     });
   }
   undoRemembered(messageId: string): Promise<ChatMessage> {
-    return this.told(messageId, ({ remembered }) => ({ remembered: remembered && { ...remembered, undone: true } }));
+    return this.told(messageId, ({ remembered, forgotten }) => (remembered ? { remembered: { ...remembered, undone: true } } : { forgotten: forgotten && { ...forgotten, undone: true } }));
   }
   answerOffer(messageId: string, answer: "yes" | "no"): Promise<ChatMessage> {
     return this.told(messageId, ({ offer }) => ({

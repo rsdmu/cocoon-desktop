@@ -13,6 +13,8 @@ export interface MemoryLine {
 export interface MemoryTold {
   /** The person asked to keep this: in the memory, or in its place of the settings (the signature, a word to use). `text`: only what is kept, in the person's words. */
   remembered?: { id: string; text: string; where: "memory" | "writing"; undone?: true };
+  /** The person asked to forget this line: it is deleted. It stands here whole, so that « Undo » gives it back; the same route takes back either act. */
+  forgotten?: MemoryLine & { undone?: true };
   /** Said again by the person: it can be kept. `text` is the question, in their language. */
   offer?: { id: string; text: string; answer?: "yes" | "no" };
   /** Facts of the memory whose figure or name stands in the answer. Not the lines on how to write. */
