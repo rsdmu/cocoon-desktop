@@ -1,6 +1,6 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type AppState, type Settings, type UpdateStatus } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type ContentAfter, type RemovalResult, type Settings, type UpdateStatus } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
 import type { CocoonClient } from "../../client/types.js";
 import { Toasts } from "@cocoon/kit";
@@ -128,6 +128,32 @@ describe("SettingsPage", () => {
     fireEvent.change(keep, { target: { value: "always" } });
     await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: null }));
     expect(fake.patchSettings).toHaveBeenCalledTimes(3);
+  });
+
+  it("removes Cocoon with the choice made for the content, and says why it could not", async () => {
+    const removeApp = vi.fn(async (): Promise<RemovalResult> => ({ ok: false, why: "busy" }));
+    const host = { nativePicker: true, pdf: true, reveal: true, removal: ["keep", "days90", "delete"] as ContentAfter[] };
+    await open("privacy", { app: { host }, client: { removeApp } });
+    fireEvent.click(screen.getByText("Advanced"));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole<HTMLInputElement>("radio", { name: /^Keep my requests/ }).checked).toBe(true);
+    fireEvent.click(dialog.getByRole("radio", { name: /90 days/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    await dialog.findByText(/^An answer is being written/);
+    expect(removeApp).toHaveBeenCalledExactlyOnceWith("days90");
+    // To delete, one press is not enough.
+    removeApp.mockResolvedValue({ ok: true });
+    fireEvent.click(dialog.getByRole("radio", { name: /^Delete them now/ }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Remove|^Hold/ }));
+    expect(removeApp).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer to remove Cocoon where the window cannot", async () => {
+    await open("privacy");
+    fireEvent.click(screen.getByText("Advanced"));
+    await screen.findByText("Delete all requests and drafts");
+    expect(screen.queryByText("Remove Cocoon")).toBeNull();
   });
 
   it("changes a shortcut, tells a conflict, and swaps", async () => {

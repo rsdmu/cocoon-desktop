@@ -283,6 +283,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     pick: (kind) => post("/api/grants", { kind }),
     grantPath: (path, kind) => post("/api/grants/path", { path, kind }),
     revokeGrant: (one) => remove(`/api/grants/${id(one)}`),
+    removeApp: (content) => post("/api/app/remove", { content }),
     reveal: (path) => post("/api/reveal", { path }),
 
     connectors: () => get("/api/connectors"),
