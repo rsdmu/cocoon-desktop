@@ -13,14 +13,17 @@ const nameOf = (path: string) => path.split(/[\\/]/).pop() ?? path;
  * « Show me where it says so »: goes to the page and finds the words quoted. Asked while the file
  * still opens, it waits for it.
  */
-export function useGoal(doc: CanvasDoc, count: number, textOf: (page: number) => Promise<string>, goTo: (page: number) => void) {
+export function useGoal(
+  doc: CanvasDoc, count: number, textOf: (page: number) => Promise<string>,
+  quoted: (page: number, excerpt: string) => Hit | null, goTo: (page: number) => void,
+) {
   const t = useT(sourceWords);
   const [asked, setAsked] = useState<{ page: number | null; excerpt: string; at: number } | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [told, setTold] = useState("");
   const { id, sourcePath, title } = doc;
-  const now = useRef({ textOf, goTo, t });
-  now.current = { textOf, goTo, t };
+  const now = useRef({ textOf, quoted, goTo, t });
+  now.current = { textOf, quoted, goTo, t };
 
   useEffect(() => {
     const reveal = hear("reveal", ({ docId, page, excerpt }) => {
@@ -49,7 +52,7 @@ export function useGoal(doc: CanvasDoc, count: number, textOf: (page: number) =>
       const pages = page === null ? Array.from({ length: count }, (_, i) => i + 1) : [Math.min(count, Math.max(1, page))];
       let hit: Hit | null = null;
       for (const one of excerpt.trim() ? pages : []) {
-        hit = findExcerpt(one, await now.current.textOf(one).catch(() => ""), excerpt);
+        hit = findExcerpt(one, await now.current.textOf(one).catch(() => ""), excerpt) ?? now.current.quoted(one, excerpt);
         if (gone) return;
         if (hit) break;
       }

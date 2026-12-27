@@ -8,6 +8,7 @@ export { profileFor } from "./model/profiles.js";
 export { createEvidence } from "./evidence/index.js";
 export { createChecks } from "./check/index.js";
 export { leaning } from "./check/judge.js";
+export { agrees, isExact } from "./check/match.js";
 export { askedLanguage, languageOf, otherLanguage, SMALL_WORDS } from "./understand/language.js";
 export { leftUnfilled } from "./understand/pasted.js";
 export { understand } from "./understand/index.js";

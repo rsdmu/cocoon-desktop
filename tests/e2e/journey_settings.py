@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from playwright.sync_api import Locator, expect
+from playwright.sync_api import Locator, Route, expect
 
 from .journey_start import advanced
 from .journey_text import LETTERS, paper
@@ -120,6 +120,24 @@ def test_a_choice_that_is_not_saved_is_tried_again(person: Person) -> None:
     again.click()
     saved(person)
     page.reload()
+    expect(size).to_be_checked()
+
+
+def test_a_choice_without_an_answer_holds_nothing(person: Person) -> None:
+    """The first request never ends: it is given up, and the choice made after it is kept."""
+    page = person.page
+    person.visit("settings")
+    main = page.get_by_role("main")
+    tone = main.get_by_role("combobox", name=person.t("settings.tone"))
+    size = page.get_by_role("radio", name=person.t("settings.sizeLarge"), exact=True)
+    held: list[Route] = []
+    page.route("**/api/settings", lambda route: route.continue_() if held else held.append(route))
+    first = tone.input_value()
+    tone.select_option("warm")
+    size.click(force=True)
+    expect(tone).to_have_value(first, timeout=LONG)
+    page.reload()
+    expect(tone).to_have_value(first)
     expect(size).to_be_checked()
 
 

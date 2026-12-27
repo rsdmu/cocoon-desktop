@@ -6,7 +6,7 @@ export const chatWords = words({
   en: {
     aiLine: "Cocoon is an AI assistant. Check names and figures before you send.",
     untitled: "Untitled",
-    thread: "Requests",
+    thread: "Messages",
     you: "You",
     cocoon: "Cocoon",
     rename: "Rename",
@@ -31,6 +31,7 @@ export const chatWords = words({
     changeIt: "Change the document",
     newAnswer: "New answer",
     working: "Working",
+    long: "This can take a few minutes. You can go on working.",
     stepsDone: "Steps",
     stepsFailed: "One step failed",
     sources: "Sources",
@@ -75,7 +76,7 @@ export const chatWords = words({
   fr: {
     aiLine: "Cocoon est un assistant d’IA. Vérifiez les noms et les chiffres avant d’envoyer.",
     untitled: "Sans titre",
-    thread: "Demandes",
+    thread: "Messages",
     you: "Vous",
     cocoon: "Cocoon",
     rename: "Renommer",
@@ -100,6 +101,7 @@ export const chatWords = words({
     changeIt: "Modifier le document",
     newAnswer: "Nouvelle réponse",
     working: "En cours",
+    long: "Cela peut prendre quelques minutes. Vous pouvez continuer à travailler.",
     stepsDone: "Étapes",
     stepsFailed: "Une étape a échoué",
     sources: "Sources",
@@ -177,5 +179,25 @@ export const suggestions: Record<DocKind | "none", Record<LocaleCode, [string, s
   source: {
     en: ["Summarize this document with its pages", "List the dates and amounts", "Write a reply to this document"],
     fr: ["Résumer ce document en citant les pages", "Dresser la liste des dates et des montants", "Rédiger une réponse à ce document"],
+  },
+};
+
+/** The same, when what is open holds nothing yet: something to write, not to correct. */
+export const beginnings: Record<Exclude<DocKind, "source">, Record<LocaleCode, [string, string, string]>> = {
+  text: {
+    en: ["Write a letter to ask for a repair", "Write a one-page report", "Write a thank-you note"],
+    fr: ["Écrire une lettre pour demander une réparation", "Rédiger un rapport d’une page", "Écrire un mot de remerciement"],
+  },
+  sheet: {
+    en: ["Make a monthly budget with totals", "Make a list of guests and their replies", "Make a weekly schedule"],
+    fr: ["Faire un budget mensuel avec les totaux", "Faire une liste d’invités et leurs réponses", "Faire un horaire de la semaine"],
+  },
+  slides: {
+    en: ["Make five slides to present a project", "Make slides for a team meeting", "Make slides from a document that I attach"],
+    fr: ["Présenter un projet en cinq diapositives", "Faire des diapositives pour une réunion d’équipe", "Faire des diapositives à partir d’un document que je joins"],
+  },
+  email: {
+    en: ["Write an email to move a meeting to Thursday", "Write an email to ask for a quote", "Write a thank-you email"],
+    fr: ["Écrire un courriel pour déplacer une réunion à jeudi", "Écrire un courriel pour demander une soumission", "Écrire un courriel de remerciement"],
   },
 };

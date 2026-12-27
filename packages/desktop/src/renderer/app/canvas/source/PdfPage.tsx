@@ -16,6 +16,7 @@ export interface PdfPageProps {
   /** The whole page is what was asked for. */
   edge: boolean;
   words: (page: number) => Promise<PageWords>;
+  answerAt: (hit: Hit) => Box | null;
   /** The words asked for stand at this height of the page, 0 to 1. */
   onPlace: (page: number, hit: Hit, part: number) => void;
 }
@@ -24,7 +25,7 @@ export interface PdfPageProps {
 const SETTLE = 90;
 
 /** One sheet: the picture, the marks, and over them the words that can be selected. */
-export const PdfPage = memo(function PdfPage({ pdf, number, scale, box, label, hits, current, edge, words, onPlace }: PdfPageProps) {
+export const PdfPage = memo(function PdfPage({ pdf, number, scale, box, label, hits, current, edge, words, answerAt, onPlace }: PdfPageProps) {
   const sheet = useRef<HTMLElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -110,9 +111,12 @@ export const PdfPage = memo(function PdfPage({ pdf, number, scale, box, label, h
     if (!text || !sheet.current) return;
     const all = current && !hits.includes(current) ? [...hits, current] : hits;
     const frame = sheet.current;
-    const next = all.map((hit) => ({ hit, boxes: boxesOf(frame, text.divs, text.words, hit.start, hit.end) }));
+    const next = all.map((hit) => {
+      const answer = answerAt(hit);
+      return { hit, boxes: answer ? [answer] : boxesOf(frame, text.divs, text.words, hit.start, hit.end) };
+    });
     setBoxes(next);
-  }, [text, hits, current]);
+  }, [text, hits, current, answerAt]);
 
   const place = boxes.find((one) => one.hit === current)?.boxes[0];
   useEffect(() => {

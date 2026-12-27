@@ -61,6 +61,7 @@
 /* ── What happens now ── */
 .ch-steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ct-space-2);
   width: 100%;
 }
@@ -104,6 +105,19 @@ button.ch-steps-line:hover {
   white-space: nowrap;
 }
 
+.ch-steps-time {
+  flex: none;
+  color: var(--ct-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-steps-long {
+  margin: 0;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
 .ch-steps-all {
   width: 100%;
 }
@@ -133,6 +147,12 @@ button.ch-steps-line:hover {
   line-height: var(--ct-leading-s);
 }
 
+/* What the words of a decision have at their sides stays out of the column. */
+.ch-refused {
+  display: flex;
+  gap: var(--ct-space-4);
+}
+
 /* Out of sight until one comes near, by pointer, keyboard or a tap. With a finger, the last answer keeps them. */
 .ch-acts {
   position: absolute;
@@ -147,6 +167,12 @@ button.ch-steps-line:hover {
 }
 
 .ch-message:is(:hover, :focus-within) > .ch-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Stopped, there is nothing to read: what is left to do is shown. */
+.ch-message[data-status="stopped"] > .ch-acts[data-last] {
   opacity: 1;
   pointer-events: auto;
 }

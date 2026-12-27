@@ -51,6 +51,54 @@ def test_an_answer_becomes_a_change(person: Person, cocoon: Cocoon) -> None:
     expect(change).to_have_count(0)
 
 
+def test_reject_all_is_taken_back(person: Person) -> None:
+    page = person.page
+    person.open_file(ROOT / LETTERS[person.locale])
+    before = paper(person).inner_text()
+    person.ask(person.pick("Make this letter more formal", "Rendez cette lettre plus formelle"))
+    review = page.get_by_role("toolbar", name=person.t("canvas.review"))
+    expect(review).to_be_visible(timeout=LONG)
+    person.answered()
+    waiting = person.work.locator(".cv-change")
+    many = waiting.count()
+    assert many > 1
+    person.button("canvas.rejectAll", review).click()
+    expect(review).to_have_count(0)
+    expect(waiting).to_have_count(0)
+    person.button("canvas.undo", page.locator(".ct-toast")).click()
+    expect(review).to_be_visible(timeout=LONG)
+    expect(waiting).to_have_count(many)
+    person.button("canvas.rejectAll", review).click()
+    expect(paper(person)).to_have_text(before, use_inner_text=True)
+
+
+def test_a_poor_answer_is_one_press_from_another(person: Person) -> None:
+    """Refused, asked again, put otherwise: without writing the request twice, nor looking for it."""
+    person.open_file(ROOT / LETTERS[person.locale])
+    asked = person.pick("Make this letter more formal", "Rendez cette lettre plus formelle")
+    person.ask(asked)
+    review = person.page.get_by_test_id("cv-review")
+    expect(review).to_be_visible(timeout=LONG)
+    again, other = person.button("chat.tryAgain", person.talk), person.button("chat.editRequest", person.talk)
+    expect(again).to_have_count(0)
+    person.button("canvas.rejectAll").click()
+    expect(review).to_have_count(0)
+    again.click()
+    expect(review).to_be_visible(timeout=LONG)
+    person.button("canvas.rejectAll").click()
+    person.composer.fill("Gardez la date.")
+    other.click()
+    # What was being written stays.
+    expect(person.composer).to_have_value(f"Gardez la date.\n{asked}")
+    expect(person.composer).to_be_focused()
+    # An answer in words has the same acts under it, where it stands.
+    person.composer.fill("")
+    person.ask(person.pick("What does this letter say?", "Que dit cette lettre?"))
+    person.answered()
+    for act in (person.button("chat.copy", person.talk), again, other):
+        expect(act.last).to_be_visible()
+
+
 def test_two_requests_in_a_row(person: Person) -> None:
     """The second is asked before the first has its yes: it is done on the text to come, and one yes gives both."""
     page = person.page

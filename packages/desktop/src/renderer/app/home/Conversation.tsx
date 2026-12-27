@@ -83,6 +83,7 @@ export function Conversation({ session, leaving, onDelete }: ConversationProps) 
   return (
     <Row
       title={title}
+      line={work && work.title !== name ? work.title : undefined}
       href={renaming ? undefined : hrefOf({ page: "session", sessionId: session.id })}
       end={!renaming && (
         <>

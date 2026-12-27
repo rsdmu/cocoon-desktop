@@ -330,6 +330,13 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   text-decoration: none;
 }
 
+/* Read only: these words will not come. */
+.cv-late {
+  padding-inline-start: var(--ct-space-2);
+  border-inline-start: 2px solid var(--ct-ink-3);
+  color: var(--ct-ink-2);
+}
+
 .cv-added .cv-table-scroll {
   margin-inline: 0;
 }

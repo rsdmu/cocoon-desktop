@@ -34,8 +34,10 @@ function Name({ doc, readOnly, saving }: NameProps) {
   const name = doc.title || t("untitled");
   const path = doc.savedPath ?? doc.sourcePath;
   const file = path ? fileNameOf(path) : "";
+  // What is only read is no draft of anyone.
+  const unsaved = () => (doc.content.kind === "source" && !isForm(doc.content) ? "" : t(doc.origin === "word" ? "where_word" : "where_draft"));
   // The name of the file only when it is not the name of the work said twice.
-  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : t(doc.origin === "word" ? "where_word" : "where_draft");
+  const where = path ? (file.replace(/\.[^.]+$/, "") === doc.title ? "" : file) : unsaved();
   const second = saving ? t("saving") : [where, readOnly && doc.content.kind !== "source" ? t("viewOnly") : ""].filter(Boolean).join(" · ");
 
   useEffect(() => {
@@ -118,7 +120,7 @@ interface Props {
   saving: Saving;
   readOnly: boolean;
   canEdit: boolean;
-  /** Little room: redo goes in « More », and Save has one word. */
+  /** Little room: redo and the earlier requests go in « More », and Save has one word. */
   tight: boolean;
   /** Proposals wait: they are decided first, and Save comes back after. */
   waiting: boolean;
@@ -149,10 +151,10 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
   const sends = doc.content.kind === "email" && sender !== null;
   const undo = () => void actions.undo(doc.id).catch(() => undefined);
   const redo = () => void actions.redo(doc.id).catch(() => undefined);
-  const stepped = !readOnly && (doc.canUndo || doc.canRedo);
 
   const before: MenuItem[] = [];
-  if (tight && stepped) before.push({ id: "redo", label: t("redo"), icon: "redo", keys: keys.redo, why: doc.canRedo ? undefined : t("noRedo"), onPress: redo });
+  if (tight) before.push({ id: "earlier", label: t("earlier"), icon: "chat", checked: earlier || undefined, onPress: onEarlier });
+  if (tight && !readOnly) before.push({ id: "redo", label: t("redo"), icon: "redo", keys: keys.redo, why: doc.canRedo ? undefined : t("noRedo"), onPress: redo });
   if (!readOnly) {
     before.push({ id: "as", label: t("saveCopyAs"), icon: "copy", onPress: () => saving.ask({ kind: "copy" }) });
     if (originalFormat(doc)) before.push({ id: "over", label: t("saveOver"), icon: "file", onPress: () => saving.ask({ kind: "over" }) });
@@ -169,14 +171,17 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
         <DocTabs docs={docs} activeId={doc.id} onChoose={onChoose} />
         <Lost key={doc.id} doc={doc} />
       </div>
+      <div className="cv-top-acts">
+        {/* « Save » comes and goes, so it stands first: nothing else ever moves, least of all under a press. */}
+        {!readOnly && !waiting && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} main={!sends} />}
+        {!readOnly && <IconButton icon="undo" label={t("undo")} keys={keys.undo} why={doc.canUndo ? undefined : t("noUndo")} onPress={undo} />}
+        {!readOnly && !tight && <IconButton icon="redo" label={t("redo")} keys={keys.redo} why={doc.canRedo ? undefined : t("noRedo")} onPress={redo} />}
+      </div>
       {tools}
       <div className="cv-top-acts" role="toolbar" aria-label={t("region")}>
-        <IconButton icon="history" label={t("earlier")} expanded={earlier} onPress={onEarlier} data-testid="cv-earlier" />
-        {stepped && <IconButton icon="undo" label={t("undo")} keys={keys.undo} why={doc.canUndo ? undefined : t("noUndo")} onPress={undo} />}
-        {stepped && !tight && <IconButton icon="redo" label={t("redo")} keys={keys.redo} why={doc.canRedo ? undefined : t("noRedo")} onPress={redo} />}
+        {!tight && <IconButton icon="chat" label={t("earlier")} expanded={earlier} onPress={onEarlier} data-testid="cv-earlier" />}
         <ExportMenu doc={doc} saving={saving} before={before} whole={whole} canEdit={canEdit} moreRef={moreRef} onNew={onNew} onReveal={onReveal} onClose={onClose} />
         <span className="unseen" role="status">{slow ? t("saving") : ""}</span>
-        {!readOnly && !waiting && (saving.state !== "saved" || saving.done) && <SaveAct doc={doc} saving={saving} tight={tight} next={moreRef} main={!sends} />}
       </div>
     </header>
   );

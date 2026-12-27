@@ -100,15 +100,32 @@ class Cocoon:
 
     def wait_eleven_minutes(self) -> None:
         """With `WITH_ACCOUNT`: the clock of the gateway jumps, as after a sleep of the computer."""
+        self._tell("late")
+
+    def hold(self) -> None:
+        """With `WITH_ACCOUNT`: the assistant writes no word until `go`, as on a slow computer."""
+        self._tell("hold")
+
+    def go(self) -> None:
+        self._tell("go")
+
+    def _tell(self, line: str) -> None:
         assert self._process and self._process.stdin
-        self._process.stdin.write("late\n")
+        self._process.stdin.write(f"{line}\n")
         self._process.stdin.flush()
 
     def propose(self, session_id: str, ops: list[dict]) -> None:
         """With `WITH_ACCOUNT`: changes that wait for a yes on the document in sight, one for each of `ops`."""
-        assert self._process and self._process.stdin
-        self._process.stdin.write(json.dumps({"sessionId": session_id, "ops": ops}) + "\n")
-        self._process.stdin.flush()
+        self._tell(json.dumps({"sessionId": session_id, "ops": ops}))
+
+    def download(self, phase: str | None, done: int = 0, total: int = 0, ready: bool = False, why: str | None = None, **computer: object) -> None:
+        """With `WITH_ACCOUNT`: what the window is told while the assistant comes. No file moves."""
+        progress = phase and {
+            "operation": "install", "phase": phase, "bytesDownloaded": done, "totalBytes": total,
+            "percent": 100 * done / (total or 1), "messageEn": "", "messageFr": "", **({"why": why} if why else {}),
+        }
+        status = {"ready": ready, "installedModelPresent": ready, "runtimePresent": True, "totalRamGb": 32, "freeDiskGb": 100, "canUpgradePrecision": False, **computer}
+        self._tell(json.dumps({"download": {"status": status, "progress": progress}}))
 
     def saved(self, suffix: str) -> pathlib.Path:
         """The newest file of that kind in the folder where Cocoon saves, by default beside its data."""

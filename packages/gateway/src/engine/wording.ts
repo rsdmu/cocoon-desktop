@@ -10,12 +10,11 @@ import { PLEASE, sentence, sentencesOf } from "./orders.js";
 /** One of these after « tell » or « ask »: the person who reads the text. « Tell me » wants an answer. */
 const READER = "(?:him|her|them|everyone|everybody)";
 const ENGLISH = [
-  "(?:mention|soften|reword|rename|trim|tighten|shorten|underline|bold|italici[sz]e|capitali[sz]e|indent|cent(?:er|re)|personali[sz]e|apologi[sz]e)",
+  "(?:mention|soften|reword|trim|tighten|shorten|underline|bold|italici[sz]e|capitali[sz]e|indent|cent(?:er|re)|personali[sz]e|apologi[sz]e)",
   "say (?:that|we|we're|i|i'm|he|she|it's|they|the|my|our|thanks|thank you|sorry)",
   `(?:tell|remind|let) ${READER}`,
   `(?:ask|thank|invite|congratulate) ${READER}`,
   "(?:give|find) (?:it|this|the (?:e-?mail|letter|text|note|message)) an? (?:\\w+ ){0,2}(?:title|subject|heading|ending|closing|greeting|opening|intro\\w*)",
-  "(?:cut|drop|scrap|split|break|merge|move|swap|switch|reorder|rearrange|spell|warm|tone|lighten|tidy|loosen|liven) (?:it|this|that|these|those|the|my|both|up|down|out|all|any)",
   "sign (?:it|this|off|from|as|with)",
   "(?:end|finish|close|start|begin|open) (?:(?:it|this|the (?:e-?mail|letter|text|note|message)) )?(?:with|by|on)",
   "use (?:\\w+ ){0,2}(?:words?|sentences?|bullets?|tone|language|names?)",
@@ -23,12 +22,17 @@ const ENGLISH = [
 ];
 const ENDING = "(?:e|es|er|ez|s|t|sez|r|)";
 const FRENCH = [
-  `(?:mentionn|precis|rajout|gliss|effac|elimin|deplac|invers|separ|scind|fusionn|aer|alleg|attenu|nuanc|insist|soulign|centr|numerot|feminis|tutoi|vouvoi|personnalis|etoff|renomm)${ENDING}(?![- ](?:moi|nous)\\b)`,
-  `(?:coup|ot|sign|excus|remerci|invit)(?:e|es|er|ez)(?:[- ](?:le|la|les|l'|moi|en|de|du|ca|cette|ce|a|au|avec|comme)\\b|(?= \\p{L}))`,
+  `(?:mentionn|precis|rajout|gliss|aer|alleg|attenu|nuanc|insist|soulign|centr|numerot|feminis|tutoi|vouvoi|personnalis|etoff)${ENDING}(?![- ](?:moi|nous)\\b)`,
+  `(?:sign|excus|remerci|invit)(?:e|es|er|ez)(?:[- ](?:le|la|les|l'|moi|en|de|du|ca|cette|ce|a|au|avec|comme)\\b|(?= \\p{L}))`,
   "(?:dis|dites|demande[rz]?|rappelle[rz]?|souhaite[rz]?|propose[rz]?|offre[rz]?)[- ](?:lui|leur)",
   "(?:termine[rz]?|fini[st]|finir|finissez|conclu[st]?|commence[rz]?|debute[rz]?)(?: (?:la lettre|le (?:courriel|texte|message|mot)|ca))? (?:par|avec|en|sur)",
   "donne[rz]?[- ]lui un (?:\\w+ ){0,2}(?:titre|objet|debut)",
 ];
+/** Verbs for many things: « move the second paragraph up », and « move the meeting to Friday in my calendar ». */
+const HANDLES = new RegExp(`^(?!\\S+ pas\\b)(?:(?:cut|drop|scrap|split|break|merge|move|swap|switch|reorder|rearrange|rename|spell|warm|tone|lighten|tidy|loosen|liven) (?=(?:it|this|that|these|those|the|my|both|up|down|out|all|any)\\b)|(?:effac|elimin|deplac|invers|separ|scind|fusionn|renomm|coup|ot)${ENDING}(?![- ](?:moi|nous|du|de|des)\\b|\\w)[- ])(.+)$`);
+const OF_THE_TEXT = /^(?:(?:up|down|out) )?(?:it|this|that|these|those|both|all|le|la|les|ca|cela|tout)(?:$|[\s.,!]*$| (?:up|down|out|in|into|a|en|un peu|to|for)\b)|\b(?:paragraph|sentence|line|word|title|heading|subject|greeting|closing|ending|signature|letter|e-?mail|text|table|list|bullet|tone|date|time|price|amount|name|intro\w*|paragraphe|phrase|ligne|mot|titre|objet|salutation|formule|conclusion|lettre|courriel|texte|tableau|liste|ton|heure|prix|montant|nom)s?\b/;
+const ELSEWHERE = /\b(?:calendars?|agendas?|calendriers?|reminders?|rappels?|files?|folders?|fichiers?|dossiers?|inbox|desktop|for me|pour moi)\b/;
+
 /** « Efface pas l'article 6 » wants it left there. */
 const ORDER = new RegExp(`^(?!\\S+ pas\\b)(?:${[...ENGLISH, ...FRENCH].join("|")})(?![\\p{L}])`, "u");
 /** « The subject should say it's an interview », « le titre devrait mentionner la date ». */
@@ -55,9 +59,11 @@ export function changesWording(request: string, open: string): boolean {
     // « Tell her », « thank her »: read as a question or as thanks, but they are about what she will read.
     if (said !== "order" && said !== "fact" && !((said === "question" || said === "talk") && TO_READER.test(bare))) return false;
     const [first = "", ...more] = bare.split(/, /).map((part) => part.trim());
+    const [, handled] = HANDLES.exec(first) ?? [];
+    if (handled && !ELSEWHERE.test(one) && (OF_THE_TEXT.test(handled) || keywords(handled.replace(/ (?:to|into|in|at|on|for|from|between|with|before|after|dans|en|a|au|pour|sur|avec|avant|apres)\b.*$/, "")).some((word) => about.has(word)))) return true;
     if (ORDER.test(first) || SHOULD_SAY.test(first) || TOO.test(first)) return true;
     if (/\d/.test(one) && NO_LONGER.test(one) && keywords(one).some((word) => about.has(word))) return true;
-    if (more.some((part) => ORDER.test(part) && POINTS_AT_IT.test(part))) return true;
+    if (more.some((part) => (ORDER.test(part) || HANDLES.test(part)) && POINTS_AT_IT.test(part))) return true;
     const wrong = NOT_THIS.exec(one)?.[1];
     return wrong !== undefined && known.includes(` ${wrong} `);
   });

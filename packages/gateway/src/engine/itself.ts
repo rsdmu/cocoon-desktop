@@ -19,13 +19,16 @@ const THAT = new RegExp([
   "(.+)$",
 ].join(""), "is");
 const OF_SOMEONE = /\b(?:he|she|they|him|her|hers|them|his|theirs?|elles?|ils|lui|leurs?|sa|son|ses|il(?! (?:y a|n'y a|y aura|n'y aura|faut|faudra|reste|fera|est (?:interdit|possible|permis|important|necessaire|obligatoire))\b))\b/;
+/** « A sentence that says where to park »: what it says is still to be found. « A note that dogs are welcome » holds the words. */
+const STILL_TO_FIND = /\b(?:line|sentence|note|word) that (?:(?:is|are|was|has|can|will|would|should|must|may|might|makes?)\b|\w+s (?!(?:are|were|have|must|can|cannot|can't|will|may|should|need|cost|stay|get|do|don't)\b))/;
 /** Where or how, and no part of what is added. */
-const WHERE_OR_HOW = /\b(?:at the (?:top|start|end|bottom|beginning)|(?:before|after|under|below|above|in|into|to) the (?:\w+ )?(?:paragraph|sentence|line|title|signature|letter|email|text|subject)|(?:au debut|a la fin|en haut|en bas)|(?:avant|apres|sous|dans) (?:le|la|l') ?(?:\w+ )?(?:paragraphe|phrase|ligne|titre|signature|lettre|courriel|texte|objet)|in (?:french|english)|en (?:francais|anglais)|politely|nicely|gently|poliment|gentiment)\b/;
+const WHERE_OR_HOW = /\b(?:in an? (?:[\w-]+ ){0,3}(?:way|tone|manner|style|voice)|with (?:an? )?(?:[\w-]+ ){0,2}(?:tone|tact|warmth|kindness|empathy|humou?r|diplomacy|respect)|without (?:being|sounding|seeming|making)|(?:firm|brief|clear|warm|kind|soft|tactful|diplomatical|formal|casual|subt|polite|nice|gent)ly|(?:d'une|de) (?:facon|maniere)|(?:sur|avec) un ton|avec (?:tact|douceur|humour|chaleur|diplomatie|fermete|delicatesse|gentillesse|politesse|bienveillance|respect)|sans (?:etre|paraitre|avoir l'air|vexer|froisser|brusquer)|(?:ferme|breve|claire|chaleureuse|diplomatique|delicate|douce|courtoise|subtile)ment|in (?:bold|italics?)|en (?:gras|italique)|at the (?:top|start|end|bottom|beginning)|(?:before|after|under|below|above|in|into|to) the (?:\w+ )?(?:paragraph|sentence|line|title|signature|letter|email|text|subject)|(?:au debut|a la fin|en haut|en bas)|(?:avant|apres|sous|dans) (?:le|la|l') ?(?:\w+ )?(?:paragraphe|phrase|ligne|titre|signature|lettre|courriel|texte|objet)|in (?:french|english)|en (?:francais|anglais)|poliment|gentiment)\b/;
+const POLITE = /[,\s]+(?:please|pls|svp|stp|s['’]il (?:te|vous) pla[iî]t)[\s.!]*$/i;
 
 /** « The pool is closed on Mondays. », or null when the request says something else too. */
 function addedWords(request: string): string | null {
-  const words = THAT.exec(request.trim())?.[1]?.trim();
-  if (!words || words.length > 300 || sentencesOf(words).length > 1) return null;
+  const words = THAT.exec(request.trim().replace(POLITE, ""))?.[1]?.trim();
+  if (!words || STILL_TO_FIND.test(fold(request)) || words.length > 300 || sentencesOf(words).length > 1) return null;
   const said = fold(words).replace(/’/g, "'");
   if (OF_SOMEONE.test(said) || WHERE_OR_HOW.test(said) || /\?\s*$/.test(said)) return null;
   // « …, and make it shorter »: a second thing is asked.
@@ -44,6 +47,8 @@ interface Figure {
   /** What is said of it: in its part of the sentence, and in the part before too. */
   near: string[];
   said: string[];
+  /** « … and $120 for others »: of what is in the part before. */
+  first: boolean;
 }
 
 const PARTS = /[,;:.!?]+(?=\s|$)|\s(?:and|but|or|while|so|et|mais|ou|tandis|donc)\s/gi;
@@ -67,7 +72,7 @@ function partsOf(text: string): Array<{ text: string; figures: Figure[] }> {
     const near = about(words.slice(from, to));
     const said = about(words.slice(parts[Math.max(first, i - 1)]!.from, to));
     const mine = found.filter(({ span, certain }) => certain && span!.start >= from && span!.start < to);
-    return { text: text.slice(from, to), figures: mine.map(({ kind, key, raw, span }) => ({ kind, key, raw, start: span!.start, end: span!.end, near, said })) };
+    return { text: text.slice(from, to), figures: mine.map(({ kind, key, raw, span }) => ({ kind, key, raw, start: span!.start, end: span!.end, near, said, first: !/[\p{L}\d]/u.test(text.slice(from, span!.start)) })) };
   });
 }
 
@@ -76,7 +81,19 @@ function placeOf<T extends Figure>(now: Figure, known: T[]): T | null {
   const holds = (words: string[]): boolean => now.near.every((word) => words.includes(word));
   const all = known.filter(({ kind, said }) => now.near.length > 0 && kind === now.kind && holds(said));
   const near = all.length > 1 ? all.filter((one) => holds(one.near)) : all;
-  return near.length === 1 ? near[0]! : null;
+  if (near.length !== 1) return null;
+  // « The room costs $90 », when it is « $80 for members and $120 for others »: nobody knows which.
+  const [one] = near;
+  return all.some((other) => other !== one && other.first) && !one!.near.every((word) => now.near.includes(word)) ? null : one!;
+}
+
+const figuresIn = (blocks: Block[]): Array<Figure & { block: Extract<Block, { runs: unknown }> }> =>
+  blocks.flatMap((block) => ("runs" in block ? partsOf(blockText(block)).flatMap(({ figures }) => figures).map((figure) => ({ ...figure, block })) : []));
+
+/** « The meeting is on March 5 », when the letter gives another day for it: one line more would say two things. */
+function saysOtherwise(blocks: Block[], words: string): boolean {
+  const known = figuresIn(blocks);
+  return partsOf(words).flatMap(({ figures }) => figures).some((now) => !known.some(({ key }) => key === now.key) && known.some(({ kind, said }) => kind === now.kind && now.near.length > 0 && now.near.every((word) => said.includes(word))));
 }
 
 /** « The big rooms now cost $62, and the pool opens on June 9 »: a change for each, or null when one of them has no clear place. */
@@ -84,7 +101,7 @@ function newFigures(blocks: Block[], request: string): Edit[] | null {
   if (NOT.test(fold(request).replace(/’/g, "'")) || !sentencesOf(request).every((one) => sentence(one) === "fact" || NOW.test(one))) return null;
   const asked = partsOf(request).filter(({ text }) => /[\p{L}\d]/u.test(text));
   if (!asked.length || asked.some(({ figures }) => figures.length !== 1)) return null;
-  const known = blocks.flatMap((block) => ("runs" in block ? partsOf(blockText(block)).flatMap(({ figures }) => figures).map((figure) => ({ ...figure, block })) : []));
+  const known = figuresIn(blocks);
   const places = new Map<(typeof known)[number], string>();
   for (const { figures: [now] } of asked) {
     const old = known.some(({ key }) => key === now!.key) ? null : placeOf(now!, known);
@@ -119,9 +136,12 @@ function signedBy(blocks: Block[], request: string): Edit[] | null {
 
 const UNDER_IT = /\bp\.? ?s\b|\bpost-?scriptum\b|\b(?:signature|my name|mon nom|my (?:phone|number|address|title)|mon (?:numero|adresse|titre|telephone))\b/;
 
+/** What comes after « that » is what is said, and not where it goes. */
+const WHAT_IS_SAID = /\b(?:that|saying|asking|que|disant|demandant)\b.*$|\bqu'.*$/s;
+
 /** What is added to a letter stands above « Regards, », unless it goes with the name. */
 export function aboveTheClosing(blocks: Block[], asked: string): number {
-  let at = UNDER_IT.test(asked) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)));
+  let at = UNDER_IT.test(asked.replace(WHAT_IS_SAID, "")) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)));
   while (at > 1 && isClosing(blockText(blocks[at - 1]!))) at -= 1;
   return at > 0 && blocks.length - at <= 6 ? at - 1 : blocks.length - 1;
 }
@@ -130,5 +150,5 @@ export function aboveTheClosing(blocks: Block[], asked: string): number {
 export function ofItself(blocks: Block[], request: string): Edit[] | null {
   const words = addedWords(request);
   const added = (text: string): Edit[] => [{ op: { op: "insert_block", afterId: blocks[aboveTheClosing(blocks, plain(request))]?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text }], author: "cocoon" } } }];
-  return newFigures(blocks, request) ?? signedBy(blocks, request) ?? (words ? added(words) : null);
+  return newFigures(blocks, words ?? request) ?? signedBy(blocks, request) ?? (words && !saysOtherwise(blocks, words) ? added(words) : null);
 }
