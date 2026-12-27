@@ -81,6 +81,7 @@ const CHECKS: { [K in keyof Settings]: Check<K> } = {
   shortcuts,
   updatesOptIn: bool,
   onboarded: bool,
+  nameAsked: bool,
 };
 
 const isKey = (key: string): key is keyof Settings => Object.hasOwn(CHECKS, key);

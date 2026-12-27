@@ -53,6 +53,16 @@ describe("replace", () => {
     expect(replaced(content, "mardi", "jeudi")).toMatchObject({ email: { to: ["mardi@example.org"], subject: "Jeudi", blocks: [{ runs: [{ text: "À jeudi" }] }] } });
   });
 
+  it("changes the names in a chart of a slide, never its figures, and the title of a chart in a sheet", () => {
+    const chart = { type: "bar" as const, labels: ["Mars 2025", "Avril"], series: [{ name: "Ventes 2025", values: [2025, 3] }] };
+    const slide: Slide = { id: "s", layout: "chart", title: "Plan", bullets: [], notes: "", author: "cocoon", chart };
+    expect(replaced({ kind: "slides", slides: [slide] }, "2025", "2026")).toMatchObject({
+      slides: [{ chart: { labels: ["Mars 2026", "Avril"], series: [{ name: "Ventes 2026", values: [2025, 3] }] } }],
+    });
+    const sheet = { id: "f", name: "Budget", rows: [[{ value: "Loyer" }, { value: 40 }]], charts: [{ id: "c", type: "pie" as const, title: "Budget 2025", labelsRange: "A1:A1", valuesRanges: ["B1:B1"] }] };
+    expect(replaced({ kind: "sheet", sheets: [sheet] }, "2025", "2026")).toMatchObject({ sheets: [{ rows: [[{ value: "Loyer" }, { value: 40 }]], charts: [{ title: "Budget 2026" }] }] });
+  });
+
   it("changes every line of a slide that is seen, and its notes", () => {
     const slide: Slide = { id: "s", layout: "content", title: "Plan 2025", bullets: ["En 2025"], notes: "2025", author: "cocoon", table: { headers: ["2025"], rows: [] } };
     expect(replaced({ kind: "slides", slides: [slide] }, "2025", "2026")).toMatchObject({

@@ -10,7 +10,7 @@ import { SettingsPage } from "./Settings.js";
 const model: AppState["model"] = {
   ready: false, recommendedTier: "small", recommendedVariantId: "q4", activeTier: null, activeVariantId: null, activeQuantization: null,
   installedModelPresent: false, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
-  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 120, totalRamGb: 16,
+  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 120, totalRamGb: 16, keptBytes: 0,
 };
 const updates: UpdateStatus = { currentVersion: "0.2.0", optIn: false, available: null, canRollback: false, previousVersion: null, lastCheckedAt: null };
 
