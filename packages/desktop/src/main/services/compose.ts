@@ -196,7 +196,7 @@ export function compose(input: ComposeInput): Composed {
   const work = composeWork(ground, (id) => lateSystem.get().examplePath(id));
   const { sessions, approvals, docs } = work;
   // After the documents: they leave the vault on the same events, and first.
-  const copies = createTidy({ vault, bus, settings, sessions, backups: ground.backups, forget: files.forget });
+  const copies = createTidy({ vault, bus, settings, backups: ground.backups, forget: files.forget });
   const getUpload: DocsPort["getUpload"] = (id) => docs.getUpload(id);
 
   const connectors = createConnectors({ vault, bus, host, approvals, settings });

@@ -1,9 +1,10 @@
+import { languageOf } from "@cocoon/harness";
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
 import { alike, bare, commas, inDollars, ofGiven, ofItsLine, tied, untied, worked, workedOut, written, yearly } from "./deckFigures.js";
 import { capital, cutRows, inWords, ownName, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
 import { holds, partsOf } from "./deckRoom.js";
 import { slideOf } from "./draft.js";
-import { fold, languageOf } from "./language.js";
+import { fold } from "./language.js";
 import { stripMarks } from "./markdown.js";
 import { numbersIn } from "./sheets.js";
 

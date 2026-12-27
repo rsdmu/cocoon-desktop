@@ -10,6 +10,7 @@ import type { ViewHandle } from "./PdfView.js";
 import { SourceBar, type Mode } from "./SourceBar.js";
 import { TextView } from "./TextView.js";
 import type { Hit } from "./find.js";
+import { inPlace } from "./marks.js";
 import type { PDFDocumentProxy, PageWords } from "./pdf.js";
 import { useAnswers, writtenIn } from "./useAnswers.js";
 import { useFind, type Find } from "./useFind.js";
@@ -53,6 +54,11 @@ export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
     return answers.after(number, own.trim() ? own : page);
   }, [mode, pdf, words, texts, answers]);
 
+  const ordered = useCallback(
+    async (number: number, hits: Hit[]) => (mode === "page" && hits.length > 1 ? inPlace(hits, await words(number), answers.at) : hits),
+    [mode, words, answers],
+  );
+
   const onPage = useCallback((next: number) => {
     seen.current = next;
     setPage(next);
@@ -64,7 +70,7 @@ export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
 
   const { goal, told, forget } = useGoal(doc, ready ? count : 0, textOf, answers.quoted, goTo);
   const pageNow = useCallback(() => seen.current, []);
-  const find: Find = useFind(count, textOf, writtenIn(doc), pageNow, (hit) => {
+  const find: Find = useFind(count, textOf, ordered, writtenIn(doc), pageNow, (hit) => {
     forget();
     // The only match, asked for again: one may have scrolled away from it.
     if (hit.page !== seen.current || find.hits.length === 1) goTo(hit.page);
@@ -160,7 +166,7 @@ function useWords(pdf: PDFDocumentProxy | null): (page: number) => Promise<PageW
     return (page: number) => {
       let found = known.get(page);
       if (!found) {
-        found = pdf ? import("./pdf.js").then(({ readWords }) => readWords(pdf, page)) : Promise.resolve({ text: "", starts: [] });
+        found = pdf ? import("./pdf.js").then(({ readWords }) => readWords(pdf, page)) : Promise.resolve({ text: "", starts: [], spots: [] });
         known.set(page, found);
       }
       return found;

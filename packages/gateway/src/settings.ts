@@ -11,7 +11,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const oneOf =
-  <T extends string | number>(...allowed: T[]) =>
+  <T extends string | number | null>(...allowed: T[]) =>
   (value: unknown): T | undefined =>
     allowed.find((item) => item === value);
 
@@ -77,7 +77,7 @@ const CHECKS: { [K in keyof Settings]: Check<K> } = {
   },
   saveFolder: folder,
   exportStyle: oneOf("clean", "marked"),
-  keepHistoryDays: oneOf(0, 30, 90, 365),
+  keepHistoryDays: oneOf(null, 0, 30, 90, 365),
   shortcuts,
   updatesOptIn: bool,
   onboarded: bool,
@@ -114,6 +114,8 @@ export function createSettings({
   const saved = vault.read<unknown>(RECORD);
   if (isRecord(saved)) {
     for (const [key, value] of Object.entries(saved)) if (isKey(key)) setChecked(stored, key, value);
+    // Before « until I delete them », 90 days were written for everybody: nobody can say who chose them, so nothing is deleted.
+    if (saved.keepHistoryDays === 90 && saved.daysChosen !== true) stored.keepHistoryDays = null;
   }
 
   const get = (): Settings => {
@@ -122,7 +124,7 @@ export function createSettings({
   };
 
   const keep = (next: Settings): Settings => {
-    vault.write(RECORD, next);
+    vault.write(RECORD, { ...next, daysChosen: true });
     stored = next;
     const settings = get();
     bus.emit({ type: "settings", settings });

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { Vault } from "@cocoon/gateway";
-import type { EditReceipt } from "@cocoon/shared";
+import type { EditReceipt, ReplacedCopies } from "@cocoon/shared";
 
 export interface FileFingerprint {
   sha256: string;
@@ -47,16 +47,30 @@ export class LocalBackupManager {
     return new Set(this.vault.list(FOLDER).map((name) => name.slice(FOLDER.length + 1)));
   }
 
-  /** Deletes the backups older than `keepDays`. With 0, those of this run stay until `clear`. */
-  sweep(keepDays: number): void {
+  /** Deletes the backups older than `keepDays`; none with null. With 0, those of this run stay until `clear`. */
+  sweep(keepDays: number | null): void {
+    if (keepDays === null) return;
     const oldest = keepDays === 0 ? this.startedAt : Date.now() - keepDays * DAY_MS;
     for (const revisionId of this.kept()) {
       if (Number(REVISION.exec(revisionId)?.[1] ?? 0) < oldest) this.vault.remove(`${FOLDER}/${revisionId}`);
     }
   }
 
-  clear(): void {
-    for (const name of this.vault.list(FOLDER)) this.vault.remove(name);
+  size(): ReplacedCopies {
+    const names = this.vault.list(FOLDER);
+    return { files: names.length, bytes: names.reduce((sum, name) => sum + this.vault.size(name), 0) };
+  }
+
+  /** One that the disk does not let go never keeps the others. */
+  clear(): ReplacedCopies {
+    for (const name of this.vault.list(FOLDER)) {
+      try {
+        this.vault.remove(name);
+      } catch (error) {
+        console.error("[files] a copy of a replaced file could not be deleted", error);
+      }
+    }
+    return this.size();
   }
 
   private sha256Buffer(data: Buffer): string {

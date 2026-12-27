@@ -17,9 +17,9 @@ Cocoon Lab, à Montréal, au Québec, est responsable seulement de ce que vous l
 
 ## Ce qui reste sur votre ordinateur
 
-Les conversations, les documents de travail, les paramètres et les jetons de connexion sont chiffrés. La clé est gardée par votre système s’il offre un endroit pour elle; sinon, dans un fichier que seul votre compte d’ordinateur peut lire.
+Les conversations, les documents de travail, les copies faites avant de remplacer un fichier, les paramètres et les jetons de connexion sont chiffrés. La clé est gardée par votre système s’il offre un endroit pour elle; sinon, dans un fichier que seul votre compte d’ordinateur peut lire.
 
-Trois choses ne sont pas chiffrées par Cocoon : les fichiers que vous enregistrez, les copies faites avant de remplacer un fichier, et la liste des dossiers autorisés et des fichiers enregistrés. Protégez votre ordinateur par un mot de passe et le chiffrement du disque.
+Deux choses ne sont pas chiffrées par Cocoon : les fichiers que vous enregistrez, et la liste des dossiers autorisés et des fichiers enregistrés. Protégez votre ordinateur par un mot de passe et le chiffrement du disque.
 
 ## Ce qui sort, et quand
 
@@ -46,9 +46,9 @@ Pour mettre fin à l’accès, déconnectez le compte dans Cocoon. Cocoon demand
 
 ## Combien de temps, et comment supprimer
 
-- Conversations et leurs documents de travail : 90 jours sans modification, sauf si vous choisissez 0, 30 ou 365 dans les paramètres. Vous pouvez tout supprimer à tout moment.
+- Conversations et leurs documents de travail : jusqu’à ce que vous les supprimiez, sauf si vous choisissez 0, 30, 90 ou 365 jours dans les paramètres. Vous pouvez tout supprimer à tout moment.
 - Téléphone : l’accès se termine après 12 heures au plus, ou quand l’ordinateur est verrouillé.
-- Copies des fichiers remplacés, et valeurs entrées pour configurer une connexion : jusqu’à ce que vous supprimiez le dossier de données de Cocoon.
+- Copies des fichiers remplacés : pendant le temps choisi au même endroit, ou jusqu’à ce que vous les y supprimiez. Supprimer les conversations les laisse. Valeurs entrées pour configurer une connexion : jusqu’à ce que vous supprimiez le dossier de données de Cocoon.
 - Sous Windows, le programme de désinstallation demande s’il faut supprimer aussi ce dossier et le garde, sauf si vous dites oui. Sur Mac et sous Linux, il reste. Pour tout effacer vous-même, supprimez `cocoon-state` dans le dossier de données d’application de votre compte. Les fichiers enregistrés ailleurs restent.
 
 ## Décisions automatisées

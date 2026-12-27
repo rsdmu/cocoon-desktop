@@ -2,18 +2,69 @@ import type { Both, Lang, TaskInput, TaskKind } from "../types.js";
 import { languagesOfTheWork, NAMES, OTHERS } from "./named.js";
 import { fold, plain } from "./words.js";
 
-const FR = new Set("le la les un une des du de et est sont ce cette ces mon ma mes votre vos notre nos au aux pour dans avec sur que qui quoi quand comment je tu il elle nous vous ils elles pas ne plus fais faites peux courriel ecris redige traduis".split(" "));
-const EN = new Set("the a an and is are this that these those my your our to for in with on what who when how why i you he she we they not more do does make can could please write draft of it".split(" "));
+/** The small words of each language, and those that people start a request with. */
+export const SMALL_WORDS: Record<Lang, ReadonlySet<string>> = {
+  fr: new Set(
+    ("le la les un une des du de et est sont ce cet cette ces ca cela ceci mon ma mes votre vos notre nos tes ta te toi moi leur leurs sa ses au aux pour dans avec sans sur sous chez entre vers par mais donc comme depuis pendant avant apres que qui quoi quand comment combien pourquoi quel quelle quels quelles je tu il elle on nous vous ils elles se y pas ne ni plus moins tres trop aussi encore deja s'il " +
+      "fais faites peux peut pouvez pourrais veux voudrais dois doit faut ont avoir etre ete ecris ecrivez redige redigez resume resumer explique expliquez donne donnez trouve trouvez montre dis dites propose prepare preparez ajoute ajoutez enleve retire remplace garde traduis traduisez corrige corrigez raccourcis raccourcir reponds repondez cree mets mettez courriel lettre texte phrase phrases mots merci bonjour svp diapositives feuille tableau").split(" "),
+  ),
+  en: new Set(
+    ("the a an and is are was were be been this that these those there my your our their his her its me him them us to for in into with without on at by from about before after between what who whom when where why which how i you he she we they it not no more less too very also just only or but if so of " +
+      "do does did make makes can could should would will must have has had need want give tell find show explain compare please write draft rewrite summarize summarise email letter thanks thank hello add remove replace keep translate fix check shorten shorter reply answer sort slides sheet text sentence sentences words list").split(" "),
+  ),
+};
 
 /** The language of a short text; the fallback when its words do not say. */
 export function languageOf(text: string, fallback: Lang): Lang {
-  let fr = (text.match(/[éèêàùçœ]/gi) ?? []).length;
+  let fr = (text.match(/[éèêëàâùûçœîïô]/gi) ?? []).length;
   let en = 0;
   for (const word of fold(text).match(/[a-z]+/g) ?? []) {
-    if (FR.has(word)) fr += 1;
-    if (EN.has(word)) en += 1;
+    if (SMALL_WORDS.fr.has(word)) fr += 1;
+    if (SMALL_WORDS.en.has(word)) en += 1;
   }
   return fr === en ? fallback : fr > en ? "fr" : "en";
+}
+
+const set = (list: string): string[] => list.split(" ");
+/** What `SMALL_WORDS` leaves out, since another use of the list has no need of it: single letters come from « l’eau », « d’un ». */
+const OURS: Record<Lang, ReadonlySet<string>> = {
+  fr: new Set([...SMALL_WORDS.fr, ...set("en a d l s n qu c j m t si ou son cette comme tous tout toute toutes sera seront peu bien meme selon afin lors dont")]),
+  en: new Set([...SMALL_WORDS.en, ...set("as or has any all each per up out am s ll re")]),
+};
+/** The small words of the languages that people here are the most likely to have a text in, without their accents. */
+const THEIRS: ReadonlyArray<ReadonlySet<string>> = [
+  "el la los las un una de del que y en es por con para se su sus lo le no al como mas pero muy este esta estos estas hay son fue ser si nos te mi tu ya o cuando donde a",
+  "o a os as um uma de do da dos das que e em no na nos nas por com para se seu sua nao ao aos como mais mas muito este esta foi ser sao voce isso quando pelo pela",
+  "il lo la i gli le un una di del della dei delle che e in per con non si su al alla nel nella come piu ma questo questa sono anche ci da dal dalla l d c",
+  "der die das und ist in zu den dem ein eine einen einer von mit auf fur nicht sich es im am wir sie ich ihr ihre wird werden bei nach um aus oder auch als bitte",
+  "de het een en van is in op te dat voor met niet aan zijn om ook als bij of wij we u uw er naar wordt",
+  "la a an yo ak nan pou li se ki nou ou m pa te ap gen sou yon sa le tout",
+  "w i z na do nie sie jest o za po od to jak dla ze przez oraz prosze sa",
+  "si in de la cu pe un o nu este din pentru sa ca mai sunt va ale care",
+  "ang ng sa na at mga ay ko mo ako ikaw siya ito po hindi para kung may",
+].map((list) => new Set(set(list)));
+
+const share = (all: string[], known: ReadonlySet<string>): number => all.filter((word) => known.has(word)).length / all.length;
+
+/**
+ * Whether a text is in neither French nor English. The languages are weighed against each other: French shares half of
+ * its small words with Spanish or Italian, so that few words of its own say nothing. In doubt, the text is ours.
+ */
+export function isElsewhere(text: string): boolean {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  if (letters > 4 && latin * 2 < letters) return true;
+  // Letters that neither of ours has, Vietnamese or Turkish: more of them than a name or two would bring.
+  const strange = text.normalize("NFC").match(/(?![a-zàâäçéèêëîïôöùûüÿœæ])\p{Script=Latin}/giu)?.length ?? 0;
+  if (strange > 5 && strange > letters * 0.04) return true;
+  const all = fold(text).match(/[a-z]+/g) ?? [];
+  if (all.length < 5) return false;
+  const ours = Math.max(share(all, OURS.fr), share(all, OURS.en));
+  const theirs = Math.max(...THEIRS.map((known) => share(all, known)));
+  // Two small words tell in a line or two, when ours has not half as many.
+  if (theirs > 0.12 && theirs > ours * (theirs * all.length > 2.5 ? 1.15 : 1.99) && theirs * all.length > 1.5) return true;
+  // A language that is not above: whole sentences, and hardly one small word of ours. A list has none either.
+  return all.length > 20 && ours < 0.06 && all.length / text.split("\n").filter((line) => line.trim()).length > 6;
 }
 
 export type Abroad = Both & { rare: boolean; alone: boolean };
@@ -80,7 +131,7 @@ export function outputLanguage(input: TaskInput, kind: TaskKind): Lang {
   if (asked) return asked;
   const request = languageOf(input.request, input.ui);
   const text = textOfInput(input);
-  if (kind === "translate") return languageOf(text, request) === "en" ? "fr" : "en";
+  if (kind === "translate") return isElsewhere(text) ? request : languageOf(text, request) === "en" ? "fr" : "en";
   // A text to change stays in its own language, whatever the language of the order.
   if (STAYS.has(kind) || input.target) return languageOf(text, request);
   return request;
