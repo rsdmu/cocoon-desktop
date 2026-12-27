@@ -43,6 +43,8 @@ export function createFiles({ bridge, grants, permissions, backups, settings, ho
       const kept = backups.kept();
       return permissions.listRevisions(file).map((r) => (kept.has(r.revisionId) ? r : { ...r, backupPath: null }));
     },
+    copies: () => backups.size(),
+    deleteCopies: () => backups.clear(),
     ...createFolderSearch({ grants, office, stash, vault, dataDir }),
 
     async openUpload(name, bytes) {

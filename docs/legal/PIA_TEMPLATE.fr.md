@@ -32,8 +32,8 @@ Cadre : Loi sur l’accès (RLRQ, c. A-2.1), art. 63.5. L’évaluation est prop
 |---|---|
 | Collecte | Lit les fichiers et les dossiers que la personne choisit. Aucune collecte par Cocoon Lab |
 | Utilisation | L’assistant fonctionne sur l’ordinateur, sans Internet |
-| Conservation | Conversations et documents de travail chiffrés (AES-256-GCM), 90 jours par défaut; 0, 30, 90 ou 365 au choix |
-| Non chiffré par Cocoon | Fichiers enregistrés, copies avant remplacement (sans limite de durée), liste des dossiers autorisés et des enregistrements |
+| Conservation | Conversations et documents de travail chiffrés (AES-256-GCM), jusqu’à ce que la personne les supprime; 0, 30, 90 ou 365 jours au choix |
+| Non chiffré par Cocoon | Fichiers enregistrés, liste des dossiers autorisés et des enregistrements |
 | Communication | Aucune à Cocoon Lab. Vers Google, Microsoft, un site ou un module seulement si la personne l’active |
 | Destruction | Suppression dans les paramètres. Les copies et le dossier `cocoon-state` se suppriment à la main |
 | Portabilité (art. 63.5, al. 3) | Export en Word, Excel, PowerPoint, courriel |

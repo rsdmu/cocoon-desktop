@@ -510,6 +510,31 @@ describe("sessions", () => {
     assert.throws(() => sessions.get(old), code("not_found"));
   });
 
+  it("deletes nothing by itself until the person sets a limit", () => {
+    mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+    const { sessions, settings } = world();
+    assert.equal(settings.get().keepHistoryDays, null);
+    sessions.create({ origin: "desktop" });
+    mock.timers.tick(20 * 365 * 86_400_000);
+    sessions.sweep();
+    sessions.dispose();
+    const next = world();
+    next.sessions.sweep();
+    assert.equal(next.sessions.list().length, 1);
+    next.settings.patch({ keepHistoryDays: 90 });
+    assert.equal(world().settings.get().keepHistoryDays, 90, "what the person chose is kept");
+    next.settings.patch({ keepHistoryDays: null });
+    assert.equal(world().settings.get().keepHistoryDays, null);
+  });
+  it("the 90 days that an older Cocoon wrote for everybody are no choice", () => {
+    for (const [saved, days] of [[90, null], [30, 30], [365, 365], [0, 0]]) {
+      const { settings } = world();
+      vault.write("app/settings", { ...settings.get(), saveFolder: "", tone: "warm", keepHistoryDays: saved });
+      const next = world().settings;
+      assert.deepEqual([next.get().keepHistoryDays, next.get().tone], [days, "warm"]);
+    }
+  });
+
   it("keeps nothing after the app closes when the setting is 0", () => {
     const { sessions, settings } = world();
     settings.patch({ keepHistoryDays: 0 });

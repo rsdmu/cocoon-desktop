@@ -12,8 +12,12 @@ export const FORMAT = {
     fr: "Répondez en quelques phrases courtes. Après chaque fait tiré des données, écrivez son numéro, comme [1]. N’utilisez que les numéros affichés. Si les données ne contiennent pas la réponse, dites-le.",
   },
   talk: {
-    en: "Answer in a few short sentences, from what you know. This message needs no file: do not speak of files, data or sources, and do not go back on your earlier answers.",
-    fr: "Répondez en quelques phrases courtes, avec ce que vous savez. Ce message n’a besoin d’aucun fichier : ne parlez ni de fichiers, ni de données, ni de sources, et ne revenez pas sur vos réponses précédentes.",
+    en: "Answer in a few short sentences, from what you know. This message needs no file: do not speak of files, data or sources, not even those of your earlier answers.",
+    fr: "Répondez en quelques phrases courtes, avec ce que vous savez. Ce message n’a besoin d’aucun fichier : ne parlez ni de fichiers, ni de données, ni de sources, même ceux de vos réponses précédentes.",
+  },
+  withTools: {
+    en: "Answer in a few short sentences, from what you know and from what the tools find. If you do not know, say so.",
+    fr: "Répondez en quelques phrases courtes, avec ce que vous savez et ce que trouvent les outils. Si vous ne savez pas, dites-le.",
   },
   write: {
     en: "Write only the document, in Markdown. First line: # and the title. Do not invent names, dates or amounts: write [to fill in] instead. No comment before or after.",
@@ -23,6 +27,22 @@ export const FORMAT = {
     en: "Write only the email. First line: Subject: and the subject. Then an empty line, then the message. Do not invent names, dates or amounts.",
     fr: "Écrivez seulement le courriel. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. N’inventez ni nom, ni date, ni montant.",
   },
+  again: {
+    en: "Write the whole document again with the change that is asked, in Markdown. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
+    fr: "Réécrivez tout le document avec le changement demandé, en Markdown. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
+  emailAgain: {
+    en: "Write the whole email again with the change that is asked. First line: Subject: and the subject. Then an empty line, then the message. Change only what is asked. Copy all the rest word for word, and leave every [to fill in] as it is. Do not invent names, dates or amounts. No comment before or after.",
+    fr: "Réécrivez tout le courriel avec le changement demandé. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message. Ne changez que ce qui est demandé. Recopiez tout le reste mot pour mot et laissez chaque [à compléter] tel quel. N’inventez ni nom, ni date, ni montant. Aucun commentaire avant ou après.",
+  },
+  translation: {
+    en: "Translate the whole document, in Markdown: the titles and the tables too, in natural words. Keep the order of the paragraphs, the names, the numbers and the amounts. Add nothing and leave nothing out. No comment before or after.",
+    fr: "Traduisez tout le document, en Markdown : les titres et les tableaux aussi, avec des mots naturels. Gardez l’ordre des paragraphes, les noms, les nombres et les montants. N’ajoutez rien et n’oubliez rien. Aucun commentaire avant ou après.",
+  },
+  emailTranslation: {
+    en: "Translate the whole email. First line: Subject: and the subject. Then an empty line, then the message, in natural words. Keep the order of the paragraphs, the names, the numbers and the amounts. Add nothing and leave nothing out. No comment before or after.",
+    fr: "Traduisez tout le courriel. Première ligne : Objet : et l’objet. Puis une ligne vide, puis le message, avec des mots naturels. Gardez l’ordre des paragraphes, les noms, les nombres et les montants. N’ajoutez rien et n’oubliez rien. Aucun commentaire avant ou après.",
+  },
   passage: {
     en: "Write only the new version of the passage. No quotes, no comment.",
     fr: "Écrivez seulement la nouvelle version du passage. Sans guillemets ni commentaire.",
@@ -31,17 +51,21 @@ export const FORMAT = {
     en: "Write only the text to add. No quotes, no comment.",
     fr: "Écrivez seulement le texte à ajouter. Sans guillemets ni commentaire.",
   },
+  subject: {
+    en: "Write only the subject of this email: one line, ten words at most. No quotes, no comment.",
+    fr: "Écrivez seulement l’objet de ce courriel : une ligne, dix mots au plus. Sans guillemets ni commentaire.",
+  },
   blocks: {
     en: "Each block has an id, like b3. Write one line for each block to change, and nothing else:\nREPLACE b3: the new text\nINSERT AFTER b3: the text to add\nDELETE b5\nChange only what is asked. Use only the ids shown.",
     fr: "Chaque bloc a un code, comme b3. Écrivez une ligne par bloc à changer, et rien d’autre :\nREPLACE b3: le nouveau texte\nINSERT AFTER b3: le texte à ajouter\nDELETE b5\nNe changez que ce qui est demandé. N’utilisez que les codes affichés.",
   },
   cells: {
-    en: "Write one line for each cell to change, and nothing else:\nCELL C8: =SUM(C2:C7)\nCELL B8: Total\nEvery calculated number is a formula. Never write a result yourself.",
-    fr: "Écrivez une ligne par cellule à changer, et rien d’autre :\nCELL C8: =SUM(C2:C7)\nCELL B8: Total\nTout nombre calculé est une formule. N’écrivez jamais un résultat vous-même.",
+    en: "Write only lines like these, one for each change:\nCELL F1: Profit\nFILL F2:F13: =IF(D2=\"\",\"\",D2-C2)\nSORT A2:E13 BY C, B\nTOTAL D, F\nTOTAL D, F BY B\nCOPY A1:E13 TO Late orders WHERE =D2=\"Late\" SORT BY B\nCOLOUR A2:E13 red WHERE =D2=\"Late\"\nFILL copies a formula down. SORT moves whole rows. TOTAL adds a line of sums under the table. TOTAL with BY puts a small table beside it: each name of that column once, with its sums. COPY makes a new tab with some of the rows. COLOUR has three colours: red, yellow, green; use it when marking, highlighting or colouring is asked.\nEvery calculated number is a formula. Never write a result yourself. A new column needs its title. Hours between two times: =MOD(D2-C2,1)*24.",
+    fr: "Écrivez seulement des lignes comme celles-ci, une par changement :\nCELL F1: Profit\nFILL F2:F13: =IF(D2=\"\",\"\",D2-C2)\nSORT A2:E13 BY C, B\nTOTAL D, F\nTOTAL D, F BY B\nCOPY A1:E13 TO Commandes en retard WHERE =D2=\"En retard\" SORT BY B\nCOLOUR A2:E13 rouge WHERE =D2=\"En retard\"\nFILL copie une formule vers le bas. SORT déplace des lignes entières. TOTAL ajoute une ligne de sommes sous le tableau. TOTAL avec BY met un petit tableau à côté : chaque nom de cette colonne une fois, avec ses sommes. COPY fait un nouvel onglet avec une partie des lignes. COLOUR a trois couleurs : rouge, jaune, vert ; à utiliser quand on demande de marquer, de surligner ou de colorer.\nTout nombre calculé est une formule. N’écrivez jamais un résultat vous-même. Une nouvelle colonne a besoin de son titre. Heures entre deux moments : =MOD(D2-C2,1)*24.",
   },
   table: {
-    en: "Write only one table in Markdown, with a first row of titles. Use the amounts of the request or the data; leave the others empty. End with a Total row when there are amounts.",
-    fr: "Écrivez seulement un tableau en Markdown, avec une première ligne de titres. Utilisez les montants de la demande ou des données ; laissez les autres vides. Terminez par une ligne Total s’il y a des montants.",
+    en: "First line: # and a short title. Then only one table in Markdown, with a first row of titles. Every calculated number is a formula, never a result: =B*C for columns of the same row, =SUM(D) for the rows above, =[Subtotal]*5% for a line by its name. A number worked out from the data is a formula too: =42-4. A date is written 2027-01-04. Use only the amounts of the request or the data; leave the others empty. Under the table, one short line for each condition its readers must see. Then a line with only ---, and under it, for me alone: what is not counted and why, what I must check.",
+    fr: "Première ligne : # et un titre court. Puis un seul tableau en Markdown, avec une première ligne de titres. Tout nombre calculé est une formule, jamais un résultat : =B*C pour les colonnes de la même ligne, =SUM(D) pour les lignes au-dessus, =[Sous-total]*5% pour une ligne par son nom. Un nombre tiré des données est aussi une formule : =42-4. Une date s’écrit 2027-01-04. Utilisez seulement les montants de la demande ou des données ; laissez les autres vides. Sous le tableau, une ligne courte pour chaque condition que ses lecteurs doivent voir. Puis une ligne avec seulement ---, et dessous, pour moi seulement : ce qui n’est pas compté et pourquoi, ce que je dois vérifier.",
   },
   slides: {
     en: "Write only lines like these:\nSLIDE: title | point | point | point\nROW: cell | cell | cell\nROW: cell | cell | cell\nCHART: bar | what is counted | Jan = 120 | Feb = 135\nThe first SLIDE is the title slide. Make as many slides as asked, or from 4 to 8. At most 5 short points on a slide, and only facts from the request or the data. Leave out remarks that do not concern the people who will see the slides. ROW lines under a slide make its table, the first ROW is its titles: for prices, dates, timetables, comparisons. CHART (bar, line or pie) draws numbers; pie only for the parts of one whole. A slide has a table or a chart, not both, and then at most 2 points. A number you work out is a calculation in braces: {=122/214*100}%.",
@@ -53,6 +77,8 @@ export const FORMAT = {
   },
 } satisfies Record<string, Pair>;
 export type Format = keyof typeof FORMAT;
+/** Cocoon answers the person. All the others write something to keep. */
+export const SPEAKS: ReadonlySet<Format> = new Set<Format>(["answer", "talk", "withTools"]);
 
 const TONE: Record<Settings["tone"], Pair> = {
   neutral: { en: "Clear and neutral tone.", fr: "Ton clair et neutre." },
@@ -75,19 +101,22 @@ export interface SystemInput {
   today: string;
   /** « Name/tool: what it does {arguments} » */
   tools?: string[];
-  /** A translation sets its own language. */
-  translating?: boolean;
+  /** Who reads the text is a friend or of the family, or the text says « tu » already. */
+  familiar?: boolean;
+  /** The text to change is in a language of its own: neither English nor French can be named. */
+  itsOwn?: boolean;
   /** The language that the request names, when it is neither English nor French. */
   abroad?: (Bilingual & { alone: boolean }) | null;
 }
 
 /** In a conversation, only what is asked for is in the other language: the person may not read it. */
-function languageLine({ locale, format, translating, abroad }: SystemInput): string {
+function languageLine({ locale, format, abroad, familiar, itsOwn }: SystemInput): string {
   const fr = locale === "fr";
-  const talks = format === "answer" || format === "talk";
+  const talks = SPEAKS.has(format);
   if (abroad?.alone && !talks) return fr ? `Écrivez en ${abroad.fr}.` : `Write in ${abroad.en}.`;
-  if (translating || (abroad && !talks)) return fr ? "Écrivez dans la langue demandée." : "Write in the language that is asked for.";
-  const usual = fr ? "Écrivez en français du Québec, au « vous »." : "Write in English.";
+  if (abroad && !talks) return fr ? "Écrivez dans la langue demandée." : "Write in the language that is asked for.";
+  if (itsOwn && !abroad) return fr ? "Écrivez dans la langue du texte." : "Write in the language of the text.";
+  const usual = fr ? `Écrivez en français du Québec, au « ${familiar ? "tu" : "vous"} ».` : "Write in English.";
   if (!abroad) return usual;
   return `${usual} ${fr ? `Seul le texte demandé en ${abroad.fr} est en ${abroad.fr}.` : `Only the text that is asked for in ${abroad.en} is in ${abroad.en}.`}`;
 }
@@ -96,7 +125,7 @@ export function systemPrompt(input: SystemInput): string {
   const { locale, settings, guidance, format, today, tools = [] } = input;
   const fr = locale === "fr";
   const lines = [
-    fr ? "Vous êtes Cocoon, un assistant pour le travail de bureau." : "You are Cocoon, an assistant for office work.",
+    fr ? "Vous êtes Cocoon, un assistant pour les tâches de tous les jours, au travail et à la maison." : "You are Cocoon, an assistant for everyday tasks, at work and at home.",
     languageLine(input),
     TONE[settings.tone][locale],
     fr

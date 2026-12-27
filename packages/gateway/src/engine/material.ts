@@ -11,7 +11,7 @@ import {
 import { GatewayError } from "../ports.js";
 import { choose, passagesOf, type Passage, type Source } from "./context.js";
 import { figuresOf } from "./figures.js";
-import { needsFiles, needsReading, isAbout } from "./filesBefore.js";
+import { needsFiles, needsReading, isAbout, standsAlone } from "./filesBefore.js";
 import { fold, keywords } from "./language.js";
 import { askedOfModel, Aborted, check, orStop, teller, type Run } from "./run.js";
 import { sheetPassages } from "./sheets.js";
@@ -144,6 +144,7 @@ const LEANS = 0.2;
 async function isAboutThem(run: Run, kept: Kept[], asked: string): Promise<boolean> {
   const open = run.doc ? docSource(run.doc, run.locale).passages.map((p) => p.text).join("\n") : null;
   const files = kept.map((one) => one.text).join("\n");
+  if (standsAlone(run.request, [files, open, asked].join("\n"))) return false;
   const byWords = (): boolean => isAbout(run.request, files, open);
   const model = await teller(run);
   if (!model) return byWords();

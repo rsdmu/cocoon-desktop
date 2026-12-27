@@ -9,10 +9,10 @@ import { Button, Progress, tagOf } from "@cocoon/kit";
 import "./ModelSetup.css";
 
 const GIGA = 1e9;
-
-/** Sent by the gateway once it knows them: until then a failure has no reason, and nothing is known to be kept. */
-type Failed = ModelSetupProgressEvent & { why?: "network" | "space" | "damaged" | "other" };
-const keptOf = (model: ModelReadinessStatus & { keptBytes?: number }): number => model.keptBytes ?? 0;
+/** The free room is counted in powers of two. */
+const GIB = 1024 ** 3;
+/** What the gateway leaves free on the disk, or it refuses. */
+const ROOM = 0.5 * GIB;
 
 export function gigabytes(locale: LocaleCode, bytes: number): string {
   const digits = bytes >= 10 * GIGA ? 0 : 1;
@@ -39,14 +39,17 @@ const AT_WORK = new Set<ModelSetupProgressEvent["phase"]>(["checking", "download
 export const isAtWork = (progress: ModelSetupProgressEvent | null): boolean => progress !== null && AT_WORK.has(progress.phase);
 
 /** What is still to come: what an earlier download left on the disk is not taken twice. */
-export const leftOf = (model: ModelReadinessStatus, size: number) => Math.max(0, size - keptOf(model));
+export const leftOf = (model: ModelReadinessStatus, size: number) => Math.max(0, size - model.keptBytes);
 
-/** What is still to come does not fit in the room that is left. */
-export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 && model.freeDiskGb * GIGA < leftOf(model, size);
+/** What is still to come does not fit in the room that is left. A disk that could not be read says 0: it is tried. */
+export const isTight = (model: ModelReadinessStatus, size: number) => {
+  const left = leftOf(model, size);
+  return left > 0 && model.freeDiskGb > 0 && model.freeDiskGb * GIB < left + ROOM;
+};
 
 /** One sentence for each reason, with what to do. Without a reason, what to look at first. */
 const FAILED = { network: "modelNetwork", space: "modelFull", damaged: "modelDamaged", other: "modelOther" } as const;
-const failedWords = (t: Say, { why }: Failed): string => t(why ? FAILED[why] : "modelFailedLine");
+const failedWords = (t: Say, { why }: ModelSetupProgressEvent): string => t(why ? FAILED[why] : "modelFailedLine");
 
 /** What is asked of the computer again while its disk is full: the person makes room elsewhere, then comes back. */
 const LOOK_MS = 15_000;
@@ -123,7 +126,7 @@ export function ModelSetup() {
   const failed = progress?.phase === "error" ? progress : null;
   const left = leftOf(model, size);
   const amount = gigabytes(locale, left);
-  const noRoom = tight ? t("modelSpace", { size: amount, free: gigabytes(locale, model.freeDiskGb * GIGA) }) : undefined;
+  const noRoom = tight ? t("modelSpace", { size: gigabytes(locale, left + ROOM), free: gigabytes(locale, model.freeDiskGb * GIB) }) : undefined;
   const takes = left > 0 ? t(left < size ? "getRest" : "getSize", { size: amount }) : t("getOnce");
   return (
     <div className="hm-model" data-testid="model-missing">

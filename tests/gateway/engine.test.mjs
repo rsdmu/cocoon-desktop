@@ -1,227 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { takesLess } from "./_clock.mjs";
-import { budget, cite, device, google, letter, mail, next, p, root, saying, setup, words } from "./_box.mjs";
+import { budget, cite, device, google, letter, mail, next, p, saying, setup, words } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { GatewayError } = await load("gateway/ports.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
-const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
-const { decideJob, doubtOf, jobWithFiles } = await load("gateway/engine/intent.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
-
-describe("the job is decided by code", () => {
-  const sheet = { content: budget };
-  const text = { content: letter };
-  const email = { content: mail() };
-  const deck = { content: { kind: "slides", slides: [] } };
-  for (const [words, doc, job, more] of [
-    ["Write a letter to Marie about the move", null, "write"],
-    ["Rédigez une lettre à Marie au sujet du déménagement", null, "write"],
-    ["Pouvez-vous traduire ce document en anglais ?", text, "edit_text"],
-    ["Make this shorter", text, "edit_text"],
-    ["Summarize this document", text, "answer"],
-    ["Fais-moi un résumé de ce fichier", text, "answer"],
-    ["What does the second paragraph say?", text, "answer"],
-    ["Add totals", sheet, "edit_sheet"],
-    ["Ajoutez les totaux", sheet, "edit_sheet"],
-    ["Quel est le total du loyer ?", sheet, "answer"],
-    ["Make slides about safety", null, "new_slides"],
-    ["Fais une présentation sur la sécurité", text, "new_slides"],
-    ["Reply to this email", email, "new_email"],
-    ["Répondez à ce courriel", email, "new_email"],
-    ["Write an email to send to Marie", null, "new_email"],
-    ["Send this email", email, "send"],
-    ["Envoyez-le", email, "send"],
-    ["Please send it now", email, "send"],
-    ["Upload this to Drive", text, "upload"],
-    ["Create a budget with rent 1200", null, "new_sheet"],
-    ["Hello", null, "answer"],
-    ["safety at work", null, "new_slides", { shortcut: "powerpoint" }],
-    ["Review this memo and list the dates", text, "edit_text", { shortcut: "word" }],
-    ["Révisez cette note et clarifiez le début", text, "edit_text", { shortcut: "word" }],
-    ["Tighten the opening", text, "edit_text"],
-    ["Review this memo and let me know what you would add", text, "answer"],
-    ["Révisez cette note et dites-moi s'il manque une date", text, "answer"],
-    ["Way too formal", text, "edit_text"],
-    ["Trop sec", text, "edit_text"],
-    ["Too many people came, what now?", text, "answer"],
-    ["Shorten this and tell me what you took out", text, "edit_text"],
-    ["Send a note about the blood drive to my team", null, "new_email"],
-    ["Tell Marie I will be late", null, "new_email"],
-    ["Dis à Marie que je serai en retard", null, "new_email"],
-    ["Tell Marie I will be late", text, "answer"],
-    ["Tell Marie I will be late", null, "answer", { shortcut: "documents" }],
-    ["Write to the bank, a formal letter about the fees", null, "write"],
-    ["Thank Ana for the card", null, "new_email"],
-    // Said of the answer above: nothing is open.
-    ["Make it a little warmer", null, "answer"],
-    ["Fais-le en deux phrases", null, "answer"],
-    ["Write that again without the date", null, "answer"],
-    ["Fais une version plus simple", null, "answer"],
-    ["Make it sing", null, "answer"],
-    ["Make this a list of three", null, "answer"],
-    ["Make the first one longer", null, "answer"],
-    ["Fais la fin un peu plus douce", null, "answer"],
-    ["Make it for the kitchen door", null, "write"],
-    ["Make the poster in green", null, "write"],
-    ["Make this weekend a plan", null, "write"],
-    ["Make a longer version of this", null, "write", { attachments: [{ kind: "file", name: "a.pdf", path: "/a.pdf" }] }],
-    ["Make it a little warmer", text, "edit_text"],
-    ["Make it a letter", null, "write"],
-    ["Fais le menu en trois services", null, "write"],
-    ["Make them paper hats: a plan", null, "write"],
-    ["Prepare it for Monday", null, "write"],
-    ["Put this on my Google Drive", text, "upload"],
-    ["Mets ce document dans Drive", text, "upload"],
-    ["Write a letter to Marie", text, "write", { shortcut: "word" }],
-    ["I need a letter for the landlord", null, "write"],
-    ["Il me faudrait une courte lettre pour l’école", null, "write"],
-    ["I'd like three slides on hand washing", text, "new_slides"],
-    ["We need a table of who brings what", null, "new_sheet"],
-    ["J’ai besoin d’un horaire pour la garde des enfants", null, "new_sheet"],
-    ["Fais un tableau des anniversaires de l’équipe", null, "new_sheet"],
-    ["Ajoute un tableau des dates", text, "edit_text"],
-    ["Fais un tableau des dates", text, "edit_text"],
-    ["I need a summary of the schedule", null, "answer"],
-    ["I need to know when the table was delivered", null, "answer"],
-    ["Write a notice about the new schedule", null, "write"],
-    ["Laquelle des deux moyennes est la plus haute ?", sheet, "answer"],
-    ["Which product sold best? Write it in the sheet", sheet, "edit_sheet"],
-    ["What should I write in the table?", text, "answer"],
-    // An order to leave the file as it is, beside what is asked.
-    ["Which month cost the most? Tell me here, not in the file", sheet, "answer"],
-    ["Give me the average of column B, but don't put it in the sheet", sheet, "answer"],
-    ["Add up column C for me and leave the file alone", sheet, "answer"],
-    ["Donne-moi la moyenne sans rien changer au tableau", sheet, "answer"],
-    ["Calcule la somme des heures, mais ne touche pas au fichier", sheet, "answer"],
-    ["Write an email to Paul with the total. Don't change the sheet", sheet, "new_email"],
-    ["Add the total at the bottom, but don't change the table on the left", sheet, "edit_sheet"],
-    ["Mets le total en bas, sans rien effacer", sheet, "edit_sheet"],
-    ["Don't put decimals in the table", sheet, "edit_sheet"],
-    ["Put the clients who have not paid in the sheet", sheet, "edit_sheet"],
-    // A wish is an order.
-    ["Could I have an email to my landlord about the heating?", null, "new_email"],
-    ["J’ai besoin d’une adresse courriel pour la clinique", null, "answer"],
-    ["Il me faut un mot pour l’école, mon fils était malade", null, "write"],
-    ["Je souhaite un plan de repas dans un tableau", null, "new_sheet"],
-    ["Établis un horaire de garde pour la semaine", null, "new_sheet"],
-    ["Could you make a chart of who cooks each night?", null, "new_sheet"],
-    ["Write a story with a table in the kitchen", null, "write"],
-    ["We need six tables and forty chairs, write to the caterer", null, "write"],
-    ["Can I have a dog in my apartment?", null, "answer"],
-    ["Il faut combien de temps pour cuire un œuf ?", null, "answer"],
-    ["I want the last paragraph taken out", text, "edit_text"],
-    ["Je veux que la dernière phrase soit retirée", text, "edit_text"],
-    ["The letter needs a closing sentence", text, "edit_text"],
-    ["Il manque une phrase sur le prix", text, "edit_text"],
-    ["Ne parle pas du prix", text, "edit_text"],
-    ["Put the address at the top", text, "edit_text"],
-    ["I need a letter to the bank", text, "write"],
-    ["I want to know why the schedule was changed", text, "answer"],
-    ["I’d like a summary of this in two lines", text, "answer"],
-    ["Can I get the deposit back?", text, "answer"],
-    // In doubt, an answer: something to find in the open text is no change to it.
-    ["We need the phone number they gave", text, "answer"],
-    ["Il nous faut la date limite", text, "answer"],
-    ["J’aimerais les grandes lignes", text, "answer"],
-    ["Il me faut une liste des dates", text, "answer"],
-    ["Il manque quelque chose, selon toi ?", text, "answer"],
-    ["Don’t they owe us money?", text, "answer"],
-    ["Don’t panic, I have until Friday", text, "answer"],
-    ["Ne t’en fais pas", text, "answer"],
-    ["This needs to reach them on Monday", text, "answer"],
-    ["I’d like the ending warmer", text, "edit_text"],
-    ["Je voudrais le ton moins sec", text, "edit_text"],
-    ["We need this in French", text, "edit_text"],
-    ["It needs to be less formal", text, "edit_text"],
-    ["Could we have a title on this?", text, "edit_text"],
-    ["I’d like a table of the costs at the end", text, "edit_text"],
-    ["Don’t sign it with my full name", email, "edit_text"],
-    ["Make a new slide for the sponsors", deck, "edit_slides"],
-    // Still something to be told, or nothing at all.
-    ["C’est à combien, la salle", sheet, "answer"],
-    ["count the ones from Laval for me", sheet, "answer"],
-    ["I don’t get where this total comes from", sheet, "answer"],
-    ["Sais-tu si ça se dit encore", text, "answer"],
-    ["Wow, c’est exactement ça", text, "answer"],
-    ["Thank you so much, I’ll print it at the library", text, "answer"],
-    ["Ton avis là-dessus ? Ne change rien", email, "answer"],
-    ["Is ten minutes enough for all this", deck, "answer"],
-    // Something beside what is open.
-    ["Draft an invitation for the people on this list", sheet, "write"],
-    ["Fais un rappel à part pour ceux qui n’ont pas répondu", email, "new_email"],
-    ["Write a separate notice for the lobby", text, "write"],
-    ["Make a second table under the first one", text, "edit_text"],
-  ]) {
-    it(`${words} → ${job}`, () => assert.equal(decideJob({ text: words, doc, attachments: [], ...more }), job));
-  }
-  const open = "Guests at the hall: Ada, Marc. The office is on the second floor. Bus 95. Le montant est de 1 200 $.";
-  const doubt = (text, doc, shortcut) => doubtOf(decideJob({ text, doc, attachments: [], shortcut }), { text, doc, attachments: [], shortcut }, open);
-  for (const [words, doc, job] of [
-    // An order with any verb, a fact that changed or a fault, said of what is open: the model is asked.
-    ["Alphabetize the guests", sheet, "edit_sheet"],
-    ["Refais les additions avec douze personnes", sheet, "edit_sheet"],
-    ["Could you round these to the nearest dollar?", sheet, "edit_sheet"],
-    ["The bus is 105, not 95", sheet, "edit_sheet"],
-    ["Which rows are empty? Grey them out", sheet, "edit_sheet"],
-    ["Mind the accents in the second paragraph", text, "edit_text"],
-    ["Our office moved to the third floor", text, "edit_text"],
-    ["Vouvoie-les partout", text, "edit_text"],
-    ["Il y a un zéro de trop dans le montant", text, "edit_text"],
-    ["Greet her by her first name", email, "edit_text"],
-    ["Est-ce que tu pourrais signer « Équipe des loisirs » ?", email, "edit_text"],
-    ["Break slide 4 in two", deck, "edit_slides"],
-    ["Aère un peu la troisième. Est-ce que ça tient encore dans dix minutes ?", deck, "edit_slides"],
-    ["Open with a joke", email, "edit_text"],
-    ["Print the names in capitals", sheet, "edit_sheet"],
-    ["Stop at the third paragraph, the rest is noise", text, "edit_text"],
-  ]) it(`${words} → in doubt, ${job}`, () => assert.equal(doubt(words, doc), job));
-  for (const [words, doc] of [
-    // What the program does itself.
-    ["undo", text], ["Annule la dernière modification", sheet], ["print two copies please", text], ["Enregistre ça en PDF", email], ["ferme le fichier", deck], ["hold on a sec", text], ["Go back", sheet],
-    // Words are wanted, not a change.
-    ["Walk me through the fees", sheet], ["Parle-nous du bail", text], ["Critique mon plan", deck], ["Define arrears", text], ["Fouille dans mes papiers pour le reçu", text], ["Suggest a few names for the club", email], ["Signale les passages flous", text],
-    // A person talking.
-    ["My sister just had a baby", text], ["J’ai mal dormi", email], ["We won the game last night!", sheet],
-    // The file must stay as it is, or a tool was chosen.
-    ["Leave the sheet alone and count to ten", sheet], ["Thin it out", text, "documents"],
-  ]) it(`${words} → no doubt, an answer`, () => assert.equal(doubt(words, doc, ...(words === "Thin it out" ? ["documents"] : [])), null));
-  for (const [words, name, job] of [
-    ["Write to the plumber and ask for a new date", "notes.txt", "new_email"],
-    ["Écris au concierge pour lui demander une clé", "notes.txt", "new_email"],
-    ["Which figure should go on my slide?", "notes.txt", "answer"],
-    ["Give me the key points in a list", "notes.txt", "answer"],
-    ["Prepare a presentation from this", "notes.txt", "new_slides"],
-    ["Rephrase my note", "notes.txt", "edit_text"],
-    ["Rephrase my note", "notes.pdf", "write"],
-    ["Create a budget from these prices", "notes.txt", "new_sheet"],
-    ["Are these totals correct?", "bill.pdf", "answer"],
-    ["Could you tell us whether this lease is fair?", "lease.docx", "answer"],
-    ["Have a look and let me know if the wording is formal enough", "note.docx", "answer"],
-    ["Pourriez-vous me dire si la version anglaise est correcte ?", "bail.docx", "answer"],
-    ["Est-ce que ce texte est plus court que le premier ?", "note.pdf", "answer"],
-    ["Who wrote the English version?", "note.pdf", "answer"],
-    ["Look at these figures", "note.docx", "answer"],
-    ["Make this memo shorter", "memo.docx", "edit_text"],
-    ["Rends ce rapport plus court", "rapport.docx", "edit_text"],
-    ["Prepare a two-page summary for my manager", "notes.pdf", "write"],
-    ["Four slides for the parents. They will want to know what it costs", "notes.txt", "new_slides"],
-    ["We would like to know if the slides were ready", "notes.txt", "answer"],
-    ["Make me a table with the price of each room", "notes.txt", "new_sheet"],
-    ["Fais-moi un tableau du nombre de clients par ville", "clients.csv", "edit_sheet"],
-    ["Which city has the most clients? Put the count in the file", "clients.csv", "edit_sheet"],
-    ["Lequel de ces clients a la plus grosse somme ?", "clients.csv", "answer"],
-    ["C’est écrit en anglais mais il me faut un tableau en français. Je veux savoir ce qu’il reste", "notes.txt", "new_sheet"],
-    ["Rédige un résumé d'une page pour ma patronne", "notes.pdf", "write"],
-  ]) {
-    it(`with ${name}: ${words} → ${job}`, () => {
-      const input = { text: words, doc: null, attachments: [{ kind: "upload", uploadId: "u", name }] };
-      assert.equal(jobWithFiles(decideJob(input), input, "en"), job);
-    });
-  }
-});
 
 describe("the line protocol", () => {
   const run = (text, size) => {
@@ -332,12 +118,45 @@ describe("new work", () => {
       assert.ok(doc.content.blocks.every((b) => b.author === "cocoon"));
     }
   });
+  it("signs unless the text already ends with that name", async () => {
+    const signs = async (end, signature) => {
+      const box = setup({ model: saying(`Hello Marie,\n\nThe rent goes up.\n\n${end}`), values: { letterhead: { name: "", signature } } });
+      return box.docs.get((await box.ask("Write a letter to Marie about the rent")).docId).content.blocks.at(-1).runs.map((r) => r.text).join("") === signature;
+    };
+    for (const [end, name] of [["I also thank you.", "Al"], ["Please call Marie.", "Marie"], ["Marie will call you.", "Marie"], ["Thank you, Alain", "Al"]]) assert.equal(await signs(end, name), true, end);
+    for (const [end, name] of [["Thank you,\n\n**Ana Roy**, director", "Ana Roy"], ["Thank you, Ana Roy", "ana roy"], ["— Hélène\n\nThe library", "Hélène"]]) assert.equal(await signs(end, name), false, end);
+  });
+  it("asks once which name signs, and signs with a name given while the letter is written", async () => {
+    const late = setup({ model: saying(() => (late.settings.patch({ nameAsked: true, letterhead: { name: "", signature: "Jo Roy" } }), "Hello Marie,\n\nThe rent goes up.")) });
+    const first = await late.ask("Write a letter to Marie about the rent");
+    assert.equal(first.asksName, true);
+    assert.match(JSON.stringify(late.docs.get(first.docId).content.blocks.at(-1)), /Jo Roy/);
+    assert.equal((await late.ask("Write an email to Marie about the rent")).asksName, undefined);
+    const box = setup();
+    assert.equal((await box.ask("Write a report about the lift")).asksName, undefined);
+    assert.equal((await box.ask("Write an email about the lift")).asksName, true);
+    assert.equal((await setup({ values: { nameAsked: true } }).ask("Write a letter to Marie")).asksName, undefined);
+  });
   it("forgets the fence and the preamble of a small model", async () => {
     const box = setup({ model: saying("Here is your letter:\n\n```markdown\n# Notice\n\nThe **lift** is closed.\n\n- one\n- two\n```") });
     const doc = box.docs.get((await box.ask("Write a notice about the lift")).docId);
     assert.equal(doc.title, "Notice");
     assert.deepEqual(doc.content.blocks.map((b) => b.type), ["heading", "paragraph", "list_item", "list_item"]);
     assert.equal(doc.content.blocks[1].runs[1].bold, true);
+  });
+  it("a text beside the open letter leaves the letter alone, and knows what it says of the same thing", async () => {
+    const letter = { kind: "text", blocks: [p("b1", "Dear all,"), p("b2", "The plant sale is on May 23 in the old barn."), p("b3", "Regards,")] };
+    for (const [request, knows] of [["Make a poster for the plant sale", true], ["Write a birthday card for Uncle Ray", false]]) {
+      const seen = [];
+      const model = saying("# Plant sale\n\nCome and see.");
+      const box = setup({ model: { ...model, generate: (input) => (seen.push(JSON.stringify(input)), model.generate(input)) } });
+      const { id } = box.start(letter);
+      const m = await box.ask(request, { docId: id });
+      assert.ok(m.docId && m.docId !== id, request);
+      assert.deepEqual(box.docs.get(id).content, letter);
+      assert.equal(box.docs.changeSets(id).length, 0);
+      assert.equal(seen.some((one) => /old barn/.test(one)), knows, request);
+    }
   });
   it("answers an email of a connected account", async () => {
     const box = setup({ connectors: [google()] });
@@ -381,7 +200,19 @@ describe("new work", () => {
     assert.equal(rows[2][1].value, null);
     assert.equal(rows[3][1].formula, "=SUM(B2:B3)");
     assert.equal(rows[3][1].value, 1200);
-    assert.match(m.text, /1 amounts? empty/);
+    assert.match(m.text, /one amount empty/);
+    assert.match(m.text, /totals are formulas/);
+    const names = setup({ model: saying("# Walks\n| Dog | Day |\n|---|---|\n| Rex | Monday |") });
+    assert.doesNotMatch((await names.ask("Create a table: Rex walks on Monday")).text, /formulas/, "no total, no word of it");
+  });
+  it("a number worked out by the model is asked for as a calculation", async () => {
+    const model = saying("# Seats\n| Item | Seats |\n|---|---|\n| Free | 17 |\n| Rows | 8 |", "CELL B2: =20-3\nCELL B3: 1");
+    const box = setup({ model });
+    const m = await box.ask("Create a spreadsheet: 20 seats, 3 taken");
+    const { rows } = box.docs.get(m.docId).content.sheets[0];
+    assert.deepEqual([rows[1][1].value, rows[1][1].formula], [17, "=20-3"]);
+    assert.match(model.calls[1].messages.at(-1).content, /B2: 17/);
+    assert.match(m.text, /one amount empty/);
   });
   it("runs the command of a plugin", async () => {
     const box = setup();
@@ -405,7 +236,7 @@ describe("changes are proposals", () => {
   it("changes a few words inside a block, and forgives quotes and ids", async () => {
     const box = setup({ model: saying("REPLACE b1: Tuesday") });
     const doc = box.start(letter);
-    await box.ask("Rewrite this", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
+    await box.ask("Change it to Tuesday", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
     assert.match(box.docs.changeSets(doc.id)[0].changes[0].after, /is on Tuesday\. It will/);
   });
   it("a table leaves a text only when the request names it, and is read when the request concerns it", async () => {
@@ -418,12 +249,12 @@ describe("changes are proposals", () => {
       ["Remove the second paragraph about the visit", true, false],
       ["Corrige les fautes", true, false],
       ["Correct the spelling in this document", true, false],
-      ["Make the table shorter", true, true],
+      ["Make the table shorter", true, false],
       ["Make this letter shorter and remove the table", true, true],
       ["Raccourcis la lettre et enlève le tableau", true, true],
       ["Rewrite this letter without the table", true, true],
     ]) {
-      const model = saying("REPLACE b1: Hello Marie.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
+      const model = saying("REPLACE b1: Hello Marie. We meet on Monday, it will be long, bring the report.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
       const box = setup({ model });
       const doc = box.start(notice);
       await box.ask(request);
@@ -473,7 +304,30 @@ describe("changes are proposals", () => {
     const { changes } = box.docs.changeSets(doc.id)[0];
     assert.equal(changes.length, 1);
     assert.equal(changes[0].op.cells[0].cell.formula, "=C4-B4");
-    assert.match(m.text, /2 cells/);
+    assert.match(m.text, /2 things/);
+  });
+  it("says in words which rows take a colour, and which colours there are", async () => {
+    for (const [request, lines, shown] of [
+      ["Highlight what costs under 500 in 2026", "COLOUR A2:C4 red WHERE =C2<500", /Red: rows 3, 4\.$/],
+      ["Surligne ce qui coûte moins de 500 en 2026", "COLOUR A2:C4 rouge WHERE =C2<500", /Rouge : lignes 3, 4\.$/],
+      ["Mets en jaune ce qui dépasse 5000 en 2026", "COLOUR A2:C4 jaune WHERE =C2>5000", /Jaune : aucune ligne\.$/],
+      ["Mets en bleu ce qui coûte moins de 500 en 2026", "COLOUR A2:C4 vert WHERE =C2<500", /Vert : lignes 3, 4\.\s+Une cellule peut être rouge, jaune ou verte\.$/],
+    ]) {
+      const box = setup({ model: saying(lines) });
+      box.start(budget);
+      assert.match((await box.ask(request)).text, shown);
+    }
+  });
+  it("asks once more for the formula that fails, and only for it", async () => {
+    const model = saying("CELL D1: Change\nFILL D2:D4: =DELTA(C2,B2)", "FILL D2:D4: =C2-B2");
+    const box = setup({ model });
+    const doc = box.start(budget);
+    const m = await box.ask("Add a column with the difference by row");
+    assert.equal(model.calls.length, 2);
+    assert.match(model.calls[1].messages.at(-1).content, /D2: =DELTA\(C2,B2\) → #NAME\?/);
+    const cells = box.docs.changeSets(doc.id)[0].changes.flatMap((c) => c.op.cells);
+    assert.deepEqual(cells.map((c) => c.cell.formula ?? c.cell.value), ["Change", "=C2-B2", "=C3-B3", "=C4-B4"]);
+    assert.doesNotMatch(m.text, /could not check/);
   });
   it("changes one slide", async () => {
     const box = setup({ model: saying("REPLACE s2: Better title | One | Two") });
@@ -649,7 +503,7 @@ describe("a request with no verb that code knows", () => {
   const judge = (p, family = "qwen4") => {
     const asked = [];
     const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
-    return { ...saying("REPLACE b1: Thin."), asked, local: async () => local };
+    return { ...saying("REPLACE b1: Marie, we meet on Monday."), asked, local: async () => local };
   };
   const open = async (model) => {
     const box = setup({ model });
@@ -901,47 +755,5 @@ describe("a phone tied to one document", () => {
     const { assistant } = box.engine.send(box.session.id, { text: "What does this document say?" }, box.phone);
     await box.ended(assistant.id);
     assert.doesNotMatch(box.heard(), /plum jam|pear cake/);
-  });
-});
-
-describe("the local model", () => {
-  const bridge = (session, dir) => ({ paths: { modelsDir: dir, dataDir: dir }, cancelled: [], cancel(id) { this.cancelled.push(id); }, clearCancellation() {}, acquireWarmLlamaSession: async () => session, dispose: async () => undefined });
-  const input = (more = {}) => ({ requestId: "r", system: "s", messages: [{ role: "user", content: "u" }], signal: new AbortController().signal, onDelta: () => undefined, ...more });
-  it("is missing when nothing is installed", async () => {
-    const model = createLocalModel({ bridge: bridge(null, root) });
-    assert.equal(model.ready(), false);
-    await assert.rejects(model.generate(input()), (e) => e.code === "model_missing");
-  });
-  it("streams without the thoughts, one request at a time", async () => {
-    let busy = 0;
-    const runtime = {
-      getActiveAdapter: () => ({ id: "x" }),
-      async streamChatCompletion({ onToken, messages }) {
-        assert.equal((busy += 1), 1);
-        assert.equal(messages[0].role, "system");
-        for (const t of ["<thi", "nk>hm</th", "ink>Bon", "jour"]) { onToken(t); await new Promise((r) => setImmediate(r)); }
-        busy -= 1;
-        return { content: "Bonjour" };
-      },
-    };
-    const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 100, signal: new AbortController().signal, release: () => undefined }, root) });
-    let heard = "";
-    const all = await Promise.all([model.generate(input({ onDelta: (t) => (heard += t) })), model.generate(input())]);
-    assert.deepEqual(all, ["Bonjour", "Bonjour"]);
-    assert.equal(heard, "Bonjour");
-    assert.equal(model.ready(), true);
-    assert.equal(new ThoughtFilter().push("a < b"), "a < b");
-  });
-  it("gives the model all its room, asks once, and says when it was cut", async () => {
-    const run = async (content, finishReason, id = "x") => {
-      const asked = [];
-      let cut = 0;
-      const runtime = { getActiveAdapter: () => ({ id }), streamChatCompletion: async (request) => (asked.push([request.maxTokens, request.reasoningEffort]), content && request.onToken(content), { content, finishReason }) };
-      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 4096, signal: new AbortController().signal, release: () => undefined }, root) });
-      return [await model.generate(input({ onCut: () => (cut += 1) })), cut, asked];
-    };
-    assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
   });
 });

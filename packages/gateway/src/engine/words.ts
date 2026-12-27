@@ -56,8 +56,9 @@ export const SAY = {
   noMore: s((n, t) => `A new deck has at most ${n} slides. This is not in it: ${t}. Ask for it in a second deck.`, (n, t) => `Une nouvelle présentation a au plus ${n} diapositives. Ceci n’y est pas : ${t}. Demandez-le dans une deuxième présentation.`),
   chartPart: s((t) => `Some lines of a table are not in its chart: ${t}.`, (t) => `Des lignes d’un tableau ne sont pas dans son graphique : ${t}.`),
   unsureChart: s((t) => `These values of a chart are not in your files: ${t}. Please check them.`, (t) => `Ces valeurs d’un graphique ne sont pas dans vos fichiers : ${t}. Vérifiez-les.`),
-  wroteSheet: s((t) => `I made the sheet “${t}”. The totals are formulas.`, (t) => `J’ai préparé la feuille « ${t} ». Les totaux sont des formules.`),
-  leftEmpty: s((n) => `I left ${n} amounts empty: they were not in your request or your files.`, (n) => `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`),
+  wroteSheet: s((t) => `I made the sheet “${t}”.`, (t) => `J’ai préparé la feuille « ${t} ».`),
+  totalsAreFormulas: s(() => "The totals are formulas.", () => "Les totaux sont des formules."),
+  leftEmpty: s((n) => (n === "1" ? "I left one amount empty: it was not in your request or your files." : `I left ${n} amounts empty: they were not in your request or your files.`), (n) => (n === "1" ? "J’ai laissé un montant vide : il n’était ni dans votre demande ni dans vos fichiers." : `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`)),
   proposedOne: s(() => "I propose one change. Accept or reject it.", () => "Je propose une modification. Acceptez-la ou refusez-la."),
   proposed: s((n) => `I propose ${n} changes. Accept or reject them.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les.`),
   proposedWith: s((n) => (n === "1" ? "I propose one change, with what was waiting. Accept or reject it." : `I propose ${n} changes, with those that were waiting. Accept or reject them.`), (n) => (n === "1" ? "Je propose une modification, avec ce qui attendait. Acceptez-la ou refusez-la." : `Je propose ${n} modifications, avec celles qui attendaient. Acceptez-les ou refusez-les.`)),
@@ -74,7 +75,10 @@ export const SAY = {
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
   asBefore: s(() => "The text stays as it was: I took back the changes that were waiting.", () => "Le texte reste comme il était : j’ai retiré les modifications qui attendaient."),
   notAccepted: s(() => "Some changes still wait for your yes: they are not in what leaves. To send them too, accept them first, then ask again.", () => "Des modifications attendent encore votre accord : elles ne sont pas dans cet envoi. Pour les envoyer aussi, acceptez-les d’abord, puis redemandez."),
-  noChange: s(() => "I have no change to propose. Select the passage and tell me what to change.", () => "Je n’ai aucune modification à proposer. Sélectionnez le passage et dites-moi quoi changer."),
+  noChange: s(() => "I have no change to propose. Tell me which words to change, or ask for a new document.", () => "Je n’ai aucune modification à proposer. Dites-moi quels mots changer, ou demandez un nouveau document."),
+  keptAsItWas: s((list) => `Part of the text stays as it was. The new wording lost or changed this: ${list}.`, (list) => `Une partie du texte reste comme elle était. La nouvelle version perdait ou changeait ceci : ${list}.`),
+  gone: s((list) => `No longer in the text: ${list}.`, (list) => `Ne figure plus dans le texte : ${list}.`),
+  toCheck: s((list) => `Check this before you accept: ${list}.`, (list) => `À vérifier avant d’accepter : ${list}.`),
   onlySubject: s(() => "Only the subject changes. The rest of your request is not done: ask for it again, on its own.", () => "Seul l’objet change. Le reste de votre demande n’est pas fait : redemandez-le, tout seul."),
   undo: s((n) => (n === "1" ? "Done: the last change is undone." : `Done: the last ${n} changes are undone.`), (n) => (n === "1" ? "C’est fait : la dernière modification est annulée." : `C’est fait : les ${n} dernières modifications sont annulées.`)),
   redo: s((n) => (n === "1" ? "Done: the change is back." : `Done: ${n} changes are back.`), (n) => (n === "1" ? "C’est fait : la modification est rétablie." : `C’est fait : ${n} modifications sont rétablies.`)),
@@ -84,7 +88,19 @@ export const SAY = {
   pickVersion: s(() => "I can only take back the last changes, in their order. For another one, open History and pick the version you want.", () => "Je peux seulement annuler les dernières modifications, dans leur ordre. Pour une autre, ouvrez l’historique et choisissez la version voulue."),
   nothingDone: s(() => "My last answer changed nothing in this document, so I took nothing back. To undo an earlier change, use the undo arrow.", () => "Ma dernière réponse n’a rien changé dans ce document : je n’ai donc rien annulé. Pour annuler une modification plus ancienne, utilisez la flèche d’annulation."),
   nothingBack: s(() => "There is no change to go back to in this document.", () => "Il n’y a aucune modification sur laquelle revenir dans ce document."),
-  badFormula: s((n) => `I left out ${n} cells I could not check.`, (n) => `J’ai écarté ${n} cellules que je n’ai pas pu vérifier.`),
+  badFormula: s((n) => (n === "1" ? "I left out one thing I could not check." : `I left out ${n} things I could not check.`), (n) => (n === "1" ? "J’ai écarté un élément que je n’ai pas pu vérifier." : `J’ai écarté ${n} éléments que je n’ai pas pu vérifier.`)),
+  notRead: s((list) => `Not counted, because there is no number I can read: ${list}.`, (list) => `Non compté, faute d’un nombre que je peux lire : ${list}.`),
+  sorted: s((area) => `I sorted the cells ${area} and nothing else.`, (area) => `J’ai trié les cellules ${area} et rien d’autre.`),
+  notSorted: s((cell) => `I did not sort: the formula in ${cell} depends on the order of the rows, and its figures would be wrong.`, (cell) => `Je n’ai pas trié : la formule de ${cell} dépend de l’ordre des lignes, et ses chiffres seraient faux.`),
+  readsMoved: s((cells) => `To check (${cells}): only some of the rows that I sorted are read there, and they hold other figures now.`, (cells) => `À vérifier (${cells}) : seulement certaines des lignes triées y sont lues, et elles contiennent maintenant d’autres chiffres.`),
+  copied: s((t) => `The tab “${t}” is a copy of the values: it does not follow the first sheet.`, (t) => `L’onglet « ${t} » est une copie des valeurs : il ne suit pas la première feuille.`),
+  coloured: s((fill, rows) => `${{ red: "Red", yellow: "Yellow", green: "Green" }[fill]}: ${rows}.`, (fill, rows) => `${{ red: "Rouge", yellow: "Jaune", green: "Vert" }[fill]} : ${rows}.`),
+  threeColours: s(() => "A cell can be red, yellow or green.", () => "Une cellule peut être rouge, jaune ou verte."),
+  rows: s((n, list) => (n === "1" ? `row ${list}` : Number(n) > 12 ? `${n} rows` : `rows ${list}`), (n, list) => (n === "1" ? `ligne ${list}` : Number(n) > 12 ? `${n} lignes` : `lignes ${list}`)),
+  noRow: s(() => "no row", () => "aucune ligne"),
+  /** For the model, not the person. */
+  wrongLines: s((t) => `These lines do not work. Write only these lines again, corrected, in the same form; leave out one that cannot be corrected:\n${t}`, (t) => `Ces lignes ne fonctionnent pas. Récrivez seulement ces lignes, corrigées, sous la même forme ; laissez de côté celle qui ne peut pas l’être :\n${t}`),
+  missingCells: s((t) => `In this sheet, these cells were left empty: nobody gave the number, or the formula gives an error.\n${t}\nWrite one CELL line for each one that can be worked out from the data, as a formula, like CELL B3: =42-4. Write nothing for the others.`, (t) => `Dans cette feuille, ces cellules sont restées vides : personne n’a donné le nombre, ou la formule donne une erreur.\n${t}\nÉcrivez une ligne CELL pour chacune qui se calcule à partir des données, comme formule, par exemple CELL B3: =42-4. N’écrivez rien pour les autres.`),
   noNumbers: s(() => "I found no column of numbers to add up.", () => "Je n’ai trouvé aucune colonne de nombres à additionner."),
   leftOut: s((t) => `${t} is long: I read only the parts closest to your request.`, (t) => `${t} est long : je n’ai lu que les parties les plus proches de votre demande.`),
   leftOutEdit: s((t) => `${t} is long: I did not reach the end of it.`, (t) => `${t} est long : je ne suis pas allé jusqu’à la fin.`),
@@ -139,6 +155,14 @@ export const APART = {
   retouched: (n: number) => b(n === 1 ? "In one sentence, only capitals or punctuation changed." : `In ${n} sentences, only capitals or punctuation changed.`, n === 1 ? "Dans une phrase, seules les majuscules ou la ponctuation ont changé." : `Dans ${n} phrases, seules les majuscules ou la ponctuation ont changé.`),
   more: (n: number) => b(n === 1 ? "One more difference is not listed." : `${n} more differences are not listed.`, n === 1 ? "Une autre différence n’est pas dans la liste." : `${n} autres différences ne sont pas dans la liste.`),
   told: (names: string, words: Bilingual) => b(`${names}: ${words.en}`, `${names} : ${words.fr}`),
+};
+
+/** Why a line of the model does not work, said to the model. */
+export const LINE = {
+  notGiven: s((n) => `nobody gave ${n}: write the calculation from the cells`, (n) => `personne n’a donné ${n} : écrivez le calcul à partir des cellules`),
+  twice: s((n) => `${n} is counted twice in this sum`, (n) => `${n} est compté deux fois dans cette somme`),
+  holdsWords: s((t) => `this cell holds “${t}”: is it the right column?`, (t) => `cette cellule contient « ${t} » : est-ce la bonne colonne ?`),
+  noTest: s(() => "this condition does not calculate: write it for the first row of data, like =AND(B2=\"Late\",C2>0)", () => "cette condition ne se calcule pas : écrivez-la pour la première ligne de données, comme =AND(B2=\"En retard\",C2>0)"),
 };
 
 export const FACT = {

@@ -9,13 +9,13 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 
 | What | Where | Protected | Kept |
 |---|---|---|---|
-| Conversations, proposed changes, approvals | `vault/sessions` | Sealed | 90 days by default; 0, 30, 90 or 365 (`sessions/retention.ts`), or until deleted |
+| Conversations, proposed changes, approvals | `vault/sessions` | Sealed | Until the person deletes them; or 0, 30, 90 or 365 days when they choose it (`sessions/retention.ts`) |
 | Working documents, their versions, pictures, originals | `vault` (`docs`, `docsource`, `originals`…) | Sealed | With their conversation |
 | Settings, letterhead, signature | `vault/app` | Sealed | Until changed |
 | Account address, sign-in tokens, setup values | `vault/connectors` | Sealed | Tokens and address: until disconnected. Setup values: stay after disconnecting |
 | Devices with access | `vault` | Sealed; only a SHA-256 of the token | Phone 12 h at most; browser 12 h and Word 90 days after last use |
 | Certificate keys for Word and phones | `vault/tls` | Sealed | Renewed by Cocoon |
-| Copies made before a file is replaced | `backups/` | **Not sealed** | **No limit** |
+| Copies made before a file is replaced | `vault/backups` | Sealed | As long as the same setting says (`files/tidy.ts`), or until the person deletes them there (`DELETE /api/replaced`); deleting conversations leaves them |
 | Allowed files and folders, list of saves (paths, dates, fingerprints) | Permission file in the data folder | **Not sealed** | Permission: until removed. List of saves: no limit |
 | Files saved by the person | The folder they choose; `Documents/Cocoon` by default | As that folder | The person decides |
 | Files given through a browser | Memory, then a private temporary folder | Account only | 1 hour (`docs/uploads.ts`) |
@@ -45,7 +45,6 @@ Nothing goes to Cocoon Lab. Updates are read from a file the person chooses; Coc
 ## Gaps to close in the code
 
 1. `packages/desktop/src/main/main.ts:115`: the window leaves Electron's spell checker on, so Windows and Linux may fetch a dictionary from Google without asking.
-2. `packages/desktop/src/main/localBackup.ts:98`: copies are not sealed, have no time limit, and stay after « Delete all conversations ».
-3. Data stays after uninstalling on a Mac and on Linux, and on Windows unless the person says yes; no act in the app erases everything. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
-4. `packages/gateway/src/connectors/account.ts` (`forget`): the client secret stays after disconnecting.
-5. No link to the privacy notice in the app. Google asks for one, easy to find.
+2. Data stays after uninstalling on a Mac and on Linux, and on Windows unless the person says yes; no act in the app erases everything. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
+3. `packages/gateway/src/connectors/account.ts` (`forget`): the client secret stays after disconnecting.
+4. No link to the privacy notice in the app. Google asks for one, easy to find.

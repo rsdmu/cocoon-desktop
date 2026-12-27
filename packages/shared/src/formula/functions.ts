@@ -382,6 +382,12 @@ export const FUNCTIONS: Record<string, [number, number, Fn]> = {
     }
     return n;
   }],
+  COUNTBLANK: [1, 1, (a, m) => {
+    const { startRow, endRow, startCol, endCol } = (m.area(a[0]!) ?? fail("#VALUE!")).range;
+    let filled = 0;
+    m.each(m.area(a[0]!)!, (v) => void (v !== null && v !== "" ? (filled += 1) : 0));
+    return (endRow - startRow + 1) * (endCol - startCol + 1) - filled;
+  }],
   IF: [1, 3, (a, m) => {
     if (asBoolean(m.value(a[0]!))) return a[1] ? m.value(a[1]) ?? 0 : true;
     return a[2] ? m.value(a[2]) ?? 0 : false;

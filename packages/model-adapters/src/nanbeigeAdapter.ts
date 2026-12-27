@@ -64,6 +64,8 @@ export function createNanbeigeAdapter(): ModelAdapter {
         maxContextTokens: NANBEIGE_MAX_CONTEXT_TOKENS,
         maxThreads: NANBEIGE_MAX_THREADS,
         batchSize: NANBEIGE_COMPACT_BATCH_SIZE,
+        // The template writes the first mark itself. When the server adds it again, the second token is not the one of the publisher.
+        overrideKv: "tokenizer.ggml.add_bos_token=bool:false",
       });
     },
 

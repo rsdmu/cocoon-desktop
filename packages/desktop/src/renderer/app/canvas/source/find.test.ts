@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findExcerpt, findIn, fold, pageOf, step } from "./find.js";
 import { column, mostSeen, near, pageAt, sharpness } from "./layout.js";
-import { piecesOf } from "./marks.js";
+import { inPlace, piecesOf } from "./marks.js";
 
 const cut = (text: string, query: string) => findIn(1, fold(text), query).map((hit) => text.slice(hit.start, hit.end));
 
@@ -58,8 +58,21 @@ describe("the column of pages", () => {
   });
 
   it("says which pieces of the text layer hold the words", () => {
-    expect(piecesOf({ text: "abcdefghi", starts: [0, 3, 6] }, 2, 7)).toEqual([
+    expect(piecesOf({ text: "abcdefghi", starts: [0, 3, 6], spots: [] }, 2, 7)).toEqual([
       { piece: 0, from: 2, to: 3 }, { piece: 1, from: 0, to: 3 }, { piece: 2, from: 0, to: 1 },
     ]);
+  });
+
+  it("puts the answers of a form where one reads them", () => {
+    // « Name: [Roy]  Roy », then lower « Roy » and a second answer beside nothing.
+    const words = { text: "Roy\nRoy\nRoy", starts: [0, 4, 8], spots: [[0.1, 0.05], [0.6, 0.12], [0.1, 0.5]] as Array<[number, number]> };
+    const hits = [0, 4, 8, 12, 16].map((start) => ({ page: 1, start, end: start + 3 }));
+    const boxes = new Map([[12, { left: 10, top: 80, width: 20, height: 3 }], [16, { left: 10, top: 10, width: 20, height: 3 }]]);
+    const order = (all: typeof hits) => inPlace(all, words, (hit) => boxes.get(hit.start) ?? null).map((hit) => hit.start);
+    expect(order(hits)).toEqual([0, 16, 4, 8, 12]);
+    // Two columns: the words keep the order of the file.
+    expect(order(hits.slice(0, 3).reverse())).toEqual([8, 4, 0]);
+    // Nothing but answers.
+    expect(order(hits.slice(3))).toEqual([16, 12]);
   });
 });
