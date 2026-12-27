@@ -20,6 +20,8 @@ const SHORT = 700;
 const SUBJECT = /^\W*(?:subject(?: line)?|objet|sujet)\W*?\s*:\W*\s*(.*)$/i;
 const REFUSES = /^(?:(?:i'm |i am )?sorry\b|i (?:can't|cannot|won't|am unable|am not able)|i'm (?:unable|not able)|(?:je suis )?desolee?\b|je ne (?:peux|puis|suis) pas)/;
 const LOOK = /\b(?:bold|italics?|gras|italique)\b/;
+/** « Dear Ana, », « Warmly, »: the one of after takes the place of the one of before. */
+const GREETS = /^.{2,40},$/;
 const TABLE = /\b(?:tables?|tableaux?|rows?|columns?|lignes?|colonnes?)\b/;
 
 /** The same words, whatever the apostrophes, the spaces and the marks. */
@@ -38,7 +40,7 @@ function alike(a: Block, b: Block): number {
     free.splice(at, 1);
     same += 1;
   }
-  return (2 * same) / Math.max(1, left.length + right.length);
+  return Math.max((2 * same) / Math.max(1, left.length + right.length), GREETS.test(said(a)) && GREETS.test(said(b)) ? 0.5 : 0);
 }
 
 /** Which old block each new one is, in order: the pairs that have the most words in common. */

@@ -8,7 +8,7 @@ import { profileFor } from "../../packages/harness/dist/index.js";
 const { asksOnlySubject, subjectIn } = await load("gateway/engine/subject.js");
 
 /** The subject, or null, that the request gives; what was asked of the model for the rest; what was said. */
-async function ask(text, answer = "REPLACE b1: See you.") {
+async function ask(text, answer = "REPLACE b1: See you all on Friday.") {
   const model = saying(answer);
   const box = setup({ model });
   const doc = box.start(mail());
