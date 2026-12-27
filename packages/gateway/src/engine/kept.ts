@@ -1,8 +1,10 @@
-import { blockText, type Block, type LocaleCode } from "@cocoon/shared";
+import { applyDocOps, blockText, type Block, type LocaleCode } from "@cocoon/shared";
 import { agrees, createEvidence, isExact, type Fact } from "@cocoon/harness";
 import { plain } from "./intent.js";
+import { withoutDot } from "./itself.js";
 import { clip, fold, keywords } from "./language.js";
 import { replaceRange } from "./markdown.js";
+import { misplaced } from "./places.js";
 import type { Edit } from "./sheets.js";
 import { SAY } from "./words.js";
 
@@ -18,14 +20,15 @@ const TITLES = /^(?:mrs?|ms|dr|mme|mlle|madame|monsieur|the|and|les?|des?)$/;
 const evidence = createEvidence();
 const digits = (text: string): string[] => text.match(/\d+/g) ?? [];
 
-function read(text: string): Said[] {
+/** `inWords`: « sixty » too. It says that 60 is still there; alone it is too common to be asked for. */
+function read(text: string, inWords = false): Said[] {
   const found = new Map<number, Said>();
   for (const fact of evidence.facts(text, evidence.detect(text), "source")) {
     if (!fact.span) continue;
     const { start, end } = fact.span;
     if (fact.kind === "name") {
       for (const { 0: raw, index } of fact.raw.matchAll(/\p{Lu}[\p{L}-]{2,}/gu)) if (!TITLES.test(fold(raw))) found.set(start + index, { kind: "name", raw, start: start + index, end: start + index + raw.length, facts: [] });
-    } else if (isExact(fact) && (/\d/.test(fact.raw) || !/^(?:number|quantity|money)$/.test(fact.kind))) {
+    } else if (isExact(fact) && (inWords || /\d/.test(fact.raw) || !/^(?:number|quantity|money)$/.test(fact.kind))) {
       const other = found.get(start);
       if (other) other.facts.push(fact);
       else found.set(start, { kind: fact.kind, raw: fact.raw, start, end, facts: [fact] });
@@ -48,9 +51,11 @@ function near(a: string, b: string): boolean {
 }
 
 /** A new figure is worked out from the old one: « a week later », « raise the prices by 10 % ». */
-const WORKS_OUT = /\b(?:by|each|every|all|both|double|half|twice|triple|later|earlier|after|before|back|forward|sooner|next|raise|increase|lower|reduce|percent|tax|round|convert|conver\w+|chaque|tou[ts]e?s?|moitie|plus tard|plus tot|augment\w*|baiss\w*|diminu\w*|redui\w*|hauss\w*|report\w*|repouss\w*|avanc\w*|devanc\w*|decal\w*|arrondi\w*|postpone|delay|reschedule|prochaine?)\b|%/;
+const WORKS_OUT = /\b(?:by|each|every|all|both|double|half|twice|triple|later|earlier|after|before|back|forward|sooner|next|raise|increase|lower|reduce|percent|tax|round|convert|conver\w+|chaque|tou[ts]e?s?|moitie|plus tard|plus tot|augment\w*|baiss\w*|diminu\w*|redui\w*|hauss\w*|report\w*|repouss\w*|avanc\w*|devanc\w*|decal\w*|arrondi\w*|postpone|delay|reschedule|prochaine?|halve|bump|shift|push|doubl\w*|tripl\w*|retard\w*)\b|%/;
+/** « Raise it by $5 »: what goes up is of the kind of what is added. */
+const UP_OR_DOWN = /\b(?:raise|increase|lower|reduce|decrease|bump|augment\w*|hauss\w*|baiss\w*|diminu\w*|redui\w*)\b/;
 const WHEN = /\b(?:dates?|days?|weeks?|months?|years?|hours?|minutes?|times?|deadline|meeting|appointment|jours?|semaines?|mois|heures?|delais?|echeance|reunion|rendez-vous|annees?)\b/;
-const HOW_MUCH = /\b(?:prices?|costs?|fees?|rates?|amounts?|totals?|sums?|numbers?|figures?|currency|dollars?|euros?|rent|prix|couts?|tarifs?|montants?|sommes?|nombres?|chiffres?|devise|loyer)\b/;
+const HOW_MUCH = /\b(?:prices?|costs?|fees?|rates?|amounts?|totals?|sums?|numbers?|figures?|currency|dollars?|euros?|rent|deposits?|salary|salaries|budgets?|discounts?|prix|couts?|tarifs?|montants?|sommes?|nombres?|chiffres?|devise|loyer|depots?|salaires?|rabais|acomptes?)\b/;
 const ABOUT: Partial<Record<Fact["kind"], RegExp>> = { date: WHEN, time: WHEN, quantity: new RegExp(`${WHEN.source}|${HOW_MUCH.source}`), money: HOW_MUCH, percent: HOW_MUCH, number: HOW_MUCH, name: /\b(?:names?|noms?)\b/, phone: /\b(?:phone|numbers?|telephone|numeros?)\b/, email: /\b(?:address(?:es)?|adresses?|courriels?)\b/, url: /\b(?:links?|site|liens?)\b/ };
 const TAKES_OUT = /\b(?:remove|delete|take (?:\w+ ){0,3}out|drop|leave (?:\w+ ){0,3}out|without|don't|do not|omit|scrap|get rid|enleve\w*|retire\w*|supprime\w*|ote[rz]?|efface\w*|sans|coupe[rz]?|pas de)\b/;
 /** « In one sentence », « just the date and the place »: something has to go. */
@@ -62,23 +67,25 @@ const OF_FORM = new Set("please change make write put tell more less letter emai
 
 export interface Asked { request: string; /** All that the model was given beside the text. */ given: string[]; shape: "insert" | "delete" | "whole" | "points"; translating: boolean; locale: LocaleCode }
 
-export interface Kept { edits: Edit[]; notes: string[]; /** Some changes were taken back. */ refused: boolean }
+export interface Kept { edits: Edit[]; notes: string[]; /** The blocks whose change was taken back. */ refused: string[] }
 
 /** The changes that may be proposed, and what to say of the others. */
 export function kept(blocks: Block[], edits: Edit[], { request, given, shape, translating, locale }: Asked): Kept {
   const asked = plain(request);
-  const [wanted, known] = [read(request), given.flatMap(read)];
+  const [wanted, known] = [read(request), given.flatMap((text) => read(text))];
   const old = new Map(blocks.map((block) => [block.id, { table: block.type === "table", text: blockText(block), said: read(blockText(block)) }]));
   const before = [...old.values()].flatMap(({ said }) => said);
+  const inWords = [request, ...given, ...[...old.values()].map(({ text }) => text)].flatMap((text) => read(text, true)).filter(({ raw }) => !/\d/.test(raw));
   const words = new Set([request, ...given, ...[...old.values()].map(({ text }) => text)].flatMap((text) => fold(text).match(/[\p{L}-]+/gu) ?? []));
-  const free = (kind: Fact["kind"]): boolean => WORKS_OUT.test(asked) && (ABOUT[kind]?.test(asked) ?? false);
+  const free = (kind: Fact["kind"]): boolean => (WORKS_OUT.test(asked) && (ABOUT[kind]?.test(asked) ?? false)) || (UP_OR_DOWN.test(asked) && wanted.some((one) => one.kind === kind));
   const freshOf = ({ op }: Edit): string => (op.op === "replace_block" || op.op === "insert_block" ? blockText(op.block) : op.op === "set_email" ? (op.subject ?? "") : "");
   const inRequest = (one: Said): boolean => digits(one.raw).length > 0 && digits(one.raw).every((n) => digits(request).includes(n));
   // « On May 14 instead », « on the 14th »: the day of the week is another one too.
   const isDay = (one: Said): boolean => /^date:day/.test(one.facts[0]?.key ?? "");
+  const allDigits = new Set([request, ...given, ...[...old.values()].map(({ text }) => text)].flatMap(digits));
   const newDay = [...wanted, ...edits.flatMap((edit) => read(freshOf(edit))).filter((one) => inRequest(one) && !before.some((other) => same(one, other)))].some(({ kind }) => kind === "date");
-  const isKnown = (one: Said): boolean =>
-    one.kind === "name" ? words.has(fold(one.raw)) : [...before, ...wanted, ...known].some((other) => same(one, other)) || free(one.kind) || (newDay && isDay(one));
+  const isGiven = (one: Said): boolean => (one.kind === "name" ? words.has(fold(one.raw)) : [...before, ...wanted, ...known, ...inWords].some((other) => same(one, other)));
+  const isKnown = (one: Said): boolean => isGiven(one) || (one.kind !== "name" && (free(one.kind) || (newDay && isDay(one))));
   const about = new Set(keywords(request).filter((word) => !OF_FORM.has(word)));
   const speaksOf = (text: string): boolean => (shape === "points" || shape === "delete" || TAKES_OUT.test(asked)) && (A_PLACE.test(asked) || keywords(text).some((word) => about.has(word)));
 
@@ -90,8 +97,21 @@ export function kept(blocks: Block[], edits: Edit[], { request, given, shape, tr
   };
   const lostFrom = (now: Edit[]) => {
     const text = after(now);
-    const [left, all] = [read(text), new Set(fold(text).match(/[\p{L}-]+/gu) ?? [])];
+    const [left, all] = [read(text, true), new Set(fold(text).match(/[\p{L}-]+/gu) ?? [])];
     return (one: Said): boolean => (one.kind === "name" ? !all.has(fold(one.raw)) : !left.some((other) => same(one, other)));
+  };
+
+  /** What may stand and is still to look at: a figure that the model worked out, a year that nobody gave, a figure that came from another paragraph into the same words. */
+  const doubtful = (edit: Edit): string[] => {
+    const [was, fresh] = [old.get(idOf(edit) ?? ""), freshOf(edit)];
+    const now = read(fresh);
+    const fromNobody = now.filter((one) => (one.kind !== "name" && free(one.kind) && !isGiven(one)) || (one.kind === "date" && (one.raw.match(/\b(?:19|20)\d\d\b/g) ?? []).some((year) => !allDigits.has(year))));
+    if (!was) return fromNobody.map(({ raw }) => raw);
+    const [mine, theirs] = [new Set(keywords(was.text)), keywords(fresh)];
+    const sameWords = translating || theirs.filter((word) => mine.has(word)).length * 2 >= mine.size;
+    const came = now.filter((one) => sameWords && one.kind !== "name" && !free(one.kind) && ![...was.said, ...wanted].some((other) => same(one, other)) && before.some((other) => same(one, other))
+      && was.said.some((other) => other.kind === one.kind && !now.some((left) => same(other, left))));
+    return [...fromNobody, ...came].map(({ raw }) => raw);
   };
 
   /** The old figure in the place of the one that the model got wrong. */
@@ -140,6 +160,7 @@ export function kept(blocks: Block[], edits: Edit[], { request, given, shape, tr
   const missing = lostFrom(edits);
   let left = translating ? edits : edits.map((edit) => mended(edit, missing)).filter((edit) => edits.includes(edit) || freshOf(edit) !== textOf(edit));
   const back: string[] = [];
+  const refused = new Set<string>();
   const toCheck = new Set<string>();
   let told: string[] = [];
   for (;;) {
@@ -153,6 +174,7 @@ export function kept(blocks: Block[], edits: Edit[], { request, given, shape, tr
     const wrong = translating ? [] : found.filter(({ edit, bad }) => bad.length > 0 && !adds(edit));
     if (!wrong.length) break;
     back.push(...wrong.flatMap(({ bad }) => bad));
+    for (const { edit } of wrong) refused.add(idOf(edit) ?? "");
     // The words of a paragraph that comes back may stand in the one beside it, or its new ones may hold those of
     // one that was taken away: these go back too.
     const theirs = wrong.map(({ edit }) => ({ edit, at: place(edit), own: new Set(keywords(textOf(edit))) }));
@@ -162,6 +184,10 @@ export function kept(blocks: Block[], edits: Edit[], { request, given, shape, tr
       return Math.abs(place(edit) - at) > 2 || [...new Set(keywords(freshOf(edit)))].filter((word) => own.has(word) && !mine.has(word)).length < 3;
     }));
   }
-  const list = (raws: Iterable<string>): string => [...new Set(raws)].slice(0, 5).map((raw) => (locale === "fr" ? `«\u00a0${raw}\u00a0»` : `“${raw}”`)).join(", ");
-  return { edits: left, refused: back.length > 0, notes: [...(back.length ? [SAY.keptAsItWas(locale, list(back))] : []), ...(told.length ? [SAY.gone(locale, list(told))] : []), ...(toCheck.size ? [SAY.toCheck(locale, list(toCheck))] : [])] };
+  const now = applyDocOps({ kind: "text", blocks }, left.map(({ op }) => op).filter(({ op }) => op !== "set_email"));
+  const changed = new Set(left.map(({ op }) => (op.op === "insert_block" ? op.block.id : op.op === "replace_block" ? op.blockId : "")));
+  const elsewhere = now.kind === "text" ? misplaced(blocks, now.blocks, changed) : [];
+  for (const raw of [...left.flatMap(doubtful), ...elsewhere]) if (!read(raw).some((one) => wanted.some((other) => same(one, other)))) toCheck.add(raw);
+  const list = (raws: Iterable<string>): string => [...new Set([...raws].map(withoutDot))].slice(0, 5).map((raw) => (locale === "fr" ? `«\u00a0${raw}\u00a0»` : `“${raw}”`)).join(", ");
+  return { edits: left, refused: [...refused], notes: [...(back.length ? [SAY.keptAsItWas(locale, list(back))] : []), ...(told.length ? [SAY.gone(locale, list(told))] : []), ...(toCheck.size ? [SAY.toCheck(locale, list(toCheck))] : [])] };
 }

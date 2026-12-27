@@ -80,6 +80,22 @@ describe("words that the request holds", () => {
       assert.equal(text, wordsOf(lettre.find((block) => block.id === id)).replace(from, to), request);
     }
   });
+  it("a sentence keeps its last dot, and gets no second one", () => {
+    for (const [line, request, wanted] of [
+      ["Le bal est le 3 mars.", "Le bal est le 5 mars.", "Le bal est le 5 mars."],
+      ["Le bal est le 3 mars à 14 h.", "Le bal est le 5 mars.", "Le bal est le 5 mars à 14 h."],
+      ["The fair is on May 3. Come early.", "The fair is on May 9", "The fair is on May 9. Come early."],
+      ["The fair opens at 3 p.m. in the park.", "The fair opens at 4:30.", "The fair opens at 4:30 in the park."],
+      ["The fair opens at 3 p.m.", "The fair opens at 4:30", "The fair opens at 4:30."],
+      ["The fair opens at 3:30.", "The fair opens at 4 p.m.", "The fair opens at 4 p.m."],
+    ]) assert.equal(seen(B(line, "Regards,"), request)?.[0][1], wanted, request);
+  });
+  it("said to be moved, to take place or to cost, a thing is the same thing", () => {
+    const fair = B("The fair is on May 3 and a table is $20.", "Regards,");
+    for (const [request, line] of [["The fair is moved to May 9", "The fair is on May 9 and a table is $20."], ["The fair has been postponed to May 9", "The fair is on May 9 and a table is $20."], ["The fair will take place on May 9", "The fair is on May 9 and a table is $20."], ["A table costs $25", "The fair is on May 3 and a table is $25."]]) assert.equal(seen(fair, request)?.[0][1], line, request);
+    const bal = B("Le bal est le 3 mai et une table est à 20 $.", "Cordialement,");
+    for (const [request, line] of [["Le bal est reporté au 9 mai", "Le bal est le 9 mai et une table est à 20 $."], ["Le bal aura lieu le 9 mai", "Le bal est le 9 mai et une table est à 20 $."], ["Une table coûte 25 $", "Le bal est le 3 mai et une table est à 25 $."]]) assert.equal(seen(bal, request)?.[0][1], line, request);
+  });
   it("a figure without a clear place is left to the model", () => {
     for (const request of [
       // Of another hall, of something the letter does not speak of, of two at once.
