@@ -118,13 +118,13 @@ class Cocoon:
         """With `WITH_ACCOUNT`: changes that wait for a yes on the document in sight, one for each of `ops`."""
         self._tell(json.dumps({"sessionId": session_id, "ops": ops}))
 
-    def download(self, phase: str | None, done: int = 0, total: int = 0, ready: bool = False) -> None:
+    def download(self, phase: str | None, done: int = 0, total: int = 0, ready: bool = False, why: str | None = None, **computer: object) -> None:
         """With `WITH_ACCOUNT`: what the window is told while the assistant comes. No file moves."""
         progress = phase and {
             "operation": "install", "phase": phase, "bytesDownloaded": done, "totalBytes": total,
-            "percent": 100 * done / (total or 1), "messageEn": "", "messageFr": "",
+            "percent": 100 * done / (total or 1), "messageEn": "", "messageFr": "", **({"why": why} if why else {}),
         }
-        status = {"ready": ready, "installedModelPresent": ready, "runtimePresent": True, "totalRamGb": 32, "freeDiskGb": 100, "canUpgradePrecision": False}
+        status = {"ready": ready, "installedModelPresent": ready, "runtimePresent": True, "totalRamGb": 32, "freeDiskGb": 100, "canUpgradePrecision": False, **computer}
         self._tell(json.dumps({"download": {"status": status, "progress": progress}}))
 
     def saved(self, suffix: str) -> pathlib.Path:

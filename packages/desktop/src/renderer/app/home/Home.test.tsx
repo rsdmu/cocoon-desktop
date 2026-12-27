@@ -1,7 +1,7 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  DEFAULT_SETTINGS, type AppState, type CanvasDoc, type FileGrant, type GatewayEvent, type ModelReadinessStatus, type SessionDetail,
+  DEFAULT_SETTINGS, MODEL_TIERS, type AppState, type CanvasDoc, type FileGrant, type GatewayEvent, type ModelReadinessStatus, type SessionDetail,
   type SessionSummary, type Settings,
 } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
@@ -271,6 +271,17 @@ describe("Home", () => {
     press("Install");
     expect(fake.prepareModel).not.toHaveBeenCalled();
     expect(screen.getByTestId("model-missing").textContent).toContain("Free up some space");
+  });
+});
+
+describe("a download begun before", () => {
+  it("counts only what is still to come", async () => {
+    const size = MODEL_TIERS[model.recommendedTier].modelSizeBytes + (MODEL_TIERS[model.recommendedTier].pleSizeBytes ?? 0);
+    const begun = { ...model, ready: false, freeDiskGb: 1, keptBytes: size - 0.5e9 };
+    await open({ model: begun });
+    expect(screen.getByTestId("model-missing").textContent).toContain("0.5 GB left to download");
+    press("Install");
+    expect(fake.prepareModel).toHaveBeenCalledTimes(1);
   });
 });
 
