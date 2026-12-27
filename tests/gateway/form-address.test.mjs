@@ -37,6 +37,24 @@ describe("the parts of one address", () => {
       assert.deepEqual(answers(formOf(title, ...address(LABELS[0], "two lines")), US), ["8 Pine Road", "Albany", "NY", "12207"], title);
     }
   });
+  it("stay when the street stands in the other of its two boxes", () => {
+    for (const [name, me, ...boxes] of [
+      ["the unit and the street on one line", CA, ["Address", 0.09, 0.3, 0.1], ["Address", 0.2, 0.3, 0.3], ["City", 0.52, 0.3, 0.18], ["Province", 0.72, 0.3, 0.08], ["Postal Code", 0.82, 0.3, 0.12]],
+      ["the floor on a line of its own, further right", US, ["Street Number and Name", 0.21, 0.3, 0.6], ["Apartment, Suite or Floor Number", 0.3, 0.33, 0.3], ["City", 0.21, 0.36, 0.3], ["State", 0.55, 0.36, 0.08], ["ZIP Code", 0.7, 0.36, 0.12]],
+      ["two lines, and the first starts further right", US, ["Current address", 0.19, 0.3, 0.7], ["Current address", 0.07, 0.33, 0.5], ["ZIP code", 0.7, 0.33, 0.15]],
+    ]) {
+      const got = answers(formOf("# About you", "Name", ...boxes.map(([label, x, y, width]) => [label, { box: [x, y, width, 0.02] }]), "Telephone"), me).slice(1, 1 + boxes.length);
+      const parts = me === US ? { City: "Albany", State: "NY", "ZIP Code": "12207", "ZIP code": "12207" } : { City: "Lévis", Province: "QC", "Postal Code": "G6V 2B3" };
+      for (const [i, [label]] of boxes.entries()) if (parts[label]) assert.equal(got[i], parts[label], `${name}: ${JSON.stringify(got)}`);
+      assert.ok(got.some((one) => one?.startsWith("8 Pine")), name);
+    }
+  });
+  it("hold a code once: a U.S. one in « ZIP Code », a Canadian one in « Postal Code »", () => {
+    for (const [me, zip, postal] of [[US, "12207", null], [CA, null, "G6V 2B3"]]) {
+      const got = answers(formOf("# Mailing address", ["Street Number and Name", { box: [0.1, 0.3, 0.5, 0.02] }], ["City", { box: [0.1, 0.35, 0.3, 0.02] }], "# Mailing address, continued", ["ZIP Code", { box: [0.6, 0.35, 0.2, 0.02] }], ["Postal Code", { box: [0.6, 0.4, 0.2, 0.02] }]), me);
+      assert.deepEqual(got.slice(2), [zip, postal], JSON.stringify(got));
+    }
+  });
   it("are of whoever asks, by any name", () => {
     for (const title of ["# Appellant", "# Requestor", "# Requester’s information", "# Appelante"]) assert.deepEqual(answers(formOf(title, "Name", "Street address", "City"), US), ["Nadia Fortin", "8 Pine Road", "Albany"], title);
   });

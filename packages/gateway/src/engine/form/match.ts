@@ -208,29 +208,36 @@ function isLineOver(one: Wanted, other: Wanted): boolean {
 
 /** « VT », « 05401 » */
 const abroad = (value: string): boolean => landIn([{ key: "province", value }]) === "us" || /^\d{5}(?:-\d{4})?$/.test(value);
-/** An address is written whole, or not at all: what stands beside a street follows it. */
+const [OF_THE_US, OF_CANADA] = [/\b(?:state|zip)\b/, /\b(?:province|postal)\b/];
+/** What stands beside a street follows it, and each part is written once. */
 function inOnePiece(out: Matched, all: readonly Wanted[], files: readonly Fact[], by: ReadonlyMap<Field, readonly Fact[]>, put: (field: Field, key: string, says: Says) => void): void {
   const pieces = piecesOver(all);
   for (const [nearest, others] of pieces) {
     // « Address » on two lines: the first one holds the street. With a town of its own, it is another address.
-    const street = out.found.has(nearest.field) ? nearest : all.find((other) => out.found.has(other.field) && !pieces.has(other) && isLineOver(other, nearest)) ?? nearest;
+    const street = out.found.has(nearest.field) ? nearest : all.find((other) => out.found.has(other.field) && !pieces.has(other) && isLineOver(other, nearest));
+    if (!street) continue;
     const from = by.get(street.field) ?? [];
-    if (out.found.has(street.field)) {
-      const near = files.filter((fact) => from.some((given) => given === fact || (given.role === fact.role && given.part === fact.part && IN_A_TOWN.test(fact.key))));
-      for (const key of new Set(others.map((one) => one.key))) {
-        const said = saying({ key, known: true, role: from[0]!.role, field: street.field }, near);
-        if (new Set(said.map(({ value }) => same(key, value))).size !== 1) continue;
-        // « State » and « ZIP Code », then « Province » and « Postal Code »: one of the two pairs.
-        const twins = others.filter((one) => one.key === key);
-        const fits = twins.filter(({ field }) => (abroad(said[0]!.value) ? /\b(?:state|zip)\b/ : /\b(?:province|postal)\b/).test(evened(field.label)));
-        for (const one of fits.length ? twins : []) if (!fits.includes(one) && out.found.delete(one.field)) out.missing.push(one.field);
-        const [right] = [...fits, ...twins];
-        if (twins.some(({ field }) => out.found.has(field)) || !out.missing.includes(right!.field)) continue;
-        put(right!.field, key, said[0]!);
-      }
-    } else if (out.missing.includes(street.field) && !out.several.has(street.field)) {
-      for (const { field } of others) if (out.found.delete(field)) out.missing.push(field);
+    const near = files.filter((fact) => from.some((given) => given === fact || (given.role === fact.role && given.part === fact.part && IN_A_TOWN.test(fact.key))));
+    for (const key of new Set(others.map((one) => one.key))) {
+      const said = saying({ key, known: true, role: from[0]!.role, field: street.field }, near);
+      if (new Set(said.map(({ value }) => same(key, value))).size !== 1) continue;
+      // « State » and « ZIP Code », then « Province » and « Postal Code »: one of the two pairs.
+      const twins = others.filter((one) => one.key === key);
+      const fits = twins.filter(({ field }) => (abroad(said[0]!.value) ? OF_THE_US : OF_CANADA).test(evened(field.label)));
+      for (const one of fits.length ? twins : []) if (!fits.includes(one) && out.found.delete(one.field)) out.missing.push(one.field);
+      const [right] = [...fits, ...twins];
+      if (twins.some(({ field }) => out.found.has(field)) || !out.missing.includes(right!.field)) continue;
+      put(right!.field, key, said[0]!);
     }
+  }
+  // « ZIP Code », and « Postal Code » near it that was read under another title: the same code, once.
+  const codes = all.filter(({ key, field }) => key === "postal code" && field.pdf && out.found.has(field));
+  for (const one of codes) {
+    const { value } = out.found.get(one.field)!;
+    const own = abroad(value) ? OF_THE_US : OF_CANADA;
+    const isOwn = ({ field }: Wanted): boolean => own.test(evened(field.label));
+    const near = ({ role, field }: Wanted): boolean => role === one.role && field.pdf!.page === one.field.pdf!.page && Math.abs((field.pdf!.box?.[1] ?? 1) - (one.field.pdf!.box?.[1] ?? 0)) < 0.09;
+    if (!isOwn(one) && codes.some((other) => isOwn(other) && near(other) && out.found.get(other.field)?.value === value) && out.found.delete(one.field)) out.missing.push(one.field);
   }
 }
 

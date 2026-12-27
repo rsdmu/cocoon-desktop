@@ -139,7 +139,7 @@ describe("an address", () => {
     each([...ME, ...LUC], [
       [
         ["# Your Mailing Address (see page 2)", mine("Street number and name", "B", { near: ["If the request is about your spouse, see"] }), mine("City", "D"), mine("State", "E"), mine("Postal code", "H"), "# Your full name", mine("ZIP code", "F"), ...other],
-        [...FILLED, "G6V 2B3", ...nothing],
+        [...FILLED, null, ...nothing],
       ],
     ]);
     // Read one column after the other: « State » stands beside the town, after the phone.
