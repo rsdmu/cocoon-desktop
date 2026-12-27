@@ -51,6 +51,15 @@ def test_each_new_document_is_of_its_kind(person: Person, kind: str) -> None:
             expect(place.first).to_be_visible(timeout=LONG)
         elif one != "Letter":  # An email and a slide are written in too.
             expect(place).to_have_count(0)
+    # Nothing is in it yet: what is offered writes something, it does not shorten or correct.
+    first = {
+        "Letter": ("Write a letter to ask for a repair", "Écrire une lettre pour demander une réparation"),
+        "Email": ("Write an email to move a meeting to Thursday", "Écrire un courriel pour déplacer une réunion à jeudi"),
+        "Sheet": ("Make a monthly budget with totals", "Faire un budget mensuel avec les totaux"),
+        "Slides": ("Make five slides to present a project", "Faire cinq diapositives pour présenter un projet"),
+    }[kind]
+    offered = person.talk.get_by_role("list", name=person.t("chat.suggestions")).get_by_role("button")
+    expect(offered.first).to_have_text(person.pick(*first))
 
 
 def test_the_list_of_home(person: Person) -> None:
