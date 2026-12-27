@@ -12,6 +12,7 @@ const { createSessions } = await load("gateway/sessions.js");
 const { createApprovals } = await load("gateway/approvals.js");
 const { createDocs } = await load("gateway/docs.js");
 const { GatewayError } = await load("gateway/ports.js");
+const { createMemory } = await load("gateway/memory/store.js");
 const { createEngine } = await load("gateway/engine/index.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { checkApproval, parsePayload } = await load("gateway/connectors/approval.js");
@@ -106,6 +107,9 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
       return { text: "The rate is 4 %.", isError: false };
     },
   };
+  // `memory: true`: the real one. A stand-in of a test says what it wants.
+  const remembers = () => createMemory({ vault, settings, sessions });
+  if (memory === true) memory = remembers();
   const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings, ...(memory ? { memory } : {}) });
   const events = [];
   bus.on((e) => events.push(e));
@@ -118,13 +122,15 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
         resolve(e.message);
       });
     });
-  const ask = async (text, more = {}) => {
-    const { assistant } = engine.send(session.id, { text, ...more }, device);
-    return ended(assistant.id);
-  };
+  /** Another conversation, or another device, than the usual one. */
+  const talk = (sessionId, who = device) => async (text, more = {}) => ended(engine.send(sessionId, { text, ...more }, who).assistant.id);
+  const ask = talk(session.id);
   const start = (content, title = "Work") => docs.start(session.id, { kind: content.kind, title, content });
-  return { bus, settings, sessions, docs, files, approvals, engine, events, session, ask, ended, start, acted, called, model };
+  return { bus, settings, sessions, docs, files, approvals, engine, events, session, memory, remembers, vault, ask, talk, ended, start, acted, called, model };
 }
+
+/** A memory that gives these lines, and does nothing else. */
+export const recalling = (about) => ({ about, open: () => "off", standing: () => [] });
 
 export const next = (bus, test) => new Promise((resolve) => { const off = bus.on((e) => { if (test(e)) { off(); resolve(e); } }); });
 export const letter = { kind: "text", blocks: [p("b_one", "Hello Marie. The meeting is on Monday. It will be very long. Please bring the report."), p("b_two", "The office is open."), p("b_three", "Thank you.")] };

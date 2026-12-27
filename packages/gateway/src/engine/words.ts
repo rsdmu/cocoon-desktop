@@ -15,6 +15,7 @@ export const STEP = {
   calculating: b("Checking the formulas", "Vérification des formules"),
   tool: (name: string) => b(`Using ${name}`, `Utilisation de ${name}`),
   approval: b("Waiting for your approval", "En attente de votre accord"),
+  memory: b("Followed your memory", "Mémoire suivie"),
   sending: b("Sending the email", "Envoi du courriel"),
   uploading: b("Uploading the file", "Téléversement du fichier"),
 };
@@ -71,6 +72,25 @@ export const SAY = {
   noPlace: s((t) => `I found no place in this form for: ${t}.`, (t) => `Je n’ai pas trouvé de place dans ce formulaire pour : ${t}.`),
   andMore: s((n) => `${n} more`, (n) => `${n} de plus`),
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
+  notInMemory: s(() => "I found nothing about this in the memory.", () => "Je n’ai rien trouvé à ce sujet dans la mémoire."),
+  severalInMemory: s((t) => `Several lines of the memory speak of this, so I deleted none: ${t}. Say which one, or delete it in the settings, under “Memory”.`, (t) => `Plusieurs lignes de la mémoire en parlent, je n’en ai donc supprimé aucune : ${t}. Dites laquelle, ou supprimez-la dans les réglages, sous « Mémoire ».`),
+  forgotten: s((t) => `Forgotten: “${t}”.`, (t) => `Oublié : « ${t} ».`),
+  neverKept: s(
+    () => "I never keep a password, the number of a card or of a bank account, nor a social insurance number. Your message itself stays in this conversation until you delete it.",
+    () => "Je ne retiens jamais un mot de passe, un numéro de carte ou de compte bancaire, ni un numéro d’assurance sociale. Votre message, lui, reste dans cette conversation jusqu’à ce que vous la supprimiez.",
+  ),
+  memoryShut: {
+    phone: s(() => "The memory is on your computer: nothing is kept in it or deleted from a phone.", () => "La mémoire est sur votre ordinateur : rien n’y est retenu ni supprimé depuis un téléphone."),
+    without: s(() => "This conversation is without memory: nothing is kept or deleted from here.", () => "Cette conversation est sans mémoire : rien n’est retenu ni supprimé d’ici."),
+    off: s(() => "The memory is off: nothing is kept or deleted. You can turn it on in the settings, under “Memory”.", () => "La mémoire est désactivée : rien n’est retenu ni supprimé. Vous pouvez l’activer dans les réglages, sous « Mémoire »."),
+  },
+  notKept: {
+    typed: s(() => "I keep only what you type yourself, like “Remember that the office closes at 4 p.m.” I kept nothing.", () => "Je ne retiens que ce que vous tapez vous-même, comme « Retiens que le bureau ferme à 16 h ». Je n’ai rien retenu."),
+    one: s(() => "I keep one thing at a time, in a sentence or two. I kept nothing.", () => "Je retiens une chose à la fois, en une phrase ou deux. Je n’ai rien retenu."),
+    all: s(() => "Everything can be deleted at once in the settings, under “Memory”. I deleted nothing.", () => "Tout peut être supprimé d’un coup dans les réglages, sous « Mémoire ». Je n’ai rien supprimé."),
+  },
+  quoted: s((t) => `“${t}”`, (t) => `« ${t} »`),
+  offerToKeep: s((t) => `Remember this? ${t}.`, (t) => `Retenir ceci? ${t}.`),
   asBefore: s(() => "The text stays as it was: I took back the changes that were waiting.", () => "Le texte reste comme il était : j’ai retiré les modifications qui attendaient."),
   notAccepted: s(() => "Some changes still wait for your yes: they are not in what leaves. To send them too, accept them first, then ask again.", () => "Des modifications attendent encore votre accord : elles ne sont pas dans cet envoi. Pour les envoyer aussi, acceptez-les d’abord, puis redemandez."),
   noChange: s(() => "I have no change to propose. Tell me which words to change, or ask for a new document.", () => "Je n’ai aucune modification à proposer. Dites-moi quels mots changer, ou demandez un nouveau document."),

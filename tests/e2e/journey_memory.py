@@ -1,57 +1,64 @@
-"""What is remembered from one conversation to the next. The gateway does not keep it yet: its answers are given here."""
+"""What is remembered from one conversation to the next: said, read, corrected, taken back."""
 
 from __future__ import annotations
 
 import re
 
-from playwright.sync_api import Route, expect
+from playwright.sync_api import Locator, Route, expect
 
+from .journey_home import ask_from_home
 from .person import LONG, Person
+
+
+def last_answer(person: Person) -> Locator:
+    return person.talk.locator("li:not([data-mine])[data-message]").last
+
+
+def open_memory(person: Person) -> None:
+    person.visit("settings")
+    person.page.get_by_role("main").get_by_role("link", name=re.compile(f"^{person.t('settings.memoryTitle')}")).click()
+    expect(person.page.get_by_role("heading", level=1)).to_have_text(person.t("settings.memoryTitle"))
 
 
 def test_what_is_remembered_is_read_changed_and_deleted(person: Person) -> None:
     page = person.page
-    lines = [
-        {"id": "m1", "text": person.pick("The office closes at 4 pm", "Le bureau ferme à 16 h"), "createdAt": "2025-12-27T12:00:00Z"},
-        {"id": "m2", "text": person.pick("Letters are one page", "Les lettres font une page"), "createdAt": "2025-12-12T12:00:00Z"},
-    ]
-    asked: list[tuple[str, str]] = []
+    first = person.pick("the office closes at 4 pm", "le bureau ferme à 16 h")
+    second = person.pick("my letters are one page", "mes lettres font une page")
+    ask_from_home(person, person.pick(f"Remember that {first}.", f"Retiens que {first}."))
+    expect(last_answer(person)).to_contain_text(person.t("chat.remembered", text=first), ignore_case=True)
+    person.ask(person.pick(f"Remember that {second}.", f"Retiens que {second}."))
+    person.answered()
+    expect(last_answer(person)).to_contain_text(person.t("chat.remembered", text=second), ignore_case=True)
 
-    def answer(route: Route) -> None:
-        method, one = route.request.method, route.request.url.rsplit("/", 1)[1]
-        asked.append((method, one))
-        if method == "GET":
-            return route.fulfill(json=lines)
-        found = next((line for line in lines if line["id"] == one), None)
-        if method == "PATCH" and found:
-            found["text"] = route.request.post_data_json["text"]
-            return route.fulfill(json=found)
-        lines[:] = [line for line in lines if found and line is not found]
-        return route.fulfill(status=204)
+    def name(key: str, text: str) -> re.Pattern[str]:
+        # Any space for a space: French holds « 16 h » together.
+        return re.compile("^" + r"\s".join(map(re.escape, person.t(key, text=text).split())) + "$", re.IGNORECASE)
 
-    page.route(re.compile(r"/api/memory(/|$)"), answer)
-    person.visit("settings")
-    page.get_by_role("main").get_by_role("link", name=re.compile(f"^{person.t('settings.memoryTitle')}")).click()
-    expect(page.get_by_role("heading", level=1)).to_have_text(person.t("settings.memoryTitle"))
-    first, second = (line["text"] for line in lines)
-    page.get_by_role("button", name=person.t("settings.memoryEdit", text=first)).click()
+    open_memory(person)
+    page.get_by_role("button", name=name("settings.memoryEdit", first)).click()
     field = page.get_by_role("textbox", name=person.t("settings.memoryText"))
     expect(field).to_be_focused()
-    field.fill(person.pick("The office closes at 3 pm", "Le bureau ferme à 15 h"))
+    corrected = person.pick("The office closes at 3 pm", "Le bureau ferme à 15 h")
+    field.fill(corrected)
     field.press("Enter")
-    person.see(person.pick("The office closes at 3 pm", "Le bureau ferme à 15 h"))
+    person.see(corrected)
     # Asked first, by the keyboard too: Escape keeps.
-    drop = page.get_by_role("button", name=person.t("settings.memoryDelete", text=second))
+    drop = page.get_by_role("button", name=name("settings.memoryDelete", second))
     drop.press("Enter")
     expect(person.button("settings.cancel")).to_be_focused()
     page.keyboard.press("Escape")
     drop.click()
     # The first « Delete » is the one of the line, the last the one of everything.
     page.get_by_role("button", name=person.t("settings.delete"), exact=True).first.click()
-    expect(page.get_by_text(second, exact=True)).to_have_count(0)
+    expect(drop).to_have_count(0)
+    # Read again from what is kept, not from what the page still holds.
+    page.reload()
+    person.see(corrected, timeout=LONG)
+    expect(drop).to_have_count(0)
     person.hold(page.get_by_role("button", name=re.compile(f"^{person.t('settings.delete')}")).last)
     person.see(person.t("settings.memoryNone"))
-    assert [one for one in asked if one[0] != "GET"] == [("PATCH", "m1"), ("DELETE", "m2"), ("DELETE", "memory")]
+    page.reload()
+    person.see(person.t("settings.memoryNone"), timeout=LONG)
     page.get_by_role("switch", name=re.compile(f"^{person.t('settings.memoryUse')}")).click(force=True)
     expect(page.locator(".st-saved")).to_have_text(person.t("settings.saved"))
     # Off, nothing offers to begin without it.
@@ -59,6 +66,28 @@ def test_what_is_remembered_is_read_changed_and_deleted(person: Person) -> None:
     person.button("composer.attach").click()
     expect(page.get_by_role("menuitem", name=person.t("home.openFile"))).to_be_visible()
     expect(page.get_by_role("menuitem", name=person.t("home.withoutMemory"))).to_have_count(0)
+
+
+def test_what_is_remembered_is_taken_back(person: Person) -> None:
+    fact = person.pick("the office closes at 4 pm", "le bureau ferme à 16 h")
+    ask_from_home(person, person.pick(f"Remember that {fact}.", f"Retiens que {fact}."))
+    person.button("chat.undo", last_answer(person)).click()
+    expect(last_answer(person)).to_contain_text(person.t("chat.notRemembered"))
+    person.page.reload()
+    expect(last_answer(person)).to_contain_text(person.t("chat.notRemembered"), timeout=LONG)
+    open_memory(person)
+    person.see(person.t("settings.memoryNone"))
+
+
+def test_a_lasting_wish_is_kept_after_a_yes(person: Person) -> None:
+    wish = person.pick("Always sign “The night team”.", "Signe toujours « L’équipe de nuit ».")
+    signed = person.pick("The night team", "L’équipe de nuit")
+    ask_from_home(person, wish)
+    person.button("chat.remember", last_answer(person)).click()
+    expect(last_answer(person)).to_contain_text(signed)
+    expect(person.button("chat.undo", last_answer(person))).to_be_visible()
+    open_memory(person)
+    person.see(re.compile(re.escape(signed)))
 
 
 def test_a_conversation_begins_without_memory(person: Person) -> None:
@@ -85,6 +114,12 @@ def test_a_conversation_begins_without_memory(person: Person) -> None:
     person.ask(person.pick("Hello, what can you do?", "Bonjour, que savez-vous faire?"))
     person.answered()
     assert made == [False]
+    # Nothing said there is kept.
+    person.ask(person.pick("Remember that the office closes at 4 pm.", "Retiens que le bureau ferme à 16 h."))
+    person.answered()
+    expect(person.button("chat.undo", person.talk)).to_have_count(0)
+    open_memory(person)
+    person.see(person.t("settings.memoryNone"))
     # Chosen for one conversation, not for the next.
     person.visit("")
     expect(page.get_by_role("heading", name=person.t("home.title"))).to_be_visible(timeout=LONG)

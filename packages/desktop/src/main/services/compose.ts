@@ -14,6 +14,7 @@ import {
   createDocs,
   createEngine,
   createGateway,
+  createMemory,
   createPlugins,
   createScriptedModel,
   createSessions,
@@ -130,7 +131,7 @@ function composeWork({ vault, bus, settings, files, grants }: Ground, examplePat
   const approvals = createApprovals({ sessions, bus });
   const docs = createDocs({ vault, bus, files, grants, sessions, settings, examplePath });
   lateDocs.set(docs);
-  return { sessions, approvals, docs };
+  return { sessions, approvals, docs, memory: createMemory({ vault, settings, sessions }) };
 }
 
 /** This computer: the assistant's files, updates, facts, examples. */
@@ -195,7 +196,7 @@ export function compose(input: ComposeInput): Composed {
   const ground = composeGround(input);
   const { bus, vault, settings, grants, files, bridge, dataDir, paths } = ground;
   const work = composeWork(ground, (id) => lateSystem.get().examplePath(id));
-  const { sessions, approvals, docs } = work;
+  const { sessions, approvals, docs, memory } = work;
   // After the documents: they leave the vault on the same events, and first.
   const copies = createTidy({ vault, bus, settings, backups: ground.backups, forget: files.forget });
   const getUpload: DocsPort["getUpload"] = (id) => docs.getUpload(id);
@@ -205,11 +206,11 @@ export function compose(input: ComposeInput): Composed {
   const system = composeSystem(input, ground, getUpload, () => connectors.list().some((connector) => connector.state === "on"));
   lateSystem.set(system);
   const model = input.model === "scripted" ? createScriptedModel() : createLocalModel({ bridge });
-  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings });
+  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory });
   const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
 
   const services: Services = {
-    bus, settings, grants, sessions, docs, files, engine, approvals, connectors, plugins, devices, word, tls, system, host, version,
+    bus, settings, grants, sessions, docs, files, memory, engine, approvals, connectors, plugins, devices, word, tls, system, host, version,
   };
   const gateway = createGateway(services, { rendererDir: paths.rendererDir, ...ports });
   lateGateway.set(gateway);

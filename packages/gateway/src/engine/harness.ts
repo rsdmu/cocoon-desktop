@@ -1,8 +1,7 @@
 import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } from "@cocoon/harness";
 import { createChecks, createEvidence, createHarness, OPEN_TEXT, otherLanguage, recipes } from "@cocoon/harness";
-import { newId, type Bilingual, type Block, type Citation, type RunStep } from "@cocoon/shared";
+import { newId, runsOf, type Bilingual, type Block, type Citation, type RunStep } from "@cocoon/shared";
 import type { Source } from "./context.js";
-import { runsOf } from "./markdown.js";
 import { cite, check, history, orStop, type Run } from "./run.js";
 
 const evidence = createEvidence();
@@ -65,7 +64,7 @@ function guidance(run: Run): string[] {
 }
 
 /** What went wrong, without its message: that could hold the person's words. */
-function traceOf(error: unknown): string {
+export function traceOf(error: unknown): string {
   if (!(error instanceof Error)) return typeof error;
   const frame = /^ {4}at .*?([^\\/\s()]+:\d+:\d+)\)?$/m.exec(error.stack ?? "")?.[1];
   return [error.name, "status" in error ? error.status : undefined, frame].filter(Boolean).join(" ");

@@ -44,6 +44,8 @@ export interface Run {
   mayChange?: boolean;
   /** From the memory, what may serve this request: only the person's own words, and only what fits. */
   told?: string[];
+  /** What was read in the files for this answer. */
+  read?: string[];
   /** The language of the work, when this model writes it poorly and nothing here can check it. */
   weak?: Bilingual | undefined;
   /** The model gave words that the person has now. */
@@ -99,14 +101,18 @@ export async function teller(run: Run): Promise<LocalModel | null> {
   return model && CAN_TELL.has(model.profile.family) ? model : null;
 }
 
+const kindOf = (run: Run) => understand({ request: run.request, ui: run.locale, today: "", sources: [] }).kind;
+
 /** « Now in French » is a translation too, though it does not say so. */
 const ofItself = (run: Run): boolean =>
-  !usesMemory(understand({ request: run.request, ui: run.locale, today: "", sources: [] }).kind) || (askedLanguage(run.request) !== null && onlyNames(run.request, ["english", "french", "anglais", "francais"]));
+  !usesMemory(kindOf(run)) || (askedLanguage(run.request) !== null && onlyNames(run.request, ["english", "french", "anglais", "francais"]));
+
+const TELLS: ReadonlySet<string> = new Set(["ask", "docqa"]);
 
 /** Read once for each request, and cut to what this model has room for. None for a work that is made of what is there. */
-export async function toldBefore(run: Run): Promise<string[]> {
+export async function toldBefore(run: Run, answers: boolean, just: string[]): Promise<string[]> {
   if (!run.deps.memory || ofItself(run)) return [];
-  const told = run.deps.memory.about({ request: run.request, sessionId: run.session.id, device: run.device });
+  const told = run.deps.memory.about({ request: run.request, sessionId: run.session.id, device: run.device, writes: !answers || !TELLS.has(kindOf(run)), just });
   if (!told.length) return [];
   const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
   // A model that only takes words cannot count them: it gets what the smallest one gets.

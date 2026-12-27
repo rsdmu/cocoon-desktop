@@ -40,6 +40,8 @@ import type {
   Settings,
   UpdateStatus,
   WordStatus,
+  MemoryLine,
+  MemoryTold,
 } from "@cocoon/shared";
 import type {
   DiagnosticsInfo,
@@ -117,7 +119,9 @@ export interface GrantsPort {
 
 export interface SessionsPort {
   list(query?: string): SessionSummary[];
-  create(input: { title?: string; origin: ClientKind }): SessionDetail;
+  create(input: { title?: string; origin: ClientKind; memory?: false }): SessionDetail;
+  /** False for a conversation that the person began without memory. */
+  remembers(id: string): boolean;
   get(id: string): SessionDetail;
   patch(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): SessionSummary;
   remove(id: string): void;
@@ -223,8 +227,29 @@ export interface ModelPort {
 
 /** What the person asked Cocoon to remember. Never from a file, a page, an email or an answer. */
 export interface MemoryPort {
-  /** What may serve this request, the best first, in the person's words. A phone and a conversation without memory get nothing. */
-  about(input: { request: string; sessionId: string; device: Device }): string[];
+  /** « phone »: it neither reads the memory nor writes in it. « without » this conversation, and « off »: the person chose so. */
+  open(input: { sessionId: string; device: Device }): "open" | "phone" | "without" | "off";
+  /**
+   * What may serve this request, the best first, in the person's words; nothing when it is not open.
+   * `writes`: a text comes out of it. `just`: what was kept a moment ago in this conversation.
+   */
+  about(input: { request: string; sessionId: string; device: Device; writes: boolean; just: string[] }): string[];
+  /** Of the lines given to the model, the facts whose figure or name stands in what it wrote, and nowhere in what it was given besides. */
+  standing(input: { told: string[]; written: string; given: string }): NonNullable<MemoryTold["used"]>;
+  /** Throws `bad_request` with words to show: a password, a number of a card, a memory that is full. */
+  keep(input: { text: string; session?: { id: string; title: string } }): NonNullable<MemoryTold["remembered"]>;
+  isSecret(text: string): boolean;
+  /** The lines that speak of all this: « my old address ». */
+  matching(said: string): MemoryLine[];
+  /** True once for the same words, and never for what is in the memory. */
+  mayOffer(words: string): boolean;
+  /** « Undo », and the answer to an offer, under a message. */
+  undo(messageId: string): ChatMessage;
+  answer(messageId: string, answer: "yes" | "no"): ChatMessage;
+  list(): MemoryLine[];
+  change(id: string, text: string): MemoryLine;
+  remove(id: string): void;
+  clear(): void;
 }
 
 export interface EnginePort {
@@ -322,6 +347,7 @@ export interface Services {
   sessions: SessionsPort;
   docs: DocsPort;
   files: FilesPort;
+  memory: MemoryPort;
   engine: EnginePort;
   approvals: ApprovalsPort;
   connectors: ConnectorsPort;

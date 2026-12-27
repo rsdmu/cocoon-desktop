@@ -1,20 +1,4 @@
-import { newId, type Author, type Block, type TextRun } from "@cocoon/shared";
-
-/** The small Markdown a small model writes, as blocks. Unknown marks stay plain words. */
-export function runsOf(text: string): TextRun[] {
-  const runs: TextRun[] = [];
-  const pattern = /(\*\*\*|___)(?=\S)(.+?)(?<=\S)\1|(\*\*|__)(?=\S)(.+?)(?<=\S)\3|(?<![\w*])([*_])(?=\S)([^*_]+?)(?<=\S)\5(?![\w*])/g;
-  let at = 0;
-  for (const m of text.matchAll(pattern)) {
-    if (m.index > at) runs.push({ text: text.slice(at, m.index) });
-    if (m[2]) runs.push({ text: m[2], bold: true, italic: true });
-    else if (m[4]) runs.push({ text: m[4], bold: true });
-    else if (m[6]) runs.push({ text: m[6], italic: true });
-    at = m.index + m[0].length;
-  }
-  if (at < text.length || !runs.length) runs.push({ text: text.slice(at) });
-  return runs;
-}
+import { newId, runsOf, type Author, type Block, type TextRun } from "@cocoon/shared";
 
 export const stripMarks = (text: string): string => runsOf(text).map((r) => r.text).join("");
 
@@ -23,11 +7,21 @@ const isRule = (line: string): boolean => /^[\s:|-]+$/.test(line) && line.includ
 export const cellsOf = (line: string): string[] =>
   line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => stripMarks(c.replace(/\\\|/g, "|").trim()));
 
+const LINE_END = /[\n\r\u2028\u2029]/;
+/** « ## Title ## » closes with marks that are not words. Null when more than one line is there. */
+function titleOf(text: string): string | null {
+  let end = text.length;
+  while (text[end - 1] === "#") end -= 1;
+  const title = text.slice(0, end).trim();
+  return LINE_END.test(title) ? null : title;
+}
+
 function lineBlock(line: string, author: Author): Block {
   const id = newId("b");
-  let m = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*$/.exec(line);
-  if (m) return { id, type: "heading", level: Math.min(3, m[1]!.length) as 1 | 2 | 3, runs: runsOf(stripMarks(m[2]!)), author };
-  m = /^(\s*)(?:[-*•–]|(\d{1,3})[.)])\s+(.*)$/.exec(line);
+  let m = /^\s{0,3}(#{1,6})(?=\s)/.exec(line);
+  const title = m && titleOf(line.slice(m[0].length));
+  if (m && title !== null) return { id, type: "heading", level: Math.min(3, m[1]!.length) as 1 | 2 | 3, runs: runsOf(stripMarks(title)), author };
+  m = /^(\s*)(?:[-*•–]|(\d{1,3})[.)])\s+(?!\s)(.*)$/.exec(line);
   if (m) return { id, type: "list_item", ordered: Boolean(m[2]), indent: Math.min(4, Math.floor(m[1]!.length / 2)), runs: runsOf(m[3]!), author };
   m = /^\s*>\s?(.*)$/.exec(line);
   if (m) return { id, type: "quote", runs: runsOf(m[1]!), author };

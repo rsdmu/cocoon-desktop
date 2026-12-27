@@ -15,6 +15,8 @@ export interface Stored {
   updatedAt: string;
   origin: ClientKind;
   pinned: boolean;
+  /** Begun without memory. */
+  memory?: false;
   activeDocId: string | null;
   docIds: string[];
   messages: ChatMessage[];

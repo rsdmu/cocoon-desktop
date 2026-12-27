@@ -1,7 +1,15 @@
 import type { DocContent, ExportFormat } from "@cocoon/shared";
 
 /** Which files open, and what each kind of work can become. */
-export const MAX_BYTES = 100 * 1024 * 1024;
+const MB = 1024 * 1024;
+export const MAX_BYTES = 100 * MB;
+/** What a file may hold once it is unpacked or cut into pieces: past this, reading it takes the memory of a small computer. */
+export const MAX_UNPACKED = 250 * MB;
+export const MAX_XML = 40 * MB;
+export const MAX_LINES = 200_000;
+export const MAX_CELLS = 1_000_000;
+export class TooLarge extends Error {}
+
 export const MIME: Record<ExportFormat, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

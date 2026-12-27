@@ -4,7 +4,7 @@ import type { Citation } from "@cocoon/shared";
 import type { FilesPort, GrantsPort, Vault } from "@cocoon/gateway";
 import { isRefusal, type Office } from "./office.js";
 import { keyFor, type Stash } from "./stash.js";
-import { fail } from "./words.js";
+import { fail } from "./refusals.js";
 
 interface SearchDeps {
   grants: GrantsPort;

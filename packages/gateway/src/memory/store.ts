@@ -1,0 +1,198 @@
+import { createHash } from "node:crypto";
+import { newId, type ChatMessage, type MemoryLine, type MemoryTold, type Settings } from "@cocoon/shared";
+import { GatewayError, type MemoryPort, type SessionsPort, type SettingsPort, type Vault } from "../ports.js";
+import { fold, keywords } from "../engine/language.js";
+import { lastingIn, LONGEST } from "./asked.js";
+import { factsFor, isOnWriting, saysAgain, standingIn } from "./choice.js";
+import { isSecret } from "./secrets.js";
+import { fill, giveBack, isFilled, writingIn, type Before } from "./writing.js";
+
+const RECORD = "app/memory";
+/** Far more than a person reads. The oldest is never taken away for it: the new one is refused. */
+const MOST = 2000;
+const MOST_BEFORE = 200;
+const MOST_OFFERED = 1000;
+/** Of the facts and of the lines on how to write: the model has room for eight. */
+const FACTS = 16;
+const HOW = 16;
+
+interface Line extends MemoryLine {
+  /** The lines that this one took the place of, to give them back with « Undo ». */
+  replaces?: string[];
+}
+interface Stored {
+  version: 1;
+  lines: Line[];
+  /** What the settings held before. */
+  before: Before[];
+  /** What was offered once, as a mark that tells nothing of the words. */
+  offered: string[];
+}
+
+const isText = (value: unknown): value is string => typeof value === "string";
+const isLine = (value: unknown): value is Line => typeof value === "object" && value !== null && isText((value as Line).id) && isText((value as Line).text) && isText((value as Line).createdAt);
+
+function read(vault: Vault): Stored {
+  const saved = vault.read<Partial<Stored>>(RECORD);
+  return { version: 1, lines: Array.isArray(saved?.lines) ? saved.lines.filter(isLine) : [], before: Array.isArray(saved?.before) ? saved.before : [], offered: Array.isArray(saved?.offered) ? saved.offered.filter(isText) : [] };
+}
+
+const REFUSED = {
+  gone: { en: "This is no longer in the memory.", fr: "Ceci n’est plus dans la mémoire." },
+  empty: { en: "Write what to remember, in one sentence or two.", fr: "Écrivez ce qu’il faut retenir, en une phrase ou deux." },
+  secret: { en: "A password, a card, a bank account or a social insurance number is never kept in the memory.", fr: "Un mot de passe, une carte, un compte bancaire ou un numéro d’assurance sociale n’est jamais gardé dans la mémoire." },
+  shut: { en: "Nothing is kept: the memory is off, or this conversation is without it.", fr: "Rien n’est retenu : la mémoire est désactivée, ou cette conversation est sans mémoire." },
+  full: { en: "The memory is full. Delete what no longer serves, in the settings.", fr: "La mémoire est pleine. Supprimez ce qui ne sert plus, dans les réglages." },
+};
+
+/** « My old address »: the line says « my address ». */
+const AS_IT_WAS = new Set(keywords("old former previous ancien ancienne vieux vieille precedent precedente"));
+
+const shown = ({ replaces: _replaces, ...line }: Line): MemoryLine => line;
+const newestFirst = (a: Line, b: Line): number => Number(!!a.replacedAt) - Number(!!b.replacedAt) || b.createdAt.localeCompare(a.createdAt);
+
+/** What the person asked to remember, sealed in the vault with their conversations. */
+export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "getMessage" | "putMessage"> }): MemoryPort {
+  let kept = read(vault);
+  const save = (next: Stored): void => {
+    vault.write(RECORD, next);
+    kept = next;
+  };
+  const find = (id: string): Line => {
+    const line = kept.lines.find((one) => one.id === id);
+    if (!line) throw new GatewayError("not_found", REFUSED.gone);
+    return line;
+  };
+  const now = (): Line[] => kept.lines.filter((line) => !line.replacedAt).sort(newestFirst);
+  const clean = (text: string): string => {
+    const line = text.normalize("NFC").replace(/[\s\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, LONGEST);
+    if (!line) throw new GatewayError("bad_request", REFUSED.empty);
+    if (isSecret(line)) throw new GatewayError("bad_request", REFUSED.secret);
+    return line;
+  };
+  /** What took the place of others gives it back when it goes. */
+  const without = (ids: ReadonlySet<string>, back: boolean): Line[] => {
+    const again = new Set(back ? kept.lines.filter(({ id }) => ids.has(id)).flatMap(({ replaces = [] }) => replaces) : []);
+    return kept.lines.filter(({ id }) => !ids.has(id)).map((line) => {
+      if (!again.has(line.id)) return line;
+      const { replacedAt: _gone, ...same } = line;
+      return same;
+    });
+  };
+
+  function keepInSettings(text: string, values: Settings): { id: string; text: string; where: "writing" } | null {
+    const writing = writingIn(text);
+    if (!writing) return null;
+    const { patch, former } = fill(values, writing);
+    settings.patch(patch);
+    const id = newId("mw");
+    save({ ...kept, before: [...kept.before, { id, writing, former }].slice(-MOST_BEFORE) });
+    return { id, text, where: "writing" };
+  }
+
+  const open: MemoryPort["open"] = ({ sessionId, device }) => {
+    if (device.kind === "phone" || device.scope.sessionId !== null || device.scope.docId !== null) return "phone";
+    if (!sessions.remembers(sessionId)) return "without";
+    return settings.get().useMemory ? "open" : "off";
+  };
+
+  function keep({ text, session }: Parameters<MemoryPort["keep"]>[0]): ReturnType<MemoryPort["keep"]> {
+    const line = clean(text);
+    const writing = keepInSettings(line, settings.get());
+    if (writing) return writing;
+    const lines = now();
+    const same = lines.find((one) => saysAgain(line, one.text) === "same");
+    if (same) return { id: same.id, text: same.text, where: "memory" };
+    const replaces = lines.filter((one) => saysAgain(line, one.text) === "other").map(({ id }) => id);
+    if (kept.lines.length >= MOST) throw new GatewayError("bad_request", REFUSED.full);
+    const at = new Date().toISOString();
+    const made: Line = { id: newId("mem"), text: line, createdAt: at, ...(session ? { session } : {}), ...(replaces.length ? { replaces } : {}) };
+    save({ ...kept, lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at } : one)), made] });
+    return { id: made.id, text: line, where: "memory" };
+  }
+
+  function takeBack(id: string): void {
+    const before = kept.before.find((one) => one.id === id);
+    const patch = before && giveBack(settings.get(), before);
+    if (patch) settings.patch(patch);
+    if (before || kept.lines.some((line) => line.id === id)) save({ ...kept, lines: without(new Set([id]), true), before: kept.before.filter((one) => one !== before) });
+  }
+
+  /** Writes what became of it under the message, and gives the message back. */
+  function tell(message: ChatMessage, news: MemoryTold): ChatMessage {
+    const next = { ...message, ...news };
+    sessions.putMessage(next);
+    return next;
+  }
+
+  return {
+    open,
+    keep,
+
+    about({ request, writes, just, ...who }) {
+      if (open(who) !== "open") return [];
+      const lines = now().filter(({ id }) => !just.includes(id)).map(({ text }) => text);
+      const how = writes ? lines.filter(isOnWriting).slice(0, HOW) : [];
+      const facts = factsFor(request, lines.filter((line) => !isOnWriting(line))).slice(0, FACTS);
+      // Room for both: a memory full of ways to write leaves no fact out, nor the other way round.
+      return [...now().filter(({ id }) => just.includes(id)).map(({ text }) => text), ...facts.slice(0, 5), ...how.slice(0, 3), ...facts.slice(5), ...how.slice(3)];
+    },
+
+    standing: ({ told, written, given }) => {
+      const stands = new Set(standingIn(told, written, given));
+      return now().filter(({ text }) => stands.has(text)).map(({ id, text, createdAt }) => ({ id, text, createdAt }));
+    },
+
+    matching(said) {
+      const wanted = keywords(said).filter((word) => !AS_IT_WAS.has(word));
+      return wanted.length ? now().filter(({ text }) => { const own = new Set(keywords(text)); return wanted.every((word) => own.has(word)); }).map(shown) : [];
+    },
+
+    mayOffer(words) {
+      const mark = createHash("sha256").update(fold(words)).digest("hex").slice(0, 16);
+      const writing = writingIn(words);
+      if (kept.offered.includes(mark) || (writing && isFilled(settings.get(), writing)) || kept.lines.some(({ text }) => saysAgain(words, text) === "same")) return false;
+      save({ ...kept, offered: [...kept.offered, mark].slice(-MOST_OFFERED) });
+      return true;
+    },
+
+    undo(messageId) {
+      const message = sessions.getMessage(messageId);
+      const { remembered } = message;
+      if (!remembered || remembered.undone) return message;
+      takeBack(remembered.id);
+      return tell(message, { remembered: { ...remembered, undone: true } });
+    },
+
+    answer(messageId, answer) {
+      const message = sessions.getMessage(messageId);
+      const { offer, sessionId } = message;
+      if (!offer || offer.answer) return message;
+      if (answer === "no") return tell(message, { offer: { ...offer, answer } });
+      if (!sessions.remembers(sessionId) || !settings.get().useMemory) throw new GatewayError("bad_request", REFUSED.shut);
+      // The words are read again where the person typed them.
+      const { title, messages } = sessions.get(sessionId);
+      const words = lastingIn(messages.slice(0, messages.findIndex(({ id }) => id === messageId)).findLast(({ role }) => role === "user")?.text ?? "");
+      if (!words) throw new GatewayError("not_found", REFUSED.gone);
+      return tell(message, { offer: { ...offer, answer }, remembered: keep({ text: words, session: { id: sessionId, title } }) });
+    },
+
+    list: () => [...kept.lines].sort(newestFirst).map(shown),
+
+    change(id, text) {
+      const line = find(id);
+      const next = { ...line, text: clean(text) };
+      save({ ...kept, lines: kept.lines.map((one) => (one === line ? next : one)) });
+      return shown(next);
+    },
+
+    remove(id) {
+      find(id);
+      save({ ...kept, lines: without(new Set([id]), false) });
+    },
+
+    clear: () => save({ version: 1, lines: [], before: [], offered: [] }),
+
+    isSecret,
+  };
+}

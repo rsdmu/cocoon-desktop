@@ -22,7 +22,7 @@ globalThis.Date = class extends RealDate {
 };
 
 const { load } = await import("./_dist.mjs");
-const { budget, letter, mail, p, setup } = await import("./_box.mjs");
+const { budget, letter, mail, p, recalling, setup } = await import("./_box.mjs");
 const { LlamaServerRuntime } = await import("../../packages/inference/dist/index.js");
 const { createLocalModel } = await load("services/localModel.js");
 
@@ -192,7 +192,7 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
     const sent = [];
     for (const [title, requests, open, values, told] of TALKS) {
       fs.writeFileSync(at(`${name}.sent`), "");
-      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: { about: () => told } } : {}) });
+      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: recalling(() => told) } : {}) });
       const doc = open && box.start(structuredClone(open));
       for (const one of requests) {
         const [text, more] = Array.isArray(one) ? one : [one];

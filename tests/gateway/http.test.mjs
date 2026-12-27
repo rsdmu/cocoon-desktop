@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { load, repoRoot } from "./_dist.mjs";
-import { changeSet, DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
+import { followed, changeSet, DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
 
 const { createGateway } = await load("gateway/server.js");
 const { createEventHub } = await load("gateway/http/sse.js");
@@ -256,11 +256,18 @@ describe("routes", () => {
     await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: inForm }, ["docs.apply", "doc_1", 3, inForm, mine, { step: false }]);
     await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed, step: true }, ["docs.apply", "doc_1", 3, typed, mine, { step: true }]);
     await passes("DELETE", "/api/docs/doc_1?session=s_1", undefined, ["docs.close", "doc_1", "s_1"], 204);
+    await passes("POST", "/api/sessions", { title: "Trip", memory: false }, ["sessions.create", { title: "Trip", memory: false, origin: "desktop" }]);
+    await passes("POST", "/api/sessions", {}, ["sessions.create", { origin: "desktop" }]);
+    await passes("PATCH", "/api/memory/mem_1", { text: "The door is blue" }, ["memory.change", "mem_1", "The door is blue"]);
+    await passes("DELETE", "/api/memory/mem_1", undefined, ["memory.remove", "mem_1"], 204);
+    await passes("DELETE", "/api/memory", undefined, ["memory.clear"], 204);
+    await passes("POST", "/api/messages/m_1/remembered/undo", {}, ["memory.undo", "m_1"]);
+    await passes("POST", "/api/messages/m_1/offer", { answer: "yes" }, ["memory.answer", "m_1", "yes"]);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
     await passes("POST", "/api/model/prepare", {}, ["system.prepareModel", false], 202);
     await passes("POST", "/api/settings/reset", { keys: ["theme"] }, ["settings.reset", ["theme"]]);
     for (const [method, target, json, status] of [
-      ["PATCH", "/api/settings", { other: 1 }, 400],
+      ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [{ op: "format_disk" }] }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], step: "yes" }, 400],
       ["POST", "/api/grants/path", { path: "relative", kind: "file" }, 400],
@@ -338,6 +345,7 @@ describe("a phone", () => {
       ["POST", "/api/docs/doc_1/save", { ...copy, mode: "overwrite" }], ["POST", "/api/docs/doc_1/save", { ...copy, path: "/tmp/x" }],
       ["POST", "/api/approvals/a_1", { approved: true }],
       ["GET", "/api/grants"], ["POST", "/api/grants", { kind: "file" }], ["POST", "/api/grants/path", { path: "/", kind: "folder" }], ["DELETE", "/api/grants/g_1"], ["POST", "/api/reveal", { path: "/a" }], ["POST", "/api/app/remove", { content: "keep" }], ["GET", "/api/replaced"], ["DELETE", "/api/replaced"],
+      ["GET", "/api/memory"], ["PATCH", "/api/memory/mem_1", { text: "x" }], ["DELETE", "/api/memory/mem_1"], ["DELETE", "/api/memory"], ["POST", "/api/messages/m_one/remembered/undo"], ["POST", "/api/messages/m_one/offer", { answer: "yes" }],
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
@@ -413,9 +421,12 @@ describe("a phone", () => {
     assert.deepEqual(calls.slice(asked).filter(([name]) => name === "sessions.list").map(([, q]) => q), [undefined, "TWO"], "a search does not tell which words stand in the rest");
   });
 
-  it("reads the names of files, never their place on the computer", async () => {
+  it("reads the names of files, never their place on the computer, and nothing of the memory", async () => {
+    assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /"REMEMBERED"[^]*"REMEMBERED\?"/);
+    assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /Followed your memory/);
     for (const token of [PHONE, ONE_DOC]) {
       const { body, text } = await phone("GET", "/api/sessions/s_1", undefined, token);
+      assert.doesNotMatch(text, /REMEMBERED/);
       assert.doesNotMatch(text, /Users\/me/);
       const [ask, answer] = body.messages;
       assert.deepEqual(ask.attachments.map((a) => a.name), ["tax.pdf", "b"]);
@@ -467,7 +478,8 @@ describe("events", () => {
     for (const messageId of ["m_two", "m_none", "m_gone", "m_one"]) {
       const message = TALK.find((m) => m.id === messageId);
       if (message) services.bus.emit({ type: "message", message });
-      services.bus.emit({ type: "step", sessionId: "s_1", messageId, step: {} });
+      services.bus.emit({ type: "step", sessionId: "s_1", messageId, step: { label: { en: "Reading", fr: "Lecture" } } });
+      services.bus.emit({ type: "step", sessionId: "s_1", messageId, step: followed });
       services.bus.emit({ type: "approval", approval: { sessionId: "s_1", messageId } });
       services.bus.emit({ type: "delta", sessionId: "s_1", messageId, text: messageId });
     }
@@ -482,7 +494,7 @@ describe("events", () => {
     assert.deepEqual(one.events.filter((e) => e.type === "changes").map(({ changeSet: set }) => [set.id, set.changes[0].sources[0].sourcePath]), [["of doc_1", "lease.docx"]]);
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);
-    assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|Users\/me/);
+    assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|REMEMBERED|Users\/me/);
     all.end();
     one.end();
   });

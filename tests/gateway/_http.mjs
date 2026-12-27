@@ -17,6 +17,8 @@ export const everything = { sessionId: null, docId: null, canEdit: true, canAppr
 const onPhone = (sessionId, docId) => ({ sessionId, docId, canEdit: true, canApprove: false });
 export const doc = (id, more = {}) => ({ id, title: id, revision: 3, sourcePath: `/Users/me/${id}.docx`, savedPath: null, content: { kind: "text", blocks: [] }, ...more });
 export const summary = (id, docs) => ({ id, title: id, activeDocId: docs[0] ?? null, docs: docs.map((d) => ({ id: d, title: d, sourcePath: `/Users/me/${d}.docx` })) });
+/** The step that says which lines of the memory were followed. */
+export const followed = { id: "st_1", kind: "read", label: { en: "Followed your memory", fr: "Mémoire suivie" }, detail: "REMEMBERED", status: "done", startedAt: "" };
 const said = (id, role, text, more = {}) => ({ id, sessionId: "s_1", role, text, status: "done", steps: [], citations: [], attachments: [], ...more });
 const cited = [{ sourcePath: "/Users/me/lease.docx", fileName: "lease.docx", location: "page 1", excerpt: "" }, { sourcePath: "doc:doc_1", fileName: "doc_1", location: "", excerpt: "" }];
 const [lease, draft] = cited;
@@ -29,7 +31,7 @@ const compared = {
 const turned = { before: compared.after, after: compared.before, notes: [], differences: [{ id: "d_1", kind: "changed", before: "Rent: 950", after: "Rent: 900", from: draft, to: lease }] };
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
-  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared }),
+  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared, used: [{ id: "mem_1", text: "REMEMBERED", createdAt: "" }], steps: [followed], offer: { id: "of_1", text: "REMEMBERED?" } }),
   said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
   said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
   said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1", compared: turned }),
@@ -106,6 +108,7 @@ export function fakes() {
       putUpload: (name, bytes) => ({ uploadId: "u_1", name, size: bytes.length }),
     }),
     files: group("files", { copies: { files: 2, bytes: 5000 }, deleteCopies: { files: 0, bytes: 0 } }),
+    memory: group("memory", { list: [{ id: "mem_1", text: "REMEMBERED" }], change: (id, text) => ({ id, text }), remove: undefined, clear: undefined, undo: {}, answer: {} }),
     engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {} }),
     approvals: group("approvals", { decide: {} }),
     connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),

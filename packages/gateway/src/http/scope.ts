@@ -8,10 +8,12 @@ import {
   type Comparison,
   type Device,
   type GatewayEvent,
+  type RunStep,
   type SessionDetail,
   type SessionSummary,
   type Settings,
 } from "@cocoon/shared";
+import { STEP } from "../engine/words.js";
 import type { Services } from "../ports.js";
 import { notAllowed } from "./errors.js";
 
@@ -119,11 +121,17 @@ const comparisonFor = ({ before, after, differences, notes }: Comparison): Compa
   notes,
 });
 
+/** What a step says of the memory is for the computer. */
+const ofMemory = ({ label }: RunStep): boolean => label.en === STEP.memory.en;
+
 /** The name of a file is enough on a phone: its place on this computer is not said. */
 export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
   if (!guard.narrow) return message;
+  // The memory is not the phone's to read, nor to write in.
+  const { used: _used, offer: _offer, ...shown } = message;
   return {
-    ...message,
+    ...shown,
+    steps: message.steps.filter((step) => !ofMemory(step)),
     citations: message.citations.map(nameOnly),
     ...(message.compared ? { compared: comparisonFor(message.compared) } : {}),
     attachments: message.attachments.map((one) => ("path" in one ? { ...one, path: one.name } : one)),
@@ -177,8 +185,9 @@ export function eventFor(guard: Guard, device: Device, event: GatewayEvent): Gat
       return guard.sees(event.session.id) ? { ...event, session: sessionFor(guard, event.session) } : null;
     case "session_deleted":
       return guard.sees(event.sessionId) ? event : null;
-    case "delta":
     case "step":
+      return !ofMemory(event.step) && guard.seesPart(event.sessionId, event.messageId) ? event : null;
+    case "delta":
       return guard.seesPart(event.sessionId, event.messageId) ? event : null;
     case "message":
       return guard.seesMessage(event.message) ? { ...event, message: messageFor(guard, event.message) } : null;
