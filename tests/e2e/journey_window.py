@@ -204,6 +204,21 @@ def test_a_link_opens_beside_cocoon(person: Person) -> None:
         assert web_page(person, line) == f"https://github.com/cocoonlab/cocoon-desktop{end}"
 
 
+def test_a_newer_cocoon_is_fetched_by_the_person(person: Person) -> None:
+    """« See versions » opens the page of the versions: nothing is downloaded by itself."""
+    calls = Outside(person.page, "updates")
+    newer = {"version": "9.0.0", "notes": {"en": "Faster", "fr": "Plus rapide"}, "sizeBytes": GIGA}
+    calls.answers["updates"] = lambda: {
+        "currentVersion": "2.0.0", "optIn": True, "available": newer, "canRollback": False, "previousVersion": None, "lastCheckedAt": None,
+    }
+    person.visit("settings/about")
+    link = person.page.get_by_role("link", name=person.t("settings.getIt"), exact=True)
+    expect(link).to_have_count(0)
+    person.page.get_by_role("switch").check(force=True)
+    assert web_page(person, link) == "https://github.com/cocoonlab/cocoon-desktop/releases"
+    assert calls.asked == []
+
+
 def test_a_document_made_before_is_opened(person: Person) -> None:
     """Another one is in sight: the answer that made the first leads to it."""
     person.ask(person.pick("Write a letter to Marie about the roof", "Écris une lettre à Marie au sujet du toit"))
