@@ -147,6 +147,12 @@ button.ch-steps-line:hover {
   line-height: var(--ct-leading-s);
 }
 
+/* What the words of a decision have at their sides stays out of the column. */
+.ch-refused {
+  display: flex;
+  gap: var(--ct-space-4);
+}
+
 /* Out of sight until one comes near, by pointer, keyboard or a tap. With a finger, the last answer keeps them. */
 .ch-acts {
   position: absolute;
