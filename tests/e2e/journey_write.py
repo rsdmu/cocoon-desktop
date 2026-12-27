@@ -376,3 +376,41 @@ def test_a_passage_is_shortened_from_the_bar(person: Person) -> None:
         person.button(f"text.{key}", bar(person)).click()
         expect(person.page.get_by_text(person.t(f"text.{key}Ask")).last).to_be_attached(timeout=LONG)
         person.answered()
+
+
+def signing(person: Person) -> Locator:
+    return person.page.get_by_role("group", name=person.t("chat.signAs"))
+
+
+def test_the_name_that_signs_is_asked_once(person: Person) -> None:
+    page = person.page
+    paper = person.work.locator("[contenteditable='true']").last
+    person.ask(person.pick("Write a letter to Marie about the rent", "Écris une lettre à Marie au sujet du loyer"))
+    name = signing(person).get_by_role("textbox")
+    expect(name).to_be_visible(timeout=LONG)
+    person.answered()
+    # With no name yet, one is taken to the place to write it.
+    person.button("chat.sign", signing(person)).click()
+    expect(name).to_be_focused()
+    name.fill("Ana Gagnon")
+    page.keyboard.press("Enter")
+    expect(signing(person)).to_have_count(0)
+    expect(paper).to_contain_text("Ana Gagnon")
+    # The next one is signed by itself, without a question.
+    person.visit("")
+    person.ask(person.pick("Write an email to Marie about the rent", "Écris un courriel à Marie au sujet du loyer"))
+    person.answered()
+    expect(paper).to_contain_text("Ana Gagnon")
+    expect(signing(person)).to_have_count(0)
+
+
+def test_one_can_sign_with_no_name(person: Person) -> None:
+    letter = person.pick("Write a letter to Marie about the rent", "Écris une lettre à Marie au sujet du loyer")
+    person.ask(letter)
+    person.answered()
+    person.button("chat.signNone", signing(person)).click()
+    expect(signing(person)).to_have_count(0)
+    person.visit("")
+    person.ask(letter)
+    person.answered()
+    expect(signing(person)).to_have_count(0)

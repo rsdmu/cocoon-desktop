@@ -332,6 +332,17 @@ describe("new work", () => {
       assert.ok(doc.content.blocks.every((b) => b.author === "cocoon"));
     }
   });
+  it("asks once which name signs, and signs with a name given while the letter is written", async () => {
+    const late = setup({ model: saying(() => (late.settings.patch({ nameAsked: true, letterhead: { name: "", signature: "Jo Roy" } }), "Hello Marie,\n\nThe rent goes up.")) });
+    const first = await late.ask("Write a letter to Marie about the rent");
+    assert.equal(first.asksName, true);
+    assert.match(JSON.stringify(late.docs.get(first.docId).content.blocks.at(-1)), /Jo Roy/);
+    assert.equal((await late.ask("Write an email to Marie about the rent")).asksName, undefined);
+    const box = setup();
+    assert.equal((await box.ask("Write a report about the lift")).asksName, undefined);
+    assert.equal((await box.ask("Write an email about the lift")).asksName, true);
+    assert.equal((await setup({ values: { nameAsked: true } }).ask("Write a letter to Marie")).asksName, undefined);
+  });
   it("forgets the fence and the preamble of a small model", async () => {
     const box = setup({ model: saying("Here is your letter:\n\n```markdown\n# Notice\n\nThe **lift** is closed.\n\n- one\n- two\n```") });
     const doc = box.docs.get((await box.ask("Write a notice about the lift")).docId);
