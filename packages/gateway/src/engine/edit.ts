@@ -6,14 +6,14 @@ import { isPreamble, textOf } from "./draft.js";
 import { onlyNew } from "./givenBack.js";
 import { familyOf, giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
 import { aboveTheClosing, ofItself } from "./itself.js";
-import { decideJob, editShape, plain, someSlides, wantsTotals, wholeDeck } from "./intent.js";
+import { decideJob, editShape, plain, someSlides, wholeDeck } from "./intent.js";
 import { clip, fold, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, replaceRange, runsOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, type Material } from "./material.js";
 import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
-import { cellEdits, dollarsIn, numbersIn, sheetFor, sheetText, totalsFor, type Edit } from "./sheets.js";
+import { dollarsIn, numbersIn, type Edit } from "./sheets.js";
 import { asksOnlySubject, subjectIn } from "./subject.js";
 import { withoutTopic } from "./topic.js";
 import { takeIn } from "./waiting.js";
@@ -440,39 +440,3 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   }
   suggest(ops, cut ? [SAY.leftOut(run.locale, doc.title)] : []);
 }
-
-export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
-  if (doc.content.kind !== "sheet" || !doc.content.sheets.length) return propose(run, doc, []);
-  const { sheets } = doc.content;
-  const sheet = sheetFor(sheets, run.input.selection, run.request);
-  const totals = wantsTotals(run.input.text || run.request);
-  if (totals) {
-    const step = run.live.step("tool", STEP.calculating);
-    const edits = totalsFor(sheet, totals, run.locale);
-    run.live.mark(step, "done");
-    return propose(run, doc, edits, edits.length ? [] : [SAY.noNumbers(run.locale)]);
-  }
-  const material = await gather(run);
-  const step = run.live.step("write", STEP.editing(doc.title));
-  const voice = voiceOf(run, "cells");
-  const systemText = system(run, "cells", voice);
-  const room = roomFor(systemText, run.request);
-  const view = sheetText(sheet, run.request, Math.floor(room * (material.sources.length ? 0.6 : 1)));
-  const numbered = numberSources(material.sources, run.request, Math.floor(room * 0.4));
-  const picked = run.input.selection?.range ? `${voice.locale === "fr" ? "Cellules sélectionnées" : "Selected cells"}: ${run.input.selection.range.a1}` : "";
-  const full = await generate(run, systemText, [{ role: "user", content: orderIn(run, voice, [fence(doc.title, view.text), numbered.prompt, picked]) }]);
-  run.live.mark(step, "done");
-  const parser = new LineProtocol();
-  const acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]);
-  const checking = run.live.step("tool", STEP.calculating);
-  const onSheet = sheet.rows.flatMap((r) => r.map((c) => (typeof c.value === "number" ? String(c.value) : ""))).join("\n");
-  const given = numbersIn([run.request, onSheet, ...numbered.passages.map((p) => p.text)].join("\n"));
-  const { edits, refused } = cellEdits(sheets, sheet, acts, given, voice.locale);
-  run.live.mark(checking, "done");
-  propose(run, doc, edits, [
-    ...(refused ? [SAY.badFormula(run.locale, String(refused))] : []),
-    ...material.problems,
-    ...(view.cut || numbered.cut.length ? [SAY.leftOut(run.locale, doc.title)] : []),
-  ]);
-}
-

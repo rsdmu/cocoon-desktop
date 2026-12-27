@@ -56,7 +56,7 @@ async function touched(task: Task, stretches: Stretch[], kit: Kit): Promise<Stre
   const ids = stretches.map((_, i) => String(i + 1));
   const list = stretches.map((s, i) => `${i + 1}: ${s.text.slice(0, 220)}`).join("\n");
   const ask = task.out === "fr" ? `Demande : ${task.input.request}\nQuels paragraphes faut-il changer? Donnez leurs numéros.` : `Request: ${task.input.request}\nWhich paragraphs must change? Give their numbers.`;
-  const found = await pick(kit, task, "choose", joined(list, ask), sourceIds(ids, Math.min(ids.length, 6)));
+  const found = await pick(kit, task, "choose", joined(list, ask), sourceIds(ids, Math.min(ids.length, 6), task.out));
   const kept = stretches.filter((_, i) => found?.includes(String(i + 1)));
   return kept.length ? kept : stretches;
 }

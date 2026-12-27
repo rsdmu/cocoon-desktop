@@ -1,6 +1,6 @@
 import type { Outcome } from "@cocoon/harness";
-import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
-import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
+import { parseA1, toA1, type Slide, type Block, type EmailContent } from "@cocoon/shared";
+import { CitationFilter, fence, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
 import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";
@@ -10,7 +10,10 @@ import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
 import { addressesIn, gather, senderOf, type Material } from "./material.js";
 import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
-import { dollarsIn, numbersIn, sheetFromTable } from "./sheets.js";
+import { sheetActs } from "./sheetActs.js";
+import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
+import { SheetWork } from "./sheetWork.js";
+import { dollarsIn, numbersIn, sheetText } from "./sheets.js";
 import { orderIn, voiceOf, type Voice } from "./voice.js";
 import { SAY, STEP, UNTITLED } from "./words.js";
 
@@ -249,16 +252,43 @@ export async function writeSheet(run: Run): Promise<void> {
   const full = wholeOnes(run, (await generate(run, prompt.system, prompt.messages)).split("\n")).join("\n");
   run.live.mark(step, "done");
   const checking = run.live.step("tool", STEP.calculating);
-  const given = numbersIn([run.request, ...prompt.passages.map((p) => p.text)].join("\n"));
+  const words = [run.request, ...prompt.passages.map((p) => p.text)].join("\n");
+  const given = numbersIn(words);
   const heading = /^#{1,3}\s+(.+)$/m.exec(full)?.[1];
-  const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[run.locale];
-  const made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*\|)/g, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, voice.locale);
+  const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[voice.locale];
+  let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, voice.locale, dollarsIn(words));
+  const { cut } = run;
+  if (made && (made.empty.length || made.wrong.length)) made = await filledIn(run, voice, made, given, prompt.messages);
+  run.cut = cut;
   run.live.mark(checking, made ? "done" : "failed");
-  if (!made) return sayNothing(run);
-  new Draft(run, title, () => ({ kind: "sheet", sheets: [made.sheet] })).open({ kind: "sheet", sheets: [made.sheet] }, title);
-  run.live.note(SAY.wroteSheet(run.locale, title));
-  if (made.empty) run.live.note(SAY.leftEmpty(run.locale, String(made.empty)));
-  if (made.refused) run.live.note(SAY.badFormula(run.locale, String(made.refused)));
+  // No table came: what was written instead is still an answer.
+  if (!made) return run.cut || !full.trim() ? sayNothing(run) : run.live.note(full.trim());
+  const content = { kind: "sheet" as const, sheets: new SheetWork([made.sheet], made.sheet, given, voice.locale).result() };
+  new Draft(run, title, () => content).open(content, title);
+  const works = made.sheet.rows.some((row) => row.some((cell) => cell.formula));
+  run.live.note([SAY.wroteSheet(run.locale, title), ...(works ? [SAY.totalsAreFormulas(run.locale)] : [])].join(" "));
+  if (made.empty.length) run.live.note(SAY.leftEmpty(run.locale, String(made.empty.length)));
+  if (made.wrong.length) run.live.note(SAY.badFormula(run.locale, String(made.wrong.length)));
+  if (made.said.length) run.live.note(made.said.map((line) => `- ${line}`).join("\n"));
   closing(run, material, prompt.cut);
+}
+
+/** The cells left out are asked for once more, alone, with the sheet in view: 19 becomes =23-4, or stays empty. */
+async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<number>, asked: Array<{ role: "user" | "assistant"; content: string }>): Promise<MadeSheet> {
+  const systemText = system(run, "cells", voice);
+  const lines = [...made.empty.map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
+  const view = sheetText(made.sheet, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
+  const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(voice.locale, lines.join("\n"))}` }]);
+  const work = new SheetWork([made.sheet], made.sheet, given, voice.locale);
+  const open = new Set([...made.empty, ...made.wrong].map((w) => w.ref));
+  work.run(sheetActs(full).filter((act) => act.act === "cell" && open.has(toA1(act.at.startRow, act.at.startCol))));
+  work.settle();
+  const [sheet] = work.result();
+  const still = ({ ref }: { ref: string }): boolean => {
+    const at = parseA1(ref)!;
+    const cell = sheet!.rows[at.startRow]?.[at.startCol];
+    return !cell || (cell.value === null && !cell.formula);
+  };
+  return { ...made, sheet: sheet!, empty: made.empty.filter(still), wrong: made.wrong.filter(still) };
 }
 

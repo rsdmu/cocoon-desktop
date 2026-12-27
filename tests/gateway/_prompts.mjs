@@ -64,6 +64,9 @@ const file = (name) => ({ attachments: [{ kind: "file", path: `/ok/${name}`, nam
 const TEXTS = {
   "/ok/garden.txt": "Community garden, rules for 2027.\n\nThe garden opens on 1 May and closes on 15 October. A plot costs $45 for the season.\n\nWater is free until 9 a.m. After that, the taps are closed.\n\nDogs stay outside the fence. Compost goes in the green bins.\n\nQuestions: Nadia Roy, 514 555-0142.",
   "/ok/piscine.txt": "Avis de la piscine du quartier.\n\nLa piscine sera fermée du 4 au 18 janvier pour changer la pompe. Les cours du mardi sont déplacés au jeudi, à la même heure.\n\nLes abonnements sont prolongés de deux semaines. Il n’y a rien à faire.\n\nPour un remboursement, écrivez avant le 31 janvier à l’accueil.",
+  // The stand-in gives back what it was shown: lines that do not work bring the second try.
+  "/ok/costs.txt": "Costs of the fair.\n| Item | Cost |\n|---|---|\n| Tent | =NOPE(3) |\n| Lamp | =3*4 |",
+  "/ok/change.txt": "What to change.\nFILL D2:D4: =NOPE(C2)",
 };
 const LETTRE = { kind: "text", blocks: [p("b1", "Bonjour Madame Côté,"), p("b2", "Je vous écris au sujet du bruit dans la cour. Depuis deux semaines, il commence avant 6 h."), p("b3", "Pourriez-vous en parler au concierge ?"), p("b4", "Merci,"), p("b5", "Paul Gagnon")] };
 const LONG = { kind: "text", blocks: Array.from({ length: 14 }, (_, i) => p(`l${i}`, `Part ${i + 1}. The hall is rented by the hour, the key is at the desk, and the floor is swept before leaving. ${"The next group must find the room as it was. ".repeat(4)}`)) };
@@ -119,6 +122,10 @@ const TALKS = [
   ["sheet-new-fr", ["Fais un tableau des dépenses : loyer 900, épicerie 420, autobus 97"]],
   ["sheet-edit-en", ["Add a column with the difference between 2026 and 2025"], budget],
   ["sheet-edit-fr", ["Trie les lignes du plus cher au moins cher"], budget],
+  ["sheet-new-second-try", [["Make a spreadsheet of these costs", file("costs.txt")]]],
+  ["sheet-edit-second-try-fr", [["Ajoute une colonne au tableau avec ce fichier", file("change.txt")]], budget],
+  ["sheet-colour-fr", ["Surligne ce qui coûte plus de 500 en 2026"], budget],
+  ["answer-to-a-letter", ["Write my answer to this letter"], letter],
   ["slides-en", ["Make 5 slides about the library for new families"]],
   ["slides-fr", ["Fais une présentation sur le recyclage à l’école"]],
   ["slides-from-file", [["Make slides from this, with what to say", file("garden.txt")]]],
