@@ -69,6 +69,12 @@ export function changeDraft(key: string, change: (draft: Draft) => Partial<Draft
   for (const listener of listeners) listener();
 }
 
+/** An item goes with its words from home to a conversation: it is found wherever it is, or it was taken away. */
+export function holderOf(itemKey: string): string | null {
+  for (const [key, draft] of drafts) if (draft.items.some((item) => item.key === itemKey)) return key;
+  return null;
+}
+
 export const clearDraft = (key: string): void => changeDraft(key, () => EMPTY);
 export const readDraft = read;
 

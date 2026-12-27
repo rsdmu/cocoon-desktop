@@ -15,13 +15,19 @@ interface ChipsProps {
   onDropSelection: () => void;
   onRemove: (item: DraftItem) => void;
   onRetry: (item: DraftItem) => void;
+  onRemoveAll: () => void;
 }
 
+/** From here on some may be out of sight: how many there are is said first. */
+const COUNTED = 6;
+
 /** What goes with the words: the command, what is selected on the work, the files. */
-export function Chips({ command, selection, items, still, onDropCommand, onDropSelection, onRemove, onRetry }: ChipsProps) {
+export function Chips({ command, selection, items, still, onDropCommand, onDropSelection, onRemove, onRetry, onRemoveAll }: ChipsProps) {
   const t = useT(composerWords);
   const say = useSay();
-  const failed = items.filter((item) => item.error);
+  /** The names of what failed, by reason: ten files refused for one reason are one line. */
+  const failed = new Map<string, string[]>();
+  for (const { name, error } of items) if (error) failed.set(say(error), [...(failed.get(say(error)) ?? []), name]);
   if (!command && !selection && !items.length) return null;
 
   const about = selection && (selection.range
@@ -42,6 +48,11 @@ export function Chips({ command, selection, items, still, onDropCommand, onDropS
             <Chip label={about} icon="quote" onRemove={still ? undefined : onDropSelection} removeLabel={t("aboutRemove")} data-testid="composer-selection" />
           </li>
         )}
+        {items.length >= COUNTED && (
+          <li>
+            <Chip label={t("many", { n: items.length })} tone="accent" onRemove={still ? undefined : onRemoveAll} removeLabel={t("removeAll")} data-testid="composer-count" />
+          </li>
+        )}
         {items.map((item) => (
           <li key={item.key}>
             <Chip
@@ -56,9 +67,9 @@ export function Chips({ command, selection, items, still, onDropCommand, onDropS
           </li>
         ))}
       </ul>
-      {failed.length > 0 && (
+      {failed.size > 0 && (
         <div className="ch-refusal" role="alert">
-          {failed.map((item) => <p key={item.key}>{t("uploadFailed", { name: item.name, why: say(item.error!) })}</p>)}
+          {[...failed].map(([why, names]) => <p key={why}>{t("uploadFailed", { name: names.join(", "), why })}</p>)}
         </div>
       )}
     </>
