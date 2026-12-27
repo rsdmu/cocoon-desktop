@@ -2,7 +2,7 @@
  * Answers whose form cannot be wrong. A shape is a grammar for the server and a parser for us:
  * the grammar holds only while the answer is whole, so an answer cut in the middle is refused.
  */
-import type { Shape } from "../types.js";
+import type { Lang, Shape } from "../types.js";
 
 export interface G { readonly gbnf: string; /** Named rules it leans on. */ readonly rules: Readonly<Record<string, string>> }
 type Part = G | string;
@@ -69,7 +69,7 @@ export function choice(ids: readonly string[], options: { none?: boolean } = {})
 }
 
 /** « 1, 3 » or « none »: only sources that are really in the prompt. */
-export function sourceIds(ids: readonly string[], max: number): Shape<string[]> {
+export function sourceIds(ids: readonly string[], max: number, language: Lang = "en"): Shape<string[]> {
   const known = unique(ids);
   const count = Math.min(Math.max(1, max), known.length);
   const root = known.length ? g.oneOf(g.many(g.oneOf(...known), 1, count, ", "), "none") : lit("none");
@@ -82,7 +82,7 @@ export function sourceIds(ids: readonly string[], max: number): Shape<string[]> 
       return found.every((id) => known.includes(id)) && found.length <= count ? unique(found) : undefined;
     },
     maxTokens: tokensFor(count * (Math.max(4, ...known.map((id) => id.length)) + 2)),
-    ask: `Answer only with ids from this list, separated by commas, or none: ${known.join(", ")}`,
+    ask: (language === "fr" ? "Répondez seulement par des numéros de cette liste, séparés par des virgules, ou par none s’il n’y en a aucun : " : "Answer only with ids from this list, separated by commas, or none: ") + known.join(", "),
   };
 }
 

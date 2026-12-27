@@ -49,7 +49,8 @@ const COUNT = String.raw`(?:an?|some|\d+|two|three|four|five|six|seven|eight|une
 /** At most three words between the count and the thing: « a summary of the report » asks for a summary. */
 const DESCRIBED = String.raw`(?:(?!(?:of|for|from|about|on|in|with|and|to|de|du|des|pour|sur|dans|avec|et)\b)[\w'-]+\s+){0,3}`;
 const naming = (things: RegExp, count = COUNT): RegExp => new RegExp(`${NEED}${count}${DESCRIBED}${things.source}`);
-const REPLY = /\b(?:reply|respond|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b/;
+/** « Write my answer » to the letter that is open, and not « the answer to question 3 » inside it. */
+const REPLY = /\b(?:reply|respond|(?:write|writing|get) back to (?:him|her|them|this|the)|write back|(?:write|draft|prepare|compose) (?:me )?(?:my|an?|our) (?:\w+ )?(?:answer|response)|answer (?:this|the|that|to|him|her|them)|repond\w*|reponse)\b(?! (?:to |a |au |a la |aux )?(?:the |la |les )?(?:questions?|number|no|numero)\b)/;
 
 const N_EMAIL = /\b(?:e-?mail|mail|courriel|courriels)\b/;
 const N_DECK = /\b(?:slide ?show|deck|presentation|powerpoint|pptx?|diaporama)\b/;
@@ -155,6 +156,12 @@ const AGAIN = new RegExp(
 const N_REMINDER = /\b(?:follow-?up|reminder|rappel|relance)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
+/** What is only ever done to rows and columns: « sort by date », « arrondis les prix », « garde seulement les impayées ». */
+const SHEET_WORK = new RegExp(String.raw`(?:^|[.,;:!]\s*|\b(?:and|then|et|puis)\s+)(?:${[
+  "(?:re)?sort(?! of)", "alphabeti[sz]e", "order (?:the|these|those|this|them|it|by|my|rows|from)", "(?:rank|round|group)(?! \\d)", "multiply", "divide", "subtract", "deduct", "convert", "fill(?! me)", "rename(?! (?:the |this |my )?(?:file|folder)s?\\b)", "split", "separate", "swap", "merge", "combine", "duplicate", "filter", "(?:keep|show|leave) only", "only (?:keep|show)",
+  "(?:re)?tri(?:e[rz]?)", "(?:re)?classe[rz]?", "(?:arrondi|converti|rempli|multipli|interverti)(?:[rst]?|ssez|e[rz]?|ssons)", "divise[rz]?", "soustra(?:i[st]|ire|yez)", "complete[rz]?", "renomme[rz]?(?! (?:le |ce |mon |les |mes )?(?:fichier|dossier)s?\\b)", "(?:re)?groupe[rz]?", "separe[rz]?", "inverse[rz]?", "fusionne[rz]?", "combine[rz]?", "duplique[rz]?", "filtre[rz]?", "(?:garde|laisse|montre|affiche)[rz]? (?:seulement|uniquement|juste)",
+].join("|")})\b`);
+
 export interface IntentInput {
   text: string;
   shortcut?: TaskShortcut;
@@ -242,7 +249,7 @@ export function decideJob(input: IntentInput): Job {
   // « Write a poem in this letter » names the letter, and asks for no other.
   if (named || (N_DOC.test(t) && makes && !(edits && kind === "text") && !(onText && goesInside(t)))) return "write";
 
-  if (kind === "sheet" && (edits || makes || TOTAL.test(t))) return "edit_sheet";
+  if (kind === "sheet" && (edits || makes || TOTAL.test(t) || SHEET_WORK.test(t) || asksColour(t))) return "edit_sheet";
   if (kind === "slides" && (edits || makes || DECK_ANEW(t))) return "edit_slides";
   if ((kind === "text" || kind === "email") && (edits || makes)) return "edit_text";
 
@@ -262,7 +269,7 @@ export function decideJob(input: IntentInput): Job {
       return "answer";
   }
   // « Translate this file » with nothing open: the file is opened on the left, then changed there.
-  if (file === "sheet" && (edits || TOTAL.test(t))) return "edit_sheet";
+  if (file === "sheet" && (edits || TOTAL.test(t) || SHEET_WORK.test(t) || asksColour(t))) return "edit_sheet";
   if (file === "slides" && edits) return "edit_slides";
   if (file === "text" && edits) return "edit_text";
   return makes && (input.attachments.length || !AGAIN.test(t)) ? "write" : "answer";
@@ -351,11 +358,19 @@ export function editShape(text: string): "insert" | "delete" | "whole" | "points
   return WHOLE.test(t) && !PART.test(t) ? "whole" : "points";
 }
 
+const INK = "(?:red|green|yellow|orange|blue|pink|purple|gr[ae]y|rouges?|verte?s?|jaunes?|bleue?s?|roses?|violet(?:te)?s?|gris(?:es?)?)";
+const PAINTS = new RegExp(`(?:^|[.,;!?]\\s*|\\b(?:and|then|et|puis|please|you|to|peux-tu|pouvez-vous|de)\\s+)(?:highlight|colou?r|surlign|colori|color)\\w*\\b|\\b(?:mark|show|put|make|turn|flag|paint|set|have|want|mets?|mettre|mettez|marque[rz]?|affiche[rz]?|veux|voudrais)\\b[^.!?]*\\b(?:in|en) ${INK}\\b|\\b(?:make|turn|paint)\\b[^.!?]*\\b${INK}(?=\\s*(?:$|[.,;!?)]|and\\b|if\\b|when\\b|where\\b|please\\b))`);
+/** « Mark the late ones in red », and not « the price of the red lamp ». */
+export const asksColour = (request: string): boolean => PAINTS.test(plain(request));
+/** A colour that a cell cannot have. */
+export const namesInk = (request: string): boolean => /\b(?:orange|blue|pink|purple|gr[ae]y|bleue?s?|roses?|violet(?:te)?s?|gris(?:es?)?)\b/.test(plain(request));
+
+const TOTAL_ONLY = /\b(?:please|add|insert|calculate|compute|make|put|give|show|me|us|the|an?|and|of|in|to|for|at|on|under|below|all|each|every|this|that|these|my|it|numbers?|amounts?|figures?|columns?|rows?|lines?|sheets?|tables?|files?|bottom|end|totals?|sums?|averages?|(?:s'il|svp|ajoute|insere|calcule|fai|met|donne|montre)(?:[rzs]|tes|tez)?|(?:te|vous) plait|moi|nous|les?|la|l'|des?|du|d'|une?|et|en|au|aux|a|sur|sous|pour|dans|chaque|tou(?:te)?s|ce(?:s|tte)?|mon|mes|ca|nombres?|montants?|chiffres?|colonnes?|lignes?|feuilles?|tableaux?|fichiers?|bas|fin|totaux|sommes?|moyennes?)(?![\w'])/g;
+
+/** « Add the totals » and nothing else: code does it alone. « Sort it and add a total » is for the model. */
 export const wantsTotals = (text: string): "SUM" | "AVERAGE" | null => {
   const t = plain(text);
-  if (!/\b(?:add|insert|calculate|compute|make|put|ajoute[rz]?|insere[rz]?|calcule[rz]?|fais|faites|mets|mettez)\b/.test(t)) return null;
-  // « by category », « of column B »: more than a line of totals, the model writes the formulas.
-  if (/\b(?:by|per|if|where|column [a-z]|par|si|colonne [a-z])\b/.test(t)) return null;
-  if (/\b(?:averages?|moyennes?)\b/.test(t)) return "AVERAGE";
+  if (/[^\s.,;:!?-]/.test(t.replace(TOTAL_ONLY, " "))) return null;
+  if (/\b(?:averages?|moyennes?)\b/.test(t)) return /\b(?:totals?|totaux|sums?|sommes?)\b/.test(t) ? null : "AVERAGE";
   return /\b(?:totals?|totaux|sums?|sommes?)\b/.test(t) ? "SUM" : null;
 };

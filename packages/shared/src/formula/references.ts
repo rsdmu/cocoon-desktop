@@ -1,4 +1,4 @@
-import { MAX_COLS, MAX_ROWS, type Point, type Ref, sheetPrefix, writeRef } from "./address.js";
+import { type A1Range, MAX_COLS, MAX_ROWS, type Point, type Ref, sheetPrefix, toRange, writeRef } from "./address.js";
 import { FRENCH, type Token, tokenize } from "./parse.js";
 import { LITERALS } from "./values.js";
 
@@ -68,6 +68,23 @@ export function shiftFormula(formula: string, dRow: number, dCol: number): strin
     const to = ref.to && move(ref.to);
     return !from || (ref.to && !to) ? null : { ...ref, from, to };
   });
+}
+
+/** The cells that a formula reads, with the sheet they are in; `home` is the sheet that holds the formula. */
+export function areasRead(formula: string, home: string): Array<{ sheet: string; range: A1Range }> {
+  const read: Array<{ sheet: string; range: A1Range }> = [];
+  mapRefs(formula, (ref) => {
+    read.push({ sheet: ref.sheet ?? home, range: toRange(ref) });
+    return undefined;
+  });
+  return read;
+}
+
+/** A row of a table moves with its formulas: what it reads of itself, between its first and last columns, moves too, with or without « $ ». The rest stays where it is. */
+export function moveRow(formula: string, home: string, from: number, to: number, cols: { from: number; to: number }): string {
+  const own = (p: Point): boolean => p.row === from && p.col >= cols.from && p.col <= cols.to;
+  const move = (p: Point): Point => ({ ...p, row: to });
+  return mapRefs(formula, (ref) => (sameName(ref.sheet ?? home, home) && own(ref.from) && own(ref.to ?? ref.from) ? { ...ref, from: move(ref.from), to: ref.to && move(ref.to) } : undefined));
 }
 
 export interface ShapeChange {
