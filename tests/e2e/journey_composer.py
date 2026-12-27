@@ -76,7 +76,7 @@ def test_files_are_added_and_taken_away(person: Person, tmp_path) -> None:
     expect(items(person)).to_have_count(0)
     # Put otherwise, the request comes back with its files, once.
     for _ in range(2):
-        person.talk.locator("li").last.hover()
+        person.talk.locator(".ch-message").last.hover()
         person.button("chat.editRequest", person.talk).last.click()
         expect(items(person)).to_have_text(["Ordre du jour.txt", "plan.png"])
     person.composer.press("Enter")
