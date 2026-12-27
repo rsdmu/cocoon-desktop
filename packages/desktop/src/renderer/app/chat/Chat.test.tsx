@@ -208,7 +208,7 @@ describe("Chat", () => {
     const stop = hear("compose", heard);
     fireEvent.click(screen.getByRole("button", { name: "Edit request" }));
     stop();
-    expect(heard).toHaveBeenCalledWith({ text: "Do it", focus: true });
+    expect(heard).toHaveBeenCalledWith({ text: "Do it", attachments: [], focus: true });
   });
 
   it("renames in place; Escape changes nothing", async () => {

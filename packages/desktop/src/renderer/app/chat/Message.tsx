@@ -8,7 +8,7 @@ import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
 import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
 import { Compared, comparedText } from "./Compared.js";
-import { Failure } from "./Failure.js";
+import { Failure, putBack } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
 import { StepsLine, StepsList, useSince } from "./StepsLine.js";
@@ -25,7 +25,7 @@ export interface MessageProps {
   /** The document on the page, if one is. */
   inSight: string | null;
   /** The request this answer is for: what « Edit my request » gives back. */
-  request: string;
+  request: ChatMessage | undefined;
   last: boolean;
   canEdit: boolean;
 }
@@ -161,7 +161,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
         <div className="ch-acts" data-last={last || undefined}>
           {(text || (compared && compared.differences.length > 0)) && <CopyAct text={compared ? `${text}\n\n${comparedText(compared, t)}`.trim() : text} />}
           {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
-          {mayRetry && request && message.status !== "failed" && <IconButton icon="edit" label={t("editRequest")} onPress={() => tell("compose", { text: request, focus: true })} />}
+          {mayRetry && request?.text && message.status !== "failed" && <IconButton icon="edit" label={t("editRequest")} onPress={() => putBack(request)} />}
           {steps.length > 0 && (!failedStep || ended) && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
         </div>
       )}
@@ -170,13 +170,13 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
 }
 
 /** All it proposed was refused: what it said is over, and what one does next is a press away. */
-function Refused({ message, request }: { message: ChatMessage; request: string }) {
+function Refused({ message, request }: { message: ChatMessage; request: ChatMessage | undefined }) {
   const t = useT(chatWords);
   const [again, retry] = useRetry(message);
   return (
     <div className="ch-refused">
       <Button busy={again} onPress={retry}>{t("tryAgain")}</Button>
-      <Button kind="plain" onPress={() => tell("compose", { text: request, focus: true })}>{t("editRequest")}</Button>
+      {request?.text && <Button kind="plain" onPress={() => putBack(request)}>{t("editRequest")}</Button>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { CanvasDoc, ChangeSet, Citation, ConnectorId } from "@cocoon/shared";
+import type { Attachment, CanvasDoc, ChangeSet, Citation, ConnectorId } from "@cocoon/shared";
 
 /**
  * The seams of the app. Each area is one folder and exports the part named here; the shell
@@ -88,7 +88,7 @@ interface AreaEvents {
   /** Go to a block, a cell range or a slide of the work. */
   reveal: { docId: string; blockId?: string; /** A cell of that table, « row:column » as its editor counts them. */ cell?: string; /** A field of a PDF form. */ field?: string; range?: { sheetId: string; a1: string }; slideId?: string; page?: number; /** The words quoted, to find them on that page of a source. */ excerpt?: string; /** By a press: it takes the place of what was pressed before and still opens. */ asked?: boolean };
   /** Words put in the composer: an example, a command, « ask about this ». */
-  compose: { text: string; focus?: boolean; /** The command `text` names, when it is known: the composer can take it as chosen. */ command?: { pluginId: string; commandId: string } };
+  compose: { text: string; focus?: boolean; attachments?: Attachment[]; /** The command `text` names, when it is known: the composer can take it as chosen. */ command?: { pluginId: string; commandId: string } };
 }
 
 const target = new EventTarget();

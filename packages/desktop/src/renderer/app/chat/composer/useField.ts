@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useCoarse } from "@cocoon/kit";
 import { hear } from "../../areas.js";
 import { changeDraft, goesOnIn, useDraft } from "./drafts.js";
+import { attach } from "./files.js";
 
 /** Nothing the person chose has the focus: the page has it, or nothing. */
 const isFree = ({ activeElement: at }: Document) => !at || at === document.body || at.id === "main";
@@ -41,7 +42,7 @@ export function useField(key: string) {
     if (goesOnIn(key) && !coarse && isFree(document)) field.current?.focus({ preventScroll: true });
   }, [key, coarse]);
 
-  useEffect(() => hear("compose", ({ text: words, focus = true, command }) => {
+  useEffect(() => hear("compose", ({ text: words, focus = true, command, attachments = [] }) => {
     changeDraft(key, (before) => {
       // Its chip says the command: the field is left for what goes with it.
       if (command) return { text: "", command };
@@ -49,6 +50,7 @@ export function useField(key: string) {
       caret.current = next.length;
       return { text: next };
     });
+    for (const one of attachments) attach(key, one);
     if (focus) field.current?.focus();
   }), [key]);
 
