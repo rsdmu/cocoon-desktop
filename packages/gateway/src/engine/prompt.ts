@@ -1,3 +1,4 @@
+import { toldBlock } from "@cocoon/harness";
 import type { Bilingual, LocaleCode, Settings } from "@cocoon/shared";
 
 /**
@@ -80,6 +81,9 @@ export type Format = keyof typeof FORMAT;
 /** Cocoon answers the person. All the others write something to keep. */
 export const SPEAKS: ReadonlySet<Format> = new Set<Format>(["answer", "talk", "withTools"]);
 
+/** A translation adds nothing, and a sheet is made of its own figures. */
+const NO_MEMORY: ReadonlySet<Format> = new Set<Format>(["translation", "emailTranslation", "cells"]);
+
 const TONE: Record<Settings["tone"], Pair> = {
   neutral: { en: "Clear and neutral tone.", fr: "Ton clair et neutre." },
   warm: { en: "Warm and friendly tone.", fr: "Ton chaleureux." },
@@ -99,6 +103,8 @@ export interface SystemInput {
   guidance: string[];
   format: Format;
   today: string;
+  /** What the person asked Cocoon to remember and that may serve here. */
+  told?: string[];
   /** « Name/tool: what it does {arguments} » */
   tools?: string[];
   /** Who reads the text is a friend or of the family, or the text says « tu » already. */
@@ -122,7 +128,7 @@ function languageLine({ locale, format, abroad, familiar, itsOwn }: SystemInput)
 }
 
 export function systemPrompt(input: SystemInput): string {
-  const { locale, settings, guidance, format, today, tools = [] } = input;
+  const { locale, settings, guidance, format, today, told = [], tools = [] } = input;
   const fr = locale === "fr";
   const lines = [
     fr ? "Vous êtes Cocoon, un assistant pour les tâches de tous les jours, au travail et à la maison." : "You are Cocoon, an assistant for everyday tasks, at work and at home.",
@@ -140,6 +146,7 @@ export function systemPrompt(input: SystemInput): string {
   }
   if (settings.letterhead.name && (format === "write" || format === "email")) lines.push(`${fr ? "La personne écrit pour" : "The person writes for"} ${settings.letterhead.name}.`);
   for (const one of guidance.slice(0, 4)) lines.push(one.slice(0, 600));
+  if (told.length && !NO_MEMORY.has(format)) lines.push(toldBlock(told, locale));
   if (tools.length) {
     lines.push(
       fr ? "Si un outil est nécessaire, écrivez une seule ligne puis arrêtez-vous : USE nom/outil {arguments en JSON}. Outils :" : "If a tool is needed, write one line and stop: USE name/tool {arguments in JSON}. Tools:",

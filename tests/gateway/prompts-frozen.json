@@ -83,7 +83,17 @@
       "app-in-french-letter": "2 fd0e13e73d95ee7a",
       "app-in-french-sheet": "0 4f53cda18c2baa0c",
       "app-in-french-slides": "3 f6406340dac3ec0a",
-      "terms": "2 b7b6139aa87c46bd"
+      "terms": "2 b7b6139aa87c46bd",
+      "memory-ask-en": "3 f49601305f441cf7",
+      "memory-ask-fr": "3 8faaf16010357577",
+      "memory-docqa-en": "3 575da6ae01c6e1b0",
+      "memory-email-en": "2 5ba4c019cadb74a3",
+      "memory-email-fr": "2 a30e1bcfca0b34c9",
+      "memory-letter-fr": "1 b3cd01e6c98904ad",
+      "memory-shorter-en": "4 298d3abcd6d7a179",
+      "memory-slides-en": "3 546378d006c3fa9e",
+      "memory-translate-doc": "24 79efcad3964dcc9e",
+      "memory-sheet-edit": "1 f4ef1f05d4f5a062"
     }
   },
   "medium": {
@@ -170,7 +180,17 @@
       "app-in-french-letter": "1 a04fb6f48352e3e7",
       "app-in-french-sheet": "0 4f53cda18c2baa0c",
       "app-in-french-slides": "3 a398b30facd4387c",
-      "terms": "2 0e2e0b09ea9ba414"
+      "terms": "2 0e2e0b09ea9ba414",
+      "memory-ask-en": "3 84ae6be585d3690a",
+      "memory-ask-fr": "3 359d706df57156fa",
+      "memory-docqa-en": "3 f24e76c4c899a2de",
+      "memory-email-en": "2 fa92ffe607b753c0",
+      "memory-email-fr": "2 1d77af73a92853b0",
+      "memory-letter-fr": "1 0639c556e9c104a2",
+      "memory-shorter-en": "1 eb468d2907a497d3",
+      "memory-slides-en": "3 49660675b49a5429",
+      "memory-translate-doc": "1 1b916cf41ffb732f",
+      "memory-sheet-edit": "1 5eaa924692fd77e8"
     }
   },
   "large": {
@@ -257,7 +277,17 @@
       "app-in-french-letter": "1 68593e24c7acda40",
       "app-in-french-sheet": "0 4f53cda18c2baa0c",
       "app-in-french-slides": "1 12b2e2e874c9c913",
-      "terms": "1 fd48ffde55342871"
+      "terms": "1 fd48ffde55342871",
+      "memory-ask-en": "1 71a820303e97a87c",
+      "memory-ask-fr": "1 fe97fcbf35cc9ccf",
+      "memory-docqa-en": "1 51814c0c89271c9f",
+      "memory-email-en": "1 419fd0cced9487ff",
+      "memory-email-fr": "1 ce179ddabfd31719",
+      "memory-letter-fr": "1 5b5b8c63d5c6f2b5",
+      "memory-shorter-en": "1 68106e2fb81082c7",
+      "memory-slides-en": "1 4b4750ae6435a8ac",
+      "memory-translate-doc": "1 d3b9f1a2a170b46a",
+      "memory-sheet-edit": "1 1a8bc29855e211f0"
     }
   }
 }

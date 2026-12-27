@@ -47,7 +47,7 @@ export function saying(...answers) {
 }
 
 let boxes = 0;
-export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."] } = {}) {
+export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."], memory } = {}) {
   const bus = createBus();
   const dir = path.join(root, `box${(boxes += 1)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -106,7 +106,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
       return { text: "The rate is 4 %.", isError: false };
     },
   };
-  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings });
+  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings, ...(memory ? { memory } : {}) });
   const events = [];
   bus.on((e) => events.push(e));
   const session = sessions.create({ origin: "desktop" });

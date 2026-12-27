@@ -24,6 +24,8 @@ export interface ModelProfile {
   maxInputTokens: number;
   maxOutputTokens: number;
   evidenceTokens: number;
+  /** For what the person asked Cocoon to remember. */
+  memoryTokens: number;
   maxPassages: number;
   /** Request fields that turn thinking off and, where it helps, on. */
   thinking: {
@@ -182,6 +184,8 @@ export interface TaskInput {
   tone?: "neutral" | "warm" | "formal" | "plain";
   terms?: OwnTerm[];
   guidance?: string[];
+  /** What the person asked Cocoon to remember and that may serve here, in their words. */
+  told?: string[];
   signature?: { name: string; closing: string };
   /** The task this one continues: « shorter », « now in French ». */
   previous?: Task;

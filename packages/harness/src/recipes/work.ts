@@ -1,10 +1,13 @@
 import type { Both, Brief, Evidence, Fact, FactKind, Finding, GenerateResult, Kit, Lang, Message, Passage, Piece, PieceKind, Shape, SourceInput, StepKind, Task, TaskKind, Verdict } from "../types.js";
 import { inPlaceOf } from "../model/grammar.js";
 import { OPEN_TEXT } from "../types.js";
+import { toldBlock, usesMemory } from "./told.js";
 import { SAY } from "./words.js";
 
 /** Facts that can be compared letter for letter. Names and owners only warn. */
 const HARD: ReadonlySet<FactKind> = new Set(["number", "money", "percent", "quantity", "date", "time", "code", "email", "phone", "url"]);
+
+const toldIn = (task: Task): string[] => (usesMemory(task.kind) ? (task.input.told ?? []) : []);
 
 /** Two or three short lines, the same for every step of a task, so that the server keeps them read. */
 function systemOf(task: Task): string {
@@ -19,6 +22,7 @@ function systemOf(task: Task): string {
   if (fr) lines.push(task.address === "tu" ? "Tutoyez la personne." : "Vouvoyez la personne.");
   const guidance = task.input.guidance?.join(" ").slice(0, 320);
   if (guidance) lines.push(guidance);
+  if (toldIn(task).length) lines.push(toldBlock(toldIn(task), task.out));
   return lines.join("\n");
 }
 
@@ -76,11 +80,13 @@ const hard = (facts: Fact[]): Fact[] => facts.filter((f) => f.certain && HARD.ha
 export const keysOf = (facts: Fact[]): string[] => [...new Set(hard(facts).map((f) => f.key))];
 
 export function briefOf(kit: Kit, task: Task, evidence: Evidence, more: Partial<Brief> = {}): Brief {
-  const asked = kit.evidence.facts(task.input.request, task.out, "request");
+  // What the person said before is given, as the request is: a draft may rest on it.
+  const words = [task.input.request, ...toldIn(task)].join("\n");
+  const asked = kit.evidence.facts(words, task.out, "request");
   const { kind, out, limits, demands, address, keep } = task;
   return {
     task: { kind, out, limits, demands, address, keep },
-    sources: [{ n: 0, text: task.input.request }, ...evidence.passages.map((p, i) => ({ n: i + 1, text: p.text }))],
+    sources: [{ n: 0, text: words }, ...evidence.passages.map((p, i) => ({ n: i + 1, text: p.text }))],
     facts: [...evidence.facts, ...evidence.computed.flatMap((c) => c.facts), ...asked],
     required: [],
     questions: [],

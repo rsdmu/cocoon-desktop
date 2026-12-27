@@ -10,7 +10,7 @@ import { fold, keywords } from "./language.js";
 import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
 import { addressesIn, docSource, gather, senderOf, type Material } from "./material.js";
 import { SPEAK, type Format } from "./prompt.js";
-import { cite, generate, history, roomFor, sayNothing, system, wholeOnes, type Run } from "./run.js";
+import { cite, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { sheetActs } from "./sheetActs.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
 import { SheetWork } from "./sheetWork.js";
@@ -234,7 +234,7 @@ export async function writeSlides(run: Run): Promise<void> {
     cover = null;
     draft.add({ slide });
   };
-  const words = [run.request, ...prompt.passages.map((p) => p.text)].join("\n");
+  const words = [...saidByThem(run), ...prompt.passages.map((p) => p.text)].join("\n");
   const given = numbersIn(words);
   const deck = new DeckReader(given, voice.locale, { cover: true, notes: spoken, chart: asksChart(run.request), dollars: dollarsIn(words), words, split: !countAsked(run.request) });
   const full = await generate(run, prompt.system, prompt.messages, (d) => deck.push(filter.push(d)).forEach(add));

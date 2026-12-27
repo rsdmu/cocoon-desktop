@@ -18,6 +18,7 @@ const SMALL: ModelProfile = {
   maxInputTokens: 2600,
   maxOutputTokens: 900,
   evidenceTokens: 1500,
+  memoryTokens: 120,
   maxPassages: 3,
   thinking: { off: NO_THINKING },
   systemRole: "native",
@@ -33,6 +34,7 @@ const MEDIUM: ModelProfile = {
   maxInputTokens: 6000,
   maxOutputTokens: 1600,
   evidenceTokens: 4000,
+  memoryTokens: 250,
   maxPassages: 6,
   thinking: { off: { reasoning_effort: "none" }, on: { reasoning_effort: "low" }, budgetTokens: 512, opening: ["<|message_model|>", "<|content_text|>"] },
   limits: { itemsPerStep: 4, sourcesPerStep: 6, wordsPerPiece: 200 },
@@ -45,6 +47,7 @@ const LARGE: ModelProfile = {
   maxInputTokens: 9000,
   maxOutputTokens: 2400,
   evidenceTokens: 6000,
+  memoryTokens: 250,
   maxPassages: 8,
   // Named, not only switched off: the server is started with an effort of its own, and the template refuses the two together.
   thinking: { off: { reasoning_effort: "off" }, on: { chat_template_kwargs: { enable_thinking: true }, reasoning_effort: "low" }, budgetTokens: 768 },

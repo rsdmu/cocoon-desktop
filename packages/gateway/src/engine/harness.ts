@@ -105,6 +105,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
     tone: settings.tone,
     terms: settings.terminology.filter((t) => t.use),
     guidance: guidance(run),
+    ...(run.told?.length ? { told: run.told } : {}),
     ...(previous ? { previous: previous.task } : {}),
     today: new Date().toLocaleDateString("en-CA"),
   };

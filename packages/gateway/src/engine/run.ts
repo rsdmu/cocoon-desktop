@@ -1,6 +1,6 @@
-import { otherLanguage, type LocalModel } from "@cocoon/harness";
+import { linesThatFit, otherLanguage, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
-import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
+import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type MemoryPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
 import { goesOn } from "./filesBefore.js";
 import { clip, fold, tokens, words } from "./language.js";
@@ -21,6 +21,8 @@ export interface EngineDeps {
   connectors: ConnectorsPort;
   plugins: PluginsPort;
   settings: SettingsPort;
+  /** Absent until the store is there: nothing is remembered, and no prompt changes. */
+  memory?: MemoryPort;
 }
 
 /** Everything one answer needs, fixed when the person pressed send. */
@@ -40,6 +42,8 @@ export interface Run {
   cut?: boolean;
   /** The answer was given in doubt: its request may have asked to change the document. */
   mayChange?: boolean;
+  /** From the memory, what may serve this request: only the person's own words, and only what fits. */
+  told?: string[];
   /** The language of the work, when this model writes it poorly and nothing here can check it. */
   weak?: Bilingual | undefined;
   /** The model gave words that the person has now. */
@@ -49,6 +53,9 @@ export interface Run {
   /** Done already, by code, and proposed with what is left to do: `request` is then only that, and `asked` all of it. */
   also?: { edits: Edit[]; asked: string };
 }
+
+/** The person's words that a text may rest on: a figure of the memory is not a figure « that nobody gave ». */
+export const saidByThem = (run: Run): string[] => [run.request, ...(run.told ?? [])];
 
 /** All that goes to the model stays under this: the smallest has 8192 in all, 2048 of them for its answer. */
 const INPUT_TOKENS = 5800;
@@ -77,7 +84,7 @@ export function system(run: Run, format: Format, voice: Voice, tools: string[] =
     // A broken plugin must not take the answer down with it.
   }
   const today = new Intl.DateTimeFormat(voice.locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "long" }).format(new Date());
-  return systemPrompt({ ...voice, settings: run.settings, guidance, format, today, abroad: otherLanguage(run.request), tools });
+  return systemPrompt({ ...voice, settings: run.settings, guidance, format, today, told: run.told, abroad: otherLanguage(run.request), tools });
 }
 
 /**
@@ -90,6 +97,15 @@ const CAN_TELL: ReadonlySet<string> = new Set(["qwen4"]);
 export async function teller(run: Run): Promise<LocalModel | null> {
   const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
   return model && CAN_TELL.has(model.profile.family) ? model : null;
+}
+
+/** Read once for each request, and cut to what this model has room for. */
+export async function toldBefore(run: Run): Promise<string[]> {
+  const told = run.deps.memory?.about({ request: run.request, sessionId: run.session.id, device: run.device }) ?? [];
+  if (!told.length) return [];
+  const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
+  // A model that only takes words cannot count them: it gets what the smallest one gets.
+  return linesThatFit(model ?? { countTokens: async (text) => tokens(text), profile: { memoryTokens: 120 } }, told);
 }
 
 type Turn = { role: "user" | "assistant"; content: string };
