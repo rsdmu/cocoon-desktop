@@ -33,7 +33,7 @@ def test_a_long_wait_is_told(person: Person, cocoon: Cocoon) -> None:
     # Read again, the page still knows since when; and what one writes meanwhile stays.
     person.composer.fill("La suite")
     page.reload()
-    expect(clock).to_have_text(re.compile(r"^[1-9]\d s$"), timeout=LONG)
+    expect(clock).to_have_text(re.compile(r"^[1-9]\d s$"), timeout=4000)
     expect(person.composer).to_have_value("La suite")
     cocoon.go()
     person.answered()

@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from "react";
-import type { RunStep } from "@cocoon/shared";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ChatMessage, RunStep } from "@cocoon/shared";
 import { Icon, Pixels, Steps } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
@@ -20,16 +20,21 @@ const SHOWN_S = 5;
 /** From here on one is told that it can last, and that nothing has to wait for it. */
 const LONG_S = 15;
 
-/**
- * Seconds since the first step of this try, counted by the clock and not by the ticks: a window that slept is right
- * again at once. An answer asked again keeps its first date, so that one is never read.
- */
-function useWaited(since: string | undefined, working: boolean): number {
+/** When this try began. An answer asked again keeps its first date: its first step tells, or the moment one saw it begin again. */
+export function useSince({ createdAt, status, steps }: ChatMessage): string {
+  const seen = useRef({ status, since: createdAt });
+  if (seen.current.status !== status) {
+    seen.current = { status, since: status === "streaming" ? new Date().toISOString() : seen.current.since };
+  }
+  return steps[0]?.startedAt ?? seen.current.since;
+}
+
+/** Seconds, counted by the clock and not by the ticks: a window that slept is right again at once. */
+function useWaited(since: string, working: boolean): number {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     if (!working) return;
-    const start = since ? Date.parse(since) : Date.now();
-    const look = () => setSeconds(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    const look = () => setSeconds(Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 1000)));
     look();
     const timer = setInterval(look, 1000);
     return () => clearInterval(timer);
@@ -40,12 +45,12 @@ function useWaited(since: string | undefined, working: boolean): number {
 const clock = (seconds: number): string => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 
 /** What happens now, while it happens; afterwards, only that a step did not work. It opens into all of them. */
-export function StepsLine({ steps, working }: { steps: RunStep[]; working: boolean }) {
+export function StepsLine({ steps, working, since }: { steps: RunStep[]; working: boolean; since: string }) {
   const t = useT(chatWords);
   const say = useSay();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const seconds = useWaited(steps[0]?.startedAt, working);
+  const seconds = useWaited(since, working);
   // Read out each second it would cover everything else.
   const time = working && seconds >= SHOWN_S && <span className="ch-steps-time" aria-hidden="true">{clock(seconds)}</span>;
   const long = working && seconds >= LONG_S && <p className="ch-steps-long" role="status">{t("long")}</p>;
