@@ -247,9 +247,9 @@ function askedTwice(one: Wanted, all: readonly Wanted[], files: readonly Fact[])
   if (again(one.field)) return false;
   const place = OF_A_PLACE.test(one.key) ? placeOf(one.field) : "";
   return all.some((other) => {
+    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || (place && ofTheSame(one, other)) || again(other.field)) return false;
     // « Your name », whatever else is asked; « Mailing address (if different) », « Phone. Row 1 »: no other question.
     if ((one.yours && (isOfOneself(one.key) || (OF_A_PLACE.test(one.key) && !other.yours))) || (OF_A_PLACE.test(one.key) && (onlyIfDifferent(other.field.part) || !isThere(other, files))) || (!isRow(one.field.label) && isRow(other.field.label))) return false;
-    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || (place && ofTheSame(one, other)) || again(other.field)) return false;
     // « Applicant », and further on « Worksheet »
     if (isApplicant(one.field.part) && !isApplicant(other.field.part)) return false;
     // « The child », and further on « Identification of the child ».

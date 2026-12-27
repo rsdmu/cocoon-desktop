@@ -29,10 +29,16 @@ describe("the lines of the memory", () => {
     assert.deepEqual(await linesThatFit(counting(8), ["one two three four", "one two three four five six seven eight", "five six"]), ["one two three four", "five six"]);
     assert.deepEqual(await linesThatFit(counting(2), ["one two three"]), []);
   });
+  it("counts thirty-two at most, however many are kept", async () => {
+    let counted = 0;
+    const model = { countTokens: async () => ((counted += 1), 99), profile: { memoryTokens: 10 } };
+    assert.deepEqual(await linesThatFit(model, Array.from({ length: 1000 }, (_, i) => `line ${i}`)), []);
+    assert.equal(counted, 32);
+  });
   it("have less room on the smallest model", () => {
     assert.deepEqual(["nanbeige", "inkling", "qwen4"].map((family) => profileFor(family).memoryTokens), [120, 250, 250]);
   });
-  it("are for every work but a translation and a sheet", () => {
-    assert.deepEqual(["ask", "docqa", "email", "letter", "shorten", "slides", "translate", "sheet"].filter((kind) => !usesMemory(kind)), ["translate", "sheet"]);
+  it("are for every work but a translation, a correction and a sheet", () => {
+    assert.deepEqual(["ask", "docqa", "email", "letter", "shorten", "slides", "translate", "correct", "sheet"].filter((kind) => !usesMemory(kind)), ["translate", "correct", "sheet"]);
   });
 });

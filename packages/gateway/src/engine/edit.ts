@@ -50,7 +50,7 @@ export function propose(run: Run, doc: CanvasDoc, found: Edit[], notes: string[]
 function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], material: Material): Kept {
   const { letterhead } = run.settings;
   const translating = TRANSLATE.test(plain(run.request)) || voiceOf(run, "again").translates === true;
-  const given = [doc.title, doc.content.kind === "email" ? doc.content.email.subject : "", letterhead.name, letterhead.signature, ...(translating ? [] : (run.told ?? [])), ...history(run).map(({ content }) => content), ...material.sources.flatMap(({ passages }) => passages.map(({ text }) => text))];
+  const given = [doc.title, doc.content.kind === "email" ? doc.content.email.subject : "", letterhead.name, letterhead.signature, ...(run.told ?? []), ...history(run).map(({ content }) => content), ...material.sources.flatMap(({ passages }) => passages.map(({ text }) => text))];
   const asked = run.input.text || run.request;
   const safe = kept(blocks, found, { request: asked, given, shape: editShape(asked), translating, locale: run.locale });
   return { ...safe, notes: [...material.problems, ...safe.notes] };

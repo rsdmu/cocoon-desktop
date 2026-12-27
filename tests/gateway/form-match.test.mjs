@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { takesLess } from "./_clock.mjs";
+import { least, takesLess } from "./_clock.mjs";
 import { p } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
@@ -394,12 +394,13 @@ describe("long and odd texts", () => {
     await takesLess(4000, () => bits.forEach(read));
   });
 
-  it("many fields and many facts too", async () => {
-    const rows = Array.from({ length: 1500 }, (_, i) => `Question ${i}: ${LINE}`);
-    const said = Array.from({ length: 1500 }, (_, i) => `Question ${i}: answer ${i}`);
-    await takesLess(3000, () => {
-      const all = answers(rows, [file(...said)]);
-      assert.deepEqual([all.length, all[7], all.at(-1)], [1500, "answer 7", "answer 1499"]);
-    });
+  it("many fields and many facts too: four times more of both take less than ten times longer, not sixteen", async () => {
+    const fill = (many) => {
+      const each = Array.from({ length: many }, (_, i) => i);
+      const all = answers(each.map((i) => `Question ${i}: ${LINE}`), [file(...each.map((i) => `Question ${i}: answer ${i}`))]);
+      assert.deepEqual([all.length, all[7], all.at(-1)], [many, "answer 7", `answer ${many - 1}`]);
+    };
+    const [few, many] = [await least(() => fill(400), 0), await least(() => fill(1600), 0)];
+    assert.ok(many < 10 * few, `${Math.round(many)} ms of processor time for 1,600, ${Math.round(few)} ms for 400`);
   });
 });

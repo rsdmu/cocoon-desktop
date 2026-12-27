@@ -1,4 +1,4 @@
-import { linesThatFit, otherLanguage, type LocalModel } from "@cocoon/harness";
+import { askedLanguage, linesThatFit, otherLanguage, understand, usesMemory, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
 import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type MemoryPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
@@ -99,9 +99,14 @@ export async function teller(run: Run): Promise<LocalModel | null> {
   return model && CAN_TELL.has(model.profile.family) ? model : null;
 }
 
-/** Read once for each request, and cut to what this model has room for. */
+/** « Now in French » is a translation too, though it does not say so. */
+const ofItself = (run: Run): boolean =>
+  !usesMemory(understand({ request: run.request, ui: run.locale, today: "", sources: [] }).kind) || (askedLanguage(run.request) !== null && onlyNames(run.request, ["english", "french", "anglais", "francais"]));
+
+/** Read once for each request, and cut to what this model has room for. None for a work that is made of what is there. */
 export async function toldBefore(run: Run): Promise<string[]> {
-  const told = run.deps.memory?.about({ request: run.request, sessionId: run.session.id, device: run.device }) ?? [];
+  if (!run.deps.memory || ofItself(run)) return [];
+  const told = run.deps.memory.about({ request: run.request, sessionId: run.session.id, device: run.device });
   if (!told.length) return [];
   const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
   // A model that only takes words cannot count them: it gets what the smallest one gets.
@@ -173,12 +178,13 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
 }
 
 const LITTLE = new Set("now and then so also too the same thing again it this that one in into to me give show put say write translate please can could you i want would like maintenant et puis alors aussi encore la meme chose le l les ca cela en vers moi mets mettez donne donnez dis dites ecris ecrivez traduis traduisez svp s il te vous plait peux tu pouvez je veux voudrais version".split(" "));
+const onlyNames = (request: string, names: string[]): boolean => words(request).every((word) => LITTLE.has(word) || names.includes(word));
 
 /** « Now in Spanish » holds nothing but a language: it is about the answer above, and the model is told so in full. */
 export function askedOfModel(run: Run): string {
   const abroad = otherLanguage(run.request);
   if (!abroad || run.doc || run.input.attachments?.length || history(run).at(-1)?.role !== "assistant") return run.request;
-  if (words(run.request).some((word) => !LITTLE.has(word) && word !== fold(abroad.en) && word !== fold(abroad.fr))) return run.request;
+  if (!onlyNames(run.request, [fold(abroad.en), fold(abroad.fr)])) return run.request;
   return run.locale === "fr" ? `Traduisez votre dernière réponse en ${abroad.fr}. Écrivez seulement la traduction.` : `Translate your last answer into ${abroad.en}. Write only the translation.`;
 }
 

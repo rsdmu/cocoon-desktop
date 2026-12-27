@@ -82,7 +82,7 @@ export type Format = keyof typeof FORMAT;
 export const SPEAKS: ReadonlySet<Format> = new Set<Format>(["answer", "talk", "withTools"]);
 
 /** A translation adds nothing, and a sheet is made of its own figures. */
-const NO_MEMORY: ReadonlySet<Format> = new Set<Format>(["translation", "emailTranslation", "cells"]);
+const NO_MEMORY: ReadonlySet<Format> = new Set<Format>(["translation", "emailTranslation", "cells", "table"]);
 
 const TONE: Record<Settings["tone"], Pair> = {
   neutral: { en: "Clear and neutral tone.", fr: "Ton clair et neutre." },
