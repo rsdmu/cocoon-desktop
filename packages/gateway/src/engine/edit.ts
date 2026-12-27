@@ -190,11 +190,13 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   // What the request says word for word is no work for a model, but Large puts it better.
   const itself = picked.length || family === "qwen4" ? null : ofItself(blocks, run.input.text || run.request);
   if (itself) return propose(run, doc, itself, material.problems);
+  let refused: string[] = [];
   if (!picked.length && writesAgain(family, shape === "insert")) {
     const edits = await editWhole(run, doc, blocks, material, TRANSLATE.test(plain(run.request)));
     const safe = edits && compared(run, doc, blocks, edits, material);
-    // Nothing of it can be kept: the next way asks passage by passage.
-    if (safe && (safe.edits.length || !safe.refused)) return propose(run, doc, safe.edits, safe.notes);
+    if (safe && (safe.edits.length || !safe.refused.length)) return propose(run, doc, safe.edits, safe.notes);
+    // Nothing of it can be kept: the next way asks passage by passage, for those that the model wanted to change.
+    refused = safe?.refused ?? [];
   }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
   const asks = plain(run.input.text);
@@ -203,7 +205,8 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
 
   // « Shorter », « warmer » speak of the sentences. A table is read with them when it is named, translated or corrected.
   const asked = plain(run.request);
-  const sentences = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
+  const all = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
+  const sentences = refused.length ? all.filter((i) => refused.includes(blocks[i]!.id)) : all;
   const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
   if (targets.length) return rewriteAll(run, doc, blocks, targets, picked.length > 0, material);

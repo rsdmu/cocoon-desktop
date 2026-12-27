@@ -38,7 +38,7 @@ function addedWords(request: string): string | null {
 
 const evidence = createEvidence();
 const KINDS: ReadonlySet<Fact["kind"]> = new Set(["money", "date", "time", "percent", "number"]);
-interface Figure {
+export interface Figure {
   kind: Fact["kind"];
   key: string;
   raw: string;
@@ -49,16 +49,22 @@ interface Figure {
   said: string[];
   /** « … and $120 for others »: of what is in the part before. */
   first: boolean;
+  /** What stands before it, « the large room is »: said of the next one too, when that one comes first in its part. */
+  head: string[];
 }
+
+/** « March 3. » at the end of a sentence: that dot is not of the date, as it is in « 3 p.m. » and « 3 janv. » */
+export const withoutDot = (raw: string): string => raw.replace(/(?<!(?:^|[^\p{L}])(?:janv?|f[ée]vr?|feb|mar|avr|apr|jun|juill?|jul|aug|sept?|oct|nov|d[ée]c|[ap]\.m))\.+$/iu, "");
 
 const PARTS = /[,;:.!?]+(?=\s|$)|\s(?:and|but|or|while|so|et|mais|ou|tandis|donc)\s/gi;
 const ENDS = /^[.!?]/;
 const WEEKDAY = /(?:day|di|dimanche),? *$/i;
 const NOT = /\b(?:not?|never|cannot|ne|pas|plus|jamais)\b|n't\b|\bn'/;
-/** « Now », « finally »: said of the change, not of the thing. */
-const OF_THE_CHANGE = new Set(["now", "will", "actually", "finally", "instead", "maintenant", "desormai", "finalement", "dorenavant", "plutot"]);
+/** « Now », « is moved to », « will take place », « costs »: said of the change or of any figure, not of the thing. */
+const OF_THE_CHANGE = new Set(keywords("now will actually finally instead been moved changed postponed rescheduled pushed delayed raised lowered cost costs went held maintenant desormais finalement dorenavant plutot ete reporte reportee reportes reportees deplace deplacee repousse repoussee devance devancee avancee remis remise change changee passe monte ca coute coutent coutera"));
 const NOW = /\b(?:now|maintenant|desormais|dorenavant)\b/;
-const about = (text: string): string[] => [...new Set(keywords(text))].filter((word) => !/\d/.test(word) && !OF_THE_CHANGE.has(word));
+const TAKES_PLACE = /\b(?:takes? place|(?:a|aura) lieu)\b/gi;
+const about = (text: string): string[] => [...new Set(keywords(text.replace(TAKES_PLACE, " ")))].filter((word) => !/\d/.test(word) && !OF_THE_CHANGE.has(word));
 
 /** The parts of a text, each with its figures. */
 function partsOf(text: string): Array<{ text: string; figures: Figure[] }> {
@@ -67,12 +73,20 @@ function partsOf(text: string): Array<{ text: string; figures: Figure[] }> {
   const parts = [0, ...marks.map(({ index, 0: mark }) => index + mark.length)].map((from, i) => ({ from, to: marks[i]?.index ?? text.length, ends: !marks[i] || ENDS.test(marks[i]![0]) }));
   // « May » and « p.m. » are no words on the thing.
   const words = found.reduce((left, { span }) => left.slice(0, span!.start) + " ".repeat(span!.end - span!.start) + left.slice(span!.end), text);
+  let head: string[] = [];
   return parts.map(({ from, to }, i) => {
     const first = parts.findLastIndex(({ ends }, k) => k < i && ends) + 1;
     const near = about(words.slice(from, to));
     const said = about(words.slice(parts[Math.max(first, i - 1)]!.from, to));
     const mine = found.filter(({ span, certain }) => certain && span!.start >= from && span!.start < to);
-    return { text: text.slice(from, to), figures: mine.map(({ kind, key, raw, span }) => ({ kind, key, raw, start: span!.start, end: span!.end, near, said, first: !/[\p{L}\d]/u.test(text.slice(from, span!.start)) })) };
+    if (parts[i - 1]?.ends ?? true) head = [];
+    const figures = mine.map(({ kind, key, raw, span }): Figure => {
+      const opens = !/[\p{L}\d]/u.test(text.slice(from, span!.start));
+      head = opens ? head : about(words.slice(from, span!.start));
+      const shown = withoutDot(raw);
+      return { kind, key, raw: shown, start: span!.start, end: span!.end - (raw.length - shown.length), near, said, first: opens, head };
+    });
+    return { text: text.slice(from, to), figures };
   });
 }
 
@@ -87,13 +101,17 @@ function placeOf<T extends Figure>(now: Figure, known: T[]): T | null {
   return all.some((other) => other !== one && other.first) && !one!.near.every((word) => now.near.includes(word)) ? null : one!;
 }
 
-const figuresIn = (blocks: Block[]): Array<Figure & { block: Extract<Block, { runs: unknown }> }> =>
+export const figuresIn = (blocks: Block[]): Array<Figure & { block: Extract<Block, { runs: unknown }> }> =>
   blocks.flatMap((block) => ("runs" in block ? partsOf(blockText(block)).flatMap(({ figures }) => figures).map((figure) => ({ ...figure, block })) : []));
 
-/** « The meeting is on March 5 », when the letter gives another day for it: one line more would say two things. */
-function saysOtherwise(blocks: Block[], words: string): boolean {
-  const known = figuresIn(blocks);
-  return partsOf(words).flatMap(({ figures }) => figures).some((now) => !known.some(({ key }) => key === now.key) && known.some(({ kind, said }) => kind === now.kind && now.near.length > 0 && now.near.every((word) => said.includes(word))));
+/** « The meeting is on March 5 », when the text gives another day for it: one line more would say two things. A line for each thing said; « 45 members at $20 » has a figure that the text knows nothing of. */
+export function saysOtherwise(open: string, words: string): boolean {
+  const figures = (text: string): Figure[] => text.split("\n").flatMap(partsOf).flatMap((part) => part.figures);
+  const lines = words.split("\n").map((line) => figures(line).filter(({ near }) => near.length > 0)).filter((told) => told.length > 0);
+  const known = lines.length ? figures(open) : [];
+  const ofIt = (now: Figure): Figure[] => known.filter(({ kind, said }) => kind === now.kind && now.near.every((word) => said.includes(word)));
+  const isOther = (now: Figure): boolean => ofIt(now).length > 0 && ofIt(now).every(({ key }) => key !== now.key);
+  return lines.some((told) => told.some(isOther) && told.every((now) => ofIt(now).length > 0));
 }
 
 /** « The big rooms now cost $62, and the pool opens on June 9 »: a change for each, or null when one of them has no clear place. */
@@ -108,7 +126,9 @@ function newFigures(blocks: Block[], request: string): Edit[] | null {
     if (!old || places.has(old) || known.filter(({ key }) => key === old.key).length > 1) return null;
     // « Tuesday, June 2 » does not become « Tuesday, June 9 ».
     if (old.kind === "date" && (WEEKDAY.test(old.raw.split(/[ ,]/)[0]!) || WEEKDAY.test(blockText(old.block).slice(0, old.start)))) return null;
-    places.set(old, now!.raw);
+    // The dot of « 3 p.m. » may end the sentence too.
+    const after = blockText(old.block).slice(old.end).trim();
+    places.set(old, after.startsWith(".") ? now!.raw.replace(/\.$/, "") : !after && /\.$/.test(old.raw) ? now!.raw.replace(/\.?$/, ".") : now!.raw);
   }
   return [...new Set([...places.keys()].map(({ block }) => block))].map((block): Edit => {
     const mine = [...places].filter(([old]) => old.block === block).sort(([a], [b]) => b.start - a.start);
@@ -150,5 +170,5 @@ export function aboveTheClosing(blocks: Block[], asked: string): number {
 export function ofItself(blocks: Block[], request: string): Edit[] | null {
   const words = addedWords(request);
   const added = (text: string): Edit[] => [{ op: { op: "insert_block", afterId: blocks[aboveTheClosing(blocks, plain(request))]?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text }], author: "cocoon" } } }];
-  return newFigures(blocks, words ?? request) ?? signedBy(blocks, request) ?? (words && !saysOtherwise(blocks, words) ? added(words) : null);
+  return newFigures(blocks, words ?? request) ?? signedBy(blocks, request) ?? (words && !saysOtherwise(blocks.map((block) => ("runs" in block ? blockText(block) : "")).join("\n"), words) ? added(words) : null);
 }
