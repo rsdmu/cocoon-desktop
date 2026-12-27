@@ -62,6 +62,14 @@
       "tone-warm": "2 dfbbd9befc10c71c",
       "tone-formal-fr": "2 d6d3472112ef325c",
       "tone-plain-fr": "2 6768163fcf5a2801",
+      "app-in-french-ask": "3 39e7f80ab0ac7022",
+      "app-in-french-ask-en": "3 91389076344ce61c",
+      "app-in-french-docqa": "5 9ebd3be92555f5b3",
+      "app-in-french-email": "2 4f7fd3112651a2fa",
+      "app-in-french-letter-en": "3 44d8e8ca8b818a49",
+      "app-in-french-letter": "2 fd0e13e73d95ee7a",
+      "app-in-french-sheet": "0 4f53cda18c2baa0c",
+      "app-in-french-slides": "3 f6406340dac3ec0a",
       "terms": "2 b7b6139aa87c46bd"
     }
   },
@@ -128,6 +136,14 @@
       "tone-warm": "2 3373e4c4b4e87368",
       "tone-formal-fr": "2 a5253a9451af0d0a",
       "tone-plain-fr": "2 323aae9d03a7e1ba",
+      "app-in-french-ask": "3 a3d6f88521aab818",
+      "app-in-french-ask-en": "3 56858e72586bdaeb",
+      "app-in-french-docqa": "5 e51ae556970dfd06",
+      "app-in-french-email": "2 7b556e16e18735ff",
+      "app-in-french-letter-en": "1 dd0ec4bae1589e81",
+      "app-in-french-letter": "1 a04fb6f48352e3e7",
+      "app-in-french-sheet": "0 4f53cda18c2baa0c",
+      "app-in-french-slides": "3 a398b30facd4387c",
       "terms": "2 0e2e0b09ea9ba414"
     }
   },
@@ -194,6 +210,14 @@
       "tone-warm": "1 07ab7a667f5b732d",
       "tone-formal-fr": "1 31cb5b96e7c92d75",
       "tone-plain-fr": "1 3232206568872017",
+      "app-in-french-ask": "1 0a346d31c4a0f90b",
+      "app-in-french-ask-en": "1 e88bdbb330ab6a38",
+      "app-in-french-docqa": "1 5c1d3570dbe5db63",
+      "app-in-french-email": "1 9bcd23cf8b623e12",
+      "app-in-french-letter-en": "1 0f25f7e273603557",
+      "app-in-french-letter": "1 68593e24c7acda40",
+      "app-in-french-sheet": "0 4f53cda18c2baa0c",
+      "app-in-french-slides": "1 12b2e2e874c9c913",
       "terms": "1 fd48ffde55342871"
     }
   }
