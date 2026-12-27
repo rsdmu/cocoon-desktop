@@ -18,6 +18,8 @@ THIN = 2.5
 SHORTEST = 9.0
 SMALL = 14.0
 """A box to tick is no cell."""
+SMALLEST = 5.0
+"""Under this, a dot or a bullet."""
 WIDE, TALLEST = 100.0, 60.0
 """Of a strip behind a heading."""
 MOST_POINTS = 400
@@ -34,6 +36,10 @@ class Rules:
     """Place from the left, top, bottom."""
     bands: list[Box] = field(default_factory=list)
     """The dark or grey strips that a form puts behind its headings."""
+    low: list[tuple[float, float, float]] = field(default_factory=list)
+    """The sides of a low row, when each is drawn alone: `cell` and `parted` do without them."""
+    ticks: list[Box] = field(default_factory=list)
+    """Small squares: a box to tick, when it is no field."""
 
     def add(self, x0: float, y0: float, x1: float, y1: float) -> None:
         left, right, top, bottom = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
@@ -110,6 +116,10 @@ def read_rules(page: Any, frame: Frame) -> Rules:
             continue
         left, top, right, bottom = union([(*at, *at) for at in places])
         if max(right - left, bottom - top) <= SMALL:
+            if right - left <= THIN and bottom - top >= SHORTEST and len(rules.low) < MOST_LINES:
+                rules.low.append(((left + right) / 2, top, bottom))
+            if min(right - left, bottom - top) >= SMALLEST and abs((right - left) - (bottom - top)) <= 2 and len(places) >= 4 and len(rules.ticks) < MOST_LINES:
+                rules.ticks.append((left, top, right, bottom))
             continue
         if fill.value and right - left >= WIDE and SHORTEST <= bottom - top <= TALLEST and not _is_white(item):
             rules.bands.append((left, top, right, bottom))
