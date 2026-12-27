@@ -12,7 +12,7 @@ import { factsIn, type Fact } from "./facts.js";
 import { fieldsOf, type Field, type Halves } from "./fields.js";
 import { match, type Found, type Matched } from "./match.js";
 import { fieldsOfPdf } from "./pdf.js";
-import { printedFields, sayWhatToWrite } from "./printed.js";
+import { PAGES_READ, printedFields, sayWhatToWrite } from "./printed.js";
 import { roleOf } from "./whom.js";
 
 interface Opened extends Given {
@@ -158,6 +158,7 @@ function fill(run: Run, doc: CanvasDoc, fields: readonly Field[], matched: Match
     run.live.about(doc.id);
     if (matched.found.size) sayWhatToWrite(run, matched.found, whose);
     for (const note of notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]) run.live.note(note);
+    if (doc.content.kind === "source" && doc.content.pages.length > PAGES_READ) run.live.note(SAY.pagesRead(run.locale, String(PAGES_READ)));
     return;
   }
   propose(run, doc, doc.content.kind === "source" ? pdfEdits(run, matched.found) : editsOf(run, blocksOf(doc.content), matched.found), notes.length || matched.found.size ? notes : [SAY.noLabels(run.locale)]);

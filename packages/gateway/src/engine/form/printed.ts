@@ -1,4 +1,4 @@
-import type { Citation, FormField } from "@cocoon/shared";
+import type { Citation } from "@cocoon/shared";
 import type { Given } from "../given.js";
 import { clip } from "../language.js";
 import { cite, orStop, type Run } from "../run.js";
@@ -6,18 +6,24 @@ import { SAY } from "../words.js";
 import type { Field } from "./fields.js";
 import type { Found } from "./match.js";
 import { fieldsOfPdf } from "./pdf.js";
+import { roleOf } from "./whom.js";
 
 /**
  * A PDF whose lines are only printed: nobody can type in it. The answers come in the conversation, page by page, for the
  * person to write on paper or with the program of their choice.
  */
 
+/** `MOST_PAGES` of `pdf_blanks.py`. */
+export const PAGES_READ = 30;
+
 /** The places to write in, as code sees them: a line, an empty cell, the room after « Name: ». A box to tick is the person's. */
 export async function printedFields(run: Run, { blanksFrom }: Given): Promise<Field[]> {
   if (!blanksFrom) return [];
   try {
-    const found: FormField[] = await orStop(run.signal, run.deps.files.blanks(blanksFrom()));
-    return fieldsOfPdf(found.filter(({ type }) => type === "text"));
+    const found = (await orStop(run.signal, run.deps.files.blanks(blanksFrom()))).filter(({ type }) => type === "text");
+    // « Rowing club », over all of it: whose form it is, and not who fills it in.
+    const [title = "", another] = new Set(found.map(({ part }) => part ?? ""));
+    return fieldsOfPdf(another === undefined && !roleOf(title) ? found.map((one) => ({ ...one, part: "" })) : found);
   } catch (error) {
     if (run.signal.aborted) throw error;
     return [];

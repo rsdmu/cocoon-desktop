@@ -12,7 +12,7 @@ const { AdapterBridge } = await load("adapterBridge.js");
 const { resolveRuntimePaths } = await load("runtimePaths.js");
 
 const blank = (label, more = {}) => ({ id: `${more.page ?? 1}:${label}`, page: 1, box: [0.1, 0.1, 0.2, 0.02], label, type: "text", value: "", ...more });
-const printed = { kind: "source", mime: "application/pdf", pages: [{ number: 1, text: "Garden club", ocr: false }] };
+const printed = { kind: "source", mime: "application/pdf", pages: [{ number: 1, text: "Rowing club", ocr: false }] };
 const text = (...lines) => ({ kind: "text", blocks: lines.map((line, i) => p(`b${i}`, line)) });
 const ME = text("Name: Nadia Fortin", "Phone: 418 555-0123", "Emergency contact: Omar Haddad", "Emergency phone: 418 555-0177");
 const CLUB = [blank("Full name"), blank("Phone:"), blank("Shoe size"), blank("Newsletter", { type: "check" }), blank("Name", { page: 2, part: "Emergency contact" }), blank("Phone", { page: 2, part: "Emergency contact" }), blank("Signature", { page: 2 }), blank("", { page: 2 })];
@@ -55,6 +55,22 @@ describe("a form that is only printed", () => {
     const m = await ask(work, "Remplis ce formulaire avec moi.docx", "club.pdf", "moi.docx");
     assert.match(m.text, /^Ce formulaire est seulement imprimé/);
     assert.match(m.text, /- Nom\u00a0: Zoé Côté \[1\]\n- Adresse\u00a0: 8, rue du Pin/);
+  });
+
+  it("under one title only, asks whoever fills it in, unless the title says whom", async () => {
+    const under = async (part, file = ME) => (await ask(box([blank("Name", { part }), blank("Phone", { part })], { "me.docx": file }))).text;
+    const MINE = "- Name: Nadia Fortin [1]\n- Phone: 418 555-0123 [2]";
+    for (const title of ["Rowing club", "Riverside Library", "Membership form", ""]) assert.ok((await under(title)).includes(MINE), title);
+    assert.match(await under("Emergency contact"), /Omar Haddad \[1\]\n.*418 555-0177/);
+    assert.doesNotMatch(await under("Your doctor"), /Nadia|0123/);
+  });
+
+  it("says how far it looked in a long form", async () => {
+    const long = (count) => ({ ...printed, pages: Array.from({ length: count }, (_, i) => ({ ...printed.pages[0], number: i + 1 })) });
+    assert.match((await ask(box(CLUB, { "club.pdf": long(31) }))).text, /on the first 30 pages only\.$/);
+    assert.doesNotMatch((await ask(box(CLUB, { "club.pdf": long(30) }))).text, /first 30/);
+    const adapter = fs.readFileSync(path.join(repoRoot, "packages/adapters/office_python/cocoon_adapters/pdf_blanks.py"), "utf8");
+    assert.match(adapter, /^MOST_PAGES = 30$/m);
   });
 
   it("says what is missing only when it knows what is asked", async () => {

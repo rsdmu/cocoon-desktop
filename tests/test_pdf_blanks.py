@@ -36,7 +36,7 @@ def cell(form: FormMaker, x: float, y: float, width: float, height: float) -> Fo
 
 
 def test_a_typed_line_a_drawn_line_and_the_room_after_a_colon(tmp_path: Path, policy: PathPolicy) -> None:
-    form = FormMaker().say(50, 40, "Garden club", 20)
+    form = FormMaker().say(50, 40, "Rowing club", 20)
     form.say(50, 100, "Full name: ______________________").say(320, 100, "Phone ................................")
     line(form.say(50, 140, "Town"), 85, 141, 200)
     form.say(50, 180, "Email:").say(50, 220, "Bring this page to the desk before the end of the month.")
@@ -44,7 +44,7 @@ def test_a_typed_line_a_drawn_line_and_the_room_after_a_colon(tmp_path: Path, po
 
 
 def test_the_empty_cells_of_a_table_under_their_part(tmp_path: Path, policy: PathPolicy) -> None:
-    form = FormMaker().say(50, 40, "Garden club", 20).say(50, 90, "Emergency contact", 16)
+    form = FormMaker().say(50, 40, "Rowing club", 20).say(50, 90, "Emergency contact", 16)
     for row, words in enumerate(("Name", "Phone")):
         cell(form, 50, 110 + row * 24, 120, 24).say(56, 126 + row * 24, words)
         cell(form, 170, 110 + row * 24, 200, 24)
@@ -59,8 +59,8 @@ def test_small_words_at_the_top_of_a_cell_leave_the_rest_of_it_free(tmp_path: Pa
 
 
 def test_a_letter_a_rule_under_a_title_and_an_empty_grid_ask_nothing(tmp_path: Path, policy: PathPolicy) -> None:
-    form = line(FormMaker().say(50, 60, "Rules of the garden", 20), 50, 66, 500)
-    form.say(50, 100, "The garden opens at nine: please close the gate behind you.").say(50, 120, "Dogs stay on the path.")
+    form = line(FormMaker().say(50, 60, "Rules of the club", 20), 50, 66, 500)
+    form.say(50, 100, "The hall opens at nine: please close the door behind you.").say(50, 120, "Boats stay on the racks.")
     for row in range(3):
         cell(form, 50, 300 + row * 24, 200, 24)
     assert asked(form, tmp_path, policy) == []
