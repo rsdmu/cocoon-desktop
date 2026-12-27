@@ -4,6 +4,7 @@ import { Button, Segment, toast } from "@cocoon/kit";
 import { actions, client, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
+import { CopiesLine } from "./Copies.js";
 import { RemoveLine } from "./Remove.js";
 import { Go, Line, More } from "./Section.js";
 import { useAttempt, useReset, type Saver } from "./saving.js";
@@ -54,6 +55,7 @@ export function Advanced({ settings, onSave }: { settings: Settings; onSave: Sav
         <Line name={t("deleteAll")} line={t("deleteAllLine")}>
           <Button kind="danger" busy={deleting} hold={{ how: t("holdHow"), again: t("holdAgain") }} onPress={() => void deleteAll()}>{t("delete")}</Button>
         </Line>
+        <CopiesLine />
         <RemoveLine />
       </div>
     </More>

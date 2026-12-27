@@ -253,6 +253,8 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     patchSession: (one, values) => patch(session(one), values),
     deleteSession: (one) => remove(session(one)),
     deleteAllSessions: () => remove("/api/sessions"),
+    copies: () => get("/api/replaced"),
+    deleteCopies: () => remove("/api/replaced"),
     send: (one, input) => post(`${session(one)}/messages`, input),
     stop: (one) => post(`/api/messages/${id(one)}/stop`),
     retry: (one) => post(`/api/messages/${id(one)}/retry`),

@@ -5,6 +5,12 @@ import type {
   SessionSummary, Settings, UpdateStatus, WordStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
 
+/** Copies of files made before they were replaced. */
+export interface Copies {
+  files: number;
+  bytes: number;
+}
+
 /** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
 export interface CocoonClient {
   hello(key: string, kind: ClientKind, name: string): Promise<HelloResult>;
@@ -20,6 +26,9 @@ export interface CocoonClient {
   patchSession(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): Promise<SessionSummary>;
   deleteSession(id: string): Promise<void>;
   deleteAllSessions(): Promise<void>;
+  copies(): Promise<Copies>;
+  /** Gives what is left: a copy that could not be deleted still counts. */
+  deleteCopies(): Promise<Copies>;
   send(sessionId: string, input: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
   stop(messageId: string): Promise<ChatMessage>;
   retry(messageId: string): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
