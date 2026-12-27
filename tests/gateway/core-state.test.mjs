@@ -215,7 +215,7 @@ describe("settings", () => {
       { locale: "de" }, { theme: 1 }, { textSize: "huge" }, { chatSide: "left" },
       { tone: "rude" }, { terminology: "x" }, { terminology: [{ use: 1 }] }, { letterhead: null }, { saveFolder: "relative" },
       { saveFolder: "/a\0b" }, { exportStyle: "x" }, { keepHistoryDays: 7 }, { shortcuts: { send: "a b" } },
-      { shortcuts: { unknown: "Enter" } }, { updatesOptIn: "yes" }, { onboarded: 1 }, { other: 1 },
+      { shortcuts: { unknown: "Enter" } }, { nameAsked: "yes" }, { onboarded: 1 }, { other: 1 },
       JSON.parse('{"__proto__": {"x": 1}}'), null, [],
     ];
     for (const values of wrong) assert.throws(() => settings.patch(values), code("bad_request"), JSON.stringify(values));

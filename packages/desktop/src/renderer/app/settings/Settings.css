@@ -43,7 +43,7 @@
 .st-form { display: grid; gap: var(--ct-space-4); }
 
 /* ── A name and its control ── */
-.st-line, .st-lines > .st-switch, .st-check { border-bottom: 1px solid var(--ct-line); }
+.st-line, .st-lines > .st-switch { border-bottom: 1px solid var(--ct-line); }
 .st-line {
   display: flex;
   flex-wrap: wrap;
@@ -70,7 +70,6 @@
 .st-page .st-grant { padding-inline: 0; }
 
 .st-lines > .st-switch { margin-inline: 0; padding: var(--ct-space-2) 0; border-radius: 0; }
-.st-check { display: grid; gap: var(--ct-space-3); padding: var(--ct-space-4) 0; }
 
 /* ── What is folded ── */
 .st-more summary {

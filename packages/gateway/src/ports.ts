@@ -38,7 +38,6 @@ import type {
   SessionDetail,
   SessionSummary,
   Settings,
-  UpdateStatus,
   WordStatus,
 } from "@cocoon/shared";
 import type {
@@ -308,9 +307,6 @@ export interface SystemPort {
   onModel(listener: (status: ModelReadinessStatus, progress: ModelSetupProgressEvent | null) => void): () => void;
   diagnostics(): DiagnosticsInfo;
   licences(): string;
-  updates(): UpdateStatus;
-  checkUpdate(uploadId: string): Promise<UpdateStatus>;
-  rollbackUpdate(): Promise<UpdateStatus>;
   examples(): AppState["examples"];
   examplePath(id: string): string;
 }

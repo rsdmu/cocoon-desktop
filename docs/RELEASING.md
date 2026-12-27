@@ -15,8 +15,7 @@ A box is ticked only with proof: a link to the run, the file or the setting. Who
 - [ ] Whole journey tested with the network blocked, on a clean machine, for each installer — *reviewer, once installers exist*
 - [ ] No unapproved action, data leak or destructive edit in any test. One is enough to stop the release — *reviewer*
 - [ ] Electron (45.8.2 today) still receives security fixes on the day of the release, and the sandbox retested with it — *backend*
-- [ ] Update tried with a tampered file, an interruption and a rollback, on 8 GB of memory — *backend builds, reviewer tries*
-- [ ] Updates signed, with key rotation. Today they are only checked by SHA-256 — *backend; owner keeps the key*
+- [ ] A newer installer opened over an older Cocoon, on each system: work, settings and the assistant's files stay. Cocoon has no update of its own: the signature of the installer is what protects it — *reviewer, once installers exist*
 - [ ] No known vulnerability of medium severity or higher left open for more than 60 days — *backend*
 
 **Clean**

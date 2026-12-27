@@ -320,8 +320,5 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     rollbackModel: () => post("/api/model/rollback"),
     diagnostics: () => get("/api/diagnostics"),
     licences: async () => (await get<{ text: string }>("/api/licences")).text,
-    updates: () => get("/api/updates"),
-    checkUpdate: (uploadId) => post("/api/updates/check", { uploadId }),
-    rollbackUpdate: () => post("/api/updates/rollback"),
   };
 }

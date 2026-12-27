@@ -2,7 +2,7 @@ import type {
   Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
   ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult,
   HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
-  SessionSummary, Settings, UpdateStatus, WordStatus, Block, Bilingual, ErrorCode,
+  SessionSummary, Settings, WordStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
 
 /** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
@@ -89,9 +89,6 @@ export interface CocoonClient {
   rollbackModel(): Promise<ModelReadinessStatus>;
   diagnostics(): Promise<DiagnosticsInfo>;
   licences(): Promise<string>;
-  updates(): Promise<UpdateStatus>;
-  checkUpdate(uploadId: string): Promise<UpdateStatus>;
-  rollbackUpdate(): Promise<UpdateStatus>;
 }
 
 /** Thrown by every method above. `words` can be shown as they are. */
