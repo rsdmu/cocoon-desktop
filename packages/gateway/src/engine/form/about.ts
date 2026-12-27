@@ -1,6 +1,6 @@
 import { fold } from "../language.js";
 import { asked as whatIsAsked, askedBy, isOwn, under, type Asked } from "./labels.js";
-import { piecesOf } from "./pieces.js";
+import { numbered } from "./pieces.js";
 import { CARE_OF, mayName, maySayWho, ofTheSame, roleOf } from "./whom.js";
 
 /** Whom a line is about is often said by the one before it: « Emergency contact: ____ », then « Phone: ____ ». */
@@ -64,6 +64,16 @@ export interface Met {
   about: string;
   /** The same was asked before, under the same title: nobody knows whose it is. */
   again: boolean;
+  /** « Phone 2 »; `ofPerson`: « Parent 2 – Phone ». */
+  nth?: number;
+  ofPerson?: true;
+}
+
+/** « Name_2 » asks for a name, and the second one. */
+function whichOne(label: string): { asked: Asked | null; nth?: number; ofPerson?: true } {
+  const { plain, ...which } = numbered(label);
+  const asked = plain === label ? null : askedBy(plain);
+  return asked?.known ? { asked, ...which } : { asked: askedBy(label) };
 }
 
 const KIN = /mother|father|parent|guardian|spouse|co-|brother|sister/;
@@ -96,7 +106,7 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
     },
     meet: (label, heading, part = heading, value) => {
       const title = after(heading);
-      const asked = askedBy(label);
+      const { asked, ...which } = whichOne(label);
       if (!asked) {
         if (maySayWho(label) || (value !== undefined && A_NAME.test(value.trim()))) now = { role: fold(label).trim() || "other", label: label.trim() };
         return { asked, about: "", again: false };
@@ -120,10 +130,10 @@ export function follow(): { start(): void; meet(label: string, title: string, pa
       const whom = theirs || (PLACE_OF.test(now.role) && OF_ONE.test(asked.key)) ? person : now;
       const whose = under(own ? asked : { ...asked, role: asked.role || (asked.self && whom.role === "employer" ? "" : whom.role) }, title);
       // « Contact (if different) » is still under « Contact ».
-      const id = idOf(whose);
+      const id = `${which.nth ?? 1} ${idOf(whose)}`;
       const again = met.has(id);
       met.add(id);
-      return { asked: whose, about: own || asked.role ? "" : whom.label, again };
+      return { asked: whose, about: own || asked.role ? "" : whom.label, again, ...which };
     },
   };
 }

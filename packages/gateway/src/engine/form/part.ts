@@ -1,6 +1,7 @@
 import type { FormField } from "@cocoon/shared";
 import { alsoYours, askedBy, isAddress, isCopy, isDate, isElsewhere, isForOffice, isOtherName, isOwn, isParticipant, isWhom, OF_A_PLACE, ofBirth, withoutSelf } from "./labels.js";
 import { dayForm } from "./pieces.js";
+import { saysBirth, unitOf } from "./split.js";
 import { evened, ownerIn, roleOf } from "./whom.js";
 
 const IF_DIFFERENT = /\b(?:if|si)\b.{0,60}\b(?:differente?|other than|autre que)\b/;
@@ -65,6 +66,8 @@ function contextOf(other: string, title: string, key: string): string {
 /** Of the two names that a field may have, the one that says what it asks; and how it wants a date, when only the other says it. */
 function labelOf(label: string, also: string, title: string): string {
   const known = (name: string): boolean => askedBy(name)?.known ?? false;
+  // « Birth date » is printed before the three fields « Month », « Day » and « Year ».
+  if (unitOf(label) && saysBirth(also) && !dayForm(also)) return `${also.replace(/[\s.:]+$/, "")}. ${label}`;
   // « Translator's address » says more than « Address ».
   // « Child Town Text Field » is a name for the maker of the form.
   const made = /\b(?:text )?(?:field|box)$|\bchamp (?:de )?texte\b/i.test(label.trim());

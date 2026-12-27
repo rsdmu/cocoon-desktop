@@ -17,6 +17,9 @@ export interface Fact extends Asked {
   source: Citation | null;
   /** The person of the file it is about, when one is named. */
   who?: Person;
+  /** « Phone 2 »; `ofPerson`: « Child 2: Léo ». */
+  nth?: number;
+  ofPerson?: true;
 }
 
 interface Line {
@@ -100,10 +103,10 @@ function pairsOf(cells: readonly string[], heads: readonly string[] | null, alon
 /** « Name | Phone » over what it says; « Name | Marie » is no heading. */
 const isHead = (cells: readonly string[]): boolean => (cells.length === 2 ? cells.every(known) : isHeading(cells));
 
-function factOf({ asked }: Met, label: string, value: string, part: string, source: Citation | null): Fact[] {
+function factOf({ asked, nth, ofPerson }: Met, label: string, value: string, part: string, source: Citation | null): Fact[] {
   const words = oneLine(value).replace(/[;,]$/, "");
   if (!asked || !words || isDate(label) || blanksIn(words).length || /[\u2610-\u2612]/.test(words) || !fits(asked.key, words)) return [];
-  return [{ ...asked, label: oneLine(label), value: words, part, source }];
+  return [{ ...asked, label: oneLine(label), value: words, part, source, ...(nth ? { nth } : {}), ...(ofPerson ? { ofPerson } : {}) }];
 }
 
 /** All that a file says as a label and its value. Nothing is read between the lines. */

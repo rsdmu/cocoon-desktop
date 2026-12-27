@@ -103,7 +103,8 @@ describe("one person, asked in several places", () => {
     assert.deepEqual(answers(names("Information about you", "Lodge"), NADIA), ["Nadia", null]);
     assert.deepEqual(answers(names("The lodge", "Lodge"), NADIA), ["Nadia", "Nadia"]);
     assert.deepEqual(answers(names("The child", "2. Identification of the child"), ZOE), ["Zoé", "Zoé"]);
-    for (const titles of [["Child 1", "Child 2"], ["Part A", "Part B"], ["Contact", "Lodge"]]) assert.deepEqual(answers(names(...titles), [...NADIA, ...ZOE]), [null, null], titles.join());
+    for (const titles of [["Part A", "Part B"], ["Contact", "Lodge"]]) assert.deepEqual(answers(names(...titles), [...NADIA, ...ZOE]), [null, null], titles.join());
+    assert.deepEqual(answers(names("Child 1", "Child 2"), [...NADIA, ...ZOE]), ["Zoé", null]);
     assert.deepEqual(answers(names("Child", "Other child"), ZOE), ["Zoé", null], "the files say « Child » too");
     assert.deepEqual(answers(names("The child", "Other child"), ["# My daughter", ...ZOE.slice(1)]), [null, null]);
     assert.ok(isOwn("Home address and contact details") && !isOwn("Contact at the school"));
@@ -124,7 +125,7 @@ describe("one person, asked in several places", () => {
 describe("whose answer it is", () => {
   it("who takes part is the child of the files, on a form that also asks for an adult", () => {
     const form = formOf("# Parent", "Phone", "# Participant", "First name", "Date of birth");
-    assert.deepEqual(answers(form, [...ZOE, ...OMAR]), ["418 555-0166", "Zoé", "14 June 2017"].map((value, i) => (i ? value : null)));
+    assert.deepEqual(answers(form, [...ZOE, ...OMAR]), ["418 555-0166", "Zoé", "14 June 2017"]);
     assert.deepEqual(answers(form, [...NADIA, ...ZOE]).slice(1), [null, null], "the parent or the child: not said");
     assert.deepEqual(answers(form, NADIA).slice(1), ["Nadia", "3 May 1980"]);
     assert.deepEqual(answers(formOf("# Participant", "First name"), [...NADIA, ...ZOE]), ["Nadia"]);

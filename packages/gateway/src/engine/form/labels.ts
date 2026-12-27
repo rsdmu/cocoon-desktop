@@ -1,3 +1,4 @@
+import { isPostal } from "./places.js";
 import { bare, piecesOf } from "./pieces.js";
 import { evened, ownerIn, roleOf, strangerIn, waitsForName, withoutRole } from "./whom.js";
 
@@ -189,8 +190,8 @@ function askedIn(all: string): Asked | null {
   if (whole) return { key: whole, known: true, role: "", ...(words === all ? {} : { self: true as const }) };
   const role = roleOf(words);
   const rest = role ? withoutRole(words) : words;
-  // « Reference 1 »; « Reference 2 » is the name of another.
-  if (role && !/[^\d#]/.test(rest)) return { key: /[2-9]/.test(rest) ? `name ${rest}` : "name", known: true, role };
+  // « Reference 1 »
+  if (role && !/[^\d#]/.test(rest)) return { key: "name", known: true, role };
   const key = KEYS.find(([, form]) => form.test(rest))?.[0];
   if (key) return under({ key, known: true, role }, "");
   // « Student number »: known by the same words only.
@@ -241,7 +242,6 @@ export const sameTitle = (a: string, b: string): boolean => polite(bare(a)) === 
 
 const PHONE = /^\+?[\d\s().\u2010-\u2015-]{7,24}(?:\s*(?:ext|x|poste|#)\.?\s*\d{1,6})?$/i;
 const EMAIL = /^[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){1,5}$/i;
-export const POSTAL = /\b[a-z]\d[a-z][ -]?\d[a-z]\d\b/i;
 
 /** Does a value look like what is asked? A phone is not an email, a name has no digit. */
 export function fits(key: string, value: string): boolean {
@@ -249,7 +249,7 @@ export function fits(key: string, value: string): boolean {
   switch (key) {
     case "phone": case "cell": case "home phone": case "work phone": return PHONE.test(value) && digits >= 7;
     case "email": return EMAIL.test(value);
-    case "postal code": return new RegExp(`^${POSTAL.source}$`, "i").test(value) || /^\d{5}(?:-\d{4})?$/.test(value);
+    case "postal code": return isPostal(value);
     case "birth date": return digits >= 3 && value.length <= 40;
     case "name": case "first name": case "last name": case "city": case "province": case "country": return digits === 0 && value.length <= 80 && !/[@:;]/.test(value);
     default: return value.length <= 300;

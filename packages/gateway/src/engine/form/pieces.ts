@@ -1,4 +1,4 @@
-import { evened } from "./whom.js";
+import { evened, roleOf, withoutRole } from "./whom.js";
 
 /** The name that the maker of a form gave to a field may be long: « Child 1. Date of birth. Year, 4 digits. Month, 2 digits. » */
 
@@ -65,7 +65,11 @@ export function piecesOf(label: string): Pieces {
     // « Address. If you have a P.O. box, see page 2. », and not « If yes, give the name of the club. Town ».
     .filter((one, i, all) => i === 0 || (i < all.length - 1 && /\bn(?:ame|om)s?\b/.test(one)) || !/^(?:if|si|s'il) /.test(one))
     .filter((one) => one && !/^(?:\d{1,2}(?:\.(?:\d{1,2}|[a-z]))?|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
-  if (said.some((one) => one.length > PROSE)) return { own: said[0]!.split(/ [–—] /)[0]!, about: "" };
+  if (said.some((one) => one.length > PROSE)) {
+    // « Child 1. If yes, enter the date on which … »
+    const first = Math.max(0, said.findIndex((one) => !roleOf(one) || /[a-z]/.test(withoutRole(one))));
+    return { own: said[first]!.split(/ [–—] /)[0]!, about: said.slice(0, first).join(". ") };
+  }
   return { own: said.at(-1) ?? "", about: said.slice(0, -1).join(". ") };
 }
 
@@ -79,4 +83,18 @@ export function dayForm(label: string): string {
   const words = IN_WORDS.exec(evened(label));
   const letters = (word: string): string => (/^[ya]/.test(word) ? "yyyy" : /^m/.test(word) ? "mm" : "dd");
   return said ?? (words ? [words[1]!, words[3]!, words[4]!].map(letters).join(words[2]) : IN_DIGITS.test(evened(label)) ? "yyyymmdd" : "");
+}
+
+const A_PERSON = /\b(child|enfant|parent|guardian|tuteur|tutrice|contact|r[ée]f[ée]rence|person|personne|guest|invit[ée]e?|participante?|witness|t[ée]moin|dependa?nt|personne [àa] charge|member|membre|student|[ée]l[èe]ve)(\(e?s\))?[ _]?(?:#|n[°ºo]\.?|number|num[ée]ro)? ?([1-9])\b/iu;
+const AT_THE_END = /[ _#([]+([1-9])[\])]?[. ]*$/;
+/** « Parent/Guardian #1 Name », « Phone_2 »: which one, and the words without the number. */
+export function numbered(label: string): { plain: string; nth?: number; ofPerson?: true } {
+  const person = A_PERSON.exec(label);
+  if (person) {
+    const plain = label.replace(person[0], `${person[1]}${person[2] ?? ""}`).trim();
+    // « Relation to child 1 » is said of a contact.
+    return /^\W*(?:relation|lien)/i.test(label) ? { plain } : { plain, nth: Number(person[3]), ofPerson: true };
+  }
+  const last = AT_THE_END.exec(label);
+  return last ? { plain: label.slice(0, last.index), nth: Number(last[1]) } : { plain: label };
 }
