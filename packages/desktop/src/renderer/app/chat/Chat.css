@@ -279,19 +279,21 @@
   outline-offset: var(--ct-ring-offset-word);
 }
 
-/* Under a document: one line, that slides when the window is narrow. */
+/* Under a document: small, and on a phone one line that slides. */
 .ch-chat[data-place="foot"] .ch-empty h3 {
   display: none;
 }
 
-.ch-chat[data-place="foot"] .ch-empty ul {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
+@media (max-width: 599px) {
+  .ch-chat[data-place="foot"] .ch-empty ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 
-.ch-chat[data-place="foot"] .ch-empty li {
-  flex: none;
+  .ch-chat[data-place="foot"] .ch-empty li {
+    flex: none;
+  }
 }
 
 .ch-chat[data-place="foot"] .ch-empty button:focus-visible {

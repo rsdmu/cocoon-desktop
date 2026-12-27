@@ -80,6 +80,7 @@ def test_the_save_folder_is_the_one_chosen(person: Person, tmp_path: pathlib.Pat
     letter(person, "Bonjour.")
     person.save_copy()
     [file] = mine.iterdir()
+    person.see(person.t("canvas.savedIn", file=file.name, folder="Mes lettres"))
     assert words_of(file).strip() == "Bonjour."
 
 

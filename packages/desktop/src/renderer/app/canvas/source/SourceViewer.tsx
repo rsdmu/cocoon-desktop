@@ -11,7 +11,7 @@ import { SourceBar, type Mode } from "./SourceBar.js";
 import { TextView } from "./TextView.js";
 import type { Hit } from "./find.js";
 import type { PDFDocumentProxy, PageWords } from "./pdf.js";
-import { useAnswers } from "./useAnswers.js";
+import { useAnswers, writtenIn } from "./useAnswers.js";
 import { useFind, type Find } from "./useFind.js";
 import { useForm } from "./useForm.js";
 import { useGoal } from "./useGoal.js";
@@ -64,7 +64,7 @@ export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
 
   const { goal, told, forget } = useGoal(doc, ready ? count : 0, textOf, answers.quoted, goTo);
   const pageNow = useCallback(() => seen.current, []);
-  const find: Find = useFind(count, textOf, pageNow, (hit) => {
+  const find: Find = useFind(count, textOf, writtenIn(doc), pageNow, (hit) => {
     forget();
     // The only match, asked for again: one may have scrolled away from it.
     if (hit.page !== seen.current || find.hits.length === 1) goTo(hit.page);
