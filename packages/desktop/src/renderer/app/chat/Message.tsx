@@ -114,7 +114,8 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const [told, setTold] = useState(false);
   const { steps, compared } = message;
   const streaming = message.status === "streaming";
-  const failedStep = steps.some((step) => step.status === "failed");
+  // What the person stopped did not fail.
+  const failedStep = message.status !== "stopped" && steps.some((step) => step.status === "failed");
   // Those of the document in sight are read, and decided, in it.
   const elsewhere = tells && changeSet && changeSet.docId !== inSight && ownChanges(changeSet).length > 0 ? changeSet : null;
 
@@ -138,7 +139,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   return (
     <>
       {text && <Markdown text={text} streaming={streaming} />}
-      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
+      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} since={message.createdAt} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       {/* Each difference already leads to its place. */}
       {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}
