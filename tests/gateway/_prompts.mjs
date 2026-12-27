@@ -69,6 +69,8 @@ const TEXTS = {
   "/ok/change.txt": "What to change.\nFILL D2:D4: =NOPE(C2)",
 };
 const LETTRE = { kind: "text", blocks: [p("b1", "Bonjour Madame Côté,"), p("b2", "Je vous écris au sujet du bruit dans la cour. Depuis deux semaines, il commence avant 6 h."), p("b3", "Pourriez-vous en parler au concierge ?"), p("b4", "Merci,"), p("b5", "Paul Gagnon")] };
+const AVIS = { kind: "text", blocks: [p("b1", "Avis aux locataires"), p("b2", "Le chauffage sera arrêté le mardi 5 mai, de 8 h à midi, pour une réparation à la chaufferie. Retour de l’eau chaude en début de soirée."), p("b3", "Présence du concierge dans le hall toute la matinée. Merci de la compréhension de tous.")] };
+const HOLA = { kind: "text", blocks: [p("b1", "Hola Marta,"), p("b2", "La reunión del viernes es en la sala grande y no en la biblioteca. Trae las fotos, por favor."), p("b3", "Un abrazo, Inés")] };
 const LONG = { kind: "text", blocks: Array.from({ length: 14 }, (_, i) => p(`l${i}`, `Part ${i + 1}. The hall is rented by the hour, the key is at the desk, and the floor is swept before leaving. ${"The next group must find the room as it was. ".repeat(4)}`)) };
 const DECK = { kind: "slides", slides: [{ id: "s1", layout: "title", title: "The library", bullets: [], notes: "" }, { id: "s2", layout: "content", title: "Hours", bullets: ["Open on Monday", "Closed on Sunday"], notes: "" }, { id: "s3", layout: "content", title: "Cards", bullets: ["A card is free"], notes: "" }] };
 
@@ -104,6 +106,14 @@ const TALKS = [
   ["translate-doc-fr", ["Traduis ce texte en français"], letter],
   ["translate-doc-spanish", ["Translate this into Spanish"], letter],
   ["translate-pasted", ["Translate “The bus stops here after six, but not on Sundays.” into French"]],
+  ["notice-shorter-fr", ["Raccourcis cet avis"], AVIS],
+  ["notice-warmer-en", ["Make this notice friendlier"], AVIS],
+  ["notice-translate", ["Traduis cet avis"], AVIS],
+  ["notice-to-spanish", ["Traduis cet avis en espagnol"], AVIS],
+  ["notice-ask", ["Who is the caretaker?"], AVIS],
+  ["spanish-shorter", ["Make it shorter"], HOLA],
+  ["spanish-translate-fr", ["Traduis cette lettre"], HOLA],
+  ["spanish-to-italian", ["Translate this letter into Italian"], HOLA],
   ["shorter-en", ["Make it shorter"], letter],
   ["shorter-fr", ["Raccourcis cette lettre"], LETTRE],
   ["order-in-the-other-language", ["Make this letter warmer"], LETTRE],

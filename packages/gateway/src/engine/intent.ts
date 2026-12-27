@@ -69,7 +69,12 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
-const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`);
+const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`;
+const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${OWN}`);
+/** « I need a poster for the open house » asks for the same thing. */
+const NEED_OWN = new RegExp(`^${naming(new RegExp(OWN)).source}`);
+/** « Turn the prices into a table »: another shape for what the letter says. */
+const TURNS = /^(?:turn|transforme[rz]?) [^.;:!?]*\b(?:into|en) (?:an? |une? |des )?(?:[\w'-]+ )?(?:tables?|lists?|bullets?|bullet points|tableaux?|listes?|puces)\b/;
 const OWN_TABLE = new RegExp(`^${MAKE_TABLE.source}(?=\\s*:|\\s+\\w)`);
 const THE_TEXT = String.raw`(?:the|this|my|la|le|ce|cette|mon|ma|l')\s?(?:\w+ )?(?:letter|text|e-?mail|document|doc|page|paragraph|signature|title|lettre|texte|courriel|paragraphe|titre)\b`;
 /** « In this letter », « at the end »: it is for the open text. « At the end of May » is not. */
@@ -85,7 +90,7 @@ export function besideOpen(text: string): { job: "write" | "new_sheet"; asked: s
   const t = plain(text);
   const [order = "", ...given] = t.split(/ ?: /);
   if (goesInside(order)) return null;
-  const own = OWN_TEXT.exec(t);
+  const own = OWN_TEXT.exec(t) ?? NEED_OWN.exec(fold(text).trim().replace(HELLO, ""));
   if (own) return { job: "write", asked: own[0] };
   const table = N_DOC.test(t) || ONE_MORE_TABLE.test(order) || (MADE_OF_IT.test(order) && !given.length) ? null : OWN_TABLE.exec(t);
   return table && { job: "new_sheet", asked: table[0] };
@@ -209,7 +214,7 @@ export function decideJob(input: IntentInput): Job {
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
   const said = kind && kind !== "source" ? saidOf(input.text) : null;
   const question = !wished && !part && (said === null ? isQuestion(input.text) : said === "question" || said === "command" || wantsWords(t) || (said === "tell" && !input.shortcut && !EDIT.test(t)));
-  const edits = wished || part || EDIT.test(t) || (kind === "email" && SET_SUBJECT.test(t)) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
+  const edits = wished || part || EDIT.test(t) || (kind === "email" && SET_SUBJECT.test(t)) || (onText && TURNS.test(t)) || (Boolean(kind ?? file) && !asks && /^put\b/.test(t));
   // « Ne t'en fais pas » makes nothing.
   const makes = MAKE.test(t) && !/^ne (?:t'|vous )en fai/.test(t);
 

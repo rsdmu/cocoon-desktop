@@ -1,7 +1,6 @@
-import { askedLanguage, otherLanguage, understand, type TaskKind } from "@cocoon/harness";
+import { askedLanguage, isElsewhere, otherLanguage, understand, type TaskKind } from "@cocoon/harness";
 import type { LocaleCode } from "@cocoon/shared";
 import type { Source } from "./context.js";
-import { isElsewhere } from "./language.js";
 import { docSource } from "./material.js";
 import { SPEAKS, userPrompt, type Format } from "./prompt.js";
 import type { Run } from "./run.js";
@@ -10,7 +9,7 @@ import type { Run } from "./run.js";
 export interface Voice {
   locale: LocaleCode;
   familiar: boolean;
-  /** A text in a third language, or without a word that tells: it keeps the language it has. */
+  /** A text in a third language keeps the language it has. */
   itsOwn?: boolean;
   /** The text itself is wanted in another language, and nothing else changes. */
   translates?: boolean;
@@ -31,7 +30,6 @@ export function voiceOf(run: Run, format: Format, sources: Source[] = []): Voice
   const from = makes ? sources : run.doc ? [docSource(run.doc, run.locale)] : [];
   const kind = run.doc?.content.kind;
   const text = from.flatMap((one) => one.passages.map((passage) => passage.text)).join("\n").slice(0, ENOUGH);
-  if (!makes && (kind === "text" || kind === "email") && !askedLanguage(run.request) && isElsewhere(text)) return { locale: run.locale, familiar: false, itsOwn: true };
   const hint = MAKES[format];
   const task = understand({
     request: run.request,
@@ -41,9 +39,11 @@ export function voiceOf(run: Run, format: Format, sources: Source[] = []): Voice
     ...(makes ? {} : { target: { blocks: [{ id: "b1", kind: "paragraph", text }] } }),
     ...(hint ? { hint } : {}),
   });
+  const abroad = otherLanguage(run.request);
+  const translates = task.kind === "translate";
+  if (!makes && !translates && !abroad && (kind === "text" || kind === "email") && !askedLanguage(run.request) && isElsewhere(text)) return { locale: run.locale, familiar: false, itsOwn: true };
   // A third language: the model is spoken to in the language of the person.
-  const locale = otherLanguage(run.request)?.alone ? run.locale : task.out;
-  return { locale, familiar: task.address === "tu", translates: task.kind === "translate" };
+  return { locale: abroad?.alone ? run.locale : task.out, familiar: task.address === "tu", translates };
 }
 
 /** What the model reads last: what the request is about, then the request, in the language of the answer. */

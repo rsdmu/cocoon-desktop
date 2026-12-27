@@ -25,6 +25,48 @@ export function languageOf(text: string, fallback: Lang): Lang {
   return fr === en ? fallback : fr > en ? "fr" : "en";
 }
 
+const set = (list: string): string[] => list.split(" ");
+/** What `SMALL_WORDS` leaves out, since another use of the list has no need of it: single letters come from « l’eau », « d’un ». */
+const OURS: Record<Lang, ReadonlySet<string>> = {
+  fr: new Set([...SMALL_WORDS.fr, ...set("en a d l s n qu c j m t si ou son cette comme tous tout toute toutes sera seront peu bien meme selon afin lors dont")]),
+  en: new Set([...SMALL_WORDS.en, ...set("as or has any all each per up out am s ll re")]),
+};
+/** The small words of the languages that people here are the most likely to have a text in, without their accents. */
+const THEIRS: ReadonlyArray<ReadonlySet<string>> = [
+  "el la los las un una de del que y en es por con para se su sus lo le no al como mas pero muy este esta estos estas hay son fue ser si nos te mi tu ya o cuando donde a",
+  "o a os as um uma de do da dos das que e em no na nos nas por com para se seu sua nao ao aos como mais mas muito este esta foi ser sao voce isso quando pelo pela",
+  "il lo la i gli le un una di del della dei delle che e in per con non si su al alla nel nella come piu ma questo questa sono anche ci da dal dalla l d c",
+  "der die das und ist in zu den dem ein eine einen einer von mit auf fur nicht sich es im am wir sie ich ihr ihre wird werden bei nach um aus oder auch als bitte",
+  "de het een en van is in op te dat voor met niet aan zijn om ook als bij of wij we u uw er naar wordt",
+  "la a an yo ak nan pou li se ki nou ou m pa te ap gen sou yon sa le tout",
+  "w i z na do nie sie jest o za po od to jak dla ze przez oraz prosze sa",
+  "si in de la cu pe un o nu este din pentru sa ca mai sunt va ale care",
+  "ang ng sa na at mga ay ko mo ako ikaw siya ito po hindi para kung may",
+].map((list) => new Set(set(list)));
+
+const share = (all: string[], known: ReadonlySet<string>): number => all.filter((word) => known.has(word)).length / all.length;
+
+/**
+ * Whether a text is in neither French nor English. The languages are weighed against each other: French shares half of
+ * its small words with Spanish or Italian, so that few words of its own say nothing. In doubt, the text is ours.
+ */
+export function isElsewhere(text: string): boolean {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  if (letters > 4 && latin * 2 < letters) return true;
+  // Letters that neither of ours has, Vietnamese or Turkish: more of them than a name or two would bring.
+  const strange = text.normalize("NFC").match(/(?![a-zàâäçéèêëîïôöùûüÿœæ])\p{Script=Latin}/giu)?.length ?? 0;
+  if (strange > 5 && strange > letters * 0.04) return true;
+  const all = fold(text).match(/[a-z]+/g) ?? [];
+  if (all.length < 5) return false;
+  const ours = Math.max(share(all, OURS.fr), share(all, OURS.en));
+  const theirs = Math.max(...THEIRS.map((known) => share(all, known)));
+  // Two small words tell in a line or two, when ours has not half as many.
+  if (theirs > 0.12 && theirs > ours * (theirs * all.length > 2.5 ? 1.15 : 1.99) && theirs * all.length > 1.5) return true;
+  // A language that is not above: whole sentences, and hardly one small word of ours. A list has none either.
+  return all.length > 20 && ours < 0.06 && all.length / text.split("\n").filter((line) => line.trim()).length > 6;
+}
+
 export type Abroad = Both & { rare: boolean; alone: boolean };
 
 const TO_EN = /\b(?:in|into|to|an?|short|brief) (?:(?:casual|short|formal|simple|plain|canadian) ){0,2}english\b|\ben anglais\b|\bvers l'anglais\b|\benglish[- ]speaking\b|\banglophones?\b|\benglish (?:version|translation|bulletin|email|letter|report|summary|note)\b/;
@@ -89,7 +131,7 @@ export function outputLanguage(input: TaskInput, kind: TaskKind): Lang {
   if (asked) return asked;
   const request = languageOf(input.request, input.ui);
   const text = textOfInput(input);
-  if (kind === "translate") return languageOf(text, request) === "en" ? "fr" : "en";
+  if (kind === "translate") return isElsewhere(text) ? request : languageOf(text, request) === "en" ? "fr" : "en";
   // A text to change stays in its own language, whatever the language of the order.
   if (STAYS.has(kind) || input.target) return languageOf(text, request);
   return request;

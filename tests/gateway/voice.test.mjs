@@ -26,6 +26,20 @@ describe("the voice of what is written", () => {
     const spanish = text("Hola Luis, la clase empieza a las nueve.", "Trae el libro que te di, por favor. Nos vemos en la entrada.");
     assert.match((await sent("Make it shorter", { content: spanish })).system, /Write in the language of the text\./);
   });
+  it("an ordinary French text is French, though it says neither « je » nor « vous »", async () => {
+    const notice = text("Fermeture de la piscine", "Travaux au bassin du 3 au 9 juin. Reprise des cours de natation le 10 juin à 18 h. Remboursement des séances à la réception.");
+    for (const request of ["Raccourcis ce texte", "Make this notice friendlier"]) assert.match((await sent(request, { content: notice })).system, /Écrivez en français du Québec, au « vous »/, request);
+    assert.match((await sent("Traduis ce texte", { content: notice })).system, /Write in English\.[^]*Translate the whole document/);
+    const { system } = await sent("Traduis ce texte en espagnol", { content: notice });
+    assert.match(system, /Écrivez en espagnol[^]*Traduisez tout le document/);
+    assert.doesNotMatch(system, /langue du texte/);
+  });
+  it("a text in a third language is translated into the language of the person", async () => {
+    const spanish = text("Hola Marta, la cena del sábado es en la casa de Inés.", "Trae una silla y las fotos de la playa, por favor.");
+    assert.match((await sent("Traduis ce texte", { content: spanish })).system, /Écrivez en français du Québec[^]*Traduisez tout le document/);
+    assert.match((await sent("Translate this", { content: spanish })).system, /Write in English\.[^]*Translate the whole document/);
+    assert.match((await sent("Translate this into Italian", { content: spanish })).system, /Write in Italian\.[^]*Translate the whole document/);
+  });
   it("an order for a third language is given in the language of the person", async () => {
     const { system, last } = await sent("Translate this into Spanish", { content: letter });
     assert.match(system, /You are Cocoon[^]*Write in Spanish\.[^]*Translate the whole document/);
@@ -69,6 +83,11 @@ describe("a question of its own", () => {
   });
   it("in doubt, the file stays", () => {
     for (const request of ["How do I pay the rent?", "How do I join?", "What is a yard?", "How do I cancel a booking?", "What is the rent?", "Comment renouveler un permis ?", "How long does it take?", "Who wrote this?", "What does it mean?", "Comment on fait ?", "Make it shorter"]) assert.equal(standsAlone(request, known), false, request);
+  });
+  it("who somebody is, and what one does in a place that is shared, are asked of the file", () => {
+    const minutes = "Meeting of May 6. Attendance: Omar, Lise and Kim. Fees: 40 $ a season.";
+    for (const request of ["Who was late?", "Who is Mr. Pham?", "Who was named secretary?", "Qui était en retard ?", "Qui a écrit cet avis ?", "Who painted the shed?", "Qui a peint le garage ?", "How do I lend a plot?", "How do I install a fan?", "How much do I pay for a locker?", "Comment faire poser une serrure ?", "Comment peindre une porte ?", "How do I add a neighbour?", "How long do I have to empty a locker?"]) assert.equal(standsAlone(request, minutes), false, request);
+    for (const request of ["Who painted Guernica?", "Qui a écrit Le Petit Prince ?", "Who invented the zipper?", "How do I remove a grease stain?", "Comment faire cuire des pâtes ?", "Comment fait-on un gâteau ?", "How to fold a shirt", "How do you spell rhythm?"]) assert.equal(standsAlone(request, minutes), true, request);
   });
   it("is asked with nothing open, no file and nothing said before", async () => {
     const model = large("On Monday.", "Nine minutes.");
