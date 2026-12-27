@@ -132,7 +132,7 @@ const NOT_THEM = /\(?\b(?:other than|besides|autres? que|a part)\b[^)]*\)?/;
 const NOT_YOU = /\((?:if|si) (?:other than|autre que)(?: (?:the|le|la|l'))? *\)/;
 /** « Uniform (examples: officer, driver) » */
 const EXAMPLES = /\((?:examples?|e\.g|ex|such as|(?:par )?exemples?|comme)\b[^)]*\)/;
-const OTHER_THAN = /\b(?:if|si)\b(?:(?!\b(?:you|vous)\b).){0,40}\b(?:other than|is not|autre que|n'est pas|different(?:e|es|s)? (?:from|than|du|de la|de l'|des))\b/;
+const OTHER_THAN = /\b(?:if|si)\b(?:(?!\b(?:you|vous)\b).){0,40}\b(?:other than|is not|autre que|n'est pas|different(?:e|es|s)? (?:from|than|du|de la|de l'|des))\b|\b(?:if not (?:you|the applicant)|si ce n'est pas (?:vous|le demandeur))\b/;
 /** « About you (the tenant of the house) »: the tenant is you. */
 export function alsoYours(title: string): string {
   const who = /\b(?:about you|sur vous|vous concernant) ?\(([^)]*)/.exec(evened(title))?.[1] ?? "";

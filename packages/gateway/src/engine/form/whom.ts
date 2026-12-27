@@ -50,7 +50,7 @@ const ROLES: ReadonlyArray<[string, RegExp]> = [
   // « List the names of everyone who lives with you »: whoever fills it in is not on the list, or not alone.
   ["listed", /^(?:please )?(?:list|name) (?:the |all |any |each |every|below ).{0,60}\b(?:names?|one|body|persons?|people|members?|individuals?|occupants?|residents?|adults?|children|others)\b|^(?:liste (?:des|de tou(?:te)?s)|enumere[rz]|dresse[rz])\b|\b(?:everyone|everybody|(?:persons?|people|others?|individuals?) (?:who (?:also )?live|living|residing) (?:with|in|at)|(?:all|each|every|any)(?: of the)?(?: other)? (?:persons?|people|individuals?|occupants?|residents?|members?|adults?) (?:who|that|living|residing|in|of|over|aged)|(?:other|additional)(?: (?:household|family|protected|authorized))? (?:persons?|people|individuals?|occupants?|residents?|members?|adults?|names?(?= of))|(?:other|additional) (?:beneficiar(?:y|ies)|dependents?|heirs?|owners?|children)|occupants|(?:toutes les|chaque|les) (?:autres )?personnes? (?:qui|vivant|habitant|residant|agees?|de)|autres (?:personnes|occupants|residents|membres|adultes))\b/],
   // « Person who helps you with your request »: not the one who asks.
-  ["authorized", /\b(?:third part(?:y|ies)|tierce (?:personne|partie)|tiers (?:autorise|mandate)|(?:persons?|people|adults?|individuals?) (?:who (?:are|is) )?authori[sz]ed|authori[sz]ed (?:persons?|people|adults?|individuals?|pick-?ups?)|persons? (?:with whom|(?:the |your )?[a-z]+ (?:lives?|resides?|stays?) with)|personnes? (?:avec|chez) qui|personnes? (?:autorisees?|remunerees?|qui)|persons? who|(?:from|to|with|against) whom|on whose behalf|au nom de qui)\b/],
+  ["authorized", /\b(?:third[ -]part(?:y|ies)|tierce (?:personne|partie)|tiers (?:autorise|mandate)|(?:persons?|people|adults?|individuals?) (?:who (?:are|is) )?authori[sz]ed|authori[sz]ed (?:persons?|people|adults?|individuals?|pick-?ups?)|persons? (?:with whom|(?:the |your )?[a-z]+ (?:lives?|resides?|stays?) with)|personnes? (?:avec|chez) qui|personnes? (?:autorisees?|remunerees?|qui)|persons? who|(?:from|to|with|against) whom|on whose behalf|au nom de qui)\b/],
   ["pet", /\b(?:animal|pet|dog|cat|chien(?:ne)?)\b/],
   ["delivery", /\b(?:delivery|shipping|ship to|livraison|expedition)\b/],
   ["billing", /\b(?:billing|bill to|invoice|payment|bank account|facturation|paiement|bancaires?)\b/],
@@ -163,7 +163,7 @@ const isSomeone = (word: string, form = SOMEONE): boolean => form.test(word) && 
 /** Fewer endings, for a title: « Travail communautaire » names nobody. */
 const IN_TITLE = /[a-z]{3}(?:er|or|ist|ian|ant|eur|euse|trice|iste)s?$|^(?:designee|trustee|nominee|advisee|assignee|appointee|consignee|payee)s?$/;
 /** They may be the one who fills in the form. */
-const ONE_WHO_ASKS = words("applicant petitioner employe demanderesse candidat candidate membre widow widower person individual filer registrant claimant declarant postulant adherent requerant requerante etudiant occupant habitant volunteer user worker employee member citizen resident taxpayer payer subscriber traveler traveller passenger borrower driver renter newcomer veteran signer rider runner rower swimmer skater hiker camper player learner reader voter teenager retiree trainee performer singer dancer artist musician athlete participant nominee grantee officer owner holder benevole travailleur travailleuse utilisateur utilisatrice contribuable payeur emprunteur conducteur conductrice voyageur voyageuse stagiaire signataire titulaire locataire proprietaire joueur joueuse campeur campeuse coureur nageur musicien danseur chanteur artiste cycliste demandeur demandeuse beneficiaire destinataire");
+const ONE_WHO_ASKS = words("applicant appellant appelant appelante requestor requester petitioner employe demanderesse candidat candidate membre widow widower person individual filer registrant claimant declarant postulant adherent requerant requerante etudiant occupant habitant volunteer user worker employee member citizen resident taxpayer payer subscriber traveler traveller passenger borrower driver renter newcomer veteran signer rider runner rower swimmer skater hiker camper player learner reader voter teenager retiree trainee performer singer dancer artist musician athlete participant nominee grantee officer owner holder benevole travailleur travailleuse utilisateur utilisatrice contribuable payeur emprunteur conducteur conductrice voyageur voyageuse stagiaire signataire titulaire locataire proprietaire joueur joueuse campeur campeuse coureur nageur musicien danseur chanteur artiste cycliste demandeur demandeuse beneficiaire destinataire");
 const asks = (word: string): boolean => ONE_WHO_ASKS.has(word) || ONE_WHO_ASKS.has(word.replace(/s$/, ""));
 const ABOUT_THE = /(?:^|[.:–—-] ?|\d )(?:information|details|identity|renseignements|informations|identite|identification|coordonnees) (?:about|of|on|regarding|concerning|sur|de|du|des|concernant) ?(?:the |la |le |les |l')(.+)$/;
 /** Only in a title: « Business that received the payment ». As a question, « Corporation » may be the applicant itself. */
@@ -186,8 +186,16 @@ export function strangerIn(title: string): string {
   return asks(one) ? "" : one;
 }
 
+/** « Where did the immigrant live? », « Où habitait le locataire ? »: of whom a question speaks. */
+const SPOKEN_OF = new RegExp(
+  String.raw`\b(?:did|does|do|is|was|were|has|had|have|will|can|could) (?:the|this|that) ([a-z-]+(?: [a-z-]+)?) (?:(?:also|ever|currently|now|last|first) )*(?:live|living|lived|reside|residing|resided|stay|staying|work|working|worked|move|enter|arrive|born)\b` +
+    String.raw`|\b(?:ou|quand|depuis quand) (?:est-ce que? )?(?:(?:habite|habitait|vit|vivait|reside|residait|demeure|demeurait|travaille|travaillait) (?:le|la|l'|ce|cet|cette) ?([a-z-]+)|(?:le|la|l'|ce|cet|cette) ?([a-z-]+) (?:a-t-|habit|viv|vit\b|resid|demeur|travaill|a (?:habite|vecu|reside|demeure|travaille)\b))`,
+);
+
 /** « Dog walker's file », « If yes, give the name of the dog walker »: the dog walker. Not « Member's file », of who may fill in the form, nor « Country's name ». */
 export function ownerIn(said: string): string {
+  const spoken = SPOKEN_OF.exec(said)?.slice(1).find(Boolean);
+  if (spoken) return spoken.split(" ").some(asks) ? "" : spoken;
   const [, whose = "", named = ""] = /^(.*?[a-z])(?:'s|(?<=s)') [a-z]|\b(?:names?|noms?) (?:of|for|de|du|des|d') ?(?:(?:the|your|la|le|votre) |l')?(.+)$/.exec(said) ?? [];
   const who = whose || named;
   return NO_ONE.test(who.replace(WHICH, "")) || (whose ? [whose.split(" ").at(-1)!] : named.split(" ")).some((word) => ONE_WHO_ASKS.has(word)) ? "" : who;

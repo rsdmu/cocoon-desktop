@@ -163,3 +163,27 @@ export function ofPerson({ role, which, key, field }: Wanted, people: readonly S
     return [...own, { ...name, key, value: said[/\b(?:lien|parente|avec)\b/.test(evened(field.label)) ? 1 : 0] }];
   });
 }
+
+/** « Your address », over the first line of the page that says « Preparer's … »: of the writer, though the title nearby is the preparer's. */
+export function overPreparer(wanted: Wanted[]): Wanted[] {
+  const theirs = wanted.filter((one) => !one.yours && one.role === "interpreter" && roleOf(evened(one.field.label)) === "interpreter");
+  const isOver = ({ field: { pdf } }: Wanted): boolean => {
+    const lines = theirs.flatMap(({ field }) => (pdf && field.pdf?.page === pdf.page ? [field.pdf.box[1]] : []));
+    return lines.length > 0 && lines.every((y) => y > pdf!.box[1] + 0.02);
+  };
+  return wanted.map((one) => (one.yours && one.role === "interpreter" && isOver(one) ? { ...one, role: "" } : one));
+}
+
+/**
+ * « 1. Name, 1. Address », then « 2. Name, 2. Address » and « 3. … »: the people of a list. The first one may be the
+ * writer, but not on a form that asks for a name in another place too.
+ */
+export function listed(fields: readonly Field[]): ReadonlySet<Field> {
+  const lines = new Map<string, Map<string, Field>>();
+  for (const field of fields) {
+    const [, n, words] = /^(\d{1,2})[.)] (.+)$/.exec(field.label) ?? [];
+    if (n && field.asked && !field.asked.role) lines.set(evened(words!), (lines.get(evened(words!)) ?? new Map<string, Field>()).set(n, field));
+  }
+  const rows = new Set([...lines.values()].filter((line) => line.size > 2).flatMap((line) => [...line.values()]));
+  return fields.some((field) => field.asked && isName(field.asked) && !rows.has(field)) ? rows : new Set();
+}

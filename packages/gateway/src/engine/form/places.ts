@@ -54,7 +54,7 @@ export function landAsked(title: string): { away: boolean; land: Land } | null {
   if (out) return { away: true, land: landOf(out[1]!) };
   // Not « If you have a foreign address, also complete … ».
   if (/(?<!\b(?:if|si) (?:[a-z]+ ){0,3})\bforeign (?:(?:mailing|home|street|residential) )?(?:address|province|state|country|city|postal)|\b(?:adresse (?:a l'etranger|etrangere)|address (?:abroad|overseas)|overseas address)\b/.test(said)) return { away: true, land: "" };
-  const inside = /\b(united states|canadian) (?:(?:mailing|home|physical|street|residential|residence|permanent) )?address\b|\b(?:address|residence|adresse)(?: \w+)? (?:in|within|au|aux) (?:the )?(united states|canada|etats-unis)\b|\badresse (canadienne|americaine)\b/.exec(said);
+  const inside = /\b(united states|canadian) (?:(?:mailing|home|physical|street|residential|residence|permanent) )?address\b|\b(?:address|residence|adresse)(?: \w+)? (?:in|within|au|aux) (?:the )?(united states|canada|etats-unis)\b|\badresse (canadienne|americaine)\b|\b(?:live|lived|living|reside|resided|residing|stay|stayed|habite\w*|reside\w*|vecu) (?:in|within|au|aux) (?:the )?(united states|canada|etats-unis)\b/.exec(said);
   return inside ? { away: false, land: landOf(inside.slice(1).find(Boolean)!) } : null;
 }
 /** The country of an address, by its country, its province or its code. Empty when it is not said, or said twice. */
