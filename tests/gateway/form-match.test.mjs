@@ -167,12 +167,18 @@ describe("whose it is", () => {
       [["Nom du témoin", "Adresse", "Compagnie d’assurance", "Téléphone"], [null, null, null, null]],
       [["School", "Phone", "Name", "Phone"], [null, null, "Nadia Fortin", tel]],
       [["Name", "Company", "Address", "Phone"], ["Nadia Fortin", null, null, tel]],
-      [["Previous address", "City", "Phone", "Current address", "City"], [null, null, tel, street, "Lévis"]],
+      [["Previous address", "City", "Phone", "Current address", "City"], [null, null, tel, "8 Pine Road", "Lévis"]],
     ]) {
       assert.deepEqual(answers(blank(...labels), [NADIA]), wanted, labels.join());
       assert.deepEqual(answers([blank(...labels).join("  ")], [NADIA]), wanted, `${labels.join()}, on one line`);
       assert.deepEqual(answers([labels.map((label) => [label, ""])], [NADIA]), wanted, `${labels.join()}, in a table`);
     }
+  });
+
+  it("a first and a last name are of whom the words before them say", () => {
+    const four = (who) => answers(blank(`${who}. First name`, `${who}. Last name`, "Date of birth", "Phone"), [file("Name: Nadia Fortin", "Date of birth: 3 May 1980", "Phone: 418 555-0123")]);
+    assert.deepEqual(four("Name of the person whose file you want"), [null, null, null, null]);
+    assert.deepEqual(four("Name of the person making this request"), ["Nadia", "Fortin", "3 May 1980", tel]);
   });
 
   it("so are those whom no list of words knows", () => {

@@ -2,6 +2,7 @@ import { blockText, type Block, type FormField } from "@cocoon/shared";
 import { ANY_BOX, blanksIn, isBlank, type Blank } from "./blanks.js";
 import { follow, type Met } from "./about.js";
 import { askedBy, isDate, isForOffice, isPersonal, isWhom, type Asked } from "./labels.js";
+import type { Share } from "./split.js";
 import { roleOf } from "./whom.js";
 
 export interface Field extends Blank {
@@ -19,6 +20,11 @@ export interface Field extends Blank {
   about: string;
   /** Asked before under the same title: nothing says whose it is. */
   again: boolean;
+  /** « Phone 2 »; `ofPerson`: « Parent 2 – Phone ». */
+  nth?: number;
+  ofPerson?: true;
+  /** « 819 » « 555 » « 0142 »: the digits that it takes, of a number that others share. */
+  digits?: Share["digits"];
   /** The title it stands under: « Emergency contact ». */
   part: string;
   /** Rows to fill under headings: nothing says which row is whose. */

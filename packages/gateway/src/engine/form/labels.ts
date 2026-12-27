@@ -1,3 +1,4 @@
+import { isPostal } from "./places.js";
 import { bare, piecesOf } from "./pieces.js";
 import { evened, ownerIn, roleOf, strangerIn, waitsForName, withoutRole } from "./whom.js";
 
@@ -14,7 +15,7 @@ const KEYS: ReadonlyArray<[string, RegExp]> = [
   ["home phone", one(`(?:home|residence) (?:tele)?phone${NUMBER}|(?:(?:numero|no) (?:de )?)?(?:telephone|tel)\\.? (?:a la maison|a(?:u)? domicile|domicile|maison|(?:a la )?residence)|home|maison|domicile|residence`)],
   ["work phone", one(`(?:work|office|business) (?:tele)?phone${NUMBER}|(?:(?:numero|no) de )?(?:telephone|tel)\\.? (?:au |du )?(?:travail|bureau)|work|travail|bur(?:eau)?|business|affaires`)],
   ["email", one("e-?mail(?: address)?|adresse (?:e-?mail|courriel|de courriel|electronique)|courriel(?: personnel)?|personal e-?mail(?: address)?|courrier electronique|mel")],
-  ["address", one("(?:home |street |civic |current |complete |full |permanent |residential )?address(?: line 1)?|street number and (?:street )?name|adresse(?: (?:civique|complete|actuelle|courante|permanente|residentielle|du domicile|personnelle|de residence|a la maison))?|(?:numero|no),? (?:et )?rue|street(?: name)?|rue|(?:(?:apartment|apt|unit|suite)\\b.{0,20}[ –-]+|appartement, )?(?:street|numero|no)\\b.{0,20}\\b(?:street|rue)\\b.{0,60}")],
+  ["address", one("(?:home |street |civic |current |complete |full |permanent |residential )?address(?: line 1)?|street number and (?:street )?name|(?:street name|number) and (?:street|number)|adresse(?: (?:civique|complete|actuelle|courante|permanente|residentielle|du domicile|personnelle|de residence|a la maison))?|(?:numero|no),? (?:et )?rue|street(?: name)?|rue|(?:(?:apartment|apt|unit|suite)\\b.{0,20}[ –-]+|appartement, )?(?:street|numero|no)\\b.{0,20}\\b(?:street|rue)\\b.{0,60}")],
   ["mailing address", one("(?:current )?(?:mailing|postal) address|adresse (?:postale|de correspondance)(?: actuelle)?")],
   ["city", one("(?:city|town|municipality)(?:(?: or |/| / )(?:town|city|municipality))?|villes?|municipalite|ville(?: ou |, village ou )municipalite|municipalite(?: ou |, ?|/)ville|city(?:, | or )town,? or post office")],
   ["postal code", one("(?:postal|post|zip) ?code(?:(?: or |/)zip(?: code)?)?|zip|postal(?:/| / | or )zip(?: code)?|zip(?: code)?(?:/| / | or )postal(?: code)?|code postal(?: ou code zip)?|cp")],
@@ -43,6 +44,11 @@ const TICKED = /^(?:others?|autres?|students?|etudiante?|workers?|travailleu(?:r
 
 /** « Applicant's name »: of the one who fills in the form. */
 const WHO_ASKS = /\b(?:of|for|about|by|de|de la|par|par la) (?:the )?(?:person|individual|personne) (?:agreeing|requesting|completing|claiming|filling|submitting|making|applying|signing up|registering|enrolling|qui (?:remplit|presente|fait) (?:le|la|cette|ce))\b.*/;
+/** « Person who is signing », « Person to be insured »: maybe the one who fills it in. */
+const MAY_ASK = /\b(?:persons?|individuals?|personnes?) (?:(?:who|qui) (?:(?:is|are|est) )?)?(?:(?:sign|fill|complet|appl[iy]|regist|enrol|submit|claim|insur|cover|concern)\w*|(?:is|are|to be|being) (?:insured|registered|enrolled|covered)|remplit|signe|presente|fait|demande|inscrite?|assuree?|visee)\b/;
+/** « Name of person you ask about », over « First name » and « Last name »: neither is of the one who asks. */
+const OF_A_PERSON = /^(?:(?:names?|address|(?:tele)?phone(?: number)?|date of birth) (?:of|for) (?:the |an? )?(?:persons?|individuals?)|(?:noms?|adresse|telephone|date de naissance) de (?:la |une )?personne) \S|^(?:the |an? )?(?:person|individual)s? (?:(?:that|who|(?:about |on |for )?whom) )?(?:you|we|whose)\b|^(?:la |une )?personne (?:dont|que vous|(?:sur|pour) (?:qui|laquelle) vous)\b/;
+const isOfAPerson = (title: string): boolean => OF_A_PERSON.test(title) && withoutSelf(title) === evened(title) && !MAY_ASK.test(title);
 const ONESELF = new RegExp(`${WHO_ASKS.source}|${/(?:\b(?:of|for|de|du|d'|des) ?(?:(?:the|la|le|l') ?)?)?(?<!co-?)\b(?:applicant|petitioner|candidate?|participante?|camper|campeu(?:r|se)|player|joueu(?:r|se)|athlete|member|registrant|employee|taxpayer|veteran|volunteer|demandeu(?:r|se)|requerante?|membre|employee?|contribuable|benevole)\b(?:'s?(?![a-z]))?/.source}`, "g");
 
 /** The words of a title, without the number nor the politeness around them. */
@@ -84,7 +90,7 @@ const PLACE_OF = /^(?:dates?,? (?:and|et) )?(?:place|location|lieu|endroit)(?:,?
 const ONE_MORE = /^(?:(?:second|other|another|deuxieme|seconde?|autre) (?:residence|address|home|adresse|domicile)\b|(?:residence|domicile|(?:\w+ )?address|adresse)(?: (?:number|no|numero))? ?#?(?:[2-9]|two|three|four|five|deux|trois|quatre|cinq)$)/;
 /** « Adresse du lieu d'entreposage », and not « Address of the applicant » nor « Adresse du domicile ». */
 const ADDRESS_OF = /^(?:address|adresse)(?: (?:complete|civique|postale|municipale))? (?:of (?:the |your )?|de la |du |de l'|des |de (?:votre )?|d')(.+)$/;
-const HOME = /\b(?:domicile|residence|maison|home|house|correspondance|messagerie|record)\b/;
+const HOME = /(?<!\b(?:nursing|funeral|group|foster|care|retirement|rest|convalescent) )\b(?:domicile|residence|maison|home|house|correspondance|messagerie|record)\b/;
 /** A title over a town that is not where the person lives. */
 export function isElsewhere(title: string): boolean {
   const words = asked(title);
@@ -98,6 +104,8 @@ function placed(asked: Asked, title: string): Asked | null {
   return elsewhere ? { ...asked, key: `${polite(evened(title))} ${asked.key}`, known: false } : null;
 }
 
+/** « Home address (number and street) », « Street name and number »: the town has its own place, whatever stands beside it. */
+export const isStreet = (label: string): boolean => /\b(?:street|rue)\b/.test(evened(label)) && /\b(?:number|no|numero)\b/.test(evened(label)) && !/\b(?:city|town|state|province|zip|postal|ville|municipalite|code)\b/.test(evened(label));
 /** « Current mailing address », over a street and a town. */
 export const isAddress = (title: string): boolean => /^(?:u\.s\. )?(?:current |permanent |present )?(?:mailing|physical|home|residential|postal|street) address(?:$| (?:or|and) )|^adresse (?:postale|de correspondance|du domicile|de residence|actuelle|permanente|civique)(?:$| (?:ou|et) )/.test(asked(title));
 
@@ -126,7 +134,7 @@ export const under = (named: Asked, title: string): Asked => {
   const whom = roleOf(evened(title).replace(NOT_THEM, " ").replace(WHO_ASKS, " ").replace(EXAMPLES, " ").replace(/(\b(?:about you|sur vous|vous concernant)\b[^(,]{0,20})(?:\(|, (?:the|le|la|l') ?).*$/, "$1")) || (/^(?:school|ecole)$/.test(polite(evened(title))) ? "school" : "");
   // « Owner (if other than the applicant) »; « Address (if different from the one above) » is still theirs.
   if ((!OF_A_PLACE.test(asked.key) || NOT_YOU.test(withoutSelf(title))) && !whom && !asked.role && (besides || OTHER_THAN.test(evened(title)))) return { ...asked, role: "someone else" };
-  if (!whom && !asked.role && !asked.self && !asked.yours && waitsForName(title)) return { ...asked, role: "someone else" };
+  if (!whom && !asked.role && !asked.self && !asked.yours && (waitsForName(title) || isOfAPerson(titledAs(title)))) return { ...asked, role: "someone else" };
   const titled = whom || (/\byou(?:rs?|rself)?\b|\bvo(?:us|tre|s)\b/.test(evened(title)) ? "" : strangerIn(titledAs(title)));
   if (/name$/.test(asked.key) && isOtherName(title)) return { ...asked, role: "alias" };
   const there = placed(asked, title);
@@ -171,7 +179,7 @@ export function askedBy(label: string): Asked | null {
   if (/name$/.test(said.key) && isOtherName(closest)) return { ...said, role: "alias" };
   // « Information about you. Date of birth »
   if (isOwn(closest) && /\b(?:you|vous)\b/.test(closest)) return { ...said, yours: true };
-  const role = roleOf(about) || ownerIn(closest);
+  const role = roleOf(about.replace(WHO_ASKS, " ")) || (WHO_ASKS.test(closest) ? "" : ownerIn(closest)) || (isOfAPerson(closest) ? "someone else" : "");
   // « Applicant's file. Town »
   const whose = { ...said, role, ...(!role && withoutSelf(closest) !== closest ? { self: true as const } : {}) };
   return placed(whose, closest) ?? whose;
@@ -189,8 +197,8 @@ function askedIn(all: string): Asked | null {
   if (whole) return { key: whole, known: true, role: "", ...(words === all ? {} : { self: true as const }) };
   const role = roleOf(words);
   const rest = role ? withoutRole(words) : words;
-  // « Reference 1 »; « Reference 2 » is the name of another.
-  if (role && !/[^\d#]/.test(rest)) return { key: /[2-9]/.test(rest) ? `name ${rest}` : "name", known: true, role };
+  // « Reference 1 »
+  if (role && !/[^\d#]/.test(rest)) return { key: "name", known: true, role };
   const key = KEYS.find(([, form]) => form.test(rest))?.[0];
   if (key) return under({ key, known: true, role }, "");
   // « Student number »: known by the same words only.
@@ -213,6 +221,10 @@ export const isParticipant = (title: string): boolean => takesPart(title) && !/[
 
 /** « Employee's information », and not « Employee's spouse »: of the one who fills in the form. */
 export const withoutSelf = (title: string): string => evened(title).replace(ONESELF, " ");
+
+export const TO_YOU = /\b(?:you|your|yourself|votre|vos|vous|me|moi|personal|personnel(?:le)?s?)\b/;
+/** « Your name », « Applicant information »: the form asks for the one who fills it in. */
+export const ofTheWriter = (text: string): boolean => TO_YOU.test(evened(text)) || withoutSelf(text) !== evened(text);
 
 /** « Contact details »: about the person again, after the others. */
 export const isOwn = (title: string): boolean => /^(?:(?:my )?contact(?: (?:details|information|info))?|(?:information|details) about (?:you|yourself)(?:, the [a-z -]{3,40})?|(?:renseignements|informations) sur (?:votre identite|vous(?:[- ]meme)?)|(?:adresse du domicile|home address)(?: (?:et coordonnees|and contact (?:details|information)))?|(?:personal|general) (?:information|details|info)|about (?:me|you)|a propos de (?:moi|vous)|me|profile|coordonnees|(?:renseignements|informations) (?:personnel(?:le)?s|generaux|generales)|moi|profil|identification)$/.test(titledAs(title));
@@ -241,7 +253,6 @@ export const sameTitle = (a: string, b: string): boolean => polite(bare(a)) === 
 
 const PHONE = /^\+?[\d\s().\u2010-\u2015-]{7,24}(?:\s*(?:ext|x|poste|#)\.?\s*\d{1,6})?$/i;
 const EMAIL = /^[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){1,5}$/i;
-export const POSTAL = /\b[a-z]\d[a-z][ -]?\d[a-z]\d\b/i;
 
 /** Does a value look like what is asked? A phone is not an email, a name has no digit. */
 export function fits(key: string, value: string): boolean {
@@ -249,7 +260,7 @@ export function fits(key: string, value: string): boolean {
   switch (key) {
     case "phone": case "cell": case "home phone": case "work phone": return PHONE.test(value) && digits >= 7;
     case "email": return EMAIL.test(value);
-    case "postal code": return new RegExp(`^${POSTAL.source}$`, "i").test(value) || /^\d{5}(?:-\d{4})?$/.test(value);
+    case "postal code": return isPostal(value);
     case "birth date": return digits >= 3 && value.length <= 40;
     case "name": case "first name": case "last name": case "city": case "province": case "country": return digits === 0 && value.length <= 80 && !/[@:;]/.test(value);
     default: return value.length <= 300;

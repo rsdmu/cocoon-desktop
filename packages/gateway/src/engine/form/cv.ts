@@ -1,7 +1,7 @@
 import type { Citation } from "@cocoon/shared";
 import { fold } from "../language.js";
 import type { Fact } from "./facts.js";
-import { POSTAL } from "./labels.js";
+import { postalIn } from "./places.js";
 
 /** What the top of a CV says without a label: a name, an address, a phone, an email. */
 
@@ -38,7 +38,7 @@ export function topOfCv(lines: ReadonlyArray<{ text: string; place: string }>, b
   top.forEach((line, i) => {
     for (const [email] of line.text.matchAll(EMAIL)) out.push(fact("email", email, line));
     for (const [phone] of line.text.matchAll(PHONE)) out.push(fact("phone", phone, line));
-    const piece = line.text.split(PIECES).map((one) => one.trim()).find((one) => POSTAL.test(one) && one.length <= 120 && !one.includes("@") && !one.includes(":"));
+    const piece = line.text.split(PIECES).map((one) => one.trim()).find((one) => postalIn(one) && one.length <= 120 && !one.includes("@") && !one.includes(":"));
     if (!piece) return;
     const above = top[i - 1]?.text.trim() ?? "";
     if (/^\d/.test(piece)) out.push(fact("address", piece, line));

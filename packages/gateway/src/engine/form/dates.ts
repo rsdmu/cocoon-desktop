@@ -1,10 +1,10 @@
 import { fold } from "../language.js";
 import { dayForm } from "./pieces.js";
 
-const MONTHS: ReadonlyArray<RegExp> = [/^jan/, /^fe[bv]/, /^mar/, /^a[pv]r/, /^ma[iy]/, /^ju(?:ne?|in)$/, /^juil|^jul/, /^a(?:ug|out)/, /^sep/, /^oct/, /^nov/, /^dec/];
+export const MONTHS: ReadonlyArray<RegExp> = [/^jan/, /^fe[bv]/, /^mar/, /^a[pv]r/, /^ma[iy]/, /^ju(?:ne?|in)$/, /^juil|^jul/, /^a(?:ug|out)/, /^sep/, /^oct/, /^nov/, /^dec/];
 
 /** The day a text says, when it can be read in one way only: « 3 May 2012 », « le 3 mai 2012 », « 2012-05-03 », « 05/31/2012 ». Never « 03/05/2012 ». */
-function dayIn(text: string): [year: number, month: number, day: number] | null {
+export function dayIn(text: string): [year: number, month: number, day: number] | null {
   const words = fold(text).trim();
   const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(words);
   const day = /^(?:le )?(\d{1,2})(?:st|nd|rd|th|er)? ([a-z]{3,9})\.?,? (\d{4})$/.exec(words);

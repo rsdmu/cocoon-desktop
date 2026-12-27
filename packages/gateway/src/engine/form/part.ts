@@ -1,6 +1,7 @@
 import type { FormField } from "@cocoon/shared";
 import { alsoYours, askedBy, isAddress, isCopy, isDate, isElsewhere, isForOffice, isOtherName, isOwn, isParticipant, isWhom, OF_A_PLACE, ofBirth, withoutSelf } from "./labels.js";
 import { dayForm } from "./pieces.js";
+import { saysBirth, unitOf } from "./split.js";
 import { evened, ownerIn, roleOf } from "./whom.js";
 
 const IF_DIFFERENT = /\b(?:if|si)\b.{0,60}\b(?:differente?|other than|autre que)\b/;
@@ -39,6 +40,9 @@ function partOf(near: readonly string[], title: string, over: string, label: str
   return said && part && !onlyIfDifferent(part) ? `${part} (${/\bsi\b/i.test(said) ? "si différente" : "if different"})` : part;
 }
 
+/** « List each place where you lived in the last three years, excluding your current address »: too long for a title, but for its end. */
+const BUT_NOW = /\b(?:excluding|except(?: for)?|other than|sauf|à l['’]exception de) (?:your |the |votre |l['’]|la |le )?(?:current|present|(?:adresse|résidence|domicile) actuel).*$/i;
+
 /** Of whom, or of where, the other name of a field says that it is: « Clinic's address. Postal code », « Place of last arrival ». The closest to its end. */
 function contextOf(other: string, title: string, key: string): string {
   // « Mother's name. 12. First name »
@@ -54,6 +58,8 @@ function contextOf(other: string, title: string, key: string): string {
     const role = roleOf(said) || ownerIn(said);
     if (piece === you || (role && role === alsoYou)) return isAboutYou(title) ? "" : shortened(you);
     if (!role && said !== words) return "";
+    const but = words.length > MAX_TITLE ? BUT_NOW.exec(piece)?.[0] : "";
+    if (but) return shortened(but);
     if (words.length > MAX_TITLE || /^(?:do not|ne) |\($/i.test(piece)) continue;
     // « Child 3. Province », under « Mailing address »: copied from another field.
     if (!/^(?:event|billing)?$/.test(role)) return isAddress(title) && !/address|adresse|residen/i.test(other) ? "" : shortened(piece);
@@ -65,6 +71,8 @@ function contextOf(other: string, title: string, key: string): string {
 /** Of the two names that a field may have, the one that says what it asks; and how it wants a date, when only the other says it. */
 function labelOf(label: string, also: string, title: string): string {
   const known = (name: string): boolean => askedBy(name)?.known ?? false;
+  // « Birth date » is printed before the three fields « Month », « Day » and « Year ».
+  if (unitOf(label) && saysBirth(also) && !dayForm(also)) return `${also.replace(/[\s.:]+$/, "")}. ${label}`;
   // « Translator's address » says more than « Address ».
   // « Child Town Text Field » is a name for the maker of the form.
   const made = /\b(?:text )?(?:field|box)$|\bchamp (?:de )?texte\b/i.test(label.trim());
