@@ -181,8 +181,15 @@
   padding-bottom: 0;
 }
 
-.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message .ch-acts {
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message:not([data-status="stopped"]) .ch-acts {
   display: none;
+}
+
+/* Under a document there is no room below « Stopped »: they end its line. */
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message[data-status="stopped"] > .ch-acts {
+  right: calc((var(--ct-icon) - var(--ct-h-s)) / 2);
+  bottom: calc((var(--ct-leading-s) - var(--ct-h-s)) / 2);
+  left: auto;
 }
 
 .ch-chat[data-place="foot"]:not([data-earlier]) .ch-md {

@@ -90,7 +90,7 @@ export function StaleView({ docId, proposal, acts, canSettle }: { docId: string;
   const { op } = proposal.change;
   return (
     <div className="cv-change" role="group" aria-label={t("stale")} contentEditable={false} suppressContentEditableWarning data-own="">
-      {open && op.op === "replace_block" ? <ins className="cv-added"><StaticBlock docId={docId} block={op.block} /></ins> : null}
+      {open && op.op === "replace_block" ? <div className="cv-late"><StaticBlock docId={docId} block={op.block} /></div> : null}
       <p className="cv-p-note">
         <span>{t("stale")}</span>
         {op.op === "replace_block" ? <button type="button" className="cv-p-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "staleHide" : "staleShow")}</button> : null}

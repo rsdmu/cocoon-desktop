@@ -1,7 +1,9 @@
 // Cocoon as `npm run serve` starts it, with a false Google on this computer: nothing goes out, no browser opens.
 // What would have left is written, one line each, in `left.jsonl` beside the data. On the entry, « late »: eleven minutes pass;
-// a line of JSON: Cocoon proposes these changes on the document in sight, as its assistant would.
+// « hold » and « go »: the assistant thinks and writes nothing, then goes on; a line of JSON: Cocoon proposes these
+// changes on the document in sight, as its assistant would, or tells how the download of the assistant goes.
 import fs from "node:fs";
+import { registerHooks } from "node:module";
 import path from "node:path";
 import readline from "node:readline";
 import { parseArgs } from "node:util";
@@ -34,6 +36,21 @@ globalThis.fetch = async (address, init = {}) => {
   }
 };
 
+// A slow computer: the scripted assistant waits for « go » before its first word.
+let going = Promise.resolve();
+let go = () => undefined;
+globalThis.untilGo = (signal) => Promise.race([going, new Promise((_, stop) => signal.addEventListener("abort", () => stop(signal.reason), { once: true }))]);
+const THINKS = "async generate({ system, messages, signal, onDelta }) {";
+registerHooks({
+  load(url, context, next) {
+    const found = next(url, context);
+    if (!url.endsWith("/engine/scripted.js")) return found;
+    const source = String(found.source);
+    if (!source.includes(THINKS)) throw new Error("The scripted assistant has changed: account.mjs cannot hold it.");
+    return { ...found, source: source.replace(THINKS, `${THINKS} await globalThis.untilGo(signal);`) };
+  },
+});
+
 /** The person says yes on the page of Google. */
 async function signIn(address) {
   const asked = new URL(address).searchParams;
@@ -45,7 +62,9 @@ async function signIn(address) {
 const realNow = Date.now;
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (line === "late") Date.now = () => realNow() + 11 * 60_000;
-  else propose(JSON.parse(line));
+  else if (line === "hold") going = new Promise((done) => { go = done; });
+  else if (line === "go") go();
+  else tell(JSON.parse(line));
 });
 
 const { compose } = await load("services/compose.js");
@@ -55,9 +74,10 @@ const cocoon = compose({
   dataDir: values.data, ownDataDir: true, host: createNodeHost(signIn), keeper: createFileKeeper(values.data),
   version: "0.0.0", model: "scripted", ports: { port: Number(values.port), wordPort: 0, phonePort: 0 }, client: { kind: "browser", name: "Cocoon" },
 });
-/** With the services of the gateway: the scripted assistant never fills a form. */
-function propose({ sessionId, ops }) {
-  const { docs, sessions } = cocoon.services;
+/** With the services of the gateway: the scripted assistant never fills a form, and is never downloaded. */
+function tell({ download, sessionId, ops }) {
+  const { bus, docs, sessions, system } = cocoon.services;
+  if (download) return bus.emit({ type: "model", status: { ...system.model(), ...download.status }, progress: download.progress });
   docs.propose({ docId: sessions.get(sessionId).activeDocId, sessionId, messageId: "m_test", summary: "", ops });
 }
 process.on("SIGTERM", () => void cocoon.dispose().finally(() => process.exit(0)));

@@ -29,12 +29,14 @@ function useOpening(sessionId: string) {
 
 function NotOpen({ failed, onAgain }: { failed: boolean; onAgain: () => void }) {
   const t = useT(shellWords);
+  // A paired phone has one page and no home.
+  const home = useMe().kind !== "phone";
   if (!failed) {
     return <main className="sh-centre sh-late" id="main" tabIndex={-1}><State kind="wait" title={t("opening")} /></main>;
   }
   const acts = (
     <>
-      <Button onPress={() => go({ page: "home" })}>{t("goHome")}</Button>
+      {home && <Button onPress={() => go({ page: "home" })}>{t("goHome")}</Button>}
       <Button onPress={onAgain}>{t("again")}</Button>
     </>
   );
