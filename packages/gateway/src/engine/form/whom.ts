@@ -54,7 +54,8 @@ const ROLES: ReadonlyArray<[string, RegExp]> = [
   ["pet", /\b(?:animal|pet|dog|cat|chien(?:ne)?)\b/],
   ["delivery", /\b(?:delivery|shipping|ship to|livraison|expedition)\b/],
   ["billing", /\b(?:billing|bill to|invoice|payment|bank account|facturation|paiement|bancaires?)\b/],
-  ["before", /\b(?:previous|former|past|experience|employment history|work history|precedente?s?|anterieure?s?|ancien(?:ne)?s?|(?:last|latest) (?:job|employment|position)|dernier (?:emploi|poste)|experiences?)\b/],
+  // « Prior residences », « every address excluding your current one », and not « No previous experience ».
+  ["before", /(?<!\b(?:no|any|aucune?) )\b(?:previous(?:employment)?|former|past|prior(?! to)|(?:excluding|except(?: for)?|other than|sauf|autres? que|a l'exception de) (?:your |the |my |votre |l'|la |le )?(?:current|present|(?:adresse|residence|domicile) actuel(?:le)?)|experience|employment history|work history|precedente?s?|anterieure?s?|ancien(?:ne)?s?|(?:last|latest) (?:job|employment|position)|dernier (?:emploi|poste)|experiences?)\b/],
   ["new", /\b(?:new|nouvel(?:le)?s?|nouveaux?) (?:(?:mailing|home|postal|street|civic|permanent|legal|last|family|first|cell|work) )?(?:address|names?|(?:tele)?phone(?: numbers?)?|e-?mail|adresse(?: postale| du domicile)?|noms?(?: de famille)?|numeros?(?: de telephone)?|domicile|telephone)\b/],
   ["studies", /\b(?:education|formation|etudes|scolarite|schools? (?:you )?attended|etablissements? frequentes?)\b/],
   ["contact", /\b(?:(?:out[- ]of[- ](?:province|town|state|country|area)|alternat(?:iv)?e|secondary|additional|backup|other|another) contacts?|autres? contacts?|contacts? (?:secondaires?|supplementaires?|hors province)|contact person|person to contact|personne[- ]ressource|personne a (?:joindre|contacter))\b/],

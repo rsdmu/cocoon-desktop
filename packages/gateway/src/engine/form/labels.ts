@@ -44,6 +44,11 @@ const TICKED = /^(?:others?|autres?|students?|etudiante?|workers?|travailleu(?:r
 
 /** « Applicant's name »: of the one who fills in the form. */
 const WHO_ASKS = /\b(?:of|for|about|by|de|de la|par|par la) (?:the )?(?:person|individual|personne) (?:agreeing|requesting|completing|claiming|filling|submitting|making|applying|signing up|registering|enrolling|qui (?:remplit|presente|fait) (?:le|la|cette|ce))\b.*/;
+/** « Person who is signing », « Person to be insured »: maybe the one who fills it in. */
+const MAY_ASK = /\b(?:persons?|individuals?|personnes?) (?:(?:who|qui) (?:(?:is|are|est) )?)?(?:(?:sign|fill|complet|appl[iy]|regist|enrol|submit|claim|insur|cover|concern)\w*|(?:is|are|to be|being) (?:insured|registered|enrolled|covered)|remplit|signe|presente|fait|demande|inscrite?|assuree?|visee)\b/;
+/** « Name of person you ask about », over « First name » and « Last name »: neither is of the one who asks. */
+const OF_A_PERSON = /^(?:(?:names?|address|(?:tele)?phone(?: number)?|date of birth) (?:of|for) (?:the |an? )?(?:persons?|individuals?)|(?:noms?|adresse|telephone|date de naissance) de (?:la |une )?personne) \S|^(?:the |an? )?(?:person|individual)s? (?:(?:that|who|(?:about |on |for )?whom) )?(?:you|we|whose)\b|^(?:la |une )?personne (?:dont|que vous|(?:sur|pour) (?:qui|laquelle) vous)\b/;
+const isOfAPerson = (title: string): boolean => OF_A_PERSON.test(title) && withoutSelf(title) === evened(title) && !MAY_ASK.test(title);
 const ONESELF = new RegExp(`${WHO_ASKS.source}|${/(?:\b(?:of|for|de|du|d'|des) ?(?:(?:the|la|le|l') ?)?)?(?<!co-?)\b(?:applicant|petitioner|candidate?|participante?|camper|campeu(?:r|se)|player|joueu(?:r|se)|athlete|member|registrant|employee|taxpayer|veteran|volunteer|demandeu(?:r|se)|requerante?|membre|employee?|contribuable|benevole)\b(?:'s?(?![a-z]))?/.source}`, "g");
 
 /** The words of a title, without the number nor the politeness around them. */
@@ -129,7 +134,7 @@ export const under = (named: Asked, title: string): Asked => {
   const whom = roleOf(evened(title).replace(NOT_THEM, " ").replace(WHO_ASKS, " ").replace(EXAMPLES, " ").replace(/(\b(?:about you|sur vous|vous concernant)\b[^(,]{0,20})(?:\(|, (?:the|le|la|l') ?).*$/, "$1")) || (/^(?:school|ecole)$/.test(polite(evened(title))) ? "school" : "");
   // « Owner (if other than the applicant) »; « Address (if different from the one above) » is still theirs.
   if ((!OF_A_PLACE.test(asked.key) || NOT_YOU.test(withoutSelf(title))) && !whom && !asked.role && (besides || OTHER_THAN.test(evened(title)))) return { ...asked, role: "someone else" };
-  if (!whom && !asked.role && !asked.self && !asked.yours && waitsForName(title)) return { ...asked, role: "someone else" };
+  if (!whom && !asked.role && !asked.self && !asked.yours && (waitsForName(title) || isOfAPerson(titledAs(title)))) return { ...asked, role: "someone else" };
   const titled = whom || (/\byou(?:rs?|rself)?\b|\bvo(?:us|tre|s)\b/.test(evened(title)) ? "" : strangerIn(titledAs(title)));
   if (/name$/.test(asked.key) && isOtherName(title)) return { ...asked, role: "alias" };
   const there = placed(asked, title);
@@ -174,7 +179,7 @@ export function askedBy(label: string): Asked | null {
   if (/name$/.test(said.key) && isOtherName(closest)) return { ...said, role: "alias" };
   // « Information about you. Date of birth »
   if (isOwn(closest) && /\b(?:you|vous)\b/.test(closest)) return { ...said, yours: true };
-  const role = roleOf(about) || ownerIn(closest);
+  const role = roleOf(about.replace(WHO_ASKS, " ")) || (WHO_ASKS.test(closest) ? "" : ownerIn(closest)) || (isOfAPerson(closest) ? "someone else" : "");
   // « Applicant's file. Town »
   const whose = { ...said, role, ...(!role && withoutSelf(closest) !== closest ? { self: true as const } : {}) };
   return placed(whose, closest) ?? whose;

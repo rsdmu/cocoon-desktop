@@ -175,6 +175,12 @@ describe("whose it is", () => {
     }
   });
 
+  it("a first and a last name are of whom the words before them say", () => {
+    const four = (who) => answers(blank(`${who}. First name`, `${who}. Last name`, "Date of birth", "Phone"), [file("Name: Nadia Fortin", "Date of birth: 3 May 1980", "Phone: 418 555-0123")]);
+    assert.deepEqual(four("Name of the person whose file you want"), [null, null, null, null]);
+    assert.deepEqual(four("Name of the person making this request"), ["Nadia", "Fortin", "3 May 1980", tel]);
+  });
+
   it("so are those whom no list of words knows", () => {
     const others = ["Veterinarian", "Dog walker", "Bank", "Clinic", "Baby’s name", "Name of the club", "Reference 1", "Parent 2", "Person authorized to pick up the child", "Referred by", "Garderie", "Notaire", "Nom du chien", "Promeneur", "Nom de la troupe", "Référence 2", "Personne autorisée à venir chercher l’enfant", "Recommandé par"];
     for (const other of others) assert.deepEqual(answers(blank(other, "Phone", "Address", "Name", "Email"), [NADIA]), [null, null, null, "Nadia Fortin", "nadia@example.org"], other);

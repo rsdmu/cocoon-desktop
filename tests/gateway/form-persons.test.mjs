@@ -212,6 +212,31 @@ describe("one answer in several boxes", () => {
   });
 });
 
+describe("a person that the form tells about, and does not name", () => {
+  const files = [...NADIA, "Social security number: 000-12-3456"];
+  const MINE = ["Nadia", "Fortin", "000-12-3456", "3 May 1980"];
+  const four = (who, part = "# Request") => answers(formOf(part, `${who}. First name`, `${who}. Last name. 18 letters at most.`, "Social security number", "Date of birth"), files);
+
+  it("has a first and a last name of their own, and the number after them is theirs", () => {
+    for (const who of ["4. Name of the person whose file you want", "Name of an individual you would like to hear about", "Name of person to notify", "Nom de la personne dont vous voulez le dossier"]) {
+      assert.deepEqual(four(who), [null, null, null, null], who);
+      assert.deepEqual(answers(formOf("# Request", `${who}. First name`, `${who}. Last name`, "# Fill in Part IV, if needed", "Social security number"), files), [null, null, null], `${who}, and a title`);
+      assert.deepEqual(answers(formOf(`# ${who}`, "First name", "Last name", "# Taxes", "Social security number"), files), [null, null, null], `${who}, as a title`);
+    }
+    for (const title of ["The person you ask about", "Person whose file you want", "Personne dont vous voulez le dossier"]) {
+      assert.deepEqual(answers(formOf(`# ${title}`, "First name", "Date of birth"), files), [null, null], title);
+    }
+    assert.deepEqual(answers(formOf("# Request", "Address of the person you ask about. City"), files), [null]);
+  });
+
+  it("is the writer when it is who asks, who signs or who will be insured", () => {
+    for (const who of ["4. Name of the person making this request", "Name of the individual who is signing", "Name of person to be insured", "Name of employee", "Name of individual", "Nom de la personne qui remplit ce formulaire"]) {
+      assert.deepEqual(four(who), MINE, who);
+    }
+    for (const title of ["Person to be insured", "Individual tax return", "The person signing"]) assert.deepEqual(answers(formOf(`# ${title}`, "First name"), files), ["Nadia"], title);
+  });
+});
+
 describe("a list of others", () => {
   const rows = (many, label = () => "Name") => Array.from({ length: many }, (_, i) => label(i + 1));
   it("« Name » on four lines, with nobody named over them, is not the person's; an address may take three", () => {
@@ -258,6 +283,18 @@ describe("an address on one line", () => {
     for (const label of ["Address (number, street, city, state, ZIP code)", "Adresse (numéro, rue, ville)", "Address", "Street address", "Address (with apartment number)"]) assert.deepEqual(answers(formOf("# About you", label), NADIA), ["8 Pine Road, Lévis, QC G6V 2B3"], label);
     assert.deepEqual(answers(formOf("# About you", "Address", "City"), NADIA), ["8 Pine Road", "Lévis"]);
     assert.deepEqual(answers(formOf("# About you", "Address", "Phone", "# Birth", "City"), NADIA)[0], "8 Pine Road, Lévis, QC G6V 2B3");
+  });
+
+  it("a home of before takes nothing, and leaves the two homes of today their street", () => {
+    const place = ["Street name and number", "City", "Postal code"];
+    const got = (...rest) => answers(formOf("# Current home address", ...place, "# Mailing address", ...place, ...rest), NADIA);
+    const today = ["8 Pine Road", "Lévis", "G6V 2B3", "8 Pine Road", "Lévis", "G6V 2B3"];
+    const all = "List each place where you have lived in the last three years, wherever it was, excluding your current home address. Line 1. ";
+    for (const rest of [["# Your prior residences", ...place], ["# Résidences antérieures", ...place], ["# Where you lived", ...place.map((label) => [label, { also: `${all}${label}` }])]]) {
+      assert.deepEqual(got(...rest), [...today, null, null, null], rest[0]);
+    }
+    assert.deepEqual(answers(formOf("# Notice to give prior to a move", ...place), NADIA), today.slice(0, 3));
+    assert.deepEqual(answers(formOf("# No previous visit needed", ...place), NADIA), today.slice(0, 3));
   });
 
   it("a home for others is not one's own home", () => {

@@ -40,6 +40,9 @@ function partOf(near: readonly string[], title: string, over: string, label: str
   return said && part && !onlyIfDifferent(part) ? `${part} (${/\bsi\b/i.test(said) ? "si différente" : "if different"})` : part;
 }
 
+/** « List each place where you lived in the last three years, excluding your current address »: too long for a title, but for its end. */
+const BUT_NOW = /\b(?:excluding|except(?: for)?|other than|sauf|à l['’]exception de) (?:your |the |votre |l['’]|la |le )?(?:current|present|(?:adresse|résidence|domicile) actuel).*$/i;
+
 /** Of whom, or of where, the other name of a field says that it is: « Clinic's address. Postal code », « Place of last arrival ». The closest to its end. */
 function contextOf(other: string, title: string, key: string): string {
   // « Mother's name. 12. First name »
@@ -55,6 +58,8 @@ function contextOf(other: string, title: string, key: string): string {
     const role = roleOf(said) || ownerIn(said);
     if (piece === you || (role && role === alsoYou)) return isAboutYou(title) ? "" : shortened(you);
     if (!role && said !== words) return "";
+    const but = words.length > MAX_TITLE ? BUT_NOW.exec(piece)?.[0] : "";
+    if (but) return shortened(but);
     if (words.length > MAX_TITLE || /^(?:do not|ne) |\($/i.test(piece)) continue;
     // « Child 3. Province », under « Mailing address »: copied from another field.
     if (!/^(?:event|billing)?$/.test(role)) return isAddress(title) && !/address|adresse|residen/i.test(other) ? "" : shortened(piece);
