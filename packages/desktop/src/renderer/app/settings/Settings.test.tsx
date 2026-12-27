@@ -118,12 +118,16 @@ describe("SettingsPage", () => {
   it("asks before it keeps conversations for less time, not for more", async () => {
     const { fake } = await open("privacy");
     const keep = screen.getByRole("combobox", { name: "Keep requests and drafts" });
-    fireEvent.change(keep, { target: { value: "365" } });
-    await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ keepHistoryDays: 365 }));
+    expect(within(keep).getByRole<HTMLOptionElement>("option", { selected: true }).label).toBe("Until I delete them");
     fireEvent.change(keep, { target: { value: "0" } });
-    expect(fake.patchSettings).toHaveBeenCalledTimes(1);
+    expect(fake.patchSettings).not.toHaveBeenCalled();
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: 0 }));
+    fireEvent.change(keep, { target: { value: "365" } });
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: 365 }));
+    fireEvent.change(keep, { target: { value: "always" } });
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: null }));
+    expect(fake.patchSettings).toHaveBeenCalledTimes(3);
   });
 
   it("changes a shortcut, tells a conflict, and swaps", async () => {

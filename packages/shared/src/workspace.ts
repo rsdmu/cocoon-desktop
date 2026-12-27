@@ -493,7 +493,8 @@ export interface Settings {
   letterhead: { name: string; signature: string };
   saveFolder: string;
   exportStyle: "clean" | "marked";
-  keepHistoryDays: 0 | 30 | 90 | 365;
+  /** How long conversations are kept, and the copies made before a file is replaced. Null: until the person deletes them. */
+  keepHistoryDays: 0 | 30 | 90 | 365 | null;
   shortcuts: Record<string, string>;
   updatesOptIn: boolean;
   onboarded: boolean;

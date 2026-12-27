@@ -32,8 +32,8 @@ Not to be used: to complete (e.g. health information, court files).
 |---|---|
 | Collection | Reads the files and folders the person chooses. No collection by Cocoon Lab |
 | Use | The assistant runs on the computer, without internet |
-| Keeping | Conversations and working documents encrypted (AES-256-GCM), 90 days by default; 0, 30, 90 or 365 by choice |
-| Not encrypted by Cocoon | Saved files, copies made before replacing (no time limit), list of allowed folders and saves |
+| Keeping | Conversations and working documents encrypted (AES-256-GCM), until the person deletes them; 0, 30, 90 or 365 days by choice |
+| Not encrypted by Cocoon | Saved files, list of allowed folders and saves |
 | Communication | None to Cocoon Lab. To Google, Microsoft, a site or a plugin only if the person turns it on |
 | Destruction | Deletion in Settings. Copies and the `cocoon-state` folder are deleted by hand |
 | Portability (s. 63.5, para. 3) | Export to Word, Excel, PowerPoint, email |
