@@ -1,4 +1,4 @@
-import type { Bus, SessionsPort, SettingsPort, Vault } from "@cocoon/gateway";
+import type { Bus, SettingsPort, Vault } from "@cocoon/gateway";
 import type { LocalBackupManager } from "../../localBackup.js";
 import { keysIn, type Stash } from "./stash.js";
 
@@ -6,27 +6,23 @@ interface TidyDeps {
   vault: Vault;
   bus: Bus;
   settings: SettingsPort;
-  sessions: SessionsPort;
   backups: LocalBackupManager;
   forget: Stash["forget"];
 }
 
 /**
  * The copies of the person's files leave with the history. An original lives as long as a stored
- * document names it, in its present or an earlier version; a backup as long as the settings say,
- * or until the last conversation is deleted. Many deleted at once ask for one pass only.
+ * document names it, in its present or an earlier version; a backup as long as the settings say:
+ * « Delete all » promises that it stays. Many deleted at once ask for one pass only.
  */
-export function createTidy({ vault, bus, settings, sessions, backups, forget }: TidyDeps): { now(): void; dispose(): void } {
+export function createTidy({ vault, bus, settings, backups, forget }: TidyDeps): { now(): void; dispose(): void } {
   let waiting: NodeJS.Timeout | null = null;
-  let deleted = false;
 
   const now = (): void => {
     if (waiting) clearTimeout(waiting);
     waiting = null;
     try {
-      if (deleted && sessions.list().length === 0) backups.clear();
-      else backups.sweep(settings.get().keepHistoryDays);
-      deleted = false;
+      backups.sweep(settings.get().keepHistoryDays);
       forget(new Set(vault.list("docs").flatMap((name) => keysIn(vault.readBytes(name)?.toString("utf8") ?? ""))));
     } catch (error) {
       // A document that cannot be read now may still need its original: the next pass tries again.
@@ -35,7 +31,6 @@ export function createTidy({ vault, bus, settings, sessions, backups, forget }: 
   };
   const stop = bus.on((event) => {
     if (event.type !== "session_deleted" && event.type !== "doc_closed") return;
-    deleted ||= event.type === "session_deleted";
     waiting ??= setTimeout(now, 50).unref();
   });
 

@@ -7,14 +7,17 @@ import { Line } from "./Section.js";
 import type { Saver } from "./saving.js";
 
 type Days = Settings["keepHistoryDays"];
+/** « Until I delete them » is longer than any number of days. */
+const ALWAYS = "always";
+const long = (days: Days): number => days ?? Infinity;
 
 /** How long conversations are kept. Less time deletes some: that is asked first. */
 export function KeepLine({ kept, onSave }: { kept: Days; onSave: Saver["save"] }) {
   const t = useT(settingsWords);
-  const [asked, setAsked] = useState<Days | null>(null);
+  const [asked, setAsked] = useState<NonNullable<Days> | null>(null);
   const choose = (days: Days) => {
-    if (days < kept) setAsked(days);
-    else if (days > kept) void onSave({ keepHistoryDays: days });
+    if (days !== null && days < long(kept)) setAsked(days);
+    else if (long(days) > long(kept)) void onSave({ keepHistoryDays: days });
   };
   return (
     <Line name={t("keep")}>
@@ -22,14 +25,15 @@ export function KeepLine({ kept, onSave }: { kept: Days; onSave: Saver["save"] }
         as="select"
         bare
         label={t("keep")}
-        value={String(kept)}
+        value={kept === null ? ALWAYS : String(kept)}
         options={[
+          { value: ALWAYS, label: t("keepAlways") },
           { value: "365", label: t("keep365") },
           { value: "90", label: t("keep90") },
           { value: "30", label: t("keep30") },
           { value: "0", label: t("keep0") },
         ]}
-        onChange={(value) => choose(Number(value) as Days)}
+        onChange={(value) => choose(value === ALWAYS ? null : (Number(value) as Days))}
       />
       <Dialog
         open={asked !== null}

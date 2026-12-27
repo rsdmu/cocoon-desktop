@@ -11,7 +11,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const oneOf =
-  <T extends string | number>(...allowed: T[]) =>
+  <T extends string | number | null>(...allowed: T[]) =>
   (value: unknown): T | undefined =>
     allowed.find((item) => item === value);
 
@@ -77,7 +77,7 @@ const CHECKS: { [K in keyof Settings]: Check<K> } = {
   },
   saveFolder: folder,
   exportStyle: oneOf("clean", "marked"),
-  keepHistoryDays: oneOf(0, 30, 90, 365),
+  keepHistoryDays: oneOf(null, 0, 30, 90, 365),
   shortcuts,
   updatesOptIn: bool,
   onboarded: bool,

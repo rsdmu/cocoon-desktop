@@ -191,7 +191,7 @@ export const DEFAULT_SETTINGS: Settings = {
   letterhead: { name: "", signature: "" },
   saveFolder: "",
   exportStyle: "clean",
-  keepHistoryDays: 90,
+  keepHistoryDays: null,
   shortcuts: {
     send: "Enter",
     newSession: "Mod+N",

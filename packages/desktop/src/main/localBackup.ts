@@ -47,8 +47,9 @@ export class LocalBackupManager {
     return new Set(this.vault.list(FOLDER).map((name) => name.slice(FOLDER.length + 1)));
   }
 
-  /** Deletes the backups older than `keepDays`. With 0, those of this run stay until `clear`. */
-  sweep(keepDays: number): void {
+  /** Deletes the backups older than `keepDays`; none with null. With 0, those of this run stay until `clear`. */
+  sweep(keepDays: number | null): void {
+    if (keepDays === null) return;
     const oldest = keepDays === 0 ? this.startedAt : Date.now() - keepDays * DAY_MS;
     for (const revisionId of this.kept()) {
       if (Number(REVISION.exec(revisionId)?.[1] ?? 0) < oldest) this.vault.remove(`${FOLDER}/${revisionId}`);

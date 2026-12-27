@@ -52,6 +52,7 @@ export function createRetention({
     sessionOfDoc: (docId) => holders(docId)[0]?.id ?? null,
     sweep() {
       const days = settings.get().keepHistoryDays;
+      if (days === null) return;
       const limit = Date.now() - days * DAY;
       for (const entry of store.all()) {
         const { data } = entry;

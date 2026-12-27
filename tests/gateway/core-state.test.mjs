@@ -510,6 +510,23 @@ describe("sessions", () => {
     assert.throws(() => sessions.get(old), code("not_found"));
   });
 
+  it("deletes nothing by itself until the person sets a limit", () => {
+    mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+    const { sessions, settings } = world();
+    assert.equal(settings.get().keepHistoryDays, null);
+    sessions.create({ origin: "desktop" });
+    mock.timers.tick(20 * 365 * 86_400_000);
+    sessions.sweep();
+    sessions.dispose();
+    const next = world();
+    next.sessions.sweep();
+    assert.equal(next.sessions.list().length, 1);
+    next.settings.patch({ keepHistoryDays: 90 });
+    assert.equal(world().settings.get().keepHistoryDays, 90, "what the person chose is kept");
+    next.settings.patch({ keepHistoryDays: null });
+    assert.equal(world().settings.get().keepHistoryDays, null);
+  });
+
   it("keeps nothing after the app closes when the setting is 0", () => {
     const { sessions, settings } = world();
     settings.patch({ keepHistoryDays: 0 });

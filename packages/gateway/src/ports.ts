@@ -116,7 +116,7 @@ export interface SessionsPort {
   patch(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): SessionSummary;
   remove(id: string): void;
   removeAll(): void;
-  /** Removes what is older than `keepHistoryDays`. Called at start and once a day. */
+  /** Removes what is older than `keepHistoryDays`; nothing when the person set no limit. Called at start and once a day. */
   sweep(): void;
   attachDoc(sessionId: string, docId: string): void;
   detachDoc(sessionId: string, docId: string): void;
