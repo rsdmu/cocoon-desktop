@@ -93,6 +93,11 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       {refusal && <p className="ch-refusal" role="alert" id={ids.refusal}>{say(refusal)}</p>}
       <Chips
         command={command} selection={selection} items={draft.items} still={sending}
+        noMemory={sessionId ? place === "foot" && around.noMemory : Boolean(draft.noMemory)}
+        onMemory={sessionId ? undefined : () => {
+          changeDraft(key, () => ({ noMemory: undefined, madeSession: null }));
+          words.focus();
+        }}
         onDropCommand={dropCommand}
         onDropSelection={() => {
           around.dropSelection();

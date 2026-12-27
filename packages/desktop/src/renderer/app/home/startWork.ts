@@ -3,6 +3,7 @@ import type { DocKind, Example, LocaleCode } from "@cocoon/shared";
 import { toastError } from "../../client/say.js";
 import { actions, client, useLocale, useStore } from "../../client/store.js";
 import { go } from "../areas.js";
+import { beginSession } from "../chat/composer/begin.js";
 import { changeDraft, takeWords } from "../chat/composer/drafts.js";
 
 type Source = Parameters<ReturnType<typeof client>["openDoc"]>[1];
@@ -12,7 +13,7 @@ const OPENABLE = ".docx,.xlsx,.xlsm,.pptx,.csv,.txt,.md,.eml,.pdf,.png,.jpg,.jpe
 
 /** A new conversation that begins with a document. One that could not open leaves nothing behind. */
 async function begin(source: Source): Promise<{ sessionId: string; docId: string }> {
-  const session = await client().createSession();
+  const session = await beginSession();
   try {
     const doc = await client().openDoc(session.id, source);
     if (!("exampleId" in source)) takeWords(session.id);

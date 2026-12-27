@@ -39,7 +39,7 @@ export const GATEWAY = {
  *        GET    /api/events                                         → text/event-stream of GatewayEvent (fetch + bearer)
  *
  *        GET    /api/sessions?q=                                    → SessionSummary[]
- *        POST   /api/sessions             {title?}                  → SessionDetail
+ *        POST   /api/sessions             {title?, memory?: false}  → SessionDetail
  *        GET    /api/sessions/:id                                   → SessionDetail
  *        PATCH  /api/sessions/:id         {title?, pinned?, activeDocId?} → SessionSummary
  *        DELETE /api/sessions/:id                                   → 204
@@ -47,6 +47,13 @@ export const GATEWAY = {
  *        POST   /api/sessions/:id/messages  SendMessageInput        → {user, assistant: ChatMessage}   202, the rest by events
  *        POST   /api/messages/:id/stop                              → ChatMessage
  *        POST   /api/messages/:id/retry                             → {user, assistant}
+ *        POST   /api/messages/:id/remembered/undo                   → ChatMessage        gives back what was there before
+ *        POST   /api/messages/:id/offer   {answer: "yes"|"no"}      → ChatMessage
+ *
+ *        GET    /api/memory                                         → MemoryLine[]       newest first, replaced ones last; this computer only
+ *        PATCH  /api/memory/:id           {text}                    → MemoryLine
+ *        DELETE /api/memory/:id                                     → 204
+ *        DELETE /api/memory                                         → 204
  *
  *        POST   /api/sessions/:id/docs    {path} | {uploadId} | {kind, title?} | {exampleId} → CanvasDoc   open or start
  *        GET    /api/docs/:id                                       → CanvasDoc
@@ -208,6 +215,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updatesOptIn: false,
   onboarded: false,
   nameAsked: false,
+  useMemory: true,
 };
 
 export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];

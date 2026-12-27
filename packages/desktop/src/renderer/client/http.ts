@@ -248,7 +248,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     events: (onEvent, onLink, onGap) => follow(wire, (id) => id === myId, onEvent, onLink, onGap),
 
     sessions: (q) => get("/api/sessions", { q }),
-    createSession: (title) => post("/api/sessions", { title }),
+    createSession: (title, how) => post("/api/sessions", { title, ...how }),
     session: (one) => get(session(one)),
     patchSession: (one, values) => patch(session(one), values),
     deleteSession: (one) => remove(session(one)),
@@ -256,6 +256,13 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     send: (one, input) => post(`${session(one)}/messages`, input),
     stop: (one) => post(`/api/messages/${id(one)}/stop`),
     retry: (one) => post(`/api/messages/${id(one)}/retry`),
+
+    undoRemembered: (one) => post(`/api/messages/${id(one)}/remembered/undo`),
+    answerOffer: (one, answer) => post(`/api/messages/${id(one)}/offer`, { answer }),
+    memory: () => get("/api/memory"),
+    changeMemory: (one, text) => patch(`/api/memory/${id(one)}`, { text }),
+    deleteMemory: (one) => remove(`/api/memory/${id(one)}`),
+    deleteAllMemory: () => remove("/api/memory"),
 
     openDoc: (one, input) => post(`${session(one)}/docs`, input),
     doc: (one) => get(doc(one)),

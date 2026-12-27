@@ -45,6 +45,7 @@ export function listening(raw: CocoonClient, { edits, words, choices }: Parts, a
   wrap("patchSession", (session) => update((s) => putSession(s, session)));
   wrap("deleteSession", (_, [id]) => update((s) => dropSession(s, id)));
   wrap("deleteAllSessions", () => update((s) => ({ ...putApp(s, { sessions: [] }), details: {}, docs: {}, changeSets: {} })));
+  for (const name of ["undoRemembered", "answerOffer"] as const) wrap(name, (message) => update((s) => putMessage(s, message)));
   wrap("stop", (message) => update((s) => putMessage(s, message)));
   wrap("openDoc", (doc) => edits.receive(doc));
   wrap("doc", (doc) => edits.receive(doc));
