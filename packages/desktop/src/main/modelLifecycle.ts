@@ -5,7 +5,7 @@ import {
   type HardwareOverrides, type HardwareProfile,
 } from "@cocoon/hardware";
 import {
-  downloadVariant, findVariantInManifest, loadModelManifest, ModelRegistryStore,
+  bytesKept, downloadVariant, failureOf, findVariantInManifest, loadModelManifest, ModelDownloadError, ModelRegistryStore,
   type DownloadProgress, type InstalledModelRecord, type ModelFileSpec,
   type ModelVariantSpec, type VersionedModelManifest,
 } from "@cocoon/model-manager";
@@ -13,6 +13,9 @@ import type { ModelReadinessStatus, ModelSetupProgressEvent, TierId } from "@coc
 
 const TIER_ORDER: readonly TierId[] = ["large", "medium", "small"];
 const PROGRESS_THROTTLE_MS = 100;
+const GIB = 1024 ** 3;
+/** What stays free on the disk once the files are there: a computer with none left stops working well. */
+const ROOM_GB = 0.5;
 
 export interface ModelLifecycleOptions {
   dataDir: string;
@@ -48,6 +51,8 @@ const parseTierEnv = (): TierId | undefined => {
 
 const filesPresentInDirs = (files: readonly ModelFileSpec[], dirs: readonly string[]): boolean =>
   files.length > 0 && files.every((f) => dirs.some((d) => isFile(path.join(d, f.filename))));
+
+const sizeOf = (variant: ModelVariantSpec): number => variant.files.reduce((sum, f) => sum + f.sizeBytes, 0);
 
 function detectLlamaServerPresent(cocoonRoot: string, binDir: string, dataDir: string, platformId: string): boolean {
   const envBin = process.env.COCOON_LLAMA_SERVER_BIN?.trim();
@@ -150,7 +155,16 @@ export class ModelLifecycleService {
     if (!current) return null;
     const dirs = this.getModelSearchDirs();
     const higher = tierEntry.variants.filter((v) => v.precisionRank > current.precisionRank).sort((a, b) => b.precisionRank - a.precisionRank);
-    return higher.find((c) => checkMemoryFit(hardware, c, { alreadyInstalledOnDisk: filesPresentInDirs(c.files, dirs) }).fits) ?? null;
+    return higher.find((c) =>
+      checkMemoryFit(hardware, c, { alreadyInstalledOnDisk: true }).fits
+      && (filesPresentInDirs(c.files, dirs) || this.hasRoom(hardware, c)),
+    ) ?? null;
+  }
+
+  /** What is still to come fits on the disk. A disk that could not be read says 0: it is tried, not called full. */
+  private hasRoom({ storage: { freeDiskGb } }: HardwareProfile, variant: ModelVariantSpec): boolean {
+    const left = sizeOf(variant) - bytesKept(variant, this.managedModelsDir);
+    return left <= 0 || freeDiskGb === 0 || freeDiskGb * GIB >= left + ROOM_GB * GIB;
   }
 
   getStatus(): ModelReadinessStatus {
@@ -169,6 +183,7 @@ export class ModelLifecycleService {
         warningsEn: ["Local assistant setup information could not be read on this computer."],
         warningsFr: ["Les informations de configuration de l'assistant local sont illisibles sur cet ordinateur."],
         storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
+        keptBytes: 0,
       };
     }
 
@@ -187,8 +202,7 @@ export class ModelLifecycleService {
       warningsFr.push("Votre ordinateur utilise un disque dur classique — les fichiers volumineux sont plus rapides sur un SSD.");
     }
 
-    const diskFit = checkMemoryFit(hardware, recVariant, { alreadyInstalledOnDisk: installed.present });
-    if ((!installed.present && diskFit.blockingReason?.includes("free disk space")) || hardware.storage.freeDiskGb < 2) {
+    if ((!installed.present && !this.hasRoom(hardware, recVariant)) || hardware.storage.freeDiskGb < 2) {
       warningsEn.push(`Low available storage (${hardware.storage.freeDiskGb.toFixed(1)} GB free). Free up space before setting up the local assistant.`);
       warningsFr.push(`Espace de stockage faible (${hardware.storage.freeDiskGb.toFixed(1)} Go disponibles). Libérez de l'espace avant de configurer l'assistant local.`);
     }
@@ -213,6 +227,7 @@ export class ModelLifecycleService {
       canUpgradePrecision: upgradeTarget !== null, upgradeTargetQuantization: upgradeTarget?.quantization ?? null,
       canRollback: rollbackCount > 0, rollbackCount, warningsEn, warningsFr,
       storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
+      keptBytes: bytesKept(recVariant, this.managedModelsDir),
     };
   }
 
@@ -260,7 +275,8 @@ export class ModelLifecycleService {
       }
 
       const tierEntry = manifest.tiers[targetTier];
-      const totalBytes = targetVariant.files.reduce((sum, f) => sum + f.sizeBytes, 0);
+      if (!this.hasRoom(hardware, targetVariant)) throw new ModelDownloadError("Not enough free space on the disk.", undefined, "space");
+      const totalBytes = sizeOf(targetVariant);
       const fileBytes = new Map<string, number>();
 
       const onShardProgress = (p: DownloadProgress): void => {
@@ -284,12 +300,13 @@ export class ModelLifecycleService {
       emit(makeEvent(op, "done", 100, "Local assistant is ready.", "L'assistant local est prêt.", totalBytes, totalBytes), true);
       return this.getStatus();
     } catch (err) {
-      if (controller.signal.aborted || (err instanceof Error && /abort|cancel/i.test(err.message))) {
+      // Only the person cancels: a connection that breaks also says « aborted ».
+      if (controller.signal.aborted) {
         emit(makeEvent(op, "cancelled", 0, "Setup cancelled.", "Configuration annulée."), true);
         return this.getStatus();
       }
       const detail = err instanceof Error ? err.message : String(err);
-      emit(makeEvent(op, "error", 0, `Local assistant setup could not complete: ${detail}`, `La configuration de l'assistant local n'a pas pu se terminer : ${detail}`), true);
+      emit({ ...makeEvent(op, "error", 0, `Local assistant setup could not complete: ${detail}`, `La configuration de l'assistant local n'a pas pu se terminer : ${detail}`), why: failureOf(err) }, true);
       throw err;
     } finally {
       this.activeAbortController = null;
@@ -311,7 +328,7 @@ export class ModelLifecycleService {
       return this.getStatus();
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      emit(makeEvent("rollback", "error", 0, `Could not restore previous local version: ${detail}`, `Impossible de rétablir la version locale précédente : ${detail}`));
+      emit({ ...makeEvent("rollback", "error", 0, `Could not restore previous local version: ${detail}`, `Impossible de rétablir la version locale précédente : ${detail}`), why: "other" });
       throw err;
     }
   }
