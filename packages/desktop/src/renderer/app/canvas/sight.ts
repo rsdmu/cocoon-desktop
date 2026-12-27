@@ -107,7 +107,8 @@ export function useSight(docId: string, change: Change | undefined): Sight {
   useEffect(() => {
     // Nothing waits: what comes next comes with the words, and loses them only if it stays out of sight.
     if (!id) return setOffered(true);
-    const timer = window.setTimeout(() => setOffered(may), SETTLED_MS);
+    // Not told yet by a busy computer: it is looked at, so that the words do not change under the hand.
+    const timer = window.setTimeout(() => setOffered(may || isSeenNow(id)), SETTLED_MS);
     return () => window.clearTimeout(timer);
   }, [may, id]);
 
