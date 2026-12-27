@@ -7,7 +7,7 @@ import { homeWords } from "../../i18n/home.js";
 import { ownLocale, useT } from "../../i18n/index.js";
 import { Button, Segment } from "@cocoon/kit";
 import { goOnIn } from "../chat/composer/drafts.js";
-import { gigabytes, isAtWork, isBroken, isTight, sizeOf } from "./ModelSetup.js";
+import { gigabytes, isAtWork, isBroken, isTight, leftOf, sizeOf } from "./ModelSetup.js";
 
 const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français" }];
 
@@ -36,6 +36,7 @@ export function Onboarding() {
   // It speaks the language of the computer from the first word; the choice stays below.
   useEffect(() => greet(locale), []); // eslint-disable-line react-hooks/exhaustive-deps -- before any choice
   const size = model ? sizeOf(model, null) : 0;
+  const left = model ? leftOf(model, size) : 0;
   // Home says how it goes, and why when no download would help.
   const missing = model !== null && !model.ready && !working && !isBroken(model) && !isWeak(model) && !isTight(model, size);
   const getAndFinish = () => {
@@ -57,7 +58,7 @@ export function Onboarding() {
       {missing ? (
         <div className="hm-first-acts">
           <Button kind="solid" size="l" full aria-describedby="hm-first-size" onPress={getAndFinish}>{t("getAndStart")}</Button>
-          <p id="hm-first-size">{size > 0 ? t("getSize", { size: gigabytes(locale, size) }) : t("getOnce")}</p>
+          <p id="hm-first-size">{left > 0 ? t(left < size ? "getRest" : "getSize", { size: gigabytes(locale, left) }) : t("getOnce")}</p>
           <Button kind="plain" size="l" full onPress={finish}>{t("later")}</Button>
         </div>
       ) : (

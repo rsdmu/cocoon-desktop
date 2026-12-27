@@ -54,6 +54,8 @@ export function Button(props: ButtonProps) {
   useImperativeHandle(ref, () => node.current as HTMLButtonElement, [href === undefined]);
   const made = useId();
   const closed = Boolean(why);
+  // A page of the web opens beside Cocoon, never in its place.
+  const away = href?.startsWith("https://") ? { target: "_blank", rel: "noreferrer" } : undefined;
   const told = useTold(done);
   const most = useMost(busy, progress);
   const measured = busy && progress !== null;
@@ -109,7 +111,7 @@ export function Button(props: ButtonProps) {
       {href === undefined ? (
         <button {...shared} ref={node} type={type}>{inside}</button>
       ) : (
-        <a {...shared} ref={node as unknown as Ref<HTMLAnchorElement>} href={closed ? undefined : href} role={closed ? "link" : undefined} tabIndex={closed ? 0 : undefined}>
+        <a {...shared} {...away} ref={node as unknown as Ref<HTMLAnchorElement>} href={closed ? undefined : href} role={closed ? "link" : undefined} tabIndex={closed ? 0 : undefined}>
           {inside}
         </a>
       )}

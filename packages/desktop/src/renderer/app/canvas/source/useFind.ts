@@ -16,20 +16,32 @@ export interface Find {
   go: (by: 1 | -1) => void;
 }
 
-/** Reads the pages one after the other from the one in sight, so that the first match comes at once. */
-export function useFind(count: number, textOf: (page: number) => Promise<string>, pageNow: () => number, onHit: (hit: Hit) => void): Find {
+/** The same hit when it still stands, else the next one, else the first. */
+const after = (hits: Hit[], was: Hit | null): Hit | null =>
+  hits.find((one) => !was || one.page > was.page || (one.page === was.page && one.start >= was.start)) ?? hits[0] ?? null;
+
+/**
+ * Reads the pages one after the other from the one in sight, so that the first match comes at once.
+ * `written`: what the person writes over the pages. When it changes they are counted again, and nothing moves.
+ */
+export function useFind(count: number, textOf: (page: number) => Promise<string>, written: string, pageNow: () => number, onHit: (hit: Hit) => void): Find {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ hits: Hit[]; busy: boolean }>({ hits: [], busy: false });
   const [current, setCurrent] = useState<Hit | null>(null);
-  const folds = useRef(new Map<number, Fold>());
+  /** By page. What is written in a form changes the words of its page: they are read again then. */
+  const folds = useRef(new Map<number, { from: string; words: Fold }>());
   const tell = useRef(onHit);
   tell.current = onHit;
 
   useEffect(() => folds.current.clear(), [textOf]);
 
+  const asked = useRef<{ query: string; textOf: unknown; written: string } | null>(null);
   useEffect(() => {
-    setCurrent(null);
+    const was = asked.current;
+    const again = open && was?.query === query && was.textOf === textOf && was.written !== written;
+    asked.current = open ? { query, textOf, written } : null;
+    if (!again) setCurrent(null);
     if (!open || !query.trim()) {
       setResult({ hits: [], busy: false });
       return;
@@ -37,19 +49,19 @@ export function useFind(count: number, textOf: (page: number) => Promise<string>
     let gone = false;
     const start = setTimeout(async () => {
       const byPage = new Map<number, Hit[]>();
-      const from = Math.max(1, pageNow());
-      let chosen = false;
+      const first = Math.max(1, pageNow());
+      let chosen = again;
       let total = 0;
-      const show = (busy: boolean) => setResult({ hits: [...byPage.keys()].sort((a, b) => a - b).flatMap((page) => byPage.get(page) ?? []), busy });
-      setResult({ hits: [], busy: true });
+      const all = () => [...byPage.keys()].sort((a, b) => a - b).flatMap((page) => byPage.get(page) ?? []);
+      const show = (busy: boolean) => setResult({ hits: all(), busy });
+      if (!again) setResult({ hits: [], busy: true });
       for (let i = 0; i < count && total < MOST; i += 1) {
-        const page = ((from - 1 + i) % count) + 1;
-        let words = folds.current.get(page);
-        if (!words) {
-          words = fold(await textOf(page).catch(() => ""));
-          if (gone) return;
-          folds.current.set(page, words);
-        }
+        const page = ((first - 1 + i) % count) + 1;
+        const from = await textOf(page).catch(() => "");
+        if (gone) return;
+        const known = folds.current.get(page);
+        const words = known?.from === from ? known.words : fold(from);
+        folds.current.set(page, { from, words });
         const found = findIn(page, words, query, MOST - total);
         if (found.length) {
           byPage.set(page, found);
@@ -61,15 +73,16 @@ export function useFind(count: number, textOf: (page: number) => Promise<string>
             tell.current(found[0]);
           }
         }
-        if (i % 25 === 24) show(true);
+        if (i % 25 === 24 && !again) show(true);
       }
       show(false);
+      if (again) setCurrent((before) => after(all(), before));
     }, 160);
     return () => {
       gone = true;
       clearTimeout(start);
     };
-  }, [open, query, count, textOf, pageNow]);
+  }, [open, query, count, textOf, written, pageNow]);
 
   const { hits, busy } = result;
   const at = current ? hits.indexOf(current) : -1;

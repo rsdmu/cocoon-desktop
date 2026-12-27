@@ -92,7 +92,7 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
     if (status === 401) onSignedOut();
     return errorOf(status, body);
   };
-  const call = async (method: string, path: string, body?: unknown, query?: Query): Promise<Response> => {
+  const call = async (method: string, path: string, body?: unknown, query?: Query, most?: number): Promise<Response> => {
     let response: Response;
     const sent = body === undefined ? undefined : JSON.stringify(body);
     try {
@@ -101,6 +101,7 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
         headers: { ...bearer(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
         body: sent,
         cache: "no-store",
+        signal: most ? AbortSignal.timeout(most) : undefined,
         // The last words typed, or a last act, still leave when the page is closed or read again.
         keepalive: method !== "GET" && (sent?.length ?? 0) < KEEPALIVE_CHARS,
       });
@@ -121,7 +122,7 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
     get: <T>(path: string, query?: Query) => read<T>(call("GET", path, undefined, query)),
     post: <T>(path: string, body: unknown = {}, query?: Query) => read<T>(call("POST", path, body, query)),
     put: <T>(path: string, body: unknown) => read<T>(call("PUT", path, body)),
-    patch: <T>(path: string, body: unknown) => read<T>(call("PATCH", path, body)),
+    patch: <T>(path: string, body: unknown, most?: number) => read<T>(call("PATCH", path, body, undefined, most)),
     remove: <T>(path: string, query?: Query) => read<T>(call("DELETE", path, undefined, query)),
     url: async (path: string): Promise<string> => URL.createObjectURL(await (await call("GET", path)).blob()),
   };
@@ -202,7 +203,7 @@ function follow(wire: Wire, isMe: (deviceId: string) => boolean, onEvent: (event
 }
 
 /** `fetch` does not say how much has left: only this older way does. */
-function upload(wire: Wire, file: File, onProgress?: (part: number) => void): ReturnType<CocoonClient["upload"]> {
+function upload(wire: Wire, file: File, onProgress?: (part: number) => void, stop?: AbortSignal): ReturnType<CocoonClient["upload"]> {
   return new Promise((done, refused) => {
     const request = new XMLHttpRequest();
     request.open("POST", wire.address("/api/uploads", { name: file.name }));
@@ -216,9 +217,13 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void): Re
       onProgress?.(1);
       done(body as { uploadId: string; name: string; size: number });
     };
+    stop?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);
   });
 }
+
+/** The choices leave one after the other: one that never ends would hold those made after it. */
+const SETTINGS_MS = 8000;
 
 /** The gateway by HTTP: one line for one route of `gateway.ts`. */
 export function createHttpClient(options: HttpOptions): CocoonClient {
@@ -271,7 +276,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     sourceUrl: (one) => wire.url(`${doc(one)}/source`),
     assetUrl: (one, assetId) => wire.url(`${doc(one)}/assets/${id(assetId)}`),
     sendWordDoc: (input) => post("/api/docs/word", input),
-    upload: (file, onProgress) => upload(wire, file, onProgress),
+    upload: (file, onProgress, stop) => upload(wire, file, onProgress, stop),
 
     decide: (one, approved, reason) => post(`/api/approvals/${id(one)}`, { approved, reason }),
 
@@ -304,7 +309,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     removeWord: () => post("/api/word/remove"),
 
     settings: () => get("/api/settings"),
-    patchSettings: (values) => patch("/api/settings", values),
+    patchSettings: (values) => patch("/api/settings", values, SETTINGS_MS),
     resetSettings: (keys) => post("/api/settings/reset", { keys }),
     model: () => get("/api/model"),
     prepareModel: (upgrade) => post("/api/model/prepare", { upgrade }),

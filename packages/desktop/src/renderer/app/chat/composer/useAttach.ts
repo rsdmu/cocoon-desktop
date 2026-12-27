@@ -6,7 +6,7 @@ import { composerWords } from "../../../i18n/composer.js";
 import { useSay, useT } from "../../../i18n/index.js";
 import { toast } from "@cocoon/kit";
 import { readDraft, type DraftItem } from "./drafts.js";
-import { attach, baseName, detach, dropped, pastedFiles, refuseFolder, retryUpload, uploadFiles } from "./files.js";
+import { attach, baseName, detach, detachAll, dropped, pastedFiles, refuseFolder, retryUpload, uploadFiles } from "./files.js";
 
 const carriesFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes("Files");
 
@@ -30,7 +30,7 @@ export function useAttach({ key, still, tell, focus }: AttachInput) {
   };
   const addFiles = (files: File[]) => {
     if (still) return;
-    uploadFiles(key, files, (name) => tell(t("attached", { name })));
+    uploadFiles(key, files, (names) => tell(names.length === 1 ? t("attached", { name: names[0] }) : t("attachedMany", { n: names.length })));
     focus();
   };
   const pick = async (kind: "file" | "folder") => {
@@ -49,6 +49,11 @@ export function useAttach({ key, still, tell, focus }: AttachInput) {
     remove: (item: DraftItem) => {
       detach(key, item.key);
       tell(t("removed", { name: item.name }));
+      focus();
+    },
+    removeAll: () => {
+      detachAll(key);
+      tell(t("removedAll"));
       focus();
     },
     onPaste: (event: ClipboardEvent) => {
