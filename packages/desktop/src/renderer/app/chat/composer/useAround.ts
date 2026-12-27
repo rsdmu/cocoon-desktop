@@ -47,6 +47,7 @@ export function useAround(sessionId: string | null, draft: Draft) {
     /** Before the first answer of the gateway, nothing is lost yet. */
     linked: linkState === "on" || !app,
     kind: docs.find((doc) => doc.id === session?.activeDocId)?.kind ?? ("none" as const),
+    noMemory: session?.memory === false,
     answer: session?.messages.find((message) => message.role === "assistant" && message.status === "streaming"),
     selection: about ? selected : null,
     dropSelection: () => setPutAway(selected && signOf(selected)),

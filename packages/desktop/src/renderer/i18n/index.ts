@@ -33,6 +33,13 @@ export function nights(from: number, to: number): number {
   return Math.round((day(to) - day(from)) / 86_400_000);
 }
 
+/** « December 27 », with its year when it is another one. */
+export function dayOf(locale: LocaleCode, iso: string, now = Date.now()): string {
+  const then = new Date(iso);
+  const other = then.getFullYear() !== new Date(now).getFullYear();
+  return new Intl.DateTimeFormat(tagOf(locale), { day: "numeric", month: "long", ...(other ? { year: "numeric" } : {}) }).format(then);
+}
+
 export function when(locale: LocaleCode, iso: string, now = Date.now()): string {
   const tag = tagOf(locale);
   const then = new Date(iso);

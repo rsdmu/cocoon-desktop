@@ -1,5 +1,5 @@
 import {
-  newId, type Approval, type CanvasDoc, type ChangeSet, type ChatMessage, type ReplacedCopies, type RunStep, type SendMessageInput, type SessionDetail,
+  newId, type Approval, type CanvasDoc, type ChangeSet, type ChatMessage, type MemoryLine, type ReplacedCopies, type RunStep, type SendMessageInput, type SessionDetail,
   type SessionSummary,
 } from "@cocoon/shared";
 import { both, p } from "./fixtures/make.js";
@@ -20,12 +20,12 @@ export class OfficeTalk extends OfficeWork {
     const holds = (words: string) => words.toLowerCase().includes(wanted);
     return this.reply(() => this.held.details.filter((one) => holds(one.title) || one.messages.some((m) => holds(m.text))).map(summaryOfSession));
   }
-  createSession(title?: string): Promise<SessionDetail> {
+  createSession(title?: string, how?: { memory: false }): Promise<SessionDetail> {
     return this.reply(() => {
       const at = new Date().toISOString();
       const detail: SessionDetail = {
         id: newId("s"), title: title ?? this.held.ctx.t("New conversation", "Nouvelle conversation"), createdAt: at, updatedAt: at,
-        origin: "desktop", pinned: false, running: false, activeDocId: null, docs: [], messages: [], changeSets: [], approvals: [],
+        origin: "desktop", pinned: false, running: false, activeDocId: null, docs: [], messages: [], changeSets: [], approvals: [], ...how,
       };
       this.held.details.unshift(detail);
       this.tellSession(detail);
@@ -44,6 +44,43 @@ export class OfficeTalk extends OfficeWork {
       this.held.app.sessions = this.held.details.map(summaryOfSession);
       this.emit({ type: "session_deleted", sessionId: id });
     });
+  }
+  private told(messageId: string, change: (message: ChatMessage) => Partial<ChatMessage>): Promise<ChatMessage> {
+    return this.reply(() => {
+      const detail = this.held.details.find((one) => one.messages.some((message) => message.id === messageId));
+      const at = detail?.messages.findIndex((message) => message.id === messageId) ?? -1;
+      if (!detail || at < 0) return refuse("not_found", both("This is not there any more.", "Ceci n’est plus là."));
+      const message = { ...detail.messages[at], ...change(detail.messages[at]) };
+      detail.messages[at] = message;
+      this.emit({ type: "message", message });
+      return message;
+    });
+  }
+  undoRemembered(messageId: string): Promise<ChatMessage> {
+    return this.told(messageId, ({ remembered }) => ({ remembered: remembered && { ...remembered, undone: true } }));
+  }
+  answerOffer(messageId: string, answer: "yes" | "no"): Promise<ChatMessage> {
+    return this.told(messageId, ({ offer }) => ({
+      offer: offer && { ...offer, answer },
+      ...(offer && answer === "yes" ? { remembered: { id: offer.id, text: offer.text, where: "memory" as const } } : {}),
+    }));
+  }
+  memory(): Promise<MemoryLine[]> {
+    return this.reply(() => this.held.memory);
+  }
+  changeMemory(id: string, text: string): Promise<MemoryLine> {
+    return this.reply(() => {
+      const found = this.held.memory.find((one) => one.id === id) ?? refuse("not_found", both("This is not there any more.", "Ceci n’est plus là."));
+      const line = { ...found, text };
+      this.held.memory = this.held.memory.map((one) => (one.id === id ? line : one));
+      return line;
+    });
+  }
+  deleteMemory(id: string): Promise<void> {
+    return this.reply(() => void (this.held.memory = this.held.memory.filter((one) => one.id !== id)));
+  }
+  deleteAllMemory(): Promise<void> {
+    return this.reply(() => void (this.held.memory = []));
   }
   copies(): Promise<ReplacedCopies> {
     return this.reply(() => this.kept);

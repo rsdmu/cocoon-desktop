@@ -1,8 +1,8 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type AppState, type ContentAfter, type RemovalResult, type Settings, type UpdateStatus } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type MemoryLine, type Settings, type UpdateStatus, type ContentAfter, type RemovalResult } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
-import type { CocoonClient } from "../../client/types.js";
+import { ClientError, type CocoonClient } from "../../client/types.js";
 import { Toasts } from "@cocoon/kit";
 import type { SettingsSection } from "../areas.js";
 import { SettingsPage } from "./Settings.js";
@@ -32,6 +32,7 @@ async function open(section: SettingsSection, given: { settings?: Partial<Settin
       return (settings = { ...settings, ...first });
     }),
     deleteAllSessions: vi.fn(async () => undefined),
+    memory: vi.fn(async () => []),
     copies: vi.fn(async () => ({ files: 0, bytes: 0 })),
     revokeGrant: vi.fn(async () => undefined),
     pick: vi.fn(async () => ({ grants: app.grants, picked: ["/Users/a/Letters"] })),
@@ -129,6 +130,45 @@ describe("SettingsPage", () => {
     fireEvent.change(keep, { target: { value: "always" } });
     await waitFor(() => expect(fake.patchSettings).toHaveBeenLastCalledWith({ keepHistoryDays: null }));
     expect(fake.patchSettings).toHaveBeenCalledTimes(3);
+  });
+
+  it("lists what is remembered, to write again and to delete", async () => {
+    const lines: MemoryLine[] = [
+      { id: "m1", text: "The office closes at 4 pm", createdAt: "2025-12-27T12:00:00Z", session: { id: "s1", title: "Office hours" } },
+      { id: "m2", text: "The office closes at 5 pm", createdAt: "2025-11-03T12:00:00Z", replacedAt: "2025-12-27T12:00:00Z" },
+    ];
+    const refusal = new ClientError("bad_request", { en: "A password is not kept.", fr: "Un mot de passe n’est pas gardé." });
+    const changeMemory = vi.fn(async (id: string, text: string) => {
+      if (text === "secret") throw refusal;
+      return { ...lines[0], id, text };
+    });
+    const deleteMemory = vi.fn(async () => undefined);
+    const deleteAllMemory = vi.fn(async () => undefined);
+    const { fake } = await open("memory", { client: { memory: async () => lines, changeMemory, deleteMemory, deleteAllMemory } });
+    await screen.findByText("The office closes at 4 pm");
+    // What was replaced is said, and can only be deleted.
+    screen.getByText(/Replaced on/);
+    expect(screen.getAllByRole("button", { name: /^Change/ })).toHaveLength(1);
+    const field = () => screen.getByRole<HTMLInputElement>("textbox", { name: "What to remember" });
+    fireEvent.click(screen.getByRole("button", { name: /^Change/ }));
+    fireEvent.change(field(), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("A password is not kept.");
+    fireEvent.keyDown(field(), { key: "Escape" });
+    screen.getByText("The office closes at 4 pm");
+    fireEvent.click(screen.getByRole("button", { name: /^Change/ }));
+    fireEvent.change(field(), { target: { value: "The office closes at 3 pm" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The office closes at 3 pm");
+    // One press asks, the next deletes.
+    fireEvent.click(screen.getByRole("button", { name: /^Delete “The office closes at 5/ }));
+    expect(deleteMemory).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    await waitFor(() => expect(screen.queryByText("The office closes at 5 pm")).toBeNull());
+    expect(deleteMemory).toHaveBeenCalledExactlyOnceWith("m2");
+    fireEvent.click(screen.getByRole("switch", { name: /^Use memory/ }));
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ useMemory: false }));
+    expect(deleteAllMemory).not.toHaveBeenCalled();
   });
 
   it("removes Cocoon with the choice made for the content, and says why it could not", async () => {

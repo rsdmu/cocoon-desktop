@@ -5,6 +5,7 @@ import { shellWords } from "../../i18n/shell.js";
 import { translate } from "../../i18n/index.js";
 import { toast } from "@cocoon/kit";
 import { go } from "../areas.js";
+import { beginSession } from "../chat/composer/begin.js";
 import { takeWords } from "../chat/composer/drafts.js";
 import { pathOf } from "./host.js";
 
@@ -41,7 +42,7 @@ async function openAll(asked: string | null, all: Opening[], locale: LocaleCode)
   let sessionId = asked;
   if (sessionId === null) {
     try {
-      sessionId = (await client().createSession()).id;
+      sessionId = (await beginSession()).id;
     } catch (error) {
       fail(error, t("newFailed"));
       return false;

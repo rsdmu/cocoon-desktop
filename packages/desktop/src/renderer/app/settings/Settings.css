@@ -69,6 +69,13 @@
 .st-path { overflow-wrap: anywhere; }
 .st-page .st-grant { padding-inline: 0; }
 
+/* ── One thing remembered ── */
+.st-memory .ct-field { flex: 1 1 260px; }
+.st-memory[data-old] .st-line-name > span { color: var(--ct-ink-3); }
+.st-memory[data-sought] { background: var(--ct-hover); box-shadow: calc(-1 * var(--ct-space-2)) 0 var(--ct-hover), var(--ct-space-2) 0 var(--ct-hover); }
+.st-memory small a { color: inherit; }
+.st-lines > .st-second { padding: var(--ct-space-4) 0; }
+
 .st-lines > .st-switch { margin-inline: 0; padding: var(--ct-space-2) 0; border-radius: 0; }
 .st-check { display: grid; gap: var(--ct-space-3); padding: var(--ct-space-4) 0; }
 

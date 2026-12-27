@@ -8,6 +8,7 @@ import type {
   TaskShortcut,
 } from "./types.js";
 import type { FormField } from "./formField.js";
+import type { MemoryTold } from "./memory.js";
 
 /**
  * The workspace: one conversation on the right, one piece of work on the left.
@@ -257,7 +258,7 @@ export interface Comparison {
   notes: Bilingual[];
 }
 
-export interface ChatMessage {
+export interface ChatMessage extends MemoryTold {
   id: string;
   sessionId: string;
   role: "user" | "assistant";
@@ -297,6 +298,8 @@ export interface SessionSummary {
   /** The work shown on the left, and the others opened in this conversation. */
   activeDocId: string | null;
   docs: DocSummary[];
+  /** It reads no memory and keeps none. Chosen when it is made, and never changed. */
+  memory?: false;
 }
 
 export interface SessionDetail extends SessionSummary {
@@ -500,6 +503,8 @@ export interface Settings {
   onboarded: boolean;
   /** The name that signs was asked, and given or not: it is never asked again. */
   nameAsked: boolean;
+  /** Off: nothing of the memory is read, and nothing is kept. The lines stay. */
+  useMemory: boolean;
 }
 
 /* ───────── Saving ───────── */
