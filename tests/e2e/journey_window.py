@@ -163,7 +163,7 @@ def test_the_download_stops_and_goes_on(person: Person, cocoon: Cocoon) -> None:
 def test_a_download_that_failed_says_why(person: Person, cocoon: Cocoon) -> None:
     page = person.page
     missing = page.get_by_test_id("model-missing")
-    for why, word in (("network", "modelNetwork"), ("space", "modelFull"), ("damaged", "modelDamaged"), ("other", "modelFailedLine")):
+    for why, word in (("network", "modelNetwork"), ("space", "modelFull"), ("damaged", "modelDamaged"), ("other", "modelOther"), (None, "modelFailedLine")):
         cocoon.download("error", why=why)
         expect(missing.get_by_role("alert")).to_contain_text(person.t(f"home.{word}"))
         expect(person.button("home.retry", missing)).to_be_enabled()

@@ -45,9 +45,9 @@ export const leftOf = (model: ModelReadinessStatus, size: number) => Math.max(0,
 /** What is still to come does not fit in the room that is left. */
 export const isTight = (model: ModelReadinessStatus, size: number) => size > 0 && model.freeDiskGb * GIGA < leftOf(model, size);
 
-/** One sentence for each reason, with what to do. */
-const FAILED = { network: "modelNetwork", space: "modelFull", damaged: "modelDamaged", other: "modelFailedLine" } as const;
-const failedWords = (t: Say, { why = "other" }: Failed): string => t(FAILED[why]);
+/** One sentence for each reason, with what to do. Without a reason, what to look at first. */
+const FAILED = { network: "modelNetwork", space: "modelFull", damaged: "modelDamaged", other: "modelOther" } as const;
+const failedWords = (t: Say, { why }: Failed): string => t(why ? FAILED[why] : "modelFailedLine");
 
 /** What is asked of the computer again while its disk is full: the person makes room elsewhere, then comes back. */
 const LOOK_MS = 15_000;
