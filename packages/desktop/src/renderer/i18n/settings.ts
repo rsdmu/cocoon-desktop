@@ -349,7 +349,7 @@ export const settingsWords = words({
     versionsKept: "Versions précédentes",
     version: "Version",
     versions: "Nouvelles versions",
-    versionsLine: "Cocoon n’en cherche jamais de lui-même. Quand vous en installez une, vos fichiers, brouillons et réglages restent.",
+    versionsLine: "Cocoon n’en cherche jamais lui-même. Quand vous en installez une, vos fichiers, vos brouillons et vos réglages restent.",
     holdBack: "Maintenir pour rétablir",
     holdBackAgain: "Appuyez encore",
     aboutLine: "Un logiciel libre qui fonctionne sur cet ordinateur. Vos fichiers et vos demandes y restent, et aucune donnée d’utilisation n’est recueillie.",
