@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import type { ConnectorItem } from "@cocoon/shared";
-import { Button, Icon, Notice, Skeleton } from "@cocoon/kit";
+import { Button, Icon, Notice, Skeleton, tagOf } from "@cocoon/kit";
 import { useLocale } from "../../client/store.js";
 import { useSay, useT, when } from "../../i18n/index.js";
 import { connectorWords, countOf } from "../../i18n/connectors.js";
@@ -12,7 +12,7 @@ function dateOf(locale: "en" | "fr", iso: string, now = Date.now()): string {
   const at = Date.parse(iso);
   if (Number.isNaN(at)) return "";
   if (at <= now) return when(locale, iso, now);
-  return new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "medium", timeStyle: "short" }).format(at);
+  return new Intl.DateTimeFormat(tagOf(locale), { dateStyle: "medium", timeStyle: "short" }).format(at);
 }
 
 export function ItemWords({ item }: { item: ConnectorItem }) {

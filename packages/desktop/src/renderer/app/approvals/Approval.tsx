@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Approval, Connector, LocaleCode } from "@cocoon/shared";
-import { Button, Icon, Pixels } from "@cocoon/kit";
+import { Button, Icon, Pixels, tagOf } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { actWords, approvalWords } from "../../i18n/approvals.js";
 import { toastError } from "../../client/say.js";
@@ -11,7 +11,7 @@ import "./Approval.css";
 function timeWords(ms: number, locale: LocaleCode): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   const unit = (n: number, name: "minute" | "second") =>
-    new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA", { style: "unit", unit: name, unitDisplay: "short" }).format(n);
+    new Intl.NumberFormat(tagOf(locale), { style: "unit", unit: name, unitDisplay: "short" }).format(n);
   return seconds >= 60 ? `${unit(Math.floor(seconds / 60), "minute")} ${unit(seconds % 60, "second")}` : unit(seconds, "second");
 }
 
