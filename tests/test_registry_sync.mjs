@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -221,6 +222,8 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     const [weak, sold8, full] = [on(4), on(7.75), on(8, 0.2)];
     assert.deepEqual([weak, sold8, full].map((s) => [s.installedModelPresent, s.ready]), [[true, false], [true, true], [true, true]]);
     assert.ok(full.warningsEn.some((w) => /Low available storage/.test(w)));
+    // A better version that has no room is not offered.
+    assert.deepEqual([on(14, 0.5).canUpgradePrecision, on(14, 1).canUpgradePrecision], [false, true]);
 
     const service14Gb = new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
@@ -259,9 +262,9 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     const binDir = path.join(dataDir, "bin");
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, process.platform === "win32" ? "llama-server.exe" : "llama-server"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-    const on = (totalRamGb) => new ModelLifecycleService({
+    const on = (totalRamGb, freeDiskGb = 50) => new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
-      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb: 50 } }, skipHostProbes: true,
+      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
     });
     const runs = (totalRamGb) => resolveRuntimeModel({ env: {}, manifestPath, stateDir: dataDir, hardwareOverrides: { totalRamGb } }).tier;
 
@@ -270,5 +273,70 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     // « Install » on the smaller computer: what the page calls ready is what runs.
     const small = await on(8).prepareLocalModel();
     assert.deepEqual([small.ready, small.activeTier, runs(8), runs(7.75), runs(16)], [true, "small", "small", "small", "medium"]);
+    // Files that are there already ask for no room.
+    assert.equal((await on(8, 0.2).prepareLocalModel()).ready, true);
+  });
+
+  /** A small model that comes from `url`, of the size that is said, on a computer with this much free. */
+  const small = (name, url, sizeBytes) => {
+    const dataDir = path.join(tmpRoot, name);
+    const manifest = buildFixtureManifest(artifacts);
+    Object.assign(manifest.tiers.small.variants[0].files[0], { url, sizeBytes });
+    fs.mkdirSync(dataDir, { recursive: true });
+    const own = path.join(dataDir, "models.json");
+    fs.writeFileSync(own, JSON.stringify(manifest));
+    const part = path.join(dataDir, "models", ".staging", "q4_k_m-testrev0001", `${artifacts.smallV1.filename}.part`);
+    const on = (freeDiskGb) => new ModelLifecycleService({
+      dataDir, modelsDir: path.join(dataDir, "models"), manifestPath: own, binDir: path.join(dataDir, "bin"), cocoonRoot: tmpRoot,
+      hardwareOverrides: { totalRamGb: 8, freeRamGb: 6, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
+    });
+    const last = async (service) => {
+      const events = [];
+      await service.prepareLocalModel({ onProgress: (one) => events.push(one) }).catch(() => undefined);
+      return { phase: events.at(-1).phase, why: events.at(-1).why };
+    };
+    return { on, last, part };
+  };
+  const low = ({ warningsEn }) => warningsEn.some((line) => /Low available storage/.test(line));
+
+  it("Test 5: a connection that breaks is a failure with its reason; only the person cancels", async () => {
+    let asked = 0;
+    const server = http.createServer((_req, res) => {
+      asked += 1;
+      res.writeHead(200, { "Content-Length": "4000" });
+      res.write(Buffer.alloc(1000), () => setTimeout(() => res.destroy(), 30));
+    });
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const { on, last } = small("lifecycle-cut", `http://127.0.0.1:${server.address().port}/`, 4000);
+      const service = on(50);
+      assert.equal(service.getStatus().keptBytes, 0);
+      assert.deepEqual(await last(service), { phase: "error", why: "network" });
+      assert.equal(service.getStatus().keptBytes, 1000);
+
+      const events = [];
+      await service.prepareLocalModel({ onProgress: (one) => (events.push(one), one.phase === "downloading" && service.cancelPrepare()) });
+      assert.deepEqual([events.at(-1).phase, events.at(-1).why, asked], ["cancelled", undefined, 2]);
+    } finally {
+      await new Promise((done) => server.close(done));
+    }
+  });
+
+  it("Test 6: the disk is asked for what is still to come, before anything is downloaded", async () => {
+    const GB = 1e9;
+    const { on, last, part } = small("lifecycle-room", "http://127.0.0.1:9/", 5 * GB);
+    assert.deepEqual([on(6).getStatus(), on(2.5).getStatus()].map(low), [false, true]);
+    assert.deepEqual(await last(on(2.5)), { phase: "error", why: "space" });
+
+    // Four of the five are there: the last one fits.
+    fs.mkdirSync(path.dirname(part), { recursive: true });
+    fs.writeFileSync(part, "");
+    fs.truncateSync(part, 4 * GB);
+    const begun = on(2.5).getStatus();
+    assert.deepEqual([low(begun), begun.keptBytes], [false, 4 * GB]);
+    assert.equal((await last(on(2.5))).why, "network");
+    assert.equal((await last(on(1.2))).why, "space");
+    // A disk that could not be read says 0: it is tried.
+    assert.equal((await last(on(0))).why, "network");
   });
 });

@@ -1,5 +1,6 @@
 export {
   ChecksumMismatchError,
+  failureOf,
   ManifestValidationError,
   ModelDownloadError,
   ModelRollbackError,
@@ -36,6 +37,7 @@ export {
 } from "./manifestStore.js";
 
 export {
+  bytesKept,
   computeFileSha256,
   downloadVariant,
   downloadVerifiedFile,
