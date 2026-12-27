@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, type AppState, type GatewayEvent, type SessionDetail } from "@cocoon/shared";
 import { ClientError, setSelection, startStore } from "../../client/store.js";
@@ -257,6 +257,35 @@ describe("what goes with the words", () => {
     await waitFor(() => expect(screen.queryByText(/too large/)).toBeNull());
     press("Enter");
     await waitFor(() => expect(fake.send).toHaveBeenCalledWith("s1", { text: "Read", attachments: [{ kind: "upload", uploadId: "u", name: "a.pdf" }] }));
+  });
+
+  it("sends many files three at a time, waits when others hold the places, and tells it once", async () => {
+    const going: Array<{ name: string; done: () => void; busy: () => void }> = [];
+    fake.upload.mockImplementation((file: File) => new Promise((done, refused) => going.push({
+      name: file.name,
+      done: () => done({ uploadId: file.name, name: file.name, size: 1 }),
+      busy: () => refused(new ClientError("busy", words("Wait."))),
+    })));
+    render(<Composer sessionId="s1" place="alone" />);
+    const files = ["1", "2", "3", "4", "5"].map((name) => new File(["x"], name));
+    fireEvent.drop(field(), { dataTransfer: { types: ["Files"], files } });
+    await waitFor(() => expect(going.map((one) => one.name)).toEqual(["1", "2", "3"]));
+    // The fourth is taken away before its turn: it never leaves.
+    fireEvent.click(within(screen.getAllByTestId("composer-item")[3]).getByRole("button", { name: /^Remove/ }));
+    vi.useFakeTimers();
+    await act(async () => { going[0].done(); going[1].busy(); await vi.advanceTimersByTimeAsync(2000); });
+    vi.useRealTimers();
+    await waitFor(() => expect(going.map((one) => one.name)).toEqual(["1", "2", "3", "5", "2"]));
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => going.slice(2).forEach((one) => one.done()));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("4 files attached"));
+  });
+
+  it("says one reason once, with the names of the files", async () => {
+    fake.upload.mockRejectedValue(new ClientError("too_large", words("the file is too large.")));
+    render(<Composer sessionId="s1" place="alone" />);
+    fireEvent.drop(field(), { dataTransfer: { types: ["Files"], files: [new File(["x"], "a.pdf"), new File(["x"], "b.pdf")] } });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("a.pdf, b.pdf: the file is too large."));
   });
 
   it("takes a pasted image, and leaves pasted words to the field", async () => {

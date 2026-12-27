@@ -2,7 +2,7 @@ import { newId, type Attachment } from "@cocoon/shared";
 import { client } from "../../../client/store.js";
 import { ClientError } from "../../../client/types.js";
 import { composerWords } from "../../../i18n/composer.js";
-import { changeDraft, readDraft, sameAttachment } from "./drafts.js";
+import { changeDraft, holderOf, readDraft, sameAttachment, type DraftItem } from "./drafts.js";
 
 /** Adds what is already known to the gateway, once. */
 export function attach(key: string, attachment: Attachment): void {
@@ -14,19 +14,54 @@ export function detach(key: string, itemKey: string): void {
   changeDraft(key, (draft) => ({ items: draft.items.filter((item) => item.key !== itemKey) }));
 }
 
-function patchItem(key: string, itemKey: string, values: Partial<ReturnType<typeof readDraft>["items"][number]>): void {
-  changeDraft(key, (draft) => ({ items: draft.items.map((item) => (item.key === itemKey ? { ...item, ...values } : item)) }));
+function patchItem(itemKey: string, values: Partial<DraftItem>): void {
+  const key = holderOf(itemKey);
+  if (key) changeDraft(key, (draft) => ({ items: draft.items.map((item) => (item.key === itemKey ? { ...item, ...values } : item)) }));
 }
 
-async function carry(key: string, itemKey: string, file: File): Promise<boolean> {
-  patchItem(key, itemKey, { part: 0, error: undefined });
+/** The gateway takes three files at a time and refuses the next: they leave in turn, whichever message they are for. */
+const AT_ONCE = 3;
+const BUSY_MS = 2000;
+let leaving = 0;
+const line: Array<() => void> = [];
+
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (leaving >= AT_ONCE) await new Promise<void>((go) => line.push(go));
+  else leaving += 1;
   try {
-    const { uploadId, name } = await client().upload(file, (part) => patchItem(key, itemKey, { part }));
-    patchItem(key, itemKey, { part: undefined, file: undefined, name, attachment: { kind: "upload", uploadId, name } });
-    return true;
+    return await work();
+  } finally {
+    // The place goes straight to the next one.
+    const next = line.shift();
+    if (next) next();
+    else leaving -= 1;
+  }
+}
+
+/** Another window or a phone may hold the three places: the file waits, it did not fail. */
+async function send(itemKey: string, file: File): Promise<{ uploadId: string; name: string } | null> {
+  while (holderOf(itemKey)) {
+    try {
+      return await client().upload(file, (part) => patchItem(itemKey, { part }));
+    } catch (error) {
+      if (!(error instanceof ClientError && error.code === "busy")) throw error;
+      await new Promise((go) => setTimeout(go, BUSY_MS));
+    }
+  }
+  return null;
+}
+
+async function carry(itemKey: string, file: File): Promise<boolean> {
+  patchItem(itemKey, { part: 0, error: undefined });
+  try {
+    const sent = await inTurn(() => send(itemKey, file));
+    if (!sent) return false;
+    const { uploadId, name } = sent;
+    patchItem(itemKey, { part: undefined, file: undefined, name, attachment: { kind: "upload", uploadId, name } });
+    return holderOf(itemKey) !== null;
   } catch (error) {
     const words = error instanceof ClientError ? error.words : { en: composerWords.en.fileUnread, fr: composerWords.fr.fileUnread };
-    patchItem(key, itemKey, { part: undefined, error: words });
+    patchItem(itemKey, { part: undefined, error: words });
     return false;
   }
 }
@@ -34,18 +69,19 @@ async function carry(key: string, itemKey: string, file: File): Promise<boolean>
 /** The images that came from the clipboard, until they are in the draft. */
 const PASTED = new WeakSet<File>();
 
-/** The files are uploaded side by side; each says its own progress and its own failure. */
-export function uploadFiles(key: string, files: File[], onAttached: (name: string) => void): void {
-  for (const file of files) {
-    const itemKey = newId("a");
-    changeDraft(key, (draft) => ({ items: [...draft.items, { key: itemKey, name: file.name, part: 0, file, pasted: PASTED.has(file) || undefined }] }));
-    void carry(key, itemKey, file).then((done) => done && onAttached(file.name));
-  }
+/** Each file says its own progress and its own failure; what was attached is told once, for all of them. */
+export function uploadFiles(key: string, files: File[], onAttached: (names: string[]) => void): void {
+  const added = files.map((file) => ({ key: newId("a"), name: file.name, part: 0, file, pasted: PASTED.has(file) || undefined }));
+  changeDraft(key, (draft) => ({ items: [...draft.items, ...added] }));
+  void Promise.all(added.map((item) => carry(item.key, item.file))).then((done) => {
+    const names = added.filter((_, i) => done[i]).map((item) => item.name);
+    if (names.length) onAttached(names);
+  });
 }
 
 export function retryUpload(key: string, itemKey: string): void {
   const file = readDraft(key).items.find((item) => item.key === itemKey)?.file;
-  if (file) void carry(key, itemKey, file);
+  if (file) void carry(itemKey, file);
 }
 
 /** What was dropped: its files, and the names of folders, which a page cannot read whole. */

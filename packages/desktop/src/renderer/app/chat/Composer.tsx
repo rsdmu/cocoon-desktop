@@ -14,7 +14,7 @@ import { useAttach } from "./composer/useAttach.js";
 import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
-import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import { isCounted, LIMIT, MOST_ITEMS, whyNot } from "./composer/why.js";
 import "./Composer.css";
 
 interface ComposerProps {
@@ -98,7 +98,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           around.dropSelection();
           words.focus();
         }}
-        onRemove={files.remove} onRetry={files.retry}
+        onRemove={files.remove} onRetry={files.retry} onRemoveAll={files.removeAll}
       />
       <div className="ch-write">
         <Add begin={begin?.items} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
@@ -130,7 +130,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       </div>
       {shown && (
         <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
-          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0) })}{" "}
+          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0), limit: MOST_ITEMS })}{" "}
           {shown.key === "whyModel" && around.pages && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
         </p>
       )}
