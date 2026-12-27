@@ -4,7 +4,7 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { asked, isCopy, isLastName, isOnlyWhom, isOwn, isSameSelf, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
+import { asked, isAddress, isApplicant, isCopy, isLastName, isOfOneself, isOnlyWhom, isOwn, isSameSelf, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
 import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
 import { counted, ofPerson, peopleIn, type Wanted } from "./persons.js";
@@ -145,14 +145,38 @@ function ofThePlace({ key, field }: Wanted, facts: readonly Fact[]): readonly Fa
   return right.length ? right : facts;
 }
 
-/** The same all one's life, or nearly: « Your name », on each page. */
-const OF_ONESELF = /^(?:name|first name|last name|birth date|email|phone|cell|social (?:insurance|security) number|health card)$/;
 /** « U.S. mailing address », « Address outside Canada »: is that where the files say that the person lives? */
 function isThere({ field, role }: Wanted, files: readonly Fact[]): boolean {
   const asks = landAsked(`${field.part}. ${field.label}`);
   if (!asks) return true;
   const land = landIn(files.filter((fact) => fact.role === role && OF_A_PLACE.test(fact.key)));
   return asks.away ? !!asks.land && !!land && land !== asks.land : !land || land === asks.land;
+}
+
+/** « Your mailing address. 8. City », under the title of another column: of that address all the same. */
+function titlesOf({ label, part }: Field): string[] {
+  const over = piecesOf(label).about.split(". ").at(-1)!;
+  return isAddress(over) ? [part, over] : [part];
+}
+const ofTheSame = (one: Wanted, other: Wanted): boolean => other.role === one.role && other.field.pdf?.page === one.field.pdf?.page && titlesOf(one.field).some((title) => titlesOf(other.field).some((also) => sameTitle(title, also)));
+const IN_A_TOWN = /^(?:city|province|postal code|town line)$/;
+const A_STREET = /^(?:mailing )?address$/;
+/** The street over a town. */
+const streetOver = (one: Wanted, all: readonly Wanted[]): Wanted | undefined => all.slice(0, all.indexOf(one)).findLast((other) => A_STREET.test(other.key) && ofTheSame(one, other));
+
+/** « Street address », then « City » on one of the next lines, whatever title stands between them. */
+function isOverTown(one: Wanted, all: readonly Wanted[]): boolean {
+  const next = all.slice(all.indexOf(one) + 1).slice(0, 4);
+  return /\b(?:street|rue)\b/.test(evened(one.field.label)) && next.some((other) => /^(?:city|town line)$/.test(other.key) && other.role === one.role && other.field.pdf?.page === one.field.pdf?.page);
+}
+
+/** The parts of one address are filled together, or not at all: a town goes with its street, or with the province beside it. */
+function isUnsure(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
+  if (!IN_A_TOWN.test(one.key)) return askedTwice(one, all, files);
+  const street = streetOver(one, all);
+  if (street) return askedTwice(street, all, files);
+  const here = all.filter((other) => ofTheSame(one, other));
+  return askedTwice(one, all, files) || (!here.some(({ key }) => A_STREET.test(key)) && here.some((other) => IN_A_TOWN.test(other.key) && askedTwice(other, all, files)));
 }
 
 /** The same question under two titles is two questions: « Delivery » and « Billing ». */
@@ -162,8 +186,10 @@ function askedTwice(one: Wanted, all: readonly Wanted[], files: readonly Fact[])
   const place = OF_A_PLACE.test(one.key) ? placeOf(one.field) : "";
   return all.some((other) => {
     // « Your name », whatever else is asked; « Mailing address (if different) », « Phone. Row 1 »: no other question.
-    if ((one.yours && OF_ONESELF.test(one.key)) || (OF_A_PLACE.test(one.key) && (onlyIfDifferent(other.field.part) || !isThere(other, files))) || (!isRow(one.field.label) && isRow(other.field.label))) return false;
-    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || again(other.field)) return false;
+    if ((one.yours && (isOfOneself(one.key) || (OF_A_PLACE.test(one.key) && !other.yours))) || (OF_A_PLACE.test(one.key) && (onlyIfDifferent(other.field.part) || !isThere(other, files))) || (!isRow(one.field.label) && isRow(other.field.label))) return false;
+    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || (place && ofTheSame(one, other)) || again(other.field)) return false;
+    // « Applicant », and further on « Worksheet »
+    if (isApplicant(one.field.part) && !isApplicant(other.field.part)) return false;
     // « The child », and further on « Identification of the child ».
     if ((isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) || isSameSelf(one.field.part, other.field.part)) return false;
     // « About you », and further on « Your identity (continued) »; « Name » under any other title is not theirs.
@@ -267,7 +293,7 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     const asks = field.choice ? undefined : wanted.get(field);
     const one = field.again && asks?.which === undefined ? undefined : asks;
     const theirs = one && ofPerson(one, people, files, [...wanted.values()]);
-    const twice = !!one && askedTwice(one, [...wanted.values()], files);
+    const twice = !!one && isUnsure(one, [...wanted.values()], files);
     // Left as the form says, unless the files give another address under this very title, or two of them.
     if (one && OF_A_PLACE.test(one.key) && !isThere(one, files)) continue;
     if (one && !twice && OF_A_PLACE.test(one.key)) {
@@ -282,7 +308,7 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     const answers = !theirs || theirs.length < 2 || theirs.every((facts) => found.some(({ from }) => from.some((fact) => facts.includes(fact)))) ? found : [];
     // « Address, City, Postal code »: the town has its own place.
     const beside = (key: string): boolean => [...wanted.values()].some((other) => other.key === key && other.role === one!.role && other.field.part === field.part);
-    const street = one && /^(?:mailing )?address$/.test(one.key) && (isStreet(field.label) || beside("city") || beside("town line"));
+    const street = one && /^(?:mailing )?address$/.test(one.key) && (isStreet(field.label) || beside("city") || beside("town line") || isOverTown(one, [...wanted.values()]));
     const values = new Map<string, Says>();
     for (const answer of answers) {
       const value = one!.key === "birth date" ? dateLike(answer.value, field.label) : (street && placeIn(answer.value)?.address) || answer.value;

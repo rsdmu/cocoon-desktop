@@ -64,7 +64,7 @@ export function piecesOf(label: string): Pieces {
     // « Section 1. », « 3. »: a number, and nothing asked.
     // « Address. If you have a P.O. box, see page 2. », and not « If yes, give the name of the club. Town ».
     .filter((one, i, all) => i === 0 || (i < all.length - 1 && /\bn(?:ame|om)s?\b/.test(one)) || !/^(?:if|si|s'il) /.test(one))
-    .filter((one) => one && !/^(?:\d{1,2}(?:\.(?:\d{1,2}|[a-z]))?|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
+    .filter((one) => one && !/^(?:\d{1,2}(?:\.(?:\d{1,2}|[a-z]))?|[a-z]|(?:section|step|part|option|etape|partie|line|ligne|list) ?[a-z\d]{0,2})$/.test(one));
   if (said.some((one) => one.length > PROSE)) {
     // « Child 1. If yes, enter the date on which … »
     const first = Math.max(0, said.findIndex((one) => !roleOf(one) || /[a-z]/.test(withoutRole(one))));

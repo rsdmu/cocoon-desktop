@@ -33,7 +33,7 @@ const ROLES: ReadonlyArray<[string, RegExp]> = [
   ["grandmother", /\bgrand(?:mother|[- ]?mere)\b/],
   ["grandfather", /\bgrand(?:father|[- ]?pere)\b/],
   ["grandparent", /\bgrand-?parents?\b/],
-  ["co-applicant", /\b(?:co-?applicant|codemandeu(?:r|se)|(?:second|other|next|another|additional) (?:applicant|plaintiff|claimant)|(?:autre|deuxieme|second) (?:demandeu(?:r|se)|requerant)|(?:more than one|plus d'une?) (?:applicant|plaintiff|claimant|demandeu(?:r|se)|requerant))\b/],
+  ["co-applicant", /\b(?:co-?applicant|codemandeu(?:r|se)|(?:second|other|next|another|additional) (?:applicant|plaintiff|claimant)|(?:autre|deuxieme|second) (?:demandeu(?:r|se)|requerant)|(?:applicant|petitioner|plaintiff|claimant|taxpayer|demandeu(?:r|se)|requerante?|contribuable) ?(?:# ?|no\.? ?|number |numero )?[2-9]|(?:more than one|plus d'une?) (?:applicant|plaintiff|claimant|demandeu(?:r|se)|requerant))\b/],
   // « Person you want protection from »: the other side of a case in court.
   ["other side", /\b(?:respondent|defendant|(?:opposing|adverse) party|partie adverse|defende(?:ur|resse)|intimee?|(?:persons?|people|party) (?:from|against) whom|(?:persons?|people) (?:that )?you want .{0,40}\b(?:from|against)|personnes? (?:contre (?:qui|laquelle)|visee))\b/],
   ["co-signer", /\b(?:co-?signer|cosignataire)\b/],
@@ -55,7 +55,7 @@ const ROLES: ReadonlyArray<[string, RegExp]> = [
   ["delivery", /\b(?:delivery|shipping|ship to|livraison|expedition)\b/],
   ["billing", /\b(?:billing|bill to|invoice|payment|bank account|facturation|paiement|bancaires?)\b/],
   // « Prior residences », « every address excluding your current one », and not « No previous experience » nor « Prior service ».
-  ["before", /(?<!\b(?:no|any|aucune?) )\b(?:(?:previous(?:employment)?|former|past)(?! (?:service|medical|health))|prior (?:[a-z-]+ ){0,2}?(?:residences?|address(?:es)?|homes?|jobs?|employ(?:ers?|ment)|occupations?|positions?|work|spouses?|marriages?|husbands?|wi(?:fe|ves)|partners?|(?:sur)?names?|schools?|landlords?|tenanc(?:y|ies)|cit(?:y|ies)|countr(?:y|ies)|owners?|insurers?)|(?:excluding|except(?: for)?|other than|sauf|autres? que|a l'exception de) (?:your |the |my |votre |l'|la |le )?(?:current|present|(?:adresse|residence|domicile) actuel(?:le)?)|experience|employment history|work history|precedente?s?|anterieure?s?|ancien(?:ne)?s?|(?:last|latest) (?:job|employment|position)|(?:last|derniere) (?:known )?(?:address|residence|adresse)|dernier (?:emploi|poste)|experiences?)\b/],
+  ["before", /(?<!\b(?:no|any|aucune?) )\b(?:(?:previous(?:employment)?|former|past)(?! (?:service|medical|health))|prior (?:[a-z-]+ ){0,2}?(?:residences?|address(?:es)?|homes?|jobs?|employ(?:ers?|ment)|occupations?|positions?|work|spouses?|marriages?|husbands?|wi(?:fe|ves)|partners?|(?:sur)?names?|schools?|landlords?|tenanc(?:y|ies)|cit(?:y|ies)|countr(?:y|ies)|owners?|insurers?)|(?:excluding|except(?: for)?|other than|sauf|autres? que|a l'exception de) (?:your |the |my |votre |l'|la |le )?(?:current|present|(?:adresse|residence|domicile) actuel(?:le)?)|experience|employment history|work history|ex[- ](?:husband|wife|spouse|partner|conjointe?|mari|femme|epoux|epouse)|precedente?s?|anterieure?s?|ancien(?:ne)?s?|(?:last|latest) (?:job|employment|position)|(?:last|derniere) (?:known )?(?:address|residence|adresse)|dernier (?:emploi|poste)|experiences?)\b/],
   ["new", /\b(?:new|nouvel(?:le)?s?|nouveaux?) (?:(?:mailing|home|postal|street|civic|permanent|legal|last|family|first|cell|work) )?(?:address|names?|(?:tele)?phone(?: numbers?)?|e-?mail|adresse(?: postale| du domicile)?|noms?(?: de famille)?|numeros?(?: de telephone)?|domicile|telephone)\b/],
   ["studies", /\b(?:education|formation|etudes|scolarite|schools? (?:you )?attended|etablissements? frequentes?)\b/],
   // « Personal assets », « Creditors »: under them stand banks and lenders.
@@ -220,7 +220,8 @@ export function ofTheSame(label: string, written = label): boolean {
   // « Education level », « Years of experience »: of these words, only some name others.
   const role = roleOf(said).split("+").some((one) => !/^(?:event|studies|before)?$/.test(one));
   if (role) return false;
-  if ([said, wanted].some((one) => ALONE.has(one) || ENGLISH.has(one) || FRENCH.has(one)) || HOW.test(said)) return true;
+  // « Department of the position »
+  if ([said, wanted, said.replace(/ (?:of|for|de|du) (?:the |la |le |l')?(?:position|job|poste|emploi)$/, "")].some((one) => ALONE.has(one) || ENGLISH.has(one) || FRENCH.has(one)) || HOW.test(said)) return true;
   const french = FRENCH_WORDS.test(said) || /[àâçéèêëîïôùû]/i.test(written);
   const head = french ? /^(?:(?:votre|vos|la|le|les) |l')?([a-z'-]+)/.exec(said)?.[1] : / ?([a-z'-]+)$/.exec(said.replace(/ (?:of|for|to|in|on|at|with|by|from|per|spoken|requested|required)\b.*$/, ""))?.[1];
   return !!head && (french ? FRENCH : ENGLISH).has(head);
