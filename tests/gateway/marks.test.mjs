@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 
-const { runsOf } = await load("gateway/engine/marks.js");
+const { fileRunsOf, runsOf } = await import("@cocoon/shared");
 const { blocksOf } = await load("gateway/engine/markdown.js");
 
 /** What the marks mean, said in one line. It is right, and far too slow on a long text whose marks never close. */
@@ -26,6 +26,15 @@ describe("bold and italic words", () => {
     assert.deepEqual(said("the file_name_2 and 3 * 4 * 5"), [":the file_name_2 and 3 * 4 * 5"]);
     assert.deepEqual(said("**never closed, _nor this"), [":**never closed, _nor this"]);
     assert.deepEqual(said("**one\ntwo**"), [":**one\ntwo**"]);
+  });
+
+  it("are read in a file as other programs write them", () => {
+    const said = (text) => fileRunsOf(text).map((r) => `${r.bold ? "B" : ""}${r.italic ? "I" : ""}:${r.text}`);
+    assert.deepEqual(said("un*believ*able, *file_name* and snake_case_name"), [":un", "I:believ", ":able, ", "I:file_name", ": and snake_case_name"]);
+    assert.deepEqual(said("**Pay by *Friday* noon**"), ["B:Pay by ", "BI:Friday", "B: noon"]);
+    assert.deepEqual(said("*Pay **by Friday** noon*"), ["I:Pay ", "BI:by Friday", "I: noon"]);
+    assert.deepEqual(said("*one***two** 3 * 4 *, **never closed"), ["I:one", "B:two", ": 3 * 4 *, **never closed"]);
+    assert.deepEqual(said("x_y_ and __init__, a__b__"), [":x_y_ and ", "B:init", ":, a__b__"]);
   });
 
   it("mean the same on any text", () => {

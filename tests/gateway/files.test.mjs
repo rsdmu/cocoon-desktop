@@ -483,6 +483,22 @@ describe("Text, Markdown, PDF and pictures", () => {
     assert.deepEqual(bare(again.content.blocks), bare(opened.content.blocks));
   });
 
+  it("round trip of the looks of words, and of words that look like marks", async () => {
+    const runs = [
+      { text: "un" }, { text: "believ", italic: true }, { text: "able, 5*3 " }, { text: "one ", italic: true }, { text: "two", bold: true },
+      { text: "three", bold: true, italic: true }, { text: "\nfour ", bold: true, underline: true }, { text: "`five` [six](seven) <u>" }, { text: "eight", underline: true }, { text: " a_b_c" },
+    ];
+    const { again } = await saveCopy(draft({ kind: "text", blocks: [{ id: "b1", type: "paragraph", runs }, { id: "b2", type: "heading", level: 1, runs: [{ text: "Learn C#" }] }] }, "Marks"), "md");
+    const letters = (list) => list.flatMap((r) => [...r.text].filter((c) => c.trim()).map((c) => `${c}${r.bold ? "B" : ""}${r.italic ? "I" : ""}${r.underline ? "U" : ""}`)).join(" ");
+    assert.equal(letters(again.content.blocks[0].runs), letters(runs));
+    assert.equal(again.content.blocks[1].runs[0].text, "Learn C#");
+  });
+
+  it("reads the links, the code and the breaks of a file", async () => {
+    const { content } = await files.openUpload("a.md", Buffer.from("See [the plan](https://example.org/a_(b)) and `x*y*z`  \nthen\nthe <u>**end**</u>.\n"));
+    assert.deepEqual(content.blocks[0].runs, [{ text: "See the plan (https://example.org/a_(b)) and x*y*z\nthen the " }, { text: "end", bold: true, underline: true }, { text: "." }]);
+  });
+
   it("reads a PDF", async () => {
     const report = await files.open(path.join(examples, "fr/rapport-entretien.pdf"));
     assert.equal(report.content.kind, "source");

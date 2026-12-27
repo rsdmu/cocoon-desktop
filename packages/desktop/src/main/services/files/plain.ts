@@ -1,4 +1,4 @@
-import { parseInput, type Block, type Cell, type Sheet, type TextRun } from "@cocoon/shared";
+import { fileRunsOf, parseInput, type Block, type Cell, type Sheet, type TextRun } from "@cocoon/shared";
 import { joinRuns } from "./docxRead.js";
 import { MAX_CELLS, MAX_LINES, TooLarge } from "./formats.js";
 
@@ -18,63 +18,87 @@ const numbered = (blocks: Bare[], key: string): Block[] =>
   blocks.map((b, i) => ({ ...b, id: `s${key}_${i}`, author: "source" }) as Block);
 
 export function readText(text: string, key: string): Block[] {
-  const parts = text.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((p) => p.replace(/^\n+|\s+$/g, "")).filter((p) => p.trim());
+  const parts = text.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((p) => p.replace(/^\n+/, "").trimEnd()).filter((p) => p.trim());
   return numbered(parts.map((p) => ({ type: "paragraph", runs: [{ text: p }] })), key);
 }
 
-const INLINE = /\\([\\`*_{}[\]()#+\-.!|>~])|(\*\*\*|\*\*|__|\*|_)(?=\S)([\s\S]*?\S)\2|<u>([\s\S]*?)<\/u>|`([^`]+)`|!?\[([^\]]*)\]\(([^)\s]*)[^)]*\)/;
+/** Stands for each thing that is not bold or italic while those are read: a sign written `\*`, `code`, a link, `<u>`. */
+const HELD = "\ue000";
+const OTHERS = /\\([\\`*_{}[\]()#+\-.!|<>~])|`([^`]+)`|!?\[([^[\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s[^()]*)?\)|<\/?u>|\ue000/g;
 
-function inline(text: string, flags: Omit<TextRun, "text"> = {}): TextRun[] {
-  const m = INLINE.exec(text);
-  if (!m) return text ? [{ text, ...flags }] : [];
-  const before = text.slice(0, m.index);
-  const next = text.slice(m.index + m[0].length);
-  // « snake_case_name » is a word, not italics.
-  if (m[2]?.startsWith("_") && (/\w$/.test(before) || /^\w/.test(next))) {
-    return joinRuns([{ text: before + m[2], ...flags }, ...inline(text.slice(m.index + m[2].length), flags)]);
-  }
-  const middle = m[1] !== undefined ? [{ text: m[1], ...flags }]
-    : m[2] ? inline(m[3], { ...flags, ...(m[2].length >= 2 ? { bold: true } : {}), ...(m[2].length % 2 ? { italic: true } : {}) })
-    : m[4] !== undefined ? inline(m[4], { ...flags, underline: true })
-    : m[5] !== undefined ? [{ text: m[5], ...flags }]
-    : [{ text: m[7] && m[7] !== m[6] ? `${m[6]} (${m[7]})` : m[6], ...flags }];
-  return joinRuns([...(before ? [{ text: before, ...flags }] : []), ...middle, ...inline(next, flags)]);
+function inline(text: string): TextRun[] {
+  const held: string[] = [];
+  const turns = new Set<number>();
+  let opened = -1;
+  const bare = text.replace(OTHERS, (all: string, sign?: string, code?: string, words?: string, link?: string) => {
+    if (all === "<u>" && opened < 0) opened = held.length;
+    if (all === "</u>" && opened >= 0) {
+      turns.add(opened).add(held.length);
+      opened = -1;
+    }
+    held.push(sign ?? code ?? (words === undefined ? all : link && link !== words ? `${words} (${link})` : words));
+    return HELD;
+  });
+  let at = 0;
+  let underline = false;
+  // A mark may go on after a line break, so these are not line breaks while the marks are read.
+  return joinRuns(fileRunsOf(bare.replace(/[\n\u2028\u2029]/g, "\v")).flatMap((run) => run.text.split(/(\ue000)/).map((part) => {
+    if (part !== HELD) return { ...run, text: part.replace(/\v/g, "\n"), ...(underline ? { underline } : {}) };
+    const turn = turns.has(at);
+    if (turn) underline = !underline;
+    const said = turn ? "" : held[at]!;
+    at += 1;
+    return { ...run, text: said, ...(underline ? { underline } : {}) };
+  })));
 }
 
+const bareRow = (line: string): string => line.trim().replace(/^\||(?<!\\)\|$/g, "");
 const tableRow = (line: string): string[] =>
-  line.trim().replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/).map((c) => inline(c.trim().replace(/<br\s*\/?>/g, "\n")).map((r) => r.text).join(""));
+  bareRow(line).split(/(?<!\\)\|/).map((c) => inline(c.trim().replace(/<br\s*\/?>/g, "\n")).map((r) => r.text).join(""));
+/** « | --- | :-: | », under the titles of a table. */
+const isRule = (line = ""): boolean => line.includes("-") && bareRow(line).split("|").every((c) => /^:?-+:?$/.test(c.trim()));
+
+/** « --- » or « * * * »: a line across the page. */
+function isBreak(line: string): boolean {
+  const bare = line.replace(/\s/g, "");
+  return bare.length > 2 && /^[-*_]/.test(bare) && bare === bare[0]!.repeat(bare.length);
+}
+
+/** The lines of a paragraph follow each other, unless one ends with two spaces or `\`. */
+const flow = (lines: string[]): string =>
+  lines.map((l, i) => (i === lines.length - 1 ? l : l.endsWith("\\") ? `${l.slice(0, -1)}\n` : l.endsWith("  ") ? `${l.trimEnd()}\n` : `${l} `)).join("");
 
 export function readMarkdown(text: string, key: string): Block[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: Bare[] = [];
   let paragraph: string[] = [];
   const close = () => {
-    if (paragraph.length) blocks.push({ type: "paragraph", runs: inline(paragraph.join("\n").replace(/ {2,}\n|\\\n/g, "\u2028").replace(/\n/g, " ").replace(/\u2028/g, "\n")) });
+    if (paragraph.length) blocks.push({ type: "paragraph", runs: inline(flow(paragraph)) });
     paragraph = [];
   };
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    const heading = /^(#{1,6})\s+(.*?)\s*#*$/.exec(line);
-    const item = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+    const heading = /^#{1,6}(?=\s)/.exec(line)?.[0].length;
+    const item = /^(\s*)([-*+]|\d+[.)])\s+/.exec(line);
     if (/^\s*```/.test(line)) {
       close();
       const code: string[] = [];
       for (i += 1; i < lines.length && !/^\s*```/.test(lines[i]); i += 1) code.push(lines[i]);
       if (code.length) blocks.push({ type: "paragraph", runs: [{ text: code.join("\n") }] });
-    } else if (!line.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) close();
+    } else if (!line.trim() || isBreak(line)) close();
     else if (heading) {
       close();
-      blocks.push({ type: "heading", level: Math.min(3, heading[1].length) as 1 | 2 | 3, runs: inline(heading[2]) });
+      blocks.push({ type: "heading", level: Math.min(3, heading) as 1 | 2 | 3, runs: inline(line.slice(heading).trim().replace(/(^|\s)#+$/, "").trim()) });
     } else if (item) {
       close();
       const indent = Math.min(8, Math.floor(item[1].replace(/\t/g, "    ").length / 2));
-      blocks.push({ type: "list_item", ordered: /\d/.test(item[2]), indent, runs: inline(item[3]) });
+      blocks.push({ type: "list_item", ordered: /\d/.test(item[2]), indent, runs: inline(line.slice(item[0].length)) });
     } else if (/^\s*>/.test(line)) {
       close();
       const quote = [line];
       while (/^\s*>/.test(lines[i + 1] ?? "")) quote.push(lines[++i]);
-      blocks.push({ type: "quote", runs: inline(quote.map((q) => q.replace(/^\s*>\s?/, "")).join("\n")) });
-    } else if (line.includes("|") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1] ?? "")) {
+      blocks.push({ type: "quote", runs: inline(quote.map((q) => q.replace(/^\s*>\s?/, "").trimEnd()).join("\n")) });
+    } else if (line.includes("|") && isRule(lines[i + 1])) {
       close();
       const headers = tableRow(line);
       const rows: string[][] = [];
@@ -86,16 +110,17 @@ export function readMarkdown(text: string, key: string): Block[] {
   return numbered(blocks.filter((b) => !("runs" in b) || b.runs.length > 0), key);
 }
 
-const escapeMd = (text: string): string => text.replace(/([\\`*_[\]])/g, "\\$1");
+const escapeMd = (text: string): string => text.replace(/([\\`*_[\]]|<(?=\/?u>))/g, "\\$1");
 
 function mdRuns(runs: TextRun[]): string {
   return joinRuns(runs).map((r) => {
     const mark = `${r.bold ? "**" : ""}${r.italic ? "*" : ""}`;
     // Marks must touch the words, so the spaces go outside.
-    const [, lead, body, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.text)!;
+    const body = r.text.trim();
     if (!body) return r.text;
+    const at = r.text.indexOf(body);
     const inner = r.underline ? `<u>${escapeMd(body)}</u>` : escapeMd(body);
-    return `${lead}${mark}${inner}${[...mark].reverse().join("")}${trail}`;
+    return `${r.text.slice(0, at)}${mark}${inner}${[...mark].reverse().join("")}${r.text.slice(at + body.length)}`;
   }).join("").replace(/\n/g, "  \n");
 }
 

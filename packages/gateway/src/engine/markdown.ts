@@ -1,5 +1,4 @@
-import { newId, type Author, type Block, type TextRun } from "@cocoon/shared";
-import { runsOf } from "./marks.js";
+import { newId, runsOf, type Author, type Block, type TextRun } from "@cocoon/shared";
 
 export const stripMarks = (text: string): string => runsOf(text).map((r) => r.text).join("");
 

@@ -45,11 +45,47 @@ describe("a file that becomes far more than it is", () => {
   });
 
   it("is stopped when it takes too long or too much memory", async () => {
-    const slow = Buffer.from("![a](".repeat(12_000));
-    await assert.rejects(readApart("a.md", slow, "k", { ms: 500, mb: 500 }), TooLarge);
+    await assert.rejects(readApart("a.md", Buffer.from("Hello"), "k", { ms: 1, mb: 500 }), TooLarge);
     await assert.rejects(readApart("a.docx", Buffer.from(word(filled(20 * MB, "<w:p/>"))), "k", { ms: 60_000, mb: 40 }), TooLarge);
     // The next one is read.
     assert.equal((await open("b.txt", "Hello")).content.blocks[0].runs[0].text, "Hello");
+  });
+});
+
+describe("a file full of signs that never close", () => {
+  const html = (body) => `Content-Type: text/html\n\n${body}`;
+  const texts = [
+    ["a.md", (n) => "**a __b ".repeat(n)],
+    ["a.md", (n) => "*a _b ".repeat(n)],
+    ["a.md", (n) => `${"*".repeat(8 * n)}b`],
+    ["a.md", (n) => "![a](b ".repeat(n)],
+    ["a.md", (n) => "<u>`[".repeat(n)],
+    ["a.md", (n) => `# a${" ".repeat(8 * n)}b`],
+    ["a.md", (n) => `a|b\n${" ".repeat(8 * n)}b`],
+    ["a.txt", (n) => `a${" ".repeat(8 * n)}b`],
+    ["a.eml", (n) => html("<style>".repeat(n))],
+    ["a.eml", (n) => html("<br".repeat(2 * n))],
+    ["a.eml", (n) => html(`${"</td>".repeat(n)}b`)],
+  ];
+  const timeOf = async (name, text) => {
+    const since = performance.now();
+    const { content } = await open(name, text);
+    assert.ok(content.blocks?.length === 1 || content.email, name);
+    return performance.now() - since;
+  };
+
+  it("opens, and four times the length takes about four times as long", async () => {
+    for (const [name, text] of texts) {
+      const small = Math.min(await timeOf(name, text(40_000)), await timeOf(name, text(40_000)));
+      const large = await timeOf(name, text(160_000));
+      // The start of the thread counts in both. With the square of the length: sixteen times, and minutes.
+      assert.ok(large < 9 * small, `${name} ${text(3)}: ${Math.round(small)} ms, then ${Math.round(large)} ms`);
+    }
+  });
+
+  it("keeps its words, with every sign that is not a mark", async () => {
+    const wordsOf = async (text) => (await open("a.md", text)).content.blocks.flatMap((b) => b.runs.map((r) => r.text)).join("");
+    for (const text of ["**a __b ".repeat(5_000), `*a [b](c <u> \`d${" **e __f [g".repeat(5_000)}`]) assert.ok((await wordsOf(text)) === text, text.slice(0, 40));
   });
 });
 
