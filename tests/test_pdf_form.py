@@ -357,6 +357,73 @@ def test_an_answer_that_is_printed_in_a_table_is_no_label(tmp_path: Path, policy
     assert fields["r0"]["label"] != "today"
 
 
+def _list(headings: list[list[str]], rows: int, printed: dict[tuple[int, int], str]) -> FormMaker:
+    """A list of three columns: its headings, of one line or more, and its rows, of which some cells are printed."""
+    made = FormMaker()
+    for column, lines in enumerate(headings):
+        for at, line in enumerate(lines):
+            made.say(54 + 150 * column, 112 + 12 * at, line)
+        for row in range(rows):
+            top = 144 + 26 * row
+            if (row, column) in printed:
+                made.say(54 + 150 * column, top + 17, printed[row, column])
+            else:
+                made.text(f"c{row}{column}", 52 + 150 * column, top + 2, 146, 22)
+    return made
+
+
+def test_the_heading_of_a_column_may_take_several_lines(tmp_path: Path, policy: PathPolicy) -> None:
+    long = ["Relationship to", "the first home", "Tutor 1"]
+    fields = read(_list([["Skater"], long, ["Name and age of", "the coach"]], 3, {}).save(tmp_path / "long.pdf"), policy)
+    assert [fields[f"c{row}1"]["label"] for row in range(3)] == [" ".join(long)] * 3
+    assert fields["c02"]["label"] == "Name and age of the coach"
+    # « Pay to: » has a field of its own, and « Town » says all by itself.
+    for lines in [["Pay to:", "Town"], ["Harbour", "Town"], ["To", "Town"], ["Write here all that you want us to say to", "Town"], ["Where to", "tie", "Year"], ["Tell us who goes to", "The boat house", "Name of the boat"]]:
+        made = FormMaker().text("a", 50, 128)
+        for at, line in enumerate(lines[::-1]):
+            made.say(50, 124 - 12 * at, line)
+        assert _labels(made, tmp_path / "two.pdf", policy) == [lines[-1]]
+    ends = FormMaker().say(50, 88, "Town or village of the").say(50, 100, "Second harbour").text("a", 50, 104)
+    assert _labels(ends, tmp_path / "ends.pdf", policy) == ["Town or village of the Second harbour"]
+
+
+def test_what_is_printed_in_a_row_is_about_that_row(tmp_path: Path, policy: PathPolicy) -> None:
+    headings = [["Name"], ["Phone"], ["Tie to the child"]]
+    fields = read(_list(headings, 5, {(0, 2): "Mother", (1, 2): "Father"}).save(tmp_path / "rows.pdf"), policy)
+    assert [fields[f"c{row}2"]["label"] for row in range(2, 5)] == ["Tie to the child"] * 3
+    assert [(fields[f"c{row}1"].get("near") or [""])[0] for row in range(5)] == ["Mother", "Father", "", "", ""]
+    # One row is printed, and the next ones are not.
+    fields = read(_list(headings, 3, {(0, 2): "Mother"}).save(tmp_path / "one.pdf"), policy)
+    assert "Mother" not in [fields[f"c{row}2"]["label"] for row in (1, 2)]
+    # A label over its field, though the column beside it has a field on the same line.
+    made = FormMaker()
+    for at, name in enumerate(["Town", "Street", "Buzzer"]):
+        made.say(54, 112 + 36 * at, name).text(f"Text{at}", 50, 118 + 36 * at, 200, 14)
+        made.text(f"Text{at}1", 300, 102 + 36 * at, 100, 14).text(f"Text{at}2", 300, 118 + 36 * at, 100, 14)
+    fields = read(made.save(tmp_path / "beside.pdf"), policy)
+    assert [fields[f"Text{at}"]["label"] for at in range(3)] == ["Town", "Street", "Buzzer"]
+    # « ☐ Mother », in a row: a box to tick, and not what the form says.
+    made = _list(headings, 4, {(0, 2): "", (1, 2): ""}).check("m", 352, 150).say(365, 161, "Mother").check("f", 352, 176).say(365, 187, "Father")
+    fields = read(made.save(tmp_path / "ticks.pdf"), policy)
+    assert [fields[f"c{row}1"].get("near") for row in range(4)] == [fields["c31"].get("near")] * 4
+
+
+def test_the_second_row_of_a_list_is_not_named_by_what_comes_after_it(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker().say(50, 100, "Nicknames").text("a", 50, 104).text("b", 50, 126).say(50, 156, "Berth of the boat").text("c", 50, 160)
+    labels = {key: one["label"] for key, one in read(made.save(tmp_path / "second.pdf"), policy).items()}
+    assert labels["b"] != "Berth of the boat" and labels["c"] == "Berth of the boat"
+
+
+def test_a_part_and_its_name_on_the_same_line_are_one_heading(tmp_path: Path, policy: PathPolicy) -> None:
+    def titled(name: str, apart: int = 40) -> str:
+        made = FormMaker().say(50, 80, "Part I", 14).say(90 + apart, 80, name, 14).say(50, 120, "Town").text("a", 50, 124)
+        return _titles(made, tmp_path / "part.pdf", policy)["a"]
+
+    assert titled("Where the boat is kept") == "Part I. Where the boat is kept"
+    assert titled("(see the other side).") == "Part I"
+    assert titled("and what comes after") == "Part I"
+
+
 VALUES = {"Text1": "Zoé Côté-Œuvrard", "Text2": "J8X1A1", "Text3": "418 555-0123", "Text5": "First line\nSecond line", "Check Box6": "on", "Group7": "No", "Dropdown8": "Ontario"}
 
 

@@ -16,6 +16,14 @@ export interface Hit {
 const MARKS = /\p{M}/gu;
 const QUOTES: Record<string, string> = { "’": "'", "‘": "'", "“": '"', "”": '"', "«": '"', "»": '"', "–": "-", "—": "-", "‑": "-", "−": "-" };
 
+/** Each letter once: a work of 300 pages has a million of them, and about a hundred that differ. */
+const plains = new Map<string, string>();
+function plainOf(letter: string): string {
+  let plain = plains.get(letter);
+  if (plain === undefined) plains.set(letter, (plain = /\s/.test(letter) ? " " : (QUOTES[letter] ?? letter).normalize("NFKD").replace(MARKS, "").toLowerCase()));
+  return plain;
+}
+
 /** `tight` drops every space: two readers of the same PDF never cut the words alike. */
 export function fold(written: string, tight = false): Fold {
   const at: number[] = [];
@@ -24,7 +32,8 @@ export function fold(written: string, tight = false): Fold {
   for (let i = 0; i < written.length; i += 1) {
     const letter = written[i];
     if (letter === "\u00ad") continue;
-    if (/\s/.test(letter)) {
+    const plain = plainOf(letter);
+    if (plain === " ") {
       if (!gap && !tight) {
         text += " ";
         at.push(i);
@@ -32,7 +41,6 @@ export function fold(written: string, tight = false): Fold {
       gap = true;
       continue;
     }
-    const plain = (QUOTES[letter] ?? letter).normalize("NFKD").replace(MARKS, "").toLowerCase();
     for (const one of plain) {
       text += one;
       for (let unit = 0; unit < one.length; unit += 1) at.push(i);

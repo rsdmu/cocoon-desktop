@@ -23,6 +23,8 @@ export interface Field extends Blank {
   /** « Phone 2 »; `ofPerson`: « Parent 2 – Phone ». */
   nth?: number;
   ofPerson?: true;
+  /** « Name », at the head of a later page: asked once more, as on the first one. */
+  head?: true;
   /** « 819 » « 555 » « 0142 »: the digits that it takes, of a number that others share. */
   digits?: Share["digits"];
   /** The title it stands under: « Emergency contact ». */

@@ -89,6 +89,8 @@ export function createEdits(client: CocoonClient) {
     },
     /** Before saving, undoing or asking: what is typed must be there. */
     drain: async (docId: string): Promise<void> => lines.get(docId)?.drain(),
+    /** Something written here has not landed yet. */
+    waits: (docId: string): boolean => lines.has(docId),
     /** The link is back: do not wait for the timers. */
     hurry,
     leave(gone: boolean): void {

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { CanvasDoc, DocSummary } from "@cocoon/shared";
 import { actions, useConnectors, useMe, useSettings } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
+import { findWords } from "../../i18n/find.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { Button, IconButton, Popover, type MenuItem, isComposing } from "@cocoon/kit";
 import { go } from "../areas.js";
@@ -133,6 +134,7 @@ interface Props {
   /** What is done to the whole of it, last in « More ». */
   whole: MenuItem[];
   onHistory: () => void;
+  onFind: () => void;
   onZoom: () => void;
   onChoose: (id: string) => void;
   onNew: () => void;
@@ -140,8 +142,9 @@ interface Props {
   onClose: () => void;
 }
 
-export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting, barRef, moreRef, tools, earlier, onEarlier, whole, onHistory, onZoom, onChoose, onNew, onReveal, onClose }: Props) {
+export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting, barRef, moreRef, tools, earlier, onEarlier, whole, onHistory, onFind, onZoom, onChoose, onNew, onReveal, onClose }: Props) {
   const t = useT(canvasWords);
+  const tFind = useT(findWords);
   const keys = useSettings().shortcuts;
   const slow = useSlow(saving.busy);
   // A paired phone has one page and no home.
@@ -155,13 +158,14 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
   const before: MenuItem[] = [];
   if (tight) before.push({ id: "earlier", label: t("earlier"), icon: "chat", checked: earlier || undefined, onPress: onEarlier });
   if (tight && !readOnly) before.push({ id: "redo", label: t("redo"), icon: "redo", keys: keys.redo, why: doc.canRedo ? undefined : t("noRedo"), onPress: redo });
+  if (doc.content.kind !== "source") before.push({ id: "find", label: tFind(readOnly ? "menuRead" : "menu"), icon: "search", keys: keys.search, onPress: onFind });
   if (!readOnly) {
     before.push({ id: "as", label: t("saveCopyAs"), icon: "copy", onPress: () => saving.ask({ kind: "copy" }) });
     if (originalFormat(doc)) before.push({ id: "over", label: t("saveOver"), icon: "file", onPress: () => saving.ask({ kind: "over" }) });
   }
   if (doc.content.kind !== "source" || isForm(doc.content)) before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
   // Under a narrow bar a text fills the room already; a slide is small there.
-  if (!tight || doc.content.kind === "slides") before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
+  if (!tight || doc.content.kind === "slides") before.push({ id: "zoom", label: t("zoom"), icon: "expand", onPress: onZoom });
 
   return (
     <header ref={barRef} className="cv-top">
