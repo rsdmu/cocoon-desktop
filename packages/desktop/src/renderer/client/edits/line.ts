@@ -15,7 +15,7 @@ export interface LineEvents {
 }
 
 /** What leaves in one request. `step`: one act of the person, that « undo » takes back alone. */
-interface Part { ops: DocOp[]; step: boolean }
+interface Part { ops: DocOp[]; step: boolean; done?: (doc: CanvasDoc) => void }
 
 const GATHER_MS = 250;
 const FIRST_WAIT_MS = 1000;
@@ -48,12 +48,15 @@ export class EditLine {
   ) {}
 
   add(ops: DocOp[], step = false): Promise<CanvasDoc> {
-    const last = this.queue.at(-1);
-    if (last && !step && !last.step) last.ops = ops.reduce(coalesce, last.ops);
-    else this.queue.push({ ops: ops.reduce(coalesce, [] as DocOp[]), step });
-    this.show();
-    this.plan(this.wait || GATHER_MS);
-    return new Promise((done, failed) => this.waiting.push({ done, failed }));
+    return new Promise((done, failed) => {
+      this.waiting.push({ done, failed });
+      const last = this.queue.at(-1);
+      if (last && !step && !last.step) last.ops = ops.reduce(coalesce, last.ops);
+      // A step ends with the document it made, not with the one made by what was typed after it.
+      else this.queue.push({ ops: ops.reduce(coalesce, [] as DocOp[]), step, ...(step ? { done } : {}) });
+      this.show();
+      this.plan(this.wait || GATHER_MS);
+    });
   }
 
   /** A document from elsewhere while ops wait here. */
@@ -132,6 +135,7 @@ export class EditLine {
       try {
         const doc = await this.client.applyOps(this.server.id, this.server.revision, part.ops, part.step);
         this.land((await this.heardAhead()) ?? doc);
+        part.done?.(doc);
         stale = 0;
       } catch (cause) {
         await this.heardAhead();

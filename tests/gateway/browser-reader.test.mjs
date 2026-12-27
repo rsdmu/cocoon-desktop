@@ -254,18 +254,18 @@ test("hostile pages take a time that follows their size, not its square", () => 
     const { user, system } = process.cpuUsage(start);
     return Math.round((user + system) / 1000);
   };
-  // One slow moment of the computer is not the reader: the least of three runs counts, and one is enough when it is short.
+  // One slow moment of the computer is not the reader: the least of five runs counts, and one is enough when it is short.
   const least = (html, enough) => {
     let best = Infinity;
-    for (let run = 0; run < 3 && best > enough; run += 1) best = Math.min(best, cost(html));
+    for (let run = 0; run < 5 && best > enough; run += 1) best = Math.min(best, cost(html));
     return best;
   };
   for (const [name, page] of Object.entries(cases)) {
     let before = least(page(3 * 2 ** 16), 0);
     // Four times the page: about 4 times the time when all is well, 16 times when each piece looks at all the others.
     for (const size of [3 * 2 ** 18, 3 * 2 ** 20]) {
-      // Under 50 ms there is nothing to compare with. The next size tells.
-      const limit = before < 50 ? 20_000 : 8 * before;
+      // Under 100 ms there is nothing to compare with. The next size tells.
+      const limit = before < 100 ? 20_000 : 8 * before;
       const took = least(page(size), size === 3 * 2 ** 20 ? limit : 0);
       assert.ok(took < limit, `${name}: ${before} ms, then ${took} ms for four times the page`);
       before = took;

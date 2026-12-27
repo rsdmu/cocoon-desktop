@@ -49,7 +49,7 @@ export const GridRow = memo(function GridRow(p: GridRowProps) {
     const told = (words: string, colour: CellFill | undefined) => (colour ? [words, p.sayFill(colour)].filter(Boolean).join(", ") : words);
     cells.push(
       <div
-        key={col} id={`${p.gridId}-${name}`} role="gridcell" aria-colindex={col + 2} aria-selected={chosen}
+        key={col} id={`${p.gridId}-${name}`} data-a1={name} role="gridcell" aria-colindex={col + 2} aria-selected={chosen}
         aria-label={proposal ? p.say(name, told(text, cell?.fill), told(after, fill)) : told(cell?.error ? `${name}, ${cell.error}, ${p.sayError(cell.error)}` : `${name}${text && `, ${text}`}`, fill)}
         title={fill && p.sayFill(fill)}
         className="csh-cell" data-bold={cell?.bold || undefined} data-fill={fill} data-error={cell?.error ? true : undefined}

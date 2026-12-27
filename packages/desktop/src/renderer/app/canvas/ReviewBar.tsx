@@ -7,6 +7,7 @@ import { useT } from "../../i18n/index.js";
 import { Button, IconButton, toast } from "@cocoon/kit";
 import { choose, chosenNow, useChosen } from "./chosen.js";
 import { answerCommands } from "../shell/commands.js";
+import { toastUndoable } from "./undoable.js";
 import { ReadFrom } from "./ReadFrom.js";
 import { bring, useRest, useSight } from "./sight.js";
 import { waitingIn, wordsOfChange, type Waiting } from "./work.js";
@@ -16,14 +17,6 @@ type Verb = "accept" | "reject";
 
 const countOf = (set: ChangeSet, ids: string[], status: Change["status"]): number =>
   set.changes.filter((change) => ids.includes(change.id) && change.status === status).length;
-
-async function undoSteps(docId: string, steps: number): Promise<void> {
-  try {
-    for (let n = 0; n < steps; n += 1) await actions.undo(docId);
-  } catch {
-    // The store said why.
-  }
-}
 
 /** Someone who writes in the document is not taken elsewhere in it. */
 const writing = (): boolean => {
@@ -99,6 +92,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
   const sight = useSight(doc.id, current?.change);
   const { check } = sight;
   const { rest: pause, resting } = useRest();
+  const { deciding, tell: tellStale } = useGone(sets);
 
   const show = useCallback(
     (to: number) => {
@@ -117,8 +111,6 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     setSaid(t("changeRead", { action, before: before || t("nothing"), after: after || t("nothing") }).trim());
     show(to);
   };
-
-  const { deciding, tell: tellStale } = useGone(sets);
 
   /** The words go with the last change: a keyboard that was on them goes on to the line to ask. */
   const keepFocus = () => {
@@ -168,16 +160,17 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
     const after = keepFocus();
     try {
       let stale = 0;
+      let made: Awaited<ReturnType<typeof actions.settle>> | null = null;
       // Each set decided is one step of undo, taken or refused.
       const steps: number[] = [];
       for (const set of new Set(waiting.map((one) => one.set))) {
         const ids = waitingIn([set]).map((one) => one.change.id);
-        const { changeSet } = await actions.settle(doc.id, set.id, { [verb]: "all" });
-        stale += countOf(changeSet, ids, "stale");
-        steps.push(countOf(changeSet, ids, `${verb}ed`));
+        made = await actions.settle(doc.id, set.id, { [verb]: "all" });
+        stale += countOf(made.changeSet, ids, "stale");
+        steps.push(countOf(made.changeSet, ids, `${verb}ed`));
       }
       const done = steps.reduce((sum, n) => sum + n, 0);
-      if (done > 0) toast({ text: t(`${verb}ed${done === 1 ? "One" : "Many"}`), tone: verb === "accept" ? "success" : undefined, act: { label: t("undo"), onPress: () => void undoSteps(doc.id, steps.filter(Boolean).length) }, stay: false });
+      if (made && done > 0) toastUndoable(made.doc, t("undo"), { text: t(`${verb}ed${done === 1 ? "One" : "Many"}`), tone: verb === "accept" ? "success" : undefined, stay: false }, steps.filter(Boolean).length);
       tellStale(stale);
       after();
     } catch {
