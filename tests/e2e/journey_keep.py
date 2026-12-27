@@ -8,6 +8,7 @@ import docx
 from playwright.sync_api import Locator, expect
 
 from .journey_layout import look
+from .journey_start import advanced
 from .journey_text import LETTERS, paper, words_of
 from .person import LONG, Person
 from .server import ROOT, Cocoon
@@ -173,3 +174,32 @@ def test_save_again_writes_the_same_file(person: Person, cocoon: Cocoon) -> None
     expect(asked).to_have_count(0, timeout=LONG)
     assert file.read_bytes() == theirs
     assert len(outputs(cocoon)) == 2 and "Version trois." in words_of(cocoon.saved(".docx"))
+
+
+def test_the_copies_of_replaced_files_are_deleted(person: Person, cocoon: Cocoon) -> None:
+    """Said with the room they take, only when there are some. The file itself stays."""
+    page = person.page
+    copies = page.get_by_text(person.t("settings.copies"), exact=True)
+    advanced(person)
+    expect(page.get_by_text(person.t("settings.deleteAll"), exact=True)).to_be_visible()
+    expect(copies).to_have_count(0)
+    person.visit("")
+    person.begin_work("Letter")
+    for words in ("Version une.", " Version deux."):
+        paper(person).click()
+        page.keyboard.press("End")
+        page.keyboard.type(words)
+        person.save_copy()
+        expect(page.locator(".ct-toast")).to_have_count(0, timeout=LONG)
+    file = cocoon.saved(".docx")
+    written = file.read_bytes()
+    person.visit("settings")
+    expect(copies).to_be_visible(timeout=LONG)
+    act = page.get_by_role("button", name=re.compile(re.escape(person.t("settings.copies"))))
+    person.hold(act)
+    expect(copies).to_have_count(0, timeout=LONG)
+    assert file.read_bytes() == written
+    page.reload()
+    advanced(person)
+    expect(page.get_by_text(person.t("settings.deleteAll"), exact=True)).to_be_visible()
+    expect(copies).to_have_count(0)
