@@ -101,9 +101,9 @@ describe("one person, asked in several places", () => {
     const names = (...titles) => formOf(...titles.flatMap((title) => [`# ${title}`, "First name"]));
     assert.deepEqual(answers(names("1. About you", "4. Personal information (continued)"), NADIA), ["Nadia", "Nadia"]);
     assert.deepEqual(answers(names("Information about you", "Lodge"), NADIA), ["Nadia", null]);
-    assert.deepEqual(answers(names("The lodge", "Lodge"), NADIA), ["Nadia", "Nadia"]);
+    assert.deepEqual(answers(names("The regatta", "Regatta"), NADIA), ["Nadia", "Nadia"]);
     assert.deepEqual(answers(names("The child", "2. Identification of the child"), ZOE), ["Zoé", "Zoé"]);
-    for (const titles of [["Part A", "Part B"], ["Contact", "Lodge"]]) assert.deepEqual(answers(names(...titles), [...NADIA, ...ZOE]), [null, null], titles.join());
+    for (const titles of [["Part A", "Part B"], ["Contact", "Regatta"]]) assert.deepEqual(answers(names(...titles), [...NADIA, ...ZOE]), [null, null], titles.join());
     assert.deepEqual(answers(names("Child 1", "Child 2"), [...NADIA, ...ZOE]), ["Zoé", null]);
     assert.deepEqual(answers(names("Child", "Other child"), ZOE), ["Zoé", null], "the files say « Child » too");
     assert.deepEqual(answers(names("The child", "Other child"), ["# My daughter", ...ZOE.slice(1)]), [null, null]);

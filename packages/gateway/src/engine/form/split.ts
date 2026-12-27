@@ -11,9 +11,10 @@ const UNITS = { year: /^(?:year|annee|yyyy|aaaa|yy|aa)$/, month: /^(?:month|mois
 export type Unit = keyof typeof UNITS;
 const BIRTH = /\bbirth ?(?:date|day)?\b|\bdob\b|\bnaissance\b/;
 export const saysBirth = (label: string): boolean => BIRTH.test(evened(label));
-/** « Month », « chiffres du mois de naissance »: the one thing that a field takes of a date. */
+const IN_DIGITS = /\benter (?:the )?(?:[^.]{1,20}['’]s )?(?:two|four|[24])[ -]digits? (?:birth )?(month|day|year)\b/gi;
+/** « Month », « Enter 2 digit month », « chiffres du mois de naissance »: the one thing that a field takes of a date. */
 export function unitOf(label: string): Unit | undefined {
-  const words = withoutRole(piecesOf(label).own.split("; ").at(-1)!).replace(/^(?:the |le |l')?(?:(?:digits?|chiffres?) (?:of the |du |de l'))?|(?: of| de)? (?:birth|naissance)$/g, "");
+  const words = withoutRole(piecesOf(label.replace(IN_DIGITS, (_all, unit: string) => unit[0]!.toUpperCase() + unit.slice(1))).own.split("; ").at(-1)!).replace(/^(?:the |le |l')?(?:(?:digits?|chiffres?) (?:of the |du |de l'))?|(?: of| de)? (?:birth|naissance)$/g, "");
   return (Object.keys(UNITS) as Unit[]).find((unit) => UNITS[unit].test(words));
 }
 
