@@ -11,7 +11,8 @@ import type { Opener } from "./open.js";
 import { printPage } from "./page.js";
 import { decode, readText, writeCsv, writeMarkdown, writeText } from "./plain.js";
 import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
-import { fail, warn } from "./words.js";
+import { fail } from "./refusals.js";
+import { warn } from "./words.js";
 
 /** From the work on the left to the bytes of a file. */
 export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images, original?: () => Buffer | null) => Promise<Rendered>;

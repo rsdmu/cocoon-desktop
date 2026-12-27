@@ -1,5 +1,6 @@
 import { parseInput, type Block, type Cell, type Sheet, type TextRun } from "@cocoon/shared";
 import { joinRuns } from "./docxRead.js";
+import { MAX_CELLS, MAX_LINES, TooLarge } from "./formats.js";
 
 /** Text, Markdown and CSV, both ways. */
 export function decode(bytes: Uint8Array): { text: string; guessed: boolean } {
@@ -160,11 +161,13 @@ interface Field {
 function fieldsOf(text: string, separator: string): Field[][] {
   const rows: Field[][] = [];
   let row: Field[] = [];
+  let cells = 0;
   let field = "";
   let quoted = false;
   let wasQuoted = false;
   const endField = () => {
     row.push({ text: field, quoted: wasQuoted });
+    if ((cells += 1) > MAX_CELLS || rows.length > MAX_LINES) throw new TooLarge();
     field = "";
     wasQuoted = false;
   };
@@ -188,6 +191,8 @@ function fieldsOf(text: string, separator: string): Field[][] {
   if (field || row.length) endRow();
   return rows;
 }
+
+const widthOf = (rows: unknown[][]): number => rows.reduce((most, row) => Math.max(most, row.length), 0);
 
 const cellsOf = (fields: Field[][], separator: string): Cell[][] => {
   const rows = fields.map((row) => row.map(({ text, quoted }): Cell => ({ value: quoted ? text : csvValue(text, separator) })));
@@ -216,7 +221,7 @@ type Written = keyof typeof AMOUNTS;
  * is read as numbers. One that could be either language follows the others of the file, or stays words.
  */
 function readAmounts(rows: Cell[][]): void {
-  const width = Math.max(0, ...rows.map((r) => r.length));
+  const width = widthOf(rows);
   const columns = Array.from({ length: width }, (_, c) => {
     const cells = rows.flatMap((r, i) => {
       const said = String(r[c]?.value ?? "").trim();
@@ -297,7 +302,7 @@ function handsOf(sheet: Sheet, width: number, fields: Field[][], separator: stri
 
 /** `original`: the file as it was opened. Its separator and the way it writes its numbers stay. */
 export function writeCsv(sheet: Sheet, original?: string): Buffer {
-  const width = Math.max(0, ...sheet.rows.map((r) => r.length));
+  const width = widthOf(sheet.rows);
   const separator = original ? separatorOf(original) : ",";
   const hands = original ? handsOf(sheet, width, fieldsOf(original, separator), separator) : [];
   const said = (cell: Cell | undefined): Cell["value"] => cell?.error ?? cell?.value ?? "";

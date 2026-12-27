@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -31,6 +32,10 @@ MAX_OCR_PAGES_PER_BATCH = 10
 MIN_NATIVE_PDF_CHARS = 20
 MIN_PICTURE_CONFIDENCE = 60.0
 OCR_TIMEOUT_SECONDS = 90.0
+# The same limits as `formats.ts`: past them, reading a file takes the memory of a small computer.
+MAX_BYTES = 100 * 1024 * 1024
+MAX_XML_BYTES = 40 * 1024 * 1024
+MAX_LINES = 200_000
 
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"})
 TEXT_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".eml", ".log"})
@@ -332,6 +337,19 @@ def _extract_pdf(
     return pages_out, total_pages, ocr_pages_done, truncated, warnings
 
 
+def _refuse_heavy(canonical: Path, ext: str) -> None:
+    """A small archive can hold far more than any office file, and a text can be millions of lines."""
+    heavy = canonical.stat().st_size > MAX_BYTES
+    if not heavy and ext in {".docx", ".xlsx", ".pptx"}:
+        with zipfile.ZipFile(canonical) as archive:
+            parts = [one.file_size for one in archive.infolist() if one.filename.lower().endswith((".xml", ".rels", ".vml"))]
+        heavy = sum(parts) > MAX_XML_BYTES
+    elif not heavy and ext in TEXT_EXTENSIONS - {".eml"}:
+        heavy = canonical.read_bytes().count(b"\n") > MAX_LINES
+    if heavy:
+        raise ValueError(f"{canonical.name} is too large to read.")
+
+
 def _extract_docx(canonical: Path) -> list[dict[str, Any]]:
     document = docx.Document(str(canonical))
     lines: list[dict[str, Any]] = []
@@ -483,6 +501,7 @@ def extract_document(
         )
 
     ext = canonical.suffix.lower()
+    _refuse_heavy(canonical, ext)
     ocr_pages_processed = 0
     truncated = False
     total_pages = 1

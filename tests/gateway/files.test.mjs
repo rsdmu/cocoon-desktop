@@ -148,10 +148,11 @@ describe("Word", () => {
     const png = fs.readFileSync(path.join(examples, "en/scanned-invoice.png"));
     const rels = "word/_rels/document.xml.rels";
     zip["word/media/image1.png"] = png;
-    zip[rels] = strToU8(strFromU8(zip[rels]).replace("</Relationships>", '<Relationship Id="rIdP" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/><Relationship Id="rIdL" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org" TargetMode="External"/></Relationships>'));
+    zip[rels] = strToU8(strFromU8(zip[rels]).replace("</Relationships>", '<Relationship Id="rIdP" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/><Relationship Id="rIdL" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org" TargetMode="External"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="https://example.org/far.png" TargetMode="External"/></Relationships>'));
     zip["[Content_Types].xml"] = strToU8(strFromU8(zip["[Content_Types].xml"]).replace("<Override", '<Default Extension="png" ContentType="image/png"/><Override'));
     const drawing = '<w:drawing><wp:inline><wp:extent cx="9525" cy="9525"/><wp:docPr id="1" name="p" descr="Une facture"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData><a:blip r:embed="rIdP"/></a:graphicData></a:graphic></wp:inline></w:drawing>';
-    const extra = `<w:p><w:bookmarkStart w:id="7" w:name="ici"/><w:r><w:rPr><w:rFonts w:ascii="Georgia"/><w:color w:val="AA0000"/></w:rPr><w:t xml:space="preserve">Voir </w:t></w:r><w:hyperlink r:id="rIdL"><w:r><w:t>le site</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id="7"/><w:r><w:t xml:space="preserve"> demain.</w:t></w:r></w:p><w:p><w:r>${drawing}</w:r></w:p><w:p><w:ins w:id="1" w:author="X" w:date="2026-01-01T00:00:00Z"><w:r><w:t>gardé</w:t></w:r></w:ins><w:del w:id="2" w:author="X" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>retiré</w:delText></w:r></w:del></w:p>`;
+    const linked = drawing.replace('r:embed="rIdP"', 'r:link="rIdF"');
+    const extra = `<w:p><w:r>${linked}</w:r></w:p><w:p><w:bookmarkStart w:id="7" w:name="ici"/><w:r><w:rPr><w:rFonts w:ascii="Georgia"/><w:color w:val="AA0000"/></w:rPr><w:t xml:space="preserve">Voir </w:t></w:r><w:hyperlink r:id="rIdL"><w:r><w:t>le site</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id="7"/><w:r><w:t xml:space="preserve"> demain.</w:t></w:r></w:p><w:p><w:r>${drawing}</w:r></w:p><w:p><w:ins w:id="1" w:author="X" w:date="2026-01-01T00:00:00Z"><w:r><w:t>gardé</w:t></w:r></w:ins><w:del w:id="2" w:author="X" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>retiré</w:delText></w:r></w:del></w:p>`;
     zip["word/document.xml"] = strToU8(strFromU8(zip["word/document.xml"]).replace("<w:sectPr", `${extra}<w:sectPr`));
     const opened = await files.openUpload("Lettre.docx", Buffer.from(zipSync(zip)));
     const [text, image, kept] = opened.content.blocks.slice(-3);
@@ -159,6 +160,8 @@ describe("Word", () => {
     assert.equal(image.alt, "Une facture");
     assert.deepEqual(opened.assets.find((a) => a.id === image.assetId).bytes, png);
     assert.equal(kept.runs[0].text, "gardé");
+    // A picture that is not in the file is said, never fetched, and its link stays.
+    assert.ok(opened.warnings.some((w) => /only links to them/.test(w.en) && /que le lien/.test(w.fr)));
     const doc = docOf(opened);
     doc.content.blocks.at(-3).runs = [run("Voyez le site "), run("lundi", { italic: true }), run(".")];
     doc.content.blocks.push({ ...image, id: "b_copy" });
@@ -166,6 +169,7 @@ describe("Word", () => {
     const { receipt, again } = await saveCopy(doc, "docx", { images });
     const xml = documentXml(fs.readFileSync(receipt.targetPath));
     assert.match(xml, /w:ascii="Georgia"\/><w:color w:val="AA0000"\/><\/w:rPr><w:t xml:space="preserve">Voyez /);
+    assert.ok(xml.includes(linked));
     assert.match(xml, /<w:hyperlink r:id="rIdL"><w:r><w:t xml:space="preserve">le site<\/w:t><\/w:r><\/w:hyperlink><w:bookmarkEnd/);
     assert.equal(again.content.blocks.filter((b) => b.type === "image").length, 2);
     await files.render(doc, "pdf", { locale: "fr", images });

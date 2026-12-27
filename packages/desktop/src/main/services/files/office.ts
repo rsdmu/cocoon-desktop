@@ -5,7 +5,8 @@ import type { Bilingual, Cell, FormField, Sheet, SheetChart, Slide, SourcePage }
 import type { AdapterBridge } from "../../adapterBridge.js";
 import { asField, GatewayError, type ReadField } from "@cocoon/gateway";
 import type { Original, Stash } from "./stash.js";
-import { fail, FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
+import { fail } from "./refusals.js";
+import { FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
 
 /** Excel, PowerPoint, PDF and pictures go through the Python adapters, on private copies only. */
 interface RawSheet {

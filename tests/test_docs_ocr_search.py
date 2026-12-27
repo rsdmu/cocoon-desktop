@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from pathlib import Path
 
 import docx
@@ -333,9 +334,15 @@ def test_a_locked_or_damaged_file_does_not_hide_the_others(tmp_path: Path) -> No
     assert report["unreadableFiles"] == ["a-damaged.pdf", "b-damaged.docx", "c-empty.pdf", "d-locked.pdf"]
     assert [r["fileName"] for r in index.search("boiler")["results"]] == ["e-good.txt"]
 
+    # A small archive that holds far too much, and a text of a million lines, are not read either.
+    with zipfile.ZipFile(approved / "f-heavy.xlsx", "w", zipfile.ZIP_DEFLATED) as heavy:
+        heavy.writestr("xl/worksheets/sheet1.xml", b"<c/>" * (11 * 1024 * 1024))
+    (approved / "g-heavy.log").write_bytes(b"a\n" * 1_000_000)
+    assert index.index_folder(approved)["unreadableFiles"][-2:] == ["f-heavy.xlsx", "g-heavy.log"]
+
     # A file that no longer opens stops answering with its old words.
     (approved / "e-good.txt").rename(approved / "e-good.pdf")
-    assert index.index_folder(approved)["unreadableFiles"][-1] == "e-good.pdf"
+    assert "e-good.pdf" in index.index_folder(approved)["unreadableFiles"]
     assert index.search("boiler")["results"] == []
 
 

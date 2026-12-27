@@ -2,7 +2,7 @@ import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } 
 import { createChecks, createEvidence, createHarness, OPEN_TEXT, otherLanguage, recipes } from "@cocoon/harness";
 import { newId, type Bilingual, type Block, type Citation, type RunStep } from "@cocoon/shared";
 import type { Source } from "./context.js";
-import { runsOf } from "./markdown.js";
+import { runsOf } from "./marks.js";
 import { cite, check, history, orStop, type Run } from "./run.js";
 
 const evidence = createEvidence();

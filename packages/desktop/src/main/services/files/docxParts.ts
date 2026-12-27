@@ -1,12 +1,12 @@
 import path from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { MAX_UNPACKED, MAX_XML, TooLarge } from "./formats.js";
 import {
   all, append, attr, child, childrenOf, escapeXml, insertAt, isElement, parseXml, writeXml, xml,
   type XmlElement,
 } from "./xml.js";
 
 /** The parts of a Word file that Cocoon reads or adds to. The others pass through untouched. */
-const MAX_UNPACKED = 600 * 1024 * 1024;
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml";
@@ -28,19 +28,20 @@ interface Style {
   level: number;
 }
 
-/** Refuses an archive that would unpack to far more than any office file. */
-export function checkArchive(bytes: Uint8Array): string[] {
-  const names: string[] = [];
+/** Refuses an archive that holds far more than any office file. Nothing is unpacked past the size it says it has. */
+export function checkArchive(bytes: Uint8Array): void {
+  let files = 0;
   let total = 0;
+  let words = 0;
   unzipSync(bytes, {
-    filter: (file) => {
-      names.push(file.name);
-      total += file.originalSize;
-      if (total > MAX_UNPACKED || names.length > 20_000) throw new Error("This archive is too large.");
+    filter: ({ name, originalSize }) => {
+      files += 1;
+      total += originalSize;
+      if (/\.(xml|rels|vml)$/i.test(name)) words += originalSize;
+      if (total > MAX_UNPACKED || words > MAX_XML || files > 20_000) throw new TooLarge();
       return false;
     },
   });
-  return names;
 }
 
 export class DocxPackage {
