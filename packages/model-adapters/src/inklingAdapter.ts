@@ -11,6 +11,7 @@ import type {
   ModelAdapter,
   ModelLaunchContext,
   NormalizedChatResponse,
+  ReasoningEffort,
   SamplingDefaults,
 } from "./types.js";
 
@@ -41,6 +42,12 @@ const INKLING_SPECIALTY_PROMPT: LocalizedSpecialtyPrompt = {
 };
 
 /**
+ * Said with each request: left out, the template asks for « high », and the person waits a minute or
+ * more for the first word. The template has no « off »: its lowest effort is « none », and it may still think.
+ */
+const effortOf = ({ reasoningEffort = "low" }: ChatPayloadParams): ReasoningEffort | "none" => (reasoningEffort === "off" ? "none" : reasoningEffort);
+
+/**
  * Creates the Cocoon {@link ModelAdapter} for `Inkling-2-Mini GSQ-RCO`
  * (Medium / 16 GB tier: `Q2_K_XL`, upgradeable to `IQ3_XXS` / `IQ3_S` / `UD-Q4_K_M`,
  * 26.4B looped MoE with optional `dspark-Inkling-2-Mini` speculative draft decoding).
@@ -56,7 +63,7 @@ export function createInklingAdapter(): ModelAdapter {
     displayName: "Inkling-2-Mini GSQ-RCO",
     supportsToolCalling: true,
     supportsLazyPleSsd: false,
-    supportsReasoningEffort: false,
+    supportsReasoningEffort: true,
     samplingDefaults: { ...INKLING_SAMPLING_DEFAULTS },
 
     buildServerArgs(ctx: ModelLaunchContext): string[] {
@@ -73,7 +80,7 @@ export function createInklingAdapter(): ModelAdapter {
     },
 
     buildChatPayload(params: ChatPayloadParams): Record<string, unknown> {
-      return buildOpenAiChatPayload(params, INKLING_SAMPLING_DEFAULTS);
+      return buildOpenAiChatPayload(params, INKLING_SAMPLING_DEFAULTS, { reasoningEffort: effortOf(params) });
     },
 
     normalizeCompletionResponse(rawOpenAiResponse: unknown): NormalizedChatResponse {

@@ -31,7 +31,8 @@ export interface LocalizedSpecialtyPrompt {
 }
 
 export interface BuildPayloadOptions {
-  readonly reasoningEffort?: ReasoningEffort;
+  /** As the template of the model names it. */
+  readonly reasoningEffort?: ReasoningEffort | "none";
 }
 
 function normalizePositiveInt(value: number, min: number, max: number, fallback: number): number {

@@ -1,11 +1,13 @@
 import { sourceIds } from "../model/grammar.js";
-import type { Evidence, Finding, Kit, Piece, Recipe, Task, Verdict } from "../types.js";
+import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } from "../types.js";
 import { countWords } from "../understand/words.js";
 import { grouped, noText, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
+import { isClosing, isGreeting } from "./ending.js";
+import { inOneLine, inside, noMore } from "./inside.js";
 import { briefOf, findingsOf, joined, keysOf, omissions, orderOf, pick, piece, prepare, roomFor, settle, show, step, write } from "./work.js";
 import { part, SAY } from "./words.js";
 
-const WHOLE_STYLE = /\b(?:tone|ton|formal|formel\w*|warm\w*|friendl\w*|clear\w*|polish|improve|am[ée]lior\w*|clair\w*|chaleureu\w*|rewrite|r[ée][ée]cri\w*|reformul\w*|rephrase|reword|tutoie\w*|vouvoie\w*)\b/i;
+const WHOLE_STYLE = /\b(?:tone|ton|formal|formel\w*|warm\w*|friendl\w*|clear\w*|polish|improve|am[ée]lior\w*|clair\w*|chaleureu\w*|rewrite|r[ée][ée]cri\w*|reformul\w*|rephrase|reword|tutoie\w*|vouvoie\w*|firm\w*|plus ferme|polite\w*|polie?|softer|douce?|casual|professional\w*|professionnel\w*)\b/i;
 
 function ruleOf(task: Task, target: string): string {
   const fr = task.out === "fr";
@@ -17,19 +19,32 @@ function ruleOf(task: Task, target: string): string {
     case "simplify":
       return fr ? `Utilisez des mots courants et des phrases courtes. ${facts} ${only}` : `Use everyday words and short sentences. ${facts} ${only}`;
     case "shorten":
-      return fr ? `Dites la même chose en moins de mots${target}. ${facts} ${only}` : `Say the same in fewer words${target}. ${facts} ${only}`;
+      return fr ? `Dites la même chose en moins de mots${target}, en phrases complètes. ${facts} ${only}` : `Say the same in fewer words${target}, in full sentences. ${facts} ${only}`;
     default:
       return `${facts} ${only}`;
   }
 }
 
-/** « 60 words at most » for the whole is shared between the parts, each by its length. */
-function shareOf(task: Task, text: string, all: number): { line: string; limit: number | null } {
+const BLANK = /^\W*\[[^\]]*\]\W*$/;
+/** Fewer words than this say one thing: a greeting, an address, « Regards, », a point of a list. */
+const LEAST: Partial<Record<TaskKind, number>> = { shorten: 12, simplify: 6, correct: 2 };
+const TONE_LEAST = 4;
+
+/** What there is to change in an open text. Asked to shorten « [your name] », a small model talks about it, and that would be read as the new text. */
+function worked(task: Task, stretches: Stretch[]): Stretch[] {
+  const least = LEAST[task.kind] ?? (WHOLE_STYLE.test(task.input.request) ? TONE_LEAST : 0);
+  if (!least) return stretches;
+  const kept = stretches.filter(({ text }) => !BLANK.test(text) && countWords(text) >= least && (task.kind === "correct" || !(isGreeting(text) || isClosing(text))));
+  return kept.length ? kept : stretches;
+}
+
+/** « 60 words at most » for the whole is shared between the parts, each by its length. « Shorter » alone gives the model an aim, and no limit to be held to. */
+function shareOf(task: Task, text: string, all: number, still: number): { line: string; limit: number | null } {
   if (task.kind !== "shorten") return { line: "", limit: null };
   const asked = task.limits.find((l) => l.of === "words" && l.max);
   const words = countWords(text);
-  const limit = asked && "max" in asked && asked.max ? Math.max(6, Math.floor((asked.max * words) / Math.max(1, all))) : Math.max(6, Math.round(words * 0.6));
-  const aim = Math.max(5, Math.floor(limit * 0.9));
+  const limit = asked && "max" in asked && asked.max ? Math.max(6, Math.floor((Math.max(0, asked.max - still) * words) / Math.max(1, all))) : null;
+  const aim = Math.max(5, Math.floor((limit ?? words * 0.6) * 0.9));
   return { line: task.out === "fr" ? ` (au plus ${aim} mots)` : ` (at most ${aim} words)`, limit };
 }
 
@@ -47,24 +62,31 @@ async function touched(task: Task, stretches: Stretch[], kit: Kit): Promise<Stre
 }
 
 /** One text in, one text out, held to the facts it came with. */
-async function changed(task: Task, text: string, all: number, evidence: Evidence, kit: Kit): Promise<Verdict> {
-  const share = shareOf(task, text, all);
+async function changed(task: Task, text: string, all: number, evidence: Evidence, kit: Kit, still = 0): Promise<Verdict> {
+  const share = shareOf(task, text, all, still);
   const whole = countWords(text) >= all;
   const source = kit.evidence.facts(text, kit.evidence.detect(text), "source");
   const leavesOut = task.demands.some((d) => d.verb === "exclude");
   const kept = whole ? task.limits : [];
   const limits: Task["limits"] = share.limit ? [...kept.filter((l) => l.of !== "words"), { of: "words", max: share.limit }] : kept;
   const mine: Task = { ...task, limits };
-  const prompt = joined(fence(task, text), task.kind === "correct" ? "" : orderOf({ ...mine, limits: share.limit ? [] : mine.limits }), ruleOf(task, share.line));
-  const draft = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(text) });
+  const prompt = joined(fence(task, text), task.kind === "correct" ? "" : orderOf({ ...mine, limits: share.line ? [] : mine.limits }), ruleOf(task, share.line));
+  const line = Boolean(task.input.target) && inOneLine(text, task.input.request);
+  const draft = await write(kit, task, { kind: "rewrite", prompt, maxTokens: roomFor(text), ...(line ? { inPlaceOf: text } : {}) });
+  // The paragraph as it was is better than a remark on it, or the half of one.
+  const asItWas: Verdict = { text, findings: [], status: "usable", rounds: 0 };
+  const first = line ? inside(draft.text, text, task.input.request) : draft.text;
+  if (first === null || (line && draft.finish !== "stop")) return asItWas;
   // What the person asks to leave out may be a figure: then a missing fact is no fault.
   const brief = briefOf(kit, mine, evidence, { required: leavesOut ? [] : keysOf(source) });
   if (!brief.sources.some((s) => s.text === text)) brief.sources.push({ n: brief.sources.length, text });
   brief.facts = [...brief.facts, ...source];
-  const verdict = await settle(kit, draft, brief);
+  const verdict = await settle(kit, { ...draft, text: first }, brief);
   // A correction that rewrites is not a correction: the first text is safer.
   if (task.kind === "correct" && drift(text, verdict.text) > 0.35) return { ...verdict, text, findings: [], status: "usable" };
-  return verdict;
+  if (!line) return verdict;
+  const words = noMore(inside(verdict.text, text, task.input.request) ?? "", text, task.input.request);
+  return words ? { ...verdict, text: words } : asItWas;
 }
 
 /** The share of words that are not in the other text, spelling put aside by their first letters. */
@@ -85,11 +107,13 @@ export const rewrite: Recipe = {
     const all = wordsOf(stretches);
 
     if (task.input.target) {
-      const mine = await touched(task, stretches, kit);
+      const mine = await touched(task, worked(task, stretches), kit);
+      const moving = task.kind === "shorten" ? wordsOf(mine) : all;
       const pieces: Piece[] = [];
       for (const [i, stretch] of mine.entries()) {
-        const verdict = await step(kit, mine.length > 1 ? part(i + 1, mine.length) : SAY.writing, () => changed(task, stretch.text, all, evidence, kit));
-        if (verdict.text.trim() === stretch.text.trim()) continue;
+        const verdict = await step(kit, mine.length > 1 ? part(i + 1, mine.length) : SAY.writing, () => changed(task, stretch.text, moving, evidence, kit, all - moving));
+        const longer = task.kind === "shorten" && countWords(verdict.text) >= countWords(stretch.text);
+        if (longer || verdict.text.trim() === stretch.text.trim()) continue;
         pieces.push(...show(kit, [piece(verdict.text, verdict, stretch.kind, stretch.blockId ? { blockId: stretch.blockId } : {})]));
       }
       return { kind: "edit", pieces, findings: findingsOf(pieces), notes };
