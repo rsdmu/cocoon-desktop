@@ -53,23 +53,36 @@ const NOT_OF_IT = /^(?:if|when|unless|si|s'|quand)\b|\b(?:i|je|last|dernier|dern
 
 const OOPS = /^(?:sorry|my mistake|oops|oups|desolee?|pardon)\b[\s,!:.]*/;
 
+/** « Postpone my meeting with Ana to Friday »: a day of the person, unless the text speaks of each word of it. */
+const MY_DAY = /^(?:move|push|shift|postpone|reschedule|delay|bring|report|repouss|retard|devanc|avanc|decal|deplac)/;
+const OWN = /^(?:my|mon|ma|mes)\b|\b(?:with|avec|chez) /;
+
 /** The words of a « not »: « the window is in the kitchen, not in the bedroom ». */
 const NOT_THIS = /,? (?:and |et )?(?:not|pas|plutot que|instead of|au lieu d[e'])(?: (?:in|on|at|for|the|an?|dans|sur|pour|de|du|des|la|le|les|une?|l'))* ?([\p{L}\d][\p{L}\d'-]*)[\s.!]*$/u;
+
+/** Whether what is moved, raised or cut is something that the text speaks of. */
+function speaksOf(order: string, handled: string, about: Set<string>): boolean {
+  const known = (word: string): boolean => about.has(word);
+  if (MY_DAY.test(order) && OWN.test(handled)) return keywords(handled.replace(/ (?:to|for|until|by|a|au|pour|jusqu|d'une?|de)\b.*$/, "")).every(known);
+  return keywords(handled.replace(/ (?:to|into|in|at|on|for|from|between|with|before|after|dans|en|a|au|pour|sur|avec|avant|apres)\b.*$/, "")).some(known);
+}
 
 /** Whether the request changes the open letter or email, beyond doubt. `open` is its text. */
 export function changesWording(request: string, open: string): boolean {
   const known = ` ${fold(open).replace(/[^\p{L}\d]+/gu, " ")} `;
   const about = new Set(keywords(open));
   const sentences = sentencesOf(request);
-  const facts = sentences.map((one) => one.replace(OOPS, "")).filter((one) => /\d|\b(?:noon|midnight|midi|minuit)\b/.test(one) && ["order", "fact"].includes(sentence(one)) && !NOT_OF_IT.test(one.replace(PLEASE, "")));
+  // « Is it a problem? The meeting is on March 12. »: an answer is waited for.
+  const asks = sentences.some((one) => sentence(one) === "question" && !TO_READER.test(one.replace(PLEASE, "")));
+  const facts = asks ? [] : sentences.map((one) => one.replace(OOPS, "")).filter((one) => /\d|\b(?:noon|midnight|midi|minuit)\b/.test(one) && ["order", "fact"].includes(sentence(one)) && !NOT_OF_IT.test(one.replace(PLEASE, "")));
   return saysOtherwise(open, facts.join("\n")) || sentences.some((one) => {
     const said = sentence(one);
     const bare = one.replace(PLEASE, "");
     // « Tell her », « thank her »: read as a question or as thanks, but they are about what she will read.
-    if (said !== "order" && said !== "fact" && !((said === "question" || said === "talk") && TO_READER.test(bare))) return false;
+    if (said !== "order" && (said !== "fact" || asks) && !((said === "question" || said === "talk") && TO_READER.test(bare))) return false;
     const [first = "", ...more] = bare.split(/, /).map((part) => part.trim());
     const [, handled] = HANDLES.exec(first) ?? [];
-    if (handled && !ELSEWHERE.test(one) && (OF_THE_TEXT.test(handled) || keywords(handled.replace(/ (?:to|into|in|at|on|for|from|between|with|before|after|dans|en|a|au|pour|sur|avec|avant|apres)\b.*$/, "")).some((word) => about.has(word)))) return true;
+    if (handled && !ELSEWHERE.test(one) && (OF_THE_TEXT.test(handled) || speaksOf(first, handled, about))) return true;
     if (ORDER.test(first) || SHOULD_SAY.test(first) || TOO.test(first)) return true;
     if (/\d/.test(one) && NO_LONGER.test(one) && keywords(one).some((word) => about.has(word))) return true;
     if (more.some((part) => (ORDER.test(part) || HANDLES.test(part)) && POINTS_AT_IT.test(part))) return true;
