@@ -1,0 +1,42 @@
+/* A small pane of glass at the foot, level with the zoom. It sleeps while one reads. */
+.cv-src-bar {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(max(var(--cv-out-bottom, 0px), var(--ct-room-keyboard, 0px)) + var(--cv-foot, var(--ct-gut)));
+  left: calc((100% + max(var(--ct-gut), var(--cv-room-left, 0px)) - max(var(--ct-gut), var(--cv-room-right, 0px))) / 2);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-half);
+  height: var(--ct-h-piece);
+  max-width: calc(100% - max(var(--ct-gut), var(--cv-room-left, 0px)) - max(var(--ct-gut), var(--cv-room-right, 0px)));
+  padding: var(--ct-space-1);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-glass);
+  box-shadow: var(--ct-shadow-float);
+  -webkit-backdrop-filter: var(--ct-glass-blur);
+  backdrop-filter: var(--ct-glass-blur);
+}
+.cv-src-bar:not([data-awake], .is-find, :hover, :focus-within, :has([aria-expanded="true"])) { opacity: 0; pointer-events: none; }
+/* On a phone the zoom stands at the same foot: the bar goes to the other side, or over it while one searches. */
+.cv-canvas[data-phone] .cv-work:has(~ .cv-zoom) .cv-src-bar { left: auto; right: max(var(--ct-gut), var(--cv-room-right, 0px)); transform: none; }
+.cv-canvas[data-phone] .cv-work:has(~ .cv-zoom) .cv-src-bar.is-find { margin-bottom: calc(var(--ct-h-piece) + var(--ct-space-2)); }
+.cv-src-bar { transition: opacity var(--ct-dur-2); }
+.cv-src-bar > * { flex: none; }
+
+.cv-src-bar.is-find { flex-direction: column; align-items: stretch; width: 500px; height: auto; }
+.cv-find-line { display: flex; align-items: center; gap: var(--ct-space-half); min-height: var(--ct-h); }
+.cv-find-line > * { flex: none; }
+/* Words that decide have air around them, and end where the icons do. */
+.cv-find-line + .cv-find-line { gap: var(--ct-space-4); padding-inline-end: var(--ct-space-2); }
+.cv-canvas[data-phone] .cv-find-line + .cv-find-line { gap: var(--ct-space-1h); padding-inline-end: 0; }
+.cv-find-line > .ct-search, .cv-find-line > .ct-field { flex: 1 1 0; min-width: 0; width: auto; }
+.cv-src-count { padding: 0 var(--ct-space-2); color: var(--ct-ink-2); font-size: var(--ct-text-s); font-variant-numeric: var(--ct-figures); white-space: nowrap; }
+
+.cv-find-told { margin: 0; padding: var(--ct-space-1) var(--ct-space-2); color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
+.cv-find-told:not(:has(> span:not(:empty))) { padding: 0; }
+
+/* The marks of the browser, over the words as they stand. The one of the moment is stronger, and underlined. */
+::highlight(cv-found) { background-color: color-mix(in srgb, var(--ct-warning-mark) 28%, transparent); }
+::highlight(cv-found-now) { background-color: color-mix(in srgb, var(--ct-warning-mark) 62%, transparent); text-decoration: underline; }

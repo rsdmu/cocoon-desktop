@@ -39,9 +39,8 @@ def slowed(person: Person) -> None:
     person.page.add_init_script(WATCH)
 
 
-def quick_keys(person: Person) -> None:
+def quick_keys(person: Person, text: str = "Bonjour à toutes et à tous, voici la suite.") -> None:
     """All but the slowest one or two: another program may take the processor for a moment."""
-    text = "Bonjour à toutes et à tous, voici la suite."
     person.page.evaluate("window.took.length = 0")
     person.page.keyboard.type(text, delay=40)
     person.page.wait_for_timeout(500)
@@ -87,3 +86,7 @@ def test_one_writes_in_a_long_document(person: Person, tmp_path: pathlib.Path) -
     line.click()
     quick_keys(person)
     expect(line).to_contain_text("voici la suite.")
+    # In the search too. What was just written cut one of the 12,000 in two.
+    person.page.keyboard.press("ControlOrMeta+f")
+    quick_keys(person, "la bibliothèque de la ville sera fermée")
+    expect(person.work.locator(".cv-src-count")).to_have_text(person.t("source.match", at=1, count=11_999), timeout=LONG)
