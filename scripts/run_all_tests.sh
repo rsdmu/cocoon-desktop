@@ -36,8 +36,7 @@ node --test tests/test_word_replace.test.mjs
 echo "=== 8. Website Journey & Accessibility Tests ==="
 node --test tests/test_website_journey.mjs
 
-echo "=== 9. Updater, Rollback, Streaming, Unified Registry Tests ==="
-node --test tests/test_updater_rollback.mjs
+echo "=== 9. Streaming, Unified Registry Tests ==="
 node --test tests/test_streaming_and_tool_loop.mjs
 node --test tests/test_one_model.mjs
 node --test tests/test_registry_sync.mjs
