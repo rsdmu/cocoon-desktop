@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import path from "node:path";
-import { DEFAULT_SETTINGS, type Settings } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type RemovalResult, type Settings } from "@cocoon/shared";
 import { flag, id, list, maybe, oneOf, text } from "../body.js";
 import { badRequest, unsupported } from "../errors.js";
 import { Reply, admin, noContent, scoped, type Route } from "../router.js";
@@ -40,6 +40,14 @@ export const computerRoutes: Route[] = [
     if (!services.host.abilities().reveal) throw unsupported();
     await services.host.reveal(services.grants.assert(wanted, "read"));
     return noContent;
+  }),
+  admin("POST", "/api/app/remove", async ({ services, device, body }): Promise<RemovalResult> => {
+    const { host, sessions } = services;
+    const choices = host.abilities().removal ?? [];
+    if (device.kind !== "desktop" || !choices.length) throw unsupported();
+    const content = oneOf((await body()).content, choices);
+    if (sessions.list().some((session) => session.running)) return { ok: false, why: "busy" };
+    return host.remove(content).then((): RemovalResult => ({ ok: true }), () => ({ ok: false, why: "failed" }));
   }),
 
   scoped("GET", "/api/settings", ({ services, guard }) => settingsFor(guard, services.settings.get())),

@@ -1,14 +1,8 @@
 import { spawn } from "node:child_process";
 import { GatewayError, type HostPort } from "@cocoon/gateway";
 
-/** Hands an address to the system's own browser. No shell: the address is one argument, never read as a command. */
-export function openInBrowser(url: string): Promise<void> {
-  const [command, args] =
-    process.platform === "darwin"
-      ? ["/usr/bin/open", [url]]
-      : process.platform === "win32"
-        ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]]
-        : ["xdg-open", [url]];
+/** Starts a program that goes on by itself, also after Cocoon. No shell reads its arguments. */
+export function startApart(command: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: "ignore", detached: true });
     child.once("error", reject);
@@ -17,6 +11,17 @@ export function openInBrowser(url: string): Promise<void> {
       resolve();
     });
   });
+}
+
+/** Hands an address to the system's own browser: one argument, never read as a command. */
+export function openInBrowser(url: string): Promise<void> {
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["/usr/bin/open", [url]]
+      : process.platform === "win32"
+        ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]]
+        : ["xdg-open", [url]];
+  return startApart(command, args);
 }
 
 /** The only addresses that may leave: https, without a name or a password inside. */
@@ -49,6 +54,7 @@ export function createNodeHost(open: (url: string) => Promise<void> = openInBrow
     abilities: () => ({ nativePicker: false, pdf: false, reveal: false }),
     pick: async () => unsupported(),
     reveal: async () => unsupported(),
+    remove: async () => unsupported(),
     openExternal: async (url) => open(safeExternal(url)),
     printPdf: async () => unsupported(),
   };

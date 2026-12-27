@@ -295,6 +295,24 @@ describe("routes", () => {
     assert.equal((await ask(port, "POST", "/api/grants", { token: WEB, json: { kind: "folder" } })).status, 501);
     assert.equal((await ask(port, "GET", "/api/state", { token: WEB })).body.host.nativePicker, false);
   });
+
+  it("removes Cocoon only from the window, with a choice it was given, and never in the middle of an answer", async (t) => {
+    const seen = async (token) => (await ask(port, "GET", "/api/state", { token })).body.host.removal;
+    assert.deepEqual([await seen(DESK), await seen(WEB), await seen(PHONE)], [["keep", "delete"], undefined, undefined]);
+    const remove = (json, token) => ask(port, "POST", "/api/app/remove", { json, ...(token ? { token } : {}) });
+    const reached = calls.length;
+    assert.equal((await remove({ content: "keep" }, WEB)).status, 501);
+    for (const content of ["days90", "all", undefined]) assert.equal((await remove({ content })).status, 400, String(content));
+    const [session] = services.sessions.list();
+    session.running = true;
+    t.after(() => delete session.running);
+    assert.deepEqual((await remove({ content: "delete" })).body, { ok: false, why: "busy" });
+    assert.ok(!calls.slice(reached).some(([name]) => name === "host.remove"));
+    session.running = false;
+    t.mock.method(services.host, "remove", async (content) => { if (content === "delete") throw new Error("/Users/me: refused"); });
+    assert.deepEqual((await remove({ content: "keep" })).body, { ok: true });
+    assert.deepEqual((await remove({ content: "delete" })).body, { ok: false, why: "failed" });
+  });
 });
 
 describe("a phone", () => {
@@ -313,7 +331,7 @@ describe("a phone", () => {
       ["DELETE", "/api/docs/doc_1?session=s_1"], ["POST", "/api/docs/word", {}],
       ["POST", "/api/docs/doc_1/save", { ...copy, mode: "overwrite" }], ["POST", "/api/docs/doc_1/save", { ...copy, path: "/tmp/x" }],
       ["POST", "/api/approvals/a_1", { approved: true }],
-      ["GET", "/api/grants"], ["POST", "/api/grants", { kind: "file" }], ["POST", "/api/grants/path", { path: "/", kind: "folder" }], ["DELETE", "/api/grants/g_1"], ["POST", "/api/reveal", { path: "/a" }],
+      ["GET", "/api/grants"], ["POST", "/api/grants", { kind: "file" }], ["POST", "/api/grants/path", { path: "/", kind: "folder" }], ["DELETE", "/api/grants/g_1"], ["POST", "/api/reveal", { path: "/a" }], ["POST", "/api/app/remove", { content: "keep" }],
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],

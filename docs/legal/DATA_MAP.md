@@ -23,7 +23,17 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Records that no longer open | `vault/*.damaged` | Sealed | No limit |
 | Assistant files, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |
 
-Cocoon writes no log file and has no usage statistics and no crash report. Uninstalling on Windows asks whether to delete the data folder too, and keeps it unless the person says yes (`assets/installer/uninstall.nsh`). It speaks only of the account that uninstalls: those of other people on the same computer stay. On a Mac and on Linux it stays.
+Cocoon writes no log file and has no usage statistics and no crash report.
+
+Removing Cocoon, from its settings (`services/removal.ts`) or by the uninstaller of Windows (`assets/installer/uninstall.nsh`), asks what becomes of the content. The assistant's files leave with the app in every case.
+
+| Answer | What happens |
+|---|---|
+| Keep, chosen when nothing is said | The data folder stays, until the person deletes it |
+| 90 days | A note with the date is written in the data folder, and the computer deletes the folder after that date: a daily agent on a Mac (`~/Library/LaunchAgents/org.cocoonlab.cocoon.content.plist`), a scheduled task on Windows (« Cocoon content », `installer/later.ps1`). Opening Cocoon again before takes the note away, and all stays. Not offered on Linux |
+| Delete | Everything Cocoon keeps for this account is deleted once it has quit |
+
+It speaks only of the account that removes it: those of other people on the same computer stay, and so do the files saved in the person's own folders. A Mac app put in the Trash by hand, and a Linux package, ask nothing: the data folder stays.
 
 ## Leaving the computer
 
@@ -46,6 +56,6 @@ Nothing goes to Cocoon Lab. Updates are read from a file the person chooses; Coc
 
 1. `packages/desktop/src/main/main.ts:115`: the window leaves Electron's spell checker on, so Windows and Linux may fetch a dictionary from Google without asking.
 2. `packages/desktop/src/main/localBackup.ts:98`: copies are not sealed, have no time limit, and stay after « Delete all conversations ».
-3. Data stays after uninstalling on a Mac and on Linux, and on Windows unless the person says yes; no act in the app erases everything. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
+3. Data stays after removing Cocoon unless the person says otherwise, and always when they put the Mac app in the Trash by hand. The Microsoft APIs terms (5 c) ask for deletion at uninstall.
 4. `packages/gateway/src/connectors/account.ts` (`forget`): the client secret stays after disconnecting.
 5. No link to the privacy notice in the app. Google asks for one, easy to find.

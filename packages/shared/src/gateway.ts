@@ -70,6 +70,7 @@ export const GATEWAY = {
  *        POST   /api/grants/path          {path, kind}              → FileGrant          typed path, this computer only
  *        DELETE /api/grants/:id                                     → 204
  *        POST   /api/reveal               {path}                    → 204                shows the file in its folder
+ *        POST   /api/app/remove           {content: ContentAfter}   → RemovalResult      Cocoon leaves this computer, then quits; its window only (501 elsewhere)
  *
  *        GET    /api/connectors                                     → Connector[]
  *        PUT    /api/connectors/:id/setup {values: Record<string,string>} → Connector
@@ -126,12 +127,20 @@ export interface Example {
   shortcut: "email" | "word" | "excel" | "powerpoint" | "documents";
 }
 
+/** What becomes of what the person made in Cocoon, once the app is removed: it stays, leaves after 90 days, or leaves now. */
+export type ContentAfter = "keep" | "days90" | "delete";
+
+/** `busy`: an answer is being written. `failed`: the system refused; nothing has changed. */
+export type RemovalResult = { ok: true } | { ok: false; why: "busy" | "failed" };
+
 export interface HostAbilities {
   /** The window can open the system's own file picker. */
   nativePicker: boolean;
   /** The window can write a PDF by itself; else the browser prints it. */
   pdf: boolean;
   reveal: boolean;
+  /** The window can remove Cocoon from this computer, and leaves these choices for the content. Absent: it cannot. */
+  removal?: ContentAfter[];
 }
 
 export interface AppState {
