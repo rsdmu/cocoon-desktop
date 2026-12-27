@@ -4,12 +4,12 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { asked, isCopy, isLastName, isOnlyWhom, isOwn, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
+import { asked, isCopy, isLastName, isOnlyWhom, isOwn, isSameSelf, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
 import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
 import { counted, ofPerson, peopleIn, type Wanted } from "./persons.js";
-import { piecesOf } from "./pieces.js";
-import { holdsTown, placeIn, postalIn } from "./places.js";
+import { isRow, piecesOf } from "./pieces.js";
+import { holdsTown, landAsked, landIn, placeIn, postalIn } from "./places.js";
 import { digitsIn, unitIn, type Unit } from "./split.js";
 import { evened, roleOf } from "./whom.js";
 
@@ -47,7 +47,8 @@ const PLACE_OR_PHONE = /^(?:home|work|business|maison|domicile|residence|travail
 const OTHER_HOME = /\b(?:second(?:ary|e|aire)?|2nd|other|deuxieme|autre) (?:home|household|foyer|domicile|menage|maison)\b/;
 /** « Number » and « Street », one beside the other, share an address. */
 function wantedOf(field: Field, i: number, all: readonly Field[]): Wanted[] {
-  if (OTHER_HOME.test(evened(`${field.part} ${field.label}`))) return [];
+  // « Name. Row 1 », in a list of nobody knows whom.
+  if (OTHER_HOME.test(evened(`${field.part} ${field.label}`)) || (isRow(field.label) && !field.asked?.role)) return [];
   const [before, after] = [all[i - 1], all[i + 1]].map((one) => (one?.part === field.part ? one : undefined));
   const [is, was, next] = [field, before, after].map((one) => (one ? asked(one.label) : ""));
   const street = NUMBER.test(is!) && NAME.test(next!) ? after?.asked : NUMBER.test(was!) && NAME.test(is!) ? field.asked : null;
@@ -144,14 +145,27 @@ function ofThePlace({ key, field }: Wanted, facts: readonly Fact[]): readonly Fa
   return right.length ? right : facts;
 }
 
+/** The same all one's life, or nearly: « Your name », on each page. */
+const OF_ONESELF = /^(?:name|first name|last name|birth date|email|phone|cell|social (?:insurance|security) number|health card)$/;
+/** « U.S. mailing address », « Address outside Canada »: is that where the files say that the person lives? */
+function isThere({ field, role }: Wanted, files: readonly Fact[]): boolean {
+  const asks = landAsked(`${field.part}. ${field.label}`);
+  if (!asks) return true;
+  const land = landIn(files.filter((fact) => fact.role === role && OF_A_PLACE.test(fact.key)));
+  return asks.away ? !!asks.land && !!land && land !== asks.land : !land || land === asks.land;
+}
+
 /** The same question under two titles is two questions: « Delivery » and « Billing ». */
-function askedTwice(one: Wanted, all: readonly Wanted[]): boolean {
-  if (isCopy(one.field.label)) return false;
+function askedTwice(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
+  const again = ({ head, label }: Field): boolean => !!head || isCopy(label);
+  if (again(one.field)) return false;
   const place = OF_A_PLACE.test(one.key) ? placeOf(one.field) : "";
   return all.some((other) => {
-    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || isCopy(other.field.label)) return false;
+    // « Your name », whatever else is asked; « Mailing address (if different) », « Phone. Row 1 »: no other question.
+    if ((one.yours && OF_ONESELF.test(one.key)) || (OF_A_PLACE.test(one.key) && (onlyIfDifferent(other.field.part) || !isThere(other, files))) || (!isRow(one.field.label) && isRow(other.field.label))) return false;
+    if (other.key !== one.key || other.role !== one.role || other.which === null || (other.which ?? 0) !== (one.which ?? 0) || sameTitle(other.field.part, one.field.part) || again(other.field)) return false;
     // « The child », and further on « Identification of the child ».
-    if (isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) return false;
+    if ((isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) || isSameSelf(one.field.part, other.field.part)) return false;
     // « About you », and further on « Your identity (continued) »; « Name » under any other title is not theirs.
     if (isOwn(one.field.part) && (isOwn(other.field.part) || TO_YOU.test(evened(one.field.part)))) return false;
     const there = place && placeOf(other.field);
@@ -253,8 +267,9 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     const asks = field.choice ? undefined : wanted.get(field);
     const one = field.again && asks?.which === undefined ? undefined : asks;
     const theirs = one && ofPerson(one, people, files, [...wanted.values()]);
-    const twice = !!one && askedTwice(one, [...wanted.values()]);
+    const twice = !!one && askedTwice(one, [...wanted.values()], files);
     // Left as the form says, unless the files give another address under this very title, or two of them.
+    if (one && OF_A_PLACE.test(one.key) && !isThere(one, files)) continue;
     if (one && !twice && OF_A_PLACE.test(one.key)) {
       if (onlyIfDifferent(field.part) && !files.some((fact) => fact.part && sameTitle(fact.part, field.part))) continue;
       if (onlyIfDifferent(field.label) && new Set(files.filter((fact) => /address$/.test(fact.key) && fact.role === one.role).map(({ value }) => fold(value))).size < 2) continue;
