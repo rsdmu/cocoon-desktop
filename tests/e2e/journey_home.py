@@ -131,7 +131,9 @@ def test_what_is_done_to_a_conversation(person: Person) -> None:
     page.keyboard.press("Escape")
     expect(name).to_have_text(old)
     name.click()
-    field.fill("Mardi")
+    # The old name is selected again: what one types takes its place.
+    expect(field).to_be_focused()
+    page.keyboard.type("Mardi")
     page.keyboard.press("Enter")
     expect(name).to_have_text("Mardi")
     page.reload()

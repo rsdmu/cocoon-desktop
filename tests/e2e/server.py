@@ -100,15 +100,23 @@ class Cocoon:
 
     def wait_eleven_minutes(self) -> None:
         """With `WITH_ACCOUNT`: the clock of the gateway jumps, as after a sleep of the computer."""
+        self._tell("late")
+
+    def hold(self) -> None:
+        """With `WITH_ACCOUNT`: the assistant writes no word until `go`, as on a slow computer."""
+        self._tell("hold")
+
+    def go(self) -> None:
+        self._tell("go")
+
+    def _tell(self, line: str) -> None:
         assert self._process and self._process.stdin
-        self._process.stdin.write("late\n")
+        self._process.stdin.write(f"{line}\n")
         self._process.stdin.flush()
 
     def propose(self, session_id: str, ops: list[dict]) -> None:
         """With `WITH_ACCOUNT`: changes that wait for a yes on the document in sight, one for each of `ops`."""
-        assert self._process and self._process.stdin
-        self._process.stdin.write(json.dumps({"sessionId": session_id, "ops": ops}) + "\n")
-        self._process.stdin.flush()
+        self._tell(json.dumps({"sessionId": session_id, "ops": ops}))
 
     def saved(self, suffix: str) -> pathlib.Path:
         """The newest file of that kind in the folder where Cocoon saves, by default beside its data."""

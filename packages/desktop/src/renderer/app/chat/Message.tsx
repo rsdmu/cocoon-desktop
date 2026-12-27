@@ -11,7 +11,7 @@ import { Compared, comparedText } from "./Compared.js";
 import { Failure } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
-import { StepsLine, StepsList } from "./StepsLine.js";
+import { StepsLine, StepsList, useSince } from "./StepsLine.js";
 import "./Message.css";
 
 export interface MessageProps {
@@ -114,7 +114,8 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const [told, setTold] = useState(false);
   const { steps, compared } = message;
   const streaming = message.status === "streaming";
-  const failedStep = steps.some((step) => step.status === "failed");
+  // What the person stopped did not fail.
+  const failedStep = message.status !== "stopped" && steps.some((step) => step.status === "failed");
   // Those of the document in sight are read, and decided, in it.
   const elsewhere = tells && changeSet && changeSet.docId !== inSight && ownChanges(changeSet).length > 0 ? changeSet : null;
 
@@ -134,11 +135,12 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const made = message.docId && message.docId !== inSight && !approvals.length && changeSet?.docId !== message.docId ? message.docId : null;
   // Once the words come they show the work themselves; an approval says that it waits.
   const busyStep = steps.some((step) => step.status === "running" || step.status === "waiting");
+  const since = useSince(message);
   const working = streaming && !waits && (!message.text || busyStep);
   return (
     <>
       {text && <Markdown text={text} streaming={streaming} />}
-      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} />}
+      {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} since={since} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       {/* Each difference already leads to its place. */}
       {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}
