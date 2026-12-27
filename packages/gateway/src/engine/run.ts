@@ -2,9 +2,11 @@ import { otherLanguage, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
 import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
+import { goesOn } from "./filesBefore.js";
 import { clip, fold, tokens, words } from "./language.js";
 import { systemPrompt, type Format } from "./prompt.js";
 import type { Edit } from "./sheets.js";
+import type { Voice } from "./voice.js";
 import type { Waiting } from "./waiting.js";
 import { ERR, SAY } from "./words.js";
 
@@ -67,15 +69,15 @@ export function orStop<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
   });
 }
 
-export function system(run: Run, format: Format, extra: { tools?: string[]; translating?: boolean } = {}): string {
+export function system(run: Run, format: Format, voice: Voice, tools: string[] = []): string {
   let guidance: string[] = [];
   try {
-    guidance = run.deps.plugins.guidance(run.locale);
+    guidance = run.deps.plugins.guidance(voice.locale);
   } catch {
     // A broken plugin must not take the answer down with it.
   }
-  const today = new Intl.DateTimeFormat(run.locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "long" }).format(new Date());
-  return systemPrompt({ locale: run.locale, settings: run.settings, guidance, format, today, abroad: otherLanguage(run.request), ...extra });
+  const today = new Intl.DateTimeFormat(voice.locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "long" }).format(new Date());
+  return systemPrompt({ ...voice, settings: run.settings, guidance, format, today, abroad: otherLanguage(run.request), tools });
 }
 
 /**
@@ -92,22 +94,32 @@ export async function teller(run: Run): Promise<LocalModel | null> {
 
 type Turn = { role: "user" | "assistant"; content: string };
 
-/** The last exchanges, short, so « make it warmer » has something to hold on to. */
+/** Of the exchanges before the last one, or when the request has left them behind. */
+const SHORT = { user: 400, assistant: 500 };
+/** Of the last one: « make it warmer » is about all of it, and cut in the middle it cannot be written again. */
+const LONG = { user: 2500, assistant: 6000 };
+
+/** The last exchanges. */
 export function history(run: Run): Turn[] {
   const at = run.session.messages.findIndex((m) => m.id === run.live.message.id);
   const before = run.session.messages.slice(0, at < 0 ? undefined : Math.max(0, at - 1));
   // What was said of another document is not told again to a phone paired with this one.
   const own = run.device.scope.docId;
-  const out: Turn[] = [];
+  const exchanges: Array<{ asked: string; attached: string; answered: string }> = [];
   for (let i = 0; i + 1 < before.length; i += 1) {
     const [user, reply] = [before[i]!, before[i + 1]!];
     if (user.role !== "user" || reply.role !== "assistant" || !reply.text || reply.status === "failed" || (own && reply.docId !== own)) continue;
     // Without the name of its file, an answer of before looks made up to the model, which then takes it back.
     const files = user.attachments.map((file) => file.name).join(", ");
     const attached = files && `\n[${run.locale === "fr" ? "Pièce jointe" : "Attached"}: ${clip(files, 200)}]`;
-    out.push({ role: "user", content: clip(user.text, 400) + attached }, { role: "assistant", content: clip(reply.text.replace(/ ?\[\d+\]/g, ""), 500) });
+    exchanges.push({ asked: user.text, attached, answered: reply.text.replace(/ ?\[\d+\]/g, "").trim() });
   }
-  return out.slice(-6);
+  const last = exchanges.at(-1);
+  const long = last !== undefined && goesOn(run.request, `${last.asked}\n${last.answered}`);
+  return exchanges.slice(-3).flatMap((one): Turn[] => {
+    const room = one === last && long ? LONG : SHORT;
+    return [{ role: "user", content: clip(one.asked, room.user) + one.attached }, { role: "assistant", content: clip(one.answered, room.assistant) }];
+  });
 }
 
 /** What is left for files once the rest of the prompt is counted. */

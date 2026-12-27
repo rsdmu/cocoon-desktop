@@ -18,6 +18,7 @@ const HELP: Record<string, Help | undefined> = {
   PRODUCT: help("PRODUIT", "range, …", "plage; …", "Multiplies numbers", "Multiplie des nombres"),
   COUNT: help("NB", "range, …", "plage; …", "How many numbers there are", "Combien il y a de nombres"),
   COUNTA: help("NBVAL", "range, …", "plage; …", "How many cells are filled", "Combien de cellules sont remplies"),
+  COUNTBLANK: help("NB.VIDE", "range", "plage", "How many cells are empty", "Combien de cellules sont vides"),
   IF: help("SI", "test, if true, if false", "test; si vrai; si faux", "One value or another, after a test", "Une valeur ou une autre, selon un test"),
   IFERROR: help("SIERREUR", "value, if error", "valeur; si erreur", "Another value when there is an error", "Une autre valeur s’il y a une erreur"),
   IFNA: help("SI.NON.DISP", "value, if not found", "valeur; si introuvable", "Another value when nothing is found", "Une autre valeur si rien n’est trouvé"),

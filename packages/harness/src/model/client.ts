@@ -1,6 +1,7 @@
 /** A model behind llama-server. The transport is given: node:http, fetch, or a script in a test. */
 import type { Finish, GenerateRequest, GenerateResult, LocalModel, Message, ModelProfile, Sampling } from "../types.js";
 import { createGuard } from "./guard.js";
+import { withoutMarks } from "./marks.js";
 import { createSpeed } from "./speed.js";
 
 export interface Transport {
@@ -79,7 +80,7 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
   const beside = budget + (opening?.length ?? 0);
   const limit = Math.min(request.maxTokens, request.shape?.maxTokens ?? Infinity, profile.contextTokens);
   return {
-    messages: withForm(foldSystem(request.messages, profile.systemRole), request.shape?.ask),
+    messages: withForm(foldSystem(request.messages, profile.systemRole), request.shape?.ask).map((one) => ({ ...one, content: withoutMarks(one.content) })),
     stream: true,
     stream_options: { include_usage: true },
     // Frames while a long prompt is read: silence then means trouble.

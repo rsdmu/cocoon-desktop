@@ -1,3 +1,4 @@
+import type { Hit } from "./find.js";
 import type { PageWords } from "./pdf.js";
 
 /** A part of a page, in hundredths of it: it follows the zoom by itself. */
@@ -12,6 +13,26 @@ export function piecesOf(words: PageWords, start: number, end: number): Array<{ 
     if (ends <= start) continue;
     if (begins >= end) break;
     out.push({ piece, from: Math.max(0, start - begins), to: Math.min(ends, end) - begins });
+  }
+  return out;
+}
+
+/** The answers of a form among the words of its page, as one reads them. The words keep the order of the file: it knows the columns. */
+export function inPlace(hits: Hit[], words: PageWords, answerAt: (hit: Hit) => Box | null): Hit[] {
+  const out = hits.filter((hit) => !answerAt(hit));
+  if (out.length === hits.length) return hits;
+  for (const hit of hits) {
+    const box = answerAt(hit);
+    if (!box) continue;
+    const next = out.findIndex((one) => {
+      const other = answerAt(one);
+      if (other) return other.top > box.top || (other.top === box.top && other.left > box.left);
+      const [piece] = piecesOf(words, one.start, one.end);
+      if (!piece) return false;
+      const [left, top] = words.spots[piece.piece].map((part) => part * 100);
+      return top > box.top + box.height || (top > box.top && left > box.left);
+    });
+    out.splice(next < 0 ? out.length : next, 0, hit);
   }
   return out;
 }

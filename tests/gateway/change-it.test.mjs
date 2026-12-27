@@ -75,10 +75,12 @@ describe("change the document, from its answer", () => {
     assert.equal((await box.ended(assistant.id)).mayChange, undefined);
   });
   it("is offered on an answer that the person stopped, and never on one that failed", async () => {
-    const box = setup({ model: { ready: () => true, generate: ({ signal, onDelta }) => new Promise((_, no) => { onDelta("Well, "); signal.addEventListener("abort", () => no(new Error("stopped"))); }), dispose: async () => undefined } });
+    let begun;
+    const started = new Promise((yes) => { begun = yes; });
+    const box = setup({ model: { ready: () => true, generate: ({ signal, onDelta }) => new Promise((_, no) => { onDelta("Well, "); begun(); signal.addEventListener("abort", () => no(new Error("stopped"))); }), dispose: async () => undefined } });
     const doc = box.start(letter);
     const { assistant } = box.engine.send(box.session.id, { text: ASKED, docId: doc.id }, device);
-    await new Promise((r) => setTimeout(r, 20));
+    await started;
     assert.deepEqual([box.engine.stop(assistant.id).status, box.sessions.getMessage(assistant.id).mayChange], ["stopped", true]);
     assert.equal((await opened({ answers: [() => { throw new Error("broken"); }] })).first.mayChange, undefined);
   });

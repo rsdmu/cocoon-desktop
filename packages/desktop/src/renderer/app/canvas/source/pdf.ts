@@ -54,18 +54,25 @@ export function openPdf(data: Uint8Array): PDFDocumentLoadingTask {
 export interface PageWords {
   text: string;
   starts: number[];
+  /** Where each piece is written on the page, from the left and from the top, 0 to 1. */
+  spots: Array<[number, number]>;
 }
 
 export async function readWords(pdf: PDFDocumentProxy, page: number): Promise<PageWords> {
-  const { items } = await (await pdf.getPage(page)).getTextContent();
+  const sheet = await pdf.getPage(page);
+  const { items } = await sheet.getTextContent();
+  const view = sheet.getViewport({ scale: 1 });
   const starts: number[] = [];
+  const spots: PageWords["spots"] = [];
   let text = "";
   for (const item of items) {
     if (!("str" in item)) continue;
     starts.push(text.length);
+    const [left, top] = view.convertToViewportPoint(item.transform[4], item.transform[5]);
+    spots.push([left / view.width, top / view.height]);
     text += item.str + (item.hasEOL ? "\n" : "");
   }
-  return { text, starts };
+  return { text, starts, spots };
 }
 
 export { AnnotationMode, TextLayer };

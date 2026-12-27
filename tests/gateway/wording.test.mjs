@@ -48,6 +48,18 @@ describe("an order about the words of the open text", () => {
     wrong(FAIR, ["Raise my glass", "Double-check the date", "Push the fair to May 16 in my calendar", "Increase my chances", "Postpone my haircut to May 16", "The bus to the fair costs $4", "I paid $60 for a table", "The fair was on May 2", "Last year the fair was on May 2", "If the fair is on May 16, I can come", "Is the fair on May 16?", "Sorry, I am late, 10 minutes", "The fair is on May 9", "The fair was fun, 12 of us came", "My brother’s wedding is on May 16", "It costs $90", "210 residents at $35, tax 15%"], false);
     wrong(FOIRE, ["Reporte la foire au 16 mai dans mon agenda", "Reporte-toi au guide", "Augmente mes chances", "Baisse le volume", "Dis que tu viens", "Dis-moi quand est la foire", "Dis donc, quelle journée", "J’ai payé 60 $ pour une table", "La foire était le 2 mai", "L’an dernier, la foire était le 2 mai", "Si la foire est le 16 mai, je peux venir", "Est-ce que la foire est le 16 mai ?", "La foire est le 9 mai", "Mon loyer est de 900 $"], false);
   });
+  it("a fact beside a question is there for the answer; an order beside one is still an order", () => {
+    const FAIR = "Hello Léo,\n\nThe craft fair is on May 9 at 10 a.m. A table is $30.\n\nLa foire coûte 15 $.\n\nRegards,\n\nMia";
+    const wrong = (texts, wanted) => assert.deepEqual(texts.filter((text) => changesWording(text, FAIR) !== wanted), [], String(wanted));
+    wrong(["Will people mind? The craft fair is on May 16.", "The craft fair is on May 16. Who should know?", "A table is now $35. Is that a lot?", "Est-ce que c’est cher ? La foire coûte 20 $.", "La foire coûte 20 $. Qu’en penses-tu ?"], false);
+    wrong(["The craft fair is on May 16.", "La foire coûte 20 $.", "Is it cold? Mention that the tent is heated.", "Too many people? Raise the table to $35.", "Tell her the craft fair is on May 16"], true);
+  });
+  it("a day of the person that the text does not speak of stays theirs", () => {
+    const VISIT = "Dear Mr. Wu,\n\nYour visit with the plumber is on Monday at 9 a.m. My inspection comes after.\n\nVotre visite avec le plombier est lundi.\n\nRegards,\n\nNoor";
+    const wrong = (texts, wanted) => assert.deepEqual(texts.filter((text) => changesWording(text, VISIT) !== wanted), [], String(wanted));
+    wrong(["Postpone my visit with Carla to Friday", "Move my dentist visit to Friday", "Push the visit with my landlord to 3 p.m.", "Reporte ma visite avec Carla à vendredi", "Déplace la visite chez le dentiste à vendredi"], false);
+    wrong(["Postpone the visit to Friday", "Move the visit with the plumber to Friday", "Move my inspection to Friday", "Reporte la visite avec le plombier à vendredi", "Reporte la visite à vendredi", "Raise the tone with my landlord", "Drop my inspection with Carla"], true);
+  });
   it("a question, a thing to be told, a command, small talk or a refusal changes nothing", () => {
     none(["Tell me who comes", "Remind me what the code is", "Did we mention the hall?", "Dis-moi si c’est clair", "Précise-moi ce que tu veux dire", "What should it say?", "Print it", "Undo that", "Thanks, it reads well", "Coupe pas la phrase sur le code, dis-moi à quoi elle sert", "Save the file", "Say something funny", "What a day, my car broke down", "Ask me later"]);
   });

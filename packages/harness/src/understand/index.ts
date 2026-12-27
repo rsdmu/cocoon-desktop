@@ -1,19 +1,14 @@
 import type { LocalModel, Task, TaskInput, TaskKind } from "../types.js";
+import { addressOf } from "./address.js";
 import { demandsOf } from "./demands.js";
 import { continued } from "./followup.js";
 import { pickKind, rankKinds } from "./kind.js";
 import { askedLanguage, languageOf, outputLanguage, textOfInput } from "./language.js";
 import { limitsOf, quotedIn } from "./limits.js";
 import { marked, unpasted } from "./pasted.js";
-import { countWords, fold, plain } from "./words.js";
+import { countWords, plain } from "./words.js";
 
 const SMALL: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "ask", "docqa", "email"]);
-
-function addressOf(request: string, fallback: Task["address"]): Task["address"] {
-  const text = fold(request);
-  if (/\b(?:vouvoie\w*|vouvoyer|vouvoiement)\b/.test(text)) return "vous";
-  return /\b(?:tutoie\w*|tutoyer|tutoiement)\b/.test(text) ? "tu" : fallback;
-}
 
 function tierOf(kind: TaskKind, input: TaskInput, demands: Task["demands"]): Task["tier"] {
   const size = countWords(textOfInput(input));
@@ -36,12 +31,12 @@ export function understand(given: TaskInput): Task {
     const { input, kind, demands, limits } = next;
     const same = kind === given.previous.kind && !given.target;
     const out = askedLanguage(given.request) ?? (same ? given.previous.out : outputLanguage({ ...input, request: given.request }, kind));
-    return { id, kind, input, out, demands, limits, keep: [...new Set([...given.previous.keep, ...keptIn(given.request)])], address: addressOf(given.request, given.previous.address), sure: 1, tier: tierOf(kind, input, demands) };
+    return { id, kind, input, out, demands, limits, keep: [...new Set([...given.previous.keep, ...keptIn(given.request)])], address: addressOf(given.request, kind, textOfInput(input), given.previous.address), sure: 1, tier: tierOf(kind, input, demands) };
   }
   const { kind, sure } = pickKind(given);
   const input = unpasted({ ...given, previous: undefined }, kind);
   const demands = demandsOf(input.request);
-  return { id, kind, input, out: outputLanguage(input, kind), demands, limits: limitsOf(input.request), keep: keptIn(input.request), address: addressOf(input.request, "vous"), sure, tier: tierOf(kind, input, demands) };
+  return { id, kind, input, out: outputLanguage(input, kind), demands, limits: limitsOf(input.request), keep: keptIn(input.request), address: addressOf(input.request, kind, textOfInput(input), "vous"), sure, tier: tierOf(kind, input, demands) };
 }
 
 const NAMES: Record<TaskKind, { en: string; fr: string }> = {

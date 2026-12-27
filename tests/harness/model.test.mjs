@@ -36,6 +36,8 @@ test("shapes read what fits and refuse the rest", () => {
   assert.deepEqual(sourceIds(["1", "2", "3"], 2).parse("1, 3"), ["1", "3"]);
   assert.deepEqual(sourceIds(["1"], 2).parse("none"), []);
   assert.equal(sourceIds(["1", "2"], 2).parse("4"), undefined);
+  assert.match(sourceIds(["1"], 2).ask, /^Answer only .* or none: 1$/);
+  assert.match(sourceIds(["1"], 2, "fr").ask, /^Répondez seulement .* par none .* : 1$/);
   const two = lines(["b1", "b2"], 20);
   assert.deepEqual(two.parse("b1: Un : deux\nb2: Trois"), [{ id: "b1", text: "Un : deux" }, { id: "b2", text: "Trois" }]);
   assert.equal(two.parse("b1: Un"), undefined, "a line is missing");

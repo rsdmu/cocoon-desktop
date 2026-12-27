@@ -18,7 +18,7 @@ async function chosen(task: Task, evidence: Evidence, kit: Kit): Promise<number[
   const all = evidence.passages.map((_, i) => i + 1);
   if (all.length <= 3) return all;
   const prompt = joined(evidence.prompt, task.out === "fr" ? `Question : ${task.input.request}\nQuels passages y répondent? Donnez leurs numéros.` : `Question: ${task.input.request}\nWhich passages answer it? Give their numbers.`);
-  const ids = await pick(kit, task, "choose", prompt, sourceIds(all.map(String), Math.min(4, all.length)));
+  const ids = await pick(kit, task, "choose", prompt, sourceIds(all.map(String), Math.min(4, all.length), task.out));
   const kept = (ids ?? []).map(Number).filter((n) => all.includes(n));
   return kept.length ? kept : all;
 }
