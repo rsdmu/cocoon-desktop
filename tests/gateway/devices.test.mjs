@@ -254,6 +254,53 @@ describe("a phone", () => {
     s.devices.hello(keyOf(current), "phone", "x");
   });
 
+  it("a code that is no longer shown opens nothing, and the listener closes", async () => {
+    const s = setup();
+    const offer = await s.devices.pair("ses_a", null);
+    s.devices.endPairing();
+    assert.throws(() => s.devices.hello(keyOf(offer), "phone", "x"), code("not_signed_in"));
+    await settle();
+    assert.deepEqual(s.calls, ["open", "close"]);
+    s.devices.endPairing();
+    await settle();
+    assert.deepEqual(s.calls, ["open", "close"], "nothing was left to end");
+    s.devices.hello(keyOf(await s.devices.pair("ses_a", null)), "phone", "x");
+    assert.throws(() => s.devices.hello(s.devices.issueKey("browser", "A") + "x", "browser", "A"), code("not_signed_in"));
+  });
+
+  it("the end of a code keeps the phone that asked, the phone that is in, and the other keys", async () => {
+    const s = setup();
+    const inside = await phoneIn(s);
+    s.devices.decide(inside.device.id, true);
+    const waiting = await phoneIn(s);
+    const browser = s.devices.issueKey("browser", "A");
+    await s.devices.pair("ses_a", null);
+    s.devices.endPairing();
+    await settle();
+    assert.deepEqual(s.calls, ["open"]);
+    assert.ok(s.devices.authenticate(inside.token));
+    assert.equal(s.devices.list().find((device) => device.id === waiting.device.id).status, "waiting");
+    assert.equal(s.devices.decide(waiting.device.id, true).status, "connected");
+    s.devices.hello(browser, "browser", "A");
+  });
+
+  it("a code closed before it could be shown opens nothing; the next one does", async () => {
+    const s = setup();
+    const early = s.devices.pair("ses_a", null);
+    s.devices.endPairing();
+    const next = s.devices.pair("ses_a", null);
+    const [closed, shown] = [await early, await next];
+    assert.throws(() => s.devices.hello(keyOf(closed), "phone", "x"), code("not_signed_in"));
+    s.devices.hello(keyOf(shown), "phone", "x");
+    const alone = setup();
+    const only = alone.devices.pair("ses_a", null);
+    alone.devices.endPairing();
+    const offer = await only;
+    assert.throws(() => alone.devices.hello(keyOf(offer), "phone", "x"), code("not_signed_in"));
+    await settle();
+    assert.deepEqual(alone.calls, ["open", "close"]);
+  });
+
   it("gets a new address when the computer changed network", async () => {
     const s = setup();
     await s.devices.pair("ses_a", null);

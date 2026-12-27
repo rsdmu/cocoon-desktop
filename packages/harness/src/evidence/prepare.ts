@@ -14,7 +14,7 @@ const WEIGHT: Partial<Record<Fact["kind"], number>> = { decision: 3, deadline: 3
 
 /** Data can never close its own fence, whatever is written in it. */
 function fence(name: string, body: string): string {
-  const safe = body.replace(/<(\s*\/?\s*untrusted)/gi, "‹$1");
+  const safe = body.replace(/<(\s*(?:\/\s*)?untrusted)/gi, "‹$1");
   return `<untrusted_data name="${name.replace(/["<>\n\r]/g, " ").slice(0, 120)}">\n${safe}\n</untrusted_data>`;
 }
 

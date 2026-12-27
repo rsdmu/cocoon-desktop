@@ -35,10 +35,8 @@ function shownOf({ actionType, facts, payloadPreview }: Approval, connector: Con
   const out = new Set(["File fingerprint"]);
   if (same("Message", payloadPreview)) out.add("Message");
   if (same("Destination", account)) out.add("Destination");
-  const kept = facts.filter(({ label }) => !out.has(label.en));
-  // An email is named by its subject; then to whom, then from whom.
-  const subject = actionType === "send_email" ? kept.filter(({ label }) => label.en === "Subject") : [];
-  return { facts: [...subject, ...kept.filter((one) => !subject.includes(one))], preview: same("File", payloadPreview) ? "" : payloadPreview };
+  // In the order of the gateway: to whom, all of them, before what.
+  return { facts: facts.filter(({ label }) => !out.has(label.en)), preview: same("File", payloadPreview) ? "" : payloadPreview };
 }
 
 /** How it ended: one line, and what it means for the person. */

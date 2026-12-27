@@ -19,18 +19,28 @@ export const doc = (id, more = {}) => ({ id, title: id, revision: 3, sourcePath:
 export const summary = (id, docs) => ({ id, title: id, activeDocId: docs[0] ?? null, docs: docs.map((d) => ({ id: d, title: d, sourcePath: `/Users/me/${d}.docx` })) });
 const said = (id, role, text, more = {}) => ({ id, sessionId: "s_1", role, text, status: "done", steps: [], citations: [], attachments: [], ...more });
 const cited = [{ sourcePath: "/Users/me/lease.docx", fileName: "lease.docx", location: "page 1", excerpt: "" }, { sourcePath: "doc:doc_1", fileName: "doc_1", location: "", excerpt: "" }];
+const [lease, draft] = cited;
+/** The lease on the computer beside the draft in Cocoon. */
+const compared = {
+  before: { sourcePath: lease.sourcePath, fileName: lease.fileName }, after: { sourcePath: draft.sourcePath, fileName: draft.fileName }, notes: [],
+  differences: [{ id: "d_1", kind: "changed", before: "Rent: 900", after: "Rent: 950", from: lease, to: draft }, { id: "d_2", kind: "removed", before: "No pets.", after: "", from: lease }],
+};
+/** The same, once the lease is the newer one. */
+const turned = { before: compared.after, after: compared.before, notes: [], differences: [{ id: "d_1", kind: "changed", before: "Rent: 950", after: "Rent: 900", from: draft, to: lease }] };
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
-  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited }),
+  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared }),
   said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
   said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
-  said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1" }),
+  said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1", compared: turned }),
   said("m_doubt", "user", "a change of ONE"), said("m_reply", "assistant", "said NOTHING of it"), said("m_change", "assistant", "changed ONE", { docId: "doc_1" }),
 ];
 export const SETTINGS = {
   locale: "fr", theme: "dark", textSize: "large", tone: "formal", shortcuts: { send: "Mod+Enter" }, exportStyle: "marked",
   letterhead: { name: "PRIVATE", signature: "PRIVATE" }, terminology: [{ use: "PRIVATE", insteadOf: "x" }], saveFolder: "/PRIVATE",
 };
+/** A blank filled with the lease of the computer, another with the draft in Cocoon, and one the person asked for. */
+export const changeSet = (id, docId) => ({ id, docId, changes: [{ id: "c_1", before: "Name:", after: "Name: Ana", sources: cited }, { id: "c_2", before: "a", after: "b" }] });
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Every call is noted, so that a refused request can be shown to have reached nothing. */
@@ -62,7 +72,7 @@ export function fakes() {
       ...group("sessions", {
         list: all,
         create: (input) => ({ ...summary("s_3", []), ...input }),
-        get: (id) => ({ ...find(id), messages: id === "s_1" ? TALK : [], approvals: id === "s_1" ? [{ id: "a_one", messageId: "m_one" }, { id: "a_two", messageId: "m_two" }] : [], changeSets: [{ id: "c1", docId: "doc_1" }, { id: "c2", docId: "doc_2" }] }),
+        get: (id) => ({ ...find(id), messages: id === "s_1" ? TALK : [], approvals: id === "s_1" ? [{ id: "a_one", messageId: "m_one" }, { id: "a_two", messageId: "m_two" }] : [], changeSets: [changeSet("c1", "doc_1"), changeSet("c2", "doc_2")] }),
         patch: (id, values) => ({ ...find(id), ...values }),
         remove: undefined,
         removeAll: undefined,
@@ -86,7 +96,7 @@ export function fakes() {
       },
       undo: same,
       redo: same,
-      settle: (id) => ({ doc: doc(id), changeSet: { id: "c1" } }),
+      settle: (id) => ({ doc: doc(id), changeSet: changeSet("c1", id) }),
       save: (id) => ({ receipt: {}, fileName: "a.docx", doc: doc(id) }),
       download: (_id, format) => ({ bytes: Buffer.from("PK"), mime: "application/zip", fileName: 'Été "1"\r\n(a/b).docx', warnings: format === "txt" ? [{ en: "No image.", fr: "L’image\r\nmanque." }] : [] }),
       history: () => [{ id: "h_rev", kind: "revision" }, { id: "h_file", kind: "file" }],
@@ -108,6 +118,7 @@ export function fakes() {
         ask: { id: "a_1", secret: "s", code: "1234" },
         askState: { status: "waiting" },
         pair: {},
+        endPairing: undefined,
         decide: {},
         revoke: undefined,
         seen: undefined,

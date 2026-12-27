@@ -37,6 +37,6 @@ export { useRoomRight } from "./behaviour/room.js"; // a panel of your own at th
 export { useAnchor } from "./behaviour/anchor.js";
 export { useLayer } from "./behaviour/layer.js"; // focus kept inside, Escape, the page behind inert, focus given back
 export { useRoving } from "./behaviour/roving.js"; // arrows in a toolbar, a menu, a list
-export { showKeys, matchKeys, onApple } from "./behaviour/keys.js"; // "Mod+S" → "⌘S" / "Ctrl+S"
+export { showKeys, matchKeys, isComposing, letterOf, onApple } from "./behaviour/keys.js"; // "Mod+S" → "⌘S" / "Ctrl+S"
 // words
 export { words, translate, usePageLanguage, type Language, type T, type Words } from "./words.js";

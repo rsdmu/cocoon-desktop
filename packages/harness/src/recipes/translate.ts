@@ -1,9 +1,9 @@
 import type { Evidence, Finding, GenerateResult, Kit, Lang, Piece, Recipe, Task, TermHit, Verdict } from "../types.js";
 import { lines } from "../model/grammar.js";
 import { countWords } from "../understand/words.js";
-import { stretchesOf } from "./blocks.js";
+import { noText, stretchesOf } from "./blocks.js";
 import { briefOf, findingsOf, joined, keysOf, limitsLine, omissions, pick, piece, prepare, roomFor, settle, show, step, termsLine, write } from "./work.js";
-import { NOTE, part, SAY } from "./words.js";
+import { part, SAY } from "./words.js";
 
 /** One or two short sentences: enough to understand, too little to forget one. `lead`: what stands before it, kept as it is. */
 interface Unit { lead: string; text: string }
@@ -115,7 +115,7 @@ export const translate: Recipe = {
   kinds: ["translate"],
   async run(task, kit) {
     const stretches = stretchesOf(task);
-    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], empty: true, citations: [], findings: [], notes: [] };
+    if (!stretches.length) return noText(task);
     const evidence = await prepare(kit, task);
     const notes = omissions(evidence);
     const pieces: Piece[] = [];

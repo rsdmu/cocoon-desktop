@@ -1,4 +1,5 @@
 import type { DocSummary, LocaleCode, SessionSummary } from "@cocoon/shared";
+import { nights } from "../../i18n/index.js";
 
 /** One path for all dark cells, run by run: no hairline between two cells at any size. */
 export function qrPath(cells: boolean[][]): string {
@@ -28,7 +29,7 @@ export function until(locale: LocaleCode, iso: string, now = Date.now()): string
   const relative = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
   if (minutes < 60) return relative.format(minutes, "minute");
   if (minutes < 60 * 24) return relative.format(Math.round(minutes / 60), "hour");
-  if (minutes < 60 * 24 * 7) return relative.format(Math.round(minutes / 1440), "day");
+  if (minutes < 60 * 24 * 7) return relative.format(nights(now, new Date(iso).getTime()), "day");
   return `${locale === "fr" ? "le" : "on"} ${new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(new Date(iso))}`;
 }
 

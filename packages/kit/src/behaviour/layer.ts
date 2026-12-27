@@ -13,6 +13,7 @@
  */
 import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { rememberFocus, stopsIn } from "./stops.js";
+import { isComposing } from "./keys.js";
 
 export { stopsIn };
 export type LayerKind = "modal" | "float" | "docked";
@@ -138,7 +139,7 @@ function onTab(event: KeyboardEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing) return;
+  if (event.defaultPrevented || isComposing(event)) return;
   if (event.key === "Escape") onEscape(event);
   else if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey) onTab(event);
 }
@@ -186,6 +187,12 @@ function listen(on: boolean): void {
 }
 
 /* ── In and out ── */
+
+const opened = new Set<() => void>();
+/** Calls back each time something that holds the page opens. */
+export function onModal(listener: () => void): void {
+  opened.add(listener);
+}
 
 function openerNow(): () => HTMLElement | null {
   const find = rememberFocus();
@@ -246,6 +253,7 @@ export function useLayer(ref: RefObject<HTMLElement | null>, options: LayerOptio
     settlePage();
     settleKeyboard();
     enter(one);
+    if (one.options.kind === "modal") for (const listener of opened) listener();
     return () => {
       const home = node.parentElement;
       const inside = node.contains(document.activeElement);

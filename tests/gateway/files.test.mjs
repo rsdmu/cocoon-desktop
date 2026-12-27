@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { build } from "esbuild";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { applyDocOps } from "../../packages/shared/dist/index.js";
 import { load, repoRoot } from "./_dist.mjs";
 
 const { createFiles } = await load("services/files/index.js");
@@ -101,6 +102,23 @@ describe("Word", () => {
     const [was, is] = [unzipSync(fs.readFileSync(source)), unzipSync(fs.readFileSync(receipt.targetPath))];
     for (const name of Object.keys(was)) if (name !== "word/document.xml") assert.deepEqual(is[name], was[name], name);
     assert.deepEqual(receipt.unsupportedWarnings, []);
+  });
+
+  it("an answer in one cell of a table changes this cell and no other", async () => {
+    const source = path.join(examples, "en/library-renovation-letter.docx");
+    const doc = docOf(await files.open(source));
+    const { id, headers, rows } = doc.content.blocks[6];
+    doc.content = applyDocOps(doc.content, [
+      { op: "set_table_cells", blockId: id, cells: [{ row: 1, col: 2, text: "April 2\nat noon" }], beside: rows[0][0] },
+      { op: "set_table_cells", blockId: id, cells: [{ row: 0, col: 1, text: "Work & rooms" }] },
+    ]);
+    const { receipt, again } = await saveCopy(doc, "docx");
+    assert.deepEqual([again.content.blocks[6].headers, ...again.content.blocks[6].rows], [headers.with(1, "Work & rooms"), rows[0].with(2, "April 2\nat noon"), ...rows.slice(1)]);
+    const cellsOf = (file) => documentXml(fs.readFileSync(file)).match(/<w:tc>.*?<\/w:tc>/gs);
+    const [was, is] = [cellsOf(source), cellsOf(receipt.targetPath)];
+    assert.deepEqual(is.flatMap((xml, i) => (xml === was[i] ? [] : [i])), [1, headers.length + 2]);
+    const marked = await saveCopy(doc, "docx", { marked: true });
+    assert.match(documentXml(fs.readFileSync(marked.receipt.targetPath)), /<w:ins [^>]*w:author="Cocoon"|<w:ins /);
   });
 
   it("an unchanged file keeps its document word for word", async () => {

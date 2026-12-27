@@ -1,8 +1,8 @@
-import { describeOp, newId, type Change, type ChangeSet, type DocOp, type LocaleCode } from "@cocoon/shared";
+import { describeOp, newId, sameCells, type Block, type CellsOp, type Change, type ChangeSet, type Citation, type DocOp, type LocaleCode } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import type { Footing, Proposal } from "./record.js";
 import { isOp } from "./validate.js";
-import { applyOps, stamp, stateOf, type View } from "./view.js";
+import { applyOps, blocksOf, stamp, stateOf, type View } from "./view.js";
 import { WORDS } from "./words.js";
 
 /** Replacing a thing by itself is not a suggestion. */
@@ -13,15 +13,18 @@ const changesNothing = (before: View, after: View, op: DocOp): boolean =>
 export function buildProposal(
   view: View,
   baseRevision: number,
-  input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }> },
+  input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string; sources?: Citation[] }> },
   locale: LocaleCode,
 ): Proposal {
   const changes: Change[] = [];
   const footing: Record<string, Footing> = {};
+  const tables: Record<string, Block> = {};
+  /** The change of this set that wrote a whole table. */
+  const wrote = new Map<string, { id: string; block: Block }>();
   /** The document before each kept change, to find what a later one stands on. */
   const views: View[] = [];
   let working = view;
-  for (const { op: raw, reason } of input.ops) {
+  for (const { op: raw, reason, sources } of input.ops) {
     if (!isOp(raw)) continue;
     const op = stamp(raw, "cocoon");
     const state = stateOf(working, op);
@@ -38,6 +41,14 @@ export function buildProposal(
     const id = newId("c");
     const base = stateOf(view, op);
     footing[id] = { base, working: state };
+    if (op.op === "replace_block" || op.op === "insert_block") wrote.set(op.block.id, { id, block: op.block });
+    if (op.op === "set_table_cells") {
+      const { blockId } = op;
+      const whole = wrote.get(blockId);
+      const table = whole?.block ?? blocksOf(view.content).find((block) => block.id === blockId);
+      if (table) tables[blockId] = table;
+      if (whole) footing[id].needs = whole.id;
+    }
     // An insertion is never tied to words, only to a place: `base` differs when the place is new,
     // or when the rows were moved by an earlier change of the set.
     if (base !== state && (base === null || movedLayout(view, working, op))) {
@@ -47,7 +58,7 @@ export function buildProposal(
       if (needed) footing[id].needs = needed.id;
     }
     views.push(working);
-    changes.push({ id, op, ...words, ...(reason ? { reason } : {}), status: "pending" });
+    changes.push({ id, op, ...words, ...(reason ? { reason } : {}), ...(sources?.length ? { sources } : {}), status: "pending" });
     working = next;
   }
   const set: ChangeSet = {
@@ -60,7 +71,7 @@ export function buildProposal(
     changes,
     createdAt: new Date().toISOString(),
   };
-  return { set, footing };
+  return { set, footing, ...(Object.keys(tables).length ? { tables } : {}) };
 }
 
 function movedLayout(before: View, now: View, op: DocOp): boolean {
@@ -70,10 +81,20 @@ function movedLayout(before: View, now: View, op: DocOp): boolean {
 /** `ready`: can be accepted now. `waiting`: once the one it needs is accepted. `stale`: no more. */
 type Fit = "ready" | "waiting" | "stale";
 
-function fitOf(proposal: Proposal, change: Change, view: View): Fit {
+/** The answers of the set that stand in the table, `more` being those taken just now. */
+const takenIn = ({ set }: Proposal, blockId: string, more: readonly string[]): CellsOp[] =>
+  set.changes.flatMap(({ id, op, status }) => (op.op === "set_table_cells" && op.blockId === blockId && (status === "accepted" || more.includes(id)) ? [op] : []));
+
+function fitOf(proposal: Proposal, change: Change, view: View, taken: readonly string[] = []): Fit {
   const footing = proposal.footing[change.id];
   if (!footing) return "stale";
   const now = stateOf(view, change.op);
+  if (change.op.op === "set_table_cells") {
+    const { blockId } = change.op;
+    const same = sameCells(proposal.tables?.[blockId], blocksOf(view.content).find((block) => block.id === blockId), change.op, takenIn(proposal, blockId, taken));
+    if (same && (now === footing.working || now === footing.base)) return "ready";
+    return footing.needs && proposal.set.changes.some((one) => one.id === footing.needs && one.status === "pending" && !taken.includes(one.id)) ? "waiting" : "stale";
+  }
   if (now === footing.working) return "ready";
   if (now !== footing.base) return "stale";
   if (!footing.needs) return now === null ? "stale" : "ready";
@@ -137,7 +158,7 @@ export function choose(
     const wanted = named(accept, change.id);
     if (!wanted && (accept !== "all" || named(reject, change.id))) continue;
     if (change.status !== "pending" && change.status !== "stale") continue;
-    const fit = change.status === "stale" ? "stale" : fitOf(proposal, change, next);
+    const fit = change.status === "stale" ? "stale" : fitOf(proposal, change, next, accepted);
     if (fit === "ready") {
       next = applyOps(next, [change.op]);
       accepted.push(change.id);

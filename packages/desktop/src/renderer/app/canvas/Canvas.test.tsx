@@ -7,6 +7,7 @@ import { ClientError, type CocoonClient } from "../../client/types.js";
 import { Toasts } from "@cocoon/kit";
 import { hear, tell, type EditorProps } from "../areas.js";
 import { runCommand } from "../shell/commands.js";
+import { useCitations } from "./citations.js";
 import { Canvas } from "./Canvas.js";
 import { choose as chooseChange } from "./chosen.js";
 
@@ -89,6 +90,8 @@ async function scene({ doc: over, changes = [], canEdit = true, pdf = true, phon
 /** The page gives a place, at its foot, to what is decided. */
 function Page() {
   const [place, setPlace] = useState<HTMLElement | null>(null);
+  // The page listens for what is quoted: it may hold no document yet.
+  useCitations("c1");
   return <><Canvas sessionId="c1" decisions={place} earlier={false} onEarlier={() => undefined} /><div ref={setPlace} /></>;
 }
 
@@ -277,6 +280,19 @@ describe("Proposals", () => {
     await waitFor(() => expect(fake.settle).toHaveBeenCalledTimes(1));
   });
 
+  it("quotes where the words of a change were read, and leads there", async () => {
+    const card = { sourcePath: "/Users/a/Card.pdf", fileName: "Card.pdf", location: "page 1", excerpt: "Phone: 514 555-0199" };
+    await scene({ changes: [{ ...change("1"), sources: [card] }, change("2")] });
+    const heard = vi.fn();
+    const stop = hear("citation", heard);
+    const from = within(screen.getByTestId("cv-review")).getByRole("list", { name: "Read from" });
+    fireEvent.click(within(from).getByRole("button", { name: /514 555-0199.*Card\.pdf, page 1/ }));
+    stop();
+    expect(heard).toHaveBeenCalledWith({ sessionId: "c1", citation: card });
+    press("Next change");
+    expect(screen.queryByRole("list", { name: "Read from" })).toBeNull();
+  });
+
   it("puts Save away while they wait", async () => {
     await scene({ changes: [change("1")] });
     expect(screen.queryByTestId("cv-save")).toBeNull();
@@ -304,7 +320,7 @@ describe("The frame", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Offer" } });
     fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Enter" });
     await screen.findByRole("button", { name: /Rename: Offer/ });
-    await waitFor(() => expect(fake.applyOps).toHaveBeenCalledWith("d1", 2, [{ op: "set_title", title: "Offer" }]));
+    await waitFor(() => expect(fake.applyOps).toHaveBeenCalledWith("d1", 2, [{ op: "set_title", title: "Offer" }], false));
   });
 
   it("asks before it closes work no file has", async () => {
@@ -335,6 +351,24 @@ describe("The frame", () => {
     await waitFor(() => expect(screen.getByTestId("editor").textContent).toBe("d2"));
     expect(fake.openDoc).toHaveBeenCalledWith("c1", { path: "/Users/a/Report.pdf" });
     await waitFor(() => expect(seen).toHaveBeenCalledWith({ docId: "d2", page: 3, excerpt: "the roof" }));
+    stop();
+  });
+
+  it("brings on the page a document of the request that is not there, at its place", async () => {
+    const fake = await scene();
+    await act(async () => tell("citation", { sessionId: "c1", citation: { sourcePath: "/Users/a/Report.pdf", fileName: "Report.pdf", location: "page 3", excerpt: "the roof" } }));
+    await waitFor(() => expect(screen.getByTestId("editor").textContent).toBe("d2"));
+    const seen = vi.fn();
+    const stop = hear("reveal", seen);
+    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1", asked: true }));
+    await waitFor(() => expect(screen.getByTestId("editor").textContent).toContain("d1"));
+    expect(fake.patchSession).toHaveBeenLastCalledWith("c1", { activeDocId: "d1" });
+    await waitFor(() => expect(seen).toHaveBeenCalledTimes(2));
+    expect(seen).toHaveBeenLastCalledWith({ docId: "d1", blockId: "b-1" });
+    // On the page, it is its editor that answers.
+    const asked = fake.patchSession.mock.calls.length;
+    await act(async () => tell("reveal", { docId: "d1", blockId: "b-1", asked: true }));
+    expect(fake.patchSession).toHaveBeenCalledTimes(asked);
     stop();
   });
 

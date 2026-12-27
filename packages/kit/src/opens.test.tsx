@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dialog, Menu, Panel, Popover, Toasts, ToolRail, leaveToasts, toast, type MenuItem } from "./index.js";
 import { placeBeside } from "./behaviour/anchor.js";
 import { letterTo, stepBy } from "./behaviour/roving.js";
+import { focusPressed } from "./behaviour/stops.js";
 import { fitTools } from "./ToolRail.js";
 
 let narrow = false;
@@ -249,6 +250,44 @@ describe("Toasts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   });
 
+  describe("in a narrow window, when something opens over the page", () => {
+    /** Told, `wait` ms go by, a dialog opens. Is it still there? */
+    const kept = (input: Parameters<typeof toast>[0], wait = 2000, meanwhile = () => undefined as void): boolean => {
+      vi.useFakeTimers();
+      narrow = true;
+      const page = (open: boolean) => <><Toasts /><Dialog open={open} onClose={() => undefined} title="Rename">Name</Dialog></>;
+      const { rerender } = render(page(false));
+      act(() => { toast(input); meanwhile(); });
+      act(() => vi.advanceTimersByTime(wait));
+      rerender(page(true));
+      const still = screen.queryByText(input.text) !== null;
+      act(() => vi.advanceTimersByTime(8000));
+      const close = screen.queryAllByRole("button", { name: "Close" }).find((one) => one.closest(".ct-toast"));
+      if (close) fireEvent.click(close);
+      return still;
+    };
+    const undo = { label: "Undo", onPress: () => undefined };
+
+    it("good news makes way, unless it was just told or asks to stay", () => {
+      expect(kept({ text: "Restart Cocoon", tone: "success", stay: true })).toBe(true);
+      cleanup();
+      expect(kept({ text: "Exported", tone: "success" })).toBe(false);
+      cleanup();
+      expect(kept({ text: "Closed" }, 500)).toBe(true);
+    });
+    it("an undo stays, even one whose time is counted", () => {
+      expect(kept({ text: "Deleted", act: undo })).toBe(true);
+      cleanup();
+      expect(kept({ text: "Slide deleted", stay: false, act: undo })).toBe(true);
+    });
+    it("an error stays, even one that came along from the page before", () => {
+      expect(kept({ text: "Not found", tone: "danger" }, 2000, leaveToasts)).toBe(true);
+    });
+    it("a warning stays", () => {
+      expect(kept({ text: "Image too large", tone: "warning" })).toBe(true);
+    });
+  });
+
   it("says the same words once, and folds more than three", () => {
     render(<Toasts />);
     const onPress = vi.fn();
@@ -300,5 +339,17 @@ describe("where things go", () => {
     const letters = { typed: "", at: -Infinity };
     expect(letterTo("e", 0, ["Ab", "Écrire", "Envoyer"], letters, 1)).toBe(1);
     expect(letterTo("n", 1, ["Ab", "Écrire", "Envoyer"], letters, 2)).toBe(2);
+  });
+});
+
+describe("Safari", () => {
+  it("gives the focus to a button that is pressed, but not to one that keeps it elsewhere", () => {
+    document.addEventListener("mousedown", focusPressed);
+    render(<><button type="button">One</button><div onMouseDown={(event) => event.preventDefault()}><button type="button">Two</button></div></>);
+    fireEvent.mouseDown(screen.getByText("One"));
+    expect(document.activeElement).toBe(screen.getByText("One"));
+    fireEvent.mouseDown(screen.getByText("Two"));
+    expect(document.activeElement).toBe(screen.getByText("One"));
+    document.removeEventListener("mousedown", focusPressed);
   });
 });

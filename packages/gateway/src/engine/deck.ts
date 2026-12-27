@@ -1,6 +1,7 @@
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
-import { alike, bare, commas, inDollars, ofGiven, ofItsLine, worked, workedOut, written, yearly } from "./deckFigures.js";
-import { capital, cutRows, inWords, ownName, partsOf, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
+import { alike, bare, commas, inDollars, ofGiven, ofItsLine, tied, untied, worked, workedOut, written, yearly } from "./deckFigures.js";
+import { capital, cutRows, inWords, ownName, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
+import { holds, partsOf } from "./deckRoom.js";
 import { slideOf } from "./draft.js";
 import { fold, languageOf } from "./language.js";
 import { stripMarks } from "./markdown.js";
@@ -169,7 +170,12 @@ export const keyOf = (lines: string[]): string => lines.map((line) => line.repla
 export interface Over {
   after: string;
   slide: Slide;
+  /** The slide with the rows before these, of the same table. */
+  rest?: string;
 }
+
+const titleOf = (line: string): string => stripMarks(line.split("|")[0]!).trim();
+const goesOn = (title: string, speaks: LocaleCode): string => `${title} (${speaks === "fr" ? "suite" : "continued"})`;
 
 export interface DeckOptions {
   /** The first slide is the title page of a new deck. */
@@ -294,11 +300,11 @@ export class DeckReader {
   }
 
   /** A text of the deck that is changed. */
-  private readonly knows = (text: string): boolean => this.options.before?.texts.has(text.trim()) ?? false;
-  private readonly was = (text: string): string => this.options.before?.texts.get(text.trim()) ?? text;
+  private readonly knows = (text: string): boolean => this.options.before?.texts.has(untied(text).trim()) ?? false;
+  private readonly was = (text: string): string => this.options.before?.texts.get(untied(text).trim()) ?? text;
 
   /** The tables of the open slide, a long one in parts, and what its rows say that is no row of one. */
-  private tables({ rows: lines, starts: at }: Open): { tables: Table[][]; said: string[] } {
+  private tables({ line, rows: lines, starts: at }: Open): { tables: Table[][]; said: string[] } {
     const { before, split } = this.options;
     const kept = before?.tables.get(keyOf(lines));
     if (kept) return { tables: [[kept]], said: [] };
@@ -320,7 +326,11 @@ export class DeckReader {
       this.drawings.push({ table });
       for (const sum of sumsOf(table, this.given, this.locale)) this.given.add(sum);
     }
-    return { tables: tables.map((table) => (this.options.free ? [table] : partsOf(table, split ?? false))), said: read.flatMap((one) => one.said) };
+    if (this.options.free) return { tables: tables.map((table) => [table]), said: read.flatMap((one) => one.said) };
+    const [title, points] = [titleOf(line), line.split("|").slice(1).some((one) => one.trim())];
+    const next = goesOn(title, languageOf(line, this.locale));
+    // The points that have no room over it keep the title for themselves.
+    return { tables: tables.map((table, i) => partsOf(table, split ?? false, [i || (split && points) ? next : title, next])), said: read.flatMap((one) => one.said) };
   }
 
   /** The figures of the open slide, in the language of its words: the deck may not be in that of the person. */
@@ -357,7 +367,7 @@ export class DeckReader {
     let [own = [], ...later] = read.tables;
     const drawn = open.charts.flatMap((line) => {
       const same = before?.charts.get(keyOf([line]));
-      return same ? { chart: same, unsure: [], said: [] } : (chartOf(line, this.given, this.locale, this.options.words ?? "", stripMarks(open.line.split("|")[0]!).trim(), before) ?? []);
+      return same ? { chart: same, unsure: [], said: [] } : (chartOf(line, this.given, this.locale, this.options.words ?? "", titleOf(open.line), before) ?? []);
     });
     // « The budget and the dates on one slide »: a slide draws one table, the short one after it is said in points, once.
     if (free) later = later.map((parts) => parts.filter((table) => !this.toldOf(table, open, read.said)));
@@ -369,7 +379,8 @@ export class DeckReader {
     let charts = drawn.map((one) => one.chart);
     this.drawings.push(...charts.map((chart) => ({ chart })));
     // One slide draws one of the two. The one that says no more than the other goes.
-    const both = Boolean(before?.both && own.length && charts.length);
+    const kept = Boolean(before?.tables.has(keyOf(open.rows)));
+    const both = Boolean(before?.both && own.length && charts.length) && (free || kept || holds(own[0]!, { title: slide.title, points: slide.bullets, chart: true }));
     if (own.length && charts.length && !both) {
       const inChart = new Set(charts.flatMap((one) => one.series.flatMap((s) => s.values)));
       const figures = own.flatMap((table) => table.rows).flatMap((row) => row.flatMap((one) => [...numbersIn(one)]));
@@ -377,30 +388,49 @@ export class DeckReader {
       else if (!this.wantsChart && [...inChart].every((n) => figures.includes(n))) charts = [];
     }
     if (charts.length) this.unsure.push(...drawn.flatMap((one) => one.unsure));
-    const table = (one: Table): Drawing => ({ table: alike(one, speaks, this.knows) });
-    const [tables, chartsOf, others] = [own.map(table), charts.map((chart): Drawing => ({ chart })), later.flat().map(table)];
+    const rowsBefore = new Map<Slide["table"], Slide["table"]>();
+    const drawings = (parts: Table[]): Drawing[] => {
+      const all = parts.map((part) => alike(part, speaks, this.knows));
+      all.forEach((table, i) => i && rowsBefore.set(table, all[i - 1]));
+      return all.map((table) => ({ table }));
+    };
+    const [tables, chartsOf, others] = [drawings(own), charts.map((chart): Drawing => ({ chart })), later.flatMap(drawings)];
     // The chart that was asked for goes first, when there is room for one of the two only.
     const all = !split && !free && this.wantsChart ? [...chartsOf, ...tables, ...others] : [...tables, ...chartsOf, ...others];
     if (charts.length) this.wantsChart = false;
     const { table: ownTable, chart: ownChart, ...words } = unrepeated({ ...slide, title: this.was(slide.title), bullets: slide.bullets.map(this.was), id: newId("s"), notes, ...all[0] }, this.knows);
     if (all.length) all[0] = ownTable ? { table: ownTable } : { chart: ownChart };
     if (both) all[0] = { ...all[0], ...all.splice(tables.length, 1)[0] };
-    const [first, ...next] = this.laid(words, all, speaks);
-    out.push(first!);
+    const [first, ...next] = this.laid(words, all, speaks, free || kept);
+    out.push(this.onOneLine(first!, speaks));
     this.ids.push(first!.id);
-    if (split || free) out.push(...next);
-    else next.forEach((one, i) => this.over.push({ after: i ? next[i - 1]!.id : first!.id, slide: one }));
+    if (split || free) out.push(...next.map((one) => this.onOneLine(one, speaks)));
+    else {
+      const laid = [first!, ...next];
+      next.forEach((one, i) => {
+        const rest = one.table && laid.find(({ table }) => table && table === rowsBefore.get(one.table))?.id;
+        this.over.push({ after: laid[i]!.id, slide: this.onOneLine(one, speaks), ...(rest ? { rest } : {}) });
+      });
+    }
     this.cover = false;
   }
 
-  /** The slide with what it draws, then what has no room there. */
-  private laid(slide: Slide, drawings: Drawing[], speaks: LocaleCode): Slide[] {
+  /** The slide with its amounts and its hours each on one line. What the person has stays as it is. */
+  private onOneLine(slide: Slide, speaks: LocaleCode): Slide {
+    const theirs = new Set(this.options.before?.texts.values());
+    const own = (text: string): string => (theirs.has(text) ? text : tied(text, speaks));
+    const { table } = slide;
+    return { ...slide, title: own(slide.title), bullets: slide.bullets.map(own), ...(table ? { table: { ...table, headers: table.headers.map(own), rows: table.rows.map((row) => row.map(own)) } } : {}) };
+  }
+
+  /** The slide with what it draws, then what has no room there. `whole`: it is as the person has it, and stays so. */
+  private laid(slide: Slide, drawings: Drawing[], speaks: LocaleCode, whole = false): Slide[] {
     const [first, ...others] = drawings;
-    const go = (title: string): string => `${title} (${speaks === "fr" ? "suite" : "continued"})`;
-    const { split, free } = this.options;
+    const go = (title: string): string => goesOn(title, speaks);
+    const { split } = this.options;
     const points = (from: Slide, most: number): Slide[] => {
       const { bullets } = from;
-      if (free || bullets.length <= most) return [from];
+      if (whole || bullets.length <= most) return [from];
       const size = split ? Math.ceil(bullets.length / Math.ceil(bullets.length / MAX_POINTS)) : most;
       const rest = Array.from({ length: Math.ceil((bullets.length - size) / MAX_POINTS) }, (_, i) => bullets.slice(size + i * MAX_POINTS, size + (i + 1) * MAX_POINTS));
       return [{ ...from, bullets: bullets.slice(0, size) }, ...rest.map((some) => ({ id: newId("s"), layout: "content" as const, title: go(from.title), bullets: some, notes: "", author: "cocoon" as const }))];
@@ -414,10 +444,13 @@ export class DeckReader {
       const own = this.cover && name && name.length <= 60 ? name : "";
       const title = own && !named.has(own) ? own : go(own || slide.title);
       named.add(own);
-      return drawn({ ...slide, id: newId("s"), title, bullets: [], notes: "" }, one);
+      // The rows were counted under the title that goes on: a longer name does not take the place of one.
+      const long = one.table && !holds(one.table, { title }) && holds(one.table, { title: go(slide.title) });
+      return drawn({ ...slide, id: newId("s"), title: long ? go(slide.title) : title, bullets: [], notes: "" }, one);
     };
     const room = Math.max(3, ROOM - (first.table ? first.table.rows.length + 1 : CHART_ROOM));
-    if (split && slide.bullets.length > (this.cover ? 0 : room)) return [...points(slide, MAX_POINTS), ...drawings.map(next)];
+    const full = slide.bullets.length > (this.cover ? 0 : room) || (first.table && !holds(first.table, { title: slide.title, points: slide.bullets }));
+    if (split && !whole && slide.bullets.length && full) return [...points(slide, MAX_POINTS), ...drawings.map(next)];
     named.add(ownName(first));
     const [on, ...rest] = points(slide, room);
     return [drawn(on!, first), ...rest, ...others.map(next)];

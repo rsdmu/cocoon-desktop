@@ -19,6 +19,23 @@ export function stopsIn(node: Element): HTMLElement[] {
 
 const canTake = (element: HTMLElement): boolean => element.isConnected && shown(element) && !element.matches(":disabled");
 
+/** On an iPhone every browser is this one. */
+const isSafari = (): boolean => /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent);
+
+/**
+ * As in the other browsers, a button that is clicked takes the focus. Safari gives it to what stands around:
+ * a button beside a table cell closed with the cell before the press was done. One that keeps the focus elsewhere
+ * has already refused the press, and is left alone.
+ */
+export function focusPressed(event: MouseEvent): void {
+  const button = event.target instanceof Element ? event.target.closest("button") : null;
+  // Held back, the press would also not begin a drag.
+  if (!button || event.button !== 0 || event.defaultPrevented || button.closest("[draggable=true]")) return;
+  event.preventDefault();
+  // A mouse needs no ring around what it just pressed.
+  button.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+}
+
 let pressed: { element: HTMLElement; at: number } | null = null;
 if (typeof document !== "undefined") {
   // Safari gives no focus to a button that is clicked: the press says what opened the part.
@@ -26,6 +43,7 @@ if (typeof document !== "undefined") {
     const element = target instanceof Element ? target.closest<HTMLElement>(CONTROLS) : null;
     pressed = element ? { element, at: performance.now() } : null;
   }, true);
+  if (isSafari()) document.addEventListener("mousedown", focusPressed);
 }
 
 /** Remembers what has the focus now, and its place: when it is gone later, its neighbour answers. */

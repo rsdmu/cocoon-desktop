@@ -3,7 +3,7 @@ import type { Bilingual, Block, TextRun } from "@cocoon/shared";
 import type { OpenedFile } from "@cocoon/gateway";
 import { DocxPackage } from "./docxParts.js";
 import { warn } from "./words.js";
-import { all, attr, child, childrenOf, isElement, unescapeXml, writeXml, type XmlElement, type XmlNode } from "./xml.js";
+import { all, attr, child, isElement, unescapeXml, writeXml, type XmlElement, type XmlNode } from "./xml.js";
 
 /**
  * One place in a paragraph: a character with its look, or something that has no words (a picture,
@@ -14,8 +14,13 @@ export interface Atom {
   node?: XmlNode;
   /** The run properties, as XML; "" when there are none. */
   look: string;
-  /** The opening tag of a link or a field around it. */
-  wrap: string | null;
+  wrap: Wrap | null;
+}
+
+/** A link, a field or a content control around some words of a paragraph, and what is around that one. */
+export interface Wrap {
+  element: XmlElement;
+  outer: Wrap | null;
 }
 
 /** A block of the workspace and the place it has in the Word file. */
@@ -27,17 +32,27 @@ export interface Unit {
 }
 
 const PICTURES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
-const WRAPS = new Set(["w:hyperlink", "w:fldSimple"]);
+const WRAPS = new Set(["w:hyperlink", "w:fldSimple", "w:sdt"]);
 const SEE_THROUGH = new Set(["w:ins", "w:moveTo", "w:smartTag", "w:sdt", "w:sdtContent", "w:customXml", "w:dir", "w:bdo"]);
 const GONE = new Set(["w:del", "w:moveFrom", "w:sdtPr", "w:sdtEndPr", "w:smartTagPr", "w:customXmlPr"]);
 
+/** The pieces of these names in reading order, those inside content controls too. */
+export function inside(parent: XmlElement, names: readonly string[], found: XmlElement[] = []): XmlElement[] {
+  for (const node of parent.children) {
+    if (!isElement(node)) continue;
+    if (names.includes(node.name)) found.push(node);
+    else if (SEE_THROUGH.has(node.name)) inside(node, names, found);
+  }
+  return found;
+}
+
 export function atomsOf(paragraph: XmlElement): Atom[] {
   const atoms: Atom[] = [];
-  const walk = (parent: XmlElement, wrap: string | null): void => {
+  const walk = (parent: XmlElement, wrap: Wrap | null): void => {
     for (const node of parent.children) {
       if (!isElement(node)) continue;
       if (node.name === "w:r") readRun(node, wrap, atoms);
-      else if (WRAPS.has(node.name)) walk(node, `<${node.name}${node.attrs}>`);
+      else if (WRAPS.has(node.name)) walk(node, { element: node, outer: wrap });
       else if (SEE_THROUGH.has(node.name)) walk(node, wrap);
       else if (node.name !== "w:pPr" && !GONE.has(node.name)) atoms.push({ node, look: "", wrap });
     }
@@ -46,7 +61,7 @@ export function atomsOf(paragraph: XmlElement): Atom[] {
   return atoms;
 }
 
-function readRun(run: XmlElement, wrap: string | null, atoms: Atom[]): void {
+function readRun(run: XmlElement, wrap: Wrap | null, atoms: Atom[]): void {
   const props = child(run, "w:rPr");
   const look = props ? writeXml(props) : "";
   for (const node of run.children) {
@@ -99,22 +114,24 @@ const spanOf = (cell: XmlElement): number => {
 
 /** The cells of a row by column. A cell over two columns is there once, then as null. */
 export const rowCells = (row: XmlElement): Array<XmlElement | null> =>
-  childrenOf(row, "w:tc").flatMap((cell) => [cell, ...Array<null>(spanOf(cell) - 1).fill(null)]);
+  inside(row, ["w:tc"]).flatMap((cell) => [cell, ...Array<null>(spanOf(cell) - 1).fill(null)]);
 
 export function readTable(table: XmlElement): string[][] {
-  const rows = childrenOf(table, "w:tr").map((row) => rowCells(row).map((cell) => (cell ? cellText(cell) : "")));
+  const rows = inside(table, ["w:tr"]).map((row) => rowCells(row).map((cell) => (cell ? cellText(cell) : "")));
   const width = Math.max(1, ...rows.map((r) => r.length));
   return rows.map((r) => [...r, ...Array<string>(width - r.length).fill("")]);
 }
 
-/** Paragraphs and tables in reading order, those inside content controls too. */
-function pieces(parent: XmlElement, found: XmlElement[] = []): XmlElement[] {
-  for (const node of parent.children) {
-    if (!isElement(node)) continue;
-    if (node.name === "w:p" || node.name === "w:tbl") found.push(node);
-    else if (SEE_THROUGH.has(node.name)) pieces(node, found);
-  }
-  return found;
+/** The cells that a merged one covers, and those that a short row does not have: they read as empty. */
+function halvesOf(table: XmlElement): string[] {
+  const rows = inside(table, ["w:tr"]).map(rowCells);
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  return rows.flatMap((row, r) => Array.from({ length: width }, (_, c) => {
+    const cell = row[c];
+    const props = cell && child(cell, "w:tcPr");
+    const merge = props && child(props, "w:vMerge");
+    return !cell || (merge && attr(merge, "w:val") !== "restart") ? `${r}:${c}` : "";
+  }).filter(Boolean));
 }
 
 export interface DocxView {
@@ -122,6 +139,7 @@ export interface DocxView {
   units: Unit[];
   assets: Array<{ id: string; mime: string; bytes: Buffer }>;
   warnings: Bilingual[];
+  halves: Record<string, string[]>;
 }
 
 /** `key` names the file (the start of its SHA-256): the same file always gives the same ids. */
@@ -130,12 +148,15 @@ export function viewDocx(bytes: Uint8Array, key: string): DocxView {
   const units: Unit[] = [];
   const assets = new Map<string, { id: string; mime: string; bytes: Buffer }>();
   const seen = new Set<Bilingual>();
+  const halves: Record<string, string[]> = {};
 
-  pieces(pack.body).forEach((element, index) => {
+  inside(pack.body, ["w:p", "w:tbl"]).forEach((element, index) => {
     const id = `s${key}_${index}`;
     if (element.name === "w:tbl") {
       const [headers = [], ...rows] = readTable(element);
       if (all(element, "w:gridSpan").length || all(element, "w:vMerge").length) seen.add(warn.mergedCells);
+      const covered = halvesOf(element);
+      if (covered.length) halves[id] = covered;
       units.push({ element, block: { id, type: "table", headers, rows, author: "source" } });
       return;
     }
@@ -159,7 +180,7 @@ export function viewDocx(bytes: Uint8Array, key: string): DocxView {
   });
 
   for (const w of warningsOf(pack)) seen.add(w);
-  return { pack, units, assets: [...assets.values()], warnings: [...seen] };
+  return { pack, units, assets: [...assets.values()], warnings: [...seen], halves };
 }
 
 type WithoutId<T> = T extends unknown ? Omit<T, "id" | "author"> : never;
@@ -192,7 +213,7 @@ function warningsOf(pack: DocxPackage): Bilingual[] {
   return found.filter(([yes]) => yes).map(([, w]) => w);
 }
 
-export function openDocx(bytes: Buffer, key: string): Pick<OpenedFile, "content" | "warnings" | "assets"> {
-  const { units, assets, warnings } = viewDocx(bytes, key);
-  return { content: { kind: "text", blocks: units.map((u) => u.block) }, warnings, assets };
+export function openDocx(bytes: Buffer, key: string): Pick<OpenedFile, "content" | "warnings" | "assets" | "halves"> {
+  const { units, assets, warnings, halves } = viewDocx(bytes, key);
+  return { content: { kind: "text", blocks: units.map((u) => u.block) }, warnings, assets, ...(Object.keys(halves).length ? { halves } : {}) };
 }

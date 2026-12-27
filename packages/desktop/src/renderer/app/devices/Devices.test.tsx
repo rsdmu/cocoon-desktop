@@ -44,6 +44,7 @@ async function start(values: Partial<AppState> = {}, acts: Partial<Record<keyof 
     }),
     word: vi.fn(async () => word()),
     pairPhone: vi.fn(async () => offer()),
+    endPairing: vi.fn(async () => undefined),
     decideDevice: vi.fn(async (id: string, yes: boolean) => phone({ id, status: yes ? "connected" : "revoked" })),
     revokeDevice: vi.fn(async () => undefined),
     ...(acts as Record<string, ReturnType<typeof vi.fn>>),
@@ -166,6 +167,23 @@ describe("PairDialog", () => {
     expect(screen.queryByRole("region", { name: "Maya’s phone" })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await screen.findByRole("region", { name: "Maya’s phone" });
+  });
+  it("ends the code when it is closed, before the next one is asked", async () => {
+    let heard = () => undefined as void;
+    const endPairing = vi.fn(() => new Promise<undefined>((done) => { heard = () => done(undefined); }));
+    await start({}, { endPairing });
+    const { rerender } = render(<PairDialog open onClose={() => undefined} sessionId="s1" />);
+    await waitFor(() => expect(fake.pairPhone).toHaveBeenCalledTimes(1));
+    expect(endPairing).not.toHaveBeenCalled();
+    rerender(<PairDialog open={false} onClose={() => undefined} sessionId="s1" />);
+    expect(endPairing).toHaveBeenCalledTimes(1);
+    rerender(<PairDialog open onClose={() => undefined} sessionId="s1" />);
+    await act(async () => undefined);
+    expect(fake.pairPhone).toHaveBeenCalledTimes(1);
+    heard();
+    await waitFor(() => expect(fake.pairPhone).toHaveBeenCalledTimes(2));
+    cleanup();
+    heard();
   });
   it("offers a new code when the time is over or it failed", async () => {
     const pairPhone = vi.fn(async () => offer({ expiresAt: day(-1) }));

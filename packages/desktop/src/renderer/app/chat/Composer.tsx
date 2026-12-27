@@ -2,11 +2,11 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { composerWords } from "../../i18n/composer.js";
 import { useLocale } from "../../client/store.js";
 import { number, useSay, useT } from "../../i18n/index.js";
-import { matchKeys, useCoarse, type MenuItem } from "@cocoon/kit";
+import { matchKeys, useCoarse, type MenuItem, isComposing } from "@cocoon/kit";
 import { go, hrefOf, type ChatPlace } from "../areas.js";
 import { ConnectorPicker } from "../connectors/Connectors.js";
 import { Chips } from "./composer/Chips.js";
-import { changeDraft, draftKey, useDraft } from "./composer/drafts.js";
+import { changeDraft, draftKey, goOnIn, useDraft } from "./composer/drafts.js";
 import { Add, Send } from "./composer/Foot.js";
 import { optionId, Suggest } from "./composer/Suggest.js";
 import { useAround } from "./composer/useAround.js";
@@ -14,7 +14,7 @@ import { useAttach } from "./composer/useAttach.js";
 import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
-import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import { isCounted, LIMIT, MOST_ITEMS, whyNot } from "./composer/why.js";
 import "./Composer.css";
 
 interface ComposerProps {
@@ -43,6 +43,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
 
   const { sending, stopping, refusal, setRefusal, send, stop } = useSend(sessionId, (sent) => {
     setTold(t("sent"));
+    if (!sessionId) goOnIn(sent);
     if (onSent) onSent(sent);
     else if (!sessionId) go({ page: "session", sessionId: sent });
   });
@@ -68,7 +69,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // While an accent or a word is being composed, every key belongs to it.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isComposing(event.nativeEvent)) return;
     if (!lists.onKey(event)) {
       if (event.key === "Backspace" && command && !sending && event.currentTarget.selectionEnd === 0) return dropCommand();
       // The Enter of a phone breaks the line: its button sends.
@@ -97,7 +98,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           around.dropSelection();
           words.focus();
         }}
-        onRemove={files.remove} onRetry={files.retry}
+        onRemove={files.remove} onRetry={files.retry} onRemoveAll={files.removeAll}
       />
       <div className="ch-write">
         <Add begin={begin?.items} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
@@ -129,7 +130,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       </div>
       {shown && (
         <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
-          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0) })}{" "}
+          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0), limit: MOST_ITEMS })}{" "}
           {shown.key === "whyModel" && around.pages && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
         </p>
       )}

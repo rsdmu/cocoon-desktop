@@ -5,7 +5,7 @@ import type { EditorCore } from "./core.js";
 import { syncRuns } from "./dom.js";
 import { ImageView } from "./ImageView.js";
 import { isText, styleOf } from "./model.js";
-import type { Proposal } from "./proposals.js";
+import { cellsOf, type Proposal } from "./proposals.js";
 import { StaticBlock, TextTag } from "./StaticBlock.js";
 import { TableView } from "./TableView.js";
 
@@ -27,6 +27,8 @@ interface Props {
   holder?: string;
   proposal?: Proposal;
   stale?: Proposal;
+  /** The answers that wait in the cells of a table. */
+  cells?: Proposal[];
   /** The person writes in it: its words stay theirs, the proposal stands under them. */
   held: boolean;
   /** The words of the block it would go after, when it would move. */
@@ -38,13 +40,13 @@ interface Props {
 
 /** One block. Drawn again only when its own words, its proposal or its number change. */
 export const BlockView = memo(function BlockView(props: Props) {
-  const { block, kind, proposal, stale, held, lang, after, readOnly, canSettle, acts, docId, n, holder } = props;
+  const { block, kind, proposal, stale, cells, held, lang, after, readOnly, canSettle, acts, docId, n, holder } = props;
   // What moves, and what is being written, keeps its own words.
   const shown = proposal && proposal.change.op.op !== "move_block" && !held;
   const change = proposal ? <ChangeView docId={docId} block={block} kind={kind} n={n} proposal={proposal} held={held} after={after} canSettle={canSettle} /> : null;
   const own = shown ? change
-    : readOnly ? <StaticBlock docId={docId} block={block} n={n} />
-      : block.type === "table" ? <TableView block={block} acts={acts} />
+    : readOnly ? <StaticBlock docId={docId} block={block} n={n} cells={cells && cellsOf(cells, null)} />
+      : block.type === "table" ? <TableView block={block} acts={acts} proposals={cells} />
         : block.type === "image" ? <ImageView docId={docId} block={block} acts={acts} />
           : <WrittenBlock block={block} n={n} holder={holder} core={acts.core} />;
   const island = shown || readOnly || !isText(block);

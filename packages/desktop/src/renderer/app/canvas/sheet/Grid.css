@@ -42,7 +42,7 @@
 .csh-tip { width: max-content; max-width: var(--ct-w-tip); padding: var(--ct-space-1) var(--ct-space-2); }
 .csh-handle { width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 2px; background: var(--ct-ink); box-shadow: 0 0 0 1.5px var(--ct-surface); pointer-events: auto; cursor: crosshair; touch-action: none; }
 .csh-handle::after { content: ""; position: absolute; inset: -5px; }
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse) {
   .csh-handle { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: var(--ct-radius-full); }
   .csh-handle::after { inset: -15px; }
   .csh-colgrip { right: -12px; width: 24px; }

@@ -13,6 +13,8 @@ const MAX_COL = 16_384;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str: Check = (v) => typeof v === "string";
 const id: Check = (v) => typeof v === "string" && v.length > 0 && v.length <= 200;
+/** The name that the file gives to a field. */
+const fieldId: Check = (v) => typeof v === "string" && v.length > 0 && v.length <= 500;
 const bool: Check = (v) => typeof v === "boolean";
 const num: Check = (v) => typeof v === "number" && Number.isFinite(v);
 const int = (min: number, max: number): Check => (v) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
@@ -70,6 +72,8 @@ const OPS: Record<DocOp["op"], Check> = {
   insert_block: shape({ afterId: after, block }),
   delete_block: shape({ blockId: id }),
   move_block: shape({ blockId: id, afterId: after }),
+  set_table_cells: shape({ blockId: id, cells: list(shape({ row: int(0, MAX_ROW - 1), col: int(0, MAX_COL - 1), text: str })), beside: opt(str), author: opt(author) }),
+  set_fields: shape({ fields: list(shape({ id: fieldId, value: str })), beside: opt(str) }),
   set_cells: shape({ sheetId: id, cells: list(shape({ row: int(0, MAX_ROW - 1), col: int(0, MAX_COL - 1), cell: nullable(cell) })) }),
   insert_rows: lines,
   delete_rows: lines,
@@ -86,13 +90,18 @@ const OPS: Record<DocOp["op"], Check> = {
   set_email: shape({ to: opt(strings), cc: opt(strings), subject: opt(str) }),
 };
 
+const box: Check = (v) => Array.isArray(v) && v.length === 4 && v.every(num);
+const field = shape({
+  id: fieldId, page: num, box, boxes: opt(list(box)), label: str, part: opt(str), type: oneOf("text", "check", "choice", "signature"),
+  value: str, was: opt(str), options: opt(strings), lines: opt(oneOf(true)), most: opt(int(1, 1_000_000)), locked: opt(oneOf(true)),
+});
 const reply = shape({ from: str, subject: str, date: str, text: str });
 const CONTENTS: Record<DocContent["kind"], Check> = {
   text: shape({ blocks: list(block) }),
   sheet: shape({ sheets: list(sheet) }),
   slides: shape({ slides: list(slide) }),
   email: shape({ email: shape({ to: strings, cc: strings, subject: str, blocks: list(block), replyTo: opt(reply) }) }),
-  source: shape({ mime: str, pages: list(shape({ number: num, text: str, ocr: bool })) }),
+  source: shape({ mime: str, pages: list(shape({ number: num, text: str, ocr: bool })), fields: opt(list(field)) }),
 };
 
 export function isOp(value: unknown): value is DocOp {

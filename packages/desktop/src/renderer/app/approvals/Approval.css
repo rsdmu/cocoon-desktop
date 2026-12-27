@@ -48,7 +48,7 @@
   min-height: calc(2 * var(--ct-leading-m) + 2 * var(--ct-space-3));
 }
 
-/* Many recipients slide in their own place, half a line showing that there are more: the subject stays in sight. */
+/* Many recipients slide in their own place, half a line showing that there are more: what is under them stays in sight. */
 .ap-card[data-status="pending"] .ap-facts dd {
   max-height: calc(4.5 * var(--ct-leading-m));
   overflow: auto;
@@ -169,5 +169,93 @@
 @media (max-height: 700px) {
   .ap-card[data-status="pending"] .ap-facts dd {
     max-height: calc(2.5 * var(--ct-leading-m));
+  }
+}
+
+/* In a low window the card has the whole of it. */
+@media (max-height: 520px) {
+  .ap-card[data-asks] {
+    gap: var(--ct-space-2);
+    max-height: calc(100dvh - 2 * var(--ct-space-2));
+    padding: var(--ct-space-3) var(--ct-space-4);
+  }
+}
+
+/* A phone held sideways: to whom and what at the left, the message and the yes or no at the right. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .ap-card[data-asks] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--ct-space-6);
+  }
+
+  .ap-card[data-asks] > * {
+    grid-column: 2;
+  }
+
+  .ap-card[data-asks] > h3 {
+    grid-area: 1 / 1;
+  }
+
+  .ap-card[data-asks] > .ap-facts {
+    grid-area: 2 / 1 / -1;
+    align-content: start;
+    min-height: 0;
+  }
+
+  .ap-card[data-asks] > .ap-preview {
+    grid-row: 1 / span 2;
+    min-height: 0;
+    padding-block: var(--ct-space-1);
+  }
+
+  .ap-card[data-asks] > .ap-second {
+    grid-row: 3;
+  }
+
+  .ap-card[data-asks] > .ap-time {
+    grid-row: 4;
+  }
+
+  .ap-card[data-asks] > :is(.ap-acts, .ap-outcome) {
+    grid-row: 5;
+  }
+}
+
+/* Sideways with room under them, more of the recipients are in sight. */
+@media (min-height: 340px) and (max-height: 520px) and (min-width: 600px) {
+  .ap-card[data-asks] .ap-facts dd {
+    max-height: calc(4.5 * var(--ct-leading-m));
+  }
+}
+
+/* The bar of a Mac window is above the card, not behind it. */
+@media (max-height: 520px) {
+  [data-window="mac"] .ap-card[data-asks] {
+    max-height: calc(100dvh - var(--ct-h-bar) - 2 * var(--ct-space-2));
+  }
+}
+
+/* With the keyboard of a phone open too, its edges give their room to the lines. */
+@media (max-height: 340px) {
+  .ap-card[data-asks] {
+    padding-block: var(--ct-space-2);
+  }
+
+  .ap-card[data-asks] > .ap-preview {
+    min-height: calc(var(--ct-leading-m) + 2 * var(--ct-space-1));
+    padding-block: var(--ct-space-1);
+  }
+}
+
+/* Where it is only to be read, it slides with the conversation: the work and the line where one asks stay. */
+@media (max-height: 520px) {
+  .ap-card[data-status="pending"]:not([data-asks]) {
+    max-height: none;
+    padding: var(--ct-space-2) var(--ct-space-4);
+  }
+
+  .ap-card[data-status="pending"]:not([data-asks]) > .ap-preview {
+    max-height: calc(4.5 * var(--ct-leading-m));
   }
 }

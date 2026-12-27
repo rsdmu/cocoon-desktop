@@ -47,7 +47,7 @@ export function saying(...answers) {
 }
 
 let boxes = 0;
-export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {} } = {}) {
+export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok" } = {}) {
   const bus = createBus();
   const dir = path.join(root, `box${(boxes += 1)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -55,9 +55,9 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
   const settings = createSettings({ vault, bus, defaultSaveFolder: dir });
   settings.patch(values);
   const grants = {
-    list: () => [{ id: "g", path: "/ok", kind: "directory", grantedAt: "", readOnly: false }],
+    list: () => [{ id: "g", path: allowed, kind: "directory", grantedAt: "", readOnly: false }],
     assert: (target) => {
-      if (!target.startsWith("/ok")) throw new GatewayError("not_allowed", { en: "No access.", fr: "Pas d’accès." });
+      if (!target.startsWith(allowed)) throw new GatewayError("not_allowed", { en: "No access.", fr: "Pas d’accès." });
       return target;
     },
   };

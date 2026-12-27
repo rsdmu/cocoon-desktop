@@ -70,6 +70,68 @@
 .cv-src-end { position: absolute; inset: 100% 0 0; cursor: default; -webkit-user-select: none; user-select: none; }
 .cv-src-words.is-selecting > .cv-src-end { top: 0; }
 
+/* The fields of a form, over the picture of the page. Paper is white by night too. */
+.cv-src-fields { position: absolute; pointer-events: none; color: var(--ct-ink); }
+.cv-src-fields > *,
+.cv-f-one,
+.cv-f-comes { position: absolute; box-sizing: border-box; pointer-events: auto; }
+/* What takes the focus never stands under a pane. */
+.cv-src-fields :is(.cv-f, .cv-f-one > input, .cv-f-comes) { scroll-margin-block: calc(var(--cv-room-top, 0px) + var(--ct-space-4)) calc(var(--cv-room-bottom, 0px) + var(--ct-space-4)); }
+.cv-src-fields > [role="radiogroup"] { inset: 0; pointer-events: none; }
+
+/* What the file holds is seen in its picture: a field shows its own words only once they are others, or being written. */
+.cv-f {
+  margin: 0;
+  padding: 0 0.2em;
+  /* The line that is printed around it stays seen. */
+  border: var(--cv-point) solid transparent;
+  background: transparent padding-box;
+  color: transparent;
+  font: inherit;
+  line-height: 1.2;
+  resize: none;
+  appearance: none;
+  outline: none;
+}
+.cv-f[data-empty] { background-color: color-mix(in srgb, var(--ct-accent) 10%, transparent); }
+.cv-f:enabled:not(:read-only, :focus):hover,
+select.cv-f:enabled:not(:focus):hover { background-color: color-mix(in srgb, var(--ct-accent) 16%, transparent); }
+.cv-f:is([data-own], :focus) { background-color: var(--ct-surface); color: var(--ct-ink); }
+.cv-f[data-own][data-empty]:not(:focus) { background-color: color-mix(in srgb, var(--ct-accent) 10%, var(--ct-surface)); }
+.cv-f:focus { outline: 2px solid var(--ct-accent); }
+.cv-f > option { background: var(--ct-surface); color: var(--ct-ink); }
+
+.cv-f-one > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cv-f-one > input:disabled { cursor: default; }
+/* A little more than the box that is printed, for the hand. */
+.cv-f-one > input:enabled { inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); }
+.cv-f-one:hover:has(> input:enabled) { background: color-mix(in srgb, var(--ct-accent) 16%, transparent); }
+.cv-f-one:has(> input:focus-visible) { outline: 2px solid var(--ct-accent); outline-offset: 2px; }
+.cv-f-mark { position: absolute; inset: 0; display: grid; place-items: center; box-sizing: border-box; border: 1px solid var(--ct-ink); background: var(--ct-surface); }
+.cv-f-mark[data-round] { border-radius: var(--ct-radius-full); }
+.cv-f-mark > svg { width: 100%; height: 100%; }
+.cv-f-mark > i { width: 50%; height: 50%; border-radius: var(--ct-radius-full); background: currentcolor; }
+
+.cv-f-comes { z-index: 1; overflow-wrap: anywhere; border: var(--cv-point) solid transparent; background: var(--ct-success-soft) padding-box; line-height: 1.2; cursor: default; outline: none; }
+.cv-f-comes[data-words] { display: grid; align-content: center; padding: 0 0.2em; }
+.cv-f-comes[data-lines] { align-content: start; white-space: pre-wrap; }
+.cv-f-comes .cv-ins { background: none; }
+/* The one decided at the foot is read whole, over its neighbours. */
+.cv-f-comes[aria-current] { z-index: 2; }
+.cv-f-comes .cv-f-mark {
+  inset: calc(-1 * var(--cv-point));
+  background: none; color: var(--ct-success); border-color: currentcolor; }
+.cv-f-mark[data-goes],
+.cv-f-comes .cv-f-mark[data-goes] { color: var(--ct-danger); }
+.cv-f-comes:is([aria-current], :focus-visible) { outline: 1px solid var(--ct-ink); outline-offset: 1px; }
+
+@media (forced-colors: active) {
+  .cv-f { border: 1px solid FieldText; background: Field; color: FieldText; }
+}
+@media print {
+  .cv-f:not([data-own]) { background: none; }
+}
+
 /* The text alone, on one sheet to read. */
 .cv-src-text {
   box-sizing: border-box;
@@ -116,6 +178,9 @@
   backdrop-filter: var(--ct-glass-blur);
 }
 .cv-src-bar:not([data-awake], .is-find, :hover, :focus-within, :has([aria-expanded="true"])) { opacity: 0; pointer-events: none; }
+/* On a phone the zoom stands at the same foot: the bar goes to the other side, or over it while one searches. */
+.cv-canvas[data-phone] .cv-work:has(~ .cv-zoom) .cv-src-bar { left: auto; right: max(var(--ct-gut), var(--cv-room-right, 0px)); transform: none; }
+.cv-canvas[data-phone] .cv-work:has(~ .cv-zoom) .cv-src-bar.is-find { margin-bottom: calc(var(--ct-h-piece) + var(--ct-space-2)); }
 .cv-src-bar { transition: opacity var(--ct-dur-2); }
 .cv-src-bar > * { flex: none; }
 

@@ -13,13 +13,13 @@ import { fail, warn } from "./words.js";
 /** From the bytes of a file to the work on the left. */
 export interface Opener {
   /** `keep`: a document will be made of it, so the original is kept for its next save. */
-  parse(name: string, bytes: Buffer, keep: boolean): Promise<Pick<OpenedFile, "content" | "warnings" | "assets">>;
+  parse(name: string, bytes: Buffer, keep: boolean): Promise<Pick<OpenedFile, "content" | "warnings" | "assets" | "halves">>;
   readGranted(file: string): { real: string; bytes: Buffer };
   open(file: string, keep: boolean): Promise<OpenedFile>;
 }
 
 export function createOpener({ grants, stash, office }: { grants: GrantsPort; stash: Stash; office: Office }): Opener {
-  async function parse(name: string, bytes: Buffer, keep: boolean): Promise<Pick<OpenedFile, "content" | "warnings" | "assets">> {
+  async function parse(name: string, bytes: Buffer, keep: boolean): Promise<Pick<OpenedFile, "content" | "warnings" | "assets" | "halves">> {
     const ext = path.extname(name).toLowerCase();
     if (!OPENS.has(ext)) throw fail.unknownType(name);
     if (bytes.length > MAX_BYTES) throw fail.tooLarge(name);
@@ -35,8 +35,8 @@ export function createOpener({ grants, stash, office }: { grants: GrantsPort; st
         return opened;
       }
       if (SOURCES[ext]) {
-        const { pages, warnings } = await office.openSource(bytes, ext);
-        return { content: { kind: "source", mime: SOURCES[ext], pages }, warnings };
+        const { pages, fields, warnings } = await office.openSource(bytes, ext);
+        return { content: { kind: "source", mime: SOURCES[ext], pages, ...(fields.length ? { fields } : {}) }, warnings };
       }
       if (ext === ".eml") {
         const { email, warnings } = openMail(bytes, key);

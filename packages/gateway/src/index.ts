@@ -10,6 +10,7 @@ export { createConnectors } from "./connectors/index.js";
 export { createDevices } from "./devices.js";
 export { createDocs } from "./docs.js";
 export { createEngine } from "./engine/index.js";
+export { asField, type ReadField } from "./engine/form/part.js";
 export { createScriptedModel } from "./engine/scripted.js";
 export { ERR as ENGINE_ERRORS } from "./engine/words.js";
 export { createFileKeeper } from "./keeper.js";

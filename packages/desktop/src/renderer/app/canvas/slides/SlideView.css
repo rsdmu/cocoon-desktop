@@ -1,6 +1,7 @@
 /* A slide measures everything by its own width (cqw), so a thumbnail is the slide, only smaller. */
 .cv-slide {
   --step: 1;
+  --squeeze: 1;
   container-type: size;
   position: relative;
   width: 100%;
@@ -13,7 +14,7 @@
   text-align: start;
 }
 .cv-slide[data-fit="small"],
-.cv-slide[data-fit="over"] { --step: 0.8; }
+.cv-slide[data-fit="over"] { --step: calc(0.8 * var(--squeeze)); }
 
 /* One set of margins (7), one size of title, one start for the body: slides follow one another without a jump. */
 .cv-slide { display: grid; grid-template-rows: auto minmax(0, 1fr); }
@@ -67,11 +68,35 @@
 .cv-slide-table th { padding-top: 0; font-size: 0.74em; color: var(--ct-ink-2); border-bottom-color: var(--ct-ink); }
 .cv-slide-table td:first-child { font-weight: var(--ct-weight-strong); }
 
+/* A table that needs more room: less air first, then points and cells at the sizes of the saved file, on a page 960 points wide. */
+.cv-slide[data-text] { --points: 19; --cells: 17; }
+.cv-slide[data-text="18-14"] { --points: 18; --cells: 14; }
+.cv-slide[data-text="18-12"] { --points: 18; --cells: 12; }
+.cv-slide[data-text="16-12"] { --points: 16; --cells: 12; }
+.cv-slide[data-text] > .cv-slide-title { min-height: 0; }
+.cv-slide[data-text] > .cv-slide-body { margin-block: 2.4cqw 3.5cqw; font-size: calc(var(--points) * var(--squeeze) * 100cqw / 960); line-height: 1.25; }
+.cv-slide[data-text] .cv-slide-table { font-size: calc(var(--cells) * var(--squeeze) * 100cqw / 960); }
+.cv-slide[data-text] :is(th, td) { padding-block: 0.34em 0.4em; }
+.cv-slide[data-text] th { padding-top: 0; font-size: 0.8em; }
+.cv-slide[data-text$="12"] th { font-size: 0.9em; }
+
 /* What the figures say: over a table, whose lines need the width; beside a chart. */
 .cv-slide[data-beside][data-layout="table"] .cv-points { margin-bottom: 2cqw; }
 .cv-slide[data-beside][data-layout="table"] .cv-points > li { padding: 0 0 0.4em; border: 0; }
 .cv-slide[data-beside][data-layout="chart"] > .cv-slide-body { display: grid; grid-template: minmax(0, 1fr) / 30% minmax(0, 1fr); gap: 4cqw; }
 .cv-slide[data-beside][data-layout="chart"] .cv-points > li:first-child { padding-top: 0; border-top: 0; }
+
+/* A table and a chart on one slide: side by side, under the points. */
+.cv-slide[data-both] > .cv-slide-body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: 4cqw; align-items: start; }
+.cv-slide[data-both][data-beside] > .cv-slide-body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+.cv-slide[data-both] .cv-points { grid-column: 1 / -1; margin-bottom: 2cqw; }
+.cv-slide[data-both] .cv-points > li { padding: 0 0 0.4em; border: 0; }
+
+/* A second text: under the first beside a chart, next to it above a table and a chart. */
+.cv-slide[data-more][data-layout="chart"]:not([data-both]) > .cv-slide-body { grid-template-rows: auto minmax(0, 1fr); row-gap: 0; }
+.cv-slide[data-more][data-layout="chart"]:not([data-both]) .cv-points { grid-column: 1; }
+.cv-slide[data-more][data-layout="chart"]:not([data-both]) .cv-slide-chart { grid-area: 1 / 2 / span 2; }
+.cv-slide[data-both][data-more] .cv-points { grid-column: auto; }
 
 .cv-slide-chart { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .cv-slide-chart > div { position: absolute; transform-origin: 0 0; }

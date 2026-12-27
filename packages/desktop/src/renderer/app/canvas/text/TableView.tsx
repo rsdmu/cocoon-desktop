@@ -1,27 +1,34 @@
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { textWords } from "../../../i18n/text-editor.js";
 import { useT } from "../../../i18n/index.js";
-import { IconButton, Menu, type MenuItem } from "@cocoon/kit";
+import { IconButton, Menu, type MenuItem, isComposing } from "@cocoon/kit";
+import { choose, useChosen } from "../chosen.js";
 import type { BlockActs } from "./BlockView.js";
+import { cellsOf, type CellProposal, type Proposal } from "./proposals.js";
+import { CellWords } from "./StaticBlock.js";
 import { mapOffset } from "./sync.js";
 import { addCol, addRow, cellAt, figures, pasteCells, removeCol, removeRow, setCell, widthOf, type Table } from "./table.js";
 
 const PLACE = (row: number, col: number) => `${row}:${col}`;
 
 /** Each cell is a small field of its own: plain words, and Tab goes from one to the next. */
-export function TableView({ block, acts }: { block: Table; acts: BlockActs }) {
+export function TableView({ block, acts, proposals }: { block: Table; acts: BlockActs; proposals?: Proposal[] }) {
   const t = useT(textWords);
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ row: 0, col: 0 });
   const table = useRef(block);
   table.current = block;
   const cols = widthOf(block);
+  const chosen = useChosen();
+  const comes = cellsOf(proposals, chosen);
+  /** The cell being written in: an answer that comes there waits until the person leaves it. */
+  const [writing, setWriting] = useState<string | null>(null);
 
   const go = (row: number, col: number) => {
     const cell = box.current?.querySelector<HTMLElement>(`[data-cell="${PLACE(row, col)}"]`);
     if (!cell) return;
     cell.focus();
-    document.getSelection()?.selectAllChildren(cell);
+    if (cell.isContentEditable) document.getSelection()?.selectAllChildren(cell);
   };
   const change = (next: Table, row = at.row, col = at.col) => {
     acts.core.setBlock(next, { step: true });
@@ -35,7 +42,7 @@ export function TableView({ block, acts }: { block: Table; acts: BlockActs }) {
   };
   const keys = (event: KeyboardEvent) => {
     const here = place(event.target);
-    if (!here || event.nativeEvent.isComposing) return;
+    if (!here || isComposing(event.nativeEvent)) return;
     const [row, col] = here;
     const last = block.rows.length - 1;
     const run = (act: () => void) => { event.preventDefault(); act(); };
@@ -71,10 +78,13 @@ export function TableView({ block, acts }: { block: Table; acts: BlockActs }) {
   const line = (row: number) => Array.from({ length: cols }, (_, col) => {
     const column = block.headers[col]?.trim() || t("column", { n: col + 1 });
     const Tag = row < 0 ? "th" : "td";
+    const label = row < 0 ? t("header", { column: col + 1 }) : t("cell", { column, row: row + 1 });
+    const answer = writing === PLACE(row, col) ? undefined : comes.get(PLACE(row, col));
     return (
       <Tag key={col} scope={row < 0 ? "col" : undefined} className={inFigures[col] ? "cv-figures" : undefined}>
-        <Cell row={row} col={col} text={cellAt(block, row, col)} write={write}
-          label={row < 0 ? t("header", { column: col + 1 }) : t("cell", { column, row: row + 1 })} />
+        {answer
+          ? <Proposed place={PLACE(row, col)} was={cellAt(block, row, col)} answer={answer} chosen={chosen === answer.id} label={`${label}. ${t("proposes")}`} />
+          : <Cell row={row} col={col} text={cellAt(block, row, col)} write={write} label={label} />}
       </Tag>
     );
   });
@@ -87,7 +97,9 @@ export function TableView({ block, acts }: { block: Table; acts: BlockActs }) {
       onFocus={(event) => {
         const here = place(event.target);
         if (here && (here[0] !== at.row || here[1] !== at.col)) setAt({ row: here[0], col: here[1] });
+        setWriting(here && (event.target as HTMLElement).isContentEditable ? PLACE(...here) : null);
       }}
+      onBlur={() => setWriting(null)}
       onPaste={(event) => {
         const here = place(event.target);
         const text = event.clipboardData.getData("text/plain");
@@ -106,6 +118,24 @@ export function TableView({ block, acts }: { block: Table; acts: BlockActs }) {
         <Menu label={t("tableActs")} items={items} side="bottom-end"
           trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="more" label={t("tableActs")} expanded={expanded} onPress={onPress} />} />
       </div>
+    </div>
+  );
+}
+
+/** An answer that waits in its cell, decided at the foot of the page. The keys of the table go through it. */
+function Proposed({ place, was, answer, chosen, label }: { place: string; was: string; answer: CellProposal; chosen: boolean; label: string }) {
+  return (
+    <div
+      className="cv-cell cv-cell-proposed" role="group" tabIndex={-1} aria-label={label} aria-current={chosen || undefined}
+      contentEditable={false} suppressContentEditableWarning data-own="" data-cell={place} data-change={answer.id}
+      onFocus={() => {
+        // The engine of Safari leaves the caret in the cell before: what is typed would go there, unseen.
+        document.getSelection()?.removeAllRanges();
+        choose(answer.id);
+      }}
+      onClick={() => choose(answer.id)}
+    >
+      <CellWords was={was} now={answer.text} />
     </div>
   );
 }

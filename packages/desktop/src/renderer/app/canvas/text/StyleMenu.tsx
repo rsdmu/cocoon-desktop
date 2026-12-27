@@ -13,7 +13,7 @@ interface Props {
   core: EditorCore;
   tools: Tools;
   side: MenuProps["side"];
-  trigger: (props: { ref: Ref<HTMLButtonElement>; onPress: () => void; expanded: boolean; name: string }) => ReactNode;
+  trigger: (props: { ref: Ref<HTMLButtonElement>; onPress: () => void; expanded: boolean; name: string | null }) => ReactNode;
 }
 
 /** An act on the place of the caret; on the last block while the text was never entered. */
@@ -36,7 +36,7 @@ export function StyleMenu({ core, tools, side, trigger }: Props) {
         { id: "line", kind: "line" as const },
         ...ALIGNS.map(([id, icon]) => ({ id, icon, label: t(id), checked: tools.align === id, onPress: later(() => setAlign(core.blocks, core.sel!, id)) })),
       ]}
-      trigger={(own) => trigger({ ...own, name: tools.style ? t(tools.style) : t("style") })}
+      trigger={(own) => trigger({ ...own, name: tools.style ? t(tools.style) : null })}
     />
   );
 }

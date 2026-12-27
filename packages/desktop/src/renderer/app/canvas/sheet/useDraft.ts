@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { isComposing } from "@cocoon/kit";
 import { flushSync } from "react-dom";
 import type { LocaleCode } from "@cocoon/shared";
 import { canPoint, finished, functionToken, pointAt, references, takeFunction, type Draft } from "./draft.js";
@@ -102,7 +103,7 @@ export function useDraft({ locale, rest, onCommit, onMove, onLeave }: Options) {
         if (!draft) return;
         // Undo and the letters belong to the field while something is typed in it, not to the work.
         event.stopPropagation();
-        if (event.nativeEvent.isComposing) return;
+        if (isComposing(event.nativeEvent)) return;
         if (helpKey(event.key) || draftKey(event.key, event.shiftKey)) event.preventDefault();
       },
     },

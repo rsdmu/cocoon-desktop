@@ -8,7 +8,8 @@ export interface BlocksEditorProps {
   docId: string;
   blocks: Block[];
   /** The changes made by hand, 400 ms after the last letter and when the editor loses the focus. */
-  onOps: (ops: DocOp[]) => void;
+  /** `step`: one act, undone alone. */
+  onOps: (ops: DocOp[], step: boolean) => void;
   /** Every proposal on the document; those on blocks are drawn where they stand. */
   changeSets: ChangeSet[];
   readOnly: boolean;

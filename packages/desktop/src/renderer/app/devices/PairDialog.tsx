@@ -44,6 +44,14 @@ function usePhone(sessionId: string) {
   return { phone, settled, setAnswer, forget };
 }
 
+/** Settled once the gateway has ended the last code: a new one asked before that would be ended with it. */
+let ended: Promise<unknown> = Promise.resolve();
+const endCode = (): void => {
+  // Unheard, the code still ends by itself after its few minutes.
+  ended = client().endPairing().catch(() => undefined);
+};
+
+/** A code for a phone. It works only while it is shown: closing the dialog or leaving the page ends it. */
 function useOffer(sessionId: string, docId: string | null) {
   const why = useWhy();
   const whyNow = useRef(why);
@@ -53,15 +61,18 @@ function useOffer(sessionId: string, docId: string | null) {
   const ask = useCallback(() => {
     const mine = (turn.current += 1);
     setState({ is: "wait" });
-    client().pairPhone(sessionId, docId).then(
+    void ended.then(() => client().pairPhone(sessionId, docId)).then(
       (offer) => mine === turn.current && setState({ is: "ready", offer }),
       (error: unknown) => mine === turn.current && setState({ is: "failed", why: whyNow.current(error) }),
     );
   }, [sessionId, docId]);
   useEffect(() => {
     ask();
+    window.addEventListener("pagehide", endCode);
     return () => {
+      window.removeEventListener("pagehide", endCode);
       turn.current += 1;
+      endCode();
     };
   }, [ask]);
   return { state, ask };

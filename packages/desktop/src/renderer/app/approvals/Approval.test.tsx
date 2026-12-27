@@ -53,7 +53,7 @@ describe("ApprovalCard", () => {
     render(<ApprovalCard approval={approval({ facts })} />);
     const shown = screen.getByTestId("approval").textContent!;
     for (const words of ["Hello Marie", "me@example.org", "Lease", "marie@example.org"]) expect(shown.split(words)).toHaveLength(2);
-    // What it is, to whom, from whom.
+    // To whom, what it is, from whom.
     expect([...document.querySelectorAll("dt")].map((one) => one.textContent)).toEqual(["To", "Subject", "From"]);
     cleanup();
     // A subject that says the same as the message is still a subject.

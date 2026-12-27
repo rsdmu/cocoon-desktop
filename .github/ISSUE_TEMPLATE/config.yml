@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Vulnerability / Vulnérabilité
-    url: https://github.com/cocoonlab/cocoon/security/advisories/new
+    url: https://github.com/cocoonlab/cocoon-desktop/security/advisories/new
     about: Report it in private, never in an issue. Signalez-la en privé, jamais dans un ticket.

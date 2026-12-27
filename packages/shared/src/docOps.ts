@@ -4,12 +4,16 @@ import type { LocaleCode } from "./types.js";
 import { MAX_COLS, MAX_ROWS, adjustFormula, cellText, columnName, normalizeFormula, quoteSheets, recalculate, renameSheetInFormula, toA1 } from "./formula.js";
 import type { ShapeChange } from "./formula.js";
 import { DocOpError } from "./docOps/error.js";
+import { describeFields, withFields } from "./docOps/fields.js";
 import { slideText } from "./docOps/markdown.js";
+import { describeCells, withCells } from "./docOps/table.js";
 
 export * from "./docOps/error.js";
 export * from "./docOps/diff.js";
 export * from "./docOps/parse.js";
 export * from "./docOps/markdown.js";
+export { fieldValues, pagesNow, putBack } from "./docOps/fields.js";
+export { sameCells, tableCells, type CellsOp } from "./docOps/table.js";
 
 /** Changes to a document. The gateway and the interface run the same code, so both see the same result. */
 
@@ -49,12 +53,14 @@ function applyOne(content: DocContent, op: DocOp): DocContent {
     case "replace_block":
     case "insert_block":
     case "delete_block":
+    case "set_table_cells":
     case "move_block": {
       const blocks = blocksOf(content, op);
       const next =
         op.op === "replace_block" ? replaceIn(blocks, op.blockId, op.block)
         : op.op === "insert_block" ? insertIn(blocks, op.afterId, op.block)
         : op.op === "delete_block" ? deleteIn(blocks, op.blockId)
+        : op.op === "set_table_cells" ? replaceIn(blocks, op.blockId, withCells(find(blocks, op.blockId), op))
         : moveIn(blocks, op.blockId, op.afterId);
       if (content.kind === "email") return { ...content, email: { ...content.email, blocks: next } };
       return { kind: "text", blocks: next };
@@ -77,6 +83,9 @@ function applyOne(content: DocContent, op: DocOp): DocContent {
       const { to = content.email.to, cc = content.email.cc, subject = content.email.subject } = op;
       return { ...content, email: { ...content.email, to, cc, subject } };
     }
+    case "set_fields":
+      if (content.kind !== "source" || !content.fields) return wrongKind(content, op);
+      return withFields(content, op);
     default:
       if (content.kind !== "sheet") return wrongKind(content, op);
       return { ...content, sheets: applyToSheets(content.sheets, op) };
@@ -271,11 +280,13 @@ export function opTarget(op: DocOp): string {
   switch (op.op) {
     case "set_title": return "title";
     case "set_email": return "email";
+    case "set_fields": return op.fields.map((field) => field.id).join();
     case "insert_block": return op.block.id;
     case "insert_slide": return op.slide.id;
     case "add_sheet": return op.sheet.id;
     case "replace_block":
     case "delete_block":
+    case "set_table_cells":
     case "move_block": return op.blockId;
     case "replace_slide":
     case "delete_slide":
@@ -317,6 +328,10 @@ export function opsConflict(done: DocOp, proposal: DocOp): boolean {
     if (moves(done)) return proposal.op !== "rename_sheet" && proposal.op !== "delete_sheet";
     return done.op === proposal.op && !moves(proposal);
   }
+  if (done.op === "set_table_cells" && proposal.op === "set_table_cells") {
+    return done.blockId === proposal.blockId && proposal.cells.some((c) => done.cells.some((d) => d.row === c.row && d.col === c.col));
+  }
+  if (done.op === "set_fields" && proposal.op === "set_fields") return proposal.fields.some(({ id }) => done.fields.some((one) => one.id === id));
   // Moving a paragraph leaves its words alone, and the other way round.
   if (done.op === "move_block" || done.op === "move_slide") return done.op === proposal.op && opTarget(done) === opTarget(proposal);
   const removed = done.op === "delete_block" || done.op === "delete_slide";
@@ -330,6 +345,10 @@ export function describeOp(content: DocContent, op: DocOp, locale: LocaleCode = 
   switch (op.op) {
     case "set_title": return { before: "", after: op.title };
     case "replace_block": return { before: blockText(find(blocksOf(content, op), op.blockId)), after: blockText(op.block) };
+    case "set_table_cells": return describeCells(find(blocksOf(content, op), op.blockId), op);
+    case "set_fields":
+      if (content.kind !== "source") return wrongKind(content, op);
+      return describeFields(content, op);
     case "insert_block": return { before: "", after: blockText(op.block) };
     case "delete_block": return { before: blockText(find(blocksOf(content, op), op.blockId)), after: "" };
     case "move_block": return describeMove(blocksOf(content, op), op.blockId, op.afterId, blockText);

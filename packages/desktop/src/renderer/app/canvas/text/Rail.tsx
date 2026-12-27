@@ -63,7 +63,7 @@ export function Rail({ core, tools }: Props) {
     // A press on a tool leaves the caret where it is; the keyboard still reaches every tool.
     <div ref={pane} data-anchor-edge="" className="cv-glass cv-tools" role="toolbar" aria-label={t("tools")} aria-orientation="horizontal" onMouseDown={(event) => event.preventDefault()}>
       <StyleMenu core={core} tools={tools} side={narrow ? "top-start" : "bottom-start"}
-        trigger={({ name, ...own }) => <IconButton {...own} icon="heading" label={`${t("style")}, ${name}`} />} />
+        trigger={({ name, ...own }) => <IconButton {...own} icon="heading" label={name ? `${t("style")}, ${name}` : t("style")} />} />
       {narrow && !tools.collapsed && !tools.inCell ? <Marks core={core} tools={tools} /> : (
         <>
           <IconButton icon="table" label={t("table")} onPress={table} />

@@ -134,6 +134,8 @@ export interface OpenedFile {
   sourcePath: string | null;
   sourceSha256: string | null;
   assets?: Array<{ id: string; mime: string; bytes: Buffer }>;
+  /** Cells that are the other half of a merged one, by block, as « row:column »: they show as empty, and nobody can write there. */
+  halves?: Record<string, string[]>;
 }
 
 /** An image of a document, by the id its block names; null when its bytes are not there. */
@@ -154,8 +156,8 @@ export interface FilesPort {
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
   searchFolders(query: string, folders: string[]): Promise<Citation[]>;
-  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images }): Promise<Rendered>;
-  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images): Promise<EditReceipt>;
+  render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images; original?: () => Buffer | null }): Promise<Rendered>;
+  save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
   restore(receipt: EditReceipt): Promise<EditReceipt>;
 }
@@ -166,16 +168,21 @@ export interface DocsPort {
   fromWord(input: { sessionId: string; title: string; content: DocContent; docId?: string }): CanvasDoc;
   get(id: string): CanvasDoc;
   close(id: string, sessionId: string): void;
-  /** Throws `stale` with the current doc when `baseRevision` is not the live one. */
-  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }): CanvasDoc;
+  /**
+   * Throws `stale` with the current doc when `baseRevision` is not the live one.
+   * `step`: these ops are undone alone, joined neither to the edit before nor to the one after.
+   */
+  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }, options?: { step?: boolean }): CanvasDoc;
   undo(id: string, deviceId: string): CanvasDoc;
   redo(id: string, deviceId: string): CanvasDoc;
   /** `instead`: proposals that still wait, and that this one says again with more. They become `replaced`. */
-  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string }>; instead?: string[] }): ChangeSet;
+  propose(input: { docId: string; sessionId: string; messageId: string; summary: string; ops: Array<{ op: DocOp; reason?: string; sources?: Citation[] }>; instead?: string[] }): ChangeSet;
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }, deviceId: string): { doc: CanvasDoc; changeSet: ChangeSet };
   /** Takes back what a proposal still asks; what it had taken the place of waits again, as far as it fits, and its set is returned. */
   withdraw(docId: string, setId: string, deviceId: string): ChangeSet | null;
   changeSets(docId: string): ChangeSet[];
+  /** The cells that were the other half of a merged one when the file was opened, by block. */
+  halves(id: string): Record<string, string[]>;
   save(id: string, input: SaveInput): Promise<SaveResult>;
   download(id: string, format: ExportFormat, marked: boolean): Promise<Rendered>;
   history(id: string): HistoryEntry[];
@@ -254,6 +261,8 @@ export interface DevicesPort {
   ask(kind: ClientKind, name: string): AskResult;
   askState(id: string, secret: string): AskState;
   pair(sessionId: string, docId: string | null): Promise<PairingOffer>;
+  /** The code is no longer shown: it opens nothing. A phone that used it before still waits for its answer. */
+  endPairing(): void;
   decide(id: string, approved: boolean): Device;
   revoke(id: string): void;
   /** Null when the token is unknown, revoked or expired. */

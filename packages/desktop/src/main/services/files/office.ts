@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { Bilingual, Cell, Sheet, SheetChart, Slide, SourcePage } from "@cocoon/shared";
+import type { Bilingual, Cell, FormField, Sheet, SheetChart, Slide, SourcePage } from "@cocoon/shared";
 import type { AdapterBridge } from "../../adapterBridge.js";
-import { GatewayError } from "@cocoon/gateway";
+import { asField, GatewayError, type ReadField } from "@cocoon/gateway";
 import type { Original, Stash } from "./stash.js";
-import { fail, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
+import { fail, FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
 
 /** Excel, PowerPoint, PDF and pictures go through the Python adapters, on private copies only. */
 interface RawSheet {
@@ -15,14 +15,21 @@ interface RawSheet {
   charts: Array<Omit<SheetChart, "id"> | null>;
 }
 type RawSlide = Omit<Slide, "id" | "author">;
+interface RawForm {
+  fields: ReadField[];
+  /** There is a form, and why nobody can fill it in here. */
+  why: string | null;
+}
 
 export interface Office {
   run<T>(command: string, payload: Record<string, unknown>): Promise<T>;
   openSheet(bytes: Buffer, key: string): Promise<{ sheets: Sheet[]; warnings: Bilingual[] }>;
   openSlides(bytes: Buffer, key: string): Promise<{ slides: Slide[]; warnings: Bilingual[] }>;
-  openSource(bytes: Buffer, ext: string): Promise<{ pages: SourcePage[]; warnings: Bilingual[] }>;
+  openSource(bytes: Buffer, ext: string): Promise<{ pages: SourcePage[]; fields: FormField[]; warnings: Bilingual[] }>;
   writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<Buffer>;
   writeSlides(slides: Slide[], source: Original | null): Promise<Buffer>;
+  /** The form as it was, with these fields filled. */
+  fillPdf(original: Buffer, values: Record<string, string>): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
   newDocx(title: string): Promise<Buffer>;
   /** `author` signs each change of the comparison. */
   compareDocx(original: Buffer, revised: Buffer, author: string): Promise<Buffer>;
@@ -115,9 +122,11 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
       reading(bytes, ext, async (file) => {
         const pages: SourcePage[] = [];
         const warnings = new Set<Bilingual>();
-        interface Read { pages: Array<{ pageNumber: number; method: string; text: string }>; pageCount: number; truncated: boolean; unsupportedWarnings: string[] }
+        let form: RawForm | undefined;
+        interface Read { form?: RawForm; pages: Array<{ pageNumber: number; method: string; text: string }>; pageCount: number; truncated: boolean; unsupportedWarnings: string[] }
         for (let start = 1, scanned = 0; ; ) {
-          const read: Read = await run("docs_extract_and_ocr", { path: file, lang: "eng+fra", maxOcrPages: 10, startPage: start });
+          const read: Read = await run("docs_extract_and_ocr", { path: file, lang: "eng+fra", maxOcrPages: 10, startPage: start, form: start === 1 && ext === ".pdf" });
+          form ??= read.form;
           for (const p of read.pages) pages.push({ number: p.pageNumber, text: p.text, ocr: p.method === "ocr" });
           scanned += 10;
           const next = (pages.at(-1)?.number ?? 0) + 1;
@@ -133,7 +142,9 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
         }
         if (pages.some((p) => p.ocr && p.text.trim())) warnings.add(warn.ocr);
         if (!pages.some((p) => p.text.trim())) warnings.add(warn.noText);
-        return { pages, warnings: [...warnings] };
+        if (form?.why) warnings.add(FORM_NOTES[form.why] ?? FORM_NOTES.unread!);
+        const fields = (form?.fields ?? []).map(asField);
+        return { pages, fields, warnings: [...warnings] };
       }),
 
     async writeSheet(sheets, source, locale) {
@@ -157,6 +168,17 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
           },
         }),
       ),
+
+    async fillPdf(original, values) {
+      let undrawn: string[] = [];
+      const bytes = await writing(".pdf", async (file, folder) => {
+        ({ undrawn } = await run<{ undrawn: string[] }>("pdf_form_write", { path: file, source: placed(folder, { key: "", bytes: original }, ".pdf"), values }));
+      }).catch((error: unknown) => {
+        if (error instanceof AdapterError && error.code === "PdfFormError") throw fail.notFilled(/« (.*?) »/.exec(error.message)?.[1]);
+        throw error;
+      });
+      return { bytes, warnings: undrawn.length ? [warn.undrawn(undrawn.slice(0, 5).join(", "))] : [] };
+    },
 
     newDocx: (title) => writing(".docx", (file, folder) => word(folder, "word_create", { targetPath: file, spec: { title, blocks: [] } })),
 

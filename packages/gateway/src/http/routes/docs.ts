@@ -4,7 +4,7 @@ import { GatewayError } from "../../ports.js";
 import { UPLOAD_LIMIT, cleanName, entryId, flag, id, ids, list, maybe, object, oneOf, readUpload, text, type Json, whole } from "../body.js";
 import { HttpError, badRequest, notAllowed } from "../errors.js";
 import { Reply, admin, noContent, scoped, type Route } from "../router.js";
-import { docFor, type Guard } from "../scope.js";
+import { changesFor, docFor, type Guard } from "../scope.js";
 
 const FORMATS = ["docx", "xlsx", "pptx", "eml", "pdf", "md", "txt", "csv"] as const;
 const KINDS = ["text", "sheet", "slides", "email", "source"] as const;
@@ -15,7 +15,7 @@ const PATH = 4096;
 const UPLOADS_AT_ONCE = 3;
 
 const OPS: ReadonlySet<string> = new Set<DocOp["op"]>([
-  "set_title", "replace_block", "insert_block", "delete_block", "move_block", "set_cells", "insert_rows", "delete_rows",
+  "set_title", "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_fields", "set_cells", "insert_rows", "delete_rows",
   "insert_cols", "delete_cols", "add_sheet", "rename_sheet", "delete_sheet", "set_charts", "replace_slide", "insert_slide",
   "delete_slide", "move_slide", "set_email",
 ]);
@@ -100,7 +100,8 @@ export const docRoutes: Route[] = [
     guard.doc(param("id"), true);
     const from = await body();
     const by = { deviceId: device.id, author: "user" as const };
-    return withDoc(guard, () => docFor(guard, services.docs.apply(param("id"), whole(from, "baseRevision"), operations(from.ops), by)));
+    const step = maybe(from, "step", () => flag(from, "step")) ?? false;
+    return withDoc(guard, () => docFor(guard, services.docs.apply(param("id"), whole(from, "baseRevision"), operations(from.ops), by, { step })));
   }),
   scoped("POST", "/api/docs/:id/undo", ({ services, guard, device, param }) => {
     guard.doc(param("id"), true);
@@ -123,7 +124,7 @@ export const docRoutes: Route[] = [
         { ...(accept === undefined ? {} : { accept }), ...(reject === undefined ? {} : { reject }) },
         device.id,
       );
-      return { ...settled, doc: docFor(guard, settled.doc) };
+      return { changeSet: changesFor(guard, settled.changeSet), doc: docFor(guard, settled.doc) };
     });
   }),
   scoped("POST", "/api/docs/:id/save", async ({ services, guard, param, body }) => {

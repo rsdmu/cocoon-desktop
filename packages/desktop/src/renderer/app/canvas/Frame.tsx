@@ -5,7 +5,7 @@ import { useT } from "../../i18n/index.js";
 import { IconButton } from "@cocoon/kit";
 import type { EditorProps } from "../areas.js";
 import { area } from "../shell/Boundary.js";
-import { useZoom, ZOOM_MAX, ZOOM_MIN } from "./context.js";
+import { useZoom, ZOOM_MIN } from "./context.js";
 import "./Frame.css";
 
 type Held = EditorProps & { onReady: (docId: string) => void };
@@ -34,24 +34,30 @@ export function Frame(props: Held) {
 }
 
 const STEP = 0.1;
+/** Past twice the size, a tenth is hardly seen. */
+const FAR = 2;
+const FAR_STEP = 0.5;
 
 /** There while it is asked for, or while the size is not the real one. */
-export function ZoomPane({ onLeave }: { onLeave: () => void }) {
+export function ZoomPane({ max, onLeave }: { max: number; onLeave: () => void }) {
   const t = useT(canvasWords);
   const { zoom, setZoom } = useZoom();
   const percent = Math.round(zoom * 100);
-  const by = (step: number) => setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((zoom + step) * 10) / 10)));
+  const by = (way: 1 | -1) => {
+    const step = zoom > FAR || (zoom === FAR && way > 0) ? FAR_STEP : STEP;
+    setZoom(Math.min(max, Math.max(ZOOM_MIN, Math.round((zoom + way * step) * 10) / 10)));
+  };
   const real = () => {
     setZoom(1);
     onLeave();
   };
   return (
     <div className="cv-pane cv-zoom" role="group" aria-label={t("zoom")}>
-      <IconButton icon="minus" label={t("zoomOut")} why={zoom <= ZOOM_MIN ? `${percent} %` : undefined} onPress={() => by(-STEP)} />
+      <IconButton icon="minus" label={t("zoomOut")} why={zoom <= ZOOM_MIN ? `${percent} %` : undefined} onPress={() => by(-1)} />
       <button type="button" className="cv-measure" title={t("zoomReset")} aria-label={`${t("zoomReset")}, ${percent} %`} onClick={real}>
         {percent} %
       </button>
-      <IconButton icon="add" label={t("zoomIn")} why={zoom >= ZOOM_MAX ? `${percent} %` : undefined} onPress={() => by(STEP)} />
+      <IconButton icon="add" label={t("zoomIn")} why={zoom >= max ? `${percent} %` : undefined} onPress={() => by(1)} />
     </div>
   );
 }

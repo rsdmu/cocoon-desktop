@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCoarse } from "@cocoon/kit";
 import { hear } from "../../areas.js";
-import { changeDraft, useDraft } from "./drafts.js";
+import { changeDraft, goesOnIn, useDraft } from "./drafts.js";
+
+/** Nothing the person chose has the focus: the page has it, or nothing. */
+const isFree = ({ activeElement: at }: Document) => !at || at === document.body || at.id === "main";
 
 /** The field: its words are the draft, its height follows them, and other areas may put words in it. */
 export function useField(key: string) {
@@ -8,6 +12,7 @@ export function useField(key: string) {
   const field = useRef<HTMLTextAreaElement>(null);
   /** Where the caret goes once the new words are drawn. */
   const caret = useRef<number | null>(null);
+  const coarse = useCoarse();
 
   useLayoutEffect(() => {
     const area = field.current;
@@ -30,6 +35,11 @@ export function useField(key: string) {
     watch.observe(area);
     return () => watch.disconnect();
   }, [text]);
+
+  useEffect(() => {
+    // On a phone, the focus would open the keyboard over the answer.
+    if (goesOnIn(key) && !coarse && isFree(document)) field.current?.focus({ preventScroll: true });
+  }, [key, coarse]);
 
   useEffect(() => hear("compose", ({ text: words, focus = true, command }) => {
     changeDraft(key, (before) => {

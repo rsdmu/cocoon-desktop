@@ -27,7 +27,8 @@ export interface CocoonClient {
   openDoc(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string } | { kind: DocKind; title?: string }): Promise<CanvasDoc>;
   doc(id: string): Promise<CanvasDoc>;
   closeDoc(id: string, sessionId: string): Promise<void>;
-  applyOps(id: string, baseRevision: number, ops: DocOp[]): Promise<CanvasDoc>;
+  /** `step`: undone alone, never joined to the edit before or after. */
+  applyOps(id: string, baseRevision: number, ops: DocOp[], step?: boolean): Promise<CanvasDoc>;
   undo(id: string): Promise<CanvasDoc>;
   redo(id: string): Promise<CanvasDoc>;
   settle(docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }): Promise<{ doc: CanvasDoc; changeSet: ChangeSet }>;
@@ -41,7 +42,7 @@ export interface CocoonClient {
   sourceUrl(docId: string): Promise<string>;
   assetUrl(docId: string, assetId: string): Promise<string>;
   sendWordDoc(input: { sessionId: string; title: string; blocks: Block[]; docId?: string }): Promise<CanvasDoc>;
-  upload(file: File, onProgress?: (part: number) => void): Promise<{ uploadId: string; name: string; size: number }>;
+  upload(file: File, onProgress?: (part: number) => void, stop?: AbortSignal): Promise<{ uploadId: string; name: string; size: number }>;
 
   decide(approvalId: string, approved: boolean, reason?: string): Promise<Approval>;
 
@@ -66,6 +67,8 @@ export interface CocoonClient {
 
   devices(): Promise<Device[]>;
   pairPhone(sessionId: string, docId?: string | null): Promise<PairingOffer>;
+  /** The code shown opens nothing any more. A phone that already asked goes on waiting. */
+  endPairing(): Promise<void>;
   decideDevice(id: string, approved: boolean): Promise<Device>;
   revokeDevice(id: string): Promise<void>;
   word(): Promise<WordStatus>;

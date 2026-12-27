@@ -118,8 +118,15 @@ def test_a_proposed_cell_is_decided_at_the_foot(person: Person, cocoon: Cocoon) 
     # It is shown before it is decided: the sheet went to the cell.
     here = grid.get_by_role("gridcell", name=re.compile(r"^B3\W")).first
     expect(here).to_have_attribute("aria-selected", "true")
+    # The person chose nothing: the cell is not given to the next request, and the words to decide do not move.
+    where = review.bounding_box()
+    person.page.wait_for_timeout(500)
+    expect(person.page.locator(".ch-chips li")).to_have_count(0)
+    assert review.bounding_box() == where
     person.button("canvas.accept", review).click()
     expect(review).to_have_count(0)
+    here.click()
+    expect(person.page.locator(".ch-chips li")).to_have_count(1)
     person.save_copy()
     assert openpyxl.load_workbook(cocoon.saved(".xlsx")).worksheets[0]["B3"].value == 15000
 

@@ -3,13 +3,13 @@
   "version": "0.3.0",
   "description": "Makes small local models do careful office work: code plans, finds, counts and checks; the model writes short pieces",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "homepage": "https://github.com/cocoonlab/cocoon-desktop#readme",
   "bugs": {
-    "url": "https://github.com/cocoonlab/cocoon/issues"
+    "url": "https://github.com/cocoonlab/cocoon-desktop/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "url": "git+https://github.com/cocoonlab/cocoon-desktop.git",
     "directory": "packages/harness"
   },
   "type": "module",

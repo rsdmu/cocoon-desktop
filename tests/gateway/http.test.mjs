@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { load, repoRoot } from "./_dist.mjs";
-import { DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
+import { changeSet, DESK, ONE_DOC, PHONE, SETTINGS, TALK, WAITING, WEB, ask, device, doc, everything, fakes, freePort, listen, pause, summary } from "./_http.mjs";
 
 const { createGateway } = await load("gateway/server.js");
 const { createEventHub } = await load("gateway/http/sse.js");
@@ -247,6 +247,14 @@ describe("routes", () => {
     const save = { format: "docx", mode: "copy", marked: true };
     await passes("POST", "/api/docs/doc_1/save", save, ["docs.save", "doc_1", save]);
     await passes("POST", "/api/docs/doc_1/changes/set_1", { accept: "all" }, ["docs.settle", "doc_1", "set_1", { accept: "all" }, "d_desk"]);
+    const typed = [{ op: "set_title", title: "Offer" }];
+    const mine = { deviceId: "d_desk", author: "user" };
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed }, ["docs.apply", "doc_1", 3, typed, mine, { step: false }]);
+    const inTable = [{ op: "set_table_cells", blockId: "b", cells: [{ row: 1, col: 1, text: "514 555-0199" }], beside: "Phone" }];
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: inTable }, ["docs.apply", "doc_1", 3, inTable, mine, { step: false }]);
+    const inForm = [{ op: "set_fields", fields: [{ id: "Page1[0].Phone", value: "514 555-0199" }], beside: "Phone" }];
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: inForm }, ["docs.apply", "doc_1", 3, inForm, mine, { step: false }]);
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed, step: true }, ["docs.apply", "doc_1", 3, typed, mine, { step: true }]);
     await passes("DELETE", "/api/docs/doc_1?session=s_1", undefined, ["docs.close", "doc_1", "s_1"], 204);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
     await passes("POST", "/api/model/prepare", {}, ["system.prepareModel", false], 202);
@@ -254,6 +262,7 @@ describe("routes", () => {
     for (const [method, target, json, status] of [
       ["PATCH", "/api/settings", { other: 1 }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [{ op: "format_disk" }] }, 400],
+      ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], step: "yes" }, 400],
       ["POST", "/api/grants/path", { path: "relative", kind: "file" }, 400],
       ["POST", "/api/connectors/other/connect", {}, 404],
     ]) assert.equal((await ask(port, method, target, { json })).status, status, target);
@@ -308,7 +317,7 @@ describe("a phone", () => {
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
-      ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"],
+      ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
       ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
       ["GET", "/api/diagnostics"], ["GET", "/api/licences"], ["GET", "/api/updates"], ["POST", "/api/updates/check", { uploadId: "u" }], ["POST", "/api/updates/rollback"],
@@ -387,7 +396,18 @@ describe("a phone", () => {
       const [ask, answer] = body.messages;
       assert.deepEqual(ask.attachments.map((a) => a.name), ["tax.pdf", "b"]);
       assert.deepEqual(answer.citations.map((c) => c.sourcePath), ["lease.docx", "doc:doc_1"]);
+      const { before, after, differences } = answer.compared;
+      assert.deepEqual([before.sourcePath, after.sourcePath], ["lease.docx", "doc:doc_1"]);
+      assert.deepEqual(differences.map((d) => [d.before, d.after, d.from?.sourcePath, d.to?.sourcePath]), [["Rent: 900", "Rent: 950", "lease.docx", "doc:doc_1"], ["No pets.", "", "lease.docx", undefined]]);
+      const turned = body.messages.find((m) => m.id === "m_last").compared;
+      assert.deepEqual([turned.before, turned.after, ...turned.differences.flatMap((d) => [d.from, d.to])].map((one) => one.sourcePath), ["doc:doc_1", "lease.docx", "doc:doc_1", "lease.docx"]);
     }
+    const places = (set) => set.changes.map((change) => change.sources?.map((one) => [one.sourcePath, one.fileName]));
+    const hidden = [[["lease.docx", "lease.docx"], ["doc:doc_1", "doc_1"]], undefined];
+    assert.deepEqual((await phone("GET", "/api/sessions/s_1")).body.changeSets.map(places), [hidden, hidden]);
+    const settled = await phone("POST", "/api/docs/doc_1/changes/c1", { accept: "all" });
+    assert.deepEqual([places(settled.body.changeSet), /Users\/me/.test(settled.text)], [hidden, false]);
+    assert.match((await ask(port, "POST", "/api/docs/doc_1/changes/c1", { json: { accept: "all" } })).text, /Users\/me\/lease\.docx/);
     assert.equal((await phone("GET", "/api/sessions/s_1")).body.messages.length, TALK.length, "a phone of the whole conversation has all of it");
     assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /Users\/me\/tax\.pdf.*Users\/me\/lease\.docx/);
   });
@@ -418,6 +438,7 @@ describe("events", () => {
     ]) services.bus.emit(event);
     services.bus.emit({ type: "settings", settings: SETTINGS });
     services.bus.emit({ type: "doc", sessionId: "s_1", doc: doc("doc_2") });
+    for (const id of ["doc_9", "doc_2", "doc_1"]) services.bus.emit({ type: "changes", sessionId: id === "doc_9" ? "s_2" : "s_1", changeSet: changeSet(`of ${id}`, id) });
     services.bus.emit({ type: "session", session: summary("s_1", ["doc_2", "doc_1"]) });
     for (const messageId of ["m_two", "m_none", "m_gone", "m_one"]) {
       const message = TALK.find((m) => m.id === messageId);
@@ -429,14 +450,23 @@ describe("events", () => {
     for (const stream of [all, one]) await stream.until((e) => e.type === "delta" && e.text === "m_one");
     const seen = (stream) => stream.events.map((e) => e.type).filter((type) => type !== "ping" && type !== "hello");
     const part = ["message", "step", "approval", "delta"];
-    assert.deepEqual(seen(all), ["settings", "doc", "session", ...part, ...part, ...part.slice(1), ...part]);
-    assert.deepEqual(seen(one), ["settings", "session", ...part]);
+    assert.deepEqual(seen(all), ["settings", "doc", "changes", "changes", "session", ...part, ...part, ...part.slice(1), ...part]);
+    // What was asked comes first: only its answer says which document it is about.
+    assert.deepEqual(seen(one), ["settings", "changes", "session", "message", ...part]);
+    assert.deepEqual(one.events.filter((e) => e.type === "message").map((e) => e.message.id), ["m_1", "m_one"]);
     assert.deepEqual(one.events.filter((e) => e.messageId).map((e) => e.messageId), ["m_one", "m_one"]);
+    assert.deepEqual(one.events.filter((e) => e.type === "changes").map(({ changeSet: set }) => [set.id, set.changes[0].sources[0].sourcePath]), [["of doc_1", "lease.docx"]]);
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);
     assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|Users\/me/);
     all.end();
     one.end();
+  });
+
+  it("ends the code of a phone, and takes « pair » for no device", async () => {
+    const before = calls.length;
+    assert.equal((await ask(port, "DELETE", "/api/devices/pair")).status, 204);
+    assert.deepEqual(calls.slice(before).filter(([name]) => name !== "devices.seen"), [["devices.endPairing"]]);
   });
 
   it("ends at once when the device is revoked, and when its token expires", async () => {

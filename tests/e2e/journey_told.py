@@ -1,0 +1,136 @@
+"""What stands under a request and an answer. What the scripted assistant never says is put in the words of the gateway."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+from playwright.sync_api import expect
+
+from .journey_home import ask_from_home
+from .person import LONG, Person
+
+
+def told(person: Person, change: Callable[[dict], None]) -> None:
+    """The last answer as the gateway would give it with `change` done to it, after a reload."""
+
+    def with_change(route) -> None:
+        answer = route.fetch()
+        said = answer.json()
+        if "messages" in said:
+            change(said["messages"][-1])
+        route.fulfill(response=answer, json=said)
+
+    person.page.route(re.compile(r"/api/sessions/[^/?]+$"), with_change)
+    person.page.reload()
+    expect(person.composer).to_be_visible(timeout=LONG)
+
+
+def refuse(code: str) -> Callable[[dict], None]:
+    def change(message: dict) -> None:
+        message.update(text="", status="failed", error={"code": code, "message": {"en": "It stopped.", "fr": "Tout s’est arrêté."}})
+
+    return change
+
+
+def test_an_answer_that_failed_is_asked_again(person: Person) -> None:
+    page = person.page
+    ask_from_home(person, "Question alpha")
+    answer = person.talk.locator("li:not([data-mine])[data-message]").last
+    good = answer.inner_text()
+    told(person, refuse("model_failed"))
+    expect(answer).to_contain_text(person.t("chat.failedModel"))
+    page.unroute_all()
+    person.button("chat.tryAgain", answer).click()
+    person.answered()
+    expect(answer).to_contain_text(good.splitlines()[0])
+    expect(answer).not_to_contain_text(person.t("chat.failedModel"))
+
+
+def test_a_file_that_is_not_allowed(person: Person) -> None:
+    ask_from_home(person, "Question alpha")
+    told(person, refuse("not_allowed"))
+    person.button("chat.fileAccess", person.talk).click()
+    person.page.wait_for_url(re.compile("#/settings/files"))
+    expect(person.page.get_by_role("heading", level=1)).to_be_visible()
+
+
+def test_a_failed_step_and_many_sources_unfold(person: Person) -> None:
+    ask_from_home(person, "Question alpha")
+
+    def change(message: dict) -> None:
+        now = message["createdAt"]
+        message["steps"] = [
+            {"id": "a", "kind": "read", "label": {"en": "Reading alpha", "fr": "Lecture d’alpha"}, "status": "done", "startedAt": now},
+            {"id": "b", "kind": "search", "label": {"en": "Searching beta", "fr": "Recherche de beta"}, "status": "failed", "startedAt": now},
+        ]
+        message["citations"] = [{"sourcePath": f"/tmp/{n}.pdf", "fileName": f"report-{n}.pdf", "location": "page 1", "excerpt": "x"} for n in range(7)]
+
+    told(person, change)
+    line = person.button("chat.stepsFailed", person.talk)
+    steps = person.talk.get_by_role("list", name=person.t("chat.stepsDone"))
+    expect(line).to_have_attribute("aria-expanded", "false")
+    expect(steps).to_have_count(0)
+    line.click()
+    expect(steps.get_by_role("listitem")).to_have_count(2)
+    line.click()
+    expect(steps).to_have_count(0)
+
+    sources = person.talk.get_by_role("list", name=person.t("chat.sources")).get_by_text(re.compile("report-"))
+    expect(sources).to_have_count(4)
+    person.button("chat.moreSources", person.talk, n=3).click()
+    expect(sources).to_have_count(7)
+    person.button("chat.fewerSources", person.talk).click()
+    expect(sources).to_have_count(4)
+
+
+def test_a_conversation_is_read_again(person: Person) -> None:
+    page = person.page
+    ask_from_home(person, "Question alpha")
+    person.link_is_cut = True
+    here = re.compile(r"/api/sessions/[^/?]+$")
+    page.route(here, lambda route: route.fulfill(status=500, json={"error": {}}))
+    page.reload()
+    person.see(person.t("shell.goneTitle"), timeout=LONG)
+    page.unroute(here)
+    person.button("shell.again").click()
+    expect(person.talk.locator("[data-mine]")).to_contain_text("Question alpha")
+
+
+def test_the_passage_a_request_is_about(person: Person) -> None:
+    """Pressed on the request, it brings the passage back in sight."""
+    page = person.page
+    person.begin_work("Letter")
+    paper = person.work.locator("[contenteditable='true']").first
+    paper.click()
+    for number in range(40):
+        page.keyboard.type(f"Ligne {number}")
+        page.keyboard.press("Enter")
+    first, last = (person.work.get_by_text(f"Ligne {number}", exact=True) for number in (0, 39))
+    first.click(click_count=3)
+    expect(page.get_by_test_id("composer-selection")).to_contain_text("Ligne 0")
+    person.ask(person.pick("What does it mean?", "Qu’est-ce que cela veut dire?"))
+    person.answered()
+    last.scroll_into_view_if_needed()
+    expect(first).not_to_be_in_viewport()
+    person.button("canvas.earlier").click()
+    person.talk.locator("[data-mine]").last.get_by_role("button", name=re.compile("Ligne 0")).click()
+    expect(first).to_be_in_viewport()
+
+
+def test_the_assistant_is_not_there(person: Person) -> None:
+    """Said on every page but home, and it leads to where it is installed."""
+    page = person.page
+
+    def without(route) -> None:
+        answer = route.fetch()
+        said = answer.json()
+        said["model"].update(ready=False, installedModelPresent=False)
+        route.fulfill(response=answer, json=said)
+
+    page.route("**/api/state", without)
+    page.reload()
+    person.visit("plugins")
+    page.get_by_role("link", name=person.t("shell.notReady"), exact=True).click()
+    page.wait_for_url(re.compile("#/settings/model"))
+    expect(page.get_by_role("heading", level=1)).to_be_visible()

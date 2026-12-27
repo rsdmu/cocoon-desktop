@@ -67,8 +67,8 @@ export function SelectionBar({ core, tools, host, bar, acts, onLeave }: Props) {
         <>
           <StyleMenu core={core} tools={tools} side="bottom-start"
             trigger={({ ref, onPress, expanded, name }) => (
-              <button ref={ref} type="button" className="cv-bar-act cv-bar-style" aria-haspopup="menu" aria-expanded={expanded} aria-label={`${t("style")}, ${name}`} onClick={onPress}>
-                {name}<Icon name="chevron-down" />
+              <button ref={ref} type="button" className="cv-bar-act cv-bar-style" aria-haspopup="menu" aria-expanded={expanded} aria-label={name ? `${t("style")}, ${name}` : t("style")} onClick={onPress}>
+                {name ?? t("style")}<Icon name="chevron-down" />
               </button>
             )} />
           <Marks core={core} tools={tools} />

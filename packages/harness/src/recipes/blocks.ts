@@ -1,5 +1,7 @@
-import type { PieceKind, Task, TaskInput } from "../types.js";
+import type { Outcome, PieceKind, Task, TaskInput } from "../types.js";
+import { languageOf } from "../understand/language.js";
 import { countWords } from "../understand/words.js";
+import { NOTE } from "./words.js";
 
 /** A stretch of text to work on: a block of the open document, or a paragraph of what was given. */
 export interface Stretch { blockId?: string; kind: PieceKind; text: string }
@@ -50,4 +52,9 @@ export function grouped(stretches: Stretch[], limit: number): Stretch[][] {
     }
   }
   return groups;
+}
+
+/** Said to the person, in the language they ask in: « translate into French » is not answered in French. */
+export function noText({ input }: Task): Outcome {
+  return { kind: "answer", text: NOTE.nothing[languageOf(input.request, input.ui)], empty: true, citations: [], findings: [], notes: [] };
 }

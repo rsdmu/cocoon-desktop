@@ -1,9 +1,10 @@
-import type { ClientKind, PairingOffer } from "@cocoon/shared";
+import type { ClientKind } from "@cocoon/shared";
 import { createAsks } from "./devices/asks.js";
-import { createKeys, type Keys } from "./devices/keys.js";
-import { createPhoneDoor, drawQr, type PhoneAddress, type PhoneListener } from "./devices/phoneDoor.js";
+import { createKeys } from "./devices/keys.js";
+import { createPairing } from "./devices/pairing.js";
+import { createPhoneDoor, type PhoneListener } from "./devices/phoneDoor.js";
 import { copyOf, createRecords } from "./devices/records.js";
-import { allows, FULL, phoneScope } from "./devices/scopes.js";
+import { allows, FULL } from "./devices/scopes.js";
 import { cleanName, isId, MINUTE, requestEnded, SECOND } from "./devices/secrets.js";
 import { hasAddress } from "./network.js";
 import { GatewayError, type Bus, type DevicesPort, type Vault } from "./ports.js";
@@ -14,7 +15,6 @@ import { GatewayError, type Bus, type DevicesPort, type Vault } from "./ports.js
  */
 
 const KEY_LIFE = 60 * SECOND;
-const OFFER_LIFE = 5 * MINUTE;
 const WAIT_LIFE = 5 * MINUTE;
 const SWEEP_EVERY = 5 * SECOND;
 const DEFAULT_NAMES: Record<ClientKind, string> = { desktop: "Cocoon", browser: "Web", word: "Word", phone: "Phone" };
@@ -57,6 +57,8 @@ export function createDevices(deps: DevicesDeps): Devices {
     isReachable: deps.isReachable ?? ((host) => hasAddress(host)),
     isNeeded: () => keys.has("phone") || phones().length > 0,
   });
+
+  const pairing = createPairing({ keys, door, now, name: DEFAULT_NAMES.phone });
 
   /** Ends what is past its time: before every answer, and on the timer. */
   function sweep(): void {
@@ -120,11 +122,10 @@ export function createDevices(deps: DevicesDeps): Devices {
     async pair(sessionId, docId) {
       if (!isId(sessionId) || (docId !== null && !isId(docId))) throw phoneNeedsConversation();
       sweep();
-      return door.during((address) => ({
-        ...offerPhone(keys, address, sessionId, docId),
-        expiresAt: new Date(now() + OFFER_LIFE).toISOString(),
-      }));
+      return pairing.offer(sessionId, docId);
     },
+
+    endPairing: pairing.end,
 
     decide(id, approved) {
       sweep();
@@ -162,9 +163,8 @@ export function createDevices(deps: DevicesDeps): Devices {
     },
 
     lock() {
-      keys.drop("phone");
       phones().forEach(records.end);
-      door.closeIfUnused();
+      pairing.end();
     },
 
     async resume() {
@@ -179,14 +179,6 @@ export function createDevices(deps: DevicesDeps): Devices {
       records.flush();
     },
   };
-}
-
-function offerPhone(keys: Keys, address: PhoneAddress, sessionId: string, docId: string | null): Omit<PairingOffer, "expiresAt"> {
-  // One offer at a time: the code shown last is the only one that works.
-  keys.drop("phone");
-  const key = keys.issue({ kind: "phone", name: DEFAULT_NAMES.phone, scope: phoneScope(sessionId, docId), life: OFFER_LIFE });
-  const url = `https://${address.host}:${address.port}/#k=${key}&s=${sessionId}`;
-  return { url, qr: drawQr(url), fingerprint: address.fingerprint };
 }
 
 const phoneNeedsConversation = (): GatewayError =>

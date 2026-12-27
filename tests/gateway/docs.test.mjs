@@ -165,6 +165,23 @@ test("undo, redo, and one step for edits that follow each other", async () => {
   assert.deepEqual(words(docs.undo(doc.id, "dev")), ["new", "0"]);
 });
 
+test("an act sent as a step of its own is undone alone", () => {
+  const { docs, start } = setup();
+  const doc = start(p("a", "0"));
+  let live = doc;
+  const edit = (text, options) => (live = docs.apply(doc.id, live.revision, [replace("a", text)], by, options));
+  const back = () => words(live = docs.undo(doc.id, "dev"))[0];
+  edit("typed");
+  edit("bold", { step: true });
+  edit("italic", { step: true });
+  edit("typed after");
+  edit("typed on", { step: false });
+  assert.deepEqual([back(), back(), back(), back()], ["italic", "bold", "typed", "0"]);
+  assert.equal(live.canUndo, false);
+  assert.equal(words(docs.redo(doc.id, "dev"))[0], "typed");
+  assert.equal(words(docs.redo(doc.id, "dev"))[0], "bold");
+});
+
 test("undo is 100 deep in memory, 20 after a restart", () => {
   const one = setup();
   const doc = one.start(p("a", "0"), p("b", "0"));
@@ -193,6 +210,18 @@ test("a proposal never touches the document and drops what is impossible", () =>
   assert.equal(events.filter((e) => e.type === "changes").length, 1);
   assert.deepEqual(propose(doc.id, replace("zz", "x")).changes, []);
   assert.equal(docs.changeSets(doc.id).length, 1);
+});
+
+test("a change says where its words were read, before and after it is accepted, and after a restart", () => {
+  const { dir, docs, session, start } = setup();
+  const doc = start(p("a", "Name:"), p("b", "Town:"));
+  const read = { sourcePath: "/ok/card.docx", fileName: "card.docx", location: "paragraph 2", excerpt: "Ana Ruiz" };
+  const ops = [{ op: replace("a", "Name: Ana Ruiz"), sources: [read] }, { op: replace("b", "Town: Laval"), reason: "Asked.", sources: [] }];
+  const set = docs.propose({ docId: doc.id, sessionId: session, messageId: "m_1", summary: "s", ops });
+  const told = (one) => one.changes.map((change) => [change.sources, change.reason, change.status]);
+  assert.deepEqual(told(set), [[[read], undefined, "pending"], [undefined, "Asked.", "pending"]]);
+  assert.deepEqual(told(docs.settle(doc.id, set.id, { accept: "all" }, "d").changeSet), [[[read], undefined, "accepted"], [undefined, "Asked.", "accepted"]]);
+  assert.deepEqual(told(setup(dir).docs.changeSets(doc.id)[0])[0][0], [read]);
 });
 
 test("accepting all is one undo step; undoing it puts the suggestions back", () => {

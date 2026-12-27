@@ -42,7 +42,7 @@ function onlyOnce(all: string, sum: string, formula: string, equals: string, bef
 }
 
 /** « 20 more people {=12+8} »: the calculation behind a number that was said. After « = » or « : » it is the number itself. */
-const SAID_BEFORE = /([^|{}\n]*[^|{}\s=:~≈(])\s*\(?\{\s*=([^{}]+)\}\)?(?=\s*(?:\||$|[.;]))/gm;
+const SAID_BEFORE = /(?:(?<![^|{}\n])|(?<=\}\)))([^|{}\n]*[^|{}\s=:~≈(])\s*\(?\{\s*=([^{}]+)\}\)?(?=\s*(?:\||$|[.;]))/gm;
 
 /** « 895*60 »: one amount in dollars, so many times. One amount over another is a share. */
 export function inDollars(formula: string, dollars: ReadonlySet<number>): boolean {
@@ -64,6 +64,14 @@ const grouped = (text: string): string => text.replace(/\$(\d{4,})/g, (_, n: str
 const cents = (text: string): string => text.replace(/(?<=\d,\d)(?=[\s\u00a0\u202f]\$)|(?<=\$\d[\d,]*\.\d)(?!\d|\s?(?:[KkMB]\b|[mb]illion|thousand))/g, "0");
 /** « 2 468.50 $ », « 12.5 % » on a slide in French: the mark is a comma. */
 export const commas = (text: string, locale: LocaleCode): string => (locale === "fr" ? text.replace(/(?<![\d.,])(\d+(?:[\s\u00a0\u202f]\d{3})*)\.(\d{1,2})(?=[\s\u00a0\u202f]?[$%€])/g, "$1,$2") : text);
+/** « 11 400 $ », « 24,4 % », « 7 h 30 », « 9 p.m. »: a line does not end in the middle of them, nor before a colon in French. */
+const TIED = {
+  fr: /(?<=\d) (?=\d{3}(?!\d)|[$€%]|h(?!\p{L}))|(?<=\d[ \u00a0\u202f]?h) (?=\d\d(?!\d))|(?<=«) | (?=[»:;!?])/gu,
+  en: /(?<=\d) (?=[ap]\.?m(?!\p{L}))/giu,
+};
+export const tied = (text: string, locale: LocaleCode): string => text.replace(TIED[locale], "\u00a0");
+/** The same with ordinary spaces, as a model reads and writes them. */
+export const untied = (text: string): string => text.replace(/[\u00a0\u202f]/g, " ");
 /** A figure alone, as it is written in this language. */
 export const written = (value: number, locale: LocaleCode): string => new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA", { maximumFractionDigits: 2 }).format(value);
 

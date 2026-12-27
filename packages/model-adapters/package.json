@@ -3,13 +3,13 @@
   "version": "0.2.0",
   "description": "What each supported local model expects: prompt format, limits and reading of its answers",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/cocoonlab/cocoon#readme",
+  "homepage": "https://github.com/cocoonlab/cocoon-desktop#readme",
   "bugs": {
-    "url": "https://github.com/cocoonlab/cocoon/issues"
+    "url": "https://github.com/cocoonlab/cocoon-desktop/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cocoonlab/cocoon.git",
+    "url": "git+https://github.com/cocoonlab/cocoon-desktop.git",
     "directory": "packages/model-adapters"
   },
   "type": "module",

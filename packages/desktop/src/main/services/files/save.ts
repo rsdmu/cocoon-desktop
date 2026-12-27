@@ -58,7 +58,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
     }
   }
 
-  async function overwrite(doc: CanvasDoc, input: SaveInput, expected: string | null, summary: string, images: Images): Promise<EditReceipt> {
+  async function overwrite(doc: CanvasDoc, input: SaveInput, expected: string | null, summary: string, images: Images, original?: () => Buffer | null): Promise<EditReceipt> {
     const asked = input.path?.trim() || doc.savedPath || doc.sourcePath;
     if (!asked) throw fail.nothingToReplace();
     const target = grants.assert(asked, "write");
@@ -72,7 +72,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
       return now;
     };
     check();
-    const made = await make(doc, input.format, input.marked ?? false, settings.get().locale, images);
+    const made = await make(doc, input.format, input.marked ?? false, settings.get().locale, images, original);
     const fingerprint = check();
     return backups
       .writeAtomicWithBackup({ targetPath: target, content: made.bytes, summary, expectedFingerprint: fingerprint, unsupportedWarnings: made.warnings.map((w) => w[settings.get().locale]) })
@@ -82,15 +82,15 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
   }
 
   return {
-    async save(doc, input, expectedSha256, images) {
+    async save(doc, input, expectedSha256, images, original) {
       const { locale } = settings.get();
       const summary = locale === "fr" ? `« ${doc.title} » enregistré` : `Saved “${doc.title}”`;
       let receipt: EditReceipt;
-      if (input.mode === "overwrite") receipt = await overwrite(doc, input, expectedSha256, summary, images);
+      if (input.mode === "overwrite") receipt = await overwrite(doc, input, expectedSha256, summary, images, original);
       else {
         const { folder, name } = copyTarget(input, `${safeName(doc.title)}.${input.format}`);
         grants.assert(path.join(folder, name), "write");
-        const made = await make(doc, input.format, input.marked ?? false, locale, images);
+        const made = await make(doc, input.format, input.marked ?? false, locale, images, original);
         let targetPath: string;
         try {
           targetPath = writeCopy(folder, name, made.bytes);

@@ -13,17 +13,30 @@ pytest.register_assert_rewrite(
     "e2e.journey_sources", "e2e.journey_links", "e2e.journey_layout", "e2e.journey_approvals", "e2e.journey_keep",
     "e2e.journey_remove", "e2e.journey_save", "e2e.journey_access", "e2e.journey_sheet",
     "e2e.journey_write", "e2e.journey_slides", "e2e.journey_composer", "e2e.journey_settings", "e2e.journey_open",
+    "e2e.journey_home", "e2e.journey_email", "e2e.journey_ways",
+    "e2e.journey_told", "e2e.journey_outside", "e2e.journey_many", "e2e.journey_compose", "e2e.journey_compared",
+    "e2e.journey_versions", "e2e.journey_sourced", "e2e.journey_form", "e2e.journey_pdf_form",
 )
 
 from e2e.fixtures import browser, cocoon, locale, people, person  # noqa: E402, F401
 from e2e.journey_access import *  # noqa: E402, F403
 from e2e.journey_approvals import *  # noqa: E402, F403
+from e2e.journey_compose import *  # noqa: E402, F403
+from e2e.journey_compared import *  # noqa: E402, F403
+from e2e.journey_versions import *  # noqa: E402, F403
+from e2e.journey_sourced import *  # noqa: E402, F403
 from e2e.journey_composer import *  # noqa: E402, F403
+from e2e.journey_email import *  # noqa: E402, F403
+from e2e.journey_form import *  # noqa: E402, F403
+from e2e.journey_pdf_form import *  # noqa: E402, F403
+from e2e.journey_home import *  # noqa: E402, F403
 from e2e.journey_keep import *  # noqa: E402, F403
 from e2e.journey_layout import *  # noqa: E402, F403
 from e2e.journey_links import *  # noqa: E402, F403
+from e2e.journey_many import *  # noqa: E402, F403
 from e2e.journey_office import *  # noqa: E402, F403
 from e2e.journey_open import *  # noqa: E402, F403
+from e2e.journey_outside import *  # noqa: E402, F403
 from e2e.journey_remove import *  # noqa: E402, F403
 from e2e.journey_save import *  # noqa: E402, F403
 from e2e.journey_settings import *  # noqa: E402, F403
@@ -32,4 +45,6 @@ from e2e.journey_slides import *  # noqa: E402, F403
 from e2e.journey_sources import *  # noqa: E402, F403
 from e2e.journey_start import *  # noqa: E402, F403
 from e2e.journey_text import *  # noqa: E402, F403
+from e2e.journey_told import *  # noqa: E402, F403
+from e2e.journey_ways import *  # noqa: E402, F403
 from e2e.journey_write import *  # noqa: E402, F403

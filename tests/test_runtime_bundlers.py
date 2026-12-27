@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import stat
 import subprocess
 import sys
@@ -413,3 +414,36 @@ def test_platform_build_scripts_stage_selfcontained_runtimes() -> None:
     assert "cocoon-launcher.sh" in sh
     assert "resources/lib:${ROOT_DIR}/resources/bin" in sh
     assert "appimagetool" in sh
+
+
+def test_uninstalling_on_windows_keeps_the_data_unless_the_person_says_yes() -> None:
+    desktop = REPO_ROOT / "packages" / "desktop"
+    config = (desktop / "electron-builder.nsis.yml").read_text(encoding="utf-8")
+    assert "deleteAppDataOnUninstall: false" in config and "buildResources: assets" in config
+    included = re.search(r"^  include: (\S+)$", config, re.MULTILINE)
+    assert included
+    script = (desktop / "assets" / included[1]).read_text(encoding="utf-8")
+
+    # The folder is the one Electron makes from the name of the package, and the one the window writes in.
+    folder = json.loads((desktop / "package.json").read_text(encoding="utf-8"))["name"].replace("/", "\\")
+    assert f'StrCpy $R7 "$APPDATA\\{folder}"' in script
+    main = (desktop / "src" / "main" / "main.ts").read_text(encoding="utf-8")
+    assert 'path.join(app.getPath("userData"), "cocoon-state")' in main and "setPath" not in main and "setName" not in main
+
+    # Nothing is deleted before the question; « No » is the answer by default, and when nobody can answer.
+    lines = [line.strip() for line in script.splitlines() if not line.strip().startswith(";")]
+    asks = next(i for i, line in enumerate(lines) if line.startswith("MessageBox"))
+    assert "MB_YESNO" in lines[asks] and "MB_DEFBUTTON2" in lines[asks]
+    assert lines[asks].endswith("/SD IDNO IDNO cocoonDataStays")
+    deletes = [i for i, line in enumerate(lines) if line.startswith(("RMDir", "Delete"))]
+    assert deletes and asks < min(deletes) and max(deletes) < lines.index("cocoonDataStays:")
+    assert lines.index("${ifNot} ${isUpdated}") < asks
+
+    # Installed for everybody, the data is still in the person's folder; the rest runs as it was, whatever the answer.
+    person, everybody = lines.index("SetShellVarContext current"), lines.index("SetShellVarContext all")
+    assert person < next(i for i, line in enumerate(lines) if "$APPDATA" in line)
+    assert lines[lines.index("cocoonDataStays:") + 1 : everybody] == ["${endIf}", '${if} $installMode == "all"']
+    assert lines[person - 1] == '${if} $installMode == "all"' and lines[everybody + 1 :] == ["${endIf}", "${endIf}", "!macroend"]
+
+    # Both languages say where the data is, for the day the person wants it gone.
+    assert [line.endswith('$R7"') for line in lines if line.startswith("StrCpy $R8")] == [True, True]

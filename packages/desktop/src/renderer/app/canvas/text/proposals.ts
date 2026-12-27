@@ -1,10 +1,11 @@
 import { runsText, type Block, type Change, type ChangeSet, type TextRun } from "@cocoon/shared";
+import { cellKey } from "../work.js";
 import { isText, MARKS, type Mark } from "./model.js";
 
 export interface Proposal { setId: string; change: Change }
 export type Item =
   /** A block that stands, with the proposal that would change or remove it. */
-  | { kind: "block"; block: Block; proposal?: Proposal; stale?: Proposal }
+  | { kind: "block"; block: Block; proposal?: Proposal; stale?: Proposal; /** Of a table: the answers that wait, each in its cell. */ cells?: Proposal[] }
   /** A block that would be added here. */
   | { kind: "new"; block: Block; proposal: Proposal };
 
@@ -26,20 +27,45 @@ export function layOut(blocks: Block[], sets: ChangeSet[], chosen: string | null
         if (item?.kind !== "block") continue;
         if (status === "stale") item.stale ??= proposal;
         else if (!item.proposal || change.id === chosen) item.proposal = proposal;
+      } else if (op.op === "set_table_cells" && status === "pending") {
+        const item = items[find(op.blockId)];
+        if (item?.kind === "block" && item.block.type === "table") (item.cells ??= []).push(proposal);
       }
     }
   }
+  // The whole table or its cells: one of the two is drawn, the one the words at the foot decide on.
+  for (const item of items) {
+    if (item.kind !== "block" || !item.cells || !item.proposal || item.proposal.change.op.op === "move_block") continue;
+    if (item.cells.some((one) => one.change.id === chosen)) delete item.proposal;
+    else delete item.cells;
+  }
   return items;
+}
+
+export interface CellProposal { id: string; text: string }
+
+/** What would come in each cell. Of two for one cell, the chosen one is drawn. */
+export function cellsOf(proposals: Proposal[] | undefined, chosen: string | null): Map<string, CellProposal> {
+  const out = new Map<string, CellProposal>();
+  for (const { change } of proposals ?? []) {
+    if (change.op.op !== "set_table_cells") continue;
+    for (const cell of change.op.cells) if (!out.has(cellKey(cell)) || change.id === chosen) out.set(cellKey(cell), { id: change.id, text: cell.text });
+  }
+  return out;
 }
 
 export interface Piece extends TextRun { kind: "same" | "del" | "ins" }
 interface Token { text: string; marks: string; run: TextRun }
 
-/** Words, spaces and signs. The apostrophe goes with the letters before it: « l’ », « d’ », « qu’ ». */
+/** An amount or an hour is one word: from « 1 240,50 » to « 1 300,50 », nobody reads « 240 » and « 300 ». */
+const AMOUNT = String.raw`(?<![\p{L}\p{N}]|\d[.,])(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d{1,2}(?:[ \u00a0\u202f]?h(?:[ \u00a0\u202f]?\d{2})?|:\d{2}))(?![\p{L}\p{N}]|[.,]\d)`;
+const TOKEN = new RegExp(String.raw`${AMOUNT}|[\p{L}\p{N}]+(?:['’](?=\p{L}))?|\s+|[^\p{L}\p{N}\s]`, "gu");
+
+/** Words, amounts, spaces and signs. The apostrophe goes with the letters before it: « l’ », « d’ », « qu’ ». */
 function tokens(runs: TextRun[]): Token[] {
   const out: Token[] = [];
   for (const run of runs) {
-    for (const text of run.text.match(/[\p{L}\p{N}]+(?:['’](?=\p{L}))?|\s+|[^\p{L}\p{N}\s]/gu) ?? []) {
+    for (const text of run.text.match(TOKEN) ?? []) {
       out.push({ text, marks: MARKS.map((m) => (run[m] ? 1 : 0)).join(""), run });
     }
   }

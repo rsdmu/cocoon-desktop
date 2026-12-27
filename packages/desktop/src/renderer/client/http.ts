@@ -101,8 +101,8 @@ function createWire({ base = "", token, onSignedOut }: HttpOptions) {
         headers: { ...bearer(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
         body: sent,
         cache: "no-store",
-        // The last words typed still leave when the page is closed or read again.
-        keepalive: sent !== undefined && sent.length < KEEPALIVE_CHARS,
+        // The last words typed, or a last act, still leave when the page is closed or read again.
+        keepalive: method !== "GET" && (sent?.length ?? 0) < KEEPALIVE_CHARS,
       });
     } catch {
       throw offline();
@@ -202,7 +202,7 @@ function follow(wire: Wire, isMe: (deviceId: string) => boolean, onEvent: (event
 }
 
 /** `fetch` does not say how much has left: only this older way does. */
-function upload(wire: Wire, file: File, onProgress?: (part: number) => void): ReturnType<CocoonClient["upload"]> {
+function upload(wire: Wire, file: File, onProgress?: (part: number) => void, stop?: AbortSignal): ReturnType<CocoonClient["upload"]> {
   return new Promise((done, refused) => {
     const request = new XMLHttpRequest();
     request.open("POST", wire.address("/api/uploads", { name: file.name }));
@@ -216,6 +216,7 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void): Re
       onProgress?.(1);
       done(body as { uploadId: string; name: string; size: number });
     };
+    stop?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);
   });
 }
@@ -255,7 +256,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     openDoc: (one, input) => post(`${session(one)}/docs`, input),
     doc: (one) => get(doc(one)),
     closeDoc: (one, sessionId) => remove(doc(one), { session: sessionId }),
-    applyOps: (one, baseRevision, ops) => post<CanvasDoc>(`${doc(one)}/ops`, { baseRevision, ops }),
+    applyOps: (one, baseRevision, ops, step) => post<CanvasDoc>(`${doc(one)}/ops`, { baseRevision, ops, ...(step ? { step } : {}) }),
     undo: (one) => post(`${doc(one)}/undo`),
     redo: (one) => post(`${doc(one)}/redo`),
     settle: (one, setId, choice) => post(`${doc(one)}/changes/${id(setId)}`, choice),
@@ -271,7 +272,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     sourceUrl: (one) => wire.url(`${doc(one)}/source`),
     assetUrl: (one, assetId) => wire.url(`${doc(one)}/assets/${id(assetId)}`),
     sendWordDoc: (input) => post("/api/docs/word", input),
-    upload: (file, onProgress) => upload(wire, file, onProgress),
+    upload: (file, onProgress, stop) => upload(wire, file, onProgress, stop),
 
     decide: (one, approved, reason) => post(`/api/approvals/${id(one)}`, { approved, reason }),
 
@@ -296,6 +297,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
 
     devices: () => get("/api/devices"),
     pairPhone: (sessionId, docId) => post("/api/devices/pair", { sessionId, docId: docId ?? undefined }),
+    endPairing: () => remove("/api/devices/pair"),
     decideDevice: (one, approved) => post(`/api/devices/${id(one)}/decide`, { approved }),
     revokeDevice: (one) => remove(`/api/devices/${id(one)}`),
     word: () => get("/api/word"),

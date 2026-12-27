@@ -3,7 +3,6 @@ import { words } from "./index.js";
 /** What every kind of extension says the same way: the shelf, and what one may do. */
 export const extensionWords = words({
   en: {
-    turn: "{name}: on or off",
     search: "Search",
     nothing: "No result for “{query}”",
     reads: "Reads when you ask",
@@ -12,7 +11,6 @@ export const extensionWords = words({
     remote: "Reaches {hosts}",
   },
   fr: {
-    turn: "{name} : activer ou désactiver",
     search: "Chercher",
     nothing: "Aucun résultat pour « {query} »",
     reads: "Lit quand vous le demandez",

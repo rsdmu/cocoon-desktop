@@ -6,12 +6,16 @@ import { actions, client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
 import { ownLocale, useT } from "../../i18n/index.js";
 import { Button, Segment } from "@cocoon/kit";
+import { goOnIn } from "../chat/composer/drafts.js";
 import { gigabytes, isAtWork, isBroken, isTight, sizeOf } from "./ModelSetup.js";
 
 const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français" }];
 
 /** The store already told the person when a setting was refused. */
-const finish = () => void actions.patchSettings({ onboarded: true }).catch(() => undefined);
+const finish = () => {
+  goOnIn(null);
+  void actions.patchSettings({ onboarded: true }).catch(() => undefined);
+};
 
 const speak = (locale: LocaleCode) => void actions.patchSettings({ locale }).catch(() => undefined);
 

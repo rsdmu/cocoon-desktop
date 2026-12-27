@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
+import { takesLess } from "../gateway/_clock.mjs";
 
 const evidence = createEvidence();
 const keys = (text, lang) => evidence.facts(text, lang, "source").filter((f) => f.certain).map((f) => f.key).sort();
@@ -41,6 +42,20 @@ test("a word is translated by its sense, and only with a cue", () => {
   assert.equal(evidence.terms("Our clients", "en", "en", [{ use: "members", insteadOf: "clients" }])[0].use, "members");
 });
 
+test("the same letters with another sense give no word", () => {
+  const uses = (words) => evidence.terms(words, "en", "fr", []).map((t) => t.use);
+  for (const words of [
+    "The van is 40 minutes late, so wait at the meeting spot.", "It takes a few minutes, and we are all meeting on the board walk.", "Within minutes we were meeting again.", "They're also meeting the board for twenty-five minutes.",
+    "The last five minutes of the board game were long.", "It rained in the first ten minutes of the board session.", "You need three minutes to sign the card for the board.", "The board took twenty minutes to approve the plan.", "They have been meeting the board since noon.", "Call the store in order to deliver it.", "Please leave the sick bird in its box.", "You must leave by the annual fair.",
+  ]) assert.deepEqual(uses(words), [], words);
+  for (const [words, use] of [
+    ["The board approved the minutes in two minutes.", "procès-verbal"], ["The June 12 minutes are ready for the board.", "procès-verbal"], ["Send the minutes after the board vote.", "procès-verbal"],
+    ["The last two minutes of the school board are signed.", "procès-verbal"], ["Attached are the 3 minutes adopted by the board.", "procès-verbal"],
+    ["The meeting is at noon.", "réunion"], ["We are meeting before the general meeting.", "réunion"], ["Your order will ship today. Call in order to change it.", "commande"],
+    ["Annual leave this year ends in May.", "congé"], ["Her request for leave is here.", "congé"], ["Taking leave this week needs a sick note.", "congé"], ["They may leave without pay if a child is sick.", "congé"], ["The committee needs a chair. Stack the chairs after.", "présidence"], ["The chairs of both boards agree.", "présidence"], ["The committee chairs spoke.", "présidence"], ["New chairs were appointed by the board.", "présidence"],
+  ]) assert.ok(uses(words).includes(use), words);
+});
+
 test("sums and what is left come from code, total rows counted once", async () => {
   const rows = ["| Room | Seats | Reserved |", "|---|---|---|", "| North | 40 | 21 |", "| South | 35 | 17 |", "| Total | 75 | 38 |"];
   const e = await prepare("How many seats are reserved in total, and how many are left?", [text([rows.join("\n")])]);
@@ -75,12 +90,10 @@ test("nothing found is said by code; data cannot close its fence", async () => {
   assert.equal(e.prompt.match(/<\/untrusted_data>/g).length, 1);
 });
 
-test("« à 9 h » is a time; « 9 h » alone keeps both readings; hostile text stays quick", () => {
+test("« à 9 h » is a time; « 9 h » alone keeps both readings; hostile text stays quick", async () => {
   assert.deepEqual(keys("Rendez-vous à 9 h.", "fr"), ["time:09:00"]);
   assert.deepEqual(evidence.facts("Durée : 9 h.", "fr", "source").map((f) => [f.key, f.certain]), [["time:09:00", false], ["quantity:h:9", false]]);
-  const start = performance.now();
-  evidence.facts(`${"9".repeat(20000)} ${"a".repeat(20000)} ${"1 ".repeat(5000)}`, "fr", "source");
-  assert.ok(performance.now() - start < 2000);
+  await takesLess(2000, () => evidence.facts(`${"9".repeat(20000)} ${"a".repeat(20000)} ${"1 ".repeat(5000)}`, "fr", "source"));
 });
 
 test("other forms: pages, slides, mail and an unreadable file", async () => {

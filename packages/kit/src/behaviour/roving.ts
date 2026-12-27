@@ -6,6 +6,7 @@
  * one used, else the first. An item closed with its reason (`aria-disabled`) stays in reach.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { isComposing } from "./keys.js";
 
 export interface RovingOptions {
   /** Selector of the items. All buttons and links when it is not given. */
@@ -91,7 +92,7 @@ export function useRoving(ref: RefObject<HTMLElement | null>, options: RovingOpt
       settleNow();
     };
     const onKeydown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.isComposing || typing(event.target)) return;
+      if (event.defaultPrevented || isComposing(event) || typing(event.target)) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const items = itemsOf();
       const at = items.indexOf(document.activeElement as HTMLElement);

@@ -70,6 +70,10 @@ export const linkRoutes: Route[] = [
     if (docId) guard.doc(docId);
     return services.devices.pair(sessionId, docId);
   }),
+  admin("DELETE", "/api/devices/pair", ({ services }) => {
+    services.devices.endPairing();
+    return noContent;
+  }),
   admin("POST", "/api/devices/:id/decide", async ({ services, param, body }) =>
     services.devices.decide(param("id"), flag(await body(), "approved")),
   ),

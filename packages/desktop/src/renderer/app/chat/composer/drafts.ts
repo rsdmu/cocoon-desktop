@@ -69,8 +69,24 @@ export function changeDraft(key: string, change: (draft: Draft) => Partial<Draft
   for (const listener of listeners) listener();
 }
 
+/** An item goes with its words from home to a conversation: it is found wherever it is, or it was taken away. */
+export function holderOf(itemKey: string): string | null {
+  for (const [key, draft] of drafts) if (draft.items.some((item) => item.key === itemKey)) return key;
+  return null;
+}
+
 export const clearDraft = (key: string): void => changeDraft(key, () => EMPTY);
 export const readDraft = read;
+
+/** The field where the person goes on writing: the one they wrote in is gone, or was never there. */
+let goingOn: string | null = null;
+export const goOnIn = (sessionId: string | null): void => void (goingOn = draftKey(sessionId));
+/** Once: the same field, opened again later, takes nothing. */
+export function goesOnIn(key: string): boolean {
+  const here = goingOn === key;
+  if (here) goingOn = null;
+  return here;
+}
 
 /** What was already written on home is about what one opens: it goes along. */
 export function takeWords(sessionId: string): void {

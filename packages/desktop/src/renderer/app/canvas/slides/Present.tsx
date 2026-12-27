@@ -90,7 +90,7 @@ export function Present({ slides, from, onClose }: { slides: Slide[]; from: stri
       }}
     >
       <p id="cv-present-help" className="cv-sr">{t("presentHelp")}</p>
-      <div className="cv-present-page" inert><SlideView slide={slide} /></div>
+      <div className="cv-present-page" inert><SlideView slide={slide} whole /></div>
       <p className="cv-sr" aria-live="polite">{t("slideNamed", { n: place + 1, title: slide.title || t("untitled") })}. {slideText({ ...slide, title: "" }).replaceAll("\n", ". ")}</p>
       <div className="cv-present-pane">
         <IconButton icon="back" label={t("previous")} why={place === 0 ? t("of", { n: 1, all: slides.length }) : undefined} onPress={() => go(-1)} />

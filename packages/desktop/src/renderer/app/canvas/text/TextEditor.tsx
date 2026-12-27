@@ -14,7 +14,7 @@ export function TextEditor({ doc, sessionId, changeSets, readOnly }: EditorProps
   const narrow = useNarrow();
   if (doc.content.kind !== "text") return null;
   // A failure is said by the store, which keeps the words.
-  const edit = (ops: DocOp[]) => void actions.edit(doc.id, ops).catch(() => undefined);
+  const edit = (ops: DocOp[], step = false) => void actions.edit(doc.id, ops, { step }).catch(() => undefined);
   return (
     <div className="cv-desk" data-scroll="">
       <article className="cv-paper" style={zoom === 1 ? undefined : { zoom }} data-narrow={narrow || undefined}>

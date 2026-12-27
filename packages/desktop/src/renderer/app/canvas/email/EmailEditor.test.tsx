@@ -27,16 +27,16 @@ describe("EmailEditor", () => {
     show();
     const to = screen.getByLabelText("To");
     fireEvent.paste(to, { clipboardData: { getData: () => "b@x.ca; nope" } });
-    expect(store.edit).toHaveBeenCalledWith("d", [{ op: "set_email", to: ["anne@x.ca", "b@x.ca"] }]);
+    expect(store.edit).toHaveBeenCalledWith("d", [{ op: "set_email", to: ["anne@x.ca", "b@x.ca"] }], { step: false });
     expect((to as HTMLInputElement).value).toBe("nope");
     expect(screen.getByRole("alert").textContent).toContain("nope");
   });
   it("removes the last one with Backspace and writes the subject", () => {
     show();
     fireEvent.keyDown(screen.getByLabelText("To"), { key: "Backspace" });
-    expect(store.edit).toHaveBeenLastCalledWith("d", [{ op: "set_email", to: [] }]);
+    expect(store.edit).toHaveBeenLastCalledWith("d", [{ op: "set_email", to: [] }], { step: false });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hi" } });
-    expect(store.edit).toHaveBeenLastCalledWith("d", [{ op: "set_email", subject: "Hi" }]);
+    expect(store.edit).toHaveBeenLastCalledWith("d", [{ op: "set_email", subject: "Hi" }], { step: false });
   });
   it("keeps the copies out of the way until they are asked for", () => {
     show();

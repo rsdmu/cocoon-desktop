@@ -56,6 +56,16 @@ export class Live {
     if (!this.closed && Date.now() - this.savedAt > SNAPSHOT_MS) this.save();
   }
 
+  /**
+   * This answer is about that document. Kept at once: a phone paired with it is given what the kept message says is
+   * about it, and would miss the words, the steps and the approval that come before the next save.
+   */
+  about(docId: string): void {
+    this.message.docId = docId;
+    this.flush();
+    this.save();
+  }
+
   save(): void {
     if (this.closed) return;
     this.savedAt = Date.now();

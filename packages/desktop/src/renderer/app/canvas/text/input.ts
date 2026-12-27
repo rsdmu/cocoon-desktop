@@ -1,5 +1,5 @@
 import { runsText, type Block } from "@cocoon/shared";
-import { matchKeys } from "@cocoon/kit";
+import { matchKeys, isComposing, letterOf } from "@cocoon/kit";
 import { blocksToHtml, htmlToBlocks, textToBlocks } from "./clipboard.js";
 import type { EditorCore } from "./core.js";
 import { cellOf, quoted, textEl, toPoint, toPos } from "./dom.js";
@@ -59,11 +59,11 @@ export function attachInput(root: HTMLElement, core: EditorCore, acts: InputActs
   on("compositionend", (event) => core.endComposing(outside(event)));
 
   on("keydown", (event) => {
-    if (event.isComposing) return;
+    if (isComposing(event)) return;
     if (matchKeys(event, "Mod+Z")) { event.preventDefault(); acts.undo(); return; }
     if (matchKeys(event, "Mod+Shift+Z Mod+Y")) { event.preventDefault(); acts.redo(); return; }
     // « Save », « print » and the like act on what is on the page, not on what was sent.
-    if ((event.metaKey || event.ctrlKey) && /^[spe]$/i.test(event.key)) core.flush();
+    if ((event.metaKey || event.ctrlKey) && /^[spe]$/i.test(letterOf(event))) core.flush();
     if (!outside(event)) keyDown(root, core, event, acts);
   });
 
@@ -138,7 +138,7 @@ function beforeInput(root: HTMLElement, core: EditorCore, event: InputEvent): vo
       const edit = shortcut(blocks, sel);
       if (edit) { event.preventDefault(); core.commit(edit, { step: true }); return; }
     }
-    if (plain && !core.marks && text !== "\n" && isText(blocks[indexOf(blocks, sel.focus.blockId)])) return;
+    if (plain && !core.marks && text !== "\n" && core.inText() && isText(blocks[indexOf(blocks, sel.focus.blockId)])) return;
     event.preventDefault();
     if (!plain) core.flush();
     core.type(text);

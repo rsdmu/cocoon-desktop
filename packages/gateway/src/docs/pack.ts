@@ -1,4 +1,4 @@
-import type { Block, Cell, DocContent, Sheet, Slide } from "@cocoon/shared";
+import type { Block, Cell, DocContent, FormField, Sheet, Slide } from "@cocoon/shared";
 
 /**
  * Versions of a document share most of their blocks in memory. On disk each shared part is
@@ -9,7 +9,8 @@ export type Packed =
   | { kind: "email"; email: Omit<Extract<DocContent, { kind: "email" }>["email"], "blocks">; blocks: number[] }
   | { kind: "slides"; slides: number[] }
   | { kind: "sheet"; sheets: Array<{ sheet: Omit<Sheet, "rows">; rows: number[] }> }
-  | { kind: "source"; whole: number };
+  /** `fields` apart: the pages, which can be long, are not written again for each answer. */
+  | { kind: "source"; whole: number; fields?: number[] };
 
 export function createPacker() {
   const pool: unknown[] = [];
@@ -22,6 +23,7 @@ export function createPacker() {
     }
     return at;
   };
+  const bare = new Map<object, object>();
   const pack = (content: DocContent): Packed => {
     switch (content.kind) {
       case "text":
@@ -34,8 +36,14 @@ export function createPacker() {
         return { kind: "slides", slides: content.slides.map(place) };
       case "sheet":
         return { kind: "sheet", sheets: content.sheets.map(({ rows, ...sheet }) => ({ sheet, rows: rows.map(place) })) };
-      case "source":
-        return { kind: "source", whole: place(content) };
+      case "source": {
+        const { fields, pages } = content;
+        if (!fields) return { kind: "source", whole: place(content) };
+        // Every version has the same pages in memory: they stand for the document without its fields.
+        const known = bare.get(pages) ?? { kind: "source", mime: content.mime, pages };
+        bare.set(pages, known);
+        return { kind: "source", whole: place(known), fields: fields.map(place) };
+      }
     }
   };
   return { pool, pack };
@@ -52,6 +60,6 @@ export function unpack(packed: Packed, pool: unknown[]): DocContent {
     case "sheet":
       return { kind: "sheet", sheets: packed.sheets.map((s) => ({ ...s.sheet, rows: s.rows.map((i) => pool[i] as Cell[]) })) };
     case "source":
-      return pool[packed.whole] as DocContent;
+      return { ...(pool[packed.whole] as Extract<DocContent, { kind: "source" }>), ...(packed.fields ? { fields: packed.fields.map((i) => pool[i] as FormField) } : {}) };
   }
 }

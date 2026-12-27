@@ -51,7 +51,7 @@ export const GATEWAY = {
  *        POST   /api/sessions/:id/docs    {path} | {uploadId} | {kind, title?} | {exampleId} → CanvasDoc   open or start
  *        GET    /api/docs/:id                                       → CanvasDoc
  *        DELETE /api/docs/:id?session=                              → 204               closes it; no file is touched
- *        POST   /api/docs/:id/ops         {baseRevision, ops: DocOp[]} → CanvasDoc | 409 stale with `doc`
+ *        POST   /api/docs/:id/ops         {baseRevision, ops: DocOp[], step?} → CanvasDoc | 409 stale with `doc`   `step: true`: undone alone, never joined to the edit before or after
  *        POST   /api/docs/:id/undo | /redo                          → CanvasDoc
  *        POST   /api/docs/:id/changes/:setId  {accept?: string[]|"all", reject?: string[]|"all"} → {doc, changeSet}
  *        POST   /api/docs/:id/save        SaveInput                 → SaveResult
@@ -87,6 +87,7 @@ export const GATEWAY = {
  *
  *        GET    /api/devices                                        → Device[]
  *        POST   /api/devices/pair         {sessionId, docId?}       → PairingOffer       opens the phone listener
+ *        DELETE /api/devices/pair                                   → 204                ends the code shown; a phone that asked goes on waiting
  *        POST   /api/devices/:id/decide   {approved}                → Device
  *        DELETE /api/devices/:id                                    → 204                revokes at once
  *        GET    /api/word                                           → WordStatus

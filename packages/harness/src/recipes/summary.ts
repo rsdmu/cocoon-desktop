@@ -1,7 +1,7 @@
 import type { Evidence, GenerateResult, Kit, Recipe, Shape, Task } from "../types.js";
-import { grouped, stretchesOf, wordsOf } from "./blocks.js";
+import { grouped, noText, stretchesOf, wordsOf } from "./blocks.js";
 import { briefOf, joined, limitsLine, notesOf, omissions, orderOf, pick, prepare, settle, step, termsLine, write } from "./work.js";
-import { NOTE, part, SAY } from "./words.js";
+import { part, SAY } from "./words.js";
 
 interface Point { kind: "D" | "O" | "T" | "I" | "?"; text: string }
 
@@ -50,7 +50,7 @@ export const summary: Recipe = {
   kinds: ["summary"],
   async run(task, kit) {
     const stretches = stretchesOf(task);
-    if (!stretches.length) return { kind: "answer", text: NOTE.nothing[task.out], empty: true, citations: [], findings: [], notes: [] };
+    if (!stretches.length) return noText(task);
     const evidence = await prepare(kit, task);
     const long = wordsOf(stretches) > 450;
     const parts = long ? grouped(stretches, 350).map((group) => group.map((s) => s.text).join("\n")) : [];

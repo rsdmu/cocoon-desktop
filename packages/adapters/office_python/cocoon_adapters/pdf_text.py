@@ -86,7 +86,7 @@ def open_pdf(path: Path) -> Iterator[Any]:
 
 
 @contextmanager
-def _open_page(document: Any, index: int) -> Iterator[Any]:
+def open_page(document: Any, index: int) -> Iterator[Any]:
     page = document.get_page(index)
     try:
         # What was typed in a form lives in annotations: lay it on the page (in memory) to read it too.
@@ -100,7 +100,7 @@ def _open_page(document: Any, index: int) -> Iterator[Any]:
         page.close()
 
 
-class _Frame:
+class Frame:
     """From PDF points (origin at the bottom left, page not turned) to the page as displayed."""
 
     def __init__(self, page: Any) -> None:
@@ -142,7 +142,8 @@ def _glyphs(textpage: Any) -> Iterator[_Glyph | None]:
         if not pdfium_c.FPDFText_GetLooseCharBox(textpage, index, rect) or rect.top - rect.bottom < 0.5:
             pdfium_c.FPDFText_GetCharBox(textpage, index, left, right, bottom, top)
             rect.left, rect.right, rect.bottom, rect.top = left.value, right.value, bottom.value, top.value
-        degrees = round(math.degrees(pdfium_c.FPDFText_GetCharAngle(textpage, index))) % 360
+        # PDFium turns with the clock, the places of a PDF against it.
+        degrees = round(-math.degrees(pdfium_c.FPDFText_GetCharAngle(textpage, index))) % 360
         nearest = round(degrees / 90) * 90
         angle = nearest % 360 if abs(degrees - nearest) <= 10 else degrees
         yield _Glyph(char, rect.left, rect.bottom, rect.right, rect.top, angle)
@@ -161,7 +162,7 @@ def _clean(text: str) -> str:
 
 
 class _WordBuilder:
-    def __init__(self, frame: _Frame) -> None:
+    def __init__(self, frame: Frame) -> None:
         self.frame = frame
         self.words: list[Word] = []
         self.text = ""
@@ -215,7 +216,7 @@ class _WordBuilder:
         self.text, self.boxes, self.places = "", [], []
 
 
-def _read_words(page: Any, frame: _Frame) -> list[Word]:
+def read_words(page: Any, frame: Frame) -> list[Word]:
     textpage = page.get_textpage()
     try:
         builder = _WordBuilder(frame)
@@ -240,7 +241,7 @@ def _area(box: Box) -> float:
     return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
 
 
-def _picture_box(picture: Any, frame: _Frame) -> Box:
+def _picture_box(picture: Any, frame: Frame) -> Box:
     bounds = picture.get_bounds()
     form = picture.container
     while form is not None:
@@ -255,7 +256,7 @@ def inside(box: Box, area: Box, margin: float = 0.0) -> bool:
     return area[0] - margin <= x <= area[2] + margin and area[1] - margin <= y <= area[3] + margin
 
 
-def _survey(page: Any, frame: _Frame, words: list[Word]) -> tuple[list[Box], bool]:
+def _survey(page: Any, frame: Frame, words: list[Word]) -> tuple[list[Box], bool]:
     """Pictures large enough to hold text that no word covers, and whether the page has nothing but text."""
     only_text = True
     pictures: list[Box] = []
@@ -275,9 +276,9 @@ def _survey(page: Any, frame: _Frame, words: list[Word]) -> tuple[list[Box], boo
 
 
 def read_page(document: Any, index: int) -> PdfPageText:
-    with _open_page(document, index) as page:
-        frame = _Frame(page)
-        words = _read_words(page, frame)
+    with open_page(document, index) as page:
+        frame = Frame(page)
+        words = read_words(page, frame)
         unread, only_text = _survey(page, frame, words)
     lines = lines_in_reading_order(words)
     return PdfPageText(index + 1, frame.width, frame.height, lines, unread, only_text)
@@ -285,7 +286,7 @@ def read_page(document: Any, index: int) -> PdfPageText:
 
 def draw_page(document: Any, index: int, target: Path) -> float | None:
     """Save the page as a grey PNG for OCR. Gives the pixels per point, or None when the page is blank."""
-    with _open_page(document, index) as page:
+    with open_page(document, index) as page:
         width, height = page.get_size()
         scale = min(OCR_DPI / 72, math.sqrt(MAX_RENDER_PIXELS / max(width * height, 1.0)))
         bitmap = page.render(scale=scale, grayscale=True)

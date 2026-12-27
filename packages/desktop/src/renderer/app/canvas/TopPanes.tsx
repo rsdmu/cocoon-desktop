@@ -3,13 +3,13 @@ import type { CanvasDoc, DocSummary } from "@cocoon/shared";
 import { actions, useConnectors, useMe, useSettings } from "../../client/store.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
-import { Button, IconButton, Popover, type MenuItem } from "@cocoon/kit";
+import { Button, IconButton, Popover, type MenuItem, isComposing } from "@cocoon/kit";
 import { go } from "../areas.js";
 import { DocTabs } from "./DocTabs.js";
 import { senderOf } from "./email/address.js";
 import { ExportMenu } from "./ExportMenu.js";
 import type { Saving } from "./useSaving.js";
-import { fileNameOf, originalFormat } from "./work.js";
+import { fileNameOf, isForm, originalFormat } from "./work.js";
 import "./TopPanes.css";
 
 interface NameProps { doc: CanvasDoc; readOnly: boolean; /** A save lasts. */ saving: boolean }
@@ -52,7 +52,7 @@ function Name({ doc, readOnly, saving }: NameProps) {
     if (title && title !== doc.title) void actions.edit(doc.id, [{ op: "set_title", title }]).catch(() => undefined);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event.nativeEvent)) return;
     if (event.key !== "Enter" && event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
@@ -157,8 +157,9 @@ export function TopPanes({ doc, docs, saving, readOnly, canEdit, tight, waiting,
     before.push({ id: "as", label: t("saveCopyAs"), icon: "copy", onPress: () => saving.ask({ kind: "copy" }) });
     if (originalFormat(doc)) before.push({ id: "over", label: t("saveOver"), icon: "file", onPress: () => saving.ask({ kind: "over" }) });
   }
-  if (doc.content.kind !== "source") before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
-  if (!tight) before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
+  if (doc.content.kind !== "source" || isForm(doc.content)) before.push({ id: "history", label: t("history"), icon: "history", onPress: onHistory });
+  // Under a narrow bar a text fills the room already; a slide is small there.
+  if (!tight || doc.content.kind === "slides") before.push({ id: "zoom", label: t("zoom"), icon: "search", onPress: onZoom });
 
   return (
     <header ref={barRef} className="cv-top">

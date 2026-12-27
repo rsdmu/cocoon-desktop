@@ -1,9 +1,12 @@
+import { leftUnfilled } from "@cocoon/harness";
 import { newId, type Attachment, type CanvasDoc, type ChatMessage, type Device, type SendMessageInput, type SessionDetail } from "@cocoon/shared";
 import { GatewayError, type EnginePort } from "../ports.js";
 import { answer } from "./answer.js";
 import { editSheet, editSlides, editText } from "./edit.js";
 import { Live } from "./emitter.js";
 import { weakLanguage } from "./harness.js";
+import { compare } from "./compare/index.js";
+import { fillForm } from "./form/index.js";
 import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { languageOf } from "./language.js";
@@ -12,6 +15,7 @@ import { isThanks } from "./orders.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
 import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
 import { stepBack } from "./undo.js";
+import { openAttached } from "./opened.js";
 import { checkInput } from "./validate.js";
 import { lookAhead, waits } from "./waiting.js";
 import { BAD, ERR, SAY, STEP } from "./words.js";
@@ -245,6 +249,8 @@ async function work(run: Run): Promise<void> {
   if (stepBack(run)) return;
   // A small model answers thanks with everything it knows of the last file.
   if (!input.shortcut && !input.attachments?.length && isThanks(run.request) && !justAsked(run)) return run.live.say(SAY.welcome(run.locale));
+  // The model would translate the emptiness, or the answer above.
+  if (!run.doc && !input.attachments?.length && !input.command && leftUnfilled(run.request)) return run.live.say(SAY.noText(run.locale));
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
   let job = input.changes && run.doc ? changeOf(run.doc.content.kind) : decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.
@@ -254,7 +260,9 @@ async function work(run: Run): Promise<void> {
     if (job === "send") return sendEmail(run);
     if (job === "upload") return uploadDoc(run);
   }
+  if (!input.command && !input.changes && !input.shortcut && (await compare(run))) return;
   lookAhead(run);
+  if (!input.command && !input.changes && !input.shortcut && (await fillForm(run))) return;
   job = jobWithFiles(job, { text: run.request, ...facts }, run.locale);
   // A phone paired with one document opens no other: what it asks to write is answered in the conversation.
   if (run.device.scope.docId && MAKES.has(job)) job = "answer";
@@ -284,21 +292,4 @@ async function work(run: Run): Promise<void> {
 const fits = (doc: CanvasDoc | null, need: "text" | "sheet" | "slides"): boolean =>
   doc !== null && (doc.content.kind === need || (need === "text" && doc.content.kind === "email"));
 
-/** « Translate this file »: it opens on the left, and the changes are proposed there. */
-async function openAttached(run: Run, file: Attachment): Promise<boolean> {
-  if ((file.kind !== "file" && file.kind !== "upload") || run.device.scope.docId) return false;
-  const step = run.live.step("read", STEP.reading(file.name));
-  try {
-    run.doc = await orStop(run.signal, run.deps.docs.open(run.session.id, file.kind === "file" ? { path: file.path } : { uploadId: file.uploadId }));
-    lookAhead(run);
-    run.input = { ...run.input, attachments: (run.input.attachments ?? []).filter((a) => a !== file) };
-    run.live.mark(step, "done");
-    return true;
-  } catch (error) {
-    if (error instanceof Aborted) throw error;
-    // The answer reads it again and says plainly why it could not.
-    run.live.mark(step, "failed");
-    return false;
-  }
-}
 

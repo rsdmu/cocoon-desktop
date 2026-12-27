@@ -42,7 +42,7 @@ export class EditorCore {
   /** Asked by an act of the editor: the page puts the caret back once the blocks are drawn. */
   wantSel = false;
   root: HTMLElement | null = null;
-  onOps: (ops: DocOp[]) => void = () => undefined;
+  onOps: (ops: DocOp[], step: boolean) => void = () => undefined;
   /** Draws at once, so that the caret can be put in what was just made. */
   drawNow: (act: () => void) => void = (act) => act();
 
@@ -83,7 +83,7 @@ export class EditorCore {
     this.emit();
   }
 
-  flush = (): void => {
+  flush = (step = false): void => {
     window.clearTimeout(this.timer);
     this.timer = 0;
     this.since = 0;
@@ -91,7 +91,7 @@ export class EditorCore {
     const ops = diffBlocks(this.base, this.blocks);
     this.dirty = false;
     this.base = this.blocks;
-    if (ops.length) this.onOps(ops);
+    if (ops.length) this.onOps(ops, step);
   };
 
   private touch(): void {
@@ -99,7 +99,7 @@ export class EditorCore {
     const now = Date.now();
     this.since ||= now;
     window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(this.flush, Math.max(0, Math.min(PAUSE_MS, this.since + LONGEST_MS - now)));
+    this.timer = window.setTimeout(() => this.flush(), Math.max(0, Math.min(PAUSE_MS, this.since + LONGEST_MS - now)));
   }
 
   /* ───────── Changes made here ───────── */
@@ -118,7 +118,7 @@ export class EditorCore {
     this.drawNow(() => this.emit());
     if (this.wantSel) this.restoreSel();
     this.readTools();
-    if (options.step) this.flush();
+    if (options.step) this.flush(true);
   }
 
   setBlock(block: Block, options?: { step?: boolean }): void {
@@ -213,11 +213,23 @@ export class EditorCore {
     return anchor && focus ? { anchor, focus } : null;
   }
 
+  /**
+   * Both ends stand in the words themselves. When a line changes its form its element is another one, and the
+   * browser leaves the caret beside it: a letter written there by Safari or Firefox would be in no line.
+   */
+  inText(): boolean {
+    const found = document.getSelection();
+    return [found?.anchorNode, found?.focusNode].every((node) => {
+      const words = (node instanceof Element ? node : node?.parentElement)?.closest("[data-text]");
+      return !!words && !!this.root?.contains(words);
+    });
+  }
+
   restoreSel(): void {
     this.wantSel = false;
     if (!this.root || !this.sel) return;
     const now = this.domSel();
-    if (now && this.focused() && JSON.stringify(now) === JSON.stringify(this.sel) && !cellOf(document.activeElement)) return;
+    if (now && this.inText() && this.focused() && JSON.stringify(now) === JSON.stringify(this.sel) && !cellOf(document.activeElement)) return;
     const a = toPoint(this.root, this.sel.anchor);
     const f = toPoint(this.root, this.sel.focus);
     if (!a || !f) return;

@@ -1,4 +1,5 @@
-import { applyDocOps, runsText, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
+import { applyDocOps, fieldValues, newId, runsText, tableCells, type Block, type CanvasDoc, type Cell, type DocContent, type DocOp } from "@cocoon/shared";
+import { keepsPlace, putCells } from "./cells.js";
 
 /** The same function as the gateway, plus the title, which is not in the content. */
 export function applyToDoc(doc: CanvasDoc, ops: DocOp[]): CanvasDoc {
@@ -30,6 +31,12 @@ function join(a: DocOp, b: DocOp): DocOp | null {
   if (a.op === "set_email" && b.op === "set_email") return { ...a, ...b };
   if (a.op === "replace_block" && b.op === "replace_block" && a.blockId === b.blockId && a.block.id === a.blockId) return b;
   if (a.op === "insert_block" && b.op === "replace_block" && a.block.id === b.blockId) return { ...a, block: b.block };
+  if ((a.op === "insert_block" || a.op === "replace_block") && b.op === "set_table_cells" && a.block.id === b.blockId && a.block.type === "table") return { ...a, block: putCells(a.block, b) };
+  if (a.op === "set_table_cells" && b.op === "set_table_cells" && a.blockId === b.blockId && a.beside === b.beside) {
+    // The same cells written again. Those of another cell stay apart: one may be lost without the other.
+    return a.cells.length === b.cells.length && a.cells.every((one, i) => one.row === b.cells[i].row && one.col === b.cells[i].col) ? b : null;
+  }
+  if (a.op === "set_fields" && b.op === "set_fields" && same(a.fields.map((one) => one.id), b.fields.map((one) => one.id))) return b;
   if (a.op === "replace_slide" && b.op === "replace_slide" && a.slideId === b.slideId && a.slide.id === a.slideId) return b;
   if (a.op === "insert_slide" && b.op === "replace_slide" && a.slide.id === b.slideId) return { ...a, slide: b.slide };
   if (a.op === "set_charts" && b.op === "set_charts" && a.sheetId === b.sheetId) return b;
@@ -64,6 +71,12 @@ export function fitOf(op: DocOp, base: CanvasDoc, now: CanvasDoc): Fit {
       return now.title === op.title ? "done" : now.title === base.title ? "fits" : "clash";
     case "replace_block": return both(block(op.blockId), op.block);
     case "delete_block": return block(op.blockId)(now.content) ? both(block(op.blockId)) : "done";
+    case "set_table_cells": {
+      const [old, table] = [block(op.blockId)(base.content), block(op.blockId)(now.content)];
+      const is = tableCells(table, op);
+      if (!is || (old && !keepsPlace(old, table, op))) return "clash";
+      return same(is, op.cells.map((c) => c.text)) ? "done" : !old || same(tableCells(old, op), is) ? "fits" : "clash";
+    }
     case "insert_block": return placed(!!block(op.block.id)(now.content), op.afterId, block);
     case "move_block": return block(op.blockId)(now.content) && placed(false, op.afterId, block) === "fits" ? "fits" : "clash";
     case "replace_slide": return both(slide(op.slideId), op.slide);
@@ -79,6 +92,7 @@ export function fitOf(op: DocOp, base: CanvasDoc, now: CanvasDoc): Fit {
       if (was && was.rows.length !== is.rows.length && was.rows.slice(0, deepest + 1).some((row, i) => !typed(row[0], is.rows[i]?.[0]))) return "clash";
       return op.cells.every((c) => !was || typed(was.rows[c.row]?.[c.col], is.rows[c.row]?.[c.col])) ? "fits" : "clash";
     }
+    case "set_fields": return both((content) => fieldValues(content, op) ?? undefined, op.fields.map((one) => one.value));
     case "insert_rows": case "delete_rows": case "insert_cols": case "delete_cols":
       return both((content) => sheet(op.sheetId)(content)?.rows.map((row) => row.map((one) => one?.formula ?? one?.value)));
     case "add_sheet": return sheet(op.sheet.id)(now.content) ? "done" : "fits";
@@ -101,13 +115,20 @@ const typed = (a: Cell | undefined, b: Cell | undefined): boolean =>
   (a?.formula ?? a?.value ?? null) === (b?.formula ?? b?.value ?? null);
 const holds = (is: Cell | undefined, wanted: Cell | null): boolean => typed(is, wanted ?? undefined);
 
-/** The same words again, over what stands there now; at the end when their place is gone. */
-export function forced(op: DocOp, now: CanvasDoc): DocOp | null {
+/** The same words again, over what stands there now; at the end when their place is gone. `was`: the document they were written on. */
+export function forced(op: DocOp, now: CanvasDoc, was?: CanvasDoc): DocOp | null {
   const blocks = blocksOf(now.content);
   const slides = slidesOf(now.content);
   switch (op.op) {
-    case "replace_block":
-      return blocks.some((b) => b.id === op.blockId) ? op : { op: "insert_block", afterId: blocks.at(-1)?.id ?? null, block: op.block };
+    case "replace_block": {
+      const there = blocks.find((b) => b.id === op.blockId);
+      const old = was && blocksOf(was.content).find((b) => b.id === op.blockId);
+      // A line added here, an answer accepted there: written over it, the table would erase the answer. Both are kept.
+      if (there?.type === "table" && old?.type === "table" && !same({ ...old, author: null }, { ...there, author: null })) {
+        return { op: "insert_block", afterId: there.id, block: { ...op.block, id: newId("b") } };
+      }
+      return there ? op : { op: "insert_block", afterId: blocks.at(-1)?.id ?? null, block: op.block };
+    }
     case "insert_block":
       return { ...op, afterId: blocks.some((b) => b.id === op.afterId) ? op.afterId : (blocks.at(-1)?.id ?? null) };
     case "replace_slide":
@@ -116,6 +137,13 @@ export function forced(op: DocOp, now: CanvasDoc): DocOp | null {
       return { ...op, afterId: slides.some((s) => s.id === op.afterId) ? op.afterId : (slides.at(-1)?.id ?? null) };
     case "set_cells": case "set_charts": case "rename_sheet":
       return sheetsOf(now.content).some((s) => s.id === op.sheetId) ? op : null;
+    case "set_table_cells": {
+      const there = (doc: CanvasDoc | undefined) => doc && blocksOf(doc.content).find((b) => b.id === op.blockId);
+      if (tableCells(there(now), op) && (!was || keepsPlace(there(was), there(now), op))) return op;
+      return { op: "insert_block", afterId: blocks.at(-1)?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text: wordsOf(op) }], author: "user" } };
+    }
+    case "set_fields":
+      return fieldValues(now.content, op) ? op : null;
     case "set_title": case "set_email": case "add_sheet":
       return op;
     default:
@@ -128,6 +156,8 @@ export function wordsOf(op: DocOp): string {
   if (op.op === "replace_block" || op.op === "insert_block") return "runs" in op.block ? runsText(op.block.runs) : op.block.type;
   if (op.op === "replace_slide" || op.op === "insert_slide") return op.slide.title || op.slide.bullets.join(" ") || op.slide.id;
   if (op.op === "set_cells") return op.cells.map((c) => c.cell?.formula ?? c.cell?.value ?? "").join(" ").trim();
+  if (op.op === "set_table_cells") return op.cells.map((c) => c.text).join(" ").trim();
+  if (op.op === "set_fields") return op.fields.map((one) => one.value).join(" ").trim();
   if (op.op === "set_title") return op.title;
   if (op.op === "set_email") return op.subject ?? [...(op.to ?? []), ...(op.cc ?? [])].join(" ");
   return "";

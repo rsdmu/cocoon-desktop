@@ -27,6 +27,12 @@ export function plural(locale: LocaleCode, n: number, one: string, many: string)
   return (single ? one : many).replace("{n}", number(locale, n));
 }
 
+/** Nights between two moments, where the person is: « yesterday » is a day of the calendar, not 24 hours. */
+export function nights(from: number, to: number): number {
+  const day = (at: number) => new Date(at).setHours(12, 0, 0, 0);
+  return Math.round((day(to) - day(from)) / 86_400_000);
+}
+
 export function when(locale: LocaleCode, iso: string, now = Date.now()): string {
   const tag = locale === "fr" ? "fr-CA" : "en-CA";
   const then = new Date(iso);
@@ -35,6 +41,6 @@ export function when(locale: LocaleCode, iso: string, now = Date.now()): string 
   const relative = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
   if (minutes < 60) return relative.format(-minutes, "minute");
   if (minutes < 60 * 24) return relative.format(-Math.round(minutes / 60), "hour");
-  if (minutes < 60 * 24 * 7) return relative.format(-Math.round(minutes / 1440), "day");
+  if (minutes < 60 * 24 * 7) return relative.format(-nights(then.getTime(), now), "day");
   return new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(then);
 }

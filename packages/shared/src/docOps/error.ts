@@ -5,6 +5,8 @@ export type DocOpReason =
   | "duplicate"
   /** The op does not fit this kind of document. */
   | "wrong_kind"
+  /** A signature, or a field that the file keeps as it is. */
+  | "locked"
   /** The last sheet cannot go. */
   | "last"
   /** A field is missing or wrong. */

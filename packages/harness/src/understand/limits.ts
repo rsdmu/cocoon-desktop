@@ -42,4 +42,4 @@ export function limitsOf(request: string): Limit[] {
 
 /** What stands between quotation marks is kept letter for letter. */
 export const quotedIn = (request: string): string[] =>
-  [...request.matchAll(/«\s*([^»]{2,80}?)\s*»|“([^”]{2,80})”|"([^"\n]{2,80})"/g)].map((m) => (m[1] ?? m[2] ?? m[3] ?? "").trim()).filter(Boolean);
+  [...request.matchAll(/«([^»]{2,84})»|“([^”]{2,80})”|"([^"\n]{2,80})"/g)].map((m) => (m[1] ?? m[2] ?? m[3] ?? "").trim()).filter(Boolean);

@@ -6,12 +6,13 @@ import base64
 import re
 
 import docx
+import pytest
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from playwright.sync_api import Locator, expect
 
 from .journey_remove import DOT, choose
 from .journey_text import paper, words_of
-from .person import LONG, Person
+from .person import LINE_END, LINE_START, LONG, Person
 from .server import Cocoon
 
 MOD = "ControlOrMeta"
@@ -46,7 +47,7 @@ def rail(person: Person) -> Locator:
 
 
 def styled(person: Person, key: str) -> None:
-    rail(person).get_by_role("button", name=re.compile(f"^{person.t('text.style')}, ")).click()
+    rail(person).get_by_role("button", name=re.compile(f"^{person.t('text.style')}")).click()
     name = re.compile(f"^{re.escape(person.t(f'text.{key}'))}")
     person.page.get_by_role("menuitemradio", name=name).or_(person.page.get_by_role("menuitemcheckbox", name=name)).click()
 
@@ -165,18 +166,32 @@ def test_lines_are_joined(person: Person, cocoon: Cocoon) -> None:
     press = person.page.keyboard.press
     begin(person, "Un", "Deux", "Trois", "Quatre")
     block(person, "Deux").click()
-    press("Home")
+    press(LINE_START)
     press("Backspace")
     expect(block(person, "Un")).to_have_text("UnDeux")
     block(person, "Trois").click()
-    press("End")
+    press(LINE_END)
     press("Delete")
     expect(block(person, "Trois")).to_have_text("TroisQuatre")
     # What is selected over two lines goes at one press.
-    press("Home")
+    press(LINE_START)
     press("Shift+ArrowUp")
     press("Backspace")
     assert list(saved(person, cocoon)) == ["TroisQuatre"]
+
+
+def test_an_act_is_undone_alone(person: Person) -> None:
+    """At once after the words: the bold goes, the words stay."""
+    begin(person, "Bonjour")
+    person.page.keyboard.press(f"{MOD}+a")
+    person.page.keyboard.press(f"{MOD}+b")
+    bold = paper(person).locator("strong, b")
+    expect(bold).to_have_text("Bonjour")
+    person.page.keyboard.press(f"{MOD}+z")
+    expect(bold).to_have_count(0)
+    expect(paper(person)).to_contain_text("Bonjour")
+    person.page.keyboard.press(f"{MOD}+z")
+    expect(paper(person)).not_to_contain_text("Bonjour")
 
 
 def paste_plain(person: Person) -> None:
@@ -185,7 +200,7 @@ def paste_plain(person: Person) -> None:
     if not mac:
         person.page.keyboard.press(f"{MOD}+Shift+v")
         return
-    wire = person.page.context.new_cdp_session(person.page)
+    wire = person.wire()
     key = {"key": "v", "code": "KeyV", "windowsVirtualKeyCode": 86, "modifiers": 4 | 8}
     wire.send("Input.dispatchKeyEvent", {"type": "keyDown", "commands": ["pasteAndMatchStyle"], **key})
     wire.send("Input.dispatchKeyEvent", {"type": "keyUp", **key})
@@ -193,14 +208,14 @@ def paste_plain(person: Person) -> None:
 
 
 def test_words_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
-    person.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     press = person.page.keyboard.press
     begin(person, "Gras", "Autre", "Fin ")
     select(person, "Gras")
     press(f"{MOD}+b")
     press(f"{MOD}+c")
     block(person, "Fin").click()
-    press("End")
+    press(LINE_END)
     press(f"{MOD}+v")
     expect(block(person, "Fin")).to_have_text("Fin Gras")
     paste_plain(person)
@@ -209,7 +224,7 @@ def test_words_are_copied_and_moved(person: Person, cocoon: Cocoon) -> None:
     press(f"{MOD}+x")
     expect(paper(person)).not_to_contain_text("Autre")
     block(person, "Fin").click()
-    press("End")
+    press(LINE_END)
     press(f"{MOD}+v")
     # Words pasted without their style take the one of the words before them.
     last = saved(person, cocoon)["Fin GrasGrasAutre"]
@@ -233,7 +248,7 @@ def test_words_are_dropped_on_the_page(person: Person, cocoon: Cocoon) -> None:
 def test_a_table_is_made_and_filled(person: Person, cocoon: Cocoon) -> None:
     page = person.page
     keys = page.keyboard
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    person.with_clipboard()
     begin(person, "Avant")
     person.button("text.table", rail(person)).click()
     table = person.work.get_by_role("table")
@@ -304,6 +319,8 @@ def test_an_image_is_added_and_described(person: Person, cocoon: Cocoon, tmp_pat
 
 
 def webp(person: Person) -> bytes:
+    if person.engine == "webkit":
+        pytest.skip("This engine opens a WebP and does not make one")
     drawn = person.page.evaluate(
         """() => { const one = document.createElement("canvas"); one.width = 40; one.height = 20;
         one.getContext("2d").fillRect(0, 0, 40, 20); return one.toDataURL("image/webp").split(",")[1]; }"""

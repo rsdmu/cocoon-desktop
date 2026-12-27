@@ -4,7 +4,7 @@
 
 ## Report a vulnerability
 
-Report it privately, never in a public issue: **[open a private advisory on GitHub](https://github.com/cocoonlab/cocoon/security/advisories/new)**. No GitHub account, or the form does not open? Write to the contact in Cocoon Lab's [security.txt](https://cocoonlab.ai/.well-known/security.txt).
+Report it privately, never in a public issue: **[open a private advisory on GitHub](https://github.com/cocoonlab/cocoon-desktop/security/advisories/new)**. No GitHub account, or the form does not open? Write to the contact in Cocoon Lab's [security.txt](https://cocoonlab.ai/.well-known/security.txt).
 
 Say what an attacker can do, the version and system, and the steps. Use invented documents: never send real files, passwords or access tokens. French or English.
 
@@ -41,7 +41,7 @@ For a flaw in a component we use, tell its authors, and tell us if Cocoon is exp
 
 ## Signaler une vulnérabilité
 
-Signalez-la en privé, jamais dans un ticket public : **[ouvrez un avis privé sur GitHub](https://github.com/cocoonlab/cocoon/security/advisories/new)**. Vous n’avez pas de compte GitHub, ou le formulaire ne s’ouvre pas ? Écrivez au contact indiqué dans le fichier [security.txt](https://cocoonlab.ai/.well-known/security.txt) de Cocoon Lab.
+Signalez-la en privé, jamais dans un ticket public : **[ouvrez un avis privé sur GitHub](https://github.com/cocoonlab/cocoon-desktop/security/advisories/new)**. Vous n’avez pas de compte GitHub, ou le formulaire ne s’ouvre pas ? Écrivez au contact indiqué dans le fichier [security.txt](https://cocoonlab.ai/.well-known/security.txt) de Cocoon Lab.
 
 Dites ce qu’une personne malveillante peut faire, la version, le système et les étapes. Utilisez des documents inventés : n’envoyez jamais de vrais fichiers, de mots de passe ni de jetons d’accès. En français ou en anglais.
 

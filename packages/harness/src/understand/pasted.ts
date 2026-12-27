@@ -1,10 +1,10 @@
 import type { SourceInput, TaskInput, TaskKind } from "../types.js";
-import { countWords, plain } from "./words.js";
+import { countWords, fold, plain } from "./words.js";
 
 const ON_A_TEXT: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate", "summary", "reply"]);
 
 /** « Translate “see you soon” into French »: one text between marks, soon after the verb. */
-const MARKED = /^([^«“"\n]{3,60})(?:«\s*([^«»]{2,600}?)\s*»|“([^“”]{2,600})”|"([^"\n]{2,600})")([^«“"\n]*)$/;
+const MARKED = /^([^«“"\n]{3,60})(?:«([^«»]{2,640})»|“([^“”]{2,600})”|"([^"\n]{2,600})")([^«“"\n]*)$/;
 export const ON_IT = /^(?:translat\w*|correct|proofread|fix|simplify|shorten|rephrase|reword|rewrite|summari[sz]e|make this|tradu\w*|corrige\w*|simplifi\w*|raccourci\w*|reformul\w*|reecri\w*|resume\w*|rend(?:s|ez) ce\w*)\b/;
 /** « Rewrite it for “Maison Rouge” », « change the title to “Notice” »: these marks hold a name or a detail. */
 const A_DETAIL = /\b(?:for|with|to|by|as|in|from|about|say|include|mention|add|pour|avec|par|a|comme|dans|sur|dire|inclu\w*|mentionn\w*|ajout\w*)$/;
@@ -21,13 +21,34 @@ export function marked(request: string, again: boolean): { order: string; text: 
   const found = request.trim().match(MARKED);
   if (!found) return null;
   const order = found[1]!.replace(/[\s:]+$/, "");
-  const text = (found[2] ?? found[3] ?? found[4])!;
+  const text = (found[2]?.trim() ?? found[3] ?? found[4])!;
   const said = plain(order);
   if (!ON_IT.test(said) || A_DETAIL.test(said) || (again && ONE_WORD.test(said))) return null;
   // « … in my letter: I recieve your parcel »: the text comes after.
   if (/:\s/.test(found[5]!)) return null;
   if (/\.\w{2,5}$/.test(text) || ((SUMS_UP.test(said) || A_WORK.test(said)) && !isText(text))) return null;
   return { order: `${order}${found[5]}`, text };
+}
+
+const UNFILLED = /^([^«“"\n]{3,60}?)(?:«[\s.…]*»|[“"][\s.…]*[”"]|['‘][\s.…]*['’])([^«“"\n]*)$/;
+/** « Translate », « corrige ce texte »: the verb, then the place of the text. Anything else may speak of the marks. */
+const ITS_PLACE = new RegExp(
+  `(?:${ON_IT.source}|^sum up\\b)(?:[ -]moi| for me)?(?: (?:this|these|the following|ceci|ce qui suit|cela|ca))?(?: (?:(?:ce|cet|cette|le|la) )?(?:text|sentence|paragraph|passage|message|email|note|texte|phrase|paragraphe|courriel)(?: suivante?)?)?$` +
+    String.raw`|^(?:translat\w*|tradu\w*)(?: (?:this|ceci))? (?:into|to|in|en) \S+$`,
+);
+/** « Shorten it to: », « corrige ta réponse : »: the text is named, it is not the one between the marks. */
+const NAMED = /\b(?:it|them|your|above|last|previous|ta|ton|tes|votre|vos|precedente?)\b|-l(?:e|a|es)\b|\b(?:ci-dessus|plus haut)\b/;
+/** « … into French », « … en trois lignes, please »: how to do it, and no word of another text. */
+const HOW = /^(?:[\s,]*(?:(?:into|to|in|en|as|for|pour|vers)(?: (?!(?:it|this|that|these|those|the|my|your|our|l[ea]s?|ce|cet|cette|mon|ma|mes|ton|ta|tes|votre|vos|notre|nos)\b)[^\s:]+){1,5}?|please|svp|stp|s'il (?:te|vous) plait))*\s*[.!?]*$/;
+
+/** « Translate “ ” into French »: the text was to come between the marks, and nothing is there. */
+export function leftUnfilled(request: string): boolean {
+  const found = request.trim().match(UNFILLED);
+  if (!found || found[2]!.length > 80) return false;
+  const order = found[1]!.trim();
+  const said = plain(order.replace(/[\s:]+$/, ""));
+  const here = ITS_PLACE.test(said) || (order.endsWith(":") && ON_IT.test(said) && !A_DETAIL.test(said) && !NAMED.test(said));
+  return here && HOW.test(fold(found[2]!));
 }
 
 /** « Correct this: … »: the pasted text is material, not part of the order. */

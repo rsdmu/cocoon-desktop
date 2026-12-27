@@ -2,7 +2,7 @@ import type { ServerResponse } from "node:http";
 import type { Device, GatewayEvent } from "@cocoon/shared";
 import type { Services } from "../ports.js";
 import { BASE_HEADERS } from "./security.js";
-import { createGuard, eventFor, type Guard } from "./scope.js";
+import { createGuard, eventFor, requestOf, type Guard } from "./scope.js";
 
 const PING_TIME = 15_000;
 /** What a client may leave unread before it is dropped; it comes back and reads the state again. */
@@ -14,6 +14,8 @@ interface Client {
   device: Device;
   token: string;
   guard: Guard;
+  /** The answers whose request was given with them. */
+  asked: Set<string>;
 }
 
 export interface EventHub {
@@ -53,6 +55,11 @@ export function createEventHub(services: Services, pingTime = PING_TIME): EventH
     for (const client of [...clients]) {
       const seen = eventFor(client.guard, client.device, event);
       if (!seen) continue;
+      if (client.guard.oneDoc && seen.type === "message" && !client.asked.has(seen.message.id)) {
+        const request = requestOf(client.guard, services.sessions, seen.message);
+        if (request) write(client, { type: "message", message: request });
+        client.asked.add(seen.message.id);
+      }
       // Most clients see the same event: write it once.
       write(client, seen, seen === event ? (whole ??= lineOf(event)) : undefined);
     }
@@ -93,7 +100,7 @@ export function createEventHub(services: Services, pingTime = PING_TIME): EventH
         clients.delete(others[0]!);
         finish(others[0]!);
       }
-      const client: Client = { res, device, token, guard: createGuard(services, device) };
+      const client: Client = { res, device, token, guard: createGuard(services, device), asked: new Set() };
       res.writeHead(200, { ...BASE_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" });
       res.socket?.setNoDelay(true);
       res.on("error", () => res.destroy());

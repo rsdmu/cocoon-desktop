@@ -48,6 +48,35 @@
   -webkit-app-region: drag;
 }
 
+/*
+ * Sideways with its keyboard open, a phone leaves room for one thing: while one writes in the
+ * document, the line where one asks steps aside. A question to answer here never does.
+ */
+@media (max-height: 300px) {
+  .sh-work:has(.sh-canvas :is(input, textarea, [contenteditable]):focus) .sh-chat:not(:has(.ap-card[data-asks])) {
+    display: none;
+  }
+}
+
+/* A question to answer here has the whole of a low window: the work waits behind it, where it was. */
+@media (max-height: 520px) {
+  .sh-work:has(.sh-chat .ap-card[data-asks]) > .sh-canvas {
+    visibility: hidden;
+  }
+
+  .sh-work[data-mode="document"] > .sh-chat:has(.ap-card[data-asks]) {
+    position: absolute;
+    z-index: var(--ct-z-sticky);
+    inset: 0;
+    overflow: auto;
+    background: var(--ct-bg);
+  }
+
+  [data-window="mac"] .sh-work[data-mode="document"] > .sh-chat:has(.ap-card[data-asks]) {
+    top: 28px;
+  }
+}
+
 @media print {
   .sh-work {
     height: auto;

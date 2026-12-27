@@ -85,6 +85,68 @@ describe("going back in words", () => {
     assert.match(await say("Undo that"), /no change to go back to/);
     assert.match(await say("Rétablis les deux dernières modifications"), /2 modifications sont rétablies/);
   });
+  it("a letter just written is whole: there is no step inside it", async () => {
+    const model = saying("# The rink\n\nHello Ana,\n\nThe rink opens on May 4.\n\nRegards,\nLou");
+    const box = setup({ model });
+    const { docId } = await box.ask("Write a letter to Ana: the rink opens on May 4. I am Lou");
+    const lines = () => box.docs.get(docId).content.blocks.length;
+    const all = lines();
+    assert.ok(all > 3);
+    assert.equal(box.docs.get(docId).canUndo, false);
+    assert.match((await box.ask("Undo that")).text, /no change to go back to/);
+    assert.equal(lines(), all);
+    // What the person writes is one, before and after.
+    type(box, { id: docId }, box.docs.get(docId).content.blocks[1].id, "Dear Ana,");
+    assert.match((await box.ask("Undo that")).text, /last change is undone/);
+    assert.equal(lines(), all);
+  });
+  it("a line changed by the person while the letter is written stays a step of its own", async () => {
+    const parts = ["# The rink\n\nHello Ana,\n\n", "The rink opens on May 4.\n\n", "It closes in July.\n\nRegards,\n"];
+    const { now: clock } = Date;
+    const box = setup({ model: { ready: () => true, dispose: async () => undefined, generate: async ({ onDelta }) => {
+      onDelta(parts[0]);
+      const { docId } = box.sessions.get(box.session.id).messages.at(-1);
+      type(box, { id: docId }, box.docs.get(docId).content.blocks[0].id, "Our rink");
+      onDelta(parts[1]);
+      Date.now = () => clock() + 60_000;
+      onDelta(parts[2]);
+      return parts.join("");
+    } } });
+    const { docId } = await box.ask("Write a letter to Ana: the rink opens on May 4").finally(() => { Date.now = clock; });
+    const texts = () => box.docs.get(docId).content.blocks.map((b) => b.runs[0].text);
+    const all = texts();
+    assert.equal(all[0], "Our rink");
+    box.docs.undo(docId, device.id);
+    assert.deepEqual([texts()[0], texts().includes("The rink opens on May 4.")], ["Our rink", false], "what came after is one step, a minute long");
+    box.docs.undo(docId, device.id);
+    assert.equal(texts()[0], "The rink");
+    assert.equal(box.docs.get(docId).canUndo, false);
+  });
+  it("after an answer that changed nothing, takes nothing back and says so", async () => {
+    const idle = setup({ model: saying("REPLACE b1: Hello Marie. See you Monday.", "Nothing to change.") });
+    const one = idle.start(letter);
+    const { changeSetId } = await idle.ask("Shorten the first paragraph", { docId: one.id });
+    idle.docs.settle(one.id, changeSetId, { accept: "all" }, device.id);
+    assert.match((await idle.ask("Correct the spelling in the second paragraph", { docId: one.id })).text, /no change to propose/);
+    assert.match((await idle.ask("Undo that", { docId: one.id })).text, /changed nothing in this document/);
+    assert.equal(idle.docs.get(one.id).content.blocks[0].runs[0].text, after);
+    // Asked once more, or for the changes by their number, it goes back.
+    const first = () => idle.docs.get(one.id).content.blocks[0].runs[0].text;
+    assert.match((await idle.ask("Undo that", { docId: one.id })).text, /last change is undone/);
+    assert.equal(first(), before);
+    const none = async () => void (await idle.ask("Correct the spelling in the second paragraph", { docId: one.id }));
+    await none();
+    assert.match((await idle.ask("Redo that", { docId: one.id })).text, /change is back/);
+    await none();
+    assert.match((await idle.ask("Undo the last 2 changes", { docId: one.id })).text, /undone/);
+    assert.equal(first(), before);
+    // Every answer to a phone tied to the document names it: a question there is no request that failed.
+    idle.docs.redo(one.id, device.id);
+    const phone = { ...device, kind: "phone", scope: { docId: one.id, canEdit: true } };
+    const say = async (text) => (await idle.ended(idle.engine.send(idle.session.id, { text }, phone).assistant.id)).text;
+    await say("What day is the meeting?");
+    assert.match(await say("Undo that"), /last change is undone/);
+  });
   it("leaves the rest to the model: other orders, other things to cancel, a device that may not write", async () => {
     const { model, box, doc, set, say, now } = await change();
     box.docs.settle(doc.id, set, { accept: "all" }, device.id);

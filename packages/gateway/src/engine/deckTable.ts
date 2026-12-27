@@ -3,7 +3,6 @@ import { fold } from "./language.js";
 import { stripMarks } from "./markdown.js";
 
 /** The ROW lines of a slide as a table, however the model laid them out. */
-const MAX_ROWS = 14;
 const MAX_COLUMNS = 6;
 
 /** The cells of each row, the empty ones too: « ROW: | Mon | Tue » has an empty corner, « ROW: | Mon | Tue | » only its bars. */
@@ -98,13 +97,6 @@ function tableOf(rows: string[][]): Slide["table"] | undefined {
   const columns = Math.max(lines[0]!.length, Math.min(MAX_COLUMNS, Math.max(...lines.map((row) => row.length))));
   const even = lines.map((row) => Array.from({ length: columns }, (_, c) => (c === columns - 1 ? row.slice(c).filter(Boolean).join(" / ") : (row[c] ?? ""))));
   return columns < 2 ? undefined : { headers: even[0]!, rows: even.slice(1) };
-}
-
-/** Twenty prices do not stand on one slide: as many tables as it takes, of the same length when there may be more slides. */
-export function partsOf(table: NonNullable<Slide["table"]>, even: boolean): Array<NonNullable<Slide["table"]>> {
-  const { headers, rows } = table;
-  const size = even ? Math.ceil(rows.length / Math.ceil(rows.length / MAX_ROWS)) : MAX_ROWS;
-  return Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => ({ headers, rows: rows.slice(i * size, (i + 1) * size) }));
 }
 
 /** Rows parted by an empty line: a second table when it has other columns, or titles of its own over its figures. */

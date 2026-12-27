@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ariaKeys, matchKeys, showKeys } from "./keys.js";
+import { ariaKeys, isComposing, matchKeys, showKeys } from "./keys.js";
 
 const press = (key: string, held: Partial<Record<"metaKey" | "ctrlKey" | "altKey" | "shiftKey", boolean>> = {}, code?: string) => ({
   key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...held,
@@ -27,5 +27,19 @@ describe("keys", () => {
     expect(matchKeys(press("/", { shiftKey: true }), "/", false)).toBe(true);
     expect(matchKeys(press("+", { metaKey: true, shiftKey: true }), "Mod++", true)).toBe(true);
     expect(matchKeys(press("ß", { altKey: true }, "KeyS"), "Alt+S", true)).toBe(true);
+  });
+
+  it("take the place of a letter that is not Latin, and never the place of one that is", () => {
+    expect(matchKeys(press("ы", { ctrlKey: true }, "KeyS"), "Mod+S", false)).toBe(true);
+    expect(matchKeys(press("σ", { metaKey: true }, "KeyS"), "Mod+S", true)).toBe(true);
+    // The A of a French keyboard stands where others have Q.
+    expect(matchKeys(press("a", { ctrlKey: true }, "KeyQ"), "Mod+Q", false)).toBe(false);
+    expect(matchKeys(press("a", { ctrlKey: true }, "KeyQ"), "Mod+A", false)).toBe(true);
+  });
+
+  it("belong to the word being composed, until the Enter that chose it in Safari", () => {
+    expect(isComposing({ isComposing: true, keyCode: 13 })).toBe(true);
+    expect(isComposing({ isComposing: false, keyCode: 229 })).toBe(true);
+    expect(isComposing({ isComposing: false, keyCode: 13 })).toBe(false);
   });
 });

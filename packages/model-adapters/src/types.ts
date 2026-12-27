@@ -24,6 +24,8 @@ export interface ModelLaunchContext {
   pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
+  /** Optional path to what the model learned in training, a LoRA adapter in GGUF form (`--lora`). */
+  tuningPath?: string;
   /** Bounded KV context length in tokens (`-c`). */
   contextTokens: number;
   /** Bounded maximum generated output tokens (`-n`). */

@@ -3,7 +3,9 @@ import {
   readSourceRef,
   type AppState,
   type CanvasDoc,
+  type ChangeSet,
   type ChatMessage,
+  type Comparison,
   type Device,
   type GatewayEvent,
   type SessionDetail,
@@ -92,19 +94,46 @@ export function detailFor(guard: Guard, session: SessionDetail): SessionDetail {
   return {
     ...sessionFor(guard, session),
     messages: shown.map((message) => messageFor(guard, message)),
-    changeSets: session.changeSets.filter((set) => guard.sees(session.id, set.docId)),
+    changeSets: session.changeSets.filter((set) => guard.sees(session.id, set.docId)).map((set) => changesFor(guard, set)),
     approvals: session.approvals.filter((approval) => ids.has(approval.messageId)),
   };
 }
+
+/**
+ * What was asked, when only the answer says which document it is about: the request was sent before anyone knew.
+ * Null when the phone has it already.
+ */
+export function requestOf(guard: Guard, sessions: Ports["sessions"], answer: ChatMessage): ChatMessage | null {
+  if (answer.role !== "assistant") return null;
+  const { messages } = sessions.get(answer.sessionId);
+  const asked = messages.slice(0, messages.findIndex((one) => one.id === answer.id)).findLast((one) => one.role === "user");
+  return asked && !guard.seesMessage(asked) ? messageFor(guard, asked) : null;
+}
+
+const nameOnly = <T extends { sourcePath: string; fileName: string }>(one: T): T => (readSourceRef(one.sourcePath).kind === "file" ? { ...one, sourcePath: one.fileName } : one);
+
+const comparisonFor = ({ before, after, differences, notes }: Comparison): Comparison => ({
+  before: nameOnly(before),
+  after: nameOnly(after),
+  differences: differences.map((one) => ({ ...one, ...(one.from ? { from: nameOnly(one.from) } : {}), ...(one.to ? { to: nameOnly(one.to) } : {}) })),
+  notes,
+});
 
 /** The name of a file is enough on a phone: its place on this computer is not said. */
 export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
   if (!guard.narrow) return message;
   return {
     ...message,
-    citations: message.citations.map((one) => (readSourceRef(one.sourcePath).kind === "file" ? { ...one, sourcePath: one.fileName } : one)),
+    citations: message.citations.map(nameOnly),
+    ...(message.compared ? { compared: comparisonFor(message.compared) } : {}),
     attachments: message.attachments.map((one) => ("path" in one ? { ...one, path: one.name } : one)),
   };
+}
+
+/** The same for where the new words were read. */
+export function changesFor(guard: Guard, set: ChangeSet): ChangeSet {
+  if (!guard.narrow) return set;
+  return { ...set, changes: set.changes.map((change) => (change.sources ? { ...change, sources: change.sources.map(nameOnly) } : change)) };
 }
 
 /** Paths of this computer say who the person is and how they file things: not for a phone. */
@@ -158,7 +187,7 @@ export function eventFor(guard: Guard, device: Device, event: GatewayEvent): Gat
     case "doc_closed":
       return guard.sees(event.sessionId, event.docId) ? event : null;
     case "changes":
-      return guard.sees(event.sessionId, event.changeSet.docId) ? event : null;
+      return guard.sees(event.sessionId, event.changeSet.docId) ? { ...event, changeSet: changesFor(guard, event.changeSet) } : null;
     case "approval":
       return guard.seesPart(event.approval.sessionId, event.approval.messageId) ? event : null;
     case "device":

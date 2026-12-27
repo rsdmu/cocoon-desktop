@@ -10,9 +10,9 @@ const slide = (id, bullets = 2, more = {}) => ({ id, layout: "content", title: `
 const chart = { type: "bar", labels: ["May", "June"], series: [{ name: "Monthly visits", values: [3, 4] }] };
 const table = { headers: ["Cost of the trip", "Amount"], rows: [["Bus", "$40"], ["Lunch", "$9"]] };
 /** The deck after as many steps as it takes. */
-function fit(slides, count) {
+function fit(slides, count, over = []) {
   let now = slides;
-  for (let ops = towards(now, count); ops.length; ops = towards(now, count)) now = applyDocOps({ kind: "slides", slides: now }, ops).slides;
+  for (let ops = towards(now, count, over); ops.length; ops = towards(now, count, over)) now = applyDocOps({ kind: "slides", slides: now }, ops).slides;
   return now;
 }
 const titles = (slides) => slides.map((s) => s.title);
@@ -32,10 +32,18 @@ describe("the number of slides that was asked for", () => {
     let now = [slide("a"), slide("b"), slide("c")];
     for (let ops = towards(now, { slides: 4, most: true }, over); ops.length; ops = towards(now, { slides: 4, most: true }, over)) now = applyDocOps({ kind: "slides", slides: now }, ops).slides;
     assert.deepEqual(now.map((s) => s.id), ["a", "b", "p", "c"]);
-    assert.equal(saysOver(over, "en"), "q (a chart); r (2 points)");
-    assert.equal(saysOver([more("p", "b", { table: { ...table, rows: [["Bus", "$4"]] } })], "fr"), "p (un tableau de 1 ligne)");
+    assert.equal(saysOver(over.map((one) => one.slide), "en"), "q (a chart); r (2 points)");
+    assert.equal(saysOver([more("p", "b", { table: { ...table, rows: [["Bus", "$4"]] } }).slide], "fr"), "p (un tableau de 1 ligne)");
     assert.equal(towards(now, { slides: 6, most: true }, over).length, 1);
     assert.deepEqual(over.map((o) => o.slide.id), ["r"], "a slide that is not there has nothing after it");
+  });
+  it("what is not there is said once for a table or points that went over several slides", () => {
+    const [bus, day] = [{ title: "Prices (continued)", table }, { title: "Prices", table: { headers: ["Day"], rows: [["Monday"]] } }].map((own) => slide("x", 0, own));
+    assert.equal(saysOver([bus, bus, day], "en"), "Prices (a table of 4 rows); Prices (a table of 1 row)");
+    assert.equal(saysOver([bus, bus, day], "en", [{ ...bus, title: "Prices" }]), "Prices (4 more rows); Prices (a table of 1 row)");
+    assert.equal(saysOver([slide("a", 6, { title: "Rules" }), slide("b", 1, { title: "Rules (continued)" })], "en"), "Rules (7 points)");
+    assert.equal(saysOver(Array.from({ length: 7 }, (_, i) => slide(`s${i}`, 1)), "fr").split("; ").at(-1), "et 1 autre");
+    assert.equal(saysOver([slide("c", 0, { chart }), slide("d", 0, { title: "About c", chart })], "en"), "About c (a chart); About c (a chart)");
   });
   it("a few points without room come after all the rest, and go back on their slide when its chart has left it", () => {
     const over = [{ after: "b", slide: slide("p", 1) }];
@@ -53,6 +61,16 @@ describe("the number of slides that was asked for", () => {
     assert.equal(next.slide.id, "t", "a table before a few points");
     const sides = [slide("a"), slide("b", 1, { layout: "two_columns", bulletsRight: ["x"] })];
     assert.deepEqual(towards(sides, { slides: 2, most: true }, full), [], "two columns take no more");
+  });
+  it("what came after points that are back on their slide comes after it", () => {
+    const over = [{ after: "a", slide: slide("p", 1) }, { after: "p", slide: slide("q", 1) }];
+    const now = fit([slide("a", 3), slide("c")], { slides: 2, most: true }, over);
+    assert.deepEqual([now.map((s) => s.bullets), over], [[["a 1", "a 2", "a 3", "p 1", "q 1"], ["c 1", "c 2"]], []]);
+  });
+  it("rows that go on have a slide of their own after all the rest: they can stay with the others", () => {
+    const deck = [slide("a"), slide("b", 0, { layout: "table", table }), slide("c", 8)];
+    const over = () => [{ after: "b", slide: slide("r", 0, { layout: "table", table }), rest: "b" }, { after: "c", slide: slide("p", 3) }];
+    assert.deepEqual([4, 5].map((slides) => fit(deck, { slides, most: true }, over()).map((s) => s.id)), [["a", "b", "c", "p"], ["a", "b", "r", "c", "p"]]);
   });
   it("too many: the two shortest that follow each other stand side by side", () => {
     const deck = [slide("a", 1), slide("b", 4), slide("c", 3), slide("d", 2), slide("e", 5)];

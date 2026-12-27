@@ -4,6 +4,7 @@ import { plural, useT } from "../../i18n/index.js";
 import { chatWords, counted } from "../../i18n/chat.js";
 import { useLocale, useMe } from "../../client/store.js";
 import { tell } from "../areas.js";
+import { placeOf } from "../canvas/work.js";
 
 function a1(row: number, col: number): string {
   let letters = "";
@@ -22,6 +23,7 @@ export function placeOfChange(docId: string, change: Change | undefined): Parame
     const to = a1(Math.max(...rows), Math.max(...cols));
     return { docId, range: { sheetId: op.sheetId, a1: from === to ? from : `${from}:${to}` } };
   }
+  if (op.op === "set_table_cells" || op.op === "set_fields") return { docId, ...placeOf(op) };
   if ("blockId" in op) return { docId, blockId: op.blockId };
   if ("slideId" in op) return { docId, slideId: op.slideId };
   if (op.op === "insert_block") return { docId, blockId: op.afterId ?? undefined };
@@ -40,7 +42,7 @@ function WorkLine({ children, act, onPress }: { children: string; act?: string; 
 }
 
 const show = (place: Parameters<typeof tell<"reveal">>[1]) => {
-  tell("reveal", place);
+  tell("reveal", { ...place, asked: true });
 };
 
 /** What is left of the proposals of one answer: a change that a later answer took in is told there, not here. */

@@ -38,6 +38,6 @@ Ces limites s’appliquent seulement dans la mesure permise par la loi. Au Québ
 
 ## Changements et questions
 
-Si cette page change, sa date change, et les versions précédentes restent dans l’[historique public du projet](https://github.com/cocoonlab/cocoon). Vos questions vont dans les [signalements](https://github.com/cocoonlab/cocoon/issues), qui sont publics : n’y mettez aucun renseignement personnel.
+Si cette page change, sa date change, et les versions précédentes restent dans l’[historique public du projet](https://github.com/cocoonlab/cocoon-desktop). Vos questions vont dans les [signalements](https://github.com/cocoonlab/cocoon-desktop/issues), qui sont publics : n’y mettez aucun renseignement personnel.
 
 Les versions française et anglaise ont la même valeur.

@@ -59,6 +59,9 @@ export class MockClient extends OfficeLinks implements CocoonClient {
       };
     }, 400);
   }
+  endPairing(): Promise<void> {
+    return this.reply(() => undefined);
+  }
   private async phoneArrives(sessionId: string, docId: string | null): Promise<void> {
     await this.wait(5000);
     if (this.held.app.devices.some((one) => one.status === "waiting")) return;

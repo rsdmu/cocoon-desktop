@@ -23,9 +23,11 @@ BROWSERS = [
 def browser() -> Iterator[object]:
     from playwright.sync_api import sync_playwright
 
-    path = next((path for path in BROWSERS if pathlib.Path(path).is_file()), None)
+    # `COCOON_BROWSER`: `firefox` or `webkit` (the engine of Safari), once `playwright install` has brought it.
+    engine = os.environ.get("COCOON_BROWSER", "chromium")
+    path = next((path for path in BROWSERS if pathlib.Path(path).is_file()), None) if engine == "chromium" else None
     with sync_playwright() as playwright:
-        running = playwright.chromium.launch(headless=True, executable_path=path)
+        running = getattr(playwright, engine).launch(headless=True, executable_path=path)
         yield running
         running.close()
 

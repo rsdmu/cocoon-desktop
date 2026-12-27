@@ -116,7 +116,8 @@ export async function editWhole(run: Run, doc: CanvasDoc, blocks: Block[], mater
   const usable = !run.cut && !talk && fresh.length > 0;
   run.live.mark(step, usable ? "done" : "failed");
   if (!usable) return null;
-  const subject = email && named ? stripMarks(named[1]!).replace(/\*+$/, "").trim().slice(0, 200) : "";
+  // The subject that the request gives word for word is in `run.also` already.
+  const subject = email && named && !run.also ? stripMarks(named[1]!).replace(/\*+$/, "").trim().slice(0, 200) : "";
   return [
     ...(subject ? [{ op: { op: "set_email" as const, subject } }] : []),
     ...differences(old, fresh, run.request),

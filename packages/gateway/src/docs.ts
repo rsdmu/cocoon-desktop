@@ -1,8 +1,8 @@
 import { emptyContent } from "@cocoon/shared";
 import { GatewayError, type Bus, type DocsPort, type FilesPort, type GrantsPort, type SessionsPort, type SettingsPort, type Vault } from "./ports.js";
-import { adoptImages, imagesOf, readAsset } from "./docs/assets.js";
+import { adoptImages, imagesOf, originalOf, readAsset } from "./docs/assets.js";
 import { createDecisions } from "./docs/decisions.js";
-import { createEdits } from "./docs/edits.js";
+import { createEdits, DRAFT } from "./docs/edits.js";
 import { createMaker } from "./docs/maker.js";
 import { createOpening } from "./docs/opening.js";
 import { toCanvas } from "./docs/record.js";
@@ -85,7 +85,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       bus.emit({ type: "doc_closed", sessionId, docId: id });
     },
 
-    apply(id, baseRevision, ops, by) {
+    apply(id, baseRevision, ops, by, { step = false } = {}) {
       const record = find(id);
       if (baseRevision !== record.revision) throw new GatewayError("stale", WORDS.stale, toCanvas(record));
       checkOps(ops);
@@ -94,7 +94,8 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       const view = applyOps(record.present, stamped);
       adoptImages(vault, uploads, record, ops);
       if (ops.some((op) => op.op === "set_title")) record.autoTitle = false;
-      return commit(record, view, by, { label: labelOf(ops), key: editKey(ops) });
+      const key = by.author === "cocoon" ? DRAFT : editKey(ops);
+      return commit(record, view, by, { label: labelOf(ops), key: step ? null : key });
     },
 
     undo: (id, deviceId) => walk(id, deviceId, "undo"),
@@ -103,13 +104,13 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
     async download(id, format, marked) {
       checkFormat(format);
       const record = find(id);
-      return files.render(toCanvas(record), format, { marked, locale: settings.get().locale, images: imagesOf(vault, record) });
+      return files.render(toCanvas(record), format, { marked, locale: settings.get().locale, images: imagesOf(vault, record), original: () => originalOf(vault, record) });
     },
 
     source(id) {
       const record = find(id);
       const { content } = record.present;
-      const bytes = record.hasSource ? vault.readBytes(`docsource/${id}`) : null;
+      const bytes = originalOf(vault, record);
       if (!bytes || content.kind !== "source") throw new GatewayError("not_found", WORDS.notSource);
       return { bytes, mime: content.mime };
     },
@@ -118,5 +119,6 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
 
     putUpload: (name, bytes) => uploads.put(name, bytes),
     getUpload: (uploadId) => uploads.get(uploadId),
+    halves: (id) => find(id).halves ?? {},
   };
 }

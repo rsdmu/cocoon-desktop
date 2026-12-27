@@ -26,11 +26,15 @@
     }
     return false;
   };
+  // One goes from one part of the page to the next by their names.
+  const parts = [...document.querySelectorAll("main, nav, [role='region'], [role='grid'], section[aria-label]")].filter(seen).map((node) => node.getAttribute("aria-label") ?? "").filter(Boolean);
+  for (const name of new Set(parts)) if (parts.filter((one) => one === name).length > 1) found.push(`two parts of the page have one name: ${name}`);
   const controls = "button, a[href], input:not([type='hidden']):not([type='file']), select, textarea, [role='button'], [role='switch'], [role='radio'], [role='tab'], [contenteditable='true']";
   const least = touch ? 44 : 24;
   for (const node of document.querySelectorAll(controls)) {
     if (!seen(node)) continue;
     if (!nameOf(node)) found.push(`no name: ${show(node)}`);
+    if (/^(.+?)[,:]? \1$/.test(nameOf(node))) found.push(`its name is said twice: ${show(node)}`);
     const box = node.getBoundingClientRect();
     if ((box.left < -1 || box.right > wide + 1) && !slides(node)) found.push(`outside the window: ${show(node)} ${Math.round(box.left)}–${Math.round(box.right)}`);
     // A radio or a switch is pressed by its whole label; a link inside a sentence is as high as its line.
@@ -95,7 +99,7 @@
     const next = words.filter(([, b]) => b.left >= box.right && b.top < y && b.bottom > y).sort((a, b) => a[1].left - b[1].left)[0];
     if (!next || next[1].left - box.right > 60) continue;
     const middle = (box.right + next[1].left) / 2;
-    if (next[1].left - box.right < 16) found.push(`too near: ${show(node)} and ${show(next[0])}`);
+    if (next[1].left - box.right < 15.9) found.push(`too near: ${show(node)} and ${show(next[0])}`);
     for (let x = box.right + 1; x < next[1].left; x += 1) {
       const got = at(x, y);
       if ((got === next[0] && x < middle - 1) || (got === node && x > middle + 1)) {

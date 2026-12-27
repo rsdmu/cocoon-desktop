@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
+import { letterOf } from "@cocoon/kit";
 import type { Sheet } from "@cocoon/shared";
 import { jump, rangeOf, usedSize, type Pos, type Sel } from "./range.js";
 import type { CellAct } from "./SheetTools.js";
@@ -68,8 +69,9 @@ export function useGridKeys(o: Options) {
 
   return (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
-    const press = { key: event.key, mod: event.metaKey || event.ctrlKey, shift: event.shiftKey };
-    const { key, mod, shift } = press;
+    const mod = event.metaKey || event.ctrlKey;
+    const press = { key: mod ? letterOf(event) : event.key, mod, shift: event.shiftKey };
+    const { key, shift } = press;
     const leave = leaving.current;
     leaving.current = key === "Escape" || (leave && key === "Shift");
     if ((leave && key === "Tab") || (event.altKey && ARROWS[key])) return;

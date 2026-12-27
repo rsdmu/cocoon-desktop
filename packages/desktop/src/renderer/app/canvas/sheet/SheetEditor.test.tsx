@@ -1,8 +1,8 @@
-import { cleanup, render, screen, waitFor, within, renderHook } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within, renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CanvasDoc, ChangeSet, Cell } from "@cocoon/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { actions, client, useDoc } from "../../../client/store.js";
+import { actions, client, useDoc, useSelection } from "../../../client/store.js";
 import { startMock } from "../../../client/mock/start.js";
 import { tell } from "../../areas.js";
 import { useChosen } from "../chosen.js";
@@ -39,7 +39,7 @@ afterEach(cleanup);
 describe("SheetEditor", () => {
   it("is a grid that tells its size and its active cell", async () => {
     render(<Held />);
-    const grid = screen.getByRole("grid", { name: "Sheet One" });
+    const grid = screen.getByRole("grid", { name: "One" });
     expect(Number(grid.getAttribute("aria-rowcount"))).toBeGreaterThan(100);
     grid.focus();
     await userEvent.keyboard("{ArrowDown}{ArrowRight}");
@@ -109,8 +109,23 @@ describe("SheetEditor", () => {
   it("goes to a place asked from the conversation, on its own sheet", async () => {
     render(<Held />);
     tell("reveal", { docId: doc.id, range: { sheetId: "two", a1: "C3:D4" } });
-    await waitFor(() => expect(screen.getByRole("grid", { name: "Sheet Two" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("grid", { name: "Two" })).toBeTruthy());
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Cell" }).value).toBe("C3");
+  });
+
+  it("gives the next request the cells the person chose, never those Cocoon shows", async () => {
+    render(<Held />);
+    const told = renderHook(() => useSelection()).result;
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(told.current?.range?.a1).toBe("A2"));
+    act(() => tell("reveal", { docId: doc.id, range: { sheetId: "one", a1: "B3" } }));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Cell" }).value).toBe("B3");
+    // Longer than a choice takes to be told.
+    await act(() => new Promise((done) => setTimeout(done, 250)));
+    expect(told.current).toBeNull();
+    await userEvent.keyboard("{ArrowUp}");
+    await waitFor(() => expect(told.current?.range?.a1).toBe("B2"));
   });
 });
 

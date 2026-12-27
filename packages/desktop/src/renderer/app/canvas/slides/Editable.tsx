@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import { isComposing } from "@cocoon/kit";
 import { flushSync } from "react-dom";
 
 export interface EditableProps {
@@ -56,7 +57,7 @@ export function Editable({ value, label, className, placeholder, onChange, onKey
       onInput={(e) => onChange((e.currentTarget.textContent ?? "").replace(/[\r\n]+/g, " "))}
       onPaste={paste}
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
+        if (isComposing(e.nativeEvent)) return;
         onKey?.(e, caretOf(e.currentTarget));
         // One line each: Enter never breaks the line of a title or a cell.
         if (e.key === "Enter" && !e.defaultPrevented) e.preventDefault();

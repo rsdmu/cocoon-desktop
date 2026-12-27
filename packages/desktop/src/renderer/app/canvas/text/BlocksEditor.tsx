@@ -57,11 +57,12 @@ export function BlocksEditor(props: BlocksEditorProps) {
     const follow = () => core.follow();
     const hide = () => core.flush();
     document.addEventListener("selectionchange", follow);
-    window.addEventListener("pagehide", hide);
+    // Before the store, which then sends these words with the rest.
+    window.addEventListener("pagehide", hide, true);
     return () => {
       off();
       document.removeEventListener("selectionchange", follow);
-      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pagehide", hide, true);
       core.flush();
       core.root = null;
     };
@@ -119,7 +120,7 @@ export function BlocksEditor(props: BlocksEditorProps) {
               key={block.id}
               docId={docId} block={block} kind={item.kind} n={numbers.get(block.id)}
               lang={blockLanguage(block, lang)} holder={blank ? (placeholder ?? t("placeholder")) : undefined}
-              proposal={proposal} stale={item.kind === "block" ? item.stale : undefined} held={held === block.id}
+              proposal={proposal} stale={item.kind === "block" ? item.stale : undefined} cells={item.kind === "block" ? item.cells : undefined} held={held === block.id}
               after={move ? firstWords(blocks[indexOf(blocks, move)]) : undefined}
               readOnly={readOnly} canSettle={!readOnly} acts={acts}
             />
@@ -210,17 +211,22 @@ function useHeld(core: EditorCore, items: Item[], here: string[], within: boolea
 }
 
 function useReveal(root: React.RefObject<HTMLElement | null>, docId: string): void {
+  const timer = useRef(0);
   useEffect(() => hear("reveal", (to) => {
     if (to.docId !== docId || !to.blockId) return;
     const id = quoted(to.blockId);
-    const el = root.current?.querySelector<HTMLElement>(`[data-bid=${id}],[data-pid=${id}]`);
+    const block = root.current?.querySelector<HTMLElement>(`[data-bid=${id}],[data-pid=${id}]`);
+    const el = (to.cell && block?.querySelector<HTMLElement>(`[data-cell="${to.cell}"]`)) || block;
     if (!el) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-    el.classList.remove("cv-pulse");
+    // One place at a time: the one shown before says nothing more.
+    const rest = () => root.current?.querySelectorAll(".cv-pulse").forEach((one) => one.classList.remove("cv-pulse"));
+    rest();
     void el.offsetWidth;
     el.classList.add("cv-pulse");
-    window.setTimeout(() => el.classList.remove("cv-pulse"), 1800);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(rest, 1800);
   }), [root, docId]);
 }
 

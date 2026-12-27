@@ -10,9 +10,9 @@
 }
 .cv-slides-room { display: flex; height: 100%; min-height: 420px; }
 .cv-strip { width: 148px; flex: none; }
-/* The slide takes all the room there is; what stands under it keeps one line. */
+/* The slide takes all the room there is; what stands under it keeps one line. In a low window it is never so small that its words do not fit. */
 .cv-stage { flex: 1; min-width: 0; min-height: 0; container-type: size; overflow: auto; display: grid; align-content: safe center; justify-content: safe center; padding: var(--ct-space-1) var(--ct-space-1) 0 var(--ct-space-6); scrollbar-width: thin; scrollbar-color: var(--ct-line-strong) transparent; }
-.cv-stage-in { --under: 60px; width: calc(min(100cqw, (100cqh - var(--under)) * 16 / 9) * var(--zoom, 1)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); padding-bottom: var(--ct-space-1); }
+.cv-stage-in { --under: 60px; width: calc(max(min(100cqw, 320px), min(100cqw, (100cqh - var(--under)) * 16 / 9)) * var(--zoom, 1)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); padding-bottom: var(--ct-space-1); }
 
 /* What is proposed, and the notes it changes, are seen without scrolling. */
 .cv-stage-in:has(.cv-proposal) { --under: 108px; }
@@ -42,3 +42,6 @@
   .cv-strip { order: 2; width: auto; }
   .cv-stage { padding-inline: var(--ct-space-half); }
 }
+
+/* A phone held sideways: the slide is seen whole, small; « Zoom » makes it readable. */
+@media (max-height: 520px) { .cv-slides-room { min-height: 180px; } }

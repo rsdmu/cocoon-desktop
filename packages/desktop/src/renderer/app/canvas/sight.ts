@@ -10,7 +10,7 @@ const DRAWN_MS = 1500;
 
 /** The kinds an editor draws where they stand. Of the others, the foot says the words. */
 const DRAWN = new Set([
-  "replace_block", "insert_block", "delete_block", "move_block", "set_cells",
+  "replace_block", "insert_block", "delete_block", "move_block", "set_table_cells", "set_cells", "set_fields",
   "replace_slide", "insert_slide", "delete_slide", "move_slide", "set_email",
 ]);
 
@@ -18,8 +18,8 @@ const room = () => document.querySelector<HTMLElement>(".cv-work");
 const drawingsOf = (id: string) => [...(room()?.querySelectorAll<HTMLElement>(`[data-change="${id.replace(/["\\]/g, "\\$&")}"]`) ?? [])];
 
 /** Goes to a change, in whichever editor holds it. */
-export function bring(docId: string, change: Change): void {
-  tell("reveal", { docId, ...placeOf(change.op) });
+export function bring(docId: string, change: Change, asked = true): void {
+  tell("reveal", { docId, ...placeOf(change.op), ...(asked ? { asked } : {}) });
   // The fields of an email have no place of their own to name.
   if (change.op.op === "set_email") drawingsOf(change.id)[0]?.scrollIntoView({ block: "center" });
 }

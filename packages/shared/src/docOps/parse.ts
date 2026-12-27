@@ -1,3 +1,4 @@
+import type { FieldBox, FormField } from "../formField.js";
 import type { Author, Block, Cell, DocContent, DocOp, EmailContent, Sheet, SheetChart, Slide, SourcePage, TextRun } from "../workspace.js";
 import { MAX_COLS, MAX_ROWS, parseA1 } from "../formula.js";
 import { DocOpError } from "./error.js";
@@ -20,6 +21,7 @@ const LIMITS = {
   bullets: 200,
   people: 500,
   pages: 5_000,
+  fields: 5_000,
 };
 
 type Fields = Record<string, unknown>;
@@ -232,6 +234,35 @@ function parseEmail(input: unknown, where: string): EmailContent {
   return email;
 }
 
+const yes = (v: unknown, where: string): true => (v === true ? v : wrong(where));
+/** The name that the file gives to a field: any words. */
+const fieldId = (v: unknown, where: string): string => text(v, 500, where) || wrong(where);
+
+const fieldBox = (v: unknown, where: string): FieldBox => {
+  const [left, top, width, height] = array(v, 4, where, finite);
+  return left === undefined || top === undefined || width === undefined || height === undefined ? wrong(where) : [left, top, width, height];
+};
+
+function parseField(input: unknown, where: string): FormField {
+  const o = object(input, where);
+  const at = (key: string) => `${where}.${key}`;
+  return {
+    id: fieldId(o.id, at("id")),
+    page: whole(o.page, 0, 1_000_000, at("page")),
+    box: fieldBox(o.box, at("box")),
+    ...(o.boxes === undefined ? {} : { boxes: array(o.boxes, LIMITS.fields, at("boxes"), fieldBox) }),
+    label: text(o.label, LIMITS.text, at("label")),
+    ...(o.part === undefined ? {} : { part: text(o.part, LIMITS.text, at("part")) }),
+    type: one(o.type, ["text", "check", "choice", "signature"], at("type")),
+    value: text(o.value, LIMITS.text, at("value")),
+    ...(o.was === undefined ? {} : { was: text(o.was, LIMITS.text, at("was")) }),
+    ...(o.options === undefined ? {} : { options: array(o.options, LIMITS.fields, at("options"), words(LIMITS.text)) }),
+    ...(o.lines === undefined ? {} : { lines: yes(o.lines, at("lines")) }),
+    ...(o.most === undefined ? {} : { most: whole(o.most, 1, LIMITS.text, at("most")) }),
+    ...(o.locked === undefined ? {} : { locked: yes(o.locked, at("locked")) }),
+  };
+}
+
 /** A whole document from outside: the Word pane, a plugin. Formulas are not calculated here. */
 export function parseContent(input: unknown): DocContent {
   const o = object(input, "content");
@@ -255,6 +286,7 @@ export function parseContent(input: unknown): DocContent {
           const p = object(page, w);
           return { number: whole(p.number, 0, 1_000_000, `${w}.number`), text: text(p.text, LIMITS.text, `${w}.text`), ocr: flag(p.ocr, `${w}.ocr`) };
         }),
+        ...(o.fields === undefined ? {} : { fields: unique(array(o.fields, LIMITS.fields, "fields", parseField), "fields") }),
       };
     default:
       return wrong("kind");
@@ -276,6 +308,25 @@ function parseOp(input: unknown, where: string): DocOp {
       return { op, blockId: id(o.blockId, at("blockId")) };
     case "move_block":
       return { op, blockId: id(o.blockId, at("blockId")), afterId: idOrNull(o.afterId, at("afterId")) };
+    case "set_table_cells":
+      return {
+        op,
+        blockId: id(o.blockId, at("blockId")),
+        cells: array(o.cells, LIMITS.cells, at("cells"), (item, w) => {
+          const c = object(item, w);
+          return { row: whole(c.row, 0, MAX_ROWS - 1, `${w}.row`), col: whole(c.col, 0, MAX_COLS - 1, `${w}.col`), text: text(c.text, LIMITS.text, `${w}.text`) };
+        }),
+        ...(o.beside === undefined ? {} : { beside: text(o.beside, LIMITS.text, at("beside")) }),
+      };
+    case "set_fields":
+      return {
+        op,
+        fields: array(o.fields, LIMITS.fields, at("fields"), (item, w) => {
+          const f = object(item, w);
+          return { id: fieldId(f.id, `${w}.id`), value: text(f.value, LIMITS.text, `${w}.value`) };
+        }),
+        ...(o.beside === undefined ? {} : { beside: text(o.beside, LIMITS.text, at("beside")) }),
+      };
     case "set_cells":
       return {
         op,
