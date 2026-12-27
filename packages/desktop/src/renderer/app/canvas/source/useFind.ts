@@ -18,13 +18,15 @@ export interface Find {
 
 /** The same hit when it still stands, else the next one, else the first. */
 const after = (hits: Hit[], was: Hit | null): Hit | null =>
+  hits.find((one) => one.page === was?.page && one.start === was.start) ??
   hits.find((one) => !was || one.page > was.page || (one.page === was.page && one.start >= was.start)) ?? hits[0] ?? null;
 
 /**
  * Reads the pages one after the other from the one in sight, so that the first match comes at once.
+ * `ordered`: the hits of a page as one reads them.
  * `written`: what the person writes over the pages. When it changes they are counted again, and nothing moves.
  */
-export function useFind(count: number, textOf: (page: number) => Promise<string>, written: string, pageNow: () => number, onHit: (hit: Hit) => void): Find {
+export function useFind(count: number, textOf: (page: number) => Promise<string>, ordered: (page: number, hits: Hit[]) => Promise<Hit[]>, written: string, pageNow: () => number, onHit: (hit: Hit) => void): Find {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ hits: Hit[]; busy: boolean }>({ hits: [], busy: false });
@@ -62,7 +64,8 @@ export function useFind(count: number, textOf: (page: number) => Promise<string>
         const known = folds.current.get(page);
         const words = known?.from === from ? known.words : fold(from);
         folds.current.set(page, { from, words });
-        const found = findIn(page, words, query, MOST - total);
+        const found = await ordered(page, findIn(page, words, query, MOST - total));
+        if (gone) return;
         if (found.length) {
           byPage.set(page, found);
           total += found.length;
@@ -82,7 +85,7 @@ export function useFind(count: number, textOf: (page: number) => Promise<string>
       gone = true;
       clearTimeout(start);
     };
-  }, [open, query, count, textOf, written, pageNow]);
+  }, [open, query, count, textOf, ordered, written, pageNow]);
 
   const { hits, busy } = result;
   const at = current ? hits.indexOf(current) : -1;
