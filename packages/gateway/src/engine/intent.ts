@@ -153,8 +153,8 @@ const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous
 
 /** What is only ever done to rows and columns: « sort by date », « arrondis les prix », « garde seulement les impayées ». */
 const SHEET_WORK = new RegExp(String.raw`(?:^|[.,;:!]\s*|\b(?:and|then|et|puis)\s+)(?:${[
-  "(?:re)?sort(?! of)", "alphabeti[sz]e", "order (?:the|these|those|this|them|it|by|my|rows|from)", "(?:rank|round|group)(?! \\d)", "multiply", "divide", "subtract", "deduct", "convert", "fill(?! me)", "rename", "split", "separate", "swap", "merge", "combine", "duplicate", "filter", "(?:keep|show|leave) only", "only (?:keep|show)",
-  "(?:re)?tri(?:e[rz]?)", "(?:re)?classe[rz]?", "(?:arrondi|converti|rempli|multipli|interverti)(?:[rst]?|ssez|e[rz]?|ssons)", "divise[rz]?", "soustra(?:i[st]|ire|yez)", "complete[rz]?", "renomme[rz]?", "(?:re)?groupe[rz]?", "separe[rz]?", "inverse[rz]?", "fusionne[rz]?", "combine[rz]?", "duplique[rz]?", "filtre[rz]?", "(?:garde|laisse|montre|affiche)[rz]? (?:seulement|uniquement|juste)",
+  "(?:re)?sort(?! of)", "alphabeti[sz]e", "order (?:the|these|those|this|them|it|by|my|rows|from)", "(?:rank|round|group)(?! \\d)", "multiply", "divide", "subtract", "deduct", "convert", "fill(?! me)", "rename(?! (?:the |this |my )?(?:file|folder)s?\\b)", "split", "separate", "swap", "merge", "combine", "duplicate", "filter", "(?:keep|show|leave) only", "only (?:keep|show)",
+  "(?:re)?tri(?:e[rz]?)", "(?:re)?classe[rz]?", "(?:arrondi|converti|rempli|multipli|interverti)(?:[rst]?|ssez|e[rz]?|ssons)", "divise[rz]?", "soustra(?:i[st]|ire|yez)", "complete[rz]?", "renomme[rz]?(?! (?:le |ce |mon |les |mes )?(?:fichier|dossier)s?\\b)", "(?:re)?groupe[rz]?", "separe[rz]?", "inverse[rz]?", "fusionne[rz]?", "combine[rz]?", "duplique[rz]?", "filtre[rz]?", "(?:garde|laisse|montre|affiche)[rz]? (?:seulement|uniquement|juste)",
 ].join("|")})\b`);
 
 export interface IntentInput {

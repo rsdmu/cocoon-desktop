@@ -112,6 +112,7 @@ const TALKS = [
   ["add-line-en", ["Add a sentence about parking behind the hall"], letter],
   ["add-line-fr", ["Ajoute une phrase sur le stationnement"], LETTRE],
   ["replace-point", ["Change the day of the meeting to Tuesday and say why it matters"], letter],
+  ["replace-point-fr", ["Change la date pour mardi et explique pourquoi"], LETTRE],
   ["long-text-one-point", ["In part 7, say that the key is now with the caretaker"], LONG],
   ["long-text-shorter", ["Make it shorter"], LONG],
   ["selection", [["Make this friendlier", { selection: { text: "The office is open.", blockIds: ["b_two"] } }]], letter],
