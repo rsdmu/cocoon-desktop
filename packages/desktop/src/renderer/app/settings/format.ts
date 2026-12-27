@@ -1,8 +1,8 @@
 import type { LocaleCode } from "@cocoon/shared";
+import { tagOf } from "@cocoon/kit";
 
-const tag = (locale: LocaleCode) => (locale === "fr" ? "fr-CA" : "en-CA");
 const unit = (locale: LocaleCode, value: number, name: string, digits: number) =>
-  new Intl.NumberFormat(tag(locale), { style: "unit", unit: name, maximumFractionDigits: digits }).format(value);
+  new Intl.NumberFormat(tagOf(locale), { style: "unit", unit: name, maximumFractionDigits: digits }).format(value);
 
 /** « 2.8 GB », « 2,8 Go ». */
 export function size(locale: LocaleCode, bytes: number): string {
@@ -12,4 +12,4 @@ export function size(locale: LocaleCode, bytes: number): string {
 }
 
 export const gigabytes = (locale: LocaleCode, value: number): string => unit(locale, value, "gigabyte", value < 10 ? 1 : 0);
-export const count = (locale: LocaleCode, value: number): string => new Intl.NumberFormat(tag(locale)).format(value);
+export const count = (locale: LocaleCode, value: number): string => new Intl.NumberFormat(tagOf(locale)).format(value);

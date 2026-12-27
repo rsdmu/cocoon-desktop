@@ -29,7 +29,7 @@ export function SlidesEditor({ doc, changeSets, readOnly }: EditorProps) {
     return (
       <div className="cv-slides">
         <State
-          kind="empty" scene="desk" title={t("emptyTitle")} line={readOnly ? t("emptyRead") : t("emptyLine")}
+          kind="empty" scene="desk" title={t("emptyTitle")}
           acts={readOnly ? undefined : <Button onPress={deck.add}>{t("add")}</Button>}
         />
       </div>

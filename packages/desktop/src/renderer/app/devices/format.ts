@@ -1,4 +1,5 @@
 import type { DocSummary, LocaleCode, SessionSummary } from "@cocoon/shared";
+import { tagOf } from "@cocoon/kit";
 import { nights } from "../../i18n/index.js";
 
 /** One path for all dark cells, run by run: no hairline between two cells at any size. */
@@ -24,7 +25,7 @@ export function fingerprintPairs(fingerprint: string): string[] {
 
 /** « in 3 hours », « tomorrow », « on Jan 4, 2027 ». */
 export function until(locale: LocaleCode, iso: string, now = Date.now()): string {
-  const tag = locale === "fr" ? "fr-CA" : "en-CA";
+  const tag = tagOf(locale);
   const minutes = Math.max(1, Math.round((new Date(iso).getTime() - now) / 60000));
   const relative = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
   if (minutes < 60) return relative.format(minutes, "minute");

@@ -134,11 +134,19 @@ const TALKS = [
   ["tone-warm", ["Write an email to the team: the potluck is on the 20th"], null, { tone: "warm" }],
   ["tone-formal-fr", ["Écris un courriel au directeur pour demander un congé le 12"], null, { tone: "formal" }],
   ["tone-plain-fr", [["Explique cet avis", file("piscine.txt")]], null, { tone: "plain" }],
+  ["app-in-french-ask", ["Pourquoi le ciel est-il bleu ?"], null, { locale: "fr" }],
+  ["app-in-french-ask-en", ["Why is the sky blue?"], null, { locale: "fr" }],
+  ["app-in-french-docqa", [["Combien coûte une parcelle ?", file("garden.txt")]], null, { locale: "fr" }],
+  ["app-in-french-email", ["Écris un courriel à Luc : la clé est chez le voisin"], null, { locale: "fr" }],
+  ["app-in-french-letter-en", ["Shorten this"], letter, { locale: "fr" }],
+  ["app-in-french-letter", ["Rends la lettre plus douce"], LETTRE, { locale: "fr" }],
+  ["app-in-french-sheet", ["Ajoute une ligne de total"], budget, { locale: "fr" }],
+  ["app-in-french-slides", ["Fais 4 diapos sur la bibliothèque"], null, { locale: "fr" }],
   ["terms", ["Write an email to our clients about the new hours"], null, { terminology: [{ use: "members", insteadOf: "clients" }], letterhead: { name: "Rivière Arts Centre", signature: "Ana Roy" } }],
 ];
 
 /** Every request to the server, in order, for each conversation of the list. */
-export async function render(family, { tuned = false } = {}) {
+export async function render(family, { tuned = false, locale = "en" } = {}) {
   const { file: name, adapterId } = FAMILIES[family];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `cocoon-prompts-${family}-`));
   const at = (one) => path.join(dir, one);
@@ -159,7 +167,7 @@ export async function render(family, { tuned = false } = {}) {
     const sent = [];
     for (const [title, requests, open, values] of TALKS) {
       fs.writeFileSync(at(`${name}.sent`), "");
-      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale: "en", ...values } });
+      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values } });
       const doc = open && box.start(structuredClone(open));
       for (const one of requests) {
         const [text, more] = Array.isArray(one) ? one : [one];

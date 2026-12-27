@@ -34,8 +34,13 @@ function NoAssistant({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
+/** The request in the message again, with the files that went with it, to be put otherwise. */
+export const putBack = (request: ChatMessage | undefined) => {
+  if (request) tell("compose", { text: request.text, attachments: request.attachments, focus: true });
+};
+
 /** Why an answer did not come, and the next act for that very reason. */
-export function Failure({ error, request, onRetry }: { error: NonNullable<ChatMessage["error"]>; request: string; onRetry?: () => void }) {
+export function Failure({ error, request, onRetry }: { error: NonNullable<ChatMessage["error"]>; request: ChatMessage | undefined; onRetry?: () => void }) {
   const t = useT(chatWords);
   const say = useSay();
   const me = useMe();
@@ -48,7 +53,7 @@ export function Failure({ error, request, onRetry }: { error: NonNullable<ChatMe
   if (code === "connector_off" && hasPages) acts.push(<Button key="go" kind="solid" onPress={() => go({ page: "connections" })}>{t("connections")}</Button>);
   if (code === "not_allowed" && hasPages) acts.push(<Button key="go" kind="solid" onPress={() => go({ page: "settings", section: "files" })}>{t("fileAccess")}</Button>);
   if (code === "too_large" || code === "bad_request" || code === "unsupported") {
-    acts.push(<Button key="edit" kind="solid" onPress={() => tell("compose", { text: request, focus: true })}>{t("editRequest")}</Button>);
+    acts.push(<Button key="edit" kind="solid" onPress={() => putBack(request)}>{t("editRequest")}</Button>);
   } else if (onRetry) {
     acts.push(<Button key="again" kind={acts.length ? "plain" : "solid"} onPress={onRetry}>{t("tryAgain")}</Button>);
   }

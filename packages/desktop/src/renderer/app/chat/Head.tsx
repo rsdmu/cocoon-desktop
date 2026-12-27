@@ -10,38 +10,16 @@ import { useWholeActs } from "./acts.js";
 
 const MAX_NAME = 120;
 
-/** The name is its own field: press it, write, Enter. Escape gives the old one back. */
-function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; writing: boolean; setWriting: (on: boolean) => void; may: boolean }) {
+/** Made anew at each opening, so that the name is whole and selected. It can change by itself while one writes: the words typed stay. */
+function NameField({ name, onEnd }: { name: string; /** The new name, or null when it stays. */ onEnd: (title: string | null) => void }) {
   const t = useT(chatWords);
-  const name = detail.title || t("untitled");
   const [value, setValue] = useState(name);
-  const button = useRef<HTMLButtonElement>(null);
-  const wrote = useRef(false);
-
-  useEffect(() => {
-    if (writing) {
-      setValue(name);
-      wrote.current = true;
-    } else if (wrote.current) {
-      wrote.current = false;
-      // Only if the focus fell with the field: a press elsewhere keeps its own.
-      if (document.activeElement === document.body) button.current?.focus();
-    }
-    // The name can change by itself while one writes: the words typed stay.
-  }, [writing]);
-
-  if (!writing) {
-    const words = <span className="ch-name-words">{name}</span>;
-    return (
-      <h2 className="ch-name">
-        {may ? <button ref={button} type="button" title={name} aria-label={t("renameThis", { name })} onClick={() => setWriting(true)}>{words}</button> : <span title={name}>{words}</span>}
-      </h2>
-    );
-  }
-  const keep = () => {
-    setWriting(false);
-    const title = value.trim();
-    if (title && title !== name) client().patchSession(detail.id, { title }).catch(toastError);
+  // The field may be told that it loses the focus as it goes: it ends once.
+  const ended = useRef(false);
+  const end = (title: string | null) => {
+    if (ended.current) return;
+    ended.current = true;
+    onEnd(title && title !== name ? title : null);
   };
   return (
     <input
@@ -52,20 +30,49 @@ function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; wri
       autoFocus
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setValue(event.target.value)}
-      onBlur={() => writing && keep()}
+      onBlur={() => end(value.trim())}
       onKeyDown={(event) => {
         if (isComposing(event.nativeEvent)) return;
         if (event.key === "Enter") {
           // Else the same key presses the name, which has the focus by then, and opens the field again.
           event.preventDefault();
-          keep();
+          end(value.trim());
         }
         if (event.key === "Escape") {
           event.stopPropagation();
-          setWriting(false);
+          end(null);
         }
       }}
     />
+  );
+}
+
+/** The name is its own field: press it, write, Enter. Escape gives the old one back. */
+function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; writing: boolean; setWriting: (on: boolean) => void; may: boolean }) {
+  const t = useT(chatWords);
+  const name = detail.title || t("untitled");
+  const button = useRef<HTMLButtonElement>(null);
+  const wrote = useRef(false);
+
+  useEffect(() => {
+    // Only if the focus fell with the field: a press elsewhere keeps its own.
+    if (!writing && wrote.current && document.activeElement === document.body) button.current?.focus();
+    wrote.current = writing;
+  }, [writing]);
+
+  if (writing) {
+    return (
+      <NameField name={name} onEnd={(title) => {
+        setWriting(false);
+        if (title) client().patchSession(detail.id, { title }).catch(toastError);
+      }} />
+    );
+  }
+  const words = <span className="ch-name-words">{name}</span>;
+  return (
+    <h2 className="ch-name">
+      {may ? <button ref={button} type="button" title={name} aria-label={t("renameThis", { name })} onClick={() => setWriting(true)}>{words}</button> : <span title={name}>{words}</span>}
+    </h2>
   );
 }
 

@@ -6,7 +6,7 @@ import { homeWords } from "../../i18n/home.js";
 import { plural, useT } from "../../i18n/index.js";
 import { Button, List, Search, State } from "@cocoon/kit";
 import { answerCommands } from "../shell/commands.js";
-import { nameOf } from "../names.js";
+import { nameOf, workOf } from "../names.js";
 import { Conversation } from "./Conversation.js";
 
 /** What one was doing lately; past that, the list is searched. */
@@ -21,9 +21,9 @@ function inOrder(sessions: readonly SessionSummary[]): SessionSummary[] {
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The name one reads in the list, which may be the one of its document. */
+/** What one reads in the list: its name, and the one of its document. */
 const isNamed = (session: SessionSummary, query: string) => {
-  const name = plain(nameOf(session, ""));
+  const name = plain(`${nameOf(session, "")} ${workOf(session)?.title ?? ""}`);
   return plain(query).split(/\s+/).every((word) => name.includes(word));
 };
 

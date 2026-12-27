@@ -16,8 +16,12 @@ describe("an order about the words of the open text", () => {
       "Give this a clearer subject", "drop the line about the code", "tone it down", "Hi, please tidy up the greeting", "sign it from the whole committee", "End with a question", "use shorter sentences", "leave out the code", "underline the day", "Apologize for the delay"]);
     every(["Mentionne que la salle est chauffée", "Peux-tu préciser qu’il y a des crochets ?", "Dis-lui que l’autobus arrête en avant", "Demande-leur d’apporter une chaise", "Rappelle-lui le code", "coupe la phrase sur le code", "Signe au nom du comité", "Termine par une question", "Commence en la remerciant", "Tutoie-la", "Donne-lui un meilleur titre", "Souligne le jour"]);
   });
+  it("a verb for many things is about the text only when its object is", () => {
+    every(["Move the door code to the end", "Split the second paragraph in two", "cut the line about the dish", "Merge these two sentences", "Swap the two lines", "Efface la phrase sur le code", "Déplace le code à la fin", "Sépare-la en deux", "Coupe un peu le texte"]);
+    none(["Move the potluck to Saturday in my agenda", "Split the bill between six people", "Drop the kids at school", "Break the hall rental down for me", "Rename the folder", "Merge the two calendars", "Efface le rappel de dimanche", "Déplace le potluck dans mon agenda", "Renomme le fichier", "Coupe de cheveux dimanche", "Coupe du dimanche 2026"]);
+  });
   it("may follow a fact when it points at the text or at its reader", () => {
-    every(["I hardly know her, sign it with my full name", "My sister writes to her now, tell her that", "Rosa est ma patronne, vouvoie-la"]);
+    every(["I hardly know her, sign it with my full name", "My sister writes to her now, tell her that", "Rosa est ma patronne, vouvoie-la", "The part about the dish is heavy, split it in two", "Le bout sur le code est lourd, coupe-le en deux"]);
     none(["I painted the fence, cut the grass and slept", "We are tired, move the potluck is what my sister says"]);
   });
   it("what the text should say, and what it is too much", () => {

@@ -204,7 +204,7 @@ describe("changes are proposals", () => {
   it("changes a few words inside a block, and forgives quotes and ids", async () => {
     const box = setup({ model: saying("REPLACE b1: Tuesday") });
     const doc = box.start(letter);
-    await box.ask("Rewrite this", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
+    await box.ask("Change it to Tuesday", { selection: { docId: doc.id, blockIds: ["b_one"], text: "Monday" } });
     assert.match(box.docs.changeSets(doc.id)[0].changes[0].after, /is on Tuesday\. It will/);
   });
   it("a table leaves a text only when the request names it, and is read when the request concerns it", async () => {
@@ -217,12 +217,12 @@ describe("changes are proposals", () => {
       ["Remove the second paragraph about the visit", true, false],
       ["Corrige les fautes", true, false],
       ["Correct the spelling in this document", true, false],
-      ["Make the table shorter", true, true],
+      ["Make the table shorter", true, false],
       ["Make this letter shorter and remove the table", true, true],
       ["Raccourcis la lettre et enlève le tableau", true, true],
       ["Rewrite this letter without the table", true, true],
     ]) {
-      const model = saying("REPLACE b1: Hello Marie.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
+      const model = saying("REPLACE b1: Hello Marie. We meet on Monday, it will be long, bring the report.\nDELETE b2\nREPLACE b3: Thanks.", "nothing");
       const box = setup({ model });
       const doc = box.start(notice);
       await box.ask(request);
@@ -471,7 +471,7 @@ describe("a request with no verb that code knows", () => {
   const judge = (p, family = "qwen4") => {
     const asked = [];
     const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
-    return { ...saying("REPLACE b1: Thin."), asked, local: async () => local };
+    return { ...saying("REPLACE b1: Marie, we meet on Monday."), asked, local: async () => local };
   };
   const open = async (model) => {
     const box = setup({ model });

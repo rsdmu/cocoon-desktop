@@ -3,6 +3,7 @@ import type { FieldBox } from "@cocoon/shared";
 import type { Hit } from "./find.js";
 import { POINT, column, mostSeen, near, type PageSize } from "./layout.js";
 import type { PDFDocumentProxy, PageWords } from "./pdf.js";
+import type { Box } from "./marks.js";
 import { PdfPage } from "./PdfPage.js";
 import { useFit } from "./useFit.js";
 import { useRoom } from "./useRoom.js";
@@ -22,6 +23,8 @@ export interface PdfViewProps {
   current: Hit | null;
   edge: number | null;
   words: (page: number) => Promise<PageWords>;
+  /** Where a hit stands that is not in the words of the page. */
+  answerAt: (hit: Hit) => Box | null;
   onPage: (page: number) => void;
   onFitted: (fitted: boolean) => void;
   /** What is laid over a page: the fields of a form. */
@@ -36,7 +39,7 @@ const GAP = 16;
 const NONE: Hit[] = [];
 
 /** The pages in one column. Only those near the window exist. */
-export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, words, onPage, onFitted, over, ref }: PdfViewProps) {
+export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, words, answerAt, onPage, onFitted, over, ref }: PdfViewProps) {
   const { scroller, room } = useRoom();
   const sizes = useSizes(pdf, first);
   // The usual page fills the room: one wide plan among them must not make all the others tiny.
@@ -151,6 +154,7 @@ export function PdfView({ pdf, first, label, pageLabel, hits, current, edge, wor
               current={current?.page === i + 1 ? current : null}
               edge={edge === i + 1}
               words={words}
+              answerAt={answerAt}
               onPlace={onPlace}
             />
             {over?.(i + 1, boxOf(i), scale)}
