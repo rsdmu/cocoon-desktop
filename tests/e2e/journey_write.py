@@ -392,15 +392,16 @@ def test_the_name_that_signs_is_asked_once(person: Person) -> None:
     # With no name yet, one is taken to the place to write it.
     person.button("chat.sign", signing(person)).click()
     expect(name).to_be_focused()
-    name.fill("Ana Gagnon")
+    # Two letters that are inside many words.
+    name.fill("Al")
     page.keyboard.press("Enter")
     expect(signing(person)).to_have_count(0)
-    expect(paper).to_contain_text("Ana Gagnon")
+    expect(paper).to_have_text(re.compile(r"[^\w\s]\s*Al\s*$"))
     # The next one is signed by itself, without a question.
     person.visit("")
     person.ask(person.pick("Write an email to Marie about the rent", "Écris un courriel à Marie au sujet du loyer"))
     person.answered()
-    expect(paper).to_contain_text("Ana Gagnon")
+    expect(paper).to_have_text(re.compile(r"[^\w\s]\s*Al\s*$"))
     expect(signing(person)).to_have_count(0)
 
 

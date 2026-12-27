@@ -332,6 +332,14 @@ describe("new work", () => {
       assert.ok(doc.content.blocks.every((b) => b.author === "cocoon"));
     }
   });
+  it("signs unless the text already ends with that name", async () => {
+    const signs = async (end, signature) => {
+      const box = setup({ model: saying(`Hello Marie,\n\nThe rent goes up.\n\n${end}`), values: { letterhead: { name: "", signature } } });
+      return box.docs.get((await box.ask("Write a letter to Marie about the rent")).docId).content.blocks.at(-1).runs.map((r) => r.text).join("") === signature;
+    };
+    for (const [end, name] of [["I also thank you.", "Al"], ["Please call Marie.", "Marie"], ["Marie will call you.", "Marie"], ["Thank you, Alain", "Al"]]) assert.equal(await signs(end, name), true, end);
+    for (const [end, name] of [["Thank you,\n\n**Ana Roy**, director", "Ana Roy"], ["Thank you, Ana Roy", "ana roy"], ["— Hélène\n\nThe library", "Hélène"]]) assert.equal(await signs(end, name), false, end);
+  });
   it("asks once which name signs, and signs with a name given while the letter is written", async () => {
     const late = setup({ model: saying(() => (late.settings.patch({ nameAsked: true, letterhead: { name: "", signature: "Jo Roy" } }), "Hello Marie,\n\nThe rent goes up.")) });
     const first = await late.ask("Write a letter to Marie about the rent");

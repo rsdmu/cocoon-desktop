@@ -1,5 +1,5 @@
 import type { Outcome } from "@cocoon/harness";
-import { type Slide, type Block, type EmailContent } from "@cocoon/shared";
+import { isSigned, type Slide, type Block, type EmailContent } from "@cocoon/shared";
 import { CitationFilter, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
 import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
@@ -54,8 +54,7 @@ function askName(run: Run): void {
 /** The signature as it is now: it may have been given while the text was written. */
 function signatureBlocks(run: Run, written: string): Block[] {
   const signature = run.cut ? "" : run.deps.settings.get().letterhead.signature.trim();
-  const opening = fold(signature.split("\n")[0]!.trim());
-  if (!signature || fold(written.slice(-400)).includes(opening)) return [];
+  if (!signature || isSigned(written, signature.split("\n")[0]!)) return [];
   return blocksOf(signature.split("\n").join("\n\n"));
 }
 

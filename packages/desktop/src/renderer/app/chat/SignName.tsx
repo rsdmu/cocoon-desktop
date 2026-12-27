@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Block, CanvasDoc, ChatMessage, DocOp } from "@cocoon/shared";
-import { newId } from "@cocoon/shared";
+import { isSigned, newId } from "@cocoon/shared";
 import { Button, Field } from "@cocoon/kit";
 import { actions, client, useMe, useSettings } from "../../client/store.js";
 import { getState } from "../../client/state.js";
@@ -13,7 +13,7 @@ const textOf = (block: Block): string => ("runs" in block ? block.runs.map((run)
 function signed({ content }: CanvasDoc, name: string): DocOp[] {
   const blocks = content.kind === "text" ? content.blocks : content.kind === "email" ? content.email.blocks : [];
   const last = blocks.at(-1);
-  if (!last || blocks.slice(-4).some((block) => textOf(block).toLowerCase().includes(name.toLowerCase()))) return [];
+  if (!last || isSigned(blocks.map(textOf).join("\n"), name)) return [];
   return [{ op: "insert_block", afterId: last.id, block: { id: newId("b"), type: "paragraph", runs: [{ text: name }], author: "user" } }];
 }
 
