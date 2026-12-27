@@ -30,6 +30,7 @@ import type {
   PairingOffer,
   Plugin,
   PluginCommand,
+  ReplacedCopies,
   RunStep,
   SaveInput,
   SaveResult,
@@ -76,6 +77,8 @@ export interface Vault {
   write(name: string, value: unknown): void;
   remove(name: string): void;
   list(folder: string): string[];
+  /** The room a record takes on the disk; 0 when there is none. */
+  size(name: string): number;
   readBytes(name: string): Buffer | null;
   writeBytes(name: string, bytes: Buffer): void;
 }
@@ -163,6 +166,10 @@ export interface FilesPort {
   save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
   restore(receipt: EditReceipt): Promise<EditReceipt>;
+  /** The copies made before a file is replaced. Without them, that file has no earlier version to go back to. */
+  copies(): ReplacedCopies;
+  /** Deletes what it can of them, and says what is left. */
+  deleteCopies(): ReplacedCopies;
 }
 
 export interface DocsPort {

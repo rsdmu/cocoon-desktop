@@ -49,6 +49,8 @@ export const computerRoutes: Route[] = [
     if (sessions.list().some((session) => session.running)) return { ok: false, why: "busy" };
     return host.remove(content).then((): RemovalResult => ({ ok: true }), () => ({ ok: false, why: "failed" }));
   }),
+  admin("GET", "/api/replaced", ({ services }) => services.files.copies()),
+  admin("DELETE", "/api/replaced", ({ services }) => services.files.deleteCopies()),
 
   scoped("GET", "/api/settings", ({ services, guard }) => settingsFor(guard, services.settings.get())),
   admin("PATCH", "/api/settings", async ({ services, body }) => {

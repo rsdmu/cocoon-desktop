@@ -7,18 +7,21 @@ const KEPT_DAYS = 90;
 const LABEL = "org.cocoonlab.cocoon.content";
 /** In the data folder: when the content leaves, in seconds since 1970. Without it nothing is ever deleted. */
 const NOTE = "removed";
+/** The same note before the app is gone, read by nobody: Cocoon can quit while the system still asks for a password. */
+const READY = "removing";
 
 /**
- * Deletes the folder $1 once its note says so and the process $3 has ended (a minute at most); $2 is the agent that runs this
- * every day. No note: Cocoon was opened again, and only the agent leaves.
+ * Deletes the folder $1 once its note says so and the process $3 has ended; $2 is the agent that runs this every day.
+ * No note: the app stayed, or was opened again, and only the agent leaves. What still writes just after Cocoon has quit
+ * can hold the folder or make it again: a few seconds later it is deleted once more.
  */
 const LATER = `
-left=60
-while [ -n "$3" ] && [ "$left" -gt 0 ] && kill -0 "$3" 2>/dev/null; do sleep 1; left=$((left - 1)); done
+while [ -n "$3" ] && kill -0 "$3" 2>/dev/null; do sleep 1; done
 due=$(cat "$1/cocoon-state/${NOTE}" 2>/dev/null)
 case "$due" in
   ""|*[!0-9]*) ;;
-  *) [ "$(date +%s)" -ge "$due" ] || exit 0; rm -rf "$1" ;;
+  *) [ "$(date +%s)" -ge "$due" ] || exit 0
+    if ! rm -rf "$1" 2>/dev/null || [ -n "$3" ]; then sleep 3; rm -rf "$1"; fi ;;
 esac
 [ -n "$2" ] || exit 0
 rm -f "$2"
@@ -67,7 +70,9 @@ function appOf({ platform, program, appImage }: Computer): string | null {
 }
 
 /** Opened again: what was to leave with the app stays. */
-export const contentStays = (dataDir: string): void => fs.rmSync(path.join(dataDir, NOTE), { force: true });
+export const contentStays = (dataDir: string): void => {
+  for (const name of [NOTE, READY]) fs.rmSync(path.join(dataDir, name), { force: true });
+};
 
 /** Windows: the uninstaller does it all, with the answer already given. */
 function byUninstaller(computer: Computer): Removal | null {
@@ -84,35 +89,55 @@ export function createRemoval(computer: Computer): Removal | null {
   const state = path.join(folder, "cocoon-state");
   const agent = path.join(computer.home, "Library", "LaunchAgents", `${LABEL}.plist`);
   const script = (...args: string[]) => ["-c", LATER, "cocoon", folder, ...args];
-  const note = (due: number) => fs.writeFileSync(path.join(state, NOTE), String(due), { mode: 0o600 });
+  const note = (name: string, due: number) => fs.writeFileSync(path.join(state, name), String(due), { mode: 0o600 });
 
   const forgetAgent = async () => {
     fs.rmSync(agent, { force: true });
     await computer.run("/bin/launchctl", ["bootout", `gui/${computer.user}/${LABEL}`]).catch(() => undefined);
   };
 
+  /** Several gigabytes, and none of it is the person's: the assistant leaves with the app. By now the app is gone: no way back. */
+  const forgetAssistant = () => {
+    try {
+      fs.rmSync(path.join(state, "models"), { recursive: true, force: true });
+    } catch (error) {
+      console.error("[removal] the assistant's files could not be deleted", error);
+    }
+  };
+
+  /** The app goes last: until then, all that was begun can be taken back. */
+  const begin = async (content: ContentAfter) => {
+    try {
+      if (content === "delete") {
+        note(READY, 0);
+        await computer.leave("/bin/sh", script("", String(process.pid)));
+      }
+      if (content === "days90") {
+        await forgetAgent();
+        note(NOTE, Math.floor(Date.now() / 1000) + KEPT_DAYS * DAY_S);
+        fs.mkdirSync(path.dirname(agent), { recursive: true });
+        fs.writeFileSync(agent, agentOf(["/bin/sh", ...script(agent, "")]));
+        await computer.run("/bin/launchctl", ["bootstrap", `gui/${computer.user}`, agent]);
+      }
+      await computer.trash(app);
+    } catch (error) {
+      contentStays(state);
+      if (content === "days90") await forgetAgent();
+      throw error;
+    }
+    if (content === "delete") fs.renameSync(path.join(state, READY), path.join(state, NOTE));
+    else forgetAssistant();
+  };
+
+  let going: Promise<void> | null = null;
   return {
     // Only a Mac and Windows have something of their own to come back in 90 days.
     choices: computer.platform === "darwin" ? ["keep", "days90", "delete"] : ["keep", "delete"],
-    async begin(content) {
-      try {
-        if (content === "delete") note(0);
-        if (content === "days90") {
-          await forgetAgent();
-          note(Math.floor(Date.now() / 1000) + KEPT_DAYS * DAY_S);
-          fs.mkdirSync(path.dirname(agent), { recursive: true });
-          fs.writeFileSync(agent, agentOf(["/bin/sh", ...script(agent, "")]));
-          await computer.run("/bin/launchctl", ["bootstrap", `gui/${computer.user}`, agent]);
-        }
-        await computer.trash(app);
-      } catch (error) {
-        contentStays(state);
-        if (content === "days90") await forgetAgent();
+    // Asked twice, the first answer stands: a second one would find no app, and take the note of the first away.
+    begin: (content) =>
+      (going ??= begin(content).catch((error: unknown) => {
+        going = null;
         throw error;
-      }
-      if (content === "delete") return computer.leave("/bin/sh", script("", String(process.pid)));
-      // Several gigabytes, and none of it is the person's: the assistant leaves with the app.
-      fs.rmSync(path.join(state, "models"), { recursive: true, force: true });
-    },
+      })),
   };
 }

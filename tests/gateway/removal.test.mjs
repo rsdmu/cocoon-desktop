@@ -80,6 +80,29 @@ describe("removing Cocoon from its window", () => {
     }
   });
 
+  it("asked twice, does it once, and the first answer stands", async () => {
+    const removal = createRemoval(computer());
+    await Promise.all([removal.begin("delete"), removal.begin("keep")]);
+    await removal.begin("delete");
+    assert.deepEqual(did.map(([name]) => name), ["leave", "trash"]);
+    assert.equal(due(), 0);
+    refuses = "Cocoon.app";
+    const again = createRemoval(computer());
+    await assert.rejects(again.begin("keep"), /refused/);
+    refuses = "";
+    await again.begin("keep");
+    assert.equal(did.at(-1)[0], "trash", "refused once, it can be asked again");
+  });
+
+  it("does not say that it failed once the app is gone", { skip: !posix || process.getuid() === 0 }, async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    fs.chmodSync(path.join(state, "models"), 0o500);
+    t.after(() => fs.chmodSync(path.join(state, "models"), 0o700));
+    await createRemoval(computer()).begin("keep");
+    assert.deepEqual(did.map(([name]) => name), ["trash"]);
+    assert.ok(words());
+  });
+
   it("leaves Windows to the uninstaller, with the answer given", async () => {
     fs.writeFileSync(path.join(home, "Uninstall Cocoon.exe"), "");
     const removal = createRemoval(computer({ platform: "win32", program: path.join(home, "Cocoon.exe") }));
@@ -94,18 +117,41 @@ describe("removing Cocoon from its window", () => {
 
 describe("the content that leaves", { skip: !posix }, () => {
   it("goes now, once Cocoon has quit, and takes nothing else along", async () => {
-    // Its parent is the system, as that of an app: it is gone as soon as it ends.
-    const cocoon = execFileSync("/bin/sh", ["-c", "sleep 1.5 >/dev/null 2>&1 & echo $!"], { encoding: "utf-8" }).trim();
+    // Its parent is the system, as that of an app: it is gone as soon as it ends. Its last act is to look at its content.
+    const saw = path.join(home, "saw");
+    const cocoon = execFileSync("/bin/sh", ["-c", '(sleep 1.5; cp "$1" "$2") >/dev/null 2>&1 & echo $!', "cocoon", path.join(state, "vault", "letter"), saw], { encoding: "utf-8" }).trim();
     await createRemoval(computer()).begin("delete");
-    const [, command, args] = did.at(-1);
+    assert.equal(did.at(-1)[0], "trash", "all that can fail is done before the app goes");
+    const [, command, args] = did[0];
     assert.equal(command, "/bin/sh");
     assert.equal(args.at(-1), String(process.pid));
     assert.ok(words(), "nothing leaves while the app still writes");
-    const started = Date.now();
     assert.equal(runLater([...args.slice(0, -1), cocoon]), "", "there is no agent to take away");
-    assert.ok(Date.now() - started > 900, "it waited for the end of the app");
+    assert.ok(fs.existsSync(saw), "it waited for the end of the app");
     assert.ok(!fs.existsSync(folder));
     assert.ok(fs.existsSync(path.join(home, "taxes.pdf")) && fs.existsSync(path.dirname(path.dirname(folder))));
+  });
+
+  it("stays when the app could not go, also if Cocoon quits before the system has answered", async () => {
+    refuses = "Cocoon.app";
+    await assert.rejects(createRemoval(computer()).begin("delete"), /refused/);
+    const gone = (args) => [...args.slice(0, -1), "99999999"];
+    runLater(gone(did[0][2]));
+    assert.ok(words(), "refused");
+    void createRemoval(computer({ trash: () => new Promise(() => undefined) })).begin("delete");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    runLater(gone(did.at(-1)[2]));
+    assert.ok(words(), "not answered yet");
+    contentStays(state);
+    assert.deepEqual(fs.readdirSync(state).sort(), ["models", "vault"]);
+  });
+
+  it("leaves nothing behind when something still writes a moment after the end", async () => {
+    await createRemoval(computer()).begin("delete");
+    const cache = path.join(folder, "Cache");
+    execFileSync("/bin/sh", ["-c", `(i=0; while [ $i -lt 15 ]; do mkdir -p "$1"; : > "$1/$i"; i=$((i + 1)); sleep 0.1; done) >/dev/null 2>&1 &`, "writer", cache]);
+    runLater([...did[0][2].slice(0, -1), "99999999"]);
+    assert.ok(!fs.existsSync(folder));
   });
 
   it("goes after 90 days, not before, and the agent goes with it", async () => {
