@@ -23,7 +23,7 @@ vi.mock("../chat/Composer.js", () => ({
 const model: ModelReadinessStatus = {
   ready: true, recommendedTier: "small", recommendedVariantId: "v", activeTier: "small", activeVariantId: "v", activeQuantization: null,
   installedModelPresent: true, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
-  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 100, totalRamGb: 8,
+  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 100, totalRamGb: 8, keptBytes: 0,
 };
 const session = (id: string, title: string, day: number, more: Partial<SessionSummary> = {}): SessionSummary => ({
   id, title, createdAt: `2026-01-0${day}T10:00:00Z`, updatedAt: `2026-01-0${day}T10:00:00Z`, origin: "desktop", pinned: false, running: false,
