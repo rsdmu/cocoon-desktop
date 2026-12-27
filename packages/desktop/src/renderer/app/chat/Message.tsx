@@ -10,6 +10,7 @@ import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
 import { Compared, comparedText } from "./Compared.js";
 import { Failure, putBack } from "./Failure.js";
 import { Markdown } from "./markdown.js";
+import { SignName } from "./SignName.js";
 import { Sources } from "./Sources.js";
 import { StepsLine, StepsList, useSince } from "./StepsLine.js";
 import "./Message.css";
@@ -147,6 +148,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
     <>
       {text && <Markdown text={text} streaming={streaming} />}
       {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} since={since} />}
+      {message.asksName && last && canEdit && (streaming || message.status === "done") && <SignName message={message} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       {/* Each difference already leads to its place. */}
       {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}

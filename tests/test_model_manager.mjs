@@ -4,15 +4,18 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { Writable } from "node:stream";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ChecksumMismatchError,
   ManifestValidationError,
   ModelRegistryStore,
   ModelRollbackError,
+  bytesKept,
   downloadVariant,
   downloadVerifiedFile,
+  failureOf,
   loadModelManifest,
   mergeCustomManifest,
   verifyFileSha256,
@@ -751,5 +754,75 @@ describe("The size of a download that is announced", () => {
         assert.ok(tier.estimatedInstalledBytes[platform] >= bytes, `${id}, ${platform}`);
       }
     }
+  });
+});
+
+describe("Why a download stopped, and what it left", () => {
+  const SIZE = 64 * 1024;
+  const payload = makePayload("A-PART-OF-A-MODEL|", SIZE);
+  const spec = (url, filename = "one.gguf") => ({ role: "model", filename, url, sizeBytes: SIZE, sha256: sha256(payload) });
+  const variant = (...files) => ({ id: "v", quantization: "Q4", precisionRank: 1, minSystemRamGb: 8, estimatedRuntimeRamGb: 4, repo: "r", revision: "0123456789abcdef", files });
+  let dir;
+  let server;
+  let base;
+
+  before(async () => {
+    server = http.createServer((req, res) => {
+      if (req.url === "/gone") return res.writeHead(404).end();
+      if (req.url === "/ill") return res.writeHead(503).end();
+      res.writeHead(200, { "Content-Length": String(SIZE) });
+      if (req.url === "/cut") return res.write(payload.subarray(0, SIZE / 2), () => setTimeout(() => res.destroy(), 30));
+      if (req.url === "/silent") return void res.write(payload.subarray(0, 100));
+      res.end(req.url === "/changed" ? makePayload("SOMETHING-ELSE|", SIZE) : payload);
+    });
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  beforeEach(() => void (dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-why-"))));
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  after(() => new Promise((done) => (server.closeAllConnections(), server.close(done))));
+
+  const why = (url, options) => downloadVariant(variant(spec(url)), dir, options).then(() => "arrived", failureOf);
+
+  it("tells the network, the disk and a damaged file apart", async () => {
+    const free = http.createServer();
+    await new Promise((done) => free.listen(0, "127.0.0.1", done));
+    const nobody = `http://127.0.0.1:${free.address().port}/`;
+    await new Promise((done) => free.close(done));
+    assert.deepEqual(
+      [await why(`${base}/cut`), await why(`${base}/silent`, { timeoutMs: 200 }), await why(nobody), await why(`${base}/changed`)],
+      ["network", "network", "network", "damaged"],
+    );
+    assert.deepEqual([await why(`${base}/gone`), await why(`${base}/ill`), await why(`${base}/whole`)], ["other", "other", "arrived"]);
+  });
+
+  it("says the disk is full, not that the connection broke", async (t) => {
+    const refuses = (code) => () =>
+      new Writable({ write: (_chunk, _encoding, done) => done(Object.assign(new Error("write failed"), { code })) });
+    const file = path.join(dir, "from.gguf");
+    fs.writeFileSync(file, payload);
+    const written = t.mock.method(fs, "createWriteStream", refuses("ENOSPC"));
+    assert.deepEqual([await why(`${base}/whole`), await why(pathToFileURL(file).href)], ["space", "space"]);
+    written.mock.mockImplementation(refuses("EIO"));
+    assert.equal(await why(`${base}/whole`), "other");
+    assert.equal(failureOf(Object.assign(new Error("no folder"), { code: "ENOSPC" })), "space");
+  });
+
+  it("counts what is on the disk already, and takes it no second time", async () => {
+    const two = variant(spec(`${base}/whole`), spec(`${base}/cut`, "two.gguf"));
+    assert.equal(bytesKept(two, dir), 0);
+    await assert.rejects(downloadVariant(two, dir));
+    const kept = bytesKept(two, dir);
+    assert.ok(kept > SIZE && kept < 2 * SIZE, `${kept} of ${2 * SIZE}`);
+
+    // A part with more than the whole file is not a part of it.
+    const waiting = path.join(dir, ".staging", "v-0123456789ab");
+    fs.writeFileSync(path.join(waiting, "two.gguf.part"), Buffer.alloc(SIZE + 1));
+    assert.equal(bytesKept(two, dir), SIZE);
+    // Another version of the same model has nothing here.
+    assert.equal(bytesKept({ ...two, revision: "fedcba9876543210" }, dir), 0);
+
+    await downloadVariant(variant(spec(`${base}/whole`)), dir);
+    assert.equal(bytesKept(two, dir), SIZE);
   });
 });

@@ -71,6 +71,8 @@ export const GATEWAY = {
  *        DELETE /api/grants/:id                                     → 204
  *        POST   /api/reveal               {path}                    → 204                shows the file in its folder
  *        POST   /api/app/remove           {content: ContentAfter}   → RemovalResult      Cocoon leaves this computer, then quits; its window only (501 elsewhere)
+ *        GET    /api/replaced                                       → ReplacedCopies     the copies made before a file is replaced
+ *        DELETE /api/replaced                                       → ReplacedCopies     deletes them; what could not be deleted is still counted
  *
  *        GET    /api/connectors                                     → Connector[]
  *        PUT    /api/connectors/:id/setup {values: Record<string,string>} → Connector
@@ -132,6 +134,12 @@ export type ContentAfter = "keep" | "days90" | "delete";
 
 /** `busy`: an answer is being written. `failed`: the system refused; nothing has changed. */
 export type RemovalResult = { ok: true } | { ok: false; why: "busy" | "failed" };
+
+/** The copies made before a file is replaced, and the room they take on the disk. */
+export interface ReplacedCopies {
+  files: number;
+  bytes: number;
+}
 
 export interface HostAbilities {
   /** The window can open the system's own file picker. */
@@ -216,6 +224,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   updatesOptIn: false,
   onboarded: false,
+  nameAsked: false,
 };
 
 export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];
