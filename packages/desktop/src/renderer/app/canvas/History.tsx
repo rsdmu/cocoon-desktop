@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CanvasDoc, HistoryEntry } from "@cocoon/shared";
-import { actions, client, useLocale } from "../../client/store.js";
+import { client, useLocale } from "../../client/store.js";
 import { ClientError } from "../../client/types.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT, when } from "../../i18n/index.js";
+import { toastUndoable } from "./undoable.js";
 import { Button, List, Panel, Row, Skeleton, State, toast, useNarrow } from "@cocoon/kit";
 
 type Read = { state: "wait" } | { state: "failed" } | { state: "here"; entries: HistoryEntry[] };
@@ -38,13 +39,7 @@ export function History({ doc, open, readOnly, onClose }: { doc: CanvasDoc; open
     setBusy(entry.id);
     client()
       .restore(doc.id, entry.id)
-      .then(() =>
-        toast({
-          text: t("restored"),
-          tone: "success",
-          act: { label: t("undo"), onPress: () => void actions.undo(doc.id).catch(() => undefined) },
-        }),
-      )
+      .then((made) => toastUndoable(made, t("undo"), { text: t("restored"), tone: "success" }))
       .catch((error: unknown) => toast({ text: error instanceof ClientError ? say(error.words) : t("historyFailed"), tone: "danger" }))
       .finally(() => setBusy(null));
   };

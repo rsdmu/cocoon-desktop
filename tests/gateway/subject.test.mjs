@@ -5,10 +5,10 @@ import { mail, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 import { profileFor } from "../../packages/harness/dist/index.js";
 
-const { subjectIn } = await load("gateway/engine/subject.js");
+const { asksOnlySubject, subjectIn } = await load("gateway/engine/subject.js");
 
 /** The subject, or null, that the request gives; what was asked of the model for the rest; what was said. */
-async function ask(text, answer = "REPLACE b1: See you.") {
+async function ask(text, answer = "REPLACE b1: See you all on Friday.") {
   const model = saying(answer);
   const box = setup({ model });
   const doc = box.start(mail());
@@ -85,6 +85,16 @@ describe("the subject of an email, as the request gives it", () => {
     ]) assert.equal(subjectIn(`${lead} change the subject to Picnic plans`, "Visit", () => false)?.subject, "Picnic plans", lead);
     for (const lead of ["Pour notre visite,", "Notre équipe veut", "Nettoie le texte et", "Je note :", "Nous voulons", "C’est net :", "Nos amis veulent", "Il n’est pas clair donc", "Sans attendre"]) assert.equal(subjectIn(`${lead} change l’objet pour Pique-nique`, "Visite", () => false)?.subject, "Pique-nique", lead);
     for (const text of ["Never change the subject to Picnic plans", "Avoid changing the subject to Picnic plans", "Ne change pas l’objet pour Pique-nique", "Évite de changer l’objet pour Pique-nique", "N’change pas l’objet pour Pique-nique"]) assert.equal(subjectIn(text, "Visit", () => false), null, text);
+  });
+
+  it("is for the model to find when the request says how it should be, and not what it is", () => {
+    for (const text of ["Change the subject to a question", "Set the subject to more polite words", "Change the subject to French", "Mets l’objet en français", "Change the subject to be more precise", "Change the subject to something for the parents"]) {
+      assert.deepEqual([subjectIn(text, "Visit", () => false), asksOnlySubject(text)], [null, true], text);
+    }
+    for (const [text, want] of [["Change the subject to More hours at the rink", "More hours at the rink"], ["Change the subject to French lessons", "French lessons"], ["Set the subject to “more”", "more"], ["Mets l’objet en : Plus de places", "Plus de places"]]) {
+      assert.equal(subjectIn(text, "Visit", () => false)?.subject, want, text);
+    }
+    for (const text of ["Add a subject and make the text shorter", "Add a line about the subject", "Shorten it without changing the subject"]) assert.equal(asksOnlySubject(text), false, text);
   });
 
   it("is left alone when the request says so", async () => {

@@ -30,7 +30,7 @@ const UPLOAD = /^(?:upload|televerse[rz]?|depose[rz]?|(?:save|put|enregistre[rz]
 
 const QUESTION = /^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|do|does|did|has|have|should|am|qui|que|qu'|quoi|quand|ou|pourquoi|comment|combien|quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles|est-ce|est-il|y a-t-il|a quoi|explain|explique[rz]?|summari[sz]e|sum up|resume[rz]?|find|cherche[rz]?|trouve[rz]?|compare[rz]?|list|liste[rz]?|tell|dis|dites|know|understand|savoir|comprendre|check|verifie[rz]?)\b/;
 const SUMMARY = /^(?:make|give|write|do|fais|faites|donne[rz]?)(?:[- ]moi| me)?\s+(?:an?|un|une|the|le)\s+(?:\w+\s+)?(?:summary|resume)\b/;
-const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|delete|add(?! up\b)|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
+const EDIT = /\b(?:rewrite|rephrase|reword|shorten|shorter|condense|expand|longer|improve|fix|correct|proofread|translate|simplify|simpler|clearer|friendlier|warmer|formal|polish|tighten|revise|clarify|smooth|change|replace|remove|take (?:out|off|away)|delete|add(?! up\b)|insert|edit|update|adjust|make (?:it|this|that|the)|turn (?:it|this)|reecri\w*|reformul\w*|raccourci\w*|court|courte|abreg\w*|allong\w*|developp\w*|amelior\w*|corrige\w*|revis(?:e[rz]?|ez)|resserr\w*|clarifi\w*|adouci\w*|traduis\w*|traduire|simplifi\w*|simple|clair|claire|change[rz]?|remplace[rz]?|supprime[rz]?|retire[rz]?|enleve[rz]?|ajoute[rz]?|insere[rz]?|modifie[rz]?|rends|rendez|mets|mettez|formel|formelle|chaleureu(?:x|se))\b/;
 /** « Set the subject to Skating »: with an email open. */
 const SET_SUBJECT = /\b(?:set|rename|switch|renomme[rz]?) (?:(?:the|this|its) |l')(?:e-?mail(?:'s)? )?(?:subject|objet)\b/;
 /** « … and tell me if it is safe to sign »: an opinion is asked for, wherever it stands in the request. */
@@ -287,6 +287,8 @@ const DELETE = /^(?:delete|remove|supprime[rz]?|retire[rz]?|enleve[rz]?|efface[r
 const WHOLE = /\b(?:translate|proofread|simplify|shorten|shorter|condense|rewrite|rephrase|reword|improve|polish|correct|fix|formal|friendlier|warmer|clearer|simpler|longer|traduis\w*|traduire|corrige\w*|simplifi\w*|simple|raccourci\w*|court|courte|abreg\w*|condens\w*|reecri\w*|reformul\w*|amelior\w*|formel|formelle|clair|claire|chaleureu(?:x|se)|allong\w*)\b/;
 const PART = /\b(?:first|second|third|last|paragraph|section|title|heading|sentence|intro\w*|conclusion|premier|premiere|deuxieme|troisieme|dernier|derniere|paragraphe|titre|phrase)\b/;
 
+/** « Mention that the hall is heated », « dis-lui que… », « end by asking who comes »: one thing more, and nothing goes. */
+const ONE_MORE = /^(?!.*\b(?:instead|rather than|not|plutot|au lieu|a la place|pas)\b)(?:(?:mention|say (?:that|we|i|he|she|they|the|my|our|thanks|thank you|sorry)|tell (?:him|her|them|everyone)|ask (?:him|her|them)|thank (?:him|her|them)|remind (?:him|her|them))\b|(?:mentionn|precis|rajout|gliss)(?:e|es|er|ez)\b|(?:dis|dites|demande[rz]?|rappelle[rz]?)[- ](?:lui|leur)\b|(?:end|finish|close) by\b|(?:termine[rz]?|fini[st]|finissez|conclu[st]?) en\b)/;
 const COUNT_OF_SLIDES = /\b(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|deux|trois|quatre|cinq|sept|huit|neuf|dix)\s+(?:slides?|diapos?|diapositives?)\b/;
 const SAME_DECK = /\b(?:same|whole|entire|all|every|too long|memes?|toute?s?|chaque|trop long(?:ue)?)\b/;
 const IN_LANGUAGE = /\b(?:translat\w*|tradui\w*|in (?:english|french)|en (?:anglais|francais))\b/;
@@ -311,7 +313,7 @@ const DECK_ANEW = (t: string): boolean => /\b(?:too|trop) (?:long|short|court)|\
 export function editShape(text: string): "insert" | "delete" | "whole" | "points" {
   const t = plain(text);
   if (DELETE.test(t)) return "delete";
-  if (INSERT.test(t)) return "insert";
+  if (INSERT.test(t) || ONE_MORE.test(t)) return "insert";
   return WHOLE.test(t) && !PART.test(t) ? "whole" : "points";
 }
 

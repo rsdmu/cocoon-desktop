@@ -10,6 +10,7 @@ import { useWholeActs } from "../chat/acts.js";
 import { answerCommands } from "../shell/commands.js";
 import { stands, standsNoMore } from "./citations.js";
 import { RailSlotContext, SLIDE_ZOOM_MAX, ZOOM_MAX, ZoomContext } from "./context.js";
+import { WorkFind } from "./find/WorkFind.js";
 import { Frame, ZoomPane } from "./Frame.js";
 import { History } from "./History.js";
 import { NewWork } from "./NewWork.js";
@@ -135,7 +136,11 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   const [asked, setAsked] = useState<"new" | "close" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
+  const work = useRef<HTMLDivElement>(null);
   const [zooming, setZooming] = useState(false);
+  /** How many times the search was asked for since it was closed. */
+  const [finding, setFinding] = useState(0);
+  const find = useCallback(() => setFinding((n) => n + 1), []);
   const more = useRef<HTMLButtonElement>(null);
   const source = doc.content.kind === "source" && !isForm(doc.content);
   const readOnly = !canEdit || source;
@@ -146,6 +151,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
   useEffect(() => {
     setHistoryOpen(false);
     setZooming(false);
+    setFinding(0);
   }, [doc.id]);
 
   const latestSets = useRef(sets);
@@ -165,12 +171,17 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
           if (!readOnly && !busy) save();
           return true;
         }
+        // A source has its own search, over its pages.
+        if (command === "search" && doc.content.kind !== "source") {
+          find();
+          return true;
+        }
         if (command !== "undo" && command !== "redo") return false;
         if (typingElsewhere(canvas.current)) return false;
         if (!readOnly && (command === "undo" ? doc.canUndo : doc.canRedo)) void actions[command](doc.id).catch(() => undefined);
         return true;
       }),
-    [readOnly, busy, save, doc.id, doc.canUndo, doc.canRedo],
+    [readOnly, busy, save, find, doc.content.kind, doc.id, doc.canUndo, doc.canRedo],
   );
 
   const failedWith = (error: unknown) => toast({ text: error instanceof ClientError ? say(error.words) : t("loadFailed"), tone: "danger" });
@@ -213,6 +224,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             onEarlier={onEarlier}
             whole={whole.items}
             onHistory={() => setHistoryOpen(true)}
+            onFind={find}
             onZoom={openZoom}
             onChoose={choose}
             onNew={() => setAsked("new")}
@@ -220,8 +232,14 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             onClose={close}
           />
           <div className="cv-room">
-            <div className="cv-work">
+            <div ref={work} className="cv-work">
               <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
+              {finding > 0 && doc.content.kind !== "source" && (
+                <WorkFind
+                  key={doc.id} doc={doc} root={work} readOnly={readOnly} waiting={waiting} asked={finding}
+                  onClose={(entered) => { setFinding(0); if (!entered) more.current?.focus(); }}
+                />
+              )}
             </div>
             {(zoom !== 1 || (zooming && (!tight || slides))) && <ZoomPane max={max} onLeave={() => { setZooming(false); more.current?.focus(); }} />}
           </div>

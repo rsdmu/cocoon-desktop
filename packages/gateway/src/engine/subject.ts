@@ -30,6 +30,8 @@ const NAMED = new RegExp(
     String.raw`(?:(?: (?:has|needs|is|to|be|should|must|will|read|reads|est|sera|devrait|doit|être))*(?: (?:to|pour|par|en)(?: (?:the following|le suivant))?)?\s?:|(?: (?:has|needs|to|be|should|must))* changed to\b)`,
   "i",
 );
+/** « Add a », « give it a », just before « subject: … »: leads to it, and asks nothing else. */
+const ADDED = /\b(?:add|give(?: (?:it|this|the (?:e-?mail|message)))?|write|ajoute[rz]?|donne[rz]?(?:-lui)?|[eé]cri(?:s|re|vez))\s(?:(?:an?|the|un)\s|l['’])$/i;
 /** What stands between the subject and its new words. « To » and « à » both, when quotes follow. */
 const ANNOUNCED = /\b(?:to|par|pour|en)\b|:|(?:\b(?:with|by|into|as)|(?<=\s)à)\s(?=\uE000)/i;
 const LESS_SURE = /(?<=\s)(?:with|by|into|à)(?=\s)/i;
@@ -73,6 +75,10 @@ const LINK = /(?:[\s,;:]|\b(?:and|then|also|please|et|puis|aussi|can you|could y
 
 /** « Something shorter » is no subject: the model has to find one. */
 const VAGUE = /\b(?:better|clearer|shorter|catchier|meilleur|clair|court)\b/i;
+/** « More polite », « a question », in small letters: how it should be, not what it is. « More hours » is a subject. */
+const HOW = /^(?:something|anything|quelque chose|be|être|include|sound|match|reflect|more|less|plus|moins|one that|(?:an?|une) (?:question|short|simple|warm|friendly|polite)|(?:the )?same)(?![\p{L}])/u;
+/** « Mets l'objet en français »: a language, and nothing more. */
+const A_LANGUAGE = /^(?:french|english|fran[cç]ais|anglais)[\s.!]*$/i;
 /** « Could you change the subject to Visit? »: the question is not the subject's own. */
 const COULD = /\b(?:(?:can|could|would|will) (?:you|we)|possible|(?:peux|pourrais|veux)[- ]tu|(?:tu|on) (?:peux|peut|pourrais|pourrait)|vous (?:pouvez|pourriez)|(?:pouvez|pourriez|voulez)[- ]vous)\b/i;
 const A_QUESTION = /^(?:who|what|when|where|why|how|which|is|are|do|does|did|can|could|will|would|shall|should|have|has|any|qui|que|quoi|quand|où|comment|pourquoi|combien|quel|est-ce|as-tu|avez-vous|\S+-(?:tu|vous|ils?|elles?|on))(?=[\s?]|$)|^qu['’]/i;
@@ -123,6 +129,15 @@ function announcedAt(after: string, current: string): number {
   return word && !ELSEWHERE.test(near.slice(0, word.index)) ? word.index + word[0].length : -1;
 }
 
+const AND_MORE = /,(?! *(?:change|fix|improve|corrige|am[eé]liore|refai[st])[rz]?[- ](?:it|le|[cç]a)[\s.!]*$)|\.\s|\s(?:and|et|but|mais)\s/i;
+
+/** « Add a subject », « make the subject clearer »: the model finds it, and nothing else is asked. */
+export function asksOnlySubject(request: string): boolean {
+  const found = AND_MORE.test(request) ? null : new RegExp(SUBJECT.source, "i").exec(request);
+  const before = found && request.slice(0, found.index);
+  return before !== null && !ABOUT.test(before) && !REFUSED.test(before);
+}
+
 /**
  * The subject that a request gives: « change the subject to Visit », alone on the line below, or among other orders.
  * Read piece by piece: one rule for all of it would try every way to share out a long run of spaces.
@@ -144,12 +159,12 @@ export function subjectIn(request: string, current: string, isChange: (words: st
       if (at < 0) continue;
       const below = !line.slice(from + at).trim().replace(INTRODUCED, "").trim();
       if (!order && n < lines.length - (below ? 2 : 1)) continue;
-      const lead = line.slice(0, found.index - before.length + (order ? order.index : before.length));
+      const lead = line.slice(0, found.index - before.length + (order ? order.index : before.length)).replace(ADDED, "");
       let given = (below ? lines[n + 1] : line.slice(from + at).trim()) ?? "";
       if (COULD.test(lead.slice(-NEAR)) && !A_QUESTION.test(given)) given = given.replace(/\s?\?$/, "");
       const { subject, after: next, quoted } = wordsOf(given);
       if (!subject) continue;
-      if (!quoted && VAGUE.test(subject)) return null;
+      if (!quoted && (VAGUE.test(subject) || HOW.test(subject) || A_LANGUAGE.test(subject))) return null;
       return { subject, rest: [...lines.slice(0, n), headOf(lead, isChange), next, ...lines.slice(n + (below ? 2 : 1))].map((one) => one.trim()).filter(Boolean) };
     }
   }
