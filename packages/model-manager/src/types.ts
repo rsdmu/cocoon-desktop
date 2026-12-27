@@ -1,4 +1,4 @@
-import type { PlatformId, TierId } from "@cocoon/shared";
+import type { PlatformId, SetupFailure, TierId } from "@cocoon/shared";
 
 /**
  * Functional role of an individual GGUF/model artifact shard.
@@ -221,12 +221,22 @@ export class ChecksumMismatchError extends Error {
  */
 export class ModelDownloadError extends Error {
   readonly statusCode?: number;
+  readonly why: SetupFailure;
 
-  constructor(message: string, statusCode?: number) {
+  constructor(message: string, statusCode?: number, why: SetupFailure = "other") {
     super(message);
     this.name = "ModelDownloadError";
     this.statusCode = statusCode;
+    this.why = why;
   }
+}
+
+/** The reason of a failure, as a person can act on it. A full disk is known by the code of the system. */
+export function failureOf(error: unknown): SetupFailure {
+  if (error instanceof ChecksumMismatchError) return "damaged";
+  if (error instanceof ModelDownloadError) return error.why;
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  return code === "ENOSPC" || code === "EDQUOT" ? "space" : "other";
 }
 
 /**

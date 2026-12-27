@@ -7,7 +7,7 @@ import re
 from playwright.sync_api import Locator, expect
 
 from .journey_sheet import chosen, content, fill, go
-from .journey_slides import begin, order, thumbs
+from .journey_slides import act, begin, order, thumbs
 from .person import LONG, Person
 from .server import Cocoon
 
@@ -48,8 +48,9 @@ def test_find_and_replace_in_a_letter(person: Person, cocoon: Cocoon) -> None:
     look_for(person, "tenant")
     stands(person, 1, 3)
     if page.evaluate("'highlights' in CSS"):
-        person.until("() => CSS.highlights.get('cv-found')?.size === 2")
-        assert marked(person, "cv-found-now") == ["tenant"]
+        # The search may have run between two keys: its marks are those of the whole word a moment later.
+        person.until("() => { const [one] = CSS.highlights.get('cv-found-now') ?? []; return one?.endOffset - one?.startOffset === 6; }")
+        assert marked(person, "cv-found-now") == ["tenant"] and len(marked(person, "cv-found")) == 2
     page.keyboard.press("Enter")
     stands(person, 2, 3)
     page.keyboard.press("Shift+Enter")
@@ -133,6 +134,23 @@ def test_replace_in_slides(person: Person) -> None:
     person.button("source.findClose", bar(person)).click()
     person.page.keyboard.type("Argent")
     order(person, "Plan 2026", "Argent 2026", "Merci")
+
+
+def test_replace_in_the_chart_of_a_slide(person: Person) -> None:
+    begin(person, "Plan 2025")
+    act(person, 1, "layout_chart")
+    data = person.work.get_by_role("region", name=person.t("slides.chartData"))
+    label = data.get_by_role("textbox", name=person.t("slides.labelOf", n=1), exact=True)
+    series = data.get_by_role("textbox", name=person.t("slides.seriesOf", n=1), exact=True)
+    label.fill("Mars 2025")
+    series.fill("Total 2025")
+    look_for(person, "2025")
+    stands(person, 1, 3)
+    by(person, "2026")
+    person.button("find.all", bar(person)).click()
+    order(person, "Plan 2026")
+    expect(label).to_have_value("Mars 2026")
+    expect(series).to_have_value("Total 2026")
 
 
 def test_replace_in_an_email(person: Person) -> None:

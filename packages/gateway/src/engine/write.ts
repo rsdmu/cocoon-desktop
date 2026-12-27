@@ -1,5 +1,5 @@
 import type { Outcome } from "@cocoon/harness";
-import { parseA1, toA1, type Block, type CanvasDoc, type EmailContent, type Slide } from "@cocoon/shared";
+import { isSigned, parseA1, toA1, type Block, type CanvasDoc, type EmailContent, type Slide } from "@cocoon/shared";
 import { CitationFilter, fence, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
 import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
@@ -57,10 +57,18 @@ function closing(run: Run, material: Material, cut: string[]): void {
   if (cut.length) run.live.note(SAY.leftOut(run.locale, cut.join(", ")));
 }
 
+/** The first letter or email: the window asks which name signs, while it is written. */
+function askName(run: Run): void {
+  const { letterhead, nameAsked } = run.settings;
+  if (nameAsked || letterhead.signature.trim() || (run.device.kind !== "desktop" && run.device.kind !== "browser")) return;
+  run.live.message.asksName = true;
+  run.live.save();
+}
+
+/** The signature as it is now: it may have been given while the text was written. */
 function signatureBlocks(run: Run, written: string): Block[] {
-  const signature = run.cut ? "" : run.settings.letterhead.signature.trim();
-  const opening = fold(signature.split("\n")[0]!.trim());
-  if (!signature || fold(written.slice(-400)).includes(opening)) return [];
+  const signature = run.cut ? "" : run.deps.settings.get().letterhead.signature.trim();
+  if (!signature || isSigned(written, signature.split("\n")[0]!)) return [];
   return blocksOf(signature.split("\n").join("\n\n"));
 }
 
@@ -98,6 +106,7 @@ export async function writeText(run: Run): Promise<void> {
   const material = await gather(run, { doc: aboutDoc(run) });
   if (unreadable(run, material)) return;
   const isLetter = /\b(?:letter|lettre)\b/.test(fold(run.request));
+  if (isLetter) askName(run);
   const outcome = await viaHarness(run, { sources: material.sources, hint: isLetter ? "letter" : /\b(?:summar\w*|resum\w*)\b/.test(fold(run.request)) ? "summary" : "report" });
   if (outcome) return writeOutcome(run, material, outcome, isLetter);
   const prompt = prepare(run, "write", voiceOf(run, "write", material.sources), material.sources);
@@ -145,6 +154,7 @@ export async function writeEmail(run: Run): Promise<void> {
   const answered = doc?.content.kind === "email" ? doc.content.email : null;
   const material = await gather(run, { doc: Boolean(answered) || aboutDoc(run) });
   if (unreadable(run, material)) return;
+  askName(run);
   const prompt = prepare(run, "email", voiceOf(run, "email", material.sources), material.sources);
   const reply = /\b(?:reply|respond|answer|repond\w*|reponse)\b/.test(fold(run.request));
   const original = answered?.replyTo ?? (reply && answered ? { from: "", subject: answered.subject, date: "", text: answered.blocks.map(textOf).join("\n") } : undefined);

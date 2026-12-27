@@ -275,6 +275,8 @@ export interface ChatMessage {
   approvalId?: string;
   /** Its request may also have asked to change the open document: this can be offered, until the next message. */
   mayChange?: boolean;
+  /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
+  asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };
   /** User only. */
   attachments: Attachment[];
@@ -495,6 +497,8 @@ export interface Settings {
   shortcuts: Record<string, string>;
   updatesOptIn: boolean;
   onboarded: boolean;
+  /** The name that signs was asked, and given or not: it is never asked again. */
+  nameAsked: boolean;
 }
 
 /* ───────── Saving ───────── */
