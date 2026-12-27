@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import type { ReplacedCopies } from "@cocoon/shared";
 import { Button, toast } from "@cocoon/kit";
 import { client, useLocale } from "../../client/store.js";
-import type { Copies } from "../../client/types.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
 import { Line } from "./Section.js";
@@ -13,7 +13,7 @@ export function CopiesLine() {
   const t = useT(settingsWords);
   const locale = useLocale();
   const attempt = useAttempt();
-  const [copies, setCopies] = useState<Copies | null>(null);
+  const [copies, setCopies] = useState<ReplacedCopies | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let gone = false;

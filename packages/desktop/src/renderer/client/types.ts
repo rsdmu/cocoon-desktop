@@ -1,15 +1,9 @@
 import type {
   Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
   ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult,
-  HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, SaveInput, SaveResult, SendMessageInput, SessionDetail,
+  HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
   SessionSummary, Settings, UpdateStatus, WordStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
-
-/** Copies of files made before they were replaced. */
-export interface Copies {
-  files: number;
-  bytes: number;
-}
 
 /** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
 export interface CocoonClient {
@@ -26,9 +20,9 @@ export interface CocoonClient {
   patchSession(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): Promise<SessionSummary>;
   deleteSession(id: string): Promise<void>;
   deleteAllSessions(): Promise<void>;
-  copies(): Promise<Copies>;
+  copies(): Promise<ReplacedCopies>;
   /** Gives what is left: a copy that could not be deleted still counts. */
-  deleteCopies(): Promise<Copies>;
+  deleteCopies(): Promise<ReplacedCopies>;
   send(sessionId: string, input: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
   stop(messageId: string): Promise<ChatMessage>;
   retry(messageId: string): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
