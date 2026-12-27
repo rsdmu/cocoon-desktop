@@ -167,7 +167,7 @@ describe("whose it is", () => {
       [["Nom du témoin", "Adresse", "Compagnie d’assurance", "Téléphone"], [null, null, null, null]],
       [["School", "Phone", "Name", "Phone"], [null, null, "Nadia Fortin", tel]],
       [["Name", "Company", "Address", "Phone"], ["Nadia Fortin", null, null, tel]],
-      [["Previous address", "City", "Phone", "Current address", "City"], [null, null, tel, street, "Lévis"]],
+      [["Previous address", "City", "Phone", "Current address", "City"], [null, null, tel, "8 Pine Road", "Lévis"]],
     ]) {
       assert.deepEqual(answers(blank(...labels), [NADIA]), wanted, labels.join());
       assert.deepEqual(answers([blank(...labels).join("  ")], [NADIA]), wanted, `${labels.join()}, on one line`);

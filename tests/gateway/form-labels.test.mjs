@@ -87,7 +87,7 @@ describe("the part a field stands in", () => {
 describe("one person, asked in several places", () => {
   it("an address to write to and a home are often one", () => {
     const form = formOf("# Home address", "Street", "Town", "# Mailing address", "Street", "Town");
-    assert.deepEqual(answers(form, NADIA), ["8 Pine Road, Lévis, QC G6V 2B3", "Lévis", "8 Pine Road, Lévis, QC G6V 2B3", "Lévis"]);
+    assert.deepEqual(answers(form, NADIA), ["8 Pine Road", "Lévis", "8 Pine Road", "Lévis"]);
     const other = formOf("# Home address", "Town", "# Mailing address (if different)", "Town");
     assert.deepEqual(answers(other, NADIA), ["Lévis", null], "left as the form says");
     const both = ["Town: Lévis", "Postal code: G6V 2B3", "# Mailing address", "Town: Laval"];
@@ -201,7 +201,7 @@ describe("an answer in several fields, or in one", () => {
 
   it("a mailing address leaves the town to its own field too", () => {
     assert.deepEqual(answers(formOf("Mailing address", "Town", "Postal code"), NADIA), ["8 Pine Road", "Lévis", "G6V 2B3"]);
-    assert.deepEqual(answers(formOf("Mailing address", "Town"), NADIA), ["8 Pine Road, Lévis, QC G6V 2B3", "Lévis"]);
+    assert.deepEqual(answers(formOf("Mailing address", "Town"), NADIA), ["8 Pine Road", "Lévis"]);
   });
 
   it("a number and a street share an address; a town line holds three things", () => {

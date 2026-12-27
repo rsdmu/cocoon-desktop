@@ -112,7 +112,7 @@ describe("a title that is about someone or somewhere else", () => {
   it("is over the address of a thing, or of an office", () => {
     for (const title of ["Adresse du lieu d’amarrage", "Address of the boat ramp", "Adresse de l’entrepôt"]) each(ME, [[under(title, ["Address"], ["Town"], ["Postal code"]), [null, null, null]]]);
     for (const title of ["Adresse du domicile", "Address of the applicant", "Adresse de votre résidence", "Address of record", "Adresse de correspondance", "Adresse complète"]) assert.equal(labels.isElsewhere(title), false, title);
-    each(ME, [[under("Adresse du domicile", ["Adresse"], ["Ville"]), [HOME, "Lévis"]], [under("Address of the applicant", ["Address"], ["Town"]), [HOME, "Lévis"]]]);
+    each(ME, [[under("Adresse du domicile", ["Adresse"], ["Ville"]), ["8 Pine Road", "Lévis"]], [under("Address of the applicant", ["Address"], ["Town"]), ["8 Pine Road", "Lévis"]]]);
     for (const title of ["Informations pratiques", "Pour nous joindre", "Contact us"]) each(ME, [[under(title, ["Adresse"], ["Ville"], ["Téléphone"]), [null, null, null]]]);
     each(ME, [[under("Contact information", ["Phone"]), ["418 555-0123"]], [under("Pour vous joindre", ["Téléphone"]), ["418 555-0123"]]]);
   });

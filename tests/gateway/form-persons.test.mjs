@@ -95,6 +95,24 @@ describe("several persons", () => {
     each([...NADIA, ...ZOE, ...LISE], [[["# Home", "Adult's name", "Adult's phone", "Child's name"], ["Nadia Fortin", "418 555-0123", "Zoé Haddad"]]]);
   });
 
+  it("children asked after the last parent, in the same part", () => {
+    const files = [...LISE, ...OMAR, "# Children", "Child: Léa Roy", "Child: Tom Roy"];
+    each(files, [
+      [["# Parent 1", "Name", "Phone", "# Parent 2", "Name", "Phone", "Child 1", "Child 2"], ["Lise Roy", "418 555-0111", "Omar Haddad", "418 555-0166", "Léa Roy", "Tom Roy"]],
+      [["# Child 1", "Name", "# Child 2", "Name", "Parent 1's name", "Parent 2's name"], ["Léa Roy", "Tom Roy", "Lise Roy", "Omar Haddad"]],
+      [["# Parent 1", "Name", "Phone", "Name", "Child 1"], [null, null, null, "Léa Roy"]],
+    ]);
+  });
+
+  it("the second home of a child is not the writer's", () => {
+    each([...NADIA, ...ZOE], [
+      [["# Second household (custody is shared)", "Address", "Phone", "Name"], [null, null, null]],
+      [["# Child", "Name", "# Parent", "Parent's phone (other home)"], ["Zoé Haddad", null]],
+      [["# Enfant", "Prénom", "# Parent", "Téléphone (deuxième foyer)", "Téléphone au travail"], ["Zoé", null, "418 555-0177"]],
+      [["# Household", "Phone"], ["418 555-0123"]],
+    ]);
+  });
+
   it("whoever writes « my child » is the parent, unless the form asks for the writer and the writer's parents", () => {
     each([...NADIA, ...ZOE], [
       [["# Child", "Name", "# Parent 1", "Name", "Phone", "# Parent 2", "Name"], ["Zoé Haddad", "Nadia Fortin", "418 555-0123", null]],
@@ -155,7 +173,7 @@ describe("one answer in several boxes", () => {
     assert.deepEqual(answers(formOf("# About you", ["Birth date. Month", at(0.1)], "# Stay", ["Day", at(0.3)], ["Year", at(0.5)]), born("3 May 1980")), [null, null, null]);
     each(born("03/05/1980"), [[["# About you", ["Birth date. Month", "Day", "Year"]], [null, null, null]]]);
     each([...born("3 May 1980"), ...LUC], [[["# About you", ["Spouse's birth date. Day", "Month", "Year"], "Phone"], ["09", "07", "1979", "418 555-0199"]], [["# About you", ["Spouse's month of birth", "Day", "Year"]], ["07", "09", "1979"]]]);
-    each([...NADIA, ...ZOE], [[["# Student", "Name", "# Health", ["Month of birth", "Day", "Year"], "# Parent", "Name"], ["Zoé Haddad", null, null, null, "Nadia Fortin"]]]);
+    each([...NADIA, ...ZOE], [[["# Student", "Name", "# Health", ["Month of birth", "Day", "Year"], "# Parent", "Name"], ["Zoé Haddad", "06", "14", "2017", "Nadia Fortin"]]]);
     each(ZOE, [[["# Student", "Name", "# Health", ["Month of birth", "Day", "Year"]], ["Zoé Haddad", "06", "14", "2017"]]]);
     each([...NADIA, ...ZOE], [[["# Student", "Name", "# About you", "Name", "# Health", "Date of birth"], ["Zoé Haddad", "Nadia Fortin", "3 May 1980"]]]);
   });
@@ -171,6 +189,20 @@ describe("one answer in several boxes", () => {
     assert.deepEqual(answers(formOf("# About you", ...row("Cell phone", three, four)), ["Cell phone: 555-0142"]), ["555", "0142"]);
     assert.deepEqual(got(...row("Cell phone", { most: 5 }, { most: 5 })), [null, null]);
     assert.deepEqual(got(...row("Cell phone", three, three, four, four)).slice(0, 3), ["418", "555", "0142"], "the fourth is for the extension");
+    // Item 7 names someone, and the title over item 8 says nothing of whom.
+    for (const who of ["7. Name of the neighbour that you ask about", "7. Name of the person whose file you want"]) {
+      assert.deepEqual(answers(formOf("# Files of others", who, "# Fill in Part IV, if needed", "Phone", ...row("8. Social security number", three, two, four), "Date of birth"), files).slice(-4), [null, null, null, null], who);
+    }
+    assert.deepEqual(answers(formOf("# Files of others", "Name of the program", "# Taxes", ...row("Social security number", three, two, four)), files).slice(-3), ["000", "12", "3456"]);
+    assert.deepEqual(answers(formOf("# Files of others", "7. Name of the neighbour", "# About you", ...row("Social security number", three, two, four)), files).slice(-3), ["000", "12", "3456"]);
+    assert.deepEqual(answers(formOf("# Work", "Name", "Name of your employer", "# Taxes", ...row("Social security number", three, two, four)), files).slice(-3), ["000", "12", "3456"]);
+    assert.deepEqual(answers(formOf("# Work", "Name", "# Other names used", "Name", "# Taxes", "Date of birth"), files), ["Nadia Fortin", null, "3 May 1980"]);
+    const after = (...rest) => answers(formOf("# Files of others", "7. Name of the neighbour", ...rest), files).slice(1);
+    assert.deepEqual(after("# Part IV", "Phone", "# Taxes", "Social security number"), ["418 555-0123", null]);
+    assert.deepEqual(after("# Taxes", "Name", "Social security number"), ["Nadia Fortin", "000-12-3456"]);
+    assert.deepEqual(after("# Taxes", "Your social security number", "Applicant's date of birth"), ["000-12-3456", "3 May 1980"]);
+    assert.deepEqual(answers(formOf("# Where you live", "Name", "County of", "# Taxes", "Date of birth"), files), ["Nadia Fortin", null, "3 May 1980"]);
+    assert.deepEqual(answers(formOf("# About you", "Social security number"), [...NADIA, ...AUNT, "# Identification", "Social security number: 000-12-3456"]), ["000-12-3456"], "in the files");
     const other = (label, most, x) => [label, { most, box: [x, 0.1, 0.08, 0.02] }];
     assert.deepEqual(got(other("Cell phone", 3, 0.1), other("Postal code", 3, 0.2), other("", 4, 0.3)), [null, null, null]);
     assert.deepEqual(got(...row("Social security number", three, three, three)), ["000", "123", "456"]);
@@ -219,6 +251,17 @@ describe("an address on one line", () => {
     for (const line of ["8 Pine Road", "85, rue des Pins", "8 Pine Road, apt. B", "8 Pine Road, étage du haut"]) assert.equal(answers(formOf(...boxes), with_(line))[0], line, line);
     assert.deepEqual(answers(formOf("# About you", "Address"), with_("8 Pine Road, Troy")), ["8 Pine Road, Troy"], "one box takes it all");
     assert.equal(places.placeIn("8 Pine Road, Lévis, QC 12180"), null);
+  });
+
+  it("a label that says number and street, and no town, takes the street", () => {
+    for (const label of ["Home address (number and street)", "Address (Street Name and Number)", "Enter Street Number and Name", "Number and street. 30 characters max.", "Adresse (numéro et rue)"]) assert.deepEqual(answers(formOf("# About you", label), NADIA), ["8 Pine Road"], label);
+    for (const label of ["Address (number, street, city, state, ZIP code)", "Adresse (numéro, rue, ville)", "Address", "Street address", "Address (with apartment number)"]) assert.deepEqual(answers(formOf("# About you", label), NADIA), ["8 Pine Road, Lévis, QC G6V 2B3"], label);
+    assert.deepEqual(answers(formOf("# About you", "Address", "City"), NADIA), ["8 Pine Road", "Lévis"]);
+    assert.deepEqual(answers(formOf("# About you", "Address", "Phone", "# Birth", "City"), NADIA)[0], "8 Pine Road, Lévis, QC G6V 2B3");
+  });
+
+  it("a home for others is not one's own home", () => {
+    each(NADIA, [[["# About you", "Address of the nursing home. Town", "Address of the foster home. Postal code"], [null, null]], [["# About you", "Address of your home. Town"], ["Lévis"]]]);
   });
 
   it("a state is written as the form lists it", () => {

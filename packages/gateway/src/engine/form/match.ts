@@ -4,10 +4,10 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { asked, isCopy, isLastName, isOnlyWhom, isOwn, OF_A_PLACE, sameTitle, takesPart } from "./labels.js";
+import { asked, isCopy, isLastName, isOnlyWhom, isOwn, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
 import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
-import { counted, ofPerson, peopleIn, type Wanted, YOURS } from "./persons.js";
+import { counted, ofPerson, peopleIn, type Wanted } from "./persons.js";
 import { piecesOf } from "./pieces.js";
 import { holdsTown, placeIn, postalIn } from "./places.js";
 import { digitsIn, unitIn, type Unit } from "./split.js";
@@ -43,8 +43,11 @@ const same = (key: string, value: string): string => (/phone|cell/.test(key) ? v
 const NUMBER = /^(?:(?:street|civic|house|building) (?:number|no)|(?:numero|no)(?: (?:civique|de (?:porte|rue)))?|number)$/;
 const NAME = /^(?:street(?: name)?|(?:nom de (?:la )?)?rue)$/;
 const PLACE_OR_PHONE = /^(?:home|work|business|maison|domicile|residence|travail|bureau|bur|affaires)$/;
+/** « Secondary household », « Parent's phone (second home) »: where someone else lives. */
+const OTHER_HOME = /\b(?:second(?:ary|e|aire)?|2nd|other|deuxieme|autre) (?:home|household|foyer|domicile|menage|maison)\b/;
 /** « Number » and « Street », one beside the other, share an address. */
 function wantedOf(field: Field, i: number, all: readonly Field[]): Wanted[] {
+  if (OTHER_HOME.test(evened(`${field.part} ${field.label}`))) return [];
   const [before, after] = [all[i - 1], all[i + 1]].map((one) => (one?.part === field.part ? one : undefined));
   const [is, was, next] = [field, before, after].map((one) => (one ? asked(one.label) : ""));
   const street = NUMBER.test(is!) && NAME.test(next!) ? after?.asked : NUMBER.test(was!) && NAME.test(is!) ? field.asked : null;
@@ -150,7 +153,7 @@ function askedTwice(one: Wanted, all: readonly Wanted[]): boolean {
     // « The child », and further on « Identification of the child ».
     if (isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) return false;
     // « About you », and further on « Your identity (continued) »; « Name » under any other title is not theirs.
-    if (isOwn(one.field.part) && (isOwn(other.field.part) || YOURS.test(evened(one.field.part)))) return false;
+    if (isOwn(one.field.part) && (isOwn(other.field.part) || TO_YOU.test(evened(one.field.part)))) return false;
     const there = place && placeOf(other.field);
     return !there || there === place;
   });
@@ -175,7 +178,7 @@ function rolesFor({ key, known, role, field }: Wanted, all: readonly Wanted[], f
   // « Your date of birth » is not the child's, nor the one beside the name of someone else.
   const mine = all.filter((other) => other.role === "" && isName(other));
   const beside = mine.some((other) => other.field.part === field.part);
-  if (role === "" && !beside && !YOURS.test(evened(`${field.part} ${field.label}`)) && has(/^(?:child|student)$/) && (!known || ONE_CHILD.test(key))) {
+  if (role === "" && !beside && !TO_YOU.test(evened(`${field.part} ${field.label}`)) && has(/^(?:child|student)$/) && (!known || ONE_CHILD.test(key))) {
     // A form that never asks for the person's own name: when the files are about a child too, nobody knows whose it is.
     return mine.length || !ofAdult || !ofChild ? ["", "child", "student"] : [];
   }
@@ -264,7 +267,7 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     const answers = !theirs || theirs.length < 2 || theirs.every((facts) => found.some(({ from }) => from.some((fact) => facts.includes(fact)))) ? found : [];
     // « Address, City, Postal code »: the town has its own place.
     const beside = (key: string): boolean => [...wanted.values()].some((other) => other.key === key && other.role === one!.role && other.field.part === field.part);
-    const street = one && /^(?:mailing )?address$/.test(one.key) && ((beside("city") && beside("postal code")) || beside("town line"));
+    const street = one && /^(?:mailing )?address$/.test(one.key) && (isStreet(field.label) || beside("city") || beside("town line"));
     const values = new Map<string, Says>();
     for (const answer of answers) {
       const value = one!.key === "birth date" ? dateLike(answer.value, field.label) : (street && placeIn(answer.value)?.address) || answer.value;

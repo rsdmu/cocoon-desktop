@@ -3,8 +3,7 @@ import { fold } from "../language.js";
 import { follow, type Met } from "./about.js";
 import { shortDate } from "./dates.js";
 import { settled, type Field } from "./fields.js";
-import { askedBy, isCopy, isOfASigner, isOwn, isPersonal, ofBirth } from "./labels.js";
-import { YOURS } from "./persons.js";
+import { askedBy, isCopy, isOfASigner, isOwn, isPersonal, ofBirth, TO_YOU } from "./labels.js";
 import { provinceOf } from "./places.js";
 import { dayForm, numbered, piecesOf } from "./pieces.js";
 import { isMonth, shares } from "./split.js";
@@ -22,7 +21,7 @@ function listsOf(all: readonly FormField[]): (one: FormField) => boolean {
   const columnOf = ({ page, part, label, box }: FormField): string => `${page} ${Math.round(box[0] * 200)} ${part} ${numbered(label).plain}`;
   const lines = new Map<string, number>();
   for (const one of all) lines.set(columnOf(one), (lines.get(columnOf(one)) ?? 0) + 1);
-  return (one) => lines.get(columnOf(one))! >= LINES_OF_A_LIST && !roleOf(`${one.part ?? ""}. ${one.label}`) && !isOwn(one.part ?? "") && !YOURS.test(fold(one.part ?? ""));
+  return (one) => lines.get(columnOf(one))! >= LINES_OF_A_LIST && !roleOf(`${one.part ?? ""}. ${one.label}`) && !isOwn(one.part ?? "") && !TO_YOU.test(fold(one.part ?? ""));
 }
 
 /** The fields of a PDF that are still to be filled, in the order one fills them. A box to tick and a signature are the person's. */

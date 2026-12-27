@@ -20,7 +20,7 @@ describe("the one the form speaks to", () => {
       [["# Your child", "Your date of birth", "Date of birth"], [null, "14 June 2017"]],
       [["# Spouse", "Date of birth", "Phone"], ["9 July 1979", "418 555-0199"]],
       [["# Did you or your spouse move this year?", "Last name"], ["Fortin"]],
-      [["Your first name", "Spouse's first name", "Mailing address", "Town"], ["Nadia", "Luc", HOME, "Lévis"]],
+      [["Your first name", "Spouse's first name", "Mailing address", "Town"], ["Nadia", "Luc", "8 Pine Road", "Lévis"]],
       [["First name", "Spouse's first name", "Phone"], ["Nadia", "Luc", "418 555-0199"]],
       [["First name", "Spouse's first name", "Town"], ["Nadia", "Luc", null]],
       [["Your first name", "Spouse's first name", "Phone"], ["Nadia", "Luc", "418 555-0199"]],
@@ -48,7 +48,7 @@ describe("the one the form speaks to", () => {
 
   it("whoever asks, signs up or owes the tax fills in the form", () => {
     each(NADIA, [
-      [["Name of person claiming the refund", "Address of the person making this request", "Town"], ["Nadia Fortin", "8 Pine Road, Lévis, QC G6V 2B3", "Lévis"]],
+      [["Name of person claiming the refund", "Address of the person making this request", "Town"], ["Nadia Fortin", "8 Pine Road", "Lévis"]],
       [["Taxpayer's first name", "Volunteer's last name", "Nom du bénévole"], ["Nadia", "Fortin", "Nadia Fortin"]],
       [["Taxpayer's middle initial", "Phone"], [null, "418 555-0123"]],
       [["Name of person paying the deposit", "Phone"], [null, null]],
@@ -201,7 +201,7 @@ describe("what a question of no known kind does to the next lines", () => {
     each(NADIA, [
       [["Address used on your last return", "Town", "Phone"], [null, null, "418 555-0123"]],
       [["Adresse au moment de l’accident", "Ville", "Téléphone"], [null, null, "418 555-0123"]],
-      [["Address", "Town"], [HOME, "Lévis"]],
+      [["Address", "Town"], ["8 Pine Road", "Lévis"]],
     ]);
     each([...NADIA, "Mailing address: 4 Oak Road, Québec, QC G1R 2B3"], [[["# Physical address", "Town", "# Mailing address", "Town"], ["Lévis", "Québec"]]]);
     // In the files too, a mailing address may have a title of its own.
@@ -211,7 +211,7 @@ describe("what a question of no known kind does to the next lines", () => {
       [["# Physical address", "Town", "# Mailing address", "Town"], ["Lévis", "Québec"]],
       [["Name", "Town"], ["Nadia Fortin", null]],
     ]);
-    each([...NADIA, ...LUC, "# Mailing address", "Address: 4 Oak Road, Québec, QC G1R 2B3"], [[["Address", "Town"], [HOME, "Lévis"]]]);
+    each([...NADIA, ...LUC, "# Mailing address", "Address: 4 Oak Road, Québec, QC G1R 2B3"], [[["Address", "Town"], ["8 Pine Road", "Lévis"]]]);
   });
 });
 

@@ -1,9 +1,9 @@
 import { isName } from "./about.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { withoutSelf, type Asked } from "./labels.js";
+import { ofTheWriter, type Asked } from "./labels.js";
 import { numbered } from "./pieces.js";
-import { evened } from "./whom.js";
+import { evened, roleOf } from "./whom.js";
 
 /** Several persons of one kind: « Parent 1 » and « Parent 2 », two columns, four rows of contacts. */
 
@@ -80,15 +80,17 @@ export function counted(wanted: readonly Wanted[]): Wanted[] {
     const title = numbered(part);
     const blocks = blocksOf(here, at);
     const order = [...new Set(blocks.values())];
+    const ofTitle = kindOf(roleOf(title.plain));
     const met = new Set<string>();
     for (const one of here) {
       const block = blocks.get(one);
       const role = block && order.length > 1 ? block.role : one.role;
-      const nth = block ? order.filter((other) => kindOf(other.role) === kindOf(role)).indexOf(block) : -1;
+      const alike = order.filter((other) => kindOf(other.role) === kindOf(role));
+      const nth = block ? alike.indexOf(block) : -1;
       const { nth: said, ofPerson } = one.field;
       let which: number | null | undefined;
       // « Child 2. Date of birth », under « Child 1 »: nobody knows.
-      if (title.ofPerson) which = order.length > 1 || (ofPerson && said !== title.nth) ? null : title.nth! - 1;
+      if (title.ofPerson && kindOf(role) === ofTitle) which = alike.length > 1 || (ofPerson && said !== title.nth) ? null : title.nth! - 1;
       else if (ofPerson) which = said! - 1;
       else if (order.length > 1) which = !block || (said && ![nth, order.indexOf(block)].includes(said - 1)) ? null : nth;
       const id = `${role} ${which} ${one.key} ${said}`;
@@ -128,7 +130,6 @@ export function peopleIn(facts: readonly Fact[]): Someone[] {
   return named;
 }
 
-export const YOURS = /\b(?:you|your|yourself|votre|vos|vous|me|moi|personal|personnel(?:le)?s?)\b/;
 /** « Contact » and « Contact 2 »: the one without a number takes the first place that is free. */
 function inOrder(people: readonly Someone[]): Array<[number, Someone]> {
   const taken = new Set(people.map(({ nth }) => nth));
@@ -140,9 +141,6 @@ function inOrder(people: readonly Someone[]): Array<[number, Someone]> {
   });
 }
 
-/** « Your name », « Applicant information »: the form asks for the one who fills it in. */
-const ofTheWriter = (said: string): boolean => YOURS.test(said) || withoutSelf(said) !== said;
-
 const KIN: Readonly<Record<string, readonly [string, string]>> = { mother: ["mother", "mère"], father: ["father", "père"] };
 
 /** What the files say of the person that a field is about, or of each of those it may be; null when the form asks about one only, and in the usual way. */
@@ -153,7 +151,7 @@ export function ofPerson({ role, which, key, field }: Wanted, people: readonly S
   const kin = role.split("+").filter((one) => KIN[one]);
   let same = people.filter((one) => kindOf(one.role) === kind && (!kin.length || kin.includes(one.role)));
   // « My child », in one's own notes: their parent is who wrote them, unless the form asks for the writer, and then for their parents.
-  const writer = role.includes("adult") || (people.some((one) => one.role === "child") && !all.some((one) => !one.role && isName(one) && ofTheWriter(evened(`${one.field.part} ${one.field.label}`))));
+  const writer = role.includes("adult") || (people.some((one) => one.role === "child") && !all.some((one) => !one.role && isName(one) && ofTheWriter(`${one.field.part} ${one.field.label}`)));
   if (kind === "parent" && !kin.length && !same.length && writer) same = [{ role: "", facts: facts.filter((fact) => !fact.role) }];
   // « Father », beside « Mother »: the word says which one.
   const right = which === undefined || (kin.length === 1 && same.length === 1) ? same : inOrder(same).flatMap(([place, one]) => (place === which + 1 ? [one] : []));
