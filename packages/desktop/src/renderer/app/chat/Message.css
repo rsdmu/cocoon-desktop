@@ -139,6 +139,23 @@ button.ch-steps-line:hover {
   overflow-wrap: anywhere;
 }
 
+/* ── The name that signs, asked once ── */
+.ch-sign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-4);
+  width: 100%;
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
+}
+
+.ch-sign .ct-field {
+  flex: 1 1 120px;
+  max-width: 220px;
+}
+
 /* ── Its end ── */
 .ch-stopped {
   margin: 0;
@@ -331,5 +348,11 @@ button.ch-steps-line:hover {
   button.ch-steps-line,
   .ch-more {
     min-height: var(--ct-h);
+  }
+}
+
+@media (max-width: 760px) {
+  .ch-sign > span:first-child {
+    flex-basis: 100%;
   }
 }
