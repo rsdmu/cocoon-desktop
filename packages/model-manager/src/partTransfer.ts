@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import {
+  failureOf,
   ModelDownloadError,
   type DownloadOptions,
   type DownloadProgress,
@@ -77,7 +78,7 @@ export function copyLocalFileToPart(
     writeStream.on("error", (err) => {
       cleanup();
       readStream.destroy();
-      reject(new ModelDownloadError(`Failed writing staging file ${partPath}: ${err.message}`));
+      reject(new ModelDownloadError(`Failed writing staging file ${partPath}: ${err.message}`, undefined, failureOf(err)));
     });
     writeStream.on("finish", () => {
       cleanup();
@@ -146,22 +147,23 @@ function writeResponseToPart(
 
   res.on("aborted", () => {
     writeStream.destroy();
-    fail(new ModelDownloadError(`Connection aborted while downloading ${fileSpec.filename}.`));
+    fail(new ModelDownloadError(`Connection aborted while downloading ${fileSpec.filename}.`, undefined, "network"));
   });
 
   res.on("error", (err) => {
     writeStream.destroy();
-    fail(new ModelDownloadError(`Stream error downloading ${fileSpec.filename}: ${err.message}`));
+    fail(new ModelDownloadError(`Stream error downloading ${fileSpec.filename}: ${err.message}`, undefined, "network"));
   });
 
   writeStream.on("error", (err) => {
+    // First: letting the answer go says « aborted », which would hide the full disk.
+    fail(new ModelDownloadError(`Disk write error for ${partPath}: ${err.message}`, undefined, failureOf(err)));
     res.destroy();
-    fail(new ModelDownloadError(`Disk write error for ${partPath}: ${err.message}`));
   });
 
   writeStream.on("finish", () => {
     if (!res.complete) {
-      fail(new ModelDownloadError(`Incomplete HTTP response for ${fileSpec.filename}.`));
+      fail(new ModelDownloadError(`Incomplete HTTP response for ${fileSpec.filename}.`, undefined, "network"));
       return;
     }
     succeed();
@@ -271,14 +273,14 @@ export function downloadHttpToPart(
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
     req.on("timeout", () => {
-      req.destroy(new ModelDownloadError(`Download timed out after ${timeoutMs} ms.`));
+      req.destroy(new ModelDownloadError(`Download timed out after ${timeoutMs} ms.`, undefined, "network"));
     });
 
     req.on("error", (err) => {
       if (err instanceof ModelDownloadError) {
         fail(err);
       } else {
-        fail(new ModelDownloadError(`Request error for ${fileSpec.filename}: ${err.message}`));
+        fail(new ModelDownloadError(`Request error for ${fileSpec.filename}: ${err.message}`, undefined, "network"));
       }
     });
   });

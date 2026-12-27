@@ -207,6 +207,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   updatesOptIn: false,
   onboarded: false,
+  nameAsked: false,
 };
 
 export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];
