@@ -194,7 +194,7 @@ export const beginnings: Record<Exclude<DocKind, "source">, Record<LocaleCode, [
   },
   slides: {
     en: ["Make five slides to present a project", "Make slides for a team meeting", "Make slides from a document that I attach"],
-    fr: ["Faire cinq diapositives pour présenter un projet", "Faire des diapositives pour une réunion d’équipe", "Faire des diapositives à partir d’un document que je joins"],
+    fr: ["Présenter un projet en cinq diapositives", "Faire des diapositives pour une réunion d’équipe", "Faire des diapositives à partir d’un document que je joins"],
   },
   email: {
     en: ["Write an email to move a meeting to Thursday", "Write an email to ask for a quote", "Write a thank-you email"],
