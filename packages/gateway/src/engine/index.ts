@@ -13,7 +13,7 @@ import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./int
 import { createOffers } from "./offers.js";
 import { isThanks } from "./orders.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
-import { Aborted, check, orStop, type EngineDeps, type Run } from "./run.js";
+import { Aborted, check, orStop, toldBefore, type EngineDeps, type Run } from "./run.js";
 import { stepBack } from "./undo.js";
 import { openAttached } from "./opened.js";
 import { checkInput } from "./validate.js";
@@ -276,6 +276,7 @@ async function work(run: Run): Promise<void> {
   }
   check(run);
   run.weak = await weakLanguage(run);
+  run.told = await toldBefore(run);
   if (job === "answer") job = (await asksForChange(run, { text: run.request, ...facts })) ?? job;
   switch (job) {
     case "write": return writeText(run);

@@ -1,5 +1,5 @@
 import {
-  newId, type Connector, type ConnectorId, type ConnectorItem, type FileGrant, type Plugin,
+  newId, type Connector, type ConnectorId, type ConnectorItem, type ContentAfter, type FileGrant, type Plugin, type RemovalResult,
 } from "@cocoon/shared";
 import { both } from "./fixtures/make.js";
 import * as places from "./fixtures/places.js";
@@ -34,6 +34,9 @@ export class OfficeLinks extends OfficeTalk {
   }
   revokeGrant(id: string): Promise<void> {
     return this.reply(() => this.keepGrants(this.held.app.grants.filter((one) => one.id !== id)));
+  }
+  removeApp(_content: ContentAfter): Promise<RemovalResult> {
+    return this.reply(() => ({ ok: true }));
   }
   reveal(_path: string): Promise<void> {
     return this.reply(() => undefined);

@@ -253,6 +253,8 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     patchSession: (one, values) => patch(session(one), values),
     deleteSession: (one) => remove(session(one)),
     deleteAllSessions: () => remove("/api/sessions"),
+    copies: () => get("/api/replaced"),
+    deleteCopies: () => remove("/api/replaced"),
     send: (one, input) => post(`${session(one)}/messages`, input),
     stop: (one) => post(`/api/messages/${id(one)}/stop`),
     retry: (one) => post(`/api/messages/${id(one)}/retry`),
@@ -283,6 +285,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     pick: (kind) => post("/api/grants", { kind }),
     grantPath: (path, kind) => post("/api/grants/path", { path, kind }),
     revokeGrant: (one) => remove(`/api/grants/${id(one)}`),
+    removeApp: (content) => post("/api/app/remove", { content }),
     reveal: (path) => post("/api/reveal", { path }),
 
     connectors: () => get("/api/connectors"),
