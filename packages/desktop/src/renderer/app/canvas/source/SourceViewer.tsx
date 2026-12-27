@@ -11,6 +11,7 @@ import { SourceBar, type Mode } from "./SourceBar.js";
 import { TextView } from "./TextView.js";
 import type { Hit } from "./find.js";
 import type { PDFDocumentProxy, PageWords } from "./pdf.js";
+import { useAnswers, writtenIn } from "./useAnswers.js";
 import { useFind, type Find } from "./useFind.js";
 import { useForm } from "./useForm.js";
 import { useGoal } from "./useGoal.js";
@@ -43,11 +44,14 @@ export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
   const ready = mode === "text" || source.state === "pdf" || source.state === "image";
 
   const words = useWords(pdf);
+  const answers = useAnswers(doc);
   /** The words as they are shown: those of the file, or those found on this computer. */
   const textOf = useCallback(async (number: number) => {
-    const own = mode === "page" && pdf ? (await words(number)).text : "";
-    return own.trim() ? own : (texts.find((one) => one.number === number)?.text ?? "");
-  }, [mode, pdf, words, texts]);
+    const page = texts.find((one) => one.number === number)?.text ?? "";
+    if (mode !== "page" || !pdf) return page;
+    const own = (await words(number)).text;
+    return answers.after(number, own.trim() ? own : page);
+  }, [mode, pdf, words, texts, answers]);
 
   const onPage = useCallback((next: number) => {
     seen.current = next;
@@ -58,9 +62,9 @@ export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
     view.current?.goTo(next);
   }, [onPage]);
 
-  const { goal, told, forget } = useGoal(doc, ready ? count : 0, textOf, goTo);
+  const { goal, told, forget } = useGoal(doc, ready ? count : 0, textOf, answers.quoted, goTo);
   const pageNow = useCallback(() => seen.current, []);
-  const find: Find = useFind(count, textOf, pageNow, (hit) => {
+  const find: Find = useFind(count, textOf, writtenIn(doc), pageNow, (hit) => {
     forget();
     // The only match, asked for again: one may have scrolled away from it.
     if (hit.page !== seen.current || find.hits.length === 1) goTo(hit.page);
@@ -114,7 +118,7 @@ export function SourceViewer({ doc, changeSets, readOnly }: EditorProps) {
         <source.View
           ref={view} pdf={source.pdf} first={source.first} label={label}
           pageLabel={(number) => t("pageOf", { page: number, count })}
-          hits={hits} current={current} edge={edge} words={words} onPage={onPage} onFitted={setFitted}
+          hits={hits} current={current} edge={edge} words={words} answerAt={answers.at} onPage={onPage} onFitted={setFitted}
           over={form.fields.length ? (number, box, scale) => <Fields page={number} box={box} scale={scale} form={form} readOnly={readOnly} /> : undefined}
         />
       ) : source.state === "image" ? (

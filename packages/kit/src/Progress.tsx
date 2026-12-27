@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { ProgressProps } from "./props.js";
 import { usePageLanguage } from "./words.js";
 import { cx } from "./cx.js";
+import { tagOf } from "./behaviour/keys.js";
 import "./Progress.css";
 
 const SQUARES = 24;
@@ -15,7 +16,7 @@ export function Progress({ label, value, line, className, style }: ProgressProps
   const share = value === null || !Number.isFinite(value) ? null : Math.min(1, Math.max(0, value));
   // Rounded down: « 100 % » is said only when it is over.
   const percent = share === null ? null : Math.floor(share * 100 + 1e-9);
-  const words = percent === null ? undefined : new Intl.NumberFormat(locale === "fr" ? "fr-CA" : "en-CA", { style: "percent" }).format(percent / 100);
+  const words = percent === null ? undefined : new Intl.NumberFormat(tagOf(locale), { style: "percent" }).format(percent / 100);
   const filled = share === null ? 0 : Math.floor(share * SQUARES + 1e-9);
   return (
     <div className={cx("ct-progress", className)} style={style}>

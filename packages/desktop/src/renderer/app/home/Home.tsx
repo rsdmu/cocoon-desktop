@@ -1,7 +1,7 @@
 import { useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
 import { useT } from "../../i18n/index.js";
-import { Skeleton, type IconName } from "@cocoon/kit";
+import { Skeleton, type IconName, type MenuItem } from "@cocoon/kit";
 import { go } from "../areas.js";
 import { Composer } from "../chat/Composer.js";
 import { Conversations } from "./Conversations.js";
@@ -29,9 +29,11 @@ function Desk() {
   const { busy, startBlank, openFile, tryExample } = useStartWork();
   // The shell already says it over the page; a closed act still tells its reason.
   const why = useStore((s) => s.link === "off") ? t("offlineWhy") : undefined;
-  const begin = [
+  const begin: MenuItem[] = [
+    { id: "new", kind: "title", label: t("startNew") },
     ...BLANKS.map(({ kind, icon, word }) => ({ id: kind, icon, label: t(word), why, onPress: () => void startBlank(kind) })),
-    { id: "open", icon: "folder" as const, label: t("openFile"), why, onPress: () => void openFile() },
+    { id: "then", kind: "line" },
+    { id: "open", icon: "folder", label: t("openFile"), why, onPress: () => void openFile() },
   ];
   return (
     <div className="hm-page">

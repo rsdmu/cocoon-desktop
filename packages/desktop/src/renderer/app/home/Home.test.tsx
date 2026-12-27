@@ -145,6 +145,13 @@ describe("Home", () => {
     await waitFor(() => expect(names()).toEqual(["Letter to Paul"]));
   });
 
+  it("tells two like requests apart by their documents", async () => {
+    const about = (id: string, title: string) => session(id, "Make it shorter", 1, { docs: [{ id: `d-${id}`, title, kind: "text", origin: "draft", sourcePath: null, updatedAt: letter.updatedAt, unsaved: true }] });
+    await open({ sessions: [about("s7", "Letter to Paul"), about("s8", "Snow notice")] });
+    expect(screen.getAllByTestId("conversation").map((row) => within(row).getByRole("link", { name: "Make it shorter" }).getAttribute("aria-describedby") !== null)).toEqual([true, true]);
+    screen.getByText("Snow notice");
+  });
+
   it("leaves no empty conversation behind a file that could not open", async () => {
     await open();
     fake.openDoc.mockRejectedValueOnce(new ClientError("unsupported", { en: "No", fr: "Non" }));

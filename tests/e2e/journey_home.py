@@ -56,7 +56,7 @@ def test_each_new_document_is_of_its_kind(person: Person, kind: str) -> None:
         "Letter": ("Write a letter to ask for a repair", "Écrire une lettre pour demander une réparation"),
         "Email": ("Write an email to move a meeting to Thursday", "Écrire un courriel pour déplacer une réunion à jeudi"),
         "Sheet": ("Make a monthly budget with totals", "Faire un budget mensuel avec les totaux"),
-        "Slides": ("Make five slides to present a project", "Faire cinq diapositives pour présenter un projet"),
+        "Slides": ("Make five slides to present a project", "Présenter un projet en cinq diapositives"),
     }[kind]
     offered = person.talk.get_by_role("list", name=person.t("chat.suggestions")).get_by_role("button")
     expect(offered.first).to_have_text(person.pick(*first))

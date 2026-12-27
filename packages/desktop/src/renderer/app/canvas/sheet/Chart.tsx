@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale } from "../../../client/store.js";
 import { useT } from "../../../i18n/index.js";
+import { tagOf } from "@cocoon/kit";
 import { chartWords } from "../../../i18n/sheet-editor.js";
 import { chartLayout, type Series } from "./chartLayout.js";
 import { slicePath, slices } from "./chartMath.js";
@@ -38,7 +39,7 @@ export function Chart({ type, labels, series, title, height = 240 }: ChartProps)
   const locale = useLocale();
   const { box, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
-  const tag = locale === "fr" ? "fr-CA" : "en-CA";
+  const tag = tagOf(locale);
   const full = new Intl.NumberFormat(tag, { maximumFractionDigits: 2 });
   const short = new Intl.NumberFormat(tag, { notation: "compact", maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(tag, { style: "percent", maximumFractionDigits: 1 });

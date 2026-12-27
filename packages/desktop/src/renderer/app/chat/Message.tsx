@@ -8,7 +8,7 @@ import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
 import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
 import { Compared, comparedText } from "./Compared.js";
-import { Failure } from "./Failure.js";
+import { Failure, putBack } from "./Failure.js";
 import { Markdown } from "./markdown.js";
 import { Sources } from "./Sources.js";
 import { StepsLine, StepsList, useSince } from "./StepsLine.js";
@@ -25,7 +25,7 @@ export interface MessageProps {
   /** The document on the page, if one is. */
   inSight: string | null;
   /** The request this answer is for: what « Edit my request » gives back. */
-  request: string;
+  request: ChatMessage | undefined;
   last: boolean;
   canEdit: boolean;
 }
@@ -108,9 +108,21 @@ function ChangeAct({ message }: { message: ChatMessage }) {
   return <div ref={place}><Button busy={busy} onPress={change}>{t("changeIt")}</Button></div>;
 }
 
+/** The same request, once more. */
+function useRetry(message: ChatMessage): [boolean, () => void] {
+  const [again, setAgain] = useState(false);
+  const retry = () => {
+    if (again) return;
+    setAgain(true);
+    // The store says in a toast why it failed.
+    actions.retry(message.id).catch(() => undefined).finally(() => setAgain(false));
+  };
+  return [again, retry];
+}
+
 function Answer({ message, changeSet, tells, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
   const t = useT(chatWords);
-  const [again, setAgain] = useState(false);
+  const [again, ask] = useRetry(message);
   const [told, setTold] = useState(false);
   const { steps, compared } = message;
   const streaming = message.status === "streaming";
@@ -119,17 +131,11 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   // Those of the document in sight are read, and decided, in it.
   const elsewhere = tells && changeSet && changeSet.docId !== inSight && ownChanges(changeSet).length > 0 ? changeSet : null;
 
-  const retry = () => {
-    if (again) return;
-    setAgain(true);
-    // The store says in a toast why it failed.
-    actions.retry(message.id).catch(() => undefined).finally(() => setAgain(false));
-  };
   const waits = approvals.some((one) => one.status === "pending");
   // Sent, refused or too late: its card says how it ended. « Check it, then approve » is no longer true, and a no is not a failure.
   const ended = !streaming && !waits && approvals.some((one) => one.actionType === "send_email" || one.actionType === "upload_file");
   const text = ended ? "" : message.text;
-  const mayRetry = last && canEdit && !streaming && !waits ? retry : undefined;
+  const mayRetry = last && canEdit && !streaming && !waits ? ask : undefined;
   const nameOf = (id: string) => docs.find((one) => one.id === id)?.title || t("docMade");
   // What is in sight, or shown whole by an approval, is not announced again.
   const made = message.docId && message.docId !== inSight && !approvals.length && changeSet?.docId !== message.docId ? message.docId : null;
@@ -155,10 +161,23 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
         <div className="ch-acts" data-last={last || undefined}>
           {(text || (compared && compared.differences.length > 0)) && <CopyAct text={compared ? `${text}\n\n${comparedText(compared, t)}`.trim() : text} />}
           {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
+          {mayRetry && request?.text && message.status !== "failed" && <IconButton icon="edit" label={t("editRequest")} onPress={() => putBack(request)} />}
           {steps.length > 0 && (!failedStep || ended) && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}
         </div>
       )}
     </>
+  );
+}
+
+/** All it proposed was refused: what it said is over, and what one does next is a press away. */
+function Refused({ message, request }: { message: ChatMessage; request: ChatMessage | undefined }) {
+  const t = useT(chatWords);
+  const [again, retry] = useRetry(message);
+  return (
+    <div className="ch-refused">
+      <Button busy={again} onPress={retry}>{t("tryAgain")}</Button>
+      {request?.text && <Button kind="plain" onPress={() => putBack(request)}>{t("editRequest")}</Button>}
+    </div>
   );
 }
 
@@ -173,11 +192,14 @@ export const Message = memo(
     const mine = props.message.role === "user";
     // Decided in the document, it says nothing more: « Accept or reject it » would be false.
     const own = props.changeSet;
-    const settled = own !== undefined && own.docId === props.inSight && own.changes.every((one) => one.status !== "pending");
+    const here = own !== undefined && own.docId === props.inSight;
+    const waits = here && own.changes.some((one) => one.status === "pending");
+    const decided = here && !waits;
+    const refused = decided && props.last && props.canEdit && props.message.status === "done" && own.changes.length > 0 && own.changes.every((one) => one.status === "rejected");
     return (
-      <li className="ch-message" data-mine={mine || undefined} data-settled={settled || undefined} data-status={props.message.status} data-message={props.message.id}>
+      <li className="ch-message" data-mine={mine || undefined} data-waits={waits || undefined} data-settled={(decided && !refused) || undefined} data-status={props.message.status} data-message={props.message.id}>
         <span className="ch-read">{t(mine ? "you" : "cocoon")}</span>
-        {mine ? <Mine message={props.message} /> : <Answer {...props} />}
+        {mine ? <Mine message={props.message} /> : refused ? <Refused message={props.message} request={props.request} /> : <Answer {...props} />}
       </li>
     );
   },

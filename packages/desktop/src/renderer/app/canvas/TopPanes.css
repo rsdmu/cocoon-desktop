@@ -8,7 +8,7 @@
   gap: var(--ct-space-1);
   box-sizing: border-box;
   min-height: var(--ct-h-bar);
-  padding: env(safe-area-inset-top) var(--ct-space-5) 0 var(--ct-pad-bar);
+  padding: env(safe-area-inset-top) var(--ct-pad-bar) 0;
 }
 
 .cv-top-name {
@@ -88,9 +88,9 @@ button.cv-name:focus-visible {
   outline-offset: var(--ct-ring-offset);
 }
 
-/* The unseen side of the word stays off the icon before it. */
+/* The unseen side of the word stays off the icon after it. */
 .cv-save {
-  margin-inline-start: var(--ct-pad-word);
+  margin-inline-end: var(--ct-pad-word);
   animation: cv-come var(--ct-dur-2) var(--ct-ease);
 }
 

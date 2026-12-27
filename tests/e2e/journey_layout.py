@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import shutil
 
 import pytest
 from playwright.sync_api import expect
@@ -182,6 +183,20 @@ def test_each_press_is_its_own(person: Person) -> None:
         person.page.set_viewport_size({"width": width, "height": 800})
         troubles += look(person, "changes")
     assert not troubles, "\n".join(troubles)
+
+
+def test_the_bar_of_a_document_stays_in_place(person: Person, tmp_path: pathlib.Path) -> None:
+    """« Save » comes and goes: no icon beside it moves under the hand."""
+    person.open_file(pathlib.Path(shutil.copy(ROOT / LETTERS[person.locale], tmp_path / "letter.docx")))
+    icons = [person.button(key, person.work) for key in ("canvas.undo", "text.table", "canvas.earlier", "canvas.more")]
+    places = lambda: [icon.bounding_box() for icon in icons]
+    before = places()
+    person.write("Hello ")
+    expect(person.work.get_by_test_id("cv-save")).to_be_visible()
+    assert places() == before
+    person.save_copy()
+    expect(person.work.get_by_test_id("cv-save")).to_have_count(0)
+    assert places() == before
 
 
 def test_focus_is_seen(person: Person) -> None:

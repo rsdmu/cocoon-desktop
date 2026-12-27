@@ -181,7 +181,15 @@
   padding-bottom: 0;
 }
 
+/* The answer under a document is copied, asked again or put otherwise from where it stands. Not while its changes wait. */
 .ch-chat[data-place="foot"]:not([data-earlier]) .ch-message:not([data-status="stopped"]) .ch-acts {
+  position: static;
+  margin-inline-start: calc((var(--ct-icon) - var(--ct-h-s)) / 2);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ch-chat[data-place="foot"]:not([data-earlier]) .ch-message[data-waits] .ch-acts {
   display: none;
 }
 
@@ -279,19 +287,21 @@
   outline-offset: var(--ct-ring-offset-word);
 }
 
-/* Under a document: one line, that slides when the window is narrow. */
+/* Under a document: small, and on a phone one line that slides. */
 .ch-chat[data-place="foot"] .ch-empty h3 {
   display: none;
 }
 
-.ch-chat[data-place="foot"] .ch-empty ul {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
+@media (max-width: 599px) {
+  .ch-chat[data-place="foot"] .ch-empty ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 
-.ch-chat[data-place="foot"] .ch-empty li {
-  flex: none;
+  .ch-chat[data-place="foot"] .ch-empty li {
+    flex: none;
+  }
 }
 
 .ch-chat[data-place="foot"] .ch-empty button:focus-visible {

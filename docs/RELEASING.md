@@ -1,43 +1,43 @@
 # Releasing
 
-A box is ticked only with proof: a link to the run, the file or the setting. State on 24 December 2026: **not ready for a public release**. Nothing is signed, and the open boxes below are not done or not proven.
+A box is ticked only with proof: a link to the run, the file or the setting. Who does it is written at the end of each line: « backend », « frontend » and « reviewer » are the three working seats of the project. State on 27 December 2026: **not ready for a public release**. Nothing is signed, and the open boxes below are not done or not proven.
 
 ## Before the first public release
 
 **Works**
-- [ ] 120 app tests: 10 per language for each of email, Word and canvas, PDF with OCR and search, spreadsheets, slides, permissions. At least 19/20 per workflow, every safety case passes
-- [ ] Saved files reopened and inspected: no lost format, wrong total or silent conversion
-- [ ] Refusal, revocation and disconnection tried with real Google, Microsoft, Word and phone connections
-- [ ] WCAG 2.2 AA checked with a keyboard and a screen reader
-- [ ] Each advertised computer measured: first words, speed, memory. If it fails, a smaller model or no support
+- [ ] 120 app tests: 10 per language for each of email, Word and canvas, PDF with OCR and search, spreadsheets, slides, permissions. At least 19/20 per workflow, every safety case passes — *backend and frontend write them, reviewer grades*
+- [ ] Saved files reopened and inspected: no lost format, wrong total or silent conversion — *reviewer; owner for the real Word, Excel and PowerPoint*
+- [ ] Refusal, revocation and disconnection tried with real Google, Microsoft, Word and phone connections — *owner gives the accounts and the phone, reviewer tries*
+- [ ] WCAG 2.2 AA checked with a keyboard and a screen reader — *frontend with the keyboard; owner with a screen reader, best with a person who uses one every day*
+- [ ] Each advertised computer measured: first words, speed, memory. If it fails, a smaller model or no support — *backend, on computers the owner provides*
 
 **Safe**
-- [ ] Whole journey tested with the network blocked, on a clean machine, for each installer
-- [ ] No unapproved action, data leak or destructive edit in any test. One is enough to stop the release
-- [ ] Electron (45.8.2 today) still receives security fixes on the day of the release, and the sandbox retested with it
-- [ ] Update tried with a tampered file, an interruption and a rollback, on 8 GB of memory
-- [ ] Updates signed, with key rotation. Today they are only checked by SHA-256
-- [ ] No known vulnerability of medium severity or higher left open for more than 60 days
+- [ ] Whole journey tested with the network blocked, on a clean machine, for each installer — *reviewer, once installers exist*
+- [ ] No unapproved action, data leak or destructive edit in any test. One is enough to stop the release — *reviewer*
+- [ ] Electron (45.8.2 today) still receives security fixes on the day of the release, and the sandbox retested with it — *backend*
+- [ ] Update tried with a tampered file, an interruption and a rollback, on 8 GB of memory — *backend builds, reviewer tries*
+- [ ] Updates signed, with key rotation. Today they are only checked by SHA-256 — *backend; owner keeps the key*
+- [ ] No known vulnerability of medium severity or higher left open for more than 60 days — *backend*
 
 **Clean**
-- [ ] `test:health`, `test:style`, `test:lines`, `test:licenses`, `test:gateway`, `test:ui`, `test:e2e` and `test:python` all pass on the release commit
-- [ ] CI runs all of them, with read-only tokens and actions pinned by hash
-- [ ] Git history searched for secrets, client files and restricted data
+- [ ] `test:health`, `test:style`, `test:lines`, `test:licenses`, `test:gateway`, `test:ui`, `test:e2e` and `test:python` all pass on the release commit — *reviewer, on the release commit*
+- [ ] CI runs all of them, with read-only tokens and actions pinned by hash — *backend*
+- [ ] Git history searched for secrets, client files and restricted data. Searched on 27 December 2026 in every pushed branch: no secret or client file found. To do again on the release commit — *reviewer*
 
 **Rights**
-- [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline
-- [ ] SBOM and NOTICE made from the installers themselves, not only from the source
-- [ ] Every dependency, font, model and dataset has a known, compatible licence and a pinned hash
-- [ ] Export: the current Guide to Canada's Export Controls checked for source and installers ([EXPORT.md](legal/EXPORT.md))
-- [ ] EU Cyber Resilience Act: role decided (below)
+- [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline — *backend, checked by the reviewer in each installer*
+- [ ] SBOM and NOTICE made from the installers themselves, not only from the source — *backend*
+- [ ] Every dependency, font, model and dataset has a known, compatible licence and a pinned hash — *backend; owner for the datasets*
+- [ ] Export: the current Guide to Canada's Export Controls checked for source and installers ([EXPORT.md](legal/EXPORT.md)) — *owner*
+- [ ] EU Cyber Resilience Act: role decided (below) — *owner*
 
 **Published**
-- [ ] Windows installers signed; macOS signed and notarized; Linux files signed
-- [ ] Hosting that resumes downloads. GitHub limits each release file to 2 GiB and the smallest Mac build is 3.1 GB
-- [ ] Source and download links tested from outside the organization
-- [ ] Repository public, `main` protected (required checks, no force push), signed-off commits required
-- [ ] Private vulnerability reporting turned on (Settings → Advanced Security) and one test report received
-- [ ] Labels `bug`, `enhancement` and `translation` exist
+- [ ] Windows installers signed; macOS signed and notarized; Linux files signed — *owner opens the accounts, backend signs*
+- [ ] Hosting that resumes downloads. GitHub limits each release file to 2 GiB and the smallest Mac build is 3.1 GB — *owner chooses, backend sets up*
+- [ ] Source and download links tested from outside the organization — *reviewer*
+- [ ] Repository public, `main` protected (required checks, no force push), signed-off commits required — *owner*
+- [ ] Private vulnerability reporting turned on (Settings → Advanced Security) and one test report received — *owner turns it on, reviewer sends the test report*
+- [ ] Labels `bug`, `enhancement` and `translation` exist — *owner, or a seat with their yes*
 
 ## Each release
 

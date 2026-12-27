@@ -59,10 +59,11 @@ export function useSaving(doc: CanvasDoc): Saving {
       try {
         const result = await client().save(doc.id, { ...input, format: input.format ?? format });
         const path = result.receipt.targetPath;
+        const folder = path.split(/[\\/]/).at(-2);
         setDone(true);
         ask(null);
         toast({
-          ...told(t("savedAs", { file: result.fileName }), result.receipt.unsupportedWarnings),
+          ...told(folder ? t("savedIn", { file: result.fileName, folder }) : t("savedAs", { file: result.fileName }), result.receipt.unsupportedWarnings),
           act: host?.reveal ? { label: t("reveal"), onPress: () => void client().reveal(path).catch(() => undefined) } : undefined,
         });
         return true;

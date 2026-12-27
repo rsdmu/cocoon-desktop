@@ -4,6 +4,7 @@ import { words } from "./index.js";
 export const homeWords = words({
   en: {
     title: "What do you need?",
+    startNew: "New",
     startLetter: "Document",
     startEmail: "Email",
     startSheet: "Spreadsheet",
@@ -76,6 +77,7 @@ export const homeWords = words({
   },
   fr: {
     title: "De quoi avez-vous besoin?",
+    startNew: "Nouveau",
     startLetter: "Document",
     startEmail: "Courriel",
     startSheet: "Feuille de calcul",

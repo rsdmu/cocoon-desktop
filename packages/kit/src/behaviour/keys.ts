@@ -10,9 +10,11 @@ const SIGNS: Record<string, string> = { Enter: "↵", ArrowUp: "↑", ArrowDown:
 export const onApple = () =>
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
 
+/** How numbers and dates are written. The one place that knows the country. */
+export const tagOf = (language: "en" | "fr") => (language === "fr" ? "fr-CA" : "en-CA");
+
 /** The kit asks the page, not the store: it also stands in the Word pane and in tests. */
-export const pageLocale = () =>
-  typeof document !== "undefined" && document.documentElement.lang.startsWith("fr") ? "fr-CA" : "en-CA";
+export const pageLocale = () => tagOf(typeof document !== "undefined" && document.documentElement.lang.startsWith("fr") ? "fr" : "en");
 
 const ways = (keys: string) => keys.split(/\s+/).filter(Boolean);
 /** `Mod++` is Mod and the plus key. */

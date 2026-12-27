@@ -17,8 +17,8 @@ export function Writing({ settings }: { settings: Settings }) {
   return (
     <Section title={t("writing")} saver={saver}>
       <div className="st-form">
-        <Field label={t("letterheadName")} value={name.value} onChange={name.set} onBlur={name.flush} onEnter={name.flush} autoComplete="organization" />
         <Field as="area" label={t("signature")} value={signature.value} onChange={signature.set} onBlur={signature.flush} />
+        <Field label={t("letterheadName")} value={name.value} onChange={name.set} onBlur={name.flush} onEnter={name.flush} autoComplete="organization" />
       </div>
       <Group title={t("words")}>
         <Terminology terms={settings.terminology} onSave={saver.save} />
