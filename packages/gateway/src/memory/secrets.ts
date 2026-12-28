@@ -44,7 +44,3 @@ export function isSecret(text: string): boolean {
   const named = BY_NAME.exec(said);
   return named !== null && COMES.test(said.slice(named.index + named[0].length));
 }
-
-/** Kept when the person asks for it, and never offered. */
-const PRIVATE = /\b(?:health|sick|ill|illness|disease|cancer|diabet\w*|depress\w*|anxi\w*|pregnan\w*|medic\w*|therap\w*|allerg\w*|disab\w*|hiv|religio\w*|church|mosque|synagogue|temple|muslim|christian|jew\w*|catholic|god|pray\w*|gay|lesbian|trans|sexual\w*|vote\w*|politic\w*|union member|immigra\w*|refugee|criminal|arrest\w*|debts?|sante|malad\w*|enceinte|medec\w*|handicap\w*|eglise|mosquee|musulman\w*|chretien\w*|juif|juive|catholique|dieu|pri(?:er|ere)s?|homosexuel\w*|lesbienne|politique|syndi\w*|refugiee?|criminel\w*|dettes?)\b/;
-export const isPrivate = (text: string): boolean => PRIVATE.test(fold(text));
