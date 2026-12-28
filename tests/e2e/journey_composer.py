@@ -234,8 +234,10 @@ def test_a_file_taken_away_leaves_its_place(person: Person) -> None:
     # The fourth leaves at once, though not one of the first three has arrived.
     reach(person, held, 4)
     assert "d.txt" in held[3].request.url
-    for route in held[1:]:
-        route.continue_()
+    # The browser may tell of the first three in another order than they left.
+    for route in held:
+        if "a.txt" not in route.request.url:
+            route.continue_()
     expect(items(person)).to_have_text(["b.txt", "c.txt", "d.txt"])
     expect(person.page.locator(".ch-refusal")).to_have_count(0)
 
