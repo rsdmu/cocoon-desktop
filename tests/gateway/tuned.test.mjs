@@ -49,7 +49,7 @@ function manifestWith(learned, { base = "Inkling-plain.gguf", finer = null, heav
   const variant = (id, precisionRank, minSystemRamGb, files) => ({ id, quantization: id, precisionRank, minSystemRamGb, estimatedRuntimeRamGb: 0.1, repo: "r", revision: "1", files });
   const tier = (id, minSystemRamGb, variants) => ({
     id, labelEn: id, labelFr: id, minSystemRamGb, recommendedRamGb: minSystemRamGb, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini", license: "Apache-2.0", baseModel: "b",
-    defaultVariantId: "one", defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true, supportsLazyPleSsd: false,
+    defaultVariantId: "one", defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true,
     variants,
   });
   const here = [

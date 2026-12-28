@@ -187,19 +187,19 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
   });
 });
 
-describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, and tamper rejection", () => {
+describe("Downloader — HTTP Range resume, file://, both files or none, and tamper rejection", () => {
   let tmpDir;
   let httpServer;
-  const modelShardBytes = makePayload("COCOON-QWEN4-MODEL-SHARD-", 4096);
-  const pleShardBytes = makePayload("COCOON-QWEN4-PLE-SSD-SHARD-", 6144);
+  const modelShardBytes = makePayload("COCOON-MODEL-SHARD-", 4096);
+  const tuningBytes = makePayload("COCOON-TUNING-", 6144);
   const tamperedShardBytes = makePayload("TAMPERED-CORRUPTED-PAYLOAD-", 6144);
 
   before(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-dl-test-"));
     const routes = new Map([
       ["/model-shard.gguf", modelShardBytes],
-      ["/ple-shard.gguf", pleShardBytes],
-      ["/tampered-ple.gguf", tamperedShardBytes],
+      ["/tuning.gguf", tuningBytes],
+      ["/tampered.gguf", tamperedShardBytes],
     ]);
     httpServer = await startRangeHttpServer(routes);
   });
@@ -269,7 +269,7 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
     assert.equal(await verifyFileSha256(installed.path, sha256(modelShardBytes)), true);
   });
 
-  it("downloads and verifies multi-shard (model + ple_ssd) variants atomically and skips re-download when verified", async () => {
+  it("downloads a model and what it learned together, checks both, and takes neither a second time", async () => {
     const modelsDir = path.join(tmpDir, "multi-shard-ok");
     const variant = {
       id: "gsq_rco_iq3_xxs",
@@ -277,24 +277,22 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
       precisionRank: 1,
       minSystemRamGb: 24,
       estimatedRuntimeRamGb: 17.5,
-      requiresSsdForLazyPle: true,
-      repo: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      repo: "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
       revision: "5ad37d0645bfce69cab202c1077fad1243e25bed",
       files: [
         {
           role: "model",
-          filename: "Qwen4-model.gguf",
+          filename: "Glimmer-model.gguf",
           url: `${httpServer.baseUrl}/model-shard.gguf`,
           sizeBytes: modelShardBytes.length,
           sha256: sha256(modelShardBytes),
         },
         {
-          role: "ple_ssd",
-          filename: "Qwen4-ple-ngram.gguf",
-          url: `${httpServer.baseUrl}/ple-shard.gguf`,
-          sizeBytes: pleShardBytes.length,
-          sha256: sha256(pleShardBytes),
-          lazyMmapSsd: true,
+          role: "tuning",
+          filename: "cocoon-glimmer-1.gguf",
+          url: `${httpServer.baseUrl}/tuning.gguf`,
+          sizeBytes: tuningBytes.length,
+          sha256: sha256(tuningBytes),
         },
       ],
     };
@@ -302,10 +300,9 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
     const installed = await downloadVariant(variant, modelsDir);
     assert.equal(installed.length, 2);
     assert.equal(installed[0].role, "model");
-    assert.equal(installed[1].role, "ple_ssd");
-    assert.equal(installed[1].lazyMmapSsd, true);
+    assert.equal(installed[1].role, "tuning");
     assert.equal(await verifyFileSha256(installed[0].path, sha256(modelShardBytes)), true);
-    assert.equal(await verifyFileSha256(installed[1].path, sha256(pleShardBytes)), true);
+    assert.equal(await verifyFileSha256(installed[1].path, sha256(tuningBytes)), true);
     assert.equal(fs.existsSync(path.join(modelsDir, ".staging")), false);
 
     const reqCountBefore = httpServer.requests.length;
@@ -331,9 +328,9 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
           {
             role: "model",
             filename: "active-model.gguf",
-            url: `${httpServer.baseUrl}/tampered-ple.gguf`,
-            sizeBytes: pleShardBytes.length,
-            sha256: sha256(pleShardBytes),
+            url: `${httpServer.baseUrl}/tampered.gguf`,
+            sizeBytes: tuningBytes.length,
+            sha256: sha256(tuningBytes),
           },
           activeDir,
         ),
@@ -349,13 +346,12 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
 
     const multiFailDir = path.join(tmpDir, "multi-shard-tampered");
     const badVariant = {
-      id: "tampered_qwen",
+      id: "tampered",
       quantization: "GSQ-RCO IQ3_XXS",
       precisionRank: 1,
       minSystemRamGb: 24,
       estimatedRuntimeRamGb: 17.5,
-      requiresSsdForLazyPle: true,
-      repo: "Test/Qwen4",
+      repo: "Test/Glimmer",
       revision: "deadbeef1234",
       files: [
         {
@@ -366,12 +362,11 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
           sha256: sha256(modelShardBytes),
         },
         {
-          role: "ple_ssd",
+          role: "tuning",
           filename: "shard2-tampered.gguf",
-          url: `${httpServer.baseUrl}/tampered-ple.gguf`,
-          sizeBytes: pleShardBytes.length,
-          sha256: sha256(pleShardBytes),
-          lazyMmapSsd: true,
+          url: `${httpServer.baseUrl}/tampered.gguf`,
+          sizeBytes: tuningBytes.length,
+          sha256: sha256(tuningBytes),
         },
       ],
     };

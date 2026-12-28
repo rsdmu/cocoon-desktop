@@ -5,7 +5,6 @@ import {
   effectiveMinSystemRamGb,
   selectTierAndVariant,
   type HardwareOverrides,
-  type HardwareProfile,
 } from "@cocoon/hardware";
 import {
   findVariantInManifest,
@@ -38,7 +37,6 @@ export interface ResolveRuntimeModelOptions {
   tier?: TierId;
   variantId?: string;
   modelPath?: string;
-  pleShardPath?: string;
   draftModelPath?: string;
   adapterId?: string;
   modelFamily?: string;
@@ -46,7 +44,6 @@ export interface ResolveRuntimeModelOptions {
   resourcesPath?: string;
   modelsDir?: string;
   stateDir?: string;
-  hardware?: HardwareProfile;
   hardwareOverrides?: HardwareOverrides;
   skipHardwareHostProbes?: boolean;
   env?: NodeJS.ProcessEnv;
@@ -64,14 +61,11 @@ export interface ResolvedModelSelection {
   license: string;
   modelPath: string;
   modelFilename: string;
-  pleShardPath?: string;
-  pleShardFilename?: string;
   draftModelPath?: string;
   /** What the model learned for Cocoon, when it is there and on. */
   tuningPath?: string;
   defaultContextTokens: number;
   maxOutputTokens: number;
-  useLazyPleSsd: boolean;
   variant: ModelVariantSpec;
   source: ModelResolutionSource;
   warnings: string[];
@@ -82,7 +76,6 @@ function resolveVariantFilesOnDisk(
   variant: ModelVariantSpec,
   candidateDirs: string[],
   requireComplete: boolean,
-  explicitPlePath?: string,
   explicitDraftPath?: string,
 ): { selection: ResolvedModelSelection | null; warnings: string[] } {
   const warnings: string[] = [];
@@ -105,38 +98,6 @@ function resolveVariantFilesOnDisk(
     return { selection: null, warnings };
   }
 
-  const pleSpec = variant.files.find((file) => file.role === "ple_ssd");
-  let pleShardPath: string | undefined;
-  let pleShardFilename: string | undefined;
-
-  if (explicitPlePath) {
-    const resolvedPle = path.resolve(explicitPlePath);
-    if (!existingFile(resolvedPle)) {
-      throw new Error(`Configured PLE shard not found: ${resolvedPle}`);
-    }
-    pleShardPath = resolvedPle;
-    pleShardFilename = path.basename(resolvedPle);
-  } else if (pleSpec) {
-    const dirsWithModelDir = Array.from(
-      new Set([path.dirname(primaryLookup.foundPath), ...candidateDirs]),
-    );
-    const pleLookup = findFileInDirs(
-      dirsWithModelDir,
-      pleSpec.filename,
-      requireComplete ? pleSpec.sizeBytes : undefined,
-    );
-    if (!pleLookup.foundPath) {
-      if (pleLookup.incompletePath) {
-        warnings.push(
-          `Skipping "${primarySpec.filename}" because companion lazy PLE shard "${pleSpec.filename}" is incomplete at ${pleLookup.incompletePath}.`,
-        );
-      }
-      return { selection: null, warnings };
-    }
-    pleShardPath = pleLookup.foundPath;
-    pleShardFilename = pleSpec.filename;
-  }
-
   const tuning = tuningFor(variant);
   return {
     warnings,
@@ -149,13 +110,10 @@ function resolveVariantFilesOnDisk(
       license: tierEntry.license,
       modelPath: primaryLookup.foundPath,
       modelFilename: primarySpec.filename,
-      pleShardPath,
-      pleShardFilename,
       draftModelPath: explicitDraftPath ? path.resolve(explicitDraftPath) : undefined,
       tuningPath: (tuning && findFileInDirs(candidateDirs, tuning.filename, tuning.sizeBytes).foundPath) ?? undefined,
       defaultContextTokens: tierEntry.defaultContextTokens,
       maxOutputTokens: tierEntry.maxOutputTokens,
-      useLazyPleSsd: Boolean(pleShardPath && tierEntry.supportsLazyPleSsd),
       variant,
       source: "manifest_local",
       warnings,
@@ -182,30 +140,10 @@ function resolveExplicitModel(
 
   const basename = path.basename(resolvedPath);
   const manifestMatch = manifest ? findVariantByFilename(manifest, basename) : null;
-  const dirsWithModelDir = Array.from(new Set([path.dirname(resolvedPath), ...candidateDirs]));
   const warnings: string[] = [];
 
   if (manifestMatch) {
     const { tierEntry, variant } = manifestMatch;
-    const pleSpec = variant.files.find((file) => file.role === "ple_ssd");
-    let pleShardPath: string | undefined;
-    if (options.pleShardPath) {
-      const resolvedPle = path.resolve(options.pleShardPath);
-      if (!existingFile(resolvedPle)) {
-        throw new Error(`Configured PLE shard not found: ${resolvedPle}`);
-      }
-      pleShardPath = resolvedPle;
-    } else if (pleSpec) {
-      const pleLookup = findFileInDirs(dirsWithModelDir, pleSpec.filename);
-      if (pleLookup.foundPath) {
-        pleShardPath = pleLookup.foundPath;
-      } else {
-        warnings.push(
-          `Manifest variant "${variant.id}" references PLE shard "${pleSpec.filename}", which was not found on disk.`,
-        );
-      }
-    }
-
     return {
       tier: options.tier ?? tierEntry.id,
       variantId: variant.id,
@@ -215,12 +153,9 @@ function resolveExplicitModel(
       license: tierEntry.license,
       modelPath: resolvedPath,
       modelFilename: basename,
-      pleShardPath,
-      pleShardFilename: pleShardPath ? path.basename(pleShardPath) : undefined,
       draftModelPath: options.draftModelPath ? path.resolve(options.draftModelPath) : undefined,
       defaultContextTokens: tierEntry.defaultContextTokens,
       maxOutputTokens: tierEntry.maxOutputTokens,
-      useLazyPleSsd: Boolean(pleShardPath && tierEntry.supportsLazyPleSsd),
       variant,
       source,
       warnings,
@@ -229,12 +164,8 @@ function resolveExplicitModel(
 
   const tier = options.tier ?? "medium";
   const tierSpec = MODEL_TIERS[tier];
-  const resolvedPle = options.pleShardPath ? path.resolve(options.pleShardPath) : undefined;
-  if (resolvedPle && !existingFile(resolvedPle)) {
-    throw new Error(`Configured PLE shard not found: ${resolvedPle}`);
-  }
   const inferred = inferAdapterIdFromFilename(basename, options.modelFamily);
-  const variant = buildSyntheticVariantForExplicitFile(resolvedPath, tier, resolvedPle);
+  const variant = buildSyntheticVariantForExplicitFile(resolvedPath, tier);
 
   return {
     tier,
@@ -245,12 +176,9 @@ function resolveExplicitModel(
     license: tierSpec.modelLicense,
     modelPath: resolvedPath,
     modelFilename: basename,
-    pleShardPath: resolvedPle,
-    pleShardFilename: resolvedPle ? path.basename(resolvedPle) : undefined,
     draftModelPath: options.draftModelPath ? path.resolve(options.draftModelPath) : undefined,
     defaultContextTokens: tierSpec.defaultContextTokens,
     maxOutputTokens: tierSpec.maxOutputTokens,
-    useLazyPleSsd: Boolean(resolvedPle),
     variant,
     source,
     warnings,
@@ -263,7 +191,7 @@ function resolveActiveModel(
 ): ResolvedModelSelection | null {
   if (options.stateDir) {
     const store = new ModelRegistryStore(options.stateDir);
-    const ramGb = options.hardware?.totalRamGb ?? options.hardwareOverrides?.totalRamGb ?? os.totalmem() / 1024 ** 3;
+    const ramGb = options.hardwareOverrides?.totalRamGb ?? os.totalmem() / 1024 ** 3;
     let tooBig: ResolvedModelSelection | null = null;
     const tierSearchOrder = options.tier ? [options.tier] : TIER_IDS;
     for (const candidateTier of tierSearchOrder) {
@@ -272,19 +200,13 @@ function resolveActiveModel(
         continue;
       }
       const primary = active.files.find((file) => file.role === "model");
-      const ple = active.files.find((file) => file.role === "ple_ssd");
       if (!primary || !existingFile(primary.path)) {
-        continue;
-      }
-      if (ple && !existingFile(ple.path)) {
         continue;
       }
 
       const tierSpec = MODEL_TIERS[active.tier];
       const manifestVariant = manifest?.tiers[active.tier]?.variants.find((v) => v.id === active.variantId);
-      const variant =
-        manifestVariant ??
-        buildSyntheticVariantForExplicitFile(primary.path, active.tier, ple?.path);
+      const variant = manifestVariant ?? buildSyntheticVariantForExplicitFile(primary.path, active.tier);
 
       const found: ResolvedModelSelection = {
         tier: active.tier,
@@ -295,15 +217,12 @@ function resolveActiveModel(
         license: active.license,
         modelPath: primary.path,
         modelFilename: primary.filename,
-        pleShardPath: options.pleShardPath ? path.resolve(options.pleShardPath) : ple?.path,
-        pleShardFilename: ple?.filename,
         draftModelPath: options.draftModelPath ? path.resolve(options.draftModelPath) : undefined,
         tuningPath: tuningOn(active.files)?.path,
         defaultContextTokens:
           manifest?.tiers[active.tier]?.defaultContextTokens ?? tierSpec.defaultContextTokens,
         maxOutputTokens:
           manifest?.tiers[active.tier]?.maxOutputTokens ?? tierSpec.maxOutputTokens,
-        useLazyPleSsd: Boolean((options.pleShardPath || ple?.path) && active.requiresSsdForLazyPle),
         variant,
         source: "registry",
         warnings: [],
@@ -325,13 +244,11 @@ function resolveManifestModel(
   collectedWarnings: string[],
 ): ResolvedModelSelection | null {
   const requireComplete = options.requireCompleteManifestFiles !== false;
-  const hardware =
-    options.hardware ??
-    detectHardware({
-      targetDir: candidateDirs.find((dir) => existingDirectory(dir)) ?? process.cwd(),
-      overrides: options.hardwareOverrides,
-      skipHostProbes: options.skipHardwareHostProbes,
-    });
+  const hardware = detectHardware({
+    targetDir: candidateDirs.find((dir) => existingDirectory(dir)) ?? process.cwd(),
+    overrides: options.hardwareOverrides,
+    skipHostProbes: options.skipHardwareHostProbes,
+  });
 
   if (options.tier && options.variantId) {
     const tierEntry = manifest.tiers[options.tier];
@@ -341,7 +258,6 @@ function resolveManifestModel(
       exactVariant,
       candidateDirs,
       requireComplete,
-      options.pleShardPath,
       options.draftModelPath,
     );
     collectedWarnings.push(...result.warnings);
@@ -380,7 +296,6 @@ function resolveManifestModel(
         variant,
         candidateDirs,
         requireComplete,
-        options.pleShardPath,
         options.draftModelPath,
       );
       collectedWarnings.push(...result.warnings);
@@ -406,16 +321,7 @@ function resolveTierFallback(
   const spec = MODEL_TIERS[fallbackTier];
   const primaryLookup = findFileInDirs(candidateDirs, spec.modelFilename);
   if (primaryLookup.foundPath) {
-    const resolvedPle = options.pleShardPath
-      ? path.resolve(options.pleShardPath)
-      : spec.pleFilename
-        ? findFileInDirs(candidateDirs, spec.pleFilename).foundPath ?? undefined
-        : undefined;
-    const variant = buildSyntheticVariantForExplicitFile(
-      primaryLookup.foundPath,
-      fallbackTier,
-      resolvedPle,
-    );
+    const variant = buildSyntheticVariantForExplicitFile(primaryLookup.foundPath, fallbackTier);
     return {
       tier: fallbackTier,
       variantId: variant.id,
@@ -425,12 +331,9 @@ function resolveTierFallback(
       license: spec.modelLicense,
       modelPath: primaryLookup.foundPath,
       modelFilename: spec.modelFilename,
-      pleShardPath: resolvedPle,
-      pleShardFilename: resolvedPle ? path.basename(resolvedPle) : undefined,
       draftModelPath: options.draftModelPath ? path.resolve(options.draftModelPath) : undefined,
       defaultContextTokens: spec.defaultContextTokens,
       maxOutputTokens: spec.maxOutputTokens,
-      useLazyPleSsd: Boolean(resolvedPle && spec.supportsLazyPleSsd),
       variant,
       source: "tier_fallback",
       warnings: collectedWarnings,
@@ -445,7 +348,7 @@ function resolveTierFallback(
 }
 
 /**
- * Resolves the active local GGUF model (and optional lazy PLE shard) via:
+ * Resolves the active local GGUF model via:
  *   1. Explicit `modelPath` or `COCOON_MODEL_PATH`
  *   2. Active model recorded by `@cocoon/model-manager`'s `ModelRegistryStore` (if `stateDir` set)
  *   3. Versioned `manifests/models.v1.json` variants staged in `resources/models` or dev `../data/models/`

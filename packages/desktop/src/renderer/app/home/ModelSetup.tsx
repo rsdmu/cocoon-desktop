@@ -23,7 +23,7 @@ export function gigabytes(locale: LocaleCode, bytes: number): string {
 export function sizeOf(model: ModelReadinessStatus, progress: ModelSetupProgressEvent | null): number {
   if (progress && progress.totalBytes > 0) return progress.totalBytes;
   const tier = MODEL_TIERS[model.recommendedTier];
-  return tier ? tier.modelSizeBytes + (tier.pleSizeBytes ?? 0) : 0;
+  return tier ? tier.modelSizeBytes : 0;
 }
 
 export type Say = (key: keyof typeof homeWords.en, values?: Record<string, string | number>) => string;

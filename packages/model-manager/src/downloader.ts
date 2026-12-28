@@ -108,7 +108,6 @@ export async function downloadVerifiedFile(
         path: destPath,
         sizeBytes: existingStat.size,
         sha256: expectedSha256,
-        ...(fileSpec.lazyMmapSsd !== undefined ? { lazyMmapSsd: fileSpec.lazyMmapSsd } : {}),
       };
     }
   }
@@ -148,7 +147,6 @@ export async function downloadVerifiedFile(
               path: destPath,
               sizeBytes: partStat.size,
               sha256: expectedSha256,
-              ...(fileSpec.lazyMmapSsd !== undefined ? { lazyMmapSsd: fileSpec.lazyMmapSsd } : {}),
             };
           }
           fs.rmSync(partPath, { force: true });
@@ -199,7 +197,6 @@ export async function downloadVerifiedFile(
     path: destPath,
     sizeBytes: partStat.size,
     sha256: expectedSha256,
-    ...(fileSpec.lazyMmapSsd !== undefined ? { lazyMmapSsd: fileSpec.lazyMmapSsd } : {}),
   };
 }
 
@@ -229,7 +226,7 @@ export function bytesKept(variant: ModelVariantSpec, modelsDir: string, alsoIn: 
 }
 
 /**
- * Download and verify ALL shards of a model variant (`model` + optional `ple_ssd` shard)
+ * Download and verify ALL files of a model variant (`model`, and what it learned)
  * atomically via a staging directory so failed/tampered shards never pollute `modelsDir`.
  */
 export async function downloadVariant(
@@ -277,7 +274,6 @@ export async function downloadVariant(
           path: here,
           sizeBytes: size,
           sha256: fileSpec.sha256.toLowerCase(),
-          ...(fileSpec.lazyMmapSsd !== undefined ? { lazyMmapSsd: fileSpec.lazyMmapSsd } : {}),
         });
         continue;
       }

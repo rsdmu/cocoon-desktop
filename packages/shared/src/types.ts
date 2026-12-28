@@ -32,9 +32,6 @@ export interface ModelTierSpec {
   modelFamily: string;
   adapterId: string;
   quantization: string;
-  pleFilename?: string;
-  pleSizeBytes?: number;
-  supportsLazyPleSsd: boolean;
   modelLicense: string;
   modelSha256: string;
   modelSizeBytes: number;
@@ -121,7 +118,6 @@ export interface ModelReadinessStatus {
   rollbackCount: number;
   warningsEn: string[];
   warningsFr: string[];
-  storageIsSsd: boolean;
   freeDiskGb: number;
   totalRamGb: number;
   /** What is already on the disk of the version for this computer: it is not downloaded twice. */

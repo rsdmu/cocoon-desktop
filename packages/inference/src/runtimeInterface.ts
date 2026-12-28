@@ -41,8 +41,6 @@ export interface RuntimeStartOptions {
   variantId?: string;
   /** Explicit absolute or relative path to a primary GGUF checkpoint. */
   modelPath?: string;
-  /** Optional path to an external PLE / n-gram GGUF shard. */
-  pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
   /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. Empty: none. */
@@ -75,8 +73,6 @@ export interface RuntimeStartOptions {
   gpuLayers?: number;
   /** Force strict CPU-only execution (`-ngl 0`), bypassing GPU/Metal offload. */
   forceCpu?: boolean;
-  /** Explicitly toggle lazy SSD mmap streaming (`--lazy-mode on`) when a PLE shard is present. */
-  useLazyPleSsd?: boolean;
   /** Default reasoning effort for adapters that support it (`off` | `low` | `high` | `xhigh`). */
   reasoningEffort?: ReasoningEffort;
   /** Enable KV prompt caching (`--cache-prompt --cache-reuse 256`). Defaults to `true`. */
@@ -87,8 +83,6 @@ export interface RuntimeStartOptions {
   hardwareOverrides?: HardwareOverrides;
   /** Skip OS probe subprocesses when constructing hardware profile (testing helper). */
   skipHardwareHostProbes?: boolean;
-  /** Refuse launch when a lazy PLE shard resides on non-SSD storage. Defaults to `false` (warns). */
-  strictSsdForLazyPle?: boolean;
   /** Override pre-flight memory failure block (for diagnostics only; defaults to `false`). */
   allowMemoryFitOverride?: boolean;
   /** Custom environment map for binary/model resolution (defaults to `process.env`). */
@@ -194,13 +188,11 @@ export interface RuntimeHealth {
   variantId: string | null;
   modelPath: string | null;
   modelFilename: string | null;
-  pleShardPath: string | null;
   adapterId: string | null;
   executionMode: RuntimeExecutionMode;
   requestedExecutionMode: RuntimeExecutionMode;
   cpuFallbackTriggered: boolean;
   cpuFallbackReason?: string;
-  useLazyPleSsd: boolean;
   contextTokens: number;
   maxOutputTokens: number;
   threads: number;

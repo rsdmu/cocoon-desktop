@@ -190,7 +190,7 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
   try {
     await runtime.start({
       binaryPath: at("llama-server"), modelPath: at(name), adapterId, stateDir: dir, skipHardwareHostProbes: true, startupTimeoutMs: 30_000, env: { PATH: process.env.PATH },
-      hardwareOverrides: { totalRamGb: 64, cpuCores: 8, gpu: { available: false, backend: "none", name: "", unifiedMemory: false, vramGb: 0 }, storage: { freeDiskGb: 500, isSsd: true } },
+      hardwareOverrides: { totalRamGb: 64, cpuCores: 8, gpu: { available: false, backend: "none", name: "", unifiedMemory: false, vramGb: 0 }, storage: { freeDiskGb: 500 } },
       ...(tuned ? { tuningPath: at("tuned.gguf") } : {}),
     });
     const session = { runtime, maxOutputTokens: 2048, signal: stop.signal, release: () => undefined };

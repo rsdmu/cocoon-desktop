@@ -20,7 +20,7 @@ const VALID_PLATFORMS = new Set<PlatformId>([
   "linux-x64",
   "linux-arm64",
 ]);
-const VALID_ROLES = new Set<ModelFileRole>(["model", "ple_ssd", "mmproj", "tokenizer", "tuning"]);
+const VALID_ROLES = new Set<ModelFileRole>(["model", "mmproj", "tokenizer", "tuning"]);
 const VALID_URL_PROTOCOLS = new Set(["https:", "http:", "file:"]);
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
@@ -118,7 +118,7 @@ function validateFileSpec(raw: unknown, fieldPath: string): ModelFileSpec {
   const roleRaw = requireNonEmptyString(raw.role, `${fieldPath}.role`);
   if (!VALID_ROLES.has(roleRaw as ModelFileRole)) {
     throw new ManifestValidationError(
-      `${fieldPath}.role "${roleRaw}" is invalid (expected model | ple_ssd | mmproj | tokenizer | tuning).`,
+      `${fieldPath}.role "${roleRaw}" is invalid (expected model | mmproj | tokenizer | tuning).`,
     );
   }
   const filename = assertSafeFilename(raw.filename, `${fieldPath}.filename`);
@@ -143,19 +143,13 @@ function validateFileSpec(raw: unknown, fieldPath: string): ModelFileSpec {
     );
   }
 
-  const fileSpec: ModelFileSpec = {
+  return {
     role: roleRaw as ModelFileRole,
     filename,
     url,
     sizeBytes,
     sha256: sha256Raw.toLowerCase(),
   };
-
-  if (raw.lazyMmapSsd !== undefined) {
-    fileSpec.lazyMmapSsd = requireBoolean(raw.lazyMmapSsd, `${fieldPath}.lazyMmapSsd`);
-  }
-
-  return fileSpec;
 }
 
 function validateFileList(rawFiles: unknown, fieldPath: string): ModelFileSpec[] {
@@ -187,7 +181,7 @@ function validateVariantSpec(raw: unknown, fieldPath: string): ModelVariantSpec 
   if (!isPlainObject(raw)) {
     throw new ManifestValidationError(`${fieldPath} must be an object.`);
   }
-  const variant: ModelVariantSpec = {
+  return {
     id: requireNonEmptyString(raw.id, `${fieldPath}.id`),
     quantization: requireNonEmptyString(raw.quantization, `${fieldPath}.quantization`),
     precisionRank: requirePositiveInteger(raw.precisionRank, `${fieldPath}.precisionRank`),
@@ -200,14 +194,6 @@ function validateVariantSpec(raw: unknown, fieldPath: string): ModelVariantSpec 
     revision: requireNonEmptyString(raw.revision, `${fieldPath}.revision`),
     files: validateFileList(raw.files, `${fieldPath}.files`),
   };
-
-  if (raw.requiresSsdForLazyPle !== undefined) {
-    variant.requiresSsdForLazyPle = requireBoolean(
-      raw.requiresSsdForLazyPle,
-      `${fieldPath}.requiresSsdForLazyPle`,
-    );
-  }
-  return variant;
 }
 
 function validateTierEntry(raw: unknown, expectedTier: TierId): ModelTierEntry {
@@ -260,7 +246,6 @@ function validateTierEntry(raw: unknown, expectedTier: TierId): ModelTierEntry {
     ),
     maxOutputTokens: requirePositiveInteger(raw.maxOutputTokens, `${fieldPath}.maxOutputTokens`),
     cpuCapable: requireBoolean(raw.cpuCapable, `${fieldPath}.cpuCapable`),
-    supportsLazyPleSsd: requireBoolean(raw.supportsLazyPleSsd, `${fieldPath}.supportsLazyPleSsd`),
     variants,
   };
 }

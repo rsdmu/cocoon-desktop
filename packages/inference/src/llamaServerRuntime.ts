@@ -64,9 +64,8 @@ function delay(ms: number): Promise<void> {
  *
  * Guarantees:
  * - Single loaded conversational model invariant via {@link SingleModelGuard}
- * - Automatic pre-flight RAM/VRAM/SSD check via `@cocoon/hardware` before spawn
+ * - Automatic pre-flight RAM/VRAM/disk check via `@cocoon/hardware` before spawn
  * - Model-family CLI flags, prompts, and tool normalization via `@cocoon/model-adapters`
- * - Lazy SSD PLE streaming (`--ple <shard> --lazy-mode on`, never `--no-mmap`)
  * - Automatic GPU -> CPU fallback (`-ngl 0`) recorded in {@link RuntimeHealth}
  * - Clean `AbortController` request cancellation and `SIGTERM -> SIGKILL` teardown
  */
@@ -447,13 +446,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
       variantId: plan?.model.variantId ?? null,
       modelPath: plan?.model.modelPath ?? null,
       modelFilename: plan?.model.modelFilename ?? null,
-      pleShardPath: plan?.model.pleShardPath ?? null,
       adapterId: plan?.adapter.id ?? null,
       executionMode: this.executionMode,
       requestedExecutionMode: this.requestedExecutionMode,
       cpuFallbackTriggered: this.cpuFallbackTriggered,
       cpuFallbackReason: this.cpuFallbackReason,
-      useLazyPleSsd: plan?.launchContext.useLazyPleSsd ?? false,
       contextTokens: plan?.launchContext.contextTokens ?? 0,
       maxOutputTokens: plan?.launchContext.maxOutputTokens ?? 0,
       threads: plan?.launchContext.threads ?? 0,

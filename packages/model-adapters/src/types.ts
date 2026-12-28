@@ -18,8 +18,6 @@ export type ReasoningEffort = "off" | "low" | "high" | "xhigh";
 export interface ModelLaunchContext {
   /** Absolute or resolved filesystem path to the primary GGUF checkpoint. */
   modelPath: string;
-  /** Optional path to an external PLE / n-gram GGUF shard. */
-  pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
   /** Optional path to what the model learned in training, a LoRA adapter in GGUF form (`--lora`). */
@@ -34,8 +32,6 @@ export interface ModelLaunchContext {
   executionMode: AdapterExecutionMode;
   /** Number of layers to offload when `executionMode === "gpu"` (forced to `0` on `"cpu"`). */
   gpuLayers: number;
-  /** Whether to enable lazy SSD mmap streaming (`--lazy-mode on`) for large PLE tables. */
-  useLazyPleSsd: boolean;
   /** Optional default reasoning effort level (`"off" | "low" | "high" | "xhigh"`). */
   reasoningEffort?: ReasoningEffort;
   /** Loopback bind address (typically `"127.0.0.1"`). */
@@ -189,8 +185,8 @@ export interface NormalizedChatResponse {
 /**
  * Stable contract implemented by every Cocoon model family adapter.
  *
- * Adapters isolate model-specific `llama-server` flags (PLE shards, lazy SSD mmap,
- * speculative draft models, reasoning formats), request payload construction, and response/tool-call normalization so core Cocoon
+ * Adapters isolate model-specific `llama-server` flags (speculative draft models, reasoning formats),
+ * request payload construction, and response/tool-call normalization so core Cocoon
  * runtime code stays model-agnostic and community/fine-tuned GGUF checkpoints can
  * plug in through {@link ModelAdapterRegistry}.
  */
@@ -199,8 +195,6 @@ export interface ModelAdapter {
   readonly id: string;
   /** Canonical model family key (e.g. `"inkling-2-mini"`). */
   readonly family: string;
-  /** Whether this model family supports lazy SSD PLE shard loading (`--ple` + `--lazy-mode on`). */
-  readonly supportsLazyPleSsd: boolean;
 
   /** Builds bounded, offline-first `llama-server` CLI arguments for this model family. */
   buildServerArgs(ctx: ModelLaunchContext): string[];

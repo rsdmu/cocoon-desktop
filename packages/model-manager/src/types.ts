@@ -4,7 +4,7 @@ import type { PlatformId, SetupFailure, TierId } from "@cocoon/shared";
  * Functional role of an individual GGUF/model artifact shard.
  * `tuning`: what the model learned for Cocoon, loaded beside it. Another training has another file name.
  */
-export type ModelFileRole = "model" | "ple_ssd" | "mmproj" | "tokenizer" | "tuning";
+export type ModelFileRole = "model" | "mmproj" | "tokenizer" | "tuning";
 
 /**
  * Single verified file shard belonging to a model variant.
@@ -15,7 +15,6 @@ export interface ModelFileSpec {
   url: string;
   sizeBytes: number;
   sha256: string;
-  lazyMmapSsd?: boolean;
 }
 
 /**
@@ -27,7 +26,6 @@ export interface ModelVariantSpec {
   precisionRank: number;
   minSystemRamGb: number;
   estimatedRuntimeRamGb: number;
-  requiresSsdForLazyPle?: boolean;
   repo: string;
   revision: string;
   files: ModelFileSpec[];
@@ -50,7 +48,6 @@ export interface ModelTierEntry {
   defaultContextTokens: number;
   maxOutputTokens: number;
   cpuCapable: boolean;
-  supportsLazyPleSsd: boolean;
   variants: ModelVariantSpec[];
 }
 
@@ -83,7 +80,6 @@ export interface InstalledModelFile {
   path: string;
   sizeBytes: number;
   sha256: string;
-  lazyMmapSsd?: boolean;
 }
 
 /**
@@ -98,7 +94,6 @@ export interface InstalledModelRecord {
   adapterId: string;
   license: string;
   quantization: string;
-  requiresSsdForLazyPle: boolean;
   files: InstalledModelFile[];
   activatedAt: string;
 }

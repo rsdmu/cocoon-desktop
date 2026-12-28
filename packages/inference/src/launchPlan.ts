@@ -75,22 +75,6 @@ export function assertLoopbackHost(host: string): string {
 export function ensureSafeServerArgs(args: string[], ctx: ModelLaunchContext): string[] {
   const finalArgs = [...args];
 
-  // Guarantee lazy PLE SSD flags when a PLE shard is present and never emit --no-mmap.
-  if (ctx.pleShardPath) {
-    const hasPleFlag = finalArgs.includes("--ple") || finalArgs.includes("--shard");
-    if (!hasPleFlag) {
-      finalArgs.push("--ple", ctx.pleShardPath);
-    }
-    if (ctx.useLazyPleSsd && !finalArgs.includes("--lazy-mode")) {
-      finalArgs.push("--lazy-mode", "on");
-    }
-    if (ctx.useLazyPleSsd && finalArgs.includes("--no-mmap")) {
-      throw new Error(
-        "Safety invariant violated: --no-mmap must never be enabled alongside lazy PLE SSD streaming.",
-      );
-    }
-  }
-
   if (!finalArgs.includes("--offline")) {
     finalArgs.push("--offline");
   }
@@ -120,18 +104,10 @@ export function buildLlamaServerLaunchPlan(
     env,
   });
 
-  // Initial hardware probe for model selection if needed.
-  const initialHardware = detectHardware({
-    targetDir: options.modelsDir ?? options.resourcesPath ?? process.cwd(),
-    overrides: options.hardwareOverrides,
-    skipHostProbes: options.skipHardwareHostProbes,
-  });
-
   const model = resolveRuntimeModel({
     tier: options.tier,
     variantId: options.variantId,
     modelPath: options.modelPath,
-    pleShardPath: options.pleShardPath,
     draftModelPath: options.draftModelPath,
     adapterId: options.adapterId,
     modelFamily: options.modelFamily,
@@ -139,23 +115,19 @@ export function buildLlamaServerLaunchPlan(
     resourcesPath: options.resourcesPath,
     modelsDir: options.modelsDir,
     stateDir: options.stateDir,
-    hardware: initialHardware,
     hardwareOverrides: options.hardwareOverrides,
     skipHardwareHostProbes: options.skipHardwareHostProbes,
     env,
   });
 
-  // Re-probe storage specifically on the actual directory containing the resolved model file.
+  // Once, and where the model is: each look asks other programs of the computer.
   const hardware = detectHardware({
     targetDir: path.dirname(model.modelPath),
     overrides: options.hardwareOverrides,
     skipHostProbes: options.skipHardwareHostProbes,
   });
 
-  const memoryCheck = checkMemoryFit(hardware, model.variant, {
-    alreadyInstalledOnDisk: true,
-    strictSsdForLazyPle: options.strictSsdForLazyPle,
-  });
+  const memoryCheck = checkMemoryFit(hardware, model.variant, { alreadyInstalledOnDisk: true });
 
   const adapter =
     (options.adapterId ? adapterRegistry.get(options.adapterId) : undefined) ??
@@ -201,14 +173,8 @@ export function buildLlamaServerLaunchPlan(
         ? Math.max(0, Math.floor(options.gpuLayers))
         : DEFAULT_GPU_LAYERS;
 
-  const useLazyPleSsd = Boolean(
-    model.pleShardPath &&
-      (options.useLazyPleSsd ?? (model.useLazyPleSsd || adapter.supportsLazyPleSsd)),
-  );
-
   const launchContext: ModelLaunchContext = {
     modelPath: model.modelPath,
-    pleShardPath: model.pleShardPath,
     draftModelPath: model.draftModelPath,
     tuningPath: resolveTuning(options.tuningPath ?? env.COCOON_TUNING_PATH),
     contextTokens,
@@ -216,7 +182,6 @@ export function buildLlamaServerLaunchPlan(
     threads,
     executionMode,
     gpuLayers,
-    useLazyPleSsd,
     reasoningEffort: options.reasoningEffort,
     host,
     port,

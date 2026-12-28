@@ -10,7 +10,7 @@ import { SettingsPage } from "./Settings.js";
 const model: AppState["model"] = {
   ready: false, recommendedTier: "medium", recommendedVariantId: "q4", activeTier: null, activeVariantId: null, activeQuantization: null,
   installedModelPresent: false, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
-  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 120, totalRamGb: 16, keptBytes: 0,
+  rollbackCount: 0, warningsEn: [], warningsFr: [], freeDiskGb: 120, totalRamGb: 16, keptBytes: 0,
 };
 
 async function open(section: SettingsSection, given: { settings?: Partial<Settings>; app?: Partial<AppState>; client?: Partial<CocoonClient> } = {}) {

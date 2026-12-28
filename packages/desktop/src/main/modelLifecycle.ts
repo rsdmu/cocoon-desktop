@@ -193,7 +193,7 @@ export class ModelLifecycleService {
         canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false, rollbackCount: 0,
         warningsEn: ["Local assistant setup information could not be read on this computer."],
         warningsFr: ["Les informations de configuration de l'assistant local sont illisibles sur cet ordinateur."],
-        storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
+        freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
         keptBytes: 0, ...slow,
       };
     }
@@ -208,12 +208,6 @@ export class ModelLifecycleService {
 
     const warningsEn: string[] = [];
     const warningsFr: string[] = [];
-    const needsSsd = rec.useLazyPleSsd || Boolean(installed.record?.requiresSsdForLazyPle) || Boolean(manifest.tiers[effectiveTier].supportsLazyPleSsd);
-    if (!hardware.storage.isSsd && needsSsd) {
-      warningsEn.push("Your computer uses a standard hard drive — large files work faster on an SSD.");
-      warningsFr.push("Votre ordinateur utilise un disque dur classique — les fichiers volumineux sont plus rapides sur un SSD.");
-    }
-
     if ((!installed.present && !this.hasRoom(hardware, recVariant)) || hardware.storage.freeDiskGb < 2) {
       warningsEn.push(`Low available storage (${hardware.storage.freeDiskGb.toFixed(1)} GB free). Free up space before setting up the local assistant.`);
       warningsFr.push(`Espace de stockage faible (${hardware.storage.freeDiskGb.toFixed(1)} Go disponibles). Libérez de l'espace avant de configurer l'assistant local.`);
@@ -238,7 +232,7 @@ export class ModelLifecycleService {
       installedModelPresent: installed.present, runtimePresent,
       canUpgradePrecision: upgradeTarget !== null, upgradeTargetQuantization: upgradeTarget?.quantization ?? null,
       canRollback: rollbackCount > 0, rollbackCount, warningsEn, warningsFr,
-      storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
+      freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
       keptBytes: bytesKept(recVariant, this.managedModelsDir, [this.modelsDir]),
       ...slow,
       ...(training.used ? { training: "on" as const } : training.known ? { training: "off" as const } : {}),

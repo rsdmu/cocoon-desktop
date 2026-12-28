@@ -24,7 +24,6 @@ const effortOf = ({ reasoningEffort = "low" }: ChatPayloadParams): ReasoningEffo
 export const inklingAdapter: ModelAdapter = {
   id: INKLING_ADAPTER_ID,
   family: INKLING_ADAPTER_ID,
-  supportsLazyPleSsd: false,
   buildServerArgs: (ctx) =>
     buildCommonLlamaServerArgs(ctx, {
       maxContextTokens: INKLING_MAX_CONTEXT_TOKENS,
