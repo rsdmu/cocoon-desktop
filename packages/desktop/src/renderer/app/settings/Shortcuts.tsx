@@ -107,22 +107,20 @@ export function Shortcuts({ settings }: { settings: Settings }) {
                     {heard ? t("pressKeys") : showKeys(present[id])}
                   </button>
                 </div>
-                <div role="status">
-                  {heard ? <p className="st-key-hint">{t("escToStop")}</p> : null}
-                  {issue ? (
-                    <Notice
-                      tone="warning"
-                      acts={
-                        <>
-                          {canSwap ? <Button onPress={() => swap(issue)}>{t("swap")}</Button> : null}
-                          <Button kind="plain" onPress={() => start(id)}>{t("otherKeys")}</Button>
-                        </>
-                      }
-                    >
-                      {told(issue)}
-                    </Notice>
-                  ) : null}
-                </div>
+                <div role="status">{heard ? <p className="st-key-hint">{t("escToStop")}</p> : null}</div>
+                {issue ? (
+                  <Notice
+                    tone="warning"
+                    acts={
+                      <>
+                        {canSwap ? <Button onPress={() => swap(issue)}>{t("swap")}</Button> : null}
+                        <Button kind="plain" onPress={() => start(id)}>{t("otherKeys")}</Button>
+                      </>
+                    }
+                  >
+                    {told(issue)}
+                  </Notice>
+                ) : null}
               </li>
             );
           })}
