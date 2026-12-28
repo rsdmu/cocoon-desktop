@@ -19,6 +19,7 @@ const { createFileKeeper } = await load("gateway/keeper.js");
 
 /** Stands in for llama-server: writes down each launch, and loads until a file named « ready » is there. */
 const FAKE_SERVER = `#!/usr/bin/env node
+if (process.argv.includes("--list-devices")) process.exit(); // No card here.
 const fs = require("node:fs");
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 fs.appendFileSync("launches.log", process.pid + "\\n");

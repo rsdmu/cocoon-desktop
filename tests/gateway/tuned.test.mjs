@@ -19,6 +19,7 @@ const { ModelLifecycleService } = await load("modelLifecycle.js");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon, tuned-"));
 /** Stands in for llama-server: writes down what it was started with, and answers « Hello. » */
 const FAKE_SERVER = `#!/usr/bin/env node
+if (process.argv.includes("--list-devices")) process.exit(); // No card here.
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 require("node:fs").appendFileSync(require("node:path").join(__dirname, "launches.log"), JSON.stringify(process.argv.slice(2)) + "\\n");
 setTimeout(() => process.exit(), 60_000);

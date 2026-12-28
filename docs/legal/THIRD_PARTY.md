@@ -8,6 +8,7 @@ Cocoon's own code is under Apache-2.0 (`LICENSE`). What it ships or downloads st
 | Muse Glimmer 1.5 and its converted files | Apache-2.0, and the [Muse Glimmer Usage Policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md) of Meta | Pass on the licence. Use within the policy, tell people the known dangers, never pass its text off as written by a person. Not meant for people under 18 | `LICENSE`, `NOTICE`, the terms of use |
 | llama.cpp, React, fflate, qrcode-generator, Electron | MIT | Keep the copyright line and the text | `NOTICE` |
 | cpp-httplib, xxHash, BoringSSL and others inside llama.cpp, and the packages of its own page, which Cocoon never opens | MIT, BSD, ISC, Apache-2.0, public domain | Keep the copyright lines and the texts | `NOTICE`, from `packaging/licenses/llama.cpp-parts.json` |
+| Shaderc, glslang, SPIRV-Tools and SPIRV-Headers, in the part of llama.cpp for graphics cards (Windows and Linux, x64) | Apache-2.0, BSD, MIT, terms of NVIDIA that ask for the notice, and a parser made with Bison, whose exception lets it have any licence | Keep the copyright lines and the texts | `NOTICE` |
 | The logo of llama.cpp, inside that page | CC-BY-NC-4.0, with a [written permission](https://github.com/ggml-org/llama-brand) to pass it on with the program, also in what is sold | Name where it comes from | `NOTICE` |
 | Chromium, inside Electron | Many licences | Ship `LICENSES.chromium.html` | Comes with Electron. The macOS build copies it into the resources folder |
 | FFmpeg, inside Electron | LGPL-2.1-or-later | Text, source address, a library anyone can replace | `NOTICE` |
@@ -26,7 +27,7 @@ jszip is offered under MIT or GPL-3.0: Cocoon uses it under MIT.
 
 ## Rules
 
-- **Shipped:** permissive licences only. An LGPL part must be named, with its source, in `weakCopyleft` and in the audit. There are two. No GPL, AGPL, MPL or non-commercial licence; the logo inside llama.cpp is the one exception, named in the audit.
+- **Shipped:** permissive licences only. An LGPL part must be named, with its source, in `weakCopyleft` and in the audit. There are two. No GPL, AGPL, MPL or non-commercial licence; the logo inside llama.cpp is the one exception, named in the audit. The parser that Bison wrote for glslang is not under the GPL: its exception says so.
 - **Fonts only:** OFL-1.1. **Development only:** MIT-0 and data licences such as CC-BY-4.0.
 - **Fine-tuned models** keep the licence and terms of the model they come from.
 - **Source files:** a new file may start with `SPDX-License-Identifier: Apache-2.0`. Existing files are not edited for it: `LICENSE` covers them. A file copied from elsewhere keeps its own header and says it was changed.

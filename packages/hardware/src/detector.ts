@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { PlatformId } from "@cocoon/shared";
+import { cardSeen } from "./cards.js";
 import type {
   DetectHardwareOptions,
   GpuInfo,
@@ -132,40 +133,6 @@ export function parseLinuxCpuInfo(cpuInfoText: string, arch: string): { cpuModel
   };
 }
 
-/**
- * Parse `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits` output.
- */
-export function parseNvidiaSmiOutput(output: string): GpuInfo | null {
-  const lines = output
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  let bestGpu: GpuInfo | null = null;
-
-  for (const line of lines) {
-    const parts = line.split(",").map((part) => part.trim());
-    if (parts.length < 2) {
-      continue;
-    }
-    const name = parts[0];
-    const vramMiB = Number(parts[1]);
-    if (!name || !Number.isFinite(vramMiB) || vramMiB <= 0) {
-      continue;
-    }
-    const vramGb = round2(vramMiB / 1024);
-    if (!bestGpu || vramGb > bestGpu.vramGb) {
-      bestGpu = {
-        available: true,
-        backend: "cuda",
-        name,
-        vramGb,
-        unifiedMemory: false,
-      };
-    }
-  }
-  return bestGpu;
-}
-
 function detectFreeRamGb(platform: string, timeoutMs: number): number {
   if (platform === "darwin") {
     const vmStat = safeExecFile("vm_stat", [], timeoutMs);
@@ -243,92 +210,11 @@ function detectCpuAndIsa(
   };
 }
 
-function detectGpu(
-  platform: string,
-  arch: string,
-  cpuModel: string,
-  totalRamGb: number,
-  timeoutMs: number,
-): GpuInfo {
-  const isArm = arch === "arm64" || arch === "aarch64";
-
-  if (platform === "darwin") {
-    if (isArm) {
-      return {
-        available: true,
-        backend: "metal",
-        name: `${cpuModel} Integrated GPU`,
-        vramGb: round2(totalRamGb * 0.75),
-        unifiedMemory: true,
-      };
-    }
-    return { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
+function detectGpu(platformId: PlatformId, cpuModel: string, totalRamGb: number): GpuInfo {
+  if (platformId === "macos-arm64") {
+    return { available: true, backend: "metal", name: `${cpuModel} Integrated GPU`, vramGb: round2(totalRamGb * 0.75), unifiedMemory: true };
   }
-
-  const nvidiaOut = safeExecFile(
-    "nvidia-smi",
-    ["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
-    timeoutMs,
-  );
-  if (nvidiaOut) {
-    const parsed = parseNvidiaSmiOutput(nvidiaOut);
-    if (parsed) {
-      return parsed;
-    }
-  }
-
-  if (platform === "win32") {
-    const psOut = safeExecFile(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Get-CimInstance Win32_VideoController | Select-Object -First 1 Name,AdapterRAM | ConvertTo-Json -Compress",
-      ],
-      timeoutMs,
-    );
-    if (psOut) {
-      try {
-        const parsed = JSON.parse(psOut) as { Name?: string; AdapterRAM?: number };
-        const name = parsed.Name?.trim() || "Windows GPU";
-        const vramGb =
-          typeof parsed.AdapterRAM === "number" && parsed.AdapterRAM > 0
-            ? round2(parsed.AdapterRAM / BYTES_PER_GIB)
-            : 0;
-        if (vramGb > 0) {
-          return {
-            available: true,
-            backend: /nvidia/i.test(name) ? "cuda" : "vulkan",
-            name,
-            vramGb,
-            unifiedMemory: isArm,
-          };
-        }
-      } catch {
-        // Ignore unparseable PowerShell output and fall back cleanly.
-      }
-    }
-    return { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
-  }
-
-  if (platform === "linux") {
-    if (fs.existsSync("/dev/dri/renderD128")) {
-      const vulkanOut = safeExecFile("vulkaninfo", ["--summary"], timeoutMs);
-      if (vulkanOut) {
-        const nameMatch = vulkanOut.match(/deviceName\s*=\s*(.+)$/im);
-        return {
-          available: true,
-          backend: "vulkan",
-          name: nameMatch ? nameMatch[1].trim() : "Linux Vulkan GPU",
-          vramGb: round2(Math.min(totalRamGb * 0.5, 8)),
-          unifiedMemory: isArm,
-        };
-      }
-    }
-  }
-
-  return { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
+  return cardSeen();
 }
 
 function detectFreeDiskGb(existingDir: string, platform: string, timeoutMs: number): { freeDiskGb: number; method: string } {
@@ -448,7 +334,7 @@ export function detectHardware(options: DetectHardwareOptions = {}): HardwarePro
   const totalRamGb = round2(os.totalmem() / BYTES_PER_GIB);
   const freeRamGb = detectFreeRamGb(platform, timeoutMs);
   const { cpuModel, cpuCores, isaFlags } = detectCpuAndIsa(platform, arch, timeoutMs);
-  const gpu = detectGpu(platform, arch, cpuModel, totalRamGb, timeoutMs);
+  const gpu = detectGpu(platformId, cpuModel, totalRamGb);
   const storage = detectStorage(targetDir, platform, timeoutMs);
 
   const detected: HardwareProfile = {

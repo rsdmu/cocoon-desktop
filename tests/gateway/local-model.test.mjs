@@ -163,7 +163,7 @@ describe("the local model", () => {
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     try {
       const runtime = {
-        getActiveAdapter: () => ({ id: "inkling-2-mini" }), isTuned: () => true,
+        getActiveAdapter: () => ({ id: "inkling-2-mini" }), isTuned: () => true, isRunning: () => true, fell: () => undefined,
         health: async () => ({ baseUrl: `http://127.0.0.1:${server.address().port}`, modelFilename: "Inkling-2-Mini-Q2.gguf", contextTokens: 12_288 }),
         streamChatCompletion: async (request) => (thought.push(request), request.onToken("ok"), { content: "ok", finishReason: "stop" }),
       };

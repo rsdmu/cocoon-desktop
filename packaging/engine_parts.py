@@ -40,8 +40,16 @@ COMPILED = [
     ("nerdamer-prime", "MIT", f"{PAGE}src/lib/vendors/nerdamer-prime/LICENSE"),
     ("big-integer", "Unlicense", None),
 ]
+# What the part for graphics cards is built with: ggml/src/ggml-vulkan/cmake/shaderc/sources.json of the release.
+FOR_CARDS = [
+    ("Shaderc", "Apache-2.0", "google/shaderc", "b64fd42c4a2a9d501c47aca5d3571f7673a5e9cc", "LICENSE"),
+    ("glslang", "BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0 AND AML-glslang AND MIT-Khronos-old AND GPL-3.0-or-later WITH Bison-exception-2.2", "KhronosGroup/glslang", "e1b562a8bed273a02f30b59b66a5d499793cede5", "LICENSE.txt"),
+    ("SPIRV-Tools", "Apache-2.0", "KhronosGroup/SPIRV-Tools", "ef96ed763b43b59b33b31b362f09a02b729fa1c9", "LICENSE"),
+    ("SPIRV-Headers", "MIT", "KhronosGroup/SPIRV-Headers", "04fd3caa1e8267e4d95c806cad901181728e1006", "LICENSE"),
+]
+_CARDS = ["linux-x64", "windows-x64"]
 # On Linux the engine takes OpenSSL from the system.
-_ELSEWHERE = {"BoringSSL": ["macos-arm64", "windows-arm64", "windows-x64"]}
+_ELSEWHERE = {"BoringSSL": ["macos-arm64", "windows-arm64", "windows-x64"], **{name: _CARDS for name, *_ in FOR_CARDS}}
 # What builds, tests or serves the page is not in it.
 _TOOLS = re.compile(r"storybook|chromatic|eslint|playwright|vitest|vite|prettier|typescript|sass|tailwindcss$|@tailwindcss|http-server|mdsvex|svelte-check|@types|globals|load-config|adapter-static|protocol/(node|server)$")
 _TERMS = re.compile(r"[^/]+/(licen[sc]e(\.\w+)?|notice(\.\w+)?|fonts/OFL\.txt|BRAND-USAGE\.md)", re.IGNORECASE)
@@ -80,6 +88,13 @@ def _package(at: str, entry: dict[str, Any]) -> tuple[dict[str, str], str]:
     return {"name": at.rpartition("node_modules/")[2], "version": entry["version"], "license": entry.get("license") or "MIT"}, text
 
 
+def _for_cards(text: str) -> str:
+    """The terms of what is compiled in. The GPL of the Bison parser goes: its exception, which stays, frees what is built with it."""
+    text = re.sub(r"GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007.*?(?=\n *As a special exception, you may create)", "", text, flags=re.DOTALL)
+    marks = r"^(//|\*\*|/\*+\\?|\\?\*+/|-{9,}|={9,}) ?"
+    return re.sub(marks, "", text.split("\n---\n")[0], flags=re.MULTILINE)
+
+
 def _split(text: str) -> tuple[list[str], str]:
     """Who is to be named, and the terms. The Apache License 2.0 is left out: it is Cocoon's own, in LICENSE."""
     text = re.sub(r"^// ?", "", text.replace("\r", "").split("\n\n//")[0], flags=re.MULTILINE)
@@ -96,6 +111,7 @@ def _same(text: str) -> str:
 
 def main() -> int:
     parts = [({"name": name, "version": LLAMA_RELEASE, "license": licence}, _get(SOURCES + file).decode() if file else "") for name, licence, file in COMPILED]
+    parts += [({"name": name, "version": commit[:12], "license": licence}, _for_cards(_get(f"https://raw.githubusercontent.com/{of}/{commit}/{file}").decode())) for name, licence, of, commit, file in FOR_CARDS]
     lock = json.loads(_get(f"{SOURCES}{PAGE}package-lock.json"))["packages"]
     # A package that stands in several places of the page, at one version, is one part.
     page = {(at.rpartition("node_modules/")[2], entry["version"]): (at, entry) for at, entry in sorted(_in_page(lock).items())}

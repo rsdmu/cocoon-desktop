@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  checkMemoryFit, detectHardware, effectiveMinSystemRamGb, selectTierAndVariant,
+  checkMemoryFit, detectHardware, effectiveMinSystemRamGb, lookForCard, resolvePlatformId, selectTierAndVariant,
   type HardwareOverrides, type HardwareProfile,
 } from "@cocoon/hardware";
 import {
@@ -53,15 +53,14 @@ const filesPresentInDirs = (files: readonly ModelFileSpec[], dirs: readonly stri
 
 const sizeOf = (variant: ModelVariantSpec): number => variant.files.reduce((sum, f) => sum + f.sizeBytes, 0);
 
-function detectLlamaServerPresent(cocoonRoot: string, binDir: string, dataDir: string, platformId: string): boolean {
+function findEngine(cocoonRoot: string, binDir: string, dataDir: string, platformId: string): string | undefined {
   const envBin = process.env.COCOON_LLAMA_SERVER_BIN?.trim();
-  if (envBin && isFile(envBin)) return true;
+  if (envBin && isFile(envBin)) return envBin;
   const binName = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-  if ([path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13755", platformId, binName)].some(isFile)) {
-    return true;
-  }
+  const usual = [path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13755", platformId, binName)].find(isFile);
+  if (usual) return usual;
   const devRoot = path.resolve(cocoonRoot, "..", "data", "runtime", "llama-b13755", platformId);
-  if (!fs.existsSync(devRoot)) return false;
+  if (!fs.existsSync(devRoot)) return undefined;
   const queue = [devRoot];
   while (queue.length > 0) {
     const dir = queue.shift()!;
@@ -69,11 +68,11 @@ function detectLlamaServerPresent(cocoonRoot: string, binDir: string, dataDir: s
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
     for (const e of entries) {
       const full = path.join(dir, e.name);
-      if (e.name === binName && e.isFile()) return true;
+      if (e.name === binName && e.isFile()) return full;
       if (e.isDirectory()) queue.push(full);
     }
   }
-  return false;
+  return undefined;
 }
 
 function makeEvent(
@@ -176,12 +175,21 @@ export class ModelLifecycleService {
     return left <= 0 || freeDiskGb === 0 || freeDiskGb * GIB >= left + ROOM_GB * GIB;
   }
 
+  private engine(): string | undefined {
+    return findEngine(this.cocoonRoot, this.binDir, this.dataDir, resolvePlatformId(process.platform, process.arch));
+  }
+
+  /** Whether a graphics card of this PC can help. The engine is asked, and answers in its own time. */
+  async lookForCard(): Promise<boolean> {
+    const engine = this.engine();
+    return engine !== undefined && (await lookForCard(engine)).available;
+  }
+
   getStatus(): ModelReadinessStatus {
     const hardware = this.detectHostHardware();
-    const runtimePresent = detectLlamaServerPresent(this.cocoonRoot, this.binDir, this.dataDir, hardware.platformId);
-    // The engine that comes with Cocoon uses the graphics part of a Mac, and no card of a PC yet.
+    const runtimePresent = this.engine() !== undefined;
     const chip = {
-      ...(hardware.platformId === "macos-arm64" ? {} : { slow: true as const }),
+      ...(hardware.gpu.available ? {} : { slow: true as const }),
       ...(hardware.platformId === "macos-x64" ? { otherChip: true as const } : {}),
     };
 

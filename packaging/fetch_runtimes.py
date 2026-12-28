@@ -24,11 +24,11 @@ RUNTIME_ASSETS: dict[str, dict[str, str]] = {
         "notes": "Apple Silicon Metal GPU + automatic CPU fallback (-ngl 0)",
     },
     "windows-x64": {
-        "archive": f"llama-{LLAMA_RELEASE}-bin-win-cpu-x64.zip",
+        "archive": f"llama-{LLAMA_RELEASE}-bin-win-vulkan-x64.zip",
         "format": "zip",
         "serverBin": "llama-server.exe",
         "cliBin": "llama-cli.exe",
-        "notes": "Windows x64 CPU runtime (AVX2/FMA + CPU fallback)",
+        "notes": "Windows x64, Vulkan for a graphics card, and the processor (AVX2/FMA) without one",
     },
     "windows-arm64": {
         "archive": f"llama-{LLAMA_RELEASE}-bin-win-cpu-arm64.zip",
@@ -38,11 +38,11 @@ RUNTIME_ASSETS: dict[str, dict[str, str]] = {
         "notes": "Windows ARM64 CPU runtime",
     },
     "linux-x64": {
-        "archive": f"llama-{LLAMA_RELEASE}-bin-ubuntu-x64.tar.gz",
+        "archive": f"llama-{LLAMA_RELEASE}-bin-ubuntu-vulkan-x64.tar.gz",
         "format": "tar.gz",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
-        "notes": "Linux x86_64 CPU runtime",
+        "notes": "Linux x86_64, Vulkan for a graphics card, and the processor (AVX2/FMA) without one",
     },
     "linux-arm64": {
         "archive": f"llama-{LLAMA_RELEASE}-bin-ubuntu-arm64.tar.gz",

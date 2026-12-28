@@ -219,10 +219,12 @@ describe("The models of a computer: installed, bettered, put back", () => {
     const intel = at("intel", { totalRamGb: 64, platformId: "macos-x64", cpuModel: "Intel Core i9" });
     await assert.rejects(intel.prepareLocalModel(), /needs a Mac with an Apple chip/);
     assert.deepEqual([intel.getStatus().ready, intel.getStatus().otherChip, fs.existsSync(path.join(tmpRoot, "intel", "models"))], [false, true, false]);
-    const slow = (platformId, cpuModel) => at("slow", { totalRamGb: 32, platformId, cpuModel }).getStatus();
+    const slow = (platformId, cpuModel, gpu) => at("slow", { totalRamGb: 32, platformId, cpuModel, gpu }).getStatus();
+    const none = { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
+    const card = { ...none, available: true, backend: "vulkan", name: "NVIDIA GeForce RTX 4070", device: "Vulkan0", vramGb: 12 };
     assert.deepEqual(
-      [slow("macos-arm64", "Apple M4 Max"), slow("macos-arm64", "Apple M4"), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9"), slow("linux-x64", "AMD Ryzen 9 PRO")].map((s) => [s.recommendedTier, s.slow, s.otherChip]),
-      [["large", undefined, undefined], ["medium", undefined, undefined], ["medium", true, undefined], ["medium", true, undefined]],
+      [slow("macos-arm64", "Apple M4 Max"), slow("macos-arm64", "Apple M4"), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9", none), slow("linux-x64", "AMD Ryzen 9 PRO", none), slow("windows-x64", "AMD Ryzen 9", card)].map((s) => [s.recommendedTier, s.slow, s.otherChip]),
+      [["large", undefined, undefined], ["medium", undefined, undefined], ["medium", true, undefined], ["medium", true, undefined], ["medium", undefined, undefined]],
     );
   });
 

@@ -147,6 +147,8 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     const baseUrl = runtime && (await runtime.health()).baseUrl;
     if (baseUrl && (await answers(baseUrl, signal))) return false;
     signal.throwIfAborted();
+    // One that ended has counted it itself.
+    if (runtime?.isRunning()) runtime.fell();
     await bridge.dispose();
     return true;
   };

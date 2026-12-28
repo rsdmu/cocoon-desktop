@@ -8,6 +8,7 @@ import {
 } from "@cocoon/model-adapters";
 import { extractTimings } from "./completionTimings.js";
 import {
+  askForCard,
   assertLoopbackHost,
   buildLlamaServerLaunchPlan,
   ensureSafeServerArgs,
@@ -88,6 +89,8 @@ export class LlamaServerRuntime implements InferenceRuntime {
   private requestedExecutionMode: RuntimeExecutionMode = "cpu";
   private cpuFallbackTriggered = false;
   private cpuFallbackReason: string | undefined;
+  /** After two of them, or a start that failed, the processor does the work until Cocoon is closed. A computer that slept can cause one. */
+  private cardFalls = 0;
   private launchArgs: string[] = [];
   private startupLatencyMs: number | null = null;
   private warnings: string[] = [];
@@ -122,6 +125,12 @@ export class LlamaServerRuntime implements InferenceRuntime {
     return this.stderrTail.join("");
   }
 
+  /** The engine ended by itself, or answers nothing any more: the card that held the model may be why. */
+  public fell(): void {
+    const { device, executionMode } = this.activePlan?.launchContext ?? {};
+    if (device && executionMode === "gpu") this.cardFalls++;
+  }
+
   public isRunning(): boolean {
     return (
       this.status === "ready" &&
@@ -150,11 +159,13 @@ export class LlamaServerRuntime implements InferenceRuntime {
   public async start(options: RuntimeStartOptions = {}): Promise<RuntimeHealth> {
     const { signal } = this.startsAbort;
     await this.ending.catch(() => undefined);
-    const merged: RuntimeStartOptions = { ...this.defaultStartOptions, ...options };
+    const merged: RuntimeStartOptions = { ...this.defaultStartOptions, ...options, ...(this.cardFalls > 1 ? { forceCpu: true } : {}) };
     // Before the memory is counted: a server left behind holds a good part of it.
     if (!this.childProcess) await endLeftServer(merged.stateDir);
     const host = assertLoopbackHost(merged.host ?? "127.0.0.1");
     const initialPort = merged.port ?? (await findEphemeralLoopbackPort(host));
+    signal.throwIfAborted();
+    await askForCard(merged);
     signal.throwIfAborted();
     const plan = buildLlamaServerLaunchPlan(merged, this.adapterRegistry, initialPort);
 
@@ -224,18 +235,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
       if (plan.launchContext.executionMode === "gpu" && merged.forceCpu !== true) {
         const cpuPort = await findEphemeralLoopbackPort(host);
         signal.throwIfAborted();
-        const cpuContext: ModelLaunchContext = {
-          ...plan.launchContext,
-          executionMode: "cpu",
-          gpuLayers: 0,
-          port: cpuPort,
-        };
-        const cpuArgs = ensureSafeServerArgs(
-          plan.adapter.buildServerArgs(cpuContext),
-          cpuContext,
-        );
+        const cpuContext: ModelLaunchContext = { ...plan.launchContext, executionMode: "cpu", gpuLayers: 0, port: cpuPort };
+        const cpuArgs = ensureSafeServerArgs(plan.adapter.buildServerArgs(cpuContext), cpuContext);
 
         this.cpuFallbackTriggered = true;
+        if (plan.launchContext.device) this.cardFalls = 2;
         this.cpuFallbackReason = failureReason;
         this.executionMode = "cpu";
         this.warnings.push(
@@ -326,6 +330,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
         // While starting, the place stays taken: start() may try again on the CPU, and frees it if it gives up.
         if (this.status === "ready") {
           this.status = "stopped";
+          this.fell();
           this.modelGuard.releasePersistentModel(launchContext.modelPath);
         }
       }

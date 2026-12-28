@@ -30,13 +30,13 @@
         "notes": "Apple Silicon Metal GPU + automatic CPU fallback (-ngl 0)"
       },
       "windows-x64": {
-        "archive": "llama-b13755-bin-win-cpu-x64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-win-cpu-x64.zip",
-        "sizeBytes": 27797180,
-        "sha256": "8ef46ae03336652efd4066b942d3ceae539f1eafda8c587bbe2179be04cb2489",
+        "archive": "llama-b13755-bin-win-vulkan-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-win-vulkan-x64.zip",
+        "sizeBytes": 31200285,
+        "sha256": "f8d3d694fb2a95afaac9b78187067f25798e3c23b6709a84774f7ab8599efc78",
         "serverBin": "llama-server.exe",
         "cliBin": "llama-cli.exe",
-        "notes": "Windows x64 CPU runtime (AVX2/FMA + CPU fallback)"
+        "notes": "Windows x64, Vulkan for a graphics card, and the processor (AVX2/FMA) without one"
       },
       "windows-arm64": {
         "archive": "llama-b13755-bin-win-cpu-arm64.zip",
@@ -48,13 +48,13 @@
         "notes": "Windows ARM64 CPU runtime"
       },
       "linux-x64": {
-        "archive": "llama-b13755-bin-ubuntu-x64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-ubuntu-x64.tar.gz",
-        "sizeBytes": 24848769,
-        "sha256": "933075d95c12d31442211819f5a253c9f632c3c3e09b6c02cf5f9df551cf4113",
+        "archive": "llama-b13755-bin-ubuntu-vulkan-x64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-ubuntu-vulkan-x64.tar.gz",
+        "sizeBytes": 29543168,
+        "sha256": "9e6e8780e25fb3de06ed596064d386f99080d20deee96f1a4c229021a8118f88",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
-        "notes": "Linux x86_64 CPU runtime"
+        "notes": "Linux x86_64, Vulkan for a graphics card, and the processor (AVX2/FMA) without one"
       },
       "linux-arm64": {
         "archive": "llama-b13755-bin-ubuntu-arm64.tar.gz",

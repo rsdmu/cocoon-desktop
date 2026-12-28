@@ -13,7 +13,7 @@ export interface IsaFlags {
 /**
  * Supported local GPU acceleration backends.
  */
-export type GpuBackend = "metal" | "cuda" | "vulkan" | "none";
+export type GpuBackend = "metal" | "vulkan" | "none";
 
 /**
  * Detected GPU capabilities and memory architecture.
@@ -22,6 +22,8 @@ export interface GpuInfo {
   available: boolean;
   backend: GpuBackend;
   name: string;
+  /** What the engine calls a card. */
+  device?: string;
   vramGb: number;
   unifiedMemory: boolean;
 }

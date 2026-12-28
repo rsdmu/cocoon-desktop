@@ -271,6 +271,7 @@ describe("a helper beside Cocoon", { timeout: 60_000 }, () => {
 
 /** Stands in for llama-server: says a piece each 300 ms, and what `mode` asks. */
 const FAKE_SERVER = `#!/usr/bin/env node
+if (process.argv.includes("--list-devices")) process.exit(); // No card here.
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 setTimeout(() => process.exit(), 30_000);
 require("node:http").createServer(async (req, res) => {

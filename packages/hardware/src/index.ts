@@ -19,9 +19,10 @@ export {
   detectHardware,
   parseLinuxCpuInfo,
   parseMacVmStatFreeBytes,
-  parseNvidiaSmiOutput,
   resolvePlatformId,
 } from "./detector.js";
+
+export { cardIn, lookForCard } from "./cards.js";
 
 export {
   checkMemoryFit,

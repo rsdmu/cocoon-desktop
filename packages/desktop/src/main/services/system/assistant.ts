@@ -4,7 +4,7 @@ import type { ModelLifecycleService } from "../../modelLifecycle.js";
 import { GatewayError, type SystemPort } from "@cocoon/gateway";
 
 export interface AssistantDeps {
-  lifecycle: Pick<ModelLifecycleService, "getStatus" | "prepareLocalModel" | "cancelPrepare" | "rollbackLocalModel">;
+  lifecycle: Pick<ModelLifecycleService, "getStatus" | "lookForCard" | "prepareLocalModel" | "cancelPrepare" | "rollbackLocalModel">;
   bridge: Pick<AdapterBridge, "dispose">;
 }
 
@@ -23,6 +23,7 @@ export function createAssistant({ lifecycle, bridge }: AssistantDeps): Assistant
   const listeners = new Set<Listener>();
   let cached: { at: number; status: ModelReadinessStatus } | null = null;
   let working = false;
+  let looked = false;
 
   const status = (fresh = false): ModelReadinessStatus => {
     // While files arrive, progress comes ten times a second: the computer is not read again each time.
@@ -59,7 +60,13 @@ export function createAssistant({ lifecycle, bridge }: AssistantDeps): Assistant
   };
 
   return {
-    model: () => status(),
+    model() {
+      if (!looked) {
+        looked = true;
+        void lifecycle.lookForCard().then((found) => found && tell(null, true));
+      }
+      return status();
+    },
 
     prepareModel(upgrade) {
       claim();

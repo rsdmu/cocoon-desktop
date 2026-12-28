@@ -95,9 +95,10 @@ export function buildCommonLlamaServerArgs(
     String(maxOutputTokens),
     "-t",
     String(threads),
-    "-ngl",
-    String(gpuLayers),
   );
+  if (ctx.executionMode === "cpu") args.push("-ngl", "0", "--device", "none");
+  else if (ctx.device) args.push("--device", ctx.device);
+  else args.push("-ngl", String(gpuLayers));
 
   args.push("--parallel", "1", "--jinja");
 

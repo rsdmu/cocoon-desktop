@@ -38,6 +38,8 @@ MODEL_LICENSES = frozenset({"APACHE-2.0", "MIT", "ISC", "BSD-2-CLAUSE", "BSD-3-C
 SHIPPED_LICENSES = MODEL_LICENSES | {"0BSD", "ZLIB", "PSF-2.0", "MIT-CMU", "CC0-1.0", "IJG", "LIBPNG-2.0", "LIBTIFF"}
 # Of libraries inside Python, and of the LLVM parts beside the engine.
 SHIPPED_LICENSES |= {"BZIP2-1.0.6", "X11-DISTRIBUTE-MODIFICATIONS-VARIANT", "APACHE-2.0 WITH LLVM-EXCEPTION", "LICENSEREF-PUBLIC-DOMAIN"}
+# Of glslang, inside the engine. Whoever writes a parser with Bison may give it any licence: that is this exception.
+SHIPPED_LICENSES |= {"AML-GLSLANG", "MIT-KHRONOS-OLD", "GPL-3.0-OR-LATER WITH BISON-EXCEPTION-2.2"}
 # WinShell, a file of 3 KB in the Windows installer.
 SHIPPED_LICENSES |= {"LICENSEREF-FREEWARE"}
 STRICT_MANIFEST_PERMISSIVE = MODEL_LICENSES
@@ -122,11 +124,10 @@ def evaluate_spdx_expression(
             if not ok:
                 return False, note
         return True, cleaned
-    found = FORBIDDEN_RE.search(cleaned.upper())
-    if found:
-        return False, f"forbidden licence {cleaned!r}"
     if cleaned.upper() in allowlist:
         return True, cleaned
+    if FORBIDDEN_RE.search(cleaned.upper()):
+        return False, f"forbidden licence {cleaned!r}"
     return False, f"licence {cleaned!r} is not in the allowed list"
 
 

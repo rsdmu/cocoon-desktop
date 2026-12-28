@@ -18,14 +18,14 @@ import { endLeftServer } from "../packages/inference/dist/leftServer.js";
 
 /**
  * Stands in for llama-server: writes down each launch, cannot use a GPU, and answers /health.
- * A model named gpu-loads or cpu-loads never finishes loading there.
+ * A model named gpu-loads or cpu-loads never finishes loading there. A card called Card0 works, and Card1 does not.
  */
 const FAKE_SERVER = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 const value = (name) => args[args.indexOf(name) + 1];
-require("node:fs").appendFileSync("launches.log", process.pid + " " + value("-ngl") + "\\n");
+require("node:fs").appendFileSync("launches.log", process.pid + " " + (value("-ngl") === "0" ? 0 : 99) + "\\n");
 require("node:fs").writeFileSync("hints", process.env.LLAMA_ARG_PROMPT_HINTS ?? "");
-const onGpu = value("-ngl") !== "0";
+const onGpu = args.includes("-ngl") ? value("-ngl") !== "0" : value("--device") !== "Card0";
 const loading = value("-m").endsWith(onGpu ? "gpu-loads.gguf" : "cpu-loads.gguf");
 if (onGpu && !loading) {
   console.error("no GPU here");
@@ -105,6 +105,41 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     } finally {
       await other.stop();
     }
+  });
+
+  describe("on the graphics card of a PC", () => {
+    const on = (device) => options("a.gguf", { hardwareOverrides: { ...HARDWARE, platformId: "linux-x64", gpu: { available: true, backend: "vulkan", name: "Card", device, unifiedMemory: false, vramGb: 12 } } });
+    const usesCard = () => launches().map((one) => one.gpuLayers > 0);
+    const falls = async () => {
+      process.kill(launches().at(-1).pid, "SIGKILL");
+      for (let i = 0; i < 250 && runtime.isRunning(); i++) await wait(20);
+    };
+
+    it("goes back to the card after a stop, and after the first fall", async () => {
+      for (const end of [() => runtime.stop(), () => runtime.stop(), falls]) {
+        await runtime.start(on("Card0"));
+        await end();
+      }
+      assert.equal((await runtime.start(on("Card0"))).executionMode, "gpu");
+      assert.deepEqual(usesCard(), [true, true, true, true]);
+    });
+
+    it("leaves the card alone after the second fall", async () => {
+      await runtime.start(on("Card0"));
+      await falls();
+      await runtime.start(on("Card0"));
+      runtime.fell(); // It lives, and answers nothing any more.
+      await runtime.stop();
+      assert.equal((await runtime.start(on("Card0"))).executionMode, "cpu");
+      assert.deepEqual(usesCard(), [true, true, false]);
+    });
+
+    it("does not try again a card that did not start", async () => {
+      assert.equal((await runtime.start(on("Card1"))).executionMode, "cpu");
+      await runtime.stop();
+      await runtime.start(on("Card1"));
+      assert.deepEqual(usesCard(), [true, false, false]);
+    });
   });
 
   it("tells the engine to add no words of its own to a request, whatever its surroundings say", async () => {
