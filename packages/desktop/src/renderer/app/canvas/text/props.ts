@@ -1,4 +1,5 @@
 import type { Block, ChangeSet, DocOp } from "@cocoon/shared";
+import type { Step } from "../../../client/types.js";
 
 /**
  * Blocks of words that a person writes in: the body of a document, of an email.
@@ -8,8 +9,7 @@ export interface BlocksEditorProps {
   docId: string;
   blocks: Block[];
   /** The changes made by hand, 400 ms after the last letter and when the editor loses the focus. */
-  /** `step`: one act, undone alone. */
-  onOps: (ops: DocOp[], step: boolean) => void;
+  onOps: (ops: DocOp[], step: Step) => void;
   /** Every proposal on the document; those on blocks are drawn where they stand. */
   changeSets: ChangeSet[];
   readOnly: boolean;

@@ -1,6 +1,6 @@
 # Utiliser Cocoon
 
-Cocoon est un logiciel libre et gratuit de Cocoon Lab, au Québec (Canada). Voici à quoi vous attendre. Cocoon Lab ne vous demande rien à signer. En vigueur le 24 décembre 2026.
+Cocoon est un logiciel libre et gratuit de Cocoon Lab, au Québec (Canada). Voici à quoi vous attendre. Cocoon Lab ne vous demande rien à signer. En vigueur le 28 décembre 2026.
 
 ## Vos droits
 

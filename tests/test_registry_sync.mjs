@@ -208,7 +208,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     assert.equal((await on(16, 0.2).prepareLocalModel()).ready, true);
   });
 
-  it("Test 4: a computer with too little memory downloads nothing, and one without fast graphics says that it is slow", async () => {
+  it("Test 4: a computer with too little memory or a Mac with Intel downloads nothing, and one without fast graphics says that it is slow", async () => {
     const at = (name, hardwareOverrides) => new ModelLifecycleService({
       dataDir: path.join(tmpRoot, name), modelsDir: path.join(tmpRoot, name, "models"), manifestPath, binDir: tmpRoot, cocoonRoot: tmpRoot,
       hardwareOverrides: { storage: { freeDiskGb: 50 }, ...hardwareOverrides }, skipHostProbes: true,
@@ -216,10 +216,13 @@ describe("The models of a computer: installed, bettered, put back", () => {
     const little = at("little-memory", { totalRamGb: 15.1 });
     await assert.rejects(little.prepareLocalModel(), /not have enough memory/);
     assert.deepEqual([little.getStatus().installedModelPresent, fs.existsSync(path.join(tmpRoot, "little-memory", "models"))], [false, false]);
+    const intel = at("intel", { totalRamGb: 64, platformId: "macos-x64", cpuModel: "Intel Core i9" });
+    await assert.rejects(intel.prepareLocalModel(), /needs a Mac with an Apple chip/);
+    assert.deepEqual([intel.getStatus().ready, intel.getStatus().otherChip, fs.existsSync(path.join(tmpRoot, "intel", "models"))], [false, true, false]);
     const slow = (platformId, cpuModel) => at("slow", { totalRamGb: 32, platformId, cpuModel }).getStatus();
     assert.deepEqual(
-      [slow("macos-arm64", "Apple M4 Max"), slow("macos-arm64", "Apple M4"), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9"), slow("linux-x64", "AMD Ryzen 9 PRO")].map((s) => [s.recommendedTier, s.slow]),
-      [["large", undefined], ["medium", undefined], ["medium", true], ["medium", true]],
+      [slow("macos-arm64", "Apple M4 Max"), slow("macos-arm64", "Apple M4"), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9"), slow("linux-x64", "AMD Ryzen 9 PRO")].map((s) => [s.recommendedTier, s.slow, s.otherChip]),
+      [["large", undefined, undefined], ["medium", undefined, undefined], ["medium", true, undefined], ["medium", true, undefined]],
     );
   });
 

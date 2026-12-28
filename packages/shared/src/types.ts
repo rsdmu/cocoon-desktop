@@ -10,6 +10,7 @@ export type TierId = "medium" | "large";
 
 export type PlatformId =
   | "macos-arm64"
+  /** A Mac with Intel: known, to say that Cocoon does not run there. */
   | "macos-x64"
   | "windows-x64"
   | "windows-arm64"
@@ -124,6 +125,8 @@ export interface ModelReadinessStatus {
   keptBytes: number;
   /** Nothing here speeds up the answers: said before the download. */
   slow?: true;
+  /** A Mac with Intel, for which nobody makes the engine: no download would help. */
+  otherChip?: true;
   /**
    * What the model learned for Cocoon: « on » when it is used, « off » when it could be. Absent when there is none for this version.
    * An upgrade puts it on, and the way back puts it off.

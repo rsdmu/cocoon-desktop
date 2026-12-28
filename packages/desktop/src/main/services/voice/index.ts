@@ -13,6 +13,8 @@ interface VoiceManifest extends Pick<ModelVariantSpec, "id" | "repo" | "revision
   program: string;
   args: string[];
   keyName: string;
+  /** Meetings are offered. Not before a real one of an hour was tried, with a real microphone. */
+  meetings?: boolean;
 }
 
 interface VoiceDeps {
@@ -69,9 +71,9 @@ export function createVoice(deps: VoiceDeps): VoicePort {
     return known;
   };
   const status = (): VoiceStatus => {
-    const { variant } = need();
+    const { variant, voice } = need();
     const here = variant.files.every(({ filename, sizeBytes }) => sizeAt(path.join(dir, filename)) === sizeBytes);
-    return { state: coming ? "downloading" : here ? "ready" : "missing", bytes: total, keptBytes: here ? total : bytesKept(variant, dir), meetings: true };
+    return { state: coming ? "downloading" : here ? "ready" : "missing", bytes: total, keptBytes: here ? total : bytesKept(variant, dir), ...(voice.meetings ? { meetings: true } : {}) };
   };
   const tell = (phase: ModelSetupProgressEvent["phase"] | null, bytesDownloaded = 0, why?: ModelSetupProgressEvent["why"]) => {
     const progress: ModelSetupProgressEvent | null = phase && {

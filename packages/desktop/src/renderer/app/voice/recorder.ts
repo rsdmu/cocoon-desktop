@@ -109,6 +109,7 @@ async function listen(meet: () => Promise<Recording>): Promise<Recording | null>
   try {
     await endDictation();
     sound = await openMicrophone({
+      room: true,
       part: SOUND.meetingPart,
       onPart: (wav, last) => {
         put(wav);

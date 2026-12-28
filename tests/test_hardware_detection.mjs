@@ -102,7 +102,7 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
     assert.equal(simulated.storage.freeDiskGb, 200);
   });
 
-  it("maps all 6 supported platforms and parses Linux /proc/cpuinfo, macOS vm_stat, and nvidia-smi", () => {
+  it("maps the 5 supported platforms and a Mac with Intel, and parses Linux /proc/cpuinfo, macOS vm_stat, and nvidia-smi", () => {
     assert.equal(resolvePlatformId("darwin", "arm64"), "macos-arm64");
     assert.equal(resolvePlatformId("darwin", "x64"), "macos-x64");
     assert.equal(resolvePlatformId("win32", "x64"), "windows-x64");
@@ -158,7 +158,6 @@ describe("Which size a computer gets, with the real manifests/models.v1.json", (
     // Its card is not used yet: Max would take minutes for its first word.
     ["a PC with a strong card", { platformId: "windows-x64", totalRamGb: 64, cpuModel: "AMD Ryzen 9", gpu: nvidia }, "medium"],
     ["a PC whose processor is called Pro", { platformId: "windows-x64", totalRamGb: 64, cpuModel: "AMD Ryzen 7 PRO 7840U" }, "medium"],
-    ["a Mac with an Intel chip", { platformId: "macos-x64", totalRamGb: 64, cpuModel: "Intel Core i9" }, "medium"],
   ]) {
     it(`${what}: ${tier}`, () => {
       const rec = selectTierAndVariant(makeSimulatedHardware(host), REAL_MANIFEST);
