@@ -4,6 +4,7 @@ import { Button, Chip, IconButton, toast, type IconName } from "@cocoon/kit";
 import { useSay, useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { actions, usePlugins } from "../../client/store.js";
+import { answerFor, toClipboard } from "../copy.js";
 import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
 import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
@@ -69,14 +70,14 @@ function Mine({ message }: { message: ChatMessage }) {
   );
 }
 
-function CopyAct({ text }: { text: string }) {
+function CopyAct({ words }: { words: () => Parameters<typeof toClipboard>[0] }) {
   const t = useT(chatWords);
   const [copied, setCopied] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await toClipboard(words());
       setCopied(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), 1600);
@@ -137,6 +138,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   // Sent, refused or too late: its card says how it ended. « Check it, then approve » is no longer true, and a no is not a failure.
   const ended = !streaming && !waits && approvals.some((one) => one.actionType === "send_email" || one.actionType === "upload_file");
   const text = ended ? "" : message.text;
+  const cited = message.citations.length > 0;
   const mayRetry = last && canEdit && !streaming && !waits ? ask : undefined;
   const nameOf = (id: string) => docs.find((one) => one.id === id)?.title || t("docMade");
   // What is in sight, or shown whole by an approval, is not announced again.
@@ -147,7 +149,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const working = streaming && !waits && (!message.text || busyStep);
   return (
     <>
-      {text && <Markdown text={text} streaming={streaming} />}
+      {text && <Markdown text={text} streaming={streaming} cited={cited} />}
       {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} since={since} />}
       {message.asksName && last && canEdit && (streaming || message.status === "done") && <SignName message={message} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
@@ -165,7 +167,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {told && <StepsList steps={steps} />}
       {!streaming && (text || compared || ended || message.status === "stopped") && (
         <div className="ch-acts" data-last={last || undefined}>
-          {(text || (compared && compared.differences.length > 0)) && <CopyAct text={compared ? `${text}\n\n${comparedText(compared, t)}`.trim() : text} />}
+          {(text || (compared && compared.differences.length > 0)) && <CopyAct words={() => (compared ? { text: `${text}\n\n${comparedText(compared, t)}`.trim() } : answerFor(text, cited))} />}
           {mayRetry && message.status !== "failed" && <IconButton icon="retry" label={t("tryAgain")} busy={again} onPress={mayRetry} />}
           {mayRetry && request?.text && message.status !== "failed" && <IconButton icon="edit" label={t("editRequest")} onPress={() => putBack(request)} />}
           {steps.length > 0 && (!failedStep || ended) && <IconButton icon="list" label={t("stepsDone")} expanded={told} onPress={() => setTold(!told)} />}

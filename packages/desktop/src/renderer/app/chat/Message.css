@@ -219,6 +219,10 @@ button.ch-steps-line:hover {
   overflow-wrap: anywhere;
 }
 
+.ch-md[data-cited] .ch-md-mark {
+  user-select: none;
+}
+
 .ch-md :is(p, h3, ul, ol, blockquote, pre, hr) {
   margin: 0;
 }

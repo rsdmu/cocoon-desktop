@@ -240,6 +240,14 @@ function inline(text: string, open: boolean, depth = 0): ReactNode[] {
         continue;
       }
     }
+    const mark = c === "[" ? /^\[\d+(?:\s?[,;–-]\s?\d+)*\]/.exec(text.slice(at, at + 60))?.[0] : undefined;
+    if (mark) {
+      const space = /[ \u00a0\u202f]$/.exec(plain)?.[0] ?? "";
+      plain = plain.slice(0, plain.length - space.length);
+      put(<span className="ch-md-mark">{space}{mark}</span>);
+      at += mark.length;
+      continue;
+    }
     if (c === "h") {
       const address = /^https:\/\/[^\s<>"'`|)\]»]+/.exec(text.slice(at, at + 2000))?.[0].replace(/[.,;:!?*_]+$/, "") ?? "";
       if (safeLink(address)) {
@@ -297,10 +305,11 @@ function Block({ node, open }: { node: Node; open: boolean }): ReactNode {
   }
 }
 
-export function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+/** `cited`: « [1] » is the mark of a source. It is read, and stays behind when one selects the words and copies them. */
+export function Markdown({ text, streaming = false, cited = false }: { text: string; streaming?: boolean; cited?: boolean }) {
   const nodes = readBlocks(text, streaming);
   return (
-    <div className="ch-md">
+    <div className="ch-md" data-cited={cited || undefined}>
       {nodes.map((node, i) => <Block key={i} node={node} open={streaming && i === nodes.length - 1} />)}
     </div>
   );
