@@ -2,7 +2,7 @@ import { useCallback, useRef, useSyncExternalStore } from "react";
 import {
   DEFAULT_SETTINGS,
   type AppState, type CanvasDoc, type ChangeSet, type ChatMessage, type Connector, type Device, type LocaleCode,
-  type ModelReadinessStatus, type ModelSetupProgressEvent, type Plugin, type Selection, type SessionDetail, type Settings,
+  type ModelReadinessStatus, type ModelSetupProgressEvent, type Plugin, type Recording, type Selection, type SessionDetail, type Settings,
 } from "@cocoon/shared";
 import { localeNow } from "./say.js";
 import { selectionCell, stateCell, type StoreState } from "./state.js";
@@ -47,6 +47,9 @@ export const useMe = (): AppState["me"] => useStore((s) => s.app?.me ?? NOBODY);
 export const useConnectors = (): Connector[] => useStore((s) => s.app?.connectors ?? NO_CONNECTORS);
 export const usePlugins = (): Plugin[] => useStore((s) => s.app?.plugins ?? NO_PLUGINS);
 export const useDevices = (): Device[] => useStore((s) => s.app?.devices ?? NO_DEVICES);
+/** The meeting of a conversation: one at most is begun in each. Undefined until it was read. */
+export const useMeeting = (sessionId: string): Recording | null | undefined =>
+  useStore((s) => (s.app?.voice?.meetings ? s.recordings[sessionId] && (s.recordings[sessionId][0] ?? null) : null));
 export const useLink = (): "on" | "off" => useStore((s) => s.link);
 
 export function useModel(): { status: ModelReadinessStatus | null; progress: ModelSetupProgressEvent | null } {

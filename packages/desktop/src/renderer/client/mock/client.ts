@@ -152,6 +152,14 @@ export class MockClient extends OfficeLinks implements CocoonClient {
   cancelVoice = () => this.prepareVoice();
   dictate = () => this.prepareVoice();
   dropDictation = () => this.prepareVoice();
+  recordings = () => this.prepareVoice();
+  createRecording = () => this.prepareVoice();
+  patchRecording = () => this.prepareVoice();
+  sendSound = () => this.prepareVoice();
+  deleteSound = () => this.prepareVoice();
+  recordingLines = () => this.prepareVoice();
+  typeInRecording = () => this.prepareVoice();
+  moveRecording = () => this.prepareVoice();
   diagnostics(): Promise<DiagnosticsInfo> {
     return this.reply(() => places.diagnostics);
   }

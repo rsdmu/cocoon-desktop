@@ -7,7 +7,7 @@ import "./Voice.css";
 const BARS = 16;
 
 /** The last second and a half of sound, the newest at the right. What moves it is the voice, so it is never still by chance. */
-function Level({ level }: { level: RefObject<number> }) {
+export function Level({ level }: { level: RefObject<number> }) {
   const bars = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const seen = Array.from({ length: BARS }, () => 0);
