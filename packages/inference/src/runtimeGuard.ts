@@ -118,7 +118,7 @@ export function computeBoundedThreads(cpuCores: number): number {
 
 /**
  * How much memory the server may keep for the prompts it read before: an eighth of what the computer has beyond 8 GB.
- * Left to itself it takes up to 8 GiB, more than a small computer has in all.
+ * Left to itself it takes up to 8 GiB, half of what a computer with 16 has.
  */
 export function computePromptCacheMib(totalRamGb: number): number {
   return Math.min(8192, Math.max(256, Math.floor((totalRamGb - 8) * 128)));
@@ -129,11 +129,8 @@ export function computePromptCacheMib(totalRamGb: number): number {
  * never starve the operating system or desktop UI.
  */
 export function computeRamSafeContextCap(tier: TierId, totalRamGb: number): number {
-  if (totalRamGb < 8) {
-    return 4096;
-  }
   if (totalRamGb < 12) {
-    return tier === "small" ? 8192 : 4096;
+    return 4096;
   }
   if (totalRamGb < 24) {
     return tier === "large" ? 8192 : 12288;

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PlatformId, TierId } from "@cocoon/shared";
+import { TIER_IDS, type PlatformId, type TierId } from "@cocoon/shared";
 import {
   ManifestValidationError,
   type ManifestCompatibility,
@@ -312,10 +312,9 @@ export function validateModelManifest(raw: unknown): VersionedModelManifest {
   const compatibility = validateCompatibility(raw.compatibility);
 
   if (!isPlainObject(raw.tiers)) {
-    throw new ManifestValidationError("tiers must be an object containing small, medium, and large.");
+    throw new ManifestValidationError("tiers must be an object containing medium and large.");
   }
   const tiers: Record<TierId, ModelTierEntry> = {
-    small: validateTierEntry(raw.tiers.small, "small"),
     medium: validateTierEntry(raw.tiers.medium, "medium"),
     large: validateTierEntry(raw.tiers.large, "large"),
   };

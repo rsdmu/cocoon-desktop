@@ -83,16 +83,16 @@ Read on 2026-12-24. LégisQuébec refused the automated reading: the consolidate
 - Accessible Canada Regulations, digital rules: federal bodies from 2027, large federally regulated businesses from 2028, fewer than 100 employees exempt → https://www.blakes.com/insights/federal-government-finalizes-new-digital-technologies-accessibility-regulations (search summary)
 - Not researched to a conclusion: European Accessibility Act, Québec's SGQRI 008 for public bodies. Hence the statement is voluntary and sends organizations to their own duties
 - Inkling-2-Mini, Model Acceptable Use Policy (last updated July 15, 2026): use is acceptance; products must disclose known limits, and AI where the law requires → https://thinkingmachines.ai/model-acceptable-use-policy/
+- Muse Glimmer Usage Policy (no date on the page, published with the model in December 2026): disclose the known dangers of the system, do not present its text as made by a person; the model card adds « not intended » for people under 18 → https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md (read 2026-12-28)
 - Not checked: the IPTC term proposed for the marking of files, written from general knowledge
 
 ## Licences (L1)
 
-- Nanbeige4.3-3B and its GGUF files: Apache-2.0 → https://huggingface.co/Nanbeige/Nanbeige4.3-3B , https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF → 2026-12-24
 - Inkling-2-Mini: Apache-2.0, card links the Model Acceptable Use Policy → https://huggingface.co/thinkingmachines/Inkling-2-Mini → 2026-12-24
 - That policy (updated 15 July 2026) binds whoever downloads or uses the weights, and those who pass them on → https://thinkingmachines.ai/model-acceptable-use-policy/ → 2026-12-24
-- Qwen4-35B-A3B: Apache-2.0, Copyright 2026 Alibaba Cloud → https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE → 2026-12-24
-- ISTA-DASLab files inherit the licence of the base model; the policy applies to Inkling too → https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF , https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF → 2026-12-24
-- unsloth files: Apache-2.0 → https://huggingface.co/unsloth/Inkling-2-Mini-GGUF , https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF → 2026-12-24
+- Muse-Glimmer-1.5-30B: Apache-2.0, no NOTICE file, no copyright line filled in; the card also asks to follow the Usage Policy → https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B → 2026-12-28
+- ISTA-DASLab files inherit the licence of the base model; the policies apply too → https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF → 2026-12-24 , https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF → 2026-12-28
+- unsloth files: Apache-2.0 → https://huggingface.co/unsloth/Inkling-2-Mini-GGUF → 2026-12-24
 - llama.cpp: MIT → https://github.com/ggml-org/llama.cpp/blob/master/LICENSE → 2026-12-24
 - Tesseract and tessdata_fast: Apache-2.0 → https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE , https://github.com/tesseract-ocr/tessdata_fast/blob/main/LICENSE → 2026-12-24
 - Electron: MIT → https://github.com/electron/electron/blob/main/LICENSE → 2026-12-24

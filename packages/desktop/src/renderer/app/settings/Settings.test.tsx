@@ -8,7 +8,7 @@ import type { SettingsSection } from "../areas.js";
 import { SettingsPage } from "./Settings.js";
 
 const model: AppState["model"] = {
-  ready: false, recommendedTier: "small", recommendedVariantId: "q4", activeTier: null, activeVariantId: null, activeQuantization: null,
+  ready: false, recommendedTier: "medium", recommendedVariantId: "q4", activeTier: null, activeVariantId: null, activeQuantization: null,
   installedModelPresent: false, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
   rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 120, totalRamGb: 16, keptBytes: 0,
 };
@@ -39,8 +39,8 @@ async function open(section: SettingsSection, given: { settings?: Partial<Settin
     prepareModel: vi.fn(async () => undefined),
     upload: vi.fn(async () => ({ uploadId: "u1", name: "m.json", size: 2 })),
     diagnostics: vi.fn(async () => ({
-      appVersion: "0.2.0", tier: "small", platform: "darwin", arch: "arm64", totalRamGb: 16, cpuCores: 8, runtimeEngine: "llama.cpp",
-      runtimeVersion: "b1", modelFilename: "Nanbeige4.3-3B-Q4_K_M.gguf", modelLicense: "Apache-2.0", modelLoaded: true, executionMode: "cpu",
+      appVersion: "0.2.0", tier: "medium", platform: "darwin", arch: "arm64", totalRamGb: 16, cpuCores: 8, runtimeEngine: "llama.cpp",
+      runtimeVersion: "b1", modelFilename: "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf", modelLicense: "Apache-2.0", modelLoaded: true, executionMode: "cpu",
       contextTokens: 8192, offlineMode: true, telemetryEnabled: false, approvedFolderCount: 1,
     })),
     licences: vi.fn(async () => "Licence text"),
@@ -240,7 +240,7 @@ describe("SettingsPage", () => {
     const { fake } = await open("model");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install" })));
     expect(fake.prepareModel).toHaveBeenCalled();
-    expect(document.body.textContent).not.toMatch(/llama|gguf|nanbeige|qwen/i);
+    expect(document.body.textContent).not.toMatch(/llama|gguf|inkling|glimmer/i);
   });
 
   it("sends to the page of the versions, and asks nothing of the network itself", async () => {
@@ -250,7 +250,7 @@ describe("SettingsPage", () => {
 
   it("folds the technical names, and opens the legal texts", async () => {
     await open("about");
-    await waitFor(() => expect(document.querySelector("details")?.textContent).toContain("Nanbeige4.3-3B"));
+    await waitFor(() => expect(document.querySelector("details")?.textContent).toContain("Inkling-2-Mini"));
     fireEvent.click(screen.getByRole("button", { name: "Licences" }));
     expect(await within(await screen.findByRole("dialog")).findByText("Licence text")).toBeTruthy();
   });

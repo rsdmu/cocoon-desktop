@@ -21,7 +21,7 @@ The open-source exception (article 2(12)) does **not** cover article 50.
 | Art. 50(2), from 2 August 2026; 2 December 2026 for systems already on the market | Machine-readable, detectable marking of generated text. Standard editing (grammar, layout) is excepted; a summary is not | **Not built.** Files carry no mark |
 | Art. 50(4) | The deployer discloses AI text published on matters of public interest, unless a person reviewed it and someone holds editorial responsibility | Said in « Using Cocoon » |
 | Canada, voluntary code (2023) | Publish capabilities and limits; identify AI systems that could pass for a person | Not signed. Limits are in « Using Cocoon » |
-| Policy of the maker of Inkling-2-Mini | Products disclose the model's known limits, and that it is an AI where the law requires it | Said in « Using Cocoon »; `aiLine` puts it in the app |
+| Policies of the makers of Inkling-2-Mini and Muse Glimmer | Products disclose the known limits and dangers, and that it is an AI where the law requires it | Said in « Using Cocoon »; `aiLine` puts it in the app |
 | Québec, automated decisions (private sector Act 12.1; Access Act 65.2) | Inform a person when a decision about them is fully automated | Cocoon decides nothing about a person; « Using Cocoon » asks for a human decision |
 
 ## The one line in the app

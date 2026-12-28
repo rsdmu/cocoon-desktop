@@ -35,19 +35,19 @@ export type {
  * Decouples Cocoon UI, desktop main process, and task orchestration from engine internals.
  */
 export interface RuntimeStartOptions {
-  /** Preferred Cocoon tier (`small`, `medium`, `large`). Auto-detected when omitted. */
+  /** Preferred Cocoon tier (`medium`, `large`). Auto-detected when omitted. */
   tier?: TierId;
   /** Optional variant id inside `manifests/models.v1.json` (e.g. `"q4_k_m"`, `"gsq_rco_q2_k_xl"`). */
   variantId?: string;
   /** Explicit absolute or relative path to a primary GGUF checkpoint. */
   modelPath?: string;
-  /** Optional path to an external PLE / n-gram GGUF shard (e.g. Qwen4-35B-A3B lazy SSD PLE). */
+  /** Optional path to an external PLE / n-gram GGUF shard. */
   pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
   /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. Empty: none. */
   tuningPath?: string;
-  /** Explicit `@cocoon/model-adapters` adapter id override (e.g. `"nanbeige-4.3"`, `"qwen4-35b-a3b"`). */
+  /** Explicit `@cocoon/model-adapters` adapter id override (e.g. `"inkling-2-mini"`). */
   adapterId?: string;
   /** Optional model family hint used to pick a fallback adapter when `adapterId` is omitted. */
   modelFamily?: string;
@@ -123,8 +123,6 @@ export interface ChatCompletionRequest {
   seed?: number;
   /** Optional per-request reasoning effort (`off` | `low` | `high` | `xhigh`). */
   reasoningEffort?: ReasoningEffort;
-  /** Hint that this request expects a fast structured tool invocation. */
-  structuredToolCall?: boolean;
   /** Additional template kwargs forwarded in `chat_template_kwargs`. */
   chatTemplateKwargs?: Record<string, unknown>;
   /** The longest silence, in milliseconds, besides the time to read the messages. Without streaming, the whole answer counts as one silence. */

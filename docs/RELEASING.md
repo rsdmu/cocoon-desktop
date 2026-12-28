@@ -25,7 +25,7 @@ A box is ticked only with proof: a link to the run, the file or the setting. Who
 
 **Rights**
 - [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline. The build refuses them, and [the three installers](https://github.com/rsdmu/cocoon-desktop/actions/runs/52348341589) (macOS arm64, Windows x64, Linux x64) pass that check and read a scanned PDF. Left: the scan with the network refused, on Windows and Linux — *reviewer*
-- [ ] SBOM and NOTICE made from the installers themselves, not only from the source. Checked in [the three installers](https://github.com/rsdmu/cocoon-desktop/actions/runs/52348341589). Left: NSIS, in the Windows installer, is not credited — *backend*
+- [ ] SBOM and NOTICE made from the installers themselves, not only from the source. Checked in [the three installers](https://github.com/rsdmu/cocoon-desktop/actions/runs/52348341589). NSIS, which makes the Windows installer, is credited in it — *backend*
 - [ ] Every dependency, font, model and dataset has a known, compatible licence and a pinned hash — *backend; owner for the datasets*
 - [ ] Export: the current Guide to Canada's Export Controls checked for source and installers ([EXPORT.md](legal/EXPORT.md)) — *owner*
 - [ ] EU Cyber Resilience Act: role decided (below) — *owner*

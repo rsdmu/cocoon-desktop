@@ -51,7 +51,15 @@ npm run model -- better    # a finer version, when this computer can hold one
 npm run model -- back      # the version before
 ```
 
-`--data <folder>` names another folder than the one of `npm run serve`. A download that stops goes on where it was. A computer without a network takes the files that `manifests/models.v1.json` names, put in the `models` folder of Cocoon’s data.
+`--data <folder>` names another folder than the one of `npm run serve`. A download that stops goes on where it was.
+
+**Without a network:** on another computer, download the file that `manifests/models.v1.json` names for this size, and check its `sha256`. Put it in this folder, under the same name. Cocoon finds it by itself.
+
+| | Cocoon in its window | Cocoon in a browser (`npm run serve`) |
+|---|---|---|
+| macOS | `~/Library/Application Support/@cocoon/desktop/cocoon-state/models` | `~/Library/Application Support/Cocoon Browser/models` |
+| Windows | `%APPDATA%\@cocoon\desktop\cocoon-state\models` | `%LOCALAPPDATA%\Cocoon Browser\models` |
+| Linux | `~/.config/@cocoon/desktop/cocoon-state/models` | `~/.local/share/Cocoon Browser/models` |
 
 ## 5. Run Verification Suites
 

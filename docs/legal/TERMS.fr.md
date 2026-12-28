@@ -6,7 +6,7 @@ Cocoon est un logiciel libre et gratuit de Cocoon Lab, au Québec (Canada). Voic
 
 Cocoon est sous [licence Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) (texte officiel en anglais). Vous pouvez l’utiliser, le copier, le modifier et le partager selon cette licence. Les modèles et les autres composants ont leurs propres licences, présentées dans Réglages, sous À propos. Vos documents, et ce que vous écrivez avec Cocoon, restent à vous dans la mesure prévue par la loi. Cocoon Lab n’y réclame aucun droit.
 
-L’assistant équilibré utilise le modèle Inkling-2-Mini, de Thinking Machines Lab. Si vous l’installez ou l’utilisez, vous devez suivre la [politique d’utilisation acceptable](https://thinkingmachines.ai/model-acceptable-use-policy/) de son auteur (en anglais). Elle interdit notamment les actes illégaux, la fraude, le harcèlement et de présenter un texte d’IA comme écrit par une personne.
+L’assistant utilise le modèle Inkling-2-Mini, de Thinking Machines Lab, ou Muse Glimmer 1.5, de Meta, pour Cocoon Max. Si vous installez ou utilisez l’un d’eux, vous devez suivre la politique de son auteur (en anglais) : [Inkling-2-Mini](https://thinkingmachines.ai/model-acceptable-use-policy/), [Muse Glimmer](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md). Les deux interdisent notamment les actes illégaux, la fraude, le harcèlement et de présenter un texte d’IA comme écrit par une personne.
 
 ## Un assistant d’IA
 
@@ -28,7 +28,7 @@ Google, Microsoft et les modules sont facultatifs. Si vous en connectez un, ses 
 
 ## Les jeunes
 
-Cocoon est fait pour le travail de bureau, pas pour les enfants. Un parent ou un tuteur décide si une personne mineure l’utilise.
+Cocoon est fait pour le travail de bureau, pas pour les enfants. Un parent ou un tuteur décide si une personne mineure l’utilise. Meta ne destine pas le modèle de Cocoon Max aux moins de 18 ans.
 
 ## Garantie et responsabilité
 

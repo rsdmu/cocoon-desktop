@@ -155,8 +155,8 @@ describe("the command", { timeout: 400_000 }, () => {
     assert.equal(fs.existsSync(path.join(root, "never")), false);
   });
 
-  // The smallest size is refused under 7.5 GB, by the engine's own rule: some computers of the CI have 7.
-  it("measures the engine, without and with a trained file, and says which size is not there", { skip: process.platform === "win32" || os.totalmem() < 7.5 * 2 ** 30 }, () => {
+  // A computer under 15.2 GB is refused, by the engine's own rule: some of the CI have 7.
+  it("measures the engine, without and with a trained file, and says which size is not there", { skip: process.platform === "win32" || os.totalmem() < 15.2 * 2 ** 30 }, () => {
     const engine = write("bin/llama-server", `#!/usr/bin/env node
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 require("node:fs").appendFileSync(__filename + ".log", require("node:fs").realpathSync(value("-m")) + "\\n");
@@ -173,52 +173,52 @@ require("node:http").createServer(async (req, res) => {
 `);
     fs.chmodSync(engine, 0o755);
     // Files of the right length with nothing in them: they take no room on the disk.
-    const { small } = JSON.parse(fs.readFileSync(path.join(repo, "manifests/models.v1.json"), "utf8")).tiers;
-    const { files } = small.variants.find((one) => one.id === small.defaultVariantId);
+    const { medium } = JSON.parse(fs.readFileSync(path.join(repo, "manifests/models.v1.json"), "utf8")).tiers;
+    const { files } = medium.variants.find((one) => one.id === medium.defaultVariantId);
     for (const { filename, sizeBytes } of files) fs.truncateSync(write(`models/${filename}`, ""), sizeBytes);
     const [first] = files;
     // What was said on another day is known to the case that has it, and to no other.
     const file = cases("known/engine.jsonl", { ...snack, earlier: [["Remember that the meeting is in the blue hall."]] }, { ...snack, id: "z" });
     const measured = (sizes, env, given = file) => run(["--cases", given, "--out", path.join(root, "engine"), "--sizes", sizes, "--models", path.join(root, "models")], { COCOON_LLAMA_SERVER_BIN: engine, ...env });
-    const got = measured("small,medium", { COCOON_TUNING_PATH: write("trained one.gguf", "GGUF 1"), COCOON_MODEL_PATH: write("other.gguf", "GGUF") });
+    const got = measured("medium,large", { COCOON_TUNING_PATH: write("trained one.gguf", "GGUF 1"), COCOON_MODEL_PATH: write("other.gguf", "GGUF") });
     assert.equal(got.status, 0, got.stderr);
-    assert.match(got.stdout, /small-trained 2\/2 /, got.stdout);
-    for (const name of ["small", "small-trained"]) {
+    assert.match(got.stdout, /medium-trained 2\/2 /, got.stdout);
+    for (const name of ["medium", "medium-trained"]) {
       const rows = rowsOf("engine", name);
       assert.ok(rows.every((row) => row.turns[0].status === "done" && row.mb > 0), JSON.stringify(rows));
       assert.deepEqual(rows.map((row) => /Blue/.test(row.turns[0].chat)), [true, false]);
       const about = JSON.parse(fs.readFileSync(path.join(root, "engine", name, "about.json"), "utf8"));
       assert.deepEqual(about.speed, { reads: 812.3, writes: 4 });
       assert.ok(about.of.model.startsWith(`${first.filename} (`), about.of.model);
-      assert.match(about.of.training, name === "small" ? /^none$/ : /^trained one\.gguf \(\w{12}\)$/);
+      assert.match(about.of.training, name === "medium" ? /^none$/ : /^trained one\.gguf \(\w{12}\)$/);
     }
     assert.match(got.stdout, /· training trained one\.gguf \(\w{12}\) ·/);
     const more = cases("known/more-engine.jsonl", { ...snack, id: "y" });
-    const table = () => fs.readFileSync(path.join(root, "engine/small-trained/about.json"), "utf8");
+    const table = () => fs.readFileSync(path.join(root, "engine/medium-trained/about.json"), "utf8");
     const asItWas = table();
     // The same name and the same length: only what is in it says that it is another training.
-    assert.match(measured("small", { COCOON_TUNING_PATH: write("trained one.gguf", "GGUF 2") }, more).stderr, /small-trained: the training is « trained one\.gguf \(\w+\) », and « trained one\.gguf \(\w+\) » gave the answers/);
+    assert.match(measured("medium", { COCOON_TUNING_PATH: write("trained one.gguf", "GGUF 2") }, more).stderr, /medium-trained: the training is « trained one\.gguf \(\w+\) », and « trained one\.gguf \(\w+\) » gave the answers/);
     // Not there today: the answers of another day stay in the table.
-    const gone = measured("small", { COCOON_TUNING_PATH: "" });
-    assert.match(gone.stdout, /## small-trained\n\nready in/);
-    assert.match(measured("small", { COCOON_TUNING_PATH: "" }, cases("known/y.jsonl", { ...snack, id: "v" }, { ...snack, id: "z" })).stdout, /small-trained: no trained file for it on this computer[^]*## small-trained\n\nready in/);
+    const gone = measured("medium", { COCOON_TUNING_PATH: "" });
+    assert.match(gone.stdout, /## medium-trained\n\nready in/);
+    assert.match(measured("medium", { COCOON_TUNING_PATH: "" }, cases("known/y.jsonl", { ...snack, id: "v" }, { ...snack, id: "z" })).stdout, /medium-trained: no trained file for it on this computer[^]*## medium-trained\n\nready in/);
     assert.equal(table(), asItWas);
     const opened = [...new Set(fs.readFileSync(`${engine}.log`, "utf8").trim().split("\n"))];
     assert.ok(!opened.some((one) => one.endsWith("other.gguf")), "the model of COCOON_MODEL_PATH answers in place of no size");
     // A folder of models beside the repository, on the computer of a person who works on Cocoon, may hold a finer one of this size, and the others.
     if (!fs.existsSync(path.join(repo, "../data/models"))) {
       assert.deepEqual(opened, [fs.realpathSync(path.join(root, "models", first.filename))]);
-      assert.match(got.stdout, /## medium\n\nNot measured: its files are not on this computer/);
+      assert.match(got.stdout, /## large\n\nNot measured: its files are not on this computer/);
     }
-    const without = run(["--cases", file, "--out", path.join(root, "without"), "--sizes", "small", "--trained", "on", "--models", path.join(root, "models")], { COCOON_LLAMA_SERVER_BIN: engine, COCOON_TUNING_PATH: "" });
+    const without = run(["--cases", file, "--out", path.join(root, "without"), "--sizes", "medium", "--trained", "on", "--models", path.join(root, "models")], { COCOON_LLAMA_SERVER_BIN: engine, COCOON_TUNING_PATH: "" });
     assert.match(without.stdout, /Not measured: no trained file for it on this computer/);
-    const broken = (bin, given) => run(["--cases", given, "--out", path.join(root, path.basename(bin)), "--sizes", "small", "--trained", "off", "--models", path.join(root, "models")], { COCOON_LLAMA_SERVER_BIN: bin, COCOON_TUNING_PATH: "" });
+    const broken = (bin, given) => run(["--cases", given, "--out", path.join(root, path.basename(bin)), "--sizes", "medium", "--trained", "off", "--models", path.join(root, "models")], { COCOON_LLAMA_SERVER_BIN: bin, COCOON_TUNING_PATH: "" });
     assert.equal(broken(engine, cases("known/garden.jsonl", { ...snack, turns: ["When is the garden open?"] })).status, 0);
-    const [{ turns: [turn] }] = rowsOf("llama-server", "small");
+    const [{ turns: [turn] }] = rowsOf("llama-server", "medium");
     assert.deepEqual([turn.status, turn.first], ["failed", null], "an answer that failed has no first words");
     const dead = write("bin/dead", "#!/usr/bin/env node\nprocess.exit(1);\n");
     fs.chmodSync(dead, 0o755);
-    assert.match(broken(dead, file).stdout, /## small\n\nNot measured: its engine did not start\. \S/);
+    assert.match(broken(dead, file).stdout, /## medium\n\nNot measured: its engine did not start\. \S/);
     assert.equal(fs.existsSync(path.join(root, "models", first.filename)), true);
   });
 });

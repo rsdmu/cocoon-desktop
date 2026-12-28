@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:13fbec2d-91f2-5b73-9830-6981d8a3ff77",
+  "serialNumber": "urn:uuid:52258e9b-416f-5de9-a0b7-2300ba0e2f36",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -5577,126 +5577,6 @@
     },
     {
       "type": "machine-learning-model",
-      "name": "Nanbeige4.3-3B-Q4_K_M.gguf",
-      "version": "fe50591c889c",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "small"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "q4_k_m"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "2793675360"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Nanbeige4.3-3B-Q6_K.gguf",
-      "version": "fe50591c889c",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "5d89fb9600b8ffa82a5291f13b5f1f7f6a3ff38d1c6158668621fbbff4bfca1c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "small"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "q6_k"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "3722832480"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Nanbeige4.3-3B-Q8_0.gguf",
-      "version": "fe50591c889c",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "ce7e36fe9782fbe45d960d3dcca0fce46026b7cffdc7c209ddb8b10b75aad097"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "small"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "q8_0"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "4434786912"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
       "name": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
       "version": "f0da1097633d",
       "licenses": [
@@ -5857,8 +5737,8 @@
     },
     {
       "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-      "version": "5ad37d0645bf",
+      "name": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "version": "910b6e20c976",
       "licenses": [
         {
           "license": {
@@ -5869,7 +5749,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+          "content": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762"
         }
       ],
       "properties": [
@@ -5887,251 +5767,11 @@
         },
         {
           "name": "cocoon:repo",
-          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+          "value": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF"
         },
         {
           "name": "cocoon:size_bytes",
-          "value": "15537914144"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
-      "version": "5ad37d0645bf",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "gsq_rco_iq3_xxs"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "ple_ssd"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "21760487616"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
-      "version": "5ad37d0645bf",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "gsq_rco_iq3_s"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "16613949728"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-      "version": "3260a77d6f04",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "ud_iq4_xs"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "unsloth/Qwen4-35B-A3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "20516282464"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
-      "version": "3260a77d6f04",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "ud_iq4_xs"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "ple_ssd"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "unsloth/Qwen4-35B-A3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "11520258240"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
-      "version": "3260a77d6f04",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "ud_q4_k_m"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "unsloth/Qwen4-35B-A3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "23664328800"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
-      "version": "3260a77d6f04",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "large"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "ud_q4_k_m"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "ple_ssd"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "unsloth/Qwen4-35B-A3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "11520258240"
+          "value": "12627774976"
         }
       ]
     }

@@ -22,9 +22,9 @@ describe("a subject taken out of a text", () => {
   it("needs every word of the subject, and an order that names one", () => {
     for (const request of ["Remove the part about the coat shop", "Remove the coat rack", "Shorten the part about the coat rack", "Add a part about the coat rack", "Remove the last paragraph", "Remove everything about it"]) assert.deepEqual(left(request), [], request);
   });
-  it("is done by code only when a small model changed nothing, and never when a paragraph was picked", async () => {
+  it("is done by code only when the model changed nothing, and never when a paragraph was picked", async () => {
     const ask = async (answer, more) => {
-      const local = { profile: profileFor("Nanbeige4.3-3B.gguf"), countTokens: async (text) => text.length / 3, estimateMs: () => 1, generate: async ({ kind, messages }) => ({ text: kind === "choose" ? "2" : (answer ?? /<<<\n([^]*?)\n>>>/.exec(messages.at(-1).content)[1].replaceAll(" ", "\u00a0")), finish: "stop", usage: { prompt: 1, output: 1 } }) };
+      const local = { profile: profileFor("Inkling-2-Mini.gguf"), countTokens: async (text) => text.length / 3, estimateMs: () => 1, generate: async ({ kind, messages }) => ({ text: kind === "choose" ? "2" : (answer ?? /<<<\n([^]*?)\n>>>/.exec(messages.at(-1).content)[1].replaceAll(" ", "\u00a0")), finish: "stop", usage: { prompt: 1, output: 1 } }) };
       const box = setup({ model: { ...saying(""), local: async () => local } });
       const { id } = box.start({ kind: "text", blocks });
       const { text } = await box.ask("Take out the part about the coat rack", { docId: id, ...(more ? { selection: { docId: id, ...more } } : {}) });

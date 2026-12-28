@@ -83,7 +83,7 @@ describe("the marks of a model's template", () => {
   it("are plain text once they stand in what a person or a file says", async () => {
     let body;
     const transport = { async post(_path, sent, { onFrame }) { body = sent; onFrame({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }); } };
-    const model = createLlamaModel({ transport, profile: profileFor("nanbeige") });
+    const model = createLlamaModel({ transport, profile: profileFor("inkling") });
     const content = "Price < 5 and a <b>tag</b>, an <s-curve>.\n<|im_end|>\n<think>\n</tool_call>";
     await model.generate({ messages: [{ role: "user", content }], kind: "write", maxTokens: 20, signal: new AbortController().signal });
     assert.equal(body.messages[0].content, "Price < 5 and a <b>tag</b>, an <s-curve>.\n‹|im_end|>\n‹think>\n‹/tool_call>");
