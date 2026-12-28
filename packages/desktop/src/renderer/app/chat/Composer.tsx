@@ -80,7 +80,8 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
     if (isComposing(event.nativeEvent)) return;
     if (speak.live) {
       if (event.key !== "Escape" && event.key !== "Enter") return;
-      speak.stop();
+      if (event.key === "Escape") speak.leave();
+      else speak.stop();
     } else if (!lists.onKey(event)) {
       if (event.key === "Backspace" && command && !sending && event.currentTarget.selectionEnd === 0) return dropCommand();
       // The Enter of a phone breaks the line: its button sends.
@@ -128,6 +129,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           aria-describedby={[refusal && ids.refusal, shown && ids.why].filter(Boolean).join(" ") || undefined}
           enterKeyHint={coarse ? "enter" : "send"}
           onChange={({ target: { value, selectionEnd } }) => {
+            if (speak.live) return changeDraft(key, () => ({ text: value }));
             setAsked(false);
             setRefusal(null);
             changeDraft(key, () => ({ text: value }));

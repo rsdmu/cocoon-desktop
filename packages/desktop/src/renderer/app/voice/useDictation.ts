@@ -4,6 +4,9 @@ import { ClientError, client } from "../../client/store.js";
 import { voiceWords } from "../../i18n/voice.js";
 import { openMicrophone } from "./sound.js";
 
+/** Once the microphone is closed, how long one waits for an answer before the field is given back. */
+const LAST_WORDS_MS = 15_000;
+
 type Word = keyof typeof voiceWords.en;
 const both = (key: Word): Bilingual => ({ en: voiceWords.en[key], fr: voiceWords.fr[key] });
 
@@ -19,8 +22,8 @@ interface Dictation {
   /** All that was said so far; its end may still change. */
   onWords: (text: string) => void;
   onTrouble: (why: Bilingual) => void;
-  /** The last words are there, or nothing more will come. */
-  onEnd: () => void;
+  /** `whole`: the last words are there. If not, nothing more will come. */
+  onEnd: (whole: boolean) => void;
 }
 
 /** One speaks, and the words come every two seconds. `ending`: the microphone is closed, the last words are on their way. */
@@ -28,7 +31,7 @@ export function useDictation(told: Dictation) {
   const [state, setState] = useState<"off" | "opening" | "on" | "ending">("off");
   const latest = useRef(told);
   latest.current = told;
-  const now = useRef<{ stop: () => void; drop: () => void } | null>(null);
+  const now = useRef<{ stop: () => void; giveUp: () => void; drop: () => void } | null>(null);
   /** The bars read it at each frame, without drawing the field again. */
   const level = useRef(0);
 
@@ -37,6 +40,8 @@ export function useDictation(told: Dictation) {
     const id = newId("v");
     let number = 0;
     let dropped = false;
+    let closing = false;
+    const calls = new AbortController();
     let sound: { stop: () => void } | null = null;
     let limit: ReturnType<typeof setTimeout> | undefined;
     // One after the other: each answer holds the words of all the parts before it.
@@ -49,13 +54,23 @@ export function useDictation(told: Dictation) {
       sound?.stop();
       level.current = 0;
     };
-    const fail = (error: unknown) => {
+    const forget = () => {
       if (dropped) return;
       drop();
+      calls.abort();
       void client().dropDictation(id).catch(() => undefined);
+    };
+    const giveUp = (why?: Bilingual) => {
+      if (dropped) return;
+      forget();
       setState("off");
-      latest.current.onTrouble(reasonOf(error));
-      latest.current.onEnd();
+      latest.current.onEnd(false);
+      if (why) latest.current.onTrouble(why);
+    };
+    const fail = (error: unknown) => giveUp(reasonOf(error));
+    const waitForLast = () => {
+      clearTimeout(limit);
+      limit = setTimeout(() => giveUp(both("late")), LAST_WORDS_MS);
     };
     const onPart = (wav: Blob, last: boolean) => {
       if (dropped) return;
@@ -63,30 +78,25 @@ export function useDictation(told: Dictation) {
       number += 1;
       line = line.then(async () => {
         if (dropped) return;
-        const { text } = await client().dictate(id, part, last, wav);
+        const { text } = await client().dictate(id, part, last, wav, calls.signal);
         if (dropped) return;
+        if (closing) waitForLast();
         latest.current.onWords(text);
         if (!last) return;
         drop();
         setState("off");
-        latest.current.onEnd();
+        latest.current.onEnd(true);
       }).catch(fail);
     };
     const stop = () => {
-      if (!sound) return;
-      clearTimeout(limit);
+      if (!sound || closing) return;
+      closing = true;
+      waitForLast();
       setState("ending");
       sound.stop();
       level.current = 0;
     };
-    now.current = {
-      stop,
-      drop: () => {
-        if (dropped) return;
-        drop();
-        void client().dropDictation(id).catch(() => undefined);
-      },
-    };
+    now.current = { stop, giveUp: () => giveUp(), drop: forget };
     setState("opening");
     try {
       const opened = await openMicrophone({
@@ -110,7 +120,9 @@ export function useDictation(told: Dictation) {
   }, []);
 
   const stop = useCallback(() => now.current?.stop(), []);
+  /** The field is given back at once, with the words already there. */
+  const giveUp = useCallback(() => now.current?.giveUp(), []);
   // Where one goes, the microphone does not follow. The words already written stay.
   useEffect(() => () => now.current?.drop(), []);
-  return { state, level, start, stop };
+  return { state, level, start, stop, giveUp };
 }

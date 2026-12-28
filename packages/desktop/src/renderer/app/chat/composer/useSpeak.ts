@@ -22,18 +22,25 @@ export function useSpeak({ key, words, tell, onTrouble }: SpeakInput) {
   const coming = useStore((s) => isAtWork(s.voiceProgress));
   /** One pressed the microphone while what it needs is not there. */
   const [wanted, setWanted] = useState(false);
-  const around = useRef({ before: "", after: "" });
+  const around = useRef({ before: "", over: "", after: "", said: "" });
 
-  const { state, level, start, stop } = useDictation({
-    onWords: (said) => {
-      const { before, after } = around.current;
-      const now = `${before}${before && said && !/\s$/.test(before) ? " " : ""}${said}`;
-      words.write(`${now}${after && said && !/^\s/.test(after) ? " " : ""}${after}`, now.length);
+  const { state, level, start, stop, giveUp } = useDictation({
+    onWords: (text) => {
+      const { before, over, after, said } = around.current;
+      // While nothing is heard, the field stays as it was.
+      if (!text && !said) return;
+      const start = before && !/\s$/.test(before) ? " " : "";
+      around.current.said = text && `${start}${text}${/^[\p{L}\p{N}]/u.test(after) ? " " : ""}`;
+      words.write(`${before}${around.current.said || over}${after}`, before.length + (text ? start.length + text.length : over.length));
     },
     onTrouble,
-    onEnd: () => {
-      tell(t("written"));
+    onEnd: (whole) => {
+      const { before, over, after, said } = around.current;
       words.focus();
+      if (said) words.settle(`${before}${over}${after}`, before.length, before.length + over.length, said);
+      if (!whole) return;
+      if (said) tell(t("written"));
+      else onTrouble({ en: voiceWords.en.nothing, fr: voiceWords.fr.nothing });
     },
   });
   useEffect(() => {
@@ -53,6 +60,8 @@ export function useSpeak({ key, words, tell, onTrouble }: SpeakInput) {
     /** The field belongs to the voice. */
     live: state !== "off",
     setup: status !== undefined && status !== "ready" && (wanted || coming),
+    /** Escape: the microphone closes; again, or before it opens, the field comes back at once. */
+    leave: state === "on" ? stop : giveUp,
     closeSetup: () => {
       setWanted(false);
       words.focus();
@@ -62,7 +71,7 @@ export function useSpeak({ key, words, tell, onTrouble }: SpeakInput) {
       if (status !== "ready") return setWanted(true);
       const { text } = readDraft(key);
       const { selectionStart = text.length, selectionEnd = text.length } = words.field.current ?? {};
-      around.current = { before: text.slice(0, selectionStart), after: text.slice(selectionEnd) };
+      around.current = { before: text.slice(0, selectionStart), over: text.slice(selectionStart, selectionEnd), after: text.slice(selectionEnd), said: "" };
       words.focus();
       void start();
     },

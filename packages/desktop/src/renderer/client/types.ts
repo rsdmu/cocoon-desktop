@@ -98,7 +98,7 @@ export interface CocoonClient {
   prepareVoice(): Promise<void>;
   cancelVoice(): Promise<VoiceStatus>;
   /** One part of what is being said; the answer holds all of it so far. */
-  dictate(id: string, part: number, last: boolean, wav: Blob): Promise<{ text: string }>;
+  dictate(id: string, part: number, last: boolean, wav: Blob, signal?: AbortSignal): Promise<{ text: string }>;
   dropDictation(id: string): Promise<void>;
   diagnostics(): Promise<DiagnosticsInfo>;
   licences(): Promise<string>;

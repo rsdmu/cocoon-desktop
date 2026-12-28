@@ -43,7 +43,10 @@ interface Hearing {
   onLost: () => void;
 }
 
-/** Opens the microphone, which the system may ask about. `stop` closes it at once, and gives the last part. */
+/** What the thread of the sound still holds comes at once; should it not, one does not wait for it. */
+const FLUSH_MS = 300;
+
+/** Opens the microphone, which the system may ask about. `stop` closes it at once, then gives the last part. */
 export async function openMicrophone({ part, onPart, onLevel, onLost }: Hearing): Promise<{ stop: () => void }> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
   const tracks = stream.getTracks();
@@ -51,18 +54,27 @@ export async function openMicrophone({ part, onPart, onLevel, onLost }: Hearing)
   let held: Float32Array[] = [];
   let count = 0;
   let open = true;
+  let over = false;
+  let node: AudioWorkletNode;
   const close = () => {
     open = false;
     for (const track of tracks) track.stop();
+  };
+  const finish = () => {
+    if (over) return;
+    over = true;
     void context.close();
+    onPart(wavOf(held), true);
   };
   try {
     await context.audioWorklet.addModule(tap);
-    const node = new AudioWorkletNode(context, "tap", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
-    node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
+    node = new AudioWorkletNode(context, "tap", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
+    node.port.onmessage = ({ data }: MessageEvent<Float32Array | null>) => {
+      if (over) return;
+      if (!data) return finish();
+      held.push(data);
       if (!open) return;
       onLevel(loudness(data));
-      held.push(data);
       count += data.length;
       if (count < part * SOUND.rate) return;
       onPart(wavOf(held), false);
@@ -72,6 +84,7 @@ export async function openMicrophone({ part, onPart, onLevel, onLost }: Hearing)
     context.createMediaStreamSource(stream).connect(node);
   } catch (error) {
     close();
+    void context.close();
     throw error;
   }
   for (const track of tracks) track.addEventListener("ended", onLost);
@@ -79,7 +92,8 @@ export async function openMicrophone({ part, onPart, onLevel, onLost }: Hearing)
     stop: () => {
       if (!open) return;
       close();
-      onPart(wavOf(held), true);
+      node.port.postMessage(null);
+      setTimeout(finish, FLUSH_MS);
     },
   };
 }

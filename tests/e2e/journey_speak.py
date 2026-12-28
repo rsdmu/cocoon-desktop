@@ -29,6 +29,8 @@ class Voice:
         self.dropped = 0
         self.asked: list[str] = []
         self.fails = fails
+        self.said = SAID
+        self.holds = False
         state(person, lambda said: said.update(voice={"state": status, "bytes": 560_000_000, "keptBytes": 0}))
         person.page.route(re.compile(r"/api/voice/"), self._answer)
         person.page.reload()
@@ -45,9 +47,11 @@ class Voice:
             return route.fulfill(status=204)
         if self.fails:
             return route.fulfill(status=500, json={"error": {"code": "internal", "message": {"en": "The voice stopped.", "fr": "La voix s’est arrêtée."}}})
+        if self.holds:
+            return None
         last = "last=1" in request.url
         self.parts.append((int(re.search(r"part=(\d+)", request.url)[1]), last, request.post_data_buffer))
-        return route.fulfill(json={"text": SAID[-1] if last else SAID[min(len(self.parts), 2) - 1]})
+        return route.fulfill(json={"text": self.said[-1] if last else self.said[min(len(self.parts), 2) - 1]})
 
 
 def test_one_speaks_and_reads_before_sending(person: Person) -> None:
@@ -110,6 +114,7 @@ def test_a_voice_that_stops_leaves_the_words(person: Person) -> None:
     expect(person.composer).to_have_value(SAID[0], timeout=LONG)
     voice.fails = True
     person.see(person.pick("The voice stopped.", "La voix s’est arrêtée."), timeout=LONG)
+    expect(person.page.get_by_text(person.t("voice.written"))).to_have_count(0)
     expect(person.composer).to_have_value(SAID[0])
     expect(person.button("composer.send")).to_be_enabled()
     assert person.page.evaluate("() => window.tracks.every(one => one.readyState === 'ended')")
@@ -142,3 +147,74 @@ def test_the_first_time_one_speaks(person: Person) -> None:
     person.button("voice.get", needed).click()
     person.page.wait_for_timeout(300)
     assert voice.asked == ["prepare"]
+
+
+def test_silence_takes_nothing_away(person: Person) -> None:
+    voice = Voice(person)
+    voice.said = ["", "", ""]
+    person.composer.fill("Mes mots")
+    person.composer.select_text()
+    person.button("voice.speak").click()
+    person.button("voice.stop").click()
+    person.see(person.t("voice.nothing"))
+    expect(person.composer).to_have_value("Mes mots")
+    assert person.composer.evaluate("el => [el.selectionStart, el.selectionEnd]") == [0, 8]
+
+
+def test_what_speaking_replaced_comes_back(person: Person) -> None:
+    Voice(person)
+    person.composer.fill("Bonjour à tous, merci.")
+    person.composer.evaluate("el => el.setSelectionRange(8, 14)")
+    person.button("voice.speak").click()
+    expect(person.composer).to_have_value(f"Bonjour {SAID[1]}, merci.", timeout=LONG)
+    person.button("voice.stop").click()
+    expect(person.composer).to_have_value(f"Bonjour {SAID[2]}, merci.")
+    expect(person.button("voice.speak")).to_be_visible()
+    person.page.keyboard.press("ControlOrMeta+z")
+    expect(person.composer).to_have_value("Bonjour à tous, merci.")
+    # The field is an ordinary one again: it takes words, and sends what it shows.
+    person.composer.evaluate("el => el.setSelectionRange(el.value.length, el.value.length)")
+    person.page.keyboard.type(" Oui")
+    expect(person.composer).to_have_value("Bonjour à tous, merci. Oui")
+
+
+def test_a_voice_that_does_not_answer_gives_the_field_back(person: Person) -> None:
+    page = person.page
+    voice = Voice(person)
+    person.button("voice.speak").click()
+    expect(person.composer).to_have_value(SAID[0], timeout=LONG)
+    voice.holds = True
+    page.keyboard.press("Escape")
+    expect(person.button("voice.ending")).to_be_visible()
+    assert page.evaluate("() => window.tracks.every(one => one.readyState === 'ended')")
+    # A second Enter does not lose the last words; Escape does not wait for them.
+    page.keyboard.press("Enter")
+    expect(person.composer).to_have_js_property("readOnly", True)
+    page.keyboard.press("Escape")
+    expect(person.composer).to_have_js_property("readOnly", False)
+    expect(person.composer).to_have_value(SAID[0])
+    expect(person.button("composer.send")).to_be_enabled()
+    expect(page.get_by_text(person.t("voice.written"))).to_have_count(0)
+    # Without a key, it comes back by itself.
+    person.button("voice.speak").click()
+    person.button("voice.stop").click()
+    person.see(person.t("voice.late"), timeout=25_000)
+    expect(person.composer).to_have_js_property("readOnly", False)
+    assert voice.dropped == 2
+
+
+def test_one_gives_up_while_the_system_asks(person: Person) -> None:
+    page = person.page
+    voice = Voice(person)
+    page.evaluate("""() => { const open = navigator.mediaDevices.getUserMedia;
+      navigator.mediaDevices.getUserMedia = async () => { await new Promise((go) => { window.allow = go; }); return open(); }; }""")
+    person.composer.fill("Mes mots")
+    person.button("voice.speak").click()
+    expect(person.composer).to_have_js_property("readOnly", True)
+    page.keyboard.press("Escape")
+    expect(person.composer).to_have_js_property("readOnly", False)
+    # The yes comes too late: the microphone closes at once.
+    page.evaluate("() => window.allow()")
+    person.until("() => window.tracks.length > 0 && window.tracks.every(one => one.readyState === 'ended')")
+    expect(person.composer).to_have_value("Mes mots")
+    assert voice.parts == []

@@ -17,6 +17,8 @@ export const voiceWords = words({
     noMicrophone: "No microphone was found. Plug one in, then try again.",
     lost: "The microphone stopped. The words until then are kept.",
     longest: "Five minutes at most. Press again to go on.",
+    late: "The last words did not come. What was written is kept.",
+    nothing: "Nothing was heard. Try again, closer to the microphone.",
     failed: "What was said could not be written. Try again.",
   },
   fr: {
@@ -34,6 +36,8 @@ export const voiceWords = words({
     noMicrophone: "Aucun micro trouvé. Branchez-en un, puis réessayez.",
     lost: "Le micro s’est arrêté. Les mots dits jusque-là sont gardés.",
     longest: "Cinq minutes au plus. Appuyez encore pour continuer.",
+    late: "Les derniers mots ne sont pas venus. Ce qui était écrit est gardé.",
+    nothing: "Rien n’a été entendu. Réessayez, plus près du micro.",
     failed: "Ce qui a été dit n’a pas pu être écrit. Réessayez.",
   },
 });

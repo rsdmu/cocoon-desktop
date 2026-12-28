@@ -223,10 +223,10 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void, sto
 }
 
 /** The sound goes as it is: no JSON around it. */
-async function dictate(wire: Wire, id: string, part: number, last: boolean, wav: Blob): Promise<{ text: string }> {
+async function dictate(wire: Wire, id: string, part: number, last: boolean, wav: Blob, signal?: AbortSignal): Promise<{ text: string }> {
   const query = { part: String(part), last: last ? "1" : undefined };
   const response = await fetch(wire.address(`/api/voice/dictations/${encodeURIComponent(id)}`, query), {
-    method: "POST", headers: { ...wire.bearer(), "content-type": "audio/wav" }, body: wav, cache: "no-store",
+    method: "POST", headers: { ...wire.bearer(), "content-type": "audio/wav" }, body: wav, cache: "no-store", signal,
   }).catch(() => {
     throw offline();
   });
@@ -340,7 +340,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     rollbackModel: () => post("/api/model/rollback"),
     prepareVoice: () => post("/api/voice/prepare"),
     cancelVoice: () => post("/api/voice/cancel"),
-    dictate: (one, part, last, wav) => dictate(wire, one, part, last, wav),
+    dictate: (...said) => dictate(wire, ...said),
     dropDictation: (one) => remove(`/api/voice/dictations/${id(one)}`),
     diagnostics: () => get("/api/diagnostics"),
     licences: async () => (await get<{ text: string }>("/api/licences")).text,
