@@ -99,6 +99,7 @@ describe("an invoice read by code", () => {
   it("reads thousands parted by a space, with or without a sign, beside its name or under it", () => {
     for (const text of ["Total 1 278.61", "Total 1 278,61 $", "Total 1 278.61 $", "Total | 1\u00a0278.61", "Total: 1 278.61", "Total\n1 278.61"]) assert.equal(amounts(text).total, 1278.61, text);
     const whole = { before: 12000, taxes: { GST: 600, QST: 1197 }, total: 13797 };
+    assert.deepEqual(amounts("Subtotal | GST | QST | Total\n1 112.04 | 55.60 | 110.93 | 1 278.57"), { before: 1112.04, taxes: { GST: 55.6, QST: 110.93 }, total: 1278.57 });
     for (const text of ["Subtotal 12 000.00\nGST 600.00\nQST 1 197.00\nTotal 13 797.00", "Subtotal | GST | QST | Total\n12 000.00 | 600.00 | 1 197.00 | 13 797.00", "Subtotal\nGST\nQST\nTotal\n12 000.00\n600.00\n1 197.00\n13 797.00"]) {
       assert.deepEqual(amounts(text), whole, text);
       assert.ok(!doubts(text).some((one) => /which one|make/.test(one)), text);
@@ -111,10 +112,20 @@ describe("an invoice read by code", () => {
     assert.ok(doubts(row).includes("Total: which one, $1,278.57 / $278.57?"));
     assert.ok(doubts(row).includes("Before tax: which one, $1,112.04 / $112.04?"));
     assert.equal(amounts("Total 2 1 278.61").total, undefined);
+    assert.ok(doubts("Total 2 1 234 567.00 USD").every((one) => !/which one/.test(one)), "a sign leaves one reading");
+    assert.ok(doubts("Total 2 1 234 567.00\nUSD").includes("Total: which one, $1,234,567.00 / $234,567.00?"));
+    assert.equal(amounts("Total 2 5 000.00").total, 5000);
   });
 
   it("knows a quantity when only the amount after it makes the sum", () => {
     assert.deepEqual(amounts("Subtotal 264.00\nGST 14.61\nTotal 1 278.61"), { before: 264, taxes: { GST: 14.61 }, total: 278.61 });
+    const row = { before: 278.61, taxes: { GST: 13.93, QST: 27.79 }, total: 320.33 };
+    assert.deepEqual(amounts("Qty Subtotal GST QST Total\n1 278.61 13.93 27.79 320.33"), row);
+    assert.deepEqual(amounts("Item GST QST\nTotal 1 278.61 13.93 27.79 320.33"), row);
+  });
+
+  it("still names a larger total when the thousands are parted by a space", () => {
+    assert.ok(doubts("Subtotal 1 112.04\nGST 55.60\nQST 110.93\nInvoice total 1 278.57\nTotal 1 400.00").includes("The invoice also names a larger total: $1,400.00."));
   });
 
   it("keeps the sign of a credit", () => {
@@ -145,6 +156,7 @@ describe("what the paper is", () => {
     assert.equal(doubts(text)[0], "A credit note: its amounts are taken off the total.");
     for (const title of ["NOTE DE CRÉDIT", "Avoir", "Credit memo", "REFUND RECEIPT"]) assert.equal(amounts(`${title}\nFacture no 9\nTotal 114,98 $`).total, -114.98, title);
     assert.equal(amounts("CREDIT NOTE\nTotal -$115.00").total, -115);
+    assert.equal(papers("Invoice no. 1024\nCREDIT NOTE\nTotal $115.00"), "credit");
   });
 
   it("an estimate or an order is no invoice", () => {
@@ -152,7 +164,7 @@ describe("what the paper is", () => {
   });
 
   it("an invoice that names another paper is still an invoice", () => {
-    for (const text of ["INVOICE\nInvoice no. 7\nCredit note no. 5 | -20.00\nTotal $95.00", "Pine Tools inc.\nInvoice #2041\nPurchase order | Terms\n4512 | 30 days\nTotal $115.00", "Quote no.: 12\nInvoice no.: 2041\nTotal $115.00", "Invoice no. 3\nA credit note is sent for each return.\nTotal $115.00", "Total $115.00"]) {
+    for (const text of ["INVOICE\nInvoice no. 7\nCredit note no. 5 | -20.00\nTotal $95.00", "Pine Tools inc.\nInvoice #2041\nPurchase order | Terms\n4512 | 30 days\nTotal $115.00", "Quote no.: 12\nInvoice no.: 2041\nTotal $115.00", "Invoice no. 7\nCredit note | 5-A\nTotal $95.00", "Invoice no. 3\nA credit note is sent for each return.\nTotal $115.00", "Total $115.00"]) {
       assert.equal(papers(text), "invoice", text);
       assert.ok(amounts(text).total > 0, text);
     }
@@ -255,6 +267,6 @@ describe("its number, its currency and its file", () => {
 describe("the request", () => {
   it("is to put invoices in a new sheet, and nothing else", () => {
     for (const text of ["Put these invoices in a spreadsheet", "Can you make a table of these receipts, with the totals?", "Enter the attached bills in a sheet with the date, vendor, GST, QST and total", "Mets ces factures dans une feuille de calcul", "Peux-tu faire un tableau Excel avec ces 12 factures, une ligne par facture?", "Put these 3 attached invoices in Excel", "Extrais la date, le vendeur et le montant de chaque facture dans un tableau"]) assert.ok(asksForInvoices(text), text);
-    for (const text of ["Make an invoice in Excel", "Fais une facture dans Excel", "Add these invoices to my spreadsheet", "Ajoute ces factures au tableau", "Put these invoices in a spreadsheet sorted by supplier", "Make a table of these invoices per supplier", "Put these invoices in a table and write to the accountant", "Don’t put these invoices in a spreadsheet", "Summarize these invoices", "Put these in a spreadsheet", "Un tableau des factures impayées", "List the invoices from 3 to 5 in a table", "List the invoices from three to five in a table", "Mets les factures 3 et 5 dans un tableau"]) assert.ok(!asksForInvoices(text), text);
+    for (const text of ["Make an invoice in Excel", "Fais une facture dans Excel", "Add these invoices to my spreadsheet", "Ajoute ces factures au tableau", "Put these invoices in a spreadsheet sorted by supplier", "Make a table of these invoices per supplier", "Put these invoices in a table and write to the accountant", "Don’t put these invoices in a spreadsheet", "Summarize these invoices", "Put these in a spreadsheet", "Un tableau des factures impayées", "List the invoices from 3 to 5 in a table", "List the invoices from three to five in a table", "Mets les factures 3 et 5 dans un tableau", "Put the invoices no. 12 in a table"]) assert.ok(!asksForInvoices(text), text);
   });
 });

@@ -47,8 +47,8 @@ export function amountsIn(line: string): Printed[] {
   /** Between the two, nothing: no word, no other cell. */
   const touch = (from: number, to: number): boolean => !/[\p{L}|]/u.test(text.slice(from, to));
   return all.map((one, i): Printed => {
-    const [last, next] = [all[i - 1], all[i + 1]];
-    const loose = one.cut !== undefined && (Boolean(last && touch(last.end, one.at)) || Boolean(next && touch(one.end, next.at)) || /\d $/.test(text.slice(0, one.at)));
+    const next = all[i + 1];
+    const loose = one.cut !== undefined && (/\d $/.test(text.slice(0, one.at)) || Boolean(next && touch(one.end, next.at)));
     return loose ? { ...one, loose } : one;
   });
 }

@@ -30,7 +30,7 @@ export const isTitle = (cell: string): boolean => FORMS.some(({ bare, numbered }
 export function paperOf(lines: readonly Line[]): Paper {
   const seen = lines.slice(0, TOP).flatMap(({ cells }) => cells.flatMap((cell, i): Array<{ paper: Paper; bare: boolean }> => {
     const text = plain(cell);
-    const label = text.endsWith(":") || /^\S*\d\S*$/.test(cells[i + 1] ?? "");
+    const label = /^\S*\d\S*$/.test(cells[i + 1] ?? "");
     const title = FORMS.find((form) => form.bare.test(text) || form.numbered.test(text));
     return title ? [{ paper: title.paper, bare: !label && title.bare.test(text) }] : [];
   }));
