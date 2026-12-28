@@ -69,6 +69,8 @@ export interface Citation {
   location: string; // e.g. "page 3, line 12" or "paragraph 5" or "Sheet1!B4"
   excerpt: string;
   confidence?: number;
+  /** Said in a recording, at this second. `sourcePath` is then the id of the recording. */
+  at?: number;
 }
 
 export interface EditReceipt {
