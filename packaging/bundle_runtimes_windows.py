@@ -282,7 +282,7 @@ def verify_windows_runtime(out_root: pathlib.Path, skip_tesseract: bool = False)
         "TMP": os.environ.get("TMP", str(out_root)),
         "PYTHONNOUSERSITE": "1",
     }
-    py_check = _run([str(out_root / "python_env" / "python.exe"), "-c", CHECK], env=verify_env)
+    py_check = _run([str(out_root / "python_env" / "python.exe"), "-B", "-c", CHECK], env=verify_env)
     result: dict[str, Any] = {"verified": True, "skipped": False, "pythonImports": py_check.stdout.strip()}
     if not skip_tesseract:
         tess_check = _run([str(out_root / "bin" / "tesseract.exe"), "--version"], env=verify_env)

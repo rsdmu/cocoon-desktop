@@ -18,7 +18,7 @@ from typing import Any
 APP = "packages/desktop"
 # Bundled into dist/renderer by Vite: credited, never copied as modules.
 BUNDLED_IN_RENDERER = frozenset({"react", "react-dom", "pdfjs-dist"})
-_SKIPPED_FILES = shutil.ignore_patterns("node_modules", "*.map", "*.d.ts", "*.d.mts", "*.d.cts")
+_SKIPPED_FILES = shutil.ignore_patterns("node_modules", "*.map", "*.d.ts", "*.d.mts", "*.d.cts", "*.tsbuildinfo", "test", "experiment")
 
 
 @dataclass(frozen=True)

@@ -172,7 +172,7 @@ def bundle_relocatable_python(out_root: pathlib.Path) -> dict:
 
     # Verify with completely stripped PATH=/usr/bin:/bin (zero Conda/Homebrew!)
     verify_env = {"PATH": "/usr/bin:/bin", "HOME": "/tmp", "PYTHONNOUSERSITE": "1"}
-    check = _run([str(py_bin), "-c", CHECK], env=verify_env)
+    check = _run([str(py_bin), "-B", "-c", CHECK], env=verify_env)
     return {
         "pythonBin": str(py_bin),
         "verifiedImports": check.stdout.strip(),

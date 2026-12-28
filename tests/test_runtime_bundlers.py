@@ -315,6 +315,16 @@ def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) ->
     assert empty_meta["selfContainedPython"] is False and empty_meta["selfContainedTesseract"] is False
 
 
+HOME = pathlib.Path("/Users/ann")
+
+
+@pytest.fixture
+def ann(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ann builds, on a computer of their own."""
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(HOME))
+
+
 def _fake_python(root: pathlib.Path) -> pathlib.Path:
     home = pathlib.Path.home()
     files = {
@@ -334,6 +344,7 @@ def _fake_python(root: pathlib.Path) -> pathlib.Path:
     return root
 
 
+@pytest.mark.usefixtures("ann")
 def test_bundled_python_keeps_no_installer_and_no_folder_of_the_builder(tmp_path: pathlib.Path) -> None:
     root = _fake_python(tmp_path)
     lean_python.make_lean(root)
@@ -344,7 +355,8 @@ def test_bundled_python_keeps_no_installer_and_no_folder_of_the_builder(tmp_path
     assert (root / "lib/python3.11/_sysconfigdata__linux.py").read_text(encoding="utf-8") == "x = {'prefix': '/install/lib'}"
 
 
-@pytest.mark.parametrize(("name", "text"), [("fitz/__init__.py", ""), ("pymupdf/__init__.py", ""), ("notes.txt", str(pathlib.Path.home()))])
+@pytest.mark.parametrize(("name", "text"), [("fitz/__init__.py", ""), ("pymupdf/__init__.py", ""), ("notes.txt", str(HOME))])
+@pytest.mark.usefixtures("ann")
 def test_bundled_python_is_refused_with_what_must_not_ship(tmp_path: pathlib.Path, name: str, text: str) -> None:
     root = _fake_python(tmp_path)
     bad = root / "lib/python3.11/site-packages" / name
@@ -392,12 +404,18 @@ def _whole_runtime(root: pathlib.Path, windows: bool = False) -> pathlib.Path:
     """What a bundler makes, with a stand-in for each file."""
     exe, site = (".exe", "python_env/Lib/site-packages") if windows else ("", "python_env/lib/python3.11/site-packages")
     python = "python_env/python.exe" if windows else "python_env/bin/python3"
-    return _runtime(root, {
+    files = {
         python: "", f"bin/tesseract{exe}": "", "runtime-bundle-manifest.json": json.dumps({"pythonVersion": "3.11.77", "verification": {"tesseractVersion": "tesseract v5.9.9"}}),
         **{f"{site}/{name}-{version}.dist-info/METADATA": f"Name: {name}\nVersion: {version}\n" for name, version in PACKAGES.items()},
         **({f"{site}/pypdfium2_raw/pdfium.dll": "pdfium", "python_env/libcrypto-3.dll": "", "python_env/python3.dll": "", "python_env/VCRUNTIME140.dll": ""}
            if windows else {f"{site}/PIL/.dylibs/libz.1.3.1.zlib-ng.dylib": "", f"{site}/pillow.libs/libzstd-40ad5e7e.so.1.5.7": "", f"{site}/lxml/etree.cpython-311-darwin.so": "", "lib/libpng16.16.dylib": "png"}),
-    })
+        f"{site}/README.txt": "",
+    }
+    # Each package names its files: here the first names those of all.
+    for record in [file.replace("METADATA", "RECORD") for file in files if file.endswith("METADATA")]:
+        files[record] = f"{record.removeprefix(site + '/')},,\n"
+    files[record] += "".join(f"{file.removeprefix(site + '/')},sha256=x,1\n" for file in files if file.startswith(site))
+    return _runtime(root, files)
 
 
 @pytest.mark.parametrize("windows", [False, True])
@@ -429,11 +447,37 @@ def test_what_ships_is_known_by_name(tmp_path: pathlib.Path, windows: bool) -> N
     ("app/node_modules/left-pad/package.json", '{"name": "left-pad", "version": "1.0.0"}', "left-pad 1.0.0 is not among"),
     ("app/node_modules/@cocoon/gateway/node_modules/fflate/package.json", '{"name": "fflate", "version": "0.0.1"}', "fflate 0.0.1 is not among"),
     ("app/node_modules/fflate/fast.node", "", "fast.node: library that"),
+    ("plugins/fast.cpython-311-darwin.so", "", "fast.cpython-311-darwin.so: library that"),
+    ("plugins/helper", "\x7fELF", "plugins/helper: program that"),
+    ("plugins/helper", "MZ", "plugins/helper: program that"),
+    ("plugins/helper", "#!/bin/sh", "plugins/helper: program that"),
+    ("plugins/tesseract", "\x7fELF", "plugins/tesseract: program that"),
+    ("python_env/lib/python3.11/site-packages/extra/__init__.py", "", "extra/__init__.py: in no package"),
+    ("python_env/lib/python3.11/site-packages/docx/extra.py", "", "docx/extra.py: in no package"),
+    ("python_env/lib/python3.11/site-packages/extra-1.dist-info/RECORD", "extra-1.dist-info/RECORD,,", "RECORD: in no package"),
+    ("python_runtime/cocoon_policy/__pycache__/audit.cpython-311.pyc", "", "cocoon_policy/__pycache__ must not ship"),
+    ("python_runtime/cocoon_policy/audit.pyc", "", "audit.pyc must not ship"),
+    ("app/dist/main/main.js", f"// {HOME / 'cocoon'}", "main.js holds the home folder"),
 ])
+@pytest.mark.usefixtures("ann")
 def test_what_nobody_named_stops_the_build(tmp_path: pathlib.Path, name: str, text: str, said: str) -> None:
     faults = what_ships.look(_runtime(_whole_runtime(tmp_path), {name: text}), INVENTORY, REPO_ROOT).faults
     assert faults and all(said.split(":")[0].split(" ")[0].split("/")[-1] in fault for fault in faults), faults
     assert any(said in fault for fault in faults), faults
+
+
+@pytest.mark.usefixtures("ann")
+def test_what_looks_like_a_program_and_is_none_ships(tmp_path: pathlib.Path) -> None:
+    files = {"app/dist/main/serve.js": "#!/usr/bin/env node", "python_env/lib/python3.11/pdb.py": "#! /usr/bin/env python3", "models/model.gguf": f"GGUF {HOME}",
+             "python_env/_socket.pyd": "MZ", "python_env/lib/python3.11/lib-dynload/math.cpython-311-darwin.so": "\x7fELF", "examples/en/letter.txt": "M"}
+    assert what_ships.look(_runtime(_whole_runtime(tmp_path), files), INVENTORY, REPO_ROOT).faults == []
+
+
+def test_a_build_machine_names_no_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    for home, named in (("/Users/ann", True), ("/Users/runner", False), ("/root", False)):
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, home)
+        assert what_ships.names_the_builder(f"at {home}/cocoon".encode()) is named
 
 
 def _stage(data: pathlib.Path, out: pathlib.Path, platform: str, **more: bool) -> dict[str, object]:
@@ -451,6 +495,7 @@ def test_an_installer_carries_its_own_notices(tmp_path: pathlib.Path) -> None:
         assert {name for name in parts if name.startswith("llama-b")} == {INVENTORY["llamaCppRuntime"]["platforms"][platform]["archive"]}
         assert not any(item["type"] == "machine-learning-model" for item in parts.values()), "no model is in it"
         assert "- Nanbeige/" in notice, "it is downloaded, and credited"
+        assert (out / "plugins/calculator/server.mjs").is_file() and not (out / "plugins/calculator/test").exists()
         # Only what is there, and what is there with its sum.
         assert ("libpng" in parts) == ("- libpng —" in notice) == (platform == "macos-arm64")
         assert ("Microsoft Visual C++ runtime" in parts) == ("vcruntime140.dll" in notice) == (platform == "windows-x64")
@@ -531,6 +576,7 @@ def _fake_checkout(root: pathlib.Path) -> None:
     for folder, version in (("packages/gateway/node_modules/zip", "2"), ("node_modules/zip", "1"), ("node_modules/vitest", "1")):
         (root / folder).mkdir(parents=True)
         (root / folder / "index.js").write_text(version, encoding="utf-8")
+        (root / folder / "test").mkdir()
     (root / "packages/gateway/package.json").write_text("{}", encoding="utf-8")
 
 
@@ -543,13 +589,14 @@ def test_staged_node_modules_keep_versions_apart(tmp_path: pathlib.Path) -> None
 
     dist = checkout / "packages" / "gateway" / "dist"
     dist.mkdir()
-    for name in ("index.js", "index.d.ts", "index.js.map"):
+    for name in ("index.js", "index.d.ts", "index.js.map", ".tsbuildinfo"):
         (dist / name).write_text("", encoding="utf-8")
     assert sorted(node_runtime.stage_node_modules(checkout, app)) == ["@cocoon/gateway", "zip", "zip"]
     modules = app / "node_modules"
     assert (modules / "zip" / "index.js").read_text(encoding="utf-8") == "1"
     assert (modules / "@cocoon/gateway/node_modules/zip/index.js").read_text(encoding="utf-8") == "2"
     assert [p.name for p in (modules / "@cocoon/gateway/dist").iterdir()] == ["index.js"]
+    assert [p.name for p in (modules / "zip").iterdir()] == ["index.js"]
     assert not (modules / "react").exists() and not (modules / "vitest").exists()
 
 

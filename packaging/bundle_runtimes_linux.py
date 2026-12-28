@@ -257,7 +257,7 @@ def verify_linux_runtime(out_root: pathlib.Path, skip_tesseract: bool = False) -
         return {"verified": False, "skipped": True, "reason": "non-linux host"}
 
     sterile_prefix = ["env", "-i", "PATH=/usr/bin:/bin", "HOME=/tmp", "PYTHONNOUSERSITE=1"]
-    py_check = _run([*sterile_prefix, str(out_root / "python_env" / "bin" / "python3"), "-c", CHECK])
+    py_check = _run([*sterile_prefix, str(out_root / "python_env" / "bin" / "python3"), "-B", "-c", CHECK])
     result: dict[str, Any] = {"verified": True, "skipped": False, "pythonImports": py_check.stdout.strip()}
     if not skip_tesseract:
         tess_check = _run([*sterile_prefix, str(out_root / "bin" / "tesseract"), "--version"])

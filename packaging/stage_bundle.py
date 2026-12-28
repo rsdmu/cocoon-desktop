@@ -51,6 +51,8 @@ EXCLUDED_LLAMA_LIB_FRAGMENTS = (
     "-perplexity-impl",
     "-quantize-impl",
 )
+# Python writes the first beside its files, with the folder they are in. Nobody runs the second on their computer.
+_UNUSED = shutil.ignore_patterns("__pycache__", "test")
 
 def sha256_file(path: pathlib.Path) -> str:
     h = hashlib.sha256()
@@ -199,7 +201,7 @@ def _stage_selfcontained(
                 if entry.is_file() and entry.suffix.lower() == ".dll":
                     shutil.copy2(entry, bin_dir / entry.name)
         if (sc_py / "python.exe").is_file():
-            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True)
+            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True, ignore=_UNUSED)
             self_contained_python = True
     else:
         if sc_bin.is_dir():
@@ -213,7 +215,7 @@ def _stage_selfcontained(
                     (bin_dir / "tesseract.bin").chmod(0o755)
                 self_contained_tesseract = True
         if (sc_py / "bin" / "python3").is_file():
-            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True)
+            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True, ignore=_UNUSED)
             self_contained_python = True
 
     return self_contained_python, self_contained_tesseract
@@ -346,17 +348,18 @@ def stage_bundle(
 
     # 5. Stage Python policy + adapters
     py_dir = out_dir / "python_runtime"
-    shutil.copytree(repo_root / "packages" / "policy" / "cocoon_policy", py_dir / "cocoon_policy")
+    shutil.copytree(repo_root / "packages" / "policy" / "cocoon_policy", py_dir / "cocoon_policy", ignore=_UNUSED)
     shutil.copytree(
         repo_root / "packages" / "adapters" / "office_python" / "cocoon_adapters",
         py_dir / "cocoon_adapters",
+        ignore=_UNUSED,
     )
 
     # 6. Stage the app, its bundled plugins and what Word needs
     staged_packages = _stage_app(repo_root, out_dir / "app", skip_missing=skip_runtime_if_missing)
     for source, name in ((repo_root / "plugins", "plugins"), (repo_root / "packages" / "desktop" / "assets" / "word", "word")):
         if source.is_dir():
-            shutil.copytree(source, out_dir / name)
+            shutil.copytree(source, out_dir / name, ignore=_UNUSED)
         elif not skip_runtime_if_missing:
             raise FileNotFoundError(f"Missing {source}")
 
