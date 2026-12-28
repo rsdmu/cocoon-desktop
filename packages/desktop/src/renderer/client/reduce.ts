@@ -1,5 +1,5 @@
 import type {
-  Approval, AppState, CanvasDoc, ChangeSet, ChatMessage, Connector, Device, GatewayEvent, ModelReadinessStatus, Plugin, RunStep, SessionDetail, SessionSummary,
+  Approval, AppState, CanvasDoc, ChangeSet, ChatMessage, Connector, Device, GatewayEvent, ModelReadinessStatus, Plugin, Recording, RunStep, SessionDetail, SessionSummary,
 } from "@cocoon/shared";
 import type { StoreState } from "./state.js";
 
@@ -45,7 +45,10 @@ export function putSession(state: StoreState, session: SessionSummary): StoreSta
 
 export function dropSession(state: StoreState, sessionId: string): StoreState {
   const { [sessionId]: _gone, ...details } = state.details;
-  return withApp({ ...state, details }, (app) => ({ sessions: app.sessions.filter((one) => one.id !== sessionId) }));
+  const { [sessionId]: meetings = [], ...recordings } = state.recordings;
+  const spoken = { ...state.spoken };
+  for (const { id } of meetings) delete spoken[id];
+  return withApp({ ...state, details, recordings, spoken }, (app) => ({ sessions: app.sessions.filter((one) => one.id !== sessionId) }));
 }
 
 /** A fresh reading never takes back words that already came by events. */
@@ -137,6 +140,17 @@ export const dropDevice = (state: StoreState, id: string): StoreState =>
   withApp(state, (app) => ({ devices: app.devices.filter((one) => one.id !== id) }));
 export const putApp = (state: StoreState, values: Partial<AppState>): StoreState => withApp(state, () => values);
 
+/** Only for a conversation that was read: else its older meetings would seem not to exist. */
+export const putRecording = (state: StoreState, one: Recording): StoreState => {
+  const held = state.recordings[one.sessionId];
+  return held ? { ...state, recordings: { ...state.recordings, [one.sessionId]: upsert(held, one) } } : state;
+};
+function dropRecording(state: StoreState, sessionId: string, recordingId: string): StoreState {
+  const { [recordingId]: _lines, ...spoken } = state.spoken;
+  const held = state.recordings[sessionId];
+  return held ? { ...state, spoken, recordings: { ...state.recordings, [sessionId]: held.filter((one) => one.id !== recordingId) } } : state;
+}
+
 /** A phone that was just allowed learns here what it may do. */
 function putMyScope(state: StoreState, device: Device): StoreState {
   const me = state.app?.me;
@@ -166,6 +180,14 @@ export function reduce(state: StoreState, event: GatewayEvent): StoreState {
     case "model": return { ...putApp(state, { model: event.status }), modelProgress: event.progress ?? failure(state, event.status) };
     // Said until one tries again, as for the assistant.
     case "voice": return { ...putApp(state, { voice: event.status }), voiceProgress: event.progress ?? (state.voiceProgress?.phase === "error" && event.status.state !== "ready" ? state.voiceProgress : null) };
+    case "recording": return putRecording(state, event.recording);
+    case "recording_deleted": return dropRecording(state, event.sessionId, event.recordingId);
+    // The last line can still change: what comes takes the place of all from there on. After a gap, `store.ts` reads them again.
+    case "spoken": {
+      const held = state.spoken[event.recordingId];
+      if (!held || event.at > held.length) return state;
+      return { ...state, spoken: { ...state.spoken, [event.recordingId]: [...held.slice(0, event.at), ...event.lines] } };
+    }
     default: return state;
   }
 }

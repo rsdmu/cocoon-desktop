@@ -78,8 +78,7 @@ export interface Recording {
  *   PATCH  /api/recordings/:id           {title?, names?}      → Recording          an empty name takes it back
  *   DELETE /api/recordings/:id                                 → 204
  *   POST   /api/recordings/:id/sound?part=N  WAV               → Recording          the same part again changes nothing: a window that got no answer sends it again
- *                                                                                   a part that is not kept is always an error (no room: `internal`, and `paused` with `space`): the window holds it,
- *                                                                                   and sends it again under the same number after `resume`. `parts` counts only those that are kept
+ *                                                                                   200 only once the part is on the disk, and `parts` counts it. Else an error: the recording says why (`paused`, `reason`), and the window keeps the part
  *   GET    /api/recordings/:id/sound?from=&to=                 → WAV                seconds, ten minutes at most
  *   DELETE /api/recordings/:id/sound                           → Recording          the words stay
  *   GET    /api/recordings/:id/lines?from=N                    → {lines: Spoken[], total}   500 at most

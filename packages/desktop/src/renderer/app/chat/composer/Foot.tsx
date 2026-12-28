@@ -24,6 +24,8 @@ interface SendProps {
   onStop: () => void;
   sendKeys: string;
   whyId?: string;
+  /** What it does when it is not to send. */
+  name?: string;
 }
 
 /** The one way to add to the words. « @ » and « / », written in the field, are the short way. */
@@ -58,9 +60,9 @@ export function Add({ begin, last = [], busy, nativePicker, onPick, onFiles, onS
 }
 
 /** An icon at the end of the line: it sends, and stops the answer that comes. */
-export function Send({ running, still, stopping, ready, onStop, sendKeys, whyId }: SendProps) {
+export function Send({ running, still, stopping, ready, onStop, sendKeys, whyId, name: own }: SendProps) {
   const t = useT(composerWords);
-  const name = running ? t("stop") : t("send");
+  const name = running ? t("stop") : own ?? t("send");
   return (
     <Tooltip text={name} keys={running ? undefined : sendKeys} side="top">
       <button

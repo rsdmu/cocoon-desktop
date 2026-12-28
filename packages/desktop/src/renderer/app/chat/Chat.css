@@ -233,7 +233,7 @@
 }
 
 /* Alone in the window, the words keep a width that is good to read. */
-.ch-chat[data-place="alone"] :is(.ch-list, .ch-empty, .ch-ai, .ch-dock > *) {
+.ch-chat[data-place="alone"] :is(.ch-before, .ch-list, .ch-empty, .ch-ai, .ch-dock > *) {
   box-sizing: border-box;
   width: 100%;
   max-width: calc(var(--ct-w-read) - 2 * var(--ct-space-5));
