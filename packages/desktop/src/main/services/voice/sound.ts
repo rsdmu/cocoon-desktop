@@ -12,9 +12,9 @@ const PAUSE = 0.3 * rate;
  * second at least stays after the cut. What is not cut yet is read again every two seconds: ten seconds take 1 to 3 on an
  * ordinary processor.
  */
-const PIECE = { least: 3 * rate, short: 8 * rate, long: 10 * rate, after: rate };
+const PIECE = { least: 4 * rate, short: 8 * rate, long: 10 * rate, after: rate };
 /** Of less than this, what reads makes words up. */
-const LEAST = rate / 2;
+const LEAST = rate;
 
 /** The samples of a WAV of the one form that a window sends; null for any other. */
 export function samplesOf(wav: Buffer): Int16Array | null {

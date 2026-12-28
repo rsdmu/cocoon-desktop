@@ -70,22 +70,22 @@ describe("the sound", () => {
   });
   it("is silent when nobody speaks, with the noise of a room", () => {
     assert.ok(isSilent(new Int16Array(RATE)));
-    assert.ok(isSilent(speech(1).map((one) => Math.sign(one) * 60)));
-    assert.ok(!isSilent(speech(1).map((one) => Math.sign(one) * 400)), "a low voice");
-    assert.ok(isSilent(speech(1).slice(0, 0.4 * RATE)), "too short to hold a word that can be told");
+    assert.ok(isSilent(speech(2).map((one) => Math.sign(one) * 60)));
+    assert.ok(!isSilent(speech(2).map((one) => Math.sign(one) * 400)), "a low voice");
+    assert.ok(isSilent(speech(2).slice(0, 0.9 * RATE)), "too short to hold a word that can be told");
   });
   it("is cut in a pause, never in a word while there is one, and not before 8 seconds", () => {
     assert.equal(cutIn(speech(8)), 0, "short");
     for (const noise of [0, 90, 400]) {
       const long = speech(14, { noise });
       const cut = cutIn(long);
-      assert.ok(cut > 3 * RATE && cut < long.length - RATE, `noise ${noise}: ${cut}`);
+      assert.ok(cut > 4 * RATE && cut < long.length - RATE, `noise ${noise}: ${cut}`);
       assert.doesNotMatch(`${heard(wavOf(long.slice(0, cut)))} ${heard(wavOf(long.slice(cut)))}`, /…/, `noise ${noise}`);
     }
     const breathless = speech(60, { pauseEvery: 0, gap: 0 });
     assert.equal(cutIn(breathless.slice(0, 10 * RATE)), 0, "one waits for a pause");
     const cut = cutIn(breathless);
-    assert.ok(cut > 3 * RATE && cut <= 10 * RATE, `then one no longer waits: ${cut}`);
+    assert.ok(cut > 4 * RATE && cut <= 10 * RATE, `then one no longer waits: ${cut}`);
     const stopped = new Int16Array(9.8 * RATE);
     stopped.set(breathless.slice(0, 9 * RATE));
     assert.equal(cutIn(stopped), 0, "a second at least stays after a cut: what is read alone must hold a word");
@@ -220,7 +220,7 @@ function withVoice(t, change = (manifest) => manifest) {
   };
   return { voice, events, dir, root, notes, pids, ready };
 }
-const [first, second] = parts(speech(4));
+const [first, second] = parts(speech(5));
 const said = `heard ${first.length - 44}`;
 
 describe("the files and the program of the voice", () => {
