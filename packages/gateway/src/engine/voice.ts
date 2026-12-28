@@ -4,6 +4,7 @@ import type { Source } from "./context.js";
 import { docSource } from "./material.js";
 import { SPEAKS, userPrompt, type Format } from "./prompt.js";
 import type { Run } from "./run.js";
+import { languageOfSheets } from "./sheetLanguage.js";
 
 /** The language of the words to come, and whether they say « tu ». */
 export interface Voice {
@@ -42,8 +43,12 @@ export function voiceOf(run: Run, format: Format, sources: Source[] = []): Voice
   const abroad = otherLanguage(run.request);
   const translates = task.kind === "translate";
   if (!makes && !translates && !abroad && (kind === "text" || kind === "email") && !askedLanguage(run.request) && isElsewhere(text)) return { locale: run.locale, familiar: false, itsOwn: true };
+  // « Renée » makes no sheet French: read so, it is read again without its names.
+  const open = makes || askedLanguage(run.request) ? undefined : run.doc?.content;
+  const isNamesOnly = open?.kind === "sheet" && task.out === (translates ? "en" : "fr") && languageOfSheets(open.sheets, run.locale) === "en";
+  const out = !isNamesOnly ? task.out : translates ? "fr" : "en";
   // A third language: the model is spoken to in the language of the person.
-  return { locale: abroad?.alone ? run.locale : task.out, familiar: task.address === "tu", translates };
+  return { locale: abroad?.alone ? run.locale : out, familiar: task.address === "tu", translates };
 }
 
 /** What the model reads last: what the request is about, then the request, in the language of the answer. */
