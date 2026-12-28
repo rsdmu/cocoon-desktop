@@ -22,21 +22,34 @@ function signOf(text: string): string {
 export interface Printed extends Amount {
   at: number;
   end: number;
+  /** « 1 278.61 » is also one thing at 278.61: that second reading. */
+  cut?: number;
+  /** Numbers stand right beside it, so that nothing says which reading is right. */
+  loose?: boolean;
 }
+
+/** The second reading of each amount that has one. */
+export const asCut = <T extends Printed>(all: readonly T[]): T[] => all.map(({ cut, loose, ...one }) => (cut === undefined ? { ...one, cut, loose } : { ...one, value: cut }) as T);
 
 /** The amounts of a line, in their order. A number with neither a sign nor cents is no amount: it may be a quantity. */
 export function amountsIn(line: string): Printed[] {
   const text = line.replace(/[\u00a0\u202f\u2009]/g, " ");
-  return [...text.matchAll(MONEY)].flatMap((found): Printed[] => {
+  const all = [...text.matchAll(MONEY)].flatMap((found): Printed[] => {
     const { minus = "", before = "", inner = "", whole = "", gap = "", cents = "", after = "" } = found.groups!;
     if (!before && !after && !cents) return [];
-    // « 1 278.61 »: one of them at 278.61. Only « 1 278,61 » and « 1 278.61 $ » have thousands parted by a space.
-    const apart = gap === " " && cents.startsWith(".") && !before && !after;
-    const digits = apart ? whole.slice(whole.lastIndexOf(" ") + 1) : whole.replace(/\D/g, "");
-    const value = Number(`${digits}.${cents.slice(1) || "0"}`);
     const end = found.index + found[0].length;
     const less = minus === "(" ? text[end] === ")" : Boolean(minus || inner);
-    return [{ value: less ? -value : value, sign: signOf(before || after), at: found.index, end }];
+    const valueOf = (digits: string): number => Number(`${less ? "-" : ""}${digits.replace(/\D/g, "")}.${cents.slice(1) || "0"}`);
+    // « 1 278,61 » and « 1 278.61 $ » have one reading, and nobody writes 0 dollars « 000.00 ».
+    const rest = gap === " " && cents.startsWith(".") && !before && !after ? whole.slice(whole.indexOf(" ") + 1) : "";
+    return [{ value: valueOf(whole), sign: signOf(before || after), at: found.index, end, ...(/^[1-9]/.test(rest) ? { cut: valueOf(rest) } : {}) }];
+  });
+  /** Between the two, nothing: no word, no other cell. */
+  const touch = (from: number, to: number): boolean => !/[\p{L}|]/u.test(text.slice(from, to));
+  return all.map((one, i): Printed => {
+    const next = all[i + 1];
+    const loose = one.cut !== undefined && (/\d $/.test(text.slice(0, one.at)) || Boolean(next && touch(one.end, next.at)));
+    return loose ? { ...one, loose } : one;
   });
 }
 

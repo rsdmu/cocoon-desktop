@@ -19,6 +19,7 @@ const KNOWN = set(`
   two three four five six seven eight nine ten twelve deux trois quatre cinq sept huit neuf dix douze
 `);
 
+const COUNT = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|twelve|deux|trois|quatre|cinq|sept|huit|neuf|dix|douze)";
 const HAS_PAPERS = new RegExp(`\\b(?:${PAPERS}|(?:this|the|each|every|per|attached|chaque|par|cette|la|ce|le|mon|ma|my) (?:attached )?${PAPER})\\b`);
 const HAS_SHEET = new RegExp(`\\b${SHEET}\\b`);
 const NOT_THIS = [
@@ -28,12 +29,16 @@ const NOT_THIS = [
   new RegExp(`\\b(?:the|this|that|my|our|its|la|le|au|cette|ce|ma|mon|notre|ces|les|mes) (?:(?:excel|same|open|attached|petit|nouvelle|nouveau) )?${SHEET}\\b`),
   // « One line per supplier » adds up what only a person should.
   new RegExp(`\\b(?:per|par|each|every|chaque) (?!${PAPER}\\b|line\\b|row\\b|ligne\\b|rangee\\b|file\\b|fichier\\b|document\\b|une?\\b|one\\b|column\\b|colonne\\b)`),
+  // « The invoices from three to five » are some of them.
+  new RegExp(`\\b${COUNT} (?:to|and|a|au|et) ${COUNT}\\b`),
 ];
+/** « These 12 invoices ». Any other figure asks for more. */
+const HOW_MANY = new RegExp(`\\b\\d{1,3} (?=(?:[a-z]+ )?(?:${PAPERS}|files|fichiers|documents)\\b)`);
 const MOST = 400;
 
 /** Is it to put invoices in a new sheet, and nothing else? « Put these invoices in a spreadsheet, with the totals. » */
 export function asksForInvoices(request: string): boolean {
   if (request.length > MOST) return false;
   const text = fold(request).replace(/[’‘']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
-  return HAS_PAPERS.test(text) && HAS_SHEET.test(text) && !NOT_THIS.some((form) => form.test(text)) && text.split(" ").every((word) => KNOWN.has(word) || /^\d{1,3}$/.test(word));
+  return HAS_PAPERS.test(text) && HAS_SHEET.test(text) && !NOT_THIS.some((form) => form.test(text)) && text.replace(HOW_MANY, "").split(" ").every((word) => KNOWN.has(word));
 }

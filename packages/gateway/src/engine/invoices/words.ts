@@ -30,6 +30,10 @@ interface Words {
   unknown: string;
   twice: string;
   perhaps: (line: string) => string;
+  credit: string;
+  account: string;
+  /** « $115.00 », when it was read. */
+  offer: (total?: string) => string;
   notRead: string;
   notInvoice: string;
 }
@@ -55,6 +59,9 @@ export const INVOICES: Record<LocaleCode, Words> = {
     unknown: "unknown",
     twice: "Given more than once, counted once.",
     perhaps: (line) => `Perhaps the same invoice as line ${line}: the total counts both.`,
+    credit: "A credit note: its amounts are taken off the total.",
+    account: "A statement of account: it may count other invoices again.",
+    offer: (total = "its total") => `An estimate or an order, not an invoice: ${total} is not counted.`,
     notRead: "This file could not be read.",
     notInvoice: "No amount of an invoice found in this file.",
   },
@@ -78,6 +85,9 @@ export const INVOICES: Record<LocaleCode, Words> = {
     unknown: "inconnue",
     twice: "Donnée plus d’une fois, comptée une fois.",
     perhaps: (line) => `Peut-être la même facture qu’à la ligne ${line} : le total compte les deux.`,
+    credit: "Une note de crédit : ses montants sont retranchés du total.",
+    account: "Un état de compte : il compte peut-être d’autres factures une seconde fois.",
+    offer: (total = "son total") => `Une soumission ou une commande, pas une facture : elle n’est pas comptée (${total}).`,
     notRead: "Ce fichier n’a pas pu être lu.",
     notInvoice: "Aucun montant de facture trouvé dans ce fichier.",
   },
