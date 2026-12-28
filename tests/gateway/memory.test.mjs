@@ -17,7 +17,7 @@ const textsOf = ({ memory }) => memory.list().map(({ text }) => text);
 /** Another conversation, as a new day begins one. */
 const another = (work, more = {}) => work.talk(work.sessions.create({ origin: "desktop", ...more }).id);
 const systems = ({ model }) => model.calls.map(({ system }) => system).join("\n");
-const onPhone = (sessionId, more = {}) => ({ id: "tel", kind: "phone", scope: { sessionId, docId: null, canEdit: true, canApprove: false, ...more } });
+const onPhone = (sessionId, more = {}) => ({ id: "tel", kind: "phone", scope: { sessionId, docId: null, canEdit: true, canApprove: false, memory: true, ...more } });
 
 describe("what is told is remembered", () => {
   for (const [locale, said, line, request] of [
@@ -284,7 +284,7 @@ describe("only what the person types is kept", () => {
     assert.deepEqual(textsOf(work), ["The door is blue"]);
   });
 
-  it("nothing is read nor kept from a phone when that is off or it may only read, in a conversation without memory, or when it is off", async () => {
+  it("nothing is read nor kept from a phone when that is off, when it may only read or was paired before, in a conversation without memory, or when it is off", async () => {
     const work = box();
     await work.ask("Remember that the parking costs 14 $");
     const [line] = work.memory.list();
@@ -305,6 +305,8 @@ describe("only what the person types is kept", () => {
       assert.deepEqual(work.memory.list(), [line]);
     };
     await refused(work.talk(work.session.id, onPhone(work.session.id, { canEdit: false })), /The memory is on your computer/);
+    // Paired before phones could use the memory: nobody was asked.
+    await refused(work.talk(work.session.id, onPhone(work.session.id, { memory: undefined })), /The memory is on your computer/);
     work.settings.patch({ memoryOnPhone: false });
     await refused(phone, /The memory is on your computer/);
     // The computer keeps its memory all the same.

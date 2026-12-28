@@ -226,7 +226,7 @@ export interface ModelPort {
 
 /** What the person asked Cocoon to remember. Never from a file, a page, an email or an answer. */
 export interface MemoryPort {
-  /** « phone »: the memory is off for phones, or this one may change nothing. « without » this conversation, and « off »: the person chose so. */
+  /** « phone »: the memory is off for phones, or this one may change nothing, or was paired before phones could use it. « without » this conversation, and « off »: the person chose so. */
   open(input: { sessionId: string; device: Device }): "open" | "phone" | "without" | "off";
   /**
    * What may serve this request, the best first, in the person's words; nothing when it is not open.

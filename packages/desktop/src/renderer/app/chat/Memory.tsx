@@ -13,7 +13,7 @@ const ended = (text: string): string => (/[.!?…]["”»]?$/.test(text.trim()) 
 function useMayChange(): boolean {
   const { kind, scope } = useMe();
   const onPhone = useStore((s) => Boolean(s.app?.settings.useMemory && s.app.settings.memoryOnPhone));
-  return kind !== "phone" || (scope.canEdit && onPhone);
+  return kind !== "phone" || (scope.canEdit && scope.memory === true && onPhone);
 }
 
 /** One act at a time; the message that comes back tells the rest. */

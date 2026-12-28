@@ -448,6 +448,8 @@ export interface DeviceScope {
   canEdit: boolean;
   /** Always false for a phone: the last word stays on the computer. */
   canApprove: boolean;
+  /** Of a phone: its yes was given when a phone could use the memory. One paired before has none of it until it is paired again. */
+  memory?: true;
 }
 
 export interface Device {
