@@ -6,6 +6,7 @@ import os
 import sqlite3
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import docx
@@ -376,6 +377,97 @@ def test_a_large_folder_is_read_in_several_times(tmp_path: Path) -> None:
         seen.append({hit["fileName"] for hit in index.search("notes facture")["results"]})
     order = ["new.txt", "middle.txt", "old.txt", "council.pdf", "photo.png"]
     assert seen == [set(order[: count + 1]) for count in range(5)]
+
+
+def test_a_file_that_fails_slowly_does_not_keep_the_others_from_being_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    for day, name in enumerate(("one", "two", "three", "dense")):
+        (approved / f"{name}.png").write_bytes(name.encode())
+        os.utime(approved / f"{name}.png", (day * 1000, day * 1000))
+    place = tmp_path / "state" / "index.sqlite3"
+    tried: list[str] = []
+    opens = False
+    clock = {"now": 1_000_000.0, "spent": 1000.0}
+    monkeypatch.setattr("cocoon_adapters.local_search.time", SimpleNamespace(time=lambda: clock["now"], monotonic=lambda: clock["spent"]))
+
+    def reads(path: Path, **_more: object) -> dict[str, object]:
+        tried.append(path.stem)
+        clock["spent"] += 45 if path.stem == "dense" else 10
+        if path.stem == "dense" and not opens:
+            raise RuntimeError("too dense")
+        return {"pages": [{"lines": [{"lineNumber": 1, "text": f"The lantern {path.stem}", "location": "line 1"}]}], "unsupportedWarnings": []}
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", reads)
+
+    def go() -> tuple[list[str], int, list[str], bool]:
+        tried.clear()
+        report = LocalSearchIndex(place, policy=policy).index_folder(approved, seconds=60)
+        assert report["unreadableFiles"] == ([] if opens else ["dense.png"]), "It is named each time"
+        return list(tried), report["indexedFiles"], report["leftFiles"], report["changed"]
+
+    # The newest is read first, and takes all the time there is for pictures.
+    assert go() == (["dense"], 0, ["three.png", "two.png", "one.png"], True)
+    assert go() == (["three", "two"], 2, ["one.png"], True)
+    assert go() == (["one"], 1, [], True)
+    # It does not cost its 45 seconds to every question.
+    assert go() == ([], 0, [], False)
+    clock["now"] += 45 * 100
+    assert go() == (["dense"], 0, [], True)
+    # When its turn comes again, a file never tried still goes first.
+    clock["now"] += 45 * 100
+    (approved / "four.png").write_bytes(b"four")
+    os.utime(approved / "four.png", (10, 10))
+    assert go() == (["four", "dense"], 1, [], True)
+    # Changed, it is new; so is one that opens in the end.
+    os.utime(approved / "dense.png", (9000, 9000))
+    opens = True
+    assert go() == (["dense"], 1, [], True)
+    assert go() == ([], 0, [], False)
+    assert len(LocalSearchIndex(place, policy=policy).search("lantern")["results"]) == 5
+
+
+def test_many_files_that_fail_do_not_cost_their_time_to_each_question(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    for number in range(20):
+        (approved / f"{number}.txt").write_text("x", encoding="utf-8")
+    clock = {"now": 1_000_000.0, "spent": 1000.0}
+    monkeypatch.setattr("cocoon_adapters.local_search.time", SimpleNamespace(time=lambda: clock["now"], monotonic=lambda: clock["spent"]))
+    tried: list[str] = []
+
+    def fails(path: Path, **_more: object) -> None:
+        tried.append(path.name)
+        clock["spent"] += 0.1
+        raise RuntimeError("damaged")
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", fails)
+    index = LocalSearchIndex(tmp_path / "index.sqlite3", policy=policy)
+    for minutes, expected in ((0, 20), (0, 0), (0.5, 3), (10, 20)):
+        tried.clear()
+        clock["now"] += minutes * 60 + 1
+        assert len(index.index_folder(approved)["unreadableFiles"]) == 20
+        assert len(tried) == expected, minutes
+
+
+def test_a_file_that_was_locked_is_read_once_it_opens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    (approved / "note.txt").write_text("The lantern is in the shed.", encoding="utf-8")
+    index = LocalSearchIndex(tmp_path / "index.sqlite3", policy=policy)
+
+    def locked(_path: Path, **_more: object) -> None:
+        raise PermissionError("another program holds it")
+
+    with monkeypatch.context() as held:
+        held.setattr("cocoon_adapters.local_search.extract_document", locked)
+        assert index.index_folder(approved)["changed"]
+        # The same failure is not written to the disk again.
+        monkeypatch.setattr("cocoon_adapters.local_search.PATIENCE", 0)
+        report = index.index_folder(approved)
+        assert (report["unreadableFiles"], report["leftFiles"], report["changed"]) == (["note.txt"], [], False)
+    report = index.index_folder(approved)
+    assert (report["unreadableFiles"], report["indexedFiles"], report["changed"]) == ([], 1, True)
+    report = index.index_folder(approved)
+    assert (report["unreadableFiles"], report["changed"]) == ([], False)
+    assert len(index.search("lantern")["results"]) == 1
 
 
 def test_a_file_that_did_not_change_is_not_read_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
