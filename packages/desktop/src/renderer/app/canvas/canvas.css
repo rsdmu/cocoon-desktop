@@ -61,7 +61,7 @@
   justify-content: center;
 }
 
-.cv-canvas[data-phone]:not(:has(.cv-work:focus-within, .cv-rail:focus-within, .cv-rail [aria-expanded="true"])) > .cv-rail,
+.cv-canvas[data-phone]:not(:has(.cv-work:focus-within, .cv-rail:focus-within, .cv-rail [aria-expanded="true"], .cv-rail .vo-level)) > .cv-rail,
 .cv-rail:empty {
   display: none;
 }

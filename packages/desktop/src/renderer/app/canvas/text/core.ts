@@ -37,6 +37,8 @@ export class EditorCore {
   /** The marks chosen with nothing selected: the next letters take them. */
   marks: Partial<Record<Mark, boolean>> | null = null;
   composing = false;
+  /** One speaks: what is written leaves when it ends, as one step. A page that goes away sends it all the same. */
+  hold = false;
   /** The next paste takes the words alone. */
   plainPaste = false;
   /** Asked by an act of the editor: the page puts the caret back once the blocks are drawn. */
@@ -99,6 +101,7 @@ export class EditorCore {
     const now = Date.now();
     this.since ||= now;
     window.clearTimeout(this.timer);
+    if (this.hold) return;
     this.timer = window.setTimeout(() => this.flush(), Math.max(0, Math.min(PAUSE_MS, this.since + LONGEST_MS - now)));
   }
 

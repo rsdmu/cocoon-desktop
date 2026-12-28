@@ -84,5 +84,6 @@ export function listening(raw: CocoonClient, { edits, words, choices }: Parts, a
   for (const name of ["model", "cancelModel", "rollbackModel"] as const) {
     wrap(name, (model: ModelReadinessStatus) => update((s) => putApp(s, { model })));
   }
+  wrap("cancelVoice", (voice) => update((s) => putApp(s, { voice })));
   return heard;
 }
