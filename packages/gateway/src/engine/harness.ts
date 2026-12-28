@@ -1,7 +1,8 @@
 import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } from "@cocoon/harness";
 import { createChecks, createEvidence, createHarness, OPEN_TEXT, otherLanguage, recipes } from "@cocoon/harness";
-import { newId, runsOf, type Bilingual, type Block, type Citation, type RunStep } from "@cocoon/shared";
-import type { Source } from "./context.js";
+import { newId, runsOf, type Bilingual, type Block, type RunStep } from "@cocoon/shared";
+import { CitationFilter } from "./citing.js";
+import type { Passage, Source } from "./context.js";
 import { cite, check, history, orStop, type Run } from "./run.js";
 
 const evidence = createEvidence();
@@ -154,17 +155,18 @@ export function piecesToBlocks(outcome: Outcome): Block[] {
   });
 }
 
-/** The place the harness read, as the product names it. */
-function citationOf(sources: Source[], passage: Read, quote: string, open?: Source): Citation | null {
+/** What the harness read, as a passage of the product: the words quoted, and the paragraphs they stand in. */
+function quoted(sources: Source[], passage: Read, quote: string, open?: Source): Passage | null {
   const source = passage.doc === OPEN_TEXT ? open : sources.find((_, i) => id(i) === passage.doc);
   if (!source) return null;
   const at = passage.place.kind === "paragraph" ? source.passages[passage.place.n - 1] : undefined;
   const found = at && (at.text.includes(quote) || at.text.includes(passage.text)) ? at : source.passages.find((p) => p.text.includes(quote) || p.text.includes(passage.text));
   if (!found) return null;
-  const from = Math.max(0, found.text.indexOf(quote || passage.text));
-  // Short paragraphs are read together: the place shown is that of the words quoted.
-  const location = found.starts?.findLast((s) => s.at <= from)?.location ?? found.citation.location;
-  return { ...found.citation, location, excerpt: quote || passage.text };
+  const text = quote || passage.text;
+  const from = Math.max(0, found.text.indexOf(text));
+  const all = found.starts ?? [];
+  const starts = all.filter((_, i) => (all[i + 1]?.at ?? Infinity) > from && all[i]!.at < from + text.length).map(({ at: start, location }) => ({ at: Math.max(0, start - from), location }));
+  return { text, starts, citation: { ...found.citation, location: starts[0]?.location ?? found.citation.location, excerpt: text } };
 }
 
 /** An answer on the right. Any other result is given as words when it comes where an answer was due. */
@@ -173,13 +175,14 @@ export function giveAnswer(run: Run, outcome: Outcome, given: Source[], open?: S
   const sources = given.length ? given : (last.get(run.session.id)?.sources ?? []);
   if (outcome.kind === "answer") {
     // The numbers in the words follow the list of citations, from 1.
-    const kept = outcome.citations.flatMap((c) => {
-      const citation = citationOf(sources, c.passage, c.quote, open);
-      return citation ? [{ n: c.n, citation }] : [];
-    });
-    const order = [...new Set(kept.map((k) => k.n))];
-    run.live.say(outcome.text.replace(/ ?\[(\d{1,3})\]/g, (_, n: string) => (order.includes(Number(n)) ? ` [${order.indexOf(Number(n)) + 1}]` : "")));
-    cite(run, order.map((n) => kept.find((k) => k.n === n)!.citation));
+    const passages: Passage[] = [];
+    for (const c of outcome.citations) {
+      const passage = passages[c.n - 1] ?? quoted(sources, c.passage, c.quote, open);
+      if (passage) passages[c.n - 1] = passage;
+    }
+    const filter = new CitationFilter(passages);
+    run.live.say(filter.push(outcome.text.replace(/ ?\[(\d{1,3})\]/g, " [$1]")) + filter.end());
+    cite(run, filter.used);
   } else if (outcome.kind === "cells") run.live.say(outcome.cells.map((c) => `${c.sheet}!${c.ref} ${c.formula}`).join("\n"));
   else if (outcome.kind === "slides") run.live.say([outcome.title, ...outcome.slides.map((s) => [`**${s.title}**`, ...s.bullets.map((b) => `- ${b}`)].join("\n"))].join("\n\n"));
   else run.live.say([outcome.kind === "email" ? outcome.subject : outcome.kind === "document" && outcome.pieces[0]?.text !== outcome.title ? outcome.title : "", ...outcome.pieces.map((p) => p.text)].filter(Boolean).join("\n\n"));

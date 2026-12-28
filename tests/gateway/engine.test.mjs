@@ -7,7 +7,8 @@ import { load } from "./_dist.mjs";
 const { GatewayError } = await load("gateway/ports.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
-const { CitationFilter, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
+const { CitationFilter } = await load("gateway/engine/citing.js");
+const { fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
 
 describe("the line protocol", () => {
   const run = (text, size) => {
