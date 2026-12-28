@@ -26,6 +26,9 @@ interface Dictation {
   onEnd: (whole: boolean) => void;
 }
 
+/** The one that is open: there is one microphone, for the message field and for the document. */
+let open: { stop: () => void; over: Promise<void> } | null = null;
+
 /** One speaks, and the words come every two seconds. `ending`: the microphone is closed, the last words are on their way. */
 export function useDictation(told: Dictation) {
   const [state, setState] = useState<"off" | "opening" | "on" | "ending">("off");
@@ -41,6 +44,8 @@ export function useDictation(told: Dictation) {
     let number = 0;
     let dropped = false;
     let closing = false;
+    let ended = () => {};
+    const over = new Promise<void>((done) => { ended = done; });
     const calls = new AbortController();
     let sound: { stop: () => void } | null = null;
     let limit: ReturnType<typeof setTimeout> | undefined;
@@ -50,6 +55,7 @@ export function useDictation(told: Dictation) {
       if (dropped) return;
       dropped = true;
       now.current = null;
+      ended();
       clearTimeout(limit);
       sound?.stop();
       level.current = 0;
@@ -98,6 +104,12 @@ export function useDictation(told: Dictation) {
     };
     now.current = { stop, giveUp: () => giveUp(), drop: forget };
     setState("opening");
+    // Pressed in the other place while one speaks in this one: the first keeps its words, then this one begins.
+    const other = open;
+    open = { stop: () => (sound ? stop() : giveUp()), over };
+    other?.stop();
+    await other?.over;
+    if (dropped) return;
     try {
       const opened = await openMicrophone({
         part: SOUND.dictationPart, onPart, onLevel: (loud) => { level.current = loud; },

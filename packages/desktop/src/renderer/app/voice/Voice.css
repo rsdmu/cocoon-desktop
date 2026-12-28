@@ -19,7 +19,11 @@
   background: currentcolor;
 }
 
-/* On a narrow page the words need the room: only the newest are drawn. */
+/* Among the tools of a document, and on a narrow page, room is short: only the newest are drawn. */
+.cv-rail .vo-level i:nth-child(-n + 11) {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .vo-level i:nth-child(-n + 11) {
     display: none;

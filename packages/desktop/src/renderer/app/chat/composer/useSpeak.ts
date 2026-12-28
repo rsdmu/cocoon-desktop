@@ -38,7 +38,7 @@ export function useSpeak({ key, words, tell, onTrouble }: SpeakInput) {
       const { before, over, after, said } = around.current;
       words.focus();
       if (said) words.settle(`${before}${over}${after}`, before.length, before.length + over.length, said);
-      if (!whole) return;
+      if (!whole) return tell("");
       if (said) tell(t("written"));
       else onTrouble({ en: voiceWords.en.nothing, fr: voiceWords.fr.nothing });
     },
