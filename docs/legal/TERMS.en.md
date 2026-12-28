@@ -1,6 +1,6 @@
 # Using Cocoon
 
-Cocoon is free software from Cocoon Lab, in Québec, Canada. This page says what you can expect from it. Cocoon Lab asks you to sign nothing. In force on December 24, 2026.
+Cocoon is free software from Cocoon Lab, in Québec, Canada. This page says what you can expect from it. Cocoon Lab asks you to sign nothing. In force on December 28, 2026.
 
 ## Your rights
 
