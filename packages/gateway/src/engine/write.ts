@@ -1,6 +1,7 @@
 import type { Outcome } from "@cocoon/harness";
 import { isSigned, parseA1, toA1, type Block, type CanvasDoc, type EmailContent, type Slide } from "@cocoon/shared";
-import { CitationFilter, fence, numberSources, type Passage, type Source } from "./context.js";
+import { CitationFilter } from "./citing.js";
+import { fence, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
 import { countAsked, countWanted, rejoined, saysOver, slideCount, towards } from "./deckCount.js";
 import { dropMarks, Draft, isPreamble, slideOf, slidesFromMarkdown, textOf } from "./draft.js";

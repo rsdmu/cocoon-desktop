@@ -334,5 +334,7 @@ describe("Chat", () => {
     const op = { op: "set_cells" as const, sheetId: "h", cells: [{ row: 1, col: 1, cell: null }, { row: 4, col: 27, cell: null }] };
     expect(placeOfChange("d", { id: "", op, before: "", after: "", status: "pending" })).toEqual({ docId: "d", range: { sheetId: "h", a1: "B2:AB5" } });
     expect(placeOf("page 3, line 12", "fr")).toBe("page 3, ligne 12");
+    expect(placeOf("paragraphs 1–3", "fr")).toBe("paragraphes 1–3");
+    expect(placeOf("lines 2–4, slide 5, cells 1", "fr")).toBe("lignes 2–4, diapositive 5, cellules 1");
   });
 });

@@ -134,8 +134,9 @@ export function placeOfCitation(citation: Citation, doc: CanvasDoc): Place {
     return sheet ? { range: { sheetId: sheet.id, a1: (a1 ?? "A1").replaceAll("$", "") } } : {};
   }
   const blocks = content.kind === "email" ? content.email.blocks : content.blocks;
-  const nth = number(/(?:paragraph|paragraphe)\s*(\d+)/i);
-  const words = (citation.excerpt ?? "").trim();
+  const nth = number(/paragraphe?s?\s*(\d+)/i);
+  // « paragraphs 2–4 »: the first of them.
+  const words = (citation.excerpt ?? "").trim().split("\n")[0]!;
   const holds = (one: Block | undefined) => !!one && "runs" in one && words !== "" && runsText(one.runs).includes(words);
   const there = nth === null ? undefined : blocks[nth - 1];
   // The text may have been written in since: the words say it better than the number, and the nearest are the right ones.
