@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent } from "react";
+import { MOST_ATTACHMENTS } from "@cocoon/shared";
 import { composerWords } from "../../i18n/composer.js";
 import { useLocale } from "../../client/store.js";
 import { number, useSay, useT } from "../../i18n/index.js";
@@ -14,7 +15,7 @@ import { useAttach } from "./composer/useAttach.js";
 import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
-import { isCounted, LIMIT, MOST_ITEMS, whyNot } from "./composer/why.js";
+import { isCounted, LIMIT, whyNot } from "./composer/why.js";
 import "./Composer.css";
 
 interface ComposerProps {
@@ -135,7 +136,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       </div>
       {shown && (
         <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
-          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0), limit: MOST_ITEMS })}{" "}
+          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0), limit: MOST_ATTACHMENTS })}{" "}
           {shown.key === "whyModel" && around.pages && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
         </p>
       )}
