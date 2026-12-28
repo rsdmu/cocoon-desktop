@@ -171,19 +171,27 @@ function agreeing(named: readonly Named[]): (Sums & { before: Named; total: Name
   return null;
 }
 
+/** Sales taxes take between 4 % and 30 % of what they are on. */
+const usual = ({ before, taxes }: Sums & { before: Named }): boolean => {
+  const rate = sum(Object.values(taxes).map((tax) => tax.value)) / before.value;
+  return rate > 0.04 && rate < 0.3;
+};
+
 /** The amounts that agree, among all that the pages name; else each one that has only one value. */
 export function sumsOf(named: readonly Named[]): Sums {
   const whole = agreeing(named);
   const cut = named.some((one) => one.cut !== undefined) ? agreeing(asCut(named)) : null;
   // Without their thousands, the parts still make the total: a sum that agrees both ways proves neither.
-  const both = Boolean(whole && cut);
   if (!whole && cut) return cut;
-  if (whole && !(both && [whole.before, whole.total, ...Object.values(whole.taxes)].some((one) => one.loose))) return whole;
+  // « Subtotal 2 100.00, GST 5.00 » is 2 things at 100.00, or 2,100.00 of which 100.00 is taxed.
+  const odd = Boolean(whole && cut && !usual(whole) && usual(cut));
+  if (whole && !odd && !(cut && [whole.before, whole.total, ...Object.values(whole.taxes)].some((one) => one.loose))) return whole;
   const unsure: Sums["unsure"] = [];
   const only = (kind: Sums["unsure"][number]["kind"], found: readonly Named[]): Named | undefined => {
     const [one] = found;
-    if (found.length === 1 && !one!.loose) return one;
-    if (one) unsure.push({ kind, values: found.flatMap(({ value, cut: other, loose }) => (loose && other !== undefined ? [value, other] : [value])) });
+    const two = (amount: Named): boolean => amount.cut !== undefined && Boolean(odd || amount.loose);
+    if (found.length === 1 && !two(one!)) return one;
+    if (one) unsure.push({ kind, values: found.flatMap((amount) => (two(amount) ? [amount.value, amount.cut!] : [amount.value])) });
     return undefined;
   };
   const totals = whole ? [whole.total] : totalsIn(named);
