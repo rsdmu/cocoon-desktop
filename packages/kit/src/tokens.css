@@ -106,9 +106,10 @@
 	--ct-thumb-s: 32px;
 	--ct-ratio-project: 16 / 10;
 
-	/* The pixels of the mark: under a decision, under the place to write. */
-	--ct-pixel: 3px;
-	--ct-pixels: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px);
+	/* The dots under a decision, under what is chosen, under the place to write: a whole number of them, from edge to edge. */
+	--ct-dot: 2px;
+	--ct-dots: radial-gradient(circle, currentColor 0 0.9px, transparent 1.2px) 0 100% / 4px 2px round no-repeat;
+	--ct-pixel: 3px; /* one pixel of the mark: how loud a voice is */
 
 	/* Icons. One stroke on a grid of 20, shown at 16: a line of 1.2 px on the screen. */
 	--ct-icon: 16px;

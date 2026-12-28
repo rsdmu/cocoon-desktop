@@ -119,12 +119,12 @@
   content: "";
   position: absolute;
   inset: auto 0 calc(-1 * var(--ct-space-half));
-  height: var(--ct-pixel);
+  height: var(--ct-dot);
   pointer-events: none;
 }
 
 .ct-button-face::after {
-  background: var(--ct-pixels);
+  background: var(--ct-dots);
   opacity: 0;
   transition: opacity var(--ct-dur-1) var(--ct-ease);
 }
@@ -206,7 +206,7 @@
 
 /* The wait: the row runs, or is as long as what is done. */
 .ct-button-work {
-  background: var(--ct-pixels);
+  background: var(--ct-dots);
   animation: ct-button-run var(--ct-loop-pixels) steps(12) infinite;
 }
 
@@ -266,7 +266,7 @@
 
   .ct-button:not(.ct-button-closed) .ct-button-face::after {
     height: 0;
-    border-bottom: var(--ct-pixel) dotted ButtonText;
+    border-bottom: var(--ct-dot) dotted ButtonText;
     opacity: 1;
   }
 

@@ -130,7 +130,7 @@
 
 .s-main, .s-write {
   padding-bottom: var(--ct-space-1);
-  background: var(--ct-pixels) 0 100% / 100% var(--ct-pixel) no-repeat;
+  background: var(--ct-dots);
 }
 
 .s-write {
@@ -168,9 +168,9 @@
 
 /* The line to ask. */
 .mini b {
-  height: var(--ct-pixel);
+  height: var(--ct-dot);
   margin-top: auto;
-  background: var(--ct-pixels);
+  background: var(--ct-dots);
   color: var(--ct-ink);
 }
 
