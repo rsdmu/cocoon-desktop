@@ -9,3 +9,4 @@ export * from "./docOps.js";
 export * from "./marks.js";
 export * from "./signature.js";
 export * from "./memory.js";
+export * from "./voice.js";
