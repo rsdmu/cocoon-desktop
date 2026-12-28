@@ -163,6 +163,8 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
     await waitFor(() => expect(screen.queryByText("The office closes at 5 pm")).toBeNull());
     expect(deleteMemory).toHaveBeenCalledExactlyOnceWith("m2");
+    fireEvent.click(screen.getByRole("switch", { name: /^On my phone too/ }));
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ memoryOnPhone: false }));
     fireEvent.click(screen.getByRole("switch", { name: /^Use memory/ }));
     await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ useMemory: false }));
     expect(deleteAllMemory).not.toHaveBeenCalled();

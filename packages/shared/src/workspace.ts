@@ -504,6 +504,8 @@ export interface Settings {
   nameAsked: boolean;
   /** Off: nothing of the memory is read, and nothing is kept. The lines stay. */
   useMemory: boolean;
+  /** From a connected phone too. Says nothing when `useMemory` is off. */
+  memoryOnPhone: boolean;
 }
 
 /* ───────── Saving ───────── */

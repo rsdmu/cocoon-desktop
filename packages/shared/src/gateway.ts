@@ -220,6 +220,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   nameAsked: false,
   useMemory: true,
+  memoryOnPhone: true,
 };
 
 export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];

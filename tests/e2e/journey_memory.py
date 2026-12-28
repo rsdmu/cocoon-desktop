@@ -59,8 +59,16 @@ def test_what_is_remembered_is_read_changed_and_deleted(person: Person) -> None:
     person.see(person.t("settings.memoryNone"))
     page.reload()
     person.see(person.t("settings.memoryNone"), timeout=LONG)
+    # For the phone too, or not; with the memory off there is nothing to choose.
+    on_phone = page.get_by_role("switch", name=re.compile(f"^{person.t('settings.memoryPhone')}"))
+    expect(on_phone).to_be_checked()
+    on_phone.click(force=True)
+    expect(page.locator(".st-saved")).to_have_text(person.t("settings.saved"))
+    page.reload()
+    expect(on_phone).not_to_be_checked(timeout=LONG)
     page.get_by_role("switch", name=re.compile(f"^{person.t('settings.memoryUse')}")).click(force=True)
     expect(page.locator(".st-saved")).to_have_text(person.t("settings.saved"))
+    expect(on_phone).to_have_count(0)
     # Off, nothing offers to begin without it.
     person.visit("")
     person.button("composer.attach").click()

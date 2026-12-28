@@ -239,6 +239,7 @@ describe("the list", () => {
     };
     expect(await says({})).toBe(true);
     expect(await says({ settings: { ...DEFAULT_SETTINGS, locale: "en", useMemory: false } })).toBe(false);
+    expect(await says({ settings: { ...DEFAULT_SETTINGS, locale: "en", memoryOnPhone: false } })).toBe(false);
     expect(await says({ sessions: [{ ...session, memory: false }] })).toBe(false);
     expect(await says({}, { ...scope, canEdit: false })).toBe(false);
   });
