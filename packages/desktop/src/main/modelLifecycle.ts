@@ -57,10 +57,10 @@ function detectLlamaServerPresent(cocoonRoot: string, binDir: string, dataDir: s
   const envBin = process.env.COCOON_LLAMA_SERVER_BIN?.trim();
   if (envBin && isFile(envBin)) return true;
   const binName = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-  if ([path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13171", platformId, binName)].some(isFile)) {
+  if ([path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13755", platformId, binName)].some(isFile)) {
     return true;
   }
-  const devRoot = path.resolve(cocoonRoot, "..", "data", "runtime", "llama-b13171", platformId);
+  const devRoot = path.resolve(cocoonRoot, "..", "data", "runtime", "llama-b13755", platformId);
   if (!fs.existsSync(devRoot)) return false;
   const queue = [devRoot];
   while (queue.length > 0) {
@@ -180,7 +180,10 @@ export class ModelLifecycleService {
     const hardware = this.detectHostHardware();
     const runtimePresent = detectLlamaServerPresent(this.cocoonRoot, this.binDir, this.dataDir, hardware.platformId);
     // The engine that comes with Cocoon uses the graphics part of a Mac, and no card of a PC yet.
-    const slow = hardware.platformId === "macos-arm64" ? {} : { slow: true as const };
+    const chip = {
+      ...(hardware.platformId === "macos-arm64" ? {} : { slow: true as const }),
+      ...(hardware.platformId === "macos-x64" ? { otherChip: true as const } : {}),
+    };
 
     let manifest: VersionedModelManifest;
     try {
@@ -194,7 +197,7 @@ export class ModelLifecycleService {
         warningsEn: ["Local assistant setup information could not be read on this computer."],
         warningsFr: ["Les informations de configuration de l'assistant local sont illisibles sur cet ordinateur."],
         freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
-        keptBytes: 0, ...slow,
+        keptBytes: 0, ...chip,
       };
     }
 
@@ -234,7 +237,7 @@ export class ModelLifecycleService {
       canRollback: rollbackCount > 0, rollbackCount, warningsEn, warningsFr,
       freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
       keptBytes: bytesKept(recVariant, this.managedModelsDir, [this.modelsDir]),
-      ...slow,
+      ...chip,
       ...(training.used ? { training: "on" as const } : training.known ? { training: "off" as const } : {}),
     };
   }
@@ -266,6 +269,7 @@ export class ModelLifecycleService {
       emit(makeEvent(op, "checking", 0, "Checking your computer...", "Vérification de votre ordinateur..."), true);
       const manifest = this.loadManifest();
       const hardware = this.detectHostHardware();
+      if (hardware.platformId === "macos-x64") throw new ModelDownloadError("Cocoon needs a Mac with an Apple chip.");
       if (hardware.totalRamGb < LEAST_REPORTED_GB) throw new ModelDownloadError("This computer does not have enough memory for the assistant.");
       const rec = selectTierAndVariant(hardware, manifest, parsePreferredTierEnv(), { alreadyInstalledOnDisk: true });
 

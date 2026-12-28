@@ -9,11 +9,10 @@ import {
   getWorkspaceCandidateRoots,
 } from "./localPaths.js";
 
-export const LLAMA_CPP_RELEASE = "b13171";
+export const LLAMA_CPP_RELEASE = "b13755";
 
 export const SUPPORTED_RUNTIME_PLATFORMS: readonly PlatformId[] = [
   "macos-arm64",
-  "macos-x64",
   "windows-x64",
   "windows-arm64",
   "linux-x64",
@@ -50,7 +49,7 @@ export interface ResolvedLlamaServerBinary {
 const MAX_RECURSIVE_SEARCH_DEPTH = 5;
 
 /**
- * Returns the platform-appropriate `llama-server` executable filename across all 6 Cocoon platforms.
+ * Returns the platform-appropriate `llama-server` executable filename on each platform.
  */
 export function getLlamaServerBinaryName(platformId: PlatformId): string {
   return platformId.startsWith("windows-") ? "llama-server.exe" : "llama-server";
@@ -58,8 +57,8 @@ export function getLlamaServerBinaryName(platformId: PlatformId): string {
 
 /**
  * Recursively searches `rootDir` up to `maxDepth` for an exact filename match.
- * Required because upstream `llama.cpp b13171` archives extract into nested subfolders
- * (for example `data/runtime/llama-b13171/macos-arm64/llama-b13171/llama-server`).
+ * Required because upstream `llama.cpp b13755` archives extract into nested subfolders
+ * (for example `data/runtime/llama-b13755/macos-arm64/llama-b13755/llama-server`).
  */
 export function findFileRecursively(
   rootDir: string,
@@ -102,12 +101,12 @@ export function findFileRecursively(
 }
 
 /**
- * Resolves the bundled, dev-staged, or system `llama-server` (`llama.cpp b13171`) binary
- * across all 6 platforms (`macos-arm64`, `macos-x64`, `windows-x64`, `windows-arm64`,
+ * Resolves the bundled, dev-staged, or system `llama-server` (`llama.cpp b13755`) binary
+ * on each of its platforms (`macos-arm64`, `windows-x64`, `windows-arm64`,
  * `linux-x64`, `linux-arm64`) following Cocoon's strict precedence order:
  *   1. Explicit path / `COCOON_LLAMA_SERVER_BIN` env var
  *   2. Packaged `resources/bin/llama-server[.exe]`
- *   3. Dev workspace `../data/runtime/llama-b13171/<platformId>/** /llama-server[.exe]`
+ *   3. Dev workspace `../data/runtime/llama-b13755/<platformId>/** /llama-server[.exe]`
  *   4. System `PATH` fallback
  */
 export function resolveLlamaServerBinary(

@@ -14,7 +14,6 @@ import {
 
 const VALID_PLATFORMS = new Set<PlatformId>([
   "macos-arm64",
-  "macos-x64",
   "windows-x64",
   "windows-arm64",
   "linux-x64",

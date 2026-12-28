@@ -44,6 +44,7 @@ export function useAround(sessionId: string | null, draft: Draft) {
     nativePicker: Boolean(app?.host.nativePicker) && me.kind === "desktop",
     modelReady: app?.model.ready ?? true,
     weak: app ? isWeak(app.model) : false,
+    otherChip: app?.model.otherChip,
     /** Before the first answer of the gateway, nothing is lost yet. */
     linked: linkState === "on" || !app,
     kind: docs.find((doc) => doc.id === session?.activeDocId)?.kind ?? ("none" as const),

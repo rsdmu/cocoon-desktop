@@ -11,7 +11,7 @@ connections, plugins, devices
         │  typed ports
         ▼
 services of this computer                           packages/desktop/src/main
-        ├─ adapterBridge.ts → llama-server b13171   packages/inference, model-adapters, model-manager, hardware
+        ├─ adapterBridge.ts → llama-server b13755   packages/inference, model-adapters, model-manager, hardware
         ├─ adapterBridge.ts → Word (Node)           packages/adapters/docx
         └─ adapterBridge.ts → Excel, PowerPoint,    packages/adapters/office_python, packages/policy
                               PDF, OCR, search
@@ -41,4 +41,4 @@ Both have the same features.
 ## Around it
 
 - `packages/website`: the public site, static, in both languages.
-- `packaging`: the offline bundle for six platforms, the installers, `NOTICE` and the SBOM (`generate_notices.py`), and a check of a bundle with the network off (`verify_offline_install.py`).
+- `packaging`: the offline bundle for five platforms, the installers, `NOTICE` and the SBOM (`generate_notices.py`), and a check of a bundle with the network off (`verify_offline_install.py`).

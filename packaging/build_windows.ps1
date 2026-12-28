@@ -76,7 +76,7 @@ try {
   $Meta = @{
     version         = $AppVersion
     platform        = $Platform
-    llamaCppRelease = "b13171"
+    llamaCppRelease = "b13755"
     artifact        = $SetupName
     downloadBytes   = (Get-Item $Setup).Length
     installedBytes  = (Get-ChildItem -Recurse -File $WinAppDir | Measure-Object -Property Length -Sum).Sum

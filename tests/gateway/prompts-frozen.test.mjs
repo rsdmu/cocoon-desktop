@@ -33,7 +33,7 @@ describe("what the models are sent", { skip }, () => {
     assert.ok(texts.every(({ grammar }) => grammar.startsWith(`root ::= ${opening} answer`)));
   });
   it("the runtime that turns them into tokens stays the one they were checked with", () => {
-    const { runtimeRelease } = JSON.parse(fs.readFileSync(new URL("../../packages/website/release-manifest.json", import.meta.url), "utf8"));
-    assert.equal(runtimeRelease, "llama.cpp b13171");
+    const { llamaCppRuntime } = JSON.parse(fs.readFileSync(new URL("../../docs/MANIFESTS.json", import.meta.url), "utf8"));
+    assert.equal(llamaCppRuntime.release, "b13755");
   });
 });

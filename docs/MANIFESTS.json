@@ -8,7 +8,7 @@
   "llamaCppRuntime": {
     "name": "llama.cpp",
     "upstreamRepo": "https://github.com/ggml-org/llama.cpp",
-    "release": "b13171",
+    "release": "b13755",
     "license": "MIT",
     "copyright": "Copyright (c) 2023-2026 The ggml authors",
     "libraries": [
@@ -21,55 +21,46 @@
     ],
     "platforms": {
       "macos-arm64": {
-        "archive": "llama-b13171-bin-macos-arm64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",
-        "sizeBytes": 17281988,
-        "sha256": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+        "archive": "llama-b13755-bin-macos-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-macos-arm64.tar.gz",
+        "sizeBytes": 17927255,
+        "sha256": "8517b928fb085408e0f6d78e551965fad6202185ad4a99d53f3f79b7357ce8a5",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Apple Silicon Metal GPU + automatic CPU fallback (-ngl 0)"
       },
-      "macos-x64": {
-        "archive": "llama-b13171-bin-macos-x64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-x64.tar.gz",
-        "sizeBytes": 12864698,
-        "sha256": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
-        "serverBin": "llama-server",
-        "cliBin": "llama-cli",
-        "notes": "Intel macOS x86_64 CPU runtime"
-      },
       "windows-x64": {
-        "archive": "llama-b13171-bin-win-cpu-x64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
-        "sizeBytes": 25741203,
-        "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
+        "archive": "llama-b13755-bin-win-cpu-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-win-cpu-x64.zip",
+        "sizeBytes": 27797180,
+        "sha256": "8ef46ae03336652efd4066b942d3ceae539f1eafda8c587bbe2179be04cb2489",
         "serverBin": "llama-server.exe",
         "cliBin": "llama-cli.exe",
         "notes": "Windows x64 CPU runtime (AVX2/FMA + CPU fallback)"
       },
       "windows-arm64": {
-        "archive": "llama-b13171-bin-win-cpu-arm64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-arm64.zip",
-        "sizeBytes": 13681975,
-        "sha256": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98",
+        "archive": "llama-b13755-bin-win-cpu-arm64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-win-cpu-arm64.zip",
+        "sizeBytes": 15617204,
+        "sha256": "0279a21b0f5a5dde0970ca8b7af056fbe2ae29c461347e0e83fb75a0f54860b5",
         "serverBin": "llama-server.exe",
         "cliBin": "llama-cli.exe",
         "notes": "Windows ARM64 CPU runtime"
       },
       "linux-x64": {
-        "archive": "llama-b13171-bin-ubuntu-x64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
-        "sizeBytes": 23947989,
-        "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
+        "archive": "llama-b13755-bin-ubuntu-x64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-ubuntu-x64.tar.gz",
+        "sizeBytes": 24848769,
+        "sha256": "933075d95c12d31442211819f5a253c9f632c3c3e09b6c02cf5f9df551cf4113",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Linux x86_64 CPU runtime"
       },
       "linux-arm64": {
-        "archive": "llama-b13171-bin-ubuntu-arm64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz",
-        "sizeBytes": 19460825,
-        "sha256": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
+        "archive": "llama-b13755-bin-ubuntu-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-ubuntu-arm64.tar.gz",
+        "sizeBytes": 20281356,
+        "sha256": "8b054f334b635107da163d10208d1cd245ead18870b8c0e9ef2b745f13519206",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Linux ARM64 CPU runtime"
@@ -387,7 +378,6 @@
       "text": "native-libuuid.txt",
       "platforms": [
         "macos-arm64",
-        "macos-x64",
         "linux-x64",
         "linux-arm64"
       ]
