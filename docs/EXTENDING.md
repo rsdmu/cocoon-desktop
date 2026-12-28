@@ -73,7 +73,7 @@ export const myAdapter: ModelAdapter = {
 };
 ```
 
-Register it in the constructor of `registry.ts`, and give its `id` as `adapterId` in the manifest and in `MODEL_TIERS` (`packages/shared/src/types.ts`).
+Register it in the constructor of `registry.ts`, and give its `id` as `adapterId` in the manifest and in `MODEL_TIERS` (`packages/shared/src/tiers.ts`).
 
 ## 3. Adding a document tool
 
