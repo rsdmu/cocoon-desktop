@@ -1,5 +1,5 @@
 import type { LocaleCode, Slide } from "@cocoon/shared";
-import { bare, grown, mended, worked, writtenOnce } from "./deckMend.js";
+import { bare, grown, mended, oneShare, worked, writtenOnce } from "./deckMend.js";
 import { fold } from "./language.js";
 import { numbersIn } from "./sheets.js";
 
@@ -24,6 +24,8 @@ const SAID_TWICE = /(\{\s*=([^{}]+)\})\s*(=?)\s*[-−–]?(\$?)\s*(\d(?:[\d.,]*\
 function onlyOnce(all: string, sum: string, formula: string, equals: string, before: string, shown: string, after = ""): string {
   const value = worked(bare(formula));
   const other = worked(bare(shown));
+  // « {=30/200} = 15% »
+  if (equals && value !== null && other !== null && after.trim() === "%" && Math.abs(value) < 1 && Math.abs(Math.abs(value) * 100 - other) < 0.5) return `{=(${formula})*100}${after}`;
   const step = 10 ** -(/[.,](\d{1,2})$/.exec(shown)?.[1]!.length ?? 0) / 2 + 1e-9;
   return value === null || other === null || (!equals && Math.abs(Math.abs(value) - other) > step) ? all : `${before}${sum}${after}`;
 }
@@ -86,7 +88,7 @@ const SAME_AGAIN = /(?<![^\s|])([^\s|→][^|→]*?)\s*→\s*\1(?=\s*(?:\||$))/g;
 
 /** `{=…}` → its result, written as people write it: cents for money, one decimal at most for a share. */
 export function workedOut(text: string, locale: LocaleCode, dollars: ReadonlySet<number> = new Set()): string {
-  const once = grown(shares(mended(text.replace(/\{\s*=\s*\{+([^{}]+)\}+/g, "{=$1}")))).replace(SAID_TWICE, onlyOnce)
+  const once = oneShare(grown(shares(mended(text.replace(/\{\s*=\s*\{+([^{}]+)\}+/g, "{=$1}"))))).replace(SAID_TWICE, onlyOnce)
     .replace(SAID_BEFORE, (all, words: string, formula: string) => (numbersIn(words).has(worked(bare(formula)) ?? NaN) ? words : all));
   const shown = cents(grouped(once).replace(/(\$\s*)?\{\s*=\s*([^{}]+?)\s*\}(\s*[%$])?/g, (all, before: string | undefined, formula: string, after: string | undefined) => {
     const value = worked(bare(formula));

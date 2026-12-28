@@ -19,12 +19,18 @@ describe("a figure of a slide", () => {
     both([
       ["{=45/180*100}%={=45/180*100}%", "25%"], ["25%={=45/180*100}%", "25%"], ["{=45/180}%={=45/180*100}%", "25%"], ["Total 340 = $340", "Total $340"],
       ["4,120 = $4,120", "$4,120"], ["82.75 ≈ ${=3310/40}", "$82.75"], ["{=(230-200)/200}=0.15*100}%", "15%"],
+      ["Total: 265 = $265", "Total: $265"], ["Trial | 3,720 = $3,720", "Trial | $3,720"], ["0.15 = {=30/200*100}%", "15%"], ["{=30/200} = 15%", "15%"], ["{=30/200*100} = 15%", "15%"], ["61.2%=61.2%", "61.2%"],
     ], "en");
-    both([["1 250 = 1 250 $", "1 250 $"], ["37,5 % = {=3/8*100} %", "37,5 %"]], "fr");
+    both([["1 250 = 1 250 $", "1 250 $"], ["37,5 % = {=3/8*100} %", "37,5 %"], ["Coût 80 = 80 $", "Coût 80 $"]], "fr");
   });
   it("two figures stay two", () => {
-    same(["2025 = 214", "$1,200 + $300 = $1,500", "300 + 40 = 40%", "12 × 5 = 60", "5 = 5", "Ratio 3 = 3", "20% = $20", "9.7 ≈ $10", "1 kg = 2.2 lb", "50% = 0.5 kg", "10 = 10.5%", "Room 12 = 12 seats", "$20 = 20 tickets"], "en");
+    same(["2025 = 214", "$1,200 + $300 = $1,500", "300 + 40 = 40%", "12 × 5 = 60", "5 = 5", "Ratio 3 = 3", "20% = $20", "$20 = 20%", "9.7 ≈ $10", "1 kg = 2.2 lb", "50% = 0.5 kg", "10 = 10.5%", "Room 12 = 12 seats", "$20 = 20 tickets", "Zone 3 = $3", "40 = 40%"], "en");
     same(["8 h 30 = 8,5 h", "3 $ = 3 billets"], "fr");
+  });
+  it("two ways to write a share are both kept, when a person could have written them", () => {
+    same(["0.4 = 40%", "Find it: 0.4 × 100% = 40%", "2/5 = 0.4 = 40%", "Whole: 1 = 100%", "0.4*100% = 40%", "0.4 ≈ 40%"], "en");
+    same(["0,4 = 40 %", "2/5 = 0,4 = 40 %"], "fr");
+    both([["2/5 = 0.4 = {=2/5*100}%", "2/5 = 0.4 = 40%"], ["0.4 = {=30/200*100}%", "0.4 = 15%"]], "en");
   });
   it("whose braces or sign are missing is worked out", () => {
     both([["0.15*100}%", "15%"], ["{0.15*100}%", "15%"], ["0.15*100%", "15%"], ["{=45/180*100 %", "25 %"], ["Fuel 3*40} dollars", "Fuel 120 dollars"], ["Up: {=2+2} then {=3*4", "Up: 4 then 12"]], "en");
@@ -34,15 +40,16 @@ describe("a figure of a slide", () => {
   });
   it("braces, stars and shares that are no calculation stay", () => {
     same(["Set {a, b}", "Choose {1 or 2}", "3 * 4 grid", "Rated 4.5*", "0.5 kg at 100%", "Code 12}", "1.15*100%", "Size 10*100 cm"], "en");
+    same(["For ages {4-7}", "From {8-16}", "On 14/11}", "On 14/11/2027}", "Lost 5-1} again", "Always {24/7}", "A sheet of {20×30} cm", "Grades {3+4}"], "en");
   });
   it("what grew is said by what it grew", () => {
     both([["{=230/200*100}% growth", "15% growth"], ["Growth of {=230/200*100}%", "Growth of 15%"], ["Sales up {=(230/200)*100}%", "Sales up 15%"], ["{=230/200*100-1}%", "15%"], ["{=230/200}% more", "15% more"]], "en");
-    both([["Hausse de {=230/200*100} %", "Hausse de 15 %"], ["{=230/200*100} % de plus", "15 % de plus"]], "fr");
+    both([["Hausse de {=230/200*100} %", "Hausse de 15 %"], ["Hausse des frais de garde : {=230/200*100} %", "Hausse des frais de garde : 15 %"], ["Croissance d’ici mai : {=230/200*100} %", "Croissance d’ici mai : 15 %"], ["{=230/200*100} % de plus", "15 % de plus"]], "fr");
   });
   it("a share, a level and a growth that is right stay as they are", () => {
     both([
       ["{=230/200*100}% of last year", "115% of last year"], ["Up to {=230/200*100}% of the goal", "Up to 115% of the goal"], ["{=30/200*100}% growth", "15% growth"], ["{=(230-200)/200*100}% growth", "15% growth"],
-      ["{=600/200*100}% more", "300% more"], ["Group {=230/200*100}%", "Group 115%"], ["{=230/200*100}% moreover", "115% moreover"],
+      ["{=600/200*100}% more", "300% more"], ["Increase: {=230/200*100}% of last year", "Increase: 115% of last year"], ["Increase in visits: {=230/200*100}% of last year", "Increase in visits: 115% of last year"], ["After the rise, sales: {=230/200*100}%", "After the rise, sales: 115%"], ["Increase in rent, new level: {=230/200*100}%", "Increase in rent, new level: 115%"], ["Growth of {=230/200*100}% of the fund", "Growth of 15% of the fund"], ["Group {=230/200*100}%", "Group 115%"], ["{=230/200*100}% moreover", "115% moreover"],
     ], "en");
   });
   it("in the name of a chart too, and a name without one stays word for word", () => {
@@ -53,7 +60,7 @@ describe("a figure of a slide", () => {
   });
   it("a long line takes no time", () => {
     const start = performance.now();
-    for (const text of [`5${" ".repeat(20000)}%`, "1*(2+".repeat(4000), "{=".repeat(8000), "1%=1%".repeat(4000), `{=230/200*100}% ${"growth of ".repeat(3000)}`, `${"{1}".repeat(6000)}1*1`]) workedOut(text, "en");
+    for (const text of [`5${" ".repeat(20000)}%`, "1*(2+".repeat(4000), "{=".repeat(8000), "1%=1%".repeat(4000), "{=1}=".repeat(6000), "1 234 ".repeat(5000), `0.1${" = {=1/2".repeat(4000)}`, `${"growth of a ".repeat(3000)}: {=230/200*100}%`, `{=230/200*100}% ${"growth of ".repeat(3000)}`, `${"{1}".repeat(6000)}1*1`]) workedOut(text, "en");
     assert.ok(performance.now() - start < 1500);
   });
 });
@@ -104,7 +111,7 @@ describe("a draft in a cell", () => {
     assert.deepEqual([drafts, sheet.rows[1][2].value, sheet.rows[2][2].value], [0, 80, 20]);
   });
   it("remarks and labels stay", () => {
-    const notes = ["38 of 42 (=42-4 free)", "55 / 20 = 2.75, so 3", "Paid? = yes", "a = b; c = d", "Is it 3*4?", "Ask Lou: 2 x 3 = 6?"];
+    const notes = ["38 of 42 (=42-4 free)", "55 / 20 = 2.75, so 3", "Paid? = yes", "a = b; c = d", "Is it 3*4?", "Ask Lou: 2 x 3 = 6?", "2 ways: X=5*2? Y=4*2", "2 ways: X = 5*2? Y = 4*2"];
     const { sheet, drafts } = made(["Item", "Note"], ...notes.map((note, i) => [`Line ${i + 1}`, note]), ["Use =2*3? or =2*4?", "a label"]);
     assert.deepEqual([drafts, column({ sheet }, 1), sheet.rows.at(-1)[0].value], [0, [...notes, "a label"], "Use =2*3? or =2*4?"]);
   });

@@ -203,7 +203,8 @@ function namedFigures(cell: Cell, sheet: Sheet, given: Set<number>): Cell | null
   return cell.formula && formula !== cell.formula && !unknownIn(named, given).length ? named : null;
 }
 
-const CALCULATION = /=\s*(?:[A-Z]{2,}\(|[([]*[\p{L}\d][^=?;]*?[-+*/])/gu;
+/** As a sheet writes it: a space before the sign, none after. « A=3*4 » and « A = 3*4 » are words. */
+const CALCULATION = /(?<![^\s(])=(?:[A-Z]{2,}\(|[([]*[\p{L}\d][^=?;]*?[-+*/])/gu;
 /** « no, use =1280*3/16? », « =CEILING(2,1); =CEILING(2,1)*48 »: a model that thinks aloud. « 38 of 42 (=42-4) » is a remark. */
 function isDraft(text: string): boolean {
   if (text.startsWith("=")) return false;
