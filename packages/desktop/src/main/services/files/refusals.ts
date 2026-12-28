@@ -1,5 +1,8 @@
-import { GatewayError } from "@cocoon/gateway";
+import { diskFull, GatewayError, isDiskFull } from "@cocoon/gateway";
 import { w } from "./words.js";
+
+/** The same words, unless a full disk is the reason. */
+const orFull = (cause: unknown, otherwise: GatewayError): GatewayError => (isDiskFull(cause) ? diskFull() : otherwise);
 
 /** What a person reads when a file cannot be opened, made or saved. */
 export const fail = {
@@ -8,11 +11,36 @@ export const fail = {
       `Cocoon cannot open “${name}”. It opens Word, Excel, PowerPoint, CSV, PDF, email, text and picture files.`,
       `Cocoon ne peut pas ouvrir « ${name} ». Il ouvre les fichiers Word, Excel, PowerPoint, CSV, PDF, courriel, texte et image.`,
     )),
-  damaged: (name: string) =>
+  damaged: (name: string, cause?: unknown) =>
+    orFull(cause, new GatewayError("unsupported", w(
+      `“${name}” could not be read. It may be damaged.`,
+      `« ${name} » n’a pas pu être lu. Il est peut-être endommagé.`,
+    ))),
+  locked: (name: string) =>
     new GatewayError("unsupported", w(
-      `“${name}” could not be read. It may be damaged or locked with a password.`,
-      `« ${name} » n’a pas pu être lu. Il est peut-être endommagé ou protégé par un mot de passe.`,
+      `“${name}” is locked with a password. Save a copy without the password, then open the copy.`,
+      `« ${name} » est protégé par un mot de passe. Enregistrez-en une copie sans mot de passe, puis ouvrez la copie.`,
     )),
+  empty: (name: string) =>
+    new GatewayError("unsupported", w(
+      `“${name}” is empty. If it is still being downloaded, wait a moment, then try again.`,
+      `« ${name} » est vide. S’il est encore en téléchargement, attendez un moment, puis réessayez.`,
+    )),
+  /** The disk did not give the file. */
+  unread: (name: string, cause: unknown): GatewayError => {
+    const code = (cause as NodeJS.ErrnoException).code ?? "";
+    if (code === "ENOENT" || code === "ENOTDIR") return fail.missing(name);
+    if (["EACCES", "EPERM", "EBUSY"].includes(code)) {
+      return new GatewayError("not_allowed", w(
+        `This computer does not let Cocoon open “${name}”. Another program may be using it, or you may not have the right to read it.`,
+        `Cet ordinateur ne laisse pas Cocoon ouvrir « ${name} ». Un autre logiciel l’utilise peut-être, ou vous n’avez pas le droit de le lire.`,
+      ));
+    }
+    return new GatewayError("not_found", w(
+      `“${name}” cannot be reached. Check the disk or the network where it is, then try again.`,
+      `« ${name} » est hors d’atteinte. Vérifiez le disque ou le réseau où il se trouve, puis réessayez.`,
+    ));
+  },
   missing: (name: string) =>
     new GatewayError("not_found", w(`“${name}” is no longer there.`, `« ${name} » n’est plus là.`)),
   tooLarge: (name: string) =>
@@ -41,8 +69,8 @@ export const fail = {
       `The formula in cell ${cell} of “${sheet}” looks outside this file, or at a sheet that is not there. Correct it, then save.`,
       `La formule de la cellule ${cell} de « ${sheet} » cherche hors du fichier, ou dans une feuille qui n’existe pas. Corrigez-la, puis enregistrez.`,
     )),
-  notWritten: () =>
-    new GatewayError("internal", w("The file could not be written. Your work is still here.", "Le fichier n’a pas pu être écrit. Votre travail est toujours ici.")),
+  notWritten: (cause?: unknown) =>
+    orFull(cause, new GatewayError("internal", w("The file could not be written. Your work is still here.", "Le fichier n’a pas pu être écrit. Votre travail est toujours ici."))),
   notFilled: (label = "") =>
     new GatewayError("unsupported", w(
       `This form did not take the answer${label ? ` in “${label}”` : ""}. Emojis are often the reason: take them out, then save again. No file was written.`,
@@ -58,6 +86,6 @@ export const fail = {
       `Je n’ai rien trouvé à ce sujet dans les fichiers que j’ai pu lire. Je n’ai pas pu lire ${list}${more > 0 ? ` et ${more} de plus` : ""} : la réponse s’y trouve peut-être.`,
     ));
   },
-  searchFailed: () =>
-    new GatewayError("internal", w("The search did not work. Try again.", "La recherche n’a pas fonctionné. Réessayez.")),
+  searchFailed: (cause: unknown) =>
+    orFull(cause, new GatewayError("internal", w("The search did not work. Try again.", "La recherche n’a pas fonctionné. Réessayez."))),
 };

@@ -32,7 +32,6 @@ REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
     "openpyxl==3.1.5",
     "pillow==11.1.0",
     "pydantic==2.10.6",
-    "pypdf==6.14.2",
     "pypdfium2==5.16.0",
     "python-docx==1.1.2",
     "python-pptx==1.0.0",
@@ -295,7 +294,7 @@ def verify_linux_runtime(out_root: pathlib.Path, skip_tesseract: bool = False) -
         *sterile_prefix,
         str(out_root / "python_env" / "bin" / "python3"),
         "-c",
-        "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, pypdf, PIL, truststore; "
+        "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, PIL, truststore; "
         "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
     ])
     result: dict[str, Any] = {"verified": True, "skipped": False, "pythonImports": py_check.stdout.strip()}

@@ -7,7 +7,7 @@ const { choice, sourceIds, lines, json, g, compile } = await at("grammar");
 const { createLlamaModel } = await at("client");
 const { loopbackTransport } = await at("transport");
 const { leaning } = await import("../../packages/harness/dist/check/judge.js");
-const { createGuard } = await at("guard");
+const { createGuard, createTextGuard } = await at("guard");
 const { profileFor } = await at("profiles");
 
 const signal = new AbortController().signal;
@@ -61,6 +61,74 @@ test("the guard sees loops, not tables or drawings", () => {
   assert.equal(createGuard().push(`Start${" ".repeat(100)}`), "runaway");
   assert.equal(createGuard().push("| a | b |\n|---|---|\n".repeat(20)), undefined);
   assert.equal(createGuard().push("┌──────┐\n│      │\n".repeat(20)), undefined);
+});
+
+/** What the guard says of a text that comes word by word: null when it lets the whole of it through. */
+const heard = (text, given = []) => {
+  const guard = createTextGuard(given);
+  for (let at = 0; at <= text.length; at += 5) {
+    const said = guard.push(text.slice(0, at));
+    if (said) return [said, at];
+  }
+  return null;
+};
+const SENTENCE = "The library lends out books and games until six in the evening. ";
+
+test("a text for the person may say a sentence many times", () => {
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  assert.equal(heard(days.map((day) => `${day}: ${SENTENCE}\n`).join("")), null);
+  assert.equal(heard(days.map((_, i) => `${i + 1}. ${SENTENCE}\n`).join("")), null);
+  assert.equal(heard(`${SENTENCE}\nThe rent is due on the first.\n${SENTENCE}\nPets are welcome.\n${SENTENCE}\nThe roof was redone.\n${SENTENCE}`), null);
+  assert.equal(heard(`${SENTENCE.repeat(2)}Thank you for reading this far, and see you soon.`), null);
+});
+
+test("a sheet to fill in comes whole, and one that never ends is stopped", () => {
+  const lines = ["Name: ____ Phone: ____\n", "Nom : ________ Signature : ________ Arrivée : ________\n", "- [ ] Windows shut, heating down, lights out\n", "☐ Ranger les chaises de la grande salle\n", "Prénom : … Âge : …\n"];
+  for (const line of lines) {
+    assert.equal(heard(`Here it is.\n\n${line.repeat(40)}\nThank you.`), null, line);
+    assert.equal(heard(line.repeat(300))[0], "loop", line);
+  }
+  const card = "Participant\nName: ____\nPhone: ____\nEmergency contact: ____\nAllergies: ____\n\n";
+  assert.equal(heard(card.repeat(25)), null);
+});
+
+test("the same line may stand for each day of a month, not a whole page again and again", () => {
+  const line = "Water the plants, feed the cat, take in the mail\n";
+  assert.equal(heard(line.repeat(30)), null);
+  assert.equal(heard("Oui\n".repeat(30)), null);
+  assert.equal(heard(line.repeat(90))[0], "loop");
+  assert.ok(heard(line.repeat(90))[1] < line.length * 33);
+  const page = `${Array.from({ length: 12 }, (_, i) => `The ${"abcdefghijkl"[i]} room is cleaned before noon by the team of the ${"abcdefghijkl"[11 - i]} floor.`).join("\n")}\n\n`;
+  assert.equal(heard(page.repeat(2)), null);
+  assert.ok(heard(page.repeat(12))[1] < page.length * 4);
+});
+
+test("a few words said again inside a line are no loop", () => {
+  assert.equal(heard(`They all sang ${"la ".repeat(17)}until the bell rang.`), null);
+  assert.equal(heard(`It was a very, very, very, very, very long day.`, [SENTENCE.repeat(4)]), null);
+});
+
+test("a refrain is let through as often as what was given says it", () => {
+  const song = "Row the boat along the river, row it home tonight. ".repeat(5);
+  assert.equal(heard(song, ["Translate this:", song]), null);
+  assert.equal(heard("Ramez sur la rivière, ramez jusqu’à la maison ce soir. ".repeat(5), [song]), null);
+  assert.equal(heard(song.repeat(3), [song])[0], "loop");
+});
+
+test("a text that only goes round is stopped", () => {
+  const [said, at] = heard(`Here is the letter. ${SENTENCE.repeat(40)}`);
+  assert.equal(said, "loop");
+  assert.ok(at < SENTENCE.length * 4 + 60, `${at}`);
+  const page = "The roof was redone in May by two workers. Pets are welcome in the garden all year. The rent is due on the first. ";
+  assert.equal(heard(page.repeat(12))[0], "loop");
+  assert.equal(heard(page.repeat(12), [page.repeat(1)])[0], "loop");
+  assert.equal(heard(`Start${" ".repeat(200)}`)[0], "runaway");
+});
+
+test("the guard of a text takes no time", () => {
+  const start = performance.now();
+  heard("one two three ".repeat(3000).replaceAll("three", () => String(Math.random())), ["la la la ".repeat(20_000)]);
+  assert.ok(performance.now() - start < 8000, `${performance.now() - start}`);
 });
 
 test("the body: no thoughts under a grammar, the form in words, usage and speed", async () => {

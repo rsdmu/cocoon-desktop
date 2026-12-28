@@ -13,6 +13,7 @@ import type {
   SessionSummary,
   Settings,
 } from "./workspace.js";
+import type { VoiceEvent, VoiceStatus } from "./voice.js";
 
 /**
  * The local gateway: HTTP + server-sent events on 127.0.0.1, the only way from a screen to the work.
@@ -110,6 +111,7 @@ export const GATEWAY = {
  *        GET    /api/model                                          → ModelReadinessStatus
  *        POST   /api/model/prepare        {upgrade?}                → 202
  *        POST   /api/model/cancel | /rollback                       → ModelReadinessStatus
+ *        Voice: the routes stand in `voice.ts`.
  *        GET    /api/diagnostics                                    → DiagnosticsInfo
  *        GET    /api/licences                                       → {text}
  */
@@ -165,6 +167,8 @@ export interface AppState {
   grants: FileGrant[];
   examples: Example[];
   model: ModelReadinessStatus;
+  /** Absent: this Cocoon has no voice, or the client is not the window of this computer. No microphone is shown. */
+  voice?: VoiceStatus;
   /** Who is asking: this client. */
   me: { deviceId: string; kind: ClientKind; scope: DeviceScope };
   host: HostAbilities;
@@ -190,7 +194,8 @@ export type GatewayEvent =
   | { type: "device"; device: Device }
   | { type: "settings"; settings: Settings }
   | { type: "grants"; grants: FileGrant[] }
-  | { type: "model"; status: ModelReadinessStatus; progress: ModelSetupProgressEvent | null };
+  | { type: "model"; status: ModelReadinessStatus; progress: ModelSetupProgressEvent | null }
+  | VoiceEvent;
 
 export type GatewayEventType = GatewayEvent["type"];
 

@@ -3,10 +3,13 @@ import {
   readSourceRef,
   type AppState,
   type CanvasDoc,
+  type Cell,
   type ChangeSet,
   type ChatMessage,
   type Comparison,
   type Device,
+  type DocContent,
+  type DocOp,
   type GatewayEvent,
   type RunStep,
   type SessionDetail,
@@ -168,12 +171,34 @@ export function messageFor(guard: Guard, whole: ChatMessage): ChatMessage {
 /** The same for where the new words were read. */
 export function changesFor(guard: Guard, set: ChangeSet): ChangeSet {
   if (!guard.narrow) return set;
-  return { ...set, changes: set.changes.map((change) => (change.sources ? { ...change, sources: change.sources.map(nameOnly) } : change)) };
+  return { ...set, changes: set.changes.map((change) => ({ ...change, op: opWith(change.op, named), ...(change.sources ? { sources: change.sources.map(nameOnly) } : {}) })) };
 }
 
 /** Paths of this computer say who the person is and how they file things: not for a phone. */
 export function docFor(guard: Guard, doc: CanvasDoc): CanvasDoc {
-  return guard.narrow ? { ...doc, sourcePath: null, savedPath: null } : doc;
+  return guard.narrow ? { ...doc, content: contentFor(doc.content), sourcePath: null, savedPath: null } : doc;
+}
+
+/** Where a cell was read: a phone is given the name of the file. */
+const named = (cell: Cell): Cell => (cell.from ? { ...cell, from: { ...cell.from, sourcePath: cell.from.fileName } } : cell);
+const contentFor = (content: DocContent): DocContent =>
+  content.kind === "sheet" ? { ...content, sheets: content.sheets.map((sheet) => ({ ...sheet, rows: sheet.rows.map((row) => row.map(named)) })) } : content;
+
+function opWith(op: DocOp, each: (cell: Cell) => Cell): DocOp {
+  if (op.op === "set_cells") return { ...op, cells: op.cells.map((one) => ({ ...one, cell: one.cell && each(one.cell) })) };
+  return op.op === "add_sheet" ? { ...op, sheet: { ...op.sheet, rows: op.sheet.rows.map((row) => row.map(each)) } } : op;
+}
+
+/** What a phone writes in a cell keeps the source it was shown, with its place on the computer. It can give no other. */
+export function opsOf(guard: Guard, { content }: CanvasDoc, ops: DocOp[]): DocOp[] {
+  if (!guard.narrow || content.kind !== "sheet") return ops;
+  const known = content.sheets.flatMap((sheet) => sheet.rows.flatMap((row) => row.flatMap(({ from }) => from ?? [])));
+  return ops.map((op) => opWith(op, (cell) => {
+    if (!cell.from) return cell;
+    const { from: said, ...rest } = cell;
+    const from = known.find((one) => one.fileName === said.fileName && one.location === said.location && one.excerpt === said.excerpt);
+    return { ...rest, ...(from ? { from } : {}) };
+  }));
 }
 
 /** How the page looks and speaks, and if the memory is open to it. The letterhead, the vocabulary and the folders say who the person is. */

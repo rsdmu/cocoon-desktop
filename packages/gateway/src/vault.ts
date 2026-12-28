@@ -9,6 +9,7 @@ const TAG = 16;
 const EXT = ".sealed";
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 const MAX_DEPTH = 6;
+const RETRY_MS = 5_000;
 
 /** Capitals are marked, because « A » and « a » are the same file on macOS and Windows. */
 const toDisk = (segment: string): string => segment.replace(/[A-Z]/g, (c) => `^${c.toLowerCase()}`);
@@ -36,6 +37,30 @@ function syncFolder(folder: string): void {
   } catch {
     // Windows cannot sync a folder. The rename is still atomic.
   }
+}
+
+function bytesOf(value: unknown): Buffer {
+  const text = JSON.stringify(value);
+  if (text === undefined) throw new Error("Nothing to write.");
+  return Buffer.from(text, "utf8");
+}
+
+function seal(key: Buffer, name: string, bytes: Buffer): Buffer {
+  const nonce = crypto.randomBytes(NONCE);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, nonce, { authTagLength: TAG });
+  cipher.setAAD(Buffer.from(name, "utf8"));
+  const body = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), body]);
+}
+
+/** Throws when the bytes were changed, or sealed under another name or key. */
+function unseal(key: Buffer, name: string, sealed: Buffer): Buffer {
+  const head = MAGIC.length;
+  if (sealed.length < head + NONCE + TAG || !sealed.subarray(0, head).equals(MAGIC)) throw new Error("format");
+  const cipher = crypto.createDecipheriv("aes-256-gcm", key, sealed.subarray(head, head + NONCE), { authTagLength: TAG });
+  cipher.setAAD(Buffer.from(name, "utf8"));
+  cipher.setAuthTag(sealed.subarray(head + NONCE, head + NONCE + TAG));
+  return Buffer.concat([cipher.update(sealed.subarray(head + NONCE + TAG)), cipher.final()]);
 }
 
 /**
@@ -67,8 +92,15 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
     console.error(`[vault] « ${name} » does not open and was set aside.`);
   };
 
+  /** What the disk refused, most often because it is full. */
+  const late = new Map<string, Buffer>();
+  const listeners: Array<(name: string) => void> = [];
+  let timer: NodeJS.Timeout | undefined;
+
   const readBytes = (name: string): Buffer | null => {
     const file = fileOf(name);
+    const waiting = late.get(name);
+    if (waiting) return waiting;
     let sealed: Buffer;
     try {
       sealed = fs.readFileSync(file);
@@ -81,14 +113,7 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
       });
     }
     try {
-      const head = MAGIC.length;
-      if (sealed.length < head + NONCE + TAG || !sealed.subarray(0, head).equals(MAGIC)) throw new Error("format");
-      const open = crypto.createDecipheriv("aes-256-gcm", key, sealed.subarray(head, head + NONCE), {
-        authTagLength: TAG,
-      });
-      open.setAAD(Buffer.from(name, "utf8"));
-      open.setAuthTag(sealed.subarray(head + NONCE, head + NONCE + TAG));
-      return Buffer.concat([open.update(sealed.subarray(head + NONCE + TAG)), open.final()]);
+      return unseal(key, name, sealed);
     } catch {
       setAside(file, name);
       return null;
@@ -99,15 +124,12 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
     const file = fileOf(name);
     const folder = path.dirname(file);
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    const nonce = crypto.randomBytes(NONCE);
-    const seal = crypto.createCipheriv("aes-256-gcm", key, nonce, { authTagLength: TAG });
-    seal.setAAD(Buffer.from(name, "utf8"));
-    const body = Buffer.concat([seal.update(bytes), seal.final()]);
+    const sealed = seal(key, name, bytes);
     const temp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
       const fd = fs.openSync(temp, "wx", 0o600);
       try {
-        fs.writeFileSync(fd, Buffer.concat([MAGIC, nonce, seal.getAuthTag(), body]));
+        fs.writeFileSync(fd, sealed);
         fs.fsyncSync(fd);
       } finally {
         fs.closeSync(fd);
@@ -118,6 +140,26 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
       throw error;
     }
     syncFolder(folder);
+    late.delete(name);
+  };
+
+  const flush = (): void => {
+    clearTimeout(timer);
+    timer = undefined;
+    for (const [name, bytes] of [...late]) {
+      try {
+        writeBytes(name, bytes);
+      } catch {
+        continue;
+      }
+      for (const listener of listeners) listener(name);
+    }
+    if (late.size) later();
+  };
+
+  const later = (): void => {
+    timer ??= setTimeout(flush, RETRY_MS);
+    timer.unref?.();
   };
 
   return {
@@ -133,29 +175,44 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
         return null;
       }
     },
-    write(name, value) {
-      const text = JSON.stringify(value);
-      if (text === undefined) throw new Error("Nothing to write.");
-      writeBytes(name, Buffer.from(text, "utf8"));
+    write: (name, value) => writeBytes(name, bytesOf(value)),
+    keep(name, value) {
+      const bytes = bytesOf(value);
+      try {
+        writeBytes(name, bytes);
+      } catch (error) {
+        late.set(name, bytes);
+        later();
+        try {
+          console.error(`[vault] « ${name} » is not on the disk yet: ${(error as NodeJS.ErrnoException).code ?? "refused"}.`);
+        } catch {
+          // The log is on the same full disk: the work is held all the same.
+        }
+      }
     },
+    late: (name) => (name ? late.has(name) : late.size > 0),
+    whenKept: (listener) => void listeners.push(listener),
+    flush,
     remove(name) {
+      late.delete(name);
       fs.rmSync(fileOf(name), { force: true });
     },
-    size: (name) => fs.statSync(fileOf(name), { throwIfNoEntry: false })?.size ?? 0,
+    size: (name) => late.get(name)?.length ?? fs.statSync(fileOf(name), { throwIfNoEntry: false })?.size ?? 0,
     list(folder) {
       const parts = checked(folder);
-      let entries: fs.Dirent[];
+      const waiting = [...late.keys()].filter((name) => name.startsWith(`${folder}/`) && !name.includes("/", folder.length + 1));
+      let entries: fs.Dirent[] = [];
       try {
         entries = fs.readdirSync(folderOf(parts), { withFileTypes: true });
       } catch {
-        return [];
+        // No such folder yet.
       }
-      return entries
+      const kept = entries
         .filter((entry) => entry.isFile() && entry.name.endsWith(EXT))
         .map((entry) => fromDisk(entry.name.slice(0, -EXT.length)))
         .filter((id) => SEGMENT.test(id))
-        .map((id) => `${folder}/${id}`)
-        .sort();
+        .map((id) => `${folder}/${id}`);
+      return [...new Set([...kept, ...waiting])].sort();
     },
   };
 }

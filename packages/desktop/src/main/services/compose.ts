@@ -45,6 +45,9 @@ import { createSystem } from "./system.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// What Cocoon says can go to a file, on a disk that is full: without a listener, Node ends the program.
+for (const out of [process.stdout, process.stderr]) out.on("error", () => undefined);
+
 export interface ComposeInput {
   dataDir: string;
   /** The person chose the data folder: what they save goes there too, not in their documents. */
@@ -68,6 +71,8 @@ export interface Composed {
   address(): string;
   /** The computer is locked: no phone keeps a way in. */
   lock(): void;
+  /** Some work is not on the disk, which refuses it. */
+  unkept(): boolean;
   dispose(): Promise<void>;
 }
 
@@ -239,6 +244,10 @@ export function compose(input: ComposeInput): Composed {
       return { url: address() };
     },
 
+    unkept() {
+      vault.flush();
+      return vault.late();
+    },
     dispose() {
       // No more requests, then what does the work, then the engine under it, then the last writes.
       disposing ??= (async () => {
@@ -246,8 +255,8 @@ export function compose(input: ComposeInput): Composed {
         system.cancelModel();
         const steps: Array<() => unknown> = [
           () => gateway.stop(), () => engine.dispose(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
-          () => plugins.dispose(), () => model.dispose(), () => bridge.dispose(), () => sessions.dispose(),
-          () => copies.dispose(),
+          () => plugins.dispose(), () => model.dispose(), () => bridge.close(), () => sessions.dispose(),
+          () => copies.dispose(), () => vault.flush(),
         ];
         for (const step of steps) await Promise.resolve().then(step).catch(() => undefined);
       })();

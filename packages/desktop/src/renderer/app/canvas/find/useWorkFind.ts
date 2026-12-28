@@ -77,9 +77,16 @@ export function useWorkFind(doc: CanvasDoc, root: RefObject<HTMLElement | null>)
     const draw = () => { frame = 0; mark(room, bySpot, now); };
     draw();
     // Editors draw again as one writes, turns to a slide or scrolls a long sheet.
-    const drawn = new MutationObserver(() => { frame ||= requestAnimationFrame(draw); });
+    const again = () => { frame ||= requestAnimationFrame(draw); };
+    const drawn = new MutationObserver(again);
     drawn.observe(room, { subtree: true, childList: true, characterData: true });
+    room.addEventListener("scroll", again, { capture: true, passive: true });
+    // A window made taller shows more places.
+    const sized = new ResizeObserver(again);
+    sized.observe(room);
     return () => {
+      sized.disconnect();
+      room.removeEventListener("scroll", again, { capture: true });
       drawn.disconnect();
       cancelAnimationFrame(frame);
     };

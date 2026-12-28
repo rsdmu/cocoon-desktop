@@ -12,6 +12,21 @@ const AGAIN = /^[*_#\s]*(?:corrected|corrected (?:sentence|version|answer|text)|
 /** It speaks of its orders, or of the passages as such: « only passage [1] is cited as instructed ». */
 const ORDERS = /\b(?:constraints? (?:is |are )?met|as instructed|as requested in the instructions|consignes? respectees?|comme demande dans les consignes)\b|\b(?:documented|stated|mentioned|cited|indique|mentionne|documente)[a-z]* (?:in|dans|by|par) (?:the |le )?passages? \[\d/;
 
+/** The model names what it was shown as only Cocoon names it, and speaks of who asks: it was thinking on the page. */
+const SHOWN = /untrusted[_ ]data/i;
+const ASKER = /the user\b|system (?:prompt|says)\b|prompt says\b/i;
+/** « …no comment.Hi Ana »: it stops thinking and writes, without a space. */
+const BEGINS = /(?<=[.!?…»”]|[.!?]")(?=[\p{Lu}«“*#])/u;
+
+/** Working text goes, and the work that follows it stays. Nothing after it: nothing was written. `given`: all that the person wrote or showed. */
+export function withoutThinking(text: string, given: string): string {
+  if (!SHOWN.test(text) || !ASKER.test(text) || SHOWN.test(given)) return text;
+  const last = Math.max(...[SHOWN, ASKER].map((sign) => [...text.matchAll(new RegExp(sign, "gi"))].at(-1)!.index));
+  const after = text.slice(last);
+  const at = after.search(BEGINS);
+  return at < 0 ? "" : after.slice(at).trim();
+}
+
 function withoutRestart(text: string, theirs: (part: string) => boolean): string {
   const lines = text.split("\n");
   const at = lines.findIndex((line, i) => i > 0 && AGAIN.test(fold(line)) && !theirs(line));
@@ -31,7 +46,7 @@ const introduces = (line: string): boolean => /[a-z]/.test(line) && LEAD.test(li
 
 /** What the model says around the work: thinking, markers, « Here is the draft: », offers to change it. */
 export function stripLeftovers(draft: string, brief: Brief): string {
-  let text = draft.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").replace(/^[\s\S]*?<\/think>/, "").replace(MARKERS, "").replace(PROTOCOL, "").trim();
+  let text = withoutThinking(draft, brief.sources.map((s) => s.text).join("\n")).replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").replace(/^[\s\S]*?<\/think>/, "").replace(MARKERS, "").replace(PROTOCOL, "").trim();
   const paragraphs = text.split(/\n{2,}|\n(?=```)/);
   const own = brief.sources.map((s) => fold(s.text));
   /** The person's own text may open or end this way. */

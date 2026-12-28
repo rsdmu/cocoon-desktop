@@ -1,6 +1,6 @@
 # Data map
 
-What Cocoon stores, what leaves the computer, and where the code does it. Read from the code on December 24, 2026. The notice ([EN](PRIVACY.en.md), [FR](PRIVACY.fr.md)) says nothing that is not here. A change to one of these paths changes this file and the notice.
+What Cocoon stores, what leaves the computer, and where the code does it. Read from the code on December 28, 2026. The notice ([EN](PRIVACY.en.md), [FR](PRIVACY.fr.md)) says nothing that is not here. A change to one of these paths changes this file and the notice.
 
 « Data folder »: `cocoon-state` in the application data folder of the person's account (`packages/desktop/src/main/main.ts`).
 « Sealed »: AES-256-GCM, one file a record (`packages/gateway/src/vault.ts`). The key is wrapped by the system: Keychain, DPAPI or Secret Service (`services/hostElectron.ts`, `createSafeKeeper`). Without a system store, and always when Cocoon is started without its window (`serve.ts`), the key is a file that only the person's account can read (`keeper.ts`).
@@ -11,6 +11,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 |---|---|---|---|
 | Conversations, proposed changes, approvals | `vault/sessions` | Sealed | Until the person deletes them; or 0, 30, 90 or 365 days when they choose it (`sessions/retention.ts`). Asked what was said before, Cocoon reads the other conversations (`engine/past.ts`), never those without memory, nor from a phone, nor with the memory off. The passages it cites stay in the new conversation until that one is deleted |
 | Working documents, their versions, pictures, originals | `vault` (`docs`, `docsource`, `originals`…) | Sealed | With their conversation |
+| Invoices given in the window, when a sheet is made from them | `vault/docuploads` (`docs/maker.ts`) | Sealed | With their sheet: deleted with its conversation. A phone cannot open them from there, and is given their names only. The sheet says beside each value the file and the line it was read from; a saved Excel file has the name of the file only |
 | Settings, letterhead, signature | `vault/app` | Sealed | Until changed |
 | What the person asked Cocoon to remember: their own typed words, the day, the title of the conversation, and what it took the place of. Of an offer to remember, only a fingerprint | `vault/app/memory` (`memory/store.ts`) | Sealed | Until the person deletes it in the settings, one line at a time or all at once. Deleting conversations leaves it. A line deleted with « Forget … » stands whole in that conversation, for « Undo », until the conversation is deleted. No password, card, bank or social insurance number that Cocoon recognizes is kept there |
 | Account address, sign-in tokens, setup values | `vault/connectors` | Sealed | Tokens and address: until disconnected. Setup values: stay after disconnecting |
@@ -19,7 +20,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Copies made before a file is replaced | `vault/backups` | Sealed | As long as the same setting says (`files/tidy.ts`), or until the person deletes them there (`DELETE /api/replaced`); deleting conversations leaves them |
 | Allowed files and folders, list of saves (paths, dates, fingerprints) | Permission file in the data folder | **Not sealed** | Permission: until removed. List of saves: no limit |
 | Files saved by the person | The folder they choose; `Documents/Cocoon` by default | As that folder | The person decides |
-| Files given through a browser | Memory, then a private temporary folder | Account only | 1 hour (`docs/uploads.ts`) |
+| Files given through a browser or dropped in the window | Memory, then a private temporary folder | Account only | 1 hour (`docs/uploads.ts`), except the invoices above |
 | Working copies during one act | `files/work` | Account only | Deleted after the act, and at the next start |
 | Records that no longer open | `vault/*.damaged` | Sealed | No limit |
 | Assistant files, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |

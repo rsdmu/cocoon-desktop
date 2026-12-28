@@ -222,6 +222,19 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void, sto
   });
 }
 
+/** The sound goes as it is: no JSON around it. */
+async function dictate(wire: Wire, id: string, part: number, last: boolean, wav: Blob, signal?: AbortSignal): Promise<{ text: string }> {
+  const query = { part: String(part), last: last ? "1" : undefined };
+  const response = await fetch(wire.address(`/api/voice/dictations/${encodeURIComponent(id)}`, query), {
+    method: "POST", headers: { ...wire.bearer(), "content-type": "audio/wav" }, body: wav, cache: "no-store", signal,
+  }).catch(() => {
+    throw offline();
+  });
+  const body = parse(await response.text().catch(() => ""));
+  if (!response.ok) throw wire.failed(response.status, body);
+  return body as { text: string };
+}
+
 /** The choices leave one after the other: one that never ends would hold those made after it. */
 const SETTINGS_MS = 8000;
 
@@ -325,6 +338,10 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     prepareModel: (upgrade) => post("/api/model/prepare", { upgrade }),
     cancelModel: () => post("/api/model/cancel"),
     rollbackModel: () => post("/api/model/rollback"),
+    prepareVoice: () => post("/api/voice/prepare"),
+    cancelVoice: () => post("/api/voice/cancel"),
+    dictate: (...said) => dictate(wire, ...said),
+    dropDictation: (one) => remove(`/api/voice/dictations/${id(one)}`),
     diagnostics: () => get("/api/diagnostics"),
     licences: async () => (await get<{ text: string }>("/api/licences")).text,
   };

@@ -1,6 +1,7 @@
 import { languageOf } from "@cocoon/harness";
 import { newId, parseInput, type DocOp, type LocaleCode, type Slide } from "@cocoon/shared";
-import { alike, bare, commas, inDollars, ofGiven, ofItsLine, tied, untied, worked, workedOut, written, yearly } from "./deckFigures.js";
+import { alike, commas, inDollars, ofGiven, ofItsLine, tied, untied, workedOut, written, yearly } from "./deckFigures.js";
+import { bare, worked } from "./deckMend.js";
 import { capital, cutRows, inWords, ownName, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
 import { holds, partsOf } from "./deckRoom.js";
 import { slideOf } from "./draft.js";
@@ -92,7 +93,7 @@ function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: st
   const said = all.findIndex(isValue) > 0 ? all.slice(all.findLastIndex(isValue) + 1) : [];
   const parts = all.slice(0, all.length - said.length);
   // « Cost of the project, $60,000 »: a comma inside a number parts nothing.
-  const names = parts.filter((p) => !values.includes(p)).join(", ").split(/\s*;\s*|\s*,(?!\d{3}(?!\d))\s*/).filter(Boolean).map(stripMarks);
+  const names = parts.filter((p) => !values.includes(p)).join(", ").split(/\s*;\s*|\s*,(?!\d{3}(?!\d))\s*/).filter(Boolean).map(stripMarks).map((name) => (name.includes("{") ? commas(workedOut(name, locale), locale) : name));
   const percent = /%|percent|pour ?cent|share|part\b/.test(fold(parts.filter((p) => !values.includes(p)).join(" ")));
   const labels: string[] = [];
   const rows: number[][] = [];

@@ -23,11 +23,12 @@ export function collectModelCandidateDirs(options: {
   modelsDir?: string;
   resourcesPath?: string;
   workspaceRoots?: string[];
-  extraDir?: string;
+  stateDir?: string;
 }): string[] {
   const dirs: string[] = [];
-  if (options.extraDir) {
-    dirs.push(path.resolve(options.extraDir));
+  // Where the app downloads them, first as it does itself: they may lie there while no record says so.
+  if (options.stateDir) {
+    dirs.push(path.resolve(options.stateDir, "models"));
   }
   if (options.modelsDir) {
     dirs.push(path.resolve(options.modelsDir));

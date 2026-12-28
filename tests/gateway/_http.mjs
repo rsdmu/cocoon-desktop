@@ -42,7 +42,10 @@ export const SETTINGS = {
   letterhead: { name: "PRIVATE", signature: "PRIVATE" }, terminology: [{ use: "PRIVATE", insteadOf: "x" }], saveFolder: "/PRIVATE",
 };
 /** A blank filled with the lease of the computer, another with the draft in Cocoon, and one the person asked for. */
-export const changeSet = (id, docId) => ({ id, docId, changes: [{ id: "c_1", before: "Name:", after: "Name: Ana", sources: cited }, { id: "c_2", before: "a", after: "b" }] });
+export const changeSet = (id, docId) => ({ id, docId, changes: [
+  { id: "c_1", op: { op: "set_title", title: "Ana" }, before: "Name:", after: "Name: Ana", sources: cited },
+  { id: "c_2", op: { op: "set_cells", sheetId: "sh", cells: [{ row: 1, col: 1, cell: null }, { row: 1, col: 2, cell: { value: 5, from: cited[0] } }] }, before: "a", after: "b" },
+] });
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Every call is noted, so that a refused request can be shown to have reached nothing. */
@@ -113,7 +116,7 @@ export function fakes() {
       // Off for phones. A test turns it on.
       open: ({ device: { kind } }) => (kind === "phone" ? "phone" : "open"),
     },
-    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {} }),
+    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {}, warm: undefined }),
     approvals: group("approvals", { decide: {} }),
     connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),
     plugins: group("plugins", { list: [{ id: "p", settingsValues: { key: "PRIVATE" } }], install: {}, accept: {}, patch: {}, remove: undefined }),

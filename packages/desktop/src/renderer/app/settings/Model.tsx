@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MODEL_TIERS, type ModelReadinessStatus, type ModelSetupProgressEvent } from "@cocoon/shared";
+import { isWeak } from "../../client/assistant.js";
 import { client, useLocale, useModel } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
@@ -54,12 +55,12 @@ function ModelBody({ status, progress }: { status: ModelReadinessStatus; progres
       {!working && (status.canUpgradePrecision || status.canRollback) ? (
         <div className="st-lines">
           {status.canUpgradePrecision ? (
-            <Line name={t("upgradeLine")}>
+            <Line name={t(status.training === "off" ? "trained" : "upgradeLine")}>
               <Button busy={asked === "prepare"} onPress={() => void run("prepare", () => client().prepareModel(true))}>{t("upgrade")}</Button>
             </Line>
           ) : null}
           {status.canRollback ? (
-            <Line name={t("previous")}>
+            <Line name={t(status.training === "on" ? "untrained" : "previous")}>
               <Button busy={asked === "back"} hold={{ how: t("holdBack"), again: t("holdBackAgain") }} onPress={() => void run("back", () => client().rollbackModel())}>{t("goBack")}</Button>
             </Line>
           ) : null}
@@ -68,7 +69,8 @@ function ModelBody({ status, progress }: { status: ModelReadinessStatus; progres
       <More label={t("technical")}>
         <Facts
           items={[
-            [status.activeTier ? t("current") : t("recommended"), t(`tier_${status.activeTier ?? status.recommendedTier}`)],
+            // Nothing is recommended where nothing can run.
+            ...(status.activeTier || !isWeak(status) ? [[status.activeTier ? t("current") : t("recommended"), t(`tier_${status.activeTier ?? status.recommendedTier}`)] as [string, string]] : []),
             ...(known && status.installedModelPresent ? [[t("onDisk"), size(locale, tier.modelSizeBytes)] as [string, string]] : []),
             [t("freeDisk"), gigabytes(locale, status.freeDiskGb)],
             [t("precision"), status.activeQuantization ?? "—"],

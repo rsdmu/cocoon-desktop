@@ -305,7 +305,8 @@ def _write_model_cell(
             value = cell.value
         if want.get("format") == "date" and isinstance(value, str):
             try:
-                value = dt.datetime.fromisoformat(value)
+                # A day alone: with an hour, Excel would show « 0:00:00 » after it.
+                value = dt.date.fromisoformat(value) if len(value) == 10 else dt.datetime.fromisoformat(value)
             except ValueError:
                 pass
         hour = _time_of(value)

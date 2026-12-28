@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./tiers.js";
 export * from "./workspace.js";
+export * from "./sourceRef.js";
 export * from "./formField.js";
 export * from "./gateway.js";
 export * from "./formula.js";
@@ -8,3 +9,4 @@ export * from "./docOps.js";
 export * from "./marks.js";
 export * from "./signature.js";
 export * from "./memory.js";
+export * from "./voice.js";

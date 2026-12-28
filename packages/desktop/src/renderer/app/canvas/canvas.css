@@ -12,6 +12,15 @@
   color: var(--ct-ink);
 }
 
+/* On the edge of the text and of the request. */
+.cv-unwritten {
+  flex: none;
+  align-self: center;
+  width: 100%;
+  max-width: var(--ct-w-read);
+  padding: var(--ct-space-2) var(--ct-space-5);
+}
+
 .cv-room {
   position: relative;
   flex: 1 1 0;
@@ -52,7 +61,7 @@
   justify-content: center;
 }
 
-.cv-canvas[data-phone]:not(:has(.cv-work:focus-within, .cv-rail:focus-within, .cv-rail [aria-expanded="true"])) > .cv-rail,
+.cv-canvas[data-phone]:not(:has(.cv-work:focus-within, .cv-rail:focus-within, .cv-rail [aria-expanded="true"], .cv-rail .vo-level)) > .cv-rail,
 .cv-rail:empty {
   display: none;
 }

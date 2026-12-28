@@ -265,6 +265,7 @@ describe("routes", () => {
     await passes("POST", "/api/messages/m_1/offer", { answer: "yes" }, ["memory.answer", "m_1", "yes"]);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
     await passes("POST", "/api/model/prepare", {}, ["system.prepareModel", false], 202);
+    await passes("POST", "/api/model/warm", undefined, ["engine.warm"], 204);
     await passes("POST", "/api/settings/reset", { keys: ["theme"] }, ["settings.reset", ["theme"]]);
     for (const [method, target, json, status] of [
       ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400],
@@ -351,7 +352,7 @@ describe("a phone", () => {
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
       ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
-      ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
+      ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"], ["POST", "/api/model/warm"],
       ["GET", "/api/diagnostics"], ["GET", "/api/licences"],
       says({ attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "t" }] }),
       says({ attachments: [{ kind: "connector", connectorId: "browser", name: "t" }] }),
@@ -377,6 +378,21 @@ describe("a phone", () => {
     }
     assert.deepEqual((await phone("GET", "/api/docs/doc_1/history")).body.map((e) => e.id), ["h_rev"]);
     assert.doesNotMatch((await phone("POST", "/api/docs/doc_1/ops", { baseRevision: 1, ops: [] })).text, /Users\/me/);
+  });
+
+  it("opens again only what was just given to it, and names no source of its own", async () => {
+    await phone("POST", "/api/sessions/s_1/docs", { uploadId: "u_1" });
+    assert.deepEqual(calls.at(-1), ["docs.open", "s_1", { uploadId: "u_1", kept: false }]);
+    const from = { sourcePath: "/etc/hosts", fileName: "hosts", location: "page 1", excerpt: "x" };
+    const ops = [{ op: "set_cells", sheetId: "s", cells: [{ row: 0, col: 0, cell: { value: 1, from } }] }];
+    const { get } = services.docs;
+    services.docs.get = (id) => ({ ...get(id), content: { kind: "sheet", sheets: [] } });
+    try {
+      await phone("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops });
+      assert.deepEqual(calls.at(-1).slice(0, 4), ["docs.apply", "doc_1", 3, [{ ...ops[0], cells: [{ row: 0, col: 0, cell: { value: 1 } }] }]]);
+    } finally {
+      services.docs.get = get;
+    }
   });
 
   it("gets its conversation and the look, and nothing private, even while it waits", async () => {

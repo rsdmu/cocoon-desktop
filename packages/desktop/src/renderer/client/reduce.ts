@@ -164,6 +164,8 @@ export function reduce(state: StoreState, event: GatewayEvent): StoreState {
     case "settings": return putApp(state, { settings: event.settings });
     case "grants": return putApp(state, { grants: event.grants });
     case "model": return { ...putApp(state, { model: event.status }), modelProgress: event.progress ?? failure(state, event.status) };
+    // Said until one tries again, as for the assistant.
+    case "voice": return { ...putApp(state, { voice: event.status }), voiceProgress: event.progress ?? (state.voiceProgress?.phase === "error" && event.status.state !== "ready" ? state.voiceProgress : null) };
     default: return state;
   }
 }

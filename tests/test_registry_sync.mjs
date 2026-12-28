@@ -339,4 +339,17 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     // A disk that could not be read says 0: it is tried.
     assert.equal((await last(on(0))).why, "network");
   });
+
+  it("Test 7: files that no record names are found by the engine where the app finds them", () => {
+    const dataDir = path.join(tmpRoot, "lifecycle-no-record"), modelsDir = path.join(tmpRoot, "beside-the-app");
+    for (const dir of [path.join(dataDir, "models"), modelsDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(artifacts.smallV1.filePath, path.join(dir, artifacts.smallV1.filename));
+    }
+    const hardwareOverrides = { totalRamGb: 8, storage: { isSsd: true, freeDiskGb: 50 } };
+    const status = new ModelLifecycleService({ dataDir, modelsDir, manifestPath, binDir: dataDir, cocoonRoot: tmpRoot, hardwareOverrides, skipHostProbes: true }).getStatus();
+    assert.equal(status.activeTier, "small");
+    const { modelPath } = resolveRuntimeModel({ env: {}, tier: "small", manifestPath, modelsDir, stateDir: dataDir, hardwareOverrides });
+    assert.equal(modelPath, path.join(dataDir, "models", artifacts.smallV1.filename));
+  });
 });

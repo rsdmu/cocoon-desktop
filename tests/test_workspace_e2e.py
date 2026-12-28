@@ -15,8 +15,8 @@ pytest.register_assert_rewrite(
     "e2e.journey_write", "e2e.journey_slides", "e2e.journey_composer", "e2e.journey_settings", "e2e.journey_open",
     "e2e.journey_home", "e2e.journey_email", "e2e.journey_ways",
     "e2e.journey_told", "e2e.journey_outside", "e2e.journey_many", "e2e.journey_compose", "e2e.journey_compared",
-    "e2e.journey_versions", "e2e.journey_sourced", "e2e.journey_form", "e2e.journey_pdf_form",
-    "e2e.journey_waiting", "e2e.journey_window", "e2e.journey_fast", "e2e.journey_find", "e2e.journey_memory",
+    "e2e.journey_versions", "e2e.journey_sourced", "e2e.journey_form", "e2e.journey_pdf_form", "e2e.journey_invoices",
+    "e2e.journey_waiting", "e2e.journey_window", "e2e.journey_fast", "e2e.journey_find", "e2e.journey_lose", "e2e.journey_by_hand", "e2e.journey_pressed", "e2e.journey_speak", "e2e.journey_memory",
 )
 
 from e2e.fixtures import browser, cocoon, locale, people, person  # noqa: E402, F401
@@ -33,6 +33,7 @@ from e2e.journey_find import *  # noqa: E402, F403
 from e2e.journey_form import *  # noqa: E402, F403
 from e2e.journey_pdf_form import *  # noqa: E402, F403
 from e2e.journey_home import *  # noqa: E402, F403
+from e2e.journey_invoices import *  # noqa: E402, F403
 from e2e.journey_keep import *  # noqa: E402, F403
 from e2e.journey_layout import *  # noqa: E402, F403
 from e2e.journey_links import *  # noqa: E402, F403
@@ -49,6 +50,10 @@ from e2e.journey_slides import *  # noqa: E402, F403
 from e2e.journey_sources import *  # noqa: E402, F403
 from e2e.journey_start import *  # noqa: E402, F403
 from e2e.journey_text import *  # noqa: E402, F403
+from e2e.journey_by_hand import *  # noqa: E402, F403
+from e2e.journey_pressed import *  # noqa: E402, F403
+from e2e.journey_speak import *  # noqa: E402, F403
+from e2e.journey_lose import *  # noqa: E402, F403
 from e2e.journey_told import *  # noqa: E402, F403
 from e2e.journey_waiting import *  # noqa: E402, F403
 from e2e.journey_ways import *  # noqa: E402, F403

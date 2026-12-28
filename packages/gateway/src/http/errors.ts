@@ -1,5 +1,5 @@
 import type { ApiError, ErrorCode } from "@cocoon/shared";
-import { GatewayError } from "../ports.js";
+import { diskFull, GatewayError, isDiskFull } from "../ports.js";
 
 const STATUS: Record<ErrorCode, number> = {
   bad_request: 400,
@@ -70,7 +70,8 @@ const internal: ApiError = {
 };
 
 /** What the client gets. An unknown error says nothing of its cause: it could hold a path or a stack. */
-export function describeError(error: unknown): { status: number; headers: Record<string, string>; body: ApiError; known: boolean } {
+export function describeError(cause: unknown): { status: number; headers: Record<string, string>; body: ApiError; known: boolean } {
+  const error = isDiskFull(cause) ? diskFull() : cause;
   if (!(error instanceof GatewayError)) return { status: 500, headers: {}, body: internal, known: false };
   const body: ApiError = { error: { code: error.code, message: { en: error.words.en, fr: error.words.fr } } };
   if (error.doc) body.error.doc = error.doc;

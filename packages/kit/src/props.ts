@@ -15,7 +15,7 @@ export type IconName =
   | "plug" | "puzzle" | "phone" | "computer" | "word" | "globe" | "link" | "external" | "sun" | "moon" | "bold"
   | "italic" | "underline" | "heading" | "list" | "list-ordered" | "quote" | "table" | "image" | "align-left"
   | "align-center" | "align-right" | "sum" | "chart-bar" | "chart-line" | "chart-pie" | "at" | "slash" | "attach"
-  | "expand" | "collapse" | "split" | "print" | "bell" | "key" | "shield" | "cpu" | "play" | "accept" | "reject";
+  | "expand" | "collapse" | "split" | "print" | "bell" | "key" | "shield" | "cpu" | "play" | "accept" | "reject" | "mic";
 
 export interface IconProps { name: IconName; size?: "m" | "l"; className?: string }
 

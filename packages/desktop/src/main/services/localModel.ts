@@ -2,10 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { createLlamaModel, loopbackTransport, profileFor, withoutMarks, type LocalModel } from "@cocoon/harness";
 import type { AdapterBridge } from "../adapterBridge.js";
-import { ENGINE_ERRORS, GatewayError, type ModelPort } from "@cocoon/gateway";
+import { diskFull, ENGINE_ERRORS, GatewayError, type Making, type ModelPort } from "@cocoon/gateway";
 
-/** A small computer writes slowly: a long letter is allowed to take its time. */
-const TIMEOUT_MS = 10 * 60_000;
+/** A small computer writes slowly: a long letter takes its time, as long as something comes. */
+const SILENCE_MS = 5 * 60_000;
+
+/**
+ * What a file tuned for Cocoon writes at once, without thinking first, as it was trained. The one place that says so.
+ * Sheets and slides think until a tuned file is measured both ways: without it, they came whole and wrong.
+ */
+const AT_ONCE: ReadonlySet<Making> = new Set<Making>(["text"]);
 
 function hasModelFile(folder: string, depth = 2): boolean {
   try {
@@ -70,18 +76,65 @@ async function answers(baseUrl: string, signal: AbortSignal): Promise<boolean> {
   }
 }
 
+type Runtime = NonNullable<Awaited<ReturnType<AdapterBridge["acquireWarmLlamaSession"]>>>["runtime"];
+
+/** The model behind a server, with all its means; the same one as long as the server and its file are the same. */
+function modelBehind(): (runtime: Runtime) => Promise<LocalModel | null> {
+  let kept: { key: string; model: LocalModel } | null = null;
+  return async (runtime) => {
+    const { baseUrl, modelFilename, contextTokens } = await runtime.health();
+    if (!baseUrl || !modelFilename) return null;
+    const key = `${baseUrl} ${modelFilename} ${contextTokens}`;
+    if (kept?.key !== key) kept = { key, model: createLlamaModel({ transport: loopbackTransport(baseUrl), profile: profileFor(modelFilename, { contextTokens }) }) };
+    return kept.model;
+  };
+}
+
+/** A model that this computer cannot hold is refused before it starts: trying again changes nothing. */
+function notStarted(error: unknown): GatewayError {
+  const { memoryCheck, hardware } = (error ?? {}) as { memoryCheck?: { fits: boolean }; hardware?: { storage: { freeDiskGb: number } } };
+  if (!memoryCheck || memoryCheck.fits) return new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
+  if (hardware && hardware.storage.freeDiskGb < 0.5) return diskFull();
+  return new GatewayError("model_failed", {
+    en: "This computer does not have enough memory for the assistant. You can still change your documents by hand.",
+    fr: "Cet ordinateur n’a pas assez de mémoire pour l’assistant. Vous pouvez toujours modifier vos documents à la main.",
+  });
+}
+
+/** The model holds more memory than all the rest of Cocoon, and comes back in some seconds. */
+const LEAVES_AFTER_MS = 15 * 60_000;
+
+/** One request after the other. Some time after the last one, `leave` is called, until `stay`. */
+function oneAtATime(leave: () => Promise<unknown>) {
+  let queue: Promise<unknown> = Promise.resolve();
+  let turns = 0;
+  let idle: NodeJS.Timeout | undefined;
+  const stay = (): void => clearTimeout(idle);
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    stay();
+    const turn = (turns += 1);
+    const mine = queue.then(work);
+    queue = mine.catch(() => undefined).then(() => {
+      if (turn !== turns) return;
+      idle = setTimeout(() => (queue = queue.then(leave)), LEAVES_AFTER_MS);
+      idle.unref();
+    });
+    return mine;
+  };
+  return { inTurn, stay };
+}
+
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
 export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
-  let queue: Promise<unknown> = Promise.resolve();
+  const { inTurn, stay } = oneAtATime(() => bridge.dispose());
   let warm = false;
+  const modelOf = modelBehind();
 
   const ready = (): boolean => {
     if (warm) return true;
     const named = process.env.COCOON_MODEL_PATH?.trim();
     return Boolean(named && fs.existsSync(named)) || hasModelFile(bridge.paths.modelsDir) || hasModelFile(path.join(bridge.paths.dataDir, "models"));
   };
-
-  type Runtime = NonNullable<Awaited<ReturnType<AdapterBridge["acquireWarmLlamaSession"]>>>["runtime"];
 
   /**
    * Lets the server go when it can no longer work. When the graphics memory runs out, llama-server
@@ -109,7 +162,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       signal.throwIfAborted();
       if (!session) {
         warm = false;
-        throw ready() ? new GatewayError("model_failed", ENGINE_ERRORS.model_failed) : new GatewayError("model_missing", ENGINE_ERRORS.model_missing);
+        throw ready() ? notStarted(bridge.startError) : new GatewayError("model_missing", ENGINE_ERRORS.model_missing);
       }
       warm = true;
       runtime = session.runtime;
@@ -122,16 +175,22 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         input.onDelta(words);
       };
       try {
+        const messages = [{ role: "system" as const, content: input.system }, ...input.messages];
+        if (session.runtime.isTuned() && AT_ONCE.has(input.making ?? "text")) {
+          // By the way of the steps: a low effort alone does not stop every model from thinking, and there its answer is opened for it.
+          const model = await modelOf(session.runtime);
+          if (!model) throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
+          const { finish } = await model.generate({ messages, kind: "write", asItComes: true, maxTokens: session.maxOutputTokens, signal: AbortSignal.any([signal, session.signal]), onDelta: give });
+          if (finish !== "stop") input.onCut?.();
+          return text.trim();
+        }
         const small = session.runtime.getActiveAdapter()?.id === "nanbeige-4.3";
-        // A tuned model learned to answer at once: to let it think would ask it for what it never saw.
-        const atOnce = small || session.runtime.isTuned();
         const done = await session.runtime.streamChatCompletion({
-          messages: [{ role: "system" as const, content: input.system }, ...input.messages].map((one) => ({ ...one, content: withoutMarks(one.content) })),
+          messages: messages.map((one) => ({ ...one, content: withoutMarks(one.content) })),
           maxTokens: session.maxOutputTokens,
-          ...(atOnce ? { reasoningEffort: "off" as const } : {}),
-          ...(small ? { chatTemplateKwargs: { enable_thinking: false } } : {}),
+          ...(small ? { reasoningEffort: "off" as const, chatTemplateKwargs: { enable_thinking: false } } : {}),
           signal: session.signal,
-          timeoutMs: TIMEOUT_MS,
+          timeoutMs: SILENCE_MS,
           onToken: (delta) => give(thoughts.push(delta)),
         });
         give(thoughts.end());
@@ -153,7 +212,6 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
   };
 
   let calls = 0;
-  let strong: { key: string; model: LocalModel } | null = null;
 
   /** The engine is held while `work` runs, so that it is neither stopped nor changed under it. */
   const held = async <T>(signal: AbortSignal, work: (model: LocalModel, stop: AbortSignal) => Promise<T>): Promise<T | null> => {
@@ -168,11 +226,8 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       warm = true;
       runtime = session.runtime;
       try {
-        const { baseUrl, modelFilename, contextTokens } = await session.runtime.health();
-        if (!baseUrl || !modelFilename) return null;
-        const key = `${baseUrl} ${modelFilename} ${contextTokens}`;
-        if (strong?.key !== key) strong = { key, model: createLlamaModel({ transport: loopbackTransport(baseUrl), profile: profileFor(modelFilename, { contextTokens }) }) };
-        return await work(strong.model, AbortSignal.any([signal, session.signal]));
+        const model = await modelOf(session.runtime);
+        return model && (await work(model, AbortSignal.any([signal, session.signal])));
       } finally {
         session.release();
       }
@@ -196,20 +251,23 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         countTokens: (text) => first.countTokens(text),
         estimateMs: (prompt, output) => first.estimateMs(prompt, output),
         generate(request) {
-          const mine = queue.then(() => held(request.signal, (model, stop) => model.generate({ ...request, signal: stop })));
-          queue = mine.catch(() => undefined);
-          return mine.then((result) => {
+          return inTurn(() => held(request.signal, (model, stop) => model.generate({ ...request, signal: stop }))).then((result) => {
             if (!result) throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
             return result;
           });
         },
       };
     },
-    generate(input) {
-      const mine = queue.then(() => run(input));
-      queue = mine.catch(() => undefined);
-      return mine;
+    generate: (input) => inTurn(() => run(input)),
+    warm() {
+      // One that did not start is not tried at each letter: the request itself tries again, and says why.
+      if (!ready() || bridge.startError) return;
+      void bridge.acquireWarmLlamaSession(`warm-${(calls += 1)}`).then((session) => session?.release());
+      void inTurn(async () => undefined);
     },
-    dispose: () => bridge.dispose(),
+    dispose() {
+      stay();
+      return bridge.dispose();
+    },
   };
 }
