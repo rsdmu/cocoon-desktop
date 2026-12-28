@@ -4,7 +4,7 @@
     python packaging/bundle_runtimes.py [--out FOLDER]
 
 Each system builds its own and tries it with nothing else at hand. It takes git, uv, a C++ compiler and, away from
-Windows, pkg-config.
+Windows, pkg-config; on Linux x64 also nasm.
 """
 
 from __future__ import annotations
@@ -60,6 +60,14 @@ def _run(*command: str | pathlib.Path, env: dict[str, str] | None = None) -> str
     if done.returncode:
         raise RuntimeError(f"{' '.join(map(str, command))} failed ({done.returncode}):\n{done.stdout[-6000:]}\n{done.stderr[-6000:]}")
     return done.stdout
+
+
+def check_tools(platform: str) -> None:
+    """Told at once, and not after some minutes in the words of vcpkg."""
+    needed = ["git", "uv", *([] if platform.startswith("windows") else ["pkg-config"]), *(["nasm"] if platform == "linux-x64" else [])]
+    lost = [tool for tool in needed if not shutil.which(tool)]
+    if lost:
+        raise FileNotFoundError(f"Building Python and Tesseract also takes {' and '.join(lost)}")
 
 
 def find_packages(python_env: pathlib.Path) -> None:
@@ -151,6 +159,7 @@ def bundle(out: pathlib.Path, work: pathlib.Path) -> dict[str, Any]:
     platform = host_platform()
     if platform not in SYSTEMS:
         raise ValueError(f"No Python is published for {platform}, ready to be carried")
+    check_tools(platform)
     system, python_env, windows = SYSTEMS[platform], out / "python_env", pathlib.Path(os.environ.get("SystemRoot", r"C:\Windows"))
     work.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(out, ignore_errors=True)

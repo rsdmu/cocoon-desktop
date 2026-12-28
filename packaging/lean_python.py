@@ -26,7 +26,7 @@ _NAMES = (
     "__pycache__", "test", "tests", "idlelib", "tkinter", "turtle.py", "turtledemo",
     # What installs packages, and the copies of it that the standard library keeps.
     "pip", "pip-*.dist-info", "setuptools", "setuptools-*.dist-info", "pkg_resources",
-    "_distutils_hack", "distutils-precedence.pth", "ensurepip",
+    "_distutils_hack", "distutils-precedence.pth", "ensurepip", ".lock",
     # Tcl and Tk, for windows that Cocoon never opens.
     "_tkinter*", "libtcl*", "libtk*", "tcl[0-9]*", "tk[0-9]*", "itcl[0-9]*", "thread[0-9]*",
     # What compiles extensions, or puts Python in another program. The macOS python has it all inside.

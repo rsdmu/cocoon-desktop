@@ -27,6 +27,15 @@ import stage_bundle
 import what_ships
 
 
+def test_a_tool_that_is_missing_is_told_before_anything_is_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bundle_runtimes.shutil, "which", lambda name: name in ("git", "uv") or None)
+    bundle_runtimes.check_tools("windows-x64")
+    with pytest.raises(FileNotFoundError, match="takes pkg-config$"):
+        bundle_runtimes.check_tools("macos-arm64")
+    with pytest.raises(FileNotFoundError, match="pkg-config and nasm"):
+        bundle_runtimes.check_tools("linux-x64")
+
+
 HOME = pathlib.Path("/Users/ann")
 
 
@@ -117,7 +126,7 @@ def _fake_python(root: pathlib.Path) -> pathlib.Path:
         "lib/python3.11/json/tool.py": "", "lib/python3.11/ensurepip/_bundled/pip.whl": "", "lib/python3.11/config-3.11-darwin/Makefile": str(home),
         "lib/python3.11/_sysconfigdata__linux.py": f"x = {{'prefix': '{home}/.local/share/uv/python/cpython-3.11.9-linux/lib'}}",
         "lib/python3.11/site-packages/pip/_vendor/certifi/cacert.pem": "", "lib/python3.11/site-packages/setuptools/x.py": "",
-        "lib/python3.11/site-packages/pip-24.dist-info/METADATA": "", "lib/python3.11/site-packages/pypdfium2/__init__.py": "",
+        "lib/python3.11/site-packages/pip-24.dist-info/METADATA": "", "lib/python3.11/site-packages/.lock": "", "lib/python3.11/site-packages/pypdfium2/__init__.py": "",
         "lib/python3.11/site-packages/pptx/pipeline.py": "", "lib/python3.11/site-packages/threading_tools.py": "",
         "lib/python3.11/lib-dynload/_dbm.cpython-311-x86_64-linux-gnu.so": "", "lib/python3.11/lib-dynload/_testcapi.cpython-311-x86_64-linux-gnu.so": "",
         # Last: on a disk that ignores capitals this is the folder above.
