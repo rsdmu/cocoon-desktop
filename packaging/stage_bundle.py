@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Stage a complete offline Cocoon bundle for all 6 platform targets.
+"""Stage a complete offline Cocoon bundle for each of the five platforms.
 
 The staged folder is exactly the `resources` folder of the installed app: the builders copy it whole.
 
-Platforms: macos-arm64, macos-x64, windows-x64, windows-arm64, linux-x64, linux-arm64.
+Platforms: macos-arm64, windows-x64, windows-arm64, linux-x64, linux-arm64.
 Stages:
-  - Verified llama.cpp b13171 server binary + co-located shared libraries
-  - Self-contained Python/Tesseract runtimes for all 6 platforms
+  - Verified llama.cpp b13755 server binary + co-located shared libraries
+  - Self-contained Python/Tesseract runtimes
   - Versioned manifests/models.v1.json
   - app/: the compiled desktop package and the node_modules it needs at run time (node_runtime.py)
   - plugins/ (bundled plugins) and word/ (manifest template and icons of the Word pane)
@@ -34,7 +34,6 @@ from node_runtime import stage_node_modules
 
 ALL_PLATFORMS = (
     "macos-arm64",
-    "macos-x64",
     "windows-x64",
     "windows-arm64",
     "linux-x64",
@@ -89,7 +88,7 @@ def _stage_llama_runtime(
     bin_dir: pathlib.Path,
     skip_runtime_if_missing: bool,
 ) -> dict[str, Any]:
-    release = str(llama_meta.get("release", "b13171"))
+    release = str(llama_meta.get("release", "b13755"))
     plat_spec = (llama_meta.get("platforms") or {}).get(platform)
     if not plat_spec:
         raise ValueError(f"Platform '{platform}' missing from docs/MANIFESTS.json llamaCppRuntime.")
@@ -212,7 +211,7 @@ def stage_bundle(
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Stage llama.cpp b13171 runtime & self-contained runtimes
+    # 1. Stage llama.cpp b13755 runtime & self-contained runtimes
     bin_dir = out_dir / "bin"
     bin_dir.mkdir()
     llama_info = _stage_llama_runtime(

@@ -57,10 +57,10 @@ function detectLlamaServerPresent(cocoonRoot: string, binDir: string, dataDir: s
   const envBin = process.env.COCOON_LLAMA_SERVER_BIN?.trim();
   if (envBin && isFile(envBin)) return true;
   const binName = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-  if ([path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13171", platformId, binName)].some(isFile)) {
+  if ([path.join(binDir, binName), path.join(cocoonRoot, "bin", binName), path.join(dataDir, "runtime", "llama-b13755", platformId, binName)].some(isFile)) {
     return true;
   }
-  const devRoot = path.resolve(cocoonRoot, "..", "data", "runtime", "llama-b13171", platformId);
+  const devRoot = path.resolve(cocoonRoot, "..", "data", "runtime", "llama-b13755", platformId);
   if (!fs.existsSync(devRoot)) return false;
   const queue = [devRoot];
   while (queue.length > 0) {

@@ -32,7 +32,7 @@ import node_runtime  # noqa: E402
 from what_ships import canonical, look  # noqa: E402
 
 SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
-REQUIRED_PLATFORMS = ("macos-arm64", "macos-x64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
+REQUIRED_PLATFORMS = ("macos-arm64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
 FORBIDDEN_RE = re.compile(r"(?<![A-Z0-9])(AGPL|GPL|LGPL|MPL|EPL|EUPL|CDDL|SSPL|BUSL|CC-BY-NC|CC-BY-SA|PROPRIETARY|UNLICENSED|COMMERCIAL)(?![A-Z0-9])")
 MODEL_LICENSES = frozenset({"APACHE-2.0", "MIT", "ISC", "BSD-2-CLAUSE", "BSD-3-CLAUSE"})
 SHIPPED_LICENSES = MODEL_LICENSES | {"0BSD", "ZLIB", "PSF-2.0", "MIT-CMU", "CC0-1.0", "IJG", "LIBPNG-2.0", "LIBTIFF"}
@@ -145,9 +145,9 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
             )
 
     compat = catalog.get("compatibility") or {}
-    if compat.get("minLlamaCppBuild") != "b13171":
+    if compat.get("minLlamaCppBuild") != "b13755":
         violations.append(
-            f"manifests/models.v1.json compatibility.minLlamaCppBuild must be 'b13171', "
+            f"manifests/models.v1.json compatibility.minLlamaCppBuild must be 'b13755', "
             f"got {compat.get('minLlamaCppBuild')!r}."
         )
     supported_plats = set(compat.get("supportedPlatforms") or [])

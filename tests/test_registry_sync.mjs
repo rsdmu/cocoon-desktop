@@ -32,8 +32,8 @@ function buildFixtureManifest(a) {
     manifestVersion: "2026.12.14-sync-test",
     releasedAt: "2026-12-14T00:00:00Z",
     compatibility: {
-      minAppVersion: "0.2.0", minLlamaCppBuild: "b13171",
-      supportedPlatforms: ["macos-arm64", "macos-x64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64"],
+      minAppVersion: "0.2.0", minLlamaCppBuild: "b13755",
+      supportedPlatforms: ["macos-arm64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64"],
     },
     tiers: {
       medium: {

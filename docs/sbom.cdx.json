@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:52258e9b-416f-5de9-a0b7-2300ba0e2f36",
+  "serialNumber": "urn:uuid:44544da4-a7e3-5abc-a1e8-33f923e9e673",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -21,8 +21,8 @@
   "components": [
     {
       "type": "application",
-      "name": "llama-b13171-bin-macos-arm64.tar.gz",
-      "version": "b13171",
+      "name": "llama-b13755-bin-macos-arm64.tar.gz",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -34,7 +34,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b"
+          "content": "8517b928fb085408e0f6d78e551965fad6202185ad4a99d53f3f79b7357ce8a5"
         }
       ],
       "properties": [
@@ -50,8 +50,8 @@
     },
     {
       "type": "application",
-      "name": "llama-b13171-bin-macos-x64.tar.gz",
-      "version": "b13171",
+      "name": "llama-b13755-bin-win-cpu-x64.zip",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -63,36 +63,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "llama.cpp"
-        },
-        {
-          "name": "cocoon:platform",
-          "value": "macos-x64"
-        }
-      ]
-    },
-    {
-      "type": "application",
-      "name": "llama-b13171-bin-win-cpu-x64.zip",
-      "version": "b13171",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2023-2026 The ggml authors",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef"
+          "content": "8ef46ae03336652efd4066b942d3ceae539f1eafda8c587bbe2179be04cb2489"
         }
       ],
       "properties": [
@@ -108,8 +79,8 @@
     },
     {
       "type": "application",
-      "name": "llama-b13171-bin-win-cpu-arm64.zip",
-      "version": "b13171",
+      "name": "llama-b13755-bin-win-cpu-arm64.zip",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -121,7 +92,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98"
+          "content": "0279a21b0f5a5dde0970ca8b7af056fbe2ae29c461347e0e83fb75a0f54860b5"
         }
       ],
       "properties": [
@@ -137,8 +108,8 @@
     },
     {
       "type": "application",
-      "name": "llama-b13171-bin-ubuntu-x64.tar.gz",
-      "version": "b13171",
+      "name": "llama-b13755-bin-ubuntu-x64.tar.gz",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -150,7 +121,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b"
+          "content": "933075d95c12d31442211819f5a253c9f632c3c3e09b6c02cf5f9df551cf4113"
         }
       ],
       "properties": [
@@ -166,8 +137,8 @@
     },
     {
       "type": "application",
-      "name": "llama-b13171-bin-ubuntu-arm64.tar.gz",
-      "version": "b13171",
+      "name": "llama-b13755-bin-ubuntu-arm64.tar.gz",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -179,7 +150,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d"
+          "content": "8b054f334b635107da163d10208d1cd245ead18870b8c0e9ef2b745f13519206"
         }
       ],
       "properties": [
@@ -1176,7 +1147,7 @@
     {
       "type": "library",
       "name": "BoringSSL",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1194,7 +1165,7 @@
     {
       "type": "library",
       "name": "SHA-1 by Steve Reid",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1212,7 +1183,7 @@
     {
       "type": "library",
       "name": "SHA-256 by Igor Pavlov",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1230,7 +1201,7 @@
     {
       "type": "library",
       "name": "miniaudio",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "expression": "Unlicense OR MIT-0"
@@ -1245,24 +1216,8 @@
     },
     {
       "type": "library",
-      "name": "stb_image",
-      "version": "b13171",
-      "licenses": [
-        {
-          "expression": "MIT OR Unlicense"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "inside llama.cpp or its own page, which Cocoon never opens"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "subprocess.h",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1280,7 +1235,7 @@
     {
       "type": "library",
       "name": "big-integer",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1404,7 +1359,7 @@
     {
       "type": "library",
       "name": "cpp-httplib",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1423,7 +1378,7 @@
     {
       "type": "library",
       "name": "JSON for Modern C++",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1442,7 +1397,7 @@
     {
       "type": "library",
       "name": "rotate-bits",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1461,7 +1416,7 @@
     {
       "type": "library",
       "name": "llamafile (sgemm)",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1480,7 +1435,7 @@
     {
       "type": "library",
       "name": "decimal.js",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -1499,7 +1454,7 @@
     {
       "type": "library",
       "name": "nerdamer-prime",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -4919,7 +4874,7 @@
     {
       "type": "library",
       "name": "xxHash",
-      "version": "b13171",
+      "version": "b13755",
       "licenses": [
         {
           "license": {
@@ -4928,6 +4883,23 @@
         }
       ],
       "copyright": "Copyright (c) 2012-2021 Yann Collet",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Wuffs",
+      "version": "b13755",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "copyright": "Copyright 2023 The Wuffs Authors",
       "properties": [
         {
           "name": "cocoon:component",

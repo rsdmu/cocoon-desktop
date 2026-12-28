@@ -326,7 +326,7 @@ def test_an_installer_carries_its_own_notices(tmp_path: pathlib.Path) -> None:
 
 def test_an_installer_that_is_not_whole_or_not_clean_is_not_made(tmp_path: pathlib.Path) -> None:
     runtime = _whole_runtime(tmp_path / "runtime" / "macos-arm64-selfcontained")
-    archive = tmp_path / "runtime" / "llama-b13171" / "archives" / INVENTORY["llamaCppRuntime"]["platforms"]["macos-arm64"]["archive"]
+    archive = tmp_path / "runtime" / "llama-b13755" / "archives" / INVENTORY["llamaCppRuntime"]["platforms"]["macos-arm64"]["archive"]
     assert not archive.exists()
     with pytest.raises(FileNotFoundError, match="llama"):
         _stage(tmp_path, tmp_path / "out", "macos-arm64")

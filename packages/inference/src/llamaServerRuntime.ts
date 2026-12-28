@@ -59,7 +59,7 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * Cocoon's primary local inference runtime supervising `llama-server` (`llama.cpp b13171`)
+ * Cocoon's primary local inference runtime supervising `llama-server` (`llama.cpp b13755`)
  * strictly on loopback (`127.0.0.1:<ephemeral>`).
  *
  * Guarantees:

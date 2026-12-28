@@ -1,6 +1,6 @@
 # Cocoon Developer Setup & Local Packaging Guide
 
-This guide covers setting up Cocoon locally on **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)**, fetching pinned `llama.cpp b13171` runtimes, installing verified Apache-2.0 models, and running offline verification.
+This guide covers setting up Cocoon locally on **macOS (Apple Silicon)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)**, fetching pinned `llama.cpp b13755` runtimes, installing verified Apache-2.0 models, and running offline verification.
 
 ## 1. Prerequisites
 
@@ -28,15 +28,15 @@ python3.11 -m venv .venv
 Cocoon started from this folder uses `.venv` by itself. For the Python tests and the `python3` commands below, run `source .venv/bin/activate` first (Windows: `.venv\Scripts\activate`). To use another Python, set `COCOON_PYTHON_BIN`.
 
 
-## 3. Fetch Pinned Cross-Platform `llama.cpp b13171` Runtimes
+## 3. Fetch Pinned Cross-Platform `llama.cpp b13755` Runtimes
 
-Cocoon ships pinned `llama.cpp b13171` (MIT) server binaries for all 6 platform targets. Their exact SHA-256 checksums are recorded in `docs/MANIFESTS.json`.
+Cocoon ships pinned `llama.cpp b13755` (MIT) server binaries for five platforms. Since December 2026 its makers build none for a Mac with Intel. Their exact SHA-256 checksums are recorded in `docs/MANIFESTS.json`.
 
 ```bash
-# Download all 6 platform archives and extract the host platform into ../data/runtime/llama-b13171/
+# Download the five archives and extract the host platform into ../data/runtime/llama-b13755/
 python3 packaging/fetch_runtimes.py
 
-# Or fetch only a single platform (e.g. linux-x64, windows-x64, macos-x64, macos-arm64)
+# Or fetch only a single platform (e.g. linux-x64, windows-x64, macos-arm64)
 python3 packaging/fetch_runtimes.py --platforms linux-x64 --extract linux-x64
 ```
 
@@ -83,7 +83,7 @@ pytest tests/ -v
 ## 6. Reproducible Offline Bundles & Offline Verification
 
 ```bash
-# Stage an offline bundle for any of the 6 platforms (no model is in it)
+# Stage an offline bundle for any of the five platforms (no model is in it)
 python3 packaging/stage_bundle.py \
   --platform macos-arm64 \
   --out packaging/staging/macos-arm64
@@ -96,8 +96,7 @@ python3 packaging/verify_offline_install.py packaging/staging/macos-arm64
 python3 packaging/bundle_runtimes.py
 
 # Build platform installers / portable bundles. A part that is missing, or that docs/MANIFESTS.json does not name, stops them:
-bash packaging/build_macos.sh arm64      # macOS Apple Silicon (.app + .dmg)
-bash packaging/build_macos.sh x64        # macOS Intel (.app + .dmg): stops for now, nothing makes its Python and Tesseract yet
+bash packaging/build_macos.sh            # macOS Apple Silicon (.app + .dmg)
 pwsh packaging/build_windows.ps1 -Arch x64    # Windows x64 (NSIS)
 pwsh packaging/build_windows.ps1 -Arch arm64  # Windows ARM64 (NSIS)
 bash packaging/build_linux.sh x64        # Linux x64 (.tar.gz + .sha256)
