@@ -38,7 +38,7 @@ function textOf(content) {
   }
 }
 
-/** The engine that this Cocoon started: its port, its memory in MB, and whether it was given a trained file. */
+/** The engine that this Cocoon started: its port, its memory in MB, its model and the trained file it was given, if any. */
 function engineOf(parent) {
   const list = process.platform === "win32"
     ? execFileSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object { "${parent} $([int]($_.WorkingSetSize/1KB)) $($_.CommandLine)" }`], { encoding: "utf8" })
@@ -46,7 +46,7 @@ function engineOf(parent) {
   for (const line of list.split("\n")) {
     const [, owner, kilobytes, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
     const port = Number(owner) === parent && /--port"?\s+"?(\d+)/.exec(args)?.[1];
-    if (port) return { port: Number(port), mb: Math.round(Number(kilobytes) / 1024), trained: /\s"?--lora\b/.test(args) };
+    if (port) return { port: Number(port), mb: Math.round(Number(kilobytes) / 1024), model: /\s-m\s+"?(.+?\.gguf)/.exec(args)?.[1], training: /\s--lora\s+[\\"]*(.+?\.gguf)/.exec(args)?.[1] };
   }
   return null;
 }
@@ -133,7 +133,8 @@ async function say({ call, listeners }, sessionId, body, timeoutMs) {
   // Only the document that this answer made or changed: a question about an open one is answered in the conversation.
   const doc = message.docId && (await call("GET", `/api/docs/${message.docId}`));
   return {
-    ms, first: first ?? ms, status: late ? "timeout" : message.status, chat: message.text, error: message.error?.code,
+    // Whole at once is also a way to come. What failed before any useful word has no first words.
+    ms, first: first ?? (!late && message.status === "done" ? ms : null), status: late ? "timeout" : message.status, chat: message.text, error: message.error?.message.en,
     citations: message.citations.map((one, i) => `[${i + 1}] ${one.fileName}, ${one.location}: « ${one.excerpt} »`),
     proposed: set?.changes.length ?? 0, steps: message.steps.map((step) => `${step.kind}:${step.status}`),
     doc: doc ? { kind: doc.content.kind, title: doc.title, text: textOf(doc.content), ...(doc.content.kind === "sheet" && { content: doc.content }), how: set ? "changed" : "made" } : null,

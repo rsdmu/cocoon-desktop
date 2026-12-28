@@ -46,5 +46,6 @@ npm run measure -- --cases ~/cases/letters.jsonl --out ~/measured
 
 - Each size is asked without its trained file, then with it. A size or a trained file that is not on the computer is said so in the table. `--sizes medium`, `--trained off`, `--tasks email` and `--limit 10` ask for less.
 - Stopped halfway, the same command goes on where it was. Once all is answered, it only writes the table again.
+- One folder holds the answers of one commit, one computer, one model and one trained file. When one of them changed, the command refuses it: take a new folder.
 - The shape of a case, and how the grades of people come in, are at the top of [scripts/measure.mjs](../scripts/measure.mjs).
 - Cases and answers stay outside this repository. The command refuses a folder inside it.
