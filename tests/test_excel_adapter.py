@@ -269,6 +269,16 @@ def test_one_cell_typed_far_away_makes_no_other_cell(tmp_path: Path, monkeypatch
         assert [(cell.coordinate, cell.value) for cell in saved._cells.values()] == [("A1", 1), ("B1", 2), ("ZZ60000", 7)]
 
 
+def test_a_day_has_no_hour_in_excel(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    target = work / "days.xlsx"
+    row = [{"value": "2026-04-03", "format": "date"}, {"value": "2026-04-03T14:30:00", "format": "date"}]
+    excel_write_model(target, {"locale": "en", "sheets": [{"name": "Days", "rows": [row], "widths": [], "charts": []}]}, policy=policy)
+    saved = openpyxl.load_workbook(target)["Days"]
+    assert [saved["A1"].number_format, saved["B1"].number_format] == ["yyyy-mm-dd", "yyyy-mm-dd h:mm:ss"]
+    assert [cell["value"] for cell in excel_read_model(target, policy=policy)["sheets"][0]["rows"][0]][0] == "2026-04-03"
+
+
 def test_what_was_not_shown_stays_in_the_file(tmp_path: Path) -> None:
     work, policy, _ = _setup_env(tmp_path)
     source, target = work / "wide.xlsx", work / "saved.xlsx"

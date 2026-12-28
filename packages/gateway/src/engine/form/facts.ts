@@ -42,7 +42,7 @@ const ofBlocks = (blocks: readonly Block[]): Line[] =>
     return blockText(block).split("\n").map((text) => ({ cells: null, text, place, title: block.type === "heading" ? block.level ?? 1 : undefined }));
   });
 
-function linesOf(content: DocContent, locale: LocaleCode): Line[] {
+export function linesOf(content: DocContent, locale: LocaleCode): Line[] {
   switch (content.kind) {
     case "text": return ofBlocks(content.blocks);
     case "email": {

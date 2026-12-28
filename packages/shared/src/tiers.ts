@@ -135,5 +135,6 @@ export const LEAST_REPORTED_GB = 15.2;
 export const BOUNDED_RUNTIME_LIMITS = {
   maxLoadedModels: 1,
   maxToolDescriptionChars: 12_000,
-  defaultToolTimeoutMs: 120_000,
+  /** Sixty pages of a scan are read in several minutes on a slow computer. */
+  defaultToolTimeoutMs: 600_000,
 } as const;

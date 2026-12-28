@@ -53,6 +53,11 @@ export interface Cell {
   /** An error of calculation: "#DIV/0!", "#REF!", "#NAME?" (not supported). */
   error?: string;
   author?: Author;
+  /**
+   * Where the value was read: the invoice, and its line. It moves with the cell, and goes when another value takes the
+   * place of this one. Never on a total, nor in a saved file. A phone is given the name of the file, not its place.
+   */
+  from?: Citation;
 }
 
 export interface SheetChart {
@@ -128,6 +133,8 @@ export interface CanvasDoc {
   content: DocContent;
   /** What the opener could not keep (macros, embedded objects…), in plain words. */
   warnings: Bilingual[];
+  /** The disk refuses its last changes, most often because it is full: they are in memory only, and tried again. Absent once they are written, at the same revision. */
+  unwritten?: true;
   createdAt: string;
   updatedAt: string;
   canUndo: boolean;
@@ -276,6 +283,11 @@ export interface ChatMessage extends MemoryTold {
   approvalId?: string;
   /** Its request may also have asked to change the open document: this can be offered, until the next message. */
   mayChange?: boolean;
+  /**
+   * Files of the searched folders that are still to be read when this answer is made; the next question goes on from
+   * there. Absent when all was read. It is kept with the message and never given to the model.
+   */
+  filesLeft?: number;
   /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
   asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };
@@ -560,6 +572,9 @@ export interface ApiError {
 
 export type { ApprovalDecision, Citation, EditReceipt, FileGrant };
 
+/** How many files, folders and works one request may have. */
+export const MOST_ATTACHMENTS = 50;
+
 /** Short ids, sortable by nothing, safe in a URL. */
 export function newId(prefix: string): string {
   const bytes = new Uint8Array(9);
@@ -579,15 +594,4 @@ export function blockText(block: Block): string {
   }
   if (block.type === "image") return block.caption || block.alt;
   return runsText(block.runs);
-}
-
-/** Where a quoted passage lives, as `Citation.sourcePath` says it: a file, or something inside Cocoon. */
-export type SourceRef = { kind: "file"; path: string } | { kind: "doc" | "upload" | "item"; id: string } | { kind: "conversation"; id: string; messageId: string };
-
-export function readSourceRef(sourcePath: string): SourceRef {
-  const [, conversation, messageId] = /^conversation:([\w-]+)\/([\w-]+)$/.exec(sourcePath) ?? [];
-  if (conversation && messageId) return { kind: "conversation", id: conversation, messageId };
-  const [, kind, id] = /^(doc|upload|google_workspace|microsoft_365|browser):(?![\\/])(.+)$/s.exec(sourcePath) ?? [];
-  if (!kind || !id) return { kind: "file", path: sourcePath };
-  return { kind: kind === "doc" || kind === "upload" ? kind : "item", id };
 }

@@ -255,3 +255,25 @@ def test_the_row_of_a_plugin(person: Person) -> None:
     expect(panel).to_be_visible()
     row.click()
     expect(panel).to_have_count(0)
+
+
+def test_the_version_trained_for_cocoon(person: Person) -> None:
+    """Named for what it is, put on in one press, and taken off by a hold."""
+    page = person.page
+    person.visit("settings/model")
+    for training, line, act, asked in (("off", "trained", "upgrade", "model/prepare"), ("on", "untrained", "goBack", "model/rollback")):
+        page.unroute_all()
+        calls = Outside(page, "model")
+        calls.answers[asked] = dict
+        state(person, lambda said: said["model"].update(ready=True, training=training, canUpgradePrecision=training == "off", canRollback=training == "on"))
+        page.reload()
+        expect(page.get_by_text(person.t(f"settings.{line}"), exact=True)).to_be_visible(timeout=LONG)
+        expect(page.get_by_text(person.t("settings.upgradeLine"), exact=True)).to_have_count(0)
+        expect(page.get_by_text(person.t("settings.previous"), exact=True)).to_have_count(0)
+        button = person.button(f"settings.{act}")
+        if training == "off":
+            button.click()
+        else:
+            person.hold(button)
+        page.wait_for_timeout(500)
+        assert calls.asked == [asked]

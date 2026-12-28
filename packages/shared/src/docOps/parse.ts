@@ -1,5 +1,5 @@
 import type { FieldBox, FormField } from "../formField.js";
-import type { Author, Block, Cell, DocContent, DocOp, EmailContent, Sheet, SheetChart, Slide, SourcePage, TextRun } from "../workspace.js";
+import type { Author, Block, Cell, Citation, DocContent, DocOp, EmailContent, Sheet, SheetChart, Slide, SourcePage, TextRun } from "../workspace.js";
 import { MAX_COLS, MAX_ROWS, parseA1 } from "../formula.js";
 import { DocOpError } from "./error.js";
 
@@ -125,6 +125,12 @@ export function parseBlocks(input: unknown): Block[] {
 
 const blocks = (input: unknown, where: string) => unique(array(input, LIMITS.blocks, where, parseBlock), where);
 
+function citation(input: unknown, where: string): Citation {
+  const o = object(input, where);
+  const said = (key: string, most: number) => text(o[key], most, `${where}.${key}`);
+  return { sourcePath: said("sourcePath", 4_096), fileName: said("fileName", 500), location: said("location", 500), excerpt: said("excerpt", 1_000) };
+}
+
 function parseCell(input: unknown, where: string): Cell {
   const o = object(input, where);
   const v = o.value;
@@ -142,6 +148,7 @@ function parseCell(input: unknown, where: string): Cell {
   if (o.fill !== undefined) cell.fill = one(o.fill, ["red", "yellow", "green"], `${where}.fill`);
   if (o.error !== undefined) cell.error = text(o.error, 20, `${where}.error`);
   if (o.author !== undefined) cell.author = author(o.author, `${where}.author`);
+  if (o.from !== undefined) cell.from = citation(o.from, `${where}.from`);
   return cell;
 }
 

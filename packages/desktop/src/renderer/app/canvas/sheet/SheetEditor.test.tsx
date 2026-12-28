@@ -4,7 +4,7 @@ import type { CanvasDoc, ChangeSet, Cell } from "@cocoon/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actions, client, useDoc, useSelection } from "../../../client/store.js";
 import { startMock } from "../../../client/mock/start.js";
-import { tell } from "../../areas.js";
+import { hear, tell } from "../../areas.js";
 import { useChosen } from "../chosen.js";
 import { Chart } from "./Chart.js";
 import { SheetEditor } from "./SheetEditor.js";
@@ -69,6 +69,25 @@ describe("SheetEditor", () => {
     await waitFor(() => expect(cell("B3").textContent).toBe("4"));
     await userEvent.keyboard("{Delete}");
     await waitFor(() => expect(cell("B2").textContent).toBe(""));
+  });
+
+  it("opens the file a value was read in, until another value takes its place", async () => {
+    const from = { sourcePath: "/a/Roof.pdf", fileName: "Roof.pdf", location: "page 1", excerpt: "$4.00" };
+    await actions.edit(doc.id, [{ op: "set_cells", sheetId: "one", cells: [{ row: 1, col: 1, cell: { value: 4, from } }] }]);
+    render(<Held />);
+    const way = () => screen.queryByRole("button", { name: "Read in Roof.pdf, page 1" });
+    expect(way()).toBeNull();
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    const heard = vi.fn();
+    const stop = hear("citation", heard);
+    await userEvent.click(way()!);
+    stop();
+    expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation: from });
+    screen.getByRole("grid").focus();
+    await userEvent.keyboard("5{Enter}{ArrowUp}");
+    await waitFor(() => expect(cell("B2").textContent).toContain("5"));
+    expect(way()).toBeNull();
   });
 
   it("writes nothing when it is read only", async () => {

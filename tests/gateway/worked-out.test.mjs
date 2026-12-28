@@ -59,9 +59,13 @@ describe("a figure of a slide", () => {
     assert.equal(named("Visites $38148"), "Visites $38148");
   });
   it("a long line takes no time", () => {
-    const start = performance.now();
-    for (const text of [`5${" ".repeat(20000)}%`, "1*(2+".repeat(4000), "{=".repeat(8000), "1%=1%".repeat(4000), "{=1}=".repeat(6000), "1 234 ".repeat(5000), `0.1${" = {=1/2".repeat(4000)}`, `${"growth of a ".repeat(3000)}: {=230/200*100}%`, `{=230/200*100}% ${"growth of ".repeat(3000)}`, `${"{1}".repeat(6000)}1*1`]) workedOut(text, "en");
-    assert.ok(performance.now() - start < 1500);
+    const long = (n) => [`5${" ".repeat(20 * n)}%`, "1*(2+".repeat(4 * n), "{=".repeat(8 * n), "1%=1%".repeat(4 * n), "{=1}=".repeat(6 * n), "1 234 ".repeat(5 * n), `0.1${" = {=1/2".repeat(4 * n)}`, `${"growth of a ".repeat(3 * n)}: {=230/200*100}%`, `{=230/200*100}% ${"growth of ".repeat(3 * n)}`, `${"{1}".repeat(6 * n)}1*1`];
+    /** The best of three: a computer that does something else meanwhile is not the code. */
+    const timeOf = (n) => Math.min(...[1, 2, 3].map(() => { const start = performance.now(); for (const text of long(n)) workedOut(text, "en"); return performance.now() - start; }));
+    workedOut(long(1000)[0], "en");
+    // Four times the length takes four times the time; with its square, sixteen.
+    const [short, full] = [timeOf(250), timeOf(1000)];
+    assert.ok(full < short * 8 + 50, `${Math.round(short)} ms, then ${Math.round(full)} ms`);
   });
 });
 

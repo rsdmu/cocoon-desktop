@@ -22,6 +22,7 @@ const FAKE_SERVER = `#!/usr/bin/env node
 const fs = require("node:fs");
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 fs.appendFileSync("launches.log", process.pid + "\\n");
+if (fs.existsSync("dead")) process.exit(1);
 setTimeout(() => process.exit(), 30_000); // A test that fails leaves nothing behind.
 // « broken » holds how many servers can no longer work: they say they are well and refuse every request.
 const broken = fs.existsSync("broken") ? Number(fs.readFileSync("broken", "utf8")) : 0;
@@ -87,7 +88,7 @@ describe("the model while it loads", { skip: process.platform === "win32" }, () 
 
   beforeEach(() => {
     fs.writeFileSync(path.join(root, "launches.log"), "");
-    for (const name of ["ready", "broken", "late"]) fs.rmSync(path.join(root, name), { force: true });
+    for (const name of ["ready", "broken", "late", "dead"]) fs.rmSync(path.join(root, name), { force: true });
     use("a.gguf");
     bridge = new AdapterBridge(resolveRuntimePaths(path.join(root, "data")));
   });
@@ -116,6 +117,16 @@ describe("the model while it loads", { skip: process.platform === "win32" }, () 
     finishLoading();
     for (const session of await Promise.all([one, two])) assert.equal((await session.runtime.health()).modelFilename, "b.gguf");
     assert.equal(launches().length, 2);
+  });
+
+  it("that does not start leaves its reason, until it starts", async () => {
+    finishLoading();
+    fs.writeFileSync(path.join(root, "dead"), "");
+    assert.equal(await bridge.acquireWarmLlamaSession("one"), null);
+    assert.ok(bridge.startError instanceof Error);
+    fs.rmSync(path.join(root, "dead"));
+    assert.ok(await bridge.acquireWarmLlamaSession("two"));
+    assert.equal(bridge.startError, null);
   });
 
   it("starts again for a request that waits when its files were replaced, not for one that was cancelled", async () => {

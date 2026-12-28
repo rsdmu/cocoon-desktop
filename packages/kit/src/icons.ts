@@ -52,6 +52,7 @@ const DRAWINGS: Record<IconName, Drawing> = {
   check: { line: "M4 10.5l4 4 8-9" },
   retry: { line: "M16.5 10a6.5 6.5 0 1 1-2-4.7l2 1.95M16.5 3.5v3.75h-3.75" },
   send: { line: "M10 16.5V4M5 9l5-5 5 5" },
+  mic: { line: "M7.5 5a2.5 2.5 0 0 1 5 0v4.5a2.5 2.5 0 0 1-5 0zM4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" },
   settings: { line: `M3 6.5h6.5M14 6.5h3M3 13.5h3M10.5 13.5H17${ring(11.75, 6.5, 2.25)}${ring(8.25, 13.5, 2.25)}` },
   help: { line: `${ring(10, 10, 7)}M8 8a2 2 0 1 1 3 1.75c-.7.4-1 .75-1 1.5M10 13.75h.01` },
   menu: { line: "M3 5.5h14M3 10h14M3 14.5h14" },

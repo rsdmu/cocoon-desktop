@@ -9,10 +9,10 @@ import { applyToDoc, coalesce, forced, wordsOf } from "./ops.js";
 
 const show = (doc: CanvasDoc): void => update((state) => putDoc(state, doc));
 
-/** Same words: only where it is saved can have moved. The content keeps its identity, so no editor is drawn again. */
+/** Same words: only where it is saved can have moved, or whether the disk took it. The content keeps its identity, so no editor is drawn again. */
 function withFacts(held: CanvasDoc, doc: CanvasDoc): CanvasDoc {
-  const { savedRevision, savedPath, sourcePath, origin, canUndo, canRedo } = doc;
-  const facts = { savedRevision, savedPath, sourcePath, origin, canUndo, canRedo };
+  const { savedRevision, savedPath, sourcePath, origin, canUndo, canRedo, unwritten } = doc;
+  const facts = { savedRevision, savedPath, sourcePath, origin, canUndo, canRedo, unwritten };
   const moved = (Object.keys(facts) as Array<keyof typeof facts>).some((key) => held[key] !== facts[key]);
   return moved ? { ...held, ...facts } : held;
 }

@@ -34,6 +34,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
   const { commit, walk } = edits;
   const uploads = createUploads();
   const closing = new Set<string>();
+  const uploadOf: DocsPort["getUpload"] = (id, sessionId) => (sessionId && !uploads.has(id) ? records.keptUpload(sessionId, id) : null) ?? uploads.get(id);
 
   const sessionExists = (id: string): boolean => {
     try {
@@ -45,12 +46,12 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
   };
 
   return {
-    ...createOpening({ files, grants, sessions, examplePath, records, uploads, make }),
+    ...createOpening({ files, grants, sessions, examplePath, records, uploadOf, make }),
     ...createWordSync(records, edits, make),
     ...createDecisions(records, edits, settings),
     ...createSaving({ vault, files, grants, records, edits }),
 
-    start(sessionId, { kind, title, content, author = "user" }) {
+    start(sessionId, { kind, title, content, author = "user", uploads: given = [] }) {
       const own = content ?? emptyContent(kind, settings.get().locale);
       checkContent(own);
       if (own.kind !== kind || kind === "source") throw bad();
@@ -58,6 +59,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       const name = title?.replace(/\s+/g, " ").trim().slice(0, 300) || null;
       return make(sessionId, {
         content: own, title: name, origin: "draft", label: LABELS.started, by: { deviceId: "", author }, saved: false,
+        uploads: given.map((id) => ({ id, ...uploadOf(id, sessionId) })),
       });
     },
 
@@ -118,7 +120,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
     asset: (id, assetId) => readAsset(vault, uploads, find(id), assetId),
 
     putUpload: (name, bytes) => uploads.put(name, bytes),
-    getUpload: (uploadId) => uploads.get(uploadId),
+    getUpload: uploadOf,
     halves: (id) => find(id).halves ?? {},
   };
 }

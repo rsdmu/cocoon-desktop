@@ -2,7 +2,6 @@ import type { Vault } from "../ports.js";
 import { FOLDER, isStored, missing, settle, type Stored } from "./record.js";
 
 const WRITE_EVERY = 500;
-const RETRY_AFTER = 5_000;
 
 export interface Entry {
   data: Stored;
@@ -38,20 +37,8 @@ export function createStore(vault: Vault): SessionStore {
 
   const write = (entry: Entry): void => {
     cancel(entry);
-    try {
-      vault.write(`${FOLDER}/${entry.data.id}`, entry.data);
-    } catch (error) {
-      // A full disk must not stop the conversation. It is tried again.
-      console.error("[sessions] a conversation could not be written", error);
-      later(entry, RETRY_AFTER);
-    }
+    vault.keep(`${FOLDER}/${entry.data.id}`, entry.data);
   };
-
-  function later(entry: Entry, wait: number): void {
-    if (entry.timer) return;
-    entry.timer = setTimeout(() => write(entry), wait);
-    entry.timer.unref?.();
-  }
 
   const load = (name: string): void => {
     let data: unknown = null;
@@ -78,7 +65,10 @@ export function createStore(vault: Vault): SessionStore {
     find,
     findLate: (id) => (removed.has(id) ? null : find(id)),
     write,
-    writeSoon: (entry) => later(entry, WRITE_EVERY),
+    writeSoon(entry) {
+      entry.timer ??= setTimeout(() => write(entry), WRITE_EVERY);
+      entry.timer.unref?.();
+    },
     add(data) {
       const entry: Entry = { data, timer: null, live: true };
       entries.set(data.id, entry);

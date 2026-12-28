@@ -35,8 +35,12 @@ export function Strip({ places, current, count, readOnly, onPick, onMove, onAdd,
     at?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [current]);
 
-  const focus = (id: string) =>
-    requestAnimationFrame(() => itemOf(id)?.querySelector<HTMLElement>(".cv-thumb")?.focus());
+  // At once, so that the next key finds it; and again once it is drawn at its new place.
+  const focus = (id: string) => {
+    const now = () => itemOf(id)?.querySelector<HTMLElement>(".cv-thumb")?.focus();
+    now();
+    requestAnimationFrame(now);
+  };
 
   const onKey = (event: KeyboardEvent, place: Place) => {
     const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];

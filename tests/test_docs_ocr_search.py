@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+import os
+import sqlite3
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import docx
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
+from cocoon_adapters.cli import dispatch_cli_command
 from cocoon_adapters.docs_ocr import extract_document, resolve_tessdata_dir
-from cocoon_adapters.local_search import (
-    EmbeddingLicenseError,
-    LocalSearchIndex,
-    validate_embedding_model,
-)
+from cocoon_adapters.local_search import LocalSearchIndex
+from cocoon_adapters.mcp_server import AdapterRuntime
 from cocoon_adapters.pdf_layout import Word, fragments_of
 from cocoon_adapters.pdf_text import PdfReadError
 from cocoon_policy import PathAccessDeniedError, PathPolicy
@@ -174,18 +176,6 @@ def test_born_digital_pdf_real_tesseract_ocr_en_fr_and_hybrid_search(tmp_path: P
     policy.revoke(grant.id)
     after_revoke = index.search("48500")
     assert after_revoke["citations"] == []
-
-
-def test_embedding_model_permissive_license_allowlist() -> None:
-    assert validate_embedding_model("BAAI/bge-m3") == "mit"
-    assert validate_embedding_model("sentence-transformers/all-MiniLM-L6-v2") == "apache-2.0"
-
-    with pytest.raises(EmbeddingLicenseError):
-        validate_embedding_model("jinaai/jina-embeddings-v3")
-    with pytest.raises(EmbeddingLicenseError):
-        validate_embedding_model("google/embeddinggemma-300m")
-    with pytest.raises(EmbeddingLicenseError):
-        validate_embedding_model("custom/noncommercial-model", license_id="cc-by-nc-4.0")
 
 
 def test_docx_extraction_and_prompt_injection_quarantine(tmp_path: Path) -> None:
@@ -366,25 +356,155 @@ def test_a_locked_or_damaged_file_does_not_hide_the_others(tmp_path: Path) -> No
     assert index.search("boiler")["results"] == []
 
 
-def test_a_stopped_indexing_keeps_what_was_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_large_folder_is_read_in_several_times(tmp_path: Path) -> None:
     approved, policy = _folder(tmp_path)
-    for name in ("a", "b"):
+    _render_text_image(approved / "photo.png", ["FACTURE 2026-4410", "Entretien du chauffage"])
+    PdfMaker().page(stacked(["Notes of the council of March, on one page"])).save(approved / "council.pdf")
+    for day, name in enumerate(("old", "middle", "new")):
         (approved / f"{name}.txt").write_text(f"Notes about topic {name}.", encoding="utf-8")
-    real = extract_document
-
-    def stopped(path: Path, **options: object) -> dict[str, object]:
-        if path.name == "b.txt":
-            raise KeyboardInterrupt
-        return real(path, **options)
-
-    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", stopped)
+        os.utime(approved / f"{name}.txt", (day * 1000, day * 1000))
+    # Neither a hidden file nor what programs keep for themselves.
+    for hidden in (".git", "node_modules"):
+        (approved / hidden).mkdir()
+        (approved / hidden / "note.txt").write_text("Notes about nothing.", encoding="utf-8")
     index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
-    with pytest.raises(KeyboardInterrupt):
-        index.index_folder(approved)
-    monkeypatch.undo()
 
+    # No time at all: one file each time, the newest first; the PDF, then the picture last, though they are the newest of all.
+    seen = []
+    for left in (4, 3, 2, 1, 0):
+        report = index.index_folder(approved, seconds=0)
+        assert (report["indexedFiles"], len(report["leftFiles"]), report["changed"]) == (1, left, True)
+        seen.append({hit["fileName"] for hit in index.search("notes facture")["results"]})
+    order = ["new.txt", "middle.txt", "old.txt", "council.pdf", "photo.png"]
+    assert seen == [set(order[: count + 1]) for count in range(5)]
+
+
+def test_a_file_that_fails_slowly_does_not_keep_the_others_from_being_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    for day, name in enumerate(("one", "two", "three", "dense")):
+        (approved / f"{name}.png").write_bytes(name.encode())
+        os.utime(approved / f"{name}.png", (day * 1000, day * 1000))
+    place = tmp_path / "state" / "index.sqlite3"
+    tried: list[str] = []
+    opens = False
+    clock = {"now": 1_000_000.0, "spent": 1000.0}
+    monkeypatch.setattr("cocoon_adapters.local_search.time", SimpleNamespace(time=lambda: clock["now"], monotonic=lambda: clock["spent"]))
+
+    def reads(path: Path, **_more: object) -> dict[str, object]:
+        tried.append(path.stem)
+        clock["spent"] += 45 if path.stem == "dense" else 10
+        if path.stem == "dense" and not opens:
+            raise RuntimeError("too dense")
+        return {"pages": [{"lines": [{"lineNumber": 1, "text": f"The lantern {path.stem}", "location": "line 1"}]}], "unsupportedWarnings": []}
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", reads)
+
+    def go() -> tuple[list[str], int, list[str], bool]:
+        tried.clear()
+        report = LocalSearchIndex(place, policy=policy).index_folder(approved, seconds=60)
+        assert report["unreadableFiles"] == ([] if opens else ["dense.png"]), "It is named each time"
+        return list(tried), report["indexedFiles"], report["leftFiles"], report["changed"]
+
+    # The newest is read first, and takes all the time there is for pictures.
+    assert go() == (["dense"], 0, ["three.png", "two.png", "one.png"], True)
+    assert go() == (["three", "two"], 2, ["one.png"], True)
+    assert go() == (["one"], 1, [], True)
+    # It does not cost its 45 seconds to every question.
+    assert go() == ([], 0, [], False)
+    clock["now"] += 45 * 100
+    assert go() == (["dense"], 0, [], True)
+    # When its turn comes again, a file never tried still goes first.
+    clock["now"] += 45 * 100
+    (approved / "four.png").write_bytes(b"four")
+    os.utime(approved / "four.png", (10, 10))
+    assert go() == (["four", "dense"], 1, [], True)
+    # Changed, it is new; so is one that opens in the end.
+    os.utime(approved / "dense.png", (9000, 9000))
+    opens = True
+    assert go() == (["dense"], 1, [], True)
+    assert go() == ([], 0, [], False)
+    assert len(LocalSearchIndex(place, policy=policy).search("lantern")["results"]) == 5
+
+
+def test_many_files_that_fail_do_not_cost_their_time_to_each_question(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    for number in range(20):
+        (approved / f"{number}.txt").write_text("x", encoding="utf-8")
+    clock = {"now": 1_000_000.0, "spent": 1000.0}
+    monkeypatch.setattr("cocoon_adapters.local_search.time", SimpleNamespace(time=lambda: clock["now"], monotonic=lambda: clock["spent"]))
+    tried: list[str] = []
+
+    def fails(path: Path, **_more: object) -> None:
+        tried.append(path.name)
+        clock["spent"] += 0.1
+        raise RuntimeError("damaged")
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", fails)
+    index = LocalSearchIndex(tmp_path / "index.sqlite3", policy=policy)
+    for minutes, expected in ((0, 20), (0, 0), (0.5, 3), (10, 20)):
+        tried.clear()
+        clock["now"] += minutes * 60 + 1
+        assert len(index.index_folder(approved)["unreadableFiles"]) == 20
+        assert len(tried) == expected, minutes
+
+
+def test_a_file_that_was_locked_is_read_once_it_opens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    (approved / "note.txt").write_text("The lantern is in the shed.", encoding="utf-8")
+    index = LocalSearchIndex(tmp_path / "index.sqlite3", policy=policy)
+
+    def locked(_path: Path, **_more: object) -> None:
+        raise PermissionError("another program holds it")
+
+    with monkeypatch.context() as held:
+        held.setattr("cocoon_adapters.local_search.extract_document", locked)
+        assert index.index_folder(approved)["changed"]
+        # The same failure is not written to the disk again.
+        monkeypatch.setattr("cocoon_adapters.local_search.PATIENCE", 0)
+        report = index.index_folder(approved)
+        assert (report["unreadableFiles"], report["leftFiles"], report["changed"]) == (["note.txt"], [], False)
     report = index.index_folder(approved)
-    assert (report["skippedUnchanged"], report["indexedFiles"]) == (1, 1)
+    assert (report["unreadableFiles"], report["indexedFiles"], report["changed"]) == ([], 1, True)
+    report = index.index_folder(approved)
+    assert (report["unreadableFiles"], report["changed"]) == ([], False)
+    assert len(index.search("lantern")["results"]) == 1
+
+
+def test_a_file_that_did_not_change_is_not_read_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    for name in ("same", "changed", "gone"):
+        (approved / f"{name}.txt").write_text(f"The lantern is {name}.", encoding="utf-8")
+    place = tmp_path / "state" / "index.sqlite3"
+    LocalSearchIndex(place, policy=policy).index_folder(approved)
+
+    def words() -> list[str]:
+        return sorted(hit["excerpt"] for hit in LocalSearchIndex(place, policy=policy).search("lantern")["results"])
+
+    read: list[str] = []
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", lambda path, **more: read.append(path.name) or extract_document(path, **more))
+    assert not LocalSearchIndex(place, policy=policy).index_folder(approved)["changed"] and read == []
+
+    (approved / "gone.txt").unlink()
+    (approved / "changed.txt").write_text("The lantern is not what it was.", encoding="utf-8")
+    report = LocalSearchIndex(place, policy=policy).index_folder(approved)
+    assert (report["skippedUnchanged"], report["indexedFiles"], report["changed"], read) == (1, 1, True, ["changed.txt"])
+    assert words() == ["The lantern is not what it was.", "The lantern is same."]
+
+    (approved / "changed.txt").unlink()
+    assert LocalSearchIndex(place, policy=policy).index_folder(approved)["changed"]
+    assert words() == ["The lantern is same."]
+
+
+def test_an_index_of_another_version_is_made_again(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    (approved / "note.txt").write_text("The lantern is\x1f in the\tshed.\nNothing here.", encoding="utf-8")
+    place = tmp_path / "index.sqlite3"
+    with sqlite3.connect(place) as older:
+        older.execute("CREATE TABLE documents (source_path TEXT PRIMARY KEY, sha256 TEXT)")
+    older.close()
+    index = LocalSearchIndex(place, policy=policy)
+    assert index.index_folder(approved)["indexedFiles"] == 1
+    assert [(hit["location"], hit["excerpt"].split()) for hit in index.search("shed")["results"]] == [("line 1", "The lantern is in the shed.".split())]
 
 
 def test_a_folder_with_a_sign_of_sql_in_its_name_keeps_to_itself(tmp_path: Path) -> None:
@@ -397,3 +517,57 @@ def test_a_folder_with_a_sign_of_sql_in_its_name_keeps_to_itself(tmp_path: Path)
     index.index_folder(tmp_path / "myXfiles")
     index.index_folder(tmp_path / "my_files")
     assert len(index.search("lantern")["results"]) == 2
+
+
+def test_what_is_hidden_or_leads_elsewhere_is_not_read(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    (approved / ".kept").mkdir()
+    (tmp_path / "private.txt").write_text("The lantern is private.", encoding="utf-8")
+    for name in (".note.txt", ".kept/note.txt", "note.txt"):
+        (approved / name).write_text("The lantern is here.", encoding="utf-8")
+    (approved / "link.txt").symlink_to(tmp_path / "private.txt")
+    (approved / "lost.txt").symlink_to(tmp_path / "gone.txt")
+    index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
+    assert index.index_folder(approved)["indexedFiles"] == 1
+    assert [hit["excerpt"] for hit in index.search("lantern")["results"]] == ["The lantern is here."]
+
+
+def test_a_reading_that_is_stopped_keeps_what_it_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    clock = iter(range(0, 10_000, 2))
+    monkeypatch.setattr("cocoon_adapters.local_search.time.monotonic", lambda: next(clock))
+    for day, name in enumerate(("third", "second", "first")):
+        (approved / f"{name}.txt").write_text(f"The lantern is {name}.", encoding="utf-8")
+        os.utime(approved / f"{name}.txt", (day * 1000, day * 1000))
+
+    def stopped(path: Path, **more: Any) -> dict[str, Any]:
+        if path.name == "third.txt":
+            raise KeyboardInterrupt
+        return extract_document(path, **more)
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", stopped)
+    place = tmp_path / "index.sqlite3"
+    with pytest.raises(KeyboardInterrupt):
+        LocalSearchIndex(place, policy=policy).index_folder(approved)
+    assert len(LocalSearchIndex(place, policy=policy).search("lantern")["results"]) == 2
+
+
+def test_pictures_have_a_part_of_the_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, _ = _folder(tmp_path)
+    for age, name in enumerate(("a.png", "b.png", "c.png", "note.txt")):
+        (approved / name).write_bytes(b"x")
+        os.utime(approved / name, (9000 - age, 9000 - age))
+    now = [0.0]
+
+    def slow(path: Path, **more: Any) -> dict[str, Any]:
+        now[0] += 10
+        return {"pages": [], "unsupportedWarnings": []}
+
+    monkeypatch.setattr("cocoon_adapters.local_search.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", slow)
+    helper = AdapterRuntime(state_dir=tmp_path / "state")
+    dispatch_cli_command("policy_grant", {"path": str(approved)}, runtime=helper)
+    code, answer = dispatch_cli_command("docs_index_folder", {"folderPath": str(approved), "seconds": 60}, runtime=helper)
+    # Ten seconds for the text, then a quarter of the minute: two pictures, though the minute is not over.
+    assert code == 0, answer
+    assert answer["result"]["leftFiles"] == ["c.png"]

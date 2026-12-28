@@ -22,7 +22,6 @@ REQUIRED_PYTHON_PACKAGES = [
     "openpyxl==3.1.5",
     "pillow==11.1.0",
     "pydantic==2.10.6",
-    "pypdf==6.14.2",
     "pypdfium2==5.16.0",
     "python-docx==1.1.2",
     "python-pptx==1.0.0",
@@ -213,7 +212,7 @@ def bundle_relocatable_python(out_root: pathlib.Path) -> dict:
         [
             str(py_bin),
             "-c",
-            "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, pypdf, PIL; "
+            "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, PIL; "
             "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
         ],
         env=verify_env,

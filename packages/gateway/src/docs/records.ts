@@ -31,7 +31,7 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
 
   const adopt = (sessionId: string, id: string): void => {
     const ids = idsOf(sessionId);
-    if (!ids.includes(id)) vault.write(`docsof/${sessionId}`, [...ids, id]);
+    if (!ids.includes(id)) vault.keep(`docsof/${sessionId}`, [...ids, id]);
   };
 
   const tell = (record: DocRecord, by: By): CanvasDoc => {
@@ -53,9 +53,28 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
       return;
     }
     for (const asset of Object.values(record.assets)) vault.remove(asset.name);
+    for (const upload of Object.values(record.uploads ?? {})) vault.remove(upload.name);
     if (record.hasSource) vault.remove(`docsource/${id}`);
     vault.remove(`docs/${id}`);
     live.delete(id);
+  };
+
+  vault.whenKept((name) => {
+    const record = name.startsWith("docs/") ? live.get(name.slice("docs/".length)) : undefined;
+    if (!record) return;
+    record.unwritten = false;
+    tell(record, PERSON);
+  });
+
+  /** A file kept with a work of this conversation, closed or not. */
+  const keptUpload = (sessionId: string, uploadId: string): { name: string; bytes: Buffer } | null => {
+    for (const id of idsOf(sessionId)) {
+      const { uploads = {} } = find(id);
+      const kept = Object.hasOwn(uploads, uploadId) ? uploads[uploadId]! : null;
+      const bytes = kept && vault.readBytes(kept.name);
+      if (bytes) return { name: kept.file, bytes };
+    }
+    return null;
   };
 
   bus.on((event) => {
@@ -75,7 +94,7 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
     vault.remove(`docsof/${event.sessionId}`);
   });
 
-  return { find, store, adopt, tell, tellSets, purge };
+  return { find, store, adopt, tell, tellSets, purge, keptUpload };
 }
 
 export type Records = ReturnType<typeof createRecords>;

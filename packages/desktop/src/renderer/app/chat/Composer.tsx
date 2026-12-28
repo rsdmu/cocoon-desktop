@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent } from "react";
+import { MOST_ATTACHMENTS } from "@cocoon/shared";
 import { composerWords } from "../../i18n/composer.js";
 import { useLocale } from "../../client/store.js";
 import { number, useSay, useT } from "../../i18n/index.js";
@@ -14,7 +15,10 @@ import { useAttach } from "./composer/useAttach.js";
 import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
-import { isCounted, LIMIT, MOST_ITEMS, whyNot } from "./composer/why.js";
+import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import { useSpeak } from "./composer/useSpeak.js";
+import { Speak } from "../voice/Speak.js";
+import { VoiceSetup } from "../voice/VoiceSetup.js";
 import "./Composer.css";
 
 interface ComposerProps {
@@ -50,6 +54,8 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   const files = useAttach({ key, still: sending, tell: setTold, focus: words.focus });
   const lists = useLists({ key, around, words, still: sending, add: files.add, pick: files.pick });
 
+  const speak = useSpeak({ key, words, tell: setTold, onTrouble: setRefusal });
+
   const { command, selection, answer, sendKeys } = around;
   const why = whyNot(draft, around);
   const shown = why && (asked || why.early) ? why : null;
@@ -58,6 +64,8 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
 
   const submit = () => {
     if (sending) return;
+    // One reads what was written before it leaves.
+    if (speak.live) return speak.stop();
     words.focus();
     lists.close();
     setAsked(Boolean(why));
@@ -70,7 +78,11 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // While an accent or a word is being composed, every key belongs to it.
     if (isComposing(event.nativeEvent)) return;
-    if (!lists.onKey(event)) {
+    if (speak.live) {
+      if (event.key !== "Escape" && event.key !== "Enter") return;
+      if (event.key === "Escape") speak.leave();
+      else speak.stop();
+    } else if (!lists.onKey(event)) {
       if (event.key === "Backspace" && command && !sending && event.currentTarget.selectionEnd === 0) return dropCommand();
       // The Enter of a phone breaks the line: its button sends.
       if (!matchKeys(event, sendKeys) || (coarse && sendKeys === "Enter")) return;
@@ -105,10 +117,11 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
         }}
         onRemove={files.remove} onRetry={files.retry} onRemoveAll={files.removeAll}
       />
+      {speak.setup && <VoiceSetup onClose={speak.closeSetup} />}
       <div className="ch-write">
         <Add begin={begin?.items} last={begin?.last} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
         <textarea
-          ref={words.field} rows={1} value={draft.text} readOnly={sending} data-testid="composer-input"
+          ref={words.field} rows={1} value={draft.text} readOnly={sending || speak.live} data-spoken={speak.live || undefined} data-testid="composer-input"
           placeholder={t(command ? "placeholderCommand" : begin ? "placeholderHome" : "placeholder")}
           aria-label={t("label")} aria-autocomplete="list" aria-invalid={long || undefined}
           aria-controls={lists.open ? ids.list : undefined}
@@ -116,6 +129,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           aria-describedby={[refusal && ids.refusal, shown && ids.why].filter(Boolean).join(" ") || undefined}
           enterKeyHint={coarse ? "enter" : "send"}
           onChange={({ target: { value, selectionEnd } }) => {
+            if (speak.live) return changeDraft(key, () => ({ text: value }));
             setAsked(false);
             setRefusal(null);
             changeDraft(key, () => ({ text: value }));
@@ -124,8 +138,9 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           onSelect={({ currentTarget: { value, selectionEnd } }) => lists.open && lists.follow(value, selectionEnd, false)}
           onKeyDown={onKeyDown} onBlur={() => lists.close()} onPaste={files.onPaste}
         />
+        {speak.has && !sending && <Speak state={speak.state} level={speak.level} onStart={speak.start} onStop={speak.stop} />}
         <Send
-          running={Boolean(answer)} still={sending} stopping={stopping} ready={!why && !sending}
+          running={Boolean(answer)} still={sending} stopping={stopping} ready={!why && !sending && !speak.live}
           onStop={() => {
             if (answer) void stop(answer.id);
             words.focus();
@@ -135,7 +150,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       </div>
       {shown && (
         <p className="ch-why" id={ids.why} role={asked ? "alert" : undefined}>
-          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0), limit: MOST_ITEMS })}{" "}
+          {t(shown.key === "whyModel" && !around.pages ? "whyModelThere" : shown.key, { n: number(locale, shown.n ?? 0), limit: MOST_ATTACHMENTS })}{" "}
           {shown.key === "whyModel" && around.pages && <a href={hrefOf({ page: "settings", section: "model" })}>{t("whyModelAct")}</a>}
         </p>
       )}

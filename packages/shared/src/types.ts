@@ -69,6 +69,8 @@ export interface Citation {
   location: string; // e.g. "page 3, line 12" or "paragraph 5" or "Sheet1!B4"
   excerpt: string;
   confidence?: number;
+  /** Said in a recording, at this second. `sourcePath` is then the id of the recording. */
+  at?: number;
 }
 
 export interface EditReceipt {
@@ -141,6 +143,11 @@ export interface ModelReadinessStatus {
   keptBytes: number;
   /** Nothing here speeds up the answers: said before the download. */
   slow?: true;
+  /**
+   * What the model learned for Cocoon: « on » when it is used, « off » when it could be. Absent when there is none for this version.
+   * An upgrade puts it on, and the way back puts it off.
+   */
+  training?: "on" | "off";
 }
 
 /** Why the files of the assistant did not arrive, by what the person can do about it. */

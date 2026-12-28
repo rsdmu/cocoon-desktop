@@ -2,7 +2,7 @@ import type {
   Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
   ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult, MemoryLine,
   HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
-  SessionSummary, Settings, WordStatus, Block, Bilingual, ErrorCode,
+  SessionSummary, Settings, WordStatus, VoiceStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
 
 /** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
@@ -95,6 +95,11 @@ export interface CocoonClient {
   prepareModel(upgrade?: boolean): Promise<void>;
   cancelModel(): Promise<ModelReadinessStatus>;
   rollbackModel(): Promise<ModelReadinessStatus>;
+  prepareVoice(): Promise<void>;
+  cancelVoice(): Promise<VoiceStatus>;
+  /** One part of what is being said; the answer holds all of it so far. */
+  dictate(id: string, part: number, last: boolean, wav: Blob, signal?: AbortSignal): Promise<{ text: string }>;
+  dropDictation(id: string): Promise<void>;
   diagnostics(): Promise<DiagnosticsInfo>;
   licences(): Promise<string>;
 }
