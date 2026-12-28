@@ -5,6 +5,8 @@ import { keywords, stem, tokens, words } from "./language.js";
 export interface Passage {
   text: string;
   citation: Citation;
+  /** What Cocoon wrote before the text, for the model alone: « [December 24, the person wrote] ». */
+  head?: string;
   /** Where each short paragraph read together begins in the text. */
   starts?: Array<{ at: number; location: string }>;
 }
@@ -12,6 +14,8 @@ export interface Passage {
 export interface Source {
   name: string;
   passages: Passage[];
+  /** Nothing is written in it yet: no passage comes from it, and nothing went wrong. */
+  blank?: boolean;
 }
 
 /** BM25 over a handful of passages: enough to keep what the request is about. */
@@ -133,80 +137,4 @@ export function numberSources(sources: Source[], query: string, budget: number):
     if (lines.length) fences.push(fence(source.name, lines.join("\n")));
   });
   return { prompt: fences.join("\n\n"), passages, cut };
-}
-
-/**
- * Turns [7] of the model into [1], [2]… of the message while the words stream, and drops a
- * number that names nothing: an invented source never reaches the screen.
- */
-export class CitationFilter {
-  readonly used: Citation[] = [];
-  private readonly numbers = new Map<number, number>();
-  private held = "";
-  private dropped = false;
-
-  constructor(private readonly passages: Passage[]) {}
-
-  push(text: string): string {
-    this.held += text;
-    let out = "";
-    for (;;) {
-      const open = this.held.indexOf("[");
-      if (open < 0) {
-        out += this.tidy(this.held.replace(/ $/, ""));
-        this.held = this.held.endsWith(" ") ? " " : "";
-        return out;
-      }
-      // The space before stays with the mark: both go when the source does not exist.
-      const from = open > 0 && this.held[open - 1] === " " ? open - 1 : open;
-      out += this.tidy(this.held.slice(0, from));
-      this.held = this.held.slice(from);
-      const close = this.held.indexOf("]");
-      if (close < 0) {
-        if (/^ ?\[(?:sources? ?)?[\d\s,;–-]*$/i.test(this.held) || /^ ?\[(?:s|so|sou|sour|sourc)$/i.test(this.held)) return out;
-        const lead = this.held.indexOf("[") + 1;
-        out += this.tidy(this.held.slice(0, lead));
-        this.held = this.held.slice(lead);
-        continue;
-      }
-      out += this.tidy(this.mark(this.held.slice(0, close + 1)));
-      this.held = this.held.slice(close + 1);
-    }
-  }
-
-  end(): string {
-    const rest = /^ ?\[[^\]]*$/.test(this.held) ? "" : this.held;
-    this.held = "";
-    return this.tidy(rest);
-  }
-
-  /** « word  . » after a dropped mark reads « word. » */
-  private tidy(text: string): string {
-    if (!text) return text;
-    const out = this.dropped ? text.replace(/^ (?=[.,;:!?)])/, "") : text;
-    this.dropped = false;
-    return out;
-  }
-
-  private mark(raw: string): string {
-    const match = /^( ?)\[(?:sources? ?)?(\d+(?:\s*[,;]\s*\d+)*)\]$/i.exec(raw);
-    if (!match) return raw;
-    const marks = match[2]!.split(/[,;]/).flatMap((part) => {
-      const index = Number(part.trim());
-      const passage = this.passages[index - 1];
-      if (!passage) return [];
-      let number = this.numbers.get(index);
-      if (!number) {
-        this.used.push(passage.citation);
-        number = this.used.length;
-        this.numbers.set(index, number);
-      }
-      return [`[${number}]`];
-    });
-    if (!marks.length) {
-      this.dropped = true;
-      return "";
-    }
-    return match[1] + [...new Set(marks)].join("");
-  }
 }

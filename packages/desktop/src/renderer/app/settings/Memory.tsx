@@ -5,7 +5,7 @@ import { client, useLocale, useStore } from "../../client/store.js";
 import { ClientError } from "../../client/types.js";
 import { dayOf, useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
-import { hrefOf, memorySought } from "../areas.js";
+import { hrefOf, sought } from "../areas.js";
 import { Line, Section } from "./Section.js";
 import { useLoaded } from "./loading.js";
 import { useAttempt, useSaver } from "./saving.js";
@@ -116,7 +116,7 @@ export function Memory({ settings }: { settings: Settings }) {
   const [loaded, { again, put }] = useLoaded(() => client().memory());
   const [deleting, setDeleting] = useState(false);
   const page = useRef<HTMLDivElement>(null);
-  const [sought] = useState(memorySought);
+  const [ids] = useState(sought);
   const lines = loaded.state === "ready" ? loaded.value : [];
 
   const removed = (id: string) => {
@@ -144,7 +144,7 @@ export function Memory({ settings }: { settings: Settings }) {
         {loaded.state === "failed" ? <Line name={t("memoryFailed")}><Button onPress={again}>{t("retry")}</Button></Line> : null}
         {lines.map((line) => (
           <One
-            key={line.id} line={line} sought={sought.includes(line.id)} onDeleted={() => removed(line.id)}
+            key={line.id} line={line} sought={ids.includes(line.id)} onDeleted={() => removed(line.id)}
             onChanged={(next) => put(lines.map((one) => (one.id === next.id ? next : one)))}
           />
         ))}

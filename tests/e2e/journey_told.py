@@ -84,6 +84,33 @@ def test_a_failed_step_and_many_sources_unfold(person: Person) -> None:
     expect(sources).to_have_count(4)
 
 
+def test_an_answer_is_copied_without_the_marks_of_its_sources(person: Person) -> None:
+    page = person.page
+    person.with_clipboard()
+    ask_from_home(person, "Question alpha")
+
+    def change(message: dict) -> None:
+        message["text"] = "The rent is **$1,240** [1]. Heating is included [2]\n\n- Due on the 1st [1][2]\n- Paid by cheque [2]."
+        message["citations"] = [{"sourcePath": "/tmp/lease.pdf", "fileName": "lease.pdf", "location": f"page {n}", "excerpt": "x"} for n in (1, 2)]
+
+    told(person, change)
+    answer = person.talk.locator("li:not([data-mine])[data-message]").last
+    # They are read on the screen.
+    expect(answer).to_contain_text("$1,240 [1].")
+    answer.hover()
+    person.button("chat.copy", answer).click()
+    expect(person.button("chat.copied", answer)).to_be_visible()
+    held = page.evaluate("""async () => { const [one] = await navigator.clipboard.read();
+      return [await (await one.getType("text/plain")).text(), await (await one.getType("text/html")).text()] }""")
+    assert held[0] == "The rent is $1,240. Heating is included\n\n- Due on the 1st\n- Paid by cheque."
+    assert "<strong>$1,240</strong>." in held[1] and "[" not in held[1]
+    # By hand too: the words are selected, then copied with the keys.
+    page.evaluate("() => { const all = document.querySelectorAll('.ch-md'); getSelection().selectAllChildren(all[all.length - 1]) }")
+    page.keyboard.press("ControlOrMeta+c")
+    by_hand = page.evaluate("() => navigator.clipboard.readText()")
+    assert "The rent is $1,240. Heating is included" in by_hand and "[" not in by_hand, by_hand
+
+
 def test_a_conversation_is_read_again(person: Person) -> None:
     page = person.page
     ask_from_home(person, "Question alpha")

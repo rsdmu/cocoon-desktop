@@ -142,9 +142,21 @@ function withoutMemory({ used: _used, offer: _offer, forgotten, ...shown }: Chat
   };
 }
 
+/** What was said in another conversation is not shown beside an answer; the marks of the other sources keep their order. */
+function withoutOthers(message: ChatMessage): ChatMessage {
+  const kept = message.citations.filter(({ sourcePath }) => readSourceRef(sourcePath).kind !== "conversation");
+  if (kept.length === message.citations.length) return message;
+  const text = message.text.replace(/ ?\[(\d+)\]/g, (mark, n: string) => {
+    const at = kept.indexOf(message.citations[Number(n) - 1]!);
+    return at < 0 ? "" : mark.replace(n, String(at + 1));
+  });
+  return { ...message, text, citations: kept };
+}
+
 /** The name of a file is enough on a phone: its place on this computer is not said. */
-export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
-  if (!guard.narrow) return message;
+export function messageFor(guard: Guard, whole: ChatMessage): ChatMessage {
+  if (!guard.narrow) return whole;
+  const message = withoutOthers(whole);
   return {
     ...(guard.remembers(message.sessionId) ? message : withoutMemory(message)),
     citations: message.citations.map(nameOnly),

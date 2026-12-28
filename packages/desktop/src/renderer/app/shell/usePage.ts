@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hear } from "../areas.js";
+import { hear, sought } from "../areas.js";
 import { answerCommands } from "./commands.js";
 
 const FIELD = "textarea, [contenteditable='true'], input:not([type='hidden']):not([type='file'])";
@@ -30,7 +30,7 @@ function keepFootFree(foot: HTMLElement): () => void {
 
 /** One page: the document, and at its foot what Cocoon says and what one asks. `earlier`: the requests before are shown. */
 export function usePage(hasWork: boolean) {
-  const [earlier, setEarlier] = useState(false);
+  const [earlier, setEarlier] = useState(() => sought().length > 0);
   const foot = useRef<HTMLElement>(null);
   const page = useRef<HTMLElement>(null);
 
@@ -42,6 +42,12 @@ export function usePage(hasWork: boolean) {
   const close = useCallback(() => setEarlier(false), []);
   useEffect(() => hear("reveal", close), [close]);
   useEffect(() => hear("citation", close), [close]);
+  // A message is looked for among the requests before.
+  useEffect(() => {
+    const show = () => { if (sought().length) setEarlier(true); };
+    window.addEventListener("hashchange", show);
+    return () => window.removeEventListener("hashchange", show);
+  }, []);
   useEffect(
     () =>
       answerCommands((command) => {

@@ -38,6 +38,8 @@ describe("Places in the work", () => {
     expect(placeOfCitation({ ...cited("paragraph 3"), excerpt: "Agreed." }, twice)).toEqual({ blockId: "y" });
     expect(placeOfCitation({ ...cited("paragraph 2"), excerpt: "The rent is due." }, text)).toEqual({ blockId: "b" });
     expect(placeOfCitation({ ...cited("paragraph 2"), excerpt: "Gone since." }, text)).toEqual({ blockId: "a" });
+    expect(placeOfCitation({ ...cited("paragraphs 1–2"), excerpt: "Dear Ana,\nThe rent is due." }, text)).toEqual({ blockId: "a" });
+    expect(placeOfCitation(cited("paragraphes 2–3"), text)).toEqual({ blockId: "a" });
   });
 
   it("writes over an original only in its own format", () => {

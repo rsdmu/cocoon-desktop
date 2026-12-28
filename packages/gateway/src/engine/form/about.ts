@@ -13,6 +13,8 @@ const MAIDEN = /\bmaiden\b|\bbirth name\b|\bjeune fille\b|\b(?:at|a la) (?:birth
 const PAIR = /^(?:first name last name|last name first name)$/;
 /** « Address used on your last return », « Adresse où les travaux auront lieu »: the town after it goes with it. */
 const AT_ANOTHER = /^(?:the |l')?(?:address|adresse) (?:used|at|on|during|where|when|before|after|shown|as shown|utilisee|ou|lors|au moment|pendant|avant|apres|indiquee)\b/;
+/** « Investor address », « Cottage address »: of a kind that nobody knows, and so is its town. Not « Present physical address ». */
+const OF_SOMETHING = /^(?!(?:(?:the|your|my|full|complete|current|present|actual|physical|legal|permanent|primary|main|civic|home|house|residential|residence|street|mailing|postal|same|new) )+address$)(?:[a-z'’-]+ ){1,3}address$/;
 /** « Previous address »: still the same person, at another place. */
 const ELSEWHERE = /^(?:before|billing|delivery|studies)$/;
 
@@ -49,6 +51,7 @@ function namedBy({ key, known, role, yours }: Asked, label: string, value: strin
     if (AT_ANOTHER.test(fold(words))) return { role: "another place", label: words, places: true };
     // « Part 2. Permission given to a neighbour of your choice. Name of the neighbour »
     const said = words.length > 70 ? whatIsAsked(label) : words;
+    if (!role && OF_SOMETHING.test(fold(said).trim()) && !mayName(said)) return { role: "another place", label: words, places: true };
     if (said.length > 70 || CARE_OF.test(fold(words)) || (value === undefined ? !role && !mayName(said) : NOBODYS.test(value.trim()))) return null;
     if (ofTheSame(whatIsAsked(label), words) && !(value !== undefined && A_NAME.test(value.trim()) && !/\b(?:name|nick|alias|nom|prenom|surnom)/.test(fold(words)))) return null;
     return { role: role || key, label: words };

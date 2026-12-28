@@ -59,6 +59,14 @@ describe("a PDF form", () => {
     assert.deepEqual(now.filter((one) => ["check", "signature"].includes(one.type) || one.boxes || one.locked).map((one) => one.value), ["", "", "", "A-12"]);
   });
 
+  it("names a wide box without words as the narrow one before it", async () => {
+    const at = (x, width) => ({ box: [x, 0.3, width, 0.02] });
+    const boat = pdf(field("Name", at(0.05, 0.02)), field("Address", at(0.09, 0.1)), field("", { ...at(0.2, 0.38), id: "wide" }), field("City", at(0.6, 0.1)));
+    const { changes, said, notes } = await asked(boat);
+    assert.deepEqual([...said].sort(), ["Address | 8 Pine Road", "City | Lévis", "Name | Nadia Fortin"]);
+    assert.deepEqual([changes.find(({ after }) => after.startsWith("Address")).op.fields[0].id, notes], ["wide", []]);
+  });
+
   it("takes what is said in words, and keeps the answers that wait", async () => {
     const work = box(club());
     const first = await openIn(work, club());

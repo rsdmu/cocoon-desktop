@@ -10,6 +10,7 @@ import { useZoom } from "../context.js";
 import { choose, useChosen } from "../chosen.js";
 import { BlocksEditor } from "../text/BlocksEditor.js";
 import { AddressField } from "./AddressField.js";
+import { toClipboard } from "../../copy.js";
 import { bodyFor, hasWords, nameOf, senderOf } from "./address.js";
 import "./EmailEditor.css";
 
@@ -121,11 +122,8 @@ function Foot({ docId, sessionId, email, readOnly }: { docId: string; sessionId:
   const { asking, sent, begin } = useQuestion(sessionId, docId);
 
   const copy = async () => {
-    const { text, html } = bodyFor(email.blocks);
     try {
-      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-        await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]);
-      } else await navigator.clipboard.writeText(text);
+      await toClipboard(bodyFor(email.blocks));
       setCopied(true);
     } catch {
       toast({ text: t("copyFailed"), tone: "danger" });

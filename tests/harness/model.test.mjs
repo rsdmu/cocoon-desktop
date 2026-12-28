@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import net from "node:net";
 import test from "node:test";
 
 const at = (name) => import(`../../packages/harness/dist/model/${name}.js`);
 const { choice, sourceIds, lines, json, g, compile } = await at("grammar");
 const { createLlamaModel } = await at("client");
+const { loopbackTransport } = await at("transport");
+const { leaning } = await import("../../packages/harness/dist/check/judge.js");
 const { createGuard } = await at("guard");
 const { profileFor } = await at("profiles");
 
@@ -156,4 +159,43 @@ test("a line put in the place of another brings nothing around it", async () => 
   assert.ok(rest.includes("*") && !rest.includes("«"), "quotation marks may come inside");
   const [quote, bold] = inPlaceOf("« **Fermé** »", "en").grammar.match(/\[\^.*?[^\\]\]/g);
   assert.ok(!quote.includes("«") && !bold.includes("*"), "what the old line had is allowed");
+});
+
+/** A server that gives these pieces, byte for byte as llama-server b13171 does, and closes. */
+async function onTheWire(t, ...pieces) {
+  const chunk = (frame) => `data: ${JSON.stringify(frame)}\n\n`;
+  const sized = (text) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;
+  const server = net.createServer((socket) => {
+    socket.on("error", () => undefined);
+    socket.once("data", async () => {
+      socket.write("HTTP/1.1 200 OK\r\nKeep-Alive: timeout=5, max=100\r\nContent-Type: text/event-stream\r\nServer: llama.cpp\r\nTransfer-Encoding: chunked\r\n\r\n");
+      for (const [i, frames] of pieces.entries()) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        socket.write(frames.map((frame) => sized(chunk(frame))).join("") + (i === pieces.length - 1 ? "0\r\n\r\n" : ""));
+      }
+      socket.end();
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  return createLlamaModel({ transport: loopbackTransport(`http://127.0.0.1:${server.address().port}`), profile: profileFor("Qwen4-35B-A3B-Q4_K_M.gguf", { contextTokens: 8192 }) });
+}
+
+const reading = (processed) => ({ choices: [{ finish_reason: null, index: 0, delta: { role: "assistant", content: null } }], prompt_progress: { total: 960, cache: 0, processed } });
+const refused = { error: { code: 500, message: "The model produced output that does not match the expected peg-native format", type: "server_error" } };
+
+test("an engine that fails in the middle of an answer and closes leaves nobody waiting", { timeout: 20_000 }, async (t) => {
+  const yes = { token: "yes", logprob: -0.1, top_logprobs: [{ token: "yes", logprob: -0.1 }] };
+  const word = await onTheWire(t, [reading(0)], [reading(960)], [{ choices: [{ finish_reason: null, index: 0, delta: { content: null }, logprobs: { content: [yes] } }] }], [refused]);
+  for (let i = 0; i < 3; i += 1) await assert.rejects(leaning(word, "Is it open?", ["yes", "no"], signal), { name: "TransportError", status: 500 });
+  const text = await onTheWire(t, [reading(960)], [{ choices: [{ delta: { content: "Good morn" } }] }, refused]);
+  await assert.rejects(text.generate({ ...ask, onDelta: () => undefined }), { name: "TransportError", status: 500 });
+});
+
+test("an answer that we end as the server closes is given all the same", { timeout: 20_000 }, async (t) => {
+  const model = await onTheWire(t, [reading(960)], LOOP.slice(0, -2));
+  assert.equal((await model.generate({ ...ask, onDelta: () => undefined })).finish, "loop");
+  const stop = new AbortController();
+  const stopped = await onTheWire(t, [reading(960)], [{ choices: [{ delta: { content: "Good" } }] }]);
+  assert.equal((await stopped.generate({ ...ask, signal: stop.signal, onDelta: () => stop.abort() })).finish, "cancelled");
 });

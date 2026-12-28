@@ -9,7 +9,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 
 | What | Where | Protected | Kept |
 |---|---|---|---|
-| Conversations, proposed changes, approvals | `vault/sessions` | Sealed | Until the person deletes them; or 0, 30, 90 or 365 days when they choose it (`sessions/retention.ts`) |
+| Conversations, proposed changes, approvals | `vault/sessions` | Sealed | Until the person deletes them; or 0, 30, 90 or 365 days when they choose it (`sessions/retention.ts`). Asked what was said before, Cocoon reads the other conversations (`engine/past.ts`), never those without memory, nor from a phone, nor with the memory off. The passages it cites stay in the new conversation until that one is deleted |
 | Working documents, their versions, pictures, originals | `vault` (`docs`, `docsource`, `originals`…) | Sealed | With their conversation |
 | Settings, letterhead, signature | `vault/app` | Sealed | Until changed |
 | What the person asked Cocoon to remember: their own typed words, the day, the title of the conversation, and what it took the place of. Of an offer to remember, only a fingerprint | `vault/app/memory` (`memory/store.ts`) | Sealed | Until the person deletes it in the settings, one line at a time or all at once. Deleting conversations leaves it. A line deleted with « Forget … » stands whole in that conversation, for « Undo », until the conversation is deleted. No password, card, bank or social insurance number that Cocoon recognizes is kept there |

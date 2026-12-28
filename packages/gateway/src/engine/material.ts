@@ -14,7 +14,7 @@ import { figuresOf } from "./figures.js";
 import { needsFiles, needsReading, isAbout, standsAlone } from "./filesBefore.js";
 import { fold, keywords } from "./language.js";
 import { askedOfModel, Aborted, check, orStop, teller, type Run } from "./run.js";
-import { sheetPassages } from "./sheets.js";
+import { isEmpty, sheetPassages } from "./sheets.js";
 import { SAY, STEP } from "./words.js";
 
 export interface Material {
@@ -54,8 +54,26 @@ function passagesOfContent(content: DocContent, base: { sourcePath: string; file
   }
 }
 
+/** It holds a thing that no passage shows: a picture without words, a chart, a cell far down, a scan, what the opener left out. */
+function holdsMore({ content, warnings }: CanvasDoc): boolean {
+  if (warnings.length) return true;
+  switch (content.kind) {
+    case "text":
+      return content.blocks.some((block) => block.type === "image");
+    case "sheet":
+      return content.sheets.some((sheet) => sheet.charts.length || sheet.rows.some((row) => row.some((cell) => !isEmpty(cell))));
+    case "slides":
+      return content.slides.some((slide) => slide.chart);
+    case "email":
+      return content.email.blocks.some((block) => block.type === "image");
+    case "source":
+      return true;
+  }
+}
+
 export function docSource(doc: CanvasDoc, locale: LocaleCode, figures = false): Source {
-  return { name: doc.title, passages: passagesOfContent(doc.content, { sourcePath: doc.sourcePath ?? `doc:${doc.id}`, fileName: doc.title }, locale, figures) };
+  const passages = passagesOfContent(doc.content, { sourcePath: doc.sourcePath ?? `doc:${doc.id}`, fileName: doc.title }, locale, figures);
+  return { name: doc.title, passages, blank: !passages.length && !holdsMore(doc) };
 }
 
 /** The places given by the reader of the file when they cover it; else paragraphs counted here. */
@@ -212,9 +230,10 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
     try {
       const sources = await orStop(run.signal, task.work());
       const found = sources.filter((s) => s.passages.length);
-      if (!found.length) out.problems.push(task.kind === "search" ? SAY.nothingFound(run.locale) : SAY.unread(run.locale, task.name));
+      const blank = sources.some((s) => s.blank);
+      if (!found.length) out.problems.push(task.kind === "search" ? SAY.nothingFound(run.locale) : (blank ? SAY.blank : SAY.unread)(run.locale, task.name));
       out.sources.push(...found);
-      run.live.mark(step, found.length || task.kind === "search" ? "done" : "failed");
+      run.live.mark(step, found.length || blank || task.kind === "search" ? "done" : "failed");
     } catch (error) {
       if (error instanceof Aborted) throw error;
       const sentence = problem(run, task.name, error, task.kind === "search");
@@ -222,8 +241,13 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
       run.live.mark(step, "failed", sentence);
     }
   }
-  run.read = out.sources.flatMap(({ passages }) => passages.map(({ text }) => text));
-  return out;
+  return given(run, out.sources, out.problems);
+}
+
+/** What the model is given to read, kept to tell later what came from the memory. */
+export function given(run: Run, sources: Source[], problems: string[] = []): Material {
+  run.read = sources.flatMap(({ passages }) => passages.map(({ text }) => text));
+  return { sources, problems };
 }
 
 /** « From: … » at the head of an attached message: whom a reply goes to. */

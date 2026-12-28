@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from "react";
+import { createContext, Fragment, use, type ReactNode, type Ref } from "react";
+import { MARK } from "./copied.js";
 
 /**
  * A small Markdown for the answers: paragraphs, headings, lists, quotes, code, tables, bold,
@@ -161,6 +162,13 @@ function Link({ address, children }: { address: string; children: ReactNode }) {
   );
 }
 
+const Sources = createContext(0);
+/** « [1] », when there is a first source. Any other number in brackets is a word of the answer. */
+function Mark({ words }: { words: string }) {
+  const count = use(Sources);
+  return words.match(/\d+/g)!.every((n) => Number(n) >= 1 && Number(n) <= count) ? <span className={MARK}>{words}</span> : words;
+}
+
 const SPECIAL = /[\\`*_[!]|https:\/\//g;
 const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 
@@ -240,6 +248,14 @@ function inline(text: string, open: boolean, depth = 0): ReactNode[] {
         continue;
       }
     }
+    const mark = c === "[" ? /^\[\d+(?:\s?[,;–-]\s?\d+)*\]/.exec(text.slice(at, at + 60))?.[0] : undefined;
+    if (mark) {
+      const space = /[ \u00a0\u202f]$/.exec(plain)?.[0] ?? "";
+      plain = plain.slice(0, plain.length - space.length);
+      put(<Mark words={space + mark} />);
+      at += mark.length;
+      continue;
+    }
     if (c === "h") {
       const address = /^https:\/\/[^\s<>"'`|)\]»]+/.exec(text.slice(at, at + 2000))?.[0].replace(/[.,;:!?*_]+$/, "") ?? "";
       if (safeLink(address)) {
@@ -297,12 +313,15 @@ function Block({ node, open }: { node: Node; open: boolean }): ReactNode {
   }
 }
 
-export function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+/** `sources`: how many the answer has. Their marks stay behind when one selects the words and copies them. */
+export function Markdown({ text, streaming = false, sources = 0, ref }: { text: string; streaming?: boolean; sources?: number; ref?: Ref<HTMLDivElement> }) {
   const nodes = readBlocks(text, streaming);
   return (
-    <div className="ch-md">
-      {nodes.map((node, i) => <Block key={i} node={node} open={streaming && i === nodes.length - 1} />)}
-    </div>
+    <Sources value={sources}>
+      <div ref={ref} className="ch-md">
+        {nodes.map((node, i) => <Block key={i} node={node} open={streaming && i === nodes.length - 1} />)}
+      </div>
+    </Sources>
   );
 }
 

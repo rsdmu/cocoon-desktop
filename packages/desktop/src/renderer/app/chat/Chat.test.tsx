@@ -88,6 +88,26 @@ describe("Chat", () => {
     expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation });
   });
 
+  it("goes to the message that a source names, marks it, and a reload does not go there again", async () => {
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = shown;
+    window.location.hash = "#/s/s?a1";
+    await open(session([say("u1", "user", "The deposit?"), say("a1", "assistant", "It is $500."), say("u2", "user", "Thanks"), say("a2", "assistant", "Good.")]));
+    const one = document.querySelector<HTMLElement>("[data-message='a1']")!;
+    expect(one.dataset.sought).toBe("");
+    expect(document.activeElement).toBe(one);
+    expect(shown.mock.contexts[0]).toBe(one);
+    expect(window.location.hash).toBe("#/s/s");
+    // Pressed again, from the same page.
+    act(() => {
+      window.location.hash = "#/s/s?u1";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(document.activeElement?.getAttribute("data-message")).toBe("u1");
+    expect(one.dataset.sought).toBeUndefined();
+    window.location.hash = "";
+  });
+
   it("says what is remembered, with the way back", async () => {
     const kept = say("a1", "assistant", "", { remembered: { id: "m1", text: "the office closes at 4 pm", where: "memory" } });
     await open(session([say("u1", "user", "Remember that the office closes at 4 pm"), kept]));
@@ -334,5 +354,7 @@ describe("Chat", () => {
     const op = { op: "set_cells" as const, sheetId: "h", cells: [{ row: 1, col: 1, cell: null }, { row: 4, col: 27, cell: null }] };
     expect(placeOfChange("d", { id: "", op, before: "", after: "", status: "pending" })).toEqual({ docId: "d", range: { sheetId: "h", a1: "B2:AB5" } });
     expect(placeOf("page 3, line 12", "fr")).toBe("page 3, ligne 12");
+    expect(placeOf("paragraphs 1–3", "fr")).toBe("paragraphes 1–3");
+    expect(placeOf("lines 2–4, slide 5, cells 1", "fr")).toBe("lignes 2–4, diapositive 5, cellules 1");
   });
 });

@@ -20,10 +20,21 @@ const SAME: ReadonlyArray<readonly [RegExp, RegExp?]> = [
 ];
 
 /** What a text speaks of: its own words, and the number of what is said in other words. */
-function topicsOf(text: string, asked: boolean): Set<string> {
+export function topicsOf(text: string, asked: boolean): Set<string> {
   const said = fold(text);
   const own = keywords(text).filter((word) => !OF_THE_WORK.has(word));
   return new Set([...own, ...SAME.flatMap(([asks, says], i) => ((asked ? asks : (says ?? asks)).test(said) ? [`=${i}`] : []))]);
+}
+
+/** For each of these topics, whether a text speaks of it, once folded: a word, its plural, or what is said for it. */
+export function subjectsOf(topics: ReadonlySet<string>): Array<(said: string) => boolean> {
+  const own = [...topics].filter((topic) => !topic.startsWith("="));
+  const others = [...topics].filter((topic) => topic.startsWith("=")).map((topic) => SAME[Number(topic.slice(1))]![0]);
+  const word = (one: string): RegExp => new RegExp(`\\b${one}(?:es|s|x)?\\b`);
+  return [
+    ...others.map((way) => { const ways = [way, ...own.filter((one) => way.test(one)).map(word)]; return (said: string) => ways.some((one) => one.test(said)); }),
+    ...own.filter((one) => !others.some((way) => way.test(one))).map((one) => { const way = word(one); return (said: string) => way.test(said); }),
+  ];
 }
 
 const MINE = /\b(?:my|our|me|i|mine|us|we|mon|ma|mes|moi|je|j'|notre|nos|nous)\b/;

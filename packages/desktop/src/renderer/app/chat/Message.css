@@ -14,6 +14,12 @@
   padding-bottom: var(--ct-space-2);
 }
 
+.ch-message[data-sought] {
+  background: var(--ct-hover);
+  /* Wider than the words, never over the next message. */
+  box-shadow: calc(-1 * var(--ct-space-2)) 0 var(--ct-hover), var(--ct-space-2) 0 var(--ct-hover);
+}
+
 .ch-mine-text {
   max-width: 100%;
   margin: 0;
@@ -217,6 +223,11 @@ button.ch-steps-line:hover {
   gap: var(--ct-space-3);
   width: 100%;
   overflow-wrap: anywhere;
+}
+
+.ch-md-mark {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .ch-md :is(p, h3, ul, ol, blockquote, pre, hr) {

@@ -72,6 +72,8 @@ const LETTRE = { kind: "text", blocks: [p("b1", "Bonjour Madame Côté,"), p("b2
 const AVIS = { kind: "text", blocks: [p("b1", "Avis aux locataires"), p("b2", "Le chauffage sera arrêté le mardi 5 mai, de 8 h à midi, pour une réparation à la chaufferie. Retour de l’eau chaude en début de soirée."), p("b3", "Présence du concierge dans le hall toute la matinée. Merci de la compréhension de tous.")] };
 const HOLA = { kind: "text", blocks: [p("b1", "Hola Marta,"), p("b2", "La reunión del viernes es en la sala grande y no en la biblioteca. Trae las fotos, por favor."), p("b3", "Un abrazo, Inés")] };
 const LONG = { kind: "text", blocks: Array.from({ length: 14 }, (_, i) => p(`l${i}`, `Part ${i + 1}. The hall is rented by the hour, the key is at the desk, and the floor is swept before leaving. ${"The next group must find the room as it was. ".repeat(4)}`)) };
+/** An English sheet: its names alone have accents. */
+const SHIFTS = { kind: "sheet", sheets: [{ id: "sh1", name: "Shifts", charts: [], rows: [["Employee", "Place", "Hours", "Rate"], ["Renée Caron", "Café Léo", 7.5, 18.5], ["Zoé Hébert", "École Roy", 6, 19]].map((row) => row.map((value) => ({ value }))) }] };
 const DECK = { kind: "slides", slides: [{ id: "s1", layout: "title", title: "The library", bullets: [], notes: "" }, { id: "s2", layout: "content", title: "Hours", bullets: ["Open on Monday", "Closed on Sunday"], notes: "" }, { id: "s3", layout: "content", title: "Cards", bullets: ["A card is free"], notes: "" }] };
 
 const KEPT = ["I work on Tuesdays and Thursdays", "My dog is called Biscuit", "Keep my emails short"];
@@ -140,6 +142,7 @@ const TALKS = [
   ["sheet-new-fr", ["Fais un tableau des dépenses : loyer 900, épicerie 420, autobus 97"]],
   ["sheet-edit-en", ["Add a column with the difference between 2026 and 2025"], budget],
   ["sheet-edit-fr", ["Trie les lignes du plus cher au moins cher"], budget],
+  ["sheet-edit-names", ["Add a column with the pay of each person"], SHIFTS],
   ["sheet-new-second-try", [["Make a spreadsheet of these costs", file("costs.txt")]]],
   ["sheet-edit-second-try-fr", [["Ajoute une colonne au tableau avec ce fichier", file("change.txt")]], budget],
   ["sheet-colour-fr", ["Surligne ce qui coûte plus de 500 en 2026"], budget],

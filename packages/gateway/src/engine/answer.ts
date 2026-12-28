@@ -1,12 +1,14 @@
 import { understand, type TaskKind } from "@cocoon/harness";
 import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
-import { CitationFilter, fence, numberSources, rank, type Source } from "./context.js";
+import { CitationFilter } from "./citing.js";
+import { fence, numberSources, rank, type Source } from "./context.js";
 import { goesOn, standsAlone } from "./filesBefore.js";
 import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
-import { docSource, gather } from "./material.js";
+import { docSource, gather, given } from "./material.js";
 import { waitForYes } from "./outbound.js";
+import { lookBefore } from "./past.js";
 import { LineProtocol, parseArgs, type Directive } from "./protocol.js";
 import { askedOfModel, check, cite, generate, history, orStop, roomFor, sayNothing, system, type Run } from "./run.js";
 import { orderIn, voiceOf } from "./voice.js";
@@ -66,9 +68,12 @@ function isApart(run: Run): boolean {
 }
 
 export async function answer(run: Run): Promise<void> {
-  const apart = isApart(run);
+  const before = lookBefore(run);
+  if (typeof before === "string") return run.live.note(before);
+  // What was said elsewhere is answered from there: not from what is open here.
+  const apart = before !== null || isApart(run);
   const about = run.doc !== null && !apart;
-  const material = await gather(run, { doc: about, folders: run.input.shortcut === "documents" && !about && run.device.kind !== "phone" });
+  const material = before ? given(run, before) : await gather(run, { doc: about, folders: run.input.shortcut === "documents" && !about && run.device.kind !== "phone" });
   if (!material.sources.length && material.problems.length) return run.live.note(material.problems.join(" "));
 
   const tools = toolsFor(run);
