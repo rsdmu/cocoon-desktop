@@ -108,14 +108,12 @@ mkdir -p "$DMG_STAGE"
 cp -RP "$APP_PATH" "$DMG_STAGE/Cocoon.app"
 ln -s /Applications "$DMG_STAGE/Applications"
 
-hdiutil create \
-  -volname "Cocoon ($TIER, $ARCH)" \
-  -srcfolder "$DMG_STAGE" \
-  -ov \
-  -format ULMO \
-  "$DMG_PATH"
+# Two steps: packed while it is made, the image is a fifth larger than packed afterwards.
+RAW_DMG="$DMG_STAGE-raw.dmg"
+hdiutil create -volname "Cocoon ($TIER, $ARCH)" -srcfolder "$DMG_STAGE" -ov -format UDRO "$RAW_DMG"
+hdiutil convert "$RAW_DMG" -ov -format ULMO -o "$DMG_PATH"
 
-rm -rf "$DMG_STAGE" "$STAGE_DIR"
+rm -rf "$DMG_STAGE" "$RAW_DMG" "$STAGE_DIR"
 
 DMG_SHA=$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')
 DMG_BYTES=$(stat -f%z "$DMG_PATH")
