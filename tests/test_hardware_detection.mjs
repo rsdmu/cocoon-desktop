@@ -168,10 +168,11 @@ describe("The graphics card of a PC", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-card-"));
     try {
       const engine = path.join(dir, "llama-server");
-      fs.writeFileSync(engine, `#!/bin/sh\necho "$@" >> "${dir}/asked"\necho '  Vulkan0: NVIDIA GeForce RTX 4070 (12282 MiB, 11000 MiB free)'\n`, { mode: 0o755 });
+      fs.writeFileSync(engine, `#!/bin/sh\necho "$@" >> "${dir}/asked"\necho "$LLAMA_OFFLINE" >> "${dir}/with"\necho '  Vulkan0: NVIDIA GeForce RTX 4070 (12282 MiB, 11000 MiB free)'\n`, { mode: 0o755 });
       const seen = [await lookForCard(engine, process.env, "linux"), await lookForCard(engine, process.env, "linux")];
       assert.deepEqual(seen.map((card) => card.device), ["Vulkan0", "Vulkan0"]);
       assert.equal(fs.readFileSync(path.join(dir, "asked"), "utf8"), "--list-devices\n");
+      assert.equal(fs.readFileSync(path.join(dir, "with"), "utf8"), "1\n", "asked with what it is started with");
       const { platformId, gpu } = detectHardware();
       assert.equal(gpu.device, platformId.startsWith("macos-") ? undefined : "Vulkan0");
     } finally {

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { buildLlamaServerSpawnEnv } from "./engineEnv.js";
 import type { GpuInfo } from "./types.js";
 
 const NO_CARD: GpuInfo = { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
@@ -33,7 +34,7 @@ export const cardSeen = (): GpuInfo => card;
 export function lookForCard(enginePath: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Promise<GpuInfo> {
   return (look ??= new Promise((tell) => {
     if (platform === "darwin") return tell(NO_CARD);
-    execFile(enginePath, ["--list-devices"], { env, timeout: LOOK_MS, windowsHide: true }, (error, listing) => {
+    execFile(enginePath, ["--list-devices"], { env: buildLlamaServerSpawnEnv(enginePath, env), timeout: LOOK_MS, windowsHide: true }, (error, listing) => {
       card = error ? NO_CARD : cardIn(listing);
       tell(card);
     });

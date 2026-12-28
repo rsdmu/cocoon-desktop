@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
+import { buildLlamaServerSpawnEnv } from "@cocoon/hardware";
 import {
   defaultModelAdapterRegistry,
   type ModelAdapter,
@@ -29,7 +30,6 @@ import type {
 } from "./runtimeInterface.js";
 import { LLAMA_CPP_RELEASE } from "./serverBinary.js";
 import {
-  buildLlamaServerSpawnEnv,
   findEphemeralLoopbackPort,
   PROCESS_STOP_GRACE_MS,
   readProcessRssMb,

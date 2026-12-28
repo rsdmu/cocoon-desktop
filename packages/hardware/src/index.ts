@@ -23,6 +23,7 @@ export {
 } from "./detector.js";
 
 export { cardIn, lookForCard } from "./cards.js";
+export { buildLlamaServerSpawnEnv } from "./engineEnv.js";
 
 export {
   checkMemoryFit,

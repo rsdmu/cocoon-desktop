@@ -21,7 +21,6 @@ import {
 } from "./runtimeGuard.js";
 import type { RuntimeExecutionMode, RuntimeStartOptions } from "./runtimeInterface.js";
 import { resolveRuntimeModel, type ResolvedModelSelection } from "./runtimeResolver.js";
-import { buildLlamaServerSpawnEnv } from "./serverProcess.js";
 import { resolveTuning } from "./tuning.js";
 import { resolveLlamaServerBinary, type ResolvedLlamaServerBinary } from "./serverBinary.js";
 
@@ -93,8 +92,7 @@ const engineFor = ({ binaryPath, resourcesPath, env }: RuntimeStartOptions): Res
 /** To await before the plan: the engine says which card there is. */
 export async function askForCard(options: RuntimeStartOptions): Promise<void> {
   if (options.forceCpu || options.skipHardwareHostProbes) return;
-  const engine = engineFor(options).path;
-  await lookForCard(engine, buildLlamaServerSpawnEnv(engine, options.env));
+  await lookForCard(engineFor(options).path, options.env);
 }
 
 /**
