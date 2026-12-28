@@ -1,7 +1,7 @@
 // An address goes into a form whole, to the person it is asked of, or not at all.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { answers, formOf } from "./_form.mjs";
+import { answers, formOf, left, LUC } from "./_form.mjs";
 
 const US = ["First name: Nadia", "Last name: Fortin", "Address: 8 Pine Road, Albany, NY 12207", "Phone: 518 555-0123"];
 const CA = ["First name: Nadia", "Last name: Fortin", "Address: 8 Pine Road, Lévis, QC G6V 2B3", "Phone: 418 555-0123"];
@@ -55,6 +55,39 @@ describe("the parts of one address", () => {
       assert.deepEqual(got.slice(2), [zip, postal], JSON.stringify(got));
     }
   });
+  it("hold a code and a province once, however far the second ones stand, unless they have a street of their own", () => {
+    const at = (x, y) => ({ box: [x, y, 0.2, 0.02] });
+    const first = [["Street", at(0.1, 0.2)], ["City", at(0.4, 0.2)], ["State", at(0.62, 0.2)], ["ZIP Code", at(0.76, 0.2)]];
+    const second = [["Province", at(0.1, 0.45)], ["Postal Code", at(0.4, 0.45)]];
+    assert.deepEqual(answers(formOf("# Contact information", ...first, "# Personal information", ...second), US), ["8 Pine Road", "Albany", "NY", "12207", null, null]);
+    assert.deepEqual(answers(formOf("# Contact information", ...first, "# Personal information", ...second), CA).slice(2), [null, null, "QC", "G6V 2B3"]);
+    const own = [["Street", at(0.1, 0.4)], ["City", at(0.4, 0.4)], ...second];
+    assert.deepEqual(answers(formOf("# Home address", ...first, "# Mailing address", ...own), US).slice(4), ["8 Pine Road", "Albany", "NY", "12207"]);
+    // A second line that stays empty is no other street.
+    const two = [["Address", at(0.1, 0.2)], ["Address", at(0.1, 0.23)], ["ZIP Code", at(0.76, 0.2)], ["City", at(0.1, 0.26)], ["Postal Code", at(0.4, 0.26)]];
+    assert.deepEqual(answers(formOf("# Contact information", ...two), US), ["8 Pine Road", null, "12207", "Albany", null]);
+    const empty = [["Address", at(0.1, 0.2)], ["City", at(0.1, 0.2)], ["State", at(0.6, 0.23)], ["ZIP Code", at(0.76, 0.23)], ["Street address", at(0.1, 0.28)]];
+    assert.deepEqual(answers(formOf("# Home address", ["Name", at(0.1, 0.1)], "# Contact information", empty[0], "# Home address", empty[1], "# Contact information", ...empty.slice(2), "# Home address", ["City", at(0.4, 0.28)], ["Province", at(0.1, 0.32)], ["Postal Code", at(0.4, 0.32)]), US).slice(3), ["NY", "12207", null, null, null, null]);
+    // Of someone else, or on another page: another question.
+    const ofLuc = [...LUC, "Address: 8 Pine Road, Albany, NY 12207"];
+    assert.equal(answers(formOf("# About you", ...first, "# Your spouse", ...second), [...US, ...ofLuc])[5], "12207");
+    assert.equal(answers(formOf("# About you", ...first, "# Personal information", ...second.map(([label, more]) => [label, { ...more, page: 2 }])), US)[5], "12207");
+  });
+  it("« ZIP + 4 » asks for a code", () => {
+    for (const label of ["ZIP + 4", "ZIP Code + 4", "Zip+4 code"]) assert.deepEqual(answers(formOf("# Mailing address", "Street", "City", "State", label), US), ["8 Pine Road", "Albany", "NY", "12207"], label);
+  });
+  it("the street goes in the wide box, not in the narrow one before it", () => {
+    const at = (x, width, more = {}) => ({ box: [x, 0.3, width, 0.02], ...more });
+    const town = [["City", at(0.6, 0.15)], ["Province", at(0.76, 0.06)], ["Postal Code", at(0.83, 0.1)]];
+    const given = (one, other) => answers(formOf("# Boat card", "Name", one, other, ...town), CA).slice(1);
+    for (const [one, other] of [["Address", ""], ["Address", "Address"], ["Address", "Street"], ["Adresse", "Rue"]]) assert.deepEqual(given([one, at(0.09, 0.1)], [other, at(0.2, 0.38)]), [null, "8 Pine Road", "Lévis", "QC", "G6V 2B3"], `${one}, ${other}`);
+    const short = [["Address", at(0.09, 0.06, { most: 5 })], ["", at(0.16, 0.42)]];
+    assert.deepEqual(given(...short).slice(0, 2), [null, "8 Pine Road"]);
+    // It was answered: nothing says that « Address » is empty, nor that the street is too long.
+    assert.deepEqual([left(formOf("Name", ...short), CA), left(formOf("Name", ["Address", at(0.09, 0.1)], ["", at(0.2, 0.38)]), CA)], [[], []]);
+    // A box of its own, one as wide, one further on, one to tick, or one that takes less: the street stays.
+    for (const [label, box] of [["Buzzer code", at(0.2, 0.38)], ["", at(0.2, 0.14)], ["", at(0.3, 0.28)], ["", { ...at(0.2, 0.38), type: "check" }], ["", at(0.2, 0.38, { most: 4 })], ["Emergency contact's street", at(0.2, 0.38)], ["", { box: [0.2, 0.34, 0.38, 0.02] }]]) assert.match(given(["Address", at(0.09, 0.1)], [label, box])[0] ?? "", /^8 Pine Road/, `${label} ${JSON.stringify(box)}`);
+  });
   it("are of whoever asks, by any name", () => {
     for (const title of ["# Appellant", "# Requestor", "# Requester’s information", "# Appelante"]) assert.deepEqual(answers(formOf(title, "Name", "Street address", "City"), US), ["Nadia Fortin", "8 Pine Road", "Albany"], title);
   });
@@ -103,6 +136,26 @@ describe("whose address it is", () => {
       assert.deepEqual(answers(formOf("# Claim", ["Your name", at(0.1)], title, ["Your name", at(0.6)], [yours, at(0.64)], ["Your daytime phone", at(0.68)]), US).slice(1), [null, null, null], title);
       assert.deepEqual(answers(formOf("# Claim", ["Your name", at(0.1)], title, theirs[0], [yours, at(0.88)]), US).slice(1), [null, null], title);
     }
+  });
+  it("under a name that nobody knows, after the applicant's, is nobody's", () => {
+    const lines = ["Name", "Amount", "Address", "City", "Province", "Postal code"];
+    for (const title of ["# Funding", "# Investment", "# Financement"]) assert.ok(answers(formOf("# Applicant", "Name", "Phone", title, ...lines), CA).slice(2).every((one) => one === null), title);
+    for (const title of ["# Claimant's identification", "# Personal information", "# Where the applicant lives"]) assert.equal(answers(formOf("# Request", "Name", title, ...lines), CA)[3], "8 Pine Road", title);
+    // The first name of a form is the writer's, and a part without a name asks for nobody else.
+    assert.equal(answers(formOf("# Print or type", ...lines, "# Declaration", "Name"), CA)[2], "8 Pine Road");
+    assert.equal(answers(formOf("# Applicant", "Name", "# Delivery of the card", ...lines.slice(2)), CA)[1], null);
+    assert.equal(answers(formOf("# Applicant", "Name", "# Correspondence", ...lines.slice(2)), CA)[1], "8 Pine Road");
+  });
+  it("« Your address » and « Applicant's address » are the writer's under any title", () => {
+    assert.deepEqual(answers(formOf("# Applicant", "Name", "# Funding", "Name", "Your address", "City"), CA).slice(2), ["8 Pine Road", "Lévis"]);
+    assert.deepEqual(answers(formOf("# Request", "Name", "# Funding", "Name", "Applicant's street address", "City"), CA).slice(2), ["8 Pine Road", "Lévis"]);
+    assert.equal(answers(formOf("# Applicant", "Name", "# Funding", "Your name", "Address"), CA)[2], "8 Pine Road, Lévis, QC G6V 2B3");
+  });
+  it("« Investor address » keeps its town, and not whose phone comes after it", () => {
+    assert.equal(answers(formOf("# Mooring permit", "Name", "Cottage address", "City", "Phone"), CA)[3], "418 555-0123");
+    for (const label of ["Shareholder's name and address", "Dog walker address"]) assert.equal(answers(formOf("# Mooring permit", "Name", label, "Phone"), CA)[2], null, label);
+    for (const label of ["Investor address", "Installer mailing address", "Cottage address"]) assert.deepEqual(answers(formOf("# Mooring permit", "Name", label, "City", "Province"), CA), ["Nadia Fortin", null, null, null], label);
+    for (const label of ["Mailing address", "Street address", "Member address", "Present Physical Address"]) assert.deepEqual(answers(formOf("# Mooring permit", "Name", label, "City", "Province"), CA).slice(2), ["Lévis", "QC"], label);
   });
   it("the first line of the preparer's own part is theirs, when only the box beside it says so", () => {
     const at = (x, y) => ({ box: [x, y, 0.3, 0.02] });

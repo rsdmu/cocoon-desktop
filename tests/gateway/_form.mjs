@@ -23,6 +23,11 @@ export function answers(form, lines) {
   const got = new Map([...found].map(([field, { value }]) => [field.blockId, value]));
   return form.map(({ id }) => got.get(id) ?? null);
 }
+/** What is said to be left: not found in the files, or too long for its box. */
+export function left(form, lines) {
+  const { missing, unfit } = match(fieldsOfPdf(form), factsIn({ kind: "text", blocks: lines.map((line, i) => p(`b${i}`, line)) }, { sourcePath: "/ok/me.docx", fileName: "me.docx" }, "en"), []);
+  return [...missing, ...unfit.keys()].map(({ blockId }) => blockId);
+}
 export const NADIA = ["First name: Nadia", "Last name: Fortin", "Date of birth: 3 May 1980", "Address: 8 Pine Road, Lévis, QC G6V 2B3", "Phone: 418 555-0123", "Work phone: 418 555-0177"];
 export const ZOE = ["# Child", "First name: Zoé", "Last name: Haddad", "Date of birth: 14 June 2017"];
 export const OMAR = ["# Father", "First name: Omar", "Last name: Haddad", "Phone: 418 555-0166"];

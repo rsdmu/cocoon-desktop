@@ -42,6 +42,10 @@ PART_ALONE = re.compile(r"(?:part|section|partie|volet)\s\w{1,4}[.:]?", re.I)
 """« Part I », in a box of its own, and its name farther on the same line."""
 GOES_WITH = re.compile(r"(?:\b(?:to|of|for|with|and|or|the|your|de|du|des|à|au|aux|avec|pour|et|ou|la|le|les|votre)|\w/|[&,])$", re.I)
 """« Relationship to », over « Parent 1 »: the line under it ends it."""
+RELATION = re.compile(r"\W?(?:relationship|relation|lien)\b", re.I)
+"""« Relationship to the parent/ », over « Guardian 1 »: what a column asks, however its heading is cut in lines."""
+A_PERSON = re.compile(r"(?:\W?\d{1,2}[.)]\s)?\W?(?:(?:legal )?guardian|mother|father|mom|dad|parent|spouse|partner|m[eè]re|p[eè]re|tut(?:eur|rice)|conjointe?)\b(?:\W*\w+){0,2}\W*", re.I)
+"""« Father », « Parent / guardian 1 »: of whom a row is, when it is printed in a list."""
 UNDER = re.compile(r"(\d{1,2})\.\d{1,2}\b(?![.,]?\d)")
 OVER = re.compile(r"(?:(?:part|section|step|partie|étape|volet)\s+)?(\d{1,2})\b(?!\s?[.,/-]?\d)", re.I)
 """« 2.1 Address » stands under « Section 2 » or « 2. The club »."""
@@ -297,28 +301,68 @@ def _written(pieces: list[Fragment], fields: list[Field], page: int) -> list[tup
     boxes = [one.box for one in fields if one.page == page and one.kind != "check" and not one.buttons]
     everything = [box for one in fields for box in one.boxes(page)]
     out: list[tuple[Fragment, Box]] = []
+    sure: set[int] = set()
     for piece in pieces:
         level = [box for box in boxes if box[1] < piece.middle < box[3]]
+        # « Mother » is a word of a list in the middle of a wide cell too, and when one row is a little narrower.
+        person = bool(A_PERSON.fullmatch(piece.text))
         for box in boxes if level else []:
             row = [other for other in boxes if other is not box and abs(other[1] - box[1]) < 4]
-            if box in level or not (-4 <= piece.u0 - box[0] <= 14 and piece.u1 <= box[2] + 4):
+            if box in level or not (box[0] - 4 <= piece.u0 and piece.u1 <= box[2] + 4 and (person or piece.u0 <= box[0] + 14)):
                 continue
             place = (box[0], level[0][1], box[2], level[0][3])
             free = not any(a[0] < place[2] - 1 and a[2] > place[0] + 1 and a[1] < place[3] - 1 and a[3] > place[1] + 1 for a in everything)
-            if free and any(abs(a[0] - b[0]) < 3 and abs(a[2] - b[2]) < 3 for a in level for b in row):
+            columns = [(a, b) for a in level for b in row if _same_column(a, b, person)]
+            if free and columns:
                 out.append((piece, place))
+                # « Father  Tie to the child [ ] » over « [ ]  Tie to the child [ ] »: asked in each row.
+                if person and any((asked := _before(a, pieces)) and asked == _before(b, pieces) for a, b in columns):
+                    sure.add(id(piece))
                 break
-    def in_a_list(box: Box) -> bool:
+
+    def in_a_list(piece: Fragment, box: Box) -> bool:
         """A label over its field, beside another column, is alone: a list has two such rows, or two rows of fields."""
-        return any(_next_row(box, other) for _, other in out) or any(_next_row(box, one) and _next_row(one, other) for one in boxes for other in boxes)
+        person = bool(A_PERSON.fullmatch(piece.text))
+        after = [other for other in boxes if _next_row(box, other, person)]
+        return id(piece) in sure or any(_next_row(box, other, person) for _, other in out) or any(_next_row(one, other, person) for one in after for other in boxes)
 
-    return [(piece, box) for piece, box in out if in_a_list(box)]
+    return [(piece, box) for piece, box in out if in_a_list(piece, box)] + _persons([p for p in pieces if not any(p is piece for piece, _ in out)], boxes, everything)
 
 
-def _next_row(box: Box, other: Box) -> bool:
+def _before(box: Box, pieces: list[Fragment]) -> str:
+    """What is printed on the line of a field, right before it."""
+    line = [p for p in pieces if box[1] < p.middle < box[3] and -3 <= box[0] - p.u1 <= CLOSE]
+    return max(line, key=lambda p: p.u1).text if line else ""
+
+
+def _persons(pieces: list[Fragment], boxes: list[Box], everything: list[Box]) -> list[tuple[Fragment, Box]]:
+    """« Mother  [phone]  [email] » over « Father  [phone]  [email] »: the persons of a list, printed before the fields of their rows, and not after a box to tick."""
+    rows: list[tuple[Fragment, list[Box]]] = []
+    persons = [piece for piece in pieces if A_PERSON.fullmatch(piece.text) and not _starts_small(piece.words)]
+    for piece in persons:
+        level = [box for box in boxes if box[1] < piece.middle < box[3]]
+        ticked = any(box[1] < piece.middle < box[3] and -3 <= piece.u0 - box[2] <= 14 for box in everything)
+        # « Father [ ]  Mother [ ] », on one line, or a box as high as the two rows: of neither.
+        shared = any(box[1] < other.middle < box[3] for other in persons if other is not piece for box in level)
+        if level and not (ticked or shared) and all(box[0] >= piece.u1 - 3 for box in level):
+            rows.append((piece, level))
+
+    def in_a_list(piece: Fragment, level: list[Box]) -> bool:
+        return any(other is not piece and any(_same_column(a, b, True) for a in level for b in also) for other, also in rows)
+
+    return [(piece, (piece.u0, level[0][1], piece.u1, level[0][3])) for piece, level in rows if in_a_list(piece, level)]
+
+
+def _same_column(box: Box, other: Box, person: bool = False) -> bool:
+    """`person`: the row of someone, which says enough by itself for its fields to be a little out of line."""
+    near = 8 if person else 3
+    return abs(box[0] - other[0]) < near and abs(box[2] - other[2]) < near
+
+
+def _next_row(box: Box, other: Box, person: bool = False) -> bool:
     """In a list, the same column one row farther, up or down."""
     apart = max(box[1] - other[3], other[1] - box[3])
-    return abs(box[0] - other[0]) < 3 and abs(box[2] - other[2]) < 3 and -3 <= apart < 0.5 * (box[3] - box[1])
+    return _same_column(box, other, person) and -3 <= apart < (1 if person else 0.5) * (box[3] - box[1])
 
 
 def _asks(piece: Fragment, walls: list[Box]) -> bool:
@@ -344,7 +388,9 @@ def _over_column(box: Box, pieces: list[Fragment], others: list[Box], rules: Rul
     rows = [other for other in others if other[0] < right and other[2] > left and out[-1].v1 - 3 <= other[1] < box[1] - 3]
     column = sorted([*rows, box], key=lambda row: row[1])
     aligned = all(abs(row[0] - box[0]) < 6 for row in rows) and all(low[1] - high[3] <= NEAR_HEAD for high, low in zip(column, column[1:]))
-    return [w for p in out for w in p.words] if aligned and (len(rows) > 1 or (rows and sides == 4) or box[1] - out[-1].v1 < NEAR_HEAD) else []
+    # The second row, when a third one comes after it, is one of a list too.
+    listed = len(rows) > 1 or (rows and (sides == 4 or any(_same_column(box, other) and -3 <= other[1] - box[3] <= NEAR_HEAD for other in others)))
+    return [w for p in out for w in p.words] if aligned and (listed or box[1] - out[-1].v1 < NEAR_HEAD) else []
 
 
 def _from_name(name: str) -> str:
@@ -376,6 +422,7 @@ def _name(one: Field, fields: dict[int, list[Field]], words: dict[int, list[Word
         rows = [(piece, box) for piece, box in written if not one.box[1] < piece.middle < one.box[3]]
         others += [box for _, box in rows]
         pieces = [piece for piece in pieces if not any(piece is other for other, _ in rows)]
+        column = _over_column(one.box, pieces, others, rules)
         # A strip that ends well before the field holds a heading, and not its label.
         strips = [band for band in rules.bands if one.box[0] - band[2] > 10]
         here = [w for w in words[one.page] if not any(_middle_in(w.box, strip) for strip in strips) and not _is_answer(w, one.box, others, rules)]
@@ -384,8 +431,12 @@ def _name(one: Field, fields: dict[int, list[Field]], words: dict[int, list[Word
             _on_row(one.box, here, others, rules),
             _whole(_next_to(one.box, here, pieces, others), pieces),
             _whole(_beside(one.box, here, others, FAR), pieces),
-            _over_column(one.box, pieces, others, rules),
+            column,
         )
+        # « Father », printed in the row, under « Name »: the row says of whom, and the column what.
+        by_row = {id(word) for piece, _ in written if one.box[1] < piece.middle < one.box[3] and A_PERSON.fullmatch(piece.text) for word in piece.words}
+        if (_speaks(_said(column)) and any(id(word) in by_row for word in asked)) or RELATION.match(_said(column)):
+            asked = column
         printed = _said(asked)
         one.left = min([one.box[0], *(w.box[0] for w in asked)])
         taken += asked

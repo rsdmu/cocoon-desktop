@@ -63,9 +63,9 @@ function listed(run: Run, fields: readonly Field[], more: (field: Field) => stri
 
 /** One change for each field of a PDF. */
 const pdfEdits = (run: Run, found: ReadonlyMap<Field, Found>): Edit[] =>
-  [...found].map(([field, { value, sources }]) => {
+  [...found].map(([field, { value, label, sources }]) => {
     const title = whose(field);
-    return { op: { op: "set_fields", fields: [{ id: field.blockId, value }], ...(title ? { beside: field.label + title } : {}) }, ...(sources.length ? { sources } : { reason: SAY.youSaid(run.locale) }) };
+    return { op: { op: "set_fields", fields: [{ id: field.blockId, value }], ...(title || label ? { beside: (label ?? field.label) + title } : {}) }, ...(sources.length ? { sources } : { reason: SAY.youSaid(run.locale) }) };
   });
 
 /** One change for each paragraph and for each cell, with the places its answers were read at. */
