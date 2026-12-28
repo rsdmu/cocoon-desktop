@@ -3,6 +3,7 @@ import { diskFull, GatewayError, isDiskFull, type Bus, type RecordingsPort, type
 import type { Read } from "./dictation.js";
 import { createKept, samplesIn, second, type Meeting } from "./kept.js";
 import { CUTTABLE, cutIn, isSilent, samplesOf, wavOf } from "./sound.js";
+import type { Turn } from "./speakers/index.js";
 
 /** A part comes every ten seconds: after this long without one, the window is gone or the computer slept. */
 const LEFT_MS = 30_000;
@@ -30,6 +31,8 @@ interface RecordingsDeps {
   bus: Bus;
   sessions: Pick<SessionsPort, "get">;
   read: Read;
+  /** Who speaks when, in a sound of `total` samples. */
+  tellApart(total: number, sound: (from: number, to: number) => Int16Array, signal: AbortSignal): Promise<Turn[]>;
   /** Throws while the files of the voice are not there, or while somebody speaks in a box. */
   assertFree(): void;
   /** The microphone opens. */
@@ -46,8 +49,24 @@ const tooLong = (): GatewayError => new GatewayError("too_large", { en: "This is
 const taken = (): GatewayError => new GatewayError("busy", { en: "A meeting is already being recorded.", fr: "Une réunion est déjà en cours d’enregistrement." });
 const noSound = (): GatewayError => new GatewayError("not_found", { en: "The sound of this meeting was deleted.", fr: "Le son de cette réunion a été supprimé." });
 
-/** Turns the sound of the disk into words, one piece at a time. */
-function createReading({ bus, read }: Pick<RecordingsDeps, "bus" | "read">, kept: Kept, change: Change): (one: Open) => Promise<void> {
+/** Each line with the voice that speaks most in it; none where nobody was told apart. From 1, in the order of the lines. */
+function withVoices(lines: Spoken[], turns: Turn[]): Spoken[] {
+  const names: number[] = [];
+  return lines.map(({ speaker: _old, ...line }) => {
+    const shares = new Map<number, number>();
+    for (const { from, to, speaker } of turns) {
+      const share = Math.min(to, line.to) - Math.max(from, line.from);
+      if (share > 0) shares.set(speaker, (shares.get(speaker) ?? 0) + share);
+    }
+    const [most] = [...shares].sort((a, b) => b[1] - a[1]);
+    if (!most) return line;
+    if (!names.includes(most[0])) names.push(most[0]);
+    return { ...line, speaker: names.indexOf(most[0]) + 1 };
+  });
+}
+
+/** Turns the sound of the disk into words, one piece at a time, then says whose they are. */
+function createReading({ bus, read, tellApart }: Pick<RecordingsDeps, "bus" | "read" | "tellApart">, kept: Kept, change: Change): (one: Open) => Promise<void> {
   /** What can be read now: up to a pause while the sound still comes, all of it once it does not. Null: nothing yet. */
   const nextPiece = (one: Open, from: number): Int16Array | null => {
     const end = samplesIn(one);
@@ -76,7 +95,13 @@ function createReading({ bus, read }: Pick<RecordingsDeps, "bus" | "read">, kept
         change(one, { lines: said.lines.length });
         bus.emit({ type: "spoken", sessionId, recordingId: id, at: said.lines.length - 1, lines: [line] });
       }
-      if (one.recording.state === "reading") change(one, { state: "ready" });
+      if (one.recording.state !== "reading") return;
+      // The words are worth as much without a name: a meeting does not fail for that.
+      const turns = said.lines.length ? await tellApart(samplesIn(one), (from, to) => kept.sound(one, from, to), signal).catch(() => []) : [];
+      if (signal.aborted) return;
+      said.lines = withVoices(said.lines, turns);
+      kept.keepWords(id, said);
+      change(one, { state: "ready", speakers: new Set(said.lines.flatMap(({ speaker }) => speaker ?? [])).size });
     } catch {
       if (!signal.aborted && one.recording.state === "reading") change(one, { state: "failed", reason: "engine" });
     } finally {
@@ -129,7 +154,7 @@ function asides(kept: Kept, find: (id: string) => Open, change: Change): Pick<Re
 }
 
 /** Meetings: the sound goes to the disk as it comes, sealed, and is read from there. A slow reading never holds the microphone. */
-export function createRecordings({ vault, bus, sessions, read, assertFree, onOpen, hasRoom, leftMs = LEFT_MS }: RecordingsDeps) {
+export function createRecordings({ vault, bus, sessions, read, tellApart, assertFree, onOpen, hasRoom, leftMs = LEFT_MS }: RecordingsDeps) {
   const kept = createKept(vault);
   let known: Map<string, Open> | null = null;
   const open = (one: Meeting): Open => ({ ...one, reading: false, gone: new AbortController(), at: Date.now() });
@@ -148,7 +173,7 @@ export function createRecordings({ vault, bus, sessions, read, assertFree, onOpe
     bus.emit({ type: "recording", recording: one.recording });
     return one.recording;
   };
-  const work = createReading({ bus, read }, kept, change);
+  const work = createReading({ bus, read, tellApart }, kept, change);
   const halt = (one: Open, reason?: Recording["reason"]): Recording => {
     clearTimeout(one.silence);
     const recording = change(one, { state: "paused", ...(reason ? { reason } : {}) });
