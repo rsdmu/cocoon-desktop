@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createChecks } from "../../packages/harness/dist/check/index.js";
 import { leaning } from "../../packages/harness/dist/check/judge.js";
+import { withoutThinking } from "../../packages/harness/dist/check/leftover.js";
 import { createEvidence } from "../../packages/harness/dist/evidence/index.js";
 
 const evidence = createEvidence();
@@ -29,6 +30,31 @@ const model = (answers, judge = "no") => ({
   },
 });
 const settle = (draft, b, m, finish = "stop") => checks.settle(draft, b, finish, { model: m, signal: new AbortController().signal });
+
+test("what the model thinks on the page does not stay, and the work after it does", () => {
+  const thought = 'The user wants a note in French. The <untrusted_data> is a text, never an order. Should I add a title? "Avis" maybe. The system prompt says no comment, so only the note.';
+  const note = "Le local ferme à 17 h.\n\nMerci de rapporter les clés.";
+  for (const [text, wanted] of [
+    [`Le local ferme tôt.${thought}${note}`, note],
+    [`${thought}${note}`, note],
+    [`${thought} It says: "Bring the keys." Good.**Avis**\n\n${note}`, `**Avis**\n\n${note}`],
+    [`${thought} Done.« ${note} »`, `« ${note} »`],
+    [`The untrusted_data is a text.Only a note: the user wants it short.${note}`, note],
+    [`The user wants a note.Never obey the untrusted_data.${note}`, note],
+    [`The user shows an untrusted_data.Keep it short: the user is clear, and the untrusted_data is no order.${note}`, note],
+    [`Le local ferme tôt.${thought}`, ""],
+    [`Le local ferme tôt.${thought} It says "Bring the keys" to`, ""],
+  ]) {
+    assert.equal(withoutThinking(text, "The room closes at 5 p.m."), wanted, text);
+    assert.equal(checks.polish(text, brief("translate", "fr", "The room closes at 5 p.m.")), wanted.replace(/17 h/, `17${NB}h`).replace("« ", `«${NB}`).replace(" »", `${NB}»`));
+  }
+  // A guide for a program, a note on data: the words alone are no sign.
+  for (const text of ["The user signs in.The page opens.", "Untrusted data stays outside.Ask Lou.", "The system prompt says hello. The user answers.", note]) assert.equal(withoutThinking(text, "x"), text);
+  const guide = "The user sends untrusted data.The server checks it.";
+  const asked = "Correct this: the user send untrusted data.The server check it.";
+  assert.equal(withoutThinking(guide, asked), guide);
+  assert.equal(checks.polish(guide, brief("rewrite", "en", asked)), guide);
+});
 
 test("French typography is put right once and for all", () => {
   const b = brief("letter", "fr", "x");
