@@ -89,12 +89,12 @@ for file_item in LICENSE NOTICE MANIFESTS.json bundle-manifest.json sbom.cdx.jso
   fi
 done
 
-# Emit clean POSIX launcher script (preserves offline-first defaults & LD_LIBRARY_PATH for resources/lib:resources/bin)
+# Emit clean POSIX launcher script (preserves offline-first defaults & LD_LIBRARY_PATH for resources/bin)
 cat > "$TARGET_ROOT/cocoon-launcher.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-export LD_LIBRARY_PATH="${ROOT_DIR}/resources/lib:${ROOT_DIR}/resources/bin${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+export LD_LIBRARY_PATH="${ROOT_DIR}/resources/bin${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export COCOON_RESOURCES_DIR="${ROOT_DIR}/resources"
 export COCOON_TESSDATA_DIR="${ROOT_DIR}/resources/tessdata"
 if [[ -x "${ROOT_DIR}/resources/bin/tesseract" ]]; then

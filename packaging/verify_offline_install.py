@@ -40,7 +40,7 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
-def _host_platform() -> str:
+def host_platform() -> str:
     machine = py_platform.machine().lower()
     is_arm = machine in ("arm64", "aarch64", "arm64e")
     if sys.platform == "darwin":
@@ -247,7 +247,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
         verified_shards.append(f_entry["filename"])
     model_verified = meta["modelFilename"] in verified_shards
 
-    host_plat = _host_platform()
+    host_plat = host_platform()
     same_host = platform == host_plat
     results: dict[str, Any] = {
         "platform": platform,
@@ -281,7 +281,9 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 bundle_resources / "python_env" / ("python.exe" if sys.platform == "win32" else "bin/python3")
             )
             bundled_tesseract = bundle_resources / "bin" / ("tesseract.exe" if sys.platform == "win32" else "tesseract")
-            electron_bin = bundle_resources.parent / "MacOS" / "Electron"
+            # The program that the person opens also runs our Node parts.
+            opened = {"darwin": "MacOS/Electron", "win32": "Cocoon.exe"}.get(sys.platform, "electron/cocoon")
+            electron_bin = bundle_resources.parent / opened
             py_exec = str(bundled_python) if bundled_python.is_file() else sys.executable
 
             clean_path = (

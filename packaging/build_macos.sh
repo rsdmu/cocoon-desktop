@@ -91,6 +91,19 @@ PLIST="$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$PLIST" || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${APP_VERSION}" "$PLIST" || true
 
+# The engine asks for macOS 13.3. A program that asks for a newer one would not start on the computers we name.
+OLDEST_MACOS="13.3"
+/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $OLDEST_MACOS" "$PLIST"
+NEWER="$(find "$APP_PATH" -type f \( -perm +111 -o -name '*.dylib' -o -name '*.so' \) -print0 | xargs -0 otool -l 2>/dev/null | awk -v oldest="$OLDEST_MACOS" '
+  BEGIN { split(oldest, us, ".") }
+  /:$/ { file = $0 }
+  $1 == "minos" { split($2, it, "."); if (it[1] + 0 > us[1] + 0 || (it[1] + 0 == us[1] + 0 && it[2] + 0 > us[2] + 0)) print file, $2 }')"
+if [[ -n "$NEWER" ]]; then
+  echo "ERROR: these ask for a newer macOS than $OLDEST_MACOS:" >&2
+  echo "$NEWER" >&2
+  exit 1
+fi
+
 SIGNED_STATUS="unsigned_adhoc"
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   echo "==> Signing macOS bundle with Developer ID..."
