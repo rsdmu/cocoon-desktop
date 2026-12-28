@@ -11,10 +11,12 @@ import { counted, listed, ofPerson, overPreparer, peopleIn, type Wanted } from "
 import { isRow, piecesOf } from "./pieces.js";
 import { holdsTown, landAsked, landIn, placeIn, postalIn } from "./places.js";
 import { digitsIn, unitIn, type Unit } from "./split.js";
-import { evened, roleOf } from "./whom.js";
+import { evened, namesWhoAsks, roleOf } from "./whom.js";
 
 export interface Found {
   value: string;
+  /** What the box asks, when only the one before it says so. */
+  label?: string;
   sources: Citation[];
 }
 
@@ -170,8 +172,18 @@ function isOverTown(one: Wanted, all: readonly Wanted[]): boolean {
   return /\b(?:street|rue)\b/.test(evened(one.field.label)) && next.some((other) => /^(?:city|town line)$/.test(other.key) && other.role === one.role && other.field.pdf?.page === one.field.pdf?.page);
 }
 
+/** « Name » and « Address » under « Applicant », then under « Funding »: nobody knows whose name the second one is, nor whose address. */
+function isOfNobodyKnown(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
+  const names = all.filter((other) => isName(other) && other.role === one.role);
+  const { part, label } = one.field;
+  const here = names.find(({ field }) => field.part === part);
+  // « Claimant's mailing address » says whose it is.
+  return !!here && names[0]!.field.part !== part && !one.yours && !namesWhoAsks(`${part}. ${label}`) && askedTwice(here, all, files);
+}
+
 /** The parts of one address are filled together, or not at all: a town goes with its street, or with the province beside it. */
 function isUnsure(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
+  if (OF_A_PLACE.test(one.key) && isOfNobodyKnown((IN_A_TOWN.test(one.key) && streetOver(one, all)) || one, all, files)) return true;
   if (!IN_A_TOWN.test(one.key)) return askedTwice(one, all, files);
   const street = streetOver(one, all);
   if (street) return askedTwice(street, all, files);
@@ -230,14 +242,39 @@ function inOnePiece(out: Matched, all: readonly Wanted[], files: readonly Fact[]
       put(right!.field, key, said[0]!);
     }
   }
-  // « ZIP Code », and « Postal Code » near it that was read under another title: the same code, once.
-  const codes = all.filter(({ key, field }) => key === "postal code" && field.pdf && out.found.has(field));
-  for (const one of codes) {
+  // « State » and « ZIP Code », and « Province » and « Postal Code » that were read under another title: of one street, each is written once.
+  const parts = all.filter(({ key, field }) => /^(?:postal code|province)$/.test(key) && field.pdf && out.found.has(field));
+  const streetOf = (one: Wanted): Wanted | undefined => [...pieces].find(([street, others]) => others.includes(one) && out.found.has(street.field))?.[0];
+  for (const one of parts) {
     const { value } = out.found.get(one.field)!;
     const own = abroad(value) ? OF_THE_US : OF_CANADA;
     const isOwn = ({ field }: Wanted): boolean => own.test(evened(field.label));
-    const near = ({ role, field }: Wanted): boolean => role === one.role && field.pdf!.page === one.field.pdf!.page && Math.abs((field.pdf!.box?.[1] ?? 1) - (one.field.pdf!.box?.[1] ?? 0)) < 0.09;
-    if (!isOwn(one) && codes.some((other) => isOwn(other) && near(other) && out.found.get(other.field)?.value === value) && out.found.delete(one.field)) out.missing.push(one.field);
+    const ofOne = (other: Wanted): boolean => {
+      const [mine, theirs] = [streetOf(one), streetOf(other)];
+      return other.key === one.key && other.role === one.role && other.field.pdf!.page === one.field.pdf!.page && (!mine || !theirs || mine === theirs);
+    };
+    if (!isOwn(one) && parts.some((other) => isOwn(other) && ofOne(other) && out.found.get(other.field)?.value === value) && out.found.delete(one.field)) out.missing.push(one.field);
+  }
+}
+
+/** « Address », over a narrow box for the unit and a wide one for the street: the street goes in the wide one. */
+function inTheWideBox(out: Matched, fields: readonly Field[], wanted: ReadonlyMap<Field, Wanted>, by: ReadonlyMap<Field, readonly Fact[]>, put: (field: Field, key: string, says: Says) => void): void {
+  for (const [field, one] of wanted) {
+    const value = out.found.get(field)?.value ?? out.unfit.get(field);
+    if (!field.pdf || value === undefined || !A_STREET.test(one.key)) continue;
+    const [x, y, width] = field.pdf.box;
+    const wide = fields.find(({ pdf, label, asked: asks }) => {
+      const apart = pdf?.page === field.pdf!.page && Math.abs(pdf.box[1] - y) < 0.008 ? pdf.box[0] - x - width : -1;
+      return apart >= 0 && apart < 0.03 && pdf!.box[2] > 1.6 * width && (!label || (A_STREET.test(asks?.key ?? "") && asks!.role === one.role));
+    });
+    if (!wide) continue;
+    put(wide, one.key, { value, from: [...by.get(field)!] });
+    const moved = out.found.get(wide);
+    if (!moved) continue;
+    if (!wide.label) out.found.set(wide, { ...moved, label: field.label });
+    // The narrow one is not « Address », left empty: that was answered.
+    out.found.delete(field);
+    out.unfit.delete(field);
   }
 }
 
@@ -394,6 +431,7 @@ export function match(fields: readonly Field[], given: readonly Fact[], said: re
     else out.missing.push(field);
   }
   inOnePiece(out, [...wanted.values()], files, by, put);
+  inTheWideBox(out, open, wanted, by, put);
   out.missing = out.missing.filter((field) => !out.found.has(field) && !out.unfit.has(field));
   return out;
 }

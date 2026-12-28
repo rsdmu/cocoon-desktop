@@ -408,6 +408,115 @@ def test_what_is_printed_in_a_row_is_about_that_row(tmp_path: Path, policy: Path
     assert [fields[f"c{row}1"].get("near") for row in range(4)] == [fields["c31"].get("near")] * 4
 
 
+@pytest.mark.parametrize("lines", [["Relationship to", "Primary Home", "Parent/", "Guardian 1"], ["Relationship to the First", "Home Parent/", "Guardian 1"], ["Lien", "avec le", "parent/ tuteur 1"]])
+@pytest.mark.parametrize("rows", [1, 3])
+def test_a_relationship_is_asked_whole_in_every_row(tmp_path: Path, policy: PathPolicy, lines: list[str], rows: int) -> None:
+    made = FormMaker()
+    for at, line in enumerate(lines):
+        made.say(204, 100 + 11 * at, line, 9)
+    for row in range(rows):
+        made.text(f"n{row}", 50, 140 + 24 * row, 146, 20).text(f"r{row}", 200, 140 + 24 * row, 120, 20)
+    fields = read(made.save(tmp_path / "tie.pdf"), policy)
+    assert [fields[f"r{row}"]["label"] for row in range(rows)] == [" ".join(lines)] * rows
+
+
+def _callers(persons: list[str], rows: int, *, asks: bool = False, indent: int = 4, pitch: int = 26, narrower: int = 0) -> FormMaker:
+    """People to call, of whom the first ones are printed. What is asked stands over the columns, or before each box."""
+    made = FormMaker()
+    for x, name in ((54, "Full name"), (254, "Phone"), (404, "Tie to the child")):
+        if not asks:
+            made.say(x, 112, name)
+    for row in range(rows):
+        top, less = 120 + pitch * row, narrower * (row >= len(persons))
+        if row < len(persons):
+            made.say(50 + indent, top + 14, persons[row])
+        else:
+            made.text(f"n{row}", 50 + less, top, 190 - less, 20)
+        if asks:
+            made.say(300, top + 14, "Tie to the child")
+        else:
+            made.text(f"p{row}", 250 + less, top, 140 - less, 20)
+        made.text(f"t{row}", 400 + less, top, 140 - less, 20)
+    return made
+
+
+@pytest.mark.parametrize("more", [{}, {"indent": 60}, {"narrower": 5}, {"pitch": 36}, {"asks": True}, {"asks": True, "pitch": 44}])
+@pytest.mark.parametrize("persons", [["Father", "Mother"], ["1. Père", "2. Mère"], ["Parent / guardian"]])
+def test_a_person_printed_in_a_list_names_the_row_and_not_the_next_one(tmp_path: Path, policy: PathPolicy, persons: list[str], more: dict) -> None:
+    fields = read(_callers(persons, 4, **more).save(tmp_path / "callers.pdf"), policy)
+    for row in range(4):
+        near = (fields[f"t{row}"].get("near") or [""])[0]
+        if row < len(persons):
+            assert near == persons[row]
+            assert fields.get(f"p{row}", {"label": "Phone"})["label"] == "Phone"
+        else:
+            assert near not in persons and fields[f"n{row}"]["label"] not in persons
+        assert fields[f"t{row}"]["label"] == "Tie to the child"
+
+
+def test_other_words_printed_in_a_table_are_read_as_before(tmp_path: Path, policy: PathPolicy) -> None:
+    # In a table of amounts, « Rent » says what its own box asks.
+    made = _list([["Expense"], ["Amount"], ["Paid to"]], 4, {(0, 0): "Rent", (1, 0): "Food"})
+    for row in range(5):
+        for column in range(3):
+            made.draw(50 + 150 * column, 116 + 26 * row, 150, 26)
+    fields = read(made.save(tmp_path / "amounts.pdf"), policy)
+    assert [fields[f"c{row}1"]["label"] for row in (0, 1)] == ["Rent", "Food"]
+    for more in ({"indent": 60}, {"narrower": 5}):
+        fields = read(_callers(["Harbour"], 4, **more).save(tmp_path / "other.pdf"), policy)
+        assert (fields["t0"].get("near") or [""])[0] != "Harbour"
+    # « Harbour » over its box, and the same question beside both.
+    assert read(_callers(["Harbour"], 4, asks=True, pitch=44).save(tmp_path / "over.pdf"), policy)["n1"]["label"] == "Harbour"
+
+
+def test_a_person_printed_before_the_boxes_of_a_row_is_who_they_are_about(tmp_path: Path, policy: PathPolicy) -> None:
+    def rows(names: list[str], headings: list[str], tick: bool = False) -> dict[str, dict]:
+        made = FormMaker()
+        for column, name in enumerate(headings):
+            made.say(184 + 130 * column, 112, name)
+        for row, name in enumerate(names):
+            top = 120 + 26 * row
+            made.say(70, top + 14, name).text(f"a{row}", 180, top, 120, 20).text(f"b{row}", 310, top, 120, 20)
+            if tick:
+                made.check(f"c{row}", 54, top + 4)
+        return read(made.save(tmp_path / "persons.pdf"), policy)
+
+    fields = rows(["Father", "Mother"], ["Phone", "Email"])
+    assert [(fields[f"{column}{row}"]["label"], fields[f"{column}{row}"]["near"][0]) for row in (0, 1) for column in "ab"] == [("Phone", "Father"), ("Email", "Father"), ("Phone", "Mother"), ("Email", "Mother")]
+    # Nothing over the boxes: the first one asks for the name.
+    assert [rows(["Father", "Mother"], [])[f"a{row}"]["label"] for row in (0, 1)] == ["Father", "Mother"]
+    # What is not a person names its line, and so does a box to tick.
+    fields = rows(["Harbour", "Lighthouse"], ["Phone", "Email"])
+    assert "Harbour" not in (fields["b0"].get("near") or [])
+    for names, tick in ((["Father", "Mother"], True), (["parent, or", "guardian"], False)):
+        fields = rows(names, ["Phone", "Email"], tick)
+        assert all((fields[f"b{row}"].get("near") or [""])[0] != names[row] for row in (0, 1))
+    # Two persons on one line, or a box as high as two rows: of neither.
+    made = FormMaker()
+    for row in range(2):
+        top = 120 + 26 * row
+        made.say(50, top + 14, "Father").text(f"a{row}", 100, top, 100, 20).say(220, top + 14, "Mother").text(f"b{row}", 270, top, 100, 20)
+        made.say(50, top + 114, ["Father", "Mother"][row]).text(f"c{row}", 100, top + 100, 100, 20)
+    fields = read(made.text("tall", 270, 220, 100, 46).save(tmp_path / "two.pdf"), policy)
+    assert all((fields[name].get("near") or [""])[0] not in ("Father", "Mother") for name in ("b0", "b1", "tall"))
+    # Printed between two boxes, it is no name of the row.
+    made = FormMaker()
+    for row, name in enumerate(["Father", "Mother"]):
+        top = 120 + 26 * row
+        made.text(f"a{row}", 50, top, 100, 20).say(170, top + 14, name).text(f"b{row}", 220, top, 120, 20).text(f"c{row}", 350, top, 120, 20)
+    assert (read(made.save(tmp_path / "between.pdf"), policy)["a0"].get("near") or [""])[0] != "Father"
+
+
+def test_a_person_over_a_box_is_its_label(tmp_path: Path, policy: PathPolicy) -> None:
+    made = FormMaker()
+    for at, name in enumerate(["Mother", "Father"]):
+        top = 116 + 40 * at
+        made.say(52, top, name).text(f"n{at}", 50, top + 4, 200, 14)
+        made.say(290, top - 1, "Home").text(f"h{at}", 350, top - 13, 120, 14).say(290, top + 16, "Cell").text(f"c{at}", 350, top + 4, 120, 14)
+    fields = read(made.save(tmp_path / "over.pdf"), policy)
+    assert [fields[f"n{at}"]["label"] for at in (0, 1)] == ["Mother", "Father"]
+
+
 def test_the_second_row_of_a_list_is_not_named_by_what_comes_after_it(tmp_path: Path, policy: PathPolicy) -> None:
     made = FormMaker().say(50, 100, "Nicknames").text("a", 50, 104).text("b", 50, 126).say(50, 156, "Berth of the boat").text("c", 50, 160)
     labels = {key: one["label"] for key, one in read(made.save(tmp_path / "second.pdf"), policy).items()}
