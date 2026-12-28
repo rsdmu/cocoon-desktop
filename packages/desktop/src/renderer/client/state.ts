@@ -1,4 +1,4 @@
-import type { AppState, CanvasDoc, ChangeSet, ModelSetupProgressEvent, Selection, SessionDetail } from "@cocoon/shared";
+import type { AppState, CanvasDoc, ChangeSet, ModelSetupProgressEvent, Selection, SessionDetail, Recording, Spoken } from "@cocoon/shared";
 
 export interface StoreState {
   link: "on" | "off";
@@ -6,6 +6,10 @@ export interface StoreState {
   details: Record<string, SessionDetail>;
   docs: Record<string, CanvasDoc>;
   changeSets: Record<string, ChangeSet[]>;
+  /** The meetings of each conversation that was read, oldest first. */
+  recordings: Record<string, Recording[]>;
+  /** What was said, by meeting. */
+  spoken: Record<string, Spoken[]>;
   modelProgress: ModelSetupProgressEvent | null;
   voiceProgress: ModelSetupProgressEvent | null;
 }
@@ -28,7 +32,7 @@ export function cell<T>(first: T) {
   };
 }
 
-export const emptyState = (): StoreState => ({ link: "off", app: null, details: {}, docs: {}, changeSets: {}, modelProgress: null, voiceProgress: null });
+export const emptyState = (): StoreState => ({ link: "off", app: null, details: {}, docs: {}, changeSets: {}, recordings: {}, spoken: {}, modelProgress: null, voiceProgress: null });
 
 export const stateCell = cell<StoreState>(emptyState());
 export const selectionCell = cell<Selection | null>(null);

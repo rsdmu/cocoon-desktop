@@ -1,6 +1,6 @@
 import {
   newId,
-  type CanvasDoc, type ChatMessage, type DocOp, type GatewayEvent, type SendMessageInput, type SessionDetail, type Settings,
+  type CanvasDoc, type ChatMessage, type DocOp, type GatewayEvent, type SendMessageInput, type SessionDetail, type Settings, type Spoken,
 } from "@cocoon/shared";
 import { createChoices, type Choices } from "./choices.js";
 import { createWords, type WordsInbox } from "./deltas.js";
@@ -104,6 +104,19 @@ function receive(event: GatewayEvent): void {
         void readDoc(event.changeSet.docId).catch(() => undefined);
       }
       break;
+    case "spoken": {
+      const held = getState().spoken[event.recordingId];
+      if (held && (event.at > held.length || readingLines.has(event.recordingId))) void readLines(event.recordingId).catch(() => undefined);
+      break;
+    }
+    case "recording": {
+      // The voices are known: each line has its own now.
+      const { id, sessionId, state: at } = event.recording;
+      const before = getState().recordings[sessionId]?.find((one) => one.id === id);
+      update((state) => reduce(state, event));
+      if (before && before.state !== at && at === "ready") void readLines(id).catch(() => undefined);
+      return;
+    }
     default:
   }
   update((state) => reduce(state, event));
@@ -127,8 +140,36 @@ async function readActiveDoc(sessionId: string): Promise<void> {
 
 async function readSession(id: string): Promise<SessionDetail> {
   const detail = await now().client.session(id);
-  await readActiveDoc(id);
+  await Promise.all([readActiveDoc(id), readRecordings(id)]);
   return detail;
+}
+
+async function readRecordings(sessionId: string): Promise<void> {
+  if (!getState().app?.voice?.meetings) return;
+  const meetings = await now().client.recordings(sessionId);
+  await Promise.all(meetings.map((one) => readLines(one.id)));
+}
+
+/** True: something was said while it was read, and it is read once more. */
+const readingLines = new Map<string, boolean>();
+
+async function readLines(id: string): Promise<void> {
+  if (readingLines.has(id)) return void readingLines.set(id, true);
+  try {
+    do {
+      readingLines.set(id, false);
+      const lines: Spoken[] = [];
+      for (let total = 1; lines.length < total;) {
+        const part = await now().client.recordingLines(id, lines.length);
+        if (!part.lines.length) break;
+        lines.push(...part.lines);
+        total = part.total;
+      }
+      update((s) => ({ ...s, spoken: { ...s.spoken, [id]: lines } }));
+    } while (readingLines.get(id));
+  } finally {
+    readingLines.delete(id);
+  }
 }
 
 /* ───────── What a person does ───────── */
