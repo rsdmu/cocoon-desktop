@@ -4,8 +4,8 @@ Cocoon's own code is under Apache-2.0 (`LICENSE`). What it ships or downloads st
 
 | Part | Licence | What it asks of us | Where we do it |
 |---|---|---|---|
-| Qwen4-35B-A3B and its converted files | Apache-2.0 | Pass on the licence and notices | `LICENSE`, `NOTICE` |
 | Inkling-2-Mini and its converted files | Apache-2.0, plus the [Model Acceptable Use Policy](https://thinkingmachines.ai/model-acceptable-use-policy/) of Thinking Machines | Use within the policy. Whoever passes the model on answers for the use others make of it | `NOTICE`; the terms of use must repeat the limits |
+| Muse Glimmer 1.5 and its converted files | Apache-2.0, and the [Muse Glimmer Usage Policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md) of Meta | Pass on the licence. Use within the policy, tell people the known dangers, never pass its text off as written by a person. Not meant for people under 18 | `LICENSE`, `NOTICE`, the terms of use |
 | llama.cpp, React, fflate, qrcode-generator, Electron | MIT | Keep the copyright line and the text | `NOTICE` |
 | cpp-httplib, xxHash, BoringSSL and others inside llama.cpp, and the packages of its own page, which Cocoon never opens | MIT, BSD, ISC, Apache-2.0, public domain | Keep the copyright lines and the texts | `NOTICE`, from `packaging/licenses/llama.cpp-parts.json` |
 | The logo of llama.cpp, inside that page | CC-BY-NC-4.0, with a [written permission](https://github.com/ggml-org/llama-brand) to pass it on with the program, also in what is sold | Name where it comes from | `NOTICE` |

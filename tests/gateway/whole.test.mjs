@@ -5,7 +5,7 @@ import { p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { differences } = await load("gateway/engine/whole.js");
-const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "qwen4" } }) });
+const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "glimmer" } }) });
 
 const lines = ["Hello everyone,", "The rink is closed on Tuesday for the new boards.", "Please bring your skates home before then.", "Thank you for your help.", "Kind regards,", "Lou"];
 const mail = (subject = "Rink closed") => ({ kind: "email", email: { to: [], cc: [], subject, blocks: lines.map((text, i) => p(`b${i + 1}`, text)) } });
@@ -76,7 +76,7 @@ describe("a short text written again", () => {
       ["inkling", "Make it shorter", words, true, [["replace_block", "b3", "Bring your skates home."]]],
       ["inkling", "Change the third line to « Bring your skates home. »", words, true, [["replace_block", "b3", "Bring your skates home."]]],
       ["inkling", "Add a line saying the snack bar stays open", added, false, [["insert_block", "b4", added]]],
-      ["qwen4", "Add a line saying the snack bar stays open", again(at(3, added)), true, [["insert_block", "b3", added]]],
+      ["glimmer", "Add a line saying the snack bar stays open", again(at(3, added)), true, [["insert_block", "b3", added]]],
     ]) {
       const model = { ...saying(answer), local: async () => ({ profile: { family } }) };
       const box = setup({ model });
@@ -98,7 +98,7 @@ describe("a short text written again", () => {
     assert.match((await change(picture, "Change closed to open in the first paragraph", "REPLACE b1: The rink is open.")).model.calls[0].system, /REPLACE b3/);
     // Cut before its end, it would take away the last paragraphs; what is done after it is whole, and nothing says it is not.
     const told = saying("Subject: Rink closed\n\nHello everyone,\n\nThe rink is", "REPLACE b1: Hello Ana,");
-    const cutting = { ...told, local: async () => ({ profile: { family: "qwen4" } }), generate: async (input) => { const text = await told.generate(input); if (told.calls.length === 1) input.onCut(); return text; } };
+    const cutting = { ...told, local: async () => ({ profile: { family: "glimmer" } }), generate: async (input) => { const text = await told.generate(input); if (told.calls.length === 1) input.onCut(); return text; } };
     const cut = setup({ model: cutting });
     const open = cut.start(mail());
     assert.doesNotMatch((await cut.ask("Change everyone to Ana in the first line", { docId: open.id })).text, /stops before|too long/);

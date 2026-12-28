@@ -90,7 +90,7 @@ export function system(run: Run, format: Format, voice: Voice, tools: string[] =
 }
 
 /** Cocoon cannot answer in one word before it has thought. */
-const CAN_TELL: ReadonlySet<string> = new Set(["qwen4"]);
+const CAN_TELL: ReadonlySet<string> = new Set(["glimmer"]);
 
 /** The model, when one word of it says which of two things a person means. */
 export async function teller(run: Run): Promise<LocalModel | null> {

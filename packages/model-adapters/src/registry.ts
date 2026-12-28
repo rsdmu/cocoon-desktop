@@ -1,6 +1,6 @@
 import { GENERIC_ADAPTER_ID, genericAdapter } from "./genericAdapter.js";
+import { GLIMMER_ADAPTER_ID, glimmerAdapter } from "./glimmerAdapter.js";
 import { INKLING_ADAPTER_ID, inklingAdapter } from "./inklingAdapter.js";
-import { QWEN4_ADAPTER_ID, qwen4Adapter } from "./qwen4Adapter.js";
 import type { ModelAdapter } from "./types.js";
 
 export interface ModelAdapterRegistryOptions {
@@ -10,7 +10,7 @@ export interface ModelAdapterRegistryOptions {
 
 const FAMILY_PREFIX_HINTS: ReadonlyArray<readonly [string, string]> = [
   ["inkling", INKLING_ADAPTER_ID],
-  ["qwen4", QWEN4_ADAPTER_ID],
+  ["museglimmer", GLIMMER_ADAPTER_ID],
 ];
 
 function normalizeKey(value: string): string {
@@ -33,7 +33,7 @@ export class ModelAdapterRegistry {
   constructor(options: ModelAdapterRegistryOptions = {}) {
     if (options.includeBuiltins !== false) {
       this.register(inklingAdapter);
-      this.register(qwen4Adapter);
+      this.register(glimmerAdapter);
       this.register(genericAdapter);
     }
   }
@@ -79,7 +79,7 @@ export class ModelAdapterRegistry {
 
   /**
    * Resolves the best {@link ModelAdapter} for a model family or repository identifier
-   * (e.g. `"inkling-2-mini"`, `"Qwen/Qwen4-35B-A3B"`).
+   * (e.g. `"inkling-2-mini"`, `"meta-models/Muse-Glimmer-1.5-30B"`).
    * Falls back cleanly to `"generic-gguf"` for unknown or community GGUF checkpoints.
    */
   public resolveForFamily(family: string): ModelAdapter {
@@ -127,7 +127,7 @@ export class ModelAdapterRegistry {
       }
     }
 
-    // 4. Known built-in family prefix aliases (e.g. "inkling", "qwen4").
+    // 4. Known built-in family prefix aliases (e.g. "inkling").
     for (const [prefix, adapterId] of FAMILY_PREFIX_HINTS) {
       if (canonical.startsWith(prefix) || normalized.includes(prefix)) {
         const matched = this.get(adapterId);

@@ -6,7 +6,7 @@ import { letter, saying, setup } from "./_box.mjs";
 /** The language line of a request: the second of what the model is told. */
 const told = (call) => call.system.split("\n")[1];
 const cocoon = (family, ...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family }, generate: async () => { throw new Error("not the harness"); } }) });
-const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "qwen4" } }) });
+const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "glimmer" } }) });
 const WARNED = /someone who knows Spanish/;
 
 describe("another language", () => {

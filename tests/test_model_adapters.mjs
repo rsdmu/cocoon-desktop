@@ -9,8 +9,8 @@ import {
   ModelAdapterRegistry,
   createDefaultModelAdapterRegistry,
   genericAdapter,
+  glimmerAdapter,
   inklingAdapter,
-  qwen4Adapter,
 } from "../packages/model-adapters/dist/index.js";
 import { buildLlamaServerLaunchPlan } from "../packages/inference/dist/index.js";
 
@@ -42,109 +42,30 @@ function makeBaseContext(overrides = {}) {
   };
 }
 
-describe("Cocoon Model Adapters — Qwen4-35B-A3B, Cocoon Max", () => {
-  it("emits --ple, --lazy-mode on, offline/cache/fit/jinja flags and NEVER emits --no-mmap", () => {
-    const plePath = "/models/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf";
-    const args = qwen4Adapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        pleShardPath: plePath,
-        contextTokens: 16384,
-        maxOutputTokens: 4096,
-        threads: 8,
-        executionMode: "gpu",
-        gpuLayers: 99,
-        useLazyPleSsd: true,
-        reasoningEffort: "low",
-      }),
-    );
-
-    assert.equal(qwen4Adapter.id, "qwen4-35b-a3b");
-    assert.equal(qwen4Adapter.family, "qwen4-35b-a3b");
-    assert.equal(qwen4Adapter.supportsLazyPleSsd, true);
-
-    assert.equal(getFlagValue(args, "--ple"), plePath);
-    assert.equal(getFlagValue(args, "--lazy-mode"), "on");
-    assert.ok(args.includes("--offline"), "must enforce --offline");
-    assert.ok(args.includes("--jinja"), "must enable --jinja");
-    assert.ok(args.includes("--cache-prompt"), "must enable --cache-prompt");
-    assert.equal(getFlagValue(args, "--cache-reuse"), "256");
+describe("Cocoon Model Adapters — Muse Glimmer 1.5, Cocoon Max", () => {
+  it("is one file, thinks little, and has the flags of every model", () => {
+    const args = glimmerAdapter.buildServerArgs(makeBaseContext({ modelPath: "/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf", contextTokens: 16384, maxOutputTokens: 4096 }));
+    for (const flag of ["--offline", "--jinja", "--cache-prompt"]) assert.ok(args.includes(flag), flag);
+    for (const flag of ["--ple", "--lazy-mode", "--no-mmap"]) assert.ok(!args.includes(flag), flag);
     assert.equal(getFlagValue(args, "--fit"), "on");
     assert.equal(getFlagValue(args, "--reasoning-format"), "deepseek");
     assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
-    assert.equal(Number(getFlagValue(args, "--reasoning-budget")) * 2, Number(getFlagValue(args, "-n")));
+    assert.equal(getFlagValue(args, "--reasoning-budget"), "2048");
     assert.equal(getFlagValue(args, "-ngl"), "99");
-    assert.ok(!args.includes("--no-mmap"), "must NEVER emit --no-mmap when lazy PLE is enabled");
+    assert.equal(getFlagValue(glimmerAdapter.buildServerArgs(makeBaseContext({ executionMode: "cpu" })), "-ngl"), "0");
   });
 
-  it("enforces CPU fallback (-ngl 0) while preserving lazy SSD PLE streaming", () => {
-    const plePath = "/models/Qwen4-35B-A3B-ngram-Q8_0.gguf";
-    const args = qwen4Adapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        pleShardPath: plePath,
-        executionMode: "cpu",
-        gpuLayers: 99,
-        useLazyPleSsd: true,
-        reasoningEffort: "off",
-      }),
-    );
-
-    assert.equal(getFlagValue(args, "-ngl"), "0");
-    assert.equal(getFlagValue(args, "--ple"), plePath);
-    assert.equal(getFlagValue(args, "--lazy-mode"), "on");
-    assert.equal(getFlagValue(args, "--reasoning"), "off");
-    assert.ok(!args.includes("--no-mmap"));
-  });
-
-  it("supports explicit lazy-mode off when useLazyPleSsd is false", () => {
-    const args = qwen4Adapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Qwen4-35B-A3B.gguf",
-        useLazyPleSsd: false,
-      }),
-    );
-    assert.equal(getFlagValue(args, "--lazy-mode"), "off");
-    assert.ok(!args.includes("--ple"));
-  });
-
-  it("sets reasoning_effort to low by default, off for structured tool calls, and honors overrides", () => {
-    const everydayPayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Résume la note de synthèse." }],
-    });
-    assert.equal(everydayPayload.reasoning_effort, "low");
-
-    const toolPayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Lis le classeur budget.xlsx." }],
-      tools: [
-        {
-          type: "function",
-          function: {
-            name: "excel_read_sheet",
-            description: "Read a spreadsheet range",
-            parameters: { type: "object", properties: { path: { type: "string" } } },
-          },
-        },
-      ],
-    });
-    assert.equal(toolPayload.reasoning_effort, "off");
-    assert.equal(toolPayload.tool_choice, "auto");
-
-    const highOverridePayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Compare these 4 contracts." }],
-      tools: [
-        {
-          type: "function",
-          function: { name: "docx_compare", parameters: { type: "object" } },
-        },
-      ],
-      reasoningEffort: "xhigh",
-    });
-    assert.equal(highOverridePayload.reasoning_effort, "xhigh");
+  it("always says an effort, and never « off »: its template refuses it", () => {
+    const effort = (reasoningEffort, more = {}) => glimmerAdapter.buildChatPayload({ messages: [], reasoningEffort, ...more }).reasoning_effort;
+    assert.deepEqual([undefined, "off", "low", "high"].map((one) => effort(one)), ["low", "low", "low", "high"]);
+    assert.equal(effort(undefined, { tools: [{ type: "function", function: { name: "read", parameters: { type: "object" } } }] }), "low");
+    const args = glimmerAdapter.buildServerArgs(makeBaseContext({ reasoningEffort: "off" }));
+    assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
+    assert.ok(!args.includes("--reasoning"));
   });
 
   it("normalizes French/EN responses with reasoning_content and tool calls", () => {
-    const normalized = qwen4Adapter.normalizeCompletionResponse({
+    const normalized = glimmerAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "tool_calls",
@@ -503,7 +424,7 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
     const registry = createDefaultModelAdapterRegistry();
     const listedIds = registry.list().map((adapter) => adapter.id);
 
-    assert.deepEqual(listedIds, ["inkling-2-mini", "qwen4-35b-a3b", "generic-gguf"]);
+    assert.deepEqual(listedIds, ["inkling-2-mini", "muse-glimmer-1.5", "generic-gguf"]);
 
     // Verify every official tier in manifests/models.v1.json resolves to its exact adapter.
     const manifestPath = path.join(REPO_ROOT, "manifests", "models.v1.json");
@@ -519,7 +440,7 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
     }
 
     // Repo slug and prefix resolution + unknown fallback to generic-gguf.
-    assert.equal(registry.resolveForFamily("Qwen/Qwen4-35B-A3B").id, "qwen4-35b-a3b");
+    assert.equal(registry.resolveForFamily("meta-models/Muse-Glimmer-1.5-30B").id, "muse-glimmer-1.5");
     assert.equal(registry.resolveForFamily("thinkingmachines/Inkling-2-Mini").id, "inkling-2-mini");
     assert.equal(registry.resolveForFamily("unmapped-community-llama-finetune").id, "generic-gguf");
 

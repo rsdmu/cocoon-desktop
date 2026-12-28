@@ -42,12 +42,12 @@ export {
 } from "./inklingAdapter.js";
 
 export {
-  QWEN4_ADAPTER_ID,
-  QWEN4_MAX_CONTEXT_TOKENS,
-  QWEN4_MAX_THREADS,
-  QWEN4_SAMPLING_DEFAULTS,
-  qwen4Adapter,
-} from "./qwen4Adapter.js";
+  GLIMMER_ADAPTER_ID,
+  GLIMMER_MAX_CONTEXT_TOKENS,
+  GLIMMER_MAX_THREADS,
+  GLIMMER_SAMPLING_DEFAULTS,
+  glimmerAdapter,
+} from "./glimmerAdapter.js";
 
 export {
   ModelAdapterRegistry,

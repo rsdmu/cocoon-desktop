@@ -145,8 +145,8 @@ export function inferAdapterIdFromFilename(filename: string, fallbackFamily?: st
   if (lower.includes("inkling")) {
     return { adapterId: "inkling-2-mini", modelFamily: "inkling-2-mini" };
   }
-  if (lower.includes("qwen4")) {
-    return { adapterId: "qwen4-35b-a3b", modelFamily: "qwen4-35b-a3b" };
+  if (lower.includes("glimmer")) {
+    return { adapterId: "muse-glimmer-1.5", modelFamily: "muse-glimmer-1.5" };
   }
   const resolved = defaultModelAdapterRegistry.resolveForFamily(fallbackFamily ?? filename);
   return {

@@ -24,7 +24,7 @@ services of this computer                           packages/desktop/src/main
 | Size | In the code | Memory | Model (Apache-2.0) | More precise when memory allows |
 |---|---|---:|---|---|
 | Cocoon | `medium` | 16 GB | `Inkling-2-Mini` GSQ-RCO Q2_K_XL | IQ3_XXS (20 GB), IQ3_S (22 GB), UD-Q4_K_M (28 GB) |
-| Cocoon Max | `large` | 24 GB, on a Mac with a Pro, Max or Ultra chip | `Qwen4-35B-A3B` GSQ-RCO IQ3_XXS, with a table read lazily from the SSD | IQ3_S (32 GB), UD-IQ4_XS (40 GB), UD-Q4_K_M (48 GB) |
+| Cocoon Max | `large` | 24 GB, on a Mac with a Pro, Max or Ultra chip | `Muse-Glimmer-1.5-30B` GSQ-RCO IQ3_XXS | |
 
 Both have the same features.
 

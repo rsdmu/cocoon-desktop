@@ -24,21 +24,20 @@ const COCOON: ModelProfile = {
   sampling: SAMPLING,
   wordsPerPiece: 200,
 };
-/** Cocoon Max: Qwen4-35B-A3B. */
+/** Cocoon Max: Muse Glimmer 1.5. Its template refuses « off », and takes a missing effort for the longest one: « low » is always said. */
 const MAX: ModelProfile = {
   ...COCOON,
-  id: "qwen4-35b-a3b",
-  family: "qwen4",
+  id: "muse-glimmer-1.5",
+  family: "glimmer",
   contextTokens: 16_384,
   maxInputTokens: 9000,
   maxOutputTokens: 2400,
   evidenceTokens: 6000,
   maxPassages: 8,
-  // Named, not only switched off: the server is started with an effort of its own, and the template refuses the two together.
-  thinking: { off: { reasoning_effort: "off" }, on: { chat_template_kwargs: { enable_thinking: true }, reasoning_effort: "low" }, budgetTokens: 768 },
+  thinking: { off: { reasoning_effort: "low" }, on: { reasoning_effort: "low" }, budgetTokens: 768, opening: [" to", "=user", "<|message|>"], stop: "<|start|>" },
   wordsPerPiece: 250,
 };
-const KNOWN: Array<[RegExp, ModelProfile]> = [[/inkling/i, COCOON], [/qwen-?4/i, MAX]];
+const KNOWN: Array<[RegExp, ModelProfile]> = [[/inkling/i, COCOON], [/glimmer/i, MAX]];
 /** A model nobody knows gets what Cocoon gets, but for the tokens of its own template. */
 const ANY: ModelProfile = { ...COCOON, family: "unknown", thinking: { off: { chat_template_kwargs: { enable_thinking: false } } } };
 

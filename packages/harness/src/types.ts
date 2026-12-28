@@ -34,6 +34,8 @@ export interface ModelProfile {
     budgetTokens?: number;
     /** The tokens that open an answer, for a model that thinks even at its lowest effort: it is held to them. */
     opening?: readonly string[];
+    /** What begins another message after an answer that was opened: it is not for the person. */
+    stop?: string;
   };
   sampling: Record<StepKind, Sampling>;
   /** How much of a text one step may be given to write again. */

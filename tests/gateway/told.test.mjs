@@ -5,7 +5,7 @@ import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 import { budget, letter, p, recalling, saying, setup } from "./_box.mjs";
 
 const LINES = ["I work on Tuesdays", "The parking costs 14 $"];
-const large = (...answers) => ({ ...saying(...answers), local: async () => ({ countTokens: async (text) => text.length / 4, profile: { family: "qwen4", memoryTokens: 250 } }) });
+const large = (...answers) => ({ ...saying(...answers), local: async () => ({ countTokens: async (text) => text.length / 4, profile: { family: "glimmer", memoryTokens: 250 } }) });
 const told = (lines = LINES) => {
   const asked = [];
   return { asked, ...recalling((input) => (asked.push(input), lines)) };

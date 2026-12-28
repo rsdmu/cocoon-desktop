@@ -50,11 +50,11 @@ function buildFixtureManifest(a) {
       },
       large: {
         id: "large", labelEn: "Cocoon Max", labelFr: "Cocoon Max",
-        minSystemRamGb: 24, recommendedRamGb: 24, modelFamily: "qwen4-35b-a3b", adapterId: "qwen4-35b-a3b",
-        license: "Apache-2.0", baseModel: "Qwen/Qwen4-35B-A3B", defaultVariantId: "gsq_rco_iq3_xxs",
+        minSystemRamGb: 24, recommendedRamGb: 24, modelFamily: "muse-glimmer-1.5", adapterId: "muse-glimmer-1.5",
+        license: "Apache-2.0", baseModel: "meta-models/Muse-Glimmer-1.5-30B", defaultVariantId: "gsq_rco_iq3_xxs",
         defaultContextTokens: 16384, maxOutputTokens: 4096, cpuCapable: true, supportsLazyPleSsd: true,
         variants: [
-          { id: "gsq_rco_iq3_xxs", quantization: "GSQ-RCO IQ3_XXS", precisionRank: 1, minSystemRamGb: 24, estimatedRuntimeRamGb: 17.5, requiresSsdForLazyPle: true, repo: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", revision: "testrev0004", files: [fileSpec(a.largeMain), fileSpec(a.largePle, "ple_ssd", true)] },
+          { id: "gsq_rco_iq3_xxs", quantization: "GSQ-RCO IQ3_XXS", precisionRank: 1, minSystemRamGb: 24, estimatedRuntimeRamGb: 17.5, requiresSsdForLazyPle: true, repo: "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF", revision: "testrev0004", files: [fileSpec(a.largeMain), fileSpec(a.largePle, "ple_ssd", true)] },
         ],
       },
     },
@@ -72,8 +72,8 @@ describe("The models of a computer: installed, bettered, put back", () => {
     artifacts = {
       plain: writeFixtureFile(fixturesDir, "Inkling-plain.gguf", "GGUF-DUMMY-PLAIN-PAYLOAD\n".repeat(64)),
       finer: writeFixtureFile(fixturesDir, "Inkling-finer.gguf", "GGUF-DUMMY-FINER-PAYLOAD!!\n".repeat(96)),
-      largeMain: writeFixtureFile(fixturesDir, "Qwen4-main.gguf", "GGUF-DUMMY-LARGE-MAIN\n".repeat(32)),
-      largePle: writeFixtureFile(fixturesDir, "Qwen4-ngram.gguf", "GGUF-DUMMY-LARGE-PLE-SSD\n".repeat(32)),
+      largeMain: writeFixtureFile(fixturesDir, "Muse-Glimmer-main.gguf", "GGUF-DUMMY-LARGE-MAIN\n".repeat(32)),
+      largePle: writeFixtureFile(fixturesDir, "Muse-Glimmer-second.gguf", "GGUF-DUMMY-LARGE-PLE-SSD\n".repeat(32)),
     };
     manifestPath = path.join(fixturesDir, "models.fixture.json");
     fs.writeFileSync(manifestPath, JSON.stringify(buildFixtureManifest(artifacts), null, 2), "utf-8");
@@ -118,7 +118,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     assert.ok(hddStatus.warningsEn.some((w) => /standard hard drive/i.test(w) && /SSD/.test(w)));
     assert.ok(hddStatus.warningsFr.some((w) => /disque dur classique/i.test(w) && /SSD/.test(w)));
     const combinedWarnings = [...hddStatus.warningsEn, ...hddStatus.warningsFr].join(" ").toLowerCase();
-    for (const forbidden of ["qwen", "gguf", "iq3", "ple", "mmap", "llama.cpp"]) {
+    for (const forbidden of ["glimmer", "gguf", "iq3", "ple", "mmap", "llama.cpp"]) {
       assert.equal(combinedWarnings.includes(forbidden), false, `Technical term '${forbidden}' leaked into warnings`);
     }
 

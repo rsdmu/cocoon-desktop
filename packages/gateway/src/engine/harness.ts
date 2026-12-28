@@ -21,10 +21,10 @@ const id = (n: number): string => `d${n + 1}`;
 const NOT_YET: ReadonlySet<TaskKind> = new Set<TaskKind>(["letter", "report"]);
 
 /**
- * Cocoon Max works the simple way: with the harness it was not better, 42 usable against 45 of 100 cases
- * read blind (24 December 2026). Take it out of here only after a measure on cases nobody has seen.
+ * Cocoon Max works the simple way: so it was measured (27 December 2026), and so its predecessor was, no better with
+ * the harness. Take it out of here only after a measure on cases nobody has seen.
  */
-const SIMPLE_WAY: ReadonlySet<string> = new Set(["qwen4"]);
+const SIMPLE_WAY: ReadonlySet<string> = new Set(["glimmer"]);
 
 /** Whether there is a word in it: an empty result is no result. */
 function holdsWords(outcome: Outcome): boolean {
@@ -47,7 +47,7 @@ export async function familyOf(run: Run): Promise<string | null> {
  * Whether this model writes a whole short letter again without losing a word of it. Max does. Cocoon does too, in
  * more time: a line that is only added is asked for alone.
  */
-export const writesAgain = (family: string | null, adds: boolean): boolean => family === "qwen4" || (family === "inkling" && !adds);
+export const writesAgain = (family: string | null, adds: boolean): boolean => family === "glimmer" || (family === "inkling" && !adds);
 
 /** The language of the work, when it is one that this model writes poorly. Max writes the common ones as well as English. */
 export async function weakLanguage(run: Run): Promise<Bilingual | undefined> {

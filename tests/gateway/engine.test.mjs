@@ -522,7 +522,7 @@ describe("a document never gives orders", () => {
 
 describe("a request with no verb that code knows", () => {
   /** A model that leans to a change by `p` when it is asked. What it writes after is a change only when a change was asked of it. */
-  const judge = (p, family = "qwen4") => {
+  const judge = (p, family = "glimmer") => {
     const asked = [];
     const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
     return { ...saying("REPLACE b1: Marie, we meet on Monday."), asked, local: async () => local };
@@ -558,7 +558,7 @@ describe("a request with no verb that code knows", () => {
     assert.ok((await box.ask("Make it shorter", { docId: doc.id })).changeSetId, "a verb that code knows is no doubt");
   });
   it("answers when the question to the model fails", async () => {
-    const model = { ...judge(0.9), local: async () => ({ profile: { family: "qwen4" }, generate: async () => { throw new Error("refused"); } }) };
+    const model = { ...judge(0.9), local: async () => ({ profile: { family: "glimmer" }, generate: async () => { throw new Error("refused"); } }) };
     const { box, doc } = await open(model);
     const m = await box.ask("Thin it out", { docId: doc.id });
     assert.equal(m.status, "done");

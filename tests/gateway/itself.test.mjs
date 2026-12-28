@@ -132,7 +132,7 @@ describe("words that the request holds", () => {
       return [model.calls.length, op.block ? wordsOf(op.block) : op.op];
     };
     assert.deepEqual(await ask("inkling"), [0, "The sauna is closed."]);
-    assert.ok((await ask("qwen4"))[0] > 0);
+    assert.ok((await ask("glimmer"))[0] > 0);
     assert.deepEqual(await ask("inkling", { text: "Children pay half.", blockIds: ["b2"] }), [1, "The sauna stays closed."]);
   });
 });

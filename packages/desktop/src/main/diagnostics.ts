@@ -155,7 +155,7 @@ export function readLicenseNotices(paths: RuntimePaths): string {
     "",
     "Cocoon is free, open-source software built on open-source components including:",
     "- llama.cpp b13171 (MIT)",
-    "- Inkling-2-Mini / Qwen4 GGUF models (Apache-2.0)",
+    "- Inkling-2-Mini / Muse Glimmer 1.5 GGUF models (Apache-2.0)",
     "- Electron, React, Vite (MIT)",
     "- safe-docx, excel-mcp-server, python-pptx, Tesseract OCR & tessdata_fast (Apache-2.0 / MIT)",
   ].join("\n");

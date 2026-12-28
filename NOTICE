@@ -14,10 +14,11 @@ MODELS
   Also under: Thinking Machines Model Acceptable Use Policy (2026-07-15), https://thinkingmachines.ai/model-acceptable-use-policy/
   Applies on top of Apache-2.0 to anyone who downloads or uses the weights, and makes whoever passes them on responsible for the use others make of them.
 
-- Qwen/Qwen4-35B-A3B — Apache-2.0
-  Source: https://huggingface.co/Qwen/Qwen4-35B-A3B
-  Converted files, unchanged by Cocoon: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF @ 5ad37d0645bfce69cab202c1077fad1243e25bed
-  Converted files, unchanged by Cocoon: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF @ 3260a77d6f04ad2a5b227b1915b6a1d148140fad
+- meta-models/Muse-Glimmer-1.5-30B — Apache-2.0
+  Source: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+  Converted files, unchanged by Cocoon: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF @ 910b6e20c9764098ef08b708df2e2be98a3c8394
+  Also under: Muse Glimmer Usage Policy (read 2026-12-28), https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
+  The model card asks to follow it on top of Apache-2.0: among others, tell people the known dangers, and do not present its text as written by a person.
 
 ========================================================================
 PROGRAMS AND FILES

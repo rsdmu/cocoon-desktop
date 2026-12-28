@@ -11,7 +11,7 @@ const file = (name) => ({ kind: "file", path: `/ok/${name}`, name });
 const lastRead = (model) => model.calls.at(-1).messages.at(-1).content;
 
 /** The large model: it leans to « file » by `p` when it is asked, and writes « Fine. » after. */
-const leaning = (p, name = "Qwen4-35B-A3B") => {
+const leaning = (p, name = "Muse-Glimmer-1.5-30B.gguf") => {
   const asked = [];
   const generate = async ({ messages }) => {
     asked.push(messages.at(-1).content);
@@ -115,7 +115,7 @@ describe("files attached before in the conversation", () => {
   });
 
   it("the model is not asked for thanks, nor when it cannot tell; when the question fails, words decide", async () => {
-    for (const [p, name, words, times, reads] of [[0.9, "Qwen4-35B-A3B", "Thanks a lot!", 0, false], [0.1, "Inkling-2-Mini", "And the budget?", 0, true], [null, "Qwen4-35B-A3B", "And the budget?", 1, true], [null, "Qwen4-35B-A3B", "How do I spell « rink »?", 1, false]]) {
+    for (const [p, name, words, times, reads] of [[0.9, "Muse-Glimmer-1.5-30B.gguf", "Thanks a lot!", 0, false], [0.1, "Inkling-2-Mini", "And the budget?", 0, true], [null, "Muse-Glimmer-1.5-30B.gguf", "And the budget?", 1, true], [null, "Muse-Glimmer-1.5-30B.gguf", "How do I spell « rink »?", 1, false]]) {
       const model = leaning(p, name);
       const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
       await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });

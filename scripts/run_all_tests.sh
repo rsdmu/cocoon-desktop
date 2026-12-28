@@ -26,7 +26,7 @@ node --test tests/test_hardware_detection.mjs
 echo "=== 5. Versioned Model Manager, Verified Download & Rollback Tests ==="
 node --test tests/test_model_manager.mjs
 
-echo "=== 6. Model Adapter Tests (Inkling-2-Mini / Qwen4-35B-A3B) ==="
+echo "=== 6. Model Adapter Tests (Inkling-2-Mini / Muse Glimmer 1.5) ==="
 node --test tests/test_model_adapters.mjs
 
 echo "=== 7. Word Adapter Tests (safe-docx 0.27.0) ==="

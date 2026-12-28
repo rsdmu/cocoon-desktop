@@ -32,7 +32,7 @@ it("a full model works through the harness, with steps in words", async () => {
 });
 it("Max is left to the simple way, without a request to it or a step on the screen", async () => {
   let asked = 0;
-  const one = run(async () => ({ ...model, profile: profileFor("Qwen4-35B-A3B-UD-IQ3_XXS.gguf"), generate: async () => ((asked += 1), model.generate()) }));
+  const one = run(async () => ({ ...model, profile: profileFor("Muse-Glimmer-1.5-30B.gguf"), generate: async () => ((asked += 1), model.generate()) }));
   assert.equal(await viaHarness(one, { sources: [], hint: "email" }), null);
   assert.deepEqual([asked, one.steps], [0, []]);
 });

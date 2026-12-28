@@ -117,7 +117,7 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
       // What the app says before the download is what it downloads.
       const [file, ...others] = first.files;
       const said = MODEL_TIERS[id];
-      assert.deepEqual(others.map((f) => f.role), id === "large" ? ["ple_ssd"] : []);
+      assert.deepEqual(others, []);
       assert.deepEqual([said.modelFilename, said.modelSizeBytes, said.modelSha256, said.quantization], [file.filename, file.sizeBytes, file.sha256, first.quantization]);
       assert.deepEqual([said.adapterId, said.modelFamily, said.modelLicense, said.targetRamGb], [tier.adapterId, tier.modelFamily, tier.license, tier.minSystemRamGb]);
       for (const { url } of tier.variants.flatMap((v) => v.files)) assert.match(url, /\/resolve\/[0-9a-f]{40}\//, "a file is pinned to one revision");
@@ -529,8 +529,8 @@ describe("ModelRegistryStore — atomic activation, and verified rollback", () =
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, "active-models.json"), JSON.stringify({
       schemaVersion: "1.0.0",
-      activeByTier: { small: record("small", "nanbeige-4.3"), medium: record("medium", "inkling-2-mini"), large: record("large", "an-older-one") },
-      rollbackStack: { small: [back("small", "nanbeige-4.3")], medium: [back("medium", "inkling-2-mini")], large: [back("large", "an-older-one"), null] },
+      activeByTier: { small: record("small", "nanbeige-4.3"), medium: record("medium", "inkling-2-mini"), large: record("large", "qwen4-35b-a3b") },
+      rollbackStack: { small: [back("small", "nanbeige-4.3")], medium: [back("medium", "inkling-2-mini")], large: [back("large", "qwen4-35b-a3b"), null] },
     }));
     const registry = new ModelRegistryStore(dir);
     assert.equal(registry.getActiveModel("medium")?.adapterId, "inkling-2-mini");

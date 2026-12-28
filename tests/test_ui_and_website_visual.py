@@ -24,6 +24,7 @@ FORBIDDEN_MAIN_UI_TERMS = [
     "nanbeige",
     "inkling",
     "qwen4",
+    "glimmer",
     "qwen3.5",
     "gguf",
     "llama.cpp",
@@ -221,7 +222,7 @@ def _walk_window(page) -> None:
     page.get_by_text("llama.cpp").locator("visible=true").first.wait_for()
     about = page.locator("body").inner_text()
     assert "Apache-2.0" in about
-    page.get_by_text(re.compile(r"Inkling-2-Mini|Qwen4-35B-A3B")).locator("visible=true").first.wait_for()
+    page.get_by_text(re.compile(r"Inkling-2-Mini|Muse-Glimmer")).locator("visible=true").first.wait_for()
     if (shot := _screenshot_path("desktop_about")) is not None:
         page.screenshot(path=str(shot))
 

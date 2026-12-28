@@ -178,10 +178,8 @@ def test_arguments_preflight_guard_and_single_model_invariant() -> None:
     """The arguments of Cocoon Max, a computer with too little memory, and one model at a time."""
     with tempfile.TemporaryDirectory(prefix="cocoon-plan-") as tmp_dir:
         tmp = pathlib.Path(tmp_dir)
-        fake_model = tmp / "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
-        fake_ple = tmp / "Qwen4-35B-A3B-ngram-Q8_0.gguf"
+        fake_model = tmp / "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf"
         fake_model.write_bytes(b"GGUF")
-        fake_ple.write_bytes(b"GGUF")
         # Never started: there is no engine to find on a machine that only tests.
         fake_server = tmp / "llama-server"
         fake_server.write_text("stub-bin", encoding="utf-8")
@@ -200,7 +198,6 @@ import {{
 const plan = buildLlamaServerLaunchPlan({{
   tier: "large",
   modelPath: {json.dumps(str(fake_model))},
-  pleShardPath: {json.dumps(str(fake_ple))},
   manifestPath: {json.dumps(str(MANIFEST_PATH))},
   hardwareOverrides: {{
     platformId: "macos-arm64",
@@ -239,7 +236,7 @@ try {{
 
 // SingleModelGuard enforces one loaded conversational model at a time
 const guard = new SingleModelGuard();
-guard.bindPersistentModel("/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf");
+guard.bindPersistentModel("/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf");
 let secondModelBlocked = false;
 try {{
   guard.bindPersistentModel("/models/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf");
@@ -262,12 +259,12 @@ console.log(JSON.stringify({{
 """
         res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(fake_server)})
         args: list[str] = res["args"]
-        assert res["adapterId"] == "qwen4-35b-a3b"
+        assert res["adapterId"] == "muse-glimmer-1.5"
         assert res["memoryFits"] is True
 
-        # Its table stays on the disk, read as it is needed.
-        assert pathlib.Path(args[args.index("--ple") + 1]).resolve() == fake_ple.resolve()
-        assert args[args.index("--lazy-mode") + 1] == "on"
+        # Its template needs an effort, and « off » is an error for it.
+        assert args[args.index("--reasoning-effort") + 1] == "low"
+        assert "--ple" not in args
         assert "--no-mmap" not in args
 
         # Required Cocoon offline + caching + UI-lockdown flags

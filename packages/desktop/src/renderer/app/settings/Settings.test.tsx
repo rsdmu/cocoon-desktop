@@ -240,7 +240,7 @@ describe("SettingsPage", () => {
     const { fake } = await open("model");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install" })));
     expect(fake.prepareModel).toHaveBeenCalled();
-    expect(document.body.textContent).not.toMatch(/llama|gguf|inkling|qwen/i);
+    expect(document.body.textContent).not.toMatch(/llama|gguf|inkling|glimmer/i);
   });
 
   it("sends to the page of the versions, and asks nothing of the network itself", async () => {

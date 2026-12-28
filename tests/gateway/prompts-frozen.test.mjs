@@ -21,7 +21,7 @@ describe("what the models are sent", { skip }, () => {
       assert.deepEqual(now.server, frozen[family].server);
     });
   }
-  for (const [family, atOnce] of [["medium", "none"], ["large", "off"]]) it(`a tuned ${family} model is sent the same words: a text is written at once, a sheet and slides as before`, async () => {
+  for (const [family, atOnce, opening] of [["medium", "none", "<|message_model|> <|content_text|>"], ["large", "low", '" to" "=user" <|message|>']]) it(`a tuned ${family} model is sent the same words: a text is written at once, a sheet and slides as before`, async () => {
     const [plain, tuned] = [await plainly(family), await render(family, { tuned: true })];
     const words = ({ sent }) => sent.map(([title, bodies]) => [title, bodies.map(({ messages }) => messages)]);
     assert.deepEqual(words(tuned), words(plain));
@@ -29,8 +29,8 @@ describe("what the models are sent", { skip }, () => {
     assert.deepEqual(tuned.sent.filter(isWork), plain.sent.filter(isWork));
     const texts = tuned.sent.filter((one) => !isWork(one)).flatMap(([, bodies]) => bodies);
     assert.deepEqual([...new Set(texts.map((body) => body.reasoning_effort))], [atOnce]);
-    // This one thinks at every effort: its answer is opened for it.
-    if (family === "medium") assert.ok(texts.every(({ grammar }) => grammar.startsWith("root ::= <|message_model|> <|content_text|> answer")));
+    // Both think at every effort: the answer is opened for them.
+    assert.ok(texts.every(({ grammar }) => grammar.startsWith(`root ::= ${opening} answer`)));
   });
   it("the runtime that turns them into tokens stays the one they were checked with", () => {
     const { runtimeRelease } = JSON.parse(fs.readFileSync(new URL("../../packages/website/release-manifest.json", import.meta.url), "utf8"));

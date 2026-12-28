@@ -45,7 +45,8 @@ ${ask}` } : one)) : messages;
 function grammarOf({ shape }: GenerateRequest, opening: readonly string[] | undefined): string | undefined {
   if (!opening) return shape?.grammar;
   const rest = shape ? shape.grammar.replace(/^root ::=/m, "answer ::=") : "answer ::= [^\\x00]*";
-  return `root ::= ${opening.join(" ")} answer\n${rest}`;
+  // A mark of the template is one token, named as it is; plain words are quoted.
+  return `root ::= ${opening.map((token) => (token.startsWith("<|") ? token : JSON.stringify(token))).join(" ")} answer\n${rest}`;
 }
 
 /** Takes the opening off the first words, however they are cut. */
@@ -71,6 +72,7 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
   // Room beside the answer: for the thoughts, or for the opening. A question of one word has none to lend.
   const budget = think ? (profile.thinking.budgetTokens ?? 0) : 0;
   const beside = budget + (opening?.length ?? 0);
+  const stop = [...(request.stop ?? []), ...(opening && profile.thinking.stop ? [profile.thinking.stop] : [])];
   const limit = Math.min(request.maxTokens, request.shape?.maxTokens ?? Infinity, profile.contextTokens);
   return {
     messages: withForm(request.messages, request.shape?.ask).map((one) => ({ ...one, content: withoutMarks(one.content) })),
@@ -83,7 +85,7 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
     ...samplingFields({ ...profile.sampling[request.kind], ...request.sampling }),
     ...(think ? { ...profile.thinking.on, ...(budget ? { thinking_budget_tokens: budget } : {}) } : profile.thinking.off),
     ...(grammar ? { grammar } : {}),
-    ...(request.stop?.length ? { stop: request.stop } : {}),
+    ...(stop.length ? { stop } : {}),
     ...(request.seed === undefined ? {} : { seed: request.seed }),
     ...(request.topProbs ? { logprobs: true, top_logprobs: request.topProbs } : {}),
   };
