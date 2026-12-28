@@ -270,7 +270,7 @@ describe("Home", () => {
   });
 
   it("says before the download that answers are slow, only where they are", async () => {
-    const line = /slow here without a graphics card/;
+    const line = /slow on this computer/;
     for (const onboarded of [false, true]) {
       await open({ model: { ...model, ready: false, slow: true } }, { onboarded });
       expect(screen.getByText(line)).toBeTruthy();
