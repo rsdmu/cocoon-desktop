@@ -3,7 +3,7 @@ import path from "node:path";
 import { DEFAULT_SETTINGS, type RemovalResult, type Settings } from "@cocoon/shared";
 import { flag, id, list, maybe, oneOf, text } from "../body.js";
 import { badRequest, unsupported } from "../errors.js";
-import { noContent, Reply, admin, noContent, scoped, type Route } from "../router.js";
+import { Reply, admin, noContent, scoped, type Route } from "../router.js";
 import { settingsFor } from "../scope.js";
 import { absolutePath } from "./docs.js";
 
