@@ -17,7 +17,7 @@ export function makeVoice(root, change = (manifest) => manifest) {
     return { role, filename: name, url: pathToFileURL(path.join(root, name)).href, sizeBytes: Buffer.byteLength(words), sha256: crypto.createHash("sha256").update(words).digest("hex") };
   };
   const manifest = {
-    id: "stand-in", repo: "none", revision: "1", quantization: "none", program: process.execPath, keyName: "VOICE_KEY", args: [here, "-m", "{model}", "--notes", notes],
+    id: "stand-in", repo: "none", revision: "1", quantization: "none", program: process.execPath, keyName: "VOICE_KEY", meetings: true, args: [here, "-m", "{model}", "--notes", notes],
     files: [file("model", "voice.gguf", "GGUF voice"), file("mmproj", "ears.gguf", "GGUF ears")],
   };
   const manifestPath = path.join(root, "voice.json");
