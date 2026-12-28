@@ -70,7 +70,7 @@
   --ct-radius-full: 999px;
   --ct-w-page: 1280px;
   --ct-w-read: 720px;
-  --ct-dot: 2px;
+  --ct-dots-h: 2px;
   --ct-dots: radial-gradient(circle, currentColor 0 0.9px, transparent 1.2px) 0 100% / 4px 2px round no-repeat;
   --ct-switch-w: 34px;
   --ct-switch-h: 20px;
@@ -344,7 +344,7 @@ summary {
   bottom: var(--ct-space-1);
   left: 0;
   right: 0;
-  height: var(--ct-dot);
+  height: var(--ct-dots-h);
   background: var(--ct-dots);
 }
 

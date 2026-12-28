@@ -119,7 +119,7 @@
   content: "";
   position: absolute;
   inset: auto 0 calc(-1 * var(--ct-space-half));
-  height: var(--ct-dot);
+  height: var(--ct-dots-h);
   pointer-events: none;
 }
 
@@ -266,7 +266,7 @@
 
   .ct-button:not(.ct-button-closed) .ct-button-face::after {
     height: 0;
-    border-bottom: var(--ct-dot) dotted ButtonText;
+    border-bottom: var(--ct-dots-h) dotted ButtonText;
     opacity: 1;
   }
 

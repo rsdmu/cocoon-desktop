@@ -168,7 +168,7 @@
 
 /* The line to ask. */
 .mini b {
-  height: var(--ct-dot);
+  height: var(--ct-dots-h);
   margin-top: auto;
   background: var(--ct-dots);
   color: var(--ct-ink);

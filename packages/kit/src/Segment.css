@@ -72,7 +72,7 @@
   content: "";
   position: absolute;
   bottom: var(--ct-space-half);
-  height: var(--ct-dot);
+  height: var(--ct-dots-h);
   background: var(--ct-dots);
   pointer-events: none;
 }

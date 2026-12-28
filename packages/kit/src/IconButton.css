@@ -51,9 +51,9 @@
 .ct-icon-button::after {
   content: "";
   position: absolute;
-  inset: auto auto var(--ct-space-half) calc(50% - 3 * var(--ct-dot));
-  width: calc(6 * var(--ct-dot));
-  height: var(--ct-dot);
+  inset: auto auto var(--ct-space-half) calc(50% - 3 * var(--ct-dots-h));
+  width: calc(6 * var(--ct-dots-h));
+  height: var(--ct-dots-h);
   background: var(--ct-dots);
   opacity: 0;
   pointer-events: none;

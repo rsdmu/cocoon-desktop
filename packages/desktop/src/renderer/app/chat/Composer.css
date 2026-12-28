@@ -112,7 +112,7 @@
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: var(--ct-dot);
+  height: var(--ct-dots-h);
   background: var(--ct-dots);
   opacity: 0.5;
   pointer-events: none;
@@ -290,6 +290,6 @@ div.ch-suggest {
   }
 
   .ch-write:focus-within {
-    border-bottom: var(--ct-dot) solid Highlight;
+    border-bottom: var(--ct-dots-h) solid Highlight;
   }
 }
