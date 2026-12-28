@@ -5,6 +5,8 @@ import { textStarts } from "../evidence/text.js";
 const SENTENCE_WORDS = 6;
 const RUN_WORDS = 12;
 const TIMES = 3;
+/** « Option 1 », « Option 2 »… and the same words under each: more texts than anyone asks for at once. */
+const MOST_TEXTS = 8;
 const WINDOW = 200;
 /** A model that has lost its way sends blanks or one endless word. */
 const BLANKS = /\s{80,}$/;
@@ -16,14 +18,14 @@ export interface StreamGuard { push(all: string): "loop" | "runaway" | undefined
 
 const plain = (text: string): string => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}%$€]+/gu, " ").trim();
 
-function repeatedSentence(text: string): boolean {
+function repeatedSentence(text: string, times = TIMES): boolean {
   const seen = new Map<string, number>();
   // The last piece is still being written.
   for (const sentence of text.split(/(?<=[.!?…])\s+|\n+/u).slice(0, -1)) {
     const key = plain(sentence);
     if (sentence.includes("|") || key.split(" ").length < SENTENCE_WORDS) continue;
     const count = (seen.get(key) ?? 0) + 1;
-    if (count >= TIMES) return true;
+    if (count >= times) return true;
     seen.set(key, count);
   }
   return false;
@@ -114,8 +116,10 @@ export function createGuard(): StreamGuard {
       looked = all.length;
       if (BLANKS.test(all.slice(-120)) || ENDLESS.test(all.slice(-200))) return "runaway";
       // Of three messages asked for at once, each may say the same things.
-      const kept = written(all.slice(Math.max(textStarts(all).at(-1) ?? 0, all.length - 6000)));
-      return repeatedSentence(kept) || repeatedRun(kept) ? "loop" : undefined;
+      const starts = textStarts(all);
+      const kept = written(all.slice(Math.max(starts.at(-1) ?? 0, all.length - 6000)));
+      const again = starts.length > MOST_TEXTS && repeatedSentence(written(all.slice(starts[0])), MOST_TEXTS + 1);
+      return again || repeatedSentence(kept) || repeatedRun(kept) ? "loop" : undefined;
     },
   };
 }

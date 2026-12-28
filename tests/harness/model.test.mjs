@@ -76,6 +76,16 @@ test("three messages may say the same things, and one said again and again is a 
   assert.equal(cut(["Bonjour Ana,", "Bonjour Luc,", "Chère Mina,"].map(lettre).join("")), null);
   assert.equal(cut(["### Version A", "### Version B", "### Version C"].map(lettre).join("")), null);
   assert.ok(cut(message("Hi Ana,").repeat(6)) !== null);
+  // A model that loops can count: eight texts may share a sentence, and no more.
+  const counted = (open, write, many) => cut(Array.from({ length: many }, (_, i) => write(open(i + 1))).join(""));
+  for (const [open, write] of [[(n) => `**Option ${n}**`, message], [(n) => `Note ${n} :`, lettre]]) {
+    assert.equal(counted(open, write, 8), null);
+    const at = counted(open, write, 30) ?? Infinity;
+    assert.ok(at < write(open(1)).length * 9 + 40, `cut after ${at} characters`);
+  }
+  const own = (n) => `**Option ${n}**\n\nThe room of plan ${n} is painted in its own colour, number ${n * 7}.\n\n`;
+  assert.equal(cut(Array.from({ length: 30 }, (_, i) => own(i + 1)).join("")), null, "thirty texts that differ");
+  assert.equal(cut(Array.from({ length: 8 }, (_, i) => message(`**Option ${i + 1}**`)).join("") + own(9) + own(10)), null, "eight that share, and two of their own");
   assert.ok(cut(["Hi Ana,", "Hi Luc,"].map(message).join("").repeat(5)) !== null);
   assert.ok(cut(`Hi Ana,\n\n${"The paint comes ten days later than planned. ".repeat(5)}`) !== null);
 });
