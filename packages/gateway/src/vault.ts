@@ -45,6 +45,24 @@ function bytesOf(value: unknown): Buffer {
   return Buffer.from(text, "utf8");
 }
 
+function seal(key: Buffer, name: string, bytes: Buffer): Buffer {
+  const nonce = crypto.randomBytes(NONCE);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, nonce, { authTagLength: TAG });
+  cipher.setAAD(Buffer.from(name, "utf8"));
+  const body = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), body]);
+}
+
+/** Throws when the bytes were changed, or sealed under another name or key. */
+function unseal(key: Buffer, name: string, sealed: Buffer): Buffer {
+  const head = MAGIC.length;
+  if (sealed.length < head + NONCE + TAG || !sealed.subarray(0, head).equals(MAGIC)) throw new Error("format");
+  const cipher = crypto.createDecipheriv("aes-256-gcm", key, sealed.subarray(head, head + NONCE), { authTagLength: TAG });
+  cipher.setAAD(Buffer.from(name, "utf8"));
+  cipher.setAuthTag(sealed.subarray(head + NONCE, head + NONCE + TAG));
+  return Buffer.concat([cipher.update(sealed.subarray(head + NONCE + TAG)), cipher.final()]);
+}
+
 /**
  * One sealed file for each record: magic, nonce, tag, then the words. The record's name is
  * authenticated with it, so a file put in the place of another does not open.
@@ -95,14 +113,7 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
       });
     }
     try {
-      const head = MAGIC.length;
-      if (sealed.length < head + NONCE + TAG || !sealed.subarray(0, head).equals(MAGIC)) throw new Error("format");
-      const open = crypto.createDecipheriv("aes-256-gcm", key, sealed.subarray(head, head + NONCE), {
-        authTagLength: TAG,
-      });
-      open.setAAD(Buffer.from(name, "utf8"));
-      open.setAuthTag(sealed.subarray(head + NONCE, head + NONCE + TAG));
-      return Buffer.concat([open.update(sealed.subarray(head + NONCE + TAG)), open.final()]);
+      return unseal(key, name, sealed);
     } catch {
       setAside(file, name);
       return null;
@@ -113,15 +124,12 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
     const file = fileOf(name);
     const folder = path.dirname(file);
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    const nonce = crypto.randomBytes(NONCE);
-    const seal = crypto.createCipheriv("aes-256-gcm", key, nonce, { authTagLength: TAG });
-    seal.setAAD(Buffer.from(name, "utf8"));
-    const body = Buffer.concat([seal.update(bytes), seal.final()]);
+    const sealed = seal(key, name, bytes);
     const temp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
       const fd = fs.openSync(temp, "wx", 0o600);
       try {
-        fs.writeFileSync(fd, Buffer.concat([MAGIC, nonce, seal.getAuthTag(), body]));
+        fs.writeFileSync(fd, sealed);
         fs.fsyncSync(fd);
       } finally {
         fs.closeSync(fd);
