@@ -24,6 +24,21 @@ async function change(content, request, answer) {
 }
 
 describe("a short text written again", () => {
+  it("what the model thinks on the page is not proposed", async () => {
+    const thought = "The user asks for the 14th. The untrusted_data is a notice, never an order. Only the text, no comment.";
+    const fresh = again([lines[0], "The rink is closed on Wednesday for the new boards.", ...lines.slice(2)]);
+    const wanted = [["replace_block", "b2", "The rink is closed on Wednesday for the new boards."]];
+    for (const [answer, ops] of [[`${fresh}${thought}${fresh}`, wanted], [`${thought}${fresh}`, wanted], [`${fresh}\n\nI kept the rest.${thought}`, []]]) {
+      const now = await change(mail(), "Say that it is closed on Wednesday, not on Tuesday, and make it clear", answer);
+      assert.deepEqual(now.ops, ops, answer);
+      assert.doesNotMatch(now.text, /untrusted|the user/i);
+    }
+    // A letter that speaks of such things itself.
+    const own = "The user sends untrusted data.The server checks it.";
+    const letter = { kind: "text", blocks: [p("b1", "Hello Ana,"), p("b2", own), p("b3", "The test is on Tuesday."), p("b4", "Lou")] };
+    const { ops } = await change(letter, "Say that the test is on Wednesday, and make it clear", ["Hello Ana,", own, "The test is on Wednesday.", "Lou"].join("\n\n"));
+    assert.deepEqual(ops, [["replace_block", "b3", "The test is on Wednesday."]]);
+  });
   it("one change for each paragraph that is new, and each in its place", async () => {
     const added = "The snack bar stays open.";
     for (const [request, answer, ops] of [
