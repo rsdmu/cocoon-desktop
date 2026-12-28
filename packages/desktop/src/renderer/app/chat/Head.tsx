@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { SessionDetail } from "@cocoon/shared";
+import type { Recording, SessionDetail } from "@cocoon/shared";
 import { IconButton, Menu, isComposing } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { chatWords } from "../../i18n/chat.js";
 import { toastError } from "../../client/say.js";
 import { client, useMe } from "../../client/store.js";
 import { go, type ChatPlace } from "../areas.js";
+import { MeetingActs, useMeetingItems } from "../voice/Meeting.js";
 import { useWholeActs } from "./acts.js";
 
 const MAX_NAME = 120;
@@ -77,7 +78,7 @@ function Name({ detail, writing, setWriting, may }: { detail: SessionDetail; wri
 }
 
 /** The head of a page that is only words: the way back, its name, « More ». */
-export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlace }) {
+export function Head({ detail, meeting, place }: { detail: SessionDetail; meeting?: Recording | null; place: ChatPlace }) {
   const t = useT(chatWords);
   const me = useMe();
   const [writing, setWriting] = useState(false);
@@ -85,20 +86,23 @@ export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlac
   const whole = me.scope.sessionId === null;
   const pages = place !== "word";
   const { items, asked } = useWholeActs(detail.id, pages);
+  const sound = useMeetingItems(meeting);
   return (
     <header className="ch-head">
       {pages && whole && <IconButton icon="back" label={t("back")} onPress={() => go({ page: "home" })} />}
       <Name detail={detail} writing={writing} setWriting={setWriting} may={whole} />
       {detail.memory === false && <span className="ch-without">{t("withoutMemory")}</span>}
+      {meeting && <MeetingActs meeting={meeting} />}
       {whole && (
         <Menu
           label={t("menu")}
           side="bottom-end"
-          items={[{ id: "rename", label: t("rename"), icon: "edit", onPress: () => setWriting(true) }, ...items]}
+          items={[...sound.items, { id: "rename", label: t("rename"), icon: "edit", onPress: () => setWriting(true) }, ...items]}
           trigger={({ ref, onPress, expanded }) => <IconButton ref={ref} icon="more" label={t("more")} expanded={expanded} onPress={onPress} />}
         />
       )}
       {asked}
+      {sound.asked}
     </header>
   );
 }

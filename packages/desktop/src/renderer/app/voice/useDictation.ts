@@ -11,7 +11,7 @@ type Word = keyof typeof voiceWords.en;
 const both = (key: Word): Bilingual => ({ en: voiceWords.en[key], fr: voiceWords.fr[key] });
 
 /** Why nothing was written, and what one can do about it. */
-function reasonOf(error: unknown): Bilingual {
+export function reasonOf(error: unknown): Bilingual {
   if (error instanceof ClientError) return error.words;
   const name = error instanceof Error ? error.name : "";
   if (name === "NotAllowedError") return both("notAllowed");
@@ -28,6 +28,12 @@ interface Dictation {
 
 /** The one that is open: there is one microphone, for the message field and for the document. */
 let open: { stop: () => void; over: Promise<void> } | null = null;
+
+/** The microphone is wanted elsewhere: the words being said are finished first. */
+export async function endDictation(): Promise<void> {
+  open?.stop();
+  await open?.over;
+}
 
 /** One speaks, and the words come every two seconds. `ending`: the microphone is closed, the last words are on their way. */
 export function useDictation(told: Dictation) {

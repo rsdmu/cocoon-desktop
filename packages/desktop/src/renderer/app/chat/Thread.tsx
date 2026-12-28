@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatMessage, SessionDetail } from "@cocoon/shared";
 import { Button } from "@cocoon/kit";
-import { useLocale } from "../../client/store.js";
+import { useLocale, useStore } from "../../client/store.js";
 import { plural, useT } from "../../i18n/index.js";
 import { chatWords, counted } from "../../i18n/chat.js";
 import { sought, soughtSeen } from "../areas.js";
@@ -45,11 +45,12 @@ function useFinished(messages: ChatMessage[]): string {
 
 const NONE: never[] = [];
 
-export function Thread({ detail, all, inSight, canEdit, empty }: { detail: SessionDetail; /** False: only the end is shown, under a document. */ all: boolean; inSight: string | null; canEdit: boolean; empty: ReactNode }) {
+export function Thread({ detail, all, inSight, canEdit, before, empty }: { detail: SessionDetail; /** False: only the end is shown, under a document. */ all: boolean; inSight: string | null; canEdit: boolean; /** Over the messages: the meeting they are about. */ before?: ReactNode; empty: ReactNode }) {
   const t = useT(chatWords);
   const { messages, docs, id } = detail;
   const log = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
+  const over = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const lastTop = useRef(0);
   const running = useRef(false);
@@ -61,6 +62,7 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
   const tellers = new Map(messages.map((message) => [message.changeSetId, message.id]));
 
   const end = messages.at(-1);
+  const spoken = useStore((s) => (s.recordings[id] ?? NONE).reduce((sum, one) => sum + (s.spoken[one.id]?.length ?? 0) + one.typed.length, 0));
   running.current = end?.status === "streaming";
 
   const toEnd = () => {
@@ -81,7 +83,7 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
   // One's own words are always shown; an answer never pulls the page from what is being read.
   const mineId = [...messages].reverse().find((m) => m.role === "user")?.id;
   useLayoutEffect(toEnd, [id, mineId, all]);
-  const news = `${end?.id}:${end?.text.length}:${end?.steps.length}:${end?.status}:${detail.approvals.length}:${detail.changeSets.length}`;
+  const news = `${spoken}:${end?.id}:${end?.text.length}:${end?.steps.length}:${end?.status}:${detail.approvals.length}:${detail.changeSets.length}`;
   const seenNews = useRef(news);
   useLayoutEffect(() => {
     if (seenNews.current === news) return;
@@ -149,7 +151,8 @@ export function Thread({ detail, all, inSight, canEdit, empty }: { detail: Sessi
     <div className="ch-room">
       <div ref={log} className="ch-log" role="group" aria-label={t("thread")} tabIndex={0} onScroll={onScroll}>
         {(all || messages.length <= 2) && <p className="ch-ai">{t("aiLine")}</p>}
-        {messages.length === 0 ? empty : (
+        {before && <div ref={over} className="ch-before">{before}</div>}
+        {messages.length === 0 ? !before && empty : (
           <ol ref={list} className="ch-list">
             {messages.map((message, i) => {
               if (message.role === "user") request = message;
