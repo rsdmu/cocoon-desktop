@@ -51,7 +51,7 @@ It speaks only of the account that removes it: those of other people on the same
 | Spelling is checked, Windows and Linux | A Google delivery server, by default in Electron | A request for a dictionary, with the IP address. Not the text | **No** |
 | A plugin runs a program | Whatever that program contacts | Whatever that program sends; Cocoon cannot prevent it | The person allows the plugin |
 
-Nothing goes to Cocoon Lab. Updates are read from a file the person chooses; Cocoon does not look for them online (`services/system/updates.ts`).
+Nothing goes to Cocoon Lab. Cocoon does not look for a newer version: the settings give the address of the page where the person downloads the installer.
 
 ## Gaps to close in the code
 

@@ -3,6 +3,7 @@ import type { Device } from "@cocoon/shared";
 import type { Services } from "../ports.js";
 import { id, readJson, type Json } from "./body.js";
 import { HttpError, badRequest, notFound, notSignedIn } from "./errors.js";
+import type { Portion, Portions } from "./portions.js";
 import { DATA_HEADERS, bearer, type Door, type RateLimit } from "./security.js";
 import { createGuard, type Guard } from "./scope.js";
 import type { EventHub } from "./sse.js";
@@ -36,6 +37,8 @@ export interface Context extends OpenContext {
   device: Device;
   token: string;
   guard: Guard;
+  /** What this device may still take of the computer. */
+  portion: Portion;
 }
 
 type Answer = unknown | Promise<unknown>;
@@ -57,7 +60,7 @@ export interface Router {
   handle(req: IncomingMessage, res: ServerResponse, url: URL, door: Door): Promise<void>;
 }
 
-export function createRouter(routes: Route[], deps: { services: Services; hub: EventHub; limit: RateLimit }): Router {
+export function createRouter(routes: Route[], { portions, ...deps }: { services: Services; hub: EventHub; limit: RateLimit; portions: Portions }): Router {
   const table = routes.map((route) => ({ route, parts: route.path.split("/") }));
 
   const match = (method: string, pathname: string): { route: Route; params: Map<string, string> } => {
@@ -98,7 +101,7 @@ export function createRouter(routes: Route[], deps: { services: Services; hub: E
         if (!token || !device || (door === "phone" && device.kind !== "phone")) throw notSignedIn();
         const guard = createGuard(deps.services, device);
         if (route.access === "admin") guard.admin();
-        answer = await route.run({ ...context, device, token, guard });
+        answer = await route.run({ ...context, device, token, guard, portion: portions(device) });
       }
       if (answer !== streaming) send(res, answer);
     },

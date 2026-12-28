@@ -29,7 +29,7 @@ Only the latest release gets security fixes. Before the first public release, th
 
 ## What counts
 
-Most useful: a document, web page, email or plugin that makes Cocoon act without approval; a way past the approved folders; another program, site or phone that reaches the local server without permission; a leak of stored conversations or account tokens; a tampered update or model that is accepted.
+Most useful: a document, web page, email or plugin that makes Cocoon act without approval; a way past the approved folders; another program, site or phone that reaches the local server without permission; a leak of stored conversations or account tokens; a tampered model that is accepted.
 
 Not a vulnerability by itself: a wrong or odd answer from the assistant, or an attack that already needs full control of your user account. A plugin that you install runs with your rights: install only those you trust.
 

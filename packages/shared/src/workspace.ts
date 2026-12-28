@@ -499,7 +499,6 @@ export interface Settings {
   /** How long conversations are kept, and the copies made before a file is replaced. Null: until the person deletes them. */
   keepHistoryDays: 0 | 30 | 90 | 365 | null;
   shortcuts: Record<string, string>;
-  updatesOptIn: boolean;
   onboarded: boolean;
   /** The name that signs was asked, and given or not: it is never asked again. */
   nameAsked: boolean;

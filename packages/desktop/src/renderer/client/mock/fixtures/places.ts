@@ -1,6 +1,6 @@
 import type {
   AppState, Connector, ConnectorItem, Device, DiagnosticsInfo, EditReceipt, Example, FileGrant, HistoryEntry, ModelReadinessStatus,
-  MemoryLine, Plugin, UpdateStatus, WordStatus,
+  MemoryLine, Plugin, WordStatus,
 } from "@cocoon/shared";
 import { FOLDER } from "./docs.js";
 import { both, type Ctx } from "./make.js";
@@ -145,7 +145,6 @@ export function model(ready: boolean): ModelReadinessStatus {
 
 export const word: WordStatus = { wordInstalled: true, addinInstalled: true, certificate: "trusted", connected: true, manifestPath: "/Users/nadia/Library/Containers/com.microsoft.Word/Data/Documents/wef/cocoon.xml", platformSupported: true };
 
-export const updates = (ctx: Ctx): UpdateStatus => ({ currentVersion: "0.2.0", optIn: false, available: null, canRollback: true, previousVersion: "0.1.4", lastCheckedAt: ctx.ago(60 * 24 * 3) });
 
 export const diagnostics: DiagnosticsInfo = {
   appVersion: "0.2.0", tier: "medium", platform: "darwin", arch: "arm64", totalRamGb: 16, cpuCores: 10, runtimeEngine: "llama.cpp", runtimeVersion: "b9000",

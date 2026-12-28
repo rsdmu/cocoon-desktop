@@ -145,12 +145,9 @@ export function fakes() {
         diagnostics() {
           throw new Error("secret /Users/me/file at Object.<anonymous>");
         },
-        checkUpdate: {},
-        rollbackUpdate: {},
       }),
       model: () => ({ ready: true }),
       licences: () => "MIT",
-      updates: () => ({ currentVersion: "1.2.3" }),
       examples: () => [{ id: "e" }],
     },
     host: { abilities: () => ({ nativePicker: true, pdf: true, reveal: true, removal: ["keep", "delete"] }), ...group("host", { pick: ["/a/b"], reveal: undefined, remove: undefined }) },

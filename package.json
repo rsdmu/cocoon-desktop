@@ -40,7 +40,6 @@
     "test:python": "pytest tests/ -v",
     "test:docx": "node --test tests/test_word_adapter.test.mjs && node --test tests/test_word_replace.test.mjs",
     "test:website": "node --test tests/test_website_journey.mjs",
-    "test:updater": "node --test tests/test_updater_rollback.mjs",
     "test:all": "bash scripts/run_all_tests.sh",
     "website:dev": "python3 -m http.server 4173 --directory packages/website",
     "notices:generate": "python3 packaging/generate_notices.py",

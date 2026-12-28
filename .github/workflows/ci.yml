@@ -147,7 +147,7 @@ jobs:
           npm ci
           npm run build
 
-      - name: Run Node hardware, model-manager, model-adapters, streaming, registry, word, website & updater tests
+      - name: Run Node hardware, model-manager, model-adapters, streaming, registry, word & website tests
         run: |
           node --test tests/test_hardware_detection.mjs
           node --test tests/test_model_manager.mjs
@@ -158,7 +158,6 @@ jobs:
           node --test tests/test_word_adapter.test.mjs
           node --test tests/test_word_replace.test.mjs
           node --test tests/test_website_journey.mjs
-          node --test tests/test_updater_rollback.mjs
 
       - name: Run harness & gateway tests
         run: |

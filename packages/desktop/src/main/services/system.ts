@@ -2,31 +2,30 @@ import fs from "node:fs";
 import type { AdapterBridge } from "../adapterBridge.js";
 import { loadBundledExamples } from "../examplesLoader.js";
 import type { PermissionStore } from "../permissions.js";
-import { GatewayError, type SystemPort } from "@cocoon/gateway";
+import { GatewayError, type SettingsPort, type SystemPort } from "@cocoon/gateway";
 import { createAssistant, type AssistantDeps } from "./system/assistant.js";
-import { createUpdates, type UpdatesDeps } from "./system/updates.js";
 
-export interface SystemDeps extends AssistantDeps, UpdatesDeps {
+export interface SystemDeps extends AssistantDeps {
   bridge: Pick<AdapterBridge, "dispose" | "getDiagnostics" | "readLicenseNotices">;
   permissions: Pick<PermissionStore, "listGrants">;
   examplesDir: string;
+  version: string;
+  settings: Pick<SettingsPort, "get">;
   /** True when a connection may reach the network. */
   online: () => boolean;
 }
 
-/** This computer and this copy of Cocoon: the assistant's files, updates, facts for « About », examples. */
+/** This computer and this copy of Cocoon: the assistant's files, facts for « About », examples. */
 export function createSystem(deps: SystemDeps): SystemPort {
   const { bridge, settings } = deps;
-  const updates = createUpdates(deps);
   const examples = () => loadBundledExamples(deps.examplesDir, settings.get().locale).filter((example) => fs.existsSync(example.filePath));
 
   return {
     ...createAssistant(deps),
-    ...updates,
 
     diagnostics() {
       const folders = deps.permissions.listGrants().filter((grant) => grant.kind === "directory").length;
-      return bridge.getDiagnostics(updates.updates().currentVersion, folders, !deps.online() && !settings.get().updatesOptIn);
+      return bridge.getDiagnostics(deps.version, folders, !deps.online());
     },
 
     licences: () => bridge.readLicenseNotices(),

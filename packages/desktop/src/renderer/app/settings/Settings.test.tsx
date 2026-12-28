@@ -1,6 +1,6 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type AppState, type MemoryLine, type Settings, type UpdateStatus, type ContentAfter, type RemovalResult } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type ContentAfter, type MemoryLine, type RemovalResult, type Settings } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
 import { ClientError, type CocoonClient } from "../../client/types.js";
 import { Toasts } from "@cocoon/kit";
@@ -12,7 +12,6 @@ const model: AppState["model"] = {
   installedModelPresent: false, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
   rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 120, totalRamGb: 16, keptBytes: 0,
 };
-const updates: UpdateStatus = { currentVersion: "0.2.0", optIn: false, available: null, canRollback: false, previousVersion: null, lastCheckedAt: null };
 
 async function open(section: SettingsSection, given: { settings?: Partial<Settings>; app?: Partial<AppState>; client?: Partial<CocoonClient> } = {}) {
   let settings: Settings = { ...DEFAULT_SETTINGS, ...given.settings };
@@ -38,9 +37,7 @@ async function open(section: SettingsSection, given: { settings?: Partial<Settin
     pick: vi.fn(async () => ({ grants: app.grants, picked: ["/Users/a/Letters"] })),
     grantPath: vi.fn(async (path: string) => ({ id: "g2", path, kind: "directory", grantedAt: "", readOnly: false })),
     prepareModel: vi.fn(async () => undefined),
-    updates: vi.fn(async () => updates),
     upload: vi.fn(async () => ({ uploadId: "u1", name: "m.json", size: 2 })),
-    checkUpdate: vi.fn(async () => ({ ...updates, available: { version: "0.3.0", notes: { en: "Faster.", fr: "Plus rapide." }, sizeBytes: 9e7 } })),
     diagnostics: vi.fn(async () => ({
       appVersion: "0.2.0", tier: "small", platform: "darwin", arch: "arm64", totalRamGb: 16, cpuCores: 8, runtimeEngine: "llama.cpp",
       runtimeVersion: "b1", modelFilename: "Nanbeige4.3-3B-Q4_K_M.gguf", modelLicense: "Apache-2.0", modelLoaded: true, executionMode: "cpu",
@@ -244,17 +241,9 @@ describe("SettingsPage", () => {
     expect(document.body.textContent).not.toMatch(/llama|gguf|nanbeige|qwen/i);
   });
 
-  it("checks an update file only once updates are allowed", async () => {
-    const { fake } = await open("updates");
-    fireEvent.click(await screen.findByRole("switch"));
-    const input = await waitFor(() => {
-      const found = document.querySelector<HTMLInputElement>('input[type="file"]');
-      if (!found) throw new Error("no file field");
-      return found;
-    });
-    fireEvent.change(input, { target: { files: [new File(["{}"], "m.json", { type: "application/json" })] } });
-    expect(await screen.findByText("Version 0.3.0 available")).toBeTruthy();
-    expect(fake.checkUpdate).toHaveBeenCalledWith("u1");
+  it("sends to the page of the versions, and asks nothing of the network itself", async () => {
+    await open("about");
+    expect(screen.getByRole("link", { name: /^New versions/ }).getAttribute("href")).toBe("https://github.com/cocoonlab/cocoon-desktop/releases");
   });
 
   it("folds the technical names, and opens the legal texts", async () => {

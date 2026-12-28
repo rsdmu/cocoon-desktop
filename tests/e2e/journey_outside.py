@@ -246,34 +246,6 @@ def test_the_versions_of_the_assistant(person: Person) -> None:
     assert calls.asked == ["model/prepare", "model/rollback"]
 
 
-def test_the_versions_of_cocoon(person: Person) -> None:
-    page = person.page
-    calls = Outside(page, "updates")
-    status = {"currentVersion": "2.0.0", "optIn": False, "available": None, "canRollback": True, "previousVersion": "1.9.0", "lastCheckedAt": None}
-    calls.answers["updates"] = lambda: status
-    calls.answers["updates/rollback"] = lambda: {**status, "canRollback": False}
-    calls.fails = True
-    person.link_is_cut = True
-    person.visit("settings/about")
-    failed = page.get_by_text(person.t("settings.updatesFailed"), exact=True)
-    expect(failed).to_be_visible(timeout=LONG)
-    calls.fails = False
-    person.button("settings.retry").first.click()
-    expect(failed).to_have_count(0)
-    line = page.get_by_text(person.t("settings.updateBack", version="1.9.0"), exact=True)
-    expect(line).to_be_visible()
-    back = page.get_by_role("button", name=re.compile(f"^({re.escape(person.t('settings.goBack'))}|{re.escape(person.t('settings.holdBackAgain'))})"))
-    back.click()
-    page.wait_for_timeout(500)
-    assert calls.asked == [], "One press was enough"
-    page.mouse.move(2, 2)
-    page.wait_for_timeout(4000)
-    person.hold(back)
-    person.see(person.t("settings.updateBackDone"))
-    expect(line).to_have_count(0)
-    assert calls.asked == ["updates/rollback"]
-
-
 def test_the_row_of_a_plugin(person: Person) -> None:
     """Pressed, it opens the panel of the plugin; pressed again, it closes it."""
     person.visit("plugins")

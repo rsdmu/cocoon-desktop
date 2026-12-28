@@ -82,7 +82,6 @@ node --test tests/test_hardware_detection.mjs
 node --test tests/test_model_manager.mjs
 node --test tests/test_model_adapters.mjs
 node --test tests/test_word_adapter.test.mjs
-node --test tests/test_updater_rollback.mjs
 
 # All Python policy, office, OCR, MCP, and round-trip tests
 pytest tests/ -v

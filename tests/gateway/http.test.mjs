@@ -352,7 +352,7 @@ describe("a phone", () => {
       ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
       ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
-      ["GET", "/api/diagnostics"], ["GET", "/api/licences"], ["GET", "/api/updates"], ["POST", "/api/updates/check", { uploadId: "u" }], ["POST", "/api/updates/rollback"],
+      ["GET", "/api/diagnostics"], ["GET", "/api/licences"],
       says({ attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "t" }] }),
       says({ attachments: [{ kind: "connector", connectorId: "browser", name: "t" }] }),
       says({ attachments: [{ kind: "doc", docId: "doc_9", name: "t" }] }),

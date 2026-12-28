@@ -116,7 +116,7 @@ describe("compose: the whole gateway", () => {
     assert.ok(state.plugins.length >= 1, "the bundled plugins are listed");
     assert.equal(state.model.ready, true, "the scripted assistant is ready");
     assert.deepEqual(state.host, { nativePicker: false, pdf: false, reveal: false });
-    for (const route of ["/api/diagnostics", "/api/licences", "/api/updates", "/api/word", "/api/devices", "/api/grants", "/api/model"]) await signed("GET", route);
+    for (const route of ["/api/diagnostics", "/api/licences", "/api/word", "/api/devices", "/api/grants", "/api/model"]) await signed("GET", route);
     await cocoon.dispose();
   });
 

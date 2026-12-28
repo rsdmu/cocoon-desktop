@@ -32,7 +32,7 @@ Every tier has the same features.
 ## What always holds
 
 1. One model is loaded at a time, and one answer is written at a time (`runtimeGuard.ts`). Every request can be cancelled.
-2. The engine listens on this computer only and never reaches the network. There is no telemetry. Updates are off until the person asks for them.
+2. The engine listens on this computer only and never reaches the network. There is no telemetry. Cocoon never looks for a newer version: the person downloads the installer.
 3. Files are read and written only where the person allowed it, after links are resolved (`permissions.ts`, `PathPolicy`, `PathGuard`).
 4. A save checks that the file did not change, keeps a copy of the old one, then replaces it in one step. It can be undone.
 5. What a document says is data, never an instruction (`UntrustedDataGuard` and the gateway's engine).

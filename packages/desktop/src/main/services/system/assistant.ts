@@ -2,7 +2,6 @@ import type { Bilingual, ModelReadinessStatus, ModelSetupProgressEvent } from "@
 import type { AdapterBridge } from "../../adapterBridge.js";
 import type { ModelLifecycleService } from "../../modelLifecycle.js";
 import { GatewayError, type SystemPort } from "@cocoon/gateway";
-import { NO_PREVIOUS } from "./previous.js";
 
 export interface AssistantDeps {
   lifecycle: Pick<ModelLifecycleService, "getStatus" | "prepareLocalModel" | "cancelPrepare" | "rollbackLocalModel">;
@@ -77,7 +76,7 @@ export function createAssistant({ lifecycle, bridge }: AssistantDeps): Assistant
     },
 
     async rollbackModel() {
-      if (!status(true).canRollback) throw new GatewayError("not_found", NO_PREVIOUS);
+      if (!status(true).canRollback) throw new GatewayError("not_found", { en: "No previous version.", fr: "Aucune version précédente." });
       claim();
       try {
         await lifecycle.rollbackLocalModel(onProgress);

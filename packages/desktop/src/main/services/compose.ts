@@ -5,7 +5,6 @@ import { AdapterBridge } from "../adapterBridge.js";
 import { LocalBackupManager } from "../localBackup.js";
 import { ModelLifecycleService } from "../modelLifecycle.js";
 import { PermissionStore } from "../permissions.js";
-import { CocoonUpdater } from "../updater.js";
 import {
   createApprovals,
   createBus,
@@ -134,19 +133,16 @@ function composeWork({ vault, bus, settings, files, grants }: Ground, examplePat
   return { sessions, approvals, docs, memory: createMemory({ vault, settings, sessions }) };
 }
 
-/** This computer: the assistant's files, updates, facts, examples. */
-function composeSystem(input: ComposeInput, ground: Ground, getUpload: DocsPort["getUpload"], online: () => boolean): SystemPort {
+/** This computer: the assistant's files, facts, examples. */
+function composeSystem(input: ComposeInput, ground: Ground, online: () => boolean): SystemPort {
   const { paths, dataDir, bridge, permissions, settings } = ground;
   const { modelsDir, manifestPath, binDir, cocoonRoot, examplesDir } = paths.runtime;
   const system = createSystem({
     lifecycle: new ModelLifecycleService({ dataDir, modelsDir, manifestPath, binDir, cocoonRoot }),
-    updater: new CocoonUpdater(dataDir, input.version),
     bridge,
     permissions,
     examplesDir,
-    dataDir,
     version: input.version,
-    getUpload,
     settings,
     online,
   });
@@ -203,7 +199,7 @@ export function compose(input: ComposeInput): Composed {
 
   const connectors = createConnectors({ vault, bus, host, approvals, settings });
   const plugins = createPlugins({ vault, bus, dataDir, bundledDir: paths.pluginsDir, getUpload });
-  const system = composeSystem(input, ground, getUpload, () => connectors.list().some((connector) => connector.state === "on"));
+  const system = composeSystem(input, ground, () => connectors.list().some((connector) => connector.state === "on"));
   lateSystem.set(system);
   const model = input.model === "scripted" ? createScriptedModel() : createLocalModel({ bridge });
   const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory });

@@ -10,6 +10,7 @@ import { entryRoutes } from "./http/routes/entry.js";
 import { linkRoutes } from "./http/routes/links.js";
 import { memoryRoutes } from "./http/routes/memory.js";
 import { sessionRoutes } from "./http/routes/sessions.js";
+import { createPortions } from "./http/portions.js";
 import { assertOwnAddress, assertOwnPage, createRateLimit, type Door } from "./http/security.js";
 import { createEventHub } from "./http/sse.js";
 import { createStatics } from "./http/statics.js";
@@ -65,6 +66,7 @@ export function createGateway(services: Services, options: GatewayOptions): Gate
     services,
     hub,
     limit: createRateLimit(),
+    portions: createPortions(),
   });
   const statics = createStatics(options.rendererDir);
   const open = new Map<Door, Promise<Listener>>();

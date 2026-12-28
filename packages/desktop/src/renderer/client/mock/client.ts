@@ -1,7 +1,7 @@
 import qrcode from "qrcode-generator";
 import {
   newId, type AppState, type AskResult, type AskState, type Bilingual, type ClientKind, type Device, type DiagnosticsInfo,
-  type HelloResult, type ModelReadinessStatus, type ModelSetupProgressEvent, type PairingOffer, type Settings, type UpdateStatus,
+  type HelloResult, type ModelReadinessStatus, type ModelSetupProgressEvent, type PairingOffer, type Settings,
   type WordStatus,
 } from "@cocoon/shared";
 import type { CocoonClient } from "../types.js";
@@ -16,7 +16,6 @@ const MODEL_BYTES = 4_800_000_000;
 /** The gateway played in memory. Nothing leaves the page, and a reload brings everything back. */
 export class MockClient extends OfficeLinks implements CocoonClient {
   private wordStatus: WordStatus = { ...places.word };
-  private updateStatus: UpdateStatus = places.updates(this.held.ctx);
   private preparing = false;
 
   hello(_key: string, kind: ClientKind, name: string): Promise<HelloResult> {
@@ -149,15 +148,5 @@ export class MockClient extends OfficeLinks implements CocoonClient {
   }
   licences(): Promise<string> {
     return this.reply(() => "Cocoon — Apache-2.0\nReact — MIT\nGeist — SIL OFL 1.1\nqrcode-generator — MIT\n");
-  }
-  updates(): Promise<UpdateStatus> {
-    return this.reply(() => ({ ...this.updateStatus, optIn: this.held.app.settings.updatesOptIn }));
-  }
-  checkUpdate(_uploadId: string): Promise<UpdateStatus> {
-    const available = { version: "0.3.0", sizeBytes: 182_000_000, notes: both("Faster opening of long sheets.", "Ouverture plus rapide des longues feuilles.") };
-    return this.reply(() => (this.updateStatus = { ...this.updateStatus, lastCheckedAt: new Date().toISOString(), available }), 700);
-  }
-  rollbackUpdate(): Promise<UpdateStatus> {
-    return this.reply(() => (this.updateStatus = { ...this.updateStatus, currentVersion: "0.1.4", canRollback: false, previousVersion: null }));
   }
 }
