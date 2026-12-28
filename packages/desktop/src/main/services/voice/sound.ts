@@ -4,8 +4,11 @@ const { rate } = SOUND;
 const HEAD = 44;
 /** A moment of sound, the shortest that is weighed. */
 const FRAME = rate / 50;
-/** Under this nobody speaks: about −50 dB. What reads a silence makes words up. */
-const SILENCE = 100;
+/**
+ * Under this nobody speaks: a microphone that is off, about −70 dB. The model makes words up out of nothing at all, and out
+ * of the noise of a room none; a line any higher loses low voices.
+ */
+const SILENCE = 10;
 const PAUSE = 0.3 * rate;
 /**
  * A sound is read whole up to `short`; past `long` it is cut even without a pause. No piece is shorter than `least`, and one
