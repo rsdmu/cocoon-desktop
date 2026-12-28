@@ -82,7 +82,7 @@ export function writeRecord(vault: Vault, record: DocRecord): void {
     redo: record.redo.slice(-UNDO_KEPT_ON_DISK).map(packed),
     pool,
   };
-  vault.write(`docs/${record.id}`, stored);
+  vault.keep(`docs/${record.id}`, stored);
 }
 
 export function readRecord(vault: Vault, id: string): DocRecord | null {

@@ -31,11 +31,12 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
 
   const adopt = (sessionId: string, id: string): void => {
     const ids = idsOf(sessionId);
-    if (!ids.includes(id)) vault.write(`docsof/${sessionId}`, [...ids, id]);
+    if (!ids.includes(id)) vault.keep(`docsof/${sessionId}`, [...ids, id]);
   };
 
   const tell = (record: DocRecord, by: By): CanvasDoc => {
-    const doc = toCanvas(record);
+    const plain = toCanvas(record);
+    const doc = vault.late(`docs/${record.id}`) ? { ...plain, warnings: [...plain.warnings, WORDS.notOnDisk] } : plain;
     bus.emit({ type: "doc", sessionId: record.sessionId, doc, by });
     return doc;
   };
@@ -57,6 +58,11 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
     vault.remove(`docs/${id}`);
     live.delete(id);
   };
+
+  vault.whenKept((name) => {
+    const record = name.startsWith("docs/") ? live.get(name.slice("docs/".length)) : undefined;
+    if (record) tell(record, PERSON);
+  });
 
   bus.on((event) => {
     if (event.type !== "session_deleted") return;

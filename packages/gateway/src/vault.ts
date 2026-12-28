@@ -9,6 +9,7 @@ const TAG = 16;
 const EXT = ".sealed";
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 const MAX_DEPTH = 6;
+const RETRY_MS = 5_000;
 
 /** Capitals are marked, because « A » and « a » are the same file on macOS and Windows. */
 const toDisk = (segment: string): string => segment.replace(/[A-Z]/g, (c) => `^${c.toLowerCase()}`);
@@ -36,6 +37,12 @@ function syncFolder(folder: string): void {
   } catch {
     // Windows cannot sync a folder. The rename is still atomic.
   }
+}
+
+function bytesOf(value: unknown): Buffer {
+  const text = JSON.stringify(value);
+  if (text === undefined) throw new Error("Nothing to write.");
+  return Buffer.from(text, "utf8");
 }
 
 /**
@@ -67,8 +74,15 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
     console.error(`[vault] « ${name} » does not open and was set aside.`);
   };
 
+  /** What the disk refused, most often because it is full. */
+  const late = new Map<string, Buffer>();
+  const listeners: Array<(name: string) => void> = [];
+  let timer: NodeJS.Timeout | undefined;
+
   const readBytes = (name: string): Buffer | null => {
     const file = fileOf(name);
+    const waiting = late.get(name);
+    if (waiting) return waiting;
     let sealed: Buffer;
     try {
       sealed = fs.readFileSync(file);
@@ -118,6 +132,26 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
       throw error;
     }
     syncFolder(folder);
+    late.delete(name);
+  };
+
+  const flush = (): void => {
+    clearTimeout(timer);
+    timer = undefined;
+    for (const [name, bytes] of [...late]) {
+      try {
+        writeBytes(name, bytes);
+      } catch {
+        continue;
+      }
+      for (const listener of listeners) listener(name);
+    }
+    if (late.size) later();
+  };
+
+  const later = (): void => {
+    timer ??= setTimeout(flush, RETRY_MS);
+    timer.unref?.();
   };
 
   return {
@@ -133,29 +167,40 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
         return null;
       }
     },
-    write(name, value) {
-      const text = JSON.stringify(value);
-      if (text === undefined) throw new Error("Nothing to write.");
-      writeBytes(name, Buffer.from(text, "utf8"));
+    write: (name, value) => writeBytes(name, bytesOf(value)),
+    keep(name, value) {
+      const bytes = bytesOf(value);
+      try {
+        writeBytes(name, bytes);
+      } catch (error) {
+        console.error(`[vault] « ${name} » is not on the disk yet: ${(error as NodeJS.ErrnoException).code ?? "refused"}.`);
+        late.set(name, bytes);
+        later();
+      }
     },
+    late: (name) => (name ? late.has(name) : late.size > 0),
+    whenKept: (listener) => void listeners.push(listener),
+    flush,
     remove(name) {
+      late.delete(name);
       fs.rmSync(fileOf(name), { force: true });
     },
-    size: (name) => fs.statSync(fileOf(name), { throwIfNoEntry: false })?.size ?? 0,
+    size: (name) => late.get(name)?.length ?? fs.statSync(fileOf(name), { throwIfNoEntry: false })?.size ?? 0,
     list(folder) {
       const parts = checked(folder);
-      let entries: fs.Dirent[];
+      const waiting = [...late.keys()].filter((name) => name.startsWith(`${folder}/`) && !name.includes("/", folder.length + 1));
+      let entries: fs.Dirent[] = [];
       try {
         entries = fs.readdirSync(folderOf(parts), { withFileTypes: true });
       } catch {
-        return [];
+        // No such folder yet.
       }
-      return entries
+      const kept = entries
         .filter((entry) => entry.isFile() && entry.name.endsWith(EXT))
         .map((entry) => fromDisk(entry.name.slice(0, -EXT.length)))
         .filter((id) => SEGMENT.test(id))
-        .map((id) => `${folder}/${id}`)
-        .sort();
+        .map((id) => `${folder}/${id}`);
+      return [...new Set([...kept, ...waiting])].sort();
     },
   };
 }

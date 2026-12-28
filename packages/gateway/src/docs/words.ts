@@ -32,6 +32,10 @@ export const WORDS = {
     en: "Choose a PNG, JPEG, GIF or WebP image.",
     fr: "Choisissez une image PNG, JPEG, GIF ou WebP.",
   },
+  notOnDisk: {
+    en: "The disk does not take your last changes. Free some space and keep Cocoon open: it tries again by itself.",
+    fr: "Le disque n’accepte pas vos dernières modifications. Libérez de l’espace et gardez Cocoon ouvert : il réessaie de lui-même.",
+  },
   assetMissing: { en: "This image is gone.", fr: "Cette image n’existe plus." },
 } satisfies Record<string, Bilingual>;
 

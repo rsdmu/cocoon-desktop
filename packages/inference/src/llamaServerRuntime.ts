@@ -39,7 +39,8 @@ import { endLeftServer, strikeOut, writeDown } from "./leftServer.js";
 export const LLAMA_SERVER_ENGINE_NAME = "llama.cpp";
 export const LLAMA_SERVER_ENGINE_VERSION = LLAMA_CPP_RELEASE;
 
-const DEFAULT_STARTUP_TIMEOUT_MS = 180_000;
+/** A model of 12 GB on a slow disk takes minutes to load. */
+const DEFAULT_STARTUP_TIMEOUT_MS = 300_000;
 const DEFAULT_COMPLETION_TIMEOUT_MS = 120_000;
 const HEALTH_POLL_INTERVAL_MS = 200;
 
@@ -494,11 +495,17 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     const timeoutMs = request.timeoutMs ?? DEFAULT_COMPLETION_TIMEOUT_MS;
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      abortController.abort(new Error(`Chat completion timed out after ${timeoutMs}ms.`));
-    }, timeoutMs);
-    timer.unref();
+    let timer: NodeJS.Timeout | undefined;
+    /** Starts again at each sign of life: a slow computer that still writes is not stopped, one that hangs is. */
+    const watch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timedOut = true;
+        abortController.abort(new Error(`Chat completion timed out after ${timeoutMs}ms.`));
+      }, timeoutMs);
+      timer.unref();
+    };
+    watch();
 
     const startedAt = Date.now();
     try {
@@ -534,10 +541,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
       let rawJson: unknown;
       if (useStreaming) {
         payload.stream_options = { include_usage: true };
+        payload.return_progress = true;
         rawJson = await postLoopbackSseChatCompletion(
           `${this.baseUrl}/v1/chat/completions`,
           payload,
-          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken },
+          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken, onData: watch },
         );
       } else {
         const response = await postLoopbackJson(

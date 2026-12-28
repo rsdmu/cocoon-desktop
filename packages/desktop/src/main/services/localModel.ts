@@ -4,8 +4,8 @@ import { createLlamaModel, loopbackTransport, profileFor, withoutMarks, type Loc
 import type { AdapterBridge } from "../adapterBridge.js";
 import { ENGINE_ERRORS, GatewayError, type Making, type ModelPort } from "@cocoon/gateway";
 
-/** A small computer writes slowly: a long letter is allowed to take its time. */
-const TIMEOUT_MS = 10 * 60_000;
+/** A small computer writes slowly: a long letter takes its time, as long as something comes. */
+const SILENCE_MS = 5 * 60_000;
 
 /**
  * What a file tuned for Cocoon writes at once, without thinking first, as it was trained. The one place that says so.
@@ -156,7 +156,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
           maxTokens: session.maxOutputTokens,
           ...(small ? { reasoningEffort: "off" as const, chatTemplateKwargs: { enable_thinking: false } } : {}),
           signal: session.signal,
-          timeoutMs: TIMEOUT_MS,
+          timeoutMs: SILENCE_MS,
           onToken: (delta) => give(thoughts.push(delta)),
         });
         give(thoughts.end());

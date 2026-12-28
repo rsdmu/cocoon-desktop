@@ -95,7 +95,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
           unread.push(...one.unread);
         }
       } catch (error) {
-        throw isRefusal(error) ? error : fail.searchFailed();
+        throw isRefusal(error) ? error : fail.searchFailed(error);
       }
       const seen = new Set<string>();
       const shown = found
