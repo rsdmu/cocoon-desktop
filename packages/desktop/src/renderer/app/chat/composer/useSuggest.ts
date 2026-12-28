@@ -36,10 +36,10 @@ export function useSuggest(field: RefObject<HTMLTextAreaElement | null>) {
       }
       setOpened(null);
     }
-    if (!wrote) return;
     const found = findTrigger(text, caret);
+    // The sign was taken away: written again in the same place, it is another one.
     if (!found) setRefused(null);
-    else if (found.start !== refused) open(found);
+    else if (wrote && found.start !== refused) open(found);
   };
 
   const close = (refuse = false) => {
