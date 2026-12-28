@@ -6,13 +6,12 @@ import type {
   ChatMessage,
   ClientKind,
   Connector,
-  Device,
-  DeviceScope,
   Plugin,
   RunStep,
   SessionSummary,
   Settings,
 } from "./workspace.js";
+import type { Device, DeviceScope } from "./devices.js";
 import type { VoiceEvent, VoiceStatus } from "./voice.js";
 
 /**
