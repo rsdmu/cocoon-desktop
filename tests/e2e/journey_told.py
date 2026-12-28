@@ -171,8 +171,8 @@ def test_what_is_still_to_be_read_is_said(person: Person) -> None:
         person.page.unroute_all()
 
 
-def test_the_assistant_gets_ready_at_the_first_letter(person: Person) -> None:
-    """Once, while one writes, and never again at each word."""
+def test_the_assistant_gets_ready_while_one_writes(person: Person) -> None:
+    """Once a minute at most, never at each word."""
     asked: list[str] = []
     person.page.on("request", lambda request: asked.append(request.method) if request.url.endswith("/api/model/warm") else None)
     person.composer.click()
@@ -183,3 +183,8 @@ def test_the_assistant_gets_ready_at_the_first_letter(person: Person) -> None:
     person.page.keyboard.type("Encore")
     person.page.wait_for_timeout(300)
     assert asked == ["POST"]
+    # Back to the same words later: it may have been put away meanwhile.
+    person.page.evaluate("() => { const now = performance.now.bind(performance); performance.now = () => now() + 61000; }")
+    person.page.keyboard.type(" plus tard")
+    person.page.wait_for_timeout(300)
+    assert asked == ["POST", "POST"]

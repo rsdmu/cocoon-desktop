@@ -120,7 +120,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           onChange={({ target: { value, selectionEnd } }) => {
             setAsked(false);
             setRefusal(null);
-            if (!draft.text) warm();
+            if (value) warm();
             changeDraft(key, () => ({ text: value }));
             lists.follow(value, selectionEnd, value.length > draft.text.length);
           }}
