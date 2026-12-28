@@ -45,9 +45,10 @@ describe("Cocoon Public Website — Structure, Honest Downloads, Friction-Free J
       }
 
       assert.match(html, /class="skip-link"/, `${page} must provide a keyboard skip link`);
+      // The page's own address is only named: a browser loads nothing from it.
       assert.doesNotMatch(
         html,
-        /<(?:script|link)[^>]+(?:src|href)="https?:\/\//i,
+        /<(?:script|link(?! rel="canonical"))[^>]+(?:src|href)="https?:\/\//i,
         `${page} must not depend on remote CDN scripts or stylesheets (offline-safe)`,
       );
     }
