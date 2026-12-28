@@ -5,10 +5,10 @@ import type {
   SessionSummary, Settings, Recording, Spoken, WordStatus, VoiceStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
 
-/** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
 /** `true`: one act, undone alone. An id: all that carries it, one after the other, is undone together, however long it takes. */
 export type Step = boolean | string;
 
+/** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
 export interface CocoonClient {
   hello(key: string, kind: ClientKind, name: string): Promise<HelloResult>;
   ask(kind: ClientKind, name: string): Promise<AskResult>;
