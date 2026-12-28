@@ -39,6 +39,8 @@ describe("what asks for a conversation of before", () => {
   for (const [said, sure, topics] of [
     ["What did we say about the deposit?", false, "deposit"],
     ["What did we talk about last time?", true, ""],
+    ["What did we say about the plane?", false, "plan"],
+    ["What did we say about the fair?", false, "fair"],
     ["Do you remember the recipe you gave me?", false, "recip"],
     ["What was the budget we agreed on?", false, "budget"],
     ["Remind me what we decided for the garden", false, "garden"],
@@ -189,6 +191,17 @@ describe("the answer comes from what was said", () => {
       await bills.asking(asked);
       assert.match(bills.read(), found, asked);
     }
+  });
+
+  it("a thing with its name in the other language counts once", async () => {
+    const work = box({ said: [[3, ["Le bureau est loué jusqu’en mai", "C’est noté."]], [4, ["The insurance of the house is 90 $", "Noted."]], [5, ["The house is green", "Noted."]]] });
+    for (const asked of ["What did we say about the office lease?", "What did we say about the office lease date?"]) {
+      await work.asking(asked);
+      assert.match(work.read(), /jusqu’en mai/, asked);
+    }
+    await work.asking("What did we say about the house insurance price?");
+    assert.match(work.read(), /90 \$/);
+    assert.doesNotMatch(work.read(), /green/);
   });
 
   it("two conversations that each hold one word of two are both read; one word of four is nothing", async () => {

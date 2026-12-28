@@ -1,10 +1,10 @@
 import { leaning, type LocalModel } from "@cocoon/harness";
-import { clip, fold, stem, words } from "./language.js";
+import { clip, fold, listOf, stem, words } from "./language.js";
 import { saidOf } from "./orders.js";
 
 const set = (list: string): ReadonlySet<string> => new Set(list.split(" "));
 /** Words that say which help is wanted, or name a part of any text: they do not tell what the request is about. */
-const HELP = set(
+const HELP = listOf(
   "the against one two three four five an and or is are was were be been am has have had do does did can could may might must should will would shall this that these those it its he she him her his they them their there we us our you your me my mine who whom whose what which when where why how much many if so then than but not no yes for from to into in on at by of with without about over under as up out off here now again also too just only please " +
   "le la les un une deux trois quatre cinq des du de et ou est sont etait ce cet cette ces ca cela ceci il elle ils elles on nous vous je tu me te se moi toi lui leur leurs mon ma mes ton ta tes son sa ses notre nos votre vos qui que quoi quel quelle quels quelles quand comment pourquoi ou combien si alors donc mais pas ne ni oui non pour dans avec sans sur sous par au aux en y a plus moins tout tous toute toutes tres bien aussi encore maintenant svp stp plait faut avoir etre " +
   "write make give get put turn tell show list explain translate summarize summarise draft add say ask asking want need like happen anything something anyone someone thing one ones email letter message note text document file table reminder summary sentence paragraph line title word point main short shorter long longer simple simpler polite politely french english first last next name number amount total date all any each every other same more less most least very sure right wrong " +
@@ -22,7 +22,7 @@ const DEFINES = /^(?:what(?:'s| is| are) an? |define |c'est quoi |qu'est-ce qu(?
 const A_THING = /\b(?:an?|une?|des|some) (?:\S+ )?\S+[\s.!]*$/;
 const QUOTED = /[«“"][^«»“”"]+[»”"]/;
 
-const about = (text: string): string[] => words(text).filter((word) => (word.length > 1 || /\d/.test(word)) && !HELP.has(word) && !HELP.has(stem(word)));
+const about = (text: string): string[] => words(text).filter((word) => (word.length > 1 || /\d/.test(word)) && !HELP.has(word));
 const root = (word: string): string => (/\d/.test(word) ? word : stem(word).slice(0, 5));
 const rootsOf = (text: string): Set<string> => new Set(about(text).filter((word) => !TIME.has(word) && !/^\d{1,2}$/.test(word)).map(root));
 

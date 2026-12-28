@@ -1,5 +1,5 @@
 import type { ChatMessage, SessionDetail } from "@cocoon/shared";
-import { fold, stem } from "../engine/language.js";
+import { fold, listOf } from "../engine/language.js";
 import { subjectsOf, topicsOf } from "./choice.js";
 
 /** « What did we say about the deposit? »: what is asked of the conversations of before, and where it was said. By code. */
@@ -53,7 +53,7 @@ const ORDER = /^(?:\S+ ){0,3}?(?:find|look|search|summari[sz]e|recap|show|list|o
 /** « Where did I write the wrong date? »: in what is open here, or was read. */
 const WROTE = /\b(?:wr(?:i|o)te|written|ecrite?s?|notee?s?)\b/;
 /** They ask, and say nothing of the subject. */
-const ASKING = new Set("say said didn haven hadn don prefer preferred prefere etait tell told talk talked speak spoke spoken decide decided agree agreed discuss discussed discussion mention mentioned settle settled conclude concluded choose chose chosen pick picked plan planned write wrote written suggest suggested recommend recommended advise advised ask asked give gave given chat chatted remember recall remind conversation conversations chats last time other day earlier before previous previously past yesterday week month year ago recent old older another find look search summarize summarise recap show list open dit dite decide convenu parle discute mentionne choisi conclu prevu retenu fixe regle ecrit note propose conseille recommande suggere conseillee recommandee suggeree demande donne decidee convenue mentionnee choisie prevue retenue fixee ecrite notee proposee demandee donnee ai as avons avez avait avais avions aviez souviens souvenez rappelle rappelez rappeler derniere dernier fois autre avant auparavant hier semaine mois passe passee precedent precedente precedemment ancienne recente retrouve cherche recherche trouve resume recapitule montre propos sujet concernant laquelle finalement parlait disait discutait parlions".split(" ").map(stem));
+const ASKING = listOf("say said didn haven hadn don prefer preferred prefere etait tell told talk talked speak spoke spoken decide decided agree agreed discuss discussed discussion mention mentioned settle settled conclude concluded choose chose chosen pick picked plan planned write wrote written suggest suggested recommend recommended advise advised ask asked give gave given chat chatted remember recall remind conversation conversations chats last time other day earlier before previous previously past yesterday week month year ago recent old older another find look search summarize summarise recap show list open dit dite decide convenu parle discute mentionne choisi conclu prevu retenu fixe regle ecrit note propose conseille recommande suggere conseillee recommandee suggeree demande donne decidee convenue mentionnee choisie prevue retenue fixee ecrite notee proposee demandee donnee ai as avons avez avait avais avions aviez souviens souvenez rappelle rappelez rappeler derniere dernier fois autre avant auparavant hier semaine mois passe passee precedent precedente precedemment ancienne recente retrouve cherche recherche trouve resume recapitule montre propos sujet concernant laquelle finalement parlait disait discutait parlions");
 
 const dayOf = (from: Date, days: number): Date => new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
 function daysOf(said: string, now: Date): AskedBefore["days"] {
@@ -69,7 +69,7 @@ function daysOf(said: string, now: Date): AskedBefore["days"] {
 export function askedBefore(request: string, isOpen: boolean, now = new Date()): AskedBefore | null {
   const said = fold(request).replace(/\s+/g, " ").trim();
   if (said.length > 300 || !START.test(said)) return null;
-  const topics = new Set([...topicsOf(request, true)].filter((topic) => !ASKING.has(topic)));
+  const topics = topicsOf(request, true, ASKING);
   const ours = US.test(said) || ORDER.test(said) || !topics.size;
   const about = ABOUT.test(said);
   const says = SAID.test(said) || (THAT.test(said) && EARLIER.test(said));
