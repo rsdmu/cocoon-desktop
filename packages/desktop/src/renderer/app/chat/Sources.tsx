@@ -7,12 +7,12 @@ import { useLocale } from "../../client/store.js";
 import { tell } from "../areas.js";
 
 const SHOWN = 4;
-const FRENCH: Record<string, string> = { line: "ligne", lines: "lignes", paragraph: "paragraphe", slide: "diapositive", sheet: "feuille", section: "section", row: "ligne", cell: "cellule" };
+const FRENCH: Record<string, string> = { line: "ligne", paragraph: "paragraphe", slide: "diapositive", sheet: "feuille", section: "section", row: "ligne", cell: "cellule" };
 
-/** The place comes from the reader of files in English: « page 3, line 12 ». */
+/** The place comes from the reader of files in English: « page 3, line 12 », « paragraphs 1–3 ». */
 export function placeOf(location: string, locale: LocaleCode): string {
   if (locale === "en") return location;
-  return location.replace(/\b([a-z]+)(?= \d)/gi, (word) => FRENCH[word.toLowerCase()] ?? word);
+  return location.replace(/\b([a-z]+?)(s?)(?= \d)/gi, (word, one: string, many: string) => (FRENCH[one.toLowerCase()] ? FRENCH[one.toLowerCase()] + many : word));
 }
 
 export function Sources({ sessionId, citations }: { sessionId: string; citations: Citation[] }) {
