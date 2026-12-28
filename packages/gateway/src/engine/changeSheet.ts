@@ -54,7 +54,7 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
   const asked = { role: "user" as const, content: orderIn(run, voice, [fence(doc.title, view.text), edgesOf(sheet, voice.locale), numbered.prompt, picked]) };
   let cut = false;
   const attempt = async (messages: Array<{ role: "user" | "assistant"; content: string }>, first: { acts: SheetAct[]; wrong: Wrong[] } = { acts: [], wrong: [] }) => {
-    const full = wholeOnes(run, (await generate(run, systemText, messages)).split("\n")).join("\n");
+    const full = wholeOnes(run, (await generate(run, systemText, messages, { making: "sheet" })).split("\n")).join("\n");
     cut ||= run.cut === true;
     const written = sheetActs(full);
     const told = first.wrong.map((w) => w.ref);

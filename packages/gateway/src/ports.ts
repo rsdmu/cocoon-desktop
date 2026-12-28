@@ -211,6 +211,9 @@ export interface DocsPort {
   getUpload(uploadId: string): { name: string; bytes: Buffer };
 }
 
+/** What comes out of a request to the model. */
+export type Making = "text" | "sheet" | "slides";
+
 /** Words in, words out. The local model behind it can change without the engine knowing. */
 export interface ModelPort {
   ready(): boolean;
@@ -219,6 +222,8 @@ export interface ModelPort {
     requestId: string;
     system: string;
     messages: Array<{ role: "user" | "assistant"; content: string }>;
+    /** « text » when left out. */
+    making?: Making;
     signal: AbortSignal;
     onDelta: (text: string) => void;
     /** The model reached its limit before its end: what it gave is cut. */

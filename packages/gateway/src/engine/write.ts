@@ -116,7 +116,7 @@ export async function writeText(run: Run): Promise<void> {
   const filter = new CitationFilter(prompt.passages);
   const stream = new BlockStream(filter, (block) => draft.add({ block }));
   try {
-    await generate(run, prompt.system, prompt.messages, (d) => stream.push(d));
+    await generate(run, prompt.system, prompt.messages, { onDelta: (d) => stream.push(d) });
   } finally {
     stream.end();
   }
@@ -196,7 +196,7 @@ export async function writeEmail(run: Run): Promise<void> {
     draft.add({ block });
   });
   try {
-    await generate(run, prompt.system, prompt.messages, (d) => stream.push(d));
+    await generate(run, prompt.system, prompt.messages, { onDelta: (d) => stream.push(d) });
   } finally {
     stream.end();
   }
@@ -238,7 +238,7 @@ export async function writeSlides(run: Run): Promise<void> {
   const words = [...saidByThem(run), ...prompt.passages.map((p) => p.text)].join("\n");
   const given = numbersIn(words);
   const deck = new DeckReader(given, voice.locale, { cover: true, notes: spoken, chart: asksChart(run.request), dollars: dollarsIn(words), words, split: !countAsked(run.request) });
-  const full = await generate(run, prompt.system, prompt.messages, (d) => deck.push(filter.push(d)).forEach(add));
+  const full = await generate(run, prompt.system, prompt.messages, { making: "slides", onDelta: (d) => deck.push(filter.push(d)).forEach(add) });
   [...deck.push(filter.end()), ...deck.end()].forEach(add);
   const fromLines = (lines: string[]) => lines.forEach((line) => add(slideOf(line, draft.count === 0 && !cover)));
   if (!draft.doc) fromLines(slidesFromMarkdown(full));
@@ -270,7 +270,7 @@ export async function writeSheet(run: Run): Promise<void> {
   const voice = voiceOf(run, "table", material.sources);
   const prompt = prepare(run, "table", voice, material.sources);
   const step = run.live.step("write", STEP.writing);
-  const full = wholeOnes(run, (await generate(run, prompt.system, prompt.messages)).split("\n")).join("\n");
+  const full = wholeOnes(run, (await generate(run, prompt.system, prompt.messages, { making: "sheet" })).split("\n")).join("\n");
   run.live.mark(step, "done");
   const checking = run.live.step("tool", STEP.calculating);
   const words = [run.request, ...prompt.passages.map((p) => p.text)].join("\n");
@@ -299,7 +299,7 @@ async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<numb
   const systemText = system(run, "cells", voice);
   const lines = [...made.empty.map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
   const view = sheetText(made.sheet, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
-  const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(voice.locale, lines.join("\n"))}` }]);
+  const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(voice.locale, lines.join("\n"))}` }], { making: "sheet" });
   const work = new SheetWork([made.sheet], made.sheet, given, voice.locale);
   const open = new Set([...made.empty, ...made.wrong].map((w) => w.ref));
   work.run(sheetActs(full).filter((act) => act.act === "cell" && open.has(toA1(act.at.startRow, act.at.startCol))));
