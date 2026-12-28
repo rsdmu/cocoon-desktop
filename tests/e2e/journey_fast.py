@@ -39,10 +39,10 @@ def slowed(person: Person) -> None:
     person.page.add_init_script(WATCH)
 
 
-def quick_keys(person: Person, text: str = "Bonjour à toutes et à tous, voici la suite.") -> None:
+def quick_keys(person: Person, text: str = "Bonjour à toutes et à tous, voici la suite.", delay: int = 40) -> None:
     """All but the slowest one or two: another program may take the processor for a moment."""
     person.page.evaluate("window.took.length = 0")
-    person.page.keyboard.type(text, delay=40)
+    person.page.keyboard.type(text, delay=delay)
     person.page.wait_for_timeout(500)
     took = sorted(person.page.evaluate("window.took"))
     # A key faster than 16 ms is not reported.
@@ -90,3 +90,16 @@ def test_one_writes_in_a_long_document(person: Person, tmp_path: pathlib.Path) -
     person.page.keyboard.press("ControlOrMeta+f")
     quick_keys(person, "la bibliothèque de la ville sera fermée")
     expect(person.work.locator(".cv-src-count")).to_have_text(person.t("source.match", at=1, count=11_999), timeout=LONG)
+    # At the pace of a person the work is searched between two letters: the next one does not wait for it.
+    person.page.keyboard.press("ControlOrMeta+a")
+    quick_keys(person, "la bibliothèque de la ville", delay=220)
+    # Only what is in sight is marked, wherever one goes.
+    marks = """() => {
+      const page = document.querySelector(".cv-desk").getBoundingClientRect();
+      const all = [...CSS.highlights.get("cv-found")].map((one) => one.startContainer.parentElement.getBoundingClientRect());
+      return [all.length, all.filter((box) => box.bottom > page.top && box.top < page.bottom).length];
+    }"""
+    person.work.locator(".cv-desk").evaluate("(desk) => { desk.scrollTop = desk.scrollHeight / 2; }")
+    person.page.wait_for_timeout(500)
+    count, seen = person.page.evaluate(marks)
+    assert 0 < seen <= count < 500, (count, seen)

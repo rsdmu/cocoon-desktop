@@ -125,7 +125,10 @@ export class EditorCore {
     this.commit({ blocks: replaceBlock(this.blocks, block), sel: null }, { ...options, quiet: true });
   }
 
-  /** Letters the browser wrote itself: the page is read back, and drawn again only if its form is not ours. */
+  /**
+   * Letters the browser wrote itself: the page is read back, and drawn again only if its form is not ours, or if
+   * the line was or becomes empty. The rest is drawn with the pause: at each letter, a long text would pay for all its lines.
+   */
   readBack(blockId: string): void {
     if (!this.root) return;
     const el = textEl(this.root, blockId);
@@ -139,8 +142,9 @@ export class EditorCore {
       this.touch();
     }
     if (pos) this.sel = { anchor: pos, focus: pos };
-    if (syncRuns(el, next.runs)) this.restoreSel();
-    this.drawNow(() => this.emit());
+    const formed = syncRuns(el, next.runs);
+    if (formed) this.restoreSel();
+    if (formed || !block.runs.length || !next.runs.length) this.drawNow(() => this.emit());
     this.readTools();
   }
 
