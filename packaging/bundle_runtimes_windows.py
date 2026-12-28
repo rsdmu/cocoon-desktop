@@ -24,34 +24,21 @@ import urllib.request
 import zipfile
 from typing import Any
 
-from lean_python import make_lean
+from lean_python import CHECK, install_packages, make_lean, requirements
 
 PYTHON_VERSION = "3.11.9"
-
-REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
-    "olefile==0.47",
-    "openpyxl==3.1.5",
-    "pillow==11.1.0",
-    "pydantic==2.10.6",
-    "pypdfium2==5.16.0",
-    "python-docx==1.1.2",
-    "python-pptx==1.0.0",
-    "truststore==0.10.5",
-)
 
 PYTHON_EMBED_ASSETS: dict[str, dict[str, str]] = {
     "x64": {
         "filename": "python-3.11.9-embed-amd64.zip",
         "url": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip",
         "sha256": "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b",
-        "wheelPlatform": "win_amd64",
         "uvPlatform": "x86_64-pc-windows-msvc",
     },
     "arm64": {
         "filename": "python-3.11.9-embed-arm64.zip",
         "url": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-arm64.zip",
         "sha256": "1a6dae49d15320270a7141f93b574ff7686a7a526efa65e63ddbebf9b409929a",
-        "wheelPlatform": "win_arm64",
         "uvPlatform": "aarch64-pc-windows-msvc",
     },
 }
@@ -155,41 +142,11 @@ def install_pinned_wheels(
     wheelhouse: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     """Install pinned Cocoon wheels into `python_env/Lib/site-packages` (online or offline wheelhouse)."""
-    spec = PYTHON_EMBED_ASSETS[arch]
     site_packages = py_env / "Lib" / "site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
-    if wheelhouse is not None and not wheelhouse.is_dir():
-        raise FileNotFoundError(f"Wheelhouse directory does not exist: {wheelhouse}")
-
-    uv_bin = shutil.which("uv")
-    if uv_bin:
-        cmd = [
-            uv_bin, "pip", "install", "--target", str(site_packages),
-            "--python-version", "3.11", "--python-platform", spec["uvPlatform"],
-            "--only-binary", ":all:",
-        ]
-        installer = "uv"
-    else:
-        cmd = [
-            sys.executable, "-m", "pip", "install", "--target", str(site_packages),
-            "--no-cache-dir", "--only-binary=:all:", "--platform", spec["wheelPlatform"],
-            "--python-version", "3.11", "--implementation", "cp", "--abi", "cp311",
-        ]
-        installer = "pip"
-
-    if wheelhouse is not None:
-        cmd.extend(["--no-index", "--find-links", str(wheelhouse)])
-    cmd.extend(REQUIRED_PYTHON_PACKAGES)
-    _run(cmd)
-
+    install_packages(["--target", str(site_packages), "--python-version", "3.11", "--python-platform", PYTHON_EMBED_ASSETS[arch]["uvPlatform"]], wheelhouse)
     make_lean(py_env)
-
-    return {
-        "installer": installer,
-        "sitePackages": str(site_packages),
-        "wheelhouse": str(wheelhouse) if wheelhouse else None,
-        "packageCount": len(REQUIRED_PYTHON_PACKAGES),
-    }
+    return {"sitePackages": str(site_packages), "wheelhouse": str(wheelhouse) if wheelhouse else None}
 
 
 def bundle_relocatable_python(
@@ -325,15 +282,7 @@ def verify_windows_runtime(out_root: pathlib.Path, skip_tesseract: bool = False)
         "TMP": os.environ.get("TMP", str(out_root)),
         "PYTHONNOUSERSITE": "1",
     }
-    py_check = _run(
-        [
-            str(out_root / "python_env" / "python.exe"),
-            "-c",
-            "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, PIL, truststore; "
-            "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
-        ],
-        env=verify_env,
-    )
+    py_check = _run([str(out_root / "python_env" / "python.exe"), "-B", "-c", CHECK], env=verify_env)
     result: dict[str, Any] = {"verified": True, "skipped": False, "pythonImports": py_check.stdout.strip()}
     if not skip_tesseract:
         tess_check = _run([str(out_root / "bin" / "tesseract.exe"), "--version"], env=verify_env)
@@ -366,7 +315,7 @@ def write_runtime_manifest(
         "platform": f"windows-{arch}",
         "arch": arch,
         "pythonVersion": PYTHON_VERSION,
-        "requiredPythonPackages": list(REQUIRED_PYTHON_PACKAGES),
+        "requiredPythonPackages": requirements(),
         "vcRedistDlls": list(VC_REDIST_DLLS),
         "fileCount": len(hashed_files),
         "files": hashed_files,
@@ -385,7 +334,7 @@ def build_dry_run_plan(args: argparse.Namespace, out_root: pathlib.Path) -> dict
         "arch": args.arch,
         "outDir": str(out_root),
         "pythonEmbedAsset": PYTHON_EMBED_ASSETS[args.arch],
-        "requiredPythonPackages": list(REQUIRED_PYTHON_PACKAGES),
+        "requiredPythonPackages": requirements(),
         "wheelhouse": str(args.wheelhouse) if args.wheelhouse else None,
         "skipTesseract": args.skip_tesseract,
         "tesseractDir": str(args.tesseract_dir) if args.tesseract_dir else None,

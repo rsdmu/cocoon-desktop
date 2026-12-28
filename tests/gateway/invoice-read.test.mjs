@@ -265,8 +265,13 @@ describe("its number, its currency and its file", () => {
 
   it("takes no time on a page made to be slow", () => {
     const page = (bit, n) => pages(bit.repeat((20 * n) / bit.length), `${bit.repeat(30)}\n`.repeat(n));
-    /** The best of three: a computer that does something else meanwhile is not the code. */
-    const timeOf = (bit, n) => Math.min(...[1, 2, 3].map(() => { const start = performance.now(); all(page(bit, n)); return performance.now() - start; }));
+    /** The best of three, and only the time of this program: a computer that does something else meanwhile is not the code. */
+    const timeOf = (bit, n) => Math.min(...[1, 2, 3].map(() => {
+      const start = process.cpuUsage();
+      all(page(bit, n));
+      const { user, system } = process.cpuUsage(start);
+      return (user + system) / 1000;
+    }));
     all(page("total ", 500));
     // Four times the length takes four times the time; with its square, sixteen.
     for (const bit of ["1,", "total ", "Page 1 ", "original ", "tps/tvq ", "$ ", "(1 ", "a: ", "1 000 ", "Total | "]) {

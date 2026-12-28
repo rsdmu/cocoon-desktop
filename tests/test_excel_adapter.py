@@ -1,4 +1,4 @@
-"""Tests for Cocoon Excel adapter wrapping upstream `excel-mcp-server` (2.5.3, MIT)."""
+"""Tests for Cocoon Excel adapter wrapping upstream `excel-mcp-server` (MIT)."""
 
 from __future__ import annotations
 

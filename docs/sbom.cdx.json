@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:dbc43974-4b92-57e5-b415-8bd3944211b4",
+  "serialNumber": "urn:uuid:bdf31247-14c5-53c1-8904-68d64c29c63d",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -196,7 +196,7 @@
     {
       "type": "library",
       "name": "tesseract-ocr/tesseract",
-      "version": "5.5.5",
+      "version": "5.5",
       "licenses": [
         {
           "license": {
@@ -241,31 +241,8 @@
     },
     {
       "type": "library",
-      "name": "excel-mcp-server",
-      "version": "2.5.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "copyright": "Copyright (c) 2025-2026 Haris Musa",
-      "properties": [
-        {
-          "name": "cocoon:role",
-          "value": "Workbook formulas"
-        },
-        {
-          "name": "cocoon:integration",
-          "value": "source files in python_runtime/excel_mcp/"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "electron",
-      "version": "35.1.5",
+      "version": "45.8.2",
       "licenses": [
         {
           "license": {
@@ -288,7 +265,7 @@
     {
       "type": "library",
       "name": "ffmpeg (in Electron)",
-      "version": "as built by Electron 35.1.5",
+      "version": "as built by Electron 45.8.2",
       "licenses": [
         {
           "license": {
@@ -304,7 +281,7 @@
         },
         {
           "name": "cocoon:integration",
-          "value": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v35.1.5"
+          "value": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v45.8.2"
         }
       ]
     },
@@ -448,19 +425,6 @@
     },
     {
       "type": "library",
-      "name": "annotated-types",
-      "version": "0.8.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "purl": "pkg:pypi/annotated-types@0.8.0"
-    },
-    {
-      "type": "library",
       "name": "et-xmlfile",
       "version": "2.0.0",
       "licenses": [
@@ -471,6 +435,19 @@
         }
       ],
       "purl": "pkg:pypi/et-xmlfile@2.0.0"
+    },
+    {
+      "type": "library",
+      "name": "excel-mcp-server",
+      "version": "2.5.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/excel-mcp-server@2.5.8"
     },
     {
       "type": "library",
@@ -512,7 +489,7 @@
     {
       "type": "library",
       "name": "pillow",
-      "version": "11.1.0",
+      "version": "13.0.0",
       "licenses": [
         {
           "license": {
@@ -520,33 +497,13 @@
           }
         }
       ],
-      "purl": "pkg:pypi/pillow@11.1.0"
-    },
-    {
-      "type": "library",
-      "name": "pydantic",
-      "version": "2.10.6",
-      "licenses": [
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "properties": [
         {
-          "license": {
-            "id": "MIT"
-          }
+          "name": "cocoon:contains",
+          "value": "libavif, libbrotlicommon, libbrotlidec, libfreetype, libharfbuzz, libjpeg, liblcms2, liblzma, libopenjp2, libpng16, libsharpyuv, libtiff, libwebp, libwebpdemux, libwebpmux, libXau, libxcb, libz, libzstd"
         }
-      ],
-      "purl": "pkg:pypi/pydantic@2.10.6"
-    },
-    {
-      "type": "library",
-      "name": "pydantic-core",
-      "version": "2.27.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "purl": "pkg:pypi/pydantic-core@2.27.2"
+      ]
     },
     {
       "type": "library",
@@ -557,12 +514,18 @@
           "expression": "BSD-3-Clause AND Apache-2.0"
         }
       ],
-      "purl": "pkg:pypi/pypdfium2@5.16.0"
+      "purl": "pkg:pypi/pypdfium2@5.16.0",
+      "properties": [
+        {
+          "name": "cocoon:contains",
+          "value": "libpdfium"
+        }
+      ]
     },
     {
       "type": "library",
       "name": "python-docx",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "licenses": [
         {
           "license": {
@@ -570,12 +533,12 @@
           }
         }
       ],
-      "purl": "pkg:pypi/python-docx@1.1.2"
+      "purl": "pkg:pypi/python-docx@1.2.0"
     },
     {
       "type": "library",
       "name": "python-pptx",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "licenses": [
         {
           "license": {
@@ -583,20 +546,7 @@
           }
         }
       ],
-      "purl": "pkg:pypi/python-pptx@1.0.0"
-    },
-    {
-      "type": "library",
-      "name": "truststore",
-      "version": "0.10.5",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "purl": "pkg:pypi/truststore@0.10.5"
+      "purl": "pkg:pypi/python-pptx@1.0.2"
     },
     {
       "type": "library",
@@ -638,7 +588,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -656,7 +606,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -674,7 +624,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -692,7 +642,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -710,7 +660,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -726,7 +676,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -744,7 +694,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -762,7 +712,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -780,7 +730,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -798,7 +748,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -816,7 +766,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -834,7 +784,25 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libwebp (mux)",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -852,7 +820,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
         }
       ]
     },
@@ -870,7 +838,239 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "tesseract library"
+          "value": "beside the engine and tesseract"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "LLVM OpenMP",
+      "version": "as built",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 WITH LLVM-exception"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "beside the engine and tesseract"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "bzip2",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "bzip2-1.0.6"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Expat",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libedit",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libffi",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "liblzma",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libuuid",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mpdecimal",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ncurses",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "X11-distribute-modifications-variant"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "OpenSSL",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "OpenSSL (TLS)",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SQLite",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Public-Domain"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zlib",
+      "version": "as built",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside Python"
         }
       ]
     },
@@ -940,6 +1140,3994 @@
         {
           "name": "cocoon:component",
           "value": "font"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "BoringSSL",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SHA-1 by Steve Reid",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-public-domain"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SHA-256 by Igor Pavlov",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-public-domain"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "miniaudio",
+      "version": "b13171",
+      "licenses": [
+        {
+          "expression": "Unlicense OR MIT-0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "stb_image",
+      "version": "b13171",
+      "licenses": [
+        {
+          "expression": "MIT OR Unlicense"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "subprocess.h",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "Unlicense"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "big-integer",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "Unlicense"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@internationalized/date",
+      "version": "3.12.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@swc/helpers",
+      "version": "0.5.24",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "axobject-query",
+      "version": "4.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "dompurify",
+      "version": "3.4.17",
+      "licenses": [
+        {
+          "expression": "(MPL-2.0 OR Apache-2.0)"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pdfjs-dist",
+      "version": "5.4.54",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aria-query",
+      "version": "5.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cpp-httplib",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2017 yhirose",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "JSON for Modern C++",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013-2025 Niels Lohmann",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rotate-bits",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021 William Casarin <jb55@jb55.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "llamafile (sgemm)",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2024 Mozilla Foundation",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "decimal.js",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Michael Mclaughlin",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "nerdamer-prime",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 together-science",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/autocomplete",
+      "version": "6.20.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/commands",
+      "version": "6.11.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/lang-css",
+      "version": "6.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/lang-html",
+      "version": "6.4.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/lang-javascript",
+      "version": "6.2.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/lang-markdown",
+      "version": "6.5.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/language",
+      "version": "6.13.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/lint",
+      "version": "6.9.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/state",
+      "version": "6.7.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/streamparser",
+      "version": "6.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@codemirror/view",
+      "version": "6.43.15",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@floating-ui/core",
+      "version": "1.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021-present Floating UI contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@floating-ui/dom",
+      "version": "1.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021-present Floating UI contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@floating-ui/utils",
+      "version": "0.2.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021-present Floating UI contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@jridgewell/gen-mapping",
+      "version": "0.3.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@jridgewell/remapping",
+      "version": "2.3.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@jridgewell/resolve-uri",
+      "version": "3.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2019 Justin Ridgewell <jridgewell@google.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@jridgewell/sourcemap-codec",
+      "version": "1.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@jridgewell/trace-mapping",
+      "version": "0.3.31",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/common",
+      "version": "1.5.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/css",
+      "version": "1.3.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/highlight",
+      "version": "1.2.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/html",
+      "version": "1.3.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/javascript",
+      "version": "1.5.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/lr",
+      "version": "1.4.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lezer/markdown",
+      "version": "1.8.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@marijn/find-cluster-break",
+      "version": "1.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@polka/url",
+      "version": "1.0.0-next.29",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Luke Edwards",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@rolldown/pluginutils",
+      "version": "1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2026-present, rolldown/plugins repository contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@standard-schema/spec",
+      "version": "1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Colin McDonnell",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@sveltejs/kit",
+      "version": "3.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "magic-string",
+      "version": "1.4.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2018 Rich Harris",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "acorn",
+      "version": "8.19.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2012-2022 by various contributors (see AUTHORS)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "bail",
+      "version": "2.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "bits-ui",
+      "version": "2.18.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 Hunter Johnston",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "runed",
+      "version": "0.35.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ccount",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "character-entities",
+      "version": "2.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "character-entities-html4",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "character-entities-legacy",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "clsx",
+      "version": "2.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "comma-separated-tokens",
+      "version": "2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cookie",
+      "version": "1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com>; Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "crelt",
+      "version": "1.0.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cross-spawn",
+      "version": "7.0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2018 Made With MOXY Lda <hello@moxy.studio>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "debug",
+      "version": "4.4.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2018-2021 Josh Junon",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "decode-named-character-reference",
+      "version": "1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "dequal",
+      "version": "2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "devalue",
+      "version": "5.9.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "devlop",
+      "version": "1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "esm-env",
+      "version": "1.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2022 Benjamin McCann",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "eventsource",
+      "version": "3.0.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) EventSource GitHub organisation",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "eventsource-parser",
+      "version": "3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2026 Espen Hovlandsdal <espen@hovlandsdal.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "extend",
+      "version": "3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2014 Stefan Thomas",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fflate",
+      "version": "0.8.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2026 Arjun Barrett",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-from-html",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-from-html-isomorphic",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 Remco Haszing <remcohaszing@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vfile-message",
+      "version": "4.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-from-parse5",
+      "version": "8.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-parse-selector",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-sanitize",
+      "version": "5.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-to-html",
+      "version": "9.0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-to-text",
+      "version": "4.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-whitespace",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hastscript",
+      "version": "9.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "html-void-elements",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "inline-style-parser",
+      "version": "0.2.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2012 TJ Holowaychuk <tj@vision-media.ca>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "is-plain-obj",
+      "version": "4.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "is-reference",
+      "version": "3.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Rich Harris",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jose",
+      "version": "6.2.16",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2018 Filip Skokan",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "katex",
+      "version": "0.19.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013-2020 Khan Academy and other contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "commander",
+      "version": "15.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "locate-character",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Rich Harris",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "longest-streak",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lowlight",
+      "version": "3.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lz-string",
+      "version": "1.5.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013 pieroxy",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "magic-string",
+      "version": "0.30.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright 2018 Rich Harris",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "markdown-table",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-find-and-replace",
+      "version": "3.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "escape-string-regexp",
+      "version": "5.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-from-markdown",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-gfm",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-gfm-autolink-literal",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-gfm-footnote",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-gfm-strikethrough",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-gfm-table",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-gfm-task-list-item",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-math",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-newline-to-break",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-phrasing",
+      "version": "4.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>; Copyright (c) 2017 Victor Felder <victor@draft.li>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-to-hast",
+      "version": "13.2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-to-markdown",
+      "version": "2.2.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mdast-util-to-string",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark",
+      "version": "4.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-core-commonmark",
+      "version": "2.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm-autolink-literal",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm-footnote",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm-strikethrough",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm-table",
+      "version": "2.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm-tagfilter",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-gfm-task-list-item",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-extension-math",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-factory-destination",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-factory-label",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-factory-space",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-factory-title",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-factory-whitespace",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-character",
+      "version": "2.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-chunked",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-classify-character",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-combine-extensions",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-decode-numeric-character-reference",
+      "version": "2.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-decode-string",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-edit-map",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-encode",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-html-tag-name",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-normalize-identifier",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-resolve-all",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-sanitize-uri",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-subtokenize",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-symbol",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "micromark-util-types",
+      "version": "2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mode-watcher",
+      "version": "1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Svecosystem <https://github.com/svecosystem>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "svelte-toolbelt",
+      "version": "0.7.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "runed",
+      "version": "0.23.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mrmime",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (https://lukeed.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ms",
+      "version": "2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Vercel, Inc.",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "parse5",
+      "version": "8.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "path-key",
+      "version": "3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pkce-challenge",
+      "version": "5.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2019",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "property-information",
+      "version": "7.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rehype-highlight",
+      "version": "7.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rehype-katex",
+      "version": "7.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Junyoung Choi <fluke8259@gmail.com> (https://rokt33r.github.io)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rehype-stringify",
+      "version": "10.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark",
+      "version": "15.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-breaks",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-gfm",
+      "version": "4.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-html",
+      "version": "16.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-math",
+      "version": "6.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Junyoung Choi <fluke8259@gmail.com> (https://rokt33r.github.io)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-parse",
+      "version": "11.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-rehype",
+      "version": "11.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "remark-stringify",
+      "version": "11.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "runed",
+      "version": "0.25.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "shebang-command",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Kevin Mårtensson <kevinmartensson@gmail.com> (github.com/kevva)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "shebang-regex",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "sirv",
+      "version": "3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Luke Edwards",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "space-separated-tokens",
+      "version": "2.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "stringify-entities",
+      "version": "4.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "style-mod",
+      "version": "4.1.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "style-to-object",
+      "version": "1.0.14",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2017 Menglin \"Mark\" Xu <mark@remarkablemark.org>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "svelte",
+      "version": "5.57.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "svelte-sonner",
+      "version": "1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Robert Soriano",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "runed",
+      "version": "0.28.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "svelte-toolbelt",
+      "version": "0.10.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "esrap",
+      "version": "2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tabbable",
+      "version": "6.5.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 David Clark",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tailwind-merge",
+      "version": "3.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021 Dany Castillo",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tailwind-variants",
+      "version": "3.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Tailwid Variants",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "totalist",
+      "version": "3.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "trim-lines",
+      "version": "3.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "trough",
+      "version": "2.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tw-animate-css",
+      "version": "1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Wombosvideo",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unified",
+      "version": "11.0.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unist-util-is",
+      "version": "6.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unist-util-position",
+      "version": "5.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unist-util-remove-position",
+      "version": "5.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unist-util-stringify-position",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unist-util-visit",
+      "version": "5.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "unist-util-visit-parents",
+      "version": "6.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "uuid",
+      "version": "13.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2010-2020 Robert Kieffer and other contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vaul-svelte",
+      "version": "1.0.0-next.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 Hunter Johnston; Copyright (c) 2023 Emil Kowalski",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vfile",
+      "version": "6.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vfile-location",
+      "version": "5.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "web-namespaces",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zimmerframe",
+      "version": "1.1.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2023 [these people](https://github.com/Rich-Harris/zimmerframe/graphs/contributors)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zod",
+      "version": "4.6.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Colin McDonnell",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zwitch",
+      "version": "2.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "xxHash",
+      "version": "b13171",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2012-2021 Yann Collet",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@ggml-org/llama-brand",
+      "version": "0.1.0",
+      "licenses": [
+        {
+          "expression": "CC-BY-NC-4.0 AND MIT AND OFL-1.1"
+        }
+      ],
+      "copyright": "Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@lucide/svelte",
+      "version": "1.46.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2026 Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@modelcontextprotocol/client",
+      "version": "2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC.",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@modelcontextprotocol/core",
+      "version": "2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC.",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@ungap/structured-clone",
+      "version": "1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2021, Andrea Giammarchi, @WebReflection",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hast-util-from-dom",
+      "version": "5.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Keith McKnight <keith@mcknig.ht>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "isexe",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Isaac Z. Schlueter and Contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "which",
+      "version": "2.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Isaac Z. Schlueter and Contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "dexie",
+      "version": "4.4.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2014-2017 David Fahlander",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "entities",
+      "version": "9.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Felix Böhm",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "highlight.js",
+      "version": "11.11.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2006, Ivan Sagalaev.",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pele",
+      "version": "1.13.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2026 kepano; Copyright (c) 2026 Lucide Icons and Contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
         }
       ]
     },

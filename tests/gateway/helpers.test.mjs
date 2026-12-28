@@ -27,4 +27,22 @@ describe("a helper beside Cocoon", () => {
     const { json } = await bridge.runDocxCli("one", "read", [], {});
     assert.equal(json.text, "Été à Québec");
   });
+
+  it("in Python leaves nothing beside the files of Cocoon", async (t) => {
+    const python = [process.env.COCOON_PYTHON_BIN, ...(process.env.PATH ?? "").split(path.delimiter).flatMap((one) => ["python3", "python.exe"].map((name) => path.join(one, name)))].find((one) => one && fs.existsSync(one));
+    if (!python) return t.skip("no Python here");
+    const adapters = path.join(dir, "python_runtime", "cocoon_adapters");
+    fs.mkdirSync(adapters, { recursive: true });
+    for (const [name, text] of [["__init__.py", ""], ["words.py", "OK = '{\"ok\": true}'"], ["cli.py", "from cocoon_adapters.words import OK\nprint(OK)"]]) fs.writeFileSync(path.join(adapters, name), text);
+    const before = process.env.COCOON_PYTHON_BIN;
+    delete process.env.COCOON_PYTHON_BIN;
+    try {
+      const bridge = new AdapterBridge({ pythonBin: python, pythonPath: path.dirname(adapters), dataDir: path.join(dir, "data"), tessdataDir: dir, binDir: dir, cocoonRoot: dir });
+      assert.equal((await bridge.runPythonAdapter("one", "read", {})).json?.ok, true);
+    } finally {
+      if (before !== undefined) process.env.COCOON_PYTHON_BIN = before;
+    }
+    assert.deepEqual(fs.readdirSync(adapters).sort(), ["__init__.py", "cli.py", "words.py"]);
+    assert.ok(fs.existsSync(path.join(dir, "data", "cache", "python")), "and it is not compiled again each time");
+  });
 });

@@ -212,6 +212,8 @@ export class AdapterBridge {
 
     if (!envPythonOverride && path.isAbsolute(this.paths.pythonBin)) {
       extraEnv.PYTHONNOUSERSITE = "1";
+      // What Python has compiled, or it does it again each time: in the app it would change what was signed.
+      extraEnv.PYTHONPYCACHEPREFIX = path.join(this.paths.dataDir, "cache", "python");
     }
 
     const args = [
