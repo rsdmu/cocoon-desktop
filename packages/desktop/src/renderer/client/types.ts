@@ -92,6 +92,8 @@ export interface CocoonClient {
   patchSettings(values: Partial<Settings>): Promise<Settings>;
   resetSettings(keys?: string[]): Promise<Settings>;
   model(): Promise<ModelReadinessStatus>;
+  /** The person begins to write: the assistant gets ready meanwhile. */
+  warmModel(): Promise<void>;
   prepareModel(upgrade?: boolean): Promise<void>;
   cancelModel(): Promise<ModelReadinessStatus>;
   rollbackModel(): Promise<ModelReadinessStatus>;

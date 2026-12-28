@@ -16,6 +16,7 @@ import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
 import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import { warm } from "./composer/warm.js";
 import "./Composer.css";
 
 interface ComposerProps {
@@ -119,6 +120,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           onChange={({ target: { value, selectionEnd } }) => {
             setAsked(false);
             setRefusal(null);
+            if (!draft.text) warm();
             changeDraft(key, () => ({ text: value }));
             lists.follow(value, selectionEnd, value.length > draft.text.length);
           }}

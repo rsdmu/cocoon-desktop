@@ -53,7 +53,7 @@ let setLink: (link: "on" | "off") => void;
 
 async function start(more: Partial<AppState> = {}) {
   const raw = {
-    ...fake,
+    ...fake, warmModel: async () => undefined,
     state: async () => app(more),
     events: (onEvent: typeof emit, onLink: typeof setLink) => {
       emit = onEvent;

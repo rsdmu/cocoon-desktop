@@ -109,6 +109,8 @@ export class MockClient extends OfficeLinks implements CocoonClient {
   model(): Promise<ModelReadinessStatus> {
     return this.reply(() => this.held.app.model);
   }
+  warmModel = async (): Promise<void> => undefined;
+
   prepareModel(upgrade = false): Promise<void> {
     return this.reply(() => {
       if (!this.preparing) void this.prepare(upgrade ? "upgrade" : "install");

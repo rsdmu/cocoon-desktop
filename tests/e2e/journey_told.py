@@ -161,3 +161,25 @@ def test_the_assistant_is_not_there(person: Person) -> None:
     page.get_by_role("link", name=person.t("shell.notReady"), exact=True).click()
     page.wait_for_url(re.compile("#/settings/model"))
     expect(page.get_by_role("heading", level=1)).to_be_visible()
+
+
+def test_what_is_still_to_be_read_is_said(person: Person) -> None:
+    ask_from_home(person, "Question alpha")
+    for left, words in ((2016, person.pick("2,016 files are still to be read. Ask again", "Il reste 2\u202f016 fichiers à lire. Redemandez")), (1, person.pick("One file is still to be read.", "Il reste un fichier à lire."))):
+        told(person, lambda message, left=left: message.update(filesLeft=left))
+        expect(person.talk.get_by_text(re.compile(re.escape(words).replace("\u202f", r"\s")))).to_have_count(1)
+        person.page.unroute_all()
+
+
+def test_the_assistant_gets_ready_at_the_first_letter(person: Person) -> None:
+    """Once, while one writes, and never again at each word."""
+    asked: list[str] = []
+    person.page.on("request", lambda request: asked.append(request.method) if request.url.endswith("/api/model/warm") else None)
+    person.composer.click()
+    person.page.wait_for_timeout(300)
+    assert asked == []
+    person.page.keyboard.type("Bonjour à tous")
+    person.composer.fill("")
+    person.page.keyboard.type("Encore")
+    person.page.wait_for_timeout(300)
+    assert asked == ["POST"]

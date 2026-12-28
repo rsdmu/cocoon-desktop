@@ -1,9 +1,9 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { Approval, Attachment, ChangeSet, ChatMessage, DocSummary, Selection } from "@cocoon/shared";
 import { Button, Chip, IconButton, toast, type IconName } from "@cocoon/kit";
-import { useSay, useT } from "../../i18n/index.js";
-import { chatWords } from "../../i18n/chat.js";
-import { actions, usePlugins } from "../../client/store.js";
+import { plural, useSay, useT } from "../../i18n/index.js";
+import { chatWords, counted } from "../../i18n/chat.js";
+import { actions, useLocale, usePlugins } from "../../client/store.js";
 import { toClipboard } from "../copy.js";
 import { ApprovalCard } from "../approvals/Approval.js";
 import { tell } from "../areas.js";
@@ -128,7 +128,8 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const t = useT(chatWords);
   const [again, ask] = useRetry(message);
   const [told, setTold] = useState(false);
-  const { steps, compared, remembered, offer, used } = message;
+  const locale = useLocale();
+  const { steps, compared, remembered, offer, used, filesLeft } = message;
   const streaming = message.status === "streaming";
   // What the person stopped did not fail.
   const failedStep = message.status !== "stopped" && steps.some((step) => step.status === "failed");
@@ -161,6 +162,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
+      {message.status === "done" && filesLeft ? <p className="ch-stopped">{plural(locale, filesLeft, ...counted.left[locale])}</p> : null}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
       {!streaming && <Remembered message={message} />}
