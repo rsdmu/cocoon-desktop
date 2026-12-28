@@ -11,6 +11,7 @@ import docx
 import pytest
 from playwright.sync_api import Locator, expect
 
+from .journey_approvals import connect
 from .journey_composer import drop, items
 from .journey_home import ask_from_home, go_home, rows
 from .journey_many import new_or_open
@@ -555,3 +556,49 @@ def test_an_answer_that_had_no_assistant_is_asked_again(person: Person, cocoon: 
     person.answered()
     expect(person.talk.get_by_text(person.t("chat.failedModelMissing"))).to_have_count(0)
     expect(person.talk.locator("li:not([data-mine])[data-message]").last).to_contain_text(re.compile(r"\w{3}"))
+
+
+def test_a_conversation_is_named_from_its_head(person: Person) -> None:
+    page = person.page
+    ask_from_home(person, "Question alpha")
+    field = page.get_by_role("textbox", name=person.t("chat.nameField"), exact=True)
+
+    def rename() -> None:
+        person.button("chat.more").click()
+        page.get_by_role("menuitem", name=person.t("chat.rename"), exact=True).click()
+        expect(field).to_be_focused()
+
+    rename()
+    page.keyboard.type("Nobody")
+    page.keyboard.press("Escape")
+    expect(person.button("chat.renameThis", name="Question alpha")).to_be_visible()
+    rename()
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Le toit")
+    page.keyboard.press("Enter")
+    expect(person.button("chat.renameThis", name="Le toit")).to_be_visible()
+    page.reload()
+    expect(person.button("chat.renameThis", name="Le toit")).to_be_visible(timeout=LONG)
+
+
+@pytest.mark.account
+def test_a_sign_in_that_ends_while_one_chooses(person: Person, cocoon: Cocoon) -> None:
+    """The way back stands in the window where one was choosing."""
+    page = person.page
+    connect(person)
+    page.route(re.compile(r"/api/connectors/google_workspace/items"), lambda route: route.fulfill(json=[]))
+    with page.expect_response("**/api/state") as read:
+        page.reload()
+    google = next(one for one in read.value.json()["connectors"] if one["id"] == "google_workspace")
+    chooser = page.get_by_test_id("connector-picker")
+    for stage, word in (("expired", "signInAgain"), ("off", "goConnections")):
+        cocoon.event(type="connector", connector=google)
+        person.visit("")
+        person.button("composer.attach").click()
+        page.get_by_role("menuitem", name=re.compile(f"^{re.escape(person.t('composer.groupAccounts'))}")).click()
+        page.get_by_role("option", name=re.compile("Google")).click()
+        expect(chooser.get_by_role("searchbox")).to_be_visible()
+        cocoon.event(type="connector", connector={**google, "state": stage})
+        person.button(f"connector.{word}", chooser).click()
+        page.wait_for_url(re.compile("#/connections/google_workspace"))
+        expect(chooser).to_have_count(0)

@@ -1,4 +1,4 @@
-import type { Connector, ModelReadinessStatus, Plugin, Settings } from "@cocoon/shared";
+import type { AppState, ModelReadinessStatus, Settings } from "@cocoon/shared";
 import type { Choices } from "./choices.js";
 import type { WordsInbox } from "./deltas.js";
 import type { Edits } from "./edits/index.js";
@@ -6,7 +6,7 @@ import {
   dropDevice, dropDoc, dropPlugin, dropSession, putApp, putApproval, putChangeSet, putConnector, putDetail, putDevice, putMessage,
   putPlugin, putSession,
 } from "./reduce.js";
-import { update } from "./state.js";
+import { getState, update, type StoreState } from "./state.js";
 import type { CocoonClient } from "./types.js";
 
 type Method = (...args: never[]) => Promise<unknown>;
@@ -31,6 +31,20 @@ export function listening(raw: CocoonClient, { edits, words, choices }: Parts, a
       if (before) await before(args as never);
       const answer = await source[name].apply(raw, args);
       if (alive()) keep(answer as never, args as never);
+      return answer;
+    };
+  };
+  /**
+   * The answer says how it was when the request was treated. An event of the same thing may be read before it, by
+   * another connection, and says what came after: then the answer changes nothing.
+   */
+  const wrapUnlessNewer = <K extends keyof CocoonClient, T extends Awaited<ReturnType<Extract<CocoonClient[K], Method>>>>(
+    name: K, held: (app: AppState | null, answer: T) => unknown, put: (state: StoreState, answer: T) => StoreState,
+  ): void => {
+    table[name] = async (...args) => {
+      const before = getState().app;
+      const answer = await source[name].apply(raw, args) as T;
+      if (alive() && held(getState().app, answer) === held(before, answer)) update((s) => put(s, answer));
       return answer;
     };
   };
@@ -67,22 +81,23 @@ export function listening(raw: CocoonClient, { edits, words, choices }: Parts, a
   wrap("revokeGrant", (_, [id]) => update((s) => putApp(s, { grants: (s.app?.grants ?? []).filter((g) => g.id !== id) })));
   wrap("connectors", (connectors) => update((s) => putApp(s, { connectors })));
   for (const name of ["setupConnector", "connect", "cancelConnect", "disconnect", "patchConnector"] as const) {
-    wrap(name, (connector: Connector) => update((s) => putConnector(s, connector)));
+    wrapUnlessNewer(name, (app, { id }) => app?.connectors.find((one) => one.id === id), putConnector);
   }
   wrap("plugins", (plugins) => update((s) => putApp(s, { plugins })));
   for (const name of ["installPlugin", "acceptPlugin", "patchPlugin"] as const) {
-    wrap(name, (plugin: Plugin) => update((s) => putPlugin(s, plugin)));
+    wrapUnlessNewer(name, (app, { id }) => app?.plugins.find((one) => one.id === id), putPlugin);
   }
   wrap("removePlugin", (_, [id]) => update((s) => dropPlugin(s, id)));
   wrap("devices", (devices) => update((s) => putApp(s, { devices })));
-  wrap("decideDevice", (device) => update((s) => putDevice(s, device)));
+  wrapUnlessNewer("decideDevice", (app, { id }) => app?.devices.find((one) => one.id === id), putDevice);
   wrap("revokeDevice", (_, [id]) => update((s) => dropDevice(s, id)));
   heard.resetSettings = (keys) => choices.make({}, () => raw.resetSettings(keys));
   for (const name of ["settings", "patchSettings"] as const) {
     wrap(name, (settings: Settings) => update((s) => putApp(s, { settings: choices.over(settings) })));
   }
   for (const name of ["model", "cancelModel", "rollbackModel"] as const) {
-    wrap(name, (model: ModelReadinessStatus) => update((s) => putApp(s, { model })));
+    wrapUnlessNewer(name, (app) => app?.model, (s, model: ModelReadinessStatus) => putApp(s, { model }));
   }
+  wrap("cancelVoice", (voice) => update((s) => putApp(s, { voice })));
   return heard;
 }

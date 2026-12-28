@@ -60,6 +60,18 @@ export function useField(key: string) {
       caret.current = at;
       changeDraft(key, () => ({ text: words }));
     },
+    /** Words that came by themselves become one step of the field: « Undo » gives back `before`, what they replaced included. */
+    settle: (before: string, start: number, end: number, words: string) => {
+      const area = field.current;
+      if (!area) return;
+      const { value, selectionEnd } = area;
+      area.readOnly = false;
+      area.value = before;
+      area.setSelectionRange(start, end);
+      // The only way a page has to write in the field's own history.
+      if (!document.execCommand?.("insertText", false, words)) area.value = value;
+      area.setSelectionRange(selectionEnd, selectionEnd);
+    },
     focus: () => field.current?.focus(),
   };
 }
