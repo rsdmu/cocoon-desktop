@@ -88,6 +88,8 @@ class Room:
 
     def closed(self) -> None:
         self.person.until("() => window.tracks.length > 0 && window.tracks.every(one => one.readyState === 'ended')")
+        # A voice out of a loudspeaker is a voice of the meeting.
+        assert self.person.page.evaluate("() => window.asked.echoCancellation") is False
 
 
 @pytest.mark.account

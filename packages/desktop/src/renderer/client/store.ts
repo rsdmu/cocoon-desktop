@@ -9,7 +9,7 @@ import { listening } from "./listening.js";
 import { LOCAL, addMessage, dropMessage, dropSession, putApp, putMessage, reduce, sortSessions } from "./reduce.js";
 import { asClientError, toastError } from "./say.js";
 import { emptyState, getState, selectionCell, stateCell, update } from "./state.js";
-import type { CocoonClient } from "./types.js";
+import type { CocoonClient, Step } from "./types.js";
 
 export * from "./hooks.js";
 export type { StoreState } from "./state.js";
@@ -255,7 +255,7 @@ export const actions = {
       return answer;
     }))),
   /** Shown at once. The promise ends when the gateway has it; a failure has already been said. `step`: « undo » takes back this alone. */
-  edit: (docId: string, ops: DocOp[], how: { step?: boolean } = {}): Promise<CanvasDoc> => now().edits.edit(docId, ops, how.step),
+  edit: (docId: string, ops: DocOp[], how: { step?: Step } = {}): Promise<CanvasDoc> => now().edits.edit(docId, ops, how.step),
   undo: (docId: string): Promise<CanvasDoc> => quiet(said(client().undo(docId))),
   redo: (docId: string): Promise<CanvasDoc> => quiet(said(client().redo(docId))),
   settle: (docId: string, setId: string, choice: { accept?: string[] | "all"; reject?: string[] | "all" }) =>
