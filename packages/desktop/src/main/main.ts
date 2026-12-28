@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, screen, session, shell, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, screen, session, shell, systemPreferences, type Rectangle } from "electron";
 import { diskFull, isDiskFull } from "@cocoon/gateway";
 import { compose, type Composed } from "./services/compose.js";
 import { createElectronHost, createSafeKeeper } from "./services/hostElectron.js";
@@ -20,6 +20,8 @@ const DOCK_ICON = path.resolve(here, "../../assets/icon/dock.png");
 
 let cocoon: Composed | null = null;
 let mainWindow: BrowserWindow | null = null;
+/** The address of our own page, without its path. */
+let home = "";
 let quitting = false;
 let writeBounds = () => {};
 
@@ -129,7 +131,8 @@ function openWindow(composed: Composed): BrowserWindow {
       allowRunningInsecureContent: false,
     },
   });
-  keepAtHome(window, page.origin);
+  home = page.origin;
+  keepAtHome(window, home);
   rememberBounds(window);
   if (maximized) window.maximize();
   window.once("ready-to-show", () => window.show());
@@ -199,11 +202,20 @@ function staysOpen(composed: Composed): boolean {
   return !leaves;
 }
 
+/** Our own page may hear once the files of the voice are there; it asks for the microphone only after a press. */
+const hears = (url: string): boolean => cocoon?.services.voice.status()?.state === "ready" && URL.canParse(url) && new URL(url).origin === home;
+
 function denyPermissions(): void {
-  // « Copy » buttons write plain words to the clipboard after a click; nothing else is ever granted.
-  const allowed = (permission: string) => permission === "clipboard-sanitized-write";
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(allowed(permission)));
-  session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed(permission));
+  // « Copy » buttons write plain words to the clipboard after a click. Besides them, the sound of the microphone, never an image.
+  const isCopy = (permission: string) => permission === "clipboard-sanitized-write";
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => {
+    const { mediaTypes = [], requestingUrl } = details as Electron.MediaAccessPermissionRequest;
+    if (permission !== "media" || mediaTypes.join() !== "audio" || !hears(requestingUrl)) return answer(isCopy(permission));
+    // The Mac asks the person itself, the first time.
+    if (process.platform !== "darwin") return answer(true);
+    void systemPreferences.askForMediaAccess("microphone").then(answer, () => answer(false));
+  });
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, { mediaType }) => isCopy(permission) || (permission === "media" && mediaType === "audio" && hears(origin)));
 }
 
 async function start(): Promise<void> {

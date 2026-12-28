@@ -87,7 +87,7 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       bus.emit({ type: "doc_closed", sessionId, docId: id });
     },
 
-    apply(id, baseRevision, ops, by, { step = false } = {}) {
+    apply(id, baseRevision, ops, by, { step = false, join } = {}) {
       const record = find(id);
       if (baseRevision !== record.revision) throw new GatewayError("stale", WORDS.stale, toCanvas(record));
       checkOps(ops);
@@ -96,8 +96,8 @@ export function createDocs({ vault, bus, files, grants, sessions, settings, exam
       const view = applyOps(record.present, stamped);
       adoptImages(vault, uploads, record, ops);
       if (ops.some((op) => op.op === "set_title")) record.autoTitle = false;
-      const key = by.author === "cocoon" ? DRAFT : editKey(ops);
-      return commit(record, view, by, { label: labelOf(ops), key: step ? null : key });
+      const key = by.author === "cocoon" ? DRAFT : join ? `join:${join}` : editKey(ops);
+      return commit(record, view, by, { label: labelOf(ops), key: step ? null : key, long: by.author === "cocoon" || Boolean(join) });
     },
 
     undo: (id, deviceId) => walk(id, deviceId, "undo"),

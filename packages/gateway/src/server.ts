@@ -10,6 +10,7 @@ import { entryRoutes } from "./http/routes/entry.js";
 import { linkRoutes } from "./http/routes/links.js";
 import { memoryRoutes } from "./http/routes/memory.js";
 import { sessionRoutes } from "./http/routes/sessions.js";
+import { voiceRoutes } from "./http/routes/voice.js";
 import { createPortions } from "./http/portions.js";
 import { assertOwnAddress, assertOwnPage, createRateLimit, type Door } from "./http/security.js";
 import { createEventHub } from "./http/sse.js";
@@ -62,13 +63,13 @@ const toStderr = (error: unknown): void => {
 export function createGateway(services: Services, options: GatewayOptions): Gateway {
   const onError = options.onError ?? toStderr;
   const hub = createEventHub(services, options.pingTime);
-  const router = createRouter([...entryRoutes, ...sessionRoutes, ...memoryRoutes, ...docRoutes, ...linkRoutes, ...computerRoutes], {
+  const router = createRouter([...entryRoutes, ...sessionRoutes, ...memoryRoutes, ...docRoutes, ...linkRoutes, ...computerRoutes, ...voiceRoutes], {
     services,
     hub,
     limit: createRateLimit(),
     portions: createPortions(),
   });
-  const statics = createStatics(options.rendererDir);
+  const statics = createStatics(options.rendererDir, () => services.voice.status() !== null);
   const open = new Map<Door, Promise<Listener>>();
   /** Word's address is written in its manifest: the window must never settle on its port. */
   const ownPorts = new Set([options.wordPort ?? GATEWAY.wordPort, options.phonePort ?? GATEWAY.phonePort]);

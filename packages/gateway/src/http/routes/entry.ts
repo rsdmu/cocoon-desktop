@@ -3,6 +3,7 @@ import { cleanName, oneOf, text, type Json } from "../body.js";
 import { notAllowed, notFound } from "../errors.js";
 import { open, scoped, streaming, type OpenContext, type Route } from "../router.js";
 import { stateFor } from "../scope.js";
+import { voiceFor } from "./voice.js";
 
 const KINDS = ["desktop", "browser", "word", "phone"] as const;
 const TRIES = 10;
@@ -44,7 +45,9 @@ export const entryRoutes: Route[] = [
     context.limit.take(from(context, "wait"), 240);
     return context.services.devices.askState(context.param("id"), text(await context.body(), "secret", 512));
   }),
-  scoped("GET", "/api/state", ({ services, device, guard }) => {
+  scoped("GET", "/api/state", (context) => {
+    const { services, device, guard } = context;
+    const voice = voiceFor(context);
     const { settings, sessions, connectors, plugins, devices, grants, system, host, version } = services;
     const state: AppState = {
       version,
@@ -58,6 +61,7 @@ export const entryRoutes: Route[] = [
       model: system.model(),
       me: { deviceId: device.id, kind: device.kind, scope: device.scope },
       host: hostFor(device, host.abilities()),
+      ...(voice ? { voice } : {}),
     };
     return stateFor(guard, device, state);
   }),

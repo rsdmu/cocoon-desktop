@@ -39,6 +39,7 @@ import type {
   SessionDetail,
   SessionSummary,
   Settings,
+  VoiceStatus,
   WordStatus,
   MemoryLine,
   MemoryTold,
@@ -211,8 +212,9 @@ export interface DocsPort {
   /**
    * Throws `stale` with the current doc when `baseRevision` is not the live one.
    * `step`: these ops are undone alone, joined neither to the edit before nor to the one after.
+   * `join`: undone with the edits before it that said the same, one after the other, however long they take.
    */
-  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }, options?: { step?: boolean }): CanvasDoc;
+  apply(id: string, baseRevision: number, ops: DocOp[], by: { deviceId: string; author: "user" | "cocoon" }, options?: { step?: boolean; join?: string }): CanvasDoc;
   undo(id: string, deviceId: string): CanvasDoc;
   redo(id: string, deviceId: string): CanvasDoc;
   /** `instead`: proposals that still wait, and that this one says again with more. They become `replaced`. */
@@ -370,6 +372,19 @@ export interface SystemPort {
   examplePath(id: string): string;
 }
 
+/** Sound into words, on this computer. The sound stays in memory, and goes with the last word. */
+export interface VoicePort {
+  /** Null: nothing here turns sound into words, and no microphone is shown. */
+  status(): VoiceStatus | null;
+  prepare(): void;
+  cancel(): Promise<VoiceStatus>;
+  remove(): Promise<VoiceStatus>;
+  /** All that was said since the part 0. Throws `model_missing`, `busy` for a second voice, `model_failed`. */
+  dictate(id: string, part: number, last: boolean, wav: Buffer): Promise<string>;
+  drop(id: string): void;
+  dispose(): Promise<void>;
+}
+
 export interface Services {
   bus: Bus;
   settings: SettingsPort;
@@ -386,6 +401,7 @@ export interface Services {
   word: WordPort;
   tls: TlsPort;
   system: SystemPort;
+  voice: VoicePort;
   host: HostPort;
   version: string;
 }

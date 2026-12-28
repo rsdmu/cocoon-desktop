@@ -61,11 +61,12 @@ export const BASE_HEADERS: Record<string, string> = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-export function pageHeaders(word: boolean): Record<string, string> {
+/** `hears`: this page may ask for the microphone. The browser, or the window, still asks the person. */
+export function pageHeaders({ word, hears }: { word: boolean; hears: boolean }): Record<string, string> {
   return {
     "Content-Security-Policy": policy(word),
     "Permissions-Policy":
-      "accelerometer=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()",
+      `accelerometer=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(${hears ? "self" : ""}), midi=(), payment=(), serial=(), usb=()`,
     // Office opens its own dialogs from the pane and needs to keep a hand on them.
     "Cross-Origin-Opener-Policy": word ? "same-origin-allow-popups" : "same-origin",
     ...(word ? {} : { "X-Frame-Options": "DENY" }),

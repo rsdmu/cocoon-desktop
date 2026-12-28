@@ -210,9 +210,13 @@ export function stateFor(guard: Guard, device: Device, state: AppState): AppStat
   };
 }
 
+/** A window of this computer: neither Word nor a phone. Only there does one speak to Cocoon. */
+export const isWindow = ({ kind }: Device): boolean => kind === "desktop" || kind === "browser";
+const OF_VOICE: ReadonlySet<GatewayEvent["type"]> = new Set<GatewayEvent["type"]>(["voice", "recording", "recording_deleted", "spoken"]);
+
 /** The event as this device may see it, or null. A new type of event stays on the computer until it is listed here. */
 export function eventFor(guard: Guard, device: Device, event: GatewayEvent): GatewayEvent | null {
-  if (guard.isAdmin()) return event;
+  if (guard.isAdmin()) return OF_VOICE.has(event.type) && !isWindow(device) ? null : event;
   switch (event.type) {
     case "hello":
     case "ping":
