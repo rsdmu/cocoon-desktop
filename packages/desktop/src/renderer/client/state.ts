@@ -7,6 +7,7 @@ export interface StoreState {
   docs: Record<string, CanvasDoc>;
   changeSets: Record<string, ChangeSet[]>;
   modelProgress: ModelSetupProgressEvent | null;
+  voiceProgress: ModelSetupProgressEvent | null;
 }
 
 /** A value outside React, replaced and never changed in place, so that `Object.is` says what moved. */
@@ -27,7 +28,7 @@ export function cell<T>(first: T) {
   };
 }
 
-export const emptyState = (): StoreState => ({ link: "off", app: null, details: {}, docs: {}, changeSets: {}, modelProgress: null });
+export const emptyState = (): StoreState => ({ link: "off", app: null, details: {}, docs: {}, changeSets: {}, modelProgress: null, voiceProgress: null });
 
 export const stateCell = cell<StoreState>(emptyState());
 export const selectionCell = cell<Selection | null>(null);

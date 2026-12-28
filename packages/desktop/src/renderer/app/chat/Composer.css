@@ -51,7 +51,7 @@
   opacity: 1;
 }
 
-.ch-composer textarea:read-only {
+.ch-composer textarea:read-only:not([data-spoken]) {
   color: var(--ct-ink-2);
 }
 

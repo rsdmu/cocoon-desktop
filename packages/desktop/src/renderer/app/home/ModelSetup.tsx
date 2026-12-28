@@ -29,7 +29,7 @@ export function sizeOf(model: ModelReadinessStatus, progress: ModelSetupProgress
 export type Say = (key: keyof typeof homeWords.en, values?: Record<string, string | number>) => string;
 
 /** One line says what goes on; the amount stands under it while it grows. */
-function phaseWords(t: Say, { phase, totalBytes }: ModelSetupProgressEvent): string {
+export function phaseWords(t: Say, { phase, totalBytes }: ModelSetupProgressEvent): string {
   if (phase === "verifying") return t("modelVerifying");
   if (phase === "activating") return t("modelActivating");
   return phase === "downloading" && totalBytes > 0 ? t("modelProgress") : t("modelChecking");
@@ -49,7 +49,7 @@ export const isTight = (model: ModelReadinessStatus, size: number) => {
 
 /** One sentence for each reason, with what to do. Without a reason, what to look at first. */
 const FAILED = { network: "modelNetwork", space: "modelFull", damaged: "modelDamaged", other: "modelOther" } as const;
-const failedWords = (t: Say, { why }: ModelSetupProgressEvent): string => t(why ? FAILED[why] : "modelFailedLine");
+export const failedWords = (t: Say, { why }: ModelSetupProgressEvent): string => t(why ? FAILED[why] : "modelFailedLine");
 
 /** What is asked of the computer again while its disk is full: the person makes room elsewhere, then comes back. */
 const LOOK_MS = 15_000;
