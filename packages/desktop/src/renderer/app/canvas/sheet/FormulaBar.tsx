@@ -20,12 +20,14 @@ interface FormulaBarProps {
   onFunction: (index: number) => void;
   /** The colour of the cell in a word, for who has no pointer to rest on it. The grid reads it out. */
   colour?: string;
+  /** The file its value was read in, and the way there. */
+  source?: { place: string; onOpen: () => void };
 }
 
 const inSight = (item: HTMLElement | null) => item?.scrollIntoView?.({ block: "nearest" });
 
 /** One line: the cell's name, what it holds, the tools; and the functions that fit what is being typed. */
-export function FormulaBar({ name, colour, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
+export function FormulaBar({ name, colour, source, t, editing, help, children, tools, onGo, onAccept, onCancel, onFunction }: FormulaBarProps) {
   const [goTo, setGoTo] = useState<string | null>(null);
   /** Why one cannot go there: it names no cell, or one past the end of every sheet. */
   const [lost, setLost] = useState<"rangeBad" | "cellPast" | null>(null);
@@ -48,6 +50,7 @@ export function FormulaBar({ name, colour, t, editing, help, children, tools, on
       {lost && <div className="csh-tip csh-lost" role="alert">{t(lost, { cell: LAST_CELL })}</div>}
       {children}
       {colour && !editing && <span className="csh-colour" aria-hidden="true">{colour}</span>}
+      {source && !editing && <IconButton icon="file" label={t("readIn", { place: source.place })} onPress={source.onOpen} />}
       {editing ? (
         <div className="csh-tools">
           <IconButton icon="close" label={t("cancel")} keys="Escape" onPress={onCancel} />

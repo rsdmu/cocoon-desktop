@@ -68,6 +68,18 @@ export class GatewayError extends Error {
   }
 }
 
+/** From Node, from Python, from SQLite, and from Windows. */
+const NO_ROOM = /ENOSPC|EDQUOT|No space left on device|Disk quota exceeded|not enough space on the disk|disk is full/;
+/** The disk has no room left, or none left for this person. */
+export const isDiskFull = (error: unknown): boolean =>
+  error instanceof Error && NO_ROOM.test(`${(error as NodeJS.ErrnoException).code} ${error.message}`);
+
+export const diskFull = (): GatewayError =>
+  new GatewayError("internal", {
+    en: "The disk of this computer is full. Free some space, then try again.",
+    fr: "Le disque de cet ordinateur est plein. Libérez de l’espace, puis réessayez.",
+  });
+
 export interface Bus {
   emit(event: GatewayEvent): void;
   on(listener: (event: GatewayEvent) => void): () => void;
@@ -77,6 +89,14 @@ export interface Bus {
 export interface Vault {
   read<T>(name: string): T | null;
   write(name: string, value: unknown): void;
+  /** Writes the person's work: what the disk refuses stays in memory, is read from there, and is tried again until the disk takes it. */
+  keep(name: string, value: unknown): void;
+  /** This record, or any, is not on the disk yet. */
+  late(name?: string): boolean;
+  /** Called with the name of a late record that reached the disk. */
+  whenKept(listener: (name: string) => void): void;
+  /** Tries it all now, a last time before Cocoon quits. */
+  flush(): void;
   remove(name: string): void;
   list(folder: string): string[];
   /** The room a record takes on the disk; 0 when there is none. */
@@ -181,8 +201,10 @@ export interface FilesPort {
 }
 
 export interface DocsPort {
-  open(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string }): Promise<CanvasDoc>;
-  start(sessionId: string, input: { kind: DocKind; title?: string; content?: DocContent; author?: "user" | "cocoon" }): CanvasDoc;
+  /** `kept: false`: only a file that was just given, not one kept with a work of the conversation. */
+  open(sessionId: string, input: { path: string } | { uploadId: string; kept?: boolean } | { exampleId: string }): Promise<CanvasDoc>;
+  /** `uploads`: files given in the window that this work was made from. They are kept with it, and deleted with it. */
+  start(sessionId: string, input: { kind: DocKind; title?: string; content?: DocContent; author?: "user" | "cocoon"; uploads?: string[] }): CanvasDoc;
   fromWord(input: { sessionId: string; title: string; content: DocContent; docId?: string }): CanvasDoc;
   get(id: string): CanvasDoc;
   close(id: string, sessionId: string): void;
@@ -208,7 +230,8 @@ export interface DocsPort {
   source(id: string): { bytes: Buffer; mime: string };
   asset(id: string, assetId: string): { bytes: Buffer; mime: string };
   putUpload(name: string, bytes: Buffer): { uploadId: string; name: string; size: number };
-  getUpload(uploadId: string): { name: string; bytes: Buffer };
+  /** With `sessionId`, also a file kept with a work of that conversation. */
+  getUpload(uploadId: string, sessionId?: string): { name: string; bytes: Buffer };
 }
 
 /** What comes out of a request to the model. */

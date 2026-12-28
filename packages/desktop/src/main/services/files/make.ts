@@ -41,11 +41,11 @@ function blocksOf(content: DocContent): Extract<DocContent, { kind: "text" }>["b
 
 export function createMaker({ stash, office, host, settings, readGranted }: { stash: Stash; office: Office; host: HostPort; settings: SettingsPort; readGranted: Opener["readGranted"] }): Make {
   /** The file as it was opened; else the one on the disk, if it is still the same. */
-  function originalOf(doc: CanvasDoc, ids: string[], ext: string): Original | null {
+  async function originalOf(doc: CanvasDoc, ids: string[], ext: string): Promise<Original | null> {
     const kept = stash.original(ids, ext);
     if (kept || !doc.sourcePath || path.extname(doc.sourcePath).toLowerCase() !== ext) return kept;
     try {
-      const { bytes } = readGranted(doc.sourcePath);
+      const { bytes } = await readGranted(doc.sourcePath);
       const key = keyFor(bytes);
       return ids.some((id) => keyOf(id) === key) ? { key, bytes } : null;
     } catch {
@@ -55,7 +55,7 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
 
   async function renderDocx(doc: CanvasDoc, marked: boolean, locale: "en" | "fr", images: Images): Promise<Omit<Rendered, "mime" | "fileName">> {
     const blocks = blocksOf(doc.content);
-    const source = doc.content.kind === "text" ? originalOf(doc, blocks.map((b) => b.id), ".docx") : null;
+    const source = doc.content.kind === "text" ? await originalOf(doc, blocks.map((b) => b.id), ".docx") : null;
     const lost = !source && doc.sourcePath?.toLowerCase().endsWith(".docx") ? [warn.sourceGone] : [];
     if (!source) {
       const blank = await office.newDocx(doc.title);
@@ -96,22 +96,22 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
         return done(await host.printPdf(printPage(doc, locale, images)));
       }
       if (content.kind === "sheet" && format === "xlsx") {
-        return done(await office.writeSheet(content.sheets, originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale));
+        return done(await office.writeSheet(content.sheets, await originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale));
       }
       if (content.kind === "sheet") {
         const first = content.sheets[0] ?? { id: "empty", name: "", rows: [], charts: [] };
-        const source = originalOf(doc, [first.id], ".csv");
+        const source = await originalOf(doc, [first.id], ".csv");
         return done(writeCsv(first, source ? decode(source.bytes).text : undefined), content.sheets.length > 1 ? [warn.csvOneSheet] : []);
       }
       if (content.kind === "slides" && format === "pptx") {
-        return done(await office.writeSlides(content.slides, originalOf(doc, content.slides.map((s) => s.id), ".pptx")));
+        return done(await office.writeSlides(content.slides, await originalOf(doc, content.slides.map((s) => s.id), ".pptx")));
       }
       if (content.kind === "email" && format === "eml") return done(writeMail(content.email, locale, images));
       const blocks = blocksOf(content);
       return done(Buffer.from(format === "md" ? writeMarkdown(blocks) : writeText(blocks), "utf8"), blocks.some((b) => b.type === "image") ? [warn.imageLost] : []);
     } catch (error) {
       if (isRefusal(error)) throw error;
-      throw fail.notWritten();
+      throw fail.notWritten(error);
     }
   }
 }

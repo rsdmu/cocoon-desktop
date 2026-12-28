@@ -1,11 +1,9 @@
-import { LEAST_GB } from "@cocoon/shared";
+import { LEAST_GB, MOST_ATTACHMENTS } from "@cocoon/shared";
 import type { ComposerWord } from "../../../i18n/composer.js";
 import type { Draft } from "./drafts.js";
 import type { Around } from "./useAround.js";
 
 export const LIMIT = 8000;
-/** What one message takes beside its words; the gateway refuses more. */
-export const MOST_ITEMS = 20;
 /** The last characters before the limit are counted. */
 const NEAR = 500;
 export const isCounted = (length: number): boolean => LIMIT - length <= NEAR;
@@ -25,7 +23,7 @@ export function whyNot(draft: Draft, { linked, modelReady, weak, answer, command
   if (!modelReady && weak) return { key: "whyWeak", n: LEAST_GB, early: !empty };
   if (!modelReady) return { key: "whyModel", early: !empty };
   if (text.length > LIMIT) return { key: "whyLong", n: text.length - LIMIT, early: true };
-  if (items.length > MOST_ITEMS) return { key: "whyMany", n: items.length - MOST_ITEMS, early: true };
+  if (items.length > MOST_ATTACHMENTS) return { key: "whyMany", n: items.length - MOST_ATTACHMENTS, early: true };
   if (items.some((item) => item.part !== undefined)) return { key: "whyUploading" };
   if (items.some((item) => item.error)) return { key: "whyFailed" };
   if (answer) return { key: "whyRunning" };

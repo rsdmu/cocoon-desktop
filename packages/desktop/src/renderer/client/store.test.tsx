@@ -168,6 +168,33 @@ describe("edit", () => {
     expect(letter()).toBe(held);
   });
 
+  const onDisk = ({ unwritten: _, ...doc }: CanvasDoc): CanvasDoc => structuredClone(doc);
+  const told = (doc: CanvasDoc) => mock.emit({ type: "doc", sessionId: "s_letter", doc, by: { deviceId: "x", author: "user" } });
+
+  it("knows when the disk refuses the last changes, and when it has taken them, at the same revision", () => {
+    const held = letter();
+    told({ ...structuredClone(held), unwritten: true });
+    expect(letter().unwritten).toBe(true);
+    expect(letter().content).toBe(held.content);
+    told(onDisk(letter()));
+    expect(letter().unwritten).toBeUndefined();
+  });
+
+  it("hears that a change is on the disk before the answer to that change", async () => {
+    const real = mock.applyOps.bind(mock);
+    vi.spyOn(mock, "applyOps").mockImplementation(async (...args) => {
+      const silent = vi.spyOn(mock, "emit").mockImplementation(() => {});
+      const doc = { ...structuredClone(await real(...args)), unwritten: true as const };
+      silent.mockRestore();
+      told(doc);
+      told(onDisk(doc));
+      told(doc);
+      return doc;
+    });
+    const typed = await actions.edit("d_letter", [write("b_date", "typed")]);
+    expect([typed.unwritten, letter().unwritten, words(letter(), "b_date")]).toEqual([undefined, undefined, "typed"]);
+  });
+
   it("undoes after what was just typed has landed", async () => {
     const before = words(letter(), "b_date");
     void actions.edit("d_letter", [write("b_date", "typed")]);

@@ -222,3 +222,35 @@ def test_a_file_changed_elsewhere_is_opened_again(person: Person, cocoon: Cocoon
     person.button("canvas.openAgain", page.get_by_test_id("cv-ask-stale")).click()
     expect(person.work.get_by_text("Écrit ailleurs.").first).to_be_visible(timeout=LONG)
     assert file.read_bytes() == theirs
+
+
+def test_a_disk_that_refuses_is_told_until_it_takes_the_work(person: Person, cocoon: Cocoon) -> None:
+    page = person.page
+    letter(person, "Déjà gardé.")
+    page.wait_for_timeout(1500)
+    told = page.get_by_test_id("cv-unwritten")
+    expect(told).to_have_count(0)
+    folder = cocoon.folder / "data" / "vault" / "docs"
+    folder.chmod(0o500)
+    try:
+        page.keyboard.type(" Pas encore.")
+        expect(told).to_contain_text(person.t("canvas.unwritten"), timeout=LONG)
+        expect(told).to_have_role("alert")
+        # One goes on writing, and a reload loses nothing.
+        paper(person).click()
+        page.keyboard.press("End")
+        page.keyboard.type(" Ni ceci.")
+        page.wait_for_timeout(1500)
+        page.reload()
+        expect(paper(person)).to_have_text("Déjà gardé. Pas encore. Ni ceci.", timeout=LONG)
+        expect(told).to_be_visible()
+    finally:
+        folder.chmod(0o700)
+    # Tried again every five seconds: nothing to press.
+    expect(told).to_have_count(0, timeout=LONG)
+    cocoon.stop()
+    person.link_is_cut = True
+    page.goto("about:blank")
+    person.open(cocoon.start())
+    person.page.get_by_test_id("conversation").first.get_by_role("link").click()
+    expect(paper(person)).to_have_text("Déjà gardé. Pas encore. Ni ceci.", timeout=LONG)
