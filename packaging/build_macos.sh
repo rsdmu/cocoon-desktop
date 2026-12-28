@@ -42,6 +42,8 @@ if [[ "${COCOON_SKIP_BUILD:-0}" != "1" ]]; then
   echo "==> Building the Cocoon workspace..."
   (cd "$REPO_ROOT" && npm run build)
 fi
+# npm installs Electron without its program: this fetches it, checked, unless it is there.
+node "$REPO_ROOT/node_modules/electron/install.js"
 
 echo "==> Generating provenance NOTICE & CycloneDX SBOM..."
 python3 "$REPO_ROOT/packaging/generate_notices.py"
@@ -67,11 +69,6 @@ mkdir -p "$DIST_DIR"
 rm -rf "$APP_PATH" "$DMG_PATH"
 
 ELECTRON_APP="$REPO_ROOT/node_modules/electron/dist/Electron.app"
-if [[ ! -d "$ELECTRON_APP" ]]; then
-  echo "ERROR: Electron.app not found at $ELECTRON_APP. Run 'npm install' first." >&2
-  exit 1
-fi
-
 cp -RP "$ELECTRON_APP" "$APP_PATH"
 RESOURCES="$APP_PATH/Contents/Resources"
 rm -rf "$RESOURCES/default_app.asar" "$RESOURCES/app"
@@ -90,6 +87,21 @@ PLIST="$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier org.cocoonlab.cocoon" "$PLIST" || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$PLIST" || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${APP_VERSION}" "$PLIST" || true
+
+# The engine asks for macOS 13.3. A program that asks for a newer one would not start on the computers we name.
+OLDEST_MACOS="13.3"
+/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $OLDEST_MACOS" "$PLIST"
+# otool ends with an error at the first script among them, and reads the rest.
+NEWER="$(find "$APP_PATH" -type f \( -perm +111 -o -name '*.dylib' -o -name '*.so' \) -print0 | { xargs -0 otool -l 2>/dev/null || true; } | awk -v oldest="$OLDEST_MACOS" '
+  BEGIN { split(oldest, us, ".") }
+  /:$/ { file = $0 }
+  $1 == "minos" { read++; split($2, it, "."); if (it[1] + 0 > us[1] + 0 || (it[1] + 0 == us[1] + 0 && it[2] + 0 > us[2] + 0)) print file, $2 }
+  END { if (read < 50) print "only " read + 0 " programs were read" }')"
+if [[ -n "$NEWER" ]]; then
+  echo "ERROR: these ask for a newer macOS than $OLDEST_MACOS:" >&2
+  echo "$NEWER" >&2
+  exit 1
+fi
 
 SIGNED_STATUS="unsigned_adhoc"
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then

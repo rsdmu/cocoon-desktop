@@ -24,15 +24,13 @@
       ${if} $R6 == ""
         StrCpy $R6 "keep"
         StrCpy $R8 "Also delete what you made in Cocoon: conversations, working documents, settings and copies of replaced files?$\r$\n$\r$\nFiles you saved in your own folders stay.$\r$\n$\r$\nIf you choose No, you will find them again when you reinstall Cocoon, for as long as its settings keep them. To delete them later, delete this folder:$\r$\n$R7"
-        ${if} $LANGUAGE == 3084
-        ${orIf} $LANGUAGE == 1036
+        ${if} $LANGUAGE == 1036
           StrCpy $R8 "Supprimer aussi ce que vous avez fait dans Cocoon : conversations, documents de travail, paramètres et copies des fichiers remplacés?$\r$\n$\r$\nLes fichiers enregistrés dans vos dossiers restent.$\r$\n$\r$\nSi vous choisissez Non, vous les retrouverez en réinstallant Cocoon, tant que ses paramètres les conservent. Pour les supprimer plus tard, supprimez ce dossier :$\r$\n$R7"
         ${endIf}
         MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$R8" /SD IDNO IDNO cocoonAnswered
         StrCpy $R6 "days90"
         StrCpy $R8 "Delete it all now? This cannot be undone.$\r$\n$\r$\nIf you choose No, Windows deletes it in 90 days. If you open Cocoon again before then, everything stays."
-        ${if} $LANGUAGE == 3084
-        ${orIf} $LANGUAGE == 1036
+        ${if} $LANGUAGE == 1036
           StrCpy $R8 "Tout supprimer maintenant? Cette action est définitive.$\r$\n$\r$\nSi vous choisissez Non, Windows le supprimera dans 90 jours. Si vous rouvrez Cocoon avant, tout reste."
         ${endIf}
         MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$R8" /SD IDNO IDNO cocoonAnswered
@@ -49,8 +47,7 @@
         Pop $R5
         ${if} $R5 != "0"
           StrCpy $R8 "Windows did not accept to delete it in 90 days: what you made in Cocoon stays. To delete it, delete this folder:$\r$\n$R7"
-          ${if} $LANGUAGE == 3084
-          ${orIf} $LANGUAGE == 1036
+          ${if} $LANGUAGE == 1036
             StrCpy $R8 "Windows n’a pas accepté de le supprimer dans 90 jours : ce que vous avez fait dans Cocoon reste. Pour le supprimer, supprimez ce dossier :$\r$\n$R7"
           ${endIf}
           MessageBox MB_OK|MB_ICONINFORMATION "$R8" /SD IDOK

@@ -36,12 +36,9 @@ jobs:
         run: node --test tests/test_website_journey.mjs
       - name: Verify cross-platform packaging & installer CLI scripts
         run: |
-          python3 -m py_compile packaging/install_or_update.py packaging/stage_bundle.py packaging/verify_offline_install.py packaging/generate_notices.py packaging/fetch_runtimes.py packaging/bundle_runtimes_windows.py packaging/bundle_runtimes_linux.py packaging/engine_parts.py scripts/audit_licenses.py
+          python3 -m py_compile packaging/stage_bundle.py packaging/verify_offline_install.py packaging/generate_notices.py packaging/fetch_runtimes.py packaging/bundle_runtimes.py packaging/engine_parts.py scripts/audit_licenses.py
           bash -n packaging/build_macos.sh
           bash -n packaging/build_linux.sh
-          python3 packaging/install_or_update.py --action status --json
-          python3 packaging/bundle_runtimes_windows.py --dry-run
-          python3 packaging/bundle_runtimes_linux.py --dry-run
 
   interface-and-code-health:
     name: Code Health, Style & Interface
@@ -185,7 +182,6 @@ jobs:
 
       - name: Validate cross-platform installer CLI & lean offline staging
         run: |
-          python packaging/install_or_update.py --action status --platform ${{ matrix.platform_id }} --json
           python packaging/stage_bundle.py --platform ${{ matrix.platform_id }} --tier small --out packaging/staging/ci-${{ matrix.platform_id }} --skip-model-if-missing --skip-runtime-if-missing
 
       - name: Verify PowerShell packaging script syntax (Windows)

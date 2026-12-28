@@ -1,0 +1,24 @@
+vcpkg_from_github(
+    OUT_SOURCE_PATH SOURCE_PATH
+    REPO tesseract-ocr/tesseract
+    REF "${VERSION}"
+    SHA512 127762c872744c567654937b6128330ba5615441a46ed538674bb5fa4a2769f2acd3e8f2515b037bbae30a3c9072fa325b948768250e18d631b67bd1b0238d82
+)
+vcpkg_find_acquire_program(PKGCONFIG)
+vcpkg_cmake_configure(
+    SOURCE_PATH "${SOURCE_PATH}"
+    OPTIONS
+        "-DPKG_CONFIG_EXECUTABLE=${PKGCONFIG}"
+        -DBUILD_TRAINING_TOOLS=OFF
+        -DDISABLE_ARCHIVE=ON
+        -DDISABLE_CURL=ON
+        -DGRAPHICS_DISABLED=ON
+        -DDISABLED_LEGACY_ENGINE=ON
+        -DENABLE_CCACHE=OFF
+        -DLEPT_TIFF_RESULT=0
+)
+vcpkg_cmake_install()
+vcpkg_copy_tools(TOOL_NAMES tesseract AUTO_CLEAN)
+file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/lib/cmake")
+set(VCPKG_POLICY_SKIP_MISPLACED_CMAKE_FILES_CHECK enabled)
+vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")

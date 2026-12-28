@@ -26,7 +26,7 @@ _NAMES = (
     "__pycache__", "test", "tests", "idlelib", "tkinter", "turtle.py", "turtledemo",
     # What installs packages, and the copies of it that the standard library keeps.
     "pip", "pip-*.dist-info", "setuptools", "setuptools-*.dist-info", "pkg_resources",
-    "_distutils_hack", "distutils-precedence.pth", "ensurepip",
+    "_distutils_hack", "distutils-precedence.pth", "ensurepip", ".lock",
     # Tcl and Tk, for windows that Cocoon never opens.
     "_tkinter*", "libtcl*", "libtk*", "tcl[0-9]*", "tk[0-9]*", "itcl[0-9]*", "thread[0-9]*",
     # What compiles extensions, or puts Python in another program. The macOS python has it all inside.
@@ -43,15 +43,12 @@ def requirements() -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def install_packages(target: list[str], wheelhouse: pathlib.Path | None = None) -> None:
+def install_packages(target: list[str]) -> None:
     """Installs them as they were checked: the versions and the sums of requirements.txt, and nothing they would bring along."""
     uv = shutil.which("uv")
     if not uv:
         raise FileNotFoundError("uv is needed to build the bundled Python: https://docs.astral.sh/uv/")
-    if wheelhouse is not None and not wheelhouse.is_dir():
-        raise FileNotFoundError(f"Wheelhouse directory does not exist: {wheelhouse}")
-    offline = ["--no-index", "--find-links", str(wheelhouse)] if wheelhouse else []
-    command = [uv, "pip", "install", *target, *offline, "--no-deps", "--require-hashes", "--only-binary", ":all:", "-r", str(_HERE / "requirements.txt")]
+    command = [uv, "pip", "install", *target, "--no-deps", "--require-hashes", "--only-binary", ":all:", "-r", str(_HERE / "requirements.txt")]
     done = subprocess.run(command, text=True, capture_output=True)
     if done.returncode:
         raise RuntimeError(f"The packages of the bundled Python were not installed:\n{done.stderr}")
