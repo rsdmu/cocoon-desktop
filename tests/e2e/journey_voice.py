@@ -44,7 +44,7 @@ def test_the_voice_comes_after_a_yes_and_writes(speaking: Person, cocoon: Cocoon
     expect(needed).to_be_visible()
     assert not files.exists(), "It came before one said yes"
     person.button("voice.get", needed).click()
-    expect(needed).to_have_count(0, timeout=LONG)
+    person.see(person.t("voice.ready"), timeout=LONG)
 
     person.button("voice.speak").click()
     expect(person.button("voice.stop")).to_be_visible()
@@ -61,6 +61,8 @@ def test_the_voice_comes_after_a_yes_and_writes(speaking: Person, cocoon: Cocoon
     # Another go, on the words already there.
     page.keyboard.press("End")
     person.button("voice.speak").click()
+    # Under one second, nothing is read.
+    page.wait_for_timeout(1500)
     person.button("voice.stop").click()
     expect(person.composer).to_have_value(re.compile(rf"^heard {whole} heard \d+$"), timeout=LONG)
     expect(page).not_to_have_url(re.compile("#/s/"))
