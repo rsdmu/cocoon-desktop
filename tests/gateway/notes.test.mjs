@@ -118,8 +118,7 @@ describe("the notes of a meeting", () => {
       finish = "length";
       const cut = await notes(CLUB, [], { model });
       assert.match(cut.text, /^\*\*Decided\*\*\n\n- The club skates on Sunday\. \[1\]\n\nThis stops before its end/);
-      assert.deepEqual(asked.map(({ think, kind, maxTokens, shape }) => [think, kind, maxTokens, shape]), Array(2).fill([true, "rewrite", 532, undefined]));
-      assert.equal(profileFor(name).thinking.budgetTokens, 768);
+      assert.deepEqual(asked.map(({ think, thinkTokens, kind, maxTokens, shape }) => [think, thinkTokens, kind, maxTokens, shape]), Array(2).fill([true, 768, "rewrite", 532, undefined]));
     }
   });
 

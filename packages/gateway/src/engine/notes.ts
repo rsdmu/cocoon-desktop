@@ -22,6 +22,7 @@ const PART_TOKENS = 5500;
 const AGAIN = 6;
 /** Room for the answer, beside the thoughts. */
 const ANSWER_TOKENS = 532;
+const THOUGHT_TOKENS = 768;
 /** « Near that line »: some minutes before and after. */
 const NEAR = 40;
 const LONGEST = 400;
@@ -61,7 +62,7 @@ async function ask(run: Run, locale: LocaleCode, lines: Line[]): Promise<string>
   const content = `${NOTES[locale]}\n\n${fence("meeting", lines.map(({ n, text }) => `${n} ${text}`).join("\n"))}`;
   const model = await modelOf(run);
   if (!model) return generate(run, system, [{ role: "user", content }]);
-  const { text, finish } = await orStop(run.signal, model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", think: true, maxTokens: ANSWER_TOKENS, signal: run.signal }));
+  const { text, finish } = await orStop(run.signal, model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", think: true, thinkTokens: THOUGHT_TOKENS, maxTokens: ANSWER_TOKENS, signal: run.signal }));
   run.cut = finish !== "stop";
   return text;
 }
