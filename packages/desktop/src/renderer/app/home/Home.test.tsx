@@ -23,7 +23,7 @@ vi.mock("../chat/Composer.js", () => ({
 const model: ModelReadinessStatus = {
   ready: true, recommendedTier: "small", recommendedVariantId: "v", activeTier: "small", activeVariantId: "v", activeQuantization: null,
   installedModelPresent: true, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
-  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 100, totalRamGb: 8, keptBytes: 0,
+  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 100, totalRamGb: 16, keptBytes: 0,
 };
 const session = (id: string, title: string, day: number, more: Partial<SessionSummary> = {}): SessionSummary => ({
   id, title, createdAt: `2026-01-0${day}T10:00:00Z`, updatedAt: `2026-01-0${day}T10:00:00Z`, origin: "desktop", pinned: false, running: false,
@@ -252,16 +252,33 @@ describe("Home", () => {
   });
 
   it("offers no download when the memory is too small for any answer", async () => {
-    await open({ model: { ...model, ready: false, totalRamGb: 3.8 } });
-    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 8 GB of memory.*has 4 GB/);
+    await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
+    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 16 GB of memory.*has 8 GB/);
     expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
     cleanup();
-    // One sold with 8 GB says a little less.
-    await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
+    // One sold with 16 GB says a little less.
+    await open({ model: { ...model, ready: false, totalRamGb: 15.3 } });
     expect(screen.getByTestId("model-missing").textContent).not.toMatch(/memory/);
     cleanup();
-    await open({ model: { ...model, ready: false, totalRamGb: 3.8 } }, { onboarded: false });
+    await open({ model: { ...model, ready: false, totalRamGb: 7.7 } }, { onboarded: false });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Cocoon cannot run on this computer");
+    expect(screen.getByTestId("onboarding").textContent).toMatch(/needs 16 GB of memory\. This computer has 8 GB\. Nothing was downloaded\./);
     expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
+    press("Look around");
+    await waitFor(() => expect(screen.queryByTestId("onboarding")).toBeNull());
+    expect(fake.prepareModel).not.toHaveBeenCalled();
+  });
+
+  it("says before the download that answers are slow, only where they are", async () => {
+    const line = /slow on this computer/;
+    for (const onboarded of [false, true]) {
+      await open({ model: { ...model, ready: false, slow: true } }, { onboarded });
+      expect(screen.getByText(line)).toBeTruthy();
+      cleanup();
+      await open({ model: { ...model, ready: false } }, { onboarded });
+      expect(screen.queryByText(line)).toBeNull();
+      cleanup();
+    }
   });
 
   it("offers no download when it is Cocoon itself that misses a part", async () => {

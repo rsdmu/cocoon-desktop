@@ -127,6 +127,11 @@ export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
   },
 };
 
+/** The memory Cocoon asks for, as it is said and sold. */
+export const LEAST_GB = 16;
+/** What such a computer tells of it at least: its own parts keep some. The engine refuses under the same figure. */
+export const LEAST_REPORTED_GB = 15.2;
+
 export const BOUNDED_RUNTIME_LIMITS = {
   maxLoadedModels: 1,
   maxToolDescriptionChars: 12_000,
