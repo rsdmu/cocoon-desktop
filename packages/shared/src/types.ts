@@ -5,7 +5,8 @@
 
 export type LocaleCode = "en" | "fr";
 
-export type TierId = "small" | "medium" | "large";
+/** « Cocoon » is medium, « Cocoon Max » is large. */
+export type TierId = "medium" | "large";
 
 export type PlatformId =
   | "macos-arm64"
@@ -24,35 +25,16 @@ export type TaskShortcut =
 
 export interface ModelTierSpec {
   id: TierId;
-  displayNameEn: string;
-  displayNameFr: string;
   targetRamGb: number;
   defaultContextTokens: number;
   maxOutputTokens: number;
-  modelRepo: string;
-  modelRevision: string;
   modelFilename: string;
-  modelFamily?: string;
-  adapterId?: string;
-  quantization?: string;
-  pleFilename?: string;
-  pleSha256?: string;
-  pleSizeBytes?: number;
-  supportsLazyPleSsd?: boolean;
+  modelFamily: string;
+  adapterId: string;
+  quantization: string;
   modelLicense: string;
   modelSha256: string;
   modelSizeBytes: number;
-  estimatedDownloadBytes: Partial<Record<PlatformId, number>> & {
-    "macos-arm64": number;
-    "windows-x64": number;
-  };
-  estimatedInstalledBytes: Partial<Record<PlatformId, number>> & {
-    "macos-arm64": number;
-    "windows-x64": number;
-  };
-  cpuOnlyCapable: boolean;
-  notesEn: string;
-  notesFr: string;
 }
 
 export interface FileGrant {
@@ -136,13 +118,17 @@ export interface ModelReadinessStatus {
   rollbackCount: number;
   warningsEn: string[];
   warningsFr: string[];
-  storageIsSsd: boolean;
   freeDiskGb: number;
   totalRamGb: number;
   /** What is already on the disk of the version for this computer: it is not downloaded twice. */
   keptBytes: number;
   /** Nothing here speeds up the answers: said before the download. */
   slow?: true;
+  /**
+   * What the model learned for Cocoon: « on » when it is used, « off » when it could be. Absent when there is none for this version.
+   * An upgrade puts it on, and the way back puts it off.
+   */
+  training?: "on" | "off";
 }
 
 /** Why the files of the assistant did not arrive, by what the person can do about it. */

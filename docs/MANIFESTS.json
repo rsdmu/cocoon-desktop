@@ -8,61 +8,59 @@
   "llamaCppRuntime": {
     "name": "llama.cpp",
     "upstreamRepo": "https://github.com/ggml-org/llama.cpp",
-    "release": "b13171",
+    "release": "b13755",
     "license": "MIT",
     "copyright": "Copyright (c) 2023-2026 The ggml authors",
-    "libraries": ["libggml", "libllama", "libmtmd", "ggml", "llama", "mtmd"],
+    "libraries": [
+      "libggml",
+      "libllama",
+      "libmtmd",
+      "ggml",
+      "llama",
+      "mtmd"
+    ],
     "platforms": {
       "macos-arm64": {
-        "archive": "llama-b13171-bin-macos-arm64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",
-        "sizeBytes": 17281988,
-        "sha256": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+        "archive": "llama-b13755-bin-macos-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-macos-arm64.tar.gz",
+        "sizeBytes": 17927255,
+        "sha256": "8517b928fb085408e0f6d78e551965fad6202185ad4a99d53f3f79b7357ce8a5",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Apple Silicon Metal GPU + automatic CPU fallback (-ngl 0)"
       },
-      "macos-x64": {
-        "archive": "llama-b13171-bin-macos-x64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-x64.tar.gz",
-        "sizeBytes": 12864698,
-        "sha256": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
-        "serverBin": "llama-server",
-        "cliBin": "llama-cli",
-        "notes": "Intel macOS x86_64 CPU runtime"
-      },
       "windows-x64": {
-        "archive": "llama-b13171-bin-win-cpu-x64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
-        "sizeBytes": 25741203,
-        "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
+        "archive": "llama-b13755-bin-win-cpu-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-win-cpu-x64.zip",
+        "sizeBytes": 27797180,
+        "sha256": "8ef46ae03336652efd4066b942d3ceae539f1eafda8c587bbe2179be04cb2489",
         "serverBin": "llama-server.exe",
         "cliBin": "llama-cli.exe",
         "notes": "Windows x64 CPU runtime (AVX2/FMA + CPU fallback)"
       },
       "windows-arm64": {
-        "archive": "llama-b13171-bin-win-cpu-arm64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-arm64.zip",
-        "sizeBytes": 13681975,
-        "sha256": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98",
+        "archive": "llama-b13755-bin-win-cpu-arm64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-win-cpu-arm64.zip",
+        "sizeBytes": 15617204,
+        "sha256": "0279a21b0f5a5dde0970ca8b7af056fbe2ae29c461347e0e83fb75a0f54860b5",
         "serverBin": "llama-server.exe",
         "cliBin": "llama-cli.exe",
         "notes": "Windows ARM64 CPU runtime"
       },
       "linux-x64": {
-        "archive": "llama-b13171-bin-ubuntu-x64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
-        "sizeBytes": 23947989,
-        "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
+        "archive": "llama-b13755-bin-ubuntu-x64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-ubuntu-x64.tar.gz",
+        "sizeBytes": 24848769,
+        "sha256": "933075d95c12d31442211819f5a253c9f632c3c3e09b6c02cf5f9df551cf4113",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Linux x86_64 CPU runtime"
       },
       "linux-arm64": {
-        "archive": "llama-b13171-bin-ubuntu-arm64.tar.gz",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz",
-        "sizeBytes": 19460825,
-        "sha256": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
+        "archive": "llama-b13755-bin-ubuntu-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13755/llama-b13755-bin-ubuntu-arm64.tar.gz",
+        "sizeBytes": 20281356,
+        "sha256": "8b054f334b635107da163d10208d1cd245ead18870b8c0e9ef2b745f13519206",
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Linux ARM64 CPU runtime"
@@ -70,24 +68,6 @@
     }
   },
   "models": [
-    {
-      "tier": "small",
-      "targetRamGb": 8,
-      "modelFamily": "nanbeige4.3-3b",
-      "adapterId": "nanbeige-4.3",
-      "variantId": "q4_k_m",
-      "quantization": "Q4_K_M",
-      "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
-      "baseModel": "Nanbeige/Nanbeige4.3-3B",
-      "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
-      "filename": "Nanbeige4.3-3B-Q4_K_M.gguf",
-      "sizeBytes": 2793675360,
-      "sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
-      "license": "Apache-2.0",
-      "cpuCapable": true,
-      "supportsLazyPleSsd": false,
-      "status": "default"
-    },
     {
       "tier": "medium",
       "targetRamGb": 16,
@@ -103,7 +83,6 @@
       "sha256": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
       "license": "Apache-2.0",
       "cpuCapable": true,
-      "supportsLazyPleSsd": false,
       "status": "default",
       "additionalTerms": {
         "name": "Thinking Machines Model Acceptable Use Policy",
@@ -115,31 +94,25 @@
     {
       "tier": "large",
       "targetRamGb": 24,
-      "modelFamily": "qwen4-35b-a3b",
-      "adapterId": "qwen4-35b-a3b",
+      "modelFamily": "muse-glimmer-1.5",
+      "adapterId": "muse-glimmer-1.5",
       "variantId": "gsq_rco_iq3_xxs",
       "quantization": "GSQ-RCO IQ3_XXS",
-      "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
-      "baseModel": "Qwen/Qwen4-35B-A3B",
-      "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
-      "filename": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-      "sizeBytes": 15537914144,
-      "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
+      "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+      "baseModel": "meta-models/Muse-Glimmer-1.5-30B",
+      "revision": "910b6e20c9764098ef08b708df2e2be98a3c8394",
+      "filename": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "sizeBytes": 12627774976,
+      "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762",
       "license": "Apache-2.0",
       "cpuCapable": true,
-      "supportsLazyPleSsd": true,
       "status": "default",
-      "auxiliaryShards": [
-        {
-          "role": "ple_ssd",
-          "filename": "Qwen4-35B-A3B-ngram-Q8_0.gguf",
-          "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
-          "sizeBytes": 21760487616,
-          "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
-          "license": "Apache-2.0",
-          "lazyMmapSsd": true
-        }
-      ]
+      "additionalTerms": {
+        "name": "Muse Glimmer Usage Policy",
+        "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md",
+        "dated": "read 2026-12-28",
+        "note": "The model card asks to follow it on top of Apache-2.0: among others, tell people the known dangers, and do not present its text as written by a person."
+      }
     }
   ],
   "fonts": [
@@ -174,18 +147,13 @@
       "name": "LookAtMyQuant custom GGUF builds",
       "status": "excluded_from_defaults",
       "reason": "Custom community quantizations require independent reproducibility, provenance, and quality audit before inclusion as default bundled assets."
-    },
-    {
-      "name": "FastEmbed Jina (CC-BY-NC-4.0) & Gemma models",
-      "status": "blocked_by_allowlist",
-      "reason": "Non-commercial or restrictive license terms incompatible with Cocoon universal open-source distribution."
     }
   ],
   "upstreamModules": [
     {
       "id": "tesseract",
       "package": "tesseract-ocr/tesseract",
-      "version": "5.5.5",
+      "version": "5.5.6",
       "license": "Apache-2.0",
       "copyright": "Copyright 2006 Google Inc. and Tesseract contributors",
       "role": "Reads the text of scanned pages and pictures",
@@ -201,19 +169,9 @@
       "integration": "files in tessdata/"
     },
     {
-      "id": "excel-mcp-server",
-      "package": "excel-mcp-server",
-      "version": "2.5.3",
-      "license": "MIT",
-      "copyright": "Copyright (c) 2025-2026 Haris Musa",
-      "role": "Workbook formulas",
-      "integration": "source files in python_runtime/excel_mcp/",
-      "text": "excel-mcp-server.txt"
-    },
-    {
       "id": "electron",
       "package": "electron",
-      "version": "35.1.5",
+      "version": "45.8.2",
       "license": "MIT",
       "copyright": "Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc.",
       "role": "Window of the app. Contains Chromium and Node.js, whose own notices are in LICENSES.chromium.html",
@@ -223,11 +181,11 @@
     {
       "id": "ffmpeg",
       "package": "ffmpeg (in Electron)",
-      "version": "as built by Electron 35.1.5",
+      "version": "as built by Electron 45.8.2",
       "license": "LGPL-2.1-or-later",
       "copyright": "Copyright (c) the FFmpeg developers",
       "role": "Sound and video of Chromium",
-      "integration": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v35.1.5",
+      "integration": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v45.8.2",
       "text": "LGPL-2.1.txt"
     },
     {
@@ -293,16 +251,16 @@
   ],
   "pythonPackages": [
     {
-      "name": "annotated-types",
-      "version": "0.8.0",
-      "license": "MIT",
-      "text": "python-annotated-types.txt"
-    },
-    {
       "name": "et-xmlfile",
       "version": "2.0.0",
       "license": "MIT",
       "text": "python-et-xmlfile.txt"
+    },
+    {
+      "name": "excel-mcp-server",
+      "version": "2.5.8",
+      "license": "MIT",
+      "text": "python-excel-mcp-server.txt"
     },
     {
       "name": "lxml",
@@ -324,51 +282,51 @@
     },
     {
       "name": "pillow",
-      "version": "11.1.0",
+      "version": "13.0.0",
       "license": "MIT-CMU",
-      "text": "python-pillow.txt"
-    },
-    {
-      "name": "pydantic",
-      "version": "2.10.6",
-      "license": "MIT",
-      "text": "python-pydantic.txt"
-    },
-    {
-      "name": "pydantic-core",
-      "version": "2.27.2",
-      "license": "MIT",
-      "text": "python-pydantic-core.txt"
-    },
-    {
-      "name": "pypdf",
-      "version": "6.14.2",
-      "license": "BSD-3-Clause",
-      "text": "python-pypdf.txt"
+      "text": "python-pillow.txt",
+      "libraries": [
+        "libavif",
+        "libbrotlicommon",
+        "libbrotlidec",
+        "libfreetype",
+        "libharfbuzz",
+        "libjpeg",
+        "liblcms2",
+        "liblzma",
+        "libopenjp2",
+        "libpng16",
+        "libsharpyuv",
+        "libtiff",
+        "libwebp",
+        "libwebpdemux",
+        "libwebpmux",
+        "libXau",
+        "libxcb",
+        "libz",
+        "libzstd"
+      ]
     },
     {
       "name": "pypdfium2",
       "version": "5.16.0",
       "license": "BSD-3-Clause AND Apache-2.0",
-      "text": "python-pypdfium2.txt"
+      "text": "python-pypdfium2.txt",
+      "libraries": [
+        "libpdfium"
+      ]
     },
     {
       "name": "python-docx",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "license": "MIT",
       "text": "python-python-docx.txt"
     },
     {
       "name": "python-pptx",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "license": "MIT",
       "text": "python-python-pptx.txt"
-    },
-    {
-      "name": "truststore",
-      "version": "0.10.5",
-      "license": "MIT",
-      "text": "python-truststore.txt"
     },
     {
       "name": "typing-extensions",
@@ -383,95 +341,242 @@
       "text": "python-xlsxwriter.txt"
     }
   ],
+  "pythonLibraries": [
+    {
+      "name": "bzip2",
+      "license": "bzip2-1.0.6",
+      "text": "native-bzip2.txt"
+    },
+    {
+      "name": "Expat",
+      "license": "MIT",
+      "text": "native-expat.txt"
+    },
+    {
+      "name": "libedit",
+      "license": "BSD-3-Clause",
+      "text": "native-libedit.txt",
+      "platforms": [
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    {
+      "name": "libffi",
+      "file": "libffi",
+      "license": "MIT",
+      "text": "native-libffi.txt"
+    },
+    {
+      "name": "liblzma",
+      "license": "0BSD",
+      "text": "native-xz.txt"
+    },
+    {
+      "name": "libuuid",
+      "license": "BSD-3-Clause",
+      "text": "native-libuuid.txt",
+      "platforms": [
+        "macos-arm64",
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    {
+      "name": "mpdecimal",
+      "license": "BSD-2-Clause",
+      "text": "native-mpdecimal.txt"
+    },
+    {
+      "name": "ncurses",
+      "license": "X11-distribute-modifications-variant",
+      "text": "native-ncurses.txt",
+      "platforms": [
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    {
+      "name": "OpenSSL",
+      "file": "libcrypto",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "OpenSSL (TLS)",
+      "file": "libssl",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "SQLite",
+      "file": "sqlite3",
+      "license": "LicenseRef-Public-Domain",
+      "text": "native-sqlite.txt"
+    },
+    {
+      "name": "zlib",
+      "license": "Zlib",
+      "text": "native-zlib.txt",
+      "platforms": [
+        "linux-x64",
+        "linux-arm64",
+        "windows-x64",
+        "windows-arm64"
+      ]
+    }
+  ],
   "nativeLibraries": [
     {
       "name": "tesseract",
-      "file": "libtesseract",
+      "port": "tesseract",
+      "version": "5.5.6",
       "license": "Apache-2.0"
     },
     {
       "name": "leptonica",
-      "file": "libleptonica",
+      "port": "leptonica",
+      "version": "1.87.0",
       "license": "BSD-2-Clause",
       "text": "native-leptonica.txt"
     },
     {
-      "name": "libarchive",
-      "file": "libarchive",
-      "license": "BSD-2-Clause",
-      "text": "native-libarchive.txt"
-    },
-    {
-      "name": "libb2",
-      "file": "libb2",
-      "license": "CC0-1.0",
-      "text": "native-libb2.txt"
-    },
-    {
       "name": "giflib",
-      "file": "libgif",
+      "port": "giflib",
+      "version": "6.1.3",
       "license": "MIT",
       "text": "native-giflib.txt"
     },
     {
       "name": "libjpeg-turbo",
-      "file": "libjpeg",
+      "port": "libjpeg-turbo",
+      "version": "3.2.0",
       "license": "IJG AND BSD-3-Clause AND Zlib",
       "text": "native-jpeg-turbo.txt"
     },
     {
-      "name": "lz4",
-      "file": "liblz4",
-      "license": "BSD-2-Clause",
-      "text": "native-lz4.txt"
-    },
-    {
-      "name": "liblzma",
-      "file": "liblzma",
-      "license": "0BSD",
-      "text": "native-xz.txt"
-    },
-    {
       "name": "OpenJPEG",
-      "file": "libopenjp2",
+      "port": "openjpeg",
+      "version": "2.5.4",
       "license": "BSD-2-Clause",
       "text": "native-openjpeg.txt"
     },
     {
       "name": "libpng",
-      "file": "libpng16",
+      "port": "libpng",
+      "version": "1.6.59",
       "license": "libpng-2.0",
       "text": "native-libpng.txt"
     },
     {
       "name": "libtiff",
-      "file": "libtiff",
+      "port": "tiff",
+      "version": "4.7.2",
       "license": "libtiff",
       "text": "native-libtiff.txt"
     },
     {
       "name": "libwebp",
-      "file": "libwebp",
+      "port": "libwebp",
+      "version": "1.6.0",
       "license": "BSD-3-Clause",
       "text": "native-webp.txt"
     },
     {
-      "name": "libwebp (sharpyuv)",
-      "file": "libsharpyuv",
-      "license": "BSD-3-Clause"
+      "name": "zlib",
+      "port": "zlib",
+      "version": "1.3.2",
+      "license": "Zlib",
+      "text": "native-zlib.txt"
     },
     {
-      "name": "zstd",
-      "file": "libzstd",
-      "license": "BSD-3-Clause",
-      "text": "native-zstd.txt"
+      "name": "LLVM OpenMP",
+      "file": "libomp",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "text": "native-llvm-openmp.txt",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    }
+  ],
+  "installerParts": [
+    {
+      "name": "NSIS",
+      "version": "3.0.4.1",
+      "license": "Zlib",
+      "copyright": "Copyright (C) 1999-2018 Contributors",
+      "text": "installer-nsis.txt",
+      "source": "https://nsis.sourceforge.io",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "electron-builder",
+      "version": "26.18.0",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2015 Loopline Systems",
+      "text": "installer-electron-builder.txt",
+      "source": "https://github.com/electron-userland/electron-builder",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "StdUtils plug-in",
+      "version": "1.14",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright (C) 2004-2018 LoRd_MuldeR <mulder2@gmx.de>",
+      "text": "LGPL-2.1.txt",
+      "source": "https://github.com/lordmulder/stdutils",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "Nsis7z plug-in",
+      "version": "19.00",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright (c) 1999-2016 Igor Pavlov, Nik Medved, Marek Mizanin, Stuart Welch",
+      "text": "LGPL-2.1.txt",
+      "source": "https://nsis.sourceforge.io/Nsis7z_plug-in",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "UAC plug-in",
+      "version": "of nsis-resources 3.4.1",
+      "license": "Zlib",
+      "copyright": "Written by Anders",
+      "text": "installer-nsis.txt",
+      "source": "https://nsis.sourceforge.io/UAC_plug-in",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "WinShell plug-in",
+      "version": "of nsis-resources 3.4.1",
+      "license": "LicenseRef-Freeware",
+      "copyright": "Written by Anders",
+      "text": "installer-winshell.txt",
+      "source": "https://nsis.sourceforge.io/WinShell_plug-in",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
     }
   ],
   "weakCopyleft": [
     {
       "component": "ffmpeg (in Electron)",
       "license": "LGPL-2.1-or-later",
-      "source": "https://github.com/electron/electron/tree/v35.1.5",
+      "source": "https://github.com/electron/electron/tree/v45.8.2",
       "why": "A separate shared library that comes with Electron. Cocoon does not change it, and anyone may replace it."
     },
     {
@@ -479,6 +584,26 @@
       "license": "LGPL-2.1-or-later",
       "source": "https://ftp.gnu.org/pub/gnu/libiconv/ and https://github.com/lxml/lxml",
       "why": "The official lxml wheels contain GNU libiconv. Cocoon ships them unchanged as separate modules, and anyone may rebuild or replace them."
+    },
+    {
+      "component": "StdUtils plug-in",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/lordmulder/stdutils/tree/1.14",
+      "why": "A separate library that the Windows installer and uninstaller unpack and load. Cocoon does not change it.",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "component": "Nsis7z plug-in",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://nsis.sourceforge.io/Nsis7z_plug-in and https://www.7-zip.org/download.html",
+      "why": "A separate library that the Windows installer unpacks and loads. Cocoon does not change it.",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
     }
   ],
   "vendorRedistributables": [

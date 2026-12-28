@@ -230,6 +230,17 @@ describe("the files and the program of the voice", () => {
     assert.throws(() => none.prepare(), refuses("unsupported"));
     assert.equal(withVoice(t, (manifest) => ({ ...manifest, program: "not-there" })).voice.status(), null);
   });
+  it("the one that ships is the engine of the assistant, with files it does not have yet", (t) => {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-voice-"));
+    t.after(() => fs.rmSync(binDir, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(binDir, "llama-server"), "engine");
+    const manifestPath = path.join(import.meta.dirname, "../../manifests/voice.v1.json");
+    const voice = createVoice({ bus: { emit: () => assert.fail("nothing to tell") }, dir: path.join(binDir, "voice"), binDir, manifestPath });
+    assert.deepEqual(voice.status(), { state: "missing", bytes: 473_022_432, keptBytes: 0 });
+    const { args, files } = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    assert.deepEqual(args.filter((arg) => arg.startsWith("{")), files.map(({ role }) => `{${role}}`));
+    assert.ok(args.includes("--offline"));
+  });
   it("the files come after a yes, are told as they come, and are then there", async (t) => {
     const { voice, events, dir, ready } = withVoice(t);
     assert.deepEqual(voice.status(), { state: "missing", bytes: 19, keptBytes: 0 });

@@ -10,24 +10,20 @@ readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [
-    "excel-mcp-server>=2.5.3,<3",
-    "olefile>=0.47",
-    "openpyxl>=3.1.5",
-    "pillow>=11.0.0",
-    "pydantic>=2.0.0",
-    "pypdf>=5.0.0",
+    "excel-mcp-server==2.5.8",
+    "olefile==0.47",
+    "openpyxl==3.1.5",
+    "pillow==13.0.0",
     "pypdfium2==5.16.0",
-    "python-docx>=1.1.2",
-    "python-pptx>=1.0.0",
-    "truststore>=0.10.0",
+    "python-docx==1.2.0",
+    "python-pptx==1.0.2",
 ]
 
 [project.optional-dependencies]
 dev = [
+    "pypdf>=5.0.0",
     "pytest>=8.3.0",
-]
-embeddings = [
-    "onnxruntime>=1.20.0",
+    "truststore>=0.10.0",
 ]
 
 [tool.setuptools]

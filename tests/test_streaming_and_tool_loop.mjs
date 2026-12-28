@@ -1,25 +1,9 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import http from "node:http";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 
-import { nanbeigeAdapter } from "../packages/model-adapters/dist/index.js";
-import {
-  LlamaServerRuntime,
-  findFileRecursively,
-  postLoopbackSseChatCompletion,
-} from "../packages/inference/dist/index.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, "..");
-const WORKSPACE_ROOT = path.resolve(REPO_ROOT, "..");
-const LIVE_MODEL_PATH = path.join(WORKSPACE_ROOT, "data", "models", "Nanbeige4.3-3B-Q4_K_M.gguf");
-const LIVE_RUNTIME_ROOT = path.join(WORKSPACE_ROOT, "data", "runtime", "llama-b13171", "macos-arm64");
-const LIVE_SERVER_BIN = fs.existsSync(LIVE_RUNTIME_ROOT)
-  ? findFileRecursively(LIVE_RUNTIME_ROOT, "llama-server", 4)
-  : null;
+import { inklingAdapter } from "../packages/model-adapters/dist/index.js";
+import { postLoopbackSseChatCompletion } from "../packages/inference/dist/index.js";
 
 function startMockSseServer(handler) {
   return new Promise((resolve, reject) => {
@@ -90,7 +74,7 @@ describe("Streaming from llama-server", () => {
       let accText = "";
       const raw = await postLoopbackSseChatCompletion(
         `${mock.url}/v1/chat/completions`,
-        { model: "nanbeige", messages: [{ role: "user", content: "Bonjour" }] },
+        { model: "inkling", messages: [{ role: "user", content: "Bonjour" }] },
         { onToken: (d, acc) => { deltas.push(d); accText = acc; }, onReasoningToken: (d) => reasoning.push(d) },
       );
 
@@ -99,7 +83,7 @@ describe("Streaming from llama-server", () => {
       assert.equal(accText, expectedText);
       assert.ok(!accText.includes("\uFFFD"));
 
-      const norm = nanbeigeAdapter.normalizeCompletionResponse(raw);
+      const norm = inklingAdapter.normalizeCompletionResponse(raw);
       assert.equal(norm.content, expectedText);
       assert.equal(norm.reasoningContent, "Analyse du texte.");
       assert.equal(norm.finishReason, "stop");
@@ -126,7 +110,7 @@ describe("Streaming from llama-server", () => {
     });
     try {
       const raw = await postLoopbackSseChatCompletion(`${mock.url}/v1/chat/completions`, {});
-      const [call] = nanbeigeAdapter.normalizeCompletionResponse(raw).toolCalls;
+      const [call] = inklingAdapter.normalizeCompletionResponse(raw).toolCalls;
       assert.equal(call.name, "docs_search");
       assert.deepEqual(call.arguments, { query: "budget municipal", locale: "fr" });
     } finally {
@@ -155,46 +139,6 @@ describe("Streaming from llama-server", () => {
       assert.equal(serverSawClose, true);
     } finally {
       await mock.close();
-    }
-  });
-
-  it("4. streams from a real llama-server b13171", async (t) => {
-    if (!LIVE_SERVER_BIN || !fs.existsSync(LIVE_MODEL_PATH)) {
-      t.skip("Local llama-server b13171 binary or Nanbeige4.3-3B-Q4_K_M.gguf not present");
-      return;
-    }
-
-    const runtime = new LlamaServerRuntime();
-    try {
-      const health = await runtime.start({
-        binaryPath: LIVE_SERVER_BIN,
-        modelPath: LIVE_MODEL_PATH,
-        adapterId: "nanbeige-4.3",
-        contextTokens: 4096,
-        maxOutputTokens: 512,
-        startupTimeoutMs: 120_000,
-      });
-      assert.equal(health.status, "ready");
-
-      const liveDeltas = [];
-      const streamRes = await runtime.streamChatCompletion({
-        locale: "fr",
-        messages: [
-          { role: "system", content: nanbeigeAdapter.buildSystemPrompt("fr", "Réponds en deux phrases concises en français.") },
-          { role: "user", content: "Confirme la réunion du budget municipal mardi à 10h00 en salle B." },
-        ],
-        maxTokens: 120,
-        temperature: 0.2,
-        seed: 42,
-        chatTemplateKwargs: { enable_thinking: false },
-        onToken: (delta) => liveDeltas.push(delta),
-      });
-      assert.ok(liveDeltas.length >= 2, `expected live token stream, got ${liveDeltas.length}`);
-      assert.ok(streamRes.content.length >= 20);
-      assert.ok(streamRes.timings.completionTokens > 0);
-      assert.ok(streamRes.timings.tokensPerSecond > 0);
-    } finally {
-      await runtime.stop();
     }
   });
 });

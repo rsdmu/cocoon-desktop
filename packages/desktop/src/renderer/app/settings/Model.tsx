@@ -55,12 +55,12 @@ function ModelBody({ status, progress }: { status: ModelReadinessStatus; progres
       {!working && (status.canUpgradePrecision || status.canRollback) ? (
         <div className="st-lines">
           {status.canUpgradePrecision ? (
-            <Line name={t("upgradeLine")}>
+            <Line name={t(status.training === "off" ? "trained" : "upgradeLine")}>
               <Button busy={asked === "prepare"} onPress={() => void run("prepare", () => client().prepareModel(true))}>{t("upgrade")}</Button>
             </Line>
           ) : null}
           {status.canRollback ? (
-            <Line name={t("previous")}>
+            <Line name={t(status.training === "on" ? "untrained" : "previous")}>
               <Button busy={asked === "back"} hold={{ how: t("holdBack"), again: t("holdBackAgain") }} onPress={() => void run("back", () => client().rollbackModel())}>{t("goBack")}</Button>
             </Line>
           ) : null}
@@ -76,7 +76,6 @@ function ModelBody({ status, progress }: { status: ModelReadinessStatus; progres
             [t("precision"), status.activeQuantization ?? "—"],
             [t("engine"), status.runtimePresent ? t("present") : t("missing")],
             [t("memory"), gigabytes(locale, status.totalRamGb)],
-            [t("disk"), status.storageIsSsd ? t("diskSsd") : t("diskHard")],
             [t("versionsKept"), String(status.rollbackCount)],
           ]}
         />

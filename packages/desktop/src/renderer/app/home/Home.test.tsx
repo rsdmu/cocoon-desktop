@@ -21,9 +21,9 @@ vi.mock("../chat/Composer.js", () => ({
 }));
 
 const model: ModelReadinessStatus = {
-  ready: true, recommendedTier: "small", recommendedVariantId: "v", activeTier: "small", activeVariantId: "v", activeQuantization: null,
+  ready: true, recommendedTier: "medium", recommendedVariantId: "v", activeTier: "medium", activeVariantId: "v", activeQuantization: null,
   installedModelPresent: true, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
-  rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 100, totalRamGb: 16, keptBytes: 0,
+  rollbackCount: 0, warningsEn: [], warningsFr: [], freeDiskGb: 100, totalRamGb: 16, keptBytes: 0,
 };
 const session = (id: string, title: string, day: number, more: Partial<SessionSummary> = {}): SessionSummary => ({
   id, title, createdAt: `2026-01-0${day}T10:00:00Z`, updatedAt: `2026-01-0${day}T10:00:00Z`, origin: "desktop", pinned: false, running: false,
@@ -306,7 +306,7 @@ describe("Home", () => {
 
 describe("a download begun before", () => {
   it("counts only what is still to come", async () => {
-    const size = MODEL_TIERS[model.recommendedTier].modelSizeBytes + (MODEL_TIERS[model.recommendedTier].pleSizeBytes ?? 0);
+    const size = MODEL_TIERS[model.recommendedTier].modelSizeBytes;
     const begun = { ...model, ready: false, freeDiskGb: 1, keptBytes: size - 0.5e9 };
     await open({ model: begun });
     expect(screen.getByTestId("model-missing").textContent).toContain("0.5 GB left to download");

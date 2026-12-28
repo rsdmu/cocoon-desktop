@@ -47,6 +47,8 @@
     "build:gateway": "npm run build --workspace=packages/gateway",
     "start": "npm run start --workspace=packages/desktop",
     "serve": "npm run serve --workspace=packages/desktop --",
+    "measure": "node scripts/measure.mjs",
+    "model": "node scripts/model.mjs",
     "test:health": "node scripts/check_code_health.mjs",
     "test:style": "node scripts/check_style_kit.mjs",
     "test:harness": "node --test \"tests/harness/*.test.mjs\"",

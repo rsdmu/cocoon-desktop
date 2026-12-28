@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { linesThatFit, toldBlock } from "../../packages/harness/dist/index.js";
-import { profileFor } from "../../packages/harness/dist/model/profiles.js";
 import { usesMemory } from "../../packages/harness/dist/recipes/told.js";
 
 /** A model that counts a token for each word. */
@@ -34,9 +33,6 @@ describe("the lines of the memory", () => {
     const model = { countTokens: async () => ((counted += 1), 99), profile: { memoryTokens: 10 } };
     assert.deepEqual(await linesThatFit(model, Array.from({ length: 1000 }, (_, i) => `line ${i}`)), []);
     assert.equal(counted, 32);
-  });
-  it("have less room on the smallest model", () => {
-    assert.deepEqual(["nanbeige", "inkling", "qwen4"].map((family) => profileFor(family).memoryTokens), [120, 250, 250]);
   });
   it("are for every work but a translation, a correction and a sheet", () => {
     assert.deepEqual(["ask", "docqa", "email", "letter", "shorten", "slides", "translate", "correct", "sheet"].filter((kind) => !usesMemory(kind)), ["translate", "correct", "sheet"]);

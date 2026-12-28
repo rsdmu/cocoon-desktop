@@ -1,5 +1,3 @@
-import type { LocaleCode } from "@cocoon/shared";
-
 /**
  * Execution backend for a local llama.cpp server instance.
  * - `"gpu"`: offload layers to Metal / CUDA / Vulkan according to `gpuLayers`.
@@ -9,7 +7,7 @@ export type AdapterExecutionMode = "gpu" | "cpu";
 
 /**
  * Supported reasoning effort levels for models with controllable thinking budgets
- * (e.g. Qwen4-35B-A3B via llama.cpp's `reasoning_effort` request parameter).
+ * (llama.cpp's `reasoning_effort` request parameter).
  */
 export type ReasoningEffort = "off" | "low" | "high" | "xhigh";
 
@@ -20,8 +18,6 @@ export type ReasoningEffort = "off" | "low" | "high" | "xhigh";
 export interface ModelLaunchContext {
   /** Absolute or resolved filesystem path to the primary GGUF checkpoint. */
   modelPath: string;
-  /** Optional path to an external PLE / n-gram GGUF shard (e.g. Qwen4-35B-A3B PLE table). */
-  pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
   /** Optional path to what the model learned in training, a LoRA adapter in GGUF form (`--lora`). */
@@ -36,8 +32,6 @@ export interface ModelLaunchContext {
   executionMode: AdapterExecutionMode;
   /** Number of layers to offload when `executionMode === "gpu"` (forced to `0` on `"cpu"`). */
   gpuLayers: number;
-  /** Whether to enable lazy SSD mmap streaming (`--lazy-mode on`) for large PLE tables. */
-  useLazyPleSsd: boolean;
   /** Optional default reasoning effort level (`"off" | "low" | "high" | "xhigh"`). */
   reasoningEffort?: ReasoningEffort;
   /** Loopback bind address (typically `"127.0.0.1"`). */
@@ -141,12 +135,6 @@ export interface ChatPayloadParams {
   seed?: number;
   /** Optional per-request reasoning effort (`"off" | "low" | "high" | "xhigh"`). */
   reasoningEffort?: ReasoningEffort;
-  /**
-   * Optional hint that this turn requests a fast structured tool call.
-   * Adapters supporting `reasoning_effort` may default to `"off"` when no explicit
-   * `reasoningEffort` is supplied.
-   */
-  structuredToolCall?: boolean;
   /** Additional template kwargs merged into `chat_template_kwargs`. */
   chatTemplateKwargs?: Record<string, unknown>;
 }
@@ -197,33 +185,19 @@ export interface NormalizedChatResponse {
 /**
  * Stable contract implemented by every Cocoon model family adapter.
  *
- * Adapters isolate model-specific `llama-server` flags (PLE shards, lazy SSD mmap,
- * speculative draft models, reasoning formats), localized EN/FR system prompts,
+ * Adapters isolate model-specific `llama-server` flags (speculative draft models, reasoning formats),
  * request payload construction, and response/tool-call normalization so core Cocoon
  * runtime code stays model-agnostic and community/fine-tuned GGUF checkpoints can
  * plug in through {@link ModelAdapterRegistry}.
  */
 export interface ModelAdapter {
-  /** Unique stable adapter identifier (e.g. `"nanbeige-4.3"`, `"inkling-2-mini"`, `"qwen4-35b-a3b"`). */
+  /** Unique stable adapter identifier (e.g. `"inkling-2-mini"`). */
   readonly id: string;
-  /** Canonical model family key (e.g. `"nanbeige4.3-3b"`, `"inkling-2-mini"`, `"qwen4-35b-a3b"`). */
+  /** Canonical model family key (e.g. `"inkling-2-mini"`). */
   readonly family: string;
-  /** Human-readable model display name (for Diagnostics/About views only). */
-  readonly displayName: string;
-  /** Whether this model family supports structured tool / function calling. */
-  readonly supportsToolCalling: boolean;
-  /** Whether this model family supports lazy SSD PLE shard loading (`--ple` + `--lazy-mode on`). */
-  readonly supportsLazyPleSsd: boolean;
-  /** Whether this model family supports per-request `reasoning_effort` levels. */
-  readonly supportsReasoningEffort: boolean;
-  /** Recommended sampling defaults for this model family. */
-  readonly samplingDefaults: SamplingDefaults;
 
   /** Builds bounded, offline-first `llama-server` CLI arguments for this model family. */
   buildServerArgs(ctx: ModelLaunchContext): string[];
-
-  /** Builds a localized EN/FR Cocoon system prompt preserving privacy and untrusted-data invariants. */
-  buildSystemPrompt(locale: LocaleCode, extraInstructions?: string): string;
 
   /** Builds an OpenAI-compatible `/v1/chat/completions` JSON payload for this model family. */
   buildChatPayload(params: ChatPayloadParams): Record<string, unknown>;
@@ -231,5 +205,3 @@ export interface ModelAdapter {
   /** Normalizes a raw OpenAI-compatible completion response into clean text, reasoning, and tool calls. */
   normalizeCompletionResponse(rawOpenAiResponse: unknown): NormalizedChatResponse;
 }
-
-export type { LocaleCode };

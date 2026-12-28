@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { detectHardware, selectTierAndVariant } from "@cocoon/hardware";
 import {
@@ -7,15 +6,12 @@ import {
   loadModelManifest,
   type VersionedModelManifest,
 } from "@cocoon/model-manager";
-import { MODEL_TIERS, type DiagnosticsInfo, type TierId } from "@cocoon/shared";
+import { MODEL_TIERS, TIER_IDS, type DiagnosticsInfo, type TierId } from "@cocoon/shared";
 import type { RuntimePaths } from "./runtimePaths.js";
 
 export function parsePreferredTierEnv(): TierId | undefined {
   const raw = (process.env.COCOON_TIER ?? "").trim().toLowerCase();
-  if (raw === "small" || raw === "medium" || raw === "large") {
-    return raw;
-  }
-  return undefined;
+  return TIER_IDS.find((tier) => tier === raw);
 }
 
 function tryLoadManifest(paths: RuntimePaths): VersionedModelManifest | null {
@@ -29,12 +25,12 @@ function tryLoadManifest(paths: RuntimePaths): VersionedModelManifest | null {
   return null;
 }
 
-/** Without a manifest: the largest model on the disk, or what the memory allows. */
+/** Without a manifest: the largest model on the disk, or Cocoon. */
 function detectTier(paths: RuntimePaths): TierId {
   const envTier = parsePreferredTierEnv();
   if (envTier) return envTier;
 
-  for (const candidate of ["large", "medium", "small"] as const) {
+  for (const candidate of TIER_IDS) {
     const candidatePath = path.join(
       paths.modelsDir,
       MODEL_TIERS[candidate].modelFilename,
@@ -43,10 +39,7 @@ function detectTier(paths: RuntimePaths): TierId {
       return candidate;
     }
   }
-  const ramGb = Math.round(os.totalmem() / 1024 ** 3);
-  if (ramGb >= 24) return "large";
-  if (ramGb >= 14) return "medium";
-  return "small";
+  return "medium";
 }
 
 /** What « About this computer » shows: the model, the engine and the machine they run on. */
@@ -134,7 +127,7 @@ export function readDiagnostics(
     totalRamGb: Math.max(1, Math.round(hardware.totalRamGb)),
     cpuCores: hardware.cpuCores,
     runtimeEngine: "llama.cpp (local)",
-    runtimeVersion: "b13171",
+    runtimeVersion: "b13755",
     modelFilename,
     modelLicense,
     modelLoaded,
@@ -161,8 +154,8 @@ export function readLicenseNotices(paths: RuntimePaths): string {
     "Cocoon — Apache License 2.0",
     "",
     "Cocoon is free, open-source software built on open-source components including:",
-    "- llama.cpp b13171 (MIT)",
-    "- Nanbeige4.3 / Inkling-2-Mini / Qwen4 GGUF models (Apache-2.0)",
+    "- llama.cpp b13755 (MIT)",
+    "- Inkling-2-Mini / Muse Glimmer 1.5 GGUF models (Apache-2.0)",
     "- Electron, React, Vite (MIT)",
     "- safe-docx, excel-mcp-server, python-pptx, Tesseract OCR & tessdata_fast (Apache-2.0 / MIT)",
   ].join("\n");

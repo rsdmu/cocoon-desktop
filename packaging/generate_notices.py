@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Writes NOTICE (credits, then every licence text) and docs/sbom.cdx.json (CycloneDX 1.5).
+"""Writes NOTICE (credits, then every licence text) and docs/sbom.cdx.json (CycloneDX 1.5), for all systems.
+An installer carries its own, made from what is in it: `for_installer`, called by stage_bundle.py.
 
-Sources: docs/MANIFESTS.json, manifests/models.v1.json, package-lock.json, packaging/licenses/*.txt.
+Sources: docs/MANIFESTS.json, manifests/*.json, package-lock.json, packaging/licenses/*.
 The same sources always give the same files, so scripts/audit_licenses.py can tell when one is stale.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import pathlib
 import re
@@ -17,6 +19,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import node_runtime  # noqa: E402
+from what_ships import Shipped  # noqa: E402
 
 RULE = "=" * 72
 _SIMPLE_ID = re.compile(r"[A-Za-z0-9.+-]+")
@@ -45,6 +48,13 @@ def npm_packages(repo_root: pathlib.Path) -> list[dict[str, Any]]:
             }
         )
     return found
+
+
+def engine_parts(repo_root: pathlib.Path, manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """What others wrote inside llama.cpp on these systems, by licence text. engine_parts.py writes this list."""
+    here = manifest["llamaCppRuntime"]["platforms"].keys()
+    groups = json.loads((licenses_dir(repo_root) / "llama.cpp-parts.json").read_text(encoding="utf-8"))["groups"]
+    return [{**group, "parts": [part for part in group["parts"] if here & set(part.get("platforms", here))]} for group in groups]
 
 
 def _section(title: str) -> list[str]:
@@ -85,13 +95,22 @@ def _component_lines(manifest: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _library_lines(manifest: dict[str, Any], npm: list[dict[str, Any]]) -> list[str]:
-    lines = _section("JAVASCRIPT PACKAGES")
+def _library_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[dict[str, Any]]) -> list[str]:
+    lines = _section("INSIDE LLAMA.CPP AND THE PAGE THAT COMES WITH IT (COCOON NEVER OPENS THIS PAGE)")
+    inside = [part for group in engine_parts(repo_root, manifest) for part in group["parts"]]
+    lines += [f"- {p['name']} {p['version']} — {p['license']}{'. ' if p['copyright'] else ''}{p['copyright']}" for p in inside]
+    lines += ["", *_section("JAVASCRIPT PACKAGES")]
     lines += [f"- {p['name']} {p['version']} — {p['license']}" for p in npm]
     lines += ["", *_section("PYTHON PACKAGES")]
     lines += [f"- {p['name']} {p['version']} — {p['license']}" for p in manifest["pythonPackages"]]
-    lines += ["", *_section("LIBRARIES SHIPPED WITH TESSERACT")]
+    lines += ["", *_section("LIBRARIES INSIDE PYTHON AND ITS PACKAGES")]
+    lines += [f"- {lib['name']} — {lib['license']}" for lib in manifest["pythonLibraries"]]
+    lines += [f"- {', '.join(p['libraries'])}: inside {p['name']}, whose text below holds their licences" for p in manifest["pythonPackages"] if p.get("libraries")]
+    lines += ["", *_section("LIBRARIES INSIDE TESSERACT, OR BESIDE THE ENGINE")]
     lines += [f"- {lib['name']} — {lib['license']}" for lib in manifest["nativeLibraries"]]
+    if manifest["installerParts"]:
+        lines += ["", *_section("INSIDE THE WINDOWS INSTALLER AND UNINSTALLER")]
+        lines += [f"- {p['name']} {p['version']} — {p['license']}. {p['copyright']}. {p['source']}" for p in manifest["installerParts"]]
     lines += ["", *_section("LGPL PARTS: THEIR SOURCE CODE")]
     for item in manifest["weakCopyleft"]:
         lines += [f"- {item['component']} — {item['license']}", f"  Source: {item['source']}", f"  {item['why']}", ""]
@@ -112,7 +131,10 @@ def _text_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[dic
 
     folder = licenses_dir(repo_root)
     cover("llama.cpp", folder / "llama.cpp.txt")
-    for item in [*manifest["upstreamModules"], *manifest["nativeLibraries"], *npm]:
+    for group in engine_parts(repo_root, manifest):
+        if group["text"]:
+            covered[group["text"]] = [part["name"] for part in group["parts"]]
+    for item in [*manifest["upstreamModules"], *manifest["nativeLibraries"], *manifest["pythonLibraries"], *manifest["installerParts"], *npm]:
         if item.get("text"):
             cover(str(item.get("package") or item["name"]), folder / item["text"])
     for item in manifest["pythonPackages"]:
@@ -137,7 +159,7 @@ def build_notice(repo_root: pathlib.Path, manifest: dict[str, Any], catalog: dic
         "",
         *_model_lines(manifest, catalog),
         *_component_lines(manifest),
-        *_library_lines(manifest, npm),
+        *_library_lines(repo_root, manifest, npm),
         *_text_lines(repo_root, manifest, npm),
     ]
     return "\n".join(lines) + "\n"
@@ -188,11 +210,14 @@ def _model_components(catalog: dict[str, Any]) -> list[dict[str, Any]]:
     return list(found.values())
 
 
-def _listed_components(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+def _listed_components(manifest: dict[str, Any], sums: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    def files(item: dict[str, Any]) -> dict[str, str]:
+        return {f"sha256 of {file}": value for file, value in sums.get(item["name"], {}).items()}
+
     llama = manifest["llamaCppRuntime"]
     components = [
         _component("application", spec["archive"], llama["release"], llama["license"], copyright=llama["copyright"],
-                   hashes=_sha256(spec["sha256"]), properties={"component": "llama.cpp", "platform": platform})
+                   hashes=_sha256(spec["sha256"]), properties={"component": "llama.cpp", "platform": platform, **files(llama)})
         for platform, spec in llama["platforms"].items()
     ]
     components += [
@@ -201,16 +226,23 @@ def _listed_components(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         for item in manifest["upstreamModules"]
     ]
     components += [
-        _component("library", p["name"], p["version"], p["license"], purl=f"pkg:pypi/{p['name']}@{p['version']}")
+        _component("library", p["name"], p["version"], p["license"], purl=f"pkg:pypi/{p['name']}@{p['version']}",
+                   properties={**({"contains": ", ".join(p["libraries"])} if p.get("libraries") else {}), **files(p)})
         for p in manifest["pythonPackages"]
     ]
     components += [
-        _component("library", lib["name"], "as built", lib["license"], properties={"component": "tesseract library"})
-        for lib in manifest["nativeLibraries"]
+        _component("library", lib["name"], lib.get("version", "as built"), lib["license"], properties={"component": place, **files(lib)})
+        for place, key in (("inside Tesseract, or beside the engine", "nativeLibraries"), ("inside Python", "pythonLibraries"))
+        for lib in manifest[key]
+    ]
+    components += [
+        _component("library", item["name"], item["version"], item["license"], copyright=item["copyright"],
+                   properties={"component": "inside the Windows installer and uninstaller", "source": item["source"]})
+        for item in manifest["installerParts"]
     ]
     components += [
         _component("library", item["name"], "as shipped by Microsoft", item["license"], copyright=item["copyright"],
-                   properties={"component": "vendor redistributable"})
+                   properties={"component": "vendor redistributable", **files(item)})
         for item in manifest["vendorRedistributables"]
     ]
     components += [
@@ -221,8 +253,16 @@ def _listed_components(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     return components
 
 
-def build_cyclonedx_sbom(repo_root: pathlib.Path, manifest: dict[str, Any], catalog: dict[str, Any]) -> dict[str, Any]:
-    components = _listed_components(manifest)
+def build_cyclonedx_sbom(
+    repo_root: pathlib.Path, manifest: dict[str, Any], catalog: dict[str, Any], sums: dict[str, dict[str, str]] | None = None
+) -> dict[str, Any]:
+    """`sums`: the files that were found of each component, with their SHA-256."""
+    components = _listed_components(manifest, sums or {})
+    components += [
+        _component("library", part["name"], part["version"], part["license"], copyright=part["copyright"],
+                   properties={"component": "inside llama.cpp or its own page, which Cocoon never opens"})
+        for group in engine_parts(repo_root, manifest) for part in group["parts"]
+    ]
     components += [_npm_component(package) for package in npm_packages(repo_root)]
     components += _model_components(catalog)
     body = json.dumps(components, sort_keys=True)
@@ -237,14 +277,51 @@ def build_cyclonedx_sbom(repo_root: pathlib.Path, manifest: dict[str, Any], cata
     }
 
 
+def read_catalog(repo_root: pathlib.Path) -> dict[str, Any]:
+    """Every model that Cocoon downloads: those of the assistant, and the one of the voice beside them."""
+    catalog, voice = (json.loads((repo_root / "manifests" / name).read_text(encoding="utf-8")) for name in ("models.v1.json", "voice.v1.json"))
+    catalog["tiers"]["voice"] = {**voice, "defaultVariantId": voice["id"], "variants": [voice]}
+    return catalog
+
+
 def build_all(repo_root: pathlib.Path) -> dict[str, str]:
     """The two files, by path in the repository."""
     manifest = json.loads((repo_root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
-    catalog = json.loads((repo_root / "manifests" / "models.v1.json").read_text(encoding="utf-8"))
+    catalog = read_catalog(repo_root)
     sbom = build_cyclonedx_sbom(repo_root, manifest, catalog)
     return {
         "NOTICE": build_notice(repo_root, manifest, catalog),
         "docs/sbom.cdx.json": json.dumps(sbom, indent=2, ensure_ascii=False) + "\n",
+    }
+
+
+def for_installer(
+    repo_root: pathlib.Path, folder: pathlib.Path, platform: str, shipped: Shipped, python: str | None = None
+) -> dict[str, str]:
+    """NOTICE, the list of parts and the inventory of one installer: its system, and the files that are in it. `python`: the version it carries."""
+    manifest = json.loads((repo_root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
+    catalog = read_catalog(repo_root)
+    engine = manifest["llamaCppRuntime"]
+    engine["platforms"] = {platform: engine["platforms"][platform]}
+    # Tesseract has its parts inside: no file of theirs is to be seen.
+    reads = any((folder / "bin" / name).is_file() for name in ("tesseract", "tesseract.exe"))
+    for key in ("nativeLibraries", "pythonLibraries", "vendorRedistributables", "installerParts", "weakCopyleft"):
+        manifest[key] = [item for item in manifest[key] if platform in item.get("platforms", [platform])]
+    for key in ("nativeLibraries", "vendorRedistributables"):
+        manifest[key] = [item for item in manifest[key] if item["name"] in shipped.libraries or (reads and "port" in item)]
+    for item in manifest["upstreamModules"]:
+        if python and item["id"] == "python":
+            item["version"] = python
+    sums = {
+        name: {path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+        for name, paths in shipped.libraries.items()
+    }
+    # No model is in it: NOTICE credits those that Cocoon downloads later.
+    sbom = build_cyclonedx_sbom(repo_root, manifest, {"tiers": {}}, sums)
+    return {
+        "NOTICE": build_notice(repo_root, manifest, catalog),
+        "MANIFESTS.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        "sbom.cdx.json": json.dumps(sbom, indent=2, ensure_ascii=False) + "\n",
     }
 
 

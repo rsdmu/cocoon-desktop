@@ -35,19 +35,17 @@ export type {
  * Decouples Cocoon UI, desktop main process, and task orchestration from engine internals.
  */
 export interface RuntimeStartOptions {
-  /** Preferred Cocoon tier (`small`, `medium`, `large`). Auto-detected when omitted. */
+  /** Preferred Cocoon tier (`medium`, `large`). Auto-detected when omitted. */
   tier?: TierId;
   /** Optional variant id inside `manifests/models.v1.json` (e.g. `"q4_k_m"`, `"gsq_rco_q2_k_xl"`). */
   variantId?: string;
   /** Explicit absolute or relative path to a primary GGUF checkpoint. */
   modelPath?: string;
-  /** Optional path to an external PLE / n-gram GGUF shard (e.g. Qwen4-35B-A3B lazy SSD PLE). */
-  pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
-  /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. */
+  /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. Empty: none. */
   tuningPath?: string;
-  /** Explicit `@cocoon/model-adapters` adapter id override (e.g. `"nanbeige-4.3"`, `"qwen4-35b-a3b"`). */
+  /** Explicit `@cocoon/model-adapters` adapter id override (e.g. `"inkling-2-mini"`). */
   adapterId?: string;
   /** Optional model family hint used to pick a fallback adapter when `adapterId` is omitted. */
   modelFamily?: string;
@@ -75,8 +73,6 @@ export interface RuntimeStartOptions {
   gpuLayers?: number;
   /** Force strict CPU-only execution (`-ngl 0`), bypassing GPU/Metal offload. */
   forceCpu?: boolean;
-  /** Explicitly toggle lazy SSD mmap streaming (`--lazy-mode on`) when a PLE shard is present. */
-  useLazyPleSsd?: boolean;
   /** Default reasoning effort for adapters that support it (`off` | `low` | `high` | `xhigh`). */
   reasoningEffort?: ReasoningEffort;
   /** Enable KV prompt caching (`--cache-prompt --cache-reuse 256`). Defaults to `true`. */
@@ -87,8 +83,6 @@ export interface RuntimeStartOptions {
   hardwareOverrides?: HardwareOverrides;
   /** Skip OS probe subprocesses when constructing hardware profile (testing helper). */
   skipHardwareHostProbes?: boolean;
-  /** Refuse launch when a lazy PLE shard resides on non-SSD storage. Defaults to `false` (warns). */
-  strictSsdForLazyPle?: boolean;
   /** Override pre-flight memory failure block (for diagnostics only; defaults to `false`). */
   allowMemoryFitOverride?: boolean;
   /** Custom environment map for binary/model resolution (defaults to `process.env`). */
@@ -123,8 +117,6 @@ export interface ChatCompletionRequest {
   seed?: number;
   /** Optional per-request reasoning effort (`off` | `low` | `high` | `xhigh`). */
   reasoningEffort?: ReasoningEffort;
-  /** Hint that this request expects a fast structured tool invocation. */
-  structuredToolCall?: boolean;
   /** Additional template kwargs forwarded in `chat_template_kwargs`. */
   chatTemplateKwargs?: Record<string, unknown>;
   /** The longest silence, in milliseconds, besides the time to read the messages. Without streaming, the whole answer counts as one silence. */
@@ -196,13 +188,11 @@ export interface RuntimeHealth {
   variantId: string | null;
   modelPath: string | null;
   modelFilename: string | null;
-  pleShardPath: string | null;
   adapterId: string | null;
   executionMode: RuntimeExecutionMode;
   requestedExecutionMode: RuntimeExecutionMode;
   cpuFallbackTriggered: boolean;
   cpuFallbackReason?: string;
-  useLazyPleSsd: boolean;
   contextTokens: number;
   maxOutputTokens: number;
   threads: number;
@@ -217,49 +207,8 @@ export interface RuntimeHealth {
 }
 
 /**
- * Result of a single qualitative/functional compatibility probe inside {@link BenchmarkReport}.
- */
-export interface BenchmarkCompatibilityCheck {
-  passed: boolean;
-  latencyMs: number;
-  summary: string;
-  details?: Record<string, unknown>;
-}
-
-/**
- * Complete pre-flight, performance, memory, and compatibility report emitted by `runRuntimeBenchmark`.
- */
-export interface BenchmarkReport {
-  timestamp: string;
-  engine: string;
-  engineVersion: string;
-  modelPath: string;
-  modelFilename: string;
-  adapterId: string;
-  tier: TierId | null;
-  variantId: string | null;
-  executionMode: RuntimeExecutionMode;
-  cpuFallbackTriggered: boolean;
-  useLazyPleSsd: boolean;
-  hardware: HardwareProfile;
-  memoryCheck: MemoryCheckResult;
-  coldStartupMs: number;
-  ttftMs: number;
-  promptTokens: number;
-  completionTokens: number;
-  promptTokensPerSecond: number;
-  tokensPerSecond: number;
-  peakRssMb: number | null;
-  checks: {
-    frenchDrafting: BenchmarkCompatibilityCheck;
-    structuredToolCalling: BenchmarkCompatibilityCheck;
-  };
-  overallPassed: boolean;
-}
-
-/**
- * Stable inference runtime abstraction decoupling Cocoon's desktop app, task coordinator,
- * and benchmark suite from any concrete local inference engine (`llama-server` today).
+ * Stable inference runtime abstraction decoupling Cocoon's desktop app and task coordinator
+ * from any concrete local inference engine (`llama-server` today).
  */
 export interface InferenceRuntime {
   readonly engineName: string;

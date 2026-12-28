@@ -11,6 +11,8 @@ from playwright.sync_api import Route, expect
 
 from .journey_composer import sent
 from .journey_outside import state
+from .journey_save import letter
+from .journey_text import paper
 from .person import LONG, Person
 
 # A note of 220 Hz, in the place of the microphone. `mode`: what the system answers.
@@ -33,6 +35,8 @@ class Voice:
         self.holds = False
         state(person, lambda said: said.update(voice={"state": status, "bytes": 560_000_000, "keptBytes": 0}))
         person.page.route(re.compile(r"/api/voice/"), self._answer)
+        # The end of the first run is still being written.
+        person.page.wait_for_timeout(300)
         person.page.reload()
         expect(person.composer).to_be_visible(timeout=LONG)
         person.page.evaluate(MICROPHONE, microphone)
@@ -115,6 +119,7 @@ def test_a_voice_that_stops_leaves_the_words(person: Person) -> None:
     voice.fails = True
     person.see(person.pick("The voice stopped.", "La voix s’est arrêtée."), timeout=LONG)
     expect(person.page.get_by_text(person.t("voice.written"))).to_have_count(0)
+    expect(person.page.get_by_text(person.t("voice.listening"))).to_have_count(0)
     expect(person.composer).to_have_value(SAID[0])
     expect(person.button("composer.send")).to_be_enabled()
     assert person.page.evaluate("() => window.tracks.every(one => one.readyState === 'ended')")
@@ -218,3 +223,85 @@ def test_one_gives_up_while_the_system_asks(person: Person) -> None:
     person.until("() => window.tracks.length > 0 && window.tracks.every(one => one.readyState === 'ended')")
     expect(person.composer).to_have_value("Mes mots")
     assert voice.parts == []
+
+
+def test_one_speaks_in_a_document(person: Person) -> None:
+    """The words come over what is selected, the keys change nothing meanwhile, and one « Undo » takes it all back."""
+    page = person.page
+    Voice(person)
+    letter(person, "Bonjour merci.")
+    for _ in range(6):
+        page.keyboard.press("ArrowLeft")
+    person.button("voice.speak", person.work).click()
+    line = paper(person)
+    expect(line).to_have_text(f"Bonjour {SAID[0]} merci.", timeout=LONG)
+    page.keyboard.type("xyz")
+    page.keyboard.press("Backspace")
+    expect(line).to_have_text(f"Bonjour {SAID[1]} merci.", timeout=LONG)
+    page.keyboard.press("Enter")
+    expect(line).to_have_text(f"Bonjour {SAID[2]} merci.")
+    expect(person.button("voice.speak", person.work)).to_be_visible()
+    assert page.evaluate("() => window.tracks.every(one => one.readyState === 'ended')")
+    page.keyboard.press("ControlOrMeta+z")
+    expect(line).to_have_text("Bonjour merci.")
+    page.keyboard.press("ControlOrMeta+Shift+z")
+    expect(line).to_have_text(f"Bonjour {SAID[2]} merci.")
+    # The text is an ordinary one again, and what was said is kept.
+    page.keyboard.type("!")
+    expect(line).to_contain_text("!")
+    page.wait_for_timeout(1000)
+    page.reload()
+    expect(paper(person)).to_contain_text(SAID[2], timeout=LONG)
+
+
+def test_a_document_whose_voice_hears_nothing_or_stops(person: Person) -> None:
+    person.link_is_cut = True
+    page = person.page
+    voice = Voice(person)
+    voice.said = ["", "", ""]
+    letter(person, "Mes mots")
+    page.keyboard.press("ControlOrMeta+a")
+    speak = person.button("voice.speak", person.work)
+    speak.click()
+    person.button("voice.stop", person.work).click()
+    person.see(person.t("voice.nothing"))
+    expect(paper(person)).to_have_text("Mes mots")
+    voice.said, voice.parts = SAID, []
+    page.keyboard.press("End")
+    paper(person).click()
+    speak.click()
+    expect(paper(person)).to_contain_text(SAID[0], timeout=LONG)
+    voice.holds = True
+    page.keyboard.press("Escape")
+    expect(person.button("voice.ending", person.work)).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(speak).to_be_visible()
+    page.keyboard.type(" Oui")
+    expect(paper(person)).to_contain_text("Oui")
+    expect(paper(person)).to_contain_text(SAID[0])
+
+
+def test_one_microphone_for_the_message_and_the_document(person: Person) -> None:
+    page = person.page
+    voice = Voice(person)
+    letter(person, "Bonjour")
+    person.button("voice.speak", person.work).click()
+    expect(paper(person)).to_contain_text(SAID[0], timeout=LONG)
+    page.get_by_test_id("composer-speak").and_(person.button("voice.speak")).last.click()
+    expect(paper(person)).to_contain_text(SAID[2])
+    voice.parts = []
+    expect(person.composer).to_have_value(re.compile(SAID[0]), timeout=LONG)
+    expect(paper(person)).to_have_text(f"Bonjour {SAID[2]}")
+    page.keyboard.press("Escape")
+    expect(person.composer).to_have_value(SAID[2])
+    assert voice.dropped == 0
+
+
+def test_the_first_time_one_speaks_in_a_document(person: Person) -> None:
+    voice = Voice(person, status="missing")
+    letter(person, "Bonjour")
+    person.button("voice.speak", person.work).click()
+    expect(person.dialog).to_contain_text(person.t("voice.first"))
+    person.button("voice.notNow", person.dialog).click()
+    expect(person.dialog).to_have_count(0)
+    assert voice.asked == []

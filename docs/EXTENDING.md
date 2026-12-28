@@ -4,34 +4,11 @@ Cocoon is architected so models, model adapters and document tools can be extend
 
 ---
 
-## 1. Adding a New GGUF Model or Fine-Tuned Checkpoint (Zero App Code Changes)
+## 1. Adding a Model
 
-Cocoon loads models from `manifests/models.v1.json` (and user-local overrides in `~/.cocoon/manifests/models.active.json`). Because model catalogs are versioned independently of the desktop app, you can add a new Apache-2.0/MIT GGUF model or register a local fine-tuned checkpoint without rebuilding Electron.
+`manifests/models.v1.json` names every model that Cocoon can install, with the address, size and hash of each file. To use another copy of it, start Cocoon with `COCOON_MODELS_MANIFEST=/path/to/models.json`.
 
-### Option A: Register a Local Fine-Tuned Checkpoint via CLI
-
-```bash
-python3 packaging/install_or_update.py \
-  --action register-checkpoint \
-  --checkpoint-id municipal-fr-v1 \
-  --tier medium \
-  --base-model thinkingmachines/Inkling-2-Mini \
-  --adapter-id inkling-2-mini \
-  --quantization "GSQ-RCO Q2_K_XL" \
-  --license Apache-2.0 \
-  --model-file /path/to/inkling-municipal-fr-v1.gguf \
-  --activate
-```
-
-For Qwen4-family fine-tunes that also use a lazy SSD PLE table, pass `--ple-file /path/to/ngram-ple.gguf`. The CLI computes real streaming SHA-256 hashes, stages the checkpoint atomically, saves a rollback snapshot, and updates `models.active.json`. Roll back at any time with:
-
-```bash
-python3 packaging/install_or_update.py --action rollback
-```
-
-### Option B: Publish a Variant or Checkpoint in `manifests/models.v1.json`
-
-Add a variant under `tiers.<small|medium|large>.variants` (with a valid 64-character `sha256`, exact `sizeBytes`, and permissive `license`) or append to `fineTunedCheckpoints`:
+Add a variant under `tiers.<medium|large>.variants` (with a valid 64-character `sha256`, exact `sizeBytes`, and permissive `license`):
 
 ```json
 {
@@ -61,7 +38,26 @@ python3 packaging/generate_notices.py
 python3 scripts/audit_licenses.py
 ```
 
-Programmatically in TypeScript, use `@cocoon/model-manager` (`loadModelManifest`, `mergeCustomManifest`, `downloadVariant`, and `ModelRegistryStore`).
+### Option C: Add What a Model Learned (a LoRA File Beside It)
+
+A training that leaves the published model as it is ships as one small GGUF adapter. Add it to the `files` of the version it was trained on, with the role `tuning`:
+
+```json
+{
+  "role": "tuning",
+  "filename": "cocoon-inkling-2-mini-1.gguf",
+  "url": "https://huggingface.co/your-org/your-training/resolve/0123456789abcdef0123456789abcdef01234567/cocoon-inkling-2-mini-1.gguf",
+  "sizeBytes": 210000000,
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+```
+
+- One such file per version. Another training takes another file name.
+- Cocoon installs the model first, then this file, and checks the hash of each. If the second one does not arrive whole, the model works without it.
+- The way back in Settings puts it off, an upgrade puts it on again. Neither downloads anything twice.
+- To try a file that is in no manifest, start Cocoon with `COCOON_TUNING_PATH=/path/to/file.gguf`. Empty, it starts the model without any.
+
+Programmatically in TypeScript, use `@cocoon/model-manager` (`loadModelManifest`, `downloadVariant` and `ModelRegistryStore`).
 
 ---
 
@@ -92,7 +88,6 @@ export const myCustomAdapter: ModelAdapter = {
   family: "my-custom-3b",
   displayName: "My Custom 3B (Apache-2.0)",
   supportsToolCalling: true,
-  supportsLazyPleSsd: false,
   supportsReasoningEffort: false,
   samplingDefaults: {
     temperature: 0.25,
@@ -152,7 +147,7 @@ Add the command to `_build_handlers` in `cli.py` and test both the work and the 
 
 ## 4. Turning Speech Into Words
 
-`packages/desktop/src/main/services/voice/` starts any program that answers `GET /health` and `POST /v1/audio/transcriptions` (a WAV in `file`, `{"text": …}` back). It is named by a file `voice.v1.json` beside `models.v1.json`, or by `COCOON_VOICE_MANIFEST`. Without that file, or without the program among those that Cocoon ships, no microphone is shown.
+`packages/desktop/src/main/services/voice/` starts any program that answers `GET /health` and `POST /v1/audio/transcriptions` (a WAV in `file`, `{"text": …}` back). `manifests/voice.v1.json` names it: the engine of the assistant, with the files of Cohere Transcribe 2 Nano. `COCOON_VOICE_MANIFEST` names another file. When the program is not among those that Cocoon ships, no microphone is shown: in a checkout, give the whole path of a program in a file of your own.
 
 ```json
 {

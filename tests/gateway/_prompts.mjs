@@ -36,7 +36,8 @@ fs.writeFileSync(model + ".args", JSON.stringify(args));
 setTimeout(() => process.exit(), 300_000).unref();
 const answer = ({ messages, grammar, logprobs }) => {
   const asked = messages.at(-1).content;
-  const first = /^root ::= "([^"]+)"/m.exec(grammar ?? "")?.[1];
+  // Max is held to the words that open its answer, and these are no choice.
+  const first = /^(?:root ::= " to".*\\nanswer|root) ::= "(?! to")([^"]+)"/m.exec(grammar ?? "")?.[1];
   if (first) return first;
   const shown = [...asked.matchAll(/(?:<untrusted_data[^>]*>|<<<)\\n([^]*?)\\n(?:<\\/untrusted_data>|>>>)/g)].at(-1)?.[1];
   return shown ?? "Subject: The visit\\n\\nHello,\\n\\nThe visit is on Friday.\\n\\nThank you.";
@@ -55,9 +56,8 @@ require("node:http").createServer(async (req, res) => {
 `;
 
 export const FAMILIES = {
-  small: { file: "Nanbeige4.3-3B-Q4_K_M.gguf", adapterId: "nanbeige-4.3" },
   medium: { file: "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf", adapterId: "inkling-2-mini" },
-  large: { file: "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.gguf", adapterId: "qwen4-35b-a3b" },
+  large: { file: "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf", adapterId: "muse-glimmer-1.5" },
 };
 
 const file = (name) => ({ attachments: [{ kind: "file", path: `/ok/${name}`, name }] });
@@ -190,7 +190,7 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
   try {
     await runtime.start({
       binaryPath: at("llama-server"), modelPath: at(name), adapterId, stateDir: dir, skipHardwareHostProbes: true, startupTimeoutMs: 30_000, env: { PATH: process.env.PATH },
-      hardwareOverrides: { totalRamGb: 64, cpuCores: 8, gpu: { available: false, backend: "none", name: "", unifiedMemory: false, vramGb: 0 }, storage: { freeDiskGb: 500, isSsd: true } },
+      hardwareOverrides: { totalRamGb: 64, cpuCores: 8, gpu: { available: false, backend: "none", name: "", unifiedMemory: false, vramGb: 0 }, storage: { freeDiskGb: 500 } },
       ...(tuned ? { tuningPath: at("tuned.gguf") } : {}),
     });
     const session = { runtime, maxOutputTokens: 2048, signal: stop.signal, release: () => undefined };
@@ -240,5 +240,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const all = {};
     for (const one of Object.keys(FAMILIES)) all[one] = await prints(one);
     fs.writeFileSync(FROZEN, `${JSON.stringify(all, null, 2)}\n`);
-  } else console.log("show [small|medium|large], or write");
+  } else console.log("show [medium|large], or write");
 }

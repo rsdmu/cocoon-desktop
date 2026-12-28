@@ -385,81 +385,14 @@ function detectFreeDiskGb(existingDir: string, platform: string, timeoutMs: numb
   return { freeDiskGb: 0, method: "fallback-unknown" };
 }
 
-function detectSsdStatus(existingDir: string, platform: string, timeoutMs: number): { isSsd: boolean; method: string } {
-  if (platform === "darwin") {
-    const info = safeExecFile("diskutil", ["info", existingDir], timeoutMs);
-    if (info) {
-      if (/Solid State:\s*Yes/i.test(info) || /Protocol:\s*(Apple Fabric|NVMe|PCI-Express)/i.test(info)) {
-        return { isSsd: true, method: "diskutil" };
-      }
-      if (/Solid State:\s*No/i.test(info)) {
-        return { isSsd: false, method: "diskutil" };
-      }
-    }
-    return { isSsd: true, method: "darwin-default" };
-  }
-
-  if (platform === "linux") {
-    const dfOut = safeExecFile("df", ["-P", existingDir], timeoutMs);
-    if (dfOut) {
-      const lines = dfOut.split(/\r?\n/).filter(Boolean);
-      const devicePath = lines[lines.length - 1]?.trim().split(/\s+/)[0] ?? "";
-      const devName = path.basename(devicePath);
-      const blockCandidates = [
-        devName.replace(/p\d+$/, ""),
-        devName.replace(/\d+$/, ""),
-        devName,
-      ];
-      for (const candidate of blockCandidates) {
-        const rotPath = `/sys/block/${candidate}/queue/rotational`;
-        if (fs.existsSync(rotPath)) {
-          try {
-            const val = fs.readFileSync(rotPath, "utf-8").trim();
-            return { isSsd: val === "0", method: `sysfs:${candidate}` };
-          } catch {
-            // Try next candidate.
-          }
-        }
-      }
-    }
-    return { isSsd: true, method: "linux-fallback" };
-  }
-
-  if (platform === "win32") {
-    const psOut = safeExecFile(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Get-PhysicalDisk | Select-Object -First 1 -ExpandProperty MediaType",
-      ],
-      timeoutMs,
-    );
-    if (psOut) {
-      if (/SSD|NVMe/i.test(psOut)) {
-        return { isSsd: true, method: "powershell-Get-PhysicalDisk" };
-      }
-      if (/HDD/i.test(psOut)) {
-        return { isSsd: false, method: "powershell-Get-PhysicalDisk" };
-      }
-    }
-    return { isSsd: true, method: "windows-fallback" };
-  }
-
-  return { isSsd: true, method: "default" };
-}
-
 function detectStorage(targetDir: string, platform: string, timeoutMs: number): StorageInfo {
   const resolvedTarget = path.resolve(targetDir);
   const existingAncestor = resolveExistingAncestor(resolvedTarget);
   const disk = detectFreeDiskGb(existingAncestor, platform, timeoutMs);
-  const ssd = detectSsdStatus(existingAncestor, platform, timeoutMs);
   return {
     targetDir: resolvedTarget,
     freeDiskGb: disk.freeDiskGb,
-    isSsd: ssd.isSsd,
-    detectionMethod: `${disk.method}+${ssd.method}`,
+    detectionMethod: disk.method,
   };
 }
 
@@ -521,7 +454,6 @@ function createBaselineProfile(targetDir: string): HardwareProfile {
     storage: {
       targetDir: path.resolve(targetDir),
       freeDiskGb: 100,
-      isSsd: true,
       detectionMethod: "simulated-override",
     },
   };

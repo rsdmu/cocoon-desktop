@@ -12,7 +12,7 @@ export interface GatewayPaths {
   pluginsDir: string;
   /** Holds `word/manifest.xml`, the model of the add-in's manifest. */
   assetsDir: string;
-  /** What turns sound into words. The file is not there until the program is chosen. */
+  /** What turns sound into words: the program, and the files it reads. */
   voiceManifest: string;
 }
 
@@ -42,4 +42,17 @@ export function defaultSaveFolder(ownDataDir: string | null): string {
   if (ownDataDir) return path.join(ownDataDir, "outputs");
   const documents = path.join(os.homedir(), "Documents");
   return path.join(fs.existsSync(documents) ? documents : os.homedir(), "Cocoon");
+}
+
+/** Where Cocoon in a browser keeps things. Apart from the window's folder: the window's key is wrapped by the system and cannot be read here. */
+export function browserDataDir(): string {
+  if (process.env.COCOON_DATA_DIR) return process.env.COCOON_DATA_DIR;
+  const home = os.homedir();
+  const base =
+    process.platform === "darwin"
+      ? path.join(home, "Library", "Application Support")
+      : process.platform === "win32"
+        ? (process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"))
+        : (process.env.XDG_DATA_HOME ?? path.join(home, ".local", "share"));
+  return path.join(base, "Cocoon Browser");
 }

@@ -335,6 +335,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     patchSettings: (values) => patch("/api/settings", values, SETTINGS_MS),
     resetSettings: (keys) => post("/api/settings/reset", { keys }),
     model: () => get("/api/model"),
+    warmModel: () => post("/api/model/warm"),
     prepareModel: (upgrade) => post("/api/model/prepare", { upgrade }),
     cancelModel: () => post("/api/model/cancel"),
     rollbackModel: () => post("/api/model/rollback"),

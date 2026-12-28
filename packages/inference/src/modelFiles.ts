@@ -7,7 +7,7 @@ import type {
   ModelVariantSpec,
   VersionedModelManifest,
 } from "@cocoon/model-manager";
-import type { TierId } from "@cocoon/shared";
+import { TIER_IDS, type TierId } from "@cocoon/shared";
 import { existingFile, getElectronResourcesPath, getWorkspaceCandidateRoots } from "./localPaths.js";
 
 function fileMeetsExpectedSize(candidate: string, expectedSizeBytes: number): boolean {
@@ -23,11 +23,12 @@ export function collectModelCandidateDirs(options: {
   modelsDir?: string;
   resourcesPath?: string;
   workspaceRoots?: string[];
-  extraDir?: string;
+  stateDir?: string;
 }): string[] {
   const dirs: string[] = [];
-  if (options.extraDir) {
-    dirs.push(path.resolve(options.extraDir));
+  // Where the app downloads them, first as it does itself: they may lie there while no record says so.
+  if (options.stateDir) {
+    dirs.push(path.resolve(options.stateDir, "models"));
   }
   if (options.modelsDir) {
     dirs.push(path.resolve(options.modelsDir));
@@ -72,7 +73,7 @@ export function findVariantByFilename(
   filename: string,
 ): { tierEntry: ModelTierEntry; variant: ModelVariantSpec } | null {
   const lower = filename.toLowerCase();
-  for (const tierId of ["small", "medium", "large"] as const) {
+  for (const tierId of TIER_IDS) {
     const tierEntry = manifest.tiers[tierId];
     for (const variant of tierEntry.variants) {
       const primary = variant.files.find((file) => file.role === "model");
@@ -87,7 +88,6 @@ export function findVariantByFilename(
 export function buildSyntheticVariantForExplicitFile(
   modelPath: string,
   tier: TierId,
-  pleShardPath?: string,
 ): ModelVariantSpec {
   const stat = fs.statSync(modelPath);
   const sizeBytes = Math.max(1, stat.size);
@@ -101,19 +101,6 @@ export function buildSyntheticVariantForExplicitFile(
       sha256: "0".repeat(64),
     },
   ];
-  let requiresSsdForLazyPle = false;
-  if (pleShardPath && existingFile(pleShardPath)) {
-    const pleStat = fs.statSync(pleShardPath);
-    requiresSsdForLazyPle = true;
-    files.push({
-      role: "ple_ssd",
-      filename: path.basename(pleShardPath),
-      url: `file://${pleShardPath}`,
-      sizeBytes: Math.max(1, pleStat.size),
-      sha256: "0".repeat(64),
-      lazyMmapSsd: true,
-    });
-  }
 
   const estimatedRuntimeRamGb = Math.max(1.5, Math.round((sizeGb * 1.25 + 1.0) * 10) / 10);
   const minSystemRamGb = Math.max(4, Math.ceil(estimatedRuntimeRamGb + 1.5));
@@ -124,7 +111,6 @@ export function buildSyntheticVariantForExplicitFile(
     precisionRank: 1,
     minSystemRamGb,
     estimatedRuntimeRamGb,
-    requiresSsdForLazyPle,
     repo: "local/custom",
     revision: "local",
     files,
@@ -141,14 +127,11 @@ export function inferAdapterIdFromFilename(filename: string, fallbackFamily?: st
   modelFamily: string;
 } {
   const lower = filename.toLowerCase();
-  if (lower.includes("nanbeige")) {
-    return { adapterId: "nanbeige-4.3", modelFamily: "nanbeige4.3-3b" };
-  }
   if (lower.includes("inkling")) {
     return { adapterId: "inkling-2-mini", modelFamily: "inkling-2-mini" };
   }
-  if (lower.includes("qwen4")) {
-    return { adapterId: "qwen4-35b-a3b", modelFamily: "qwen4-35b-a3b" };
+  if (lower.includes("glimmer")) {
+    return { adapterId: "muse-glimmer-1.5", modelFamily: "muse-glimmer-1.5" };
   }
   const resolved = defaultModelAdapterRegistry.resolveForFamily(fallbackFamily ?? filename);
   return {

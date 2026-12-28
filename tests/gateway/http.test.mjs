@@ -267,6 +267,7 @@ describe("routes", () => {
     await passes("POST", "/api/messages/m_1/offer", { answer: "yes" }, ["memory.answer", "m_1", "yes"]);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
     await passes("POST", "/api/model/prepare", {}, ["system.prepareModel", false], 202);
+    await passes("POST", "/api/model/warm", undefined, ["engine.warm"], 204);
     await passes("POST", "/api/settings/reset", { keys: ["theme"] }, ["settings.reset", ["theme"]]);
     for (const [method, target, json, status] of [
       ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400],
@@ -354,7 +355,7 @@ describe("a phone", () => {
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
       ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
-      ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
+      ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"], ["POST", "/api/model/warm"],
       ["GET", "/api/diagnostics"], ["GET", "/api/licences"],
       says({ attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "t" }] }),
       says({ attachments: [{ kind: "connector", connectorId: "browser", name: "t" }] }),
@@ -439,7 +440,42 @@ describe("a phone", () => {
     assert.deepEqual(calls.slice(asked).filter(([name]) => name === "sessions.list").map(([, q]) => q), [undefined, "TWO"], "a search does not tell which words stand in the rest");
   });
 
-  it("reads the names of files, never their place on the computer, and nothing of the memory", async () => {
+  it("with the memory on for phones, sees what it did for the answers of its conversation, and acts under them", async (t) => {
+    t.mock.method(services.memory, "open", ({ sessionId }) => (sessionId === "s_1" ? "open" : "without"));
+    for (const token of [PHONE, ONE_DOC]) {
+      const { body: { messages }, text } = await phone("GET", "/api/sessions/s_1", undefined, token);
+      const own = TALK.find(({ id }) => id === "m_one");
+      const { used, offer, forgotten, steps, citations } = messages.find(({ id }) => id === "m_one");
+      assert.deepEqual([used, offer, forgotten, steps], [own.used, own.offer, own.forgotten, own.steps]);
+      assert.equal(citations[0].sourcePath, "lease.docx");
+      assert.doesNotMatch(text, /Users\/me/);
+      for (const [act, json, call] of [["remembered/undo", undefined, ["memory.undo", "m_one"]], ["offer", { answer: "yes" }, ["memory.answer", "m_one", "yes"]]]) {
+        const reached = calls.length;
+        const res = await phone("POST", `/api/messages/m_one/${act}`, json, token);
+        assert.deepEqual([res.status, calls.slice(reached)], [200, [call]], act);
+        assert.doesNotMatch(res.text, /Users\/me/);
+        // Not in another conversation, nor under what a phone of one document does not see.
+        for (const id of ["m_2", ...(token === ONE_DOC ? ["m_two", "m_none"] : [])]) assert.equal((await phone("POST", `/api/messages/${id}/${act}`, json, token)).status, 403, `${act} ${id}`);
+        assert.equal(calls.length, reached + 1);
+      }
+      for (const [method, target, json] of [["GET", "/api/memory"], ["PATCH", "/api/memory/mem_1", { text: "x" }], ["DELETE", "/api/memory/mem_1"], ["DELETE", "/api/memory"]]) assert.equal((await phone(method, target, json, token)).status, 403, `${method} ${target}`);
+    }
+    // One that may only read: it sees the same conversation, and changes nothing.
+    const reader = people.get(PHONE);
+    people.set(PHONE, { ...reader, scope: { ...reader.scope, canEdit: false } });
+    t.after(() => people.set(PHONE, reader));
+    for (const act of ["remembered/undo", "offer"]) assert.equal((await phone("POST", `/api/messages/m_one/${act}`, { answer: "yes" })).status, 403);
+    for (const act of ["remembered/undo", "offer"]) assert.equal((await phone("POST", `/api/messages/m_one/${act}`, { answer: "yes" }, WAITING)).status, 403);
+  });
+
+  it("the computer sees what the memory did, and takes it back, when the memory is off since", async (t) => {
+    t.mock.method(services.memory, "open", ({ device: { kind } }) => (kind === "phone" ? "phone" : "off"));
+    assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /"REMEMBERED once"/);
+    assert.equal((await ask(port, "POST", "/api/messages/m_one/remembered/undo")).status, 200);
+    assert.equal((await phone("POST", "/api/messages/m_one/remembered/undo")).status, 403);
+  });
+
+  it("reads the names of files, never their place on the computer, and nothing of the memory when that is off for phones", async () => {
     assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /"REMEMBERED"[^]*"REMEMBERED\?"/);
     assert.match((await ask(port, "GET", "/api/sessions/s_1")).text, /Followed your memory/);
     for (const token of [PHONE, ONE_DOC]) {
@@ -514,6 +550,28 @@ describe("events", () => {
     assert.equal(all.events.find((e) => e.type === "settings").settings.theme, "dark");
     assert.deepEqual(one.events.find((e) => e.type === "session").session.docs.map((d) => d.id), ["doc_1"]);
     assert.doesNotMatch(JSON.stringify([all.events, one.events]), /PRIVATE|REMEMBERED|Users\/me/);
+    all.end();
+    one.end();
+  });
+
+  it("tells a phone what is read in the memory while that is on for phones, and no longer once it is off", async (t) => {
+    let now = "open";
+    t.mock.method(services.memory, "open", () => now);
+    const [all, one] = await Promise.all([listen(port, PHONE), listen(port, ONE_DOC)]);
+    const tell = async (text) => {
+      services.bus.emit({ type: "message", message: TALK.find((m) => m.id === "m_one") });
+      for (const messageId of ["m_two", "m_one"]) services.bus.emit({ type: "step", sessionId: "s_1", messageId, step: followed });
+      services.bus.emit({ type: "delta", sessionId: "s_1", messageId: "m_one", text });
+      for (const stream of [all, one]) await stream.until((e) => e.type === "delta" && e.text === text);
+    };
+    await tell("on");
+    const steps = (stream) => stream.events.filter((e) => e.type === "step").map((e) => e.messageId);
+    assert.deepEqual([steps(all), steps(one)], [["m_two", "m_one"], ["m_one"]]);
+    for (const { events } of [all, one]) assert.equal(events.find((e) => e.message?.id === "m_one").message.used[0].text, "REMEMBERED");
+    now = "phone";
+    await tell("off");
+    assert.deepEqual([steps(all).length, steps(one).length], [2, 1]);
+    for (const { events } of [all, one]) assert.doesNotMatch(JSON.stringify(events.findLast((e) => e.message?.id === "m_one")), /REMEMBERED/);
     all.end();
     one.end();
   });

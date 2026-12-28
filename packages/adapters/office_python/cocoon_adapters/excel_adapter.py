@@ -1,4 +1,4 @@
-"""Excel adapter wrapping upstream `excel-mcp-server` (2.5.3, MIT) + `openpyxl`."""
+"""Excel adapter wrapping upstream `excel-mcp-server` (MIT) + `openpyxl`."""
 
 from __future__ import annotations
 
@@ -113,15 +113,14 @@ def _check_formula_safety(
     if "!" in formula and ("|" in formula or "://" in formula):
         return False, "Blocked external link or DDE expression in formula."
 
-    if handle.available and handle.check_formula is not None:
-        try:
-            handle.check_formula(formula, sheet_names)
-        except handle.unsafe_formula_error as exc:
-            return False, str(exc)
-        except handle.invalid_formula_error as exc:
-            # Syntax error or unknown structure will be surfaced during evaluation too;
-            # keep safety distinct from unsupported functions.
-            return True, f"syntax:{exc}"
+    try:
+        handle.check_formula(formula, sheet_names)
+    except handle.unsafe_formula_error as exc:
+        return False, str(exc)
+    except handle.invalid_formula_error as exc:
+        # Syntax error or unknown structure will be surfaced during evaluation too;
+        # keep safety distinct from unsupported functions.
+        return True, f"syntax:{exc}"
     return True, None
 
 
@@ -265,11 +264,7 @@ def excel_evaluate_formulas(
     wb_cached = openpyxl.load_workbook(canonical, data_only=True)
     sheet_names = list(wb_formulas.sheetnames)
 
-    engine = (
-        handle.engine_cls(wb_cached, wb_formulas, canonical.name)
-        if handle.available and handle.engine_cls is not None
-        else None
-    )
+    engine = handle.engine_cls(wb_cached, wb_formulas, canonical.name)
 
     evaluated: dict[str, dict[str, Any]] = {}
     blocked_formulas: list[dict[str, str]] = []
@@ -296,23 +291,7 @@ def excel_evaluate_formulas(
                 continue
 
             called = _extract_called_functions(raw_val)
-            unknown_fns = [
-                fn
-                for fn in called
-                if handle.available and fn not in handle.functions_registry
-            ]
-
-            if engine is None:
-                reason = "Upstream excel-mcp-server calculation engine unavailable."
-                uncalculated_cells.append({"cell": ref, "formula": raw_val, "reason": reason})
-                unsupported_warnings.append(f"{ref}: {reason}")
-                evaluated[ref] = {
-                    "formula": raw_val,
-                    "value": None,
-                    "status": "unsupported",
-                    "reason": reason,
-                }
-                continue
+            unknown_fns = [fn for fn in called if fn not in handle.functions_registry]
 
             try:
                 computed = engine.calculate(ws, cell.row, cell.column)
@@ -352,7 +331,7 @@ def excel_evaluate_formulas(
 
     return {
         "path": str(canonical),
-        "engine": f"excel-mcp-server-{handle.version}" if handle.available else "fallback",
+        "engine": f"excel-mcp-server-{handle.version}",
         "declaredCommonFormulas": sorted(DECLARED_COMMON_FORMULAS),
         "supportedFunctionCount": len(handle.functions_registry),
         "evaluated": evaluated,

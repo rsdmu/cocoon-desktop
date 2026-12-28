@@ -45,6 +45,7 @@ export const devicesWords = words({
     canReadDoc: "Sees “{name}”",
     canDocs: "Changes its documents",
     canDocsAll: "Changes documents",
+    canMemory: "Uses and changes your memory",
     canApprove: "Accepts changes and allows sending",
     cannotApprove: "Cannot accept changes or send",
 
@@ -127,6 +128,7 @@ export const devicesWords = words({
     canReadDoc: "Voit « {name} »",
     canDocs: "Modifie ses documents",
     canDocsAll: "Modifie les documents",
+    canMemory: "Utilise et modifie votre mémoire",
     canApprove: "Accepte les modifications et autorise les envois",
     cannotApprove: "Ne peut ni accepter ni envoyer",
 

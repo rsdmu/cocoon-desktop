@@ -32,7 +32,6 @@ export interface GpuInfo {
 export interface StorageInfo {
   targetDir: string;
   freeDiskGb: number;
-  isSsd: boolean;
   detectionMethod: string;
 }
 
@@ -72,7 +71,7 @@ export interface HardwareOverrides {
  * Options for `detectHardware`.
  */
 export interface DetectHardwareOptions {
-  /** Directory inspected for free disk space and SSD status. Defaults to `os.homedir()`. */
+  /** Directory inspected for free disk space. Defaults to `os.homedir()`. */
   targetDir?: string;
   /** Deterministic overrides merged on top of host probes (or used standalone when `skipHostProbes` is true). */
   overrides?: HardwareOverrides;
@@ -88,7 +87,6 @@ export interface DetectHardwareOptions {
 export interface MemoryCheckResult {
   fits: boolean;
   recommendedExecutionMode: "gpu" | "cpu";
-  useLazyPleSsd: boolean;
   estimatedRamRequiredGb: number;
   availableHeadroomGb: number;
   warnings: string[];
@@ -96,7 +94,7 @@ export interface MemoryCheckResult {
 }
 
 /**
- * Recommended tier, precision variant, execution mode, and rationale for a host.
+ * Recommended tier, precision variant and execution mode for a host.
  */
 export interface TierRecommendation {
   tier: TierId;
@@ -104,11 +102,8 @@ export interface TierRecommendation {
   modelFamily: string;
   adapterId: string;
   quantization: string;
-  upgradedPrecision: boolean;
-  useLazyPleSsd: boolean;
   executionMode: "gpu" | "cpu";
   memoryCheck: MemoryCheckResult;
-  rationale: string;
 }
 
 /**
@@ -118,7 +113,6 @@ export interface CatalogFileLike {
   role: string;
   filename: string;
   sizeBytes: number;
-  lazyMmapSsd?: boolean;
 }
 
 /**
@@ -130,7 +124,6 @@ export interface CatalogVariantLike {
   precisionRank: number;
   minSystemRamGb: number;
   estimatedRuntimeRamGb: number;
-  requiresSsdForLazyPle?: boolean;
   files: CatalogFileLike[];
 }
 
@@ -147,7 +140,6 @@ export interface CatalogTierEntryLike {
   adapterId: string;
   defaultVariantId: string;
   cpuCapable?: boolean;
-  supportsLazyPleSsd?: boolean;
   variants: CatalogVariantLike[];
 }
 
@@ -170,6 +162,4 @@ export interface MemoryCheckOptions {
   diskSafetyMarginGb?: number;
   /** Minimum OS RAM headroom in GiB beyond `estimatedRuntimeRamGb`. Defaults to 1.5 GiB. */
   minOsHeadroomGb?: number;
-  /** If true, refuse launch when a lazy PLE shard would reside on non-SSD storage. Defaults to false (warns clearly). */
-  strictSsdForLazyPle?: boolean;
 }

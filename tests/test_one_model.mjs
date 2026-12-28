@@ -24,6 +24,7 @@ const FAKE_SERVER = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 const value = (name) => args[args.indexOf(name) + 1];
 require("node:fs").appendFileSync("launches.log", process.pid + " " + value("-ngl") + "\\n");
+require("node:fs").writeFileSync("hints", process.env.LLAMA_ARG_PROMPT_HINTS ?? "");
 const onGpu = value("-ngl") !== "0";
 const loading = value("-m").endsWith(onGpu ? "gpu-loads.gguf" : "cpu-loads.gguf");
 if (onGpu && !loading) {
@@ -104,6 +105,11 @@ describe("One model at a time", { skip: process.platform === "win32" }, () => {
     } finally {
       await other.stop();
     }
+  });
+
+  it("tells the engine to add no words of its own to a request, whatever its surroundings say", async () => {
+    await runtime.start(options("a.gguf", { forceCpu: true, env: { PATH: process.env.PATH, LLAMA_ARG_PROMPT_HINTS: "on" } }));
+    assert.equal(fs.readFileSync(path.join(dir, "hints"), "utf8"), "off");
   });
 
   describe("a server whose Cocoon was killed", () => {

@@ -59,14 +59,13 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * Cocoon's primary local inference runtime supervising `llama-server` (`llama.cpp b13171`)
+ * Cocoon's primary local inference runtime supervising `llama-server` (`llama.cpp b13755`)
  * strictly on loopback (`127.0.0.1:<ephemeral>`).
  *
  * Guarantees:
  * - Single loaded conversational model invariant via {@link SingleModelGuard}
- * - Automatic pre-flight RAM/VRAM/SSD check via `@cocoon/hardware` before spawn
+ * - Automatic pre-flight RAM/VRAM/disk check via `@cocoon/hardware` before spawn
  * - Model-family CLI flags, prompts, and tool normalization via `@cocoon/model-adapters`
- * - Qwen4 lazy SSD PLE streaming (`--ple <shard> --lazy-mode on`, never `--no-mmap`)
  * - Automatic GPU -> CPU fallback (`-ngl 0`) recorded in {@link RuntimeHealth}
  * - Clean `AbortController` request cancellation and `SIGTERM -> SIGKILL` teardown
  */
@@ -447,13 +446,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
       variantId: plan?.model.variantId ?? null,
       modelPath: plan?.model.modelPath ?? null,
       modelFilename: plan?.model.modelFilename ?? null,
-      pleShardPath: plan?.model.pleShardPath ?? null,
       adapterId: plan?.adapter.id ?? null,
       executionMode: this.executionMode,
       requestedExecutionMode: this.requestedExecutionMode,
       cpuFallbackTriggered: this.cpuFallbackTriggered,
       cpuFallbackReason: this.cpuFallbackReason,
-      useLazyPleSsd: plan?.launchContext.useLazyPleSsd ?? false,
       contextTokens: plan?.launchContext.contextTokens ?? 0,
       maxOutputTokens: plan?.launchContext.maxOutputTokens ?? 0,
       threads: plan?.launchContext.threads ?? 0,
@@ -505,13 +502,6 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     const startedAt = Date.now();
     try {
-      const mergedTemplateKwargs =
-        this.activeAdapter.id === "nanbeige-4.3" &&
-        request.structuredToolCall === true &&
-        request.chatTemplateKwargs?.enable_thinking === undefined
-          ? { ...(request.chatTemplateKwargs ?? {}), enable_thinking: false }
-          : request.chatTemplateKwargs;
-
       const useStreaming = Boolean(request.stream || request.onToken || request.onReasoningToken);
       const payload = this.activeAdapter.buildChatPayload({
         model: this.activePlan.model.modelFilename,
@@ -530,8 +520,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
         stream: useStreaming,
         seed: request.seed,
         reasoningEffort: request.reasoningEffort,
-        structuredToolCall: request.structuredToolCall,
-        chatTemplateKwargs: mergedTemplateKwargs,
+        chatTemplateKwargs: request.chatTemplateKwargs,
       });
 
       let rawJson: unknown;

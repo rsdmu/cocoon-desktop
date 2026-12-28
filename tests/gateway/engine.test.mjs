@@ -87,6 +87,27 @@ describe("answers", () => {
     const m = await box.ask("When is the visit?", { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
     assert.ok(m.text.includes(words.en), m.text);
   });
+  it("has the model loaded before the request, when the model can", () => {
+    const warmed = [];
+    setup({ model: { ...saying("Yes."), warm: () => warmed.push(1) } }).engine.warm();
+    setup().engine.warm();
+    assert.equal(warmed.length, 1);
+  });
+  it("says how many files of very large folders are still to be read, and never to the model", async () => {
+    let left = 1515;
+    const model = saying("The rent is 1200 dollars [1].");
+    const box = setup({ model, found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], left: () => left });
+    const folder = (name) => ({ kind: "folder", path: `/ok/${name}`, name });
+    const m = await box.ask("What is the rent?", { attachments: [folder("Plans"), folder("Leases")] });
+    assert.equal(box.sessions.getMessage(m.id).filesLeft, 3030);
+    // Asked again: its own number, and none once all is read.
+    left = 2;
+    const again = () => box.ended(box.engine.retry(m.id, device).assistant.id);
+    assert.equal((await again()).filesLeft, 4);
+    left = 0;
+    assert.ok(!("filesLeft" in (await again())));
+    assert.doesNotMatch(JSON.stringify(model.calls), /1515|3030/);
+  });
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
     const m = await box.ask("What is the rent?", { shortcut: "documents" });
@@ -501,7 +522,7 @@ describe("a document never gives orders", () => {
 
 describe("a request with no verb that code knows", () => {
   /** A model that leans to a change by `p` when it is asked. What it writes after is a change only when a change was asked of it. */
-  const judge = (p, family = "qwen4") => {
+  const judge = (p, family = "glimmer") => {
     const asked = [];
     const local = { profile: { family }, generate: async ({ messages }) => { asked.push(messages.at(-1).content); return { text: p > 0.5 ? "change" : "reply", finish: "stop", probs: [{ top: [{ token: "change", p }, { token: "reply", p: 1 - p }] }] }; } };
     return { ...saying("REPLACE b1: Marie, we meet on Monday."), asked, local: async () => local };
@@ -528,8 +549,8 @@ describe("a request with no verb that code knows", () => {
     assert.equal(answers.filter((one) => one === "change").length, answers.length / 2);
     assert.ok(answers.length >= 8);
   });
-  for (const family of ["nanbeige", "inkling"]) it(`answers without asking the model that cannot tell, ${family}`, async () => {
-    const model = judge(1, family);
+  it("answers without asking the model that cannot tell", async () => {
+    const model = judge(1, "inkling");
     const { box, doc } = await open(model);
     const m = await box.ask("Thin it out", { docId: doc.id });
     assert.equal(model.asked.filter((one) => one.includes("change or reply")).length, 0);
@@ -537,7 +558,7 @@ describe("a request with no verb that code knows", () => {
     assert.ok((await box.ask("Make it shorter", { docId: doc.id })).changeSetId, "a verb that code knows is no doubt");
   });
   it("answers when the question to the model fails", async () => {
-    const model = { ...judge(0.9), local: async () => ({ profile: { family: "qwen4" }, generate: async () => { throw new Error("refused"); } }) };
+    const model = { ...judge(0.9), local: async () => ({ profile: { family: "glimmer" }, generate: async () => { throw new Error("refused"); } }) };
     const { box, doc } = await open(model);
     const m = await box.ask("Thin it out", { docId: doc.id });
     assert.equal(m.status, "done");

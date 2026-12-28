@@ -17,7 +17,6 @@ import {
   downloadVerifiedFile,
   failureOf,
   loadModelManifest,
-  mergeCustomManifest,
   verifyFileSha256,
 } from "../packages/model-manager/dist/index.js";
 import { MODEL_TIERS } from "../packages/shared/dist/index.js";
@@ -112,19 +111,17 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
 
     assert.equal(manifestDefault.manifestVersion, manifestExplicit.manifestVersion);
     assert.equal(manifestExplicit.schemaVersion, "1.0.0");
-    assert.equal(manifestExplicit.tiers.small.modelFamily, "nanbeige4.3-3b");
-    assert.equal(manifestExplicit.tiers.medium.modelFamily, "inkling-2-mini");
-    assert.equal(manifestExplicit.tiers.large.modelFamily, "qwen4-35b-a3b");
-    assert.equal(manifestExplicit.tiers.large.supportsLazyPleSsd, true);
-
-    const qwenDefault = manifestExplicit.tiers.large.variants.find(
-      (v) => v.id === manifestExplicit.tiers.large.defaultVariantId,
-    );
-    assert.ok(qwenDefault);
-    assert.equal(qwenDefault.files.length, 2);
-    assert.equal(qwenDefault.files[0].role, "model");
-    assert.equal(qwenDefault.files[1].role, "ple_ssd");
-    assert.equal(qwenDefault.files[1].lazyMmapSsd, true);
+    assert.deepEqual(Object.keys(manifestExplicit.tiers), ["medium", "large"]);
+    for (const [id, tier] of Object.entries(manifestExplicit.tiers)) {
+      const first = tier.variants.find((v) => v.id === tier.defaultVariantId);
+      // What the app says before the download is what it downloads.
+      const [file, ...others] = first.files;
+      const said = MODEL_TIERS[id];
+      assert.deepEqual(others, []);
+      assert.deepEqual([said.modelFilename, said.modelSizeBytes, said.modelSha256, said.quantization], [file.filename, file.sizeBytes, file.sha256, first.quantization]);
+      assert.deepEqual([said.adapterId, said.modelFamily, said.modelLicense, said.targetRamGb], [tier.adapterId, tier.modelFamily, tier.license, tier.minSystemRamGb]);
+      for (const { url } of tier.variants.flatMap((v) => v.files)) assert.match(url, /\/resolve\/[0-9a-f]{40}\//, "a file is pinned to one revision");
+    }
   });
 
   it("rejects tampered manifests with bad SHA-256, non-permissive license, broken variant ref, or path traversal", () => {
@@ -134,7 +131,7 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
       {
         name: "bad-sha256",
         mutate: (m) => {
-          m.tiers.small.variants[0].files[0].sha256 = "not-a-valid-sha256";
+          m.tiers.medium.variants[0].files[0].sha256 = "not-a-valid-sha256";
         },
         pattern: /64-character hexadecimal SHA-256/i,
       },
@@ -148,14 +145,14 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
       {
         name: "missing-default-variant",
         mutate: (m) => {
-          m.tiers.small.defaultVariantId = "nonexistent_quant";
+          m.tiers.medium.defaultVariantId = "nonexistent_quant";
         },
         pattern: /does not match any variant/i,
       },
       {
         name: "unsafe-filename",
         mutate: (m) => {
-          m.tiers.small.variants[0].files[0].filename = "../escape.gguf";
+          m.tiers.medium.variants[0].files[0].filename = "../escape.gguf";
         },
         pattern: /unsafe path characters/i,
       },
@@ -165,6 +162,14 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
           m.schemaVersion = "2.0.0";
         },
         pattern: /Unsupported schemaVersion/i,
+      },
+      {
+        name: "two-trainings",
+        mutate: (m) => {
+          const [file] = m.tiers.medium.variants[0].files;
+          for (const n of [1, 2]) m.tiers.medium.variants[0].files.push({ ...file, role: "tuning", filename: `learned-${n}.gguf` });
+        },
+        pattern: /one file with role "tuning"/,
       },
     ];
 
@@ -180,105 +185,21 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
       );
     }
   });
-
-  it("merges custom manifest overrides with newer manifestVersion and fine-tuned checkpoints without mutating base", () => {
-    const base = loadModelManifest(REAL_MANIFEST_PATH);
-    const sampleHash = sha256(Buffer.from("cocoon-ft-v1"));
-    const overridePath = path.join(tmpDir, "override.v2.json");
-    fs.writeFileSync(
-      overridePath,
-      JSON.stringify(
-        {
-          manifestVersion: "2027.01.15-v2",
-          releasedAt: "2027-01-15T00:00:00Z",
-          fineTunedCheckpoints: [
-            {
-              id: "cocoon-office-small-ft-v1",
-              name: "Cocoon Office Small Fine-Tune v1",
-              tier: "small",
-              baseModel: "Nanbeige/Nanbeige4.3-3B",
-              modelFamily: "nanbeige4.3-3b",
-              adapterId: "nanbeige-4.3",
-              license: "Apache-2.0",
-              quantization: "Q4_K_M",
-              checkpointVersion: "1.0.0",
-              minSystemRamGb: 8,
-              estimatedRuntimeRamGb: 4.3,
-              files: [
-                {
-                  role: "model",
-                  filename: "cocoon-office-small-ft-v1.gguf",
-                  url: "https://example.invalid/cocoon-office-small-ft-v1.gguf",
-                  sizeBytes: 12,
-                  sha256: sampleHash,
-                },
-              ],
-            },
-          ],
-        },
-        null,
-        2,
-      ),
-      "utf-8",
-    );
-
-    const merged = mergeCustomManifest(base, overridePath);
-    assert.equal(merged.manifestVersion, "2027.01.15-v2");
-    assert.equal(merged.fineTunedCheckpoints.length, 1);
-    assert.equal(merged.fineTunedCheckpoints[0].id, "cocoon-office-small-ft-v1");
-    assert.equal(base.fineTunedCheckpoints.length, 0, "base manifest must not be mutated");
-
-    const badOverridePath = path.join(tmpDir, "bad-override.json");
-    fs.writeFileSync(
-      badOverridePath,
-      JSON.stringify({
-        fineTunedCheckpoints: [
-          {
-            id: "bad-license-ft",
-            name: "Bad License Checkpoint",
-            tier: "small",
-            baseModel: "Test/Base",
-            modelFamily: "nanbeige4.3-3b",
-            adapterId: "nanbeige-4.3",
-            license: "Proprietary-NC",
-            quantization: "Q4_K_M",
-            checkpointVersion: "1.0.0",
-            minSystemRamGb: 8,
-            estimatedRuntimeRamGb: 4.3,
-            files: [
-              {
-                role: "model",
-                filename: "bad.gguf",
-                url: "https://example.invalid/bad.gguf",
-                sizeBytes: 12,
-                sha256: sampleHash,
-              },
-            ],
-          },
-        ],
-      }),
-      "utf-8",
-    );
-    assert.throws(
-      () => mergeCustomManifest(base, badOverridePath),
-      ManifestValidationError,
-    );
-  });
 });
 
-describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, and tamper rejection", () => {
+describe("Downloader — HTTP Range resume, file://, both files or none, and tamper rejection", () => {
   let tmpDir;
   let httpServer;
-  const modelShardBytes = makePayload("COCOON-QWEN4-MODEL-SHARD-", 4096);
-  const pleShardBytes = makePayload("COCOON-QWEN4-PLE-SSD-SHARD-", 6144);
+  const modelShardBytes = makePayload("COCOON-MODEL-SHARD-", 4096);
+  const tuningBytes = makePayload("COCOON-TUNING-", 6144);
   const tamperedShardBytes = makePayload("TAMPERED-CORRUPTED-PAYLOAD-", 6144);
 
   before(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-dl-test-"));
     const routes = new Map([
       ["/model-shard.gguf", modelShardBytes],
-      ["/ple-shard.gguf", pleShardBytes],
-      ["/tampered-ple.gguf", tamperedShardBytes],
+      ["/tuning.gguf", tuningBytes],
+      ["/tampered.gguf", tamperedShardBytes],
     ]);
     httpServer = await startRangeHttpServer(routes);
   });
@@ -348,7 +269,7 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
     assert.equal(await verifyFileSha256(installed.path, sha256(modelShardBytes)), true);
   });
 
-  it("downloads and verifies multi-shard (model + ple_ssd) variants atomically and skips re-download when verified", async () => {
+  it("downloads a model and what it learned together, checks both, and takes neither a second time", async () => {
     const modelsDir = path.join(tmpDir, "multi-shard-ok");
     const variant = {
       id: "gsq_rco_iq3_xxs",
@@ -356,24 +277,22 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
       precisionRank: 1,
       minSystemRamGb: 24,
       estimatedRuntimeRamGb: 17.5,
-      requiresSsdForLazyPle: true,
-      repo: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      repo: "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
       revision: "5ad37d0645bfce69cab202c1077fad1243e25bed",
       files: [
         {
           role: "model",
-          filename: "Qwen4-model.gguf",
+          filename: "Glimmer-model.gguf",
           url: `${httpServer.baseUrl}/model-shard.gguf`,
           sizeBytes: modelShardBytes.length,
           sha256: sha256(modelShardBytes),
         },
         {
-          role: "ple_ssd",
-          filename: "Qwen4-ple-ngram.gguf",
-          url: `${httpServer.baseUrl}/ple-shard.gguf`,
-          sizeBytes: pleShardBytes.length,
-          sha256: sha256(pleShardBytes),
-          lazyMmapSsd: true,
+          role: "tuning",
+          filename: "cocoon-glimmer-1.gguf",
+          url: `${httpServer.baseUrl}/tuning.gguf`,
+          sizeBytes: tuningBytes.length,
+          sha256: sha256(tuningBytes),
         },
       ],
     };
@@ -381,10 +300,9 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
     const installed = await downloadVariant(variant, modelsDir);
     assert.equal(installed.length, 2);
     assert.equal(installed[0].role, "model");
-    assert.equal(installed[1].role, "ple_ssd");
-    assert.equal(installed[1].lazyMmapSsd, true);
+    assert.equal(installed[1].role, "tuning");
     assert.equal(await verifyFileSha256(installed[0].path, sha256(modelShardBytes)), true);
-    assert.equal(await verifyFileSha256(installed[1].path, sha256(pleShardBytes)), true);
+    assert.equal(await verifyFileSha256(installed[1].path, sha256(tuningBytes)), true);
     assert.equal(fs.existsSync(path.join(modelsDir, ".staging")), false);
 
     const reqCountBefore = httpServer.requests.length;
@@ -410,12 +328,11 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
           {
             role: "model",
             filename: "active-model.gguf",
-            url: `${httpServer.baseUrl}/tampered-ple.gguf`,
-            sizeBytes: pleShardBytes.length,
-            sha256: sha256(pleShardBytes),
+            url: `${httpServer.baseUrl}/tampered.gguf`,
+            sizeBytes: tuningBytes.length,
+            sha256: sha256(tuningBytes),
           },
           activeDir,
-          { forceRedownload: true },
         ),
       (err) => err instanceof ChecksumMismatchError,
     );
@@ -429,13 +346,12 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
 
     const multiFailDir = path.join(tmpDir, "multi-shard-tampered");
     const badVariant = {
-      id: "tampered_qwen",
+      id: "tampered",
       quantization: "GSQ-RCO IQ3_XXS",
       precisionRank: 1,
       minSystemRamGb: 24,
       estimatedRuntimeRamGb: 17.5,
-      requiresSsdForLazyPle: true,
-      repo: "Test/Qwen4",
+      repo: "Test/Glimmer",
       revision: "deadbeef1234",
       files: [
         {
@@ -446,12 +362,11 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
           sha256: sha256(modelShardBytes),
         },
         {
-          role: "ple_ssd",
+          role: "tuning",
           filename: "shard2-tampered.gguf",
-          url: `${httpServer.baseUrl}/tampered-ple.gguf`,
-          sizeBytes: pleShardBytes.length,
-          sha256: sha256(pleShardBytes),
-          lazyMmapSsd: true,
+          url: `${httpServer.baseUrl}/tampered.gguf`,
+          sizeBytes: tuningBytes.length,
+          sha256: sha256(tuningBytes),
         },
       ],
     };
@@ -473,7 +388,7 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
   });
 });
 
-describe("ModelRegistryStore — atomic activation, independent fine-tuned checkpoints, and verified rollback", () => {
+describe("ModelRegistryStore — atomic activation, and verified rollback", () => {
   let tmpDir;
   let modelsDir;
   let stateDir;
@@ -501,22 +416,22 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
     };
   }
 
-  it("activates variants atomically, registers fine-tuned checkpoints independently, and rolls back with on-disk SHA-256 verification", async () => {
+  it("activates variants atomically and rolls back with on-disk SHA-256 verification", async () => {
     const registry = new ModelRegistryStore(stateDir);
 
-    const v1File = writeModelFixture("Nanbeige4.3-3B-Q4_K_M.gguf", "nanbeige-q4-v1-bytes");
+    const v1File = writeModelFixture("Inkling-2-Mini-Q4_K_M.gguf", "inkling-q4-v1-bytes");
     const v1Spec = {
       id: "q4_k_m",
       quantization: "Q4_K_M",
       precisionRank: 1,
       minSystemRamGb: 8,
       estimatedRuntimeRamGb: 4.2,
-      repo: "Nanbeige/Nanbeige4.3-3B-GGUF",
+      repo: "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
       revision: "rev1",
       files: [
         {
           role: "model",
-          filename: "Nanbeige4.3-3B-Q4_K_M.gguf",
+          filename: "Inkling-2-Mini-Q4_K_M.gguf",
           url: pathToFileURL(v1File.filePath).toString(),
           sizeBytes: v1File.sizeBytes,
           sha256: v1File.sha256,
@@ -525,12 +440,12 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
     };
 
     const activeV1 = await registry.activateVariant(
-      "small",
+      "medium",
       v1Spec,
       [
         {
           role: "model",
-          filename: "Nanbeige4.3-3B-Q4_K_M.gguf",
+          filename: "Inkling-2-Mini-Q4_K_M.gguf",
           path: v1File.filePath,
           sizeBytes: v1File.sizeBytes,
           sha256: v1File.sha256,
@@ -538,18 +453,18 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
       ],
       "2026.12.13-v1",
       {
-        modelFamily: "nanbeige4.3-3b",
-        baseModel: "Nanbeige/Nanbeige4.3-3B",
-        adapterId: "nanbeige-4.3",
+        modelFamily: "inkling-2-mini",
+        baseModel: "thinkingmachines/Inkling-2-Mini",
+        adapterId: "inkling-2-mini",
         license: "Apache-2.0",
       },
     );
 
     assert.equal(activeV1.variantId, "q4_k_m");
     assert.equal(fs.existsSync(path.join(stateDir, "active-models.json")), true);
-    assert.equal(registry.getRollbackStack("small").length, 0);
+    assert.equal(registry.getRollbackStack("medium").length, 0);
 
-    const v2File = writeModelFixture("Nanbeige4.3-3B-Q6_K.gguf", "nanbeige-q6-v2-bytes");
+    const v2File = writeModelFixture("Inkling-2-Mini-Q6_K.gguf", "inkling-q6-v2-bytes");
     const v2Spec = {
       ...v1Spec,
       id: "q6_k",
@@ -560,7 +475,7 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
       files: [
         {
           role: "model",
-          filename: "Nanbeige4.3-3B-Q6_K.gguf",
+          filename: "Inkling-2-Mini-Q6_K.gguf",
           url: pathToFileURL(v2File.filePath).toString(),
           sizeBytes: v2File.sizeBytes,
           sha256: v2File.sha256,
@@ -569,12 +484,12 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
     };
 
     await registry.activateVariant(
-      "small",
+      "medium",
       v2Spec,
       [
         {
           role: "model",
-          filename: "Nanbeige4.3-3B-Q6_K.gguf",
+          filename: "Inkling-2-Mini-Q6_K.gguf",
           path: v2File.filePath,
           sizeBytes: v2File.sizeBytes,
           sha256: v2File.sha256,
@@ -582,62 +497,42 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
       ],
       "2026.12.20-v2",
       {
-        modelFamily: "nanbeige4.3-3b",
-        baseModel: "Nanbeige/Nanbeige4.3-3B",
-        adapterId: "nanbeige-4.3",
+        modelFamily: "inkling-2-mini",
+        baseModel: "thinkingmachines/Inkling-2-Mini",
+        adapterId: "inkling-2-mini",
         license: "Apache-2.0",
       },
     );
 
-    assert.equal(registry.getActiveModel("small")?.variantId, "q6_k");
-    assert.equal(registry.getRollbackStack("small").length, 1);
-    assert.equal(registry.getRollbackStack("small")[0].record.variantId, "q4_k_m");
+    assert.equal(registry.getActiveModel("medium")?.variantId, "q6_k");
+    assert.equal(registry.getRollbackStack("medium").length, 1);
+    assert.equal(registry.getRollbackStack("medium")[0].record.variantId, "q4_k_m");
 
-    const ftFile = writeModelFixture("cocoon-custom-ft.gguf", "cocoon-fine-tuned-checkpoint-v1");
-    const ftSpec = {
-      id: "cocoon-small-ft-2027",
-      name: "Cocoon Small Office Fine-Tune",
-      tier: "small",
-      baseModel: "Nanbeige/Nanbeige4.3-3B",
-      modelFamily: "nanbeige4.3-3b",
-      adapterId: "nanbeige-4.3",
-      license: "Apache-2.0",
-      quantization: "Q6_K",
-      checkpointVersion: "2027.02.01-ft1",
-      minSystemRamGb: 12,
-      estimatedRuntimeRamGb: 5.4,
-      files: [
-        {
-          role: "model",
-          filename: "cocoon-custom-ft.gguf",
-          url: pathToFileURL(ftFile.filePath).toString(),
-          sizeBytes: ftFile.sizeBytes,
-          sha256: ftFile.sha256,
-        },
-      ],
-    };
-
-    const ftRecord = await registry.registerFineTunedCheckpoint(ftSpec, [ftFile.filePath]);
-    assert.equal(ftRecord.sourceKind, "fine_tuned_checkpoint");
-    assert.equal(ftRecord.baseModel, "Nanbeige/Nanbeige4.3-3B");
-    assert.equal(ftRecord.adapterId, "nanbeige-4.3");
-    assert.equal(ftRecord.license, "Apache-2.0");
-    assert.equal(ftRecord.checkpointId, "cocoon-small-ft-2027");
-    assert.equal(registry.getActiveModel("small")?.variantId, "cocoon-small-ft-2027");
-    assert.equal(registry.getRollbackStack("small").length, 2);
-
-    const rb1 = await registry.rollbackTier("small");
-    assert.equal(rb1.restored.variantId, "q6_k");
-    assert.equal(rb1.rolledBackFrom?.variantId, "cocoon-small-ft-2027");
-    assert.equal(rb1.verifiedFiles, 1);
-    assert.equal(registry.getActiveModel("small")?.variantId, "q6_k");
-
-    const rb2 = await registry.rollbackTier("small");
+    const rb2 = await registry.rollbackTier("medium");
     assert.equal(rb2.restored.variantId, "q4_k_m");
-    assert.equal(registry.getActiveModel("small")?.variantId, "q4_k_m");
-    assert.equal(registry.getRollbackStack("small").length, 0);
+    assert.equal(registry.getActiveModel("medium")?.variantId, "q4_k_m");
+    assert.equal(registry.getRollbackStack("medium").length, 0);
 
-    await assert.rejects(() => registry.rollbackTier("small"), ModelRollbackError);
+    await assert.rejects(() => registry.rollbackTier("medium"), ModelRollbackError);
+  });
+
+  it("leaves aside the models of a size or a family that is gone, and keeps their files", async () => {
+    const dir = path.join(tmpDir, "state-older");
+    const old = writeModelFixture("old.gguf", "an older model");
+    const record = (tier, adapterId) => ({ tier, variantId: "gsq_rco_iq3_xxs", adapterId, files: [{ role: "model", filename: "old.gguf", path: old.filePath, sizeBytes: old.sizeBytes, sha256: old.sha256 }] });
+    const back = (tier, adapterId) => ({ rollbackId: "rb", tier, record: record(tier, adapterId) });
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "active-models.json"), JSON.stringify({
+      schemaVersion: "1.0.0",
+      activeByTier: { small: record("small", "nanbeige-4.3"), medium: record("medium", "inkling-2-mini"), large: record("large", "qwen4-35b-a3b") },
+      rollbackStack: { small: [back("small", "nanbeige-4.3")], medium: [back("medium", "inkling-2-mini")], large: [back("large", "qwen4-35b-a3b"), null] },
+    }));
+    const registry = new ModelRegistryStore(dir);
+    assert.equal(registry.getActiveModel("medium")?.adapterId, "inkling-2-mini");
+    assert.equal(registry.getRollbackStack("medium").length, 1);
+    assert.equal(registry.getActiveModel("large"), null);
+    assert.deepEqual(registry.getRollbackStack("large"), []);
+    assert.ok(fs.existsSync(old.filePath));
   });
 
   it("refuses activation and rollback if any shard on disk is tampered or missing, and caps rollback stack at 10 entries", async () => {
@@ -736,24 +631,6 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
       "rev_11",
       "Active pointer must remain unchanged if rollback target fails SHA-256 verification",
     );
-
-    const activeCheck = await registry.verifyActiveTier("medium");
-    assert.equal(activeCheck.ok, true);
-    assert.equal(activeCheck.failedFiles.length, 0);
-  });
-});
-
-describe("The size of a download that is announced", () => {
-  it("holds every file of the model, and the application", () => {
-    const manifest = loadModelManifest(REAL_MANIFEST_PATH);
-    for (const [id, tier] of Object.entries(MODEL_TIERS)) {
-      const { variants, defaultVariantId } = manifest.tiers[id];
-      const files = variants.find((v) => v.id === defaultVariantId).files.reduce((sum, file) => sum + file.sizeBytes, 0);
-      for (const [platform, bytes] of Object.entries(tier.estimatedDownloadBytes)) {
-        assert.ok(bytes > files + 2e8 && bytes < files + 5e8, `${id}, ${platform}: ${bytes} for ${files} of files`);
-        assert.ok(tier.estimatedInstalledBytes[platform] >= bytes, `${id}, ${platform}`);
-      }
-    }
   });
 });
 

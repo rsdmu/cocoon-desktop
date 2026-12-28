@@ -1,0 +1,285 @@
+"""How the engine (llama.cpp b13755) is found and started: its place, its arguments, what is refused. No model is loaded."""
+
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import tempfile
+from typing import Any
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+INFERENCE_DIST_INDEX = REPO_ROOT / "packages" / "inference" / "dist" / "index.js"
+ADAPTER_BRIDGE_DIST = (
+    REPO_ROOT / "packages" / "desktop" / "dist" / "main" / "adapterBridge.js"
+)
+RUNTIME_PATHS_DIST = ADAPTER_BRIDGE_DIST.with_name("runtimePaths.js")
+MANIFEST_PATH = REPO_ROOT / "manifests" / "models.v1.json"
+
+
+def run_node_esm(
+    script: str,
+    timeout: int = 240,
+    extra_env: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Executes an ESM Node snippet importing built Cocoon modules and parses the last JSON line."""
+    assert INFERENCE_DIST_INDEX.is_file(), (
+        f"Built @cocoon/inference entry not found at {INFERENCE_DIST_INDEX}; "
+        "run `npm run build:inference` first."
+    )
+    env = {**os.environ, "HF_HUB_OFFLINE": "1", "LLAMA_OFFLINE": "1"}
+    if extra_env:
+        env.update(extra_env)
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"Node test helper failed (exit={proc.returncode}):\n"
+            f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        )
+    lines = [line for line in proc.stdout.strip().splitlines() if line.strip()]
+    assert lines, (
+        f"Expected JSON output from Node helper, got empty stdout. STDERR:\n{proc.stderr}"
+    )
+    return json.loads(lines[-1])
+
+
+def test_runtime_resolver_on_every_platform_and_desktop_diagnostics() -> None:
+    """Verify llama-server resolution on every platform and AdapterBridge diagnostics."""
+    with tempfile.TemporaryDirectory(prefix="cocoon-resolver-test-") as tmp_dir:
+        tmp = pathlib.Path(tmp_dir)
+        ws = tmp / "workspace"
+        res_dir = tmp / "packaged-resources"
+        path_dir = tmp / "sys-path"
+        desktop_data = tmp / "desktop-data"
+
+        platforms = [
+            ("macos-arm64", "llama-server"),
+            ("windows-x64", "llama-server.exe"),
+            ("windows-arm64", "llama-server.exe"),
+            ("linux-x64", "llama-server"),
+            ("linux-arm64", "llama-server"),
+        ]
+        for plat, bin_name in platforms:
+            nested = ws / "data" / "runtime" / "llama-b13755" / plat / "llama-b13755"
+            nested.mkdir(parents=True, exist_ok=True)
+            (nested / bin_name).write_text("stub-bin", encoding="utf-8")
+
+        (res_dir / "bin").mkdir(parents=True, exist_ok=True)
+        (res_dir / "bin" / "llama-server").write_text("res-bin", encoding="utf-8")
+        path_dir.mkdir(parents=True, exist_ok=True)
+        (path_dir / "llama-server").write_text("path-bin", encoding="utf-8")
+        explicit_bin = tmp / "explicit-llama-server"
+        explicit_bin.write_text("explicit-bin", encoding="utf-8")
+
+        script = f"""
+import fs from "node:fs";
+import {{
+  SUPPORTED_RUNTIME_PLATFORMS,
+  getLlamaServerBinaryName,
+  resolveLlamaServerBinary,
+}} from {json.dumps(INFERENCE_DIST_INDEX.as_uri())};
+import {{ AdapterBridge }} from {json.dumps(ADAPTER_BRIDGE_DIST.as_uri())};
+import {{ resolveRuntimePaths }} from {json.dumps(RUNTIME_PATHS_DIST.as_uri())};
+
+// 1. Recursive dev workspace resolution across all platforms
+const workspaceResolved = {{}};
+for (const platformId of SUPPORTED_RUNTIME_PLATFORMS) {{
+  workspaceResolved[platformId] = resolveLlamaServerBinary({{
+    platformId,
+    workspaceRoots: [{json.dumps(str(ws))}],
+    searchPath: false,
+    env: {{}},
+  }});
+}}
+
+// 2. Precedence: explicit > env > resources > workspace > PATH
+const fromExplicit = resolveLlamaServerBinary({{
+  explicitPath: {json.dumps(str(explicit_bin))},
+  resourcesPath: {json.dumps(str(res_dir))},
+  workspaceRoots: [{json.dumps(str(ws))}],
+  env: {{ COCOON_LLAMA_SERVER_BIN: {json.dumps(str(path_dir / "llama-server"))} }},
+}});
+const fromEnv = resolveLlamaServerBinary({{
+  resourcesPath: {json.dumps(str(res_dir))},
+  workspaceRoots: [{json.dumps(str(ws))}],
+  env: {{ COCOON_LLAMA_SERVER_BIN: {json.dumps(str(explicit_bin))} }},
+}});
+const fromResources = resolveLlamaServerBinary({{
+  platformId: "macos-arm64",
+  resourcesPath: {json.dumps(str(res_dir))},
+  workspaceRoots: [{json.dumps(str(ws))}],
+  env: {{}},
+}});
+const fromPath = resolveLlamaServerBinary({{
+  platformId: "linux-x64",
+  workspaceRoots: [{json.dumps(str(tmp / "empty-ws"))}],
+  env: {{ PATH: {json.dumps(str(path_dir))} }},
+}});
+const fromHost = resolveLlamaServerBinary();
+
+// 3. Desktop resolveRuntimePaths manifestPath + AdapterBridge.getDiagnostics
+const runtimePaths = resolveRuntimePaths({json.dumps(str(desktop_data))});
+const bridge = new AdapterBridge(runtimePaths);
+const diag = bridge.getDiagnostics("0.2.0", 3, true);
+
+console.log(JSON.stringify({{
+  supportedCount: SUPPORTED_RUNTIME_PLATFORMS.length,
+  winName: getLlamaServerBinaryName("windows-arm64"),
+  macName: getLlamaServerBinaryName("macos-arm64"),
+  workspaceResolved,
+  fromExplicit,
+  fromEnv,
+  fromResources,
+  fromPath,
+  fromHost,
+  manifestPath: runtimePaths.manifestPath,
+  manifestExists: fs.existsSync(runtimePaths.manifestPath),
+  diag,
+}}));
+"""
+        res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(explicit_bin)})
+        assert res["supportedCount"] == len(platforms)
+        assert res["winName"] == "llama-server.exe"
+        assert res["macName"] == "llama-server"
+
+        for plat, bin_name in platforms:
+            entry = res["workspaceResolved"][plat]
+            assert entry["source"] == "workspace"
+            assert entry["binaryName"] == bin_name
+            assert entry["path"].endswith(f"llama-b13755/{bin_name}")
+
+        assert res["fromExplicit"]["source"] == "explicit"
+        assert res["fromEnv"]["source"] == "env"
+        assert res["fromResources"]["source"] == "resources"
+        assert res["fromPath"]["source"] == "path"
+        assert pathlib.Path(res["fromHost"]["path"]).resolve() == explicit_bin.resolve()
+
+        assert res["manifestExists"] is True
+        assert res["manifestPath"].endswith("manifests/models.v1.json")
+        assert res["diag"]["runtimeEngine"] == "llama.cpp (local)"
+        assert res["diag"]["telemetryEnabled"] is False
+        assert res["diag"]["offlineMode"] is True
+        assert res["diag"]["tier"] in {"medium", "large"}
+        assert res["diag"]["executionMode"] in {"cpu", "auto_gpu"}
+        assert res["diag"]["approvedFolderCount"] == 3
+
+
+def test_arguments_preflight_guard_and_single_model_invariant() -> None:
+    """The arguments of Cocoon Max, a computer with too little memory, and one model at a time."""
+    with tempfile.TemporaryDirectory(prefix="cocoon-plan-") as tmp_dir:
+        tmp = pathlib.Path(tmp_dir)
+        fake_model = tmp / "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf"
+        fake_model.write_bytes(b"GGUF")
+        # Never started: there is no engine to find on a machine that only tests.
+        fake_server = tmp / "llama-server"
+        fake_server.write_text("stub-bin", encoding="utf-8")
+
+        script = f"""
+import {{
+  LlamaServerRuntime,
+  MemoryPreflightError,
+  SingleModelGuard,
+  SingleModelInvariantError,
+  buildLlamaServerLaunchPlan,
+  computeBoundedThreads,
+  computeRamSafeContextCap,
+}} from {json.dumps(INFERENCE_DIST_INDEX.as_uri())};
+
+const plan = buildLlamaServerLaunchPlan({{
+  tier: "large",
+  modelPath: {json.dumps(str(fake_model))},
+  manifestPath: {json.dumps(str(MANIFEST_PATH))},
+  hardwareOverrides: {{
+    platformId: "macos-arm64",
+    totalRamGb: 32,
+    freeRamGb: 24,
+    cpuCores: 12,
+    gpu: {{ available: true, backend: "metal", name: "Apple M2 Max", vramGb: 24, unifiedMemory: true }},
+    storage: {{ targetDir: {json.dumps(str(tmp))}, freeDiskGb: 100, detectionMethod: "test" }},
+  }},
+  skipHardwareHostProbes: true,
+}});
+
+// Low-RAM host (4 GB) must fail pre-flight check BEFORE launching llama-server
+const runtime = new LlamaServerRuntime();
+let preflightBlocked = false;
+let preflightReason = "";
+try {{
+  await runtime.start({{
+    tier: "large",
+    modelPath: {json.dumps(str(fake_model))},
+    manifestPath: {json.dumps(str(MANIFEST_PATH))},
+    hardwareOverrides: {{
+      platformId: "windows-x64",
+      totalRamGb: 4,
+      freeRamGb: 2,
+      cpuCores: 4,
+      gpu: {{ available: false, backend: "none", name: "none", vramGb: 0, unifiedMemory: false }},
+      storage: {{ targetDir: {json.dumps(str(tmp))}, freeDiskGb: 50, detectionMethod: "test" }},
+    }},
+    skipHardwareHostProbes: true,
+  }});
+}} catch (err) {{
+  preflightBlocked = err instanceof MemoryPreflightError;
+  preflightReason = String(err.message || err);
+}}
+
+// SingleModelGuard enforces one loaded conversational model at a time
+const guard = new SingleModelGuard();
+guard.bindPersistentModel("/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf");
+let secondModelBlocked = false;
+try {{
+  guard.bindPersistentModel("/models/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf");
+}} catch (err) {{
+  secondModelBlocked = err instanceof SingleModelInvariantError;
+}}
+guard.releasePersistentModel();
+
+console.log(JSON.stringify({{
+  adapterId: plan.adapter.id,
+  memoryFits: plan.memoryCheck.fits,
+  args: plan.args,
+  preflightBlocked,
+  preflightReason,
+  secondModelBlocked,
+  threads: [1, 4, 8, 16].map(computeBoundedThreads),
+  contextCaps: [["large", 4], ["medium", 8], ["medium", 16], ["large", 16], ["large", 32]].map(([tier, ram]) =>
+    computeRamSafeContextCap(tier, ram)),
+}}));
+"""
+        res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(fake_server)})
+        args: list[str] = res["args"]
+        assert res["adapterId"] == "muse-glimmer-1.5"
+        assert res["memoryFits"] is True
+
+        # Its template needs an effort, and « off » is an error for it.
+        assert args[args.index("--reasoning-effort") + 1] == "low"
+        assert "--no-mmap" not in args
+
+        # Required Cocoon offline + caching + UI-lockdown flags
+        assert "--offline" in args
+        assert "--jinja" in args
+        assert "--cache-prompt" in args
+        assert "--cache-reuse" in args
+        assert args[args.index("--cache-reuse") + 1] == "256"
+        assert "--fit" in args
+        assert args[args.index("--fit") + 1] == "on"
+        assert "--no-webui" in args
+
+        # Pre-flight memory guard & single-model invariant
+        assert res["preflightBlocked"] is True
+        assert "ram" in res["preflightReason"].lower()
+        assert res["secondModelBlocked"] is True
+
+        # Two cores stay free for the person, and the context never starves the system
+        assert res["threads"] == [1, 2, 6, 8]
+        assert res["contextCaps"] == [4096, 4096, 12288, 8192, 16384]

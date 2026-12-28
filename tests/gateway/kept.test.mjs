@@ -25,7 +25,7 @@ async function edit(family, lines, request, ...answers) {
   return { lines: out.map(({ line }) => line), said, calls: model.calls.length };
 }
 
-for (const family of ["qwen4", "inkling"]) describe(`what a change keeps, ${family}`, () => {
+for (const family of ["glimmer", "inkling"]) describe(`what a change keeps, ${family}`, () => {
   it("a figure, a date, an hour or a name that the model got wrong is put right in its new words", async () => {
     for (const [lines, request, wrong, right] of [
       [LETTER, "Make it warmer", { 2: "We would love to see you on Tuesday, May 17 at 7 p.m. in Cedar Hall!" }, "We would love to see you on Tuesday, May 12 at 7 p.m. in Cedar Hall!"],

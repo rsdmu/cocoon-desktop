@@ -14,6 +14,7 @@ export const phoneScope = (sessionId: string, docId: string | null): DeviceScope
   docId,
   canEdit: true,
   canApprove: false,
+  memory: true,
 });
 
 export const allows: DevicesPort["allows"] = (scope, target) => {

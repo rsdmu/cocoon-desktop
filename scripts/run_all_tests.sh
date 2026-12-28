@@ -26,7 +26,7 @@ node --test tests/test_hardware_detection.mjs
 echo "=== 5. Versioned Model Manager, Verified Download & Rollback Tests ==="
 node --test tests/test_model_manager.mjs
 
-echo "=== 6. Model Adapter Tests (Nanbeige4.3 / Inkling-2-Mini / Qwen4 Lazy PLE) ==="
+echo "=== 6. Model Adapter Tests (Inkling-2-Mini / Muse Glimmer 1.5) ==="
 node --test tests/test_model_adapters.mjs
 
 echo "=== 7. Word Adapter Tests (safe-docx 0.27.0) ==="
@@ -41,7 +41,7 @@ node --test tests/test_streaming_and_tool_loop.mjs
 node --test tests/test_one_model.mjs
 node --test tests/test_registry_sync.mjs
 
-echo "=== 10. Python Runtime Bundlers, Policy, Office, Round-Trip Visual, MCP, Live llama-server b13171, Live GUI & E2E Tests ==="
+echo "=== 10. Python Runtime Bundlers, Policy, Office, Round-Trip Visual, MCP, Live llama-server b13755, Live GUI & E2E Tests ==="
 pytest tests/ -v
 
 echo "=== ALL COCOON VERIFICATION CHECKS PASSED ==="

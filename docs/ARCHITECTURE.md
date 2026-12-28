@@ -11,7 +11,7 @@ connections, plugins, devices
         │  typed ports
         ▼
 services of this computer                           packages/desktop/src/main
-        ├─ adapterBridge.ts → llama-server b13171   packages/inference, model-adapters, model-manager, hardware
+        ├─ adapterBridge.ts → llama-server b13755   packages/inference, model-adapters, model-manager, hardware
         ├─ adapterBridge.ts → Word (Node)           packages/adapters/docx
         └─ adapterBridge.ts → Excel, PowerPoint,    packages/adapters/office_python, packages/policy
                               PDF, OCR, search
@@ -19,15 +19,14 @@ services of this computer                           packages/desktop/src/main
 
 ## The local model
 
-`@cocoon/hardware` reads the memory, the processor, the graphics and the disk, then chooses a tier. `@cocoon/model-manager` downloads the files named in `manifests/models.v1.json`, checks their SHA-256 and can go back to the previous ones. `@cocoon/inference` starts `llama-server` on a loopback port; `@cocoon/model-adapters` holds what differs from one model to another.
+`@cocoon/hardware` reads the memory, the processor, the graphics and the disk, then chooses a size. `@cocoon/model-manager` downloads the files named in `manifests/models.v1.json`, checks their SHA-256 and can go back to the previous ones. `@cocoon/inference` starts `llama-server` on a loopback port; `@cocoon/model-adapters` holds what differs from one model to another.
 
-| Tier | Memory | Default model (Apache-2.0) | More precise when memory allows |
-|---|---:|---|---|
-| Small | 8 GB | `Nanbeige4.3-3B` Q4_K_M | Q6_K (12 GB), Q8_0 (14 GB) |
-| Medium | 16 GB | `Inkling-2-Mini` GSQ-RCO Q2_K_XL | IQ3_XXS (20 GB), IQ3_S (22 GB), UD-Q4_K_M (28 GB) |
-| Large | 24 GB | `Qwen4-35B-A3B` GSQ-RCO IQ3_XXS, with a table read lazily from the SSD | IQ3_S (32 GB), UD-IQ4_XS (40 GB), UD-Q4_K_M (48 GB) |
+| Size | In the code | Memory | Model (Apache-2.0) | More precise when memory allows |
+|---|---|---:|---|---|
+| Cocoon | `medium` | 16 GB | `Inkling-2-Mini` GSQ-RCO Q2_K_XL | IQ3_XXS (20 GB), IQ3_S (22 GB), UD-Q4_K_M (28 GB) |
+| Cocoon Max | `large` | 24 GB, on a Mac with a Pro, Max or Ultra chip | `Muse-Glimmer-1.5-30B` GSQ-RCO IQ3_XXS | |
 
-Every tier has the same features.
+Both have the same features.
 
 ## What always holds
 
@@ -42,4 +41,4 @@ Every tier has the same features.
 ## Around it
 
 - `packages/website`: the public site, static, in both languages.
-- `packaging`: the offline bundle for six platforms, the installers, `NOTICE` and the SBOM (`generate_notices.py`), and a check of a bundle with the network off (`verify_offline_install.py`).
+- `packaging`: the offline bundle for five platforms, the installers, `NOTICE` and the SBOM (`generate_notices.py`), and a check of a bundle with the network off (`verify_offline_install.py`).

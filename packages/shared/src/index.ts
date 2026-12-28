@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./tiers.js";
 export * from "./workspace.js";
+export * from "./devices.js";
 export * from "./sourceRef.js";
 export * from "./formField.js";
 export * from "./gateway.js";

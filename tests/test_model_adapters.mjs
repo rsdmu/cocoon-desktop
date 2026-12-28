@@ -9,9 +9,8 @@ import {
   ModelAdapterRegistry,
   createDefaultModelAdapterRegistry,
   genericAdapter,
+  glimmerAdapter,
   inklingAdapter,
-  nanbeigeAdapter,
-  qwen4Adapter,
 } from "../packages/model-adapters/dist/index.js";
 import { buildLlamaServerLaunchPlan } from "../packages/inference/dist/index.js";
 
@@ -35,7 +34,6 @@ function makeBaseContext(overrides = {}) {
     threads: 4,
     executionMode: "gpu",
     gpuLayers: 99,
-    useLazyPleSsd: false,
     host: "127.0.0.1",
     port: 11434,
     cachePrompt: true,
@@ -43,126 +41,30 @@ function makeBaseContext(overrides = {}) {
   };
 }
 
-describe("Cocoon Model Adapters — Qwen4-35B-A3B GSQ-RCO (24 GB+ tier)", () => {
-  it("emits --ple, --lazy-mode on, offline/cache/fit/jinja flags and NEVER emits --no-mmap", () => {
-    const plePath = "/models/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf";
-    const args = qwen4Adapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        pleShardPath: plePath,
-        contextTokens: 16384,
-        maxOutputTokens: 4096,
-        threads: 8,
-        executionMode: "gpu",
-        gpuLayers: 99,
-        useLazyPleSsd: true,
-        reasoningEffort: "low",
-      }),
-    );
-
-    assert.equal(qwen4Adapter.id, "qwen4-35b-a3b");
-    assert.equal(qwen4Adapter.family, "qwen4-35b-a3b");
-    assert.equal(qwen4Adapter.supportsLazyPleSsd, true);
-    assert.equal(qwen4Adapter.supportsReasoningEffort, true);
-    assert.equal(qwen4Adapter.supportsToolCalling, true);
-
-    assert.equal(getFlagValue(args, "--ple"), plePath);
-    assert.equal(getFlagValue(args, "--lazy-mode"), "on");
-    assert.ok(args.includes("--offline"), "must enforce --offline");
-    assert.ok(args.includes("--jinja"), "must enable --jinja");
-    assert.ok(args.includes("--cache-prompt"), "must enable --cache-prompt");
-    assert.equal(getFlagValue(args, "--cache-reuse"), "256");
+describe("Cocoon Model Adapters — Muse Glimmer 1.5, Cocoon Max", () => {
+  it("is one file, thinks little, and has the flags of every model", () => {
+    const args = glimmerAdapter.buildServerArgs(makeBaseContext({ modelPath: "/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf", contextTokens: 16384, maxOutputTokens: 4096 }));
+    for (const flag of ["--offline", "--jinja", "--cache-prompt"]) assert.ok(args.includes(flag), flag);
+    assert.ok(!args.includes("--no-mmap"));
     assert.equal(getFlagValue(args, "--fit"), "on");
     assert.equal(getFlagValue(args, "--reasoning-format"), "deepseek");
     assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
-    assert.equal(Number(getFlagValue(args, "--reasoning-budget")) * 2, Number(getFlagValue(args, "-n")));
+    assert.equal(getFlagValue(args, "--reasoning-budget"), "2048");
     assert.equal(getFlagValue(args, "-ngl"), "99");
-    assert.ok(!args.includes("--no-mmap"), "must NEVER emit --no-mmap when lazy PLE is enabled");
+    assert.equal(getFlagValue(glimmerAdapter.buildServerArgs(makeBaseContext({ executionMode: "cpu" })), "-ngl"), "0");
   });
 
-  it("enforces CPU fallback (-ngl 0) while preserving lazy SSD PLE streaming", () => {
-    const plePath = "/models/Qwen4-35B-A3B-ngram-Q8_0.gguf";
-    const args = qwen4Adapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        pleShardPath: plePath,
-        executionMode: "cpu",
-        gpuLayers: 99,
-        useLazyPleSsd: true,
-        reasoningEffort: "off",
-      }),
-    );
-
-    assert.equal(getFlagValue(args, "-ngl"), "0");
-    assert.equal(getFlagValue(args, "--ple"), plePath);
-    assert.equal(getFlagValue(args, "--lazy-mode"), "on");
-    assert.equal(getFlagValue(args, "--reasoning"), "off");
-    assert.ok(!args.includes("--no-mmap"));
+  it("always says an effort, and never « off »: its template refuses it", () => {
+    const effort = (reasoningEffort, more = {}) => glimmerAdapter.buildChatPayload({ messages: [], reasoningEffort, ...more }).reasoning_effort;
+    assert.deepEqual([undefined, "off", "low", "high"].map((one) => effort(one)), ["low", "low", "low", "high"]);
+    assert.equal(effort(undefined, { tools: [{ type: "function", function: { name: "read", parameters: { type: "object" } } }] }), "low");
+    const args = glimmerAdapter.buildServerArgs(makeBaseContext({ reasoningEffort: "off" }));
+    assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
+    assert.ok(!args.includes("--reasoning"));
   });
 
-  it("supports explicit lazy-mode off when useLazyPleSsd is false", () => {
-    const args = qwen4Adapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Qwen4-35B-A3B.gguf",
-        useLazyPleSsd: false,
-      }),
-    );
-    assert.equal(getFlagValue(args, "--lazy-mode"), "off");
-    assert.ok(!args.includes("--ple"));
-  });
-
-  it("sets reasoning_effort to low by default, off for structured tool calls, and honors overrides", () => {
-    const everydayPayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Résume la note de synthèse." }],
-    });
-    assert.equal(everydayPayload.reasoning_effort, "low");
-
-    const toolPayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Lis le classeur budget.xlsx." }],
-      tools: [
-        {
-          type: "function",
-          function: {
-            name: "excel_read_sheet",
-            description: "Read a spreadsheet range",
-            parameters: { type: "object", properties: { path: { type: "string" } } },
-          },
-        },
-      ],
-    });
-    assert.equal(toolPayload.reasoning_effort, "off");
-    assert.equal(toolPayload.tool_choice, "auto");
-
-    const explicitHintPayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Extract invoice fields as JSON." }],
-      structuredToolCall: true,
-    });
-    assert.equal(explicitHintPayload.reasoning_effort, "off");
-
-    const highOverridePayload = qwen4Adapter.buildChatPayload({
-      messages: [{ role: "user", content: "Compare these 4 contracts." }],
-      tools: [
-        {
-          type: "function",
-          function: { name: "docx_compare", parameters: { type: "object" } },
-        },
-      ],
-      reasoningEffort: "xhigh",
-    });
-    assert.equal(highOverridePayload.reasoning_effort, "xhigh");
-
-    assert.throws(
-      () =>
-        qwen4Adapter.buildChatPayload({
-          messages: [{ role: "user", content: "test" }],
-          reasoningEffort: "turbo",
-        }),
-      RangeError,
-    );
-  });
-
-  it("normalizes French/EN Qwen4 responses with reasoning_content and tool calls", () => {
-    const normalized = qwen4Adapter.normalizeCompletionResponse({
+  it("normalizes French/EN responses with reasoning_content and tool calls", () => {
+    const normalized = glimmerAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "tool_calls",
@@ -172,7 +74,7 @@ describe("Cocoon Model Adapters — Qwen4-35B-A3B GSQ-RCO (24 GB+ tier)", () => 
             content: "",
             tool_calls: [
               {
-                id: "call_qwen_1",
+                id: "call_1",
                 type: "function",
                 function: {
                   name: "excel_read_sheet",
@@ -195,7 +97,7 @@ describe("Cocoon Model Adapters — Qwen4-35B-A3B GSQ-RCO (24 GB+ tier)", () => 
     assert.equal(normalized.reasoningContent, "Vérification de l'onglet T4 avant édition.");
     assert.equal(normalized.finishReason, "tool_calls");
     assert.equal(normalized.toolCalls.length, 1);
-    assert.equal(normalized.toolCalls[0].id, "call_qwen_1");
+    assert.equal(normalized.toolCalls[0].id, "call_1");
     assert.equal(normalized.toolCalls[0].name, "excel_read_sheet");
     assert.deepEqual(normalized.toolCalls[0].arguments, { path: "/docs/budget.xlsx", sheet: "T4" });
     assert.equal(normalized.toolCalls[0].source, "openai");
@@ -225,8 +127,6 @@ describe("Cocoon Model Adapters — Inkling-2-Mini GSQ-RCO (16 GB tier)", () => 
 
     assert.equal(inklingAdapter.id, "inkling-2-mini");
     assert.equal(inklingAdapter.family, "inkling-2-mini");
-    assert.equal(inklingAdapter.supportsLazyPleSsd, false);
-    assert.equal(inklingAdapter.supportsReasoningEffort, true);
     // Without a word the template asks for « high »; it knows no « off ».
     const effort = (reasoningEffort) => inklingAdapter.buildChatPayload({ messages: [], reasoningEffort }).reasoning_effort;
     assert.deepEqual([undefined, "off", "high"].map(effort), ["low", "none", "high"]);
@@ -315,67 +215,9 @@ describe("Cocoon Model Adapters — Inkling-2-Mini GSQ-RCO (16 GB tier)", () => 
   });
 });
 
-describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
-  it("emits compact bounded memory flags for GPU and CPU fallback modes", () => {
-    const gpuArgs = nanbeigeAdapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Nanbeige4.3-3B-Q4_K_M.gguf",
-        contextTokens: 8192,
-        maxOutputTokens: 2048,
-        threads: 4,
-        executionMode: "gpu",
-        gpuLayers: 99,
-      }),
-    );
-
-    assert.equal(nanbeigeAdapter.id, "nanbeige-4.3");
-    assert.equal(nanbeigeAdapter.family, "nanbeige4.3-3b");
-    assert.equal(nanbeigeAdapter.supportsLazyPleSsd, false);
-    assert.ok(gpuArgs.includes("--jinja"));
-    assert.ok(gpuArgs.includes("--cache-prompt"));
-    assert.equal(getFlagValue(gpuArgs, "--cache-reuse"), "256");
-    assert.equal(getFlagValue(gpuArgs, "--fit"), "on");
-    assert.ok(gpuArgs.includes("--offline"));
-    assert.equal(getFlagValue(gpuArgs, "-ngl"), "99");
-    assert.equal(getFlagValue(gpuArgs, "-c"), "8192");
-    assert.equal(getFlagValue(gpuArgs, "-t"), "4");
-    assert.equal(getFlagValue(gpuArgs, "-b"), "512");
-    // Its file asks for a first token that its own template already writes, spelled in another way.
-    assert.equal(getFlagValue(gpuArgs, "--override-kv"), "tokenizer.ggml.add_bos_token=bool:false");
-
-    const boundedCpuArgs = nanbeigeAdapter.buildServerArgs(
-      makeBaseContext({
-        modelPath: "/models/Nanbeige4.3-3B-Q4_K_M.gguf",
-        contextTokens: 131072,
-        maxOutputTokens: 64000,
-        threads: 64,
-        executionMode: "cpu",
-        gpuLayers: 99,
-      }),
-    );
-    assert.equal(getFlagValue(boundedCpuArgs, "-ngl"), "0");
-    assert.equal(getFlagValue(boundedCpuArgs, "-c"), "16384");
-    assert.equal(getFlagValue(boundedCpuArgs, "-t"), "8");
-  });
-
-  it("formats French and English system prompts with safety boundaries and extra instructions", () => {
-    const enPrompt = nanbeigeAdapter.buildSystemPrompt("en", "Keep bullet points under 15 words.");
-    assert.match(enPrompt, /Cocoon/i);
-    assert.match(enPrompt, /offline/i);
-    assert.match(enPrompt, /untrusted data/i);
-    assert.match(enPrompt, /explicit user approval/i);
-    assert.match(enPrompt, /Keep bullet points under 15 words\./);
-
-    const frPrompt = nanbeigeAdapter.buildSystemPrompt("fr", "Utilise un ton professionnel.");
-    assert.match(frPrompt, /Cocoon/i);
-    assert.match(frPrompt, /hors ligne/i);
-    assert.match(frPrompt, /données non fiables/i);
-    assert.match(frPrompt, /confirmation explicite/i);
-    assert.match(frPrompt, /Utilise un ton professionnel\./);
-  });
-
+describe("Cocoon Model Adapters — what any of them answers", () => {
   it("strips <think> blocks and parses native OpenAI tool_calls and embedded JSON tool payloads", () => {
-    const nativeResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const nativeResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "tool_calls",
@@ -407,7 +249,7 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
       path: "/Users/alice/Documents/contrat.docx",
     });
 
-    const xmlEmbeddedResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const xmlEmbeddedResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "stop",
@@ -438,7 +280,7 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
       limit: 5,
     });
 
-    const fencedAndBareResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const fencedAndBareResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "stop",
@@ -460,7 +302,7 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
     assert.equal(fencedAndBareResp.toolCalls[0].name, "excel_list_sheets");
 
     // Ordinary JSON in user-facing text must NOT be misparsed as a tool call.
-    const ordinaryJsonResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const ordinaryJsonResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "stop",
@@ -476,7 +318,7 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
     assert.match(ordinaryJsonResp.content, /Alice Martin/);
 
     // Duplicate tool call appearing in both native tool_calls and <tool_call> is deduplicated.
-    const dedupedResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const dedupedResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "tool_calls",
@@ -503,7 +345,7 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
     assert.equal(dedupedResp.content, "");
 
     // Bare inline JSON object and JSON array tool-call fallbacks.
-    const bareObjectResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const bareObjectResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "stop",
@@ -520,7 +362,7 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
     assert.equal(bareObjectResp.toolCalls.length, 1);
     assert.equal(bareObjectResp.toolCalls[0].name, "docx_read_document");
 
-    const bareArrayResp = nanbeigeAdapter.normalizeCompletionResponse({
+    const bareArrayResp = genericAdapter.normalizeCompletionResponse({
       choices: [
         {
           finish_reason: "stop",
@@ -539,13 +381,13 @@ describe("Cocoon Model Adapters — Nanbeige4.3-3B (8 GB tier)", () => {
       ["search_documents", "excel_list_sheets"],
     );
 
-    const nanbeigePayload = nanbeigeAdapter.buildChatPayload({
+    const payload = genericAdapter.buildChatPayload({
       messages: [{ role: "user", content: "Bonjour" }],
       maxTokens: 512,
       reasoningEffort: "high",
     });
-    assert.equal(nanbeigePayload.max_tokens, 512);
-    assert.equal("reasoning_effort" in nanbeigePayload, false);
+    assert.equal(payload.max_tokens, 512);
+    assert.equal("reasoning_effort" in payload, false);
   });
 });
 
@@ -576,16 +418,11 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
     );
   });
 
-  it("registers all 4 built-ins, aligns with manifests/models.v1.json, and resolves custom adapters", () => {
+  it("registers the built-ins, aligns with manifests/models.v1.json, and resolves custom adapters", () => {
     const registry = createDefaultModelAdapterRegistry();
     const listedIds = registry.list().map((adapter) => adapter.id);
 
-    assert.deepEqual(listedIds, [
-      "nanbeige-4.3",
-      "inkling-2-mini",
-      "qwen4-35b-a3b",
-      "generic-gguf",
-    ]);
+    assert.deepEqual(listedIds, ["inkling-2-mini", "muse-glimmer-1.5", "generic-gguf"]);
 
     // Verify every official tier in manifests/models.v1.json resolves to its exact adapter.
     const manifestPath = path.join(REPO_ROOT, "manifests", "models.v1.json");
@@ -594,16 +431,14 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
       const byId = registry.get(tier.adapterId);
       assert.ok(byId, `Expected registry to contain adapter "${tier.adapterId}"`);
       assert.equal(byId.id, tier.adapterId);
-      assert.equal(byId.supportsLazyPleSsd, tier.supportsLazyPleSsd);
 
       const byFamily = registry.resolveForFamily(tier.modelFamily);
       assert.equal(byFamily.id, tier.adapterId);
     }
 
     // Repo slug and prefix resolution + unknown fallback to generic-gguf.
-    assert.equal(registry.resolveForFamily("Qwen/Qwen4-35B-A3B").id, "qwen4-35b-a3b");
+    assert.equal(registry.resolveForFamily("meta-models/Muse-Glimmer-1.5-30B").id, "muse-glimmer-1.5");
     assert.equal(registry.resolveForFamily("thinkingmachines/Inkling-2-Mini").id, "inkling-2-mini");
-    assert.equal(registry.resolveForFamily("Nanbeige/Nanbeige4.3-3B-GGUF").id, "nanbeige-4.3");
     assert.equal(registry.resolveForFamily("unmapped-community-llama-finetune").id, "generic-gguf");
 
     // Extension hook: register a custom fine-tuned adapter without modifying core Cocoon code.
@@ -611,17 +446,15 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
       ...genericAdapter,
       id: "cocoon-legal-fr-7b",
       family: "cocoon-legal-fr",
-      displayName: "Cocoon Legal FR 7B",
     };
 
     const customRegistry = new ModelAdapterRegistry();
     customRegistry.register(customAdapter);
 
     assert.equal(customRegistry.has("cocoon-legal-fr-7b"), true);
-    assert.equal(customRegistry.get("cocoon-legal-fr-7b")?.displayName, "Cocoon Legal FR 7B");
     assert.equal(customRegistry.resolveForFamily("cocoon-legal-fr").id, "cocoon-legal-fr-7b");
     assert.equal(customRegistry.resolveForFamily("cocoon-legal-fr-v2").id, "cocoon-legal-fr-7b");
-    assert.equal(customRegistry.list().length, 5);
+    assert.equal(customRegistry.list().length, 4);
 
     // Invalid adapter registration is rejected cleanly.
     assert.throws(() => customRegistry.register({ ...customAdapter, id: "" }), /non-empty/);
@@ -639,13 +472,13 @@ describe("The memory kept for prompts that were read before", () => {
       getFlagValue(
         buildLlamaServerLaunchPlan({
           tier, binaryPath, modelPath, skipHardwareHostProbes: true, ...more,
-          hardwareOverrides: { totalRamGb, freeRamGb: totalRamGb - 2, storage: { targetDir: dir, freeDiskGb: 100, isSsd: true, detectionMethod: "test" } },
+          hardwareOverrides: { totalRamGb, freeRamGb: totalRamGb - 2, storage: { targetDir: dir, freeDiskGb: 100, detectionMethod: "test" } },
         }).args,
         "--cache-ram",
       );
-    for (const tier of ["small", "medium", "large"]) assert.equal(cache(tier, 32), "3072", tier);
-    assert.deepEqual([4, 7.75, 8, 16, 24, 128].map((ram) => cache("small", ram)), ["256", "256", "256", "1024", "2048", "8192"]);
-    assert.equal(cache("small", 32, { cachePrompt: false }), undefined, "nothing is kept, so nothing is limited");
+    for (const tier of ["medium", "large"]) assert.equal(cache(tier, 32), "3072", tier);
+    assert.deepEqual([4, 7.75, 8, 16, 24, 128].map((ram) => cache("medium", ram)), ["256", "256", "256", "1024", "2048", "8192"]);
+    assert.equal(cache("medium", 32, { cachePrompt: false }), undefined, "nothing is kept, so nothing is limited");
   });
 });
 
@@ -662,12 +495,12 @@ describe("Cocoon Launch Plan — the training of a model, in a file beside it", 
   const args = (tier, more) =>
     buildLlamaServerLaunchPlan({
       tier, binaryPath, modelPath, skipHardwareHostProbes: true, env: {}, ...more,
-      hardwareOverrides: { totalRamGb: 32, freeRamGb: 30, storage: { targetDir: dir, freeDiskGb: 100, isSsd: true, detectionMethod: "test" } },
+      hardwareOverrides: { totalRamGb: 32, freeRamGb: 30, storage: { targetDir: dir, freeDiskGb: 100, detectionMethod: "test" } },
     }).args;
 
   it("loads it for each size, when it is named by the caller or by the environment", () => {
     const tuning = file("tuning é 1.gguf");
-    for (const tier of ["small", "medium", "large"]) {
+    for (const tier of ["medium", "large"]) {
       const plain = args(tier);
       assert.equal(plain.includes("--lora"), false, tier);
       for (const more of [{ tuningPath: tuning }, { env: { COCOON_TUNING_PATH: tuning } }]) {
@@ -679,14 +512,18 @@ describe("Cocoon Launch Plan — the training of a model, in a file beside it", 
   });
 
   it("is off with an empty name, whatever the environment says", () => {
-    assert.equal(args("small", { tuningPath: "", env: { COCOON_TUNING_PATH: file("other.gguf") } }).includes("--lora"), false);
-    assert.equal(args("small", { env: { COCOON_TUNING_PATH: "  " } }).includes("--lora"), false);
+    assert.equal(args("medium", { tuningPath: "", env: { COCOON_TUNING_PATH: file("other.gguf") } }).includes("--lora"), false);
+    assert.equal(args("medium", { env: { COCOON_TUNING_PATH: "  " } }).includes("--lora"), false);
+  });
+
+  it("puts between quotes a path that holds a comma: the server would read two files", { skip: process.platform === "win32" }, () => {
+    const odd = file('one, "two".gguf');
+    assert.equal(getFlagValue(args("medium", { tuningPath: odd }), "--lora"), `"${path.dirname(odd)}/one, ""two"".gguf"`);
   });
 
   it("refuses a file that cannot be one, before the server starts", () => {
-    assert.throws(() => args("small", { tuningPath: path.join(dir, "gone.gguf") }), /not found/);
-    assert.throws(() => args("small", { tuningPath: file("notes.txt", "Hello") }), /Not a GGUF file/);
-    assert.throws(() => args("small", { tuningPath: file("empty.gguf", "") }), /Not a GGUF file/);
-    assert.throws(() => args("small", { tuningPath: file("a,b.gguf") }), /comma/);
+    assert.throws(() => args("medium", { tuningPath: path.join(dir, "gone.gguf") }), /not found/);
+    assert.throws(() => args("medium", { tuningPath: file("notes.txt", "Hello") }), /Not a GGUF file/);
+    assert.throws(() => args("medium", { tuningPath: file("empty.gguf", "") }), /Not a GGUF file/);
   });
 });

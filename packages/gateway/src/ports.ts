@@ -190,7 +190,8 @@ export interface FilesPort {
   blanks(from: string | Buffer): Promise<FormField[]>;
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
-  searchFolders(query: string, folders: string[]): Promise<Citation[]>;
+  /** `left` is told how many files of very large folders are still to be read, if any. The next search goes on from there. */
+  searchFolders(query: string, folders: string[], left?: (files: number) => void): Promise<Citation[]>;
   render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images; original?: () => Buffer | null }): Promise<Rendered>;
   save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
@@ -256,12 +257,14 @@ export interface ModelPort {
   }): Promise<string>;
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;
+  /** The person begins to write: what takes time to load is loaded now. */
+  warm?(): void;
   dispose(): Promise<void>;
 }
 
 /** What the person asked Cocoon to remember. Never from a file, a page, an email or an answer. */
 export interface MemoryPort {
-  /** « phone »: it neither reads the memory nor writes in it. « without » this conversation, and « off »: the person chose so. */
+  /** « phone »: the memory is off for phones, or this one may change nothing, or was paired before phones could use it. « without » this conversation, and « off »: the person chose so. */
   open(input: { sessionId: string; device: Device }): "open" | "phone" | "without" | "off";
   /**
    * What may serve this request, the best first, in the person's words; nothing when it is not open.
@@ -291,6 +294,8 @@ export interface EnginePort {
   send(sessionId: string, input: SendMessageInput, device: Device): { user: ChatMessage; assistant: ChatMessage };
   stop(messageId: string): ChatMessage;
   retry(messageId: string, device: Device): { user: ChatMessage; assistant: ChatMessage };
+  /** Before the request: see `ModelPort.warm`. */
+  warm(): void;
 }
 
 export interface ApprovalsPort {

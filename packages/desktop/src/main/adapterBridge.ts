@@ -41,14 +41,13 @@ interface DynamicInferenceModule {
     variantId: string;
     adapterId: string;
     modelPath: string;
-    pleShardPath?: string;
     maxOutputTokens: number;
   };
 }
 
 /**
  * Runs the document tools (docx CLI, Python adapters) and keeps the local model warm
- * (`LlamaServerRuntime`, llama.cpp b13171). Everything it starts can be cancelled by its request.
+ * (`LlamaServerRuntime`, llama.cpp b13755). Everything it starts can be cancelled by its request.
  */
 export class AdapterBridge {
   readonly paths: RuntimePaths;
@@ -212,6 +211,8 @@ export class AdapterBridge {
 
     if (!envPythonOverride && path.isAbsolute(this.paths.pythonBin)) {
       extraEnv.PYTHONNOUSERSITE = "1";
+      // What Python has compiled, or it does it again each time: in the app it would change what was signed.
+      extraEnv.PYTHONPYCACHEPREFIX = path.join(this.paths.dataDir, "cache", "python");
     }
 
     const args = [
@@ -263,7 +264,7 @@ export class AdapterBridge {
     }
     const manifestPath = fs.existsSync(this.paths.manifestPath) ? this.paths.manifestPath : undefined;
     let binary: { path: string; release: string };
-    let resolvedModel: { tier: TierId; variantId: string; adapterId: string; modelPath: string; pleShardPath?: string; maxOutputTokens: number };
+    let resolvedModel: { tier: TierId; variantId: string; adapterId: string; modelPath: string; tuningPath?: string; maxOutputTokens: number };
     try {
       binary = mod.resolveLlamaServerBinary({ resourcesPath: this.paths.cocoonRoot });
       resolvedModel = mod.resolveRuntimeModel({
@@ -278,14 +279,14 @@ export class AdapterBridge {
     }
 
     const runtime = (this.runtime ??= new mod.LlamaServerRuntime());
-    const key = `${binary.path}|${resolvedModel.modelPath}|${resolvedModel.pleShardPath ?? ""}`;
+    const key = `${binary.path}|${resolvedModel.modelPath}`;
     let warm = this.warm;
     if (warm?.key !== key || !(warm.loading || runtime.isRunning())) {
       warm = this.warm = load(runtime, key, {
         tier: resolvedModel.tier,
         variantId: resolvedModel.variantId,
         modelPath: resolvedModel.modelPath,
-        pleShardPath: resolvedModel.pleShardPath,
+        tuningPath: process.env.COCOON_TUNING_PATH ?? resolvedModel.tuningPath,
         adapterId: resolvedModel.adapterId,
         binaryPath: binary.path,
         manifestPath,

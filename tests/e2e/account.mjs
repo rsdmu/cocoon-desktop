@@ -1,7 +1,8 @@
 // Cocoon as `npm run serve` starts it, with a false Google on this computer: nothing goes out, no browser opens.
 // What would have left is written, one line each, in `left.jsonl` beside the data. On the entry, « late »: eleven minutes pass;
 // « hold » and « go »: the assistant thinks and writes nothing, then goes on; a line of JSON: Cocoon proposes these
-// changes on the document in sight, as its assistant would, or tells how the download of the assistant goes.
+// changes on the document in sight, as its assistant would, or tells the windows how the
+// download of the assistant goes, or an event of the gateway as it is.
 import fs from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
@@ -75,8 +76,9 @@ const cocoon = compose({
   version: "0.0.0", model: "scripted", ports: { port: Number(values.port), wordPort: 0, phonePort: 0 }, client: { kind: "browser", name: "Cocoon" },
 });
 /** With the services of the gateway: the scripted assistant never fills a form, and is never downloaded. */
-function tell({ download, sessionId, ops }) {
+function tell({ download, event, sessionId, ops }) {
   const { bus, docs, sessions, system } = cocoon.services;
+  if (event) return bus.emit(event);
   if (download) return bus.emit({ type: "model", status: { ...system.model(), ...download.status }, progress: download.progress });
   docs.propose({ docId: sessions.get(sessionId).activeDocId, sessionId, messageId: "m_test", summary: "", ops });
 }

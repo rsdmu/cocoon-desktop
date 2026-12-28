@@ -188,8 +188,8 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
 
   const material = await gather(run);
   const family = await familyOf(run);
-  // What the request says word for word is no work for a model, but Large puts it better.
-  const itself = picked.length || family === "qwen4" ? null : ofItself(blocks, run.input.text || run.request);
+  // What the request says word for word is no work for a model, but Max puts it better.
+  const itself = picked.length || family === "glimmer" ? null : ofItself(blocks, run.input.text || run.request);
   if (itself) return propose(run, doc, itself, material.problems);
   let refused: string[] = [];
   if (!picked.length && writesAgain(family, shape === "insert")) {

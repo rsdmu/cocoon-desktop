@@ -181,7 +181,7 @@ describe("the subject of an email, as the request gives it", () => {
   });
 
   it("is proposed too when the rest is answered in words", async () => {
-    const local = { profile: profileFor("nanbeige"), generate: async () => ({ text: "They meet on Friday.", finish: "stop", usage: { prompt: 1, output: 1 } }) };
+    const local = { profile: profileFor("x"), generate: async () => ({ text: "They meet on Friday.", finish: "stop", usage: { prompt: 1, output: 1 } }) };
     const box = setup({ model: { ...saying("No."), local: async () => local } });
     const doc = box.start(mail());
     const said = await box.ask("Change the subject to “Picnic plans” and condense it into a summary", { docId: doc.id });

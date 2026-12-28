@@ -47,7 +47,9 @@ export function resolveRuntimePaths(dataDir: string, resourcesPath?: string): Ru
     ? path.join(resourcesPath, "manifests", "models.v1.json")
     : "";
   const workspaceManifestPath = path.join(workspaceRoot, "manifests", "models.v1.json");
-  const manifestPath = isPackaged
+  const manifestPath = process.env.COCOON_MODELS_MANIFEST?.trim()
+    ? path.resolve(process.env.COCOON_MODELS_MANIFEST.trim())
+    : isPackaged
     ? packagedManifestPath
     : resourcesManifestPath && fs.existsSync(resourcesManifestPath)
       ? resourcesManifestPath

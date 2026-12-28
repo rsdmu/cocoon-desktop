@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and SHA-256 verify pinned llama.cpp b13171 runtimes for macOS, Windows, and Linux."""
+"""Download and SHA-256 verify pinned llama.cpp b13755 runtimes for macOS, Windows, and Linux."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import tarfile
 import urllib.request
 import zipfile
 
-LLAMA_RELEASE = "b13171"
+LLAMA_RELEASE = "b13755"
 BASE_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_RELEASE}"
 
 RUNTIME_ASSETS: dict[str, dict[str, str]] = {
@@ -22,13 +22,6 @@ RUNTIME_ASSETS: dict[str, dict[str, str]] = {
         "serverBin": "llama-server",
         "cliBin": "llama-cli",
         "notes": "Apple Silicon Metal GPU + automatic CPU fallback (-ngl 0)",
-    },
-    "macos-x64": {
-        "archive": f"llama-{LLAMA_RELEASE}-bin-macos-x64.tar.gz",
-        "format": "tar.gz",
-        "serverBin": "llama-server",
-        "cliBin": "llama-cli",
-        "notes": "Intel macOS x86_64 CPU runtime",
     },
     "windows-x64": {
         "archive": f"llama-{LLAMA_RELEASE}-bin-win-cpu-x64.zip",

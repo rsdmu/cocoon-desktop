@@ -283,6 +283,11 @@ export interface ChatMessage extends MemoryTold {
   approvalId?: string;
   /** Its request may also have asked to change the open document: this can be offered, until the next message. */
   mayChange?: boolean;
+  /**
+   * Files of the searched folders that are still to be read when this answer is made; the next question goes on from
+   * there. Absent when all was read. It is kept with the message and never given to the model.
+   */
+  filesLeft?: number;
   /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
   asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };
@@ -446,51 +451,6 @@ export interface Plugin {
   installedAt: string;
 }
 
-/* ───────── Devices: Word, phones, other browsers ───────── */
-
-export interface DeviceScope {
-  /** Null: every conversation (Word pane and this computer's browser). A phone has one. */
-  sessionId: string | null;
-  docId: string | null;
-  canEdit: boolean;
-  /** Always false for a phone: the last word stays on the computer. */
-  canApprove: boolean;
-}
-
-export interface Device {
-  id: string;
-  kind: ClientKind;
-  name: string;
-  status: "waiting" | "connected" | "offline" | "revoked";
-  /** The same four digits on both screens. */
-  code: string;
-  /** What it may reach now: nothing while it waits. */
-  scope: DeviceScope;
-  /** While it waits: what it gets with a yes. Only shown, never checked. */
-  asks?: DeviceScope;
-  createdAt: string;
-  lastSeenAt: string;
-  expiresAt: string | null;
-}
-
-export interface PairingOffer {
-  /** Opened by the phone's camera. The one-time key is after the `#`, never sent in a log. */
-  url: string;
-  /** Row by row, true is a dark cell. */
-  qr: boolean[][];
-  expiresAt: string;
-  fingerprint: string;
-}
-
-export interface WordStatus {
-  wordInstalled: boolean;
-  addinInstalled: boolean;
-  certificate: "missing" | "created" | "trusted";
-  connected: boolean;
-  manifestPath: string | null;
-  platformSupported: boolean;
-}
-
 /* ───────── Settings ───────── */
 
 export interface Settings {
@@ -511,6 +471,8 @@ export interface Settings {
   nameAsked: boolean;
   /** Off: nothing of the memory is read, and nothing is kept. The lines stay. */
   useMemory: boolean;
+  /** From a connected phone too. Says nothing when `useMemory` is off. */
+  memoryOnPhone: boolean;
 }
 
 /* ───────── Saving ───────── */

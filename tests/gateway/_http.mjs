@@ -111,8 +111,12 @@ export function fakes() {
       putUpload: (name, bytes) => ({ uploadId: "u_1", name, size: bytes.length }),
     }),
     files: group("files", { copies: { files: 2, bytes: 5000 }, deleteCopies: { files: 0, bytes: 0 } }),
-    memory: group("memory", { list: [{ id: "mem_1", text: "REMEMBERED" }], change: (id, text) => ({ id, text }), remove: undefined, clear: undefined, undo: {}, answer: {} }),
-    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {} }),
+    memory: {
+      ...group("memory", { list: [{ id: "mem_1", text: "REMEMBERED" }], change: (id, text) => ({ id, text }), remove: undefined, clear: undefined, undo: (id) => TALK.find((message) => message.id === id), answer: (id) => TALK.find((message) => message.id === id) }),
+      // Off for phones. A test turns it on.
+      open: ({ device: { kind } }) => (kind === "phone" ? "phone" : "open"),
+    },
+    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {}, warm: undefined }),
     approvals: group("approvals", { decide: {} }),
     connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),
     plugins: group("plugins", { list: [{ id: "p", settingsValues: { key: "PRIVATE" } }], install: {}, accept: {}, patch: {}, remove: undefined }),

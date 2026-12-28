@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Checks the licence of everything Cocoon ships. Exits 0 when all is right, 1 otherwise.
 
-1. docs/MANIFESTS.json and manifests/models.v1.json: permissive licences, whole SHA-256 sums, licence texts present.
+1. docs/MANIFESTS.json and manifests/*.json: permissive licences, whole SHA-256 sums, licence texts present.
 2. The JavaScript that ships, and the development packages (MIT-0 and data licences pass for those only).
-3. The Python that ships: every pin of the three bundlers, every requirement of pyproject.toml and every
-   import of our Python code must be in the inventory (`pythonPackages`), at the same version.
+3. The Python that ships: packaging/requirements.txt, pyproject.toml and the inventory (`pythonPackages`) name the
+   same packages at the same versions, and every import of our Python code is among them.
 4. OFL-1.1 passes for font files only. The fonts and PDF files the interface bundles are checked too.
 5. LGPL parts must be named one by one in ALLOWED_WEAK_COPYLEFT below and in `weakCopyleft`, with their source.
 6. NOTICE and docs/sbom.cdx.json must be exactly what packaging/generate_notices.py writes.
 
-`--runtime DIR` also opens a built runtime (python_env, lib, bin) and checks what is really inside.
+`--runtime DIR` also opens a built runtime (python_env, lib, bin) or the resources of a built app, and checks what is really inside.
 What this cannot see: libraries compiled inside a package that its own licence file does not name.
 """
 
@@ -26,24 +26,31 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
+import generate_notices  # noqa: E402
+import node_runtime  # noqa: E402
+from what_ships import canonical, look  # noqa: E402
+
 SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
-REQUIRED_PLATFORMS = ("macos-arm64", "macos-x64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
+REQUIRED_PLATFORMS = ("macos-arm64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
 FORBIDDEN_RE = re.compile(r"(?<![A-Z0-9])(AGPL|GPL|LGPL|MPL|EPL|EUPL|CDDL|SSPL|BUSL|CC-BY-NC|CC-BY-SA|PROPRIETARY|UNLICENSED|COMMERCIAL)(?![A-Z0-9])")
 MODEL_LICENSES = frozenset({"APACHE-2.0", "MIT", "ISC", "BSD-2-CLAUSE", "BSD-3-CLAUSE"})
 SHIPPED_LICENSES = MODEL_LICENSES | {"0BSD", "ZLIB", "PSF-2.0", "MIT-CMU", "CC0-1.0", "IJG", "LIBPNG-2.0", "LIBTIFF"}
+# Of libraries inside Python, and of the LLVM parts beside the engine.
+SHIPPED_LICENSES |= {"BZIP2-1.0.6", "X11-DISTRIBUTE-MODIFICATIONS-VARIANT", "APACHE-2.0 WITH LLVM-EXCEPTION", "LICENSEREF-PUBLIC-DOMAIN"}
+# WinShell, a file of 3 KB in the Windows installer.
+SHIPPED_LICENSES |= {"LICENSEREF-FREEWARE"}
 STRICT_MANIFEST_PERMISSIVE = MODEL_LICENSES
 DEV_LICENSES = SHIPPED_LICENSES | {"MIT-0", "BLUEOAK-1.0.0", "CC-BY-4.0", "PYTHON-2.0", "UNLICENSE"}
 FONT_LICENSES = frozenset({"OFL-1.1"})
 FONT_SUFFIXES = (".woff2", ".woff", ".ttf", ".otf")
 # LGPL allowed in these components only: replaceable, unchanged, source named in NOTICE.
-ALLOWED_WEAK_COPYLEFT = {"ffmpeg (in Electron)": "LGPL-2.1-or-later", "lxml": "LGPL-2.1-or-later"}
+ALLOWED_WEAK_COPYLEFT = dict.fromkeys(("ffmpeg (in Electron)", "lxml", "StdUtils plug-in", "Nsis7z plug-in"), "LGPL-2.1-or-later")
 VENDOR_LICENSES = frozenset({"LicenseRef-Microsoft-Visual-Cpp-Runtime"})
-# Copied as source files into python_runtime/, not installed by pip.
-SOURCE_COPIES = {"excel-mcp-server": "excel_mcp"}
-IMPORT_NAMES = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow"}
-# Used only when the person installed it: never in the bundle.
-OPTIONAL_IMPORTS = frozenset({"fastembed"})
-OUR_MODULES = frozenset({"cocoon_adapters", "cocoon_policy", "excel_mcp"})
+IMPORT_NAMES = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow", "excel_mcp": "excel-mcp-server"}
+OUR_MODULES = frozenset({"cocoon_adapters", "cocoon_policy"})
+# The logo and the fonts of llama.cpp, inside its own page. Its BRAND-USAGE.md lets anyone pass the marks on with the program, also in what is sold.
+ENGINE_MARKS = ("@ggml-org/llama-brand", "CC-BY-NC-4.0 AND MIT AND OFL-1.1")
 PDF_VIEWER = "packages/desktop/src/renderer/app/canvas/source/pdf.ts"
 EXCLUDED_ALTERNATIVE_KEYWORDS = ("lookatmyquant",)
 
@@ -127,9 +134,9 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     catalog_path = repo_root / "manifests" / "models.v1.json"
     if not catalog_path.is_file():
         violations.append(f"Missing required model catalog: {catalog_path}")
-        return {"tiers": 0, "variants": 0, "files": 0, "pleShards": 0, "checkpoints": 0}
+        return {"tiers": 0, "variants": 0, "files": 0}
 
-    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    catalog = generate_notices.read_catalog(repo_root)
     catalog_blob = json.dumps(catalog).lower()
     for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
         if excluded_kw in catalog_blob:
@@ -138,9 +145,9 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
             )
 
     compat = catalog.get("compatibility") or {}
-    if compat.get("minLlamaCppBuild") != "b13171":
+    if compat.get("minLlamaCppBuild") != "b13755":
         violations.append(
-            f"manifests/models.v1.json compatibility.minLlamaCppBuild must be 'b13171', "
+            f"manifests/models.v1.json compatibility.minLlamaCppBuild must be 'b13755', "
             f"got {compat.get('minLlamaCppBuild')!r}."
         )
     supported_plats = set(compat.get("supportedPlatforms") or [])
@@ -153,9 +160,8 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     tiers = catalog.get("tiers") or {}
     variant_count = 0
     file_count = 0
-    ple_count = 0
 
-    for tier_id in ("small", "medium", "large"):
+    for tier_id in ("medium", "large", "voice"):
         tier = tiers.get(tier_id)
         if not isinstance(tier, dict):
             violations.append(f"manifests/models.v1.json missing required tier {tier_id!r}.")
@@ -198,9 +204,6 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
             for f_entry in files:
                 file_count += 1
                 fname = str(f_entry.get("filename") or "<unnamed>")
-                role = str(f_entry.get("role") or "")
-                if role == "ple_ssd":
-                    ple_count += 1
                 f_sha = str(f_entry.get("sha256", ""))
                 if not SHA256_RE.fullmatch(f_sha):
                     violations.append(
@@ -212,28 +215,12 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
                         f"manifests/models.v1.json {tier_id}/{vid}/{fname} invalid sizeBytes: {size_b!r}"
                     )
 
-    checkpoints = catalog.get("fineTunedCheckpoints") or []
-    for cp in checkpoints:
-        cp_id = str(cp.get("id") or "<unnamed>")
-        cp_lic = str(cp.get("license", ""))
-        ok, note = evaluate_spdx_expression(
-            cp_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-        )
-        if not ok:
-            violations.append(f"manifests/models.v1.json checkpoint {cp_id!r} license violation: {note}")
-        for f_entry in cp.get("files") or []:
-            f_sha = str(f_entry.get("sha256", ""))
-            if not SHA256_RE.fullmatch(f_sha):
-                violations.append(
-                    f"manifests/models.v1.json checkpoint {cp_id!r} file invalid SHA-256: {f_sha!r}"
-                )
-
     # Cross-check defaults between docs/MANIFESTS.json and manifests/models.v1.json
     manifests_path = repo_root / "docs" / "MANIFESTS.json"
     if manifests_path.is_file():
         m_data = json.loads(manifests_path.read_text(encoding="utf-8"))
         doc_by_tier = {m["tier"]: m for m in (m_data.get("models") or []) if isinstance(m, dict) and "tier" in m}
-        for tier_id in ("small", "medium", "large"):
+        for tier_id in ("medium", "large"):
             tier = tiers.get(tier_id) or {}
             doc_model = doc_by_tier.get(tier_id)
             if not doc_model or not tier:
@@ -253,14 +240,12 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
 
     notes.append(
         f"manifests/models.v1.json: verified {len(tiers)} tiers, {variant_count} variants, "
-        f"{file_count} files ({ple_count} lazy PLE SSD shards), {len(checkpoints)} fine-tuned checkpoints."
+        f"{file_count} files."
     )
     return {
         "tiers": len(tiers),
         "variants": variant_count,
         "files": file_count,
-        "pleShards": ple_count,
-        "checkpoints": len(checkpoints),
     }
 
 
@@ -287,20 +272,27 @@ def audit_manifest(root: Path, manifest: dict[str, Any], violations: list[str], 
     _check("Cocoon", manifest.get("license", ""), MODEL_LICENSES, violations)
     llama = manifest["llamaCppRuntime"]
     _check("llama.cpp", llama["license"], SHIPPED_LICENSES, violations)
+    parts = json.loads((root / "packaging/licenses/llama.cpp-parts.json").read_text(encoding="utf-8"))
+    if parts["release"] != llama["release"]:
+        violations.append(f"The parts inside llama.cpp are those of {parts['release']}. Run python packaging/engine_parts.py")
+    inside = [part for group in parts["groups"] for part in group["parts"]]
+    for part in inside:
+        if (part["name"], part["license"]) != ENGINE_MARKS:
+            _check(f"{part['name']} (in llama.cpp)", part["license"], SHIPPED_LICENSES | {"UNLICENSE"}, violations)
     for platform in REQUIRED_PLATFORMS:
         _check_sha(f"llama.cpp {platform}", (llama["platforms"].get(platform) or {}).get("sha256"), violations)
     for model in manifest["models"]:
         for item in (model, *(model.get("auxiliaryShards") or [])):
             _check(item["filename"], item.get("license", ""), MODEL_LICENSES, violations)
             _check_sha(item["filename"], item.get("sha256"), violations)
-    listed = [*manifest["upstreamModules"], *manifest["pythonPackages"], *manifest["nativeLibraries"]]
+    listed = [*manifest["upstreamModules"], *manifest["pythonPackages"], *manifest["nativeLibraries"], *manifest["pythonLibraries"], *manifest["installerParts"]]
     for item in listed:
         name = str(item.get("package") or item["name"])
         _check_component(name, item["license"], violations)
         text = item.get("text")
         if text and not (root / "packaging" / "licenses" / text).is_file():
             violations.append(f"{name}: licence text {text} is missing")
-        if not text and item["license"] != "Apache-2.0" and "sharpyuv" not in name:
+        if not text and item["license"] != "Apache-2.0":
             violations.append(f"{name}: no licence text")
     declared = {item["component"]: item for item in manifest["weakCopyleft"]}
     if {name: item["license"] for name, item in declared.items()} != ALLOWED_WEAK_COPYLEFT:
@@ -314,7 +306,7 @@ def audit_manifest(root: Path, manifest: dict[str, Any], violations: list[str], 
     for word in EXCLUDED_ALTERNATIVE_KEYWORDS:
         if word in shipped or word not in unresolved:
             violations.append(f"{word} must appear under unresolvedAlternatives only")
-    notes.append(f"docs/MANIFESTS.json: {len(manifest['models'])} models, {len(listed)} components, {len(declared)} LGPL parts named with their source")
+    notes.append(f"docs/MANIFESTS.json: {len(manifest['models'])} models, {len(listed)} components, {len(inside)} parts inside llama.cpp, {len(declared)} LGPL parts named with their source")
 
 
 def audit_fonts(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
@@ -341,10 +333,7 @@ def audit_fonts(root: Path, manifest: dict[str, Any], violations: list[str], not
     notes.append(f"Fonts: {seen} files checked")
 
 
-def audit_package_lock(root: Path, violations: list[str], notes: list[str]) -> None:
-    sys.path.insert(0, str(root / "packaging"))
-    import node_runtime
-
+def audit_package_lock(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
     lock = node_runtime.read_lock(root)
     shipped = {p.lock_path: p for p in node_runtime.runtime_packages(lock) if not p.ours}
     for path, package in shipped.items():
@@ -355,19 +344,17 @@ def audit_package_lock(root: Path, violations: list[str], notes: list[str]) -> N
             continue
         others += 1
         _check(f"npm {path} (development)", str(meta.get("license") or ""), DEV_LICENSES, violations)
+    electron, viewer = (lock[f"node_modules/{name}"]["version"] for name in ("electron", "pdfjs-dist"))
+    for item in manifest["upstreamModules"]:
+        wanted = viewer if item["id"].startswith("pdfjs-") else electron if item["id"] in ("electron", "ffmpeg") else ""
+        if not item["version"].endswith(wanted):
+            violations.append(f"{item['package']}: docs/MANIFESTS.json says {item['version']}, package-lock.json {wanted}")
+    if not any(item["source"].endswith(f"/v{electron}") for item in manifest["weakCopyleft"]):
+        violations.append(f"weakCopyleft: the source of ffmpeg is not that of Electron {electron}")
+    packer = json.loads((root / "packaging/windows/package.json").read_text(encoding="utf-8"))["devDependencies"]["electron-builder"]
+    if not any((item["name"], item["version"]) == ("electron-builder", packer) for item in manifest["installerParts"]):
+        violations.append(f"installerParts: those of another electron-builder than {packer}. Its installer may hold other plug-ins")
     notes.append(f"package-lock.json: {len(shipped)} packages ship, {others} are for development")
-
-
-def _canonical(name: str) -> str:
-    return re.sub(r"[-_.]+", "-", name).lower()
-
-
-def _pins(path: Path) -> list[str]:
-    for node in ast.parse(path.read_text(encoding="utf-8")).body:
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
-        if any(isinstance(t, ast.Name) and t.id == "REQUIRED_PYTHON_PACKAGES" for t in targets):
-            return list(ast.literal_eval(node.value))
-    return []
 
 
 def _imports(root: Path) -> set[str]:
@@ -379,33 +366,29 @@ def _imports(root: Path) -> set[str]:
                     names.update(alias.name.split(".")[0] for alias in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
                     names.add(node.module.split(".")[0])
-    return names - set(sys.stdlib_module_names) - OUR_MODULES - OPTIONAL_IMPORTS
+    return names - set(sys.stdlib_module_names) - OUR_MODULES
 
 
 def audit_python(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
-    known = {_canonical(p["name"]): p["version"] for p in manifest["pythonPackages"]}
-    pins = 0
-    for system in ("macos", "linux", "windows"):
-        source = f"packaging/bundle_runtimes_{system}.py"
-        found = _pins(root / source)
-        if not found:
-            violations.append(f"{source}: REQUIRED_PYTHON_PACKAGES was not found")
-        for pin in found:
-            pins += 1
-            name, _, version = pin.partition("==")
-            if known.get(_canonical(name)) != version:
-                why = "is copied as source, pip would add packages nobody listed" if _canonical(name) in SOURCE_COPIES else "is not in pythonPackages at this version"
-                violations.append(f"{source}: {pin} {why}")
+    """One list of packages: what is installed for the tests is what ships, and what the inventory names."""
+    known = {canonical(p["name"]): p["version"] for p in manifest["pythonPackages"]}
+    for source in ("requirements.in", "requirements.txt"):
+        text = (root / "packaging" / source).read_text(encoding="utf-8")
+        pins = {canonical(name): version for name, version in re.findall(r"^([A-Za-z0-9._-]+)==([^\s\\]+)", text, re.MULTILINE)}
+        violations.extend(
+            f"packaging/{source}: {name} {pins.get(name, 'is absent')}, and {known.get(name, 'nothing')} in pythonPackages"
+            for name in sorted(pins.keys() | known.keys()) if pins.get(name) != known.get(name)
+        )
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     for requirement in project["dependencies"]:
-        name = _canonical(re.match(r"[A-Za-z0-9._-]+", requirement).group())
-        if name not in known and name not in SOURCE_COPIES:
-            violations.append(f"pyproject.toml: {name} is not in pythonPackages")
+        name, _, version = requirement.partition("==")
+        if known.get(canonical(name)) != version:
+            violations.append(f"pyproject.toml: {requirement} is not in pythonPackages at this version")
     imports = _imports(root)
     for module in sorted(imports):
-        if _canonical(IMPORT_NAMES.get(module, module)) not in known:
+        if canonical(IMPORT_NAMES.get(module, module)) not in known:
             violations.append(f"Our Python code imports {module}, which is not in pythonPackages")
-    notes.append(f"Python: {pins} pins and {len(imports)} imported packages match an inventory of {len(known)}")
+    notes.append(f"Python: {len(known)} packages, the same in the inventory, the bundlers and pyproject.toml; {len(imports)} are imported")
 
 
 def _declared_licence(meta: Any) -> str:
@@ -413,33 +396,30 @@ def _declared_licence(meta: Any) -> str:
     return " ".join([meta["License-Expression"] or "", (meta["License"] or "")[:200], *classifiers])
 
 
-def audit_runtime(folder: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
-    """What a built runtime really holds: installed Python packages, vendored ones, shared libraries."""
-    known = {_canonical(p["name"]): p["version"] for p in manifest["pythonPackages"]}
-    packages = sorted(folder.rglob("*.dist-info/METADATA"))
-    for path in packages:
+def audit_runtime(folder: Path, root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
+    """What a built runtime or installer really holds, and whether its own list of parts says so."""
+    found = look(folder, manifest, root)
+    violations.extend(f"Runtime: {fault}" for fault in found.faults)
+    for path in sorted(folder.rglob("*.dist-info/METADATA")):
         meta = email.message_from_string(path.read_text(encoding="utf-8", errors="replace"))
-        name = _canonical(meta["Name"])
-        if known.get(name) != meta["Version"]:
-            violations.append(f"Runtime: {name} {meta['Version']} is not in pythonPackages")
         licence = _declared_licence(meta).upper()
         if FORBIDDEN_RE.search(licence) or "GENERAL PUBLIC LICENSE" in licence or "AFFERO" in licence:
-            violations.append(f"Runtime: {name} declares {licence.strip()[:100]!r}")
-    violations.extend(f"Runtime: {path.relative_to(folder)} is under MPL-2.0" for path in folder.rglob("certifi") if path.is_dir())
-    allowed = [lib["file"] for lib in manifest["nativeLibraries"]] + manifest["llamaCppRuntime"]["libraries"]
-    allowed += [file.lower() for item in manifest["vendorRedistributables"] for file in item["files"]]
-    libraries = [p for name in ("lib", "bin") for p in sorted((folder / name).glob("*")) if re.search(r"\.(dylib|dll|so)(\.|$)", p.name)]
-    for path in libraries:
-        if not path.name.lower().startswith(tuple(allowed)):
-            violations.append(f"Runtime: library {path.name} is not in nativeLibraries")
-    if not packages and not libraries:
+            violations.append(f"Runtime: {meta['Name']} declares {licence.strip()[:100]!r}")
+    if not found.packages and not found.libraries:
         violations.append(f"Runtime: nothing to check in {folder}")
-    notes.append(f"Runtime {folder}: {len(packages)} Python packages and {len(libraries)} libraries opened")
+    parts = folder / "sbom.cdx.json"
+    if parts.is_file():
+        listed = json.loads(parts.read_text(encoding="utf-8"))["components"]
+        named = {(canonical(item["name"]), item["version"]) for item in listed}
+        wanted = {(canonical(name), version) for name, version in {*found.packages.items(), *found.npm} if not name.startswith("@cocoon/")}
+        violations.extend(f"Runtime: {name} {version} is not in its sbom.cdx.json" for name, version in sorted(wanted - named))
+        names = {item["name"] for item in listed}
+        violations.extend(f"Runtime: {name} is not in its sbom.cdx.json" for name in found.libraries if name not in names | {"llama.cpp"})
+    libraries = sum(len(files) for files in found.libraries.values())
+    notes.append(f"Runtime {folder}: {len(found.packages)} Python packages, {len(found.npm)} JavaScript ones and {libraries} libraries opened")
 
 
 def audit_generated(root: Path, violations: list[str], notes: list[str]) -> None:
-    import generate_notices
-
     licence = (root / "LICENSE").read_text(encoding="utf-8")
     if "Apache License" not in licence or "END OF TERMS AND CONDITIONS" not in licence:
         violations.append("LICENSE is not the whole Apache License 2.0")
@@ -459,10 +439,10 @@ def run_audit(root: Path, runtime: Path | None = None) -> dict[str, Any]:
     audit_manifest(root, manifest, violations, notes)
     audit_models_catalog(root, violations, notes)
     audit_fonts(root, manifest, violations, notes)
-    audit_package_lock(root, violations, notes)
+    audit_package_lock(root, manifest, violations, notes)
     audit_python(root, manifest, violations, notes)
     if runtime:
-        audit_runtime(runtime, manifest, violations, notes)
+        audit_runtime(runtime, root, manifest, violations, notes)
     audit_generated(root, violations, notes)
     return {"notes": notes, "violations": violations, "ok": not violations}
 
