@@ -1,5 +1,4 @@
-"""Automated unit and live runtime tests for LlamaServerRuntime (llama.cpp b13171),
-runtimeResolver, Qwen4 lazy SSD PLE arguments, and AdapterBridge integration."""
+"""How the engine (llama.cpp b13171) is found and started: its place, its arguments, what is refused. No model is loaded."""
 
 from __future__ import annotations
 
@@ -10,19 +9,13 @@ import subprocess
 import tempfile
 from typing import Any
 
-import pytest
-
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-WORKSPACE_ROOT = REPO_ROOT.parent
 INFERENCE_DIST_INDEX = REPO_ROOT / "packages" / "inference" / "dist" / "index.js"
 ADAPTER_BRIDGE_DIST = (
     REPO_ROOT / "packages" / "desktop" / "dist" / "main" / "adapterBridge.js"
 )
 RUNTIME_PATHS_DIST = ADAPTER_BRIDGE_DIST.with_name("runtimePaths.js")
 MANIFEST_PATH = REPO_ROOT / "manifests" / "models.v1.json"
-MODELS_DIR = WORKSPACE_ROOT / "data" / "models"
-
-NANBEIGE_MODEL = MODELS_DIR / "Nanbeige4.3-3B-Q4_K_M.gguf"
 
 
 def run_node_esm(
@@ -176,19 +169,19 @@ console.log(JSON.stringify({{
         assert res["diag"]["runtimeEngine"] == "llama.cpp (local)"
         assert res["diag"]["telemetryEnabled"] is False
         assert res["diag"]["offlineMode"] is True
-        assert res["diag"]["tier"] in {"small", "medium", "large"}
+        assert res["diag"]["tier"] in {"medium", "large"}
         assert res["diag"]["executionMode"] in {"cpu", "auto_gpu"}
         assert res["diag"]["approvedFolderCount"] == 3
 
 
-def test_qwen4_lazy_ple_args_preflight_guard_and_single_model_invariant() -> None:
-    """Assert Qwen4 --ple + --lazy-mode on (never --no-mmap), pre-flight memory block, and single-model guard."""
-    with tempfile.TemporaryDirectory(prefix="cocoon-qwen4-plan-") as tmp_dir:
+def test_arguments_preflight_guard_and_single_model_invariant() -> None:
+    """The arguments of Cocoon Max, a computer with too little memory, and one model at a time."""
+    with tempfile.TemporaryDirectory(prefix="cocoon-plan-") as tmp_dir:
         tmp = pathlib.Path(tmp_dir)
-        fake_qwen_model = tmp / "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
-        fake_qwen_ple = tmp / "Qwen4-35B-A3B-ngram-Q8_0.gguf"
-        fake_qwen_model.write_bytes(b"GGUF")
-        fake_qwen_ple.write_bytes(b"GGUF-PLE")
+        fake_model = tmp / "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+        fake_ple = tmp / "Qwen4-35B-A3B-ngram-Q8_0.gguf"
+        fake_model.write_bytes(b"GGUF")
+        fake_ple.write_bytes(b"GGUF")
         # Never started: there is no engine to find on a machine that only tests.
         fake_server = tmp / "llama-server"
         fake_server.write_text("stub-bin", encoding="utf-8")
@@ -204,10 +197,10 @@ import {{
   computeRamSafeContextCap,
 }} from {json.dumps(INFERENCE_DIST_INDEX.as_uri())};
 
-const qwenPlan = buildLlamaServerLaunchPlan({{
+const plan = buildLlamaServerLaunchPlan({{
   tier: "large",
-  modelPath: {json.dumps(str(fake_qwen_model))},
-  pleShardPath: {json.dumps(str(fake_qwen_ple))},
+  modelPath: {json.dumps(str(fake_model))},
+  pleShardPath: {json.dumps(str(fake_ple))},
   manifestPath: {json.dumps(str(MANIFEST_PATH))},
   hardwareOverrides: {{
     platformId: "macos-arm64",
@@ -227,8 +220,7 @@ let preflightReason = "";
 try {{
   await runtime.start({{
     tier: "large",
-    modelPath: {json.dumps(str(fake_qwen_model))},
-    pleShardPath: {json.dumps(str(fake_qwen_ple))},
+    modelPath: {json.dumps(str(fake_model))},
     manifestPath: {json.dumps(str(MANIFEST_PATH))},
     hardwareOverrides: {{
       platformId: "windows-x64",
@@ -247,7 +239,7 @@ try {{
 
 // SingleModelGuard enforces one loaded conversational model at a time
 const guard = new SingleModelGuard();
-guard.bindPersistentModel("/models/Nanbeige4.3-3B-Q4_K_M.gguf");
+guard.bindPersistentModel("/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf");
 let secondModelBlocked = false;
 try {{
   guard.bindPersistentModel("/models/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf");
@@ -257,28 +249,24 @@ try {{
 guard.releasePersistentModel();
 
 console.log(JSON.stringify({{
-  adapterId: qwenPlan.adapter.id,
-  useLazyPleSsd: qwenPlan.launchContext.useLazyPleSsd,
-  memoryFits: qwenPlan.memoryCheck.fits,
-  args: qwenPlan.args,
+  adapterId: plan.adapter.id,
+  memoryFits: plan.memoryCheck.fits,
+  args: plan.args,
   preflightBlocked,
   preflightReason,
   secondModelBlocked,
   threads: [1, 4, 8, 16].map(computeBoundedThreads),
-  contextCaps: [["large", 4], ["small", 8], ["large", 8], ["medium", 16], ["large", 16], ["large", 32]].map(([tier, ram]) =>
+  contextCaps: [["large", 4], ["medium", 8], ["medium", 16], ["large", 16], ["large", 32]].map(([tier, ram]) =>
     computeRamSafeContextCap(tier, ram)),
 }}));
 """
         res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(fake_server)})
         args: list[str] = res["args"]
         assert res["adapterId"] == "qwen4-35b-a3b"
-        assert res["useLazyPleSsd"] is True
         assert res["memoryFits"] is True
 
-        # Required Qwen4 lazy PLE SSD flags & strict non-usage of --no-mmap
-        assert "--ple" in args
-        assert pathlib.Path(args[args.index("--ple") + 1]).resolve() == fake_qwen_ple.resolve()
-        assert "--lazy-mode" in args
+        # Its table stays on the disk, read as it is needed.
+        assert pathlib.Path(args[args.index("--ple") + 1]).resolve() == fake_ple.resolve()
         assert args[args.index("--lazy-mode") + 1] == "on"
         assert "--no-mmap" not in args
 
@@ -299,76 +287,4 @@ console.log(JSON.stringify({{
 
         # Two cores stay free for the person, and the context never starves the system
         assert res["threads"] == [1, 2, 6, 8]
-        assert res["contextCaps"] == [4096, 8192, 4096, 12288, 8192, 16384]
-
-
-@pytest.mark.skipif(
-    not NANBEIGE_MODEL.is_file(),
-    reason=f"Requires {NANBEIGE_MODEL} on disk",
-)
-def test_automatic_gpu_to_cpu_fallback_recorded_in_health() -> None:
-    """Simulate Metal GPU OOM on initial launch and verify clean automatic retry with -ngl 0."""
-    with tempfile.TemporaryDirectory(prefix="cocoon-fallback-test-") as tmp_dir:
-        tmp = pathlib.Path(tmp_dir)
-        wrapper_path = tmp / "fake-oom-llama-server.sh"
-        script = f"""
-import fs from "node:fs";
-import {{
-  LlamaServerRuntime,
-  resolveLlamaServerBinaryPath,
-}} from {json.dumps(INFERENCE_DIST_INDEX.as_uri())};
-
-const realBin = resolveLlamaServerBinaryPath();
-const wrapper = {json.dumps(str(wrapper_path))};
-const sh = [
-  "#!/bin/sh",
-  'prev=""',
-  'for arg in "$@"; do',
-  '  if [ "$prev" = "-ngl" ] && [ "$arg" != "0" ]; then',
-  '    echo "ggml_metal_buffer_init: simulated GPU OOM" >&2',
-  "    exit 1",
-  "  fi",
-  '  prev="$arg"',
-  "done",
-  'exec "' + realBin + '" "$@"',
-].join("\\n") + "\\n";
-fs.writeFileSync(wrapper, sh, {{ mode: 0o755 }});
-
-const runtime = new LlamaServerRuntime();
-try {{
-  const health = await runtime.start({{
-    tier: "small",
-    modelPath: {json.dumps(str(NANBEIGE_MODEL))},
-    binaryPath: wrapper,
-    manifestPath: {json.dumps(str(MANIFEST_PATH))},
-    contextTokens: 2048,
-    maxOutputTokens: 128,
-    forceCpu: false,
-    startupTimeoutMs: 90_000,
-  }});
-  const reply = await runtime.chatCompletion({{
-    messages: [{{ role: "user", content: "Reply with exactly one word: OK" }}],
-    maxTokens: 64,
-    temperature: 0.0,
-    seed: 42,
-  }});
-  console.log(JSON.stringify({{
-    health,
-    replyContent: reply.content,
-    replyMode: reply.executionMode,
-  }}));
-}} finally {{
-  await runtime.stop();
-}}
-"""
-        res = run_node_esm(script, timeout=150)
-        health = res["health"]
-        assert health["status"] == "ready"
-        assert health["requestedExecutionMode"] == "gpu"
-        assert health["executionMode"] == "cpu"
-        assert health["cpuFallbackTriggered"] is True
-        assert "simulated gpu oom" in (health.get("cpuFallbackReason") or "").lower()
-        assert health["gpuLayers"] == 0
-        assert "-ngl" in health["launchArgs"]
-        assert health["launchArgs"][health["launchArgs"].index("-ngl") + 1] == "0"
-        assert res["replyMode"] == "cpu"
+        assert res["contextCaps"] == [4096, 4096, 12288, 8192, 16384]

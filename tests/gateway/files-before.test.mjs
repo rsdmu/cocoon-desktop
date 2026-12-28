@@ -115,7 +115,7 @@ describe("files attached before in the conversation", () => {
   });
 
   it("the model is not asked for thanks, nor when it cannot tell; when the question fails, words decide", async () => {
-    for (const [p, name, words, times, reads] of [[0.9, "Qwen4-35B-A3B", "Thanks a lot!", 0, false], [0.1, "Nanbeige4.3-3B", "And the budget?", 0, true], [null, "Qwen4-35B-A3B", "And the budget?", 1, true], [null, "Qwen4-35B-A3B", "How do I spell « rink »?", 1, false]]) {
+    for (const [p, name, words, times, reads] of [[0.9, "Qwen4-35B-A3B", "Thanks a lot!", 0, false], [0.1, "Inkling-2-Mini", "And the budget?", 0, true], [null, "Qwen4-35B-A3B", "And the budget?", 1, true], [null, "Qwen4-35B-A3B", "How do I spell « rink »?", 1, false]]) {
       const model = leaning(p, name);
       const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
       await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });
@@ -134,7 +134,7 @@ describe("files attached before in the conversation", () => {
   });
 
   it("in the harness too, a request that has nothing to do with the last one begins anew", async () => {
-    const model = leaning(0.9, "Nanbeige4.3-3B");
+    const model = leaning(0.9, "Inkling-2-Mini");
     const open = () => {
       const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
       return async (words, more) => {
@@ -154,12 +154,12 @@ describe("files attached before in the conversation", () => {
   });
 
   it("a translation asked after a question about a file is of the words given, or of the answer above", async () => {
-    const small = { ...saying("It begins in March."), local: async () => ({ profile: { family: "nanbeige" }, generate: async () => { throw new Error("not the harness"); } }) };
+    const cocoon = { ...saying("It begins in March."), local: async () => ({ profile: { family: "inkling" }, generate: async () => { throw new Error("not the harness"); } }) };
     const large = leaning(0.9);
     for (const [model, request, last] of [
-      [small, "Translate « good evening » into Spanish", "Request: Translate « good evening » into Spanish"],
-      [small, "Traduis « bonsoir » en espagnol", "Demande: Traduis « bonsoir » en espagnol"],
-      [small, "Now in Spanish", "Request: Translate your last answer into Spanish. Write only the translation."],
+      [cocoon, "Translate « good evening » into Spanish", "Request: Translate « good evening » into Spanish"],
+      [cocoon, "Traduis « bonsoir » en espagnol", "Demande: Traduis « bonsoir » en espagnol"],
+      [cocoon, "Now in Spanish", "Request: Translate your last answer into Spanish. Write only the translation."],
       [large, "Now in Spanish", "Request: Translate your last answer into Spanish. Write only the translation."],
     ]) {
       const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
@@ -170,10 +170,10 @@ describe("files attached before in the conversation", () => {
       assert.equal(said.steps.some((one) => one.kind === "read"), false, request);
     }
     // Of the file itself, the file is read.
-    const box = setup({ model: small, texts: { "/ok/plan.txt": PLAN } });
+    const box = setup({ model: cocoon, texts: { "/ok/plan.txt": PLAN } });
     await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });
     await box.ask("Translate the lines on the budget into Spanish");
-    assert.match(lastRead(small), /5000 dollars[\s\S]*Request: Translate the lines on the budget into Spanish/);
+    assert.match(lastRead(cocoon), /5000 dollars[\s\S]*Request: Translate the lines on the budget into Spanish/);
   });
 
   it("without a file, the answer is not asked to speak of files", async () => {

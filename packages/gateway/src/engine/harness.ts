@@ -21,7 +21,7 @@ const id = (n: number): string => `d${n + 1}`;
 const NOT_YET: ReadonlySet<TaskKind> = new Set<TaskKind>(["letter", "report"]);
 
 /**
- * Large works the simple way: with the harness it was not better, 42 usable against 45 of 100 cases
+ * Cocoon Max works the simple way: with the harness it was not better, 42 usable against 45 of 100 cases
  * read blind (24 December 2026). Take it out of here only after a measure on cases nobody has seen.
  */
 const SIMPLE_WAY: ReadonlySet<string> = new Set(["qwen4"]);
@@ -38,18 +38,18 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
-/** Large, Medium or Small, by the family of its model. Null when it only takes words. */
+/** Cocoon or Cocoon Max, by the family of its model. Null when it only takes words. */
 export async function familyOf(run: Run): Promise<string | null> {
   return (await orStop(run.signal, modelOf(run)))?.profile.family ?? null;
 }
 
 /**
- * Whether this model writes a whole short letter again without losing a word of it. Large does. Medium does too, in
- * more time: a line that is only added is asked for alone. Small gives back talk, and other figures.
+ * Whether this model writes a whole short letter again without losing a word of it. Max does. Cocoon does too, in
+ * more time: a line that is only added is asked for alone.
  */
 export const writesAgain = (family: string | null, adds: boolean): boolean => family === "qwen4" || (family === "inkling" && !adds);
 
-/** The language of the work, when it is one that this model writes poorly. Large writes the common ones as well as English. */
+/** The language of the work, when it is one that this model writes poorly. Max writes the common ones as well as English. */
 export async function weakLanguage(run: Run): Promise<Bilingual | undefined> {
   const abroad = otherLanguage(run.request);
   const model = abroad && (await orStop(run.signal, modelOf(run)));

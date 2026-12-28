@@ -4,7 +4,7 @@ Cocoon's own code is under Apache-2.0 (`LICENSE`). What it ships or downloads st
 
 | Part | Licence | What it asks of us | Where we do it |
 |---|---|---|---|
-| Nanbeige4.3-3B, Qwen4-35B-A3B, and their converted files | Apache-2.0 | Pass on the licence and notices | `LICENSE`, `NOTICE` |
+| Qwen4-35B-A3B and its converted files | Apache-2.0 | Pass on the licence and notices | `LICENSE`, `NOTICE` |
 | Inkling-2-Mini and its converted files | Apache-2.0, plus the [Model Acceptable Use Policy](https://thinkingmachines.ai/model-acceptable-use-policy/) of Thinking Machines | Use within the policy. Whoever passes the model on answers for the use others make of it | `NOTICE`; the terms of use must repeat the limits |
 | llama.cpp, React, fflate, qrcode-generator, Electron | MIT | Keep the copyright line and the text | `NOTICE` |
 | cpp-httplib, xxHash, BoringSSL and others inside llama.cpp, and the packages of its own page, which Cocoon never opens | MIT, BSD, ISC, Apache-2.0, public domain | Keep the copyright lines and the texts | `NOTICE`, from `packaging/licenses/llama.cpp-parts.json` |

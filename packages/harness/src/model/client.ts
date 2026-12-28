@@ -34,14 +34,6 @@ function samplingFields(sampling: Sampling): Json {
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
 }
 
-function foldSystem(messages: Message[], role: ModelProfile["systemRole"]): Message[] {
-  const system = messages.filter((one) => one.role === "system").map((one) => one.content).join("\n\n");
-  if (role === "native" || !system) return messages;
-  const rest = messages.filter((one) => one.role !== "system");
-  const first = rest.findIndex((one) => one.role === "user");
-  return rest.map((one, index) => (index === first ? { ...one, content: `${system}\n\n${one.content}` } : one));
-}
-
 function withForm(messages: Message[], ask: string | undefined): Message[] {
   const last = messages.findLastIndex((one) => one.role === "user");
   return ask ? messages.map((one, index) => (index === last ? { ...one, content: `${one.content}
@@ -81,7 +73,7 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
   const beside = budget + (opening?.length ?? 0);
   const limit = Math.min(request.maxTokens, request.shape?.maxTokens ?? Infinity, profile.contextTokens);
   return {
-    messages: withForm(foldSystem(request.messages, profile.systemRole), request.shape?.ask).map((one) => ({ ...one, content: withoutMarks(one.content) })),
+    messages: withForm(request.messages, request.shape?.ask).map((one) => ({ ...one, content: withoutMarks(one.content) })),
     stream: true,
     stream_options: { include_usage: true },
     // Frames while a long prompt is read: silence then means trouble.

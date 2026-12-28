@@ -87,7 +87,6 @@ Read on 2026-12-24. LégisQuébec refused the automated reading: the consolidate
 
 ## Licences (L1)
 
-- Nanbeige4.3-3B and its GGUF files: Apache-2.0 → https://huggingface.co/Nanbeige/Nanbeige4.3-3B , https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF → 2026-12-24
 - Inkling-2-Mini: Apache-2.0, card links the Model Acceptable Use Policy → https://huggingface.co/thinkingmachines/Inkling-2-Mini → 2026-12-24
 - That policy (updated 15 July 2026) binds whoever downloads or uses the weights, and those who pass them on → https://thinkingmachines.ai/model-acceptable-use-policy/ → 2026-12-24
 - Qwen4-35B-A3B: Apache-2.0, Copyright 2026 Alibaba Cloud → https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE → 2026-12-24

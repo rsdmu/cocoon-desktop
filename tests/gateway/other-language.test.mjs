@@ -5,7 +5,7 @@ import { letter, saying, setup } from "./_box.mjs";
 
 /** The language line of a request: the second of what the model is told. */
 const told = (call) => call.system.split("\n")[1];
-const small = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "nanbeige" }, generate: async () => { throw new Error("not the harness"); } }) });
+const cocoon = (family, ...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family }, generate: async () => { throw new Error("not the harness"); } }) });
 const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "qwen4" } }) });
 const WARNED = /someone who knows Spanish/;
 
@@ -43,15 +43,15 @@ describe("another language", () => {
   it("a model that writes it poorly says so, and only when it wrote", async () => {
     const asked = "Write an email to Luc in Spanish: see you on Friday";
     const email = "Asunto: Viernes\n\nHola Luc, nos vemos el viernes.";
-    const box = setup({ model: small(email) });
+    const box = setup({ model: cocoon("inkling", email) });
     const { text, docId } = await box.ask(asked);
     assert.match(text, WARNED);
     assert.equal(box.docs.get(docId).content.email.subject, "Viernes");
     assert.doesNotMatch((await setup({ model: large(email) }).ask(asked)).text, WARNED);
     assert.match((await setup({ model: large(email) }).ask("Write an email to Luc in Welsh: see you on Friday")).text, /someone who knows Welsh/);
-    assert.doesNotMatch((await setup({ model: small("") }).ask(asked)).text, WARNED);
-    assert.doesNotMatch((await setup({ model: small("Fine.") }).ask("What does paella mean?")).text, WARNED);
-    const open = setup({ model: small("Nada.") });
+    assert.doesNotMatch((await setup({ model: cocoon("inkling", "") }).ask(asked)).text, WARNED);
+    assert.doesNotMatch((await setup({ model: cocoon("inkling", "Fine.") }).ask("What does paella mean?")).text, WARNED);
+    const open = setup({ model: cocoon("unknown", "Nada.") });
     assert.doesNotMatch((await open.ask("Translate the second paragraph into Spanish", { docId: open.start(letter).id })).text, WARNED, "no change was proposed");
   });
 });

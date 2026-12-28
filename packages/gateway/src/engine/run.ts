@@ -59,7 +59,7 @@ export interface Run {
 /** The person's words that a text may rest on: a figure of the memory is not a figure « that nobody gave ». */
 export const saidByThem = (run: Run): string[] => [run.request, ...(run.told ?? [])];
 
-/** All that goes to the model stays under this: the smallest has 8192 in all, 2048 of them for its answer. */
+/** All that goes to the model stays under this. Both have room for more: the prompts were frozen with it, so it moves only with them. */
 const INPUT_TOKENS = 5800;
 
 export class Aborted extends Error {}
@@ -89,10 +89,7 @@ export function system(run: Run, format: Format, voice: Voice, tools: string[] =
   return systemPrompt({ ...voice, settings: run.settings, guidance, format, today, told: run.told, abroad: otherLanguage(run.request), tools });
 }
 
-/**
- * The smallest model gives the same word to everything, right or wrong, and the medium one cannot answer in one
- * word before it has thought.
- */
+/** Cocoon cannot answer in one word before it has thought. */
 const CAN_TELL: ReadonlySet<string> = new Set(["qwen4"]);
 
 /** The model, when one word of it says which of two things a person means. */
@@ -115,7 +112,7 @@ export async function toldBefore(run: Run, answers: boolean, just: string[]): Pr
   const told = run.deps.memory.about({ request: run.request, sessionId: run.session.id, device: run.device, writes: !answers || !TELLS.has(kindOf(run)), just });
   if (!told.length) return [];
   const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
-  // A model that only takes words cannot count them: it gets what the smallest one gets.
+  // A model that only takes words cannot count them: it gets little.
   return linesThatFit(model ?? { countTokens: async (text) => tokens(text), profile: { memoryTokens: 120 } }, told);
 }
 

@@ -16,7 +16,7 @@ import {
   type ModelVariantSpec,
   type VersionedModelManifest,
 } from "@cocoon/model-manager";
-import { MODEL_TIERS, type TierId } from "@cocoon/shared";
+import { MODEL_TIERS, TIER_IDS, type TierId } from "@cocoon/shared";
 import { existingDirectory, existingFile } from "./localPaths.js";
 import {
   buildSyntheticVariantForExplicitFile,
@@ -227,7 +227,7 @@ function resolveExplicitModel(
     };
   }
 
-  const tier = options.tier ?? "small";
+  const tier = options.tier ?? "medium";
   const tierSpec = MODEL_TIERS[tier];
   const resolvedPle = options.pleShardPath ? path.resolve(options.pleShardPath) : undefined;
   if (resolvedPle && !existingFile(resolvedPle)) {
@@ -265,9 +265,7 @@ function resolveActiveModel(
     const store = new ModelRegistryStore(options.stateDir);
     const ramGb = options.hardware?.totalRamGb ?? options.hardwareOverrides?.totalRamGb ?? os.totalmem() / 1024 ** 3;
     let tooBig: ResolvedModelSelection | null = null;
-    const tierSearchOrder: TierId[] = options.tier
-      ? [options.tier]
-      : ["large", "medium", "small"];
+    const tierSearchOrder = options.tier ? [options.tier] : TIER_IDS;
     for (const candidateTier of tierSearchOrder) {
       const active = store.getActiveModel(candidateTier);
       if (!active) {
@@ -363,13 +361,7 @@ function resolveManifestModel(
     alreadyInstalledOnDisk: true,
   });
 
-  const tierOrder: TierId[] = options.tier
-    ? [options.tier]
-    : recommendation.tier === "large"
-      ? ["large", "medium", "small"]
-      : recommendation.tier === "medium"
-        ? ["medium", "small"]
-        : ["small"];
+  const tierOrder = !options.tier && recommendation.tier === "large" ? TIER_IDS : [options.tier ?? recommendation.tier];
 
   for (const tierId of tierOrder) {
     const tierEntry = manifest.tiers[tierId];
@@ -410,7 +402,7 @@ function resolveTierFallback(
   candidateDirs: string[],
   collectedWarnings: string[],
 ): ResolvedModelSelection {
-  const fallbackTier = options.tier ?? "small";
+  const fallbackTier = options.tier ?? "medium";
   const spec = MODEL_TIERS[fallbackTier];
   const primaryLookup = findFileInDirs(candidateDirs, spec.modelFilename);
   if (primaryLookup.foundPath) {
@@ -427,9 +419,9 @@ function resolveTierFallback(
     return {
       tier: fallbackTier,
       variantId: variant.id,
-      modelFamily: options.modelFamily ?? spec.modelFamily ?? "generic",
-      adapterId: options.adapterId ?? spec.adapterId ?? "generic-gguf",
-      quantization: spec.quantization ?? variant.quantization,
+      modelFamily: options.modelFamily ?? spec.modelFamily,
+      adapterId: options.adapterId ?? spec.adapterId,
+      quantization: spec.quantization,
       license: spec.modelLicense,
       modelPath: primaryLookup.foundPath,
       modelFilename: spec.modelFilename,

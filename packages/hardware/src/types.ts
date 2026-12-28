@@ -96,7 +96,7 @@ export interface MemoryCheckResult {
 }
 
 /**
- * Recommended tier, precision variant, execution mode, and rationale for a host.
+ * Recommended tier, precision variant and execution mode for a host.
  */
 export interface TierRecommendation {
   tier: TierId;
@@ -104,11 +104,9 @@ export interface TierRecommendation {
   modelFamily: string;
   adapterId: string;
   quantization: string;
-  upgradedPrecision: boolean;
   useLazyPleSsd: boolean;
   executionMode: "gpu" | "cpu";
   memoryCheck: MemoryCheckResult;
-  rationale: string;
 }
 
 /**

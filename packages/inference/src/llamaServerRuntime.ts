@@ -66,7 +66,7 @@ function delay(ms: number): Promise<void> {
  * - Single loaded conversational model invariant via {@link SingleModelGuard}
  * - Automatic pre-flight RAM/VRAM/SSD check via `@cocoon/hardware` before spawn
  * - Model-family CLI flags, prompts, and tool normalization via `@cocoon/model-adapters`
- * - Qwen4 lazy SSD PLE streaming (`--ple <shard> --lazy-mode on`, never `--no-mmap`)
+ * - Lazy SSD PLE streaming (`--ple <shard> --lazy-mode on`, never `--no-mmap`)
  * - Automatic GPU -> CPU fallback (`-ngl 0`) recorded in {@link RuntimeHealth}
  * - Clean `AbortController` request cancellation and `SIGTERM -> SIGKILL` teardown
  */
@@ -505,13 +505,6 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     const startedAt = Date.now();
     try {
-      const mergedTemplateKwargs =
-        this.activeAdapter.id === "nanbeige-4.3" &&
-        request.structuredToolCall === true &&
-        request.chatTemplateKwargs?.enable_thinking === undefined
-          ? { ...(request.chatTemplateKwargs ?? {}), enable_thinking: false }
-          : request.chatTemplateKwargs;
-
       const useStreaming = Boolean(request.stream || request.onToken || request.onReasoningToken);
       const payload = this.activeAdapter.buildChatPayload({
         model: this.activePlan.model.modelFilename,
@@ -530,8 +523,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
         stream: useStreaming,
         seed: request.seed,
         reasoningEffort: request.reasoningEffort,
-        structuredToolCall: request.structuredToolCall,
-        chatTemplateKwargs: mergedTemplateKwargs,
+        chatTemplateKwargs: request.chatTemplateKwargs,
       });
 
       let rawJson: unknown;

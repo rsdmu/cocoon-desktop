@@ -9,25 +9,9 @@ const SAMPLING: Record<StepKind, Sampling> = {
   rewrite: { temperature: 0.2, topP: 0.9, minP: 0.05 },
   write: { temperature: 0.5, topP: 0.9, minP: 0.05 },
 };
-const NO_THINKING = { chat_template_kwargs: { enable_thinking: false } };
 
-const SMALL: ModelProfile = {
-  id: "nanbeige-4.3",
-  family: "nanbeige",
-  contextTokens: 8192,
-  maxInputTokens: 2600,
-  maxOutputTokens: 900,
-  evidenceTokens: 1500,
-  memoryTokens: 120,
-  maxPassages: 3,
-  thinking: { off: NO_THINKING },
-  systemRole: "native",
-  sampling: SAMPLING,
-  languages: { en: "good", fr: "weak" },
-  limits: { itemsPerStep: 1, sourcesPerStep: 3, wordsPerPiece: 90 },
-};
-const MEDIUM: ModelProfile = {
-  ...SMALL,
+/** Cocoon: Inkling-2-Mini. */
+const COCOON: ModelProfile = {
   id: "inkling-2-mini",
   family: "inkling",
   contextTokens: 12_288,
@@ -37,27 +21,30 @@ const MEDIUM: ModelProfile = {
   memoryTokens: 250,
   maxPassages: 6,
   thinking: { off: { reasoning_effort: "none" }, on: { reasoning_effort: "low" }, budgetTokens: 512, opening: ["<|message_model|>", "<|content_text|>"] },
-  limits: { itemsPerStep: 4, sourcesPerStep: 6, wordsPerPiece: 200 },
+  sampling: SAMPLING,
+  wordsPerPiece: 200,
 };
-const LARGE: ModelProfile = {
-  ...SMALL,
+/** Cocoon Max: Qwen4-35B-A3B. */
+const MAX: ModelProfile = {
+  ...COCOON,
   id: "qwen4-35b-a3b",
   family: "qwen4",
   contextTokens: 16_384,
   maxInputTokens: 9000,
   maxOutputTokens: 2400,
   evidenceTokens: 6000,
-  memoryTokens: 250,
   maxPassages: 8,
   // Named, not only switched off: the server is started with an effort of its own, and the template refuses the two together.
   thinking: { off: { reasoning_effort: "off" }, on: { chat_template_kwargs: { enable_thinking: true }, reasoning_effort: "low" }, budgetTokens: 768 },
-  limits: { itemsPerStep: 6, sourcesPerStep: 8, wordsPerPiece: 250 },
+  wordsPerPiece: 250,
 };
-const KNOWN: Array<[RegExp, ModelProfile]> = [[/nanbeige/i, SMALL], [/inkling/i, MEDIUM], [/qwen-?4/i, LARGE]];
+const KNOWN: Array<[RegExp, ModelProfile]> = [[/inkling/i, COCOON], [/qwen-?4/i, MAX]];
+/** A model nobody knows gets what Cocoon gets, but for the tokens of its own template. */
+const ANY: ModelProfile = { ...COCOON, family: "unknown", thinking: { off: { chat_template_kwargs: { enable_thinking: false } } } };
 
-/** By model id or file name. A model nobody knows is treated as a small one. */
+/** By model id or file name. */
 export function profileFor(modelIdOrFile: string, live: { contextTokens?: number } = {}): ModelProfile {
-  const base = KNOWN.find(([name]) => name.test(modelIdOrFile))?.[1] ?? { ...SMALL, id: modelIdOrFile, family: "unknown" };
+  const base = KNOWN.find(([name]) => name.test(modelIdOrFile))?.[1] ?? { ...ANY, id: modelIdOrFile };
   const context = live.contextTokens && live.contextTokens > 0 ? live.contextTokens : base.contextTokens;
   const output = Math.min(base.maxOutputTokens, Math.floor(context / 3));
   const input = Math.min(base.maxInputTokens, context - output - 64);

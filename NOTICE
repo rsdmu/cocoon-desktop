@@ -7,10 +7,6 @@ Cocoon contains or downloads the works below. Each stays under its own licence.
 ========================================================================
 MODELS
 ========================================================================
-- Nanbeige/Nanbeige4.3-3B — Apache-2.0
-  Source: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-  Converted files, unchanged by Cocoon: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF @ fe50591c889c2beeb957f0bc39a9bec23783846f
-
 - thinkingmachines/Inkling-2-Mini — Apache-2.0
   Source: https://huggingface.co/thinkingmachines/Inkling-2-Mini
   Converted files, unchanged by Cocoon: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF @ f0da1097633dd7c2f5733e4077cff861be122245

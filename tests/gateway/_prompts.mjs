@@ -55,7 +55,6 @@ require("node:http").createServer(async (req, res) => {
 `;
 
 export const FAMILIES = {
-  small: { file: "Nanbeige4.3-3B-Q4_K_M.gguf", adapterId: "nanbeige-4.3" },
   medium: { file: "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf", adapterId: "inkling-2-mini" },
   large: { file: "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.gguf", adapterId: "qwen4-35b-a3b" },
 };
@@ -240,5 +239,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const all = {};
     for (const one of Object.keys(FAMILIES)) all[one] = await prints(one);
     fs.writeFileSync(FROZEN, `${JSON.stringify(all, null, 2)}\n`);
-  } else console.log("show [small|medium|large], or write");
+  } else console.log("show [medium|large], or write");
 }

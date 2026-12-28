@@ -1,16 +1,14 @@
 import { GENERIC_ADAPTER_ID, genericAdapter } from "./genericAdapter.js";
 import { INKLING_ADAPTER_ID, inklingAdapter } from "./inklingAdapter.js";
-import { NANBEIGE_ADAPTER_ID, nanbeigeAdapter } from "./nanbeigeAdapter.js";
 import { QWEN4_ADAPTER_ID, qwen4Adapter } from "./qwen4Adapter.js";
 import type { ModelAdapter } from "./types.js";
 
 export interface ModelAdapterRegistryOptions {
-  /** Whether to pre-register Cocoon's 4 built-in adapters. Defaults to `true`. */
+  /** Whether to pre-register Cocoon's built-in adapters. Defaults to `true`. */
   readonly includeBuiltins?: boolean;
 }
 
 const FAMILY_PREFIX_HINTS: ReadonlyArray<readonly [string, string]> = [
-  ["nanbeige", NANBEIGE_ADAPTER_ID],
   ["inkling", INKLING_ADAPTER_ID],
   ["qwen4", QWEN4_ADAPTER_ID],
 ];
@@ -26,17 +24,14 @@ function canonicalToken(value: string): string {
 /**
  * Registry of {@link ModelAdapter} implementations keyed by `adapter.id`.
  *
- * Ships pre-populated with Cocoon's official local adapters (`nanbeige-4.3`,
- * `inkling-2-mini`, `qwen4-35b-a3b`, and the `generic-gguf` fallback) while
- * exposing {@link register} as a clean extension hook for custom or community
- * fine-tuned GGUF checkpoints.
+ * Ships with the models of Cocoon and Cocoon Max and the `generic-gguf` fallback;
+ * {@link register} adds one for another GGUF checkpoint.
  */
 export class ModelAdapterRegistry {
   private readonly adapters = new Map<string, ModelAdapter>();
 
   constructor(options: ModelAdapterRegistryOptions = {}) {
     if (options.includeBuiltins !== false) {
-      this.register(nanbeigeAdapter);
       this.register(inklingAdapter);
       this.register(qwen4Adapter);
       this.register(genericAdapter);
@@ -84,7 +79,7 @@ export class ModelAdapterRegistry {
 
   /**
    * Resolves the best {@link ModelAdapter} for a model family or repository identifier
-   * (e.g. `"nanbeige4.3-3b"`, `"inkling-2-mini"`, `"qwen4-35b-a3b"`, `"Qwen/Qwen4-35B-A3B"`).
+   * (e.g. `"inkling-2-mini"`, `"Qwen/Qwen4-35B-A3B"`).
    * Falls back cleanly to `"generic-gguf"` for unknown or community GGUF checkpoints.
    */
   public resolveForFamily(family: string): ModelAdapter {
@@ -132,7 +127,7 @@ export class ModelAdapterRegistry {
       }
     }
 
-    // 4. Known built-in family prefix aliases (e.g. "nanbeige", "inkling", "qwen4").
+    // 4. Known built-in family prefix aliases (e.g. "inkling", "qwen4").
     for (const [prefix, adapterId] of FAMILY_PREFIX_HINTS) {
       if (canonical.startsWith(prefix) || normalized.includes(prefix)) {
         const matched = this.get(adapterId);

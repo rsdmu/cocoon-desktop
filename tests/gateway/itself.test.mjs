@@ -1,4 +1,4 @@
-// What a request says word for word goes in the letter by code: a small model would change it, or speak of it.
+// What a request says word for word goes in the letter by code: a model may change it, or speak of it.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { p, saying, setup } from "./_box.mjs";
@@ -122,7 +122,7 @@ describe("words that the request holds", () => {
     const bold = [...letter.slice(0, 5), { ...letter[5], runs: [{ text: "Ana Roy", bold: true }] }];
     assert.deepEqual(ofItself(bold, "Sign it from Leo Wright")[0].op.block.runs, [{ text: "Leo Wright", bold: true }]);
   });
-  it("no model is asked, but on Large, and when the person has picked a place", async () => {
+  it("no model is asked, but on Max, and when the person has picked a place", async () => {
     const ask = async (family, selection) => {
       const model = { ...saying("The sauna stays closed."), local: async () => ({ profile: { family } }) };
       const box = setup({ model });
@@ -131,7 +131,6 @@ describe("words that the request holds", () => {
       const { op } = box.docs.changeSets(id).at(-1).changes[0];
       return [model.calls.length, op.block ? wordsOf(op.block) : op.op];
     };
-    assert.deepEqual(await ask("nanbeige"), [0, "The sauna is closed."]);
     assert.deepEqual(await ask("inkling"), [0, "The sauna is closed."]);
     assert.ok((await ask("qwen4"))[0] > 0);
     assert.deepEqual(await ask("inkling", { text: "Children pay half.", blockIds: ["b2"] }), [1, "The sauna stays closed."]);

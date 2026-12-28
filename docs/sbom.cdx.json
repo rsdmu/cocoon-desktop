@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:13fbec2d-91f2-5b73-9830-6981d8a3ff77",
+  "serialNumber": "urn:uuid:7aa80f1c-57a7-5a08-935b-89ac6c7cc76b",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -5572,126 +5572,6 @@
         {
           "alg": "SHA-512",
           "content": "10f0f9ab5b97c85c49a42acb9c27359c79eade039ae83641a1c008888d93692080ed5089d5424331a802cc891736c5187c3d5d68afff2d3110f318886eb1ed73"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Nanbeige4.3-3B-Q4_K_M.gguf",
-      "version": "fe50591c889c",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "small"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "q4_k_m"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "2793675360"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Nanbeige4.3-3B-Q6_K.gguf",
-      "version": "fe50591c889c",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "5d89fb9600b8ffa82a5291f13b5f1f7f6a3ff38d1c6158668621fbbff4bfca1c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "small"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "q6_k"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "3722832480"
-        }
-      ]
-    },
-    {
-      "type": "machine-learning-model",
-      "name": "Nanbeige4.3-3B-Q8_0.gguf",
-      "version": "fe50591c889c",
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "ce7e36fe9782fbe45d960d3dcca0fce46026b7cffdc7c209ddb8b10b75aad097"
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:tier",
-          "value": "small"
-        },
-        {
-          "name": "cocoon:variant",
-          "value": "q8_0"
-        },
-        {
-          "name": "cocoon:role",
-          "value": "model"
-        },
-        {
-          "name": "cocoon:repo",
-          "value": "Nanbeige/Nanbeige4.3-3B-GGUF"
-        },
-        {
-          "name": "cocoon:size_bytes",
-          "value": "4434786912"
         }
       ]
     },

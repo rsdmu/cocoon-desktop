@@ -48,7 +48,7 @@ describe("the memory in a request", () => {
       for (const { system } of calls) assert.doesNotMatch(system, /earlier conversations|autres conversations/, request);
     }
   });
-  it("a model that cannot count gets what the smallest one gets", async () => {
+  it("a model that cannot count gets little", async () => {
     const long = Array.from({ length: 8 }, (_, i) => `${i} ${"word ".repeat(24)}`);
     const { system } = await sent("What should I plant in May?", { memory: told(long), model: saying("Fine.") });
     assert.equal(system.match(/^- \d word/gm).length, 3);
@@ -75,13 +75,13 @@ describe("the memory in a request", () => {
   });
 });
 
-/** The harness of the two smaller models, with an answer for each kind of step. */
+/** The harness, with an answer for each kind of step. */
 async function steps(request, answers, more = {}) {
   const asked = [];
   const model = {
     ...saying("Fine."),
     local: async () => ({
-      profile: profileFor("nanbeige"), countTokens: async (text) => Math.ceil(text.length / 4), estimateMs: () => 1,
+      profile: profileFor("inkling"), countTokens: async (text) => Math.ceil(text.length / 4), estimateMs: () => 1,
       generate: async ({ messages, kind }) => {
         asked.push({ kind, text: messages.map(({ content }) => content).join("\n") });
         const text = answers[kind]?.shift() ?? answers[kind === "rewrite" ? "write" : kind]?.at(-1) ?? "1";
@@ -94,7 +94,7 @@ async function steps(request, answers, more = {}) {
 }
 const BLOCK = /earlier conversations/;
 
-describe("the memory in the steps of the smaller models", () => {
+describe("the memory in the steps of Cocoon", () => {
   const beds = Array.from({ length: 60 }, (_, i) => `Bed ${i + 1} of the garden has room for ${i + 3} plants, and its gate opens at ${(i % 9) + 8} on the first day.`);
   const garden = { texts: { "/ok/garden.txt": ["The garden opens on Monday at 8.", ...beds].join("\n\n") } };
   const file = { attachments: [{ kind: "file", path: "/ok/garden.txt", name: "garden.txt" }] };

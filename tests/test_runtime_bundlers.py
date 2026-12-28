@@ -311,7 +311,7 @@ def test_an_installer_carries_its_own_notices(tmp_path: pathlib.Path) -> None:
         assert parts["CPython"]["version"] == "3.11.77" and parts["leptonica"]["version"] == LEPTONICA
         assert {name for name in parts if name.startswith("llama-b")} == {INVENTORY["llamaCppRuntime"]["platforms"][platform]["archive"]}
         assert not any(item["type"] == "machine-learning-model" for item in parts.values()), "no model is in it"
-        assert "- Nanbeige/" in notice, "it is downloaded, and credited"
+        assert "- Qwen/" in notice, "it is downloaded, and credited"
         assert (out / "plugins/calculator/server.mjs").is_file() and not (out / "plugins/calculator/test").exists()
         # Only what is there, and what is there with its sum.
         assert "libpng" in parts and "- libpng —" in notice, "it is inside Tesseract, where no file shows it"

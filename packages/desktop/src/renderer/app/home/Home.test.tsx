@@ -21,7 +21,7 @@ vi.mock("../chat/Composer.js", () => ({
 }));
 
 const model: ModelReadinessStatus = {
-  ready: true, recommendedTier: "small", recommendedVariantId: "v", activeTier: "small", activeVariantId: "v", activeQuantization: null,
+  ready: true, recommendedTier: "medium", recommendedVariantId: "v", activeTier: "medium", activeVariantId: "v", activeQuantization: null,
   installedModelPresent: true, runtimePresent: true, canUpgradePrecision: false, upgradeTargetQuantization: null, canRollback: false,
   rollbackCount: 0, warningsEn: [], warningsFr: [], storageIsSsd: true, freeDiskGb: 100, totalRamGb: 16, keptBytes: 0,
 };

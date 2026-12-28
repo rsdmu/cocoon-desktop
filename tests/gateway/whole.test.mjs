@@ -1,4 +1,4 @@
-// A short text changed on Large, and mostly on Medium: the model writes it all again, and code finds what is new.
+// A short text changed on Max, and mostly on Cocoon: the model writes it all again, and code finds what is new.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { p, saying, setup } from "./_box.mjs";
@@ -69,7 +69,7 @@ describe("a short text written again", () => {
     const sorry = { kind: "text", blocks: ["Sorry for the noise.", "We paint on Friday."].map((text, i) => p(`x${i + 1}`, text)) };
     assert.deepEqual((await change(sorry, "Make it shorter", "Sorry for the noise.\n\nPainting on Friday.")).ops, [["replace_block", "x2", "Painting on Friday."]]);
   });
-  it("on Medium too, but for a line that is added: that one is asked for alone", async () => {
+  it("on Cocoon too, but for a line that is added: that one is asked for alone", async () => {
     const added = "The snack bar stays open.";
     const words = again([...lines.slice(0, 2), "Bring your skates home.", ...lines.slice(3)]);
     for (const [family, request, answer, whole, ops] of [

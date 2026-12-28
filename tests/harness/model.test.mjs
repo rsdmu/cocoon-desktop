@@ -144,8 +144,8 @@ test("the body: no thoughts under a grammar, the form in words, usage and speed"
 });
 
 test("each request replaces the effort the server was started with", async () => {
-  const { createQwen4Adapter } = await import("../../packages/model-adapters/dist/index.js");
-  const args = createQwen4Adapter().buildServerArgs({ modelPath: "/m.gguf", contextTokens: 16384, maxOutputTokens: 2400, threads: 4, executionMode: "gpu", gpuLayers: 99, host: "127.0.0.1", port: 1, cachePrompt: true });
+  const { qwen4Adapter } = await import("../../packages/model-adapters/dist/index.js");
+  const args = qwen4Adapter.buildServerArgs({ modelPath: "/m.gguf", contextTokens: 16384, maxOutputTokens: 2400, threads: 4, executionMode: "gpu", gpuLayers: 99, host: "127.0.0.1", port: 1, cachePrompt: true });
   assert.ok(args.includes("--reasoning-effort"), "without this flag the rule is not needed");
   const transport = scripted(words("Yes."));
   const model = createLlamaModel({ transport, profile: profileFor("Qwen4-35B-A3B.gguf") });
@@ -176,7 +176,7 @@ test("a model that thinks even when told not to is held to the opening of an ans
   const asked = async (more, of = profile) => { const transport = scripted(words("parking")); await createLlamaModel({ transport, profile: of }).generate({ ...ask, ...more }); return transport.bodies[0].grammar; };
   assert.match(await asked({ shape: choice(["parking"]) }), /^root ::= <\|message_model\|> <\|content_text\|> answer\nanswer ::= .*parking/);
   assert.equal(await asked({ think: true }), undefined, "it may think when it is asked to");
-  assert.equal(await asked({}, profileFor("Nanbeige4.3-3B.gguf")), undefined);
+  assert.equal(await asked({}, profileFor("a-model-nobody-knows.gguf")), undefined);
 });
 
 test("the first word that counts comes after the opening", async () => {
@@ -185,7 +185,7 @@ test("the first word that counts comes after the opening", async () => {
   const result = await createLlamaModel({ transport, profile: profileFor("inkling-2") }).generate({ ...ask, topProbs: 3 });
   assert.deepEqual(result.probs.map((one) => one.token), ["yes"]);
   const room = async (name) => { const asked = scripted(words("yes")); await createLlamaModel({ transport: asked, profile: profileFor(name) }).generate({ ...ask, maxTokens: 1 }); return asked.bodies[0].max_tokens; };
-  assert.deepEqual([await room("inkling-2"), await room("Nanbeige4.3-3B")], [3, 1], "the opening takes no room from the answer");
+  assert.deepEqual([await room("inkling-2"), await room("x")], [3, 1], "the opening takes no room from the answer");
 });
 
 test("a loop is tried once more, unless its words were shown", async () => {

@@ -162,7 +162,7 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     file_count = 0
     ple_count = 0
 
-    for tier_id in ("small", "medium", "large"):
+    for tier_id in ("medium", "large"):
         tier = tiers.get(tier_id)
         if not isinstance(tier, dict):
             violations.append(f"manifests/models.v1.json missing required tier {tier_id!r}.")
@@ -224,7 +224,7 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     if manifests_path.is_file():
         m_data = json.loads(manifests_path.read_text(encoding="utf-8"))
         doc_by_tier = {m["tier"]: m for m in (m_data.get("models") or []) if isinstance(m, dict) and "tier" in m}
-        for tier_id in ("small", "medium", "large"):
+        for tier_id in ("medium", "large"):
             tier = tiers.get(tier_id) or {}
             doc_model = doc_by_tier.get(tier_id)
             if not doc_model or not tier:

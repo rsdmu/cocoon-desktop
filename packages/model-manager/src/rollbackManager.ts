@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { TierId } from "@cocoon/shared";
+import { MODEL_TIERS, TIER_IDS, type TierId } from "@cocoon/shared";
 import { computeFileSha256 } from "./downloader.js";
 import { assertPermissiveLicense } from "./manifestStore.js";
 import {
@@ -30,30 +30,27 @@ function createEmptyState(): ActiveModelState {
     schemaVersion: "1.0.0",
     updatedAt: new Date().toISOString(),
     activeByTier: {},
-    rollbackStack: {
-      small: [],
-      medium: [],
-      large: [],
-    },
+    rollbackStack: { medium: [], large: [] },
   };
 }
+
+/** The model of another Cocoon, of a size or a family that this one does not know, stays on the disk and is not used. */
+const known = (tier: TierId, record: InstalledModelRecord | undefined): record is InstalledModelRecord => record?.adapterId === MODEL_TIERS[tier].adapterId;
 
 function normalizeState(raw: unknown): ActiveModelState {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return createEmptyState();
   }
   const obj = raw as Partial<ActiveModelState>;
-  const stack = obj.rollbackStack ?? ({} as Partial<Record<TierId, ModelRollbackRecord[]>>);
-  return {
-    schemaVersion: "1.0.0",
-    updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : new Date().toISOString(),
-    activeByTier: obj.activeByTier && typeof obj.activeByTier === "object" ? { ...obj.activeByTier } : {},
-    rollbackStack: {
-      small: Array.isArray(stack.small) ? [...stack.small] : [],
-      medium: Array.isArray(stack.medium) ? [...stack.medium] : [],
-      large: Array.isArray(stack.large) ? [...stack.large] : [],
-    },
-  };
+  const state = createEmptyState();
+  if (typeof obj.updatedAt === "string") state.updatedAt = obj.updatedAt;
+  for (const tier of TIER_IDS) {
+    const active = obj.activeByTier?.[tier];
+    const stack = obj.rollbackStack?.[tier];
+    if (known(tier, active)) state.activeByTier[tier] = active;
+    if (Array.isArray(stack)) state.rollbackStack[tier] = stack.filter((one) => known(tier, one?.record));
+  }
+  return state;
 }
 
 async function verifyExpectedShards(
@@ -220,7 +217,7 @@ export class ModelRegistryStore {
       manifestVersion: manifestVersion.trim(),
       modelFamily: metadata.modelFamily ?? variant.repo,
       baseModel: metadata.baseModel ?? variant.repo,
-      adapterId: metadata.adapterId ?? tier,
+      adapterId: metadata.adapterId ?? MODEL_TIERS[tier].adapterId,
       license,
       quantization: variant.quantization,
       requiresSsdForLazyPle:

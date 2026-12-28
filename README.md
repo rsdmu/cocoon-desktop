@@ -52,6 +52,6 @@ Every feature is included and no feature is behind a payment. Supporting the pro
 
 Cocoon is under [Apache-2.0](LICENSE). [NOTICE](NOTICE) and [docs/sbom.cdx.json](docs/sbom.cdx.json) list what it is built on. The Geist and Outfit fonts are under the SIL Open Font License 1.1. The Word pane loads Office.js from Microsoft; Cocoon does not ship it. PDF files are read with PDFium (BSD-3-Clause) through pypdfium2.
 
-The models keep the licence of their authors, Apache-2.0 for the three we offer. Their cards say what they are made for and their limits: [Nanbeige4.3-3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B), [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini), [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B).
+The models keep the licence of their authors, Apache-2.0 for the two we offer. Their cards say what they are made for and their limits: [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) for Cocoon, [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) for Cocoon Max.
 
 A fork needs its own name: see [TRADEMARKS.md](TRADEMARKS.md). Microsoft, Word, Excel and PowerPoint are trademarks of the Microsoft group of companies. Cocoon is not affiliated with or endorsed by Microsoft, Google or Apple.

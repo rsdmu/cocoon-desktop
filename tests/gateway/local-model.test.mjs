@@ -36,12 +36,16 @@ describe("the local model", () => {
   it("is missing when nothing is installed", async () => {
     const model = createLocalModel({ bridge: bridge(null, root) });
     assert.equal(model.ready(), false);
+    const dir = path.join(root, "older");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "Nanbeige4.3-3B-Q4_K_M.gguf"), "GGUF");
+    assert.equal(createLocalModel({ bridge: bridge(null, dir) }).ready(), false, "a size that Cocoon no longer has");
     await assert.rejects(model.generate(input()), (e) => e.code === "model_missing");
   });
   it("that cannot start here says why: the memory, the disk, or only that it stopped", async () => {
     const dir = path.join(root, "installed");
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, "a.gguf"), "model");
+    fs.writeFileSync(path.join(dir, "inkling.gguf"), "model");
     const why = async (startError) => (await createLocalModel({ bridge: { ...bridge(null, dir), startError } }).generate(input()).then(() => null, (e) => e)).words;
     const hardware = (freeDiskGb) => ({ storage: { freeDiskGb } });
     assert.match((await why({ memoryCheck: { fits: false }, hardware: hardware(50) })).en, /^This computer does not have enough memory for the assistant\./);
@@ -83,7 +87,7 @@ describe("the local model", () => {
 
     model.warm();
     assert.deepEqual(seen, [], "nothing is installed");
-    fs.writeFileSync(path.join(dir, "a.gguf"), "model");
+    fs.writeFileSync(path.join(dir, "inkling.gguf"), "model");
     loading.startError = new Error("no memory");
     model.warm();
     assert.deepEqual(seen, [], "it did not start the last time");
@@ -141,7 +145,7 @@ describe("the local model", () => {
     };
     assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
     assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
-    assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
+    assert.deepEqual(await run("Bonjour", "stop", "inkling-2-mini"), ["Bonjour", 0, [[4096, undefined]]]);
   });
   it("lets a tuned model write a text at once, its answer opened for it, and think before a sheet or slides", async () => {
     const [sent, thought] = [[], []];

@@ -1,4 +1,4 @@
-import type { TierId } from "@cocoon/shared";
+import { TIER_IDS, type TierId } from "@cocoon/shared";
 import type {
   CatalogTierEntryLike,
   CatalogVariantLike,
@@ -15,9 +15,8 @@ const DEFAULT_MIN_OS_HEADROOM_GB = 1.5;
 const INSTALLED_RUNTIME_DISK_BUFFER_GB = 0.5;
 
 /**
- * Real 8/16/24/32 GB machines lose ~2-6% of physical RAM to BIOS/UEFI/kernel/iGPU
- * reservations (e.g., an 8 GiB VM reports 7.75 GiB, a 16 GiB VM reports 15.61 GiB,
- * a 32 GiB VM reports 31.33 GiB). Apply a bounded firmware-reservation tolerance
+ * Real 16/24/32 GB machines lose ~2-6% of physical RAM to BIOS/UEFI/kernel/iGPU
+ * reservations (e.g., a 16 GiB VM reports 15.61 GiB, a 32 GiB VM reports 31.33 GiB). Apply a bounded firmware-reservation tolerance
  * (`min(1.0, max(0.5, nominalMinRamGb * 0.05))`) while still strictly enforcing
  * real OS headroom (`availableHeadroomGb >= minOsHeadroomGb`).
  */
@@ -104,7 +103,7 @@ function evaluateExecutionMode(
 
 /**
  * Verify whether a specific model variant can safely fit in system RAM, GPU/CPU budget,
- * and target disk space, including lazy PLE SSD requirements for Qwen4-35B-A3B.
+ * and target disk space.
  */
 export function checkMemoryFit(
   hardware: HardwareProfile,
@@ -174,31 +173,8 @@ export function checkMemoryFit(
   };
 }
 
-function getTierCandidateOrder(
-  hardware: HardwareProfile,
-  manifest: TierCatalogLike,
-  preferredTier?: TierId,
-): { targetTier: TierId; order: TierId[] } {
-  if (preferredTier) {
-    if (preferredTier === "large") {
-      return { targetTier: "large", order: ["large", "medium", "small"] };
-    }
-    if (preferredTier === "medium") {
-      return { targetTier: "medium", order: ["medium", "small"] };
-    }
-    return { targetTier: "small", order: ["small"] };
-  }
-
-  const largeMin = effectiveMinSystemRamGb(manifest.tiers.large.minSystemRamGb);
-  const mediumMin = effectiveMinSystemRamGb(manifest.tiers.medium.minSystemRamGb);
-  if (hardware.totalRamGb >= largeMin) {
-    return { targetTier: "large", order: ["large", "medium", "small"] };
-  }
-  if (hardware.totalRamGb >= mediumMin) {
-    return { targetTier: "medium", order: ["medium", "small"] };
-  }
-  return { targetTier: "small", order: ["small"] };
-}
+/** Max waits minutes for its first word without a fast graphics part, and of all computers Cocoon uses only that of these Macs. */
+const holdsLarge = ({ platformId, cpuModel }: HardwareProfile): boolean => platformId === "macos-arm64" && /\b(?:Pro|Max|Ultra)\b/.test(cpuModel);
 
 function resolveDefaultVariant(tierEntry: CatalogTierEntryLike): CatalogVariantLike {
   const byId = tierEntry.variants.find((variant) => variant.id === tierEntry.defaultVariantId);
@@ -212,75 +188,9 @@ function resolveDefaultVariant(tierEntry: CatalogTierEntryLike): CatalogVariantL
   return sortedAsc[0];
 }
 
-function buildSelectionRationale(params: {
-  tierEntry: CatalogTierEntryLike;
-  variant: CatalogVariantLike;
-  defaultVariant: CatalogVariantLike;
-  upgradedPrecision: boolean;
-  memoryCheck: MemoryCheckResult;
-  hardware: HardwareProfile;
-  targetTier: TierId;
-  skippedTierReasons: string[];
-}): string {
-  const {
-    tierEntry,
-    variant,
-    defaultVariant,
-    upgradedPrecision,
-    memoryCheck,
-    hardware,
-    targetTier,
-    skippedTierReasons,
-  } = params;
-
-  const parts: string[] = [];
-
-  if (!memoryCheck.fits) {
-    parts.push(
-      `Cannot safely fit any model tier on ${hardware.totalRamGb} GB RAM / ${hardware.storage.freeDiskGb} GB free disk.`,
-    );
-    if (memoryCheck.blockingReason) {
-      parts.push(memoryCheck.blockingReason);
-    }
-    return parts.join(" ");
-  }
-
-  if (skippedTierReasons.length > 0 && tierEntry.id !== targetTier) {
-    parts.push(
-      `Downgraded from ${targetTier} to ${tierEntry.id} tier (${skippedTierReasons.join("; ")}).`,
-    );
-  }
-
-  if (upgradedPrecision) {
-    parts.push(
-      `Selected ${tierEntry.id} tier (${tierEntry.modelFamily}) and upgraded precision from ${defaultVariant.quantization} to ${variant.quantization} for ${hardware.totalRamGb} GB RAM.`,
-    );
-  } else {
-    parts.push(
-      `Selected ${tierEntry.id} tier (${tierEntry.modelFamily} ${variant.quantization}) for ${hardware.totalRamGb} GB RAM.`,
-    );
-  }
-
-  if (memoryCheck.useLazyPleSsd) {
-    parts.push(
-      hardware.storage.isSsd
-        ? "Lazy SSD PLE loading enabled."
-        : "Lazy PLE loading enabled on non-SSD storage (performance warning).",
-    );
-  }
-
-  parts.push(
-    memoryCheck.recommendedExecutionMode === "gpu"
-      ? `GPU acceleration enabled (${hardware.gpu.backend}).`
-      : "Running in CPU execution mode.",
-  );
-
-  return parts.join(" ");
-}
-
 /**
- * Automatically select the optimal Cocoon tier and highest safely fitting precision variant
- * for the detected hardware profile, with graceful downgrade when RAM or disk is constrained.
+ * The size for this computer, and its version. The first one installed is the one that was measured: a more precise
+ * one is offered afterwards. Without room for either, it is Cocoon with the reason why not.
  */
 export function selectTierAndVariant(
   hardware: HardwareProfile,
@@ -288,90 +198,28 @@ export function selectTierAndVariant(
   preferredTier?: TierId,
   options: MemoryCheckOptions = {},
 ): TierRecommendation {
-  const { targetTier, order } = getTierCandidateOrder(hardware, manifest, preferredTier);
-  const skippedTierReasons: string[] = [];
-
-  for (const tierId of order) {
-    const tierEntry = manifest.tiers[tierId];
-    if (!tierEntry || tierEntry.variants.length === 0) {
-      skippedTierReasons.push(`tier "${tierId}" has no configured variants`);
-      continue;
-    }
-
-    const defaultVariant = resolveDefaultVariant(tierEntry);
-    // What a model learned for Cocoon counts for more than its precision.
-    const learned = (variant: CatalogVariantLike) => Number(variant.files.some((file) => file.role === "tuning"));
-    const rankedVariants = [...tierEntry.variants].sort(
-      (a, b) => learned(b) - learned(a) || b.precisionRank - a.precisionRank,
-    );
-
-    let defaultFailureReason: string | undefined;
-
-    for (const variant of rankedVariants) {
-      const memoryCheck = checkMemoryFit(hardware, variant, options);
-      if (variant.id === defaultVariant.id && !memoryCheck.fits) {
-        defaultFailureReason = memoryCheck.blockingReason;
-      }
-      if (!memoryCheck.fits) {
-        continue;
-      }
-
-      const upgradedPrecision = variant.precisionRank > defaultVariant.precisionRank;
-      const rationale = buildSelectionRationale({
-        tierEntry,
-        variant,
-        defaultVariant,
-        upgradedPrecision,
-        memoryCheck,
-        hardware,
-        targetTier,
-        skippedTierReasons,
-      });
-
-      return {
-        tier: tierEntry.id,
-        variantId: variant.id,
-        modelFamily: tierEntry.modelFamily,
-        adapterId: tierEntry.adapterId,
-        quantization: variant.quantization,
-        upgradedPrecision,
-        useLazyPleSsd: memoryCheck.useLazyPleSsd,
-        executionMode: memoryCheck.recommendedExecutionMode,
-        memoryCheck,
-        rationale,
-      };
-    }
-
-    const fallbackCheck = checkMemoryFit(hardware, defaultVariant, options);
-    skippedTierReasons.push(
-      `${tierId} skipped: ${defaultFailureReason ?? fallbackCheck.blockingReason ?? "does not fit hardware constraints"}`,
-    );
-  }
-
-  const smallEntry = manifest.tiers.small;
-  const fallbackVariant = resolveDefaultVariant(smallEntry);
-  const fallbackCheck = checkMemoryFit(hardware, fallbackVariant, options);
-  const rationale = buildSelectionRationale({
-    tierEntry: smallEntry,
-    variant: fallbackVariant,
-    defaultVariant: fallbackVariant,
-    upgradedPrecision: false,
-    memoryCheck: fallbackCheck,
-    hardware,
-    targetTier,
-    skippedTierReasons,
+  const recommend = (tierEntry: CatalogTierEntryLike, variant: CatalogVariantLike, memoryCheck: MemoryCheckResult): TierRecommendation => ({
+    tier: tierEntry.id,
+    variantId: variant.id,
+    modelFamily: tierEntry.modelFamily,
+    adapterId: tierEntry.adapterId,
+    quantization: variant.quantization,
+    useLazyPleSsd: memoryCheck.useLazyPleSsd,
+    executionMode: memoryCheck.recommendedExecutionMode,
+    memoryCheck,
   });
 
-  return {
-    tier: smallEntry.id,
-    variantId: fallbackVariant.id,
-    modelFamily: smallEntry.modelFamily,
-    adapterId: smallEntry.adapterId,
-    quantization: fallbackVariant.quantization,
-    upgradedPrecision: false,
-    useLazyPleSsd: fallbackCheck.useLazyPleSsd,
-    executionMode: fallbackCheck.recommendedExecutionMode,
-    memoryCheck: fallbackCheck,
-    rationale,
-  };
+  for (const tierId of (preferredTier ?? (holdsLarge(hardware) ? "large" : "medium")) === "large" ? TIER_IDS : ["medium" as const]) {
+    const tierEntry = manifest.tiers[tierId];
+    const defaultVariant = resolveDefaultVariant(tierEntry);
+    // What a model learned for Cocoon counts for more than its precision.
+    const rank = (variant: CatalogVariantLike) => 2 * Number(variant.files.some((file) => file.role === "tuning")) + Number(variant === defaultVariant);
+    for (const variant of [...tierEntry.variants].sort((a, b) => rank(b) - rank(a) || b.precisionRank - a.precisionRank)) {
+      const memoryCheck = checkMemoryFit(hardware, variant, options);
+      if (memoryCheck.fits) return recommend(tierEntry, variant, memoryCheck);
+    }
+  }
+
+  const variant = resolveDefaultVariant(manifest.tiers.medium);
+  return recommend(manifest.tiers.medium, variant, checkMemoryFit(hardware, variant, options));
 }

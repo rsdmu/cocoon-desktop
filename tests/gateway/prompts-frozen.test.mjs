@@ -1,4 +1,4 @@
-// The prompts are frozen: the three models are trained on them word for word. A difference here is a change of what
+// The prompts are frozen: the two models are trained on them word for word. A difference here is a change of what
 // the models are asked. When it is wanted, and before training only: node tests/gateway/_prompts.mjs write
 import assert from "node:assert/strict";
 import fs from "node:fs";
