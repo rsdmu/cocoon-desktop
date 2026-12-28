@@ -2,7 +2,7 @@ import { applyDocOps, blockText, type Block, type LocaleCode } from "@cocoon/sha
 import { agrees, createEvidence, isExact, type Fact } from "@cocoon/harness";
 import { plain } from "./intent.js";
 import { withoutDot } from "./itself.js";
-import { clip, fold, keywords } from "./language.js";
+import { clip, fold, keywords, stem } from "./language.js";
 import { replaceRange } from "./markdown.js";
 import { misplaced } from "./places.js";
 import type { Edit } from "./sheets.js";
@@ -75,7 +75,7 @@ const TO_A_SIZE = /\b(?:only|just|keep|(?:one|two|three|four|five|1|2|3|4|5|\d+|
 const SHORTER = /\b(?:short\w*|brief\w*|concise|condense|tighten|trim|cut|court\w*|raccourci\w*|abreg\w*|bref|breve|concis\w*|allege\w*)\b/;
 /** « Change the last paragraph »: that one is for the person to give up. */
 const A_PLACE = /\b(?:first|second|third|last|1st|2nd|3rd|opening|intro\w*|ending|premiere?|deuxieme|troisieme|derniere?|debut|fin)\b/;
-const OF_FORM = new Set("please change make write put tell more less letter email mail message text line sentence paragraph word replace instead lettre courriel texte ligne phrase paragraphe mot mets fais rends remplace plutot plus moins".split(" "));
+const OF_FORM = new Set("please change make write put tell more less letter email mail message text line sentence paragraph word replace instead lettre courriel texte ligne phrase paragraphe mot mets fais rends remplace plutot plus moins".split(" ").map(stem));
 
 export interface Asked { request: string; /** All that the model was given beside the text. */ given: string[]; shape: "insert" | "delete" | "whole" | "points"; translating: boolean; locale: LocaleCode }
 

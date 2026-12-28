@@ -39,7 +39,9 @@ describe("what asks for a conversation of before", () => {
   for (const [said, sure, topics] of [
     ["What did we say about the deposit?", false, "deposit"],
     ["What did we talk about last time?", true, ""],
-    ["Do you remember the recipe you gave me?", false, "recipe"],
+    ["What did we say about the plane?", false, "plan"],
+    ["What did we say about the fair?", false, "fair"],
+    ["Do you remember the recipe you gave me?", false, "recip"],
     ["What was the budget we agreed on?", false, "budget"],
     ["Remind me what we decided for the garden", false, "garden"],
     ["Find the conversation where we talked about paint", true, "paint"],
@@ -48,17 +50,17 @@ describe("what asks for a conversation of before", () => {
     ["De quoi avons-nous parlé la dernière fois ?", true, ""],
     ["Quel budget avait-on fixé pour la fête ?", false, "budget,fete"],
     ["Rappelle-moi ce qu’on a décidé pour Noël", false, "noel"],
-    ["Tu te souviens de la recette que tu m’as donnée ?", false, "recette"],
-    ["Retrouve la conversation où on parlait de la peinture", true, "peinture"],
+    ["Tu te souviens de la recette que tu m’as donnée ?", false, "recett"],
+    ["Retrouve la conversation où on parlait de la peinture", true, "peintur"],
     ["Quelle était la dernière conversation sur le bail ?", true, "bail"],
-    ["Didn’t we talk about the lease?", false, "lease"],
+    ["Didn’t we talk about the lease?", false, "leas"],
     ["On n’avait pas parlé du bail ?", false, "bail"],
     ["C’était quoi le budget qu’on a fixé ?", false, "budget"],
     ["On a parlé de quoi la semaine passée ?", true, ""],
     ["De quoi parlait-on hier ?", true, ""],
     ["Show me our conversation of yesterday", true, ""],
-    ["What was that recipe from last week?", true, "recipe"],
-    ["C’était quoi cette recette de la semaine passée ?", true, "recette"],
+    ["What was that recipe from last week?", true, "recip"],
+    ["C’était quoi cette recette de la semaine passée ?", true, "recett"],
     ["Tu m’avais conseillé quel hôtel ?", false, "hotel"],
     ["Which hotel did you recommend?", false, "hotel"],
   ]) {
@@ -184,6 +186,22 @@ describe("the answer comes from what was said", () => {
     await work.asking("What did we say about the deposit for the hall?");
     assert.match(work.read(), /two deposits of 90 \$/);
     assert.doesNotMatch(work.read(), /landlord/);
+    const bills = box({ said: [[3, ["La facture du plombier est de 240 $", "C’est noté."]], [5, ["The company sent the boxes on Monday", "Noted."]], PAINT] });
+    for (const [asked, found] of [["Qu’est-ce qu’on a dit des factures ?", /240 \$/], ["What did we say about the box?", /on Monday/], ["What did we say about the companies?", /on Monday/]]) {
+      await bills.asking(asked);
+      assert.match(bills.read(), found, asked);
+    }
+  });
+
+  it("a thing with its name in the other language counts once", async () => {
+    const work = box({ said: [[3, ["Le bureau est loué jusqu’en mai", "C’est noté."]], [4, ["The insurance of the house is 90 $", "Noted."]], [5, ["The house is green", "Noted."]]] });
+    for (const asked of ["What did we say about the office lease?", "What did we say about the office lease date?"]) {
+      await work.asking(asked);
+      assert.match(work.read(), /jusqu’en mai/, asked);
+    }
+    await work.asking("What did we say about the house insurance price?");
+    assert.match(work.read(), /90 \$/);
+    assert.doesNotMatch(work.read(), /green/);
   });
 
   it("two conversations that each hold one word of two are both read; one word of four is nothing", async () => {
