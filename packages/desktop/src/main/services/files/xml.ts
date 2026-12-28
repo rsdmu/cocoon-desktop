@@ -59,8 +59,10 @@ export function xml(source: string): XmlElement {
   return node;
 }
 
+/** Asked for each letter of a long text: most have nothing to escape. */
+const SPECIAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF&<>"]/;
 export const escapeXml = (text: string): string =>
-  text
+  !SPECIAL.test(text) ? text : text
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

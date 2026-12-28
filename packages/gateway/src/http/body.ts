@@ -4,7 +4,9 @@ import { HttpError, badRequest, tooLarge } from "./errors.js";
 const JSON_LIMIT = 2 * 1024 * 1024;
 export const UPLOAD_LIMIT = 200 * 1024 * 1024;
 const JSON_TIME = 15_000;
-const UPLOAD_IDLE = 30_000;
+/** A file that brings less than this in each of these moments would hold its place for nothing. */
+const UPLOAD_WINDOW = 30_000;
+const UPLOAD_PACE = 256 * 1024;
 const MAX_DEPTH = 40;
 
 export type Json = Record<string, unknown>;
@@ -17,16 +19,20 @@ const tooSlow = (): HttpError =>
     { Connection: "close" },
   );
 
-/** Reads up to `limit` bytes, and never keeps one more. `idle` restarts the clock at each piece. */
-function collect(req: IncomingMessage, limit: number, time: number, idle: boolean): Promise<Buffer> {
+/** Reads up to `limit` bytes, and never keeps one more. With a `pace`, the time begins again as long as that much came in it. */
+function collect(req: IncomingMessage, limit: number, time: number, pace = Infinity): Promise<Buffer> {
   const declared = Number(req.headers["content-length"] ?? 0);
   if (declared > limit) return Promise.reject(tooLarge());
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    const timer = setTimeout(() => end(tooSlow()), time);
+    let before = 0;
+    const timer = setInterval(() => {
+      if (size - before < pace) end(tooSlow());
+      before = size;
+    }, time);
     const end = (error: Error | null): void => {
-      clearTimeout(timer);
+      clearInterval(timer);
       req.off("data", onData).off("end", onEnd).off("error", onLost).off("close", onLost);
       if (error) {
         chunks.length = 0;
@@ -37,7 +43,6 @@ function collect(req: IncomingMessage, limit: number, time: number, idle: boolea
       size += chunk.length;
       if (size > limit) return end(tooLarge());
       chunks.push(chunk);
-      if (idle) timer.refresh();
     };
     const onEnd = (): void => end(null);
     const onLost = (): void => end(badRequest());
@@ -69,7 +74,7 @@ export async function readJson(req: IncomingMessage): Promise<Json> {
   if (!/^application\/json\s*(;\s*charset="?utf-8"?\s*)?$/i.test(type ?? "") || req.headers["content-encoding"]) {
     throw new HttpError("bad_request", badRequest().words, 415);
   }
-  const bytes = await collect(req, JSON_LIMIT, JSON_TIME, false);
+  const bytes = await collect(req, JSON_LIMIT, JSON_TIME);
   if (bytes.length === 0) return {};
   let value: unknown;
   try {
@@ -82,7 +87,14 @@ export async function readJson(req: IncomingMessage): Promise<Json> {
   return value as Json;
 }
 
-export const readUpload = (req: IncomingMessage, limit: number): Promise<Buffer> => collect(req, limit, UPLOAD_IDLE, true);
+/** What a file says of its size, before it is read. */
+export const sizeOf = (req: IncomingMessage): number => {
+  const said = Number(req.headers["content-length"] ?? UPLOAD_LIMIT);
+  if (said > UPLOAD_LIMIT) throw tooLarge();
+  return said;
+};
+
+export const readUpload = (req: IncomingMessage, limit: number, time = UPLOAD_WINDOW): Promise<Buffer> => collect(req, limit, time, UPLOAD_PACE);
 
 /* ───────── Reading fields: each gives a checked value or refuses the request ───────── */
 

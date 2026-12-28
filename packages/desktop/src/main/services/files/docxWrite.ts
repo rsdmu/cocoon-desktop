@@ -95,7 +95,13 @@ export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<X
   const from = continued(old.map((a) => a.char!), chars.map((c) => c.char));
   const asBefore = old.length === from.length && from.every((i, j) => i === j);
   const changed = asBefore ? new Set<Wrap | null>() : changedWraps(paragraph, old, from);
-  const styled = (base: string, c: NewChar) => (c.flags ? withFlags(base, c.flags) : base);
+  // The characters of one run share their flags: the look is worked out once for all of them.
+  let known: { base: string; flags: NewChar["flags"]; look: string } = { base: "", flags: undefined, look: "" };
+  const styled = (base: string, { flags }: NewChar): string => {
+    if (!flags) return base;
+    if (known.flags !== flags || known.base !== base) known = { base, flags, look: withFlags(base, flags) };
+    return known.look;
+  };
   const result: Atom[] = [];
   let at = 0; // in atoms
   let passed = 0; // old characters already behind
