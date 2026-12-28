@@ -114,7 +114,7 @@ const NO_MORE = /^[\W\d]*$/;
 const MARKED = /^(?:invoice|facture|bill|receipt|re[cç]u)\s*(?:(?:no|nr|num|number|num[eé]ro|id)\b\.?|n ?[°ºo]|#)?\s*[:#]*\s*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})/iu;
 const TOKEN = /^[#: ]*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})(?![\p{L}\d])/u;
 
-const CREDITED = /^(?:credit (?:note|memo)|note de cr[ée]dit|avoir)\s*(?:(?:no|nr|num|number|num[eé]ro|id)\b\.?|n ?[°ºo]|#)?\s*[:#]*\s*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})/iu;
+const CREDITED = /^(?:credit (?:note|memo)|note de cr[ée]dit|facture de cr[ée]dit|avoir|cr[ée]dit(?= ?(?:n|#)))\s*(?:(?:no|nr|num|number|num[eé]ro|id)\b\.?|n ?[°ºo]|#)?\s*[:#]*\s*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})/iu;
 
 function numberOf(lines: readonly Line[], pairs: readonly Pair[]): { value: string; line: Line } | undefined {
   const fits = (value: string): boolean => !dayIn(value) && !/^\d{4}-\d\d-\d\d$/.test(value) && !/^\d+[.,]\d{2}$/.test(value);

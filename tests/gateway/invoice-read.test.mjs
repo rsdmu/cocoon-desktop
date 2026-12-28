@@ -112,6 +112,11 @@ describe("an invoice read by code", () => {
     assert.ok(doubts(row).includes("Total: which one, $1,278.57 / $278.57?"));
     assert.ok(doubts(row).includes("Before tax: which one, $1,112.04 / $112.04?"));
     assert.equal(amounts("Total 2 1 278.61").total, undefined);
+    const two = "Subtotal 2 100.00\nGST 5.00\nQST 9.98\nTotal 2 114.98";
+    assert.deepEqual(amounts(two), { before: undefined, taxes: { GST: 5, QST: 9.98 }, total: undefined }, "the taxes say 100.00, the page says 2 100.00");
+    assert.ok(doubts(two).includes("Total: which one, $2,114.98 / $114.98?"));
+    assert.equal(amounts("Subtotal 2 100.00\nGST 1.00\nTotal 2 101.00").total, 2101, "a low tax says nothing by itself");
+    assert.equal(amounts("Subtotal GST QST Total\n1 112.04 55.60 110.93 1 278.57 $").before, 1112.04, "the total has one reading");
     assert.ok(doubts("Total 2 1 234 567.00 USD").every((one) => !/which one/.test(one)), "a sign leaves one reading");
     assert.ok(doubts("Total 2 1 234 567.00\nUSD").includes("Total: which one, $1,234,567.00 / $234,567.00?"));
     assert.equal(amounts("Total 2 5 000.00").total, 5000);
@@ -154,17 +159,18 @@ describe("what the paper is", () => {
     const text = "Pine Tools inc.\nCredit note no. 5\nInvoice no. 1024\nSubtotal CA$100.00\nTax CA$15.00\nTotal CA$115.00";
     assert.deepEqual({ ...amounts(text), number: values(read(text)).number }, { before: -100, taxes: { TAX: -15 }, total: -115, number: "5" });
     assert.equal(doubts(text)[0], "A credit note: its amounts are taken off the total.");
-    for (const title of ["NOTE DE CRÉDIT", "Avoir", "Credit memo", "REFUND RECEIPT"]) assert.equal(amounts(`${title}\nFacture no 9\nTotal 114,98 $`).total, -114.98, title);
+    for (const title of ["NOTE DE CRÉDIT", "Avoir", "Credit memo", "REFUND RECEIPT", "Facture de crédit no 5", "Crédit no 5", "CRÉDIT", "Credit"]) assert.equal(amounts(`${title}\nFacture no 9\nTotal 114,98 $`).total, -114.98, title);
     assert.equal(amounts("CREDIT NOTE\nTotal -$115.00").total, -115);
+    assert.equal(values(read("Crédit no 5\nFacture no 9\nTotal 114,98 $")).number, "5");
     assert.equal(papers("Invoice no. 1024\nCREDIT NOTE\nTotal $115.00"), "credit");
   });
 
   it("an estimate or an order is no invoice", () => {
-    for (const title of ["ESTIMATE", "Quote no. 12", "Soumission no 12", "DEVIS", "Pro forma invoice", "Bon de commande"]) assert.equal(papers(`Pine Tools inc.\n${title}\nTotal $115.00`), "offer", title);
+    for (const title of ["ESTIMATE", "Quote no. 12", "Soumission no 12", "DEVIS", "Pro forma invoice", "Bon de commande", "Sales order", "Order confirmation no. 12", "Confirmation de commande"]) assert.equal(papers(`Pine Tools inc.\n${title}\nTotal $115.00`), "offer", title);
   });
 
   it("an invoice that names another paper is still an invoice", () => {
-    for (const text of ["INVOICE\nInvoice no. 7\nCredit note no. 5 | -20.00\nTotal $95.00", "Pine Tools inc.\nInvoice #2041\nPurchase order | Terms\n4512 | 30 days\nTotal $115.00", "Quote no.: 12\nInvoice no.: 2041\nTotal $115.00", "Invoice no. 7\nCredit note | 5-A\nTotal $95.00", "Invoice no. 3\nA credit note is sent for each return.\nTotal $115.00", "Total $115.00"]) {
+    for (const text of ["INVOICE\nInvoice no. 7\nCredit note no. 5 | -20.00\nTotal $95.00", "Pine Tools inc.\nInvoice #2041\nPurchase order | Terms\n4512 | 30 days\nTotal $115.00", "Quote no.: 12\nInvoice no.: 2041\nTotal $115.00", "Invoice no. 7\nCredit note | 5-A\nTotal $95.00", "Invoice no. 3\nA credit note is sent for each return.\nTotal $115.00", "Total $115.00", "Debit | Credit | Balance\n115.00 | | 115.00\nTotal $115.00", "Pine Tools inc.\nDebit\nCredit\nBalance\nTotal $115.00", "Corner Shop\nTotal $115.00\nCREDIT", "Corner Shop\nCredit | $115.00\nTotal $115.00", "Corner Shop\nTerms | Credit\nTotal $115.00", "Invoice no. 7\nCredit\nTotal $115.00"]) {
       assert.equal(papers(text), "invoice", text);
       assert.ok(amounts(text).total > 0, text);
     }
@@ -175,7 +181,7 @@ describe("what the paper is", () => {
   });
 
   it("is never who sells", () => {
-    for (const title of ["Invoice no. 9", "Credit note no. 5", "Soumission no 12"]) assert.equal(values(read(`${title}\nTotal $115.00`)).seller, undefined, title);
+    for (const title of ["Invoice no. 9", "Credit note no. 5", "Crédit no 5", "Soumission no 12"]) assert.equal(values(read(`${title}\nTotal $115.00`)).seller, undefined, title);
   });
 });
 
