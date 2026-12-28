@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MODEL_TIERS, type ModelReadinessStatus, type ModelSetupProgressEvent } from "@cocoon/shared";
+import { isWeak } from "../../client/assistant.js";
 import { client, useLocale, useModel } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
@@ -68,7 +69,8 @@ function ModelBody({ status, progress }: { status: ModelReadinessStatus; progres
       <More label={t("technical")}>
         <Facts
           items={[
-            [status.activeTier ? t("current") : t("recommended"), t(`tier_${status.activeTier ?? status.recommendedTier}`)],
+            // Nothing is recommended where nothing can run.
+            ...(status.activeTier || !isWeak(status) ? [[status.activeTier ? t("current") : t("recommended"), t(`tier_${status.activeTier ?? status.recommendedTier}`)] as [string, string]] : []),
             ...(known && status.installedModelPresent ? [[t("onDisk"), size(locale, tier.modelSizeBytes)] as [string, string]] : []),
             [t("freeDisk"), gigabytes(locale, status.freeDiskGb)],
             [t("precision"), status.activeQuantization ?? "—"],

@@ -1,4 +1,4 @@
-import { LEAST_GB } from "../../../client/assistant.js";
+import { LEAST_GB } from "@cocoon/shared";
 import type { ComposerWord } from "../../../i18n/composer.js";
 import type { Draft } from "./drafts.js";
 import type { Around } from "./useAround.js";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { MODEL_TIERS, type LocaleCode, type ModelReadinessStatus, type ModelSetupProgressEvent } from "@cocoon/shared";
-import { isWeak, LEAST_GB } from "../../client/assistant.js";
+import { LEAST_GB, MODEL_TIERS, type LocaleCode, type ModelReadinessStatus, type ModelSetupProgressEvent } from "@cocoon/shared";
+import { isWeak } from "../../client/assistant.js";
 import { toastError } from "../../client/say.js";
 import { client, useLocale, useStore } from "../../client/store.js";
 import { homeWords } from "../../i18n/home.js";
@@ -69,12 +69,14 @@ function useRoom(tight: boolean): void {
 /** What answers is not there, though its files are: only the installer of Cocoon brings it back, no download does. */
 export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadinessStatus) => installedModelPresent && !runtimePresent;
 
+export function memoryWords(t: Say, model: ModelReadinessStatus, locale: LocaleCode): string {
+  const has = gigabytes(locale, Math.round(model.totalRamGb) * GIGA);
+  return t("modelWeak", { has, needs: gigabytes(locale, LEAST_GB * GIGA) });
+}
+
 /** Why no download would help. Nothing when one would. */
 function dead(t: Say, model: ModelReadinessStatus, locale: LocaleCode): { title: string; why: string } | null {
-  if (isWeak(model)) {
-    const has = gigabytes(locale, Math.round(model.totalRamGb) * GIGA);
-    return { title: t("modelNever"), why: t("modelWeak", { has, needs: gigabytes(locale, LEAST_GB * GIGA) }) };
-  }
+  if (isWeak(model)) return { title: t("modelNever"), why: memoryWords(t, model, locale) };
   return isBroken(model) ? { title: t("modelTitle"), why: t("modelBroken") } : null;
 }
 
@@ -133,8 +135,9 @@ export function ModelSetup() {
       <div role={failed ? "alert" : undefined}>
         <h2>{failed ? t("modelFailed") : t("modelTitle")}</h2>
         <p id="hm-model-why">{noRoom ?? (failed ? failedWords(t, failed) : takes)}</p>
+        {model.slow && !noRoom && !failed && <p id="hm-model-slow">{t("getSlow")}</p>}
       </div>
-      <Button kind="solid" busy={asked} why={noRoom} aria-describedby="hm-model-why" onPress={() => run(() => client().prepareModel())}>
+      <Button kind="solid" busy={asked} why={noRoom} aria-describedby="hm-model-why hm-model-slow" onPress={() => run(() => client().prepareModel())}>
         {failed ? t("retry") : t("modelGet")}
       </Button>
     </div>

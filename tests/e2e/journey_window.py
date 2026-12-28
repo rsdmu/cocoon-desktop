@@ -296,3 +296,23 @@ def test_a_finger_takes_more_cells(locale: str, people, cocoon: Cocoon) -> None:
     for kind, places in (("touchStart", [start]), ("touchMove", [end]), ("touchEnd", [])):
         wire.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y} for x, y in places]})
     chosen(person, "A1:B2")
+
+
+def test_a_computer_too_small_is_told_first(person: Person) -> None:
+    computer: dict = {"totalRamGb": 7.7}
+
+    def first(said: dict) -> None:
+        said["settings"]["onboarded"] = False
+        said["model"].update(ready=False, installedModelPresent=False, runtimePresent=True, freeDiskGb=200, keptBytes=0, **computer)
+
+    state(person, first)
+    person.page.reload()
+    page = person.page.get_by_test_id("onboarding")
+    expect(page.get_by_role("heading", level=1)).to_have_text(person.t("home.neverHere"), timeout=LONG)
+    expect(page).to_contain_text(person.pick("needs 16 GB of memory. This computer has 8 GB.", "demande 16 Go de mémoire. Cet ordinateur en a 8 Go."))
+    expect(page.get_by_role("button")).to_have_text([person.t("home.lookAround")])
+    # One sold with 16 GB, without a graphics card: it is told that it is slow, and may install.
+    computer.update(totalRamGb=15.3, slow=True)
+    person.page.reload()
+    expect(page.get_by_role("heading", level=1)).to_have_text(person.t("home.welcome"), timeout=LONG)
+    expect(person.button("home.getAndStart")).to_have_accessible_description(re.compile(re.escape(person.t("home.getSlow"))))

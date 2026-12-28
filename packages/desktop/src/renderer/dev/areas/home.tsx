@@ -28,7 +28,7 @@ export function arrange(state: string | null): void {
       settings: { ...app.settings, onboarded: !first },
       sessions: state === "empty" || first ? [] : app.sessions,
       grants: state === "empty" || first ? [] : app.grants,
-      model: { ...app.model, ready, installedModelPresent: ready || state === "broken", runtimePresent: state !== "broken", totalRamGb: state?.endsWith("weak") ? 3.8 : app.model.totalRamGb, freeDiskGb: state?.endsWith("tight") ? 1.4 : app.model.freeDiskGb },
+      model: { ...app.model, ready, installedModelPresent: ready || state === "broken", runtimePresent: state !== "broken", totalRamGb: state?.endsWith("weak") ? 7.7 : app.model.totalRamGb, freeDiskGb: state?.endsWith("tight") ? 1.4 : app.model.freeDiskGb },
     },
   }));
 }
