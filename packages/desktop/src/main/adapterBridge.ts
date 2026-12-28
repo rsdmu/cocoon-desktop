@@ -349,11 +349,12 @@ export class AdapterBridge {
       }, BOUNDED_RUNTIME_LIMITS.defaultToolTimeoutMs);
       timer.unref();
 
-      child.stdout?.on("data", (chunk: Buffer) => {
-        stdout += chunk.toString("utf-8");
+      // A letter with an accent takes two bytes, and they may come in two pieces.
+      child.stdout?.setEncoding("utf8").on("data", (piece: string) => {
+        stdout += piece;
       });
-      child.stderr?.on("data", (chunk: Buffer) => {
-        stderr += chunk.toString("utf-8");
+      child.stderr?.setEncoding("utf8").on("data", (piece: string) => {
+        stderr += piece;
       });
 
       const finalize = (code: number | null, errText?: string) => {
