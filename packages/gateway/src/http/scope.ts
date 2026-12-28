@@ -164,11 +164,11 @@ export function docFor(guard: Guard, doc: CanvasDoc): CanvasDoc {
   return guard.narrow ? { ...doc, sourcePath: null, savedPath: null } : doc;
 }
 
-/** How the page looks and speaks. The letterhead, the vocabulary and the folders say who the person is. */
+/** How the page looks and speaks, and if the memory is open to it. The letterhead, the vocabulary and the folders say who the person is. */
 export function settingsFor(guard: Guard, settings: Settings): Settings {
   if (guard.isAdmin()) return settings;
-  const { locale, theme, textSize, tone, shortcuts } = settings;
-  return { ...DEFAULT_SETTINGS, locale, theme, textSize, tone, shortcuts };
+  const { locale, theme, textSize, tone, shortcuts, useMemory, memoryOnPhone } = settings;
+  return { ...DEFAULT_SETTINGS, locale, theme, textSize, tone, shortcuts, useMemory, memoryOnPhone };
 }
 
 export function stateFor(guard: Guard, device: Device, state: AppState): AppState {

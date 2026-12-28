@@ -7,6 +7,7 @@ import re
 from playwright.sync_api import Locator, Route, expect
 
 from .journey_home import ask_from_home
+from .journey_links import let_phone_in
 from .person import LONG, Person
 
 
@@ -118,6 +119,31 @@ def test_a_word_to_use_is_found_where_it_is_said_to_be(person: Person) -> None:
     expect(last_answer(person)).to_contain_text(person.t("settings.writing"))
     person.visit("settings/writing")
     expect(person.page.get_by_role("textbox", name=person.t("settings.use"))).to_have_value("client", timeout=LONG)
+
+
+def test_the_memory_serves_a_phone_or_not(person: Person, people) -> None:
+    phone, _ = let_phone_in(person, people)
+    fact = person.pick("the office closes at 4 pm", "le bureau ferme à 16 h")
+    tell = person.pick(f"Remember that {fact}.", f"Retiens que {fact}.")
+    phone.ask(tell)
+    phone.answered()
+    expect(last_answer(phone)).to_contain_text(phone.t("chat.remembered", text=fact), ignore_case=True)
+    open_memory(person)
+    person.see(re.compile(fact.replace(" ", r"\s"), re.IGNORECASE))
+    phone.ask(phone.pick(f"Forget that {fact}.", f"Oublie que {fact}."))
+    phone.answered()
+    phone.button("chat.undo", last_answer(phone)).click()
+    expect(last_answer(phone)).to_contain_text(phone.t("chat.notForgotten"))
+    # Not on the phone any more: what is in sight there changes at once, and nothing more is kept.
+    person.page.get_by_role("switch", name=re.compile(f"^{person.t('settings.memoryPhone')}")).click(force=True)
+    expect(person.page.locator(".st-saved")).to_have_text(person.t("settings.saved"))
+    expect(phone.button("chat.undo", phone.talk)).to_have_count(0)
+    phone.ask(phone.pick("Remember that the gate is green.", "Retiens que la porte est verte."))
+    phone.answered()
+    expect(phone.button("chat.undo", phone.talk)).to_have_count(0)
+    person.page.reload()
+    person.see(re.compile(fact.replace(" ", r"\s"), re.IGNORECASE), timeout=LONG)
+    expect(person.page.get_by_text(person.pick("The gate is green", "La porte est verte"), exact=True)).to_have_count(0)
 
 
 def test_a_conversation_begins_without_memory(person: Person) -> None:

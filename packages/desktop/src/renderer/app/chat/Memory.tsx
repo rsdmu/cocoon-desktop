@@ -1,13 +1,20 @@
 import { useState } from "react";
 import type { ChatMessage } from "@cocoon/shared";
 import { Button, Chip } from "@cocoon/kit";
-import { client, useLocale, useMe } from "../../client/store.js";
+import { client, useLocale, useMe, useStore } from "../../client/store.js";
 import { toastError } from "../../client/say.js";
 import { chatWords } from "../../i18n/chat.js";
 import { dayOf, useT } from "../../i18n/index.js";
 import { goToMemory } from "../areas.js";
 
 const ended = (text: string): string => (/[.!?…]["”»]?$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
+/** From a phone: when it may change things and the person left the memory on for phones. */
+function useMayChange(): boolean {
+  const { kind, scope } = useMe();
+  const onPhone = useStore((s) => Boolean(s.app?.settings.useMemory && s.app.settings.memoryOnPhone));
+  return kind !== "phone" || (scope.canEdit && onPhone);
+}
 
 /** One act at a time; the message that comes back tells the rest. */
 function useAct(): [boolean, (act: () => Promise<unknown>) => void] {
@@ -22,7 +29,7 @@ function useAct(): [boolean, (act: () => Promise<unknown>) => void] {
 /** Kept or deleted at the person's own request, with the way back. What went into the settings names its page. */
 export function Remembered({ message }: { message: ChatMessage }) {
   const t = useT(chatWords);
-  const mayUndo = useMe().scope.canEdit;
+  const mayUndo = useMayChange();
   const [busy, act] = useAct();
   const { remembered, forgotten } = message;
   const told = remembered ?? forgotten;
@@ -39,7 +46,7 @@ export function Remembered({ message }: { message: ChatMessage }) {
 /** Said twice: it can be kept, or not. Asked once. */
 export function Offer({ message, offer }: { message: ChatMessage; offer: NonNullable<ChatMessage["offer"]> }) {
   const t = useT(chatWords);
-  const may = useMe().scope.canEdit;
+  const may = useMayChange();
   const [busy, act] = useAct();
   if (offer.answer || !may) return null;
   return (
