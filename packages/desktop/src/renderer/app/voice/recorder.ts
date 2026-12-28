@@ -10,8 +10,10 @@ import { endDictation, reasonOf } from "./useDictation.js";
 
 /** One waits this long before a part that was not taken is sent again. */
 const AGAIN_MS = 2000;
-/** Once the microphone is closed, how long one waits for the last parts to be taken. After it, they still leave when they can. */
-const LAST_SOUND_MS = 30_000;
+/** Once the microphone is closed, how long the page waits for the last parts. */
+const LAST_SOUND_MS = 10_000;
+/** Bytes before the sound in a WAV. */
+const WAV_HEAD = 44;
 
 /** The meeting whose microphone is open in this window. It goes on from page to page: only the person ends it. */
 interface Live {
@@ -27,31 +29,50 @@ export const useLive = (): Live | null => useSyncExternalStore(liveCell.subscrib
 /** The bars read it at each frame. */
 export const meetingLevel = { current: 0 };
 
-/** What was heard and not yet taken, by meeting: it is kept here through a pause or a cut link. */
+/** What was heard and not yet taken, by meeting: it is kept here through a pause, a cut link or a full disk. */
 interface Waiting {
   next: number;
   parts: Array<{ number: number; wav: Blob }>;
   sending: Promise<void> | null;
+  moving: { to: "pause" | "finish"; done: Promise<void> } | null;
 }
 const waiting = new Map<string, Waiting>();
+
+/** Seconds of it, so that the page can say it. */
+const unsentCell = cell<Record<string, number>>({});
+export const useUnsent = (id: string): number => useSyncExternalStore(unsentCell.subscribe, () => unsentCell.get()[id] ?? 0);
+const tellUnsent = (id: string) => {
+  const bytes = (waiting.get(id)?.parts ?? []).reduce((sum, { wav }) => sum + wav.size - WAV_HEAD, 0);
+  unsentCell.set({ ...unsentCell.get(), [id]: bytes / 2 / SOUND.rate });
+};
+const forget = (id: string) => {
+  waiting.delete(id);
+  tellUnsent(id);
+};
 
 const held = (id: string): Recording | undefined => Object.values(stateCell.get().recordings).flat().find((one) => one.id === id);
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** In order, each until it is taken. It ends when nothing is left, or when the meeting takes no more sound. */
+/** What the page knows of it: unknown until its conversation was read, and then one tries. */
+const takesSound = (id: string) => (held(id)?.state ?? "recording") === "recording";
+
+/** In order. A part leaves the queue only when the meeting counts it. It ends when nothing is left, or when no more sound is taken. */
 async function sendAll(id: string, queue: Waiting): Promise<void> {
-  while (queue.parts.length) {
+  while (queue.parts.length && waiting.get(id) === queue) {
     const [{ number, wav }] = queue.parts;
+    if (!takesSound(id)) return;
     try {
-      const { state } = await client().sendSound(id, number, wav);
-      queue.parts.shift();
+      const { state, parts } = await client().sendSound(id, number, wav);
+      if (parts > number) {
+        queue.parts.shift();
+        tellUnsent(id);
+        continue;
+      }
       if (state !== "recording") return;
     } catch (error) {
-      if (error instanceof ClientError && error.code === "not_found") return void waiting.delete(id);
-      const now = held(id);
-      if (now && now.state !== "recording") return;
-      await pause(AGAIN_MS);
+      if (error instanceof ClientError && error.code === "not_found") return forget(id);
     }
+    await pause(AGAIN_MS);
   }
 }
 
@@ -81,6 +102,7 @@ async function listen(meet: () => Promise<Recording>): Promise<Recording | null>
     if (!live) return void early.push(wav);
     live.queue.parts.push({ number: live.queue.next, wav });
     live.queue.next += 1;
+    tellUnsent(live.id);
     void send(live.id);
   };
   let sound: { stop: () => void } | null = null;
@@ -104,7 +126,7 @@ async function listen(meet: () => Promise<Recording>): Promise<Recording | null>
       onLost: () => void end("pause", "meetingLost"),
     });
     const meeting = await meet();
-    const queue = waiting.get(meeting.id) ?? { next: meeting.parts, parts: [], sending: null };
+    const queue = waiting.get(meeting.id) ?? { next: meeting.parts, parts: [], sending: null, moving: null };
     waiting.set(meeting.id, queue);
     live = { id: meeting.id, queue };
     base = meeting.seconds;
@@ -144,17 +166,45 @@ export const goOnWith = (meeting: Recording): Promise<Recording | null> => liste
 
 const both = (key: keyof typeof voiceWords.en): Bilingual => ({ en: voiceWords.en[key], fr: voiceWords.fr[key] });
 
-/** All that was heard is taken, then Cocoon is told. A meeting that Cocoon stopped by itself, or that was deleted, stays so. */
-async function move(id: string, to: "pause" | "finish"): Promise<void> {
-  await Promise.race([send(id), pause(LAST_SOUND_MS)]);
+/**
+ * All that was heard is taken, however long it takes, then Cocoon is told. While something waits, a meeting is not finished:
+ * the page says how much. A meeting that Cocoon stopped by itself, or that was deleted, stays so.
+ */
+async function moveOnce(id: string, to: "pause" | "finish"): Promise<void> {
+  const queue = waiting.get(id);
+  // Deleted: there is nothing to pause.
+  if (to === "pause" && !queue) return;
+  // No sound is taken during a pause: what waits needs the meeting to go on for a moment.
+  if (to === "finish" && queue?.parts.length && held(id)?.state === "paused") await client().moveRecording(id, "resume");
+  await send(id);
+  if (queue && waiting.get(id) !== queue) return;
   const one = held(id);
-  if (to === "pause" && (!waiting.has(id) || (one && one.state !== "recording"))) return;
+  // Read already, or being read: it takes no more sound, and nothing is left to wait for.
+  if (queue?.parts.length && (!one || one.state === "recording" || one.state === "paused")) return;
+  if (to === "pause" && one && one.state !== "recording") return;
   await client().moveRecording(id, to);
-  if (to === "finish") waiting.delete(id);
+  if (to === "finish") forget(id);
+}
+
+function move(id: string, to: "pause" | "finish"): Promise<void> {
+  const queue = waiting.get(id);
+  if (!queue) return moveOnce(id, to);
+  const before = queue.moving;
+  if (before?.to === to) return before.done;
+  const now = { to, done: (before ? before.done.catch(() => undefined) : Promise.resolve()).then(() => moveOnce(id, to)).finally(() => {
+    if (queue.moving === now) queue.moving = null;
+  }) };
+  queue.moving = now;
+  return now.done;
 }
 
 /** A meeting whose microphone is already closed. */
 export const finishPaused = (id: string): Promise<void> => move(id, "finish").catch(toastError);
+/** The person chose it, having read how much is lost. */
+export const finishWithout = (id: string): Promise<void> => {
+  forget(id);
+  return finishPaused(id);
+};
 
 /** Closes the microphone at once. */
 export async function end(to: "pause" | "finish", why?: keyof typeof voiceWords.en): Promise<void> {
@@ -164,7 +214,8 @@ export async function end(to: "pause" | "finish", why?: keyof typeof voiceWords.
   if (why) toast({ text: both(why)[localeNow()] });
   try {
     await closeSound?.();
-    await move(now.id, to);
+    // The page is given back after a while; the last parts go on leaving, and the meeting ends after them.
+    await Promise.race([move(now.id, to), pause(LAST_SOUND_MS)]);
   } catch (error) {
     toastError(error);
   } finally {
@@ -179,6 +230,6 @@ stateCell.subscribe(() => {
   const list = stateCell.get().recordings[now.sessionId];
   const one = list?.find((each) => each.id === now.id);
   const gone = stateCell.get().app?.sessions.every((each) => each.id !== now.sessionId) || (list && !one);
-  if (gone) waiting.delete(now.id);
+  if (gone) forget(now.id);
   if (gone || (one && one.state !== "recording")) void end("pause");
 });

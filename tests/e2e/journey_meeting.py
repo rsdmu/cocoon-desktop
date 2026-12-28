@@ -31,6 +31,8 @@ class Room:
         self.parts: list[int] = []
         self.moves: list[str] = []
         self.cut = False
+        # A full disk, told by the « answer » or by an « error ».
+        self.full: str | None = None
         person.page.route(re.compile(r"/api/(sessions/[^/]+/recordings|recordings/)"), self._answer)
 
     def _answer(self, route: Route) -> None:
@@ -51,6 +53,12 @@ class Room:
         if act == "sound" and request.method == "POST":
             if self.cut:
                 return route.fulfill(status=500, json={"error": {"code": "internal", "message": {"en": "No.", "fr": "Non."}}})
+            if self.full or self.meeting["state"] != "recording":
+                self.meeting = {**self.meeting, "state": "paused", "reason": "space"}
+                if self.full == "answer":
+                    return route.fulfill(json=self.meeting)
+                self.becomes()
+                return route.fulfill(status=507, json={"error": {"code": "internal", "message": {"en": "Full.", "fr": "Plein."}}})
             number = int(parse_qs(urlparse(request.url).query)["part"][0])
             self.parts.append(number)
             self.meeting = {**self.meeting, "parts": number + 1, "seconds": 10 * (number + 1), "bytes": 80_000 * (number + 1)}
@@ -176,11 +184,50 @@ def test_no_sound_is_lost_when_cocoon_does_not_answer(person: Person, cocoon: Co
     room.cut = True
     person.button("voice.finish").click()
     room.closed()
-    person.page.wait_for_timeout(2500)
+    # The page is not held: it says what waits, and the meeting is not finished behind it.
+    person.see(re.compile(person.t("voice.unsent").replace("{time}", r"0:\d\d")), timeout=LONG)
+    expect(person.button("voice.finishWithout")).to_be_visible()
     assert room.parts == [] and room.moves == []
     room.cut = False
     person.see(person.t("voice.reading"), timeout=LONG)
     assert room.parts == [0] and room.moves == ["finish"]
+
+
+@pytest.mark.account
+@pytest.mark.parametrize("told", ["answer", "error"])
+def test_what_a_full_computer_did_not_take_waits(person: Person, cocoon: Cocoon, told: str) -> None:
+    person.link_is_cut = True
+    room = Room(person, cocoon)
+    room.begin()
+    room.full = told
+    person.see(person.t("voice.space"), timeout=20_000)
+    room.closed()
+    waits = person.page.get_by_text(re.compile(person.t("voice.unsent").replace("{time}", r"0:\d\d")))
+    expect(waits).to_be_visible()
+    # Finished while it is still full: nothing is thrown away.
+    person.button("voice.finish").click()
+    expect(person.button("voice.finish")).to_be_enabled()
+    expect(waits).to_be_visible()
+    assert "finish" not in room.moves and room.parts == []
+    room.full = None
+    person.button("voice.goOn").click()
+    expect(person.button("voice.goOn")).to_have_count(0)
+    person.button("voice.finish").click()
+    person.see(person.t("voice.reading"), timeout=LONG)
+    expect(waits).to_have_count(0)
+    assert room.parts == list(range(len(room.parts))) and len(room.parts) >= 3, room.parts
+
+
+@pytest.mark.account
+def test_one_may_finish_without_the_sound_that_waits(person: Person, cocoon: Cocoon) -> None:
+    person.link_is_cut = True
+    room = Room(person, cocoon)
+    room.begin()
+    room.full = "error"
+    person.button("voice.finish").click()
+    person.button("voice.finishWithout").click()
+    person.see(person.t("voice.reading"))
+    assert room.parts == [] and room.moves[-1] == "finish"
 
 
 @pytest.mark.account

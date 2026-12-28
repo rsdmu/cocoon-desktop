@@ -6,7 +6,7 @@ import { client, useLocale, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { clock, howMany, voiceWords } from "../../i18n/voice.js";
 import { Send } from "../chat/composer/Foot.js";
-import { end, finishPaused, goOnWith, meetingLevel, useLive } from "./recorder.js";
+import { end, finishPaused, finishWithout, goOnWith, meetingLevel, useLive, useUnsent } from "./recorder.js";
 import { Level } from "./Speak.js";
 import "./Meeting.css";
 
@@ -29,13 +29,14 @@ export function MeetingActs({ meeting }: { meeting: Recording }) {
   const live = useLive();
   const [busy, once] = useOnce();
   const here = live?.id === meeting.id ? live : null;
+  const waits = useUnsent(meeting.id) > 0;
   const time = clock(here ? here.seconds : meeting.seconds);
   return (
     <div className="mt-acts">
       {here && !here.ending && <Level level={meetingLevel as RefObject<number>} />}
       <span className="mt-clock" role="timer" aria-label={here ? t("recording", { time }) : undefined}>{time}</span>
       {meeting.state === "paused" && !live && <Button busy={busy} onPress={() => once(() => goOnWith(meeting))}>{t("goOn")}</Button>}
-      {isOpen(meeting) && (here || meeting.state === "paused") && (
+      {isOpen(meeting) && (here || waits || meeting.state === "paused") && (
         <Button kind="solid" busy={busy || here?.ending} onPress={() => once(() => (here ? end("finish") : finishPaused(meeting.id)))}>{t("finish")}</Button>
       )}
     </div>
@@ -110,6 +111,7 @@ export function Meeting({ meeting }: { meeting: Recording }) {
   ].sort((a, b) => a.at - b.at), [spoken, meeting.typed]);
   const told = meeting.speakers > 0;
   const here = live?.id === meeting.id;
+  const unsent = useUnsent(meeting.id);
   const why = meeting.reason === "space" ? t("space") : meeting.reason === "engine" ? t("engine") : meeting.reason === "microphone" ? t("meetingLost") : t("paused");
   return (
     <section className="mt" data-told={told || undefined} aria-label={t("lines")}>
@@ -136,10 +138,12 @@ export function Meeting({ meeting }: { meeting: Recording }) {
       <div className="mt-state" role="status">
         {here && !live.ending && lines.length === 0 && <p>{t("tellOthers")}</p>}
         {meeting.state === "paused" && !here && <p>{why}</p>}
+        {isOpen(meeting) && !here && unsent > 0 && <p>{t("unsent", { time: clock(Math.ceil(unsent)) })}</p>}
         {meeting.state === "reading" && <p><Pixels />{t("reading")}</p>}
         {meeting.state === "failed" && <p>{why}</p>}
         {meeting.state === "ready" && lines.length === 0 && <p>{t("silent")}</p>}
       </div>
+      {isOpen(meeting) && !here && unsent > 0 && <Button kind="plain" onPress={() => void finishWithout(meeting.id)}>{t("finishWithout")}</Button>}
       {meeting.state === "failed" && <Button onPress={() => void finishPaused(meeting.id)}>{t("tryAgain")}</Button>}
     </section>
   );
