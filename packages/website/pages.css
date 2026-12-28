@@ -289,15 +289,15 @@
 
 .tiers {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: var(--ct-space-6);
   border-block: 1px solid var(--ct-line);
 }
 
-/* The parts of the three sizes share their lines, so that they compare across. */
+/* The parts of the two sizes share their lines, so that they compare across. */
 .tier {
   display: grid;
-  grid-row: span 5;
+  grid-row: span 3;
   grid-template-rows: subgrid;
   align-content: start;
   gap: var(--ct-space-4);
@@ -316,29 +316,15 @@
   padding-right: 0;
 }
 
-.tier-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ct-space-3);
-}
-
 .tier h3 {
   font-size: var(--ct-text-xl);
   line-height: var(--ct-leading-xl);
   letter-spacing: var(--ct-tracking-xl);
 }
 
-.tag {
-  color: var(--ct-ink-2);
-  font-size: var(--ct-text-s);
-  line-height: var(--ct-leading-s);
-  white-space: nowrap;
-}
-
 .tier dl > div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
   gap: var(--ct-space-4);
   padding-block: var(--ct-space-2);
 }
@@ -351,30 +337,12 @@
   color: var(--ct-ink-2);
 }
 
-.tier dd {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tier .state {
-  align-self: center;
-  color: var(--ct-ink);
-}
-
-.tier details p {
-  margin-bottom: var(--ct-space-3);
-}
-
-.tier details, .size-note {
-  color: var(--ct-ink-2);
-  font-size: var(--ct-text-s);
-  line-height: var(--ct-leading-s);
-}
-
-.size-note {
+.under-tiers {
+  display: grid;
+  gap: var(--ct-space-1);
   max-width: 640px;
-  margin-top: var(--ct-space-4);
+  margin-block: var(--ct-space-4);
+  color: var(--ct-ink-2);
 }
 
 .verify {

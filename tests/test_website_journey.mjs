@@ -9,14 +9,7 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const WEBSITE_DIR = path.join(REPO_ROOT, "packages", "website");
 
 const HTML_PAGES = ["index.html", "download.html", "help.html"];
-const ALL_PLATFORMS = [
-  "macos-arm64",
-  "macos-x64",
-  "windows-x64",
-  "windows-arm64",
-  "linux-x64",
-  "linux-arm64",
-];
+const PLATFORMS = ["macos-arm64", "windows-x64"];
 
 function readWebsiteFile(filename) {
   const fullPath = path.join(WEBSITE_DIR, filename);
@@ -30,7 +23,7 @@ function extractTranslationDicts(appJsSource) {
   return new Function(`return (${match[1]});`)();
 }
 
-describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free Journey & Accessibility", () => {
+describe("Cocoon Public Website — Structure, Honest Downloads, Friction-Free Journey & Accessibility", () => {
   it("contains all required static files and well-formed HTML5 landmarks", () => {
     for (const file of [...HTML_PAGES, "styles.css", "pages.css", "app.js", "release-manifest.json"]) {
       const content = readWebsiteFile(file);
@@ -52,9 +45,10 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
       }
 
       assert.match(html, /class="skip-link"/, `${page} must provide a keyboard skip link`);
+      // The page's own address is only named: a browser loads nothing from it.
       assert.doesNotMatch(
         html,
-        /<(?:script|link)[^>]+(?:src|href)="https?:\/\//i,
+        /<(?:script|link(?! rel="canonical"))[^>]+(?:src|href)="https?:\/\//i,
         `${page} must not depend on remote CDN scripts or stylesheets (offline-safe)`,
       );
     }
@@ -104,11 +98,11 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
     }
   });
 
-  it("delivers homepage purpose statement for Mac, Windows & Linux, direct CTA, 5 everyday tasks, and 4-step journey", () => {
+  it("delivers homepage purpose statement for Mac and Windows, direct CTA, 5 everyday tasks, and 4-step journey", () => {
     const html = readWebsiteFile("index.html");
     assert.match(
       html,
-      /Free,\s+open-source\s+local\s+AI\s+for\s+everyday\s+work\s+on\s+Mac,\s+Windows,\s+and[\s\S]*?Linux/i,
+      /Free,\s+open-source\s+local\s+AI\s+for\s+everyday\s+work\s+on\s+Mac\s+and\s+Windows/i,
     );
     assert.match(html, /id="hero-download-cta"/);
     assert.match(html, /id="hero-os-override"/);
@@ -125,76 +119,26 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
     assert.match(html, /data-i18n="step4Title"[^>]*>Save your finished work</);
   });
 
-  it("exposes all 6 platforms and Small (8 GB) / Medium (16 GB) / Large (24 GB+ RAM) with honest checksums", () => {
+  it("offers one installer for each system it is ready for, and no checksum before there is a file", () => {
     const html = readWebsiteFile("download.html");
-    const manifest = JSON.parse(readWebsiteFile("release-manifest.json"));
-
-    assert.equal(manifest.allFeaturesIncludedInAllTiers, true);
-    assert.match(html, /All three sizes include every feature\. No paywalls\./);
-    assert.match(html, /more precise version when there is memory to spare/i);
-    assert.match(html, /part of its data/i);
-
-    for (const platform of ALL_PLATFORMS) {
-      assert.match(
-        html,
-        new RegExp(`data-platform="${platform}"`),
-        `download.html missing platform tab for ${platform}`,
-      );
-      const platMeta = manifest.platforms[platform];
-      assert.ok(platMeta, `release-manifest.json missing platform metadata for ${platform}`);
-      assert.match(
-        platMeta.runtimeArchiveSha256,
-        /^[a-f0-9]{64}$/,
-        `Platform ${platform} must carry verified 64-char llama.cpp b13171 archive SHA-256`,
-      );
-      assert.ok(platMeta.verifyCommand && platMeta.verifyCommand.length > 5);
+    const { platforms } = JSON.parse(readWebsiteFile("release-manifest.json"));
+    assert.deepEqual(Object.keys(platforms), PLATFORMS);
+    assert.deepEqual([...html.matchAll(/data-platform="([^"]+)"/g)].map((m) => m[1]), PLATFORMS);
+    for (const [platform, installer] of Object.entries(platforms)) {
+      assert.ok(installer.verifyCommand.length > 5);
+      assert.ok(installer.downloadUrl.endsWith(`/${installer.filename}`) && installer.downloadUrl.startsWith("./releases/"));
+      if (installer.buildStatus.startsWith("pending_")) assert.equal(installer.sha256, null, `${platform} is not built: it has no checksum`);
+      else assert.match(installer.sha256, /^[a-f0-9]{64}$/);
     }
+  });
 
-    assert.equal(manifest.tiers.length, 3);
-    const expectedRam = { small: 8, medium: 16, large: 24 };
-
-    for (const tier of manifest.tiers) {
-      assert.equal(tier.targetRamGb, expectedRam[tier.id]);
-      assert.equal(tier.cpuOnlyCapable, true);
-      assert.match(
-        tier.modelSha256,
-        /^[a-f0-9]{64}$/,
-        `Tier ${tier.id} must carry verified 64-char modelSha256`,
-      );
-      if (tier.id === "large") {
-        assert.equal(tier.supportsLazyPleSsd, true);
-        assert.match(tier.pleSha256, /^[a-f0-9]{64}$/, "Large tier must carry verified 64-char pleSha256");
-      }
-      assert.match(
-        html,
-        new RegExp(`data-tier-card="${tier.id}"`),
-        `download.html missing card for tier ${tier.id}`,
-      );
-
-      for (const platform of ALL_PLATFORMS) {
-        const artifact = tier.artifacts[platform];
-        assert.ok(artifact, `Missing ${platform} artifact for tier ${tier.id}`);
-        assert.ok(artifact.downloadBytes > 1e8, "downloadBytes must be realistic");
-        assert.ok(
-          artifact.installedBytes >= artifact.downloadBytes,
-          "installedBytes must be >= downloadBytes",
-        );
-        if (String(artifact.buildStatus || "").startsWith("pending_")) {
-          assert.equal(
-            artifact.sha256,
-            null,
-            `Unbuilt host artifact ${tier.id}/${platform} must NEVER fake a SHA-256 hash`,
-          );
-        } else {
-          assert.match(
-            artifact.sha256,
-            /^[a-f0-9]{64}$/,
-            `Built artifact SHA-256 for ${tier.id}/${platform} must be 64-char hex`,
-          );
-        }
-        assert.ok(artifact.downloadUrl.startsWith("./releases/"));
-      }
-    }
+  it("says which computers suit it, that 8 GB does not, and promises no speed", () => {
+    const html = readWebsiteFile("download.html");
+    for (const words of ["M1 or newer, 16 GB of memory", "Computers with 8 GB of memory are not supported.", "Not ready yet for Linux, nor for Windows on an ARM processor. Macs with an Intel chip are not supported."]) assert.ok(html.includes(words), words);
+    // Cocoon Max runs on no PC yet.
+    assert.match(html, /Cocoon Max[\s\S]*?data-i18n="pcMax">Not available yet</);
+    const said = JSON.stringify(extractTranslationDicts(readWebsiteFile("app.js")));
+    assert.doesNotMatch(said, /three sizes|trois formats|\b(seconds|secondes)\b|(needs|besoin d’une) (a graphics|carte graphique)/);
   });
 
   it("covers all required plain-language topics in help.html including Mac, Windows, Linux", () => {
@@ -202,11 +146,9 @@ describe("Cocoon Public Website — Structure, 6-Platform Honesty, Friction-Free
     for (const sectionId of ["install", "first-task", "sizes", "privacy", "undo", "connections"]) {
       assert.match(html, new RegExp(`id="${sectionId}"`), `help.html missing section #${sectionId}`);
     }
-    assert.match(html, /Mac \(Apple Silicon &amp; Intel\)/i);
-    assert.match(html, /Windows \(x64 &amp; ARM64\)/i);
-    assert.match(html, /Linux \(x64 &amp; ARM64\)/i);
-    assert.match(html, /part of its data/i);
-    assert.match(html, /24 GB\+ RAM/i);
+    assert.match(html, /Mac with an Apple chip/);
+    assert.match(html, /Windows: run the setup file/);
+    assert.doesNotMatch(html, /Linux|Intel/);
   });
 
   it("provides complete EN and FR translations for every data-i18n key across all pages", () => {

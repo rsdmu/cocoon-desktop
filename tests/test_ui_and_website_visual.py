@@ -115,39 +115,26 @@ def test_public_website_live_browser_journey_en_fr() -> None:
             if (shot := _screenshot_path("website_home_fr")) is not None:
                 page.screenshot(path=str(shot), full_page=True)
 
-            # Navigate to Download page (6 platform tabs + 3 RAM tiers: 8 / 16 / 24 GB+)
+            # The download page: one installer for each system, none published yet, and the computers that suit it
             page.goto(f"{base}/download.html", wait_until="networkidle")
             page.locator('.lang-btn[data-lang="en"]').click()
-            page.wait_for_timeout(150)
-            assert page.locator("[data-tier-card]").count() == 3
-            assert page.locator(".tab-btn[data-platform]").count() == 6
-
-            page.locator('.tab-btn[data-platform="macos-arm64"]').click()
-            page.wait_for_timeout(150)
-            for summary in page.locator("#tier-cards-container summary").all():
-                summary.click()
-            page.wait_for_timeout(100)
-            mac_text = page.locator("#tier-cards-container").inner_text()
-            assert "Cocoon-small-macos-arm64.dmg" in mac_text
-            assert "Cocoon-large-macos-arm64.dmg" in mac_text
-            assert "8 GB" in mac_text and "16 GB" in mac_text and "24 GB" in mac_text
-            assert "13e6af49" in mac_text  # verified Nanbeige4.3-3B model SHA-256
+            for platform, system in (("windows-x64", "Windows 11"), ("macos-arm64", "macOS 14 or newer")):
+                page.locator(f'.tab-btn[data-platform="{platform}"]').click()
+                playwright_sync.expect(page.locator("#platform-requirement")).to_have_text(system)
+                playwright_sync.expect(page.locator("#platform-pending")).to_be_visible()
+                playwright_sync.expect(page.locator("#download-link")).to_be_hidden()
+            assert page.locator("#computers h3").all_inner_texts() == ["Cocoon", "Cocoon Max"]
+            assert "8 GB of memory are not supported" in page.locator("#computers").inner_text()
             if (shot := _screenshot_path("website_download_mac_v2")) is not None:
                 page.screenshot(path=str(shot), full_page=True)
 
-            page.locator('.tab-btn[data-platform="windows-x64"]').click()
-            page.wait_for_timeout(150)
-            win_text = page.locator("#tier-cards-container").inner_text()
-            assert "Cocoon-small-win32-x64-setup.exe" in win_text
-            if (shot := _screenshot_path("website_download_win_v2")) is not None:
-                page.screenshot(path=str(shot), full_page=True)
-
-            page.locator('.tab-btn[data-platform="linux-x64"]').click()
-            page.wait_for_timeout(150)
-            linux_text = page.locator("#tier-cards-container").inner_text()
-            assert "Cocoon-small-linux-x64.tar.gz" in linux_text
-            if (shot := _screenshot_path("website_download_linux_v2")) is not None:
-                page.screenshot(path=str(shot), full_page=True)
+            # Once a file exists, it is offered with its checksum.
+            built = {"filename": "Cocoon-macos-arm64.dmg", "downloadUrl": "./releases/9/Cocoon-macos-arm64.dmg", "sha256": "a" * 64, "buildStatus": "built", "verifyCommand": "shasum -a 256 <filename>"}
+            page.route("**/release-manifest.json", lambda route: route.fulfill(json={"version": "9", "platforms": {"macos-arm64": built}}))
+            page.reload(wait_until="networkidle")
+            playwright_sync.expect(page.locator("#download-link")).to_have_attribute("href", built["downloadUrl"])
+            playwright_sync.expect(page.locator("#installer-sha256")).to_have_text(built["sha256"])
+            playwright_sync.expect(page.locator("#platform-pending")).to_be_hidden()
 
             # Navigate to Help page
             page.goto(f"{base}/help.html", wait_until="networkidle")
