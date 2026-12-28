@@ -4,7 +4,7 @@ import { GatewayError } from "../../ports.js";
 import { cleanName, entryId, flag, id, ids, list, maybe, object, oneOf, readUpload, sizeOf, text, type Json, whole } from "../body.js";
 import { badRequest, notAllowed } from "../errors.js";
 import { Reply, admin, noContent, scoped, type Route } from "../router.js";
-import { changesFor, docFor, type Guard } from "../scope.js";
+import { changesFor, docFor, opsOf, type Guard } from "../scope.js";
 
 const FORMATS = ["docx", "xlsx", "pptx", "eml", "pdf", "md", "txt", "csv"] as const;
 const KINDS = ["text", "sheet", "slides", "email", "source"] as const;
@@ -70,7 +70,7 @@ export const docRoutes: Route[] = [
     if (from.uploadId !== undefined) {
       const uploadId = id(from.uploadId);
       await portion.turn(res);
-      return docFor(guard, await docs.open(sessionId, { uploadId }));
+      return docFor(guard, await docs.open(sessionId, { uploadId, kept: !guard.narrow }));
     }
     guard.admin();
     if (from.exampleId !== undefined) return docs.open(sessionId, { exampleId: id(from.exampleId) });
@@ -102,7 +102,7 @@ export const docRoutes: Route[] = [
     const from = await body();
     const by = { deviceId: device.id, author: "user" as const };
     const step = maybe(from, "step", () => flag(from, "step")) ?? false;
-    return withDoc(guard, () => docFor(guard, services.docs.apply(param("id"), whole(from, "baseRevision"), operations(from.ops), by, { step })));
+    return withDoc(guard, () => docFor(guard, services.docs.apply(param("id"), whole(from, "baseRevision"), opsOf(guard, services.docs.get(param("id")), operations(from.ops)), by, { step })));
   }),
   scoped("POST", "/api/docs/:id/undo", ({ services, guard, device, param }) => {
     guard.doc(param("id"), true);
