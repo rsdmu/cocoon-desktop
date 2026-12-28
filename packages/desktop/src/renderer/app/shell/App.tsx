@@ -19,6 +19,7 @@ import { PageBar } from "./PageBar.js";
 import { useKeyboardRoom } from "./room.js";
 import { useRoute } from "./route.js";
 import { ShortcutsDialog } from "./ShortcutsDialog.js";
+import { RecordingElsewhere } from "../voice/Elsewhere.js";
 import { waitingCode } from "./who.js";
 import "./App.css";
 
@@ -189,6 +190,7 @@ function Open() {
         </div>
       )}
       <LinkNotice />
+      <RecordingElsewhere sessionId={sessionId} />
       <ShortcutsDialog open={keys} onClose={() => setKeys(false)} />
       <Quiet><Requests /></Quiet>
       <Toasts />
