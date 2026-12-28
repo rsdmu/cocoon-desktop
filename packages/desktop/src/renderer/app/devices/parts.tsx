@@ -52,7 +52,7 @@ export function Reach({ scope }: { scope: DeviceScope }) {
   const lines = [seen];
   if (scope.canEdit && !scope.docId) lines.push({ yes: true, text: t(scope.sessionId ? "canDocs" : "canDocsAll") });
   // What it asks is answered with the memory, and it may add to it: said before the yes.
-  if (seen.yes && scope.canEdit && session && session.memory !== false && remembers) lines.push({ yes: true, text: t("canMemory") });
+  if (seen.yes && scope.canEdit && scope.memory && session && session.memory !== false && remembers) lines.push({ yes: true, text: t("canMemory") });
   lines.push({ yes: scope.canApprove, text: t(scope.canApprove ? "canApprove" : "cannotApprove") });
   return (
     <ul className="dv-reach">

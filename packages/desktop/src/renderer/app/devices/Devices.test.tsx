@@ -228,7 +228,7 @@ describe("the list", () => {
   });
 
   it("says before the yes that a phone uses the memory, only when it does", async () => {
-    const scope = { sessionId: "s1", docId: null, canEdit: true, canApprove: false };
+    const scope: Device["scope"] = { sessionId: "s1", docId: null, canEdit: true, canApprove: false, memory: true };
     const says = async (values: Partial<AppState>, asked = scope) => {
       await start({ devices: [phone({ id: crypto.randomUUID(), scope: asked })], ...values });
       render(<DeviceRequests />);
@@ -242,6 +242,9 @@ describe("the list", () => {
     expect(await says({ settings: { ...DEFAULT_SETTINGS, locale: "en", memoryOnPhone: false } })).toBe(false);
     expect(await says({ sessions: [{ ...session, memory: false }] })).toBe(false);
     expect(await says({}, { ...scope, canEdit: false })).toBe(false);
+    // Paired before phones could use it.
+    const { memory: _memory, ...before } = scope;
+    expect(await says({}, before)).toBe(false);
   });
 
   it("names what has no name after its document, never with empty quotation marks", async () => {
