@@ -53,9 +53,21 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
       return;
     }
     for (const asset of Object.values(record.assets)) vault.remove(asset.name);
+    for (const upload of Object.values(record.uploads ?? {})) vault.remove(upload.name);
     if (record.hasSource) vault.remove(`docsource/${id}`);
     vault.remove(`docs/${id}`);
     live.delete(id);
+  };
+
+  /** A file kept with a work of this conversation, closed or not. */
+  const keptUpload = (sessionId: string, uploadId: string): { name: string; bytes: Buffer } | null => {
+    for (const id of idsOf(sessionId)) {
+      const { uploads = {} } = find(id);
+      const kept = Object.hasOwn(uploads, uploadId) ? uploads[uploadId]! : null;
+      const bytes = kept && vault.readBytes(kept.name);
+      if (bytes) return { name: kept.file, bytes };
+    }
+    return null;
   };
 
   bus.on((event) => {
@@ -75,7 +87,7 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
     vault.remove(`docsof/${event.sessionId}`);
   });
 
-  return { find, store, adopt, tell, tellSets, purge };
+  return { find, store, adopt, tell, tellSets, purge, keptUpload };
 }
 
 export type Records = ReturnType<typeof createRecords>;

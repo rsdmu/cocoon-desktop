@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { letter, saying, setup } from "./_box.mjs";
-import { readSourceRef } from "../../packages/shared/dist/workspace.js";
+import { readSourceRef } from "../../packages/shared/dist/sourceRef.js";
 import { load } from "./_dist.mjs";
 
 const { askedBefore } = await load("gateway/memory/past.js");
