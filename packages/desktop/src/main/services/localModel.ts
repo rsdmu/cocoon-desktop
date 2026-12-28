@@ -104,23 +104,29 @@ function notStarted(error: unknown): GatewayError {
 /** The model holds more memory than all the rest of Cocoon, and comes back in some seconds. */
 const LEAVES_AFTER_MS = 15 * 60_000;
 
-/** The model of this computer, kept warm by the bridge. It answers one request at a time. */
-export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
+/** One request after the other. Some time after the last one, `leave` is called, until `stay`. */
+function oneAtATime(leave: () => Promise<unknown>) {
   let queue: Promise<unknown> = Promise.resolve();
   let turns = 0;
   let idle: NodeJS.Timeout | undefined;
-  /** One after the other. Some time after the last one, the model leaves the memory. */
+  const stay = (): void => clearTimeout(idle);
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
-    clearTimeout(idle);
+    stay();
     const turn = (turns += 1);
     const mine = queue.then(work);
     queue = mine.catch(() => undefined).then(() => {
       if (turn !== turns) return;
-      idle = setTimeout(() => (queue = queue.then(() => bridge.dispose())), LEAVES_AFTER_MS);
+      idle = setTimeout(() => (queue = queue.then(leave)), LEAVES_AFTER_MS);
       idle.unref();
     });
     return mine;
   };
+  return { inTurn, stay };
+}
+
+/** The model of this computer, kept warm by the bridge. It answers one request at a time. */
+export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
+  const { inTurn, stay } = oneAtATime(() => bridge.dispose());
   let warm = false;
   const modelOf = modelBehind();
 
@@ -260,7 +266,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       void inTurn(async () => undefined);
     },
     dispose() {
-      clearTimeout(idle);
+      stay();
       return bridge.dispose();
     },
   };

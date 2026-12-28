@@ -44,6 +44,8 @@ export {
   verifyFileSha256,
 } from "./downloader.js";
 
+export { tuningFor, tuningOn, untuned } from "./tuning.js";
+
 export {
   ModelRegistryStore,
   type ActivateVariantMetadata,

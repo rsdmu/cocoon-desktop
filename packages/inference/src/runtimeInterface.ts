@@ -45,7 +45,7 @@ export interface RuntimeStartOptions {
   pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
-  /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. */
+  /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. Empty: none. */
   tuningPath?: string;
   /** Explicit `@cocoon/model-adapters` adapter id override (e.g. `"nanbeige-4.3"`, `"qwen4-35b-a3b"`). */
   adapterId?: string;
@@ -217,49 +217,8 @@ export interface RuntimeHealth {
 }
 
 /**
- * Result of a single qualitative/functional compatibility probe inside {@link BenchmarkReport}.
- */
-export interface BenchmarkCompatibilityCheck {
-  passed: boolean;
-  latencyMs: number;
-  summary: string;
-  details?: Record<string, unknown>;
-}
-
-/**
- * Complete pre-flight, performance, memory, and compatibility report emitted by `runRuntimeBenchmark`.
- */
-export interface BenchmarkReport {
-  timestamp: string;
-  engine: string;
-  engineVersion: string;
-  modelPath: string;
-  modelFilename: string;
-  adapterId: string;
-  tier: TierId | null;
-  variantId: string | null;
-  executionMode: RuntimeExecutionMode;
-  cpuFallbackTriggered: boolean;
-  useLazyPleSsd: boolean;
-  hardware: HardwareProfile;
-  memoryCheck: MemoryCheckResult;
-  coldStartupMs: number;
-  ttftMs: number;
-  promptTokens: number;
-  completionTokens: number;
-  promptTokensPerSecond: number;
-  tokensPerSecond: number;
-  peakRssMb: number | null;
-  checks: {
-    frenchDrafting: BenchmarkCompatibilityCheck;
-    structuredToolCalling: BenchmarkCompatibilityCheck;
-  };
-  overallPassed: boolean;
-}
-
-/**
- * Stable inference runtime abstraction decoupling Cocoon's desktop app, task coordinator,
- * and benchmark suite from any concrete local inference engine (`llama-server` today).
+ * Stable inference runtime abstraction decoupling Cocoon's desktop app and task coordinator
+ * from any concrete local inference engine (`llama-server` today).
  */
 export interface InferenceRuntime {
   readonly engineName: string;

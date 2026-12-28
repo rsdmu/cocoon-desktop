@@ -1,6 +1,7 @@
 // A question that follows another does not read the same files again.
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
+import { zipSync } from "fflate";
 import { load } from "./_dist.mjs";
 
 const { createOpener } = await load("services/files/open.js");
@@ -16,6 +17,10 @@ describe("files read again", () => {
         seen.push(String(bytes));
         if (fails(seen.length)) throw new Error("no");
         return { pages: [{ number: 1, text: String(bytes), ocr: false }], fields: [], warnings: [] };
+      },
+      openSheet: async (bytes) => {
+        seen.push(bytes.length);
+        return { sheets: [], warnings: [] };
       },
     };
     return { ...createOpener({ grants: {}, stash: { keep: (...one) => kept.push(one) }, office }), seen, kept };
@@ -71,6 +76,10 @@ describe("files read again", () => {
     const [one, two] = [await parse("a.txt", heavy, false), await parse("a.txt", heavy, false)];
     one.content.blocks[0].runs[0].text = "edited";
     assert.notEqual(two.content.blocks[0].runs[0].text, "edited");
+    // Of two sheets asked for twice each, only the light one is kept.
+    const sheet = (bytes) => Buffer.from(zipSync({ "xl/media/photo.png": new Uint8Array(bytes) }, { level: 0 }));
+    for (const bytes of [10, heavy.length].map(sheet)) for (let i = 0; i < 2; i += 1) await parse("a.xlsx", bytes, false);
+    assert.deepEqual(seen.slice(1).map((size) => size > heavy.length), [false, true, true]);
   });
 
   it("leave the memory: the oldest when a ninth comes, all of them after some minutes", async () => {
