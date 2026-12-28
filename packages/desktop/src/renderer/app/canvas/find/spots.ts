@@ -174,7 +174,10 @@ function putInCell(cell: Cell, puts: readonly Put[], locale: LocaleCode): Cell |
   const shown = cellText(cell, locale);
   const text = written(shown, puts);
   const all = puts.length === 1 && puts[0].start === 0 && puts[0].end === shown.length;
-  return typeof cell.value === "string" && cell.format !== "date" && !all && text ? { ...cell, value: text, author: "user" } : typed(cell, text, locale);
+  if (typeof cell.value !== "string" || cell.format === "date" || all || !text) return typed(cell, text, locale);
+  // It is no longer what was read in the file.
+  const { from: _from, ...rest } = cell;
+  return { ...rest, value: text, author: "user" };
 }
 
 /** The ops that write `by` over these hits. What is calculated is left out. */

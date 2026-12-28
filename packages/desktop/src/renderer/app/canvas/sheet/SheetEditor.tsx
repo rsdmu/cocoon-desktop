@@ -4,7 +4,8 @@ import { actions, useLocale } from "../../../client/store.js";
 import { useT } from "../../../i18n/index.js";
 import { sheetWords } from "../../../i18n/sheet-editor.js";
 import { Button, State, showKeys, toast, useCoarse, useNarrow } from "@cocoon/kit";
-import type { EditorProps } from "../../areas.js";
+import { tell as tellPage, type EditorProps } from "../../areas.js";
+import { placeOf } from "../../chat/Sources.js";
 import { choose as chooseChange, useChosen } from "../chosen.js";
 import { useZoom } from "../context.js";
 import { ChartDialog, Charts } from "./Charts.js";
@@ -31,14 +32,14 @@ const SHORT = 720;
 const NO_SHEETS: Sheet[] = [];
 
 /** The spreadsheet of the canvas. Every value comes calculated from the store; this only shows and asks. */
-export function SheetEditor({ doc, changeSets, readOnly }: EditorProps) {
+export function SheetEditor({ doc, sessionId, changeSets, readOnly }: EditorProps) {
   const t = useT(sheetWords);
   const sheets = doc.content.kind === "sheet" ? doc.content.sheets : NO_SHEETS;
   const [chosen, setChosen] = useState<string | null>(null);
   const sheet = sheets.find((s) => s.id === chosen) ?? sheets[0];
   // In a sheet each entry and each press is an act: undone one by one, however fast they come.
   const edit = useCallback((ops: DocOp[]) => void actions.edit(doc.id, ops, { step: true }).catch(() => undefined), [doc.id]);
-  if (sheet) return <SheetWork doc={doc} sheets={sheets} sheet={sheet} changeSets={changeSets} readOnly={readOnly} edit={edit} onSheet={setChosen} />;
+  if (sheet) return <SheetWork doc={doc} sessionId={sessionId} sheets={sheets} sheet={sheet} changeSets={changeSets} readOnly={readOnly} edit={edit} onSheet={setChosen} />;
   const add = () => edit([{ op: "add_sheet", sheet: newSheet(sheets, t) }]);
   return (
     <div className="csh-sheet">
@@ -47,14 +48,14 @@ export function SheetEditor({ doc, changeSets, readOnly }: EditorProps) {
   );
 }
 
-interface SheetWorkProps extends Pick<EditorProps, "doc" | "changeSets" | "readOnly"> {
+interface SheetWorkProps extends EditorProps {
   sheets: Sheet[];
   sheet: Sheet;
   edit: (ops: DocOp[]) => void;
   onSheet: (id: string) => void;
 }
 
-function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: SheetWorkProps) {
+function SheetWork({ doc, sessionId, sheets, sheet, changeSets, readOnly, edit, onSheet }: SheetWorkProps) {
   const t = useT(sheetWords);
   const locale = useLocale();
   const narrow = useNarrow();
@@ -114,6 +115,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
   const here = proposed.get(row)?.get(col)?.proposal;
   // The words at the foot decide on what is seen: to come to a proposed cell is to choose its change.
   const hereId = here?.change.id;
+  const from = active?.from;
   useEffect(() => {
     if (hereId && !readOnly) chooseChange(hereId);
   }, [hereId, readOnly]);
@@ -129,6 +131,7 @@ function SheetWork({ doc, sheets, sheet, changeSets, readOnly, edit, onSheet }: 
         <FormulaBar
           name={toA1(row, col)} colour={active?.fill && t(`fill_${active.fill}`)} t={t} editing={editing} help={draft.help} onFunction={draft.take} onCancel={draft.cancel}
           onAccept={() => draft.accept(narrow ? 1 : 0, 0)} onGo={(r) => { draft.commit(); goTo(sheet.id, r); tell(r); focus(); }}
+          source={from && { place: [from.fileName, placeOf(from.location, locale)].filter(Boolean).join(", "), onOpen: () => tellPage("citation", { sessionId, citation: from }) }}
           tools={!readOnly && (
             <SheetTools t={t} range={range} active={active} narrow={narrow} locale={locale} onBold={acts.bold} onFormat={acts.format} onSum={acts.sum} onChart={acts.chart} onAct={acts.act} />
           )}
