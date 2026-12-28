@@ -13,6 +13,7 @@ const { createDictations } = await load("services/voice/dictation.js");
 const { createHearing } = await load("services/voice/hearing.js");
 const { createVoice } = await load("services/voice/index.js");
 const { createGateway } = await load("gateway/server.js");
+const { profileFor } = await import("../../packages/harness/dist/index.js");
 
 const RATE = 16_000;
 const refuses = (code) => (error) => error.code === code && Boolean(error.words.en && error.words.fr);
@@ -240,6 +241,7 @@ describe("the files and the program of the voice", () => {
     const { args, files } = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     assert.deepEqual(args.filter((arg) => arg.startsWith("{")), files.map(({ role }) => `{${role}}`));
     assert.ok(args.includes("--offline"));
+    assert.deepEqual(files.map(({ filename }) => profileFor(filename).family), ["unknown", "unknown"], "it is not taken for the assistant");
   });
   it("the files come after a yes, are told as they come, and are then there", async (t) => {
     const { voice, events, dir, ready } = withVoice(t);

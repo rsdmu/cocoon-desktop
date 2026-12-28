@@ -160,7 +160,7 @@ Add the command to `_build_handlers` in `cli.py` and test both the work and the 
 ```
 
 - `{model}` in `args` is the file of that role. Cocoon adds `--host 127.0.0.1 --port N`.
-- The files come after a yes, are checked by their hash, and stand in `voice/` of the data folder, away from the assistant's.
+- The files come after a yes, are checked by their hash, and stand in `models/voice/` of the data folder. They leave with the app.
 - The program must want its key and keep nothing: what it prints is thrown away, the sound is only in memory.
 
 `node tests/gateway/_voice.mjs <folder>` makes a stand-in program and prints the path of its manifest.

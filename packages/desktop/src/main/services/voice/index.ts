@@ -15,7 +15,7 @@ interface VoiceManifest extends Pick<ModelVariantSpec, "id" | "repo" | "revision
 
 interface VoiceDeps {
   bus: Pick<Bus, "emit">;
-  /** The files stand in it, away from those of the assistant. */
+  /** The files stand in it, and nothing else: it is deleted with them. */
   dir: string;
   binDir: string;
   manifestPath: string;

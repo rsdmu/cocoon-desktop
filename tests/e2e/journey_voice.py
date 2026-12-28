@@ -38,7 +38,7 @@ def speaking(person: Person, cocoon: Cocoon, tmp_path: pathlib.Path, monkeypatch
 
 def test_the_voice_comes_after_a_yes_and_writes(speaking: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
     person, page = speaking, speaking.page
-    files = cocoon.folder / "data" / "voice"
+    files = cocoon.folder / "data" / "models" / "voice"
     person.button("voice.speak").click()
     needed = page.get_by_test_id("voice-missing")
     expect(needed).to_be_visible()

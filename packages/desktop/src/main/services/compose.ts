@@ -211,7 +211,8 @@ export function compose(input: ComposeInput): Composed {
   const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory });
   const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
 
-  const voice = createVoice({ bus, dir: path.join(dataDir, "voice"), binDir: paths.runtime.binDir, manifestPath: paths.voiceManifest });
+  // In the folder of the models, which goes when Cocoon is removed.
+  const voice = createVoice({ bus, dir: path.join(dataDir, "models", "voice"), binDir: paths.runtime.binDir, manifestPath: paths.voiceManifest });
 
   const services: Services = {
     bus, settings, grants, sessions, docs, files, memory, engine, approvals, connectors, plugins, devices, word, tls, system, voice, host, version,
