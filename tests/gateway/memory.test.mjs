@@ -402,19 +402,28 @@ describe("the lines that serve", () => {
     for (const request of ["Explain photosynthesis", "Write a poem about the sea", "Résume ce texte", "Write a cover letter for a job in accounting"]) assert.deepEqual(factsFor(request, [...OTHERS, ...FACTS.map(([line]) => line)]), [], request);
   });
 
-  it("what is private about someone stays out of a text for someone, unless the request speaks of it", () => {
-    const out = [
+  it("what is private about someone stays out of a text for someone, unless the request speaks of the same thing", () => {
+    for (const [line, request] of [
       ["My brother is depressed", "Write an email to my brother to invite him to supper on Sunday"], ["Mon frère est en dépression", "Écris un courriel à mon frère pour l’inviter à souper"],
-      ["My sister is getting divorced", "Write a birthday card for my sister"], ["Ma voisine Rosa est malade", "Écris un mot pour remercier ma voisine Rosa"],
-      ["My colleague Omar was fired in May", "Write to my colleague Omar about the lunch"], ["Our tenant Luc has debts", "Write a letter to our tenant Luc about the new lock"],
-    ];
-    for (const [line, request] of out) assert.deepEqual([factsFor(request, [line], true), factsFor(request, [line])], [[], [line]], request);
+      ["My sister is getting divorced", "Write a birthday card for my sister"], ["Our tenant Luc has debts", "Write a letter to our tenant Luc about the new lock"],
+      ["Rosa est enceinte", "Écris un mot à Rosa pour la fête"], ["The divorce of Omar ends in May", "Write to Omar about the lunch in May"], ["Omar’s rehab ends in June", "Write to Omar to plan the barbecue in June"],
+      ["Mon père fait de la chimiothérapie", "Écris à mon père pour l’inviter"], ["Mon fils est autiste", "Écris à l’entraîneur de mon fils pour l’inscrire"],
+      ["My boss goes to church every Sunday", "Write to my boss about the budget"], ["Omar votes liberal", "Write to Omar about the parking"], ["At the depot, Luc has debts", "Write to the depot about the lumber"], ["Marie-Ève est syndiquée", "Écris à Marie-Ève pour lui demander le rapport"],
+      // Of another thing that is private too.
+      ["My client Rosa is a lesbian", "Write to my client Rosa about the vote of the union members"], ["My aunt had a miscarriage", "Write to my aunt about the sale of the church"],
+      ["Mon voisin a été congédié", "Écris à mon voisin au sujet de ma rampe pour handicapés"], ["My cousin is in rehab", "Write to my cousin: I need a drive to my medical exam"],
+    ]) assert.deepEqual([factsFor(request, [line], true), factsFor(request, [line])], [[], [line]], `${line} | ${request}`);
     for (const [line, request] of [
       ["I am allergic to peanuts", "Write an email to the caterer to order 12 lunches"], ["Je suis allergique aux noix", "Écris au traiteur pour commander un repas"],
       ["My son has diabetes", "Write a letter to the school about my son’s diabetes"], ["Ma mère est malade depuis mars", "Écris à la clinique : ma mère est toujours malade"],
       ["Mon médecin est le Dr Roy", "Write a letter to my doctor"], ["My church is at 12 Oak Street", "Write an invitation to the supper at my church"],
       ["Notre politique de remboursement est de 30 jours", "Écris à Malik au sujet de son remboursement"], ["My brother is called Hugo", "Write an email to my brother"],
-    ]) assert.deepEqual(factsFor(request, [line], true), [line], request);
+      // Of a place, an event or a thing.
+      ["The basement of the temple is free on Friday", "Write to Rosa about the basement"], ["Our council votes on the budget on May 3", "Write to the council about the budget"], ["The diabetes clinic opens at 8", "Write to the clinic to book a visit"],
+      ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"],
+      ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
+      ["If a child is sick, call the school before 8", "Write to the school about the calls"],
+    ]) assert.deepEqual(factsFor(request, [line], true), [line], `${line} | ${request}`);
   });
 
   it("how to write goes with each text, and not with an answer", async () => {

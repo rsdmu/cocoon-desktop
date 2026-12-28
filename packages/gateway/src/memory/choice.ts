@@ -1,5 +1,5 @@
 import { fold, formsOf, keywords, listOf, stem, words } from "../engine/language.js";
-import { privateIn } from "./secrets.js";
+import { privateBeside } from "./private.js";
 import { isOnWriting } from "./ways.js";
 
 /** Which lines serve a request, by code: on how to write, for each text that is written; a fact, when the request speaks of it. */
@@ -50,10 +50,8 @@ function isAnothers(line: string, asked: ReadonlySet<string>, request: string): 
 
 /** « My brother is depressed », for a letter to this brother: the request speaks of him, not of that. */
 function isTooPrivate(line: string, common: readonly string[], request: string): boolean {
-  const said = privateIn(line);
-  if (!said.length || privateIn(request).length) return false;
   const ways = common.filter((topic) => topic.startsWith("=")).map((topic) => SAME[Number(topic.slice(1))]!).map(([asks, says]) => says ?? asks);
-  return !said.some((word) => ways.some((way) => way.test(word)));
+  return privateBeside(line, request).some((thing) => !ways.some((way) => way.test(thing)));
 }
 
 /** Of the best one: a line far behind it is there by a word in common. */
