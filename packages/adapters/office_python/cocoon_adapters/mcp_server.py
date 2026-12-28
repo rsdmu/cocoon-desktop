@@ -146,7 +146,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "docs_index_folder",
-        "description": "Index an approved local folder into Cocoon's private hybrid SQLite FTS5 search index.",
+        "description": "Index an approved local folder into Cocoon's private SQLite FTS5 search index.",
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
         "inputSchema": {
             "type": "object",
