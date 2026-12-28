@@ -7,6 +7,7 @@
   "revision": "b136349f147af4160b079e667e00601eda37a4a8",
   "program": "llama-server",
   "keyName": "LLAMA_API_KEY",
+  "meetings": false,
   "args": ["-m", "{model}", "--mmproj", "{mmproj}", "--offline", "--no-webui", "--no-slots", "-np", "1", "--cache-ram", "0"],
   "files": [
     {

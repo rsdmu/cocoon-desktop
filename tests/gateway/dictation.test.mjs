@@ -211,7 +211,7 @@ describe("the files and the program of the voice", () => {
     fs.writeFileSync(path.join(binDir, "llama-server"), "engine");
     const manifestPath = path.join(import.meta.dirname, "../../manifests/voice.v1.json");
     const voice = createVoice({ bus: { emit: () => assert.fail("nothing to tell"), on: () => undefined }, dir: path.join(binDir, "voice"), binDir, manifestPath });
-    assert.deepEqual(voice.status(), { state: "missing", bytes: 473_022_432, keptBytes: 0, meetings: true });
+    assert.deepEqual(voice.status(), { state: "missing", bytes: 473_022_432, keptBytes: 0 });
     const { args, files } = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     assert.deepEqual(args.filter((arg) => arg.startsWith("{")), files.map(({ role }) => `{${role}}`));
     assert.ok(args.includes("--offline"));
