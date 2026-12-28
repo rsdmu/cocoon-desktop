@@ -289,7 +289,7 @@ export async function writeSheet(run: Run): Promise<void> {
   const works = made.sheet.rows.some((row) => row.some((cell) => cell.formula));
   run.live.note([SAY.wroteSheet(run.locale, title), ...(works ? [SAY.totalsAreFormulas(run.locale)] : [])].join(" "));
   if (made.empty.length) run.live.note(SAY.leftEmpty(run.locale, String(made.empty.length)));
-  if (made.wrong.length) run.live.note(SAY.badFormula(run.locale, String(made.wrong.length)));
+  if (made.wrong.length + made.drafts) run.live.note(SAY.badFormula(run.locale, String(made.wrong.length + made.drafts)));
   if (made.said.length) run.live.note(made.said.map((line) => `- ${line}`).join("\n"));
   closing(run, material, prompt.cut);
 }
