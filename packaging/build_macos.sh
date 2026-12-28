@@ -112,7 +112,7 @@ hdiutil create \
   -volname "Cocoon ($TIER, $ARCH)" \
   -srcfolder "$DMG_STAGE" \
   -ov \
-  -format UDZO \
+  -format ULMO \
   "$DMG_PATH"
 
 rm -rf "$DMG_STAGE" "$STAGE_DIR"
