@@ -311,6 +311,12 @@ def test_a_computer_too_small_is_told_first(person: Person) -> None:
     expect(page.get_by_role("heading", level=1)).to_have_text(person.t("home.neverHere"), timeout=LONG)
     expect(page).to_contain_text(person.pick("needs 16 GB of memory. This computer has 8 GB.", "demande 16 Go de mémoire. Cet ordinateur en a 8 Go."))
     expect(page.get_by_role("button")).to_have_text([person.t("home.lookAround")])
+    # A Mac with Intel, however much memory it has.
+    computer.update(totalRamGb=64, slow=True, otherChip=True)
+    person.page.reload()
+    expect(page).to_contain_text(person.t("home.modelChip"), timeout=LONG)
+    expect(page.get_by_role("button")).to_have_text([person.t("home.lookAround")])
+    computer.pop("otherChip")
     # One sold with 16 GB, whose answers are slow: it is told that it is slow, and may install.
     computer.update(totalRamGb=15.3, slow=True)
     person.page.reload()
