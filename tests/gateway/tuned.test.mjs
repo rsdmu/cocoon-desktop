@@ -1,0 +1,209 @@
+// What a model learned for Cocoon: installed, checked, on, off, back. Stand-ins for the files and for the engine, the whole of Cocoon around them.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { load } from "./_dist.mjs";
+
+const { compose } = await load("services/compose.js");
+const { createNodeHost } = await load("services/hostNode.js");
+const { createFileKeeper } = await load("gateway/keeper.js");
+
+// The comma: the engine takes it for the end of a file name.
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon, tuned-"));
+/** Stands in for llama-server: writes down what it was started with, and answers « Hello. » */
+const FAKE_SERVER = `#!/usr/bin/env node
+const value = (name) => process.argv[process.argv.indexOf(name) + 1];
+require("node:fs").appendFileSync(require("node:path").join(__dirname, "launches.log"), JSON.stringify(process.argv.slice(2)) + "\\n");
+setTimeout(() => process.exit(), 60_000);
+require("node:http").createServer(async (req, res) => {
+  if (!req.url.endsWith("/chat/completions")) return res.writeHead(200).end(JSON.stringify({ model_path: value("-m") }));
+  for await (const part of req);
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.end("data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: "Hello." }, finish_reason: "stop" }] }) + "\\n\\ndata: [DONE]\\n\\n");
+}).listen(Number(value("--port")), value("--host"));
+`;
+
+/** The files on the site, by name. `sent` says which were asked for. */
+const FILES = { "plain.gguf": "GGUF as published", "learned-1.gguf": "GGUF first training", "learned-2.gguf": "GGUF second training", "finer.gguf": "GGUF as published, finer" };
+let served, sent;
+const site = http.createServer((req, res) => {
+  const name = req.url.slice(1);
+  sent.push(name);
+  res.end(served[name]);
+});
+
+function manifestWith(learned, { finer = false } = {}) {
+  const file = (filename, role = "model") => ({
+    role, filename, url: `http://127.0.0.1:${site.address().port}/${filename}`, sizeBytes: FILES[filename].length,
+    sha256: crypto.createHash("sha256").update(FILES[filename]).digest("hex"),
+  });
+  const variant = (id, precisionRank, files) => ({ id, quantization: id, precisionRank, minSystemRamGb: 1, estimatedRuntimeRamGb: 0.1, repo: "r", revision: "1", files });
+  const tier = (id, minSystemRamGb) => ({
+    id, labelEn: id, labelFr: id, minSystemRamGb, recommendedRamGb: minSystemRamGb, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini", license: "Apache-2.0", baseModel: "b",
+    defaultVariantId: "one", defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true, supportsLazyPleSsd: false,
+    variants: [variant("one", 1, [file("plain.gguf"), ...(learned ? [file(learned, "tuning")] : [])]), ...(finer ? [variant("finer", 2, [file("finer.gguf")])] : [])],
+  });
+  return JSON.stringify({
+    schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-28T00:00:00Z", fineTunedCheckpoints: [],
+    compatibility: { minAppVersion: "0.1.0", minLlamaCppBuild: "b1", supportedPlatforms: ["macos-arm64"] },
+    // Every computer that runs the tests takes the middle one.
+    tiers: { small: tier("small", 0.5), medium: tier("medium", 1), large: tier("large", 100_000) },
+  });
+}
+
+const open = new Set();
+async function cocoonAt(dataDir) {
+  const cocoon = compose({ dataDir, ownDataDir: true, host: createNodeHost(async () => {}), keeper: createFileKeeper(dataDir), version: "9.9.9", model: "local", ports: { port: 0, wordPort: 0, phonePort: 0 } });
+  open.add(cocoon);
+  const { url } = await cocoon.start();
+  const call = async (method, route, body, token) => {
+    const answer = await fetch(new URL(url).origin + route, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
+    const text = await answer.text();
+    assert.ok(answer.ok, `${route} ${answer.status} ${text}`);
+    return text && JSON.parse(text);
+  };
+  const { token } = await call("POST", "/api/hello", { key: new URL(url).hash.replace(/^#k=/, ""), kind: "browser", name: "T" });
+  const api = (method, route, body) => call(method, route, body, token);
+  const failures = [];
+  cocoon.services.system.onModel((_, progress) => progress?.phase === "error" && failures.push(progress));
+  let working = false;
+  cocoon.services.system.onModel((_, progress) => (working = progress !== null));
+  return {
+    failures,
+    status: () => api("GET", "/api/model"),
+    async prepare(body = {}) {
+      working = true;
+      await api("POST", "/api/model/prepare", body);
+      while (working) await wait(10);
+      return api("GET", "/api/model");
+    },
+    back: () => api("POST", "/api/model/rollback"),
+    /** The training that the engine was started with for this question; null for none. */
+    async asked() {
+      const { id } = await api("POST", "/api/sessions", {});
+      const { assistant } = await api("POST", `/api/sessions/${id}/messages`, { text: "Hello" });
+      for (;;) {
+        const { messages } = await api("GET", `/api/sessions/${id}`);
+        const { status, error } = messages.find((one) => one.id === assistant.id);
+        if (status === "done") break;
+        assert.ok(["streaming", "waiting"].includes(status), JSON.stringify(error));
+        await wait(20);
+      }
+      const args = JSON.parse(fs.readFileSync(path.join(root, "launches.log"), "utf8").trim().split("\n").at(-1));
+      assert.equal(path.basename(args[args.indexOf("-m") + 1]), "plain.gguf");
+      const at = args.indexOf("--lora");
+      return at < 0 ? null : args[at + 1];
+    },
+    async close() {
+      open.delete(cocoon);
+      await cocoon.dispose();
+    },
+  };
+}
+
+describe("what a model learned for Cocoon", { skip: process.platform === "win32", timeout: 120_000 }, () => {
+  let dataDir;
+  const plan = (...args) => {
+    fs.mkdirSync(path.join(dataDir, "manifests"), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, "manifests/models.active.json"), manifestWith(...args));
+  };
+  const on = (status) => [status.ready, status.training, status.canUpgradePrecision, status.canRollback];
+  const quoted = (name) => `"${path.join(dataDir, "models", name)}"`;
+
+  before(async () => {
+    fs.writeFileSync(path.join(root, "llama-server"), FAKE_SERVER, { mode: 0o755 });
+    process.env.COCOON_LLAMA_SERVER_BIN = path.join(root, "llama-server"); // Never a real engine, whatever is on this computer.
+    await new Promise((go) => site.listen(0, "127.0.0.1", go));
+  });
+  beforeEach(() => {
+    dataDir = fs.mkdtempSync(path.join(root, "data-"));
+    fs.writeFileSync(path.join(root, "launches.log"), "");
+    [served, sent] = [{ ...FILES }, []];
+  });
+  after(async () => {
+    for (const cocoon of open) await cocoon.dispose();
+    site.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("is installed with the model, used, put off, put on again without a download, and kept over a restart", async () => {
+    plan("learned-1.gguf");
+    let cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.status()), [false, undefined, false, false]);
+    assert.deepEqual(on(await cocoon.prepare()), [true, "on", false, true]);
+    assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+
+    assert.deepEqual(on(await cocoon.back()), [true, "off", true, false]);
+    assert.equal(await cocoon.asked(), null);
+
+    assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
+    assert.deepEqual(sent, ["plain.gguf", "learned-1.gguf"]);
+    await cocoon.close();
+    cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.status()), [true, "on", false, true]);
+    assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+  });
+
+  it("is refused when it is not the file that was announced, and the model works without it", async () => {
+    plan("learned-1.gguf");
+    served["learned-1.gguf"] = "GGUF first trainimg";
+    const cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.prepare()), [true, "off", true, false]);
+    assert.deepEqual(cocoon.failures.map(({ operation, why }) => [operation, why]), [["upgrade", "damaged"]]);
+    assert.equal(await cocoon.asked(), null);
+    served = FILES;
+    assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
+    assert.equal(sent.filter((name) => name === "plain.gguf").length, 1);
+  });
+
+  it("comes to someone who has the model already; a newer one takes its place, and the way back leads to the model as published", async () => {
+    plan(null);
+    let cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.prepare()), [true, undefined, false, false]);
+    for (const learned of ["learned-1.gguf", "learned-2.gguf"]) {
+      await cocoon.close();
+      plan(learned);
+      cocoon = await cocoonAt(dataDir);
+      assert.equal((await cocoon.status()).canUpgradePrecision, true);
+      assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
+      assert.equal(await cocoon.asked(), quoted(learned));
+    }
+    assert.deepEqual(sent, ["plain.gguf", "learned-1.gguf", "learned-2.gguf"]);
+    assert.deepEqual((await cocoon.back()).training, "off");
+    assert.equal(await cocoon.asked(), null);
+  });
+
+  it("counts for more than a finer model without it", async () => {
+    plan(null, { finer: true });
+    let cocoon = await cocoonAt(dataDir);
+    assert.equal((await cocoon.status()).recommendedVariantId, "finer");
+    await cocoon.close();
+    plan("learned-1.gguf", { finer: true });
+    cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.prepare()), [true, "on", false, true]);
+    assert.deepEqual(sent, ["plain.gguf", "learned-1.gguf"]);
+    // Put off, it is the one that is proposed, not the finer one.
+    assert.equal((await cocoon.back()).upgradeTargetQuantization, "one");
+  });
+
+  it("cut short or taken away, is as if it had never come", async () => {
+    plan("learned-1.gguf");
+    let cocoon = await cocoonAt(dataDir);
+    await cocoon.prepare();
+    for (const harm of [(file) => fs.truncateSync(file, 6), (file) => fs.rmSync(file)]) {
+      await cocoon.close();
+      harm(path.join(dataDir, "models/learned-1.gguf"));
+      cocoon = await cocoonAt(dataDir);
+      const status = await cocoon.status();
+      assert.deepEqual([status.ready, status.training, status.canUpgradePrecision], [true, "off", true]);
+      assert.equal(await cocoon.asked(), null);
+      assert.equal((await cocoon.prepare({ upgrade: true })).training, "on");
+      assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+    }
+  });
+});

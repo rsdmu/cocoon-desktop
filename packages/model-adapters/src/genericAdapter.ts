@@ -98,7 +98,8 @@ export function buildCommonLlamaServerArgs(
 
   const tuningPath = ctx.tuningPath?.trim();
   if (tuningPath) {
-    args.push("--lora", tuningPath);
+    // The server reads a comma as the start of a second file, except between quotes.
+    args.push("--lora", tuningPath.includes(",") ? `"${tuningPath.replaceAll('"', '""')}"` : tuningPath);
   }
 
   args.push(

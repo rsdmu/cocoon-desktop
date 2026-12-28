@@ -687,6 +687,5 @@ describe("Cocoon Launch Plan — the training of a model, in a file beside it", 
     assert.throws(() => args("small", { tuningPath: path.join(dir, "gone.gguf") }), /not found/);
     assert.throws(() => args("small", { tuningPath: file("notes.txt", "Hello") }), /Not a GGUF file/);
     assert.throws(() => args("small", { tuningPath: file("empty.gguf", "") }), /Not a GGUF file/);
-    assert.throws(() => args("small", { tuningPath: file("a,b.gguf") }), /comma/);
   });
 });

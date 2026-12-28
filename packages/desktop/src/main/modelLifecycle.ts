@@ -5,7 +5,7 @@ import {
   type HardwareOverrides, type HardwareProfile,
 } from "@cocoon/hardware";
 import {
-  bytesKept, downloadVariant, failureOf, findVariantInManifest, loadModelManifest, ModelDownloadError, ModelRegistryStore,
+  bytesKept, downloadVariant, failureOf, findVariantInManifest, loadModelManifest, ModelDownloadError, ModelRegistryStore, tuningFor, tuningOn, untuned,
   type DownloadProgress, type InstalledModelRecord, type ModelFileSpec,
   type ModelVariantSpec, type VersionedModelManifest,
 } from "@cocoon/model-manager";
@@ -48,6 +48,10 @@ const parseTierEnv = (): TierId | undefined => {
   const v = (process.env.COCOON_TIER ?? "").trim().toLowerCase();
   return v === "small" || v === "medium" || v === "large" ? v : undefined;
 };
+
+/** It is the same version when these are the same files. */
+const holds = (record: InstalledModelRecord | null, files: readonly ModelFileSpec[]): boolean =>
+  record?.files.length === files.length && files.every((f) => record.files.some((one) => one.sha256 === f.sha256 && isFile(one.path)));
 
 const filesPresentInDirs = (files: readonly ModelFileSpec[], dirs: readonly string[]): boolean =>
   files.length > 0 && files.every((f) => dirs.some((d) => isFile(path.join(d, f.filename))));
@@ -131,7 +135,7 @@ export class ModelLifecycleService {
   private resolveInstalledModel(manifest: VersionedModelManifest, recTier: TierId, recVariantId: string): ResolvedInstalled {
     for (const tier of Array.from(new Set<TierId>([recTier, ...TIER_ORDER]))) {
       const record = this.registry.getActiveModel(tier);
-      if (record && record.files.length > 0 && record.files.every((f) => isFile(f.path))) {
+      if (record && record.files.length > 0 && untuned(record).files.every((f) => isFile(f.path))) {
         return { present: true, tier: record.tier, variantId: record.variantId, quantization: record.quantization, record };
       }
     }
@@ -139,22 +143,33 @@ export class ModelLifecycleService {
     const recVariant = findVariantInManifest(manifest, recTier, recVariantId);
     const ordered = [recVariant, ...[...manifest.tiers[recTier].variants].sort((a, b) => b.precisionRank - a.precisionRank)];
     for (const variant of ordered) {
-      if (filesPresentInDirs(variant.files, dirs)) {
+      if (filesPresentInDirs(untuned(variant).files, dirs)) {
         return { present: true, tier: recTier, variantId: variant.id, quantization: variant.quantization, record: null };
       }
     }
     return { present: false, tier: null, variantId: null, quantization: null, record: null };
   }
 
-  private findUpgradeCandidate(
-    hardware: HardwareProfile, manifest: VersionedModelManifest, tier: TierId, activeVariantId: string | null,
-  ): ModelVariantSpec | null {
-    if (!activeVariantId) return null;
-    const tierEntry = manifest.tiers[tier];
-    const current = tierEntry.variants.find((v) => v.id === activeVariantId);
+  /** What the model learned for Cocoon: the file that is used, and the one of the manifest. The start of the engine finds the same one. */
+  private trainingOf(manifest: VersionedModelManifest, { tier, variantId, record }: ResolvedInstalled): { used?: { sha256: string }; known?: ModelFileSpec } {
+    const variant = tier ? manifest.tiers[tier].variants.find((v) => v.id === variantId) : undefined;
+    const known = variant && tuningFor(variant);
+    const there = known && filesPresentInDirs([known], this.getModelSearchDirs()) ? known : undefined;
+    return { used: record ? tuningOn(record.files) : there, known };
+  }
+
+  private findUpgradeCandidate(hardware: HardwareProfile, manifest: VersionedModelManifest, installed: ResolvedInstalled): ModelVariantSpec | null {
+    if (!installed.tier) return null;
+    const tierEntry = manifest.tiers[installed.tier];
+    const current = tierEntry.variants.find((v) => v.id === installed.variantId);
     if (!current) return null;
+    const { used, known } = this.trainingOf(manifest, installed);
+    if (known && used?.sha256 !== known.sha256 && this.hasRoom(hardware, { ...current, files: [known] })) return current;
     const dirs = this.getModelSearchDirs();
-    const higher = tierEntry.variants.filter((v) => v.precisionRank > current.precisionRank).sort((a, b) => b.precisionRank - a.precisionRank);
+    // More precise and without its training is not better.
+    const higher = tierEntry.variants
+      .filter((v) => v.precisionRank > current.precisionRank && (!(used ?? known) || tuningFor(v)))
+      .sort((a, b) => b.precisionRank - a.precisionRank);
     return higher.find((c) =>
       checkMemoryFit(hardware, c, { alreadyInstalledOnDisk: true }).fits
       && (filesPresentInDirs(c.files, dirs) || this.hasRoom(hardware, c)),
@@ -191,7 +206,8 @@ export class ModelLifecycleService {
     const recVariant = findVariantInManifest(manifest, rec.tier, rec.variantId);
     const installed = this.resolveInstalledModel(manifest, rec.tier, rec.variantId);
     const effectiveTier = installed.tier ?? rec.tier;
-    const upgradeTarget = installed.present ? this.findUpgradeCandidate(hardware, manifest, effectiveTier, installed.variantId) : null;
+    const upgradeTarget = installed.present ? this.findUpgradeCandidate(hardware, manifest, installed) : null;
+    const training = this.trainingOf(manifest, installed);
     const rollbackCount = this.registry.getRollbackStack(effectiveTier).length;
 
     const warningsEn: string[] = [];
@@ -228,6 +244,7 @@ export class ModelLifecycleService {
       canRollback: rollbackCount > 0, rollbackCount, warningsEn, warningsFr,
       storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
       keptBytes: bytesKept(recVariant, this.managedModelsDir),
+      ...(training.used ? { training: "on" as const } : training.known ? { training: "off" as const } : {}),
     };
   }
 
@@ -239,7 +256,7 @@ export class ModelLifecycleService {
     if (this.activeAbortController) {
       throw new Error("A local assistant setup operation is already in progress.");
     }
-    const op: ModelSetupProgressEvent["operation"] = options.upgrade ? "upgrade" : "install";
+    let op: ModelSetupProgressEvent["operation"] = options.upgrade ? "upgrade" : "install";
     const controller = new AbortController();
     this.activeAbortController = controller;
 
@@ -264,19 +281,26 @@ export class ModelLifecycleService {
       let targetVariant: ModelVariantSpec = findVariantInManifest(manifest, rec.tier, rec.variantId);
       if (options.upgrade) {
         const installed = this.resolveInstalledModel(manifest, rec.tier, rec.variantId);
-        const upgradeTier = installed.tier ?? rec.tier;
-        const cand = this.findUpgradeCandidate(hardware, manifest, upgradeTier, installed.variantId);
+        const cand = this.findUpgradeCandidate(hardware, manifest, installed);
         if (!cand) {
           emit(makeEvent(op, "done", 100, "Local assistant is already at the best precision for this computer.", "L'assistant local utilise déjà la meilleure précision pour cet ordinateur."), true);
           return this.getStatus();
         }
-        targetTier = upgradeTier;
+        targetTier = installed.tier ?? rec.tier;
         targetVariant = cand;
       }
 
       const tierEntry = manifest.tiers[targetTier];
-      if (!this.hasRoom(hardware, targetVariant)) throw new ModelDownloadError("Not enough free space on the disk.", undefined, "space");
-      const totalBytes = sizeOf(targetVariant);
+      // The model as its maker published it comes first and works by itself: it is also the way back. Then what it learned for Cocoon.
+      const plain = untuned(targetVariant);
+      const tuning = tuningFor(targetVariant);
+      const steps = [
+        ...(options.upgrade && holds(this.registry.getActiveModel(targetTier), plain.files) ? [] : [{ version: plain, files: plain.files }]),
+        ...(tuning ? [{ version: targetVariant, files: [tuning] }] : []),
+      ];
+      const toCome = { ...targetVariant, files: steps.flatMap((step) => step.files) };
+      if (!this.hasRoom(hardware, toCome)) throw new ModelDownloadError("Not enough free space on the disk.", undefined, "space");
+      const totalBytes = sizeOf(toCome);
       const fileBytes = new Map<string, number>();
 
       const onShardProgress = (p: DownloadProgress): void => {
@@ -290,13 +314,17 @@ export class ModelLifecycleService {
         }
       };
 
-      const installedFiles = await downloadVariant(targetVariant, this.managedModelsDir, { signal: controller.signal, onProgress: onShardProgress });
-      if (controller.signal.aborted) throw new Error("Download aborted.");
+      for (const { version, files } of steps) {
+        if (version !== plain) op = "upgrade";
+        const before = version === plain ? [] : this.registry.getActiveModel(targetTier)?.files ?? [];
+        const arrived = await downloadVariant({ ...version, files }, this.managedModelsDir, { signal: controller.signal, onProgress: onShardProgress });
+        if (controller.signal.aborted) throw new Error("Download aborted.");
 
-      emit(makeEvent(op, "activating", 99, "Finishing local assistant setup...", "Finalisation de la configuration de l'assistant local...", totalBytes, totalBytes), true);
-      await this.registry.activateVariant(targetTier, targetVariant, installedFiles, manifest.manifestVersion, {
-        modelFamily: tierEntry.modelFamily, baseModel: tierEntry.baseModel, adapterId: tierEntry.adapterId, license: tierEntry.license,
-      });
+        emit(makeEvent(op, "activating", 99, "Finishing local assistant setup...", "Finalisation de la configuration de l'assistant local...", totalBytes, totalBytes), true);
+        await this.registry.activateVariant(targetTier, version, [...before, ...arrived], manifest.manifestVersion, {
+          modelFamily: tierEntry.modelFamily, baseModel: tierEntry.baseModel, adapterId: tierEntry.adapterId, license: tierEntry.license,
+        });
+      }
       emit(makeEvent(op, "done", 100, "Local assistant is ready.", "L'assistant local est prêt.", totalBytes, totalBytes), true);
       return this.getStatus();
     } catch (err) {

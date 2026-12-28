@@ -2,8 +2,9 @@ import type { PlatformId, SetupFailure, TierId } from "@cocoon/shared";
 
 /**
  * Functional role of an individual GGUF/model artifact shard.
+ * `tuning`: what the model learned for Cocoon, loaded beside it. Another training has another file name.
  */
-export type ModelFileRole = "model" | "ple_ssd" | "mmproj" | "tokenizer";
+export type ModelFileRole = "model" | "ple_ssd" | "mmproj" | "tokenizer" | "tuning";
 
 /**
  * Single verified file shard belonging to a model variant or fine-tuned checkpoint.
