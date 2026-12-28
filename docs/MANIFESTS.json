@@ -11,7 +11,14 @@
     "release": "b13171",
     "license": "MIT",
     "copyright": "Copyright (c) 2023-2026 The ggml authors",
-    "libraries": ["libggml", "libllama", "libmtmd", "ggml", "llama", "mtmd"],
+    "libraries": [
+      "libggml",
+      "libllama",
+      "libmtmd",
+      "ggml",
+      "llama",
+      "mtmd"
+    ],
     "platforms": {
       "macos-arm64": {
         "archive": "llama-b13171-bin-macos-arm64.tar.gz",
@@ -180,7 +187,7 @@
     {
       "id": "tesseract",
       "package": "tesseract-ocr/tesseract",
-      "version": "5.5.5",
+      "version": "5.5",
       "license": "Apache-2.0",
       "copyright": "Copyright 2006 Google Inc. and Tesseract contributors",
       "role": "Reads the text of scanned pages and pictures",
@@ -196,19 +203,9 @@
       "integration": "files in tessdata/"
     },
     {
-      "id": "excel-mcp-server",
-      "package": "excel-mcp-server",
-      "version": "2.5.3",
-      "license": "MIT",
-      "copyright": "Copyright (c) 2025-2026 Haris Musa",
-      "role": "Workbook formulas",
-      "integration": "source files in python_runtime/excel_mcp/",
-      "text": "excel-mcp-server.txt"
-    },
-    {
       "id": "electron",
       "package": "electron",
-      "version": "35.1.5",
+      "version": "45.8.2",
       "license": "MIT",
       "copyright": "Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc.",
       "role": "Window of the app. Contains Chromium and Node.js, whose own notices are in LICENSES.chromium.html",
@@ -218,11 +215,11 @@
     {
       "id": "ffmpeg",
       "package": "ffmpeg (in Electron)",
-      "version": "as built by Electron 35.1.5",
+      "version": "as built by Electron 45.8.2",
       "license": "LGPL-2.1-or-later",
       "copyright": "Copyright (c) the FFmpeg developers",
       "role": "Sound and video of Chromium",
-      "integration": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v35.1.5",
+      "integration": "separate shared library beside Electron, which anyone may replace. Source: https://github.com/electron/electron/tree/v45.8.2",
       "text": "LGPL-2.1.txt"
     },
     {
@@ -288,16 +285,16 @@
   ],
   "pythonPackages": [
     {
-      "name": "annotated-types",
-      "version": "0.8.0",
-      "license": "MIT",
-      "text": "python-annotated-types.txt"
-    },
-    {
       "name": "et-xmlfile",
       "version": "2.0.0",
       "license": "MIT",
       "text": "python-et-xmlfile.txt"
+    },
+    {
+      "name": "excel-mcp-server",
+      "version": "2.5.8",
+      "license": "MIT",
+      "text": "python-excel-mcp-server.txt"
     },
     {
       "name": "lxml",
@@ -319,45 +316,51 @@
     },
     {
       "name": "pillow",
-      "version": "11.1.0",
+      "version": "13.0.0",
       "license": "MIT-CMU",
-      "text": "python-pillow.txt"
-    },
-    {
-      "name": "pydantic",
-      "version": "2.10.6",
-      "license": "MIT",
-      "text": "python-pydantic.txt"
-    },
-    {
-      "name": "pydantic-core",
-      "version": "2.27.2",
-      "license": "MIT",
-      "text": "python-pydantic-core.txt"
+      "text": "python-pillow.txt",
+      "libraries": [
+        "libavif",
+        "libbrotlicommon",
+        "libbrotlidec",
+        "libfreetype",
+        "libharfbuzz",
+        "libjpeg",
+        "liblcms2",
+        "liblzma",
+        "libopenjp2",
+        "libpng16",
+        "libsharpyuv",
+        "libtiff",
+        "libwebp",
+        "libwebpdemux",
+        "libwebpmux",
+        "libXau",
+        "libxcb",
+        "libz",
+        "libzstd"
+      ]
     },
     {
       "name": "pypdfium2",
       "version": "5.16.0",
       "license": "BSD-3-Clause AND Apache-2.0",
-      "text": "python-pypdfium2.txt"
+      "text": "python-pypdfium2.txt",
+      "libraries": [
+        "libpdfium"
+      ]
     },
     {
       "name": "python-docx",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "license": "MIT",
       "text": "python-python-docx.txt"
     },
     {
       "name": "python-pptx",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "license": "MIT",
       "text": "python-python-pptx.txt"
-    },
-    {
-      "name": "truststore",
-      "version": "0.10.5",
-      "license": "MIT",
-      "text": "python-truststore.txt"
     },
     {
       "name": "typing-extensions",
@@ -370,6 +373,90 @@
       "version": "3.3.7",
       "license": "BSD-2-Clause",
       "text": "python-xlsxwriter.txt"
+    }
+  ],
+  "pythonLibraries": [
+    {
+      "name": "bzip2",
+      "license": "bzip2-1.0.6",
+      "text": "native-bzip2.txt"
+    },
+    {
+      "name": "Expat",
+      "license": "MIT",
+      "text": "native-expat.txt"
+    },
+    {
+      "name": "libedit",
+      "license": "BSD-3-Clause",
+      "text": "native-libedit.txt",
+      "platforms": [
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    {
+      "name": "libffi",
+      "file": "libffi",
+      "license": "MIT",
+      "text": "native-libffi.txt"
+    },
+    {
+      "name": "liblzma",
+      "license": "0BSD",
+      "text": "native-xz.txt"
+    },
+    {
+      "name": "libuuid",
+      "license": "BSD-3-Clause",
+      "text": "native-libuuid.txt",
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    {
+      "name": "mpdecimal",
+      "license": "BSD-2-Clause",
+      "text": "native-mpdecimal.txt"
+    },
+    {
+      "name": "ncurses",
+      "license": "X11-distribute-modifications-variant",
+      "text": "native-ncurses.txt",
+      "platforms": [
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    {
+      "name": "OpenSSL",
+      "file": "libcrypto",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "OpenSSL (TLS)",
+      "file": "libssl",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "SQLite",
+      "file": "sqlite3",
+      "license": "LicenseRef-Public-Domain",
+      "text": "native-sqlite.txt"
+    },
+    {
+      "name": "zlib",
+      "license": "Zlib",
+      "text": "native-zlib.txt",
+      "platforms": [
+        "linux-x64",
+        "linux-arm64",
+        "windows-x64",
+        "windows-arm64"
+      ]
     }
   ],
   "nativeLibraries": [
@@ -445,22 +532,39 @@
       "text": "native-webp.txt"
     },
     {
+      "name": "libwebp (mux)",
+      "file": "libwebpmux",
+      "license": "BSD-3-Clause",
+      "text": "native-webp.txt"
+    },
+    {
       "name": "libwebp (sharpyuv)",
       "file": "libsharpyuv",
-      "license": "BSD-3-Clause"
+      "license": "BSD-3-Clause",
+      "text": "native-webp.txt"
     },
     {
       "name": "zstd",
       "file": "libzstd",
       "license": "BSD-3-Clause",
       "text": "native-zstd.txt"
+    },
+    {
+      "name": "LLVM OpenMP",
+      "file": "libomp",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "text": "native-llvm-openmp.txt",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
     }
   ],
   "weakCopyleft": [
     {
       "component": "ffmpeg (in Electron)",
       "license": "LGPL-2.1-or-later",
-      "source": "https://github.com/electron/electron/tree/v35.1.5",
+      "source": "https://github.com/electron/electron/tree/v45.8.2",
       "why": "A separate shared library that comes with Electron. Cocoon does not change it, and anyone may replace it."
     },
     {

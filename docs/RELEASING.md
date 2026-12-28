@@ -1,6 +1,6 @@
 # Releasing
 
-A box is ticked only with proof: a link to the run, the file or the setting. Who does it is written at the end of each line: « backend », « frontend » and « reviewer » are the three working seats of the project. State on 27 December 2026: **not ready for a public release**. Nothing is signed, and the open boxes below are not done or not proven.
+A box is ticked only with proof: a link to the run, the file or the setting. Who does it is written at the end of each line: « backend », « frontend » and « reviewer » are the three working seats of the project. State on 28 December 2026: **not ready for a public release**. Nothing is signed, and the open boxes below are not done or not proven.
 
 ## Before the first public release
 
@@ -24,8 +24,8 @@ A box is ticked only with proof: a link to the run, the file or the setting. Who
 - [ ] Git history searched for secrets, client files and restricted data. Searched on 27 December 2026 in every pushed branch: no secret or client file found. To do again on the release commit — *reviewer*
 
 **Rights**
-- [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline — *backend, checked by the reviewer in each installer*
-- [ ] SBOM and NOTICE made from the installers themselves, not only from the source — *backend*
+- [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline. The build now refuses them; only the macOS arm64 installer was built and opened — *backend, checked by the reviewer in each installer*
+- [ ] SBOM and NOTICE made from the installers themselves, not only from the source. Written for all, seen in the macOS arm64 installer only — *backend*
 - [ ] Every dependency, font, model and dataset has a known, compatible licence and a pinned hash — *backend; owner for the datasets*
 - [ ] Export: the current Guide to Canada's Export Controls checked for source and installers ([EXPORT.md](legal/EXPORT.md)) — *owner*
 - [ ] EU Cyber Resilience Act: role decided (below) — *owner*

@@ -8,7 +8,7 @@ This guide covers setting up Cocoon locally on **macOS (Apple Silicon & Intel)**
 - **Python 3.11+** (`python3 --version`)
 - **Tesseract 5+** for offline EN/FR OCR tests (`eng` and `fra` `tessdata_fast` language files are already bundled under `packages/desktop/assets/tessdata/`):
   - **macOS**: `brew install tesseract`
-  - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr libgomp1` (`libgomp1` is used by `llama.cpp` Linux CPU OpenMP)
+  - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr libgomp1 libssl3` (`llama.cpp` takes OpenMP and OpenSSL 3 from the system, on a person's computer too)
   - **Windows**: install Tesseract 5 (or point `COCOON_TESSERACT_BIN` to `tesseract.exe`) and the **Microsoft Visual C++ 2015–2022 Redistributable (x64)** for Tesseract and `llama-server.exe`. PDF files are read and drawn by `pypdfium2`, installed with the Python packages
 
 ## 2. Install Dependencies & Build the Workspace
@@ -99,9 +99,12 @@ python3 packaging/stage_bundle.py \
 # Verify staged bundle end-to-end with network access blocked (live CPU inference + .eml/.xlsx/.docx/OCR)
 python3 packaging/verify_offline_install.py packaging/staging/macos-arm64-small
 
-# Build platform installers / portable bundles:
+# The Python and the Tesseract of an installer, made on the system it is for. They need uv; on Linux and Windows also --out <data>/runtime/<platform>-selfcontained
+python3 packaging/bundle_runtimes_macos.py --out ../data/runtime/macos-arm64-selfcontained
+
+# Build platform installers / portable bundles. A part that is missing, or that docs/MANIFESTS.json does not name, stops them:
 bash packaging/build_macos.sh small arm64      # macOS Apple Silicon (.app + .dmg)
-bash packaging/build_macos.sh small x64        # macOS Intel (.app + .dmg)
+bash packaging/build_macos.sh small x64        # macOS Intel (.app + .dmg): stops for now, nothing makes its Python and Tesseract yet
 pwsh packaging/build_windows.ps1 -Tier small -Arch x64    # Windows x64 (zip / NSIS)
 pwsh packaging/build_windows.ps1 -Tier small -Arch arm64  # Windows ARM64 (zip / NSIS)
 bash packaging/build_linux.sh small x64        # Linux x64 (.tar.gz + .sha256)

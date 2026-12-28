@@ -21,9 +21,11 @@ if str(PACKAGING_DIR) not in sys.path:
 
 import bundle_runtimes_linux as linux_bundler
 import bundle_runtimes_windows as win_bundler
+import engine_parts
 import lean_python
 import node_runtime
 import stage_bundle
+import what_ships
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -100,9 +102,7 @@ def test_windows_manifest_sha256_and_verify_failure(tmp_path: pathlib.Path) -> N
     manifest = win_bundler.write_runtime_manifest(out_root, arch="x64")
     loaded = json.loads((out_root / "runtime-bundle-manifest.json").read_text(encoding="utf-8"))
     assert loaded == manifest and loaded["platform"] == "windows-x64"
-    # Staged from its source by stage_bundle.py; its pins cannot live beside ours.
-    assert "excel-mcp-server==2.5.3" not in loaded["requiredPythonPackages"]
-    assert "truststore==0.10.5" in loaded["requiredPythonPackages"]
+    assert loaded["requiredPythonPackages"] == lean_python.requirements()
     by_path = {entry["path"]: entry["sha256"] for entry in loaded["files"]}
     assert by_path["python_env/python.exe"] == _sha256_bytes(py_bytes)
     assert by_path["bin/vcruntime140.dll"] == _sha256_bytes(dll_bytes)
@@ -119,8 +119,7 @@ def test_windows_dry_run_cli(tmp_path: pathlib.Path) -> None:
     assert plan["dryRun"] is True and plan["platform"] == "windows-arm64"
     assert plan["pythonEmbedAsset"]["filename"] == "python-3.11.9-embed-arm64.zip"
     assert len(plan["pythonEmbedAsset"]["sha256"]) == 64
-    assert "excel-mcp-server==2.5.3" not in plan["requiredPythonPackages"]
-    assert "truststore==0.10.5" in plan["requiredPythonPackages"]
+    assert plan["requiredPythonPackages"] == lean_python.requirements()
     assert not target.exists()
 
 
@@ -221,8 +220,7 @@ def test_linux_manifest_and_dry_run_cli(tmp_path: pathlib.Path) -> None:
     manifest = linux_bundler.write_runtime_manifest(out_root, arch="arm64")
     assert manifest["platform"] == "linux-arm64"
     assert manifest["targetTriple"] == "aarch64-unknown-linux-gnu"
-    assert "excel-mcp-server==2.5.3" not in manifest["requiredPythonPackages"]
-    assert "truststore==0.10.5" in manifest["requiredPythonPackages"]
+    assert manifest["requiredPythonPackages"] == lean_python.requirements()
     by_path = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
     assert by_path["bin/tesseract"] == _sha256_bytes(tess_bytes)
     assert by_path["lib/libtesseract.so.5"] == _sha256_bytes(so_bytes)
@@ -317,6 +315,16 @@ def test_stage_bundle_windows_and_linux_selfcontained(tmp_path: pathlib.Path) ->
     assert empty_meta["selfContainedPython"] is False and empty_meta["selfContainedTesseract"] is False
 
 
+HOME = pathlib.Path("/Users/ann")
+
+
+@pytest.fixture
+def ann(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ann builds, on a computer of their own."""
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(HOME))
+
+
 def _fake_python(root: pathlib.Path) -> pathlib.Path:
     home = pathlib.Path.home()
     files = {
@@ -326,6 +334,7 @@ def _fake_python(root: pathlib.Path) -> pathlib.Path:
         "lib/python3.11/site-packages/pip/_vendor/certifi/cacert.pem": "", "lib/python3.11/site-packages/setuptools/x.py": "",
         "lib/python3.11/site-packages/pip-24.dist-info/METADATA": "", "lib/python3.11/site-packages/pypdfium2/__init__.py": "",
         "lib/python3.11/site-packages/pptx/pipeline.py": "", "lib/python3.11/site-packages/threading_tools.py": "",
+        "lib/python3.11/lib-dynload/_dbm.cpython-311-x86_64-linux-gnu.so": "", "lib/python3.11/lib-dynload/_testcapi.cpython-311-x86_64-linux-gnu.so": "",
         # Last: on a disk that ignores capitals this is the folder above.
         "Lib/site-packages/bin/pypdfium2": f"#!{home}/build/python3",
     }
@@ -335,6 +344,7 @@ def _fake_python(root: pathlib.Path) -> pathlib.Path:
     return root
 
 
+@pytest.mark.usefixtures("ann")
 def test_bundled_python_keeps_no_installer_and_no_folder_of_the_builder(tmp_path: pathlib.Path) -> None:
     root = _fake_python(tmp_path)
     lean_python.make_lean(root)
@@ -345,7 +355,8 @@ def test_bundled_python_keeps_no_installer_and_no_folder_of_the_builder(tmp_path
     assert (root / "lib/python3.11/_sysconfigdata__linux.py").read_text(encoding="utf-8") == "x = {'prefix': '/install/lib'}"
 
 
-@pytest.mark.parametrize(("name", "text"), [("fitz/__init__.py", ""), ("pymupdf/__init__.py", ""), ("notes.txt", str(pathlib.Path.home()))])
+@pytest.mark.parametrize(("name", "text"), [("fitz/__init__.py", ""), ("pymupdf/__init__.py", ""), ("notes.txt", str(HOME))])
+@pytest.mark.usefixtures("ann")
 def test_bundled_python_is_refused_with_what_must_not_ship(tmp_path: pathlib.Path, name: str, text: str) -> None:
     root = _fake_python(tmp_path)
     bad = root / "lib/python3.11/site-packages" / name
@@ -353,6 +364,194 @@ def test_bundled_python_is_refused_with_what_must_not_ship(tmp_path: pathlib.Pat
     bad.write_text(text, encoding="utf-8")
     with pytest.raises(RuntimeError, match=name.split("/")[0]):
         lean_python.make_lean(root)
+
+
+def test_the_packages_are_those_of_the_list_with_their_sums(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[list[str]] = []
+    done = subprocess.CompletedProcess([], 0, "", "")
+    monkeypatch.setattr(lean_python.shutil, "which", lambda name: f"/tools/{name}")
+    monkeypatch.setattr(lean_python.subprocess, "run", lambda command, **_: asked.append(command) or done)
+    lean_python.install_packages(["--target", "here"], tmp_path)
+    assert asked[0][:5] == ["/tools/uv", "pip", "install", "--target", "here"]
+    assert {"--no-deps", "--require-hashes", "--no-index", str(tmp_path), str(PACKAGING_DIR / "requirements.txt")} <= set(asked[0])
+    done.returncode, done.stderr = 1, "hash mismatch"
+    with pytest.raises(RuntimeError, match="hash mismatch"):
+        lean_python.install_packages([])
+    monkeypatch.setattr(lean_python.shutil, "which", lambda name: None)
+    with pytest.raises(FileNotFoundError, match="uv"):
+        lean_python.install_packages([])
+
+
+def test_a_bundled_python_is_tried_with_what_ships_and_nothing_else() -> None:
+    imported = lean_python.CHECK.split(";")[0].removeprefix("import ").split(", ")
+    brought = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow", "excel_mcp": "excel-mcp-server"}
+    listed = {line.partition("==")[0] for line in lean_python.requirements()}
+    assert {brought.get(name.split(".")[0], name.split(".")[0]) for name in imported} - {"sys"} <= listed
+
+
+INVENTORY = json.loads((REPO_ROOT / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
+PACKAGES = {item["name"]: item["version"] for item in INVENTORY["pythonPackages"]}
+
+
+def _runtime(root: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return root
+
+
+def _whole_runtime(root: pathlib.Path, windows: bool = False) -> pathlib.Path:
+    """What a bundler makes, with a stand-in for each file."""
+    exe, site = (".exe", "python_env/Lib/site-packages") if windows else ("", "python_env/lib/python3.11/site-packages")
+    python = "python_env/python.exe" if windows else "python_env/bin/python3"
+    files = {
+        python: "", f"bin/tesseract{exe}": "", "runtime-bundle-manifest.json": json.dumps({"pythonVersion": "3.11.77", "verification": {"tesseractVersion": "tesseract v5.9.9"}}),
+        **{f"{site}/{name}-{version}.dist-info/METADATA": f"Name: {name}\nVersion: {version}\n" for name, version in PACKAGES.items()},
+        **({f"{site}/pypdfium2_raw/pdfium.dll": "pdfium", "python_env/libcrypto-3.dll": "", "python_env/python3.dll": "", "python_env/VCRUNTIME140.dll": ""}
+           if windows else {f"{site}/PIL/.dylibs/libz.1.3.1.zlib-ng.dylib": "", f"{site}/pillow.libs/libzstd-40ad5e7e.so.1.5.7": "", f"{site}/lxml/etree.cpython-311-darwin.so": "", "lib/libpng16.16.dylib": "png"}),
+        f"{site}/README.txt": "",
+    }
+    # Each package names its files: here the first names those of all.
+    for record in [file.replace("METADATA", "RECORD") for file in files if file.endswith("METADATA")]:
+        files[record] = f"{record.removeprefix(site + '/')},,\n"
+    files[record] += "".join(f"{file.removeprefix(site + '/')},sha256=x,1\n" for file in files if file.startswith(site))
+    return _runtime(root, files)
+
+
+@pytest.mark.parametrize("windows", [False, True])
+def test_what_ships_is_known_by_name(tmp_path: pathlib.Path, windows: bool) -> None:
+    root = _whole_runtime(tmp_path, windows)
+    found = what_ships.look(root, INVENTORY, REPO_ROOT)
+    assert found.faults == [] and found.packages == {what_ships.canonical(name): version for name, version in PACKAGES.items()}
+    owners = {"pypdfium2", "OpenSSL", "CPython", "Microsoft Visual C++ runtime"} if windows else {"pillow", "libpng"}
+    assert set(found.libraries) == owners
+    platform = "windows-x64" if windows else "macos-arm64"
+    engine = "bin/llama-server.exe" if windows else "bin/llama-server"
+    assert what_ships.missing(root, platform, INVENTORY, found) == [engine]
+
+
+@pytest.mark.parametrize(("name", "text", "said"), [
+    ("bin/goose", "", "bin/goose must not ship"),
+    ("python_env/lib/python3.11/site-packages/pymupdf/__init__.py", "", "site-packages/pymupdf must not ship"),
+    ("python_env/lib/python3.11/site-packages/pypdf-6.0.dist-info/METADATA", "Name: pypdf\nVersion: 6.0", "pypdf 6.0 is not in pythonPackages"),
+    ("python_env/lib/python3.11/site-packages/pip/_vendor/certifi/cacert.pem", "", "site-packages/pip must not ship"),
+    ("python_env/lib/python3.11/lib-dynload/_dbm.cpython-311-x86_64-linux-gnu.so", "", "_dbm.cpython-311-x86_64-linux-gnu.so must not ship"),
+    ("python_env/lib/python3.11/site-packages/lxml-9.0.dist-info/METADATA", "Name: lxml\nVersion: 9.0", "lxml 9.0 is not in pythonPackages"),
+    ("python_env/lib/libdb-5.3.so", "", "libdb-5.3.so: library that"),
+    # libz of pillow does not cover it, nor does the libpng16 of Tesseract cover one inside a package.
+    ("python_env/lib/python3.11/site-packages/PIL/.dylibs/libzip.5.dylib", "", "libzip.5.dylib: library that"),
+    ("python_env/lib/python3.11/site-packages/lxml/libarchive.so.13", "", "libarchive.so.13: library that"),
+    ("lib/libgnutls.so.30", "", "lib/libgnutls.so.30: library that"),
+    ("bin/ffmpeg", "", "bin/ffmpeg: program that"),
+    ("python_env/Lib/site-packages/excel/tool.exe", "", "tool.exe: program that"),
+    ("app/node_modules/left-pad/package.json", '{"name": "left-pad", "version": "1.0.0"}', "left-pad 1.0.0 is not among"),
+    ("app/node_modules/@cocoon/gateway/node_modules/fflate/package.json", '{"name": "fflate", "version": "0.0.1"}', "fflate 0.0.1 is not among"),
+    ("app/node_modules/fflate/fast.node", "", "fast.node: library that"),
+    ("plugins/fast.cpython-311-darwin.so", "", "fast.cpython-311-darwin.so: library that"),
+    ("plugins/helper", "\x7fELF", "plugins/helper: program that"),
+    ("plugins/helper", "MZ", "plugins/helper: program that"),
+    ("plugins/helper", "#!/bin/sh", "plugins/helper: program that"),
+    ("plugins/tesseract", "\x7fELF", "plugins/tesseract: program that"),
+    ("python_env/lib/python3.11/site-packages/extra/__init__.py", "", "extra/__init__.py: in no package"),
+    ("python_env/lib/python3.11/site-packages/docx/extra.py", "", "docx/extra.py: in no package"),
+    ("python_env/lib/python3.11/site-packages/extra-1.dist-info/RECORD", "extra-1.dist-info/RECORD,,", "RECORD: in no package"),
+    ("python_runtime/cocoon_policy/__pycache__/audit.cpython-311.pyc", "", "cocoon_policy/__pycache__ must not ship"),
+    ("python_runtime/cocoon_policy/audit.pyc", "", "audit.pyc must not ship"),
+    ("app/dist/main/main.js", f"// {HOME / 'cocoon'}", "main.js holds the home folder"),
+])
+@pytest.mark.usefixtures("ann")
+def test_what_nobody_named_stops_the_build(tmp_path: pathlib.Path, name: str, text: str, said: str) -> None:
+    faults = what_ships.look(_runtime(_whole_runtime(tmp_path), {name: text}), INVENTORY, REPO_ROOT).faults
+    assert faults and all(said.split(":")[0].split(" ")[0].split("/")[-1] in fault for fault in faults), faults
+    assert any(said in fault for fault in faults), faults
+
+
+@pytest.mark.usefixtures("ann")
+def test_what_looks_like_a_program_and_is_none_ships(tmp_path: pathlib.Path) -> None:
+    files = {"app/dist/main/serve.js": "#!/usr/bin/env node", "python_env/lib/python3.11/pdb.py": "#! /usr/bin/env python3", "models/model.gguf": f"GGUF {HOME}",
+             "python_env/_socket.pyd": "MZ", "python_env/lib/python3.11/lib-dynload/math.cpython-311-darwin.so": "\x7fELF", "examples/en/letter.txt": "M"}
+    assert what_ships.look(_runtime(_whole_runtime(tmp_path), files), INVENTORY, REPO_ROOT).faults == []
+
+
+def test_a_build_machine_names_no_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    for home, named in (("/Users/ann", True), ("/Users/runner", False), ("/root", False)):
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, home)
+        assert what_ships.names_the_builder(f"at {home}/cocoon".encode()) is named
+
+
+def _stage(data: pathlib.Path, out: pathlib.Path, platform: str, **more: bool) -> dict[str, object]:
+    return stage_bundle.stage_bundle(repo_root=REPO_ROOT, data_root=data, platform=platform, tier="small", out_dir=out, skip_model_if_missing=True, **more)
+
+
+def test_an_installer_carries_its_own_notices(tmp_path: pathlib.Path) -> None:
+    for platform in ("macos-arm64", "windows-x64"):
+        _whole_runtime(tmp_path / "runtime" / f"{platform}-selfcontained", platform.startswith("windows"))
+        out = tmp_path / platform
+        assert _stage(tmp_path, out, platform, skip_runtime_if_missing=True)["missing"] == ["bin/llama-server.exe" if platform.startswith("windows") else "bin/llama-server"]
+        parts = {item["name"]: item for item in json.loads((out / "sbom.cdx.json").read_text(encoding="utf-8"))["components"]}
+        notice = (out / "NOTICE").read_text(encoding="utf-8")
+        assert parts["CPython"]["version"] == "3.11.77" and parts["tesseract-ocr/tesseract"]["version"] == "5.9.9"
+        assert {name for name in parts if name.startswith("llama-b")} == {INVENTORY["llamaCppRuntime"]["platforms"][platform]["archive"]}
+        assert not any(item["type"] == "machine-learning-model" for item in parts.values()), "no model is in it"
+        assert "- Nanbeige/" in notice, "it is downloaded, and credited"
+        assert (out / "plugins/calculator/server.mjs").is_file() and not (out / "plugins/calculator/test").exists()
+        # Only what is there, and what is there with its sum.
+        assert ("libpng" in parts) == ("- libpng —" in notice) == (platform == "macos-arm64")
+        assert ("Microsoft Visual C++ runtime" in parts) == ("vcruntime140.dll" in notice) == (platform == "windows-x64")
+        assert "giflib" not in parts and "ncurses" not in parts and "SQLite" in parts and "--- pillow ---" in notice
+        name, file, text = ("libpng", "lib/libpng16.16.dylib", b"png") if platform == "macos-arm64" else ("pypdfium2", "python_env/Lib/site-packages/pypdfium2_raw/pdfium.dll", b"pdfium")
+        assert {"name": f"cocoon:sha256 of {file}", "value": _sha256_bytes(text)} in parts[name]["properties"]
+        assert list(json.loads((out / "MANIFESTS.json").read_text(encoding="utf-8"))["llamaCppRuntime"]["platforms"]) == [platform]
+
+
+def test_an_installer_that_is_not_whole_or_not_clean_is_not_made(tmp_path: pathlib.Path) -> None:
+    runtime = _whole_runtime(tmp_path / "runtime" / "macos-arm64-selfcontained")
+    archive = tmp_path / "runtime" / "llama-b13171" / "archives" / INVENTORY["llamaCppRuntime"]["platforms"]["macos-arm64"]["archive"]
+    assert not archive.exists()
+    with pytest.raises(FileNotFoundError, match="llama"):
+        _stage(tmp_path, tmp_path / "out", "macos-arm64")
+    (runtime / "lib" / "libgmp.10.dylib").write_bytes(b"")
+    with pytest.raises(RuntimeError, match="lib/libgmp.10.dylib"):
+        _stage(tmp_path, tmp_path / "out", "macos-arm64", skip_runtime_if_missing=True)
+
+
+def test_an_installer_without_its_engine_is_not_made(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _whole_runtime(tmp_path / "runtime" / "macos-arm64-selfcontained")
+    monkeypatch.setattr(stage_bundle, "_stage_llama_runtime", lambda **_: {})
+    monkeypatch.setattr(stage_bundle, "_stage_app", lambda *_, **__: [])
+    with pytest.raises(RuntimeError, match="bin/llama-server is missing"):
+        _stage(tmp_path, tmp_path / "out", "macos-arm64")
+
+
+def test_what_is_inside_the_engine_is_credited_on_the_systems_that_have_it(tmp_path: pathlib.Path) -> None:
+    for platform in ("linux-x64", "macos-arm64"):
+        _stage(tmp_path, tmp_path / platform, platform, skip_runtime_if_missing=True)
+        notice = (tmp_path / platform / "NOTICE").read_text(encoding="utf-8")
+        parts = [item["name"] for item in json.loads((tmp_path / platform / "sbom.cdx.json").read_text(encoding="utf-8"))["components"]]
+        assert ("- BoringSSL " in notice) == ("BoringSSL" in parts) == (platform == "macos-arm64")
+        assert "cpp-httplib" in parts and "Copyright (c) 2017 yhirose" in notice
+
+
+def test_a_licence_text_stands_once_with_everyone_it_names() -> None:
+    mit = "Permission is hereby granted, free of charge,\nprovided that the above\ncopyright notice stays."
+    one, two = (engine_parts._split(f"{title}\n\nCopyright (c) {who}\n\n{mit}") for title, who in (("MIT License", "2020 Ann"), ("The MIT License (MIT)", "2021 Bob")))
+    assert (one[0], two[0]) == (["Copyright (c) 2020 Ann"], ["Copyright (c) 2021 Bob"])
+    assert one[1].endswith(mit) and engine_parts._same(one[1]) == engine_parts._same(two[1]) != engine_parts._same("MIT")
+    font = "This restriction holds without written permission of the\nCopyright Holder(s)."
+    assert engine_parts._split(font) == ([], font), "a line of the terms is no one's name"
+    apache = "Copyright 2022 Eve\n\n   Apache License\n   Version 2.0, January 2004\n\nterms\n\nEND OF TERMS AND CONDITIONS\n"
+    assert engine_parts._split(apache) == (["Copyright 2022 Eve"], "")
+    assert engine_parts._split(apache + "\n APPENDIX: How\n Copyright [yyyy] [name]\n limitations under the License.\n\nAnd more.")[1] == "And more."
+
+
+def test_the_page_of_the_engine_is_what_it_loads_not_what_builds_it() -> None:
+    lock = {
+        "": {"devDependencies": {"svelte": "1", "vite": "1", "ours": "1"}}, "node_modules/ours": {"link": True, "resolved": ""},
+        "node_modules/svelte": {"resolved": "s", "dependencies": {"clsx": "2"}, "peerDependencies": {"typescript": "5", "absent": "1"}},
+        "node_modules/svelte/node_modules/clsx": {"resolved": "c2"}, "node_modules/clsx": {"resolved": "c1"}, "node_modules/vite": {"resolved": "v"}, "node_modules/typescript": {"resolved": "t"},
+    }
+    assert set(engine_parts._in_page(lock)) == {"node_modules/svelte", "node_modules/svelte/node_modules/clsx"}
 
 
 def test_bundle_carries_only_runtime_packages() -> None:
@@ -377,6 +576,7 @@ def _fake_checkout(root: pathlib.Path) -> None:
     for folder, version in (("packages/gateway/node_modules/zip", "2"), ("node_modules/zip", "1"), ("node_modules/vitest", "1")):
         (root / folder).mkdir(parents=True)
         (root / folder / "index.js").write_text(version, encoding="utf-8")
+        (root / folder / "test").mkdir()
     (root / "packages/gateway/package.json").write_text("{}", encoding="utf-8")
 
 
@@ -389,13 +589,14 @@ def test_staged_node_modules_keep_versions_apart(tmp_path: pathlib.Path) -> None
 
     dist = checkout / "packages" / "gateway" / "dist"
     dist.mkdir()
-    for name in ("index.js", "index.d.ts", "index.js.map"):
+    for name in ("index.js", "index.d.ts", "index.js.map", ".tsbuildinfo"):
         (dist / name).write_text("", encoding="utf-8")
     assert sorted(node_runtime.stage_node_modules(checkout, app)) == ["@cocoon/gateway", "zip", "zip"]
     modules = app / "node_modules"
     assert (modules / "zip" / "index.js").read_text(encoding="utf-8") == "1"
     assert (modules / "@cocoon/gateway/node_modules/zip/index.js").read_text(encoding="utf-8") == "2"
     assert [p.name for p in (modules / "@cocoon/gateway/dist").iterdir()] == ["index.js"]
+    assert [p.name for p in (modules / "zip").iterdir()] == ["index.js"]
     assert not (modules / "react").exists() and not (modules / "vitest").exists()
 
 

@@ -408,7 +408,7 @@ def test_excel_xlsx_roundtrip_charts_formulas_eval_and_restore(tmp_path: Path) -
     assert ev["Budget!B8"]["value"] == "Under Budget"
     assert ev["Budget!B9"]["value"] == pytest.approx(9100.0)
 
-    # XIRR is outside Cocoon's 40 DECLARED_COMMON_FORMULAS; excel-mcp-server 2.5.3 evaluates it natively
+    # XIRR is outside Cocoon's 40 DECLARED_COMMON_FORMULAS; excel-mcp-server evaluates it natively
     assert "XIRR" not in evaluation["declaredCommonFormulas"]
     if ev["Budget!C11"]["status"] == "calculated":
         assert ev["Budget!C11"]["value"] == pytest.approx(0.203945, rel=1e-3)

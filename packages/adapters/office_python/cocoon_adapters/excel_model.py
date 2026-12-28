@@ -140,7 +140,7 @@ def _model_cell(cell: Any, cached: Any, evaluated: dict[str, Any] | None) -> dic
         value = _model_value(value)
         if isinstance(value, str) and value in _ERROR_VALUES:
             out["error"] = value
-        elif value is None and status in ("unsupported", "blocked") and load_excel_mcp().available:
+        elif value is None and status in ("unsupported", "blocked"):
             out["error"] = "#NAME?"
         else:
             out["value"] = value

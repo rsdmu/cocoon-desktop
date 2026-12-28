@@ -295,6 +295,7 @@ def verify_bundle(bundle_resources: pathlib.Path, run_live_inference: bool = Tru
                 "HOME": str(tmp_root),
                 "TMPDIR": str(tmp_root),
                 "PYTHONNOUSERSITE": "1",
+                "PYTHONDONTWRITEBYTECODE": "1",
                 "HF_HUB_OFFLINE": "1",
                 "HTTP_PROXY": "http://127.0.0.1:9",
                 "HTTPS_PROXY": "http://127.0.0.1:9",
