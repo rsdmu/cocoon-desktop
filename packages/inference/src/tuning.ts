@@ -11,8 +11,6 @@ export function resolveTuning(wanted: string | undefined): string | undefined {
   if (!given) return undefined;
   const file = path.resolve(given);
   if (!existingFile(file)) throw new Error(`Tuning file not found: ${file}`);
-  // The server reads a comma as the start of a second file.
-  if (file.includes(",")) throw new Error(`The path of a tuning file cannot hold a comma: ${file}`);
   if (!isGguf(file)) throw new Error(`Not a GGUF file, so not a tuning file: ${file}`);
   return file;
 }

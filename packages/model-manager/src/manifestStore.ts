@@ -22,7 +22,7 @@ const VALID_PLATFORMS = new Set<PlatformId>([
   "linux-x64",
   "linux-arm64",
 ]);
-const VALID_ROLES = new Set<ModelFileRole>(["model", "ple_ssd", "mmproj", "tokenizer"]);
+const VALID_ROLES = new Set<ModelFileRole>(["model", "ple_ssd", "mmproj", "tokenizer", "tuning"]);
 const VALID_URL_PROTOCOLS = new Set(["https:", "http:", "file:"]);
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
@@ -120,7 +120,7 @@ function validateFileSpec(raw: unknown, fieldPath: string): ModelFileSpec {
   const roleRaw = requireNonEmptyString(raw.role, `${fieldPath}.role`);
   if (!VALID_ROLES.has(roleRaw as ModelFileRole)) {
     throw new ManifestValidationError(
-      `${fieldPath}.role "${roleRaw}" is invalid (expected model | ple_ssd | mmproj | tokenizer).`,
+      `${fieldPath}.role "${roleRaw}" is invalid (expected model | ple_ssd | mmproj | tokenizer | tuning).`,
     );
   }
   const filename = assertSafeFilename(raw.filename, `${fieldPath}.filename`);
@@ -178,6 +178,9 @@ function validateFileList(rawFiles: unknown, fieldPath: string): ModelFileSpec[]
 
   if (!files.some((file) => file.role === "model")) {
     throw new ManifestValidationError(`${fieldPath} must include at least one file with role "model".`);
+  }
+  if (files.filter((file) => file.role === "tuning").length > 1) {
+    throw new ManifestValidationError(`${fieldPath} can include one file with role "tuning".`);
   }
   return files;
 }
