@@ -4,7 +4,7 @@ import { actions, client, useChanges, useDoc, useMe, useSession } from "../../cl
 import { ClientError } from "../../client/types.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
-import { Button, Dialog, Skeleton, State, toast, useNarrow } from "@cocoon/kit";
+import { Button, Dialog, Notice, Skeleton, State, toast, useNarrow } from "@cocoon/kit";
 import { tell } from "../areas.js";
 import { useWholeActs } from "../chat/acts.js";
 import { answerCommands } from "../shell/commands.js";
@@ -231,6 +231,8 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             onReveal={reveal}
             onClose={close}
           />
+          {/* Quitting now would lose work: it stays in sight, and goes by itself once the disk has it. */}
+          {doc.unwritten && <Notice tone="danger" title={t("unwritten")} className="cv-unwritten" data-testid="cv-unwritten">{t("unwrittenLine")}</Notice>}
           <div className="cv-room">
             <div ref={work} className="cv-work">
               <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
