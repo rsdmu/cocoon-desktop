@@ -103,7 +103,7 @@ def test_an_answer_is_copied_without_the_marks_of_its_sources(person: Person) ->
     held = page.evaluate("""async () => { const [one] = await navigator.clipboard.read();
       return [await (await one.getType("text/plain")).text(), await (await one.getType("text/html")).text()] }""")
     assert held[0] == "The rent is $1,240. Heating is included\n\n- Due on the 1st\n- Paid by cheque."
-    assert "<b>$1,240</b>." in held[1] and "[" not in held[1]
+    assert "<strong>$1,240</strong>." in held[1] and "[" not in held[1]
     # By hand too: the words are selected, then copied with the keys.
     page.evaluate("() => { const all = document.querySelectorAll('.ch-md'); getSelection().selectAllChildren(all[all.length - 1]) }")
     page.keyboard.press("ControlOrMeta+c")

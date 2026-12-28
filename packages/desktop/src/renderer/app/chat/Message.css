@@ -219,7 +219,7 @@ button.ch-steps-line:hover {
   overflow-wrap: anywhere;
 }
 
-.ch-md[data-cited] .ch-md-mark {
+.ch-md-mark {
   user-select: none;
   -webkit-user-select: none;
 }

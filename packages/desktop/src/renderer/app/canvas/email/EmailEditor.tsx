@@ -10,8 +10,8 @@ import { useZoom } from "../context.js";
 import { choose, useChosen } from "../chosen.js";
 import { BlocksEditor } from "../text/BlocksEditor.js";
 import { AddressField } from "./AddressField.js";
-import { bodyFor, toClipboard } from "../../copy.js";
-import { hasWords, nameOf, senderOf } from "./address.js";
+import { toClipboard } from "../../copy.js";
+import { bodyFor, hasWords, nameOf, senderOf } from "./address.js";
 import "./EmailEditor.css";
 
 type Fields = { to?: string[]; cc?: string[]; subject?: string };
