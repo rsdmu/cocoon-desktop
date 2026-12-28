@@ -76,6 +76,11 @@ const LONG = { kind: "text", blocks: Array.from({ length: 14 }, (_, i) => p(`l${
 const SHIFTS = { kind: "sheet", sheets: [{ id: "sh1", name: "Shifts", charts: [], rows: [["Employee", "Place", "Hours", "Rate"], ["Renée Caron", "Café Léo", 7.5, 18.5], ["Zoé Hébert", "École Roy", 6, 19]].map((row) => row.map((value) => ({ value }))) }] };
 const DECK = { kind: "slides", slides: [{ id: "s1", layout: "title", title: "The library", bullets: [], notes: "" }, { id: "s2", layout: "content", title: "Hours", bullets: ["Open on Monday", "Closed on Sunday"], notes: "" }, { id: "s3", layout: "content", title: "Cards", bullets: ["A card is free"], notes: "" }] };
 
+/** A meeting that was recorded, for « Write the notes »: three voices, one without a name, and a line that was typed. */
+const meeting = (names, typed, ...said) => ({ recording: { id: "r_1", title: "", state: "ready", speakers: 3, names, typed: [{ at: 9, text: typed }] }, lines: said.map(([speaker, text], i) => ({ from: i * 5, to: i * 5 + 5, speaker, text })) });
+const CLUB = meeting({ 1: "Ada", 2: "Bo" }, "find the keys", [1, "The rink is free on Sunday evenings."], [2, "So we skate on Sunday at seven, all right?"], [1, "Yes, Sunday."], [3, "I call the city before Thursday."]);
+const CHORALE = meeting({ 1: "Léa", 2: "Hugo" }, "trouver les clés", [1, "La salle est libre le mardi soir."], [2, "Alors on répète le mardi à sept heures ?"], [1, "Oui, le mardi."], [3, "J’appelle la ville avant jeudi."]);
+
 const KEPT = ["I work on Tuesdays and Thursdays", "My dog is called Biscuit", "Keep my emails short"];
 const GARDES = ["Je travaille le mardi et le jeudi", "Mon chien s’appelle Biscuit", "Garde mes courriels courts"];
 
@@ -175,6 +180,9 @@ const TALKS = [
   // A translation adds nothing, and a sheet is made of its own figures.
   ["memory-translate-doc", ["Translate this letter into English"], LETTRE, {}, GARDES],
   ["memory-sheet-edit", ["Add a column with the difference between 2026 and 2025"], budget, {}, KEPT],
+  ["notes-en", [["Write the notes of this meeting", { recordingId: "r_1" }]], null, {}, null, CLUB],
+  // Neither the tone nor the memory: what was said is the only source.
+  ["notes-fr", [["Écris les notes de cette réunion", { recordingId: "r_1" }]], null, { tone: "warm" }, GARDES, CHORALE],
 ];
 
 /** Every request to the server, in order, for each conversation of the list. */
@@ -197,9 +205,9 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
     const bridge = { paths: { modelsDir: dir, dataDir: dir }, cancel: () => undefined, clearCancellation: () => undefined, acquireWarmLlamaSession: async () => session, dispose: async () => undefined };
     const model = createLocalModel({ bridge });
     const sent = [];
-    for (const [title, requests, open, values, told] of TALKS) {
+    for (const [title, requests, open, values, told, held] of TALKS) {
       fs.writeFileSync(at(`${name}.sent`), "");
-      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: recalling(() => told) } : {}) });
+      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: recalling(() => told) } : {}), ...(held ? { recordings: { get: () => ({ ...held.recording, sessionId: box.session.id }), lines: (_id, from) => ({ lines: held.lines.slice(from) }) } } : {}) });
       const doc = open && box.start(structuredClone(open));
       for (const one of requests) {
         const [text, more] = Array.isArray(one) ? one : [one];
