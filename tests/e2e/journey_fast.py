@@ -96,10 +96,17 @@ def test_one_writes_in_a_long_document(person: Person, tmp_path: pathlib.Path) -
     # Only what is in sight is marked, wherever one goes.
     marks = """() => {
       const page = document.querySelector(".cv-desk").getBoundingClientRect();
-      const all = [...CSS.highlights.get("cv-found")].map((one) => one.startContainer.parentElement.getBoundingClientRect());
-      return [all.length, all.filter((box) => box.bottom > page.top && box.top < page.bottom).length];
+      const seen = (el) => { const box = el.getBoundingClientRect(); return box.bottom > page.top && box.top < page.bottom; };
+      const all = [...CSS.highlights.get("cv-found")].map((one) => one.startContainer.parentElement.closest("[data-text]"));
+      const bare = [...document.querySelectorAll(".cv-desk [data-text]")].filter((el) => seen(el) && !all.includes(el));
+      return [all.length, bare.length];
     }"""
     person.work.locator(".cv-desk").evaluate("(desk) => { desk.scrollTop = desk.scrollHeight / 2; }")
     person.page.wait_for_timeout(500)
-    count, seen = person.page.evaluate(marks)
-    assert 0 < seen <= count < 500, (count, seen)
+    count, bare = person.page.evaluate(marks)
+    assert 0 < count < 500 and bare == 0, (count, bare)
+    # A window made much taller shows places that were far away.
+    person.page.set_viewport_size({"width": 1280, "height": 4000})
+    person.page.wait_for_timeout(500)
+    count, bare = person.page.evaluate(marks)
+    assert 0 < count < 1500 and bare == 0, (count, bare)

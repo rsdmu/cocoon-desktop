@@ -81,7 +81,11 @@ export function useWorkFind(doc: CanvasDoc, root: RefObject<HTMLElement | null>)
     const drawn = new MutationObserver(again);
     drawn.observe(room, { subtree: true, childList: true, characterData: true });
     room.addEventListener("scroll", again, { capture: true, passive: true });
+    // A window made taller shows more places.
+    const sized = new ResizeObserver(again);
+    sized.observe(room);
     return () => {
+      sized.disconnect();
       room.removeEventListener("scroll", again, { capture: true });
       drawn.disconnect();
       cancelAnimationFrame(frame);
