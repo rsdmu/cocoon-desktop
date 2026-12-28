@@ -5,7 +5,8 @@
 
 export type LocaleCode = "en" | "fr";
 
-export type TierId = "small" | "medium" | "large";
+/** « Cocoon » is medium, « Cocoon Max » is large. */
+export type TierId = "medium" | "large";
 
 export type PlatformId =
   | "macos-arm64"
@@ -24,35 +25,19 @@ export type TaskShortcut =
 
 export interface ModelTierSpec {
   id: TierId;
-  displayNameEn: string;
-  displayNameFr: string;
   targetRamGb: number;
   defaultContextTokens: number;
   maxOutputTokens: number;
-  modelRepo: string;
-  modelRevision: string;
   modelFilename: string;
-  modelFamily?: string;
-  adapterId?: string;
-  quantization?: string;
+  modelFamily: string;
+  adapterId: string;
+  quantization: string;
   pleFilename?: string;
-  pleSha256?: string;
   pleSizeBytes?: number;
-  supportsLazyPleSsd?: boolean;
+  supportsLazyPleSsd: boolean;
   modelLicense: string;
   modelSha256: string;
   modelSizeBytes: number;
-  estimatedDownloadBytes: Partial<Record<PlatformId, number>> & {
-    "macos-arm64": number;
-    "windows-x64": number;
-  };
-  estimatedInstalledBytes: Partial<Record<PlatformId, number>> & {
-    "macos-arm64": number;
-    "windows-x64": number;
-  };
-  cpuOnlyCapable: boolean;
-  notesEn: string;
-  notesFr: string;
 }
 
 export interface FileGrant {

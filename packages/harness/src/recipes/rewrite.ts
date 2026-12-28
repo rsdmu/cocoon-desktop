@@ -119,7 +119,7 @@ export const rewrite: Recipe = {
       return { kind: "edit", pieces, findings: findingsOf(pieces), notes };
     }
 
-    const groups = grouped(stretches, Math.max(kit.model.profile.limits.wordsPerPiece, 80));
+    const groups = grouped(stretches, Math.max(kit.model.profile.wordsPerPiece, 80));
     const texts: string[] = [];
     const findings: Finding[] = [];
     for (const [i, group] of groups.entries()) {

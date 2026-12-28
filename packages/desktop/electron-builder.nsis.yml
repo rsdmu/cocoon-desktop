@@ -1,7 +1,4 @@
-# Reproducible Windows x64 per-user NSIS installer configuration for Cocoon.
-# Build with:
-#   COCOON_TIER=small|medium|large COCOON_STAGE_DIR=../../packaging/staging/windows-x64-<tier> \
-#   electron-builder --config electron-builder.nsis.yml --win nsis --x64
+# The Windows installer, for one person's account. packaging/build_windows.ps1 calls it with an app already put together.
 #
 # Privacy invariant: zero telemetry, zero silent auto-update server, uninstalling deletes the person's data only on their « Yes ».
 
@@ -22,7 +19,7 @@ files:
   - "!src/renderer/**"
   - "!**/*.map"
 
-# The staged folder is the resources folder: plugins, word, runtimes, models, notices.
+# The staged folder is the resources folder: plugins, word, runtimes, notices.
 # `app` is left out: electron-builder packs it itself, or takes it from --prepackaged.
 extraResources:
   - from: "${env.COCOON_STAGE_DIR}"
@@ -33,11 +30,8 @@ extraResources:
 
 win:
   icon: assets/icon/cocoon.ico
-  target:
-    - target: nsis
-      arch:
-        - x64
-  artifactName: "Cocoon-${env.COCOON_TIER}-win32-x64-setup.${ext}"
+  target: nsis
+  artifactName: "Cocoon-win32-${arch}-setup.${ext}"
   requestedExecutionLevel: asInvoker
   signAndEditExecutable: true
 
@@ -45,6 +39,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowElevation: false
+  # A program that asks for the rights of an administrator: Cocoon never does.
+  packElevateHelper: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
@@ -53,9 +49,9 @@ nsis:
   # Never without asking: assets/installer/uninstall.nsh puts the question.
   deleteAppDataOnUninstall: false
   include: installer/uninstall.nsh
+  # NSIS has one French, taken for French Canada too: named twice, the installer is not made.
   installerLanguages:
     - en_US
-    - fr_CA
     - fr_FR
   language: "1033"
 

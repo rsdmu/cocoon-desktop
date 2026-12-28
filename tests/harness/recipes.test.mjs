@@ -14,7 +14,7 @@ const read = (request, more = {}) => understand({ request, ui: "en", sources: []
 function kitOf(...answers) {
   const prompts = [], shapes = [], held = [];
   const model = {
-    profile: profileFor("Nanbeige4.3-3B"),
+    profile: profileFor("Inkling-2-Mini"),
     countTokens: async (text) => Math.ceil(text.length / 3),
     estimateMs: () => 0,
     generate: async ({ messages, shape }) => {

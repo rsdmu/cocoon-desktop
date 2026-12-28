@@ -72,9 +72,9 @@ describe("long runs of one thing hold nothing up", () => {
 
   it("requests as long as allowed, from the first word to the answer", async () => {
     const said = "Hello Marie,\n\nThe visit is on Friday at 10:30.\n\nThank you,";
-    const small = { ...saying(said), local: async () => ({ profile: profileFor("Nanbeige4.3-3B-Q4_K_M.gguf"), generate: async () => ({ text: said, finish: "stop", usage: { prompt: 9, output: 9 } }), countTokens: async (text) => Math.ceil(text.length / 3), estimateMs: () => 1 }) };
-    await setup({ model: small }).ask("Tell Marie I am late");
-    for (const model of [small, saying(said)]) for (const text of [run("Résume « ", "\n", "x", 19_900), run("Send this to ", ".", "x", 19_900), run("Delete ", " ", "x", 19_900), run("What is ", "\n", "x", 19_900), run("Translate this: ", "-", "x", 19_900), run("", "«", "x", 19_900)]) {
+    const cocoon = { ...saying(said), local: async () => ({ profile: profileFor("Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf"), generate: async () => ({ text: said, finish: "stop", usage: { prompt: 9, output: 9 } }), countTokens: async (text) => Math.ceil(text.length / 3), estimateMs: () => 1 }) };
+    await setup({ model: cocoon }).ask("Tell Marie I am late");
+    for (const model of [cocoon, saying(said)]) for (const text of [run("Résume « ", "\n", "x", 19_900), run("Send this to ", ".", "x", 19_900), run("Delete ", " ", "x", 19_900), run("What is ", "\n", "x", 19_900), run("Translate this: ", "-", "x", 19_900), run("", "«", "x", 19_900)]) {
       await takesLess(3000, async () => {
         const box = setup({ model });
         await box.ask(text, { docId: box.start(mail()).id });

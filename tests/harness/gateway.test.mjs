@@ -14,7 +14,7 @@ function run(local, signal = new AbortController().signal) {
   };
 }
 const model = {
-  profile: profileFor("Nanbeige4.3-3B-Q4_K_M.gguf"),
+  profile: profileFor("Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf"),
   generate: async () => ({ text: "Subject: Meeting\n\nHello Paul,\n\nThe meeting is on Friday.\n\nThank you,", finish: "stop", usage: { prompt: 9, output: 9 } }),
   countTokens: async (text) => Math.ceil(text.length / 3), estimateMs: () => 1,
 };
@@ -30,9 +30,9 @@ it("a full model works through the harness, with steps in words", async () => {
   assert.ok(outcome.pieces.some((p) => p.text.includes("Friday")));
   assert.ok(one.steps.every((s) => s.en && s.fr));
 });
-it("Large is left to the simple way, without a request to it or a step on the screen", async () => {
+it("Max is left to the simple way, without a request to it or a step on the screen", async () => {
   let asked = 0;
-  const one = run(async () => ({ ...model, profile: profileFor("Qwen4-35B-A3B-UD-IQ3_XXS.gguf"), generate: async () => ((asked += 1), model.generate()) }));
+  const one = run(async () => ({ ...model, profile: profileFor("Muse-Glimmer-1.5-30B.gguf"), generate: async () => ((asked += 1), model.generate()) }));
   assert.equal(await viaHarness(one, { sources: [], hint: "email" }), null);
   assert.deepEqual([asked, one.steps], [0, []]);
 });

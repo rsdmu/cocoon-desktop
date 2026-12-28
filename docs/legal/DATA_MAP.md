@@ -48,7 +48,7 @@ It speaks only of the account that removes it: those of other people on the same
 | Access is renewed | Google or Microsoft | The renewal token | No; part of the connection |
 | A web page is read | The site named, and those it redirects to | The address, the IP address, the name « Cocoon ». No cookie | The person gives the address |
 | The Word pane opens | Microsoft (`officeapis.public.onecdn.static.microsoft`) | A request for Microsoft's Office script, with the IP address | Installing the pane |
-| A phone is paired | The phone, on the local network, encrypted | One conversation and its documents, not the memory | Same four digits, then a yes |
+| A phone is paired | The phone, on the local network, encrypted | One conversation and its documents. What it asks is answered with the memory, and may add to it, unless the memory is turned off for phones in the settings. Never the list of what is remembered | Same four digits, then a yes |
 | Spelling is checked, Windows and Linux | A Google delivery server, by default in Electron | A request for a dictionary, with the IP address. Not the text | **No** |
 | A plugin runs a program | Whatever that program contacts | Whatever that program sends; Cocoon cannot prevent it | The person allows the plugin |
 

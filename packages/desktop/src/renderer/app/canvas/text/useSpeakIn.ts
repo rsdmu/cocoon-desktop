@@ -4,6 +4,7 @@ import { isComposing, toast } from "@cocoon/kit";
 import { useStore } from "../../../client/store.js";
 import { useSay, useT } from "../../../i18n/index.js";
 import { voiceWords } from "../../../i18n/voice.js";
+import { useLive } from "../../voice/recorder.js";
 import { useDictation } from "../../voice/useDictation.js";
 import type { EditorCore } from "./core.js";
 import { caret, indexOf, insertText, isText, lengthOf, ordered, type Pos } from "./model.js";
@@ -18,6 +19,7 @@ export function useSpeakIn(core: EditorCore, pane: RefObject<HTMLElement | null>
   const t = useT(voiceWords);
   const say = useSay();
   const status = useStore((s) => s.app?.voice?.state);
+  const recording = useLive() !== null;
   const [wanted, setWanted] = useState(false);
   const [told, setTold] = useState("");
   /** What was written until now, and where it begins. */
@@ -101,7 +103,7 @@ export function useSpeakIn(core: EditorCore, pane: RefObject<HTMLElement | null>
   }, [status, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    has: status !== undefined,
+    has: status !== undefined && !recording,
     state, level, stop, told,
     setup: wanted && status !== "ready",
     closeSetup: () => setWanted(false),

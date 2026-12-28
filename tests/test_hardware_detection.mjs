@@ -12,6 +12,7 @@ import {
   selectTierAndVariant,
 } from "../packages/hardware/dist/index.js";
 import { loadModelManifest } from "../packages/model-manager/dist/index.js";
+import { LEAST_REPORTED_GB } from "../packages/shared/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MANIFEST_PATH = path.resolve(__dirname, "..", "manifests", "models.v1.json");
@@ -30,11 +31,13 @@ function makeSimulatedHardware({
     unifiedMemory: true,
   },
   platformId = "macos-arm64",
+  cpuModel = "Apple M4 Pro",
 } = {}) {
   return detectHardware({
     skipHostProbes: true,
     overrides: {
       platformId,
+      cpuModel,
       totalRamGb,
       freeRamGb,
       gpu,
@@ -148,217 +151,60 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
   });
 });
 
-describe("Tier & higher-precision selection matrix against real manifests/models.v1.json", () => {
-  const matrix = [
-    {
-      ramGb: 8,
-      expectedTier: "small",
-      expectedVariant: "q4_k_m",
-      expectedFamily: "nanbeige4.3-3b",
-      expectedAdapter: "nanbeige-4.3",
-      expectedUpgrade: false,
-      expectedLazyPle: false,
-    },
-    {
-      ramGb: 12,
-      expectedTier: "small",
-      expectedVariant: "q6_k",
-      expectedFamily: "nanbeige4.3-3b",
-      expectedAdapter: "nanbeige-4.3",
-      expectedUpgrade: true,
-      expectedLazyPle: false,
-    },
-    {
-      ramGb: 14,
-      expectedTier: "small",
-      expectedVariant: "q8_0",
-      expectedFamily: "nanbeige4.3-3b",
-      expectedAdapter: "nanbeige-4.3",
-      expectedUpgrade: true,
-      expectedLazyPle: false,
-    },
-    {
-      ramGb: 16,
-      expectedTier: "medium",
-      expectedVariant: "gsq_rco_q2_k_xl",
-      expectedFamily: "inkling-2-mini",
-      expectedAdapter: "inkling-2-mini",
-      expectedUpgrade: false,
-      expectedLazyPle: false,
-    },
-    {
-      ramGb: 20,
-      expectedTier: "medium",
-      expectedVariant: "gsq_rco_iq3_xxs",
-      expectedFamily: "inkling-2-mini",
-      expectedAdapter: "inkling-2-mini",
-      expectedUpgrade: true,
-      expectedLazyPle: false,
-    },
-    {
-      ramGb: 22,
-      expectedTier: "medium",
-      expectedVariant: "gsq_rco_iq3_s",
-      expectedFamily: "inkling-2-mini",
-      expectedAdapter: "inkling-2-mini",
-      expectedUpgrade: true,
-      expectedLazyPle: false,
-    },
-    {
-      ramGb: 24,
-      expectedTier: "large",
-      expectedVariant: "gsq_rco_iq3_xxs",
-      expectedFamily: "qwen4-35b-a3b",
-      expectedAdapter: "qwen4-35b-a3b",
-      expectedUpgrade: false,
-      expectedLazyPle: true,
-    },
-    {
-      ramGb: 32,
-      expectedTier: "large",
-      expectedVariant: "gsq_rco_iq3_s",
-      expectedFamily: "qwen4-35b-a3b",
-      expectedAdapter: "qwen4-35b-a3b",
-      expectedUpgrade: true,
-      expectedLazyPle: true,
-    },
-    {
-      ramGb: 40,
-      expectedTier: "large",
-      expectedVariant: "ud_iq4_xs",
-      expectedFamily: "qwen4-35b-a3b",
-      expectedAdapter: "qwen4-35b-a3b",
-      expectedUpgrade: true,
-      expectedLazyPle: true,
-    },
-    {
-      ramGb: 48,
-      expectedTier: "large",
-      expectedVariant: "ud_q4_k_m",
-      expectedFamily: "qwen4-35b-a3b",
-      expectedAdapter: "qwen4-35b-a3b",
-      expectedUpgrade: true,
-      expectedLazyPle: true,
-    },
-  ];
-
-  for (const row of matrix) {
-    it(`selects ${row.expectedTier}/${row.expectedVariant} (upgrade=${row.expectedUpgrade}, ple=${row.expectedLazyPle}) on ${row.ramGb} GB RAM`, () => {
-      const hw = makeSimulatedHardware({ totalRamGb: row.ramGb });
-      const rec = selectTierAndVariant(hw, REAL_MANIFEST);
-
-      assert.equal(rec.tier, row.expectedTier);
-      assert.equal(rec.variantId, row.expectedVariant);
-      assert.equal(rec.modelFamily, row.expectedFamily);
-      assert.equal(rec.adapterId, row.expectedAdapter);
-      assert.equal(rec.upgradedPrecision, row.expectedUpgrade);
-      assert.equal(rec.useLazyPleSsd, row.expectedLazyPle);
-      assert.equal(rec.executionMode, "gpu");
+describe("Which size a computer gets, with the real manifests/models.v1.json", () => {
+  const nvidia = { available: true, backend: "cuda", name: "NVIDIA GeForce RTX 4090", vramGb: 24, unifiedMemory: false };
+  for (const [what, host, tier] of [
+    ["a Mac with a plain chip", { totalRamGb: 16, cpuModel: "Apple M2" }, "medium"],
+    ["a Mac with a plain chip and much memory", { totalRamGb: 32, cpuModel: "Apple M4" }, "medium"],
+    ["a Mac with a Pro chip and 18 GB", { totalRamGb: 18, cpuModel: "Apple M3 Pro" }, "medium"],
+    ["a Mac with a Pro chip and 24 GB", { totalRamGb: 24, cpuModel: "Apple M4 Pro" }, "large"],
+    ["a Mac with a Max chip", { totalRamGb: 64, cpuModel: "Apple M2 Max" }, "large"],
+    ["a Mac with an Ultra chip", { totalRamGb: 192, cpuModel: "Apple M3 Ultra" }, "large"],
+    // Its card is not used yet: Max would take minutes for its first word.
+    ["a PC with a strong card", { platformId: "windows-x64", totalRamGb: 64, cpuModel: "AMD Ryzen 9", gpu: nvidia }, "medium"],
+    ["a PC whose processor is called Pro", { platformId: "windows-x64", totalRamGb: 64, cpuModel: "AMD Ryzen 7 PRO 7840U" }, "medium"],
+    ["a Mac with an Intel chip", { platformId: "macos-x64", totalRamGb: 64, cpuModel: "Intel Core i9" }, "medium"],
+  ]) {
+    it(`${what}: ${tier}`, () => {
+      const rec = selectTierAndVariant(makeSimulatedHardware(host), REAL_MANIFEST);
+      assert.equal(rec.tier, tier);
+      // The first one is the one that was measured, whatever the memory: a more precise one is only offered.
+      assert.equal(rec.variantId, REAL_MANIFEST.tiers[tier].defaultVariantId);
       assert.equal(rec.memoryCheck.fits, true);
-      assert.equal(rec.memoryCheck.blockingReason, undefined);
-      assert.ok(rec.rationale.length > 0);
     });
   }
 
-  it("upgrades Medium tier to UD-Q4_K_M when preferredTier='medium' on 32 GB RAM", () => {
-    const hw = makeSimulatedHardware({ totalRamGb: 32 });
-    const rec = selectTierAndVariant(hw, REAL_MANIFEST, "medium");
-    assert.equal(rec.tier, "medium");
-    assert.equal(rec.variantId, "ud_q4_k_m");
-    assert.equal(rec.upgradedPrecision, true);
-    assert.equal(rec.memoryCheck.fits, true);
+  it("takes a version trained for Cocoon before the one that is measured", () => {
+    const manifest = structuredClone(REAL_MANIFEST);
+    manifest.tiers.medium.variants[1].files.push({ role: "tuning", filename: "t.gguf", sizeBytes: 1 });
+    const at = (totalRamGb) => selectTierAndVariant(makeSimulatedHardware({ totalRamGb, cpuModel: "Apple M4" }), manifest).variantId;
+    assert.equal(at(24), manifest.tiers.medium.variants[1].id);
+    assert.equal(at(16), manifest.tiers.medium.defaultVariantId, "it needs more memory than there is");
   });
 
-  it("handles real BIOS/kernel-reserved RAM on 8/16/32 GB machines without falsely rejecting or downgrading", () => {
-    const real8g = makeSimulatedHardware({ totalRamGb: 7.75 });
-    const rec8 = selectTierAndVariant(real8g, REAL_MANIFEST);
-    assert.equal(rec8.tier, "small");
-    assert.equal(rec8.variantId, "q4_k_m");
-    assert.equal(rec8.memoryCheck.fits, true);
-
-    const real16g = makeSimulatedHardware({ totalRamGb: 15.61 });
-    const rec16 = selectTierAndVariant(real16g, REAL_MANIFEST);
-    assert.equal(rec16.tier, "medium");
-    assert.equal(rec16.variantId, "gsq_rco_q2_k_xl");
-    assert.equal(rec16.memoryCheck.fits, true);
-
-    const real32g = makeSimulatedHardware({ totalRamGb: 31.33 });
-    const rec32 = selectTierAndVariant(real32g, REAL_MANIFEST);
-    assert.equal(rec32.tier, "large");
-    assert.equal(rec32.variantId, "gsq_rco_iq3_s");
-    assert.equal(rec32.upgradedPrecision, true);
-    assert.equal(rec32.memoryCheck.fits, true);
-
-    // Genuinely undersized 6 GB machine must still be refused for 8 GB Small tier
-    const real6g = makeSimulatedHardware({ totalRamGb: 6.0 });
-    const fit6 = checkMemoryFit(real6g, REAL_MANIFEST.tiers.small.variants[0]);
-    assert.equal(fit6.fits, false);
+  it("a computer sold with 16 GB tells of a little less, and is taken", () => {
+    const fits = (totalRamGb) => selectTierAndVariant(makeSimulatedHardware({ totalRamGb, cpuModel: "Apple M2" }), REAL_MANIFEST).memoryCheck.fits;
+    assert.equal(fits(15.61), true);
+    assert.equal(fits(LEAST_REPORTED_GB), true);
+    assert.equal(fits(LEAST_REPORTED_GB - 0.1), false);
+    assert.equal(fits(8), false);
   });
 });
 
-describe("Safety checks — Qwen4 lazy PLE SSD warning, disk downgrade, RAM block, and CPU fallback", () => {
-  it("sets useLazyPleSsd=true and warns clearly when Qwen4 PLE shard is on non-SSD storage", () => {
-    const hddHost = makeSimulatedHardware({
-      totalRamGb: 24,
-      freeDiskGb: 120,
-      isSsd: false,
-    });
-    const rec = selectTierAndVariant(hddHost, REAL_MANIFEST);
-    assert.equal(rec.tier, "large");
-    assert.equal(rec.variantId, "gsq_rco_iq3_xxs");
-    assert.equal(rec.useLazyPleSsd, true);
-    assert.equal(rec.memoryCheck.fits, true);
-    assert.ok(
-      rec.memoryCheck.warnings.some((w) => /non-SSD/i.test(w) && /PLE/i.test(w)),
-      `Expected non-SSD PLE warning, got: ${JSON.stringify(rec.memoryCheck.warnings)}`,
-    );
-
-    const strictCheck = checkMemoryFit(
-      hddHost,
-      REAL_MANIFEST.tiers.large.variants[0],
-      { strictSsdForLazyPle: true },
-    );
-    assert.equal(strictCheck.fits, false);
-    assert.match(strictCheck.blockingReason ?? "", /SSD required/i);
-  });
-
-  it("gracefully downgrades from Large to Medium when disk lacks space for Qwen4 PLE shard", () => {
-    const constrainedDiskHost = makeSimulatedHardware({
-      totalRamGb: 24,
-      freeDiskGb: 20,
-      isSsd: true,
-    });
-    const rec = selectTierAndVariant(constrainedDiskHost, REAL_MANIFEST);
+describe("Safety checks — disk, memory and CPU fallback", () => {
+  it("falls back on Cocoon when the disk has no room for Max", () => {
+    const rec = selectTierAndVariant(makeSimulatedHardware({ totalRamGb: 24, freeDiskGb: 12 }), REAL_MANIFEST);
     assert.equal(rec.tier, "medium");
-    assert.equal(rec.variantId, "gsq_rco_iq3_s");
-    assert.equal(rec.useLazyPleSsd, false);
     assert.equal(rec.memoryCheck.fits, true);
-    assert.match(rec.rationale, /Downgraded from large to medium/i);
-    assert.match(rec.rationale, /disk space/i);
   });
 
-  it("gracefully downgrades to Small when disk only fits Small tier", () => {
-    const tinyDiskHost = makeSimulatedHardware({
-      totalRamGb: 24,
-      freeDiskGb: 6.5,
-      isSsd: true,
-    });
-    const rec = selectTierAndVariant(tinyDiskHost, REAL_MANIFEST);
-    assert.equal(rec.tier, "small");
-    assert.equal(rec.variantId, "q8_0");
-    assert.equal(rec.memoryCheck.fits, true);
-    assert.match(rec.rationale, /Downgraded from large to small/i);
-  });
-
-  it("refuses launch safely when neither RAM nor disk can fit minimum tier", () => {
-    const lowRamHost = makeSimulatedHardware({ totalRamGb: 4, freeDiskGb: 100 });
-    const lowRamRec = selectTierAndVariant(lowRamHost, REAL_MANIFEST);
-    assert.equal(lowRamRec.tier, "small");
+  it("is Cocoon, with the reason, when neither memory nor disk is enough", () => {
+    const lowRamRec = selectTierAndVariant(makeSimulatedHardware({ totalRamGb: 4, freeDiskGb: 100 }), REAL_MANIFEST);
+    assert.equal(lowRamRec.tier, "medium");
     assert.equal(lowRamRec.memoryCheck.fits, false);
     assert.match(lowRamRec.memoryCheck.blockingReason ?? "", /Insufficient system RAM/i);
 
-    const noDiskHost = makeSimulatedHardware({ totalRamGb: 16, freeDiskGb: 1 });
-    const noDiskRec = selectTierAndVariant(noDiskHost, REAL_MANIFEST);
+    const noDiskRec = selectTierAndVariant(makeSimulatedHardware({ totalRamGb: 16, freeDiskGb: 1 }), REAL_MANIFEST);
     assert.equal(noDiskRec.memoryCheck.fits, false);
     assert.match(noDiskRec.memoryCheck.blockingReason ?? "", /Insufficient free disk space/i);
   });
@@ -393,7 +239,7 @@ describe("Safety checks — Qwen4 lazy PLE SSD warning, disk downgrade, RAM bloc
       },
     });
     const lowVramRec = selectTierAndVariant(lowVramHost, REAL_MANIFEST);
-    assert.equal(lowVramRec.tier, "large");
+    assert.equal(lowVramRec.tier, "medium");
     assert.equal(lowVramRec.executionMode, "cpu");
     assert.ok(lowVramRec.memoryCheck.warnings.some((w) => /VRAM/i.test(w)));
 
@@ -409,8 +255,7 @@ describe("Safety checks — Qwen4 lazy PLE SSD warning, disk downgrade, RAM bloc
       },
     });
     const strongCudaRec = selectTierAndVariant(strongCudaHost, REAL_MANIFEST);
-    assert.equal(strongCudaRec.tier, "large");
-    assert.equal(strongCudaRec.variantId, "gsq_rco_iq3_s");
+    assert.equal(strongCudaRec.tier, "medium");
     assert.equal(strongCudaRec.executionMode, "gpu");
   });
 });

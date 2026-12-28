@@ -78,12 +78,22 @@ export const fail = {
     )),
   noBackup: () =>
     new GatewayError("not_found", w("There is no earlier version of this file.", "Il n’y a pas de version antérieure de ce fichier.")),
-  notFoundNorRead: (names: string[]) => {
+  /** `names`: those that cannot be read. `left`: there are others, that the time given to the search did not reach. */
+  notFoundNorRead: (names: string[], left: boolean) => {
     const list = names.slice(0, 5).join(", ");
     const more = names.length - 5;
+    const said = (found: string, refused: string, goOn: string): string => found + (names.length ? refused : "") + (left ? goOn : "");
     return new GatewayError("unsupported", w(
-      `I found nothing about this in the files I could read. I could not read ${list}${more > 0 ? ` and ${more} more` : ""}: the answer may be there.`,
-      `Je n’ai rien trouvé à ce sujet dans les fichiers que j’ai pu lire. Je n’ai pas pu lire ${list}${more > 0 ? ` et ${more} de plus` : ""} : la réponse s’y trouve peut-être.`,
+      said(
+        "I found nothing about this in the files I could read.",
+        ` I could not read ${list}${more > 0 ? ` and ${more} more` : ""}: the answer may be there.`,
+        " I have not read them all yet, ask again and I go on.",
+      ),
+      said(
+        "Je n’ai rien trouvé à ce sujet dans les fichiers que j’ai pu lire.",
+        ` Je n’ai pas pu lire ${list}${more > 0 ? ` et ${more} de plus` : ""} : la réponse s’y trouve peut-être.`,
+        " Je ne les ai pas encore tous lus, redemandez et je continue.",
+      ),
     ));
   },
   searchFailed: (cause: unknown) =>

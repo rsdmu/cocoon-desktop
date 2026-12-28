@@ -7,7 +7,7 @@ import type { PlatformId, SetupFailure, TierId } from "@cocoon/shared";
 export type ModelFileRole = "model" | "ple_ssd" | "mmproj" | "tokenizer" | "tuning";
 
 /**
- * Single verified file shard belonging to a model variant or fine-tuned checkpoint.
+ * Single verified file shard belonging to a model variant.
  */
 export interface ModelFileSpec {
   role: ModelFileRole;
@@ -55,28 +55,6 @@ export interface ModelTierEntry {
 }
 
 /**
- * Independent fine-tuned checkpoint entry that can be registered and activated
- * without modifying the Cocoon desktop application binary.
- */
-export interface FineTunedCheckpointSpec {
-  id: string;
-  name: string;
-  tier: TierId;
-  baseModel: string;
-  modelFamily: string;
-  adapterId: string;
-  license: string;
-  quantization: string;
-  checkpointVersion: string;
-  minSystemRamGb: number;
-  estimatedRuntimeRamGb: number;
-  requiresSsdForLazyPle?: boolean;
-  createdAt?: string;
-  notes?: string;
-  files: ModelFileSpec[];
-}
-
-/**
  * Compatibility metadata for a versioned model manifest.
  */
 export interface ManifestCompatibility {
@@ -94,7 +72,6 @@ export interface VersionedModelManifest {
   releasedAt: string;
   compatibility: ManifestCompatibility;
   tiers: Record<TierId, ModelTierEntry>;
-  fineTunedCheckpoints: FineTunedCheckpointSpec[];
 }
 
 /**
@@ -114,7 +91,6 @@ export interface InstalledModelFile {
  */
 export interface InstalledModelRecord {
   tier: TierId;
-  sourceKind: "manifest_variant" | "fine_tuned_checkpoint";
   variantId: string;
   manifestVersion: string;
   modelFamily: string;
@@ -125,8 +101,6 @@ export interface InstalledModelRecord {
   requiresSsdForLazyPle: boolean;
   files: InstalledModelFile[];
   activatedAt: string;
-  checkpointId?: string;
-  checkpointVersion?: string;
 }
 
 /**
@@ -167,7 +141,7 @@ export interface DownloadProgress {
  * Options for `downloadVerifiedFile` and `downloadVariant`.
  */
 export interface DownloadOptions {
-  /** Other folders where a file may already lie: the model that came with the installer. It is checked, and used from there. */
+  /** Other folders where a file may already lie, beside a checkout for example. It is checked, and used from there. */
   alsoIn?: readonly string[];
   /** Per-request inactivity timeout in milliseconds. Defaults to 30000 ms. */
   timeoutMs?: number;

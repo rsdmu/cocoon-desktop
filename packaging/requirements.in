@@ -1,0 +1,14 @@
+# Every Python package that ships, also those that others need: none comes in unseen.
+# excel-mcp-server also asks for pydantic and mcp, for the server that Cocoon does not run: calculating formulas needs neither.
+# After a change: the command at the top of requirements.txt, then docs/MANIFESTS.json and pyproject.toml.
+et-xmlfile==2.0.0
+excel-mcp-server==2.5.8
+lxml==6.2.1
+olefile==0.47
+openpyxl==3.1.5
+pillow==13.0.0
+pypdfium2==5.16.0
+python-docx==1.2.0
+python-pptx==1.0.2
+typing-extensions==4.16.0
+xlsxwriter==3.3.7

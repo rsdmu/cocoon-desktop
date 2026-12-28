@@ -1,0 +1,150 @@
+/* A meeting: what is said, when, and by whom. */
+.mt-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-3);
+}
+
+.mt-clock,
+.mt-lines time {
+  color: var(--ct-ink-2);
+  font-size: var(--ct-text-s);
+  font-variant-numeric: var(--ct-figures);
+  line-height: var(--ct-leading-m);
+}
+
+.mt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-5);
+  justify-items: start;
+  padding-bottom: var(--ct-space-5);
+}
+
+.mt p {
+  margin: 0;
+}
+
+.mt-lines {
+  display: grid;
+  gap: var(--ct-space-5);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mt-lines > li {
+  display: grid;
+  grid-template-columns: calc(2 * var(--ct-space-8) - var(--ct-space-1)) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.mt[data-told] .mt-lines > li {
+  grid-template-columns: calc(2 * var(--ct-space-8) - var(--ct-space-1)) calc(3 * var(--ct-space-8)) minmax(0, 1fr);
+}
+
+/* What is far is not laid out: four hours are thousands of lines. */
+.mt-lines > li:nth-last-child(n + 20) {
+  contain-intrinsic-size: auto 24px;
+  content-visibility: auto;
+}
+
+.mt-lines p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* One's own words, as in the thread. */
+.mt-lines [data-mine] p {
+  color: var(--ct-ink-3);
+}
+
+.mt-speaker {
+  padding-inline-end: var(--ct-space-3);
+}
+
+.mt-speaker button {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-xs);
+  background: none;
+  color: var(--ct-ink-2);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.mt-speaker button:hover {
+  color: var(--ct-ink);
+}
+
+.mt-speaker button:focus-visible,
+.mt-elsewhere:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-ring-offset-word);
+}
+
+.mt-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-3);
+  width: 100%;
+}
+
+.mt-who > p {
+  flex: 1 1 240px;
+  color: var(--ct-ink-2);
+}
+
+.mt-state {
+  color: var(--ct-ink-2);
+}
+
+.mt-state p {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+}
+
+.mt-elsewhere {
+  position: fixed;
+  z-index: var(--ct-z-toast);
+  bottom: calc(var(--ct-gut) + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--ct-gut));
+  min-height: var(--ct-h);
+  box-sizing: border-box;
+  padding: var(--ct-space-1) var(--ct-space-4);
+  border-radius: var(--ct-radius-m);
+  background: var(--ct-surface);
+  box-shadow: var(--ct-shadow-float);
+  color: var(--ct-ink);
+  font-size: var(--ct-text-s);
+  text-decoration: none;
+  transform: translateX(-50%);
+}
+
+/* Under a document, it stands above the line where one asks. */
+.sh-app:has(.sh-foot) .mt-elsewhere {
+  bottom: calc(var(--sh-foot) + 2 * var(--ct-gut) + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 760px) {
+  .mt[data-told] .mt-lines > li {
+    grid-template-columns: calc(2 * var(--ct-space-8) - var(--ct-space-1)) minmax(0, 1fr);
+  }
+
+  .mt[data-told] .mt-lines p {
+    grid-column: 1 / -1;
+  }
+}

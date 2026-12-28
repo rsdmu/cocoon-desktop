@@ -133,27 +133,25 @@ test("the guard of a text takes no time", () => {
 
 test("the body: no thoughts under a grammar, the form in words, usage and speed", async () => {
   const transport = scripted(words("parking"));
-  const model = createLlamaModel({ transport, profile: profileFor("Qwen4-35B-A3B.gguf") });
+  const model = createLlamaModel({ transport, profile: profileFor("Muse-Glimmer-1.5-30B.gguf") });
   const result = await model.generate({ ...ask, think: true, shape: choice(["parking"]) });
   const [body] = transport.bodies;
   assert.equal(result.text, "parking");
-  assert.equal(body.reasoning_effort, "off");
+  assert.deepEqual([body.reasoning_effort, body.thinking_budget_tokens], ["low", undefined]);
   assert.match(body.messages[0].content, /exactly one of these.*parking, none$/);
   assert.deepEqual(result.usage, { prompt: 900, output: 20, cached: 100 });
   assert.equal(model.estimateMs(800, 20), 2000);
 });
 
 test("each request replaces the effort the server was started with", async () => {
-  const { createQwen4Adapter } = await import("../../packages/model-adapters/dist/index.js");
-  const args = createQwen4Adapter().buildServerArgs({ modelPath: "/m.gguf", contextTokens: 16384, maxOutputTokens: 2400, threads: 4, executionMode: "gpu", gpuLayers: 99, host: "127.0.0.1", port: 1, cachePrompt: true });
+  const { glimmerAdapter } = await import("../../packages/model-adapters/dist/index.js");
+  const args = glimmerAdapter.buildServerArgs({ modelPath: "/m.gguf", contextTokens: 16384, maxOutputTokens: 2400, threads: 4, executionMode: "gpu", gpuLayers: 99, host: "127.0.0.1", port: 1, cachePrompt: true });
   assert.ok(args.includes("--reasoning-effort"), "without this flag the rule is not needed");
   const transport = scripted(words("Yes."));
-  const model = createLlamaModel({ transport, profile: profileFor("Qwen4-35B-A3B.gguf") });
+  const model = createLlamaModel({ transport, profile: profileFor("Muse-Glimmer-1.5-30B.gguf") });
   for (const think of [false, true]) await model.generate({ ...ask, think });
-  // The template refuses « no thinking » beside any effort but « off ».
-  const [off, on] = transport.bodies;
-  assert.deepEqual([off.reasoning_effort, off.chat_template_kwargs], ["off", undefined]);
-  assert.deepEqual([on.reasoning_effort, on.chat_template_kwargs], ["low", { enable_thinking: true }]);
+  // The template takes no effort at all for the longest thinking, and « off » is an error for it.
+  assert.deepEqual(transport.bodies.map((body) => [body.reasoning_effort, body.thinking_budget_tokens]), [["low", undefined], ["low", 768]]);
 });
 
 test("a model that thinks even when told not to is held to the opening of an answer, which nobody sees", async () => {
@@ -176,7 +174,20 @@ test("a model that thinks even when told not to is held to the opening of an ans
   const asked = async (more, of = profile) => { const transport = scripted(words("parking")); await createLlamaModel({ transport, profile: of }).generate({ ...ask, ...more }); return transport.bodies[0].grammar; };
   assert.match(await asked({ shape: choice(["parking"]) }), /^root ::= <\|message_model\|> <\|content_text\|> answer\nanswer ::= .*parking/);
   assert.equal(await asked({ think: true }), undefined, "it may think when it is asked to");
-  assert.equal(await asked({}, profileFor("Nanbeige4.3-3B.gguf")), undefined);
+  assert.equal(await asked({}, profileFor("a-model-nobody-knows.gguf")), undefined);
+});
+
+test("Cocoon Max is held to the opening of its own template, and stops before a second message", async () => {
+  const profile = profileFor("Muse-Glimmer-1.5-30B.gguf");
+  const transport = scripted([" to", "=us", "er<|message|>It is", " open."].map((content) => ({ choices: [{ delta: { content } }] })).concat({ choices: [{ delta: {}, finish_reason: "stop" }] }), words("Yes."), words("Yes."));
+  const model = createLlamaModel({ transport, profile });
+  assert.equal((await model.generate(ask)).text, "It is open.");
+  await model.generate({ ...ask, stop: ["END"] });
+  await model.generate({ ...ask, think: true });
+  const [plain, stopped, thought] = transport.bodies;
+  assert.equal(plain.grammar, 'root ::= " to" "=user" <|message|> answer\nanswer ::= [^\\x00]*');
+  assert.deepEqual([plain.stop, stopped.stop], [["<|start|>"], ["END", "<|start|>"]]);
+  assert.deepEqual([thought.stop, thought.grammar], [undefined, undefined], "its thoughts are a message of their own");
 });
 
 test("the first word that counts comes after the opening", async () => {
@@ -185,7 +196,7 @@ test("the first word that counts comes after the opening", async () => {
   const result = await createLlamaModel({ transport, profile: profileFor("inkling-2") }).generate({ ...ask, topProbs: 3 });
   assert.deepEqual(result.probs.map((one) => one.token), ["yes"]);
   const room = async (name) => { const asked = scripted(words("yes")); await createLlamaModel({ transport: asked, profile: profileFor(name) }).generate({ ...ask, maxTokens: 1 }); return asked.bodies[0].max_tokens; };
-  assert.deepEqual([await room("inkling-2"), await room("Nanbeige4.3-3B")], [3, 1], "the opening takes no room from the answer");
+  assert.deepEqual([await room("inkling-2"), await room("x")], [3, 1], "the opening takes no room from the answer");
 });
 
 test("a loop is tried once more, unless its words were shown", async () => {
@@ -246,7 +257,7 @@ async function onTheWire(t, ...pieces) {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
-  return createLlamaModel({ transport: loopbackTransport(`http://127.0.0.1:${server.address().port}`), profile: profileFor("Qwen4-35B-A3B-Q4_K_M.gguf", { contextTokens: 8192 }) });
+  return createLlamaModel({ transport: loopbackTransport(`http://127.0.0.1:${server.address().port}`), profile: profileFor("Muse-Glimmer-1.5-30B.gguf", { contextTokens: 8192 }) });
 }
 
 const reading = (processed) => ({ choices: [{ finish_reason: null, index: 0, delta: { role: "assistant", content: null } }], prompt_progress: { total: 960, cache: 0, processed } });

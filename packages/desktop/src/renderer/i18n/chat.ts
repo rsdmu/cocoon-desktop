@@ -175,6 +175,10 @@ export const chatWords = words({
 
 /** Counted words, singular then plural, for `plural()`. */
 export const counted = {
+  left: {
+    en: ["One file is still to be read. Ask again, and Cocoon goes on from there.", "{n} files are still to be read. Ask again, and Cocoon goes on from there."],
+    fr: ["Il reste un fichier à lire. Redemandez, et Cocoon reprendra là où il s’est arrêté.", "Il reste {n} fichiers à lire. Redemandez, et Cocoon reprendra là où il s’est arrêté."],
+  },
   changes: { en: ["{n} change proposed", "{n} changes proposed"], fr: ["{n} modification proposée", "{n} modifications proposées"] },
   differences: { en: ["{n} difference", "{n} differences"], fr: ["{n} différence", "{n} différences"] },
   accepted: { en: ["{n} accepted", "{n} accepted"], fr: ["{n} acceptée", "{n} acceptées"] },

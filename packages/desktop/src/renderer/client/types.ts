@@ -2,7 +2,7 @@ import type {
   Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
   ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult, MemoryLine,
   HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
-  SessionSummary, Settings, WordStatus, VoiceStatus, Block, Bilingual, ErrorCode,
+  SessionSummary, Settings, Recording, Spoken, WordStatus, VoiceStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
 
 /** One method for one route of `gateway.ts` in @cocoon/shared. `HttpClient` speaks to the gateway, `MockClient` to itself. */
@@ -92,6 +92,8 @@ export interface CocoonClient {
   patchSettings(values: Partial<Settings>): Promise<Settings>;
   resetSettings(keys?: string[]): Promise<Settings>;
   model(): Promise<ModelReadinessStatus>;
+  /** The person begins to write: the assistant gets ready meanwhile. */
+  warmModel(): Promise<void>;
   prepareModel(upgrade?: boolean): Promise<void>;
   cancelModel(): Promise<ModelReadinessStatus>;
   rollbackModel(): Promise<ModelReadinessStatus>;
@@ -100,6 +102,18 @@ export interface CocoonClient {
   /** One part of what is being said; the answer holds all of it so far. */
   dictate(id: string, part: number, last: boolean, wav: Blob, signal?: AbortSignal): Promise<{ text: string }>;
   dropDictation(id: string): Promise<void>;
+
+  recordings(sessionId: string): Promise<Recording[]>;
+  createRecording(sessionId: string, title: string): Promise<Recording>;
+  /** Names of speakers by their number; an empty one takes it back. */
+  patchRecording(id: string, values: { names: Record<number, string> }): Promise<Recording>;
+  /** The same part again changes nothing: it is sent until it is answered. */
+  sendSound(id: string, part: number, wav: Blob): Promise<Recording>;
+  deleteSound(id: string): Promise<Recording>;
+  /** 500 at most from `from` on. */
+  recordingLines(id: string, from: number): Promise<{ lines: Spoken[]; total: number }>;
+  typeInRecording(id: string, text: string): Promise<Recording>;
+  moveRecording(id: string, to: "pause" | "resume" | "finish"): Promise<Recording>;
   diagnostics(): Promise<DiagnosticsInfo>;
   licences(): Promise<string>;
 }

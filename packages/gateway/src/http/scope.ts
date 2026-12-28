@@ -20,7 +20,7 @@ import { STEP } from "../engine/words.js";
 import type { Services } from "../ports.js";
 import { notAllowed } from "./errors.js";
 
-type Ports = Pick<Services, "devices" | "sessions">;
+type Ports = Pick<Services, "devices" | "sessions" | "memory">;
 
 /** What one device may reach. `devices.allows` decides; this only finds what to ask it. */
 export interface Guard {
@@ -40,10 +40,12 @@ export interface Guard {
   seesMessage(message: Pick<ChatMessage, "sessionId" | "docId">): boolean;
   /** The same for what only names its message: a word that comes, a step, an approval. */
   seesPart(sessionId: string, messageId: string): boolean;
+  /** The memory serves what is asked from here. On a phone: when the person left it on for phones. */
+  remembers(sessionId: string): boolean;
 }
 
 export function createGuard(ports: Ports, device: Device): Guard {
-  const { devices, sessions } = ports;
+  const { devices, sessions, memory } = ports;
   const scope = device.scope;
   const narrow = scope.sessionId !== null || scope.docId !== null;
   const must = (allowed: boolean): void => {
@@ -71,6 +73,13 @@ export function createGuard(ports: Ports, device: Device): Guard {
       if (scope.docId === null) return devices.allows(scope, { sessionId });
       try {
         return seesMessage(sessions.getMessage(messageId));
+      } catch {
+        return false;
+      }
+    },
+    remembers(sessionId) {
+      try {
+        return memory.open({ sessionId, device }) === "open";
       } catch {
         return false;
       }
@@ -124,8 +133,17 @@ const comparisonFor = ({ before, after, differences, notes }: Comparison): Compa
   notes,
 });
 
-/** What a step says of the memory is for the computer. */
+/** A step that says what was read in the memory. */
 const ofMemory = ({ label }: RunStep): boolean => label.en === STEP.memory.en;
+
+/** For a phone that the memory is off for. That a line was deleted may be said there: which one, only on the computer. */
+function withoutMemory({ used: _used, offer: _offer, forgotten, ...shown }: ChatMessage): ChatMessage {
+  return {
+    ...shown,
+    ...(forgotten ? { forgotten: { id: forgotten.id, text: "…", createdAt: forgotten.createdAt, ...(forgotten.undone ? { undone: true } : {}) } } : {}),
+    steps: shown.steps.filter((step) => !ofMemory(step)),
+  };
+}
 
 /** What was said in another conversation is not shown beside an answer; the marks of the other sources keep their order. */
 function withoutOthers(message: ChatMessage): ChatMessage {
@@ -142,13 +160,8 @@ function withoutOthers(message: ChatMessage): ChatMessage {
 export function messageFor(guard: Guard, whole: ChatMessage): ChatMessage {
   if (!guard.narrow) return whole;
   const message = withoutOthers(whole);
-  // The memory is not the phone's to read, nor to write in.
-  const { used: _used, offer: _offer, forgotten, ...shown } = message;
   return {
-    ...shown,
-    // That a line was deleted may be said here: which one, only on the computer.
-    ...(forgotten ? { forgotten: { id: forgotten.id, text: "…", createdAt: forgotten.createdAt, ...(forgotten.undone ? { undone: true } : {}) } } : {}),
-    steps: message.steps.filter((step) => !ofMemory(step)),
+    ...(guard.remembers(message.sessionId) ? message : withoutMemory(message)),
     citations: message.citations.map(nameOnly),
     ...(message.compared ? { compared: comparisonFor(message.compared) } : {}),
     attachments: message.attachments.map((one) => ("path" in one ? { ...one, path: one.name } : one)),
@@ -188,11 +201,11 @@ export function opsOf(guard: Guard, { content }: CanvasDoc, ops: DocOp[]): DocOp
   }));
 }
 
-/** How the page looks and speaks. The letterhead, the vocabulary and the folders say who the person is. */
+/** How the page looks and speaks, and if the memory is open to it. The letterhead, the vocabulary and the folders say who the person is. */
 export function settingsFor(guard: Guard, settings: Settings): Settings {
   if (guard.isAdmin()) return settings;
-  const { locale, theme, textSize, tone, shortcuts } = settings;
-  return { ...DEFAULT_SETTINGS, locale, theme, textSize, tone, shortcuts };
+  const { locale, theme, textSize, tone, shortcuts, useMemory, memoryOnPhone } = settings;
+  return { ...DEFAULT_SETTINGS, locale, theme, textSize, tone, shortcuts, useMemory, memoryOnPhone };
 }
 
 export function stateFor(guard: Guard, device: Device, state: AppState): AppState {
@@ -225,7 +238,7 @@ export function eventFor(guard: Guard, device: Device, event: GatewayEvent): Gat
     case "session_deleted":
       return guard.sees(event.sessionId) ? event : null;
     case "step":
-      return !ofMemory(event.step) && guard.seesPart(event.sessionId, event.messageId) ? event : null;
+      return guard.seesPart(event.sessionId, event.messageId) && (!ofMemory(event.step) || guard.remembers(event.sessionId)) ? event : null;
     case "delta":
       return guard.seesPart(event.sessionId, event.messageId) ? event : null;
     case "message":

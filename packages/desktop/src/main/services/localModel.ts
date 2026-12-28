@@ -13,10 +13,11 @@ const SILENCE_MS = 5 * 60_000;
  */
 const AT_ONCE: ReadonlySet<Making> = new Set<Making>(["text"]);
 
+/** A file that Cocoon knows: one of a size that is gone stays on the disk, and does not make the assistant ready. */
 function hasModelFile(folder: string, depth = 2): boolean {
   try {
     return fs.readdirSync(folder, { withFileTypes: true }).some((entry) => {
-      if (/\.gguf$/i.test(entry.name)) return true;
+      if (/\.gguf$/i.test(entry.name) && profileFor(entry.name).family !== "unknown") return true;
       return depth > 0 && entry.isDirectory() && hasModelFile(path.join(folder, entry.name), depth - 1);
     });
   } catch {
@@ -184,11 +185,9 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
           if (finish !== "stop") input.onCut?.();
           return text.trim();
         }
-        const small = session.runtime.getActiveAdapter()?.id === "nanbeige-4.3";
         const done = await session.runtime.streamChatCompletion({
           messages: messages.map((one) => ({ ...one, content: withoutMarks(one.content) })),
           maxTokens: session.maxOutputTokens,
-          ...(small ? { reasoningEffort: "off" as const, chatTemplateKwargs: { enable_thinking: false } } : {}),
           signal: session.signal,
           timeoutMs: SILENCE_MS,
           onToken: (delta) => give(thoughts.push(delta)),

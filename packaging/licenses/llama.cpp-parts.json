@@ -1,0 +1,1332 @@
+{
+ "release": "b13171",
+ "groups": [
+  {
+   "text": "",
+   "parts": [
+    {
+     "name": "BoringSSL",
+     "version": "b13171",
+     "license": "Apache-2.0",
+     "copyright": "",
+     "platforms": [
+      "macos-arm64",
+      "macos-x64",
+      "windows-arm64",
+      "windows-x64"
+     ]
+    },
+    {
+     "name": "SHA-1 by Steve Reid",
+     "version": "b13171",
+     "license": "LicenseRef-public-domain",
+     "copyright": ""
+    },
+    {
+     "name": "SHA-256 by Igor Pavlov",
+     "version": "b13171",
+     "license": "LicenseRef-public-domain",
+     "copyright": ""
+    },
+    {
+     "name": "miniaudio",
+     "version": "b13171",
+     "license": "Unlicense OR MIT-0",
+     "copyright": ""
+    },
+    {
+     "name": "stb_image",
+     "version": "b13171",
+     "license": "MIT OR Unlicense",
+     "copyright": ""
+    },
+    {
+     "name": "subprocess.h",
+     "version": "b13171",
+     "license": "Unlicense",
+     "copyright": ""
+    },
+    {
+     "name": "big-integer",
+     "version": "b13171",
+     "license": "Unlicense",
+     "copyright": ""
+    },
+    {
+     "name": "@internationalized/date",
+     "version": "3.12.2",
+     "license": "Apache-2.0",
+     "copyright": ""
+    },
+    {
+     "name": "@swc/helpers",
+     "version": "0.5.24",
+     "license": "Apache-2.0",
+     "copyright": ""
+    },
+    {
+     "name": "axobject-query",
+     "version": "4.1.0",
+     "license": "Apache-2.0",
+     "copyright": ""
+    },
+    {
+     "name": "dompurify",
+     "version": "3.4.17",
+     "license": "(MPL-2.0 OR Apache-2.0)",
+     "copyright": ""
+    },
+    {
+     "name": "pdfjs-dist",
+     "version": "5.4.54",
+     "license": "Apache-2.0",
+     "copyright": ""
+    },
+    {
+     "name": "aria-query",
+     "version": "5.3.1",
+     "license": "Apache-2.0",
+     "copyright": ""
+    }
+   ]
+  },
+  {
+   "text": "The MIT License (MIT)\n\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
+   "parts": [
+    {
+     "name": "cpp-httplib",
+     "version": "b13171",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2017 yhirose"
+    },
+    {
+     "name": "JSON for Modern C++",
+     "version": "b13171",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2013-2025 Niels Lohmann"
+    },
+    {
+     "name": "rotate-bits",
+     "version": "b13171",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2021 William Casarin <jb55@jb55.com>"
+    },
+    {
+     "name": "llamafile (sgemm)",
+     "version": "b13171",
+     "license": "MIT",
+     "copyright": "Copyright 2024 Mozilla Foundation"
+    },
+    {
+     "name": "decimal.js",
+     "version": "b13171",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2025 Michael Mclaughlin"
+    },
+    {
+     "name": "nerdamer-prime",
+     "version": "b13171",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023 together-science"
+    },
+    {
+     "name": "@codemirror/autocomplete",
+     "version": "6.20.4",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/commands",
+     "version": "6.11.1",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/lang-css",
+     "version": "6.3.1",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/lang-html",
+     "version": "6.4.12",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/lang-javascript",
+     "version": "6.2.5",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/lang-markdown",
+     "version": "6.5.2",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/language",
+     "version": "6.13.1",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/lint",
+     "version": "6.9.7",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/state",
+     "version": "6.7.6",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/streamparser",
+     "version": "6.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@codemirror/view",
+     "version": "6.43.15",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@floating-ui/core",
+     "version": "1.8.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2021-present Floating UI contributors"
+    },
+    {
+     "name": "@floating-ui/dom",
+     "version": "1.8.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2021-present Floating UI contributors"
+    },
+    {
+     "name": "@floating-ui/utils",
+     "version": "0.2.12",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2021-present Floating UI contributors"
+    },
+    {
+     "name": "@jridgewell/gen-mapping",
+     "version": "0.3.13",
+     "license": "MIT",
+     "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>"
+    },
+    {
+     "name": "@jridgewell/remapping",
+     "version": "2.3.5",
+     "license": "MIT",
+     "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>"
+    },
+    {
+     "name": "@jridgewell/resolve-uri",
+     "version": "3.1.2",
+     "license": "MIT",
+     "copyright": "Copyright 2019 Justin Ridgewell <jridgewell@google.com>"
+    },
+    {
+     "name": "@jridgewell/sourcemap-codec",
+     "version": "1.6.0",
+     "license": "MIT",
+     "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>"
+    },
+    {
+     "name": "@jridgewell/trace-mapping",
+     "version": "0.3.31",
+     "license": "MIT",
+     "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>"
+    },
+    {
+     "name": "@lezer/common",
+     "version": "1.5.5",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@lezer/css",
+     "version": "1.3.9",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@lezer/highlight",
+     "version": "1.2.5",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@lezer/html",
+     "version": "1.3.13",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@lezer/javascript",
+     "version": "1.5.6",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@lezer/lr",
+     "version": "1.4.12",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@lezer/markdown",
+     "version": "1.8.1",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "@marijn/find-cluster-break",
+     "version": "1.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>"
+    },
+    {
+     "name": "@polka/url",
+     "version": "1.0.0-next.29",
+     "license": "MIT",
+     "copyright": "Copyright (c) Luke Edwards"
+    },
+    {
+     "name": "@rolldown/pluginutils",
+     "version": "1.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2026-present, rolldown/plugins repository contributors"
+    },
+    {
+     "name": "@standard-schema/spec",
+     "version": "1.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Colin McDonnell"
+    },
+    {
+     "name": "@sveltejs/kit",
+     "version": "3.2.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors)"
+    },
+    {
+     "name": "magic-string",
+     "version": "1.4.5",
+     "license": "MIT",
+     "copyright": "Copyright 2018 Rich Harris"
+    },
+    {
+     "name": "acorn",
+     "version": "8.19.0",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2012-2022 by various contributors (see AUTHORS)"
+    },
+    {
+     "name": "bail",
+     "version": "2.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "bits-ui",
+     "version": "2.18.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023 Hunter Johnston"
+    },
+    {
+     "name": "runed",
+     "version": "0.35.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>"
+    },
+    {
+     "name": "ccount",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "character-entities",
+     "version": "2.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "character-entities-html4",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "character-entities-legacy",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "clsx",
+     "version": "2.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)"
+    },
+    {
+     "name": "comma-separated-tokens",
+     "version": "2.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "cookie",
+     "version": "1.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com>; Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>"
+    },
+    {
+     "name": "crelt",
+     "version": "1.0.7",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>"
+    },
+    {
+     "name": "cross-spawn",
+     "version": "7.0.6",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2018 Made With MOXY Lda <hello@moxy.studio>"
+    },
+    {
+     "name": "debug",
+     "version": "4.4.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2018-2021 Josh Junon"
+    },
+    {
+     "name": "decode-named-character-reference",
+     "version": "1.3.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "dequal",
+     "version": "2.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)"
+    },
+    {
+     "name": "devalue",
+     "version": "5.9.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors)"
+    },
+    {
+     "name": "devlop",
+     "version": "1.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "esm-env",
+     "version": "1.2.2",
+     "license": "MIT",
+     "copyright": "Copyright 2022 Benjamin McCann"
+    },
+    {
+     "name": "eventsource",
+     "version": "3.0.7",
+     "license": "MIT",
+     "copyright": "Copyright (c) EventSource GitHub organisation"
+    },
+    {
+     "name": "eventsource-parser",
+     "version": "3.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2026 Espen Hovlandsdal <espen@hovlandsdal.com>"
+    },
+    {
+     "name": "extend",
+     "version": "3.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2014 Stefan Thomas"
+    },
+    {
+     "name": "fflate",
+     "version": "0.8.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2026 Arjun Barrett"
+    },
+    {
+     "name": "hast-util-from-html",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-from-html-isomorphic",
+     "version": "2.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023 Remco Haszing <remcohaszing@gmail.com>"
+    },
+    {
+     "name": "vfile-message",
+     "version": "4.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-from-parse5",
+     "version": "8.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-parse-selector",
+     "version": "4.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-sanitize",
+     "version": "5.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-to-html",
+     "version": "9.0.6",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-to-text",
+     "version": "4.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hast-util-whitespace",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "hastscript",
+     "version": "9.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "html-void-elements",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "inline-style-parser",
+     "version": "0.2.7",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2012 TJ Holowaychuk <tj@vision-media.ca>"
+    },
+    {
+     "name": "is-plain-obj",
+     "version": "4.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)"
+    },
+    {
+     "name": "is-reference",
+     "version": "3.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Rich Harris"
+    },
+    {
+     "name": "jose",
+     "version": "6.2.16",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2018 Filip Skokan"
+    },
+    {
+     "name": "katex",
+     "version": "0.19.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2013-2020 Khan Academy and other contributors"
+    },
+    {
+     "name": "commander",
+     "version": "15.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>"
+    },
+    {
+     "name": "locate-character",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Rich Harris"
+    },
+    {
+     "name": "longest-streak",
+     "version": "3.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>"
+    },
+    {
+     "name": "lowlight",
+     "version": "3.3.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "lz-string",
+     "version": "1.5.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2013 pieroxy"
+    },
+    {
+     "name": "magic-string",
+     "version": "0.30.21",
+     "license": "MIT",
+     "copyright": "Copyright 2018 Rich Harris"
+    },
+    {
+     "name": "markdown-table",
+     "version": "3.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-find-and-replace",
+     "version": "3.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "escape-string-regexp",
+     "version": "5.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)"
+    },
+    {
+     "name": "mdast-util-from-markdown",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-gfm",
+     "version": "3.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-gfm-autolink-literal",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-gfm-footnote",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-gfm-strikethrough",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-gfm-table",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-gfm-task-list-item",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-math",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-newline-to-break",
+     "version": "2.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-phrasing",
+     "version": "4.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>; Copyright (c) 2017 Victor Felder <victor@draft.li>"
+    },
+    {
+     "name": "mdast-util-to-hast",
+     "version": "13.2.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-to-markdown",
+     "version": "2.2.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mdast-util-to-string",
+     "version": "4.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark",
+     "version": "4.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-core-commonmark",
+     "version": "2.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm-autolink-literal",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm-footnote",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm-strikethrough",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm-table",
+     "version": "2.1.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm-tagfilter",
+     "version": "2.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-gfm-task-list-item",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-extension-math",
+     "version": "3.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-factory-destination",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-factory-label",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-factory-space",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-factory-title",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-factory-whitespace",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-character",
+     "version": "2.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-chunked",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-classify-character",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-combine-extensions",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-decode-numeric-character-reference",
+     "version": "2.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-decode-string",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-edit-map",
+     "version": "1.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-encode",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-html-tag-name",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-normalize-identifier",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-resolve-all",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-sanitize-uri",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-subtokenize",
+     "version": "2.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-symbol",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "micromark-util-types",
+     "version": "2.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "mode-watcher",
+     "version": "1.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Svecosystem <https://github.com/svecosystem>"
+    },
+    {
+     "name": "svelte-toolbelt",
+     "version": "0.7.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>"
+    },
+    {
+     "name": "runed",
+     "version": "0.23.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>"
+    },
+    {
+     "name": "mrmime",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (https://lukeed.com)"
+    },
+    {
+     "name": "ms",
+     "version": "2.1.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Vercel, Inc."
+    },
+    {
+     "name": "parse5",
+     "version": "8.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)"
+    },
+    {
+     "name": "path-key",
+     "version": "3.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)"
+    },
+    {
+     "name": "pkce-challenge",
+     "version": "5.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2019"
+    },
+    {
+     "name": "property-information",
+     "version": "7.2.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>"
+    },
+    {
+     "name": "rehype-highlight",
+     "version": "7.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "rehype-katex",
+     "version": "7.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Junyoung Choi <fluke8259@gmail.com> (https://rokt33r.github.io)"
+    },
+    {
+     "name": "rehype-stringify",
+     "version": "10.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer"
+    },
+    {
+     "name": "remark",
+     "version": "15.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "remark-breaks",
+     "version": "4.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "remark-gfm",
+     "version": "4.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "remark-html",
+     "version": "16.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer"
+    },
+    {
+     "name": "remark-math",
+     "version": "6.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Junyoung Choi <fluke8259@gmail.com> (https://rokt33r.github.io)"
+    },
+    {
+     "name": "remark-parse",
+     "version": "11.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "remark-rehype",
+     "version": "11.1.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "remark-stringify",
+     "version": "11.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "runed",
+     "version": "0.25.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>"
+    },
+    {
+     "name": "shebang-command",
+     "version": "2.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Kevin Mårtensson <kevinmartensson@gmail.com> (github.com/kevva)"
+    },
+    {
+     "name": "shebang-regex",
+     "version": "3.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)"
+    },
+    {
+     "name": "sirv",
+     "version": "3.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) Luke Edwards"
+    },
+    {
+     "name": "space-separated-tokens",
+     "version": "2.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "stringify-entities",
+     "version": "4.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>"
+    },
+    {
+     "name": "style-mod",
+     "version": "4.1.4",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "style-to-object",
+     "version": "1.0.14",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2017 Menglin \"Mark\" Xu <mark@remarkablemark.org>"
+    },
+    {
+     "name": "svelte",
+     "version": "5.57.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)"
+    },
+    {
+     "name": "svelte-sonner",
+     "version": "1.1.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Robert Soriano"
+    },
+    {
+     "name": "runed",
+     "version": "0.28.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>"
+    },
+    {
+     "name": "svelte-toolbelt",
+     "version": "0.10.7",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>; Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide>"
+    },
+    {
+     "name": "esrap",
+     "version": "2.4.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors)"
+    },
+    {
+     "name": "tabbable",
+     "version": "6.5.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 David Clark"
+    },
+    {
+     "name": "tailwind-merge",
+     "version": "3.6.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2021 Dany Castillo"
+    },
+    {
+     "name": "tailwind-variants",
+     "version": "3.3.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2020 Tailwid Variants"
+    },
+    {
+     "name": "totalist",
+     "version": "3.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)"
+    },
+    {
+     "name": "trim-lines",
+     "version": "3.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>"
+    },
+    {
+     "name": "trough",
+     "version": "2.2.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "tw-animate-css",
+     "version": "1.4.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2025 Wombosvideo"
+    },
+    {
+     "name": "unified",
+     "version": "11.0.5",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "unist-util-is",
+     "version": "6.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "unist-util-position",
+     "version": "5.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "unist-util-remove-position",
+     "version": "5.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "unist-util-stringify-position",
+     "version": "4.0.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "unist-util-visit",
+     "version": "5.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "unist-util-visit-parents",
+     "version": "6.1.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "uuid",
+     "version": "13.0.2",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2010-2020 Robert Kieffer and other contributors"
+    },
+    {
+     "name": "vaul-svelte",
+     "version": "1.0.0-next.7",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023 Hunter Johnston; Copyright (c) 2023 Emil Kowalski"
+    },
+    {
+     "name": "vfile",
+     "version": "6.0.3",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "vfile-location",
+     "version": "5.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "w3c-keyname",
+     "version": "2.2.8",
+     "license": "MIT",
+     "copyright": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+     "name": "web-namespaces",
+     "version": "2.0.1",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+     "name": "zimmerframe",
+     "version": "1.1.5",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2023 [these people](https://github.com/Rich-Harris/zimmerframe/graphs/contributors)"
+    },
+    {
+     "name": "zod",
+     "version": "4.6.7",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2025 Colin McDonnell"
+    },
+    {
+     "name": "zwitch",
+     "version": "2.0.4",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    }
+   ]
+  },
+  {
+   "text": "xxHash Library\n\nAll rights reserved.\n\nBSD 2-Clause License (https://www.opensource.org/licenses/bsd-license.php)\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n* Redistributions of source code must retain the above copyright notice, this\n  list of conditions and the following disclaimer.\n\n* Redistributions in binary form must reproduce the above copyright notice, this\n  list of conditions and the following disclaimer in the documentation and/or\n  other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON\nANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
+   "parts": [
+    {
+     "name": "xxHash",
+     "version": "b13171",
+     "license": "BSD-2-Clause",
+     "copyright": "Copyright (c) 2012-2021 Yann Collet"
+    }
+   ]
+  },
+  {
+   "text": "Attribution-NonCommercial 4.0 International\n\n=======================================================================\n\nCreative Commons Corporation (\"Creative Commons\") is not a law firm and\ndoes not provide legal services or legal advice. Distribution of\nCreative Commons public licenses does not create a lawyer-client or\nother relationship. Creative Commons makes its licenses and related\ninformation available on an \"as-is\" basis. Creative Commons gives no\nwarranties regarding its licenses, any material licensed under their\nterms and conditions, or any related information. Creative Commons\ndisclaims all liability for damages resulting from their use to the\nfullest extent possible.\n\nUsing Creative Commons Public Licenses\n\nCreative Commons public licenses provide a standard set of terms and\nconditions that creators and other rights holders may use to share\noriginal works of authorship and other material subject to copyright\nand certain other rights specified in the public license below. The\nfollowing considerations are for informational purposes only, are not\nexhaustive, and do not form part of our licenses.\n\n     Considerations for licensors: Our public licenses are\n     intended for use by those authorized to give the public\n     permission to use material in ways otherwise restricted by\n     copyright and certain other rights. Our licenses are\n     irrevocable. Licensors should read and understand the terms\n     and conditions of the license they choose before applying it.\n     Licensors should also secure all rights necessary before\n     applying our licenses so that the public can reuse the\n     material as expected. Licensors should clearly mark any\n     material not subject to the license. This includes other CC-\n     licensed material, or material used under an exception or\n     limitation to copyright. More considerations for licensors:\n    wiki.creativecommons.org/Considerations_for_licensors\n\n     Considerations for the public: By using one of our public\n     licenses, a licensor grants the public permission to use the\n     licensed material under specified terms and conditions. If\n     the licensor's permission is not necessary for any reason--for\n     example, because of any applicable exception or limitation to\n     copyright--then that use is not regulated by the license. Our\n     licenses grant only permissions under copyright and certain\n     other rights that a licensor has authority to grant. Use of\n     the licensed material may still be restricted for other\n     reasons, including because others have copyright or other\n     rights in the material. A licensor may make special requests,\n     such as asking that all changes be marked or described.\n     Although not required by our licenses, you are encouraged to\n     respect those requests where reasonable. More considerations\n     for the public:\n    wiki.creativecommons.org/Considerations_for_licensees\n\n=======================================================================\n\nCreative Commons Attribution-NonCommercial 4.0 International Public\nLicense\n\nBy exercising the Licensed Rights (defined below), You accept and agree\nto be bound by the terms and conditions of this Creative Commons\nAttribution-NonCommercial 4.0 International Public License (\"Public\nLicense\"). To the extent this Public License may be interpreted as a\ncontract, You are granted the Licensed Rights in consideration of Your\nacceptance of these terms and conditions, and the Licensor grants You\nsuch rights in consideration of benefits the Licensor receives from\nmaking the Licensed Material available under these terms and\nconditions.\n\n\nSection 1 -- Definitions.\n\n  a. Adapted Material means material subject to Copyright and Similar\n     Rights that is derived from or based upon the Licensed Material\n     and in which the Licensed Material is translated, altered,\n     arranged, transformed, or otherwise modified in a manner requiring\n     permission under the Copyright and Similar Rights held by the\n     Licensor. For purposes of this Public License, where the Licensed\n     Material is a musical work, performance, or sound recording,\n     Adapted Material is always produced where the Licensed Material is\n     synched in timed relation with a moving image.\n\n  b. Adapter's License means the license You apply to Your Copyright\n     and Similar Rights in Your contributions to Adapted Material in\n     accordance with the terms and conditions of this Public License.\n\n  c. Copyright and Similar Rights means copyright and/or similar rights\n     closely related to copyright including, without limitation,\n     performance, broadcast, sound recording, and Sui Generis Database\n     Rights, without regard to how the rights are labeled or\n     categorized. For purposes of this Public License, the rights\n     specified in Section 2(b)(1)-(2) are not Copyright and Similar\n     Rights.\n  d. Effective Technological Measures means those measures that, in the\n     absence of proper authority, may not be circumvented under laws\n     fulfilling obligations under Article 11 of the WIPO Copyright\n     Treaty adopted on December 20, 1996, and/or similar international\n     agreements.\n\n  e. Exceptions and Limitations means fair use, fair dealing, and/or\n     any other exception or limitation to Copyright and Similar Rights\n     that applies to Your use of the Licensed Material.\n\n  f. Licensed Material means the artistic or literary work, database,\n     or other material to which the Licensor applied this Public\n     License.\n\n  g. Licensed Rights means the rights granted to You subject to the\n     terms and conditions of this Public License, which are limited to\n     all Copyright and Similar Rights that apply to Your use of the\n     Licensed Material and that the Licensor has authority to license.\n\n  h. Licensor means the individual(s) or entity(ies) granting rights\n     under this Public License.\n\n  i. NonCommercial means not primarily intended for or directed towards\n     commercial advantage or monetary compensation. For purposes of\n     this Public License, the exchange of the Licensed Material for\n     other material subject to Copyright and Similar Rights by digital\n     file-sharing or similar means is NonCommercial provided there is\n     no payment of monetary compensation in connection with the\n     exchange.\n\n  j. Share means to provide material to the public by any means or\n     process that requires permission under the Licensed Rights, such\n     as reproduction, public display, public performance, distribution,\n     dissemination, communication, or importation, and to make material\n     available to the public including in ways that members of the\n     public may access the material from a place and at a time\n     individually chosen by them.\n\n  k. Sui Generis Database Rights means rights other than copyright\n     resulting from Directive 96/9/EC of the European Parliament and of\n     the Council of 11 March 1996 on the legal protection of databases,\n     as amended and/or succeeded, as well as other essentially\n     equivalent rights anywhere in the world.\n\n  l. You means the individual or entity exercising the Licensed Rights\n     under this Public License. Your has a corresponding meaning.\n\n\nSection 2 -- Scope.\n\n  a. License grant.\n\n       1. Subject to the terms and conditions of this Public License,\n          the Licensor hereby grants You a worldwide, royalty-free,\n          non-sublicensable, non-exclusive, irrevocable license to\n          exercise the Licensed Rights in the Licensed Material to:\n\n            a. reproduce and Share the Licensed Material, in whole or\n               in part, for NonCommercial purposes only; and\n\n            b. produce, reproduce, and Share Adapted Material for\n               NonCommercial purposes only.\n\n       2. Exceptions and Limitations. For the avoidance of doubt, where\n          Exceptions and Limitations apply to Your use, this Public\n          License does not apply, and You do not need to comply with\n          its terms and conditions.\n\n       3. Term. The term of this Public License is specified in Section\n          6(a).\n\n       4. Media and formats; technical modifications allowed. The\n          Licensor authorizes You to exercise the Licensed Rights in\n          all media and formats whether now known or hereafter created,\n          and to make technical modifications necessary to do so. The\n          Licensor waives and/or agrees not to assert any right or\n          authority to forbid You from making technical modifications\n          necessary to exercise the Licensed Rights, including\n          technical modifications necessary to circumvent Effective\n          Technological Measures. For purposes of this Public License,\n          simply making modifications authorized by this Section 2(a)\n          (4) never produces Adapted Material.\n\n       5. Downstream recipients.\n\n            a. Offer from the Licensor -- Licensed Material. Every\n               recipient of the Licensed Material automatically\n               receives an offer from the Licensor to exercise the\n               Licensed Rights under the terms and conditions of this\n               Public License.\n\n            b. No downstream restrictions. You may not offer or impose\n               any additional or different terms or conditions on, or\n               apply any Effective Technological Measures to, the\n               Licensed Material if doing so restricts exercise of the\n               Licensed Rights by any recipient of the Licensed\n               Material.\n\n       6. No endorsement. Nothing in this Public License constitutes or\n          may be construed as permission to assert or imply that You\n          are, or that Your use of the Licensed Material is, connected\n          with, or sponsored, endorsed, or granted official status by,\n          the Licensor or others designated to receive attribution as\n          provided in Section 3(a)(1)(A)(i).\n\n  b. Other rights.\n\n       1. Moral rights, such as the right of integrity, are not\n          licensed under this Public License, nor are publicity,\n          privacy, and/or other similar personality rights; however, to\n          the extent possible, the Licensor waives and/or agrees not to\n          assert any such rights held by the Licensor to the limited\n          extent necessary to allow You to exercise the Licensed\n          Rights, but not otherwise.\n\n       2. Patent and trademark rights are not licensed under this\n          Public License.\n\n       3. To the extent possible, the Licensor waives any right to\n          collect royalties from You for the exercise of the Licensed\n          Rights, whether directly or through a collecting society\n          under any voluntary or waivable statutory or compulsory\n          licensing scheme. In all other cases the Licensor expressly\n          reserves any right to collect such royalties, including when\n          the Licensed Material is used other than for NonCommercial\n          purposes.\n\n\nSection 3 -- License Conditions.\n\nYour exercise of the Licensed Rights is expressly made subject to the\nfollowing conditions.\n\n  a. Attribution.\n\n       1. If You Share the Licensed Material (including in modified\n          form), You must:\n\n            a. retain the following if it is supplied by the Licensor\n               with the Licensed Material:\n\n                 i. identification of the creator(s) of the Licensed\n                    Material and any others designated to receive\n                    attribution, in any reasonable manner requested by\n                    the Licensor (including by pseudonym if\n                    designated);\n\n                ii. a copyright notice;\n\n               iii. a notice that refers to this Public License;\n\n                iv. a notice that refers to the disclaimer of\n                    warranties;\n\n                 v. a URI or hyperlink to the Licensed Material to the\n                    extent reasonably practicable;\n\n            b. indicate if You modified the Licensed Material and\n               retain an indication of any previous modifications; and\n\n            c. indicate the Licensed Material is licensed under this\n               Public License, and include the text of, or the URI or\n               hyperlink to, this Public License.\n\n       2. You may satisfy the conditions in Section 3(a)(1) in any\n          reasonable manner based on the medium, means, and context in\n          which You Share the Licensed Material. For example, it may be\n          reasonable to satisfy the conditions by providing a URI or\n          hyperlink to a resource that includes the required\n          information.\n\n       3. If requested by the Licensor, You must remove any of the\n          information required by Section 3(a)(1)(A) to the extent\n          reasonably practicable.\n\n       4. If You Share Adapted Material You produce, the Adapter's\n          License You apply must not prevent recipients of the Adapted\n          Material from complying with this Public License.\n\n\nSection 4 -- Sui Generis Database Rights.\n\nWhere the Licensed Rights include Sui Generis Database Rights that\napply to Your use of the Licensed Material:\n\n  a. for the avoidance of doubt, Section 2(a)(1) grants You the right\n     to extract, reuse, reproduce, and Share all or a substantial\n     portion of the contents of the database for NonCommercial purposes\n     only;\n\n  b. if You include all or a substantial portion of the database\n     contents in a database in which You have Sui Generis Database\n     Rights, then the database in which You have Sui Generis Database\n     Rights (but not its individual contents) is Adapted Material; and\n\n  c. You must comply with the conditions in Section 3(a) if You Share\n     all or a substantial portion of the contents of the database.\n\nFor the avoidance of doubt, this Section 4 supplements and does not\nreplace Your obligations under this Public License where the Licensed\nRights include other Copyright and Similar Rights.\n\n\nSection 5 -- Disclaimer of Warranties and Limitation of Liability.\n\n  a. UNLESS OTHERWISE SEPARATELY UNDERTAKEN BY THE LICENSOR, TO THE\n     EXTENT POSSIBLE, THE LICENSOR OFFERS THE LICENSED MATERIAL AS-IS\n     AND AS-AVAILABLE, AND MAKES NO REPRESENTATIONS OR WARRANTIES OF\n     ANY KIND CONCERNING THE LICENSED MATERIAL, WHETHER EXPRESS,\n     IMPLIED, STATUTORY, OR OTHER. THIS INCLUDES, WITHOUT LIMITATION,\n     WARRANTIES OF TITLE, MERCHANTABILITY, FITNESS FOR A PARTICULAR\n     PURPOSE, NON-INFRINGEMENT, ABSENCE OF LATENT OR OTHER DEFECTS,\n     ACCURACY, OR THE PRESENCE OR ABSENCE OF ERRORS, WHETHER OR NOT\n     KNOWN OR DISCOVERABLE. WHERE DISCLAIMERS OF WARRANTIES ARE NOT\n     ALLOWED IN FULL OR IN PART, THIS DISCLAIMER MAY NOT APPLY TO YOU.\n\n  b. TO THE EXTENT POSSIBLE, IN NO EVENT WILL THE LICENSOR BE LIABLE\n     TO YOU ON ANY LEGAL THEORY (INCLUDING, WITHOUT LIMITATION,\n     NEGLIGENCE) OR OTHERWISE FOR ANY DIRECT, SPECIAL, INDIRECT,\n     INCIDENTAL, CONSEQUENTIAL, PUNITIVE, EXEMPLARY, OR OTHER LOSSES,\n     COSTS, EXPENSES, OR DAMAGES ARISING OUT OF THIS PUBLIC LICENSE OR\n     USE OF THE LICENSED MATERIAL, EVEN IF THE LICENSOR HAS BEEN\n     ADVISED OF THE POSSIBILITY OF SUCH LOSSES, COSTS, EXPENSES, OR\n     DAMAGES. WHERE A LIMITATION OF LIABILITY IS NOT ALLOWED IN FULL OR\n     IN PART, THIS LIMITATION MAY NOT APPLY TO YOU.\n\n  c. The disclaimer of warranties and limitation of liability provided\n     above shall be interpreted in a manner that, to the extent\n     possible, most closely approximates an absolute disclaimer and\n     waiver of all liability.\n\n\nSection 6 -- Term and Termination.\n\n  a. This Public License applies for the term of the Copyright and\n     Similar Rights licensed here. However, if You fail to comply with\n     this Public License, then Your rights under this Public License\n     terminate automatically.\n\n  b. Where Your right to use the Licensed Material has terminated under\n     Section 6(a), it reinstates:\n\n       1. automatically as of the date the violation is cured, provided\n          it is cured within 30 days of Your discovery of the\n          violation; or\n\n       2. upon express reinstatement by the Licensor.\n\n     For the avoidance of doubt, this Section 6(b) does not affect any\n     right the Licensor may have to seek remedies for Your violations\n     of this Public License.\n\n  c. For the avoidance of doubt, the Licensor may also offer the\n     Licensed Material under separate terms or conditions or stop\n     distributing the Licensed Material at any time; however, doing so\n     will not terminate this Public License.\n\n  d. Sections 1, 5, 6, 7, and 8 survive termination of this Public\n     License.\n\n\nSection 7 -- Other Terms and Conditions.\n\n  a. The Licensor shall not be bound by any additional or different\n     terms or conditions communicated by You unless expressly agreed.\n\n  b. Any arrangements, understandings, or agreements regarding the\n     Licensed Material not stated herein are separate from and\n     independent of the terms and conditions of this Public License.\n\n\nSection 8 -- Interpretation.\n\n  a. For the avoidance of doubt, this Public License does not, and\n     shall not be interpreted to, reduce, limit, restrict, or impose\n     conditions on any use of the Licensed Material that could lawfully\n     be made without permission under this Public License.\n\n  b. To the extent possible, if any provision of this Public License is\n     deemed unenforceable, it shall be automatically reformed to the\n     minimum extent necessary to make it enforceable. If the provision\n     cannot be reformed, it shall be severed from this Public License\n     without affecting the enforceability of the remaining terms and\n     conditions.\n\n  c. No term or condition of this Public License will be waived and no\n     failure to comply consented to unless expressly agreed to by the\n     Licensor.\n\n  d. Nothing in this Public License constitutes or may be interpreted\n     as a limitation upon, or waiver of, any privileges and immunities\n     that apply to the Licensor or You, including from the legal\n     processes of any jurisdiction or authority.\n\n=======================================================================\n\nCreative Commons is not a party to its public\nlicenses. Notwithstanding, Creative Commons may elect to apply one of\nits public licenses to material it publishes and in those instances\nwill be considered the “Licensor.” The text of the Creative Commons\npublic licenses is dedicated to the public domain under the CC0 Public\nDomain Dedication. Except for the limited purpose of indicating that\nmaterial is shared under a Creative Commons public license or as\notherwise permitted by the Creative Commons policies published at\ncreativecommons.org/policies, Creative Commons does not authorize the\nuse of the trademark \"Creative Commons\" or any other trademark or logo\nof Creative Commons without its prior written consent including,\nwithout limitation, in connection with any unauthorized modifications\nto any of its public licenses or any other arrangements,\nunderstandings, or agreements concerning use of licensed material. For\nthe avoidance of doubt, this paragraph does not form part of the\npublic licenses.\n\nCreative Commons may be contacted at creativecommons.org.\n\n\n\n# Brand usage\n\nThe logo assets in this repository are licensed under CC BY-NC 4.0, see [`LICENSE`](./LICENSE). The CSS is under the MIT License and the fonts under the SIL Open Font License 1.1, so this permission is about the marks, the fonts' icon glyphs included.\n\nIn addition, and notwithstanding the NonCommercial term, ggml-org grants everyone permission to reproduce and redistribute these marks, including commercially and including as part of software distributions, packages, and operating systems, for the purpose of identifying or referring to Llama.app and Llama.cpp.\n\nThis permission covers the technical adaptation that integration requires: rescaling, monochrome or single color rendering, format conversion, path flattening, and embedding into icon fonts, sprite sheets, or package metadata.\n\nIt does not cover:\n\n- altering the shape of the mark beyond the adaptations above, redrawing it, or combining it with other marks or elements\n- placing the mark on merchandise, or any use that sells the mark itself rather than referring to the project\n- any use that implies sponsorship, endorsement, or affiliation\n\nAttribution as required by CC BY-NC 4.0 is satisfied by naming this repository as the source in a README, credits file, or equivalent.\n\nTrademark rights are not licensed by CC BY-NC 4.0. This permission also serves as consent to nominative use of the marks within the scope above.\n\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttps://openfontlicense.org\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded, \nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.",
+   "parts": [
+    {
+     "name": "@ggml-org/llama-brand",
+     "version": "0.1.0",
+     "license": "CC-BY-NC-4.0 AND MIT AND OFL-1.1",
+     "copyright": "Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)"
+    }
+   ]
+  },
+  {
+   "text": "ISC License\n\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\n---\n\nThe following Lucide icons are derived from the Feather project:\n\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the icons listed above)\n\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
+   "parts": [
+    {
+     "name": "@lucide/svelte",
+     "version": "1.46.0",
+     "license": "ISC",
+     "copyright": "Copyright (c) 2026 Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis"
+    }
+   ]
+  },
+  {
+   "text": "The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 (\"Apache-2.0\"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.\n\nContributions for which relicensing consent has been obtained are licensed under Apache-2.0. Contributions made by authors who originally licensed their work under the MIT License and who have not yet granted explicit permission to relicense remain licensed under the MIT License.\n\nNo rights beyond those granted by the applicable original license are conveyed for such contributions.\n\n---\n\n---\n\nMIT License\n\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\n---\n\nCreative Commons Attribution 4.0 International (CC-BY-4.0)\n\nDocumentation in this project (excluding specifications) is licensed under\nCC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for\nthe full license text.",
+   "parts": [
+    {
+     "name": "@modelcontextprotocol/client",
+     "version": "2.4.0",
+     "license": "Apache-2.0",
+     "copyright": "Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC."
+    },
+    {
+     "name": "@modelcontextprotocol/core",
+     "version": "2.4.0",
+     "license": "Apache-2.0",
+     "copyright": "Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC."
+    }
+   ]
+  },
+  {
+   "text": "ISC License\n\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY\nAND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM\nLOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE\nOR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE.",
+   "parts": [
+    {
+     "name": "@ungap/structured-clone",
+     "version": "1.4.0",
+     "license": "ISC",
+     "copyright": "Copyright (c) 2021, Andrea Giammarchi, @WebReflection"
+    },
+    {
+     "name": "hast-util-from-dom",
+     "version": "5.0.1",
+     "license": "ISC",
+     "copyright": "Copyright (c) Keith McKnight <keith@mcknig.ht>"
+    },
+    {
+     "name": "isexe",
+     "version": "2.0.0",
+     "license": "ISC",
+     "copyright": "Copyright (c) Isaac Z. Schlueter and Contributors"
+    },
+    {
+     "name": "which",
+     "version": "2.0.2",
+     "license": "ISC",
+     "copyright": "Copyright (c) Isaac Z. Schlueter and Contributors"
+    }
+   ]
+  },
+  {
+   "text": "Dexie.js\n\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n    http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
+   "parts": [
+    {
+     "name": "dexie",
+     "version": "4.4.3",
+     "license": "Apache-2.0",
+     "copyright": "Copyright (c) 2014-2017 David Fahlander"
+    }
+   ]
+  },
+  {
+   "text": "All rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\nRedistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\nRedistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\nTHIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS,\nEVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
+   "parts": [
+    {
+     "name": "entities",
+     "version": "9.0.0",
+     "license": "BSD-2-Clause",
+     "copyright": "Copyright (c) Felix Böhm"
+    }
+   ]
+  },
+  {
+   "text": "BSD 3-Clause License\n\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n* Redistributions of source code must retain the above copyright notice, this\n  list of conditions and the following disclaimer.\n\n* Redistributions in binary form must reproduce the above copyright notice,\n  this list of conditions and the following disclaimer in the documentation\n  and/or other materials provided with the distribution.\n\n* Neither the name of the copyright holder nor the names of its\n  contributors may be used to endorse or promote products derived from\n  this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
+   "parts": [
+    {
+     "name": "highlight.js",
+     "version": "11.11.1",
+     "license": "BSD-3-Clause",
+     "copyright": "Copyright (c) 2006, Ivan Sagalaev."
+    }
+   ]
+  },
+  {
+   "text": "MIT License\n\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\n---\n\nThe reset icon of the zoom controls is \"rotate-ccw\" from Lucide v1.14.0\n(https://lucide.dev), under the ISC License:\n\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.",
+   "parts": [
+    {
+     "name": "pele",
+     "version": "1.13.0",
+     "license": "MIT",
+     "copyright": "Copyright (c) 2026 kepano; Copyright (c) 2026 Lucide Icons and Contributors"
+    }
+   ]
+  }
+ ]
+}

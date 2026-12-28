@@ -1,7 +1,17 @@
 import { oneOf, text } from "../body.js";
-import { admin, noContent, type Route } from "../router.js";
+import { notAllowed } from "../errors.js";
+import { admin, noContent, scoped, type Context, type Route } from "../router.js";
+import { messageFor } from "../scope.js";
 
-/** What is remembered from one conversation to the next. The computer only: a phone neither reads it nor writes in it. */
+/** The message to act on. A phone: one that it sees, when it may change things and the memory is on for phones. */
+function messageId({ services, guard, param }: Context): string {
+  const message = services.sessions.getMessage(param("id"));
+  guard.session(message.sessionId, true);
+  if (!guard.isAdmin() && !(guard.seesMessage(message) && guard.remembers(message.sessionId))) throw notAllowed();
+  return message.id;
+}
+
+/** What is remembered from one conversation to the next. The list is for the computer only; under a message, a phone acts too. */
 export const memoryRoutes: Route[] = [
   admin("GET", "/api/memory", ({ services }) => services.memory.list()),
   admin("PATCH", "/api/memory/:id", async ({ services, param, body }) => services.memory.change(param("id"), text(await body(), "text", 2000))),
@@ -13,6 +23,9 @@ export const memoryRoutes: Route[] = [
     services.memory.clear();
     return noContent;
   }),
-  admin("POST", "/api/messages/:id/remembered/undo", ({ services, param }) => services.memory.undo(param("id"))),
-  admin("POST", "/api/messages/:id/offer", async ({ services, param, body }) => services.memory.answer(param("id"), oneOf((await body()).answer, ["yes", "no"]))),
+  scoped("POST", "/api/messages/:id/remembered/undo", (context) => messageFor(context.guard, context.services.memory.undo(messageId(context)))),
+  scoped("POST", "/api/messages/:id/offer", async (context) => {
+    const id = messageId(context);
+    return messageFor(context.guard, context.services.memory.answer(id, oneOf((await context.body()).answer, ["yes", "no"])));
+  }),
 ];

@@ -17,7 +17,7 @@ const textsOf = ({ memory }) => memory.list().map(({ text }) => text);
 /** Another conversation, as a new day begins one. */
 const another = (work, more = {}) => work.talk(work.sessions.create({ origin: "desktop", ...more }).id);
 const systems = ({ model }) => model.calls.map(({ system }) => system).join("\n");
-const PHONE = { id: "tel", kind: "phone", scope: { sessionId: "s", docId: null, canEdit: true, canApprove: true } };
+const onPhone = (sessionId, more = {}) => ({ id: "tel", kind: "phone", scope: { sessionId, docId: null, canEdit: true, canApprove: false, memory: true, ...more } });
 
 describe("what is told is remembered", () => {
   for (const [locale, said, line, request] of [
@@ -263,11 +263,32 @@ describe("only what the person types is kept", () => {
     for (const line of ["At the clinic I am ABCD 1234 5678", "It is 4111 1111 1111 1111", "The account at the credit union: 0123456789", "compte 30800 815 7654321", "login ana, pass tulip77", "The code for the garage is 7319", "code d’alarme 9917", "The combination of the safe is 12-34-56"]) assert.equal(isSecret(line), true, line);
   });
 
-  it("nothing is read nor kept from a phone, in a conversation without memory, or when it is off", async () => {
+  it("from a phone as at the computer: kept, read, deleted, offered, and named in the answer", async () => {
+    const work = box(["The parking costs 14 $, as you said.", "Fine."]);
+    const phone = work.talk(work.session.id, onPhone(work.session.id));
+    const kept = await phone("Remember that the parking costs 14 $");
+    assert.deepEqual([kept.remembered.text, textsOf(work)], ["The parking costs 14 $", ["The parking costs 14 $"]]);
+    const later = work.sessions.create({ origin: "phone" }).id;
+    const there = work.talk(later, onPhone(later));
+    const told = await there("How much is the parking?");
+    assert.match(work.model.calls.at(-1).system, /\n- The parking costs 14 \$\n/);
+    assert.deepEqual(told.used.map(({ text }) => text), ["The parking costs 14 $"]);
+    assert.equal((await there("From now on, keep my letters short")).offer?.text, "Remember this? From now on, keep my letters short.");
+    assert.equal((await there("Forget that the parking costs 14 $")).forgotten.text, "The parking costs 14 $");
+    assert.deepEqual(textsOf(work), []);
+    // A phone of one document, the same; and never in a conversation without memory.
+    const letter = work.start({ kind: "text", blocks: [] });
+    assert.ok((await work.talk(work.session.id, onPhone(work.session.id, { docId: letter.id }))("Remember that the door is blue")).remembered);
+    const without = work.sessions.create({ origin: "phone", memory: false }).id;
+    assert.match((await work.talk(without, onPhone(without))("Remember that the door is red")).text, /without memory/);
+    assert.deepEqual(textsOf(work), ["The door is blue"]);
+  });
+
+  it("nothing is read nor kept from a phone when that is off, when it may only read or was paired before, in a conversation without memory, or when it is off", async () => {
     const work = box();
     await work.ask("Remember that the parking costs 14 $");
     const [line] = work.memory.list();
-    const phone = work.talk(work.session.id, { ...PHONE, scope: { ...PHONE.scope, sessionId: work.session.id } });
+    const phone = work.talk(work.session.id, onPhone(work.session.id));
     const without = another(work, { memory: false });
     const refused = async (ask, words) => {
       const calls = work.model.calls.length;
@@ -283,7 +304,17 @@ describe("only what the person types is kept", () => {
       assert.ok(!work.sessions.get(work.session.id).messages.some(({ offer }) => offer));
       assert.deepEqual(work.memory.list(), [line]);
     };
+    await refused(work.talk(work.session.id, onPhone(work.session.id, { canEdit: false })), /The memory is on your computer/);
+    // Paired before phones could use the memory: nobody was asked.
+    await refused(work.talk(work.session.id, onPhone(work.session.id, { memory: undefined })), /The memory is on your computer/);
+    work.settings.patch({ memoryOnPhone: false });
     await refused(phone, /The memory is on your computer/);
+    // The computer keeps its memory all the same.
+    await another(work)("How much is the parking?");
+    assert.match(work.model.calls.at(-1).system, /14 \$/);
+    work.settings.patch({ memoryOnPhone: true, useMemory: false });
+    await refused(phone, /The memory is on your computer/);
+    work.settings.patch({ useMemory: true });
     await refused(without, /without memory/);
     assert.deepEqual(work.sessions.list().map(({ memory }) => memory).filter((one) => one !== undefined), [false]);
     work.settings.patch({ useMemory: false });

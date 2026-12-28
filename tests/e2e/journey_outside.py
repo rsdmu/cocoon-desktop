@@ -30,6 +30,9 @@ class Outside:
     def _answer(self, route) -> None:
         request = route.request
         path = request.url.split("/api/", 1)[1].split("?")[0]
+        # Asked by itself when one writes: no press is behind it.
+        if path == "model/warm":
+            return route.fulfill(status=204)
         if request.method != "GET":
             self.asked.append(path)
         if self.fails:

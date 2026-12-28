@@ -5,6 +5,8 @@
 **Runtime**: `llama.cpp b13171` (`llama-server`, MIT)  
 **Model Manifest**: [manifests/models.v1.json](../manifests/models.v1.json) (`2026.12.13-v1`, all tiers Apache-2.0)
 
+> A report of December 14, 2026, kept as it was. Its Small (Nanbeige) is gone and its Large (Qwen4) was replaced since: see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## 1. Test Machine Matrix
 
 Cocoon v0.2.0 was verified end-to-end across **five real environments** spanning macOS Apple Silicon, Ubuntu 24.04 x64 (8 GB / 16 GB / 32 GB CPU-only), and Windows Server 2022 x64 (16 GB CPU-only), plus 4-OS GitHub Actions CI (`macos-15`, `macos-15-intel`, `windows-latest`, `ubuntu-latest`):

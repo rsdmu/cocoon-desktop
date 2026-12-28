@@ -1,8 +1,9 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { MOST_ATTACHMENTS } from "@cocoon/shared";
 import { composerWords } from "../../i18n/composer.js";
+import { voiceWords } from "../../i18n/voice.js";
 import { useLocale } from "../../client/store.js";
-import { number, useSay, useT } from "../../i18n/index.js";
+import { dayOf, number, useSay, useT } from "../../i18n/index.js";
 import { matchKeys, useCoarse, type MenuItem, isComposing } from "@cocoon/kit";
 import { go, hrefOf, type ChatPlace } from "../areas.js";
 import { ConnectorPicker } from "../connectors/Connectors.js";
@@ -16,7 +17,9 @@ import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
 import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import { warm } from "./composer/warm.js";
 import { useSpeak } from "./composer/useSpeak.js";
+import { startMeeting } from "../voice/recorder.js";
 import { Speak } from "../voice/Speak.js";
 import { VoiceSetup } from "../voice/VoiceSetup.js";
 import "./Composer.css";
@@ -33,6 +36,7 @@ interface ComposerProps {
 /** Where one asks in words. The draft belongs to its conversation; the parts are in `composer/`. */
 export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   const t = useT(composerWords);
+  const voice = useT(voiceWords);
   const say = useSay();
   const locale = useLocale();
   const id = useId();
@@ -57,6 +61,14 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
   const speak = useSpeak({ key, words, tell: setTold, onTrouble: setRefusal });
 
   const { command, selection, answer, sendKeys } = around;
+  /** On home: a meeting is one more thing one begins, in a conversation of its own. */
+  const meeting: MenuItem[] = !speak.has || !speak.meetings ? [] : [{
+    id: "meeting", icon: "mic", label: voice("meeting"),
+    onPress: () => {
+      if (!speak.ready) return speak.want();
+      void startMeeting(voice("meetingName", { day: dayOf(locale, new Date().toISOString()) }), !draft.noMemory).then((made) => made && go({ page: "session", sessionId: made.sessionId }));
+    },
+  }];
   const why = whyNot(draft, around);
   const shown = why && (asked || why.early) ? why : null;
   const long = draft.text.length > LIMIT;
@@ -119,7 +131,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       />
       {speak.setup && <VoiceSetup onClose={speak.closeSetup} />}
       <div className="ch-write">
-        <Add begin={begin?.items} last={begin?.last} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
+        <Add begin={begin && [...begin.items, ...meeting]} last={begin?.last} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
         <textarea
           ref={words.field} rows={1} value={draft.text} readOnly={sending || speak.live} data-spoken={speak.live || undefined} data-testid="composer-input"
           placeholder={t(command ? "placeholderCommand" : begin ? "placeholderHome" : "placeholder")}
@@ -132,6 +144,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
             if (speak.live) return changeDraft(key, () => ({ text: value }));
             setAsked(false);
             setRefusal(null);
+            if (value) warm();
             changeDraft(key, () => ({ text: value }));
             lists.follow(value, selectionEnd, value.length > draft.text.length);
           }}

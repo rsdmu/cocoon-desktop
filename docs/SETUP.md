@@ -8,7 +8,7 @@ This guide covers setting up Cocoon locally on **macOS (Apple Silicon & Intel)**
 - **Python 3.11+** (`python3 --version`)
 - **Tesseract 5+** for offline EN/FR OCR tests (`eng` and `fra` `tessdata_fast` language files are already bundled under `packages/desktop/assets/tessdata/`):
   - **macOS**: `brew install tesseract`
-  - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr libgomp1` (`libgomp1` is used by `llama.cpp` Linux CPU OpenMP)
+  - **Ubuntu / Debian**: `sudo apt-get install tesseract-ocr libgomp1 libssl3` (`llama.cpp` takes OpenMP and OpenSSL 3 from the system, on a person's computer too)
   - **Windows**: install Tesseract 5 (or point `COCOON_TESSERACT_BIN` to `tesseract.exe`) and the **Microsoft Visual C++ 2015–2022 Redistributable (x64)** for Tesseract and `llama-server.exe`. PDF files are read and drawn by `pypdfium2`, installed with the Python packages
 
 ## 2. Install Dependencies & Build the Workspace
@@ -40,33 +40,26 @@ python3 packaging/fetch_runtimes.py
 python3 packaging/fetch_runtimes.py --platforms linux-x64 --extract linux-x64
 ```
 
-## 4. Probe Hardware & Install Models via `install_or_update.py`
+## 4. Install a Model
 
-Models and fine-tuned checkpoints update independently of desktop app releases using `manifests/models.v1.json`.
+The settings of Cocoon do it. Without a window, once the packages are built:
 
 ```bash
-# 1. Probe local RAM, CPU cores, free disk, SSD status, and recommended tier/precision
-python3 packaging/install_or_update.py --action status
-
-# 2. Preview what will be installed without downloading anything
-python3 packaging/install_or_update.py --action install --dry-run
-
-# 3. Download & SHA-256 verify runtime + recommended tier (resumable, atomic commit)
-python3 packaging/install_or_update.py --action install
-
-# 4. Explicitly install a specific tier or precision variant (including Qwen4 lazy PLE SSD shard)
-python3 packaging/install_or_update.py --action install --tier small --variant q4_k_m
-python3 packaging/install_or_update.py --action install --tier large --variant gsq_rco_iq3_xxs
-
-# 5. Update the model catalog independently of an app release, then roll back if needed
-python3 packaging/install_or_update.py --action update-manifest --manifest-source /path/to/models.v2.json
-python3 packaging/install_or_update.py --action rollback
+npm run model -- status    # what this computer can hold, and what is there
+npm run model -- install   # download the model for this computer, check its hash, use it
+npm run model -- better    # a finer version, when this computer can hold one
+npm run model -- back      # the version before
 ```
 
-Key flags:
-- `--state-dir <dir>` (or `COCOON_DATA_DIR`): isolate state away from `~/.cocoon`.
-- `--offline`: refuse all network requests; verify only against local cache (`--local-cache-dir` or `../data/models/`).
-- `--json`: emit machine-readable JSON output for automation and CI.
+`--data <folder>` names another folder than the one of `npm run serve`. A download that stops goes on where it was.
+
+**Without a network:** on another computer, download the file that `manifests/models.v1.json` names for this size, and check its `sha256`. Put it in this folder, under the same name. Cocoon finds it by itself.
+
+| | Cocoon in its window | Cocoon in a browser (`npm run serve`) |
+|---|---|---|
+| macOS | `~/Library/Application Support/@cocoon/desktop/cocoon-state/models` | `~/Library/Application Support/Cocoon Browser/models` |
+| Windows | `%APPDATA%\@cocoon\desktop\cocoon-state\models` | `%LOCALAPPDATA%\Cocoon Browser\models` |
+| Linux | `~/.config/@cocoon/desktop/cocoon-state/models` | `~/.local/share/Cocoon Browser/models` |
 
 ## 5. Run Verification Suites
 
@@ -90,22 +83,25 @@ pytest tests/ -v
 ## 6. Reproducible Offline Bundles & Offline Verification
 
 ```bash
-# Stage an offline bundle for any of the 6 platforms (verifying runtime & model SHA-256)
+# Stage an offline bundle for any of the 6 platforms (no model is in it)
 python3 packaging/stage_bundle.py \
   --platform macos-arm64 \
-  --tier small \
-  --out packaging/staging/macos-arm64-small
+  --out packaging/staging/macos-arm64
 
-# Verify staged bundle end-to-end with network access blocked (live CPU inference + .eml/.xlsx/.docx/OCR)
-python3 packaging/verify_offline_install.py packaging/staging/macos-arm64-small
+# Verify staged bundle end-to-end with network access blocked (.eml/.xlsx/.docx/OCR)
+python3 packaging/verify_offline_install.py packaging/staging/macos-arm64
 
-# Build platform installers / portable bundles:
-bash packaging/build_macos.sh small arm64      # macOS Apple Silicon (.app + .dmg)
-bash packaging/build_macos.sh small x64        # macOS Intel (.app + .dmg)
-pwsh packaging/build_windows.ps1 -Tier small -Arch x64    # Windows x64 (zip / NSIS)
-pwsh packaging/build_windows.ps1 -Tier small -Arch arm64  # Windows ARM64 (zip / NSIS)
-bash packaging/build_linux.sh small x64        # Linux x64 (.tar.gz + .sha256)
-bash packaging/build_linux.sh small arm64      # Linux ARM64 (.tar.gz + .sha256)
+# The Python and the Tesseract of an installer, made on the system it is for. Tesseract is built from its sources, a few minutes.
+# They need git, uv and a C++ compiler; on macOS and Linux also pkg-config, on x64 also nasm
+python3 packaging/bundle_runtimes.py
+
+# Build platform installers / portable bundles. A part that is missing, or that docs/MANIFESTS.json does not name, stops them:
+bash packaging/build_macos.sh arm64      # macOS Apple Silicon (.app + .dmg)
+bash packaging/build_macos.sh x64        # macOS Intel (.app + .dmg): stops for now, nothing makes its Python and Tesseract yet
+pwsh packaging/build_windows.ps1 -Arch x64    # Windows x64 (NSIS)
+pwsh packaging/build_windows.ps1 -Arch arm64  # Windows ARM64 (NSIS)
+bash packaging/build_linux.sh x64        # Linux x64 (.tar.gz + .sha256)
+bash packaging/build_linux.sh arm64      # Linux ARM64 (.tar.gz + .sha256)
 ```
 
 ## 7. Launching Desktop & Website Locally
@@ -120,7 +116,6 @@ npm run website:dev
 
 ## 8. Troubleshooting
 
-- **Large tier (`24 GB+ RAM`) on spinning HDD**: `Qwen4-35B-A3B` streams its `ple_ssd` auxiliary lookup shard lazily via mmap. If your storage is a mechanical HDD, `install_or_update.py` automatically recommends **Medium (`16 GB RAM`)** unless `--tier large` is explicitly passed.
 - **Tesseract not found**: Set `COCOON_TESSERACT_BIN` and `COCOON_TESSDATA_DIR=packages/desktop/assets/tessdata`.
 - **Unsigned local macOS builds**: Local `.dmg` builds without `APPLE_SIGNING_IDENTITY` are ad-hoc signed and explicitly marked `unsigned_adhoc` in build metadata; never distribute unsigned builds as notarized releases.
-- **Interrupted model downloads**: Re-run `packaging/install_or_update.py --action install`; partial `.part` files under `<models_dir>/.staging/` resume automatically via HTTP `Range` and are committed atomically only after full streaming SHA-256 verification.
+- **Interrupted model downloads**: run `npm run model -- install` again. Partial `.part` files go on where they were, and are used only once their hash is right.

@@ -43,7 +43,7 @@ it("works on the open document or on the file as before", async () => {
 });
 
 it("says that a text is missing in the language of the request, not in the one it is translated to", async () => {
-  const local = { profile: profileFor("nanbeige"), generate: async () => assert.fail("nothing to write") };
+  const local = { profile: profileFor("inkling"), generate: async () => assert.fail("nothing to write") };
   const box = () => setup({ model: { ...saying("No."), local: async () => local } });
   assert.match((await box().ask("Translate it into French")).text, /^There is no text to work on/);
   assert.match((await box().ask("Traduis-le en anglais")).text, /^Il n’y a aucun texte/);

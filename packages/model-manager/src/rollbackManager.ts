@@ -1,14 +1,13 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { TierId } from "@cocoon/shared";
-import { computeFileSha256, verifyFileSha256 } from "./downloader.js";
-import { assertPermissiveLicense, validateFineTunedCheckpointSpec } from "./manifestStore.js";
+import { MODEL_TIERS, TIER_IDS, type TierId } from "@cocoon/shared";
+import { computeFileSha256 } from "./downloader.js";
+import { assertPermissiveLicense } from "./manifestStore.js";
 import {
   ChecksumMismatchError,
   ModelRollbackError,
   type ActiveModelState,
-  type FineTunedCheckpointSpec,
   type InstalledModelFile,
   type InstalledModelRecord,
   type ModelFileSpec,
@@ -26,74 +25,32 @@ export interface ActivateVariantMetadata {
   license?: string;
 }
 
-export interface RegisterCheckpointOptions {
-  manifestVersion?: string;
-  activate?: boolean;
-}
-
-export type LocalCheckpointFilesInput =
-  | InstalledModelFile[]
-  | Record<string, string>
-  | string[];
-
 function createEmptyState(): ActiveModelState {
   return {
     schemaVersion: "1.0.0",
     updatedAt: new Date().toISOString(),
     activeByTier: {},
-    rollbackStack: {
-      small: [],
-      medium: [],
-      large: [],
-    },
+    rollbackStack: { medium: [], large: [] },
   };
 }
+
+/** The model of another Cocoon, of a size or a family that this one does not know, stays on the disk and is not used. */
+const known = (tier: TierId, record: InstalledModelRecord | undefined): record is InstalledModelRecord => record?.adapterId === MODEL_TIERS[tier].adapterId;
 
 function normalizeState(raw: unknown): ActiveModelState {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return createEmptyState();
   }
   const obj = raw as Partial<ActiveModelState>;
-  const stack = obj.rollbackStack ?? ({} as Partial<Record<TierId, ModelRollbackRecord[]>>);
-  return {
-    schemaVersion: "1.0.0",
-    updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : new Date().toISOString(),
-    activeByTier: obj.activeByTier && typeof obj.activeByTier === "object" ? { ...obj.activeByTier } : {},
-    rollbackStack: {
-      small: Array.isArray(stack.small) ? [...stack.small] : [],
-      medium: Array.isArray(stack.medium) ? [...stack.medium] : [],
-      large: Array.isArray(stack.large) ? [...stack.large] : [],
-    },
-  };
-}
-
-function resolveLocalFilePaths(
-  expectedFiles: ModelFileSpec[],
-  localFiles: LocalCheckpointFilesInput,
-): Map<string, string> {
-  const byFilename = new Map<string, string>();
-  if (Array.isArray(localFiles)) {
-    for (const item of localFiles) {
-      if (typeof item === "string") {
-        byFilename.set(path.basename(item), path.resolve(item));
-      } else {
-        byFilename.set(item.filename, path.resolve(item.path));
-      }
-    }
-  } else {
-    for (const [key, value] of Object.entries(localFiles)) {
-      byFilename.set(key, path.resolve(value));
-    }
+  const state = createEmptyState();
+  if (typeof obj.updatedAt === "string") state.updatedAt = obj.updatedAt;
+  for (const tier of TIER_IDS) {
+    const active = obj.activeByTier?.[tier];
+    const stack = obj.rollbackStack?.[tier];
+    if (known(tier, active)) state.activeByTier[tier] = active;
+    if (Array.isArray(stack)) state.rollbackStack[tier] = stack.filter((one) => known(tier, one?.record));
   }
-
-  for (const spec of expectedFiles) {
-    if (!byFilename.has(spec.filename)) {
-      throw new ModelRollbackError(
-        `Missing required model file "${spec.filename}" (role=${spec.role}).`,
-      );
-    }
-  }
-  return byFilename;
+  return state;
 }
 
 async function verifyExpectedShards(
@@ -256,12 +213,11 @@ export class ModelRegistryStore {
 
     const record: InstalledModelRecord = {
       tier,
-      sourceKind: "manifest_variant",
       variantId: variant.id,
       manifestVersion: manifestVersion.trim(),
       modelFamily: metadata.modelFamily ?? variant.repo,
       baseModel: metadata.baseModel ?? variant.repo,
-      adapterId: metadata.adapterId ?? tier,
+      adapterId: metadata.adapterId ?? MODEL_TIERS[tier].adapterId,
       license,
       quantization: variant.quantization,
       requiresSsdForLazyPle:
@@ -287,58 +243,7 @@ export class ModelRegistryStore {
   }
 
   /**
-   * Validate a fine-tuned checkpoint's provenance, permissive license, and local shard SHA-256s,
-   * then activate it independently of Cocoon application releases.
-   */
-  async registerFineTunedCheckpoint(
-    checkpointSpec: FineTunedCheckpointSpec,
-    localFiles: LocalCheckpointFilesInput,
-    options: RegisterCheckpointOptions = {},
-  ): Promise<InstalledModelRecord> {
-    const validated = validateFineTunedCheckpointSpec(checkpointSpec, "checkpointSpec");
-    const resolvedPaths = resolveLocalFilePaths(validated.files, localFiles);
-    const verifiedFiles = await verifyExpectedShards(validated.files, resolvedPaths);
-
-    const record: InstalledModelRecord = {
-      tier: validated.tier,
-      sourceKind: "fine_tuned_checkpoint",
-      variantId: validated.id,
-      manifestVersion: options.manifestVersion ?? `checkpoint:${validated.checkpointVersion}`,
-      modelFamily: validated.modelFamily,
-      baseModel: validated.baseModel,
-      adapterId: validated.adapterId,
-      license: validated.license,
-      quantization: validated.quantization,
-      requiresSsdForLazyPle:
-        Boolean(validated.requiresSsdForLazyPle) ||
-        verifiedFiles.some((file) => file.role === "ple_ssd" || file.lazyMmapSsd === true),
-      files: verifiedFiles,
-      activatedAt: new Date().toISOString(),
-      checkpointId: validated.id,
-      checkpointVersion: validated.checkpointVersion,
-    };
-
-    if (options.activate === false) {
-      return record;
-    }
-
-    const state = this.loadState();
-    const previous = state.activeByTier[validated.tier];
-    if (previous) {
-      this.pushRollbackSnapshot(
-        state,
-        validated.tier,
-        previous,
-        `Replaced by fine-tuned checkpoint ${validated.id} (${validated.checkpointVersion})`,
-      );
-    }
-    state.activeByTier[validated.tier] = record;
-    this.saveStateAtomically(state);
-    return record;
-  }
-
-  /**
-   * Atomically restore the previous verified model/checkpoint for a tier after verifying
+   * Atomically restore the previous verified model for a tier after verifying
    * every restored shard on disk against its recorded SHA-256 digest.
    */
   async rollbackTier(tier: TierId): Promise<ModelRollbackResult> {
@@ -376,30 +281,6 @@ export class ModelRegistryStore {
       restored: candidate.record,
       ...(previousActive ? { rolledBackFrom: previousActive } : {}),
       verifiedFiles: candidate.record.files.length,
-    };
-  }
-
-  /**
-   * Verify every shard of the currently active model for a tier on disk.
-   */
-  async verifyActiveTier(
-    tier: TierId,
-  ): Promise<{ ok: boolean; record: InstalledModelRecord | null; failedFiles: string[] }> {
-    const record = this.getActiveModel(tier);
-    if (!record) {
-      return { ok: false, record: null, failedFiles: [] };
-    }
-    const failedFiles: string[] = [];
-    for (const file of record.files) {
-      const valid = await verifyFileSha256(file.path, file.sha256);
-      if (!valid) {
-        failedFiles.push(file.filename);
-      }
-    }
-    return {
-      ok: failedFiles.length === 0,
-      record,
-      failedFiles,
     };
   }
 }

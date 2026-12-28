@@ -198,7 +198,7 @@ describe("a phone", () => {
 
     assert.equal(s.devices.decide(device.id, true).code, device.code);
     const { scope } = s.devices.authenticate(token);
-    assert.deepEqual(scope, { sessionId: "ses_a", docId: "doc_a", canEdit: true, canApprove: false });
+    assert.deepEqual(scope, { sessionId: "ses_a", docId: "doc_a", canEdit: true, canApprove: false, memory: true });
   });
 
   it("lasts twelve hours whatever its use, and closes the listener at its end", async () => {

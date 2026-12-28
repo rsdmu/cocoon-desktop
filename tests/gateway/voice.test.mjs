@@ -5,7 +5,7 @@ import { letter, mail, p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { standsAlone } = await load("gateway/engine/filesBefore.js");
-const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "qwen4" } }) });
+const large = (...answers) => ({ ...saying(...answers), local: async () => ({ profile: { family: "glimmer" } }) });
 const text = (...lines) => ({ kind: "text", blocks: lines.map((line, i) => p(`b${i + 1}`, line)) });
 
 /** The system prompt and the last message of the first request to the model. */

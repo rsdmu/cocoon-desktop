@@ -137,6 +137,9 @@ export function Memory({ settings }: { settings: Settings }) {
     <Section title={t("memoryTitle")} saver={saver}>
       <div ref={page} className="st-lines">
         <Choice as="switch" className="st-switch" label={t("memoryUse")} hint={t("memoryUseLine")} checked={settings.useMemory} onChange={(useMemory) => void saver.save({ useMemory })} />
+        {settings.useMemory ? (
+          <Choice as="switch" className="st-switch" label={t("memoryPhone")} hint={t("memoryPhoneLine")} checked={settings.memoryOnPhone} onChange={(memoryOnPhone) => void saver.save({ memoryOnPhone })} />
+        ) : null}
         {loaded.state === "wait" ? <Skeleton lines={3} label={t("waiting")} /> : null}
         {loaded.state === "failed" ? <Line name={t("memoryFailed")}><Button onPress={again}>{t("retry")}</Button></Line> : null}
         {lines.map((line) => (
