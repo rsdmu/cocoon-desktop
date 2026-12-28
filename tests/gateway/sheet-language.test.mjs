@@ -23,6 +23,13 @@ describe("the language of a sheet", () => {
     ["a French sheet stays French, by its headings", sheetOf(["Bénévole", "Rôle", "Légumes"], ["Luc Roy", "Cuisine", 4]), "fr", "fr"],
     ["also when they have no accent", sheetOf(["Produit", "Prix", "Vendu"], ["Tasse Éloïse", 12, 4], ["Bol Béatrice", 18, 2]), "fr", "fr"],
     ["or by the words under them", sheetOf(["Date", "Note"], ["2 mai", "Fête des bénévoles"], ["3 mai", "Impression des dépliants"]), "fr", "fr"],
+    ["a word that French writes too proves nothing", sheetOf(["Produit", "Stock"], ["Thé vert", 4], ["Bière d’épinette", 2]), "fr", "fr"],
+    ["nor does it alone", sheetOf(["Table", "Place"], ["Zoé Hébert", 4], ["Léo Roy", 2]), "en", "fr"],
+    ["nor an email, a balance and a number", sheetOf(["No", "Client", "Email", "Balance"], [1, "Hélène Côté", "h.cote@example.org", 40]), "en", "fr"],
+    ["nor what English writes too", sheetOf(["Tenant", "Rent", "Taxes", "Comment"], ["Éric Roy", 900, 40, null]), "en", "en"],
+    ["nor Monday", sheetOf(["Mon", "Wed", "Hours"], ["Zoé", "Léo", 4]), "en", "en"],
+    ["« Thé » is not « the », nor « Employée » « employee »", sheetOf(["Employée", "Thé"], ["Zoé Hébert", 4], ["Léa Côté", 2]), "fr", "fr"],
+    ["a month in French is French", sheetOf(["Participant", "Date"], ["Zoé Roy", "1er juin"], ["Léo Caron", "12 juin"]), "fr", "fr"],
     ["a sheet without any accent is read as before", sheetOf(["Item", "2025", "2026"], ["Rent", 1200, 1250]), "en", "fr"],
   ]) {
     it(what, async () => assert.deepEqual([await spoken(EN, sheet), await spoken(FR, sheet)], [en, fr]));
@@ -40,6 +47,10 @@ describe("the language of a sheet", () => {
   it("to translate, the goal is the other language", async () => {
     assert.equal(await spoken("Translate the sheet", SHIFTS), "fr");
     assert.equal(await spoken("Translate the sheet", sheetOf(["Employé", "Heures"], ["Luc Roy", 7])), "en");
+    // Nothing says that these are English: they are read as before, and go to English.
+    for (const sheet of [sheetOf(["Article", "Budget"], ["Café Zoé", 90], ["Hôtel Léo", 210]), sheetOf(["Participant", "Date"], ["Zoé Roy", "2 juillet"])]) {
+      for (const order of ["Translate the sheet", "Traduis la feuille"]) assert.equal(await spoken(order, sheet), "en");
+    }
   });
 
   it("asked for by name, the other language is the one", async () => {
