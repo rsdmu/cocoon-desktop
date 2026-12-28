@@ -14,6 +14,10 @@ export interface LineEvents {
   empty(line: EditLine): void;
 }
 
+/** A change more, or the same change once the disk has taken it. */
+const isLater = (doc: CanvasDoc, other: CanvasDoc): boolean =>
+  doc.revision > other.revision || (doc.revision === other.revision && Boolean(other.unwritten) && !doc.unwritten);
+
 /** What leaves in one request. `step`: one act of the person, that « undo » takes back alone. */
 interface Part { ops: DocOp[]; step: boolean; done?: (doc: CanvasDoc) => void }
 
@@ -63,7 +67,7 @@ export class EditLine {
   receive(doc: CanvasDoc): void {
     if (doc.revision <= this.server.revision) return;
     if (this.running) {
-      if (!this.newer || doc.revision > this.newer.revision) this.newer = doc;
+      if (!this.newer || isLater(doc, this.newer)) this.newer = doc;
       return;
     }
     this.moveTo(doc, this.queue);
@@ -167,7 +171,7 @@ export class EditLine {
     this.sending = null;
     this.wait = 0;
     this.server = doc;
-    if (this.newer && this.newer.revision > doc.revision) this.moveTo(this.newer, this.queue);
+    if (this.newer && isLater(this.newer, doc)) this.moveTo(this.newer, this.queue);
     else this.show();
     this.newer = null;
   }

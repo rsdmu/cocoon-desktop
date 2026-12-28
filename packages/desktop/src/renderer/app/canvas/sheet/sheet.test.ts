@@ -4,7 +4,7 @@ import { chartData, chartFrom } from "./chartData.js";
 import { niceTicks, slices } from "./chartMath.js";
 import { readTsv, toTsv } from "./clipboard.js";
 import { canPoint, finished, functionToken, pointAt, references, takeFunction } from "./draft.js";
-import { clear, clipOf, editText, entered, fill, pasteClip, pasteText, sumRange, sumsBelow, typed } from "./edits.js";
+import { clear, clipOf, editText, entered, fill, pasteClip, pasteText, restyle, sumRange, sumsBelow, typed } from "./edits.js";
 import { functionName, functionsFor } from "./functions.js";
 import { pendingOf, proposedCells } from "./pending.js";
 import { jump, rangeName, readRange, sums } from "./range.js";
@@ -108,6 +108,19 @@ describe("edits", () => {
     expect(fill(budget, box("B2:B4"), box("B2:B6")).map((c) => c.cell?.value)).toEqual([40, 50]);
     const line = sheet([[v(1), v(2), f("=A1*2")]]);
     expect(fill(line, box("C1"), box("C1:C2"))[0].cell?.formula).toBe("=A2*2");
+  });
+  it("a value keeps the place it was read in until another takes its place", () => {
+    const from = { sourcePath: "/a/Roof.pdf", fileName: "Roof.pdf", location: "line 4", excerpt: "$500" };
+    const read = sheet([[v(500, { from }), v(1, { from })], [v(600, { from }), v(2, { from })]]);
+    const one = read.rows[0][0];
+    for (const text of ["500", "", "x"]) expect(typed({ ...one, bold: true }, text, "en")?.from).toBeUndefined();
+    expect(pasteText(read, [["7"]], box("A1"), "en").cells[0].cell?.from).toBeUndefined();
+    expect(clear(read, box("A1")).map((c) => c.cell)).toEqual([null]);
+    // A number that goes on was read nowhere; the same one again was.
+    expect(fill(read, box("A1:A2"), box("A1:A3"))[0].cell).toEqual({ value: 700, author: "user" });
+    expect(fill(read, box("A1"), box("A1:A2"))[0].cell?.from).toEqual(from);
+    expect(restyle(read, box("A1"), { bold: true })[0].cell?.from).toEqual(from);
+    for (const cut of [true, false]) expect(pasteClip(clipOf(read, box("A1"), "500", cut), box("D5")).cells[0].cell?.from).toEqual(from);
   });
   it("clears only what is filled", () => expect(clear(budget, box("A1:Z900"))).toHaveLength(12));
   it("proposes the numbers above, then those at the left", () => {

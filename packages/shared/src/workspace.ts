@@ -133,6 +133,8 @@ export interface CanvasDoc {
   content: DocContent;
   /** What the opener could not keep (macros, embedded objects…), in plain words. */
   warnings: Bilingual[];
+  /** The disk refuses its last changes, most often because it is full: they are in memory only, and tried again. Absent once they are written, at the same revision. */
+  unwritten?: true;
   createdAt: string;
   updatedAt: string;
   canUndo: boolean;
