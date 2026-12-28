@@ -11,6 +11,8 @@ export interface LoopbackSseOptions {
   onToken?: (delta: string, accumulatedContent: string) => void;
   /** Invoked live for every streamed `choices[0].delta.reasoning_content` / `reasoning` fragment. */
   onReasoningToken?: (delta: string, accumulatedReasoning: string) => void;
+  /** Invoked at each frame of the answer, never for the sign of life of a server that only waits. */
+  onFrame?: () => void;
 }
 
 export interface ReconstructedOpenAiToolCall {
@@ -123,6 +125,7 @@ class SseChatAccumulator {
       // Ignore malformed/non-JSON keepalive data lines rather than aborting a valid stream.
       return;
     }
+    this.options.onFrame?.();
     if (!isPlainRecord(frame)) {
       return;
     }

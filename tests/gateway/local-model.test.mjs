@@ -1,6 +1,8 @@
 // The model of this computer, behind a stand-in runtime: its thoughts, its marks, its room.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { letter, root, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
@@ -35,6 +37,16 @@ describe("the local model", () => {
     const model = createLocalModel({ bridge: bridge(null, root) });
     assert.equal(model.ready(), false);
     await assert.rejects(model.generate(input()), (e) => e.code === "model_missing");
+  });
+  it("that cannot start here says why: the memory, the disk, or only that it stopped", async () => {
+    const dir = path.join(root, "installed");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "a.gguf"), "model");
+    const why = async (startError) => (await createLocalModel({ bridge: { ...bridge(null, dir), startError } }).generate(input()).then(() => null, (e) => e)).words;
+    const hardware = (freeDiskGb) => ({ storage: { freeDiskGb } });
+    assert.match((await why({ memoryCheck: { fits: false }, hardware: hardware(50) })).en, /^This computer does not have enough memory for the assistant\./);
+    assert.match((await why({ memoryCheck: { fits: false }, hardware: hardware(0.1) })).fr, /^Le disque de cet ordinateur est plein\./);
+    for (const other of [null, new Error("exited with code 1"), { memoryCheck: { fits: true }, hardware: hardware(0.1) }]) assert.match((await why(other)).en, /^The assistant stopped before the end/);
   });
   it("streams without the thoughts, one request at a time", async () => {
     let busy = 0;

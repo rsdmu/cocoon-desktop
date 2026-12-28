@@ -127,7 +127,7 @@ export interface ChatCompletionRequest {
   structuredToolCall?: boolean;
   /** Additional template kwargs forwarded in `chat_template_kwargs`. */
   chatTemplateKwargs?: Record<string, unknown>;
-  /** Per-request timeout in milliseconds. */
+  /** The longest silence, in milliseconds, besides the time to read the messages. Without streaming, the whole answer counts as one silence. */
   timeoutMs?: number;
   /** Request live SSE streaming (`stream: true`). Automatically enabled when `onToken` or `onReasoningToken` is provided. */
   stream?: boolean;

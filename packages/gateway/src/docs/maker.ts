@@ -28,22 +28,28 @@ export function createMaker(deps: { vault: Vault; sessions: SessionsPort; settin
   const { find, store, adopt, purge, tell } = deps.records;
 
   return (sessionId, input) => {
+    const id = newId("d");
+    const written: string[] = [];
+    const put = (name: string, bytes: Buffer): void => {
+      vault.writeBytes(name, bytes);
+      written.push(name);
+    };
+    try {
       const { content, file, source } = input;
-      const id = newId("d");
       const at = new Date().toISOString();
       const assets: DocRecord["assets"] = {};
       for (const [index, asset] of (file?.assets ?? []).entries()) {
         const name = `docassets/${id}-${index}`;
-        vault.writeBytes(name, asset.bytes);
+        put(name, asset.bytes);
         assets[asset.id] = { name, mime: asset.mime };
       }
       const uploads: NonNullable<DocRecord["uploads"]> = {};
       for (const [index, upload] of (input.uploads ?? []).entries()) {
         const name = `docuploads/${id}-${index}`;
-        vault.writeBytes(name, upload.bytes);
+        put(name, upload.bytes);
         uploads[upload.id] = { name, file: upload.name };
       }
-      if (source) vault.writeBytes(`docsource/${id}`, source);
+      if (source) put(`docsource/${id}`, source);
       const title = input.title || ownTitle(content) || untitled(content.kind, settings.get().locale);
       const sourcePath = file?.sourcePath ?? null;
       store({
@@ -69,13 +75,14 @@ export function createMaker(deps: { vault: Vault; sessions: SessionsPort; settin
         ...(input.uploads?.length ? { uploads } : {}),
         ...(file?.halves ? { halves: file.halves } : {}),
       });
-      try {
-        adopt(sessionId, id);
-        sessions.attachDoc(sessionId, id);
-      } catch (error) {
-        purge(id);
-        throw error;
-      }
+      adopt(sessionId, id);
+      sessions.attachDoc(sessionId, id);
       return tell(find(id), input.by);
+    } catch (error) {
+      // Half a document leaves nothing behind.
+      purge(id);
+      written.forEach(vault.remove);
+      throw error;
+    }
   };
 }

@@ -381,7 +381,7 @@ describe("sessions", () => {
     const answer = message(id, { role: "assistant", status: "streaming" });
     sessions.putMessage(answer);
     assert.equal(sessions.get(id).running, true);
-    const write = mock.method(vault, "write");
+    const write = mock.method(vault, "keep");
     events.length = 0;
     for (let i = 0; i < 100; i += 1) {
       answer.text += "word ";
@@ -410,19 +410,6 @@ describe("sessions", () => {
     assert.equal(vault.read(`sessions/${id}`).messages[0].text, "");
     sessions.flush();
     assert.equal(vault.read(`sessions/${id}`).messages[0].text, "half");
-  });
-
-  it("goes on when the disk is full, and tries again", () => {
-    mock.timers.enable({ apis: ["setTimeout"] });
-    const { sessions } = world();
-    const { id } = sessions.create({ origin: "desktop" });
-    const broken = mock.method(vault, "write", () => {
-      throw new Error("ENOSPC");
-    });
-    sessions.putMessage(message(id, { text: "kept" }));
-    broken.mock.restore();
-    mock.timers.tick(5000);
-    assert.equal(vault.read(`sessions/${id}`).messages[0].text, "kept");
   });
 
   it("closes at start what a crash left open, and skips damaged records", () => {

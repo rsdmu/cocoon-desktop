@@ -1,6 +1,6 @@
 import { languageOf, leftUnfilled } from "@cocoon/harness";
 import { newId, type Attachment, type CanvasDoc, type ChatMessage, type Device, type SendMessageInput, type SessionDetail } from "@cocoon/shared";
-import { GatewayError, type EnginePort } from "../ports.js";
+import { diskFull, GatewayError, isDiskFull, type EnginePort } from "../ports.js";
 import { answer } from "./answer.js";
 import { editSheet } from "./changeSheet.js";
 import { editSlides, editText } from "./edit.js";
@@ -200,8 +200,8 @@ function memoryTold(run: Run): void {
 
 function fail(live: Live, error: unknown): void {
   if (live.closed) return;
-  const known = error instanceof GatewayError;
-  live.message.error = known ? { code: error.code, message: error.words } : { code: "internal", message: ERR.internal };
+  const known = isDiskFull(error) ? diskFull() : error;
+  live.message.error = known instanceof GatewayError ? { code: known.code, message: known.words } : { code: "internal", message: ERR.internal };
   live.close(error instanceof Aborted ? "stopped" : "failed");
 }
 
