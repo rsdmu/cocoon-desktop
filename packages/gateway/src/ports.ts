@@ -212,6 +212,9 @@ export interface DocsPort {
 }
 
 /** Words in, words out. The local model behind it can change without the engine knowing. */
+/** What comes out of a request to the model. */
+export type Making = "text" | "sheet" | "slides";
+
 export interface ModelPort {
   ready(): boolean;
   /** Throws `model_missing` or `model_failed`. */
@@ -219,6 +222,8 @@ export interface ModelPort {
     requestId: string;
     system: string;
     messages: Array<{ role: "user" | "assistant"; content: string }>;
+    /** « text » when left out. */
+    making?: Making;
     signal: AbortSignal;
     onDelta: (text: string) => void;
     /** The model reached its limit before its end: what it gave is cut. */

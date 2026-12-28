@@ -1,10 +1,32 @@
 // The model of this computer, behind a stand-in runtime: its thoughts, its marks, its room.
 import assert from "node:assert/strict";
+import http from "node:http";
 import { describe, it } from "node:test";
-import { root } from "./_box.mjs";
+import { letter, root, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { createLocalModel, ThoughtFilter } = await load("services/localModel.js");
+
+describe("the engine", () => {
+  const deck = { kind: "slides", slides: [{ id: "s1", layout: "title", title: "The library", bullets: [], notes: "" }, { id: "s2", layout: "content", title: "Hours", bullets: ["Open on Monday"], notes: "" }] };
+  const sheet = { kind: "sheet", sheets: [{ id: "sh1", name: "Costs", charts: [], rows: [["Item", "Cost"], ["Tent", 40], ["Lamp", 12]].map((row) => row.map((value) => ({ value }))) }] };
+  const slides = "SLIDE: The library | For new members\nSLIDE: Hours | Open on Monday | Closed on Sunday";
+  for (const [request, open, answer, makings] of [
+    ["Make a sheet of the costs: tent 40, lamp 12", null, "# Costs\n\n| Item | Cost |\n|---|---|\n| Tent | 40 |\n| Lamp | =NOPE(3) |", ["sheet", "sheet"]],
+    ["Make slides about the library, open on Monday and closed on Sunday", null, slides, ["slides"]],
+    ["Translate these slides into French", deck, slides, ["slides"]],
+    ["Make slide 2 shorter", deck, "REPLACE s2: Hours | Open on Monday | Closed on Sunday", ["slides"]],
+    ["Add a column that says who brings each thing", sheet, "FILL C1: Who", ["sheet"]],
+    ["Make it shorter", letter, "Hello", ["text", "text"]],
+    ["Why is the sky blue?", null, "Because.", ["text"]],
+  ]) it(`says what it makes: ${request}`, async () => {
+    const said = saying(answer);
+    const made = [];
+    const box = setup({ model: { ...said, generate: (one) => (made.push(one.making ?? "text"), said.generate(one)) } });
+    await box.ask(request, open ? { docId: box.start(open).id } : {});
+    assert.deepEqual(made, makings);
+  });
+});
 
 describe("the local model", () => {
   const bridge = (session, dir) => ({ paths: { modelsDir: dir, dataDir: dir }, cancelled: [], cancel(id) { this.cancelled.push(id); }, clearCancellation() {}, acquireWarmLlamaSession: async () => session, dispose: async () => undefined });
@@ -53,7 +75,43 @@ describe("the local model", () => {
     assert.deepEqual(await run("Bon", "length"), ["Bon", 1, [[4096, undefined]]]);
     assert.deepEqual(await run("", "length"), ["", 1, [[4096, undefined]]]);
     assert.deepEqual(await run("Bonjour", "stop", "nanbeige-4.3"), ["Bonjour", 0, [[4096, "off"]]]);
-    // A tuned model learned to write without thinking first.
-    assert.deepEqual(await run("Bonjour", "stop", "x", true), ["Bonjour", 0, [[4096, "off"]]]);
+  });
+  it("lets a tuned model write a text at once, its answer opened for it, and think before a sheet or slides", async () => {
+    const [sent, thought] = [[], []];
+    let words = ["<|message_model|>", "<|content_text|>", "Bon", "jour"];
+    let ends = "stop";
+    const server = http.createServer(async (req, res) => {
+      let body = "";
+      for await (const part of req) body += part;
+      sent.push(JSON.parse(body));
+      if (!words) return res.writeHead(500).end("{}");
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (const content of words) res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`);
+      res.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: ends }] })}\n\ndata: [DONE]\n\n`);
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const runtime = {
+        getActiveAdapter: () => ({ id: "inkling-2-mini" }), isTuned: () => true,
+        health: async () => ({ baseUrl: `http://127.0.0.1:${server.address().port}`, modelFilename: "Inkling-2-Mini-Q2.gguf", contextTokens: 12_288 }),
+        streamChatCompletion: async (request) => (thought.push(request), request.onToken("ok"), { content: "ok", finishReason: "stop" }),
+      };
+      const model = createLocalModel({ bridge: bridge({ runtime, maxOutputTokens: 3072, signal: new AbortController().signal, release: () => undefined }, root) });
+      let [heard, cut] = ["", 0];
+      const ask = (making) => model.generate(input({ ...(making ? { making } : {}), onDelta: (t) => (heard += t), onCut: () => (cut += 1) }));
+      assert.deepEqual([await ask(), await ask("text"), heard, cut, thought.length], ["Bonjour", "Bonjour", "BonjourBonjour", 0, 0]);
+      const [first] = sent;
+      assert.match(first.grammar, /^root ::= <\|message_model\|> <\|content_text\|> answer\n/);
+      assert.deepEqual([first.reasoning_effort, first.max_tokens, first.messages.map(({ role }) => role)], ["none", 3074, ["system", "user"]]);
+      ends = "length";
+      assert.deepEqual([await ask(), cut], ["Bonjour", 1]);
+      // As an untuned one: nothing is said of thinking, and each adapter gives its own effort.
+      for (const making of ["sheet", "slides"]) assert.equal(await ask(making), "ok");
+      assert.deepEqual([sent.length, thought.map((one) => "reasoningEffort" in one)], [3, [false, false]]);
+      words = null;
+      await assert.rejects(ask(), (e) => e.code === "model_failed");
+    } finally {
+      server.close();
+    }
   });
 });

@@ -118,7 +118,7 @@ export async function answer(run: Run): Promise<void> {
       cut.abort();
     };
     try {
-      await generate(run, systemText, messages, (d) => take(parser.push(d)), signal);
+      await generate(run, systemText, messages, { onDelta: (d) => take(parser.push(d)), signal });
     } catch (error) {
       check(run);
       if (!call) throw error;
