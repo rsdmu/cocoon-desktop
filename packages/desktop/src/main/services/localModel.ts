@@ -76,18 +76,31 @@ async function answers(baseUrl: string, signal: AbortSignal): Promise<boolean> {
   }
 }
 
+type Runtime = NonNullable<Awaited<ReturnType<AdapterBridge["acquireWarmLlamaSession"]>>>["runtime"];
+
+/** The model behind a server, with all its means; the same one as long as the server and its file are the same. */
+function modelBehind(): (runtime: Runtime) => Promise<LocalModel | null> {
+  let kept: { key: string; model: LocalModel } | null = null;
+  return async (runtime) => {
+    const { baseUrl, modelFilename, contextTokens } = await runtime.health();
+    if (!baseUrl || !modelFilename) return null;
+    const key = `${baseUrl} ${modelFilename} ${contextTokens}`;
+    if (kept?.key !== key) kept = { key, model: createLlamaModel({ transport: loopbackTransport(baseUrl), profile: profileFor(modelFilename, { contextTokens }) }) };
+    return kept.model;
+  };
+}
+
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
 export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
   let queue: Promise<unknown> = Promise.resolve();
   let warm = false;
+  const modelOf = modelBehind();
 
   const ready = (): boolean => {
     if (warm) return true;
     const named = process.env.COCOON_MODEL_PATH?.trim();
     return Boolean(named && fs.existsSync(named)) || hasModelFile(bridge.paths.modelsDir) || hasModelFile(path.join(bridge.paths.dataDir, "models"));
   };
-
-  type Runtime = NonNullable<Awaited<ReturnType<AdapterBridge["acquireWarmLlamaSession"]>>>["runtime"];
 
   /**
    * Lets the server go when it can no longer work. When the graphics memory runs out, llama-server
@@ -101,15 +114,6 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
     signal.throwIfAborted();
     await bridge.dispose();
     return true;
-  };
-
-  let strong: { key: string; model: LocalModel } | null = null;
-  const modelOf = async (runtime: Runtime): Promise<LocalModel | null> => {
-    const { baseUrl, modelFilename, contextTokens } = await runtime.health();
-    if (!baseUrl || !modelFilename) return null;
-    const key = `${baseUrl} ${modelFilename} ${contextTokens}`;
-    if (strong?.key !== key) strong = { key, model: createLlamaModel({ transport: loopbackTransport(baseUrl), profile: profileFor(modelFilename, { contextTokens }) }) };
-    return strong.model;
   };
 
   const run = async (input: Parameters<ModelPort["generate"]>[0], again = true): Promise<string> => {
