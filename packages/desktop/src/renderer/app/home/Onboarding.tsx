@@ -7,7 +7,7 @@ import { homeWords } from "../../i18n/home.js";
 import { ownLocale, useT } from "../../i18n/index.js";
 import { Button, Segment } from "@cocoon/kit";
 import { goOnIn } from "../chat/composer/drafts.js";
-import { gigabytes, isAtWork, isBroken, isTight, leftOf, sizeOf } from "./ModelSetup.js";
+import { gigabytes, isAtWork, isBroken, isTight, leftOf, sizeOf, memoryWords } from "./ModelSetup.js";
 
 const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français" }];
 
@@ -37,8 +37,9 @@ export function Onboarding() {
   useEffect(() => greet(locale), []); // eslint-disable-line react-hooks/exhaustive-deps -- before any choice
   const size = model ? sizeOf(model, null) : 0;
   const left = model ? leftOf(model, size) : 0;
+  const weak = model !== null && !model.ready && isWeak(model);
   // Home says how it goes, and why when no download would help.
-  const missing = model !== null && !model.ready && !working && !isBroken(model) && !isWeak(model) && !isTight(model, size);
+  const missing = model !== null && !model.ready && !working && !isBroken(model) && !weak && !isTight(model, size);
   const getAndFinish = () => {
     client().prepareModel().catch(toastError);
     finish();
@@ -46,8 +47,8 @@ export function Onboarding() {
   return (
     <div className="hm-first" data-testid="onboarding">
       <header>
-        <h1>{t("welcome")}</h1>
-        <p>{t("promise")}</p>
+        <h1>{t(weak ? "neverHere" : "welcome")}</h1>
+        <p>{weak ? `${memoryWords(t, model, locale)} ${t("nothingTaken")}` : t("promise")}</p>
       </header>
       <Segment
         label={t("language")}
@@ -57,12 +58,13 @@ export function Onboarding() {
       />
       {missing ? (
         <div className="hm-first-acts">
-          <Button kind="solid" size="l" full aria-describedby="hm-first-size" onPress={getAndFinish}>{t("getAndStart")}</Button>
+          <Button kind="solid" size="l" full aria-describedby="hm-first-size hm-first-slow" onPress={getAndFinish}>{t("getAndStart")}</Button>
           <p id="hm-first-size">{left > 0 ? t(left < size ? "getRest" : "getSize", { size: gigabytes(locale, left) }) : t("getOnce")}</p>
+          {model.slow && <p id="hm-first-slow">{t("getSlow")}</p>}
           <Button kind="plain" size="l" full onPress={finish}>{t("later")}</Button>
         </div>
       ) : (
-        <Button kind="solid" size="l" full onPress={finish}>{t("begin")}</Button>
+        <Button kind={weak ? "plain" : "solid"} size="l" full onPress={finish}>{t(weak ? "lookAround" : "begin")}</Button>
       )}
     </div>
   );
