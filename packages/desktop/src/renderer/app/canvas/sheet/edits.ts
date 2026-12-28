@@ -67,7 +67,11 @@ export function fill(sheet: Sheet, from: Range, to: Range): CellEdit[] {
       if (!series.has(key)) series.set(key, step(r, c));
       const line = series.get(key);
       const cell = moved(cellAt(sheet, r, c), row - r, col - c);
-      if (line && cell) cell.value = Number((line.first + line.by * (down ? row - from.top : col - from.left)).toPrecision(12));
+      // A number that goes on was read nowhere.
+      if (line && cell) {
+        cell.value = Number((line.first + line.by * (down ? row - from.top : col - from.left)).toPrecision(12));
+        delete cell.from;
+      }
       out.push({ row, col, cell });
     }
   }

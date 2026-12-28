@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 
 from playwright.sync_api import expect
 
@@ -37,8 +38,19 @@ def test_invoices_become_a_sheet(person: Person, cocoon: Cocoon, tmp_path: pathl
     expect(cell(person, "B3")).to_contain_text("Harbour Tools Ltd.")
     # The second one does not add up: its line says so, and nothing is put right in silence.
     expect(cell(person, "J3")).to_contain_text("115")
+    # From an amount to its invoice, and back. A total was read nowhere.
+    way = page.get_by_role("button", name=re.compile(person.pick("^Read in ", "^Lu dans ")))
+    cell(person, "D2").click()
+    expect(way).to_have_accessible_name(re.compile("Roof.pdf"))
+    way.click()
+    expect(person.work).to_contain_text("Toitures Belair inc.", timeout=LONG)
+    expect(person.work.get_by_role("grid")).to_have_count(0)
+    page.get_by_test_id("cv-works").click()
+    works = page.get_by_role("menu", name=person.t("canvas.works")).locator("[role^='menuitem']")
+    works.filter(has_text=person.pick("Invoices", "Factures")).first.click()
     cell(person, "G4").click()
     expect(content(person, "G4")).to_have_value("=SUM(G2:G3)")
+    expect(way).to_have_count(0)
 
     cell(person, "G3").click()
     page.keyboard.type("115")

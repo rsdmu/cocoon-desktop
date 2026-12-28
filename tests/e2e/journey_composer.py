@@ -184,24 +184,24 @@ def drop_many(field: Locator, names: list[str], size: int = 200_000) -> None:
 
 def test_many_files_at_once(person: Person) -> None:
     """The gateway takes a few at a time: every file gets there all the same."""
-    names = [f"facture-{n:02}.txt" for n in range(1, 24)]
+    names = [f"facture-{n:02}.txt" for n in range(1, 54)]
     drop_many(person.composer, names)
     chips = items(person)
-    expect(chips).to_have_count(23)
+    expect(chips).to_have_count(53)
     for n, name in enumerate(names):
         expect(chips.nth(n)).to_have_text(name, timeout=LONG)
     expect(person.page.locator(".ch-refusal")).to_have_count(0)
     # Three more than one message takes: said before anything is sent, until they are taken away.
     person.composer.fill("Lis ces fichiers")
     why = person.page.locator(".ch-why")
-    expect(why).to_have_text(person.t("composer.whyMany", n=3, limit=20))
+    expect(why).to_have_text(person.t("composer.whyMany", n=3, limit=50))
     for _ in range(3):
         remove(person, chips.last)
     expect(why).to_have_count(0)
     expect(person.button("composer.send")).to_be_enabled()
     # Not all are in sight: their number is, and one press takes them all away.
     count = person.page.get_by_test_id("composer-count")
-    expect(count).to_have_text(person.t("composer.many", n=20))
+    expect(count).to_have_text(person.t("composer.many", n=50))
     remove_all = re.compile(f"^{person.t('composer.removeAll')}")
     count.get_by_role("button", name=remove_all).click()
     expect(chips).to_have_count(0)

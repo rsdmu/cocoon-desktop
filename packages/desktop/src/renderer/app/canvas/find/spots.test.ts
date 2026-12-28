@@ -90,6 +90,11 @@ describe("in a sheet", () => {
     expect(cells(replaced(content, "1 200", "1 300"))[0]).toMatchObject({ value: 1300, format: "currency", bold: true });
   });
 
+  it("leaves the place a value was read in behind", () => {
+    const from = { sourcePath: "/a/Roof.pdf", fileName: "Roof.pdf", location: "", excerpt: "" };
+    expect(cells(replaced(sheet({ value: "Belair roofs", bold: true, from }), "roofs", "tools"))[0]).toEqual({ value: "Belair tools", bold: true, author: "user" });
+  });
+
   it("keeps a text a text, and reads a date again", () => {
     const next = cells(replaced(sheet({ value: "A0123" }, { value: "2026-03-01", format: "date" }), "0", "1"));
     expect(next[0].value).toBe("A1123");
