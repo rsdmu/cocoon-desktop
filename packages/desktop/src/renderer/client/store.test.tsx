@@ -341,3 +341,34 @@ describe("places", () => {
     expect(app?.devices.some((one) => one.id === "dev_phone")).toBe(false);
   });
 });
+
+describe("an answer read after the event that came later", () => {
+  const plugin = () => getState().app!.plugins[0];
+
+  it("changes nothing", async () => {
+    const was = plugin();
+    vi.spyOn(mock, "patchPlugin").mockImplementation(async () => {
+      mock.emit({ type: "plugin", plugin: { ...was, enabled: true } });
+      return { ...was, enabled: false };
+    });
+    await client().patchPlugin(was.id, { enabled: true });
+    expect(plugin().enabled).toBe(true);
+  });
+
+  it("does not bring back what was removed", async () => {
+    const was = plugin();
+    vi.spyOn(mock, "patchPlugin").mockImplementation(async () => {
+      mock.emit({ type: "plugin_deleted", pluginId: was.id });
+      return was;
+    });
+    await client().patchPlugin(was.id, { enabled: true });
+    expect(getState().app!.plugins.some((one) => one.id === was.id)).toBe(false);
+  });
+
+  it("is kept when nothing else came", async () => {
+    const was = plugin();
+    vi.spyOn(mock, "patchPlugin").mockResolvedValue({ ...was, enabled: false });
+    await client().patchPlugin(was.id, { enabled: true });
+    expect(plugin().enabled).toBe(false);
+  });
+});

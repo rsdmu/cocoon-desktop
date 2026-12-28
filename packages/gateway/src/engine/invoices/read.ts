@@ -126,7 +126,7 @@ function numberOf(lines: readonly Line[], pairs: readonly Pair[]): { value: stri
 
 const SELLER = /^(?:sold by|seller|vendor|supplier|bill(?:ed)? from|issued by|service provider|remit to|(?:make )?cheques? payable to|payable to|vendeur|vendu par|fournisseur|emetteur|emise? par|(?:cheque )?a l'ordre de|from|de)$/;
 const BUYER = /^(?:(?:bill(?:ed|ing)?|sold|ship(?:ped|ping)?|invoiced?|deliver(?:ed|y)?) ?(?:to|address)|(?:to|a)(?= ?:|$)|customer|client|buyer|guest name|facture a|vendu a|livre a|expedie a|adresse de (?:facturation|livraison)|acheteur)(?: address)?(?![a-z])/;
-const TITLE = /^(?:(?:tax |sales |retail |commercial |original |payment )*(?:invoices?|receipts?|bill|statement|facture|recu|releve|original|copie?|page)(?: (?:de|of) \w+)?[ \d/#.-]*)+$/;
+const TITLE = /^(?:(?:tax |sales |retail |commercial |payment )*(?:invoices?|receipts?|bill|statement|facture|recu|releve|original|copie?|page)(?: (?:de|of) \w+)?[ \d/#.-]*)+$/;
 const LEGAL = /(?<![\p{L}])(?:inc|lt[ée]e?|ltd|llc|llp|corp(?:oration)?|limited|limit[ée]e|enr|s\.?e\.?n\.?c(?:\.?r\.?l)?|gmbh|ag|sarl|s\.?a\.?s|plc|co-?op[ée]?rative|pty)\.?(?![\p{L}])/iu;
 const MAIL_OF_ALL = /^(?:gmail|hotmail|outlook|yahoo|icloud|live|msn|videotron|sympatico|bell|rogers|telus|shaw|proton|protonmail|example)$/;
 const letters = (text: string): string => fold(text).replace(/[^a-z0-9]/g, "");
