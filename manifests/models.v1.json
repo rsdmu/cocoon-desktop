@@ -29,7 +29,6 @@
       "defaultContextTokens": 12288,
       "maxOutputTokens": 3072,
       "cpuCapable": true,
-      "supportsLazyPleSsd": false,
       "variants": [
         {
           "id": "gsq_rco_q2_k_xl",
@@ -119,7 +118,6 @@
       "defaultContextTokens": 16384,
       "maxOutputTokens": 4096,
       "cpuCapable": true,
-      "supportsLazyPleSsd": false,
       "variants": [
         {
           "id": "gsq_rco_iq3_xxs",

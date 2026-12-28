@@ -41,7 +41,6 @@ interface DynamicInferenceModule {
     variantId: string;
     adapterId: string;
     modelPath: string;
-    pleShardPath?: string;
     maxOutputTokens: number;
   };
 }
@@ -265,7 +264,7 @@ export class AdapterBridge {
     }
     const manifestPath = fs.existsSync(this.paths.manifestPath) ? this.paths.manifestPath : undefined;
     let binary: { path: string; release: string };
-    let resolvedModel: { tier: TierId; variantId: string; adapterId: string; modelPath: string; pleShardPath?: string; tuningPath?: string; maxOutputTokens: number };
+    let resolvedModel: { tier: TierId; variantId: string; adapterId: string; modelPath: string; tuningPath?: string; maxOutputTokens: number };
     try {
       binary = mod.resolveLlamaServerBinary({ resourcesPath: this.paths.cocoonRoot });
       resolvedModel = mod.resolveRuntimeModel({
@@ -280,14 +279,13 @@ export class AdapterBridge {
     }
 
     const runtime = (this.runtime ??= new mod.LlamaServerRuntime());
-    const key = `${binary.path}|${resolvedModel.modelPath}|${resolvedModel.pleShardPath ?? ""}`;
+    const key = `${binary.path}|${resolvedModel.modelPath}`;
     let warm = this.warm;
     if (warm?.key !== key || !(warm.loading || runtime.isRunning())) {
       warm = this.warm = load(runtime, key, {
         tier: resolvedModel.tier,
         variantId: resolvedModel.variantId,
         modelPath: resolvedModel.modelPath,
-        pleShardPath: resolvedModel.pleShardPath,
         tuningPath: process.env.COCOON_TUNING_PATH ?? resolvedModel.tuningPath,
         adapterId: resolvedModel.adapterId,
         binaryPath: binary.path,

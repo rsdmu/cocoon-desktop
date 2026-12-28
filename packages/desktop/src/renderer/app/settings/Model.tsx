@@ -76,7 +76,6 @@ function ModelBody({ status, progress }: { status: ModelReadinessStatus; progres
             [t("precision"), status.activeQuantization ?? "—"],
             [t("engine"), status.runtimePresent ? t("present") : t("missing")],
             [t("memory"), gigabytes(locale, status.totalRamGb)],
-            [t("disk"), status.storageIsSsd ? t("diskSsd") : t("diskHard")],
             [t("versionsKept"), String(status.rollbackCount)],
           ]}
         />

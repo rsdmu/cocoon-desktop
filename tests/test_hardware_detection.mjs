@@ -22,7 +22,6 @@ function makeSimulatedHardware({
   totalRamGb,
   freeRamGb = Math.max(2, totalRamGb - 4),
   freeDiskGb = 120,
-  isSsd = true,
   gpu = {
     available: true,
     backend: "metal",
@@ -44,7 +43,6 @@ function makeSimulatedHardware({
       storage: {
         targetDir: "/simulated/cocoon/models",
         freeDiskGb,
-        isSsd,
         detectionMethod: "simulated",
       },
     },
@@ -75,7 +73,6 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
     assert.equal(typeof profile.isaFlags.neon, "boolean");
     assert.equal(typeof profile.gpu.available, "boolean");
     assert.ok(profile.storage.freeDiskGb >= 0, "freeDiskGb must be non-negative");
-    assert.equal(typeof profile.storage.isSsd, "boolean");
     assert.ok(profile.storage.detectionMethod.length > 0);
   });
 
@@ -93,7 +90,6 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
         },
         storage: {
           freeDiskGb: 200,
-          isSsd: true,
         },
       },
     });
@@ -104,7 +100,6 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
     assert.equal(simulated.gpu.backend, "cuda");
     assert.equal(simulated.gpu.vramGb, 16);
     assert.equal(simulated.storage.freeDiskGb, 200);
-    assert.equal(simulated.storage.isSsd, true);
   });
 
   it("maps all 6 supported platforms and parses Linux /proc/cpuinfo, macOS vm_stat, and nvidia-smi", () => {

@@ -205,7 +205,7 @@ const plan = buildLlamaServerLaunchPlan({{
     freeRamGb: 24,
     cpuCores: 12,
     gpu: {{ available: true, backend: "metal", name: "Apple M2 Max", vramGb: 24, unifiedMemory: true }},
-    storage: {{ targetDir: {json.dumps(str(tmp))}, freeDiskGb: 100, isSsd: true, detectionMethod: "test" }},
+    storage: {{ targetDir: {json.dumps(str(tmp))}, freeDiskGb: 100, detectionMethod: "test" }},
   }},
   skipHardwareHostProbes: true,
 }});
@@ -225,7 +225,7 @@ try {{
       freeRamGb: 2,
       cpuCores: 4,
       gpu: {{ available: false, backend: "none", name: "none", vramGb: 0, unifiedMemory: false }},
-      storage: {{ targetDir: {json.dumps(str(tmp))}, freeDiskGb: 50, isSsd: true, detectionMethod: "test" }},
+      storage: {{ targetDir: {json.dumps(str(tmp))}, freeDiskGb: 50, detectionMethod: "test" }},
     }},
     skipHardwareHostProbes: true,
   }});
@@ -264,7 +264,6 @@ console.log(JSON.stringify({{
 
         # Its template needs an effort, and « off » is an error for it.
         assert args[args.index("--reasoning-effort") + 1] == "low"
-        assert "--ple" not in args
         assert "--no-mmap" not in args
 
         # Required Cocoon offline + caching + UI-lockdown flags

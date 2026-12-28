@@ -29,37 +29,7 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function hasLazyPleShard(variant: CatalogVariantLike): boolean {
-  return (
-    Boolean(variant.requiresSsdForLazyPle) ||
-    variant.files.some((file) => file.role === "ple_ssd" || file.lazyMmapSsd === true)
-  );
-}
-
-function computeVariantDiskGb(variant: CatalogVariantLike): {
-  totalFilesGb: number;
-  activeWeightsGb: number;
-  pleShardGb: number;
-} {
-  let totalBytes = 0;
-  let activeBytes = 0;
-  let pleBytes = 0;
-
-  for (const file of variant.files) {
-    totalBytes += file.sizeBytes;
-    if (file.role === "ple_ssd" || file.lazyMmapSsd === true) {
-      pleBytes += file.sizeBytes;
-    } else {
-      activeBytes += file.sizeBytes;
-    }
-  }
-
-  return {
-    totalFilesGb: round2(totalBytes / BYTES_PER_GIB),
-    activeWeightsGb: round2(activeBytes / BYTES_PER_GIB),
-    pleShardGb: round2(pleBytes / BYTES_PER_GIB),
-  };
-}
+const weightOf = (variant: CatalogVariantLike): number => round2(variant.files.reduce((sum, file) => sum + file.sizeBytes, 0) / BYTES_PER_GIB);
 
 function evaluateExecutionMode(
   hardware: HardwareProfile,
@@ -118,11 +88,10 @@ export function checkMemoryFit(
   const minOsHeadroomGb = options.minOsHeadroomGb ?? DEFAULT_MIN_OS_HEADROOM_GB;
   const diskSafetyMarginGb = options.diskSafetyMarginGb ?? DEFAULT_DISK_SAFETY_MARGIN_GB;
 
-  const useLazyPleSsd = hasLazyPleShard(variant);
-  const { totalFilesGb, activeWeightsGb, pleShardGb } = computeVariantDiskGb(variant);
+  const weightsGb = weightOf(variant);
   const requiredDiskGb = options.alreadyInstalledOnDisk
     ? INSTALLED_RUNTIME_DISK_BUFFER_GB
-    : round2(totalFilesGb + diskSafetyMarginGb);
+    : round2(weightsGb + diskSafetyMarginGb);
 
   if (hardware.totalRamGb < effectiveMinSystemRamGb(variant.minSystemRamGb)) {
     blockingReasons.push(
@@ -135,29 +104,15 @@ export function checkMemoryFit(
   }
 
   if (hardware.storage.freeDiskGb < requiredDiskGb) {
-    const pleNote =
-      useLazyPleSsd && pleShardGb > 0
-        ? ` (including ${pleShardGb} GB lazy PLE SSD shard)`
-        : "";
     blockingReasons.push(
-      `Insufficient free disk space: ${variant.quantization}${pleNote} requires ${requiredDiskGb} GB free disk, but only ${hardware.storage.freeDiskGb} GB is available at ${hardware.storage.targetDir}.`,
+      `Insufficient free disk space: ${variant.quantization} requires ${requiredDiskGb} GB free disk, but only ${hardware.storage.freeDiskGb} GB is available at ${hardware.storage.targetDir}.`,
     );
-  }
-
-  if (useLazyPleSsd && !hardware.storage.isSsd) {
-    const ssdWarning = `Lazy PLE SSD shard for ${variant.quantization} would reside on non-SSD storage (${hardware.storage.targetDir}); inference speed will be severely degraded. Move models to an SSD or choose the Medium tier.`;
-    warnings.push(ssdWarning);
-    if (options.strictSsdForLazyPle) {
-      blockingReasons.push(
-        `SSD required for lazy PLE shard: target directory ${hardware.storage.targetDir} is on non-SSD storage.`,
-      );
-    }
   }
 
   const recommendedExecutionMode = evaluateExecutionMode(
     hardware,
     variant,
-    activeWeightsGb,
+    weightsGb,
     warnings,
   );
 
@@ -165,7 +120,6 @@ export function checkMemoryFit(
   return {
     fits,
     recommendedExecutionMode,
-    useLazyPleSsd,
     estimatedRamRequiredGb,
     availableHeadroomGb,
     warnings,
@@ -204,7 +158,6 @@ export function selectTierAndVariant(
     modelFamily: tierEntry.modelFamily,
     adapterId: tierEntry.adapterId,
     quantization: variant.quantization,
-    useLazyPleSsd: memoryCheck.useLazyPleSsd,
     executionMode: memoryCheck.recommendedExecutionMode,
     memoryCheck,
   });

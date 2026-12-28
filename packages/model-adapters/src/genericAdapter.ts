@@ -15,8 +15,6 @@ export const DEFAULT_CACHE_REUSE_TOKENS = 256;
 export interface CommonServerArgsOptions {
   readonly maxContextTokens?: number;
   readonly maxThreads?: number;
-  readonly pleShardPath?: string;
-  readonly lazyMode?: "on" | "off" | "auto";
   readonly draftModelPath?: string;
   readonly reasoningFormat?: "deepseek" | "none" | "deepseek-legacy";
   readonly reasoningEffortFlag?: ReasoningEffort;
@@ -46,7 +44,6 @@ function resolveGpuLayers(ctx: ModelLaunchContext): number {
 
 /**
  * Constructs bounded, offline-first `llama-server` CLI arguments shared across Cocoon adapters.
- * Never emits `--no-mmap` when lazy PLE loading is enabled.
  */
 export function buildCommonLlamaServerArgs(
   ctx: ModelLaunchContext,
@@ -75,11 +72,6 @@ export function buildCommonLlamaServerArgs(
   const gpuLayers = resolveGpuLayers(ctx);
 
   const args: string[] = ["-m", modelPath];
-
-  const pleShardPath = options.pleShardPath?.trim();
-  if (pleShardPath) {
-    args.push("--ple", pleShardPath);
-  }
 
   const draftModelPath = options.draftModelPath?.trim();
   if (draftModelPath) {
@@ -117,10 +109,6 @@ export function buildCommonLlamaServerArgs(
   }
 
   args.push("--fit", "on", "--offline");
-
-  if (options.lazyMode) {
-    args.push("--lazy-mode", options.lazyMode);
-  }
 
   if (options.reasoningFormat) {
     args.push("--reasoning-format", options.reasoningFormat);
@@ -226,7 +214,6 @@ const GENERIC_SAMPLING_DEFAULTS: SamplingDefaults = {
 export const genericAdapter: ModelAdapter = {
   id: GENERIC_ADAPTER_ID,
   family: GENERIC_FAMILY,
-  supportsLazyPleSsd: false,
   buildServerArgs: (ctx) => buildCommonLlamaServerArgs(ctx, { draftModelPath: ctx.draftModelPath }),
   buildChatPayload: (params) => buildOpenAiChatPayload(params, GENERIC_SAMPLING_DEFAULTS),
   normalizeCompletionResponse: normalizeOpenAiCompletionResponse,

@@ -88,7 +88,6 @@ export const myCustomAdapter: ModelAdapter = {
   family: "my-custom-3b",
   displayName: "My Custom 3B (Apache-2.0)",
   supportsToolCalling: true,
-  supportsLazyPleSsd: false,
   supportsReasoningEffort: false,
   samplingDefaults: {
     temperature: 0.25,

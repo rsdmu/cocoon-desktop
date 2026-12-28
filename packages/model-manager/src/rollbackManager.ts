@@ -83,7 +83,6 @@ async function verifyExpectedShards(
       path: filePath,
       sizeBytes: stat.size,
       sha256: expectedSha,
-      ...(spec.lazyMmapSsd !== undefined ? { lazyMmapSsd: spec.lazyMmapSsd } : {}),
     });
   }
 
@@ -220,9 +219,6 @@ export class ModelRegistryStore {
       adapterId: metadata.adapterId ?? MODEL_TIERS[tier].adapterId,
       license,
       quantization: variant.quantization,
-      requiresSsdForLazyPle:
-        Boolean(variant.requiresSsdForLazyPle) ||
-        verifiedFiles.some((file) => file.role === "ple_ssd" || file.lazyMmapSsd === true),
       files: verifiedFiles,
       activatedAt: new Date().toISOString(),
     };

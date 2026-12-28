@@ -26,9 +26,7 @@ function writeFixtureFile(dir, name, content) {
 }
 
 function buildFixtureManifest(a) {
-  const fileSpec = (f, role = "model", lazy) => ({
-    role, filename: f.filename, url: f.url, sizeBytes: f.sizeBytes, sha256: f.sha256, ...(lazy ? { lazyMmapSsd: true } : {}),
-  });
+  const fileSpec = (f) => ({ role: "model", filename: f.filename, url: f.url, sizeBytes: f.sizeBytes, sha256: f.sha256 });
   return {
     schemaVersion: "1.0.0",
     manifestVersion: "2026.12.14-sync-test",
@@ -42,7 +40,7 @@ function buildFixtureManifest(a) {
         id: "medium", labelEn: "Cocoon", labelFr: "Cocoon",
         minSystemRamGb: 16, recommendedRamGb: 16, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini",
         license: "Apache-2.0", baseModel: "thinkingmachines/Inkling-2-Mini", defaultVariantId: "gsq_rco_q2_k_xl",
-        defaultContextTokens: 12288, maxOutputTokens: 3072, cpuCapable: true, supportsLazyPleSsd: false,
+        defaultContextTokens: 12288, maxOutputTokens: 3072, cpuCapable: true,
         variants: [
           { id: "gsq_rco_q2_k_xl", quantization: "GSQ-RCO Q2_K_XL", precisionRank: 1, minSystemRamGb: 16, estimatedRuntimeRamGb: 11.4, repo: "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF", revision: "testrev0003", files: [fileSpec(a.plain)] },
           { id: "gsq_rco_q4_k_m", quantization: "GSQ-RCO Q4_K_M", precisionRank: 2, minSystemRamGb: 20, estimatedRuntimeRamGb: 14.4, repo: "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF", revision: "testrev0002", files: [fileSpec(a.finer)] },
@@ -52,9 +50,9 @@ function buildFixtureManifest(a) {
         id: "large", labelEn: "Cocoon Max", labelFr: "Cocoon Max",
         minSystemRamGb: 24, recommendedRamGb: 24, modelFamily: "muse-glimmer-1.5", adapterId: "muse-glimmer-1.5",
         license: "Apache-2.0", baseModel: "meta-models/Muse-Glimmer-1.5-30B", defaultVariantId: "gsq_rco_iq3_xxs",
-        defaultContextTokens: 16384, maxOutputTokens: 4096, cpuCapable: true, supportsLazyPleSsd: true,
+        defaultContextTokens: 16384, maxOutputTokens: 4096, cpuCapable: true,
         variants: [
-          { id: "gsq_rco_iq3_xxs", quantization: "GSQ-RCO IQ3_XXS", precisionRank: 1, minSystemRamGb: 24, estimatedRuntimeRamGb: 17.5, requiresSsdForLazyPle: true, repo: "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF", revision: "testrev0004", files: [fileSpec(a.largeMain), fileSpec(a.largePle, "ple_ssd", true)] },
+          { id: "gsq_rco_iq3_xxs", quantization: "GSQ-RCO IQ3_XXS", precisionRank: 1, minSystemRamGb: 24, estimatedRuntimeRamGb: 17.5, repo: "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF", revision: "testrev0004", files: [fileSpec(a.large)] },
         ],
       },
     },
@@ -72,8 +70,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     artifacts = {
       plain: writeFixtureFile(fixturesDir, "Inkling-plain.gguf", "GGUF-DUMMY-PLAIN-PAYLOAD\n".repeat(64)),
       finer: writeFixtureFile(fixturesDir, "Inkling-finer.gguf", "GGUF-DUMMY-FINER-PAYLOAD!!\n".repeat(96)),
-      largeMain: writeFixtureFile(fixturesDir, "Muse-Glimmer-main.gguf", "GGUF-DUMMY-LARGE-MAIN\n".repeat(32)),
-      largePle: writeFixtureFile(fixturesDir, "Muse-Glimmer-second.gguf", "GGUF-DUMMY-LARGE-PLE-SSD\n".repeat(32)),
+      large: writeFixtureFile(fixturesDir, "Muse-Glimmer.gguf", "GGUF-DUMMY-LARGE\n".repeat(32)),
     };
     manifestPath = path.join(fixturesDir, "models.fixture.json");
     fs.writeFileSync(manifestPath, JSON.stringify(buildFixtureManifest(artifacts), null, 2), "utf-8");
@@ -104,21 +101,18 @@ describe("The models of a computer: installed, bettered, put back", () => {
     assert.equal(run("remove").status, 2);
   });
 
-  it("Test 2: ModelLifecycleService warns in EN/FR on non-SSD, downloads & verifies, upgrades, and rolls back", async () => {
-    const hddDataDir = path.join(tmpRoot, "lifecycle-hdd");
-    const hddService = new ModelLifecycleService({
-      dataDir: hddDataDir, modelsDir: path.join(hddDataDir, "models"),
-      manifestPath, binDir: path.join(hddDataDir, "bin"), cocoonRoot: tmpRoot,
-      hardwareOverrides: { platformId: "macos-arm64", cpuModel: "Apple M4 Pro", totalRamGb: 32, freeRamGb: 24, storage: { isSsd: false, freeDiskGb: 120 } },
+  it("Test 2: ModelLifecycleService names no part of the engine, downloads & verifies, upgrades, and rolls back", async () => {
+    const fullDataDir = path.join(tmpRoot, "lifecycle-full");
+    const fullService = new ModelLifecycleService({
+      dataDir: fullDataDir, modelsDir: path.join(fullDataDir, "models"),
+      manifestPath, binDir: path.join(fullDataDir, "bin"), cocoonRoot: tmpRoot,
+      hardwareOverrides: { platformId: "macos-arm64", cpuModel: "Apple M4 Pro", totalRamGb: 32, freeRamGb: 24, storage: { freeDiskGb: 1 } },
       skipHostProbes: true,
     });
-    const hddStatus = hddService.getStatus();
-    assert.equal(hddStatus.recommendedTier, "large");
-    assert.equal(hddStatus.storageIsSsd, false);
-    assert.ok(hddStatus.warningsEn.some((w) => /standard hard drive/i.test(w) && /SSD/.test(w)));
-    assert.ok(hddStatus.warningsFr.some((w) => /disque dur classique/i.test(w) && /SSD/.test(w)));
-    const combinedWarnings = [...hddStatus.warningsEn, ...hddStatus.warningsFr].join(" ").toLowerCase();
-    for (const forbidden of ["glimmer", "gguf", "iq3", "ple", "mmap", "llama.cpp"]) {
+    const fullStatus = fullService.getStatus();
+    assert.equal(fullStatus.recommendedTier, "large");
+    const combinedWarnings = [...fullStatus.warningsEn, ...fullStatus.warningsFr].join(" ").toLowerCase();
+    for (const forbidden of ["glimmer", "gguf", "iq3", "mmap", "llama.cpp"]) {
       assert.equal(combinedWarnings.includes(forbidden), false, `Technical term '${forbidden}' leaked into warnings`);
     }
 
@@ -129,7 +123,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
 
     const service16Gb = new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
-      hardwareOverrides: { totalRamGb: 16, freeRamGb: 6, storage: { isSsd: true, freeDiskGb: 50 } },
+      hardwareOverrides: { totalRamGb: 16, freeRamGb: 6, storage: { freeDiskGb: 50 } },
       skipHostProbes: true,
     });
     const initial = service16Gb.getStatus();
@@ -153,7 +147,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     // The files are there; what decides is whether the engine would start.
     const on = (totalRamGb, freeDiskGb = 50) => new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
-      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
+      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { freeDiskGb } }, skipHostProbes: true,
     }).getStatus();
     const [weak, sold16, full] = [on(8), on(15.6), on(16, 0.2)];
     assert.deepEqual([weak, sold16, full].map((s) => [s.installedModelPresent, s.ready]), [[true, false], [true, true], [true, true]]);
@@ -163,7 +157,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
 
     const service20Gb = new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
-      hardwareOverrides: { totalRamGb: 20, freeRamGb: 10, storage: { isSsd: true, freeDiskGb: 50 } },
+      hardwareOverrides: { totalRamGb: 20, freeRamGb: 10, storage: { freeDiskGb: 50 } },
       skipHostProbes: true,
     });
     const upgradeCheck = service20Gb.getStatus();
@@ -201,7 +195,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     const mac = { platformId: "macos-arm64", cpuModel: "Apple M4 Pro" };
     const on = (totalRamGb, freeDiskGb = 50) => new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
-      hardwareOverrides: { ...mac, totalRamGb, freeRamGb: 2, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
+      hardwareOverrides: { ...mac, totalRamGb, freeRamGb: 2, storage: { freeDiskGb } }, skipHostProbes: true,
     });
     const runs = (totalRamGb) => resolveRuntimeModel({ env: {}, manifestPath, stateDir: dataDir, hardwareOverrides: { ...mac, totalRamGb } }).tier;
 
@@ -217,7 +211,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
   it("Test 4: a computer with too little memory downloads nothing, and one without fast graphics says that it is slow", async () => {
     const at = (name, hardwareOverrides) => new ModelLifecycleService({
       dataDir: path.join(tmpRoot, name), modelsDir: path.join(tmpRoot, name, "models"), manifestPath, binDir: tmpRoot, cocoonRoot: tmpRoot,
-      hardwareOverrides: { storage: { isSsd: true, freeDiskGb: 50 }, ...hardwareOverrides }, skipHostProbes: true,
+      hardwareOverrides: { storage: { freeDiskGb: 50 }, ...hardwareOverrides }, skipHostProbes: true,
     });
     const little = at("little-memory", { totalRamGb: 15.1 });
     await assert.rejects(little.prepareLocalModel(), /not have enough memory/);
@@ -240,7 +234,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     const part = path.join(dataDir, "models", ".staging", "gsq_rco_q2_k_xl-testrev0003", `${artifacts.plain.filename}.part`);
     const on = (freeDiskGb) => new ModelLifecycleService({
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath: own, binDir: path.join(dataDir, "bin"), cocoonRoot: tmpRoot,
-      hardwareOverrides: { totalRamGb: 16, freeRamGb: 6, storage: { isSsd: true, freeDiskGb } }, skipHostProbes: true,
+      hardwareOverrides: { totalRamGb: 16, freeRamGb: 6, storage: { freeDiskGb } }, skipHostProbes: true,
     });
     const last = async (service) => {
       const events = [];
@@ -298,7 +292,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
       fs.mkdirSync(dir, { recursive: true });
       fs.copyFileSync(artifacts.plain.filePath, path.join(dir, artifacts.plain.filename));
     }
-    const hardwareOverrides = { totalRamGb: 16, storage: { isSsd: true, freeDiskGb: 50 } };
+    const hardwareOverrides = { totalRamGb: 16, storage: { freeDiskGb: 50 } };
     const status = new ModelLifecycleService({ dataDir, modelsDir, manifestPath, binDir: dataDir, cocoonRoot: tmpRoot, hardwareOverrides, skipHostProbes: true }).getStatus();
     assert.equal(status.activeTier, "medium");
     const { modelPath } = resolveRuntimeModel({ env: {}, tier: "medium", manifestPath, modelsDir, stateDir: dataDir, hardwareOverrides });

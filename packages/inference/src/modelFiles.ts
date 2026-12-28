@@ -88,7 +88,6 @@ export function findVariantByFilename(
 export function buildSyntheticVariantForExplicitFile(
   modelPath: string,
   tier: TierId,
-  pleShardPath?: string,
 ): ModelVariantSpec {
   const stat = fs.statSync(modelPath);
   const sizeBytes = Math.max(1, stat.size);
@@ -102,19 +101,6 @@ export function buildSyntheticVariantForExplicitFile(
       sha256: "0".repeat(64),
     },
   ];
-  let requiresSsdForLazyPle = false;
-  if (pleShardPath && existingFile(pleShardPath)) {
-    const pleStat = fs.statSync(pleShardPath);
-    requiresSsdForLazyPle = true;
-    files.push({
-      role: "ple_ssd",
-      filename: path.basename(pleShardPath),
-      url: `file://${pleShardPath}`,
-      sizeBytes: Math.max(1, pleStat.size),
-      sha256: "0".repeat(64),
-      lazyMmapSsd: true,
-    });
-  }
 
   const estimatedRuntimeRamGb = Math.max(1.5, Math.round((sizeGb * 1.25 + 1.0) * 10) / 10);
   const minSystemRamGb = Math.max(4, Math.ceil(estimatedRuntimeRamGb + 1.5));
@@ -125,7 +111,6 @@ export function buildSyntheticVariantForExplicitFile(
     precisionRank: 1,
     minSystemRamGb,
     estimatedRuntimeRamGb,
-    requiresSsdForLazyPle,
     repo: "local/custom",
     revision: "local",
     files,

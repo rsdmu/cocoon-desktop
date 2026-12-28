@@ -22,7 +22,6 @@ const effortOf = (asked: ReasoningEffort = "low"): ReasoningEffort => (asked ===
 export const glimmerAdapter: ModelAdapter = {
   id: GLIMMER_ADAPTER_ID,
   family: GLIMMER_ADAPTER_ID,
-  supportsLazyPleSsd: false,
   buildServerArgs: (ctx) =>
     buildCommonLlamaServerArgs(ctx, {
       maxContextTokens: GLIMMER_MAX_CONTEXT_TOKENS,

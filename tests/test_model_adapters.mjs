@@ -34,7 +34,6 @@ function makeBaseContext(overrides = {}) {
     threads: 4,
     executionMode: "gpu",
     gpuLayers: 99,
-    useLazyPleSsd: false,
     host: "127.0.0.1",
     port: 11434,
     cachePrompt: true,
@@ -46,7 +45,7 @@ describe("Cocoon Model Adapters — Muse Glimmer 1.5, Cocoon Max", () => {
   it("is one file, thinks little, and has the flags of every model", () => {
     const args = glimmerAdapter.buildServerArgs(makeBaseContext({ modelPath: "/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf", contextTokens: 16384, maxOutputTokens: 4096 }));
     for (const flag of ["--offline", "--jinja", "--cache-prompt"]) assert.ok(args.includes(flag), flag);
-    for (const flag of ["--ple", "--lazy-mode", "--no-mmap"]) assert.ok(!args.includes(flag), flag);
+    assert.ok(!args.includes("--no-mmap"));
     assert.equal(getFlagValue(args, "--fit"), "on");
     assert.equal(getFlagValue(args, "--reasoning-format"), "deepseek");
     assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
@@ -128,7 +127,6 @@ describe("Cocoon Model Adapters — Inkling-2-Mini GSQ-RCO (16 GB tier)", () => 
 
     assert.equal(inklingAdapter.id, "inkling-2-mini");
     assert.equal(inklingAdapter.family, "inkling-2-mini");
-    assert.equal(inklingAdapter.supportsLazyPleSsd, false);
     // Without a word the template asks for « high »; it knows no « off ».
     const effort = (reasoningEffort) => inklingAdapter.buildChatPayload({ messages: [], reasoningEffort }).reasoning_effort;
     assert.deepEqual([undefined, "off", "high"].map(effort), ["low", "none", "high"]);
@@ -433,7 +431,6 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
       const byId = registry.get(tier.adapterId);
       assert.ok(byId, `Expected registry to contain adapter "${tier.adapterId}"`);
       assert.equal(byId.id, tier.adapterId);
-      assert.equal(byId.supportsLazyPleSsd, tier.supportsLazyPleSsd);
 
       const byFamily = registry.resolveForFamily(tier.modelFamily);
       assert.equal(byFamily.id, tier.adapterId);
@@ -475,7 +472,7 @@ describe("The memory kept for prompts that were read before", () => {
       getFlagValue(
         buildLlamaServerLaunchPlan({
           tier, binaryPath, modelPath, skipHardwareHostProbes: true, ...more,
-          hardwareOverrides: { totalRamGb, freeRamGb: totalRamGb - 2, storage: { targetDir: dir, freeDiskGb: 100, isSsd: true, detectionMethod: "test" } },
+          hardwareOverrides: { totalRamGb, freeRamGb: totalRamGb - 2, storage: { targetDir: dir, freeDiskGb: 100, detectionMethod: "test" } },
         }).args,
         "--cache-ram",
       );
@@ -498,7 +495,7 @@ describe("Cocoon Launch Plan — the training of a model, in a file beside it", 
   const args = (tier, more) =>
     buildLlamaServerLaunchPlan({
       tier, binaryPath, modelPath, skipHardwareHostProbes: true, env: {}, ...more,
-      hardwareOverrides: { totalRamGb: 32, freeRamGb: 30, storage: { targetDir: dir, freeDiskGb: 100, isSsd: true, detectionMethod: "test" } },
+      hardwareOverrides: { totalRamGb: 32, freeRamGb: 30, storage: { targetDir: dir, freeDiskGb: 100, detectionMethod: "test" } },
     }).args;
 
   it("loads it for each size, when it is named by the caller or by the environment", () => {

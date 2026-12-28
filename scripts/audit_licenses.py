@@ -134,7 +134,7 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     catalog_path = repo_root / "manifests" / "models.v1.json"
     if not catalog_path.is_file():
         violations.append(f"Missing required model catalog: {catalog_path}")
-        return {"tiers": 0, "variants": 0, "files": 0, "pleShards": 0}
+        return {"tiers": 0, "variants": 0, "files": 0}
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     catalog_blob = json.dumps(catalog).lower()
@@ -160,7 +160,6 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     tiers = catalog.get("tiers") or {}
     variant_count = 0
     file_count = 0
-    ple_count = 0
 
     for tier_id in ("medium", "large"):
         tier = tiers.get(tier_id)
@@ -205,9 +204,6 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
             for f_entry in files:
                 file_count += 1
                 fname = str(f_entry.get("filename") or "<unnamed>")
-                role = str(f_entry.get("role") or "")
-                if role == "ple_ssd":
-                    ple_count += 1
                 f_sha = str(f_entry.get("sha256", ""))
                 if not SHA256_RE.fullmatch(f_sha):
                     violations.append(
@@ -244,13 +240,12 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
 
     notes.append(
         f"manifests/models.v1.json: verified {len(tiers)} tiers, {variant_count} variants, "
-        f"{file_count} files ({ple_count} lazy PLE SSD shards)."
+        f"{file_count} files."
     )
     return {
         "tiers": len(tiers),
         "variants": variant_count,
         "files": file_count,
-        "pleShards": ple_count,
     }
 
 

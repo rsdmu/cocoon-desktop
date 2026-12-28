@@ -92,7 +92,6 @@
       "sha256": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
       "license": "Apache-2.0",
       "cpuCapable": true,
-      "supportsLazyPleSsd": false,
       "status": "default",
       "additionalTerms": {
         "name": "Thinking Machines Model Acceptable Use Policy",
@@ -116,7 +115,6 @@
       "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762",
       "license": "Apache-2.0",
       "cpuCapable": true,
-      "supportsLazyPleSsd": false,
       "status": "default",
       "additionalTerms": {
         "name": "Muse Glimmer Usage Policy",
