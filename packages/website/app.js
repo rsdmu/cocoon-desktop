@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const PLATFORMS = ["macos-arm64", "windows-x64", "windows-arm64"];
+  const PLATFORMS = ["macos-arm64", "windows-x64"];
 
   const TRANSLATIONS = {
     en: {
@@ -122,14 +122,13 @@
       downloadLead: "Choose your computer. No sign-up.",
       platformHeading: "Your computer",
       platformMacArmTab: "Mac (Apple Silicon)",
-      platformWinX64Tab: "Windows (x64)",
-      platformWinArmTab: "Windows (ARM64)",
+      platformWinX64Tab: "Windows",
       pendingTitle: "Not published yet",
       pendingBody: "The installers for this computer are still being prepared. The source code is available now.",
       sourceAct: "Get the source code",
       requirementMac: "macOS 14 or newer",
       requirementWin: "Windows 11",
-      notYet: "Not ready yet for Linux, nor for a Mac with an Intel chip.",
+      notYet: "Not ready yet for Linux, for Windows on an ARM processor, nor for a Mac with an Intel chip.",
       unsure: "Not sure? Cocoon checks your computer before downloading the model and tells you which version fits.",
       notSupported: "Computers with 8 GB of memory are not supported.",
       forCocoon: "Most recent computers",
@@ -158,7 +157,7 @@
       tocLabel: "Help topics",
       helpInstallHeading: "Installing",
       helpInstallMac: "Mac (Apple Silicon): open the .dmg file and drag Cocoon into Applications.",
-      helpInstallWin: "Windows (x64 & ARM64): run the setup file. It installs for your user only, without administrator rights.",
+      helpInstallWin: "Windows: run the setup file. It installs for your user only, without administrator rights.",
       helpInstallOffline: "Cocoon then downloads its assistant, once. After that, no connection is needed.",
       helpFirstTaskHeading: "Your first task",
       helpFirstStep1: "Open Cocoon and choose English or Français.",
@@ -365,14 +364,13 @@
       downloadLead: "Choisissez votre ordinateur. Sans inscription.",
       platformHeading: "Votre ordinateur",
       platformMacArmTab: "Mac (Apple Silicon)",
-      platformWinX64Tab: "Windows (x64)",
-      platformWinArmTab: "Windows (ARM64)",
+      platformWinX64Tab: "Windows",
       pendingTitle: "Pas encore publié",
       pendingBody: "Les installateurs pour cet ordinateur sont encore en préparation. Le code source est disponible dès maintenant.",
       sourceAct: "Obtenir le code source",
       requirementMac: "macOS 14 ou plus récent",
       requirementWin: "Windows 11",
-      notYet: "Pas encore prêt pour Linux, ni pour un Mac avec une puce Intel.",
+      notYet: "Pas encore prêt pour Linux, pour Windows sur un processeur ARM, ni pour un Mac avec une puce Intel.",
       unsure: "Vous hésitez? Cocoon vérifie votre ordinateur avant de télécharger le modèle et vous dit quelle version convient.",
       notSupported: "Les ordinateurs de 8 Go de mémoire ne conviennent pas.",
       forCocoon: "La plupart des ordinateurs récents",
@@ -401,7 +399,7 @@
       tocLabel: "Sujets d’aide",
       helpInstallHeading: "Installation",
       helpInstallMac: "Mac (Apple Silicon) : ouvrez le fichier .dmg et glissez Cocoon dans Applications.",
-      helpInstallWin: "Windows (x64 et ARM64) : lancez le fichier d’installation. Il installe Cocoon pour votre compte seulement, sans droits d’administrateur.",
+      helpInstallWin: "Windows : lancez le fichier d’installation. Il installe Cocoon pour votre compte seulement, sans droits d’administrateur.",
       helpInstallOffline: "Cocoon télécharge ensuite son assistant, une seule fois. Après, aucune connexion n’est nécessaire.",
       helpFirstTaskHeading: "Votre première tâche",
       helpFirstStep1: "Ouvrez Cocoon et choisissez Français ou English.",
@@ -509,12 +507,11 @@
     }
   }
 
-  /** The computer in use, or null where Cocoon is not installed: a phone, a tablet, Linux. */
+  /** The computer in use, or null where Cocoon is not installed: a phone, a tablet, Linux, a PC that says it is ARM. */
   function detectPlatform() {
     const ua = (navigator.userAgent || "").toLowerCase();
     if (/android|iphone|ipad|ipod|linux/.test(ua)) return null;
-    const isArm = /\barm64\b|aarch64/.test(ua);
-    if (ua.includes("windows")) return isArm ? "windows-arm64" : "windows-x64";
+    if (ua.includes("windows")) return /\barm64\b|aarch64/.test(ua) ? null : "windows-x64";
     return "macos-arm64";
   }
 

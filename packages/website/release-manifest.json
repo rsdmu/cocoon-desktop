@@ -18,13 +18,6 @@
       "sha256": null,
       "buildStatus": "pending_host_build",
       "verifyCommand": "Get-FileHash <filename> -Algorithm SHA256"
-    },
-    "windows-arm64": {
-      "filename": "Cocoon-win32-arm64-setup.exe",
-      "downloadUrl": "./releases/0.2.0/Cocoon-win32-arm64-setup.exe",
-      "sha256": null,
-      "buildStatus": "pending_host_build",
-      "verifyCommand": "Get-FileHash <filename> -Algorithm SHA256"
     }
   }
 }

@@ -117,7 +117,7 @@ def test_public_website_live_browser_journey_en_fr() -> None:
             # The download page: one installer for each system, none published yet, and the computers that suit it
             page.goto(f"{base}/download.html", wait_until="networkidle")
             page.locator('.lang-btn[data-lang="en"]').click()
-            for platform, system in (("windows-x64", "Windows 11"), ("windows-arm64", "Windows 11"), ("macos-arm64", "macOS 14 or newer")):
+            for platform, system in (("windows-x64", "Windows 11"), ("macos-arm64", "macOS 14 or newer")):
                 page.locator(f'.tab-btn[data-platform="{platform}"]').click()
                 playwright_sync.expect(page.locator("#platform-requirement")).to_have_text(system)
                 playwright_sync.expect(page.locator("#platform-pending")).to_be_visible()

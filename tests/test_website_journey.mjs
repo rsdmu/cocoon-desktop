@@ -9,7 +9,7 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const WEBSITE_DIR = path.join(REPO_ROOT, "packages", "website");
 
 const HTML_PAGES = ["index.html", "download.html", "help.html"];
-const PLATFORMS = ["macos-arm64", "windows-x64", "windows-arm64"];
+const PLATFORMS = ["macos-arm64", "windows-x64"];
 
 function readWebsiteFile(filename) {
   const fullPath = path.join(WEBSITE_DIR, filename);
@@ -133,7 +133,7 @@ describe("Cocoon Public Website — Structure, Honest Downloads, Friction-Free J
 
   it("says which computers suit it, that 8 GB does not, and promises no speed", () => {
     const html = readWebsiteFile("download.html");
-    for (const words of ["M1 or newer, 16 GB of memory", "Computers with 8 GB of memory are not supported.", "Not ready yet for Linux, nor for a Mac with an Intel chip."]) assert.ok(html.includes(words), words);
+    for (const words of ["M1 or newer, 16 GB of memory", "Computers with 8 GB of memory are not supported.", "Not ready yet for Linux, for Windows on an ARM processor, nor for a Mac with an Intel chip."]) assert.ok(html.includes(words), words);
     // Cocoon Max runs on no PC yet.
     assert.match(html, /Cocoon Max[\s\S]*?data-i18n="pcMax">Not available yet</);
     const said = JSON.stringify(extractTranslationDicts(readWebsiteFile("app.js")));
@@ -146,7 +146,7 @@ describe("Cocoon Public Website — Structure, Honest Downloads, Friction-Free J
       assert.match(html, new RegExp(`id="${sectionId}"`), `help.html missing section #${sectionId}`);
     }
     assert.match(html, /Mac \(Apple Silicon\)/);
-    assert.match(html, /Windows \(x64 &amp; ARM64\)/i);
+    assert.match(html, /Windows: run the setup file/);
     assert.doesNotMatch(html, /Linux|Intel/);
   });
 
