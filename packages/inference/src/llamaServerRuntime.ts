@@ -39,10 +39,11 @@ import { endLeftServer, strikeOut, writeDown } from "./leftServer.js";
 export const LLAMA_SERVER_ENGINE_NAME = "llama.cpp";
 export const LLAMA_SERVER_ENGINE_VERSION = LLAMA_CPP_RELEASE;
 
-/** A model of 12 GB on a slow disk takes minutes to load. */
-const DEFAULT_STARTUP_TIMEOUT_MS = 300_000;
+const DEFAULT_STARTUP_TIMEOUT_MS = 300_000; // 12 GB on a slow disk takes minutes.
 const DEFAULT_COMPLETION_TIMEOUT_MS = 120_000;
 const HEALTH_POLL_INTERVAL_MS = 200;
+/** Four old cores read 8 tokens a second, and the server says nothing until it has read them all. */
+const readingMs = (messages: ReadonlyArray<{ content?: unknown }>): number => JSON.stringify(messages).length * 30;
 
 export interface LlamaServerRuntimeOptions {
   /** Optional shared single-model guard enforcing maxLoadedModels = 1 across runtimes. */
@@ -495,11 +496,11 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     const timeoutMs = request.timeoutMs ?? DEFAULT_COMPLETION_TIMEOUT_MS;
     let timedOut = false;
-    // Starts again at each sign of life: a slow computer that still writes is not stopped, one that hangs is.
+    // Starts again at each word: a slow computer that still writes is not stopped, one that hangs is.
     const timer = setTimeout(() => {
       timedOut = true;
       abortController.abort(new Error(`Chat completion timed out after ${timeoutMs}ms.`));
-    }, timeoutMs);
+    }, timeoutMs + readingMs(request.messages));
     timer.unref();
 
     const startedAt = Date.now();
@@ -536,11 +537,10 @@ export class LlamaServerRuntime implements InferenceRuntime {
       let rawJson: unknown;
       if (useStreaming) {
         payload.stream_options = { include_usage: true };
-        payload.return_progress = true;
         rawJson = await postLoopbackSseChatCompletion(
           `${this.baseUrl}/v1/chat/completions`,
           payload,
-          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken, onData: () => timer.refresh() },
+          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken, onFrame: () => timer.refresh() },
         );
       } else {
         const response = await postLoopbackJson(

@@ -22,7 +22,6 @@ const { createNodeHost } = await load("services/hostNode.js");
 const { createFileKeeper } = await load("gateway/keeper.js");
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-robust-")));
-after(() => fs.rmSync(root, { recursive: true, force: true }));
 let count = 0;
 const folder = () => { const dir = path.join(root, `f${(count += 1)}`); fs.mkdirSync(dir); return dir; };
 const errno = (code) => Object.assign(new Error(`${code}: no`), { code });
@@ -31,6 +30,17 @@ const FULL = "The disk of this computer is full. Free some space, then try again
 let quiet;
 beforeEach(() => (quiet = mock.method(console, "error", () => {})));
 afterEach(() => { mock.timers.reset(); mock.restoreAll(); });
+const running = [];
+/** The whole of Cocoon, closed after the tests also when one fails. */
+function cocoonAt(dataDir) {
+  const ports = { port: 0, wordPort: 0, phonePort: 0 };
+  running.push(compose({ dataDir, ownDataDir: true, host: createNodeHost(async () => {}), keeper: createFileKeeper(dataDir), version: "9.9.9", model: "scripted", ports }));
+  return running.at(-1);
+}
+after(async () => {
+  await Promise.all(running.map((cocoon) => cocoon.dispose()));
+  fs.rmSync(root, { recursive: true, force: true });
+});
 /** The disk takes nothing more, until the function it gives is called. */
 function fillDisk(only = () => true) {
   const { openSync } = fs;
@@ -124,8 +134,7 @@ describe("a full disk", { timeout: 60_000 }, () => {
 
   it("quitting tries once more, and says when work is on no disk", async () => {
     const dataDir = folder();
-    const open = () => compose({ dataDir, ownDataDir: true, host: createNodeHost(async () => {}), keeper: createFileKeeper(dataDir), version: "9.9.9", model: "scripted", ports: { port: 0, wordPort: 0, phonePort: 0 } });
-    const cocoon = open();
+    const cocoon = cocoonAt(dataDir);
     await cocoon.start();
     assert.equal(cocoon.unkept(), false);
     const made = [];
@@ -139,9 +148,8 @@ describe("a full disk", { timeout: 60_000 }, () => {
     assert.equal(cocoon.unkept(), false, "asked again, it tries at once");
     whileFull();
     await cocoon.dispose();
-    const again = open();
+    const again = cocoonAt(dataDir);
     for (const id of made) assert.doesNotThrow(() => again.services.sessions.get(id));
-    await again.dispose();
   });
 });
 
@@ -207,17 +215,19 @@ describe("a helper beside Cocoon", { timeout: 60_000 }, () => {
   });
 
   it("ends with the whole of Cocoon", { skip: process.platform === "win32" }, async () => {
-    const [dataDir, note] = [folder(), path.join(folder(), "pid")];
+    const note = path.join(folder(), "pid");
     const python = path.join(folder(), "python");
     fs.writeFileSync(python, `#!/usr/bin/env node\nrequire("node:fs").writeFileSync(${JSON.stringify(note)}, String(process.pid)); setTimeout(() => {}, 30_000);`, { mode: 0o755 });
     const before = process.env.COCOON_PYTHON_BIN;
     process.env.COCOON_PYTHON_BIN = python;
     try {
-      const cocoon = compose({ dataDir, ownDataDir: true, host: createNodeHost(async () => {}), keeper: createFileKeeper(dataDir), version: "9.9.9", model: "scripted", ports: { port: 0, wordPort: 0, phonePort: 0 } });
+      const cocoon = cocoonAt(folder());
       const work = assert.rejects(cocoon.services.files.openUpload("a.pdf", Buffer.from("%PDF-1.7")));
       while (!fs.existsSync(note) || !fs.readFileSync(note, "utf8")) await wait(20);
+      const start = performance.now();
       await cocoon.dispose();
       await work;
+      assert.ok(performance.now() - start < 10_000);
       assert.throws(() => process.kill(Number(fs.readFileSync(note, "utf8")), 0));
     } finally {
       if (before === undefined) delete process.env.COCOON_PYTHON_BIN;
@@ -240,16 +250,15 @@ setTimeout(() => process.exit(), 30_000);
 require("node:http").createServer(async (req, res) => {
   if (!req.url.endsWith("/chat/completions")) return res.writeHead(200).end(JSON.stringify({ model_path: value("-m") }));
   let body = ""; for await (const part of req) body += part;
-  const { messages, return_progress } = JSON.parse(body);
-  const mode = messages.at(-1).content;
+  const [mode] = JSON.parse(body).messages.at(-1).content.split(" ");
   const say = (frame) => res.write("data: " + JSON.stringify(frame) + "\\n\\n");
   const word = (content) => say({ choices: [{ index: 0, delta: { content } }] });
   const wait = () => new Promise((go) => setTimeout(go, 100));
   if (mode === "mute") return;
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.flushHeaders();
-  if (mode === "reads") for (let i = 1; i <= 10; i += 1) { await wait(); if (return_progress) say({ choices: [], prompt_progress: { total: 10, cache: 0, processed: i } }); }
-  for (let i = 1; i <= 10; i += 1) { await wait(); word(i + " "); if (mode === "hangs" && i === 2) return; }
+  if (mode === "reads") await new Promise((go) => setTimeout(go, 3000));
+  for (let i = 1; i <= 10; i += 1) { await wait(); word(i + " "); if (mode === "hangs" && i === 2) return void setInterval(() => res.write(":\\n\\n"), 100); }
   res.end("data: [DONE]\\n\\n");
 }).listen(Number(value("--port")), value("--host"));
 `;
@@ -273,7 +282,9 @@ describe("a slow model server", { skip: process.platform === "win32", timeout: 6
 
   it("that still writes, or still reads, is waited for, however long the whole takes", async () => {
     assert.equal((await ask("writes")).content.trim(), "1 2 3 4 5 6 7 8 9 10");
-    assert.equal((await ask("reads")).content.trim(), "1 2 3 4 5 6 7 8 9 10");
+    // Three seconds in silence: too long for a few words, not for a hundred letters.
+    assert.equal((await ask(`reads ${"a".repeat(100)}`)).content.trim(), "1 2 3 4 5 6 7 8 9 10");
+    await assert.rejects(ask("reads"), /timed out/);
   });
 
   for (const mode of ["hangs", "mute"]) it(`that says nothing ${mode === "mute" ? "at all" : "any more"} is left`, async () => {
