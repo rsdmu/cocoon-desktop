@@ -162,10 +162,14 @@ function Link({ address, children }: { address: string; children: ReactNode }) {
   );
 }
 
-const Sources = createContext(0);
+/** `moments`: what stands in the place of the mark, by its source: the second where it was said. */
+interface Marks { count: number; moments?: Array<ReactNode | undefined> }
+const Sources = createContext<Marks>({ count: 0 });
 /** « [1] », when there is a first source. Any other number in brackets is a word of the answer. */
 function Mark({ words }: { words: string }) {
-  const count = use(Sources);
+  const { count, moments } = use(Sources);
+  const moment = moments?.[Number(/\[(\d+)\]/.exec(words)?.[1]) - 1];
+  if (moment) return <span className={MARK}> {moment}</span>;
   return words.match(/\d+/g)!.every((n) => Number(n) >= 1 && Number(n) <= count) ? <span className={MARK}>{words}</span> : words;
 }
 
@@ -314,10 +318,10 @@ function Block({ node, open }: { node: Node; open: boolean }): ReactNode {
 }
 
 /** `sources`: how many the answer has. Their marks stay behind when one selects the words and copies them. */
-export function Markdown({ text, streaming = false, sources = 0, ref }: { text: string; streaming?: boolean; sources?: number; ref?: Ref<HTMLDivElement> }) {
+export function Markdown({ text, streaming = false, sources = 0, moments, ref }: { text: string; streaming?: boolean; sources?: number; moments?: Marks["moments"]; ref?: Ref<HTMLDivElement> }) {
   const nodes = readBlocks(text, streaming);
   return (
-    <Sources value={sources}>
+    <Sources value={{ count: sources, moments }}>
       <div ref={ref} className="ch-md">
         {nodes.map((node, i) => <Block key={i} node={node} open={streaming && i === nodes.length - 1} />)}
       </div>
