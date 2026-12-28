@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, screen, session, shell, type Rectangle } from "electron";
+import { diskFull, isDiskFull } from "@cocoon/gateway";
 import { compose, type Composed } from "./services/compose.js";
 import { createElectronHost, createSafeKeeper } from "./services/hostElectron.js";
 import { installMenu, type MenuCommand } from "./menu.js";
@@ -181,6 +182,23 @@ function followSettings(composed: Composed): void {
   nativeTheme.on("updated", () => mainWindow?.setBackgroundColor(ground()));
 }
 
+/** Work that the disk refuses goes with Cocoon: the person says whether it may. */
+function staysOpen(composed: Composed): boolean {
+  const french = composed.services.settings.get().locale === "fr";
+  const leaves = dialog.showMessageBoxSync({
+    type: "warning",
+    message: french ? "Votre dernier travail n’est pas encore sur le disque." : "Your last work is not on the disk yet.",
+    detail: french
+      ? "Le disque est peut-être plein. Libérez de l’espace et gardez Cocoon ouvert : il réessaie de lui-même. Si vous quittez maintenant, ce travail est perdu."
+      : "The disk may be full. Free some space and keep Cocoon open: it tries again by itself. If you quit now, this work is lost.",
+    buttons: french ? ["Garder ouvert", "Quitter quand même"] : ["Keep open", "Quit anyway"],
+    defaultId: 0,
+    cancelId: 0,
+  }) === 1;
+  if (!leaves) showWindow();
+  return !leaves;
+}
+
 function denyPermissions(): void {
   // « Copy » buttons write plain words to the clipboard after a click; nothing else is ever granted.
   const allowed = (permission: string) => permission === "clipboard-sanitized-write";
@@ -223,7 +241,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", (event) => {
     if (!cocoon) return;
     event.preventDefault();
-    if (quitting) return;
+    if (quitting || (cocoon.unkept() && staysOpen(cocoon))) return;
     quitting = true;
     writeBounds();
     // The gateway keeps the work: once it has written, no page may hold the end back.
@@ -237,10 +255,9 @@ if (!app.requestSingleInstanceLock()) {
     .catch((error: unknown) => {
       const french = app.getLocale().startsWith("fr");
       const reason = error instanceof Error ? error.message : String(error);
-      dialog.showErrorBox(
-        french ? "Cocoon n’a pas pu démarrer" : "Cocoon could not start",
-        `${french ? "Fermez les autres fenêtres de Cocoon, puis réessayez." : "Close the other Cocoon windows, then try again."}\n\n${reason}`,
-      );
+      const advice = isDiskFull(error) ? diskFull().words[french ? "fr" : "en"]
+        : french ? "Fermez les autres fenêtres de Cocoon, puis réessayez." : "Close the other Cocoon windows, then try again.";
+      dialog.showErrorBox(french ? "Cocoon n’a pas pu démarrer" : "Cocoon could not start", `${advice}\n\n${reason}`);
       app.exit(1);
     });
 }

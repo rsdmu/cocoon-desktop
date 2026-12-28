@@ -68,6 +68,8 @@ export interface Composed {
   address(): string;
   /** The computer is locked: no phone keeps a way in. */
   lock(): void;
+  /** Some work is not on the disk, which refuses it. */
+  unkept(): boolean;
   dispose(): Promise<void>;
 }
 
@@ -239,6 +241,10 @@ export function compose(input: ComposeInput): Composed {
       return { url: address() };
     },
 
+    unkept() {
+      vault.flush();
+      return vault.late();
+    },
     dispose() {
       // No more requests, then what does the work, then the engine under it, then the last writes.
       disposing ??= (async () => {
@@ -246,8 +252,8 @@ export function compose(input: ComposeInput): Composed {
         system.cancelModel();
         const steps: Array<() => unknown> = [
           () => gateway.stop(), () => engine.dispose(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
-          () => plugins.dispose(), () => model.dispose(), () => bridge.dispose(), () => sessions.dispose(),
-          () => copies.dispose(),
+          () => plugins.dispose(), () => model.dispose(), () => bridge.close(), () => sessions.dispose(),
+          () => copies.dispose(), () => vault.flush(),
         ];
         for (const step of steps) await Promise.resolve().then(step).catch(() => undefined);
       })();

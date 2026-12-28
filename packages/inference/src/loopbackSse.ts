@@ -11,6 +11,8 @@ export interface LoopbackSseOptions {
   onToken?: (delta: string, accumulatedContent: string) => void;
   /** Invoked live for every streamed `choices[0].delta.reasoning_content` / `reasoning` fragment. */
   onReasoningToken?: (delta: string, accumulatedReasoning: string) => void;
+  /** Invoked at everything the server sends, its progress in the prompt included. */
+  onData?: () => void;
 }
 
 export interface ReconstructedOpenAiToolCall {
@@ -491,6 +493,7 @@ export function postLoopbackSseChatCompletion(
       },
       (res) => {
         activeRes = res;
+        if (options.onData) res.on("data", options.onData);
         const status = res.statusCode ?? 0;
 
         // Handle non-2xx HTTP error responses by collecting the full body.

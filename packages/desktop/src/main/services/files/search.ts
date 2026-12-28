@@ -100,7 +100,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
           left += one.left;
         }
       } catch (error) {
-        throw isRefusal(error) ? error : fail.searchFailed();
+        throw isRefusal(error) ? error : fail.searchFailed(error);
       }
       const seen = new Set<string>();
       const shown = found

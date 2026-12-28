@@ -12,6 +12,15 @@
   color: var(--ct-ink);
 }
 
+/* On the edge of the text and of the request. */
+.cv-unwritten {
+  flex: none;
+  align-self: center;
+  width: 100%;
+  max-width: var(--ct-w-read);
+  padding: var(--ct-space-2) var(--ct-space-5);
+}
+
 .cv-room {
   position: relative;
   flex: 1 1 0;

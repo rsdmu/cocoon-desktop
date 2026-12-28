@@ -5,6 +5,7 @@ import type { Bilingual, Cell, FormField, Sheet, SheetChart, Slide, SourcePage }
 import type { AdapterBridge } from "../../adapterBridge.js";
 import { asField, GatewayError, type ReadField } from "@cocoon/gateway";
 import type { Original, Stash } from "./stash.js";
+import { TooLarge } from "./formats.js";
 import { fail } from "./refusals.js";
 import { FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
 
@@ -67,6 +68,7 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
   const python = async <T>(command: string, payload: Record<string, unknown>): Promise<T> => {
     const id = `files-${crypto.randomUUID()}`;
     const out = await bridge.runPythonAdapter(id, command, payload);
+    if (out.cancelled) throw new TooLarge();
     const json = out.json as { ok?: boolean; result?: T; error?: { code?: string; message?: string } } | undefined;
     if (!out.ok || !json?.result) throw new AdapterError(json?.error?.code ?? "AdapterFailed", json?.error?.message ?? (out.stderr || "The adapter did not answer."));
     return json.result;

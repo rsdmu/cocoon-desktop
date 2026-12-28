@@ -52,7 +52,7 @@ export function createFiles({ bridge, grants, permissions, backups, settings, ho
       return { title: path.basename(clean, path.extname(clean)), ...(await parse(clean, bytes, true)), sourcePath: null, sourceSha256: sha256(bytes) };
     },
 
-    blanks: (from) => office.readBlanks(typeof from === "string" ? readGranted(from).bytes : from),
+    blanks: async (from) => office.readBlanks(typeof from === "string" ? (await readGranted(from)).bytes : from),
 
     async extract(file) {
       const opened = await open(file, false);
