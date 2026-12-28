@@ -147,3 +147,25 @@ Python tools live in `packages/adapters/office_python/cocoon_adapters/`. The app
 4. Never send anything from here. What leaves the computer belongs to a connector of the gateway, behind an approval (see [AGENTS.md](../AGENTS.md)).
 
 Add the command to `_build_handlers` in `cli.py` and test both the work and the refusal of a path that was not allowed. Plugins are the other way to add tools: see [PLUGINS.md](PLUGINS.md).
+
+---
+
+## 4. Turning Speech Into Words
+
+`packages/desktop/src/main/services/voice/` starts any program that answers `GET /health` and `POST /v1/audio/transcriptions` (a WAV in `file`, `{"text": …}` back). It is named by a file `voice.v1.json` beside `models.v1.json`, or by `COCOON_VOICE_MANIFEST`. Without that file, or without the program among those that Cocoon ships, no microphone is shown.
+
+```json
+{
+  "id": "…", "repo": "…", "revision": "…", "quantization": "…",
+  "program": "name-of-the-program",
+  "keyName": "THE_VARIABLE_IN_WHICH_IT_READS_ITS_KEY",
+  "args": ["--server", "-m", "{model}"],
+  "files": [{ "role": "model", "filename": "…", "url": "…", "sizeBytes": 0, "sha256": "…" }]
+}
+```
+
+- `{model}` in `args` is the file of that role. Cocoon adds `--host 127.0.0.1 --port N`.
+- The files come after a yes, are checked by their hash, and stand in `voice/` of the data folder, away from the assistant's.
+- The program must want its key and keep nothing: what it prints is thrown away, the sound is only in memory.
+
+`node tests/gateway/_voice.mjs <folder>` makes a stand-in program and prints the path of its manifest.

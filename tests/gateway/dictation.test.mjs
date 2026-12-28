@@ -86,6 +86,9 @@ describe("the sound", () => {
     assert.equal(cutIn(breathless.slice(0, 10 * RATE)), 0, "one waits for a pause");
     const cut = cutIn(breathless);
     assert.ok(cut > 3 * RATE && cut <= 10 * RATE, `then one no longer waits: ${cut}`);
+    const stopped = new Int16Array(9.8 * RATE);
+    stopped.set(breathless.slice(0, 9 * RATE));
+    assert.equal(cutIn(stopped), 0, "a second at least stays after a cut: what is read alone must hold a word");
   });
 });
 
