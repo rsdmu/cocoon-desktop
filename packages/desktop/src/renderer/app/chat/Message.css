@@ -221,6 +221,7 @@ button.ch-steps-line:hover {
 
 .ch-md[data-cited] .ch-md-mark {
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .ch-md :is(p, h3, ul, ol, blockquote, pre, hr) {
