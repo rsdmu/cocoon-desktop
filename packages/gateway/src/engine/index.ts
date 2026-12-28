@@ -172,7 +172,7 @@ export function createEngine(deps: EngineDeps): Engine {
       if (device.scope.docId && old?.docId && old.docId !== device.scope.docId) throw new GatewayError("not_allowed", BAD.computer);
       if (old) giveUp(docs, old, device);
       // The same id: the new answer takes the place of the old one on every screen.
-      const own = { ...(input.changes && input.docId ? { docId: input.docId } : tiedTo(device)), ...(old?.remembered ? { remembered: old.remembered } : {}) };
+      const own = { ...(input.changes && input.docId ? { docId: input.docId } : tiedTo(device)), ...(old?.remembered ? { remembered: old.remembered } : {}), ...(old?.forgotten ? { forgotten: old.forgotten } : {}) };
       const assistant = { ...blank(old?.id ?? newId("m"), sessionId, old?.createdAt ?? new Date().toISOString()), ...own };
       return { user, assistant: answerIn(sessionId, input, device, assistant) };
     },

@@ -6,9 +6,11 @@ import { describe, it } from "node:test";
 import { device, letter, p, root, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { factsFor, isOnWriting, saysAgain } = await load("gateway/memory/choice.js");
-const { lastingIn } = await load("gateway/memory/asked.js");
+const { factsFor, saysAgain } = await load("gateway/memory/choice.js");
+const { askedOf, lastingIn } = await load("gateway/memory/asked.js");
 const { isSecret } = await load("gateway/memory/secrets.js");
+const { isOnWriting } = await load("gateway/memory/ways.js");
+const { writingIn } = await load("gateway/memory/writing.js");
 
 const box = (answers = ["Fine."], more = {}) => setup({ model: saying(...answers), memory: true, ...more });
 const textsOf = ({ memory }) => memory.list().map(({ text }) => text);
@@ -72,6 +74,11 @@ describe("what is told is remembered", () => {
     assert.equal(work.settings.get().letterhead.name, "A. Roy");
   });
 
+  it("words in quotes after « sign » are the signature, and a name without them is the name", () => {
+    for (const [line, place, value] of [["Always sign “The night team”", "signature", "The night team"], ["Signe toujours « L’équipe du jardin »", "signature", "L’équipe du jardin"], ["Sign my letters with “the board”", "signature", "the board"], ["Always sign as Ana Roy", "name", "Ana Roy"], ["Je signe Ana Roy", "name", "Ana Roy"]]) assert.deepEqual(writingIn(line), { place, value }, line);
+    for (const line of ["Always sign “with care” at the end", "I sign the letters on Friday"]) assert.equal(writingIn(line), null, line);
+  });
+
   it("the same thing with another figure takes the place of the first, which stays in the list", async () => {
     const work = box();
     await work.ask("Remember that the office closes at 5 p.m.");
@@ -106,7 +113,8 @@ describe("what is asked to be forgotten", () => {
     const several = await work.ask("Forget that birthday");
     assert.match(several.text, /^Several lines .* “Rosa's birthday is on June 9”, “Luc's birthday is on May 3”\./);
     assert.equal(textsOf(work).length, 3);
-    assert.equal((await work.ask("Forget my old address")).text, "Forgotten: “My address is 8 Pine Road”.");
+    const m = await work.ask("Forget my old address");
+    assert.deepEqual([m.forgotten.text, m.forgotten.session.id, m.text, m.status], ["My address is 8 Pine Road", work.session.id, "", "done"]);
     assert.equal(textsOf(work).length, 2);
     assert.match((await work.ask("Forget my phone number")).text, /found nothing/);
     assert.match((await work.ask("Forget everything")).text, /settings.*deleted nothing/);
@@ -115,9 +123,106 @@ describe("what is asked to be forgotten", () => {
     assert.doesNotMatch(systems(work), /Pine Road/);
   });
 
+  it("comes back whole with « Undo », and « Try again » deletes nothing more", async () => {
+    const work = box();
+    await work.ask("Remember that the gym opens at 6");
+    const first = work.memory.list();
+    await work.ask("Remember that the gym opens at 7");
+    const both = work.memory.list();
+    const m = await work.ask("Forget the gym, and write a sign for the door");
+    assert.deepEqual([m.forgotten, work.model.calls.length, textsOf(work).length], [undefined, 1, 2], "a request about the work deletes nothing");
+    const gone = await work.ask("Forget that the gym opens at 7");
+    assert.deepEqual(textsOf(work), ["The gym opens at 6"]);
+    const done = work.ended(gone.id);
+    work.engine.retry(gone.id, device);
+    const again = await done;
+    assert.deepEqual([again.forgotten.text, again.status], ["The gym opens at 7", "done"]);
+    // Read again from the disk: the line, its day, its conversation, and what it had taken the place of.
+    assert.equal(work.remembers().undo(gone.id).forgotten.undone, true);
+    assert.deepEqual(work.remembers().list(), both);
+    const back = work.ended(gone.id);
+    work.engine.retry(gone.id, device);
+    assert.equal((await back).forgotten.undone, true);
+    assert.deepEqual(work.remembers().list(), both);
+    const memory = work.remembers();
+    memory.undo(work.sessions.get(work.session.id).messages.findLast(({ remembered }) => remembered).id);
+    assert.deepEqual(memory.list(), first);
+  });
+
+  it("does not come back over what was said since", async () => {
+    const work = box();
+    await work.ask("Remember that the gym opens at 6");
+    const gone = await work.ask("Forget that the gym opens at 6");
+    await work.ask("Remember that the gym opens at 9");
+    work.memory.undo(gone.id);
+    assert.deepEqual(work.memory.list().map(({ text, replacedAt }) => [text, Boolean(replacedAt)]), [["The gym opens at 9", false], ["The gym opens at 6", true]]);
+    const twice = await work.ask("Forget that the gym opens at 9");
+    await work.ask("Remember that the gym opens at 9");
+    work.memory.undo(twice.id);
+    assert.equal(work.memory.list().filter(({ text }) => text === "The gym opens at 9").length, 1);
+  });
+
+  it("« old » is what was replaced, and the new one stays", async () => {
+    const work = box();
+    for (const said of ["Remember that my address is 3 Birch Lane", "Remember that my address is 77 Quay Street", "Retiens que mon médecin est Rosa Diaz", "Retiens que mon médecin est Omar Said"]) await work.ask(said);
+    assert.equal((await work.ask("Forget my former address")).forgotten.text, "My address is 3 Birch Lane");
+    const m = await work.ask("Oublie mon ancien médecin et écris une lettre à la clinique");
+    assert.equal(m.forgotten.text, "Mon médecin est Rosa Diaz");
+    assert.match(work.model.calls.at(-1).messages.at(-1).content, /Écris une lettre à la clinique/);
+    assert.deepEqual(textsOf(work), ["Mon médecin est Omar Said", "My address is 77 Quay Street"]);
+  });
+
   it("is an ordinary request when it is about the work", async () => {
     const work = box();
-    for (const request of ["Forget the budget, just write the intro", "Oublie le titre et propose une introduction", "Forget my last idea. Tell me what a poem is.", "Forget it", "Oublie ça", "Forget that. What is a poem?"]) assert.equal((await work.ask(request)).text, "Fine.", request);
+    for (const request of ["Oublie le budget, écris seulement la fin", "Forget the budget, just write the intro", "Oublie le titre et propose une introduction", "Forget my last idea. Tell me what a poem is.", "Forget it", "Oublie ça", "Forget that. What is a poem?"]) assert.equal((await work.ask(request)).text, "Fine.", request);
+  });
+});
+
+describe("what is asked with it", () => {
+  const read = (said, hasText = false) => {
+    const asked = askedOf(said, hasText);
+    return [asked?.words, asked?.rest === said ? "all" : asked?.rest];
+  };
+  it("is done, when it stands in the same sentence", () => {
+    for (const [said, words, rest] of [
+      ["Remember that the hall is booked on Saturday, write an invitation to the members", "The hall is booked on Saturday", "Write an invitation to the members"],
+      ["Don't forget that Rosa is on leave, so email the parents", "Rosa is on leave", "Email the parents"],
+      ["Keep in mind that the bus is late today and shorten this", "The bus is late today", "Shorten this"],
+      ["Remember that Nadia moved to Laval, and please update the letter", "Nadia moved to Laval", "Please update the letter"],
+      ["Remember that the lease ends in June, what should I tell the tenant?", "The lease ends in June", "What should I tell the tenant?"],
+      ["Remember that we meet on Friday, please write the invitation", "We meet on Friday", "Please write the invitation"],
+      ["Remember Rosa is the president, write to her", "Rosa is the president", "Write to her"],
+      ["Retiens que Rosa est en congé, préviens Omar", "Rosa est en congé", "Préviens Omar"],
+      ["N’oubliez pas que la foire est lundi et préparez l’ordre du jour", "La foire est lundi", "Préparez l’ordre du jour"],
+      ["Garde en tête que le bus est en retard et reformule ce message", "Le bus est en retard", "Reformule ce message"],
+    ]) assert.deepEqual(read(said), [words, rest], said);
+  });
+
+  it("in doubt, the line is kept and the whole of it is answered", async () => {
+    for (const [head, line] of [
+      ["Remember that ", "My parents run the shop and write the menu every Friday"], ["Remember that ", "The fair is in May, soften the last paragraph"], ["Remember that ", "Luc is the treasurer, I need a letter for the bank"],
+      ["Retiens que ", "La foire est en mai, numérote les pages"], ["Retiens que ", "Luc est trésorier, il me faut une lettre pour la banque"], ["Retiens que ", "Nadia ouvre la salle et prépare le café"],
+    ]) assert.deepEqual(read(head + line), [line, "all"], line);
+    const work = box();
+    const said = "Remember that we open the hall and prepare the coffee";
+    const m = await work.ask(said);
+    assert.equal(m.remembered.text, "We open the hall and prepare the coffee");
+    assert.match(work.model.calls.at(-1).messages.at(-1).content, new RegExp(said));
+    // Nothing can be kept, and the work is done all the same.
+    const lines = await another(work)("Remember that the fair is in May.\nWrite an invitation to the members.");
+    assert.match(lines.text, /I kept nothing\.[^]*I wrote/);
+    const secret = await another(work)("Remember that the code of the garage is 7319, write a sign for the door");
+    assert.match(secret.text, /never keep[^]*I wrote/);
+    assert.equal(textsOf(work).length, 1);
+  });
+
+  it("a fact with several parts asks for nothing", () => {
+    for (const said of [
+      "Remember that we need 3 chairs, 2 tables and a lamp", "Remember that my sister bakes bread and sells it at the market", "Remember that Ana is away and Omar answers the phone", "Remember that Ana paints and Grace the neighbour sings", "Remember that the bus stops at 5:30, near the bridge",
+      "Remember that the boss said “send the bills, write to Ana”", "Remember to always use tu and sign Ana", "Can you remember that my daughter Mia goes to Pine School?", "Remember that the rent is due on the 1st, okay?",
+      "Retiens que j’habite au 14, rue des Lilas, à Rimouski", "Retiens que Luc aime la mer et déteste la neige", "Retiens que la clé est sous le tapis, derrière la porte", "Retiens : à partir de maintenant, garde mes lettres courtes et évite le jargon",
+    ]) assert.equal(askedOf(said, false).rest, "", said);
+    assert.equal(askedOf("Remember that the rent is due on the 1st, okay?", false).words, "The rent is due on the 1st");
   });
 });
 
@@ -154,7 +259,8 @@ describe("only what the person types is kept", () => {
     assert.throws(() => work.memory.change(work.memory.list()[0].id, "My PIN is 4421"), (error) => error.code === "bad_request" && !/4421/.test(error.words.en));
     // What only looks like it is kept.
     for (const line of ["My phone is 418 555-0123", "The order number is 20261227", "I often forget my password", "The card for Luc is in the drawer", "The meeting is on 2027-01-15 at 10:30", "The order number is 123456789"]) assert.equal(isSecret(line), false, line);
-    for (const line of ["At the clinic I am ABCD 1234 5678", "It is 4111 1111 1111 1111"]) assert.equal(isSecret(line), true, line);
+    for (const line of ["The gate code is on the blue sheet", "Le code postal est H2X 1Y4", "The project code is 4821", "On compte 1 200 000 visiteurs", "Call the accounts office at 418 555-0123", "The pass is valid until 2027", "The bus pass costs 104 $", "Course code MATH1010"]) assert.equal(isSecret(line), false, line);
+    for (const line of ["At the clinic I am ABCD 1234 5678", "It is 4111 1111 1111 1111", "The account at the credit union: 0123456789", "compte 30800 815 7654321", "login ana, pass tulip77", "The code for the garage is 7319", "code d’alarme 9917", "The combination of the safe is 12-34-56"]) assert.equal(isSecret(line), true, line);
   });
 
   it("nothing is read nor kept from a phone, in a conversation without memory, or when it is off", async () => {
@@ -209,6 +315,12 @@ describe("a lasting wish", () => {
   it("is heard in the French order too, and not in a fact that lasts", () => {
     for (const said of ["Signe toujours « Le comité ».", "N’écris jamais en majuscules.", "Répondez toujours en français", "Non, mets toujours la date en haut", "Always sign “The committee”"]) assert.ok(lastingIn(said), said);
     for (const said of ["Il pleut toujours", "Le chat dort toujours ici", "Marc écrit toujours en retard", "La porte reste toujours ouverte", "Écris une lettre qui dit toujours merci"]) assert.equal(lastingIn(said), null, said);
+  });
+
+  it("is offered only when it says how to write", async () => {
+    const work = box();
+    for (const said of ["I never wrote that", "We never got the invoice", "I prefer the shorter one", "I usually work on Tuesdays", "I always forget the title", "Toujours pas de nouvelles", "Je n’ai jamais demandé ça", "Never mind the first one"]) assert.equal((await another(work)(said)).offer, undefined, said);
+    for (const said of ["I never use capitals", "Toujours en français", "Always sign “The night team”"]) assert.ok((await another(work)(said)).offer, said);
   });
 
   it("is not offered for what is private, for a question nor for a secret", async () => {
@@ -273,6 +385,8 @@ describe("the lines that serve", () => {
     assert.match(work.model.calls.at(-1).system, /I prefer short letters/);
     assert.match(same.text, /stays as it was/);
     assert.equal(followed(same), undefined);
+    for (const line of ["No smileys or emojis", "Pas d’abréviations", "Use the 24-hour clock", "Taxes are always included in the prices", "We write to parents in French", "Je réponds aux clients en français", "Address me as Dr. Côté", "Appelle-moi Zoé", "Sois directe", "Never more than one page"]) assert.equal(isOnWriting(line), true, line);
+    for (const line of ["My rent includes heating", "I love French films", "We never received the letter", "My letters never arrived", "I never got a short answer", "Never lock the side door", "Pas de stationnement le lundi", "No reply from the bank yet", "Call me on Friday", "The club has 40 members", "I work in English at the office"]) assert.equal(isOnWriting(line), false, line);
     for (const line of ["No exclamation marks in letters", "Use tu with Marie", "Mes lettres font une page au plus", "Always “client”"]) assert.equal(isOnWriting(line), true, line);
     for (const line of ["My email is ana@example.org", "The letter to the city was sent in May", "I work on Tuesdays"]) assert.equal(isOnWriting(line), false, line);
   });

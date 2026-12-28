@@ -31,7 +31,7 @@ const compared = {
 const turned = { before: compared.after, after: compared.before, notes: [], differences: [{ id: "d_1", kind: "changed", before: "Rent: 950", after: "Rent: 900", from: draft, to: lease }] };
 /** One conversation on three things: doc_1, doc_2, and no document at all. */
 export const TALK = [
-  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared, used: [{ id: "mem_1", text: "REMEMBERED", createdAt: "" }], steps: [followed], offer: { id: "of_1", text: "REMEMBERED?" } }),
+  said("m_1", "user", "ask ONE", { attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "tax.pdf" }, { kind: "upload", uploadId: "u_1", name: "b" }] }), said("m_one", "assistant", "said ONE", { docId: "doc_1", citations: cited, compared, used: [{ id: "mem_1", text: "REMEMBERED", createdAt: "" }], steps: [followed], offer: { id: "of_1", text: "REMEMBERED?" }, forgotten: { id: "mem_2", text: "REMEMBERED once", createdAt: "", session: { id: "s_9", title: "REMEMBERED there" } } }),
   said("m_ask", "user", "ask TWO"), said("m_two", "assistant", "said TWO", { docId: "doc_2" }),
   said("m_plain", "user", "ask NOTHING"), said("m_none", "assistant", "said NOTHING"),
   said("m_mine", "user", "ask from the phone", { docId: "doc_1" }), said("m_last", "assistant", "said to the phone", { docId: "doc_1", compared: turned }),

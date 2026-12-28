@@ -1,17 +1,7 @@
 import { fold, keywords, stem, words } from "../engine/language.js";
+import { isOnWriting } from "./ways.js";
 
 /** Which lines serve a request, by code: on how to write, for each text that is written; a fact, when the request speaks of it. */
-
-const TEXTS = /\b(?:e-?mails?|letters?|messages?|texts?|reports?|notes?|repl(?:y|ies)|answers?|sentences?|paragraphs?|lists?|bullets?(?: points?)?|headings?|titles?|subjects?|greetings?|closings?|signatures?|sign|tone|emojis?|exclamation (?:marks?|points?)|abbreviations?|jargon|spelling|wording|words?|courriels?|lettres?|textes?|rapports?|reponses?|phrases?|paragraphes?|listes?|puces|titres?|objets?|salutations?|signe[rz]?|ton|points? d'exclamation|abreviations?|orthographe|mots?|tu|vous|tutoie\w*|vouvoie\w*|tutoiement|vouvoiement)\b/;
-const HOW = /^(?:(?:please )?(?:always|never|no|don't|do not|keep|use|write|avoid|put|start|begin|end|sign|say|make|be|give|leave|prefer|toujours|jamais|pas de|ne |garde[rz]?|utilise[rz]?|emploie|employez|ecri[st]|ecrivez|evite[rz]?|mets|mettez|commence[rz]?|termine[rz]?|fini[rst]\w*|signe[rz]?|dis|dites|sois|soyez|fais|faites|tutoie|tutoyez|vouvoie|vouvoyez)\b|(?:i|we|je|j'|on|nous) ?(?:always|never|usually|like|love|prefer|want|hate|don't|do not|dislike|use|write|sign|say|toujours|aime\w*|prefere\w*|veux|voulons|deteste\w*|n'aime\w*|ne|n'|utilis\w+|ecri\w+|signe\w*|dis\w*|tutoie\w*|vouvoie\w*)\b)|\b(?:short|long|brief|formal|informal|warm|friendly|simple|plain|polite|one page|two pages|at most|maximum|court\w*|bref\w*|longs?|longues?|formel\w*|chaleureu\w*|poli\w*|une page|deux pages|au plus)\b/;
-/** « My email is … », « the letter to the city was sent in May »: a fact, though it names a text. */
-const STATES = /^(?:my|our|the|mon|ma|mes|notre|nos|le|la|les|l')\s?.{1,60}? (?:is|was|were|has|had|costs?|est|etait|a|ont|coute\w*) /;
-
-export function isOnWriting(line: string): boolean {
-  const said = fold(line).trim();
-  // « Always "client" »: a word to use.
-  return (TEXTS.test(said) || /[«“"]/.test(line)) && HOW.test(said) && !(STATES.test(said) && !/\b(?:are|sont|should|must|doivent|doit)\b/.test(said));
-}
 
 /** Words of the work, and of any day: that both hold them says nothing. */
 const OF_THE_WORK = new Set("write draft make send give tell ask need want help please reply answer create prepare thank thanks propose suggest explain short shorter long longer good better best email emails letter message text report note word page new today tomorrow week month year day time thing people person french english know like work ecris ecrire redige fais faire envoie envoyer donne dis demande besoin aide repondre reponse prepare merci propose explique court courte long bon bonne courriel lettre message texte rapport mot page nouveau nouvelle aujourd hui demain semaine mois annee jour heure temps chose gens personne francais anglais savoir aime travail".split(" ").map(stem));

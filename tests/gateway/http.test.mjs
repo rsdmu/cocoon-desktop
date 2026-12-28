@@ -429,6 +429,7 @@ describe("a phone", () => {
       assert.doesNotMatch(text, /REMEMBERED/);
       assert.doesNotMatch(text, /Users\/me/);
       const [ask, answer] = body.messages;
+      assert.deepEqual(answer.forgotten, { id: "mem_2", text: "…", createdAt: "" });
       assert.deepEqual(ask.attachments.map((a) => a.name), ["tax.pdf", "b"]);
       assert.deepEqual(answer.citations.map((c) => c.sourcePath), ["lease.docx", "doc:doc_1"]);
       const { before, after, differences } = answer.compared;

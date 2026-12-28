@@ -7,6 +7,8 @@ export type Writing = { place: "name" | "signature"; value: string } | { place: 
 const NAME = "(\\p{Lu}[\\p{L}'’.-]*(?: (?:de |de la |du |des |van |von |le |la )?\\p{Lu}[\\p{L}'’.-]*){0,4})";
 const NAMED = new RegExp(`^(?:[Mm]y (?:full )?name is|I(?: always)? sign(?: (?:my (?:letters|e-?mails|messages) )?(?:as|with))?|(?:[Aa]lways )?[Ss]ign (?:(?:my (?:letters|e-?mails|messages)|them|as|with|it)(?: as| with)? )?|[Jj]e m['’]appelle|[Mm]on nom(?: complet)? est|[Jj]e signe(?: toujours)?(?: (?:mes (?:lettres|courriels|messages)))?|(?:[Tt]oujours )?[Ss]igne[rz]? (?:(?:mes (?:lettres|courriels|messages)|toujours) )?) ?[«“"]? ?${NAME} ?[»”"]?$`, "u");
 const SIGNED = /^(?:my (?:e-?mail )?signature is|ma signature est)\s*:?\s*[«“"]?\s*(.{2,300}?)\s*[»”"]?$/iu;
+/** « Always sign “The night team” »: words in quotes are what stands under a letter, as they are. */
+const SIGN_SO = /^(?:(?:please |i |we |je |on |nous )?(?:always |toujours )?(?:sign(?: off)?|signe[rzs]?|signons)(?: always| toujours)?(?: (?:my|our|all|the|mes|nos|les) (?:letters|e-?mails|messages|lettres|courriels))?(?: as| with| by| avec| par)?)\s*:?\s*[«“"]\s*([^«»“”"]{2,300}?)\s*[»”"]$/iu;
 
 const SAY = "(?:(?:from now on|henceforth|a partir de maintenant|dorenavant|desormais|a l'avenir),? )?(?:(?:i|we|je|on|nous) )?(?:(?:always|never|toujours|il faut) )*(?:(?:to )?(?:use|say|write|put|call (?:it|them)|dire|dis|dites|disons|dit|ecri[a-z]+|utilis[a-z]+|emploi[a-z]+|employ[a-z]+|mets|mettez)(?: always| toujours| the word| le mot)?)? ?";
 const NOT = "(?:not|never|and not|and never|instead of|rather than|pas|jamais|non|et non|et pas|et jamais|au lieu de|plutot que)";
@@ -19,10 +21,10 @@ const inWords = new RegExp(`^${SAY}(?:the word |le mot )?${WORD},? ${NOT} ${WORD
 
 /** The setting that this line fills; null when it is a line of the memory. */
 export function writingIn(line: string): Writing | null {
+  const signature = (SIGN_SO.exec(line) ?? SIGNED.exec(line))?.[1];
+  if (signature) return { place: "signature", value: signature };
   const name = NAMED.exec(line)?.[1];
   if (name) return { place: "name", value: name.replace(/\.$/, "") };
-  const signature = SIGNED.exec(line)?.[1];
-  if (signature) return { place: "signature", value: signature };
   const said = fold(line);
   const found = said.length === line.length ? (inQuotes.exec(said) ?? (VERB.test(said) ? inWords.exec(said) : null)) : null;
   if (!found) return null;

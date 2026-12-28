@@ -128,9 +128,11 @@ const ofMemory = ({ label }: RunStep): boolean => label.en === STEP.memory.en;
 export function messageFor(guard: Guard, message: ChatMessage): ChatMessage {
   if (!guard.narrow) return message;
   // The memory is not the phone's to read, nor to write in.
-  const { used: _used, offer: _offer, ...shown } = message;
+  const { used: _used, offer: _offer, forgotten, ...shown } = message;
   return {
     ...shown,
+    // That a line was deleted may be said here: which one, only on the computer.
+    ...(forgotten ? { forgotten: { id: forgotten.id, text: "…", createdAt: forgotten.createdAt, ...(forgotten.undone ? { undone: true } : {}) } } : {}),
     steps: message.steps.filter((step) => !ofMemory(step)),
     citations: message.citations.map(nameOnly),
     ...(message.compared ? { compared: comparisonFor(message.compared) } : {}),

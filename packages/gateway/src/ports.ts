@@ -239,16 +239,17 @@ export interface MemoryPort {
   /** Throws `bad_request` with words to show: a password, a number of a card, a memory that is full. */
   keep(input: { text: string; session?: { id: string; title: string } }): NonNullable<MemoryTold["remembered"]>;
   isSecret(text: string): boolean;
-  /** The lines that speak of all this: « my old address ». */
+  /** The lines that speak of all this. « My old address »: the ones that were replaced, when there are some. */
   matching(said: string): MemoryLine[];
-  /** True once for the same words, and never for what is in the memory. */
+  /** True once for the same words, when they say how to write; never for what is in the memory. */
   mayOffer(words: string): boolean;
   /** « Undo », and the answer to an offer, under a message. */
   undo(messageId: string): ChatMessage;
   answer(messageId: string, answer: "yes" | "no"): ChatMessage;
   list(): MemoryLine[];
   change(id: string, text: string): MemoryLine;
-  remove(id: string): void;
+  /** The line as it was, for `forgotten`: with it, « Undo » gives it back whole. */
+  remove(id: string): MemoryLine;
   clear(): void;
 }
 

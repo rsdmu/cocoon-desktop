@@ -86,8 +86,23 @@ def test_a_lasting_wish_is_kept_after_a_yes(person: Person) -> None:
     person.button("chat.remember", last_answer(person)).click()
     expect(last_answer(person)).to_contain_text(signed)
     expect(person.button("chat.undo", last_answer(person))).to_be_visible()
+    # It has its own place in the settings, and stands there as it was typed.
+    person.visit("settings/writing")
+    expect(person.page.get_by_role("textbox", name=person.t("settings.signature"), exact=True)).to_have_value(signed, timeout=LONG)
+
+
+def test_what_is_forgotten_comes_back(person: Person) -> None:
+    fact = person.pick("the gym opens at 6 am", "le gymnase ouvre à 6 h")
+    ask_from_home(person, person.pick(f"Remember that {fact}.", f"Retiens que {fact}."))
+    person.answered()
+    person.ask(person.pick(f"Forget that {fact}.", f"Oublie que {fact}."))
+    expect(last_answer(person)).to_contain_text(person.t("chat.forgotten", text=fact), ignore_case=True, timeout=LONG)
+    person.button("chat.undo", last_answer(person)).click()
+    expect(last_answer(person)).to_contain_text(person.t("chat.notForgotten"))
+    person.page.reload()
+    expect(last_answer(person)).to_contain_text(person.t("chat.notForgotten"), timeout=LONG)
     open_memory(person)
-    person.see(re.compile(re.escape(signed)))
+    person.see(re.compile(r"\s".join(map(re.escape, fact.split())), re.IGNORECASE))
 
 
 def test_a_word_to_use_is_found_where_it_is_said_to_be(person: Person) -> None:

@@ -1,7 +1,7 @@
 import type { Bilingual, ErrorCode, LocaleCode } from "@cocoon/shared";
 
-/** Everything the engine says by itself. The narrow no-break space goes inside « ». */
-const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "«\u202f").replace(/ »/g, "\u202f»") });
+/** Everything the engine says by itself. A no-break space goes inside « ». */
+const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "«\u00a0").replace(/ »/g, "\u00a0»") });
 
 export const STEP = {
   reading: (name: string) => b(`Reading ${name}`, `Lecture de ${name}`),
@@ -74,7 +74,6 @@ export const SAY = {
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
   notInMemory: s(() => "I found nothing about this in the memory.", () => "Je n’ai rien trouvé à ce sujet dans la mémoire."),
   severalInMemory: s((t) => `Several lines of the memory speak of this, so I deleted none: ${t}. Say which one, or delete it in the settings, under “Memory”.`, (t) => `Plusieurs lignes de la mémoire en parlent, je n’en ai donc supprimé aucune : ${t}. Dites laquelle, ou supprimez-la dans les réglages, sous « Mémoire ».`),
-  forgotten: s((t) => `Forgotten: “${t}”.`, (t) => `Oublié : « ${t} ».`),
   neverKept: s(
     () => "I never keep a password, the number of a card or of a bank account, nor a social insurance number. Your message itself stays in this conversation until you delete it.",
     () => "Je ne retiens jamais un mot de passe, un numéro de carte ou de compte bancaire, ni un numéro d’assurance sociale. Votre message, lui, reste dans cette conversation jusqu’à ce que vous la supprimiez.",

@@ -1,16 +1,17 @@
 import { createEvidence, understand, type TaskKind } from "@cocoon/harness";
 import { fold } from "../engine/language.js";
-import { sentence } from "../engine/orders.js";
+import { apart, asksIn, capital } from "./apart.js";
 
 /**
  * « Remember that … », « Forget … »: what the person asks of the memory, read by code. Only at the head of what they
  * type: further on, the same words may stand in a letter that they pasted.
  */
 export type Asked =
-  | { act: "keep"; words: string; rest: string }
+  /** `rest`: what else is asked, or the whole message when code cannot tell it apart. `all`: the same, when nothing can be kept. */
+  | { act: "keep"; words: string; rest: string; all: string }
   | { act: "forget"; words: string; rest: string }
   /** « Remember this file », a list, a whole page: not their own words, or not one thing. */
-  | { act: "refuse"; why: "typed" | "one" | "all" };
+  | { act: "refuse"; why: "typed" | "one" | "all"; rest: string };
 
 /** One thing is a sentence or two. */
 export const LONGEST = 300;
@@ -23,7 +24,7 @@ const THAT = /^(?:(?: (?:this|that|the following|one thing|ceci|une chose))? ?:\
 const ALWAYS_TO = /^ (?:to |d(?:e |'))(?=(?:always|never|toujours|ne jamais|jamais)\b)/;
 const WRITE_SO = /^ (?:to |d(?:e |'))(?=(?:use|sign|say|call|write|avoid|keep|speak|answer|utiliser|employer|signer|dire|appeler|ecrire|eviter|garder|parler|repondre|tutoyer|vouvoyer)\b)/;
 const OF_THEM = /^,? (?=(?:i|i'm|i've|we're|je|j')\b)/;
-const OF_A_FACT = /^,? (?=(?:my|we|our|the|there|it|he|she|they|his|her|their|\p{L}+'s|je|j'|mon|ma|mes|on|nous|notre|nos|le|la|les|l'|il|elle)\b)/u;
+const OF_A_FACT = /^,? (?=(?:my|we|our|the|there|it|he|she|they|his|her|their|\p{L}+'s|je|j'|mon|ma|mes|on|nous|notre|nos|le|la|les|l'|il|elle)\b|(?!th[ai][st]\b)\p{L}+(?: \p{L}+)? (?:is|was|has|likes|lives|works|est|aime|habite|travaille)\b)/u;
 const ASKS = /^,? ?(?:what|when|who|whom|where|how|why|which|if|whether|me|us|ce qu|quand|qui|ou|comment|pourquoi|si|quel|combien|de (?:ce|quoi|quand|moi|nous|la fois))\b/;
 /** Something else than words of theirs: « this file », « everything in this page », « what he wrote ». */
 const NOT_TYPED = /^,? ?(?:this|that|it|these|those|all(?: of)? (?:this|that|it)|everything|ceci|cela|ca|tout(?: ca| cela| ceci)?|(?:all |everything )?(?:of |in |from )?(?:this|that|these|the attached|ce|cet|cette|ces)(?: \w+)? ?(?:file|document|page|e-?mail|message|letter|text|conversation|answer|sheet|pdf|fichier|courriel|lettre|texte|reponse|feuille))[\s.!?]*$/;
@@ -31,17 +32,18 @@ const TOLD_ALL = /^(?:forget|delete|erase|clear|oublie[rz]?|efface[rz]?|supprime
 const FORGET = /^(?:(?:forget|stop remembering|(?:don't|do not) remember|no longer remember|oublie[rz]?|ne (?:retiens|retenez) (?:pas|plus))(?: (?:that|about|the fact that|qu(?:e |')|le fait que))?|(?:remove|delete|erase|take|enleve[rz]?|retire[rz]?|supprime[rz]?|efface[rz]?) (?=.*\b(?:from|of|de) (?:your|the|ta|la|votre) memo(?:ry|ire)\b)) ?/;
 const FROM_IT = / (?:from|out of|de) (?:your|the|ta|la|votre) memo(?:ry|ire)[\s.!]*$/;
 
-/** The work that a text of their own is waiting for: « Remember that the gate closes at 9. Translate this. » */
+/** « My old address », « que je travaille le mardi »: of the person, and so of the memory; « the budget » is of the work. */
+export const isOfThem = (words: string): boolean => /^(?:that |about |que |qu')?(?:i|my|we|our|je|j'|mon|ma|mes|notre|nos|nous)\b/.test(fold(words));
+/** The work that a text of their own is waiting for. */
 const ON_WORDS: ReadonlySet<TaskKind> = new Set(["translate", "correct", "rewrite", "shorten", "simplify", "summary", "reply"]);
-const THEN = /(?:,|;)? (?:and|then|and then|et|puis|et puis) (?=(?:please |now |also |maintenant )?(?:write|draft|send|make|prepare|create|ecris|ecrivez|redige[rz]?|envoie|envoyez|prepare[rz]?|fais|faites|cree[rz]?) (?:an?|the|my|me|to|it|un|une|la|le|les|a|au|moi|mon|ma)\b)/;
-
 const evidence = createEvidence();
 /** `fold` keeps the place of each letter of these two languages, but for a letter written in two signs. */
 const plain = (text: string): string => fold(text);
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+/** « …, please », « …, d'accord ? »: said to Cocoon, and no part of what is told. */
+const TAIL = /(?:,\s*(?:ok(?:ay)?|right|thanks?(?: you)?|merci(?: beaucoup)?|hein|d['’]accord)|,?\s+(?:please|svp|stp|s['’]il (?:te|vous) pla[iî]t))[\s.!?]*$/iu;
 /** « “The office closes at 4.” »: without what is around it. The dot of « p.m. » stays, and quotes that are not around it all. */
 function bare(text: string): string {
-  const line = text.replace(/^[\s:,-]+/, "").trimEnd();
+  const line = text.replace(/^[\s:,-]+/, "").replace(TAIL, "").trimEnd();
   const inside = /^(?:«([^«»]*)»|“([^“”]*)”|"([^"]*)")[.!?]*$/.exec(line);
   const said = (inside ? inside.slice(1).find((one) => one !== undefined)! : line).trim();
   return (/\.\p{L}\.$/u.test(said) ? said : said.replace(/[.!?]+$/, "")).trim();
@@ -54,40 +56,36 @@ export function askedOf(typed: string, hasText: boolean): Asked | null {
   if (said.length !== text.length || text.length > 4 * LONGEST) return null;
   const polite = POLITE.exec(said)?.[0].length ?? 0;
   const head = said.slice(polite);
-  if (TOLD_ALL.test(head)) return { act: "refuse", why: "all" };
+  if (TOLD_ALL.test(head)) return { act: "refuse", why: "all", rest: "" };
   const forget = FORGET.exec(head);
   if (forget) {
-    const { first, rest } = apart(text.slice(polite + forget[0].length));
+    const { first, rest, joined, unsure } = apart(text.slice(polite + forget[0].length), false);
     const words = bare(first.replace(new RegExp(FROM_IT.source, "i"), ""));
-    return /\n/.test(words) ? null : { act: "forget", words, rest };
+    if (/\n/.test(words)) return null;
+    // « Forget the budget, just write the intro » is about the work; « forget that Luc is away, and write to Ana » is not.
+    if (joined && !isOfThem(words) && !(/(?:that|que|qu') ?$/.test(forget[0]) && /\S \S+ \S/.test(words))) return null;
+    return { act: "forget", words, rest: unsure ? text : rest };
   }
   const keep = KEEP.exec(head);
   if (!keep) return null;
   const after = head.slice(keep[0].length);
-  if (NOT_TYPED.test(after)) return { act: "refuse", why: "typed" };
+  if (NOT_TYPED.test(after)) return { act: "refuse", why: "typed", rest: "" };
   const link = THAT.exec(after) ?? (ASKS.test(after) ? null : ALWAYS_TO.exec(after) ?? (hasText ? null : WRITE_SO.exec(after)) ?? (/\?\s*$/.test(after) ? null : OF_THEM.exec(after) ?? (after.trim().split(/\s+/).length < 4 ? null : OF_A_FACT.exec(after))));
   if (!link) return null;
   const words = text.slice(polite + keep[0].length + link[0].length).trim();
-  return words ? told(words, hasText) : { act: "refuse", why: "typed" };
+  return words ? told(words, text, hasText, /\b(?:you|tu|vous|to)\b/.test(said.slice(0, polite))) : { act: "refuse", why: "typed", rest: "" };
 }
 
-/** What the memory is told, a sentence and the facts that follow it, and what is asked after. */
-function apart(words: string): { first: string; rest: string } {
-  const [head = "", ...others] = evidence.sentences(words);
-  const facts = others.findIndex((one) => sentence(plain(one).trim()) !== "fact");
-  const more = others.slice(facts < 0 ? others.length : facts).filter((one) => sentence(plain(one).trim()) !== "talk");
-  const all = [head, ...others.slice(0, facts < 0 ? others.length : facts)].join(" ");
-  const cut = THEN.exec(plain(all));
-  return { first: cut ? all.slice(0, cut.index) : all, rest: [...(cut ? [capital(all.slice(cut.index + cut[0].length))] : []), ...more].join(" ") };
-}
-
-function told(words: string, hasText: boolean): Asked | null {
+function told(words: string, text: string, hasText: boolean, politely: boolean): Asked | null {
+  const tooMuch: Asked = { act: "refuse", why: "one", rest: asksIn(words) ? text : "" };
   // Several lines are a list or a page, and nobody knows where the person's own words end.
-  if (/\n/.test(words)) return { act: "refuse", why: "one" };
-  const { first, rest } = apart(words);
-  const line = capital(bare(first));
-  if (rest && !hasText && ON_WORDS.has(understand({ request: rest, ui: "en", today: "", sources: [] }).kind)) return null;
-  return line.length > LONGEST ? { act: "refuse", why: "one" } : line ? { act: "keep", words: line, rest } : null;
+  if (/\n/.test(words)) return tooMuch;
+  const { first, all, rest, joined, unsure } = apart(words, politely);
+  const line = capital(bare(unsure ? all : first));
+  // « Remember that the gate closes at 9. Translate this. »: a text of someone, which waits for its translation.
+  if (rest && !joined && !hasText && ON_WORDS.has(understand({ request: rest, ui: "en", today: "", sources: [] }).kind)) return null;
+  if (line.length > LONGEST) return tooMuch;
+  return line ? { act: "keep", words: line, rest: unsure ? text : rest, all: unsure ? text : rest && `${line}. ${rest}` } : null;
 }
 
 /** « Signe toujours … », « n'écrivez jamais … »: in French the verb comes first. */

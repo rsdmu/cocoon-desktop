@@ -1,15 +1,13 @@
 import { newId } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
-import { askedOf, lastingIn, type Asked } from "../memory/asked.js";
+import { askedOf, isOfThem, lastingIn, type Asked } from "../memory/asked.js";
 import { isPrivate } from "../memory/secrets.js";
-import { clip, fold } from "./language.js";
+import { clip } from "./language.js";
 import { docSource } from "./material.js";
 import type { Run } from "./run.js";
-import { isOnWriting } from "../memory/choice.js";
+import { isOnWriting } from "../memory/ways.js";
 import { SAY, STEP } from "./words.js";
 
-/** « My old address », « que je travaille le mardi »: of the person, and so of the memory; « the budget » is of the work. */
-const OF_THEM = /^(?:that |about |que |qu')?(?:i|my|we|our|je|j'|mon|ma|mes|notre|nos|nous)\b/;
 const NAMED = 3;
 
 /** One thing said, and what is left to do: true when nothing is. */
@@ -20,14 +18,18 @@ function told(run: Run, sentence: string, rest = ""): boolean {
 }
 
 function forget(run: Run, { words, rest }: Extract<Asked, { act: "forget" }>): boolean {
-  const { memory } = run.deps;
-  const lines = memory!.matching(words);
+  const { live, input, deps: { memory } } = run;
+  // Asked once more: it was deleted the first time, and perhaps given back since.
+  const before = live.message.forgotten;
+  const lines = before || input.changes ? [] : memory!.matching(words);
   // « Forget the budget »: of the work above, unless a line of the memory speaks of it.
-  if (!lines.length) return !rest && OF_THEM.test(fold(words)) && told(run, SAY.notInMemory(run.locale));
+  if (!lines.length && !before) return !rest && !input.changes && isOfThem(words) && told(run, SAY.notInMemory(run.locale));
   const listed = lines.slice(0, NAMED).map(({ text }) => SAY.quoted(run.locale, clip(text, 100))).join(", ");
   if (lines.length > 1) return told(run, SAY.severalInMemory(run.locale, lines.length > NAMED ? `${listed}…` : listed), rest);
-  memory!.remove(lines[0]!.id);
-  return told(run, SAY.forgotten(run.locale, lines[0]!.text), rest);
+  if (!before) live.message.forgotten = memory!.remove(lines[0]!.id);
+  live.save();
+  if (rest) run.request = rest;
+  return !rest;
 }
 
 function keep(run: Run, { words, rest }: Extract<Asked, { act: "keep" }>): boolean {
@@ -60,11 +62,11 @@ export function remember(run: Run): boolean {
   if (!asked) return false;
   const may = deps.memory.open({ sessionId: session.id, device });
   if (may !== "open") {
-    if (asked.act === "forget" && (asked.rest || !OF_THEM.test(fold(asked.words)))) return false;
-    return told(run, SAY.memoryShut[may](locale), asked.act === "keep" && asked.rest ? `${asked.words}. ${asked.rest}` : "");
+    if (asked.act === "forget" && (asked.rest || !isOfThem(asked.words))) return false;
+    return told(run, SAY.memoryShut[may](locale), asked.act === "keep" ? asked.all : asked.rest);
   }
   if (asked.act === "forget") return forget(run, asked);
-  return asked.act === "keep" ? keep(run, asked) : told(run, SAY.notKept[asked.why](locale));
+  return asked.act === "keep" ? keep(run, asked) : told(run, SAY.notKept[asked.why](locale), asked.rest);
 }
 
 /** What was kept a moment ago in this conversation serves what comes next, though the request does not name it. */

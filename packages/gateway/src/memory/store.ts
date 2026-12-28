@@ -3,8 +3,9 @@ import { newId, type ChatMessage, type MemoryLine, type MemoryTold, type Setting
 import { GatewayError, type MemoryPort, type SessionsPort, type SettingsPort, type Vault } from "../ports.js";
 import { fold, keywords } from "../engine/language.js";
 import { lastingIn, LONGEST } from "./asked.js";
-import { factsFor, isOnWriting, saysAgain, standingIn } from "./choice.js";
+import { factsFor, saysAgain, standingIn } from "./choice.js";
 import { isSecret } from "./secrets.js";
+import { isOnWriting } from "./ways.js";
 import { fill, giveBack, isFilled, writingIn, type Before } from "./writing.js";
 
 const RECORD = "app/memory";
@@ -17,8 +18,8 @@ const FACTS = 16;
 const HOW = 16;
 
 interface Line extends MemoryLine {
-  /** The lines that this one took the place of, to give them back with « Undo ». */
-  replaces?: string[];
+  /** The line that took the place of this one: « Undo » there gives this one back. */
+  replacedBy?: string;
 }
 interface Stored {
   version: 1;
@@ -48,7 +49,7 @@ const REFUSED = {
 /** « My old address »: the line says « my address ». */
 const AS_IT_WAS = new Set(keywords("old former previous ancien ancienne vieux vieille precedent precedente"));
 
-const shown = ({ replaces: _replaces, ...line }: Line): MemoryLine => line;
+const shown = ({ replacedBy: _by, ...line }: Line): MemoryLine => line;
 const newestFirst = (a: Line, b: Line): number => Number(!!a.replacedAt) - Number(!!b.replacedAt) || b.createdAt.localeCompare(a.createdAt);
 
 /** What the person asked to remember, sealed in the vault with their conversations. */
@@ -70,15 +71,13 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     if (isSecret(line)) throw new GatewayError("bad_request", REFUSED.secret);
     return line;
   };
-  /** What took the place of others gives it back when it goes. */
-  const without = (ids: ReadonlySet<string>, back: boolean): Line[] => {
-    const again = new Set(back ? kept.lines.filter(({ id }) => ids.has(id)).flatMap(({ replaces = [] }) => replaces) : []);
-    return kept.lines.filter(({ id }) => !ids.has(id)).map((line) => {
-      if (!again.has(line.id)) return line;
-      const { replacedAt: _gone, ...same } = line;
+  /** `back`: what this line took the place of has its own again. */
+  const without = (id: string, back: boolean): Line[] =>
+    kept.lines.filter((line) => line.id !== id).map((line) => {
+      if (!back || line.replacedBy !== id) return line;
+      const { replacedAt: _at, replacedBy: _by, ...same } = line;
       return same;
     });
-  };
 
   function keepInSettings(text: string, values: Settings): { id: string; text: string; where: "writing" } | null {
     const writing = writingIn(text);
@@ -106,8 +105,8 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     const replaces = lines.filter((one) => saysAgain(line, one.text) === "other").map(({ id }) => id);
     if (kept.lines.length >= MOST) throw new GatewayError("bad_request", REFUSED.full);
     const at = new Date().toISOString();
-    const made: Line = { id: newId("mem"), text: line, createdAt: at, ...(session ? { session } : {}), ...(replaces.length ? { replaces } : {}) };
-    save({ ...kept, lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at } : one)), made] });
+    const made: Line = { id: newId("mem"), text: line, createdAt: at, ...(session ? { session } : {}) };
+    save({ ...kept, lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at, replacedBy: made.id } : one)), made] });
     return { id: made.id, text: line, where: "memory" };
   }
 
@@ -115,7 +114,16 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     const before = kept.before.find((one) => one.id === id);
     const patch = before && giveBack(settings.get(), before);
     if (patch) settings.patch(patch);
-    if (before || kept.lines.some((line) => line.id === id)) save({ ...kept, lines: without(new Set([id]), true), before: kept.before.filter((one) => one !== before) });
+    if (before || kept.lines.some((line) => line.id === id)) save({ ...kept, lines: without(id, true), before: kept.before.filter((one) => one !== before) });
+  }
+
+  /** A line that was deleted, as it was; and what was said since holds. */
+  function putBack(line: Line): void {
+    if (kept.lines.some(({ id }) => id === line.id)) return;
+    if (kept.lines.length >= MOST) throw new GatewayError("bad_request", REFUSED.full);
+    const since = line.replacedAt ? undefined : now().find(({ text }) => saysAgain(text, line.text));
+    if (since && saysAgain(since.text, line.text) === "same") return;
+    save({ ...kept, lines: [...kept.lines, since ? { ...line, replacedAt: since.createdAt, replacedBy: since.id } : line] });
   }
 
   /** Writes what became of it under the message, and gives the message back. */
@@ -144,24 +152,35 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     },
 
     matching(said) {
-      const wanted = keywords(said).filter((word) => !AS_IT_WAS.has(word));
-      return wanted.length ? now().filter(({ text }) => { const own = new Set(keywords(text)); return wanted.every((word) => own.has(word)); }).map(shown) : [];
+      const all = keywords(said);
+      const wanted = all.filter((word) => !AS_IT_WAS.has(word));
+      if (!wanted.length) return [];
+      const speak = [...kept.lines].sort(newestFirst).filter(({ text }) => {
+        const own = new Set(keywords(text));
+        return wanted.every((word) => own.has(word));
+      });
+      const [current, replaced] = [speak.filter((line) => !line.replacedAt), speak.filter((line) => line.replacedAt)];
+      return (wanted.length < all.length && replaced.length ? replaced : current).map(shown);
     },
 
     mayOffer(words) {
       const mark = createHash("sha256").update(fold(words)).digest("hex").slice(0, 16);
       const writing = writingIn(words);
-      if (kept.offered.includes(mark) || (writing && isFilled(settings.get(), writing)) || kept.lines.some(({ text }) => saysAgain(words, text) === "same")) return false;
+      if (kept.offered.includes(mark) || (writing ? isFilled(settings.get(), writing) : !isOnWriting(words)) || kept.lines.some(({ text }) => saysAgain(words, text) === "same")) return false;
       save({ ...kept, offered: [...kept.offered, mark].slice(-MOST_OFFERED) });
       return true;
     },
 
     undo(messageId) {
       const message = sessions.getMessage(messageId);
-      const { remembered } = message;
-      if (!remembered || remembered.undone) return message;
-      takeBack(remembered.id);
-      return tell(message, { remembered: { ...remembered, undone: true } });
+      const { remembered, forgotten } = message;
+      if (remembered && !remembered.undone) {
+        takeBack(remembered.id);
+        return tell(message, { remembered: { ...remembered, undone: true } });
+      }
+      if (!forgotten || forgotten.undone) return message;
+      putBack(forgotten);
+      return tell(message, { forgotten: { ...forgotten, undone: true } });
     },
 
     answer(messageId, answer) {
@@ -187,8 +206,9 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     },
 
     remove(id) {
-      find(id);
-      save({ ...kept, lines: without(new Set([id]), false) });
+      const line = find(id);
+      save({ ...kept, lines: without(id, false) });
+      return line;
     },
 
     clear: () => save({ version: 1, lines: [], before: [], offered: [] }),
