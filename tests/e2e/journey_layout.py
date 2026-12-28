@@ -116,9 +116,9 @@ def test_larger_text(people, cocoon: Cocoon, size: str) -> None:
 
 @pytest.mark.parametrize("size", [(720, 450), (640, 360)])
 def test_first_run_zoomed_twice(people, cocoon: Cocoon, locale: str, size: tuple[int, int]) -> None:
-    """With the assistant still to install: its download, and the way in without it."""
+    """With the assistant still to install, where it will be slow: its download, and the way in without it."""
     person: Person = people(locale, viewport={"width": size[0], "height": size[1]}, device_scale_factor=2)
-    state(person, lambda said: said["model"].update(ready=False, installedModelPresent=False))
+    state(person, lambda said: said["model"].update(ready=False, installedModelPresent=False, slow=True))
     person.open(cocoon.url)
     person.choose_language()
     for word in ("home.getAndStart", "home.later"):
