@@ -264,9 +264,15 @@ describe("its number, its currency and its file", () => {
   });
 
   it("takes no time on a page made to be slow", () => {
-    const start = performance.now();
-    for (const bit of ["1,", "total ", "Page 1 ", "original ", "tps/tvq ", "$ ", "(1 ", "a: ", "1 000 ", "Total | "]) all(pages(bit.repeat(60_000 / bit.length), `${bit.repeat(30)}\n`.repeat(3_000)));
-    assert.ok(performance.now() - start < 20_000, `${performance.now() - start}`);
+    const page = (bit, n) => pages(bit.repeat((20 * n) / bit.length), `${bit.repeat(30)}\n`.repeat(n));
+    /** The best of three: a computer that does something else meanwhile is not the code. */
+    const timeOf = (bit, n) => Math.min(...[1, 2, 3].map(() => { const start = performance.now(); all(page(bit, n)); return performance.now() - start; }));
+    all(page("total ", 500));
+    // Four times the length takes four times the time; with its square, sixteen.
+    for (const bit of ["1,", "total ", "Page 1 ", "original ", "tps/tvq ", "$ ", "(1 ", "a: ", "1 000 ", "Total | "]) {
+      const [short, full] = [timeOf(bit, 250), timeOf(bit, 1000)];
+      assert.ok(full < short * 8 + 20, `« ${bit} »: ${Math.round(short)} ms, then ${Math.round(full)} ms`);
+    }
   });
 });
 
