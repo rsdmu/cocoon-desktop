@@ -69,10 +69,10 @@ describe("the sound", () => {
     const wrong = { "another rate": other(24, 44_100), "two channels": other(22, 2), "8 bits": other(34, 8), compressed: other(20, 85), "cut short": wav.subarray(0, -2), "half a sample": wav.subarray(0, -1), empty: Buffer.alloc(0), words: Buffer.from("RIFF".padEnd(60, " ")) };
     for (const [name, bytes] of Object.entries(wrong)) assert.equal(samplesOf(bytes), null, name);
   });
-  it("is silent when nobody speaks, with the noise of a room", () => {
+  it("is silent when the microphone gives next to nothing, and never for a low voice", () => {
     assert.ok(isSilent(new Int16Array(RATE)));
-    assert.ok(isSilent(speech(2).map((one) => Math.sign(one) * 60)));
-    assert.ok(!isSilent(speech(2).map((one) => Math.sign(one) * 400)), "a low voice");
+    assert.ok(isSilent(speech(2).map((one) => Math.sign(one) * 8)));
+    assert.ok(!isSilent(speech(2).map((one) => Math.sign(one) * 30)), "a very low voice");
     assert.ok(isSilent(speech(2).slice(0, 0.9 * RATE)), "too short to hold a word that can be told");
   });
   it("is cut in a pause, never in a word while there is one, and not before 8 seconds", () => {
