@@ -64,10 +64,12 @@ export interface DocRecord {
   /** The files given in the window that it was made from, by upload: `name` is their record, `file` what the person calls them. */
   uploads?: Record<string, { name: string; file: string }>;
   halves?: Record<string, string[]>;
+  /** Only in memory: what was written says nothing of this. */
+  unwritten?: boolean;
 }
 
 type PackedVersion = Omit<Version, "content"> & { content: Packed };
-type StoredRecord = Omit<DocRecord, "present" | "undo" | "redo"> & {
+type StoredRecord = Omit<DocRecord, "present" | "undo" | "redo" | "unwritten"> & {
   pool: unknown[];
   present: PackedVersion;
   undo: PackedVersion[];
@@ -77,14 +79,16 @@ type StoredRecord = Omit<DocRecord, "present" | "undo" | "redo"> & {
 export function writeRecord(vault: Vault, record: DocRecord): void {
   const { pool, pack } = createPacker();
   const packed = (v: Version): PackedVersion => ({ ...v, content: pack(v.content) });
+  const { unwritten: _unwritten, ...rest } = record;
   const stored: StoredRecord = {
-    ...record,
+    ...rest,
     present: packed(record.present),
     undo: record.undo.slice(-UNDO_KEPT_ON_DISK).map(packed),
     redo: record.redo.slice(-UNDO_KEPT_ON_DISK).map(packed),
     pool,
   };
-  vault.write(`docs/${record.id}`, stored);
+  vault.keep(`docs/${record.id}`, stored);
+  record.unwritten = vault.late(`docs/${record.id}`);
 }
 
 export function readRecord(vault: Vault, id: string): DocRecord | null {
@@ -106,6 +110,7 @@ export function toCanvas(r: DocRecord): CanvasDoc {
     savedRevision: r.savedRevision,
     content: r.present.content,
     warnings: r.warnings,
+    ...(r.unwritten ? { unwritten: true as const } : {}),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     canUndo: r.undo.length > 0,

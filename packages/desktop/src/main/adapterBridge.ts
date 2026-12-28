@@ -58,6 +58,8 @@ export class AdapterBridge {
   /** The only one of this bridge: it holds one model, and a start waits for the stop before it. */
   private runtime: LlamaServerRuntime | null = null;
   private warm: WarmModel | null = null;
+  /** Why the model did not start the last time. */
+  startError: unknown = null;
 
   constructor(paths: RuntimePaths) {
     this.paths = paths;
@@ -67,6 +69,12 @@ export class AdapterBridge {
   async dispose(): Promise<void> {
     this.warm = null;
     await this.runtime?.stop().catch(() => undefined);
+  }
+
+  /** Cocoon quits: no reader goes on without it. */
+  async close(): Promise<void> {
+    for (const requestId of [...this.activeProcesses.keys()]) this.cancel(requestId);
+    await this.dispose();
   }
 
   isCancelled(requestId: string): boolean {
@@ -298,9 +306,11 @@ export class AdapterBridge {
 
     try {
       await warm.ready;
+      this.startError = null;
       return { runtime, maxOutputTokens: resolvedModel.maxOutputTokens, signal: abortController.signal, release };
-    } catch {
+    } catch (error) {
       release();
+      this.startError = error;
       // Let go while it loaded, for other files: this request takes the model that is there now.
       return this.warm === warm ? null : this.acquireWarmLlamaSession(requestId);
     }

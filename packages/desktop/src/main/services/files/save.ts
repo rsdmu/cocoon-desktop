@@ -77,7 +77,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
     return backups
       .writeAtomicWithBackup({ targetPath: target, content: made.bytes, summary, expectedFingerprint: fingerprint, unsupportedWarnings: made.warnings.map((w) => w[settings.get().locale]) })
       .catch((error: unknown) => {
-        throw error instanceof Error && error.message.startsWith("Stale edit") ? fail.changed(name) : fail.notWritten();
+        throw error instanceof Error && error.message.startsWith("Stale edit") ? fail.changed(name) : fail.notWritten(error);
       });
   }
 
@@ -95,7 +95,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
         try {
           targetPath = writeCopy(folder, name, made.bytes);
         } catch (error) {
-          throw isRefusal(error) ? error : fail.notWritten();
+          throw isRefusal(error) ? error : fail.notWritten(error);
         }
         receipt = {
           targetPath,
@@ -117,8 +117,8 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
       const known = permissions.getRevision(receipt.revisionId);
       if (!known || !backups.kept().has(known.revisionId)) throw fail.noBackup();
       grants.assert(known.targetPath, "write");
-      const restored = await backups.restoreFromReceipt(known).catch(() => {
-        throw fail.notWritten();
+      const restored = await backups.restoreFromReceipt(known).catch((error: unknown) => {
+        throw fail.notWritten(error);
       });
       permissions.recordReceipt(restored);
       return restored;

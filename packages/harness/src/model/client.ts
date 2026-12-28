@@ -23,7 +23,8 @@ interface Frame {
   error?: { message?: string; code?: number };
 }
 
-const SILENCE_MS = 120_000;
+/** Four old cores read one batch of 2,048 tokens in two minutes and a half, and say nothing meanwhile. */
+const SILENCE_MS = 5 * 60_000;
 const KEPT_COUNTS = 500;
 const probability = (token: Token): number => Math.exp(token.logprob ?? -Infinity);
 
