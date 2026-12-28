@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createLlamaModel, loopbackTransport, profileFor, withoutMarks, type LocalModel } from "@cocoon/harness";
 import type { AdapterBridge } from "../adapterBridge.js";
-import { ENGINE_ERRORS, GatewayError, type Making, type ModelPort } from "@cocoon/gateway";
+import { diskFull, ENGINE_ERRORS, GatewayError, type Making, type ModelPort } from "@cocoon/gateway";
 
 /** A small computer writes slowly: a long letter takes its time, as long as something comes. */
 const SILENCE_MS = 5 * 60_000;
@@ -90,6 +90,17 @@ function modelBehind(): (runtime: Runtime) => Promise<LocalModel | null> {
   };
 }
 
+/** A model that this computer cannot hold is refused before it starts: trying again changes nothing. */
+function notStarted(error: unknown): GatewayError {
+  const { memoryCheck, hardware } = (error ?? {}) as { memoryCheck?: { fits: boolean }; hardware?: { storage: { freeDiskGb: number } } };
+  if (!memoryCheck || memoryCheck.fits) return new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
+  if (hardware && hardware.storage.freeDiskGb < 0.5) return diskFull();
+  return new GatewayError("model_failed", {
+    en: "This computer does not have enough memory for the assistant. You can still change your documents by hand.",
+    fr: "Cet ordinateur n’a pas assez de mémoire pour l’assistant. Vous pouvez toujours modifier vos documents à la main.",
+  });
+}
+
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
 export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
   let queue: Promise<unknown> = Promise.resolve();
@@ -128,7 +139,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       signal.throwIfAborted();
       if (!session) {
         warm = false;
-        throw ready() ? new GatewayError("model_failed", ENGINE_ERRORS.model_failed) : new GatewayError("model_missing", ENGINE_ERRORS.model_missing);
+        throw ready() ? notStarted(bridge.startError) : new GatewayError("model_missing", ENGINE_ERRORS.model_missing);
       }
       warm = true;
       runtime = session.runtime;

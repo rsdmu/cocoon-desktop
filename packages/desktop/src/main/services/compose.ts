@@ -252,7 +252,7 @@ export function compose(input: ComposeInput): Composed {
         system.cancelModel();
         const steps: Array<() => unknown> = [
           () => gateway.stop(), () => engine.dispose(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
-          () => plugins.dispose(), () => model.dispose(), () => bridge.dispose(), () => sessions.dispose(),
+          () => plugins.dispose(), () => model.dispose(), () => bridge.close(), () => sessions.dispose(),
           () => copies.dispose(), () => vault.flush(),
         ];
         for (const step of steps) await Promise.resolve().then(step).catch(() => undefined);

@@ -35,8 +35,7 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
   };
 
   const tell = (record: DocRecord, by: By): CanvasDoc => {
-    const plain = toCanvas(record);
-    const doc = vault.late(`docs/${record.id}`) ? { ...plain, warnings: [...plain.warnings, WORDS.notOnDisk] } : plain;
+    const doc = toCanvas(record);
     bus.emit({ type: "doc", sessionId: record.sessionId, doc, by });
     return doc;
   };
@@ -61,7 +60,9 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
 
   vault.whenKept((name) => {
     const record = name.startsWith("docs/") ? live.get(name.slice("docs/".length)) : undefined;
-    if (record) tell(record, PERSON);
+    if (!record) return;
+    record.unwritten = false;
+    tell(record, PERSON);
   });
 
   bus.on((event) => {
