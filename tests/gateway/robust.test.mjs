@@ -243,7 +243,7 @@ describe("a helper beside Cocoon", { timeout: 60_000 }, () => {
   });
 });
 
-/** Stands in for llama-server: says a piece each 100 ms, and what `mode` asks. */
+/** Stands in for llama-server: says a piece each 300 ms, and what `mode` asks. */
 const FAKE_SERVER = `#!/usr/bin/env node
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 setTimeout(() => process.exit(), 30_000);
@@ -253,7 +253,7 @@ require("node:http").createServer(async (req, res) => {
   const [mode] = JSON.parse(body).messages.at(-1).content.split(" ");
   const say = (frame) => res.write("data: " + JSON.stringify(frame) + "\\n\\n");
   const word = (content) => say({ choices: [{ index: 0, delta: { content } }] });
-  const wait = () => new Promise((go) => setTimeout(go, 100));
+  const wait = () => new Promise((go) => setTimeout(go, 300));
   if (mode === "mute") return;
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.flushHeaders();
