@@ -53,7 +53,7 @@ function partsOf(lines: Line[]): Line[][] {
   return parts;
 }
 
-/** Both models think first here, whatever a tuned file does elsewhere: so it was tried. */
+/** Both models think first here: so it was tried. A tuned file too, like sheets and slides, until it is measured both ways. */
 async function ask(run: Run, locale: LocaleCode, lines: Line[]): Promise<string> {
   const system = [...FIRST_LINES[locale], ...(locale === "fr" ? ["Vouvoyez la personne."] : [])].join("\n");
   const content = `${NOTES[locale]}\n\n${fence("meeting", lines.map(({ n, text }) => `${n} ${text}`).join("\n"))}`;
