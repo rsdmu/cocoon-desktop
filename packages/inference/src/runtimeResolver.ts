@@ -477,6 +477,7 @@ export function resolveRuntimeModel(
     modelsDir: options.modelsDir,
     resourcesPath: options.resourcesPath,
     workspaceRoots: options.workspaceRoots,
+    stateDir: options.stateDir,
   });
 
   // 1. Explicit modelPath or COCOON_MODEL_PATH
