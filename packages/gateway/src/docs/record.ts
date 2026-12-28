@@ -61,6 +61,8 @@ export interface DocRecord {
   proposals: Proposal[];
   assets: Record<string, { name: string; mime: string }>;
   hasSource: boolean;
+  /** The files given in the window that it was made from, by upload: `name` is their record, `file` what the person calls them. */
+  uploads?: Record<string, { name: string; file: string }>;
   halves?: Record<string, string[]>;
   /** Only in memory: what was written says nothing of this. */
   unwritten?: boolean;

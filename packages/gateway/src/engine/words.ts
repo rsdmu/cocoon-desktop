@@ -1,4 +1,4 @@
-import type { Bilingual, ErrorCode, LocaleCode } from "@cocoon/shared";
+import { MOST_ATTACHMENTS, type Bilingual, type ErrorCode, type LocaleCode } from "@cocoon/shared";
 
 /** Everything the engine says by itself. The narrow no-break space goes inside « ». */
 const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "«\u202f").replace(/ »/g, "\u202f»") });
@@ -39,7 +39,7 @@ export const BAD = {
   empty: b("Write a request first.", "Écrivez d’abord une demande."),
   long: b("This request is too long. Attach the text as a file.", "Cette demande est trop longue. Joignez le texte dans un fichier."),
   shape: b("This request could not be read.", "Cette demande n’a pas pu être lue."),
-  attachments: b("Attach at most 20 items.", "Joignez au plus 20 éléments."),
+  attachments: b(`Attach at most ${MOST_ATTACHMENTS} items.`, `Joignez au plus ${MOST_ATTACHMENTS} éléments.`),
   phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
   computer: b("Do this on the computer.", "Faites-le sur l’ordinateur."),
   retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
@@ -64,6 +64,10 @@ export const SAY = {
   unsureChart: s((t) => `These values of a chart are not in your files: ${t}. Please check them.`, (t) => `Ces valeurs d’un graphique ne sont pas dans vos fichiers : ${t}. Vérifiez-les.`),
   wroteSheet: s((t) => `I made the sheet “${t}”.`, (t) => `J’ai préparé la feuille « ${t} ».`),
   totalsAreFormulas: s(() => "The totals are formulas.", () => "Les totaux sont des formules."),
+  givenTwice: s(() => "Given more than once, and counted once:", () => "Données plus d’une fois, et comptées une fois :"),
+  perhapsTwice: s(() => "These may be the same invoice, and the total counts both:", () => "Ces fichiers sont peut-être la même facture, et le total compte les deux :"),
+  noInvoice: s(() => "These gave no amount. Each keeps its line in the sheet:", () => "Ceux-ci n’ont donné aucun montant. Chacun garde sa ligne dans la feuille :"),
+  linesToCheck: s((n) => (n === "1" ? "One line has something to check: the last column says what." : `${n} lines have something to check: the last column says what.`), (n) => (n === "1" ? "Une ligne contient quelque chose à vérifier : la dernière colonne dit quoi." : `${n} lignes contiennent quelque chose à vérifier : la dernière colonne dit quoi.`)),
   leftEmpty: s((n) => (n === "1" ? "I left one amount empty: it was not in your request or your files." : `I left ${n} amounts empty: they were not in your request or your files.`), (n) => (n === "1" ? "J’ai laissé un montant vide : il n’était ni dans votre demande ni dans vos fichiers." : `J’ai laissé ${n} montants vides : ils n’étaient ni dans votre demande ni dans vos fichiers.`)),
   proposedOne: s(() => "I propose one change. Accept or reject it.", () => "Je propose une modification. Acceptez-la ou refusez-la."),
   proposed: s((n) => `I propose ${n} changes. Accept or reject them.`, (n) => `Je propose ${n} modifications. Acceptez-les ou refusez-les.`),

@@ -8,6 +8,7 @@ import { Live } from "./emitter.js";
 import { traceOf, weakLanguage } from "./harness.js";
 import { compare } from "./compare/index.js";
 import { fillForm } from "./form/index.js";
+import { listInvoices } from "./invoices/index.js";
 import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { createOffers } from "./offers.js";
@@ -272,7 +273,7 @@ async function work(run: Run): Promise<void> {
     if (job === "send") return sendEmail(run);
     if (job === "upload") return uploadDoc(run);
   }
-  if (!input.command && !input.changes && !input.shortcut && (await compare(run))) return;
+  if (!input.command && !input.changes && !input.shortcut && ((await compare(run)) || (await listInvoices(run)))) return;
   lookAhead(run);
   if (!input.command && !input.changes && !input.shortcut && (await fillForm(run))) return;
   job = jobWithFiles(job, { text: run.request, ...facts }, run.locale);

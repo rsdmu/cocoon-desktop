@@ -17,6 +17,8 @@ interface NewDocument {
   file?: OpenedFile;
   /** The bytes of a PDF or an image, to show it as it is. */
   source?: Buffer;
+  /** Files given in the window, kept with this work. */
+  uploads?: Array<{ id: string; name: string; bytes: Buffer }>;
 }
 
 export type Make = (sessionId: string, input: NewDocument) => CanvasDoc;
@@ -41,6 +43,12 @@ export function createMaker(deps: { vault: Vault; sessions: SessionsPort; settin
         put(name, asset.bytes);
         assets[asset.id] = { name, mime: asset.mime };
       }
+      const uploads: NonNullable<DocRecord["uploads"]> = {};
+      for (const [index, upload] of (input.uploads ?? []).entries()) {
+        const name = `docuploads/${id}-${index}`;
+        put(name, upload.bytes);
+        uploads[upload.id] = { name, file: upload.name };
+      }
       if (source) put(`docsource/${id}`, source);
       const title = input.title || ownTitle(content) || untitled(content.kind, settings.get().locale);
       const sourcePath = file?.sourcePath ?? null;
@@ -64,6 +72,7 @@ export function createMaker(deps: { vault: Vault; sessions: SessionsPort; settin
         proposals: [],
         assets,
         hasSource: source !== undefined,
+        ...(input.uploads?.length ? { uploads } : {}),
         ...(file?.halves ? { halves: file.halves } : {}),
       });
       adopt(sessionId, id);

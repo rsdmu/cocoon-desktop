@@ -6,7 +6,6 @@ import { fileTitle } from "./content.js";
 import type { Make } from "./maker.js";
 import { toCanvas, type DocRecord } from "./record.js";
 import { PERSON, type Records } from "./records.js";
-import type { Uploads } from "./uploads.js";
 import { LABELS, WORDS } from "./words.js";
 
 interface OpeningDeps {
@@ -15,12 +14,12 @@ interface OpeningDeps {
   sessions: SessionsPort;
   examplePath: (id: string) => string;
   records: Records;
-  uploads: Uploads;
+  uploadOf: DocsPort["getUpload"];
   make: Make;
 }
 
 /** From a file of the computer, an upload or an example to a document on the left. */
-export function createOpening({ files, grants, sessions, examplePath, records, uploads, make }: OpeningDeps): Pick<DocsPort, "open"> {
+export function createOpening({ files, grants, sessions, examplePath, records, uploadOf, make }: OpeningDeps): Pick<DocsPort, "open"> {
   const { find } = records;
   const opening = new Map<string, Promise<CanvasDoc>>();
 
@@ -72,7 +71,7 @@ export function createOpening({ files, grants, sessions, examplePath, records, u
       let name: string;
       let bytes: Buffer;
       if ("uploadId" in input && typeof input.uploadId === "string") {
-        ({ name, bytes } = uploads.get(input.uploadId));
+        ({ name, bytes } = uploadOf(input.uploadId, input.kept === false ? undefined : sessionId));
       } else if ("exampleId" in input && typeof input.exampleId === "string") {
         const target = examplePath(input.exampleId);
         name = path.basename(target);
