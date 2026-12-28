@@ -8,6 +8,7 @@ import { after, before, describe, it } from "node:test";
 import { build } from "esbuild";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { applyDocOps } from "../../packages/shared/dist/index.js";
+import { saying, setup } from "./_box.mjs";
 import { load, repoRoot } from "./_dist.mjs";
 
 const { createFiles } = await load("services/files/index.js");
@@ -596,6 +597,20 @@ describe("Reading for the assistant", () => {
     const found = await files.searchFolders("patinoire samedi", [out]);
     assert.ok(found.some((c) => c.fileName === "horaire.txt" && /patinoire/.test(c.excerpt)));
     await assert.rejects(files.searchFolders("x", [root]), code("not_allowed"));
+  });
+
+  it("finds a word asked in a folder by itself or by its plural, in both languages", async () => {
+    const folder = path.join(out, "Words");
+    fs.mkdirSync(folder);
+    const pairs = "warranty warranties,copy copies,city cities,policy policies,company companies,box boxes,house houses,facture factures,garantie garanties,taxe taxes,bureau bureaux".split(",").map((pair) => pair.split(" "));
+    for (const word of pairs.flat()) fs.writeFileSync(path.join(folder, `${word}.txt`), `Note 4: ${word} 12.\n`);
+    const model = saying("It is there [1].");
+    const box = setup({ model, found: (query) => files.searchFolders(query, [folder]) });
+    for (const pair of pairs) for (const word of pair) {
+      await box.ask(`What about the ${word}?`, { attachments: [{ kind: "folder", path: "/ok", name: "Words" }] });
+      const read = model.calls.at(-1).messages.at(-1).content;
+      for (const one of pair) assert.ok(read.includes(`Note 4: ${one} 12.`), `${word}: ${one}`);
+    }
   });
 
   it("names the files it could not read when nothing was found", async () => {
