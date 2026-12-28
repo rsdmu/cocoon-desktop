@@ -1,3 +1,5 @@
+import { textStarts } from "../evidence/text.js";
+
 /** Watches an answer while it comes, and says when nothing good can follow. */
 
 const SENTENCE_WORDS = 6;
@@ -111,7 +113,8 @@ export function createGuard(): StreamGuard {
       if (all.length - looked < 40) return undefined;
       looked = all.length;
       if (BLANKS.test(all.slice(-120)) || ENDLESS.test(all.slice(-200))) return "runaway";
-      const kept = written(all.slice(-6000));
+      // Of three messages asked for at once, each may say the same things.
+      const kept = written(all.slice(Math.max(textStarts(all).at(-1) ?? 0, all.length - 6000)));
       return repeatedSentence(kept) || repeatedRun(kept) ? "loop" : undefined;
     },
   };

@@ -63,6 +63,23 @@ test("the guard sees loops, not tables or drawings", () => {
   assert.equal(createGuard().push("┌──────┐\n│      │\n".repeat(20)), undefined);
 });
 
+test("three messages may say the same things, and one said again and again is a loop", () => {
+  const cut = (text) => {
+    const guard = createGuard();
+    for (let at = 0; at <= text.length; at += 5) if (guard.push(text.slice(0, at))) return at;
+    return null;
+  };
+  const message = (to) => `${to}\n\nThe paint you asked for comes ten days later than planned. We are sorry for the trouble that this makes for your work.\nYou may keep the date or choose another colour that we have here today.\n\nThank you for waiting,\n\n`;
+  const lettre = (to) => `${to}\n\nLa peinture que vous attendez arrivera dix jours plus tard que prévu. Nous sommes désolés des ennuis que cela vous cause au travail.\n\nMerci de votre patience,\n\n`;
+  assert.equal(cut(["Hi Ana,", "Hi Luc,", "Hi Mina,", "Hi Omar,", "Hi Rosa,"].map(message).join("")), null);
+  assert.equal(cut(["**Message 1 – Ana**", "**Message 2 – Luc**", "**Message 3 – Mina**"].map((to) => message(`${to}\n\nHello,`)).join("---\n\n")), null);
+  assert.equal(cut(["Bonjour Ana,", "Bonjour Luc,", "Chère Mina,"].map(lettre).join("")), null);
+  assert.equal(cut(["### Version A", "### Version B", "### Version C"].map(lettre).join("")), null);
+  assert.ok(cut(message("Hi Ana,").repeat(6)) !== null);
+  assert.ok(cut(["Hi Ana,", "Hi Luc,"].map(message).join("").repeat(5)) !== null);
+  assert.ok(cut(`Hi Ana,\n\n${"The paint comes ten days later than planned. ".repeat(5)}`) !== null);
+});
+
 /** What the guard says of a text that comes word by word: null when it lets the whole of it through. */
 const heard = (text, given = []) => {
   const guard = createTextGuard(given);
