@@ -22,8 +22,8 @@ interface ComposerProps {
   sessionId: string | null;
   place: ChatPlace;
   onSent?: (sessionId: string) => void;
-  /** On home: what one begins with, first in « Add », and whether one of them is on its way. */
-  begin?: { items: MenuItem[]; busy: boolean };
+  /** On home: what one begins with, first in « Add », how it begins, last, and whether one of them is on its way. */
+  begin?: { items: MenuItem[]; last: MenuItem[]; busy: boolean };
 }
 
 /** Where one asks in words. The draft belongs to its conversation; the parts are in `composer/`. */
@@ -93,6 +93,11 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
       {refusal && <p className="ch-refusal" role="alert" id={ids.refusal}>{say(refusal)}</p>}
       <Chips
         command={command} selection={selection} items={draft.items} still={sending}
+        noMemory={sessionId ? place === "foot" && around.noMemory : Boolean(draft.noMemory)}
+        onMemory={sessionId ? undefined : () => {
+          changeDraft(key, () => ({ noMemory: undefined, madeSession: null }));
+          words.focus();
+        }}
         onDropCommand={dropCommand}
         onDropSelection={() => {
           around.dropSelection();
@@ -101,7 +106,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
         onRemove={files.remove} onRetry={files.retry} onRemoveAll={files.removeAll}
       />
       <div className="ch-write">
-        <Add begin={begin?.items} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
+        <Add begin={begin?.items} last={begin?.last} busy={begin?.busy} nativePicker={around.nativePicker} onPick={(kind) => void files.pick(kind)} onFiles={files.addFiles} onSign={lists.onSign} />
         <textarea
           ref={words.field} rows={1} value={draft.text} readOnly={sending} data-testid="composer-input"
           placeholder={t(command ? "placeholderCommand" : begin ? "placeholderHome" : "placeholder")}

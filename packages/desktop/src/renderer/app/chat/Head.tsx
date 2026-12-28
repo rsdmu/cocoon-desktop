@@ -89,6 +89,7 @@ export function Head({ detail, place }: { detail: SessionDetail; place: ChatPlac
     <header className="ch-head">
       {pages && whole && <IconButton icon="back" label={t("back")} onPress={() => go({ page: "home" })} />}
       <Name detail={detail} writing={writing} setWriting={setWriting} may={whole} />
+      {detail.memory === false && <span className="ch-without">{t("withoutMemory")}</span>}
       {whole && (
         <Menu
           label={t("menu")}

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Bilingual, Selection, SendMessageInput } from "@cocoon/shared";
-import { actions, client } from "../../../client/store.js";
+import { actions } from "../../../client/store.js";
 import { ClientError } from "../../../client/types.js";
 import { composerWords } from "../../../i18n/composer.js";
+import { beginSession } from "./begin.js";
 import { changeDraft, clearDraft, draftKey, readDraft } from "./drafts.js";
 
 const said = (error: unknown): Bilingual =>
@@ -26,7 +27,7 @@ export function useSend(sessionId: string | null, onSent: (sessionId: string) =>
     try {
       let id = sessionId ?? draft.madeSession;
       if (!id) {
-        id = (await client().createSession()).id;
+        id = (await beginSession()).id;
         changeDraft(key, () => ({ madeSession: id }));
       }
       const attachments = draft.items.flatMap(({ attachment }) => (attachment ? [attachment] : []));

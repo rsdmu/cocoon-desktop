@@ -21,9 +21,11 @@ export interface Draft {
   command: { pluginId: string; commandId: string } | null;
   /** The conversation made for a first message that was then refused: the next try uses it. */
   madeSession: string | null;
+  /** On home: the conversation that begins there reads no memory and keeps none. */
+  noMemory?: boolean;
 }
 
-const EMPTY: Draft = { text: "", items: [], command: null, madeSession: null };
+const EMPTY: Draft = { text: "", items: [], command: null, madeSession: null, noMemory: undefined };
 const PREFIX = "cocoon.draft.";
 const drafts = new Map<string, Draft>();
 const listeners = new Set<() => void>();
@@ -42,6 +44,7 @@ function read(key: string): Draft {
         items: Array.isArray(kept.items) ? kept.items : [],
         command: kept.command ?? null,
         madeSession: kept.madeSession ?? null,
+        noMemory: kept.noMemory,
       };
     }
   } catch {
@@ -54,7 +57,7 @@ function read(key: string): Draft {
 function keep(key: string, draft: Draft): void {
   try {
     const items = draft.items.filter((item) => item.attachment).map(({ key: id, name, attachment, pasted }) => ({ key: id, name, attachment, pasted }));
-    if (!draft.text && !items.length && !draft.command && !draft.madeSession) sessionStorage.removeItem(PREFIX + key);
+    if (!draft.text && !items.length && !draft.command && !draft.madeSession && !draft.noMemory) sessionStorage.removeItem(PREFIX + key);
     else sessionStorage.setItem(PREFIX + key, JSON.stringify({ ...draft, items }));
   } catch {
     // Full or refused: the memory still has it.
@@ -91,9 +94,9 @@ export function goesOnIn(key: string): boolean {
 /** What was already written on home is about what one opens: it goes along. */
 export function takeWords(sessionId: string): void {
   const home = draftKey(null);
-  const { text, items, command } = read(home);
-  if (!text && !items.length && !command) return;
-  changeDraft(sessionId, () => ({ text, items, command }));
+  const { text, items, command, noMemory } = read(home);
+  if (text || items.length || command) changeDraft(sessionId, () => ({ text, items, command }));
+  else if (!noMemory) return;
   clearDraft(home);
 }
 

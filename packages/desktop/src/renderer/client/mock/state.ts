@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type AppState, type LocaleCode, type Settings } from "@cocoon/shared";
+import { DEFAULT_SETTINGS, type AppState, type LocaleCode, type MemoryLine, type Settings } from "@cocoon/shared";
 import { makeCtx, type Ctx } from "./fixtures/make.js";
 import * as places from "./fixtures/places.js";
 import { summaryOfSession, talk, type Talk } from "./fixtures/talk.js";
@@ -8,6 +8,7 @@ export type MockKind = "full" | "empty" | "offline" | "no_model";
 export interface Fixtures extends Talk {
   ctx: Ctx;
   app: AppState;
+  memory: MemoryLine[];
 }
 
 /** The whole invented office, for the mock client and for tests. A new copy at each call. */
@@ -18,6 +19,7 @@ export function fixtures(locale: LocaleCode = "en", kind: MockKind = "full", set
   const window = places.devices(ctx)[0];
   return {
     ctx, ...held,
+    memory: bare ? [] : places.memory(ctx),
     app: {
       version: "0.2.0",
       settings: {

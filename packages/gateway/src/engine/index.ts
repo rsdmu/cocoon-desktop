@@ -5,7 +5,7 @@ import { answer } from "./answer.js";
 import { editSheet } from "./changeSheet.js";
 import { editSlides, editText } from "./edit.js";
 import { Live } from "./emitter.js";
-import { weakLanguage } from "./harness.js";
+import { traceOf, weakLanguage } from "./harness.js";
 import { compare } from "./compare/index.js";
 import { fillForm } from "./form/index.js";
 import { asksForChange } from "./doubt.js";
@@ -13,6 +13,7 @@ import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./int
 import { createOffers } from "./offers.js";
 import { isThanks } from "./orders.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
+import { keptJustNow, remember, tellOfMemory } from "./remember.js";
 import { Aborted, check, orStop, toldBefore, type EngineDeps, type Run } from "./run.js";
 import { stepBack } from "./undo.js";
 import { openAttached } from "./opened.js";
@@ -85,7 +86,7 @@ export function createEngine(deps: EngineDeps): Engine {
         if (running.get(session.id)?.run === run) running.delete(session.id);
       };
       work(run).then(
-        () => (sayLimits(run), offers.make(run), free(), live.close("done")),
+        () => (sayLimits(run), offers.make(run), memoryTold(run), free(), live.close("done")),
         (error: unknown) => (free(), fail(live, error)),
       ).catch(() => {
         // The record could not be kept (disk full, conversation deleted): nothing is left to tell.
@@ -171,7 +172,7 @@ export function createEngine(deps: EngineDeps): Engine {
       if (device.scope.docId && old?.docId && old.docId !== device.scope.docId) throw new GatewayError("not_allowed", BAD.computer);
       if (old) giveUp(docs, old, device);
       // The same id: the new answer takes the place of the old one on every screen.
-      const own = input.changes && input.docId ? { docId: input.docId } : tiedTo(device);
+      const own = { ...(input.changes && input.docId ? { docId: input.docId } : tiedTo(device)), ...(old?.remembered ? { remembered: old.remembered } : {}), ...(old?.forgotten ? { forgotten: old.forgotten } : {}) };
       const assistant = { ...blank(old?.id ?? newId("m"), sessionId, old?.createdAt ?? new Date().toISOString()), ...own };
       return { user, assistant: answerIn(sessionId, input, device, assistant) };
     },
@@ -185,6 +186,15 @@ export function createEngine(deps: EngineDeps): Engine {
 function sayLimits(run: Run): void {
   if (run.cut) run.live.note(SAY.cut(run.locale));
   if (run.weak && run.wrote) run.live.note(SAY.weak(run.locale, run.weak[run.locale]));
+}
+
+/** What is said of the memory comes after the answer, and never in its way. */
+function memoryTold(run: Run): void {
+  try {
+    tellOfMemory(run);
+  } catch (error) {
+    console.error(`[gateway] nothing is said of the memory under an answer: ${traceOf(error)}`);
+  }
 }
 
 function fail(live: Live, error: unknown): void {
@@ -246,7 +256,7 @@ function justAsked({ session, live }: Run): boolean {
 
 async function work(run: Run): Promise<void> {
   const { deps, input } = run;
-  if (stepBack(run)) return;
+  if (stepBack(run) || remember(run)) return;
   // A small model answers thanks with everything it knows of the last file.
   if (!input.shortcut && !input.attachments?.length && isThanks(run.request) && !justAsked(run)) return run.live.say(SAY.welcome(run.locale));
   // The model would translate the emptiness, or the answer above.
@@ -276,7 +286,7 @@ async function work(run: Run): Promise<void> {
   }
   check(run);
   run.weak = await weakLanguage(run);
-  run.told = await toldBefore(run);
+  run.told = await toldBefore(run, job === "answer", keptJustNow(run));
   if (job === "answer") job = (await asksForChange(run, { text: run.request, ...facts })) ?? job;
   switch (job) {
     case "write": return writeText(run);

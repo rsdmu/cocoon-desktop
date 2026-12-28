@@ -6,6 +6,7 @@ import { useT } from "../../../i18n/index.js";
 interface AddProps {
   /** On home, before what one adds: the ways to begin. */
   begin?: MenuItem[];
+  last?: MenuItem[];
   busy?: boolean;
   /** The window has the system's own picker; else the browser's. */
   nativePicker: boolean;
@@ -26,7 +27,7 @@ interface SendProps {
 }
 
 /** The one way to add to the words. « @ » and « / », written in the field, are the short way. */
-export function Add({ begin, busy, nativePicker, onPick, onFiles, onSign }: AddProps) {
+export function Add({ begin, last = [], busy, nativePicker, onPick, onFiles, onSign }: AddProps) {
   const t = useT(composerWords);
   const files = useRef<HTMLInputElement>(null);
   const items: MenuItem[] = [
@@ -36,6 +37,7 @@ export function Add({ begin, busy, nativePicker, onPick, onFiles, onSign }: AddP
     { id: "mention", label: t(begin ? "groupAccounts" : "mention"), icon: "link", keys: "@", onPress: () => onSign("@") },
     // A command is about a document: on home there is none yet.
     ...(begin ? [] : [{ id: "command", label: t("command"), icon: "puzzle" as const, keys: "/", onPress: () => onSign("/") }]),
+    ...last,
   ];
   return (
     <span className="ch-add">

@@ -32,7 +32,7 @@ const session = (messages: ChatMessage[], more: Partial<SessionDetail> = {}): Se
 });
 
 let emit: (event: GatewayEvent) => void;
-const fake = { session: vi.fn(), retry: vi.fn(), send: vi.fn(), patchSession: vi.fn(), deleteSession: vi.fn(), prepareModel: vi.fn() };
+const fake = { session: vi.fn(), retry: vi.fn(), send: vi.fn(), patchSession: vi.fn(), deleteSession: vi.fn(), prepareModel: vi.fn(), undoRemembered: vi.fn(), answerOffer: vi.fn() };
 
 async function open(detail: SessionDetail, more: Partial<AppState> = {}, place: "alone" | "foot" = "alone") {
   fake.session.mockResolvedValue(detail);
@@ -86,6 +86,53 @@ describe("Chat", () => {
     fireEvent.click(screen.getByRole("button", { name: "report.pdf, page 3" }));
     stop();
     expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation });
+  });
+
+  it("says what is remembered, with the way back", async () => {
+    const kept = say("a1", "assistant", "", { remembered: { id: "m1", text: "the office closes at 4 pm", where: "memory" } });
+    await open(session([say("u1", "user", "Remember that the office closes at 4 pm"), kept]));
+    screen.getByText("Remembered: the office closes at 4 pm.");
+    fake.undoRemembered.mockResolvedValue({ ...kept, remembered: { ...kept.remembered, undone: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Not remembered.");
+    expect(fake.undoRemembered).toHaveBeenCalledExactlyOnceWith("a1");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("says what is forgotten, with the way back", async () => {
+    const gone = say("a1", "assistant", "", { forgotten: { id: "m1", text: "My colleague is Ana Roy", createdAt: "2026-12-27T12:00:00Z" } });
+    await open(session([say("u1", "user", "Forget Ana"), gone]));
+    screen.getByText("Forgotten: My colleague is Ana Roy.");
+    fake.undoRemembered.mockResolvedValue({ ...gone, forgotten: { ...gone.forgotten, undone: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Still remembered.");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("names the page of the settings that keeps a word to use", async () => {
+    await open(session([say("a1", "assistant", "", { remembered: { id: "w1", text: "Always say “client”, not “customer”", where: "writing" } })]));
+    screen.getByText("Kept in “Signature and vocabulary”: Always say “client”, not “customer”.");
+  });
+
+  it("offers to remember, once, under the last answer only", async () => {
+    const offered = say("a1", "assistant", "It is signed.", { offer: { id: "o", text: "Always sign “The team”?" } });
+    await open(session([offered]));
+    fake.answerOffer.mockResolvedValue({ ...offered, offer: { ...offered.offer, answer: "no" } });
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    await waitFor(() => expect(screen.queryByText("Always sign “The team”?")).toBeNull());
+    expect(fake.answerOffer).toHaveBeenCalledExactlyOnceWith("a1", "no");
+    cleanup();
+    await open(session([offered, say("u2", "user", "Thanks"), say("a2", "assistant", "Done.")]));
+    expect(screen.queryByText("Always sign “The team”?")).toBeNull();
+  });
+
+  it("names the memory an answer comes from, and says when a conversation has none", async () => {
+    const used = [{ id: "m1", text: "x", createdAt: "2025-12-27T12:00:00Z" }, { id: "m2", text: "y", createdAt: "2025-12-27T13:00:00Z" }];
+    await open(session([say("a1", "assistant", "At 4 pm.", { used })], { memory: false }));
+    screen.getByText("Without memory");
+    fireEvent.click(screen.getByRole("button", { name: /^Memory, .*2025$/ }));
+    expect(window.location.hash).toBe("#/settings/memory?m1&m2");
+    window.location.hash = "";
   });
 
   describe("two versions compared", () => {

@@ -7,3 +7,4 @@ export * from "./formula.js";
 export * from "./docOps.js";
 export * from "./marks.js";
 export * from "./signature.js";
+export * from "./memory.js";

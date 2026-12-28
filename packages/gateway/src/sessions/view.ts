@@ -30,6 +30,7 @@ export function createView({
       updatedAt: data.updatedAt,
       origin: data.origin,
       pinned: data.pinned,
+      ...(data.memory === false ? { memory: false as const } : {}),
       running: isRunning(data),
       activeDocId: docs.some((doc) => doc.id === data.activeDocId) ? data.activeDocId : null,
       docs,

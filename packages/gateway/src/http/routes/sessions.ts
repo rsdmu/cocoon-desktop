@@ -86,7 +86,8 @@ export const sessionRoutes: Route[] = [
   admin("POST", "/api/sessions", async ({ services, device, body }) => {
     const from = await body();
     const title = maybe(from, "title", () => text(from, "title", NAME, 0));
-    return services.sessions.create({ ...(title ? { title } : {}), origin: device.kind });
+    const without = maybe(from, "memory", () => flag(from, "memory")) === false;
+    return services.sessions.create({ ...(title ? { title } : {}), ...(without ? { memory: false as const } : {}), origin: device.kind });
   }),
   admin("DELETE", "/api/sessions", ({ services }) => {
     services.sessions.removeAll();

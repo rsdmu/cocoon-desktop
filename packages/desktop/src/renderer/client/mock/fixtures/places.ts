@@ -1,6 +1,6 @@
 import type {
   AppState, Connector, ConnectorItem, Device, DiagnosticsInfo, EditReceipt, Example, FileGrant, HistoryEntry, ModelReadinessStatus,
-  Plugin, WordStatus,
+  MemoryLine, Plugin, WordStatus,
 } from "@cocoon/shared";
 import { FOLDER } from "./docs.js";
 import { both, type Ctx } from "./make.js";
@@ -160,3 +160,9 @@ export const examples: Example[] = [
 ];
 
 export const host: AppState["host"] = { nativePicker: true, pdf: true, reveal: true };
+
+export const memory = ({ t, ago }: Ctx): MemoryLine[] => [
+  { id: "mem1", text: t("The office closes at 4 pm on Fridays", "Le bureau ferme à 16 h le vendredi"), createdAt: ago(30), session: { id: "gone", title: t("Office hours", "Heures du bureau") } },
+  { id: "mem2", text: t("Letters to the city are one page at most", "Les lettres à la ville font une page au plus"), createdAt: ago(60 * 24 * 15) },
+  { id: "mem3", text: t("The office closes at 5 pm on Fridays", "Le bureau ferme à 17 h le vendredi"), createdAt: ago(60 * 24 * 54), replacedAt: ago(30) },
+];

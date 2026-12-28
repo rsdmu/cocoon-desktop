@@ -64,7 +64,7 @@ function guidance(run: Run): string[] {
 }
 
 /** What went wrong, without its message: that could hold the person's words. */
-function traceOf(error: unknown): string {
+export function traceOf(error: unknown): string {
   if (!(error instanceof Error)) return typeof error;
   const frame = /^ {4}at .*?([^\\/\s()]+:\d+:\d+)\)?$/m.exec(error.stack ?? "")?.[1];
   return [error.name, "status" in error ? error.status : undefined, frame].filter(Boolean).join(" ");

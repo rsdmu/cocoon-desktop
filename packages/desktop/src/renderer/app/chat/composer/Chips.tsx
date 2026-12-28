@@ -9,10 +9,14 @@ interface ChipsProps {
   command: PluginCommand | null;
   selection: Selection | null;
   items: DraftItem[];
+  /** The conversation has no memory. */
+  noMemory: boolean;
   /** The words are on their way: nothing can be taken away. */
   still: boolean;
   onDropCommand: () => void;
   onDropSelection: () => void;
+  /** Not when it has begun: it stays so. */
+  onMemory?: () => void;
   onRemove: (item: DraftItem) => void;
   onRetry: (item: DraftItem) => void;
   onRemoveAll: () => void;
@@ -22,13 +26,13 @@ interface ChipsProps {
 const COUNTED = 6;
 
 /** What goes with the words: the command, what is selected on the work, the files. */
-export function Chips({ command, selection, items, still, onDropCommand, onDropSelection, onRemove, onRetry, onRemoveAll }: ChipsProps) {
+export function Chips({ command, selection, items, noMemory, still, onDropCommand, onDropSelection, onMemory, onRemove, onRetry, onRemoveAll }: ChipsProps) {
   const t = useT(composerWords);
   const say = useSay();
   /** The names of what failed, by reason: ten files refused for one reason are one line. */
   const failed = new Map<string, string[]>();
   for (const { name, error } of items) if (error) failed.set(say(error), [...(failed.get(say(error)) ?? []), name]);
-  if (!command && !selection && !items.length) return null;
+  if (!command && !selection && !items.length && !noMemory) return null;
 
   const about = selection && (selection.range
     ? t(selection.range.a1.includes(":") ? "aboutRange" : "aboutCell", { range: selection.range.a1 })
@@ -37,6 +41,7 @@ export function Chips({ command, selection, items, still, onDropCommand, onDropS
   return (
     <>
       <ul className="ch-chips" aria-label={t("attachments")}>
+        {noMemory && <li><Chip label={t("withoutMemory")} onRemove={still ? undefined : onMemory} removeLabel={t("remove")} data-testid="composer-memory" /></li>}
         {command && (
           <li>
             <Chip label={say(command.title)} icon="slash" tone="accent" data-testid="composer-command"

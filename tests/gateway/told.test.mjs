@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { profileFor } from "../../packages/harness/dist/model/profiles.js";
-import { budget, letter, p, saying, setup } from "./_box.mjs";
+import { budget, letter, p, recalling, saying, setup } from "./_box.mjs";
 
 const LINES = ["I work on Tuesdays", "The parking costs 14 $"];
 const large = (...answers) => ({ ...saying(...answers), local: async () => ({ countTokens: async (text) => text.length / 4, profile: { family: "qwen4", memoryTokens: 250 } }) });
 const told = (lines = LINES) => {
   const asked = [];
-  return { asked, about: (input) => (asked.push(input), lines) };
+  return { asked, ...recalling((input) => (asked.push(input), lines)) };
 };
 async function sent(request, { memory = told(), content, answers = ["Fine."], model = large(...answers), ...more } = {}) {
   const box = setup({ model, memory, ...more });

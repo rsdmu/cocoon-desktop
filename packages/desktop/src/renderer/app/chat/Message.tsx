@@ -10,6 +10,7 @@ import { ChangeCard, DocCard, ownChanges } from "./ChangeCard.js";
 import { Compared, comparedText } from "./Compared.js";
 import { Failure, putBack } from "./Failure.js";
 import { Markdown } from "./markdown.js";
+import { Offer, Remembered, UsedMemory } from "./Memory.js";
 import { SignName } from "./SignName.js";
 import { Sources } from "./Sources.js";
 import { StepsLine, StepsList, useSince } from "./StepsLine.js";
@@ -125,7 +126,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const t = useT(chatWords);
   const [again, ask] = useRetry(message);
   const [told, setTold] = useState(false);
-  const { steps, compared } = message;
+  const { steps, compared, remembered, offer, used } = message;
   const streaming = message.status === "streaming";
   // What the person stopped did not fail.
   const failedStep = message.status !== "stopped" && steps.some((step) => step.status === "failed");
@@ -152,12 +153,15 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       {/* Each difference already leads to its place. */}
       {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}
+      {!compared && used && used.length > 0 && <UsedMemory used={used} />}
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
+      {!streaming && <Remembered message={message} />}
+      {!streaming && offer && !remembered && last && canEdit && <Offer message={message} offer={offer} />}
       {told && <StepsList steps={steps} />}
       {!streaming && (text || compared || ended || message.status === "stopped") && (
         <div className="ch-acts" data-last={last || undefined}>

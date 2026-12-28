@@ -41,7 +41,7 @@ export type Route =
   | { page: "devices" }
   | { page: "settings"; section?: SettingsSection };
 
-export type SettingsSection = "general" | "writing" | "files" | "privacy" | "shortcuts" | "model" | "about";
+export type SettingsSection = "general" | "writing" | "memory" | "files" | "privacy" | "shortcuts" | "model" | "about";
 
 export function readRoute(hash: string): Route {
   const [page, id] = hash.replace(/^#\/?/, "").split("?")[0].split("/").map(decodeURIComponent);
@@ -76,6 +76,12 @@ export function hrefOf(route: Route): string {
       return `#/settings${route.section ? `/${route.section}` : ""}`;
   }
 }
+
+/** From an answer: the page of the memory, at the lines that served. */
+export function goToMemory(ids: string[]): void {
+  window.location.hash = `${hrefOf({ page: "settings", section: "memory" })}?${ids.map(encodeURIComponent).join("&")}`;
+}
+export const memorySought = (): string[] => (window.location.hash.split("?")[1] ?? "").split("&").filter(Boolean).map(decodeURIComponent);
 
 export function go(route: Route): void {
   window.location.hash = hrefOf(route);

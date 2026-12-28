@@ -14,6 +14,7 @@ export { asField, type ReadField } from "./engine/form/part.js";
 export { createScriptedModel } from "./engine/scripted.js";
 export { ERR as ENGINE_ERRORS } from "./engine/words.js";
 export { createFileKeeper } from "./keeper.js";
+export { createMemory } from "./memory/store.js";
 export { pickLanAddress } from "./network.js";
 export { createPlugins } from "./plugins/index.js";
 export { createGateway, type Gateway } from "./server.js";

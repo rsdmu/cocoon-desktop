@@ -22,7 +22,7 @@ globalThis.Date = class extends RealDate {
 };
 
 const { load } = await import("./_dist.mjs");
-const { budget, letter, mail, p, setup } = await import("./_box.mjs");
+const { budget, letter, mail, p, recalling, setup } = await import("./_box.mjs");
 const { LlamaServerRuntime } = await import("../../packages/inference/dist/index.js");
 const { createLocalModel } = await load("services/localModel.js");
 
@@ -103,6 +103,10 @@ const TALKS = [
   ["letter-en", ["Write a letter to the city asking for a crosswalk near the park"]],
   ["letter-fr", ["Rédige une lettre à la ville pour demander un passage piéton près du parc"]],
   ["letter-friend-fr", ["Écris une lettre à ma grand-mère pour la remercier du foulard"]],
+  // What Cocoon says of its own work comes back as what was said before.
+  ["letter-fr-then-changed", ["Rédige une lettre à la voisine pour lui proposer de partager le jardin", "Raccourcis-la", "Ajoute une phrase sur les outils"]],
+  ["email-fr-then-changed", ["Écris un courriel à Marc : la répétition est remise au 14", "Rends-le plus chaleureux", "Trouve un objet plus clair"]],
+  ["letter-en-then-changed", ["Write a letter to the neighbour offering to share the garden", "Make it shorter", "Add a sentence about the tools"]],
   ["report-en", [["Write a one-page note on the garden for new members", file("garden.txt")]]],
   ["report-fr", [["Rédige une note d’une page sur la fermeture", file("piscine.txt")]]],
   ["translate-doc", ["Translate this letter into English"], LETTRE],
@@ -192,7 +196,7 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
     const sent = [];
     for (const [title, requests, open, values, told] of TALKS) {
       fs.writeFileSync(at(`${name}.sent`), "");
-      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: { about: () => told } } : {}) });
+      const box = setup({ model, texts: TEXTS, guidance: [], values: { locale, ...values }, ...(told ? { memory: recalling(() => told) } : {}) });
       const doc = open && box.start(structuredClone(open));
       for (const one of requests) {
         const [text, more] = Array.isArray(one) ? one : [one];

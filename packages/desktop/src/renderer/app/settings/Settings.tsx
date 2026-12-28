@@ -8,6 +8,7 @@ import { hrefOf, type SettingsSection } from "../areas.js";
 import { About } from "./About.js";
 import { Files } from "./Files.js";
 import { Main } from "./Main.js";
+import { Memory } from "./Memory.js";
 import { Model } from "./Model.js";
 import { Shortcuts } from "./Shortcuts.js";
 import { Writing } from "./Writing.js";
@@ -16,6 +17,7 @@ import "./Settings.css";
 /** What is one press deeper than the page. A new one is a line here and a `Go` in `Main`. */
 const DEEPER: Partial<Record<SettingsSection, ComponentType<{ settings: Settings }>>> = {
   writing: Writing,
+  memory: Memory,
   files: Files,
   shortcuts: Shortcuts,
   model: Model,

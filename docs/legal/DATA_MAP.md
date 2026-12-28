@@ -12,6 +12,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Conversations, proposed changes, approvals | `vault/sessions` | Sealed | Until the person deletes them; or 0, 30, 90 or 365 days when they choose it (`sessions/retention.ts`) |
 | Working documents, their versions, pictures, originals | `vault` (`docs`, `docsource`, `originals`…) | Sealed | With their conversation |
 | Settings, letterhead, signature | `vault/app` | Sealed | Until changed |
+| What the person asked Cocoon to remember: their own typed words, the day, the title of the conversation, and what it took the place of. Of an offer to remember, only a fingerprint | `vault/app/memory` (`memory/store.ts`) | Sealed | Until the person deletes it in the settings, one line at a time or all at once. Deleting conversations leaves it. A line deleted with « Forget … » stands whole in that conversation, for « Undo », until the conversation is deleted. No password, card, bank or social insurance number that Cocoon recognizes is kept there |
 | Account address, sign-in tokens, setup values | `vault/connectors` | Sealed | Tokens and address: until disconnected. Setup values: stay after disconnecting |
 | Devices with access | `vault` | Sealed; only a SHA-256 of the token | Phone 12 h at most; browser 12 h and Word 90 days after last use |
 | Certificate keys for Word and phones | `vault/tls` | Sealed | Renewed by Cocoon |
@@ -46,7 +47,7 @@ It speaks only of the account that removes it: those of other people on the same
 | Access is renewed | Google or Microsoft | The renewal token | No; part of the connection |
 | A web page is read | The site named, and those it redirects to | The address, the IP address, the name « Cocoon ». No cookie | The person gives the address |
 | The Word pane opens | Microsoft (`officeapis.public.onecdn.static.microsoft`) | A request for Microsoft's Office script, with the IP address | Installing the pane |
-| A phone is paired | The phone, on the local network, encrypted | One conversation and its documents | Same four digits, then a yes |
+| A phone is paired | The phone, on the local network, encrypted | One conversation and its documents, not the memory | Same four digits, then a yes |
 | Spelling is checked, Windows and Linux | A Google delivery server, by default in Electron | A request for a dictionary, with the IP address. Not the text | **No** |
 | A plugin runs a program | Whatever that program contacts | Whatever that program sends; Cocoon cannot prevent it | The person allows the plugin |
 

@@ -222,6 +222,7 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
       run.live.mark(step, "failed", sentence);
     }
   }
+  run.read = out.sources.flatMap(({ passages }) => passages.map(({ text }) => text));
   return out;
 }
 

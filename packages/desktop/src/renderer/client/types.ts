@@ -1,6 +1,6 @@
 import type {
   Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
-  ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult,
+  ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult, MemoryLine,
   HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
   SessionSummary, Settings, WordStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
@@ -15,7 +15,7 @@ export interface CocoonClient {
   events(onEvent: (event: GatewayEvent) => void, onLink: (state: "on" | "off") => void, onGap: () => void): () => void;
 
   sessions(query?: string): Promise<SessionSummary[]>;
-  createSession(title?: string): Promise<SessionDetail>;
+  createSession(title?: string, how?: { memory: false }): Promise<SessionDetail>;
   session(id: string): Promise<SessionDetail>;
   patchSession(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): Promise<SessionSummary>;
   deleteSession(id: string): Promise<void>;
@@ -26,6 +26,14 @@ export interface CocoonClient {
   send(sessionId: string, input: SendMessageInput): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
   stop(messageId: string): Promise<ChatMessage>;
   retry(messageId: string): Promise<{ user: ChatMessage; assistant: ChatMessage }>;
+
+  /** What was kept from this request is let go, and what was there before comes back. */
+  undoRemembered(messageId: string): Promise<ChatMessage>;
+  answerOffer(messageId: string, answer: "yes" | "no"): Promise<ChatMessage>;
+  memory(): Promise<MemoryLine[]>;
+  changeMemory(id: string, text: string): Promise<MemoryLine>;
+  deleteMemory(id: string): Promise<void>;
+  deleteAllMemory(): Promise<void>;
 
   openDoc(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string } | { kind: DocKind; title?: string }): Promise<CanvasDoc>;
   doc(id: string): Promise<CanvasDoc>;

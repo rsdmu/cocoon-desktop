@@ -42,7 +42,9 @@ export function createSessions({
         .map(view.summary);
     },
 
-    create({ title, origin }) {
+    remembers: (id) => store.find(id).data.memory !== false,
+
+    create({ title, origin, memory }) {
       if (title !== undefined && typeof title !== "string") throw bad("The title must be text.", "Le titre doit être du texte.");
       const now = new Date().toISOString();
       const given = oneLine(title ?? "").slice(0, 200);
@@ -55,6 +57,7 @@ export function createSessions({
         updatedAt: now,
         origin: ORIGINS.includes(origin) ? origin : "desktop",
         pinned: false,
+        ...(memory === false ? { memory } : {}),
         activeDocId: null,
         docIds: [],
         messages: [],
