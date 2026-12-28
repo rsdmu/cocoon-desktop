@@ -200,6 +200,13 @@ describe("calculation", () => {
 });
 
 describe("typing and reading cells", () => {
+  test("a cell keeps where its value was read, and nothing else that is given with it", () => {
+    const from = { sourcePath: "/a/roof.pdf", fileName: "roof.pdf", location: "page 1", excerpt: "Total | $574.88" };
+    const sent = (source) => parseDocOps([{ op: "set_cells", sheetId: "s", cells: [{ row: 1, col: 0, cell: { value: 574.88, from: source } }] }])[0].cells[0].cell;
+    assert.deepEqual(sent({ ...from, evil: 1 }), { value: 574.88, from });
+    for (const bad of ["roof.pdf", { ...from, excerpt: 3 }, { fileName: "roof.pdf" }]) assert.throws(() => sent(bad), (e) => e instanceof core.DocOpError, JSON.stringify(bad));
+  });
+
   test("numbers", () => {
     const cases = [
       ["1 234,50 $", "fr", { value: 1234.5, format: "currency" }], ["$1,234.50", "en", { value: 1234.5, format: "currency" }],

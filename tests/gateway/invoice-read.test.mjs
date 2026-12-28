@@ -17,6 +17,7 @@ const values = (one) => ({
   taxes: Object.fromEntries(Object.entries(one.taxes).map(([kind, tax]) => [kind, tax.value])), total: one.total?.value, currency: one.currency,
 });
 const amounts = (text) => { const { before, taxes, total } = values(read(text)); return { before, taxes, total }; };
+const { amountsIn } = await load("gateway/engine/invoices/amounts.js");
 const doubts = (text, locale = "en") => doubtsOf(all(text, locale)[0], locale);
 
 const ROOF = `Toitures Belair inc.
@@ -64,6 +65,11 @@ describe("an invoice read by code", () => {
     const heads = "SALE | Holdback Subtotal | GST | QST | Total | Paid Discount DUE";
     assert.deepEqual(amounts(`${heads}\n100.00 $ 0.00 $ 100.00 $ 5.00 $ 9.98 $ 114.98 $ 0.00 $ 114.98 $`), { before: 100, taxes: { GST: 5, QST: 9.98 }, total: 114.98 });
     assert.deepEqual(amounts(`${heads}\n100.00 $ 0.00 $ 100.00 $ 5.00 $ 9.98 $ 117.98 $ 0.00 $ 117.98 $`), { before: undefined, taxes: {}, total: undefined });
+  });
+
+  it("takes no rate for an amount, nor the amount of what has no name", () => {
+    assert.deepEqual(amountsIn("Tax 15.00% or 15,00 % of the price"), []);
+    assert.deepEqual(amounts("Subtotal $100.00 Deposit received $40.00\nGST $5.00\nTotal $105.00"), { before: 100, taxes: { GST: 5 }, total: 105 });
   });
 
   it("reads the row of the totals under its columns", () => {
@@ -151,6 +157,7 @@ describe("who sells", () => {
 
   it("is never who pays", () => {
     assert.deepEqual(seller("INVOICE\nBill to\nCedar Housing Inc.\n12 Maple Street"), [undefined, false]);
+    assert.deepEqual(seller("Toitures Belair inc.\nBill to\nCedar Housing\n12 Maple Street\npay@cedarhousing.ca"), ["Toitures Belair inc.", false]);
   });
 
   it("is said to be a guess when it is only the first name of the page", () => {

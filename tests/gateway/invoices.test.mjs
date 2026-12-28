@@ -95,7 +95,8 @@ describe("invoices into a sheet", () => {
     const rent = (number, day) => page("Pine Rentals Inc.", `Invoice no. ${number}`, `Invoice date: ${day}`, "Bill to: Cedar Housing", "Total | CA$900.00");
     const work = box({ "may.pdf": rent("R-5", "2026-05-01"), "june.pdf": rent("R-6", "2026-06-01") });
     const rows = shown(sheetOf(work, await send(work, ["may.pdf", "june.pdf"])));
-    assert.deepEqual([rows.length, rows[3][4], rows[2].at(-1)], [4, 1800, "Only the total was found, no tax."]);
+    assert.ok(!rows[0].includes("Before tax"), "a column where nothing was found would end in 0");
+    assert.deepEqual([rows.length, rows[3][3], rows[2].at(-1)], [4, 1800, "Only the total was found, no tax."]);
   });
 
   it("a file that cannot be read keeps its line, with the reason", async () => {
@@ -133,7 +134,7 @@ describe("invoices into a sheet", () => {
     const work = box({});
     work.start({ kind: "text", blocks: ["Harbour Tools Ltd.", "Invoice no. 77", "Bill to: Cedar", "Total: CA$115.00"].map((text, i) => p(`b${i}`, text)) }, "Invoice 77");
     const m = await work.ask("Put this invoice in a spreadsheet");
-    assert.equal(shown(sheetOf(work, m))[1][4], 115);
+    assert.equal(shown(sheetOf(work, m))[1][3], 115);
   });
 
   it("stops when it is stopped, and makes no sheet", async () => {
@@ -145,6 +146,31 @@ describe("invoices into a sheet", () => {
     work.engine.stop(assistant.id);
     assert.equal((await end).status, "stopped");
     assert.equal(work.sessions.get(work.session.id).docs.length, 0);
+  });
+
+  it("opens no other file once it is stopped", async () => {
+    const names = Array.from({ length: 6 }, (_, i) => `roof-${i}.pdf`);
+    const work = box(Object.fromEntries(names.map((name) => [name, roof])));
+    const opened = [];
+    let open = () => undefined;
+    work.files.open = (target) => new Promise((done) => { opened.push(target); open = () => done({ title: "a", content: roof, warnings: [], sourcePath: target, sourceSha256: "x" }); });
+    const { assistant } = work.engine.send(work.session.id, { text: "Put these invoices in a spreadsheet", attachments: names.map(file) }, device);
+    const end = work.ended(assistant.id);
+    await new Promise((r) => setTimeout(r, 20));
+    work.engine.stop(assistant.id);
+    open();
+    await end;
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(opened.length, 2);
+  });
+
+  it("takes fifty files, and says how many when there are more", async () => {
+    const names = Array.from({ length: 51 }, (_, i) => `n${i}.pdf`);
+    const work = box(Object.fromEntries(names.map((name, i) => [name, page(`Shop number ${"abcdefghij"[i % 10]}${"klmnopqrst"[Math.floor(i / 10)]} inc.`, `Invoice no. ${100 + i}`, "Invoice date: 2026-04-03", "Total: CA$1.00")])));
+    assert.throws(() => work.engine.send(work.session.id, { text: "Put these invoices in a spreadsheet", attachments: names.map(file) }, device), (e) => /50/.test(e.words.en) && /50/.test(e.words.fr));
+    const sheet = sheetOf(work, await send(work, names.slice(0, 50)));
+    assert.equal(sheet.rows.length, 52);
+    assert.equal(sheet.rows.at(-1).find(({ formula }) => formula).value, 50);
   });
 });
 

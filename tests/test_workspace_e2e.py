@@ -15,7 +15,7 @@ pytest.register_assert_rewrite(
     "e2e.journey_write", "e2e.journey_slides", "e2e.journey_composer", "e2e.journey_settings", "e2e.journey_open",
     "e2e.journey_home", "e2e.journey_email", "e2e.journey_ways",
     "e2e.journey_told", "e2e.journey_outside", "e2e.journey_many", "e2e.journey_compose", "e2e.journey_compared",
-    "e2e.journey_versions", "e2e.journey_sourced", "e2e.journey_form", "e2e.journey_pdf_form",
+    "e2e.journey_versions", "e2e.journey_sourced", "e2e.journey_form", "e2e.journey_pdf_form", "e2e.journey_invoices",
     "e2e.journey_waiting", "e2e.journey_window", "e2e.journey_fast", "e2e.journey_find", "e2e.journey_memory",
 )
 
@@ -33,6 +33,7 @@ from e2e.journey_find import *  # noqa: E402, F403
 from e2e.journey_form import *  # noqa: E402, F403
 from e2e.journey_pdf_form import *  # noqa: E402, F403
 from e2e.journey_home import *  # noqa: E402, F403
+from e2e.journey_invoices import *  # noqa: E402, F403
 from e2e.journey_keep import *  # noqa: E402, F403
 from e2e.journey_layout import *  # noqa: E402, F403
 from e2e.journey_links import *  # noqa: E402, F403

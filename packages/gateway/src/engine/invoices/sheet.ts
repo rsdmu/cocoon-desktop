@@ -70,7 +70,9 @@ const WIDTHS = { date: 100, seller: 220, number: 130, money: 110, currency: 80, 
 export function invoiceSheet(lines: readonly Entry[], locale: LocaleCode): Sheet {
   const say = INVOICES[locale];
   const kinds = TAX_KINDS.filter((kind) => lines.some(({ invoice }) => invoice?.taxes[kind]));
-  const sums = 1 + kinds.length + 1;
+  // A column where nothing was found would end in a total of 0, which no invoice says.
+  const before = lines.some(({ invoice }) => invoice?.before);
+  const sums = (before ? 1 : 0) + kinds.length + 1;
   const [firstSum, currencyAt] = [3, 3 + sums];
   const nameOf = (invoice: Invoice): string => invoice.currency || say.unknown;
   const made = (cell: Cell): Cell => ({ ...cell, author: "cocoon" });
@@ -80,13 +82,13 @@ export function invoiceSheet(lines: readonly Entry[], locale: LocaleCode): Sheet
     const money = (one: Read<number> | undefined): Cell => made(one ? { value: one.value, format, from: one.from } : { value: null });
     return [
       text(invoice?.date, "date"), text(invoice?.seller), text(invoice?.number),
-      money(invoice?.before), ...kinds.map((kind) => money(invoice?.taxes[kind])), money(invoice?.total),
+      ...(before ? [money(invoice?.before)] : []), ...kinds.map((kind) => money(invoice?.taxes[kind])), money(invoice?.total),
       made({ value: invoice && (invoice.total || invoice.before) ? nameOf(invoice) : null }),
       made({ value: files.join(", "), from }),
       made(notes.length ? { value: notes.join(" "), fill: "yellow" } : { value: null }),
     ];
   });
-  const heads = [say.date, say.seller, say.number, say.before, ...kinds.map((kind) => say.taxes[kind]), say.total, say.currency, say.file, say.check];
+  const heads = [say.date, say.seller, say.number, ...(before ? [say.before] : []), ...kinds.map((kind) => say.taxes[kind]), say.total, say.currency, say.file, say.check];
   const currencies = [...new Set(lines.flatMap(({ invoice }) => (invoice && (invoice.total || invoice.before) ? [nameOf(invoice)] : [])))];
   const column = (col: number): string => `${toA1(1, col)}:${toA1(lines.length, col)}`;
   const totals = currencies.map((name): Cell[] => [
