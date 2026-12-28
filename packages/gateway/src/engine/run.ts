@@ -1,4 +1,4 @@
-import { askedLanguage, linesThatFit, otherLanguage, understand, usesMemory, type LocalModel } from "@cocoon/harness";
+import { askedLanguage, linesThatFit, otherLanguage, understand, usesMemory, withoutThinking, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
 import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type MemoryPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
@@ -180,7 +180,7 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
   // A runtime that cannot stream gives everything at the end.
   if (!heard && full) onDelta(full);
   run.wrote = true;
-  return full || heard;
+  return withoutThinking(full || heard, messages.map(({ content }) => content.replace(/<\/?untrusted_data\b[^>]*>/g, "")).join("\n"));
 }
 
 const LITTLE = new Set("now and then so also too the same thing again it this that one in into to me give show put say write translate please can could you i want would like maintenant et puis alors aussi encore la meme chose le l les ca cela en vers moi mets mettez donne donnez dis dites ecris ecrivez traduis traduisez svp s il te vous plait peux tu pouvez je veux voudrais version".split(" "));
