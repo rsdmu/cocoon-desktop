@@ -35,18 +35,32 @@ const PERSON = new RegExp(
 const EVENT = "(?:gala|committee|comite|fund|fonds|foundation|fondation|association|parking|stationnement|week|semaine|day|journee|month|mois|research|recherche|policy|access|acces|entrance|entree|ramp|rampe)";
 const OF_AN_EVENT = [new RegExp(`^ ${EVENT}\\b`), new RegExp(`\\b${EVENT} (?:(?:for|of|on|pour|de|du|des|la|le|les|contre|sur|the) |(?:d|l)')*$`)] as const;
 
+const WORD = /\p{L}[\p{L}'’-]*/gu;
 const CAPITAL = /\p{Lu}[\p{L}'’-]*\p{Ll}[\p{L}'’-]*/gu;
 const OPENS = /(?:^|[.!?])\s*$/;
+/** Words that open a line and are nobody's name. */
+const ORDINARY =
+  /^(?:i|my|he|his|she|her|mon|ma|mes|the|an?|this|that|these|those|there|here|it|its|we|our|you|your|they|their|in|on|at|to|for|from|of|by|with|and|or|but|if|when|after|before|since|until|every|each|all|some|any|no|not|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|les?|la|une?|des?|du|cet?|cette|ces|ils?|elles?|nous|notre|nos|vous|votre|vos|leurs?|en|dans|aux?|sur|pour|par|avec|sans|et|ou|mais|si|quand|apres|avant|depuis|chaque|tou(?:te?)?s?|[cjls]'.*)$/;
 /** « on Oak Street », « à Laval »: where, and not who. */
-const WHERE = /(?:^|\s)(?:[Ii]n|[Oo]n|[Aa]t|[Nn]ear|[Àà]|[Aa]u|[Ss]ur|rue)\s+(?:\p{Lu}[\p{L}'’-]*\s+)*$/u;
+const WHERE = /(?:^|\s)(?:[Ii]n|[Oo]n|[Aa]t|[Nn]ear|[Àà]|[Aa]u|[Ss]ur|rue)\s+((?:\p{Lu}[\p{L}'’-]*\s+)*)$/u;
 const WHEN = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)$/;
+const FEAST = /^(?:christmas|easter|thanksgiving|noel|paques)$/;
 
 const nameOf = (word: string): string => fold(word).replace(/'s$/, "");
-/** Every word opens a line with a capital: there it is a name when the request writes it as one. */
+const namesIn = (text: string): string[] => [...text.matchAll(WORD)].map(([word]) => nameOf(word));
+/** « On Monday Omar starts »: the place, or the day, ends before the name. */
+function isPlace(before: string): boolean {
+  const run = WHERE.exec(before)?.[1];
+  return run !== undefined && !namesIn(run).some((word) => WHEN.test(word) || FEAST.test(word));
+}
+/** Every word opens a line with a capital: there it is a name when the request says it, « omar » as well as « Omar ». */
 function hasName(line: string, request: string): boolean {
-  const capitals = (text: string) => [...text.matchAll(CAPITAL)].map(({ 0: word, index }) => ({ name: nameOf(word), before: text.slice(0, index) }));
-  const known = capitals(request).filter(({ before }) => !OPENS.test(before)).map(({ name }) => name);
-  return capitals(line).some(({ name, before }) => (OPENS.test(before) ? known.includes(name) : !WHERE.test(before) && !WHEN.test(name)));
+  const asked = new Set(namesIn(request));
+  const opens = ({ index }: { index: number }) => OPENS.test(line.slice(0, index));
+  return (
+    [...line.matchAll(WORD)].some((word) => asked.has(nameOf(word[0])) && opens(word) && !ORDINARY.test(nameOf(word[0]))) ||
+    [...line.matchAll(CAPITAL)].some((word) => !opens(word) && !isPlace(line.slice(0, word.index)) && !WHEN.test(nameOf(word[0])))
+  );
 }
 
 /** What a line says that is private about someone, by a word for a person or a name, and that a request does not speak of. In doubt, it is private. */

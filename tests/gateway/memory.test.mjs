@@ -411,6 +411,9 @@ describe("the lines that serve", () => {
       ["My boss goes to church every Sunday", "Write to my boss about the budget"], ["Omar votes liberal", "Write to Omar about the parking"], ["At the depot, Luc has debts", "Write to the depot about the lumber"], ["Ines from the shop is pregnant", "Write to Ines about the shop"], ["Hugo: autistic, likes trains", "Write to Hugo about the picnic"], ["The Gagnons are getting divorced", "Write to the Gagnons about the hedge"],
       // Typed as it comes: a bracket is a letter like another.
       ["My boss goes to (the old church", "Write to my boss about the budget"], ["Omar goes :) to church", "Write to Omar about the budget"],
+      // A name is typed as one likes, and may come after a day.
+      ["Omar has cancer", "Write to omar about the ladder"], ["Omar has cancer", "Omar has my ladder, write to him"], ["NOAH has cancer", "Write to NOAH about the budget"], ["Rosa est enceinte", "écris à rosa pour la fête"],
+      ["On Monday Omar starts chemotherapy", "Write to Omar about the budget"], ["In May Ines had an abortion", "Write to Ines about the shop"], ["À Noël Hugo commence sa chimio", "Écris à Hugo au sujet du souper"],
       ["Marie-Ève est syndiquée", "Écris à Marie-Ève pour lui demander le rapport"],
       // Of another thing that is private too.
       ["My client Rosa is a lesbian", "Write to my client Rosa about the vote of the union members"], ["My aunt had a miscarriage", "Write to my aunt about the sale of the church"],
@@ -424,7 +427,7 @@ describe("the lines that serve", () => {
       // Of a place, an event or a thing.
       ["The basement of the temple is free on Friday", "Write to Rosa about the basement"], ["Our council votes on the budget on May 3", "Write to the council about the budget"], ["The diabetes clinic opens at 8", "Write to the clinic to book a visit"],
       ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"],
-      ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["The depression group meets each Monday", "Write to the group about the room"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
+      ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["The depression group meets each Monday", "Write to the group about the room"], ["Refugees get the lunch for free", "Write a note about the lunch"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
       ["If a child is sick, call the school before 8", "Write to the school about the calls"],
     ]) assert.deepEqual(factsFor(request, [line], true), [line], `${line} | ${request}`);
   });
