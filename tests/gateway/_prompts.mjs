@@ -221,8 +221,8 @@ export async function render(family, { tuned = false, locale = "en" } = {}) {
 const print = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
 
 /** A print of each conversation, small enough to be kept beside the code. */
-export async function prints(family, options) {
-  const { sent, server } = await render(family, options);
+export async function prints(family, rendered = render(family)) {
+  const { sent, server } = await rendered;
   return { server, talks: Object.fromEntries(sent.map(([title, bodies]) => [title, `${bodies.length} ${print(JSON.stringify(bodies))}`])) };
 }
 

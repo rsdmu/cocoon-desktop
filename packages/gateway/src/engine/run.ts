@@ -1,6 +1,6 @@
 import { askedLanguage, linesThatFit, otherLanguage, understand, usesMemory, withoutThinking, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
-import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type MemoryPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
+import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type Making, type MemoryPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
 import { goesOn } from "./filesBefore.js";
 import { clip, fold, tokens, words } from "./language.js";
@@ -154,7 +154,7 @@ export const roomFor = (...parts: string[]): number => Math.max(600, INPUT_TOKEN
 
 let requests = 0;
 
-export async function generate(run: Run, systemText: string, messages: Turn[], onDelta: (text: string) => void = () => undefined, signal: AbortSignal = run.signal): Promise<string> {
+export async function generate(run: Run, systemText: string, messages: Turn[], { making, onDelta = () => undefined, signal = run.signal }: { making?: Making; onDelta?: (text: string) => void; signal?: AbortSignal } = {}): Promise<string> {
   check(run);
   if (!run.deps.model.ready()) throw new GatewayError("model_missing", ERR.model_missing);
   requests += 1;
@@ -166,6 +166,7 @@ export async function generate(run: Run, systemText: string, messages: Turn[], o
       requestId: `${run.live.message.id}-${requests}`,
       system: systemText,
       messages,
+      ...(making ? { making } : {}),
       signal,
       onCut: () => {
         run.cut = true;

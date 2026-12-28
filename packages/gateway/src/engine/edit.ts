@@ -417,7 +417,7 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   if (at < 0 && !someSlides(run.request) && (shape === "whole" || wholeDeck(run.request)) && tokens(deck) * 2 < roomFor(anew, run.request)) {
     const numbered = numberSources(material.sources, run.request, Math.floor(roomFor(anew, run.request, deck) * 0.6));
     const reader = new DeckReader(given, voice.locale, { cover: true, notes: asksNotes(run.request), dollars, before, free: true });
-    const text = await generate(run, anew, [{ role: "user", content: orderIn(run, voice, [fence(doc.title, deck), numbered.prompt]) }]);
+    const text = await generate(run, anew, [{ role: "user", content: orderIn(run, voice, [fence(doc.title, deck), numbered.prompt]) }], { making: "slides" });
     const written = [...reader.push(text.replace(/ ?\[\d{1,3}\]/g, "")), ...reader.end()];
     run.live.mark(step, "done");
     const stay = written.length > 0 && slides.some((s) => s.notes) ? [SAY.notesStay(run.locale)] : [];
@@ -429,7 +429,7 @@ export async function editSlides(run: Run, doc: CanvasDoc): Promise<void> {
   const only = at >= 0 && shape !== "insert";
   const { keep, cut } = only ? { keep: [at], cut: false } : choose(lines, run.request, Math.floor(room * 0.6), new Set([0]));
   const numbered = numberSources(material.sources, run.request, Math.floor(room * 0.4));
-  const full = await generate(run, systemText, [{ role: "user", content: orderIn(run, voice, [fence(doc.title, keep.map((i) => lines[i]).join("\n")), numbered.prompt]) }]);
+  const full = await generate(run, systemText, [{ role: "user", content: orderIn(run, voice, [fence(doc.title, keep.map((i) => lines[i]).join("\n")), numbered.prompt]) }], { making: "slides" });
   run.live.mark(step, "done");
   const parser = new LineProtocol();
   let acts = wholeOnes(run, [...parser.push(full).acts, ...parser.end().acts]);
