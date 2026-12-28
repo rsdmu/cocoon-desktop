@@ -2,7 +2,7 @@
 /**
  * The interface writes no style value of its own: colours, sizes of type and shadows come from
  * kit/tokens.css. This fails on a written colour, a font size in px, a shadow without a token,
- * and a `--ct-` name that tokens.css does not define. There is no list of exceptions.
+ * a `--ct-` name that tokens.css does not define, and one that it defines twice in one block. There is no list of exceptions.
  *
  *   node scripts/check_style_kit.mjs [folder of the renderer]
  */
@@ -47,11 +47,15 @@ function filesOf(folder) {
   });
 }
 
-const tokens = new Set(
-  [...withoutComments(readFileSync(tokensFile, "utf8"), true).matchAll(/(--ct-[\w-]+)\s*:/g)].map((found) => found[1]),
-);
+const namesOf = (text) => [...text.matchAll(/(--ct-[\w-]+)\s*:/g)].map((found) => found[1]);
+const written = withoutComments(readFileSync(tokensFile, "utf8"), true);
+const tokens = new Set(namesOf(written));
 
 const wrong = [];
+for (const [block] of written.matchAll(/\{[^{}]*\}/g)) {
+  const twice = namesOf(block).filter((name, at, all) => all.indexOf(name) !== at);
+  for (const name of twice) wrong.push(`${path.relative(process.cwd(), tokensFile)}  a token written twice: ${name}`);
+}
 const files = [kit, renderer].flatMap(filesOf);
 for (const file of files) {
   const isCss = file.endsWith(".css");
