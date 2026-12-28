@@ -94,10 +94,12 @@ PLIST="$APP_PATH/Contents/Info.plist"
 # The engine asks for macOS 13.3. A program that asks for a newer one would not start on the computers we name.
 OLDEST_MACOS="13.3"
 /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $OLDEST_MACOS" "$PLIST"
-NEWER="$(find "$APP_PATH" -type f \( -perm +111 -o -name '*.dylib' -o -name '*.so' \) -print0 | xargs -0 otool -l 2>/dev/null | awk -v oldest="$OLDEST_MACOS" '
+# otool ends with an error at the first script among them, and reads the rest.
+NEWER="$(find "$APP_PATH" -type f \( -perm +111 -o -name '*.dylib' -o -name '*.so' \) -print0 | { xargs -0 otool -l 2>/dev/null || true; } | awk -v oldest="$OLDEST_MACOS" '
   BEGIN { split(oldest, us, ".") }
   /:$/ { file = $0 }
-  $1 == "minos" { split($2, it, "."); if (it[1] + 0 > us[1] + 0 || (it[1] + 0 == us[1] + 0 && it[2] + 0 > us[2] + 0)) print file, $2 }')"
+  $1 == "minos" { read++; split($2, it, "."); if (it[1] + 0 > us[1] + 0 || (it[1] + 0 == us[1] + 0 && it[2] + 0 > us[2] + 0)) print file, $2 }
+  END { if (read < 50) print "only " read + 0 " programs were read" }')"
 if [[ -n "$NEWER" ]]; then
   echo "ERROR: these ask for a newer macOS than $OLDEST_MACOS:" >&2
   echo "$NEWER" >&2

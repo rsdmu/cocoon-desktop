@@ -228,9 +228,11 @@ def _walk_window(page) -> None:
 
 def test_electron_desktop_app_live_gui_and_privacy_invariants() -> None:
     playwright_sync = pytest.importorskip("playwright.sync_api")
-    if not ELECTRON_BIN.exists():
+    # An installed Cocoon, for packaging/try_installer.py: it opens by itself, and what is missing is no reason to skip.
+    installed = os.environ.get("COCOON_APP")
+    if not installed and not ELECTRON_BIN.exists():
         pytest.skip(f"Electron binary not installed at {ELECTRON_BIN}")
-    if not (DESKTOP_DIR / "dist" / "main" / "main.js").is_file():
+    if not installed and not (DESKTOP_DIR / "dist" / "main" / "main.js").is_file():
         pytest.skip("packages/desktop is not built: npm run build")
 
     cdp_port = _free_port()
@@ -243,18 +245,18 @@ def test_electron_desktop_app_live_gui_and_privacy_invariants() -> None:
             "COCOON_MODEL_PATH": str(home / "skip-slow-llm.gguf"),
             "HF_HUB_OFFLINE": "1",
         }
+        start = time.monotonic()
         with (home / "electron.log").open("w", encoding="utf-8") as log:
             proc = subprocess.Popen(
                 [
-                    str(ELECTRON_BIN),
-                    str(DESKTOP_DIR),
+                    *([installed] if installed else [str(ELECTRON_BIN), str(DESKTOP_DIR)]),
                     f"--remote-debugging-port={cdp_port}",
                     # Its own profile and a pretend keychain: nothing of the person's is touched.
                     f"--user-data-dir={home / 'profile'}",
                     "--use-mock-keychain",
                     "--password-store=basic",
                 ],
-                cwd=str(REPO_ROOT),
+                cwd=str(home if installed else REPO_ROOT),
                 env=env,
                 stdout=log,
                 stderr=log,
@@ -265,6 +267,7 @@ def test_electron_desktop_app_live_gui_and_privacy_invariants() -> None:
             with playwright_sync.sync_playwright() as p:
                 browser = p.chromium.connect_over_cdp(cdp_url)
                 page = _first_page(browser)
+                print(f"The page of the window is there after {time.monotonic() - start:.1f} s")
                 origin = "/".join(page.url.split("/")[:3])
                 page.on("console", lambda msg: troubles.append(f"console: {msg.text}") if msg.type == "error" else None)
                 page.on("pageerror", lambda err: troubles.append(f"page error: {err}"))
