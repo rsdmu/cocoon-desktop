@@ -13,6 +13,8 @@ Cocoon's own code is under Apache-2.0 (`LICENSE`). What it ships or downloads st
 | FFmpeg, inside Electron | LGPL-2.1-or-later | Text, source address, a library anyone can replace | `NOTICE` |
 | pdf.js, @usejunior/docx-core and docx-compare, Tesseract, tessdata_fast | Apache-2.0 | Pass on the licence and their notices | `LICENSE`, `NOTICE` |
 | Python and its packages | PSF-2.0, MIT, BSD, MIT-CMU | Keep the copyright lines and the texts | `NOTICE` |
+| ONNX Runtime, which tells voices apart, and what is compiled in it (ONNX, Abseil, Protocol Buffers, RE2 and others) | MIT, Apache-2.0, BSD, BSL-1.0 | Keep the copyright lines and the texts | `NOTICE`, from `packaging/licenses/npm-onnxruntime-web.txt` |
+| Eigen, inside ONNX Runtime | MPL-2.0 | Text, source address, unchanged. It covers its own files, not what is built with them | `NOTICE` |
 | GNU libiconv, inside the lxml package | LGPL-2.1-or-later | Text, source address, a module anyone can rebuild | `NOTICE` |
 | NSIS and electron-builder, which make the Windows installer, and two of its plug-ins (UAC, WinShell) | Zlib, MIT, « freeware » | Keep the notices | `NOTICE` |
 | StdUtils and Nsis7z, plug-ins inside the Windows installer | LGPL-2.1-or-later | Text, source address, unchanged copies. The author of StdUtils says that an installer which only loads it is a work that uses the library | `NOTICE` |
@@ -26,7 +28,7 @@ jszip is offered under MIT or GPL-3.0: Cocoon uses it under MIT.
 
 ## Rules
 
-- **Shipped:** permissive licences only. An LGPL part must be named, with its source, in `weakCopyleft` and in the audit. There are two. No GPL, AGPL, MPL or non-commercial licence; the logo inside llama.cpp is the one exception, named in the audit.
+- **Shipped:** permissive licences only. An LGPL or MPL part must be named, with its source, in `weakCopyleft` and in the audit. There are five. No GPL, AGPL or non-commercial licence; the logo inside llama.cpp is the one exception, named in the audit.
 - **Fonts only:** OFL-1.1. **Development only:** MIT-0 and data licences such as CC-BY-4.0.
 - **Fine-tuned models** keep the licence and terms of the model they come from.
 - **Source files:** a new file may start with `SPDX-License-Identifier: Apache-2.0`. Existing files are not edited for it: `LICENSE` covers them. A file copied from elsewhere keeps its own header and says it was changed.

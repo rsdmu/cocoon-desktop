@@ -111,7 +111,7 @@ def _library_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[
     if manifest["installerParts"]:
         lines += ["", *_section("INSIDE THE WINDOWS INSTALLER AND UNINSTALLER")]
         lines += [f"- {p['name']} {p['version']} — {p['license']}. {p['copyright']}. {p['source']}" for p in manifest["installerParts"]]
-    lines += ["", *_section("LGPL PARTS: THEIR SOURCE CODE")]
+    lines += ["", *_section("LGPL AND MPL PARTS: THEIR SOURCE CODE")]
     for item in manifest["weakCopyleft"]:
         lines += [f"- {item['component']} — {item['license']}", f"  Source: {item['source']}", f"  {item['why']}", ""]
     lines += _section("FROM MICROSOFT")

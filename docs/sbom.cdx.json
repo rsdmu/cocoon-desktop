@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:9b060446-6e61-5e40-ba8d-90238b7fa62b",
+  "serialNumber": "urn:uuid:bcf24a48-895c-53bc-b8af-e28430ad41a2",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -5318,6 +5318,44 @@
         {
           "alg": "SHA-512",
           "content": "51a88c27379646512e8f302ec392e8918d4be5e70d41864a7e6c99f4bef00c76ffa797ad29ac5786884172bc341186f2f86fcd039daf452378377f5dc47008c1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "onnxruntime-common",
+      "version": "1.31.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/onnxruntime-common@1.31.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "17e9e760d890b66349f7957a47f8ac049aa2569740342aec30483539a17e0646e5dc602dcd62d1ecd835ecb77442d62d609ca8b4e1cf2733909f563a3cb663a6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "onnxruntime-web",
+      "version": "1.31.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/onnxruntime-web@1.31.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e46787f9b590f87c4cd74cfb7ab1a5b16aabcabc0c6d2be6ff5b6422c2934f8f20d1f235f555d5542e37e6de2ded5b0f75241e4bb366b993d7ad0ef793cd9447"
         }
       ]
     },

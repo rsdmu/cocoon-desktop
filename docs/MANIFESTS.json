@@ -604,6 +604,12 @@
         "windows-x64",
         "windows-arm64"
       ]
+    },
+    {
+      "component": "Eigen (in ONNX Runtime)",
+      "license": "MPL-2.0",
+      "source": "https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33",
+      "why": "Compiled by Microsoft into the WebAssembly file that tells voices apart. Cocoon does not change it. The MPL covers its own files only: what is built with them keeps its licence."
     }
   ],
   "vendorRedistributables": [

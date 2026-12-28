@@ -18,6 +18,10 @@ from typing import Any
 APP = "packages/desktop"
 # Bundled into dist/renderer by Vite: credited, never copied as modules.
 BUNDLED_IN_RENDERER = frozenset({"react", "react-dom", "pdfjs-dist"})
+# ONNX Runtime comes with every way to run in a browser, 145 MB. Node takes these files, and none of its other packages.
+_ONNX = "dist/ort-wasm-simd-threaded"
+ONLY_FILES = {"onnxruntime-web": ("package.json", "dist/ort.node.min.mjs", f"{_ONNX}.mjs", f"{_ONNX}.wasm"), "onnxruntime-common": ("package.json", "dist/esm")}
+_UNUSED = {"onnxruntime-web": {"flatbuffers", "guid-typescript", "long", "platform", "protobufjs"}}
 _SKIPPED_FILES = shutil.ignore_patterns("node_modules", "*.map", "*.d.ts", "*.d.mts", "*.d.cts", "*.tsbuildinfo", "test", "experiment")
 
 
@@ -71,7 +75,7 @@ def runtime_packages(lock: dict[str, Any]) -> list[RuntimePackage]:
             continue
         entry = lock[at]
         found[at] = RuntimePackage(name, str(entry.get("version", "")), str(entry.get("license", "")), at, in_renderer)
-        waiting.extend((at, child, in_renderer) for child in entry.get("dependencies", {}))
+        waiting.extend((at, child, in_renderer) for child in entry.get("dependencies", {}) if child not in _UNUSED.get(name, ()))
     return sorted(found.values(), key=lambda package: package.lock_path)
 
 
@@ -85,6 +89,14 @@ def _target(package: RuntimePackage, packages: list[RuntimePackage]) -> str:
         if owner.ours and package.lock_path.startswith(f"{owner.lock_path}/"):
             return f"node_modules/{owner.name}{package.lock_path[len(owner.lock_path):]}"
     return package.lock_path
+
+
+def _copy(source: pathlib.Path, target: pathlib.Path) -> None:
+    if source.is_dir():
+        shutil.copytree(source, target, ignore=_SKIPPED_FILES, dirs_exist_ok=True)
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
 
 
 def stage_node_modules(repo_root: pathlib.Path, app_dir: pathlib.Path, *, skip_missing: bool = False) -> list[str]:
@@ -103,7 +115,8 @@ def stage_node_modules(repo_root: pathlib.Path, app_dir: pathlib.Path, *, skip_m
             shutil.copytree(needed, target / "dist", ignore=_SKIPPED_FILES, dirs_exist_ok=True)
             shutil.copy2(source / "package.json", target / "package.json")
         else:
-            shutil.copytree(source, target, ignore=_SKIPPED_FILES, dirs_exist_ok=True)
+            for part in ONLY_FILES.get(package.name, (".",)):
+                _copy(source / part, target / part)
         staged.append(package.name)
     return staged
 

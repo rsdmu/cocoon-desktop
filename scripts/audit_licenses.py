@@ -6,7 +6,7 @@
 3. The Python that ships: packaging/requirements.txt, pyproject.toml and the inventory (`pythonPackages`) name the
    same packages at the same versions, and every import of our Python code is among them.
 4. OFL-1.1 passes for font files only. The fonts and PDF files the interface bundles are checked too.
-5. LGPL parts must be named one by one in ALLOWED_WEAK_COPYLEFT below and in `weakCopyleft`, with their source.
+5. LGPL and MPL parts must be named one by one in ALLOWED_WEAK_COPYLEFT below and in `weakCopyleft`, with their source.
 6. NOTICE and docs/sbom.cdx.json must be exactly what packaging/generate_notices.py writes.
 
 `--runtime DIR` also opens a built runtime (python_env, lib, bin) or the resources of a built app, and checks what is really inside.
@@ -44,8 +44,8 @@ STRICT_MANIFEST_PERMISSIVE = MODEL_LICENSES
 DEV_LICENSES = SHIPPED_LICENSES | {"MIT-0", "BLUEOAK-1.0.0", "CC-BY-4.0", "PYTHON-2.0", "UNLICENSE"}
 FONT_LICENSES = frozenset({"OFL-1.1"})
 FONT_SUFFIXES = (".woff2", ".woff", ".ttf", ".otf")
-# LGPL allowed in these components only: replaceable, unchanged, source named in NOTICE.
-ALLOWED_WEAK_COPYLEFT = dict.fromkeys(("ffmpeg (in Electron)", "lxml", "StdUtils plug-in", "Nsis7z plug-in"), "LGPL-2.1-or-later")
+# LGPL allowed in these components only: replaceable, unchanged, source named in NOTICE. Eigen: unchanged, inside ONNX Runtime.
+ALLOWED_WEAK_COPYLEFT = dict.fromkeys(("ffmpeg (in Electron)", "lxml", "StdUtils plug-in", "Nsis7z plug-in"), "LGPL-2.1-or-later") | {"Eigen (in ONNX Runtime)": "MPL-2.0"}
 VENDOR_LICENSES = frozenset({"LicenseRef-Microsoft-Visual-Cpp-Runtime"})
 IMPORT_NAMES = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow", "excel_mcp": "excel-mcp-server"}
 OUR_MODULES = frozenset({"cocoon_adapters", "cocoon_policy"})
@@ -306,7 +306,7 @@ def audit_manifest(root: Path, manifest: dict[str, Any], violations: list[str], 
     for word in EXCLUDED_ALTERNATIVE_KEYWORDS:
         if word in shipped or word not in unresolved:
             violations.append(f"{word} must appear under unresolvedAlternatives only")
-    notes.append(f"docs/MANIFESTS.json: {len(manifest['models'])} models, {len(listed)} components, {len(inside)} parts inside llama.cpp, {len(declared)} LGPL parts named with their source")
+    notes.append(f"docs/MANIFESTS.json: {len(manifest['models'])} models, {len(listed)} components, {len(inside)} parts inside llama.cpp, {len(declared)} LGPL and MPL parts named with their source")
 
 
 def audit_fonts(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:
