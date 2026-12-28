@@ -180,7 +180,9 @@ jobs:
         run: |
           pytest tests/test_runtime_bundlers.py tests/test_policy_security.py tests/test_excel_adapter.py tests/test_pptx_adapter.py tests/test_pdf_blanks.py tests/test_pdf_form.py tests/test_email_connectors.py tests/test_mcp_protocol_e2e.py -v
 
+      # Nobody builds the engine for a Mac with Intel any more: there is nothing to stage there.
       - name: Validate cross-platform installer CLI & lean offline staging
+        if: matrix.platform_id != 'macos-x64'
         run: |
           python packaging/stage_bundle.py --platform ${{ matrix.platform_id }} --out packaging/staging/ci-${{ matrix.platform_id }} --skip-runtime-if-missing
 
