@@ -1,3 +1,4 @@
+import type { LocaleCode } from "@cocoon/shared";
 import { words } from "./index.js";
 
 /** Speaking to Cocoon. */
@@ -21,6 +22,38 @@ export const voiceWords = words({
     late: "The last words did not come. What was written is kept.",
     nothing: "Nothing was heard. Try again, closer to the microphone.",
     failed: "What was said could not be written. Try again.",
+    meeting: "Record a meeting",
+    meetingName: "Meeting, {day}",
+    tellOthers: "Tell the others that you are recording.",
+    finish: "Finish",
+    pause: "Pause",
+    goOn: "Go on",
+    recording: "Recording, {time}",
+    back: "Back to the meeting",
+    writeNote: "Write a note",
+    keepNote: "Keep this note",
+    noteKept: "Note kept",
+    paused: "Paused.",
+    meetingLost: "The microphone stopped. What was said until then is kept.",
+    space: "This computer is full. Make room, then go on.",
+    unsent: "{time} of sound is not on the disk yet. Keep this window open.",
+    finishWithout: "Finish without this sound",
+    engine: "The voices could not be read. The sound is kept.",
+    longestMeeting: "Four hours at most. The meeting is finished.",
+    reading: "Finding who spoke. You can leave this page.",
+    tryAgain: "Try again",
+    silent: "No word was heard.",
+    speaker: "Speaker {n}",
+    who: "Who is Speaker {n}?",
+    name: "Name",
+    nameThis: "Name {name}",
+    lines: "What was said",
+    deleteSound: "Delete the sound",
+    deleteSoundTitle: "Delete the sound of this meeting?",
+    deleteSoundLine: "The words stay. The sound cannot come back.",
+    deleteHold: "Hold to delete",
+    deleteAgain: "Press again to delete",
+    keep: "Keep",
   },
   fr: {
     speak: "Parler",
@@ -41,5 +74,54 @@ export const voiceWords = words({
     late: "Les derniers mots ne sont pas venus. Ce qui était écrit est gardé.",
     nothing: "Rien n’a été entendu. Réessayez, plus près du micro.",
     failed: "Ce qui a été dit n’a pas pu être écrit. Réessayez.",
+    meeting: "Enregistrer une réunion",
+    meetingName: "Réunion du {day}",
+    tellOthers: "Dites aux autres que vous enregistrez.",
+    finish: "Terminer",
+    pause: "Pause",
+    goOn: "Continuer",
+    recording: "Enregistrement, {time}",
+    back: "Retour à la réunion",
+    writeNote: "Écrire une note",
+    keepNote: "Garder cette note",
+    noteKept: "Note gardée",
+    paused: "En pause.",
+    meetingLost: "Le micro s’est arrêté. Ce qui a été dit jusque-là est gardé.",
+    space: "Cet ordinateur est plein. Faites de la place, puis continuez.",
+    unsent: "{time} de son n’est pas encore sur le disque. Gardez cette fenêtre ouverte.",
+    finishWithout: "Terminer sans ce son",
+    engine: "Les voix n’ont pas pu être lues. Le son est gardé.",
+    longestMeeting: "Quatre heures au plus. La réunion est terminée.",
+    reading: "Cocoon cherche qui a parlé. Vous pouvez quitter cette page.",
+    tryAgain: "Réessayer",
+    silent: "Aucun mot n’a été entendu.",
+    speaker: "Voix {n}",
+    who: "Qui est la voix {n}?",
+    name: "Nommer",
+    nameThis: "Nommer {name}",
+    lines: "Ce qui s’est dit",
+    deleteSound: "Supprimer le son",
+    deleteSoundTitle: "Supprimer le son de cette réunion?",
+    deleteSoundLine: "Les mots restent. Le son ne pourra pas revenir.",
+    deleteHold: "Maintenez pour supprimer",
+    deleteAgain: "Appuyez encore pour supprimer",
+    keep: "Garder",
   },
 });
+
+/** « Three people spoke. » Past ten, digits. */
+const COUNTS = {
+  en: ["One person", "Two people", "Three people", "Four people", "Five people", "Six people", "Seven people", "Eight people", "Nine people", "Ten people"],
+  fr: ["Une personne", "Deux personnes", "Trois personnes", "Quatre personnes", "Cinq personnes", "Six personnes", "Sept personnes", "Huit personnes", "Neuf personnes", "Dix personnes"],
+};
+export const howMany = (locale: LocaleCode, n: number): string =>
+  locale === "fr" ? `${COUNTS.fr[n - 1] ?? `${n} personnes`} ${n === 1 ? "a" : "ont"} parlé.` : `${COUNTS.en[n - 1] ?? `${n} people`} spoke.`;
+
+/** « 0:41 », « 1:02:07 ». */
+export function clock(seconds: number): string {
+  const all = Math.floor(seconds);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(all / 3600);
+  const minutes = Math.floor(all / 60) % 60;
+  return hours ? `${hours}:${two(minutes)}:${two(all % 60)}` : `${minutes}:${two(all % 60)}`;
+}
