@@ -271,7 +271,7 @@ def stage_bundle(
         elif not skip_model_if_missing:
             raise FileNotFoundError(
                 f"Missing pinned GGUF file ({file_entry['role']}): {model_src}. "
-                f"Download with: python3 packaging/install_or_update.py --action install --tier {tier} --variant {chosen_vid}"
+                f"It comes from {file_entry['url']}"
             )
         if fname == primary_file["filename"]:
             primary_staged = file_staged

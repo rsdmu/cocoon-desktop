@@ -1,28 +1,14 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { compose } from "./services/compose.js";
 import { createNodeHost, openInBrowser } from "./services/hostNode.js";
 import { createFileKeeper } from "@cocoon/gateway";
-import { findResources } from "./services/paths.js";
+import { browserDataDir, findResources } from "./services/paths.js";
 
 const STOP_AFTER_MS = 5000;
-
-/** Apart from the window's folder: the window's key is wrapped by the system and cannot be read here. */
-function defaultDataDir(): string {
-  if (process.env.COCOON_DATA_DIR) return process.env.COCOON_DATA_DIR;
-  const home = os.homedir();
-  const base =
-    process.platform === "darwin"
-      ? path.join(home, "Library", "Application Support")
-      : process.platform === "win32"
-        ? (process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"))
-        : (process.env.XDG_DATA_HOME ?? path.join(home, ".local", "share"));
-  return path.join(base, "Cocoon Browser");
-}
 
 function readVersion(): string {
   const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../package.json");
@@ -49,7 +35,7 @@ async function serve(): Promise<void> {
   if (values.model !== "local" && values.model !== "scripted") throw new Error("--model is « local » or « scripted ».");
 
   const port = readPort(values.port);
-  const dataDir = path.resolve(values.data ?? defaultDataDir());
+  const dataDir = path.resolve(values.data ?? browserDataDir());
   const cocoon = compose({
     dataDir,
     ownDataDir: Boolean(values.data ?? process.env.COCOON_DATA_DIR),

@@ -283,10 +283,7 @@ function resolveActiveModel(
       }
 
       const tierSpec = MODEL_TIERS[active.tier];
-      const manifestVariant =
-        manifest && active.sourceKind === "manifest_variant"
-          ? manifest.tiers[active.tier]?.variants.find((v) => v.id === active.variantId)
-          : undefined;
+      const manifestVariant = manifest?.tiers[active.tier]?.variants.find((v) => v.id === active.variantId);
       const variant =
         manifestVariant ??
         buildSyntheticVariantForExplicitFile(primary.path, active.tier, ple?.path);

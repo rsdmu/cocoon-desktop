@@ -53,7 +53,7 @@ function manifestWith(learned, { base = "plain.gguf", finer = null, heavy = fals
     variants: [variant("one", 1, [file(base), ...(learned ? [file(learned, "tuning")] : [])]), ...(finer ? [variant("finer", 2, finer.map((name) => file(name, name.startsWith("learned") ? "tuning" : "model")))] : [])],
   });
   return JSON.stringify({
-    schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-28T00:00:00Z", fineTunedCheckpoints: [],
+    schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-28T00:00:00Z",
     compatibility: { minAppVersion: "0.1.0", minLlamaCppBuild: "b1", supportedPlatforms: ["macos-arm64"] },
     // Every computer that runs the tests takes the middle one.
     tiers: { small: tier("small", 0.5), medium: tier("medium", 1), large: tier("large", 100_000) },
@@ -117,8 +117,9 @@ async function cocoonAt(dataDir) {
 describe("what a model learned for Cocoon", { skip: process.platform === "win32", timeout: 120_000 }, () => {
   let dataDir;
   const plan = (...args) => {
-    fs.mkdirSync(path.join(dataDir, "manifests"), { recursive: true });
-    fs.writeFileSync(path.join(dataDir, "manifests/models.active.json"), manifestWith(...args));
+    fs.mkdirSync(dataDir, { recursive: true });
+    process.env.COCOON_MODELS_MANIFEST = path.join(dataDir, "models.json");
+    fs.writeFileSync(process.env.COCOON_MODELS_MANIFEST, manifestWith(...args));
   };
   const on = (status) => [status.ready, status.training, status.canUpgradePrecision, status.canRollback];
   const quoted = (name) => `"${path.join(dataDir, "models", name)}"`;
@@ -165,7 +166,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     put("plain.gguf");
     let cocoon = await cocoonAt(dataDir);
     // The engine finds its files by the manifest that ships, so it is asked apart.
-    const found = () => resolveRuntimeModel({ tier: "medium", modelsDir: path.join(dataDir, "models"), manifestPath: path.join(dataDir, "manifests/models.active.json"), stateDir: dataDir }).tuningPath;
+    const found = () => resolveRuntimeModel({ tier: "medium", modelsDir: path.join(dataDir, "models"), manifestPath: path.join(dataDir, "models.json"), stateDir: dataDir }).tuningPath;
     assert.deepEqual(on(await cocoon.status()), [true, "off", true, false]);
     assert.equal(found(), undefined);
     await cocoon.close();
@@ -278,7 +279,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
 
   /** Installation alone, without the rest of Cocoon, on a computer that has this much free. */
   const alone = (modelsDir, freeDiskGb = 50) =>
-    new ModelLifecycleService({ dataDir, modelsDir, manifestPath: path.join(dataDir, "manifests/models.active.json"), binDir: root, cocoonRoot: root, hardwareOverrides: { storage: { freeDiskGb } } });
+    new ModelLifecycleService({ dataDir, modelsDir, manifestPath: path.join(dataDir, "models.json"), binDir: root, cocoonRoot: root, hardwareOverrides: { storage: { freeDiskGb } } });
 
   it("changes nothing when the person cancels while the last file is checked", async () => {
     plan("learned-1.gguf");

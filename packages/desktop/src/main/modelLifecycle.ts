@@ -119,8 +119,7 @@ export class ModelLifecycleService {
   }
 
   private loadManifest(): VersionedModelManifest {
-    const activeCopy = path.join(this.dataDir, "manifests", "models.active.json");
-    return loadModelManifest(isFile(activeCopy) ? activeCopy : this.manifestPath);
+    return loadModelManifest(this.manifestPath);
   }
 
   private detectHostHardware(): HardwareProfile {
