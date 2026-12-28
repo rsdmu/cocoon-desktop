@@ -43,6 +43,7 @@ export function createSessions({
     },
 
     remembers: (id) => store.find(id).data.memory !== false,
+    remembered: () => store.all().map(({ data }) => data).filter(({ memory }) => memory !== false),
 
     create({ title, origin, memory }) {
       if (title !== undefined && typeof title !== "string") throw bad("The title must be text.", "Le titre doit être du texte.");

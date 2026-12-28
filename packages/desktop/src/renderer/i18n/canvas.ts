@@ -119,6 +119,7 @@ export const canvasWords = words({
     loadFailed: "Could not open this document",
     loadFailedLine: "Nothing is lost. Try again, or open another file.",
     sourceFailed: "Could not open this source",
+    saidGone: "This is no longer there",
   },
   fr: {
     region: "Document",
@@ -238,5 +239,6 @@ export const canvasWords = words({
     loadFailed: "Impossible d’ouvrir ce document",
     loadFailedLine: "Rien n’est perdu. Réessayez, ou ouvrez un autre fichier.",
     sourceFailed: "Impossible d’ouvrir cette source",
+    saidGone: "Ceci n’est plus là",
   },
 });

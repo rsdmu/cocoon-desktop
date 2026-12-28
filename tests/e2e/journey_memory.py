@@ -6,7 +6,7 @@ import re
 
 from playwright.sync_api import Locator, Route, expect
 
-from .journey_home import ask_from_home
+from .journey_home import ask_from_home, more
 from .person import LONG, Person
 
 
@@ -110,6 +110,39 @@ def test_a_word_to_use_is_found_where_it_is_said_to_be(person: Person) -> None:
     expect(last_answer(person)).to_contain_text(person.t("settings.writing"))
     person.visit("settings/writing")
     expect(person.page.get_by_role("textbox", name=person.t("settings.use"))).to_have_value("client", timeout=LONG)
+
+
+def test_a_source_opens_the_conversation_where_it_was_said(person: Person) -> None:
+    page = person.page
+    said = person.pick("The deposit for the cottage is 500 dollars", "Le dépôt pour le chalet est de 500 dollars")
+    ask_from_home(person, said)
+    for n in range(6):
+        person.ask(f"Question {n}")
+        person.answered()
+    before = page.url
+    person.visit("")
+    ask_from_home(person, person.pick("What did we say about the deposit for the cottage last time?", "Qu'avait-on dit sur le dépôt pour le chalet la dernière fois?"))
+    now = page.url
+    sources = person.talk.get_by_role("list", name=person.t("chat.sources"))
+    sources.get_by_role("button").first.click()
+    page.wait_for_url(before, timeout=LONG)
+    there = person.talk.locator("[data-sought]")
+    expect(there).to_be_visible()
+    expect(there).to_be_in_viewport()
+    expect(there).to_have_count(0, timeout=LONG)
+    expect(person.talk.locator("[data-message]").first).to_be_in_viewport()
+    page.go_back()
+    page.wait_for_url(now, timeout=LONG)
+    person.visit(before.split("#/")[-1])
+    expect(person.talk.locator("[data-message]").first).to_be_visible(timeout=LONG)
+    more(person, "chat.remove")
+    person.hold(person.button("chat.removeYes", person.dialog))
+    expect(page.get_by_role("heading", name=person.t("home.title"))).to_be_visible(timeout=LONG)
+    person.visit(now.split("#/")[-1])
+    # Deleted since: one line says so, and one stays here.
+    sources.get_by_role("button").first.click()
+    person.see(person.t("canvas.saidGone"))
+    assert page.url == now
 
 
 def test_a_conversation_begins_without_memory(person: Person) -> None:

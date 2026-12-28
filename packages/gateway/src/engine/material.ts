@@ -222,8 +222,13 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
       run.live.mark(step, "failed", sentence);
     }
   }
-  run.read = out.sources.flatMap(({ passages }) => passages.map(({ text }) => text));
-  return out;
+  return given(run, out.sources, out.problems);
+}
+
+/** What the model is given to read, kept to tell later what came from the memory. */
+export function given(run: Run, sources: Source[], problems: string[] = []): Material {
+  run.read = sources.flatMap(({ passages }) => passages.map(({ text }) => text));
+  return { sources, problems };
 }
 
 /** « From: … » at the head of an attached message: whom a reply goes to. */

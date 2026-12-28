@@ -77,11 +77,16 @@ export function hrefOf(route: Route): string {
   }
 }
 
+const goTo = (route: Route, ids: string[]): void => void (window.location.hash = `${hrefOf(route)}?${ids.map(encodeURIComponent).join("&")}`);
 /** From an answer: the page of the memory, at the lines that served. */
-export function goToMemory(ids: string[]): void {
-  window.location.hash = `${hrefOf({ page: "settings", section: "memory" })}?${ids.map(encodeURIComponent).join("&")}`;
-}
-export const memorySought = (): string[] => (window.location.hash.split("?")[1] ?? "").split("&").filter(Boolean).map(decodeURIComponent);
+export const goToMemory = (ids: string[]): void => goTo({ page: "settings", section: "memory" }, ids);
+/** From an answer: the conversation where it was said, at the message. */
+export const goToMessage = (sessionId: string, messageId: string): void => goTo({ page: "session", sessionId }, [messageId]);
+/** What the address asks to be shown on its page: lines of the memory, a message. */
+export const sought = (): string[] => (window.location.hash.split("?")[1] ?? "").split("&").filter(Boolean).map(decodeURIComponent);
+
+/** Seen: a second press goes there again, and a reload does not. */
+export const soughtSeen = (): void => window.history.replaceState(window.history.state, "", window.location.hash.split("?")[0]);
 
 export function go(route: Route): void {
   window.location.hash = hrefOf(route);

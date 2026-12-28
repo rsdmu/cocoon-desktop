@@ -5,6 +5,8 @@ import { keywords, stem, tokens, words } from "./language.js";
 export interface Passage {
   text: string;
   citation: Citation;
+  /** What Cocoon wrote before the text, for the model alone: « [December 24, the person wrote] ». */
+  head?: string;
   /** Where each short paragraph read together begins in the text. */
   starts?: Array<{ at: number; location: string }>;
 }

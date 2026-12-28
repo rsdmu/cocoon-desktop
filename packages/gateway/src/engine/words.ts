@@ -16,6 +16,7 @@ export const STEP = {
   tool: (name: string) => b(`Using ${name}`, `Utilisation de ${name}`),
   approval: b("Waiting for your approval", "En attente de votre accord"),
   memory: b("Followed your memory", "Mémoire suivie"),
+  before: b("Looking in your past conversations", "Recherche dans vos conversations passées"),
   sending: b("Sending the email", "Envoi du courriel"),
   uploading: b("Uploading the file", "Téléversement du fichier"),
 };
@@ -86,6 +87,16 @@ export const SAY = {
     phone: s(() => "The memory is on your computer: nothing is kept in it or deleted from a phone.", () => "La mémoire est sur votre ordinateur : rien n’y est retenu ni supprimé depuis un téléphone."),
     without: s(() => "This conversation is without memory: nothing is kept or deleted from here.", () => "Cette conversation est sans mémoire : rien n’est retenu ni supprimé d’ici."),
     off: s(() => "The memory is off: nothing is kept or deleted. You can turn it on in the settings, under “Memory”.", () => "La mémoire est désactivée : rien n’est retenu ni supprimé. Vous pouvez l’activer dans les réglages, sous « Mémoire »."),
+  },
+  /** Before what is read in a conversation of before. */
+  askedThen: s((day) => `[${day}, the person wrote]`, (day) => `[${day}, la personne a écrit]`),
+  answeredThen: s((day) => `[${day}, the assistant answered]`, (day) => `[${day}, l’assistant a répondu]`),
+  writtenThen: s((title, day) => `[“${title}”, written on ${day}]`, (title, day) => `[« ${title} », écrit le ${day}]`),
+  notSaid: s(() => "I found nothing about this in your past conversations.", () => "Je n’ai rien trouvé à ce sujet dans vos conversations passées."),
+  beforeShut: {
+    phone: s(() => "Past conversations are searched on your computer, not from a phone.", () => "La recherche dans les conversations passées se fait sur votre ordinateur, pas depuis un téléphone."),
+    without: s(() => "This conversation is without memory: I do not look in the others.", () => "Cette conversation est sans mémoire : je ne cherche pas dans les autres."),
+    off: s(() => "The memory is off: I do not look in your past conversations. You can turn it on in the settings, under “Memory”.", () => "La mémoire est désactivée : je ne cherche pas dans vos conversations passées. Vous pouvez l’activer dans les réglages, sous « Mémoire »."),
   },
   notKept: {
     typed: s(() => "I keep only what you type yourself, like “Remember that the office closes at 4 p.m.” I kept nothing.", () => "Je ne retiens que ce que vous tapez vous-même, comme « Retiens que le bureau ferme à 16 h ». Je n’ai rien retenu."),

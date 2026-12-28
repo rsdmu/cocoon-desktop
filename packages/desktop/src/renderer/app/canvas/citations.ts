@@ -6,7 +6,7 @@ import { getState } from "../../client/state.js";
 import { ClientError } from "../../client/types.js";
 import { canvasWords } from "../../i18n/canvas.js";
 import { useSay, useT } from "../../i18n/index.js";
-import { hear, tell } from "../areas.js";
+import { goToMessage, hear, tell } from "../areas.js";
 import { placeOfCitation, type Place } from "./work.js";
 
 /** Where to go in a document whose editor does not stand yet, and the one that stands. */
@@ -51,6 +51,19 @@ export function useCitations(sessionId: string): void {
       const words = () => void toast({ text: `« ${citation.excerpt} »` });
       // A mail or a page of a connection has no place here: its words are the source.
       if (source.kind === "item") return words();
+      if (source.kind === "conversation") {
+        const { app, details } = getState();
+        const known = app?.sessions.some(({ id }) => id === source.id);
+        try {
+          const said = known && (details[source.id] ?? (await client().session(source.id))).messages.some(({ id }) => id === source.messageId);
+          if (mine !== turn.current) return;
+          if (said) goToMessage(source.id, source.messageId);
+          else toast({ text: t("saidGone") });
+        } catch {
+          toast({ text: t("sourceFailed"), tone: "danger" });
+        }
+        return;
+      }
       const heldNow = () => {
         const { details, docs: known } = getState();
         return details[sessionId]?.docs.find((one) => {
