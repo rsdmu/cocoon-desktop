@@ -203,13 +203,12 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
 
   const tools = <div ref={setRail} className="cv-rail" />;
   const slides = doc.content.kind === "slides";
-  const max = slides ? SLIDE_ZOOM_MAX : ZOOM_MAX;
   const zoomed = useMemo(() => ({ zoom, setZoom }), [zoom, setZoom]);
   const openZoom = () => {
     setZooming(true);
     // A slide too small to be read is made readable at once, not a tenth at a time.
     const wide = slides && zoom === 1 ? canvas.current?.querySelector(".cv-stage-slide")?.getBoundingClientRect().width ?? 0 : 0;
-    if (wide > 0 && wide < SMALL_SLIDE) setZoom(Math.min(max, Math.round((2 * READ_SLIDE) / wide) / 2));
+    if (wide > 0 && wide < SMALL_SLIDE) setZoom(Math.min(SLIDE_ZOOM_MAX, Math.round((2 * READ_SLIDE) / wide) / 2));
   };
   return (
     <div ref={canvas} className="cv-canvas" data-phone={narrow || undefined} data-tight={tight || undefined} data-review={waiting || undefined}>
@@ -248,7 +247,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
                 />
               )}
             </div>
-            {(zoom !== 1 || (zooming && (!tight || slides))) && <ZoomPane max={max} onLeave={() => { setZooming(false); more.current?.focus(); }} />}
+            {(zoom !== 1 || (zooming && (!tight || slides))) && <ZoomPane max={slides ? SLIDE_ZOOM_MAX : ZOOM_MAX} onLeave={() => { setZooming(false); more.current?.focus(); }} />}
           </div>
           {narrow && tools}
           {!readOnly && <ReviewBar key={`review-${doc.id}`} doc={doc} sets={sets} place={decisions} />}
