@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Cocoon for Mac, Windows and Linux in three sizes, for computers with 8, 16 or 24 GB of memory and more. Free and open source." data-i18n-content="downloadDescription" />
+    <meta name="description" content="Cocoon for Mac and Windows, on computers with 16 GB of memory or more. Free and open source." data-i18n-content="downloadDescription" />
     <meta name="color-scheme" content="light dark" />
     <title>Download Cocoon</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2.5 -3.5 16 16'%3E%3Cstyle%3Epath{fill:%2317171a}@media(prefers-color-scheme:dark){path{fill:%23f3f3f4}}%3C/style%3E%3Cpath shape-rendering='crispEdges' d='M2 0h5v1h-5zM1 1h2v1h-2zM6 1h2v1h-2zM0 2h2v1h-2zM0 3h2v1h-2zM0 4h2v1h-2zM0 5h2v1h-2zM0 6h2v1h-2zM1 7h2v1h-2zM6 7h2v1h-2zM2 8h5v1h-5zM10 1h1v1h-1zM10 4h1v1h-1zM10 7h1v1h-1z'/%3E%3C/svg%3E" />
@@ -44,7 +44,7 @@
     <main id="main-content" class="page inner" tabindex="-1">
       <div class="inner-head">
         <h1 data-i18n="downloadTitle">Download Cocoon</h1>
-        <p class="lead" data-i18n="downloadLead">Choose your computer, then the size that suits its memory. No sign-up.</p>
+        <p class="lead" data-i18n="downloadLead">Choose your computer. No sign-up.</p>
       </div>
 
       <section class="choose" aria-labelledby="platform-heading">
@@ -52,13 +52,11 @@
         <div class="platforms" role="group" aria-labelledby="platform-heading">
           <button type="button" class="tab-btn" data-platform="macos-arm64" aria-pressed="true" data-i18n="platformMacArmTab">Mac (Apple Silicon)</button>
           <button type="button" class="tab-btn" data-platform="windows-x64" aria-pressed="false" data-i18n="platformWinX64Tab">Windows (x64)</button>
-          <button type="button" class="tab-btn" data-platform="linux-x64" aria-pressed="false" data-i18n="platformLinuxX64Tab">Linux (x64)</button>
-          <button type="button" class="tab-btn" data-platform="macos-x64" aria-pressed="false" data-i18n="platformMacIntelTab">Mac (Intel)</button>
           <button type="button" class="tab-btn" data-platform="windows-arm64" aria-pressed="false" data-i18n="platformWinArmTab">Windows (ARM64)</button>
-          <button type="button" class="tab-btn" data-platform="linux-arm64" aria-pressed="false" data-i18n="platformLinuxArmTab">Linux (ARM64)</button>
         </div>
         <div role="status">
-          <p id="platform-requirement" class="quiet">macOS 14 Sonoma or newer on Apple Silicon (M1, M2, M3, M4)</p>
+          <p id="platform-requirement" class="quiet">macOS 14 or newer</p>
+          <a id="download-link" class="btn solid" href="./download.html" data-i18n="downloadArtifactBtn" hidden>Download</a>
           <div id="platform-pending" class="pending">
             <div>
               <p class="state" data-i18n="pendingTitle">Not published yet</p>
@@ -69,76 +67,43 @@
         </div>
       </section>
 
-      <section aria-labelledby="sizes-heading">
-        <div class="stack-head">
-          <h2 id="sizes-heading" data-i18n="sizesHeading">Sizes</h2>
-          <p data-i18n="allFeaturesBanner">All three sizes include every feature. No paywalls. None needs a graphics card, but without one an answer can take several minutes.</p>
-        </div>
-        <div id="tier-cards-container" class="tiers">
-          <article class="tier" data-tier-card="small">
-            <div class="tier-head">
-              <h3 data-tier-name>Small</h3>
-              <span class="tag" data-tier-ram>8 GB of memory</span>
-            </div>
-            <p data-i18n="tierSmallDesc">For letters, email and short documents.</p>
+      <section id="computers" aria-labelledby="sizes-heading">
+        <h2 id="sizes-heading" data-i18n="sizesHeading">Which computers</h2>
+        <div class="tiers">
+          <article class="tier">
+            <h3>Cocoon</h3>
+            <p data-i18n="forCocoon">Most recent computers</p>
             <dl>
-              <div><dt data-i18n="specDownloadSize">Download, estimated</dt><dd data-tier-download-size>3.12 GB</dd></div>
-              <div><dt data-i18n="specInstalledSize">Disk space</dt><dd data-tier-installed-size>3.48 GB</dd></div>
+              <div><dt>Mac</dt><dd data-i18n="macCocoon">M1 or newer, 16 GB of memory (24 GB recommended)</dd></div>
+              <div><dt data-i18n="specPc">Windows PC</dt><dd data-i18n="pcCocoon">Recent 8-core processor, 16 GB (24 GB or more recommended)</dd></div>
+              <div><dt data-i18n="specInstalledSize">Free space</dt><dd data-i18n="space">25 GB on an SSD</dd></div>
+              <div><dt data-i18n="specSystem">System</dt><dd data-i18n="systems">macOS 14 or Windows 11</dd></div>
+              <div><dt data-i18n="specInternet">Internet</dt><dd data-i18n="internet">Only to download, or for accounts you connect</dd></div>
             </dl>
-            <a class="btn solid wide" data-tier-download-link href="./releases/0.2.0/Cocoon-small-macos-arm64.dmg" hidden>Download</a>
-            <p class="state" data-tier-pending hidden data-i18n="pendingTitle">Not published yet</p>
-            <details>
-              <summary data-i18n="checksumSummary">Checksums and build details</summary>
-              <p data-tier-hardware>CPU-only verified on Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4.2 GB runtime RAM); Intel Mac, Windows, and Linux host builds pending native hardware qualification.</p>
-              <pre data-tier-sha256 tabindex="0"></pre>
-            </details>
           </article>
-          <article class="tier" data-tier-card="medium">
-            <div class="tier-head">
-              <h3 data-tier-name>Medium</h3>
-              <span class="tag" data-tier-ram>16 GB of memory</span>
-            </div>
-            <p data-i18n="tierMediumDesc">For longer reports, spreadsheets and several files at once.</p>
+          <article class="tier">
+            <h3>Cocoon Max</h3>
+            <p data-i18n="forMax">Powerful computers</p>
             <dl>
-              <div><dt data-i18n="specDownloadSize">Download, estimated</dt><dd data-tier-download-size>10.12 GB</dd></div>
-              <div><dt data-i18n="specInstalledSize">Disk space</dt><dd data-tier-installed-size>10.48 GB</dd></div>
+              <div><dt>Mac</dt><dd data-i18n="macMax">M Pro or M Max chip, 24 GB (32 GB recommended)</dd></div>
+              <div><dt data-i18n="specPc">Windows PC</dt><dd data-i18n="pcMax">Not available yet</dd></div>
+              <div><dt data-i18n="specInstalledSize">Free space</dt><dd data-i18n="space">25 GB on an SSD</dd></div>
+              <div><dt data-i18n="specSystem">System</dt><dd data-i18n="requirementMac">macOS 14 or newer</dd></div>
+              <div><dt data-i18n="specInternet">Internet</dt><dd data-i18n="internet">Only to download, or for accounts you connect</dd></div>
             </dl>
-            <a class="btn solid wide" data-tier-download-link href="./releases/0.2.0/Cocoon-medium-macos-arm64.dmg" hidden>Download</a>
-            <p class="state" data-tier-pending hidden data-i18n="pendingTitle">Not published yet</p>
-            <details>
-              <summary data-i18n="checksumSummary">Checksums and build details</summary>
-              <p data-tier-hardware>Designed for 16 GB RAM computers (~11.4 GB runtime RAM, Inkling-2-Mini Apache-2.0); cross-platform host installer qualification in progress.</p>
-              <pre data-tier-sha256 tabindex="0"></pre>
-            </details>
-          </article>
-          <article class="tier" data-tier-card="large">
-            <div class="tier-head">
-              <h3 data-tier-name>Large</h3>
-              <span class="tag" data-tier-ram>24 GB+ of memory</span>
-            </div>
-            <p data-i18n="tierLargeDesc">For the most demanding work. An SSD is strongly recommended.</p>
-            <dl>
-              <div><dt data-i18n="specDownloadSize">Download, estimated</dt><dd data-tier-download-size>37.63 GB</dd></div>
-              <div><dt data-i18n="specInstalledSize">Disk space</dt><dd data-tier-installed-size>37.98 GB</dd></div>
-            </dl>
-            <a class="btn solid wide" data-tier-download-link href="./releases/0.2.0/Cocoon-large-macos-arm64.dmg" hidden>Download</a>
-            <p class="state" data-tier-pending hidden data-i18n="pendingTitle">Not published yet</p>
-            <details>
-              <summary data-i18n="checksumSummary">Checksums and build details</summary>
-              <p data-tier-hardware>SSD strongly recommended for lazy SSD lookup shard loading (Qwen4-35B-A3B Apache-2.0); cross-platform host installer qualification in progress.</p>
-              <pre data-tier-sha256 tabindex="0"></pre>
-            </details>
           </article>
         </div>
-        <details class="size-note">
-          <summary data-i18n="sizeNoteSummary">How a size adapts to your computer</summary>
-          <p data-i18n="sizeNote">Cocoon uses a more precise version when there is memory to spare. Large reads part of its data from the SSD when needed, so it takes less memory and more disk space.</p>
-        </details>
+        <div class="under-tiers">
+          <p data-i18n="unsure">Not sure? Cocoon checks your computer before downloading the model and tells you which version fits.</p>
+          <p data-i18n="notSupported">Computers with 8 GB of memory are not supported.</p>
+          <p data-i18n="notYet">Not ready yet for Linux, nor for a Mac with an Intel chip.</p>
+        </div>
       </section>
 
       <section id="verify" class="verify" hidden aria-labelledby="verify-heading">
         <h2 id="verify-heading" data-i18n="verifyHeading">Check your download</h2>
-        <p data-i18n="verifyBody">Compare the checksum of the file with the one published under its size. This command shows it:</p>
+        <p data-i18n="verifyBody">Compare the checksum of the file with this one. The command below shows it:</p>
+        <pre id="installer-sha256" tabindex="0"></pre>
         <pre id="verify-command-code" tabindex="0">shasum -a 256 &lt;filename&gt;</pre>
       </section>
       <p class="next-page"><a href="./help.html#install" data-i18n="needHelpLink">Installing and first steps</a></p>

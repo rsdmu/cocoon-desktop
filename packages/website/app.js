@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const ALL_PLATFORMS = ["macos-arm64", "macos-x64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64"];
+  const PLATFORMS = ["macos-arm64", "windows-x64", "windows-arm64"];
 
   const TRANSLATIONS = {
     en: {
@@ -17,14 +17,13 @@
       footerLabel: "Footer navigation",
 
       indexTitle: "Cocoon: free, open-source local AI for everyday work",
-      indexDescription: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. Letters, spreadsheets, slides and email, on your own computer.",
+      indexDescription: "Free, open-source local AI for everyday work on Mac and Windows. Letters, spreadsheets, slides and email, on your own computer.",
       heroHeading: "Say what you need. It is done on your computer.",
-      heroLead: "Free, open-source local AI for everyday work on Mac, Windows, and Linux. It proposes, you decide. No account, no subscription.",
+      heroLead: "Free, open-source local AI for everyday work on Mac and Windows. It proposes, you decide. No account, no subscription.",
       heroCtaDefault: "Download Cocoon",
       heroCtaMac: "Download Cocoon for Mac",
       heroCtaWin: "Download Cocoon for Windows",
-      heroCtaLinux: "Download Cocoon for Linux",
-      heroSwitchOs: "Other platforms and sizes",
+      heroSwitchOs: "Which computers",
       releasePending: "Version {version} is being prepared. Its installers are not published yet.",
 
       stillLabel: "Drawing of Cocoon. A letter in Word with two proposed changes, the old words crossed out and the new ones marked. Under it, Cocoon says what it proposes and names its source, beside Reject and Accept, and a line to ask for something else.",
@@ -110,63 +109,66 @@
 
       stepsHeading: "From download to finished work",
       step1Title: "Download",
-      step1Desc: "Choose the size that suits the memory of your computer.",
+      step1Desc: "One file for your Mac or your PC.",
       step2Title: "Install",
-      step2Desc: "Everything is in the installer. After that, no connection is needed.",
+      step2Desc: "Cocoon checks your computer, then downloads what it needs, once.",
       step3Title: "Pick a file or example",
       step3Desc: "Open one of your documents, or try with an example.",
       step4Title: "Save your finished work",
       step4Desc: "Review the changes, accept the ones you want, and save.",
 
       downloadTitle: "Download Cocoon",
-      downloadDescription: "Cocoon for Mac, Windows and Linux in three sizes, for computers with 8, 16 or 24 GB of memory and more. Free and open source.",
-      downloadLead: "Choose your computer, then the size that suits its memory. No sign-up.",
+      downloadDescription: "Cocoon for Mac and Windows, on computers with 16 GB of memory or more. Free and open source.",
+      downloadLead: "Choose your computer. No sign-up.",
       platformHeading: "Your computer",
       platformMacArmTab: "Mac (Apple Silicon)",
-      platformMacIntelTab: "Mac (Intel)",
       platformWinX64Tab: "Windows (x64)",
       platformWinArmTab: "Windows (ARM64)",
-      platformLinuxX64Tab: "Linux (x64)",
-      platformLinuxArmTab: "Linux (ARM64)",
       pendingTitle: "Not published yet",
       pendingBody: "The installers for this computer are still being prepared. The source code is available now.",
       sourceAct: "Get the source code",
-      sizesHeading: "Sizes",
-      allFeaturesBanner: "All three sizes include every feature. No paywalls. None needs a graphics card, but without one an answer can take several minutes.",
-      sizeNoteSummary: "How a size adapts to your computer",
-      sizeNote: "Cocoon uses a more precise version when there is memory to spare. Large reads part of its data from the SSD when needed, so it takes less memory and more disk space.",
-      tierSmallDesc: "For letters, email and short documents.",
-      tierMediumDesc: "For longer reports, spreadsheets and several files at once.",
-      tierLargeDesc: "For the most demanding work. An SSD is strongly recommended.",
-      specDownloadSize: "Download, estimated",
-      specInstalledSize: "Disk space",
-      memoryOf: "{size} of memory",
-      checksumSummary: "Checksums and build details",
+      requirementMac: "macOS 14 or newer",
+      requirementWin: "Windows 11",
+      notYet: "Not ready yet for Linux, nor for a Mac with an Intel chip.",
+      unsure: "Not sure? Cocoon checks your computer before downloading the model and tells you which version fits.",
+      notSupported: "Computers with 8 GB of memory are not supported.",
+      forCocoon: "Most recent computers",
+      forMax: "Powerful computers",
+      specPc: "Windows PC",
+      specSystem: "System",
+      specInternet: "Internet",
+      macCocoon: "M1 or newer, 16 GB of memory (24 GB recommended)",
+      macMax: "M Pro or M Max chip, 24 GB (32 GB recommended)",
+      pcCocoon: "Recent 8-core processor, 16 GB (24 GB or more recommended)",
+      pcMax: "Not available yet",
+      space: "25 GB on an SSD",
+      systems: "macOS 14 or Windows 11",
+      internet: "Only to download, or for accounts you connect",
+      sizesHeading: "Which computers",
+      specInstalledSize: "Free space",
       downloadArtifactBtn: "Download",
       verifyHeading: "Check your download",
-      verifyBody: "Compare the checksum of the file with the one published under its size. This command shows it:",
+      verifyBody: "Compare the checksum of the file with this one. The command below shows it:",
       needHelpLink: "Installing and first steps",
 
       helpTitle: "Help",
       helpDocTitle: "Help: install and use Cocoon",
-      helpDescription: "Install Cocoon, do a first task, choose a size, use the Word pane, a phone, connections and plugins, and stay in control of your files.",
+      helpDescription: "Install Cocoon, do a first task, see which computers suit it, use the Word pane, a phone, connections and plugins, and stay in control of your files.",
       helpLead: "Install Cocoon, get a first result, and stay in control of your files.",
       tocLabel: "Help topics",
       helpInstallHeading: "Installing",
-      helpInstallMac: "Mac (Apple Silicon & Intel): open the .dmg file and drag Cocoon into Applications.",
+      helpInstallMac: "Mac (Apple Silicon): open the .dmg file and drag Cocoon into Applications.",
       helpInstallWin: "Windows (x64 & ARM64): run the setup file. It installs for your user only, without administrator rights.",
-      helpInstallLinux: "Linux (x64 & ARM64): extract the .tar.gz file and open the cocoon program inside.",
-      helpInstallOffline: "No connection is needed after the download.",
+      helpInstallOffline: "Cocoon then downloads its assistant, once. After that, no connection is needed.",
       helpFirstTaskHeading: "Your first task",
       helpFirstStep1: "Open Cocoon and choose English or Français.",
       helpFirstStep2: "Say what you need, open a file, or try an example.",
       helpFirstStep3: "The document opens. What you ask for next is written under it, and Cocoon marks its changes in the text.",
       helpFirstStep4: "Accept or reject each change, then save.",
-      helpSizesHeading: "Choosing a size",
-      helpSizesBody: "All three sizes do the same tasks. Choose with the memory of your computer.",
-      helpSizeSmall: "Small (8 GB RAM): the smallest download, for most laptops.",
-      helpSizeMedium: "Medium (16 GB RAM): for longer reports, spreadsheets and several files at once.",
-      helpSizeLarge: "Large (24 GB+ RAM): for the most demanding work. Part of its data stays on the disk until it is needed.",
+      helpSizesHeading: "Which computers",
+      helpSizesBody: "Cocoon comes in two sizes that do the same tasks. It checks your computer and takes the one that fits. Computers with 8 GB of memory are not supported.",
+      helpSizeMedium: "Cocoon: 16 GB of memory or more.",
+      helpSizeLarge: "Cocoon Max: a Mac with an M Pro or M Max chip and 24 GB of memory or more. Not available on a PC yet.",
       helpWordHeading: "Cocoon in Microsoft Word",
       helpWordBody: "In Cocoon, open Settings, then Devices, and choose Install beside Microsoft Word. A pane then opens beside your document. Your text goes only to Cocoon on the same computer, which must be open. Word needs a connection to load Microsoft’s own add-in script. At work, your administrator may have to allow the pane.",
       helpPhoneHeading: "Cocoon on your phone",
@@ -258,14 +260,13 @@
       footerLabel: "Navigation de pied de page",
 
       indexTitle: "Cocoon : IA locale, gratuite et libre pour le travail quotidien",
-      indexDescription: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Lettres, tableaux, diapositives et courriels, sur votre ordinateur.",
+      indexDescription: "IA locale, gratuite et libre pour le travail quotidien sur Mac et Windows. Lettres, tableaux, diapositives et courriels, sur votre ordinateur.",
       heroHeading: "Dites ce qu’il vous faut. Tout se fait sur votre ordinateur.",
-      heroLead: "IA locale, gratuite et libre pour le travail quotidien sur Mac, Windows et Linux. Cocoon propose, vous décidez. Sans compte ni abonnement.",
+      heroLead: "IA locale, gratuite et libre pour le travail quotidien sur Mac et Windows. Cocoon propose, vous décidez. Sans compte ni abonnement.",
       heroCtaDefault: "Télécharger Cocoon",
       heroCtaMac: "Télécharger Cocoon pour Mac",
       heroCtaWin: "Télécharger Cocoon pour Windows",
-      heroCtaLinux: "Télécharger Cocoon pour Linux",
-      heroSwitchOs: "Autres plateformes et formats",
+      heroSwitchOs: "Quels ordinateurs",
       releasePending: "La version {version} est en préparation. Ses installateurs ne sont pas encore publiés.",
 
       stillLabel: "Dessin de Cocoon. Une lettre Word avec deux modifications proposées, les anciens mots barrés et les nouveaux marqués. Dessous, Cocoon dit ce qu’il propose et nomme sa source, à côté de Refuser et Accepter, et une ligne pour demander autre chose.",
@@ -351,63 +352,66 @@
 
       stepsHeading: "Du téléchargement au travail terminé",
       step1Title: "Télécharger",
-      step1Desc: "Choisissez le format qui convient à la mémoire de votre ordinateur.",
+      step1Desc: "Un seul fichier, pour votre Mac ou votre PC.",
       step2Title: "Installer",
-      step2Desc: "Tout est dans l’installateur. Ensuite, aucune connexion n’est nécessaire.",
+      step2Desc: "Cocoon vérifie votre ordinateur, puis télécharge ce qu’il lui faut, une seule fois.",
       step3Title: "Choisir un fichier ou un exemple",
       step3Desc: "Ouvrez un de vos documents, ou essayez avec un exemple.",
       step4Title: "Enregistrer votre travail",
       step4Desc: "Revoyez les modifications, acceptez celles que vous voulez et enregistrez.",
 
       downloadTitle: "Télécharger Cocoon",
-      downloadDescription: "Cocoon pour Mac, Windows et Linux en trois formats, pour les ordinateurs de 8, 16 ou 24 Go de mémoire et plus. Gratuit et libre.",
-      downloadLead: "Choisissez votre ordinateur, puis le format qui convient à sa mémoire. Sans inscription.",
+      downloadDescription: "Cocoon pour Mac et Windows, sur les ordinateurs de 16 Go de mémoire ou plus. Gratuit et libre.",
+      downloadLead: "Choisissez votre ordinateur. Sans inscription.",
       platformHeading: "Votre ordinateur",
       platformMacArmTab: "Mac (Apple Silicon)",
-      platformMacIntelTab: "Mac (Intel)",
       platformWinX64Tab: "Windows (x64)",
       platformWinArmTab: "Windows (ARM64)",
-      platformLinuxX64Tab: "Linux (x64)",
-      platformLinuxArmTab: "Linux (ARM64)",
       pendingTitle: "Pas encore publié",
       pendingBody: "Les installateurs pour cet ordinateur sont encore en préparation. Le code source est disponible dès maintenant.",
       sourceAct: "Obtenir le code source",
-      sizesHeading: "Formats",
-      allFeaturesBanner: "Les trois formats incluent toutes les fonctions. Rien n’est payant. Aucun n’a besoin d’une carte graphique, mais sans elle une réponse peut prendre plusieurs minutes.",
-      sizeNoteSummary: "Comment un format s’adapte à votre ordinateur",
-      sizeNote: "Cocoon choisit une précision supérieure quand la mémoire le permet. Grand lit une partie de ses données sur le disque SSD au besoin : il prend moins de mémoire et plus d’espace disque.",
-      tierSmallDesc: "Pour les lettres, les courriels et les documents courts.",
-      tierMediumDesc: "Pour les longs rapports, les chiffriers et plusieurs fichiers à la fois.",
-      tierLargeDesc: "Pour le travail le plus exigeant. Un disque SSD est fortement recommandé.",
-      specDownloadSize: "Téléchargement, estimé",
-      specInstalledSize: "Espace disque",
-      memoryOf: "{size} de mémoire",
-      checksumSummary: "Empreintes et détails techniques",
+      requirementMac: "macOS 14 ou plus récent",
+      requirementWin: "Windows 11",
+      notYet: "Pas encore prêt pour Linux, ni pour un Mac avec une puce Intel.",
+      unsure: "Vous hésitez? Cocoon vérifie votre ordinateur avant de télécharger le modèle et vous dit quelle version convient.",
+      notSupported: "Les ordinateurs de 8 Go de mémoire ne conviennent pas.",
+      forCocoon: "La plupart des ordinateurs récents",
+      forMax: "Ordinateurs puissants",
+      specPc: "PC Windows",
+      specSystem: "Système",
+      specInternet: "Internet",
+      macCocoon: "M1 ou plus récent, 16 Go de mémoire (24 Go conseillés)",
+      macMax: "Puce M Pro ou M Max, 24 Go (32 Go conseillés)",
+      pcCocoon: "Processeur récent à 8 cœurs, 16 Go (24 Go ou plus conseillés)",
+      pcMax: "Pas encore offert",
+      space: "25 Go sur un disque SSD",
+      systems: "macOS 14 ou Windows 11",
+      internet: "Seulement pour télécharger, ou pour les comptes que vous connectez",
+      sizesHeading: "Quels ordinateurs",
+      specInstalledSize: "Espace libre",
       downloadArtifactBtn: "Télécharger",
       verifyHeading: "Vérifier votre téléchargement",
-      verifyBody: "Comparez l’empreinte du fichier avec celle publiée sous son format. Cette commande l’affiche :",
+      verifyBody: "Comparez l’empreinte du fichier avec celle-ci. La commande ci-dessous l’affiche :",
       needHelpLink: "Installation et premiers pas",
 
       helpTitle: "Aide",
       helpDocTitle: "Aide : installer et utiliser Cocoon",
-      helpDescription: "Installer Cocoon, faire une première tâche, choisir un format, utiliser le volet Word, un téléphone, les connexions et les modules, et garder le contrôle de vos fichiers.",
+      helpDescription: "Installer Cocoon, faire une première tâche, voir quels ordinateurs conviennent, utiliser le volet Word, un téléphone, les connexions et les modules, et garder le contrôle de vos fichiers.",
       helpLead: "Installez Cocoon, obtenez un premier résultat et gardez le contrôle de vos fichiers.",
       tocLabel: "Sujets d’aide",
       helpInstallHeading: "Installation",
-      helpInstallMac: "Mac (Apple Silicon et Intel) : ouvrez le fichier .dmg et glissez Cocoon dans Applications.",
+      helpInstallMac: "Mac (Apple Silicon) : ouvrez le fichier .dmg et glissez Cocoon dans Applications.",
       helpInstallWin: "Windows (x64 et ARM64) : lancez le fichier d’installation. Il installe Cocoon pour votre compte seulement, sans droits d’administrateur.",
-      helpInstallLinux: "Linux (x64 et ARM64) : extrayez le fichier .tar.gz et ouvrez le programme cocoon qu’il contient.",
-      helpInstallOffline: "Aucune connexion n’est nécessaire après le téléchargement.",
+      helpInstallOffline: "Cocoon télécharge ensuite son assistant, une seule fois. Après, aucune connexion n’est nécessaire.",
       helpFirstTaskHeading: "Votre première tâche",
       helpFirstStep1: "Ouvrez Cocoon et choisissez Français ou English.",
       helpFirstStep2: "Dites ce qu’il vous faut, ouvrez un fichier ou essayez un exemple.",
       helpFirstStep3: "Le document s’ouvre. Vos demandes suivantes s’écrivent dessous, et Cocoon marque ses modifications dans le texte.",
       helpFirstStep4: "Acceptez ou refusez chaque modification, puis enregistrez.",
-      helpSizesHeading: "Choisir un format",
-      helpSizesBody: "Les trois formats font les mêmes tâches. Choisissez selon la mémoire de votre ordinateur.",
-      helpSizeSmall: "Petit (8 Go de mémoire) : le plus petit téléchargement, pour la plupart des portables.",
-      helpSizeMedium: "Moyen (16 Go de mémoire) : pour les longs rapports, les chiffriers et plusieurs fichiers à la fois.",
-      helpSizeLarge: "Grand (24 Go de mémoire et plus) : pour le travail le plus exigeant. Une partie de ses données reste sur le disque SSD jusqu’à ce qu’elle soit utile.",
+      helpSizesHeading: "Quels ordinateurs",
+      helpSizesBody: "Cocoon existe en deux formats qui font les mêmes tâches. Il vérifie votre ordinateur et prend celui qui convient. Les ordinateurs de 8 Go de mémoire ne conviennent pas.",
+      helpSizeMedium: "Cocoon : 16 Go de mémoire ou plus.",
+      helpSizeLarge: "Cocoon Max : un Mac avec une puce M Pro ou M Max et 24 Go de mémoire ou plus. Pas encore offert sur un PC.",
       helpWordHeading: "Cocoon dans Microsoft Word",
       helpWordBody: "Dans Cocoon, ouvrez Réglages, puis Appareils, et choisissez Installer à côté de Microsoft Word. Un volet s’ouvre ensuite à côté de votre document. Votre texte va seulement à Cocoon, sur le même ordinateur, qui doit être ouvert. Word a besoin d’une connexion pour charger le script de compléments de Microsoft. Au travail, votre administrateur devra peut-être autoriser le volet.",
       helpPhoneHeading: "Cocoon sur votre téléphone",
@@ -489,149 +493,6 @@
     },
   };
 
-  function makeFallbackArtifacts(tierId, baseDl, baseInst) {
-    return {
-      "macos-arm64": {
-        filename: `Cocoon-${tierId}-macos-arm64.dmg`,
-        downloadUrl: `./releases/0.2.0/Cocoon-${tierId}-macos-arm64.dmg`,
-        downloadBytes: baseDl,
-        installedBytes: baseInst,
-        sha256: null,
-        buildStatus: "pending_macos_arm64_host_build",
-      },
-      "macos-x64": {
-        filename: `Cocoon-${tierId}-macos-x64.dmg`,
-        downloadUrl: `./releases/0.2.0/Cocoon-${tierId}-macos-x64.dmg`,
-        downloadBytes: baseDl - 20_000_000,
-        installedBytes: baseInst - 20_000_000,
-        sha256: null,
-        buildStatus: "pending_macos_x64_host_build",
-      },
-      "windows-x64": {
-        filename: `Cocoon-${tierId}-win32-x64-setup.exe`,
-        downloadUrl: `./releases/0.2.0/Cocoon-${tierId}-win32-x64-setup.exe`,
-        downloadBytes: baseDl + 20_000_000,
-        installedBytes: baseInst + 20_000_000,
-        sha256: null,
-        buildStatus: "pending_windows_host_build",
-      },
-      "windows-arm64": {
-        filename: `Cocoon-${tierId}-win32-arm64-setup.exe`,
-        downloadUrl: `./releases/0.2.0/Cocoon-${tierId}-win32-arm64-setup.exe`,
-        downloadBytes: baseDl,
-        installedBytes: baseInst,
-        sha256: null,
-        buildStatus: "pending_windows_arm64_host_build",
-      },
-      "linux-x64": {
-        filename: `Cocoon-${tierId}-linux-x64.tar.gz`,
-        downloadUrl: `./releases/0.2.0/Cocoon-${tierId}-linux-x64.tar.gz`,
-        downloadBytes: baseDl - 10_000_000,
-        installedBytes: baseInst - 20_000_000,
-        sha256: null,
-        buildStatus: "pending_linux_x64_host_build",
-      },
-      "linux-arm64": {
-        filename: `Cocoon-${tierId}-linux-arm64.tar.gz`,
-        downloadUrl: `./releases/0.2.0/Cocoon-${tierId}-linux-arm64.tar.gz`,
-        downloadBytes: baseDl - 20_000_000,
-        installedBytes: baseInst - 30_000_000,
-        sha256: null,
-        buildStatus: "pending_linux_arm64_host_build",
-      },
-    };
-  }
-
-  // For a page opened from the disk, where the manifest cannot be fetched. Same values as release-manifest.json.
-  const FALLBACK_MANIFEST = {
-    version: "0.2.0",
-    platforms: {
-      "macos-arm64": {
-        minimumOsEn: "macOS 14 Sonoma or newer on Apple Silicon (M1, M2, M3, M4)",
-        minimumOsFr: "macOS 14 Sonoma ou plus récent sur Apple Silicon (M1, M2, M3, M4)",
-        runtimeArchiveSha256: "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
-        buildStatusLabelEn: "Runtime & offline staging verified on Apple Silicon; v0.2.0 signed DMG pending release host build",
-        buildStatusLabelFr: "Moteur et empaquetage hors ligne vérifiés sur Apple Silicon ; DMG signé v0.2.0 en attente de compilation finale",
-        verifyCommand: "shasum -a 256 <filename>",
-      },
-      "macos-x64": {
-        minimumOsEn: "macOS 13 Ventura or newer on Intel 64-bit Mac (CPU runtime)",
-        minimumOsFr: "macOS 13 Ventura ou plus récent sur Mac Intel 64 bits (CPU)",
-        runtimeArchiveSha256: "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
-        buildStatusLabelEn: "Pending native Intel macOS x64 host build & qualification",
-        buildStatusLabelFr: "En attente de compilation et qualification natives Mac Intel x64",
-        verifyCommand: "shasum -a 256 <filename>",
-      },
-      "windows-x64": {
-        minimumOsEn: "Windows 11 64-bit (x64 AVX2/CPU fallback) — per-user installer",
-        minimumOsFr: "Windows 11 64 bits (x64 AVX2/repli CPU) — installateur par utilisateur",
-        runtimeArchiveSha256: "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
-        buildStatusLabelEn: "Pending native Windows x64 host build",
-        buildStatusLabelFr: "En attente de compilation native Windows x64",
-        verifyCommand: "Get-FileHash <filename> -Algorithm SHA256",
-      },
-      "windows-arm64": {
-        minimumOsEn: "Windows 11 ARM64 (CPU runtime) — per-user installer",
-        minimumOsFr: "Windows 11 ARM64 (CPU) — installateur par utilisateur",
-        runtimeArchiveSha256: "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98",
-        buildStatusLabelEn: "Pending native Windows ARM64 host build & qualification",
-        buildStatusLabelFr: "En attente de compilation et qualification natives Windows ARM64",
-        verifyCommand: "Get-FileHash <filename> -Algorithm SHA256",
-      },
-      "linux-x64": {
-        minimumOsEn: "Ubuntu 22.04+ / Debian / Fedora (x86_64 CPU runtime, portable .tar.gz)",
-        minimumOsFr: "Ubuntu 22.04+ / Debian / Fedora (CPU x86_64, archive portable .tar.gz)",
-        runtimeArchiveSha256: "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
-        buildStatusLabelEn: "Pending native Linux x64 host build & qualification",
-        buildStatusLabelFr: "En attente de compilation et qualification natives Linux x64",
-        verifyCommand: "sha256sum <filename>",
-      },
-      "linux-arm64": {
-        minimumOsEn: "Ubuntu 22.04+ / Debian / Fedora (aarch64 CPU runtime, portable .tar.gz)",
-        minimumOsFr: "Ubuntu 22.04+ / Debian / Fedora (CPU aarch64, archive portable .tar.gz)",
-        runtimeArchiveSha256: "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
-        buildStatusLabelEn: "Pending native Linux ARM64 host build & qualification",
-        buildStatusLabelFr: "En attente de compilation et qualification natives Linux ARM64",
-        verifyCommand: "sha256sum <filename>",
-      },
-    },
-    tiers: [
-      {
-        id: "small",
-        nameEn: "Small",
-        nameFr: "Petit",
-        targetRamGb: 8,
-        testedHardwareEn: "CPU-only verified on Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4.2 GB runtime RAM); Intel Mac, Windows, and Linux host builds pending native hardware qualification.",
-        testedHardwareFr: "Vérifié sur CPU Apple Silicon (Nanbeige4.3-3B Apache-2.0, ~4,2 Go RAM) ; Mac Intel, Windows et Linux en attente de qualification matérielle native.",
-        modelSha256: "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
-        pleSha256: null,
-        artifacts: makeFallbackArtifacts("small", 3_120_000_000, 3_480_000_000),
-      },
-      {
-        id: "medium",
-        nameEn: "Medium",
-        nameFr: "Moyen",
-        targetRamGb: 16,
-        testedHardwareEn: "Designed for 16 GB RAM computers (~11.4 GB runtime RAM, Inkling-2-Mini Apache-2.0); cross-platform host installer qualification in progress.",
-        testedHardwareFr: "Conçu pour ordinateurs 16 Go de RAM (~11,4 Go en exécution, Inkling-2-Mini Apache-2.0) ; qualification multiplateforme des installateurs en cours.",
-        modelSha256: "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
-        pleSha256: null,
-        artifacts: makeFallbackArtifacts("medium", 10_120_000_000, 10_480_000_000),
-      },
-      {
-        id: "large",
-        nameEn: "Large",
-        nameFr: "Grand",
-        targetRamGb: 24,
-        testedHardwareEn: "SSD strongly recommended for lazy SSD lookup shard loading (Qwen4-35B-A3B Apache-2.0); cross-platform host installer qualification in progress.",
-        testedHardwareFr: "SSD fortement recommandé pour le chargement paresseux du fichier auxiliaire (Qwen4-35B-A3B Apache-2.0) ; qualification multiplateforme en cours.",
-        modelSha256: "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
-        pleSha256: "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
-        artifacts: makeFallbackArtifacts("large", 37_630_000_000, 37_980_000_000),
-      },
-    ],
-  };
-
   function readSaved(key) {
     try {
       return window.localStorage.getItem(key);
@@ -648,13 +509,12 @@
     }
   }
 
-  /** The computer in use, or null on a phone or a tablet: Cocoon is not installed there. */
+  /** The computer in use, or null where Cocoon is not installed: a phone, a tablet, Linux. */
   function detectPlatform() {
     const ua = (navigator.userAgent || "").toLowerCase();
-    if (/android|iphone|ipad|ipod/.test(ua)) return null;
+    if (/android|iphone|ipad|ipod|linux/.test(ua)) return null;
     const isArm = /\barm64\b|aarch64/.test(ua);
     if (ua.includes("windows")) return isArm ? "windows-arm64" : "windows-x64";
-    if (ua.includes("linux")) return isArm ? "linux-arm64" : "linux-x64";
     return "macos-arm64";
   }
 
@@ -667,25 +527,17 @@
   const detected = detectPlatform();
   let locale = firstLocale();
   let platform = detected || "macos-arm64";
-  let manifest = FALLBACK_MANIFEST;
+  /** What is published. Null until it is read, or when it cannot be. */
+  let manifest = null;
 
   const words = () => TRANSLATIONS[locale];
-  /** The text of a manifest entry in the language of the page: `nameEn`, `nameFr`. */
-  const local = (entry, name) => entry[name + (locale === "fr" ? "Fr" : "En")] || "";
-
-  function formatGigabytes(bytes) {
-    const gb = (bytes / 1e9).toFixed(2);
-    return locale === "fr" ? `${gb.replace(".", ",")}\u00a0Go` : `${gb} GB`;
-  }
-
   /** An installer exists once its own build has given a checksum; until then its link would lead nowhere. */
   function isPublished(artifact) {
     return Boolean(artifact && artifact.sha256) && !String(artifact.buildStatus || "").startsWith("pending_");
   }
 
-  function setText(root, selector, text) {
-    const el = root.querySelector(selector);
-    if (el) el.textContent = text;
+  function setText(id, text) {
+    document.getElementById(id).textContent = text;
   }
 
   function applyTranslations() {
@@ -721,61 +573,32 @@
     if (!cta) return;
     const dict = words();
     if (detected) {
-      const system = detected.split("-")[0];
-      cta.textContent = { macos: dict.heroCtaMac, windows: dict.heroCtaWin, linux: dict.heroCtaLinux }[system];
+      cta.textContent = detected.startsWith("macos") ? dict.heroCtaMac : dict.heroCtaWin;
       cta.setAttribute("href", `./download.html#${detected}`);
     }
     const note = document.getElementById("release-note");
-    note.hidden = manifest.tiers.some((tier) => Object.values(tier.artifacts).some(isPublished));
-    note.textContent = dict.releasePending.replace("{version}", manifest.version);
-  }
-
-  function checksumLines(tier, artifact, platformInfo) {
-    const lines = [artifact.filename];
-    lines.push(isPublished(artifact) ? `Installer SHA-256: ${artifact.sha256}` : local(platformInfo, "buildStatusLabel"));
-    if (tier.modelSha256) lines.push(`Model SHA-256: ${tier.modelSha256}`);
-    if (tier.pleSha256) lines.push(`SSD data SHA-256: ${tier.pleSha256}`);
-    if (platformInfo.runtimeArchiveSha256) lines.push(`Runtime SHA-256: ${platformInfo.runtimeArchiveSha256}`);
-    return lines.join("\n");
-  }
-
-  function renderTier(card, tier, platformInfo, anyPublished) {
-    const dict = words();
-    const artifact = tier.artifacts[platform];
-    const published = isPublished(artifact);
-    const memory = `${tier.targetRamGb}${locale === "fr" ? "\u00a0Go" : " GB"}${tier.id === "large" ? "+" : ""}`;
-    setText(card, "[data-tier-name]", local(tier, "name"));
-    setText(card, "[data-tier-ram]", dict.memoryOf.replace("{size}", memory));
-    setText(card, "[data-tier-download-size]", formatGigabytes(artifact.downloadBytes));
-    setText(card, "[data-tier-installed-size]", formatGigabytes(artifact.installedBytes));
-    setText(card, "[data-tier-hardware]", local(tier, "testedHardware"));
-    setText(card, "[data-tier-sha256]", checksumLines(tier, artifact, platformInfo));
-
-    const link = card.querySelector("[data-tier-download-link]");
-    link.hidden = !published;
-    link.setAttribute("href", artifact.downloadUrl);
-    link.setAttribute("download", artifact.filename);
-    link.textContent = `${dict.downloadArtifactBtn} (${local(tier, "name")})`;
-    // When no size is published, it is said once, above.
-    card.querySelector("[data-tier-pending]").hidden = published || !anyPublished;
+    note.hidden = !manifest || Object.values(manifest.platforms).some(isPublished);
+    if (manifest) note.textContent = dict.releasePending.replace("{version}", manifest.version);
   }
 
   function renderDownloads() {
-    const container = document.getElementById("tier-cards-container");
-    if (!container) return;
-    const platformInfo = manifest.platforms[platform];
+    const link = document.getElementById("download-link");
+    if (!link) return;
+    const dict = words();
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.platform === platform));
     });
-    setText(document, "#platform-requirement", local(platformInfo, "minimumOs"));
-    setText(document, "#verify-command-code", platformInfo.verifyCommand);
-    const anyPublished = manifest.tiers.some((tier) => isPublished(tier.artifacts[platform]));
-    document.getElementById("platform-pending").hidden = anyPublished;
-    document.getElementById("verify").hidden = !anyPublished;
-    container.querySelectorAll("[data-tier-card]").forEach((card) => {
-      const tier = manifest.tiers.find((entry) => entry.id === card.dataset.tierCard);
-      if (tier) renderTier(card, tier, platformInfo, anyPublished);
-    });
+    setText("platform-requirement", platform.startsWith("macos") ? dict.requirementMac : dict.requirementWin);
+    const installer = manifest && manifest.platforms[platform];
+    const published = isPublished(installer);
+    link.hidden = !published;
+    document.getElementById("platform-pending").hidden = published;
+    document.getElementById("verify").hidden = !published;
+    if (!published) return;
+    link.setAttribute("href", installer.downloadUrl);
+    link.setAttribute("download", installer.filename);
+    setText("installer-sha256", installer.sha256);
+    setText("verify-command-code", installer.verifyCommand);
   }
 
   function loadManifest() {
@@ -783,18 +606,18 @@
     fetch("./release-manifest.json")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!data || !Array.isArray(data.tiers) || !data.platforms) return;
+        if (!data || !data.platforms) return;
         manifest = data;
         render();
       })
       .catch(() => {
-        // The values written in this file stay on the page.
+        // Then nothing is offered: the page says « not published yet ».
       });
   }
 
   function platformFromHash() {
     const wanted = window.location.hash.slice(1);
-    if (ALL_PLATFORMS.includes(wanted)) platform = wanted;
+    if (PLATFORMS.includes(wanted)) platform = wanted;
   }
 
   function setUpTheme() {
