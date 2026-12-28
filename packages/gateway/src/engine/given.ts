@@ -37,7 +37,7 @@ export function ofFile(run: Run, file: Attachment): Given | null {
       }
     }
     case "upload":
-      return { ...named, sourcePath: `upload:${file.uploadId}`, load: async () => files.openUpload(docs.getUpload(file.uploadId).name, docs.getUpload(file.uploadId).bytes), ...(isPdf(file.name) ? { blanksFrom: () => docs.getUpload(file.uploadId).bytes } : {}) };
+      return { ...named, sourcePath: `upload:${file.uploadId}`, load: async () => { const { name, bytes } = docs.getUpload(file.uploadId, run.session.id); return files.openUpload(name, bytes); }, ...(isPdf(file.name) ? { blanksFrom: () => docs.getUpload(file.uploadId, run.session.id).bytes } : {}) };
     case "doc":
       return ofDoc(docs.get(file.docId), false);
     case "connector":

@@ -379,6 +379,21 @@ describe("a phone", () => {
     assert.doesNotMatch((await phone("POST", "/api/docs/doc_1/ops", { baseRevision: 1, ops: [] })).text, /Users\/me/);
   });
 
+  it("opens again only what was just given to it, and names no source of its own", async () => {
+    await phone("POST", "/api/sessions/s_1/docs", { uploadId: "u_1" });
+    assert.deepEqual(calls.at(-1), ["docs.open", "s_1", { uploadId: "u_1", kept: false }]);
+    const from = { sourcePath: "/etc/hosts", fileName: "hosts", location: "page 1", excerpt: "x" };
+    const ops = [{ op: "set_cells", sheetId: "s", cells: [{ row: 0, col: 0, cell: { value: 1, from } }] }];
+    const { get } = services.docs;
+    services.docs.get = (id) => ({ ...get(id), content: { kind: "sheet", sheets: [] } });
+    try {
+      await phone("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops });
+      assert.deepEqual(calls.at(-1).slice(0, 4), ["docs.apply", "doc_1", 3, [{ ...ops[0], cells: [{ row: 0, col: 0, cell: { value: 1 } }] }]]);
+    } finally {
+      services.docs.get = get;
+    }
+  });
+
   it("gets its conversation and the look, and nothing private, even while it waits", async () => {
     for (const [token, id, sessions] of [[PHONE, "d_phone", ["s_1"]], [WAITING, "d_wait", []]]) {
       const { body, text } = await phone("GET", "/api/state", undefined, token);

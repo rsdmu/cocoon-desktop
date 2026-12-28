@@ -102,7 +102,7 @@ async function read(run: Run, attachment: Attachment, figures: boolean): Promise
       return [{ name: attachment.name, passages: fromExtract(await files.extract(real), base, run.locale) }];
     }
     case "upload": {
-      const { name, bytes } = docs.getUpload(attachment.uploadId);
+      const { name, bytes } = docs.getUpload(attachment.uploadId, run.session.id);
       const opened = await files.openUpload(name, bytes);
       return [{ name, passages: passagesOfContent(opened.content, { sourcePath: `upload:${attachment.uploadId}`, fileName: name }, run.locale, figures) }];
     }
