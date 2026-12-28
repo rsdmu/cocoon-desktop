@@ -81,8 +81,13 @@ export class CitationFilter {
   private since = "";
   private told = "";
   private dropped = false;
+  private headed = false;
+  private readonly heads: string[];
 
-  constructor(private readonly passages: Passage[]) {}
+  /** `read`: all that the model was given, when it is more than what the numbers name. */
+  constructor(private readonly passages: Passage[], read: readonly Passage[] = passages) {
+    this.heads = [...new Set(read.flatMap(({ head }) => head ?? []))];
+  }
 
   push(text: string): string {
     this.held += text;
@@ -100,7 +105,7 @@ export class CitationFilter {
       this.held = this.held.slice(from);
       const close = this.held.indexOf("]");
       if (close < 0) {
-        if (/^ ?\[(?:sources? ?)?[\d\s,;–-]*$/i.test(this.held) || /^ ?\[(?:s|so|sou|sour|sourc)$/i.test(this.held)) return out;
+        if (this.heads.some((head) => head.startsWith(this.held.trimStart())) || /^ ?\[(?:sources? ?)?[\d\s,;–-]*$/i.test(this.held) || /^ ?\[(?:s|so|sou|sour|sourc)$/i.test(this.held)) return out;
         const lead = this.held.indexOf("[") + 1;
         out += this.follow(this.tidy(this.held.slice(0, lead)));
         this.held = this.held.slice(lead);
@@ -120,8 +125,8 @@ export class CitationFilter {
   /** « word  . » after a dropped mark reads « word. » */
   private tidy(text: string): string {
     if (!text) return text;
-    const out = this.dropped ? text.replace(/^ (?=[.,;:!?)])/, "") : text;
-    this.dropped = false;
+    const out = this.headed ? text.replace(/^ /, "") : this.dropped ? text.replace(/^ (?=[.,;:!?)])/, "") : text;
+    this.dropped = this.headed = false;
     return out;
   }
 
@@ -142,6 +147,11 @@ export class CitationFilter {
   }
 
   private mark(raw: string): string {
+    // Copied by the model: the source says it already.
+    if (this.heads.includes(raw.trimStart())) {
+      this.headed = !raw.startsWith(" ");
+      return "";
+    }
     const match = /^( ?)\[(?:sources? ?)?(\d+(?:\s*[,;]\s*\d+)*)\]$/i.exec(raw);
     if (!match) return this.follow(raw);
     const said = this.saidBefore();

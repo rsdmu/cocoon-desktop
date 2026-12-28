@@ -166,7 +166,7 @@ function quoted(sources: Source[], passage: Read, quote: string, open?: Source):
   const from = Math.max(0, found.text.indexOf(text));
   const all = found.starts ?? [];
   const starts = all.filter((_, i) => (all[i + 1]?.at ?? Infinity) > from && all[i]!.at < from + text.length).map(({ at: start, location }) => ({ at: Math.max(0, start - from), location }));
-  return { text, starts, citation: { ...found.citation, location: starts[0]?.location ?? found.citation.location, excerpt: text } };
+  return { text, starts, citation: { ...found.citation, location: starts[0]?.location ?? found.citation.location, excerpt: text.replace(found.head ?? "", "").trim() } };
 }
 
 /** An answer on the right. Any other result is given as words when it comes where an answer was due. */
@@ -180,7 +180,7 @@ export function giveAnswer(run: Run, outcome: Outcome, given: Source[], open?: S
       const passage = passages[c.n - 1] ?? quoted(sources, c.passage, c.quote, open);
       if (passage) passages[c.n - 1] = passage;
     }
-    const filter = new CitationFilter(passages);
+    const filter = new CitationFilter(passages, sources.flatMap((source) => source.passages));
     run.live.say(filter.push(outcome.text.replace(/ ?\[(\d{1,3})\]/g, " [$1]")) + filter.end());
     cite(run, filter.used);
   } else if (outcome.kind === "cells") run.live.say(outcome.cells.map((c) => `${c.sheet}!${c.ref} ${c.formula}`).join("\n"));

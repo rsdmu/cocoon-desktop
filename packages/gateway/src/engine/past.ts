@@ -25,7 +25,7 @@ function passagesFrom(run: Run, { conversation, asked, answers }: Exchange): Pas
     const pieces = passagesOf(text, base, () => day);
     const scores = rank(pieces.map((piece) => piece.text), request);
     const best = pieces.map((_, i) => i).sort((a, b) => scores[b]! - scores[a]! || a - b).slice(0, PIECES).sort((a, b) => a - b);
-    return best.map((i) => ({ text: `${who} ${pieces[i]!.text}`, citation: pieces[i]!.citation }));
+    return best.map((i) => ({ text: `${who} ${pieces[i]!.text}`, head: who, citation: pieces[i]!.citation }));
   };
   return [
     ...said(asked.text, asked, SAY.askedThen(locale, day)),

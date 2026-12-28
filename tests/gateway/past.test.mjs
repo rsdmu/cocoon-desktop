@@ -6,6 +6,7 @@ import { readSourceRef } from "../../packages/shared/dist/workspace.js";
 import { load } from "./_dist.mjs";
 
 const { askedBefore } = await load("gateway/memory/past.js");
+const { giveAnswer } = await load("gateway/engine/harness.js");
 const { messageFor } = await load("gateway/http/scope.js");
 
 const DAY = 86_400_000;
@@ -83,6 +84,7 @@ describe("what asks for a conversation of before", () => {
     "Did we win the war of 1812?",
     "On n’a pas de chauffage, que faire ?",
     "What was the last conversation of Romeo and Juliet?",
+    "What went wrong in our last conversation with the landlord?",
     "What happened in the last conversation between Kennedy and Khrushchev?",
     "What happened in the last conversation before the war?",
     "Quelle fut la dernière conversation de Socrate ?",
@@ -119,6 +121,26 @@ describe("the answer comes from what was said", () => {
     assert.match(work.sessions.getMessage(from.messageId).text, /^The landlord wants/);
   });
 
+  it("who said it and the day, copied by the model, do not reach the screen", async () => {
+    const copied = ({ messages }) => {
+      const [first, second] = messages.at(-1).content.match(/\[\w+ \d+, the [^\]]+\]/g);
+      return `${first} The landlord wants 500 $ [1]. He may not ask ${second} for a deposit [2]. See [the lease], ${first}`;
+    };
+    const work = box({ said: [LANDLORD], answers: [copied] });
+    const m = await work.asking("What did we say about the deposit?");
+    assert.equal(m.text, "The landlord wants 500 $ [1]. He may not ask for a deposit [2]. See [the lease],");
+    assert.ok(m.citations.every(({ excerpt }) => !excerpt.includes("[")));
+  });
+
+  it("the same for an answer that code checked", () => {
+    const message = { citations: [] };
+    const run = { locale: "en", session: { id: "s" }, live: { message, closed: false, say: (words) => { message.text = words; }, note: () => undefined } };
+    const passages = ["[May 2, the person wrote]", "[May 2, the assistant answered]"].map((head, i) => ({ head, text: `${head} The hall is ${["blue", "green"][i]}.`, citation: { sourcePath: "conversation:s_1/m_1", fileName: "Hall", location: "May 2", excerpt: "" } }));
+    const passage = { doc: "d1", place: { kind: "paragraph", n: 1 }, text: passages[0].text };
+    giveAnswer(run, { kind: "answer", text: "[May 2, the assistant answered] It is blue [1].", citations: [{ n: 1, passage, quote: "" }], findings: [], notes: [] }, [{ name: "Hall", passages }]);
+    assert.deepEqual([message.text, message.citations[0].excerpt], ["It is blue [1].", "The hall is blue."]);
+  });
+
   it("in French, and the day is said in French", async () => {
     const work = box({ said: [LANDLORD, PARTY], answers: ["C’était 120 $ [1]."] });
     await work.asking("Qu’est-ce qu’on a dit sur le dépôt ?");
@@ -131,6 +153,8 @@ describe("the answer comes from what was said", () => {
       await work.asking("What did we talk about last time?");
       assert.match(work.read(), /wrote\] The landlord wants[\s\S]*wrote\] And the keys/);
       assert.doesNotMatch(work.read(), /paint/);
+      await work.asking("What did we decide about paint?");
+      assert.equal(work.read().match(/What did we decide/g).length, 1);
     }
   });
 
