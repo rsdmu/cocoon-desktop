@@ -12,7 +12,7 @@ A box is ticked only with proof: a link to the run, the file or the setting. Who
 - [ ] Each advertised computer measured: first words, speed, memory. If it fails, a smaller model or no support — *backend, on computers the owner provides*
 
 **Safe**
-- [ ] Whole journey tested with the network blocked, on a clean machine, for each installer — *reviewer, once installers exist*
+- [ ] Whole journey tested with the network blocked, on a clean machine, for each installer. Done on 28 December 2026 with the installed macOS arm64 app, on the computer that built it: every outside address refused by the system, ten everyday acts in both languages, scripted assistant. Left: a clean machine, Windows, Linux, a real model — *reviewer*
 - [ ] No unapproved action, data leak or destructive edit in any test. One is enough to stop the release — *reviewer*
 - [ ] Electron (45.8.2 today) still receives security fixes on the day of the release, and the sandbox retested with it — *backend*
 - [ ] A newer installer opened over an older Cocoon, on each system: work, settings and the assistant's files stay. Cocoon has no update of its own: the signature of the installer is what protects it — *reviewer, once installers exist*
@@ -20,12 +20,12 @@ A box is ticked only with proof: a link to the run, the file or the setting. Who
 
 **Clean**
 - [ ] `test:health`, `test:style`, `test:lines`, `test:licenses`, `test:gateway`, `test:ui`, `test:e2e` and `test:python` all pass on the release commit — *reviewer, on the release commit*
-- [ ] CI runs all of them, with read-only tokens and actions pinned by hash — *backend*
+- [x] CI runs all of them, with read-only tokens and actions pinned by hash: [ci.yml](../.github/workflows/ci.yml), [installers.yml](../.github/workflows/installers.yml) — *backend*
 - [ ] Git history searched for secrets, client files and restricted data. Searched on 27 December 2026 in every pushed branch: no secret or client file found. To do again on the release commit — *reviewer*
 
 **Rights**
-- [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline. The build now refuses them; only the macOS arm64 installer was built and opened — *backend, checked by the reviewer in each installer*
-- [ ] SBOM and NOTICE made from the installers themselves, not only from the source. Written for all, seen in the macOS arm64 installer only — *backend*
+- [ ] PyMuPDF (AGPL) and Goose absent from every installer, scanned PDFs retested offline. The build refuses them, and [the three installers](https://github.com/rsdmu/cocoon-desktop/actions/runs/52348341589) (macOS arm64, Windows x64, Linux x64) pass that check and read a scanned PDF. Left: the scan with the network refused, on Windows and Linux — *reviewer*
+- [ ] SBOM and NOTICE made from the installers themselves, not only from the source. Checked in [the three installers](https://github.com/rsdmu/cocoon-desktop/actions/runs/52348341589). Left: NSIS, in the Windows installer, is not credited — *backend*
 - [ ] Every dependency, font, model and dataset has a known, compatible licence and a pinned hash — *backend; owner for the datasets*
 - [ ] Export: the current Guide to Canada's Export Controls checked for source and installers ([EXPORT.md](legal/EXPORT.md)) — *owner*
 - [ ] EU Cyber Resilience Act: role decided (below) — *owner*
