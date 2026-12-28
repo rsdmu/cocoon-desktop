@@ -48,10 +48,16 @@ describe("the search of the folders", () => {
   it("never says that there is nothing while files are left", async () => {
     const told = [];
     const look = () => search.searchFolders("note", ["/one"], (files) => told.push(files));
+    const [nothing, more] = ["I found nothing about this in the files I could read.", " I have not read them all yet, ask again and I go on."];
+    const says = (en, fr) => assert.rejects(look(), (error) => (assert.deepEqual([error.code, error.words.en], ["unsupported", en]), assert.match(error.words.fr, fr), true));
     report = () => ({ unreadableFiles: [], leftFiles: ["plan.pdf"], changed: true });
-    await assert.rejects(look(), (error) => error.words.en.includes("plan.pdf") && error.words.fr.includes("plan.pdf"));
+    await says(nothing + more, /pu lire\. Je ne les ai pas encore tous lus, redemandez et je continue\.$/);
+    report = () => ({ unreadableFiles: ["torn.pdf"], leftFiles: ["plan.pdf"], changed: true });
+    await says(`${nothing} I could not read torn.pdf: the answer may be there.${more}`, /pas pu lire torn\.pdf.*peut-être\. Je ne les ai pas encore tous lus/);
+    report = () => ({ unreadableFiles: ["torn.pdf"], leftFiles: [], changed: true });
+    await says(`${nothing} I could not read torn.pdf: the answer may be there.`, /peut-être\.$/);
     report = () => ({ unreadableFiles: [], leftFiles: [], changed: true });
-    assert.deepEqual([await look(), told], [[], [1]], "and nothing is told once all is read");
+    assert.deepEqual([await look(), told], [[], [1, 1]], "and nothing is told once all is read");
   });
 
   it("seals the index again only when it changed", async () => {

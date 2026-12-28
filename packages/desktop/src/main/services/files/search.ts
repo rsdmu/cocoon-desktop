@@ -68,7 +68,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
         const report = await office.run<{ unreadableFiles: string[]; leftFiles: string[]; changed: boolean }>("docs_index_folder", { folderPath: folder, indexPath, seconds: SECONDS });
         changed = report.changed || !before;
         const { results } = await office.run<{ results: Citation[] }>("docs_search", { query, indexPath, limit: 100 });
-        return { results, unread: [...report.unreadableFiles, ...report.leftFiles], left: report.leftFiles.length };
+        return { results, unread: report.unreadableFiles, left: report.leftFiles.length };
       } finally {
         // Also after a failure: a large folder goes on from here the next time. A journal means a file half written.
         // The permission can have been removed meanwhile.
@@ -109,7 +109,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
         .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))
         .slice(0, 12);
       // « Nothing about this » would be false: the answer may be in a file that was not read.
-      if (!shown.length && unread.length) throw fail.notFoundNorRead(unread);
+      if (!shown.length && (unread.length || left)) throw fail.notFoundNorRead(unread, left > 0);
       return shown;
     },
   };
