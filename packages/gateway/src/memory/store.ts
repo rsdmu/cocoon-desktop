@@ -103,9 +103,11 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
   }
 
   const open: MemoryPort["open"] = ({ sessionId, device }) => {
-    if (device.kind === "phone" || device.scope.sessionId !== null || device.scope.docId !== null) return "phone";
+    const { useMemory, memoryOnPhone } = settings.get();
+    const isPhone = device.kind === "phone" || device.scope.sessionId !== null || device.scope.docId !== null;
+    if (isPhone && !(useMemory && memoryOnPhone && device.scope.canEdit)) return "phone";
     if (!sessions.remembers(sessionId)) return "without";
-    return settings.get().useMemory ? "open" : "off";
+    return useMemory ? "open" : "off";
   };
 
   function keep({ text, session }: Parameters<MemoryPort["keep"]>[0]): ReturnType<MemoryPort["keep"]> {
