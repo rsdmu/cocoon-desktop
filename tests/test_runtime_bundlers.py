@@ -349,6 +349,9 @@ def test_what_is_inside_the_engine_is_credited_on_the_systems_that_have_it(tmp_p
         notice = (tmp_path / platform / "NOTICE").read_text(encoding="utf-8")
         parts = [item["name"] for item in json.loads((tmp_path / platform / "sbom.cdx.json").read_text(encoding="utf-8"))["components"]]
         assert ("- BoringSSL " in notice) == ("BoringSSL" in parts) == (platform == "macos-arm64")
+        # The part for graphics cards of a PC.
+        for name in ("Shaderc", "glslang", "SPIRV-Tools", "SPIRV-Headers"):
+            assert (f"- {name} " in notice) == (name in parts) == (platform == "linux-x64")
         assert "cpp-httplib" in parts and "Copyright (c) 2017 yhirose" in notice
 
 
