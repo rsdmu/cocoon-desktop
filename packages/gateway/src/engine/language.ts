@@ -18,7 +18,14 @@ export function keywords(text: string): string[] {
     .map(stem);
 }
 
-export const stem = (word: string): string => (word.length > 4 ? word.replace(/(es|s|x)$/, "") : word);
+/** One form for a word and its plural: « factures » and « facture », « boxes » and « box », « policies » and « policy ». */
+export function stem(word: string): string {
+  if (word.length < 4 || !"sxey".includes(word.at(-1)!)) return word;
+  const one = word.replace(/(?<=ss|x|ch|sh)es$|(?<!s)s$|(?<=u)x$/, "").replace(/(?<=x)e$/, "").replace(/(?<=.{3})y$/, "ie");
+  return one.length > 4 ? one.replace(/(?<!i)e$/, "") : one;
+}
+/** The word that a stem comes from, or its plural, in a text. */
+export const formsOf = (one: string): string => `\\b${one.replace(/ie$/, "(?:ie|y)")}(?:es?|s|x)?\\b`;
 
 /** Tokens of a small model, estimated high on purpose: French costs more than English. */
 export const tokens = (text: string): number => Math.ceil(text.length / 3.4);

@@ -1,4 +1,4 @@
-import { fold, keywords, stem, words } from "../engine/language.js";
+import { fold, formsOf, keywords, stem, words } from "../engine/language.js";
 import { isOnWriting } from "./ways.js";
 
 /** Which lines serve a request, by code: on how to write, for each text that is written; a fact, when the request speaks of it. */
@@ -30,7 +30,7 @@ export function topicsOf(text: string, asked: boolean): Set<string> {
 export function subjectsOf(topics: ReadonlySet<string>): Array<(said: string) => boolean> {
   const own = [...topics].filter((topic) => !topic.startsWith("="));
   const others = [...topics].filter((topic) => topic.startsWith("=")).map((topic) => SAME[Number(topic.slice(1))]![0]);
-  const word = (one: string): RegExp => new RegExp(`\\b${one}(?:es|s|x)?\\b`);
+  const word = (one: string): RegExp => new RegExp(formsOf(one));
   return [
     ...others.map((way) => { const ways = [way, ...own.filter((one) => way.test(one)).map(word)]; return (said: string) => ways.some((one) => one.test(said)); }),
     ...own.filter((one) => !others.some((way) => way.test(one))).map((one) => { const way = word(one); return (said: string) => way.test(said); }),
