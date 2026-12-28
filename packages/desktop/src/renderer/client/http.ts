@@ -223,16 +223,15 @@ function upload(wire: Wire, file: File, onProgress?: (part: number) => void, sto
 }
 
 /** The sound goes as it is: no JSON around it. */
-async function dictate(wire: Wire, id: string, part: number, last: boolean, wav: Blob, signal?: AbortSignal): Promise<{ text: string }> {
-  const query = { part: String(part), last: last ? "1" : undefined };
-  const response = await fetch(wire.address(`/api/voice/dictations/${encodeURIComponent(id)}`, query), {
+async function sendWav<T>(wire: Wire, path: string, query: Record<string, string | undefined>, wav: Blob, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(wire.address(path, query), {
     method: "POST", headers: { ...wire.bearer(), "content-type": "audio/wav" }, body: wav, cache: "no-store", signal,
   }).catch(() => {
     throw offline();
   });
   const body = parse(await response.text().catch(() => ""));
   if (!response.ok) throw wire.failed(response.status, body);
-  return body as { text: string };
+  return body as T;
 }
 
 /** The choices leave one after the other: one that never ends would hold those made after it. */
@@ -248,6 +247,7 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
   const doc = (one: string) => `/api/docs/${id(one)}`;
   const connector = (one: string) => `/api/connectors/${id(one)}`;
   const plugin = (one: string) => `/api/plugins/${id(one)}`;
+  const recording = (one: string) => `/api/recordings/${id(one)}`;
 
   return {
     hello: (key, kind, name) => post("/api/hello", { key, kind, name }),
@@ -341,8 +341,16 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     rollbackModel: () => post("/api/model/rollback"),
     prepareVoice: () => post("/api/voice/prepare"),
     cancelVoice: () => post("/api/voice/cancel"),
-    dictate: (...said) => dictate(wire, ...said),
+    dictate: (one, part, last, wav, signal) => sendWav(wire, `/api/voice/dictations/${id(one)}`, { part: String(part), last: last ? "1" : undefined }, wav, signal),
     dropDictation: (one) => remove(`/api/voice/dictations/${id(one)}`),
+    recordings: (one) => get(`${session(one)}/recordings`),
+    createRecording: (one, title) => post(`${session(one)}/recordings`, { title }),
+    patchRecording: (one, values) => patch(recording(one), values),
+    sendSound: (one, part, wav) => sendWav(wire, `${recording(one)}/sound`, { part: String(part) }, wav),
+    deleteSound: (one) => remove(`${recording(one)}/sound`),
+    recordingLines: (one, from) => get(`${recording(one)}/lines`, { from: String(from) }),
+    typeInRecording: (one, text) => post(`${recording(one)}/typed`, { text }),
+    moveRecording: (one, to) => post(`${recording(one)}/${to}`),
     diagnostics: () => get("/api/diagnostics"),
     licences: async () => (await get<{ text: string }>("/api/licences")).text,
   };

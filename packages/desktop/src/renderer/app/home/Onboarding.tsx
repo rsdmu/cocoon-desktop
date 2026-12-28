@@ -7,7 +7,7 @@ import { homeWords } from "../../i18n/home.js";
 import { ownLocale, useT } from "../../i18n/index.js";
 import { Button, Segment } from "@cocoon/kit";
 import { goOnIn } from "../chat/composer/drafts.js";
-import { gigabytes, isAtWork, isBroken, isTight, leftOf, sizeOf, memoryWords } from "./ModelSetup.js";
+import { gigabytes, isAtWork, isBroken, isTight, leftOf, sizeOf, weakWords } from "./ModelSetup.js";
 
 const LANGUAGES = [{ id: "en", label: "English" }, { id: "fr", label: "Français" }];
 
@@ -48,7 +48,7 @@ export function Onboarding() {
     <div className="hm-first" data-testid="onboarding">
       <header>
         <h1>{t(weak ? "neverHere" : "welcome")}</h1>
-        <p>{weak ? `${memoryWords(t, model, locale)} ${t("nothingTaken")}` : t("promise")}</p>
+        <p>{weak ? `${weakWords(t, model, locale)} ${t("nothingTaken")}` : t("promise")}</p>
       </header>
       <Segment
         label={t("language")}

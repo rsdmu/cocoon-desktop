@@ -215,23 +215,6 @@ function detectCpuAndIsa(
         },
       };
     }
-    const features = [
-      safeExecFile("sysctl", ["-n", "machdep.cpu.features"], timeoutMs) ?? "",
-      safeExecFile("sysctl", ["-n", "machdep.cpu.leaf7_features"], timeoutMs) ?? "",
-    ]
-      .join(" ")
-      .toLowerCase();
-    const tokens = new Set(features.split(/\s+/).filter(Boolean));
-    return {
-      cpuModel,
-      cpuCores,
-      isaFlags: {
-        avx2: tokens.has("avx2"),
-        fma: tokens.has("fma"),
-        f16c: tokens.has("f16c"),
-        neon: false,
-      },
-    };
   }
 
   if (platform === "linux") {
@@ -277,17 +260,6 @@ function detectGpu(
         name: `${cpuModel} Integrated GPU`,
         vramGb: round2(totalRamGb * 0.75),
         unifiedMemory: true,
-      };
-    }
-    const ioregOut = safeExecFile("ioreg", ["-rc", "IOAccelerator"], timeoutMs);
-    if (ioregOut && ioregOut.length > 0) {
-      const modelMatch = ioregOut.match(/"model"\s*=\s*"([^"]+)"/i);
-      return {
-        available: true,
-        backend: "metal",
-        name: modelMatch ? modelMatch[1] : "macOS Metal GPU",
-        vramGb: round2(Math.min(totalRamGb * 0.5, 8)),
-        unifiedMemory: false,
       };
     }
     return { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
