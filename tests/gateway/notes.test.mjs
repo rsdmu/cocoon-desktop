@@ -23,10 +23,11 @@ function meetingOf(lines, more = {}) {
 }
 
 /** The answer to « Write the notes »: `answers` are what the model says, one for each part. */
-async function notes(lines, answers, { request = "Write the notes of this meeting", more, model = saying(...answers) } = {}) {
+async function notes(lines, answers, { request = "Write the notes of this meeting", more, model = saying(...answers), onBox = () => undefined } = {}) {
   const { spoken, recording } = meetingOf(lines, more);
   const recordings = { get: () => ({ sessionId: box.session.id, ...recording }), lines: (_id, from) => ({ lines: spoken.slice(from, from + 100), total: spoken.length }) };
   const box = setup({ model, recordings });
+  onBox(box);
   const message = await box.ask(request, { recordingId: "r_1" });
   return { message, text: message.text, calls: model.calls, box };
 }
@@ -120,6 +121,24 @@ describe("the notes of a meeting", () => {
       assert.deepEqual(asked.map(({ think, kind, maxTokens, shape }) => [think, kind, maxTokens, shape]), Array(2).fill([true, "rewrite", 532, undefined]));
       assert.equal(profileFor(name).thinking.budgetTokens, 768);
     }
+  });
+
+  it("an assistant that was put away for the meeting is waited for in plain words, once", async () => {
+    let away = true;
+    const waited = [];
+    const local = async () => {
+      if (away) waited.push(live());
+      away = false;
+      return null;
+    };
+    const model = { ...saying("DECIDED 2: The club skates on Sunday."), isAway: () => away, local };
+    const told = ({ steps }) => steps.map(({ label, status }) => `${label.en} ${status}`);
+    let live;
+    const said = () => notes(CLUB, [], { model, onBox: ({ events }) => (live = () => events.filter(({ type }) => type === "step").map(({ step }) => `${step.label.en} ${step.status}`)) });
+    const back = "Bringing the assistant back. It was put away while you recorded.";
+    assert.deepEqual(told((await said()).message), [`${back} done`, "Writing done"]);
+    assert.deepEqual(waited, [[`${back} running`]]);
+    assert.deepEqual(told((await said()).message), ["Writing done"]);
   });
 
   it("only of a meeting that is finished, of this conversation, from this computer; asked again, it is the same meeting", async () => {

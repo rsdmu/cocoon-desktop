@@ -259,6 +259,8 @@ export interface ModelPort {
   }): Promise<string>;
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;
+  /** It gave its memory to a meeting that was recorded, and is not back yet. */
+  isAway?(): boolean;
   /** The person begins to write: what takes time to load is loaded now. */
   warm?(): void;
   dispose(): Promise<void>;

@@ -1,4 +1,4 @@
-import { askedLanguage, daysSaid, FIRST_LINES, numbersSaid } from "@cocoon/harness";
+import { askedLanguage, daysSaid, FIRST_LINES, numbersSaid, type LocalModel } from "@cocoon/harness";
 import type { LocaleCode, Recording, Spoken } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { fence } from "./context.js";
@@ -53,11 +53,13 @@ function partsOf(lines: Line[]): Line[][] {
   return parts;
 }
 
+const modelOf = (run: Run): Promise<LocalModel | null> => orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
+
 /** Both models think first here: so it was tried. A tuned file too, like sheets and slides, until it is measured both ways. */
 async function ask(run: Run, locale: LocaleCode, lines: Line[]): Promise<string> {
   const system = [...FIRST_LINES[locale], ...(locale === "fr" ? ["Vouvoyez la personne."] : [])].join("\n");
   const content = `${NOTES[locale]}\n\n${fence("meeting", lines.map(({ n, text }) => `${n} ${text}`).join("\n"))}`;
-  const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
+  const model = await modelOf(run);
   if (!model) return generate(run, system, [{ role: "user", content }]);
   const { text, finish } = await orStop(run.signal, model.generate({ messages: [{ role: "system", content: system }, { role: "user", content }], kind: "rewrite", think: true, maxTokens: ANSWER_TOKENS, signal: run.signal }));
   run.cut = finish !== "stop";
@@ -162,6 +164,11 @@ export async function writeNotes(run: Run, id: string): Promise<void> {
   const all = linesOf(meeting, wordsSaid(recordings, id), locale);
   const labels = Array.from({ length: meeting.speakers }, (_, i) => labelOf(meeting, i + 1, locale));
   const parts = all.some(({ typed }) => !typed) ? partsOf(all) : [];
+  if (parts.length && model.isAway?.()) {
+    const back = run.live.step("read", STEP.back);
+    await modelOf(run);
+    run.live.mark(back, "done");
+  }
   const step = run.live.step("write", STEP.writing);
   const left: boolean[] = [];
   let [items, cut]: [Item[], boolean] = [[], false];

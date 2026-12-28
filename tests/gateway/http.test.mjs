@@ -245,6 +245,7 @@ describe("routes", () => {
     };
     const file = { kind: "file", path: "/a", name: "a" };
     await passes("POST", "/api/sessions/s_1/messages", { text: "Hi", evil: 1, attachments: [{ ...file, more: 1 }] }, ["engine.send", "s_1", { text: "Hi", attachments: [file] }], 202);
+    await passes("POST", "/api/sessions/s_1/messages", { text: "Write the notes", recordingId: "r_1" }, ["engine.send", "s_1", { text: "Write the notes", recordingId: "r_1" }], 202);
     const save = { format: "docx", mode: "copy", marked: true };
     await passes("POST", "/api/docs/doc_1/save", save, ["docs.save", "doc_1", save]);
     await passes("POST", "/api/docs/doc_1/changes/set_1", { accept: "all" }, ["docs.settle", "doc_1", "set_1", { accept: "all" }, "d_desk"]);
