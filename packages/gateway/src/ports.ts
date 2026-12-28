@@ -121,6 +121,8 @@ export interface SessionsPort {
   create(input: { title?: string; origin: ClientKind; memory?: false }): SessionDetail;
   /** False for a conversation that the person began without memory. */
   remembers(id: string): boolean;
+  /** Every conversation but those without memory. To read only: these are no copies. */
+  remembered(): ReadonlyArray<Pick<SessionDetail, "id" | "title" | "updatedAt" | "messages">>;
   get(id: string): SessionDetail;
   patch(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): SessionSummary;
   remove(id: string): void;
