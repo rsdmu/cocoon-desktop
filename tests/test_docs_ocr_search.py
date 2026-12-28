@@ -355,6 +355,7 @@ def test_a_locked_or_damaged_file_does_not_hide_the_others(tmp_path: Path) -> No
 def test_a_large_folder_is_read_in_several_times(tmp_path: Path) -> None:
     approved, policy = _folder(tmp_path)
     _render_text_image(approved / "photo.png", ["FACTURE 2026-4410", "Entretien du chauffage"])
+    PdfMaker().page(stacked(["Notes of the council of March, on one page"])).save(approved / "council.pdf")
     for day, name in enumerate(("old", "middle", "new")):
         (approved / f"{name}.txt").write_text(f"Notes about topic {name}.", encoding="utf-8")
         os.utime(approved / f"{name}.txt", (day * 1000, day * 1000))
@@ -364,13 +365,14 @@ def test_a_large_folder_is_read_in_several_times(tmp_path: Path) -> None:
         (approved / hidden / "note.txt").write_text("Notes about nothing.", encoding="utf-8")
     index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
 
-    # No time at all: one file each time, the newest first, the picture last, though it is the newest of all.
+    # No time at all: one file each time, the newest first; the PDF, then the picture last, though they are the newest of all.
     seen = []
-    for left in (3, 2, 1, 0):
+    for left in (4, 3, 2, 1, 0):
         report = index.index_folder(approved, seconds=0)
         assert (report["indexedFiles"], len(report["leftFiles"]), report["changed"]) == (1, left, True)
         seen.append({hit["fileName"] for hit in index.search("notes facture")["results"]})
-    assert seen == [{"new.txt"}, {"new.txt", "middle.txt"}, {"new.txt", "middle.txt", "old.txt"}, {"new.txt", "middle.txt", "old.txt", "photo.png"}]
+    order = ["new.txt", "middle.txt", "old.txt", "council.pdf", "photo.png"]
+    assert seen == [set(order[: count + 1]) for count in range(5)]
 
 
 def test_a_file_that_did_not_change_is_not_read_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

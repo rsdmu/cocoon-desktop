@@ -61,6 +61,11 @@ def _build_fts_query(query: str) -> str:
     return " OR ".join(f'"{t}"*' for t in terms)
 
 
+def _slowness(path: Path) -> int:
+    kind = path.suffix.lower()
+    return 2 if kind in IMAGE_EXTENSIONS else 1 if kind == ".pdf" else 0
+
+
 def _chunk_pages(pages: list[dict[str, Any]], max_chars: int = MAX_CHUNK_CHARS) -> list[dict[str, Any]]:
     """Group extracted page/line records into bounded chunks (`<= max_chars`) retaining citations."""
     chunks: list[dict[str, Any]] = []
@@ -195,7 +200,7 @@ class LocalSearchIndex:
         seconds: float | None = None,
     ) -> dict[str, Any]:
         """
-        Reads what is new in an approved folder: documents first, then pictures, the newest first.
+        Reads what is new in an approved folder: what is read at once, then PDF, then pictures; the newest first.
         Past `seconds` it stops between two files, and goes on from there the next time.
         """
         root = self._policy.resolve_and_check(folder_path, write=False)
@@ -214,7 +219,7 @@ class LocalSearchIndex:
                 for row in conn.execute("SELECT * FROM documents WHERE substr(source_path, 1, ?) = ?", (len(prefix), prefix))
             }
             new = [path for path, now in files.items() if known.get(path) != (now.st_size, now.st_mtime_ns)]
-            new.sort(key=lambda path: (path.suffix.lower() in IMAGE_EXTENSIONS, -files[path].st_mtime_ns, path))
+            new.sort(key=lambda path: (_slowness(path), -files[path].st_mtime_ns, path))
             # What a file that is gone said, or an older version of one, is no longer true.
             gone = [path for path in known if path not in files or known[path] != (files[path].st_size, files[path].st_mtime_ns)]
             for path in gone:
