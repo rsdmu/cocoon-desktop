@@ -6,13 +6,12 @@ import type {
   ChatMessage,
   ClientKind,
   Connector,
-  Device,
-  DeviceScope,
   Plugin,
   RunStep,
   SessionSummary,
   Settings,
 } from "./workspace.js";
+import type { Device, DeviceScope } from "./devices.js";
 import type { VoiceEvent, VoiceStatus } from "./voice.js";
 
 /**
@@ -225,6 +224,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   nameAsked: false,
   useMemory: true,
+  memoryOnPhone: true,
 };
 
 export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];

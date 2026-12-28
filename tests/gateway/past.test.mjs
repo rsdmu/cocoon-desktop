@@ -254,9 +254,11 @@ describe("where nothing is looked for", () => {
     const m = await work.talk(id)("What did we say about the deposit last time?");
     assert.equal(m.citations.length, 1);
     const file = { sourcePath: "/ok/lease.pdf", fileName: "lease.pdf", location: "page 1", excerpt: "x" };
-    const shown = messageFor({ narrow: true }, { ...m, text: "It was 500 $ [1], as the lease says [2].", citations: [...m.citations, file] });
-    assert.deepEqual([shown.text, shown.citations.map(({ fileName }) => fileName)], ["It was 500 $, as the lease says [1].", ["lease.pdf"]]);
-    assert.doesNotMatch(JSON.stringify(shown), /landlord|conversation:/);
+    for (const remembers of [() => false, () => true]) {
+      const shown = messageFor({ narrow: true, remembers }, { ...m, text: "It was 500 $ [1], as the lease says [2].", citations: [...m.citations, file] });
+      assert.deepEqual([shown.text, shown.citations.map(({ fileName }) => fileName)], ["It was 500 $, as the lease says [1].", ["lease.pdf"]]);
+      assert.doesNotMatch(JSON.stringify(shown), /landlord|conversation:/);
+    }
   });
 
   it("what is spoken of here is answered from here", async () => {
