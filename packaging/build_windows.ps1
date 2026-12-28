@@ -7,13 +7,9 @@
   With WINDOWS_SIGN_CERT_THUMBPRINT set, the programs and the installer are signed.
 #>
 param(
-  [ValidateSet("small", "medium", "large")]
-  [string]$Tier = "small",
   [ValidateSet("x64", "arm64")]
   [string]$Arch = "x64",
-  [string]$DataRoot = "",
-  [string]$Variant = "",
-  [switch]$SkipModelIfMissing
+  [string]$DataRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,10 +19,10 @@ $PSNativeCommandUseErrorActionPreference = $true
 $Platform = "windows-$Arch"
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 if (-not $DataRoot) { $DataRoot = Resolve-Path (Join-Path $RepoRoot "..\data") }
-$StageDir = Join-Path $RepoRoot "packaging\staging\$Platform-$Tier"
+$StageDir = Join-Path $RepoRoot "packaging\staging\$Platform"
 $DistDir = Join-Path $RepoRoot "packaging\dist"
-$WinAppDir = Join-Path $RepoRoot "packaging\staging\app-$Platform-$Tier"
-$SetupName = "Cocoon-$Tier-win32-$Arch-setup.exe"
+$WinAppDir = Join-Path $RepoRoot "packaging\staging\app-$Platform"
+$SetupName = "Cocoon-win32-$Arch-setup.exe"
 $Setup = Join-Path $DistDir $SetupName
 New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 
@@ -40,14 +36,11 @@ Push-Location $RepoRoot
 try {
   $AppVersion = (Get-Content "package.json" -Raw | ConvertFrom-Json).version
 
-  Write-Host "==> Building the workspace ($Platform, $Tier)..."
+  Write-Host "==> Building the workspace ($Platform)..."
   npm run build
   python packaging\generate_notices.py
 
-  $StageArgs = @("--platform", $Platform, "--tier", $Tier, "--data-root", $DataRoot, "--out", $StageDir)
-  if ($Variant) { $StageArgs += @("--variant", $Variant) }
-  if ($SkipModelIfMissing) { $StageArgs += "--skip-model-if-missing" }
-  python packaging\stage_bundle.py @StageArgs
+  python packaging\stage_bundle.py --platform $Platform --data-root $DataRoot --out $StageDir
 
   Write-Host "==> Putting the app together..."
   if (Test-Path $WinAppDir) { Remove-Item -Recurse -Force $WinAppDir }
@@ -59,7 +52,7 @@ try {
   $CocoonExe = Join-Path $WinAppDir "Cocoon.exe"
   $ResDir = Join-Path $WinAppDir "resources"
   Remove-Item -Force (Join-Path $ResDir "default_app.asar")
-  # The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
+  # The staged folder is the resources folder: app, plugins, word, runtimes, notices.
   Copy-Item -Recurse -Force (Join-Path $StageDir "*") $ResDir
   # Those that the engine asks for, beside the window too.
   Copy-Item -Force (Join-Path $ResDir "bin\*") $WinAppDir -Include "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "concrt140.dll", "vcomp140.dll"
@@ -73,7 +66,6 @@ try {
   Invoke-Sign @($CocoonExe, (Join-Path $ResDir "bin\llama-server.exe"), (Join-Path $ResDir "bin\tesseract.exe"), (Join-Path $ResDir "python_env\python.exe"))
 
   Write-Host "==> Packing the installer..."
-  $env:COCOON_TIER = $Tier
   $env:COCOON_STAGE_DIR = $StageDir
   & (Join-Path $Tools "node_modules\.bin\electron-builder.cmd") --projectDir packages\desktop --config electron-builder.nsis.yml --win nsis "--$Arch" --prepackaged $WinAppDir
   Move-Item -Force (Join-Path $RepoRoot "packages\desktop\out\windows\$SetupName") $Setup
@@ -84,7 +76,6 @@ try {
   $Meta = @{
     version         = $AppVersion
     platform        = $Platform
-    tier            = $Tier
     llamaCppRelease = "b13171"
     artifact        = $SetupName
     downloadBytes   = (Get-Item $Setup).Length
@@ -92,7 +83,7 @@ try {
     sha256          = $Hash
     signingStatus   = $env:WINDOWS_SIGN_CERT_THUMBPRINT ? "signed_authenticode" : "unsigned"
   } | ConvertTo-Json -Depth 4
-  $Meta | Set-Content (Join-Path $DistDir "build-windows-$Arch-$Tier.json")
+  $Meta | Set-Content (Join-Path $DistDir "build-windows-$Arch.json")
   Write-Host $Meta
   Remove-Item -Recurse -Force $StageDir, $WinAppDir
 } finally {

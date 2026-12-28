@@ -32,7 +32,7 @@ A box is ticked only with proof: a link to the run, the file or the setting. Who
 
 **Published**
 - [ ] Windows installers signed; macOS signed and notarized; Linux files signed — *owner opens the accounts, backend signs*
-- [ ] Hosting that resumes downloads. GitHub limits each release file to 2 GiB and the smallest Mac build is 3.1 GB — *owner chooses, backend sets up*
+- [ ] Hosting for the installers, 130 to 190 MB each; they fit in a GitHub release (2 GiB for a file). The models come from their own address, and a download that stops goes on — *owner chooses, backend sets up*
 - [ ] Source and download links tested from outside the organization — *reviewer*
 - [ ] Repository public, `main` protected (required checks, no force push), signed-off commits required — *owner*
 - [ ] Private vulnerability reporting turned on (Settings → Advanced Security) and one test report received — *owner turns it on, reviewer sends the test report*

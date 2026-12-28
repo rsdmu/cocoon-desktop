@@ -368,6 +368,16 @@ LIBRARIES INSIDE TESSERACT, OR BESIDE THE ENGINE
 - LLVM OpenMP — Apache-2.0 WITH LLVM-exception
 
 ========================================================================
+INSIDE THE WINDOWS INSTALLER AND UNINSTALLER
+========================================================================
+- NSIS 3.0.4.1 — Zlib. Copyright (C) 1999-2018 Contributors. https://nsis.sourceforge.io
+- electron-builder 26.18.0 — MIT. Copyright (c) 2015 Loopline Systems. https://github.com/electron-userland/electron-builder
+- StdUtils plug-in 1.14 — LGPL-2.1-or-later. Copyright (C) 2004-2018 LoRd_MuldeR <mulder2@gmx.de>. https://github.com/lordmulder/stdutils
+- Nsis7z plug-in 19.00 — LGPL-2.1-or-later. Copyright (c) 1999-2016 Igor Pavlov, Nik Medved, Marek Mizanin, Stuart Welch. https://nsis.sourceforge.io/Nsis7z_plug-in
+- UAC plug-in of nsis-resources 3.4.1 — Zlib. Written by Anders. https://nsis.sourceforge.io/UAC_plug-in
+- WinShell plug-in of nsis-resources 3.4.1 — LicenseRef-Freeware. Written by Anders. https://nsis.sourceforge.io/WinShell_plug-in
+
+========================================================================
 LGPL PARTS: THEIR SOURCE CODE
 ========================================================================
 - ffmpeg (in Electron) — LGPL-2.1-or-later
@@ -377,6 +387,14 @@ LGPL PARTS: THEIR SOURCE CODE
 - lxml — LGPL-2.1-or-later
   Source: https://ftp.gnu.org/pub/gnu/libiconv/ and https://github.com/lxml/lxml
   The official lxml wheels contain GNU libiconv. Cocoon ships them unchanged as separate modules, and anyone may rebuild or replace them.
+
+- StdUtils plug-in — LGPL-2.1-or-later
+  Source: https://github.com/lordmulder/stdutils/tree/1.14
+  A separate library that the Windows installer and uninstaller unpack and load. Cocoon does not change it.
+
+- Nsis7z plug-in — LGPL-2.1-or-later
+  Source: https://nsis.sourceforge.io/Nsis7z_plug-in and https://www.7-zip.org/download.html
+  A separate library that the Windows installer unpacks and loads. Cocoon does not change it.
 
 ========================================================================
 FROM MICROSOFT
@@ -1218,7 +1236,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
---- ffmpeg (in Electron), libiconv (in lxml) ---
+--- ffmpeg (in Electron), StdUtils plug-in, Nsis7z plug-in, libiconv (in lxml) ---
 
 GNU LESSER GENERAL PUBLIC LICENSE
 
@@ -3356,6 +3374,54 @@ been taken from other projects or from the open internet. Every line of code can
 be traced back to its original author, and all of those authors have public
 domain dedications on file. So the SQLite code base is clean and is
 uncontaminated with licensed code from other projects.
+
+--- NSIS, UAC plug-in ---
+
+Copyright (C) 1999-2018 Contributors
+
+ZLIB/LIBPNG LICENSE
+-------------------
+
+This software is provided 'as-is', without any express or implied warranty. In no event will the authors be held liable for any damages arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+
+      1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+
+      2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+
+      3. This notice may not be removed or altered from any source distribution.
+
+--- electron-builder ---
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Loopline Systems
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--- WinShell plug-in ---
+
+WinShell plug-in for NSIS. Written by Anders.
+
+Its page gives no text of a licence, one word only: « Freeware ».
+https://nsis.sourceforge.io/WinShell_plug-in
 
 --- @usejunior/docx-compare, @usejunior/docx-core ---
 

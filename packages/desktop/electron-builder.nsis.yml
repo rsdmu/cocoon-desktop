@@ -19,7 +19,7 @@ files:
   - "!src/renderer/**"
   - "!**/*.map"
 
-# The staged folder is the resources folder: plugins, word, runtimes, models, notices.
+# The staged folder is the resources folder: plugins, word, runtimes, notices.
 # `app` is left out: electron-builder packs it itself, or takes it from --prepackaged.
 extraResources:
   - from: "${env.COCOON_STAGE_DIR}"
@@ -31,7 +31,7 @@ extraResources:
 win:
   icon: assets/icon/cocoon.ico
   target: nsis
-  artifactName: "Cocoon-${env.COCOON_TIER}-win32-${arch}-setup.${ext}"
+  artifactName: "Cocoon-win32-${arch}-setup.${ext}"
   requestedExecutionLevel: asInvoker
   signAndEditExecutable: true
 

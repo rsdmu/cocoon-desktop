@@ -1,6 +1,6 @@
 name: Installers
 
-# Builds each installer on the system it is for, without a model, installs it there and tries it.
+# Builds each installer on the system it is for, installs it there and tries it.
 # It publishes nothing, keeps nothing and signs nothing: what it made goes away with the machine.
 on:
   workflow_dispatch:
@@ -25,21 +25,19 @@ jobs:
         include:
           - platform: macos-arm64
             os: macos-15
-            build: bash packaging/build_macos.sh small arm64
+            build: bash packaging/build_macos.sh arm64
           - platform: windows-x64
             os: windows-latest
-            build: pwsh packaging/build_windows.ps1 -Tier small -Arch x64 -SkipModelIfMissing
+            build: pwsh packaging/build_windows.ps1 -Arch x64
           # An older one: what is built on it also starts on those that came after.
           - platform: linux-x64
             os: ubuntu-22.04
-            build: bash packaging/build_linux.sh small x64
+            build: bash packaging/build_linux.sh x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
       run:
         shell: bash
-    env:
-      COCOON_SKIP_MODEL_IF_MISSING: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

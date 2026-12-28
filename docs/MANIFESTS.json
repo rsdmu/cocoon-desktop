@@ -533,6 +533,80 @@
       ]
     }
   ],
+  "installerParts": [
+    {
+      "name": "NSIS",
+      "version": "3.0.4.1",
+      "license": "Zlib",
+      "copyright": "Copyright (C) 1999-2018 Contributors",
+      "text": "installer-nsis.txt",
+      "source": "https://nsis.sourceforge.io",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "electron-builder",
+      "version": "26.18.0",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2015 Loopline Systems",
+      "text": "installer-electron-builder.txt",
+      "source": "https://github.com/electron-userland/electron-builder",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "StdUtils plug-in",
+      "version": "1.14",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright (C) 2004-2018 LoRd_MuldeR <mulder2@gmx.de>",
+      "text": "LGPL-2.1.txt",
+      "source": "https://github.com/lordmulder/stdutils",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "Nsis7z plug-in",
+      "version": "19.00",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright (c) 1999-2016 Igor Pavlov, Nik Medved, Marek Mizanin, Stuart Welch",
+      "text": "LGPL-2.1.txt",
+      "source": "https://nsis.sourceforge.io/Nsis7z_plug-in",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "UAC plug-in",
+      "version": "of nsis-resources 3.4.1",
+      "license": "Zlib",
+      "copyright": "Written by Anders",
+      "text": "installer-nsis.txt",
+      "source": "https://nsis.sourceforge.io/UAC_plug-in",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "name": "WinShell plug-in",
+      "version": "of nsis-resources 3.4.1",
+      "license": "LicenseRef-Freeware",
+      "copyright": "Written by Anders",
+      "text": "installer-winshell.txt",
+      "source": "https://nsis.sourceforge.io/WinShell_plug-in",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    }
+  ],
   "weakCopyleft": [
     {
       "component": "ffmpeg (in Electron)",
@@ -545,6 +619,26 @@
       "license": "LGPL-2.1-or-later",
       "source": "https://ftp.gnu.org/pub/gnu/libiconv/ and https://github.com/lxml/lxml",
       "why": "The official lxml wheels contain GNU libiconv. Cocoon ships them unchanged as separate modules, and anyone may rebuild or replace them."
+    },
+    {
+      "component": "StdUtils plug-in",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/lordmulder/stdutils/tree/1.14",
+      "why": "A separate library that the Windows installer and uninstaller unpack and load. Cocoon does not change it.",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
+    },
+    {
+      "component": "Nsis7z plug-in",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://nsis.sourceforge.io/Nsis7z_plug-in and https://www.7-zip.org/download.html",
+      "why": "A separate library that the Windows installer unpacks and loads. Cocoon does not change it.",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64"
+      ]
     }
   ],
   "vendorRedistributables": [

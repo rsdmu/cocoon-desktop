@@ -51,7 +51,7 @@ npm run model -- better    # a finer version, when this computer can hold one
 npm run model -- back      # the version before
 ```
 
-`--data <folder>` names another folder than the one of `npm run serve`. A download that stops goes on where it was.
+`--data <folder>` names another folder than the one of `npm run serve`. A download that stops goes on where it was. A computer without a network takes the files that `manifests/models.v1.json` names, put in the `models` folder of Cocoon’s data.
 
 ## 5. Run Verification Suites
 
@@ -75,26 +75,25 @@ pytest tests/ -v
 ## 6. Reproducible Offline Bundles & Offline Verification
 
 ```bash
-# Stage an offline bundle for any of the 6 platforms (verifying runtime & model SHA-256)
+# Stage an offline bundle for any of the 6 platforms (no model is in it)
 python3 packaging/stage_bundle.py \
   --platform macos-arm64 \
-  --tier small \
-  --out packaging/staging/macos-arm64-small
+  --out packaging/staging/macos-arm64
 
-# Verify staged bundle end-to-end with network access blocked (live CPU inference + .eml/.xlsx/.docx/OCR)
-python3 packaging/verify_offline_install.py packaging/staging/macos-arm64-small
+# Verify staged bundle end-to-end with network access blocked (.eml/.xlsx/.docx/OCR)
+python3 packaging/verify_offline_install.py packaging/staging/macos-arm64
 
 # The Python and the Tesseract of an installer, made on the system it is for. Tesseract is built from its sources, a few minutes.
 # They need git, uv and a C++ compiler; on macOS and Linux also pkg-config, on x64 also nasm
 python3 packaging/bundle_runtimes.py
 
 # Build platform installers / portable bundles. A part that is missing, or that docs/MANIFESTS.json does not name, stops them:
-bash packaging/build_macos.sh small arm64      # macOS Apple Silicon (.app + .dmg)
-bash packaging/build_macos.sh small x64        # macOS Intel (.app + .dmg): stops for now, nothing makes its Python and Tesseract yet
-pwsh packaging/build_windows.ps1 -Tier small -Arch x64    # Windows x64 (NSIS)
-pwsh packaging/build_windows.ps1 -Tier small -Arch arm64  # Windows ARM64 (NSIS)
-bash packaging/build_linux.sh small x64        # Linux x64 (.tar.gz + .sha256)
-bash packaging/build_linux.sh small arm64      # Linux ARM64 (.tar.gz + .sha256)
+bash packaging/build_macos.sh arm64      # macOS Apple Silicon (.app + .dmg)
+bash packaging/build_macos.sh x64        # macOS Intel (.app + .dmg): stops for now, nothing makes its Python and Tesseract yet
+pwsh packaging/build_windows.ps1 -Arch x64    # Windows x64 (NSIS)
+pwsh packaging/build_windows.ps1 -Arch arm64  # Windows ARM64 (NSIS)
+bash packaging/build_linux.sh x64        # Linux x64 (.tar.gz + .sha256)
+bash packaging/build_linux.sh arm64      # Linux ARM64 (.tar.gz + .sha256)
 ```
 
 ## 7. Launching Desktop & Website Locally
