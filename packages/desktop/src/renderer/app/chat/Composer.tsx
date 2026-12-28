@@ -16,6 +16,7 @@ import { useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
 import { isCounted, LIMIT, whyNot } from "./composer/why.js";
+import { warm } from "./composer/warm.js";
 import { useSpeak } from "./composer/useSpeak.js";
 import { Speak } from "../voice/Speak.js";
 import { VoiceSetup } from "../voice/VoiceSetup.js";
@@ -132,6 +133,7 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
             if (speak.live) return changeDraft(key, () => ({ text: value }));
             setAsked(false);
             setRefusal(null);
+            if (value) warm();
             changeDraft(key, () => ({ text: value }));
             lists.follow(value, selectionEnd, value.length > draft.text.length);
           }}
