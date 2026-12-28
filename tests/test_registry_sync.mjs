@@ -221,9 +221,10 @@ describe("The models of a computer: installed, bettered, put back", () => {
     assert.deepEqual([intel.getStatus().ready, intel.getStatus().otherChip, fs.existsSync(path.join(tmpRoot, "intel", "models"))], [false, true, false]);
     const slow = (platformId, cpuModel, gpu) => at("slow", { totalRamGb: 32, platformId, cpuModel, gpu }).getStatus();
     const none = { available: false, backend: "none", name: "None", vramGb: 0, unifiedMemory: false };
+    const metal = { ...none, available: true, backend: "metal", name: "Apple", unifiedMemory: true };
     const card = { ...none, available: true, backend: "vulkan", name: "NVIDIA GeForce RTX 4070", device: "Vulkan0", vramGb: 12 };
     assert.deepEqual(
-      [slow("macos-arm64", "Apple M4 Max"), slow("macos-arm64", "Apple M4"), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9", none), slow("linux-x64", "AMD Ryzen 9 PRO", none), slow("windows-x64", "AMD Ryzen 9", card)].map((s) => [s.recommendedTier, s.slow, s.otherChip]),
+      [slow("macos-arm64", "Apple M4 Max", metal), slow("macos-arm64", "Apple M4", metal), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9", none), slow("linux-x64", "AMD Ryzen 9 PRO", none), slow("windows-x64", "AMD Ryzen 9", card)].map((s) => [s.recommendedTier, s.slow, s.otherChip]),
       [["large", undefined, undefined], ["medium", undefined, undefined], ["medium", true, undefined], ["medium", true, undefined], ["medium", undefined, undefined]],
     );
   });
