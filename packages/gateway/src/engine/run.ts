@@ -1,6 +1,6 @@
 import { askedLanguage, linesThatFit, otherLanguage, understand, usesMemory, withoutThinking, type LocalModel } from "@cocoon/harness";
 import type { Bilingual, CanvasDoc, Citation, Device, LocaleCode, SendMessageInput, SessionDetail, Settings } from "@cocoon/shared";
-import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type Making, type MemoryPort, type ModelPort, type PluginsPort, type SessionsPort, type SettingsPort } from "../ports.js";
+import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type DocsPort, type FilesPort, type GrantsPort, type Making, type MemoryPort, type ModelPort, type PluginsPort, type RecordingsPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import type { Live } from "./emitter.js";
 import { goesOn } from "./filesBefore.js";
 import { clip, fold, tokens, words } from "./language.js";
@@ -23,6 +23,8 @@ export interface EngineDeps {
   settings: SettingsPort;
   /** Absent until the store is there: nothing is remembered, and no prompt changes. */
   memory?: MemoryPort;
+  /** Absent where Cocoon has no ears. */
+  recordings?: Pick<RecordingsPort, "get" | "lines">;
 }
 
 /** Everything one answer needs, fixed when the person pressed send. */

@@ -60,3 +60,49 @@ export function wordNumber(text: string): number | undefined {
 }
 const SPELLED = Object.keys(SMALL).filter((w) => SMALL[w]! > 1).sort((a, b) => b.length - a.length).join("|");
 export const WORD_NUMBER = String.raw`(?:${SPELLED})(?:(?:-| et |-et-)(?:one|un|une|${SPELLED}))?(?:\s(?:hundred|thousand|cents?|mille))?`;
+
+const OTHERS: Record<string, number> = {
+  first: 1, second: 2, third: 3, fifth: 5, eighth: 8, ninth: 9, twelfth: 12, premier: 1, premiere: 1, une: 1, cinquieme: 5, neuvieme: 9, soixante: 60, septante: 70, nonante: 90,
+  noon: 12, midi: 12, midnight: 12, minuit: 12, dozen: 12, douzaine: 12, dizaine: 10, quinzaine: 15, vingtaine: 20, trentaine: 30, cinquantaine: 50, centaine: 100, half: 30, demi: 30, demie: 30, quarter: 15, quart: 15, vingts: 20,
+};
+const SCALES: Record<string, number> = { hundred: 100, hundreds: 100, cent: 100, cents: 100, thousand: 1e3, mille: 1e3, million: 1e6, millions: 1e6, billion: 1e9, milliard: 1e9, milliards: 1e9 };
+/** « fourteenth », « twentieth », « quatrième »: the number they are made of. */
+function valueOf(word: string): number | undefined {
+  const root = word.replace(/(?:ieth|ieths)$/, "y").replace(/(?:ths?|iemes?)$/, "");
+  return OTHERS[word] ?? SMALL[word] ?? (root === word ? undefined : (SMALL[root] ?? SMALL[`${root}e`]));
+}
+
+/**
+ * Every number that a text said aloud may hold, in words: « mille deux cents », « the fifteenth », « half past seven ».
+ * Read generously, each part of a number too: it serves to ask whether a figure may have been said, never which one.
+ */
+export function numbersSaid(text: string): Set<number> {
+  const out = new Set<number>();
+  let [whole, part, before] = [0, 0, 0];
+  let open = false;
+  for (const word of fold(text).match(/[a-z]+|\d+/g) ?? []) {
+    if (open && /^(?:and|et)$/.test(word)) continue;
+    const [scale, value] = [SCALES[word], /^\d/.test(word) ? Number(word) : valueOf(word)];
+    if (scale === undefined && value === undefined) {
+      [whole, part, before, open] = [0, 0, 0, false];
+      continue;
+    }
+    if (scale === 100) part = (part || 1) * 100;
+    else if (scale) [whole, part] = [whole + (part || 1) * scale, 0];
+    else if (value === 20 && part % 100 === 4) part += 76;
+    // « vingt et un », « soixante et onze », « dix-sept ».
+    else if (!open || part % 100 === 0 || (part % 10 === 0 && value! < (part % 100 === 10 ? 10 : 20))) part += value!;
+    // « twenty twenty-seven », « seven thirty »: another number begins.
+    else [before, whole, part] = [whole + part, 0, value!];
+    open = true;
+    out.add(whole + part).add(value ?? scale!);
+    if (before && whole + part < 100) out.add(before * 100 + part);
+  }
+  if (/\b(?:quarter to|moins (?:le |un )?quart|trois quarts|three quarters)\b/.test(fold(text))) out.add(45);
+  return out;
+}
+
+const DAY = new RegExp(`\\b(?:${WEEKDAYS})\\b`, "gi");
+const MONTH = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|[Jj]anvier|[Ff][ée]vrier|[Mm]ars|[Aa]vril|[Mm]ai|[Jj]uin|[Jj]uillet|[Aa]o[ûu]t|[Ss]eptembre|[Oo]ctobre|[Nn]ovembre|[Dd][ée]cembre)\b/g;
+/** The days of the week and the months that a text names, the same in both languages. « may » alone is no month. */
+export const daysSaid = (text: string): string[] => [...(text.match(DAY) ?? []).map((word) => `day ${weekdayOf(word)}`), ...(text.normalize("NFC").match(MONTH) ?? []).map((word) => `month ${monthOf(word)}`)];

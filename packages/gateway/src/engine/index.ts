@@ -11,6 +11,7 @@ import { fillForm } from "./form/index.js";
 import { listInvoices } from "./invoices/index.js";
 import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
+import { writeNotes } from "./notes.js";
 import { createOffers } from "./offers.js";
 import { isThanks } from "./orders.js";
 import { sendEmail, uploadDoc } from "./outbound.js";
@@ -109,8 +110,8 @@ export function createEngine(deps: EngineDeps): Engine {
 
   /** The request as it was sent, checked again for this device; as a change when it is worked on for the second time. */
   function sentBefore(user: ChatMessage, device: Device, change: { answer: string; docId: string | undefined } | null): SendMessageInput {
-    const { text, attachments, selection, command } = user;
-    const input = checkInput(inputs.get(user.id) ?? { text, attachments, ...(selection ? { selection } : {}), ...(command ? { command } : {}) }, device);
+    const { text, attachments, selection, command, recordingId } = user;
+    const input = checkInput(inputs.get(user.id) ?? { text, attachments, ...(selection ? { selection } : {}), ...(command ? { command } : {}), ...(recordingId ? { recordingId } : {}) }, device);
     return change ? { ...input, ...(change.docId ? { docId: change.docId } : {}), changes: change.answer } : input;
   }
 
@@ -226,6 +227,7 @@ const asking = (sessionId: string, input: SendMessageInput, createdAt: string, d
   attachments: input.attachments ?? [],
   ...(input.selection ? { selection: input.selection } : {}),
   ...(input.command ? { command: input.command } : {}),
+  ...(input.recordingId ? { recordingId: input.recordingId } : {}),
   ...tiedTo(device),
 });
 
@@ -259,6 +261,7 @@ function justAsked({ session, live }: Run): boolean {
 
 async function work(run: Run): Promise<void> {
   const { deps, input } = run;
+  if (input.recordingId) return writeNotes(run, input.recordingId);
   if (stepBack(run) || remember(run)) return;
   // A small model answers thanks with everything it knows of the last file.
   if (!input.shortcut && !input.attachments?.length && isThanks(run.request) && !justAsked(run)) return run.live.say(SAY.welcome(run.locale));

@@ -20,7 +20,7 @@ const COCOON: ModelProfile = {
   evidenceTokens: 4000,
   memoryTokens: 250,
   maxPassages: 6,
-  thinking: { off: { reasoning_effort: "none" }, on: { reasoning_effort: "low" }, budgetTokens: 512, opening: ["<|message_model|>", "<|content_text|>"] },
+  thinking: { off: { reasoning_effort: "none" }, on: { reasoning_effort: "low" }, budgetTokens: 768, opening: ["<|message_model|>", "<|content_text|>"] },
   sampling: SAMPLING,
   wordsPerPiece: 200,
 };
