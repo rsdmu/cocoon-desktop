@@ -10,6 +10,8 @@ import {
 import {
   findVariantInManifest,
   ModelRegistryStore,
+  tuningFor,
+  tuningOn,
   type ModelTierEntry,
   type ModelVariantSpec,
   type VersionedModelManifest,
@@ -65,6 +67,8 @@ export interface ResolvedModelSelection {
   pleShardPath?: string;
   pleShardFilename?: string;
   draftModelPath?: string;
+  /** What the model learned for Cocoon, when it is there and on. */
+  tuningPath?: string;
   defaultContextTokens: number;
   maxOutputTokens: number;
   useLazyPleSsd: boolean;
@@ -133,6 +137,7 @@ function resolveVariantFilesOnDisk(
     pleShardFilename = pleSpec.filename;
   }
 
+  const tuning = tuningFor(variant);
   return {
     warnings,
     selection: {
@@ -147,6 +152,7 @@ function resolveVariantFilesOnDisk(
       pleShardPath,
       pleShardFilename,
       draftModelPath: explicitDraftPath ? path.resolve(explicitDraftPath) : undefined,
+      tuningPath: (tuning && findFileInDirs(candidateDirs, tuning.filename, tuning.sizeBytes).foundPath) ?? undefined,
       defaultContextTokens: tierEntry.defaultContextTokens,
       maxOutputTokens: tierEntry.maxOutputTokens,
       useLazyPleSsd: Boolean(pleShardPath && tierEntry.supportsLazyPleSsd),
@@ -297,6 +303,7 @@ function resolveActiveModel(
         pleShardPath: options.pleShardPath ? path.resolve(options.pleShardPath) : ple?.path,
         pleShardFilename: ple?.filename,
         draftModelPath: options.draftModelPath ? path.resolve(options.draftModelPath) : undefined,
+        tuningPath: tuningOn(active.files)?.path,
         defaultContextTokens:
           manifest?.tiers[active.tier]?.defaultContextTokens ?? tierSpec.defaultContextTokens,
         maxOutputTokens:

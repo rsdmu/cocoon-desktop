@@ -61,6 +61,25 @@ python3 packaging/generate_notices.py
 python3 scripts/audit_licenses.py
 ```
 
+### Option C: Add What a Model Learned (a LoRA File Beside It)
+
+A training that leaves the published model as it is ships as one small GGUF adapter. Add it to the `files` of the version it was trained on, with the role `tuning`:
+
+```json
+{
+  "role": "tuning",
+  "filename": "cocoon-inkling-2-mini-1.gguf",
+  "url": "https://huggingface.co/your-org/your-training/resolve/0123456789abcdef0123456789abcdef01234567/cocoon-inkling-2-mini-1.gguf",
+  "sizeBytes": 210000000,
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+```
+
+- One such file per version. Another training takes another file name.
+- Cocoon installs the model first, then this file, and checks the hash of each. If the second one does not arrive whole, the model works without it.
+- The way back in Settings puts it off, an upgrade puts it on again. Neither downloads anything twice.
+- To try a file that is in no manifest, start Cocoon with `COCOON_TUNING_PATH=/path/to/file.gguf`. Empty, it starts the model without any.
+
 Programmatically in TypeScript, use `@cocoon/model-manager` (`loadModelManifest`, `mergeCustomManifest`, `downloadVariant`, and `ModelRegistryStore`).
 
 ---
