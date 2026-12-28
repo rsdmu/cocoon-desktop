@@ -52,6 +52,32 @@ const AS_IT_WAS = new Set(keywords("old former previous ancien ancienne vieux vi
 const shown = ({ replacedBy: _by, ...line }: Line): MemoryLine => line;
 const newestFirst = (a: Line, b: Line): number => Number(!!a.replacedAt) - Number(!!b.replacedAt) || b.createdAt.localeCompare(a.createdAt);
 
+function clean(text: string): string {
+  const line = text.normalize("NFC").replace(/[\s\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, LONGEST);
+  if (!line) throw new GatewayError("bad_request", REFUSED.empty);
+  if (isSecret(line)) throw new GatewayError("bad_request", REFUSED.secret);
+  return line;
+}
+/** `back`: what this line took the place of has its own again. */
+const without = (lines: readonly Line[], id: string, back: boolean): Line[] =>
+  lines.filter((line) => line.id !== id).map((line) => {
+    if (!back || line.replacedBy !== id) return line;
+    const { replacedAt: _at, replacedBy: _by, ...same } = line;
+    return same;
+  });
+/** « My old address »: the lines that were replaced, when there are some. */
+function speakingOf(said: string, lines: readonly Line[]): Line[] {
+  const all = keywords(said);
+  const wanted = all.filter((word) => !AS_IT_WAS.has(word));
+  if (!wanted.length) return [];
+  const speak = lines.filter(({ text }) => {
+    const own = new Set(keywords(text));
+    return wanted.every((word) => own.has(word));
+  });
+  const replaced = speak.filter((line) => line.replacedAt);
+  return wanted.length < all.length && replaced.length ? replaced : speak.filter((line) => !line.replacedAt);
+}
+
 /** What the person asked to remember, sealed in the vault with their conversations. */
 export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "getMessage" | "putMessage"> }): MemoryPort {
   let kept = read(vault);
@@ -65,19 +91,6 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     return line;
   };
   const now = (): Line[] => kept.lines.filter((line) => !line.replacedAt).sort(newestFirst);
-  const clean = (text: string): string => {
-    const line = text.normalize("NFC").replace(/[\s\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, LONGEST);
-    if (!line) throw new GatewayError("bad_request", REFUSED.empty);
-    if (isSecret(line)) throw new GatewayError("bad_request", REFUSED.secret);
-    return line;
-  };
-  /** `back`: what this line took the place of has its own again. */
-  const without = (id: string, back: boolean): Line[] =>
-    kept.lines.filter((line) => line.id !== id).map((line) => {
-      if (!back || line.replacedBy !== id) return line;
-      const { replacedAt: _at, replacedBy: _by, ...same } = line;
-      return same;
-    });
 
   function keepInSettings(text: string, values: Settings): { id: string; text: string; where: "writing" } | null {
     const writing = writingIn(text);
@@ -114,7 +127,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     const before = kept.before.find((one) => one.id === id);
     const patch = before && giveBack(settings.get(), before);
     if (patch) settings.patch(patch);
-    if (before || kept.lines.some((line) => line.id === id)) save({ ...kept, lines: without(id, true), before: kept.before.filter((one) => one !== before) });
+    if (before || kept.lines.some((line) => line.id === id)) save({ ...kept, lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
   }
 
   /** A line that was deleted, as it was; and what was said since holds. */
@@ -151,17 +164,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
       return now().filter(({ text }) => stands.has(text)).map(({ id, text, createdAt }) => ({ id, text, createdAt }));
     },
 
-    matching(said) {
-      const all = keywords(said);
-      const wanted = all.filter((word) => !AS_IT_WAS.has(word));
-      if (!wanted.length) return [];
-      const speak = [...kept.lines].sort(newestFirst).filter(({ text }) => {
-        const own = new Set(keywords(text));
-        return wanted.every((word) => own.has(word));
-      });
-      const [current, replaced] = [speak.filter((line) => !line.replacedAt), speak.filter((line) => line.replacedAt)];
-      return (wanted.length < all.length && replaced.length ? replaced : current).map(shown);
-    },
+    matching: (said) => speakingOf(said, [...kept.lines].sort(newestFirst)).map(shown),
 
     mayOffer(words) {
       const mark = createHash("sha256").update(fold(words)).digest("hex").slice(0, 16);
@@ -207,7 +210,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     remove(id) {
       const line = find(id);
-      save({ ...kept, lines: without(id, false) });
+      save({ ...kept, lines: without(kept.lines, id, false) });
       return line;
     },
 

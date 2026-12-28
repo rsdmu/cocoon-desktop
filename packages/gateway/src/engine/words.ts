@@ -1,7 +1,7 @@
 import type { Bilingual, ErrorCode, LocaleCode } from "@cocoon/shared";
 
-/** Everything the engine says by itself. A no-break space goes inside « ». */
-const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "«\u00a0").replace(/ »/g, "\u00a0»") });
+/** Everything the engine says by itself. The narrow no-break space goes inside « ». */
+const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "«\u202f").replace(/ »/g, "\u202f»") });
 
 export const STEP = {
   reading: (name: string) => b(`Reading ${name}`, `Lecture de ${name}`),

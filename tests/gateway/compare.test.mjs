@@ -248,7 +248,7 @@ describe("the answer", () => {
     await ask("Qu’est-ce qui a changé ?", both);
     const m = await ask("C’est l’inverse");
     assert.deepEqual([m.compared.before.fileName, m.compared.differences[0].before], ["lease 2026.docx", "The rent is $845 a month."]);
-    assert.match(m.text, /^«\u00a0lease 2026\.docx\u00a0» est la version la plus ancienne, comme vous l’avez dit\.$/);
+    assert.match(m.text, /^«\u202flease 2026\.docx\u202f» est la version la plus ancienne, comme vous l’avez dit\.$/);
     const back = await ask("No, 2025 is the older one");
     assert.deepEqual([back.compared.before.fileName, back.text], ["lease 2025.docx", "“lease 2025.docx” is the older version, as you said."]);
     assert.equal((await ask("Yes, 2026 is the newer one")).compared.before.fileName, "lease 2025.docx");

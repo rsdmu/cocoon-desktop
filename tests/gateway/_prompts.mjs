@@ -103,6 +103,10 @@ const TALKS = [
   ["letter-en", ["Write a letter to the city asking for a crosswalk near the park"]],
   ["letter-fr", ["Rédige une lettre à la ville pour demander un passage piéton près du parc"]],
   ["letter-friend-fr", ["Écris une lettre à ma grand-mère pour la remercier du foulard"]],
+  // What Cocoon says of its own work comes back as what was said before.
+  ["letter-fr-then-changed", ["Rédige une lettre à la voisine pour lui proposer de partager le jardin", "Raccourcis-la", "Ajoute une phrase sur les outils"]],
+  ["email-fr-then-changed", ["Écris un courriel à Marc : la répétition est remise au 14", "Rends-le plus chaleureux", "Trouve un objet plus clair"]],
+  ["letter-en-then-changed", ["Write a letter to the neighbour offering to share the garden", "Make it shorter", "Add a sentence about the tools"]],
   ["report-en", [["Write a one-page note on the garden for new members", file("garden.txt")]]],
   ["report-fr", [["Rédige une note d’une page sur la fermeture", file("piscine.txt")]]],
   ["translate-doc", ["Translate this letter into English"], LETTRE],
