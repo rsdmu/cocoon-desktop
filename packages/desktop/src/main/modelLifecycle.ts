@@ -6,7 +6,7 @@ import {
 } from "@cocoon/hardware";
 import {
   bytesKept, downloadVariant, failureOf, findVariantInManifest, loadModelManifest, ModelDownloadError, ModelRegistryStore, tuningFor, tuningOn, untuned,
-  type DownloadProgress, type InstalledModelRecord, type ModelFileSpec,
+  type DownloadProgress, type InstalledModelFile, type InstalledModelRecord, type ModelFileSpec,
   type ModelVariantSpec, type VersionedModelManifest,
 } from "@cocoon/model-manager";
 import type { ModelReadinessStatus, ModelSetupProgressEvent, TierId } from "@cocoon/shared";
@@ -178,7 +178,7 @@ export class ModelLifecycleService {
 
   /** What is still to come fits on the disk. A disk that could not be read says 0: it is tried, not called full. */
   private hasRoom({ storage: { freeDiskGb } }: HardwareProfile, variant: ModelVariantSpec): boolean {
-    const left = sizeOf(variant) - bytesKept(variant, this.managedModelsDir);
+    const left = sizeOf(variant) - bytesKept(variant, this.managedModelsDir, [this.modelsDir]);
     return left <= 0 || freeDiskGb === 0 || freeDiskGb * GIB >= left + ROOM_GB * GIB;
   }
 
@@ -243,7 +243,7 @@ export class ModelLifecycleService {
       canUpgradePrecision: upgradeTarget !== null, upgradeTargetQuantization: upgradeTarget?.quantization ?? null,
       canRollback: rollbackCount > 0, rollbackCount, warningsEn, warningsFr,
       storageIsSsd: hardware.storage.isSsd, freeDiskGb: hardware.storage.freeDiskGb, totalRamGb: hardware.totalRamGb,
-      keptBytes: bytesKept(recVariant, this.managedModelsDir),
+      keptBytes: bytesKept(recVariant, this.managedModelsDir, [this.modelsDir]),
       ...(training.used ? { training: "on" as const } : training.known ? { training: "off" as const } : {}),
     };
   }
@@ -279,8 +279,8 @@ export class ModelLifecycleService {
 
       let targetTier: TierId = rec.tier;
       let targetVariant: ModelVariantSpec = findVariantInManifest(manifest, rec.tier, rec.variantId);
+      const installed = this.resolveInstalledModel(manifest, rec.tier, rec.variantId);
       if (options.upgrade) {
-        const installed = this.resolveInstalledModel(manifest, rec.tier, rec.variantId);
         const cand = this.findUpgradeCandidate(hardware, manifest, installed);
         if (!cand) {
           emit(makeEvent(op, "done", 100, "Local assistant is already at the best precision for this computer.", "L'assistant local utilise déjà la meilleure précision pour cet ordinateur."), true);
@@ -314,16 +314,22 @@ export class ModelLifecycleService {
         }
       };
 
+      // With a training in use, nothing changes before all has arrived: a download that stops leaves what worked.
+      const inUse = Boolean(this.trainingOf(manifest, installed).used);
+      const waiting: Array<{ version: ModelVariantSpec; arrived: InstalledModelFile[] }> = [];
       for (const { version, files } of steps) {
         if (version !== plain) op = "upgrade";
-        const before = version === plain ? [] : this.registry.getActiveModel(targetTier)?.files ?? [];
-        const arrived = await downloadVariant({ ...version, files }, this.managedModelsDir, { signal: controller.signal, onProgress: onShardProgress });
+        waiting.push({ version, arrived: await downloadVariant({ ...version, files }, this.managedModelsDir, { signal: controller.signal, onProgress: onShardProgress, alsoIn: [this.modelsDir] }) });
         if (controller.signal.aborted) throw new Error("Download aborted.");
+        if (inUse && waiting.length < steps.length) continue;
 
         emit(makeEvent(op, "activating", 99, "Finishing local assistant setup...", "Finalisation de la configuration de l'assistant local...", totalBytes, totalBytes), true);
-        await this.registry.activateVariant(targetTier, version, [...before, ...arrived], manifest.manifestVersion, {
-          modelFamily: tierEntry.modelFamily, baseModel: tierEntry.baseModel, adapterId: tierEntry.adapterId, license: tierEntry.license,
-        });
+        for (const { version: next, arrived } of waiting.splice(0)) {
+          const before = next === plain ? [] : this.registry.getActiveModel(targetTier)?.files ?? [];
+          await this.registry.activateVariant(targetTier, next, [...before, ...arrived], manifest.manifestVersion, {
+            modelFamily: tierEntry.modelFamily, baseModel: tierEntry.baseModel, adapterId: tierEntry.adapterId, license: tierEntry.license,
+          });
+        }
       }
       emit(makeEvent(op, "done", 100, "Local assistant is ready.", "L'assistant local est prêt.", totalBytes, totalBytes), true);
       return this.getStatus();

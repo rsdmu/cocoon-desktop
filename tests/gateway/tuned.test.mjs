@@ -13,6 +13,7 @@ import { load } from "./_dist.mjs";
 const { compose } = await load("services/compose.js");
 const { createNodeHost } = await load("services/hostNode.js");
 const { createFileKeeper } = await load("gateway/keeper.js");
+const { ModelLifecycleService } = await load("modelLifecycle.js");
 
 // The comma: the engine takes it for the end of a file name.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon, tuned-"));
@@ -35,7 +36,8 @@ let served, sent;
 const site = http.createServer((req, res) => {
   const name = req.url.slice(1);
   sent.push(name);
-  res.end(served[name]);
+  // A file that is not served keeps the one who asks waiting.
+  if (served[name]) res.end(served[name]);
 });
 
 /** `base`: the model itself. `finer`: the files of a second version, finer. `heavy`: the training takes more room than any disk has. */
@@ -78,9 +80,13 @@ async function cocoonAt(dataDir) {
   return {
     failures,
     status: () => api("GET", "/api/model"),
-    async prepare(body = {}) {
+    async prepare(body = {}, { until } = {}) {
       working = true;
       await api("POST", "/api/model/prepare", body);
+      if (until) {
+        while (!until()) await wait(10);
+        await api("POST", "/api/model/cancel");
+      }
       while (working) await wait(10);
       return api("GET", "/api/model");
     },
@@ -152,7 +158,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     assert.deepEqual(on(await cocoon.back()), [true, "off", true, false], "one way back, however often it was put on");
   });
 
-  it("that was put beside the model by hand, or came with the installer, is used", async () => {
+  it("that was put beside the model by hand is used", async () => {
     plan("learned-1.gguf");
     fs.mkdirSync(path.join(dataDir, "models"));
     const put = (name) => fs.writeFileSync(path.join(dataDir, "models", name), FILES[name]);
@@ -241,6 +247,69 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     assert.deepEqual(sent, ["plain.gguf", "learned-1.gguf", "learned-2.gguf"]);
     assert.deepEqual((await cocoon.back()).training, "off");
     assert.equal(await cocoon.asked(), null);
+  });
+
+  const FINER = { finer: ["finer.gguf", "learned-2.gguf"] };
+  for (const [what, next, model, stop] of [
+    ["a newer one arrives damaged", ["learned-2.gguf"], "plain.gguf", "damaged"],
+    ["the person cancels while a newer one comes", ["learned-2.gguf"], "plain.gguf", "cancel"],
+    ["a finer version arrives and its training is damaged", ["learned-1.gguf", FINER], "finer.gguf", "damaged"],
+  ]) {
+    it(`goes on when ${what}, and gives way once all has arrived`, async () => {
+      plan("learned-1.gguf");
+      let cocoon = await cocoonAt(dataDir);
+      await cocoon.prepare();
+      await cocoon.close();
+      plan(...next);
+      cocoon = await cocoonAt(dataDir);
+      served["learned-2.gguf"] = stop === "cancel" ? null : "GGUF second trainimg";
+      const stopped = await cocoon.prepare({ upgrade: true }, stop === "cancel" ? { until: () => sent.includes("learned-2.gguf") } : {});
+      assert.deepEqual(on(stopped), [true, "on", true, true]);
+      assert.deepEqual(cocoon.failures.map(({ operation, why }) => [operation, why]), stop === "cancel" ? [] : [["upgrade", "damaged"]]);
+      assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+
+      served = FILES;
+      assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
+      assert.equal(await cocoon.asked(model), quoted("learned-2.gguf"));
+      assert.equal((await cocoon.back()).training, "off");
+      assert.equal(await cocoon.asked(model), null);
+    });
+  }
+
+  /** Installation alone, without the rest of Cocoon, on a computer that has this much free. */
+  const alone = (modelsDir, freeDiskGb = 50) =>
+    new ModelLifecycleService({ dataDir, modelsDir, manifestPath: path.join(dataDir, "manifests/models.active.json"), binDir: root, cocoonRoot: root, hardwareOverrides: { storage: { freeDiskGb } } });
+
+  it("changes nothing when the person cancels while the last file is checked", async () => {
+    plan("learned-1.gguf");
+    await alone(dataDir).prepareLocalModel();
+    plan("learned-2.gguf");
+    const lifecycle = alone(dataDir);
+    const phases = [];
+    const after = await lifecycle.prepareLocalModel({ upgrade: true, onProgress: ({ phase }) => { phases.push(phase); if (phase === "verifying") lifecycle.cancelPrepare(); } });
+    assert.deepEqual([phases.at(-1), on(after)], ["cancelled", [true, "on", true, true]]);
+    const { tuningPath } = resolveRuntimeModel({ tier: "medium", manifestPath: lifecycle.manifestPath, stateDir: dataDir });
+    assert.equal(path.basename(tuningPath), "learned-1.gguf");
+  });
+
+  it("is added to a model that came with the installer, which is not downloaded again", async () => {
+    plan("learned-1.gguf");
+    const modelsDir = path.join(dataDir, "installer");
+    fs.mkdirSync(modelsDir);
+    const model = path.join(modelsDir, "plain.gguf");
+    fs.writeFileSync(model, FILES["plain.gguf"]);
+    // Room for the training, and not for the model once more.
+    const lifecycle = alone(modelsDir, 0.5 + (FILES["learned-1.gguf"].length + 2) / 2 ** 30);
+    assert.deepEqual([...on(lifecycle.getStatus()), lifecycle.getStatus().keptBytes], [true, "off", true, false, FILES["plain.gguf"].length]);
+    assert.deepEqual(on(await lifecycle.prepareLocalModel({ upgrade: true })), [true, "on", false, true]);
+    assert.deepEqual(sent, ["learned-1.gguf"]);
+    assert.deepEqual([fs.existsSync(model), fs.existsSync(path.join(dataDir, "models/plain.gguf"))], [true, false]);
+    const { modelPath, tuningPath } = resolveRuntimeModel({ tier: "medium", modelsDir, manifestPath: lifecycle.manifestPath, stateDir: dataDir });
+    assert.deepEqual([modelPath, tuningPath], [model, path.join(dataDir, "models/learned-1.gguf")]);
+    // One that is not the announced file is never used in its place.
+    fs.writeFileSync(model, FILES["plain.gguf"].toLowerCase());
+    await lifecycle.prepareLocalModel();
+    assert.deepEqual(sent, ["learned-1.gguf", "plain.gguf"]);
   });
 
   it("counts for more than a finer model without it", async () => {

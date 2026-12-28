@@ -423,7 +423,6 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
             sha256: sha256(pleShardBytes),
           },
           activeDir,
-          { forceRedownload: true },
         ),
       (err) => err instanceof ChecksumMismatchError,
     );

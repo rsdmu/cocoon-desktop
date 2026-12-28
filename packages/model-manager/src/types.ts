@@ -167,8 +167,8 @@ export interface DownloadProgress {
  * Options for `downloadVerifiedFile` and `downloadVariant`.
  */
 export interface DownloadOptions {
-  /** Re-download even if a verified file already exists at destination. */
-  forceRedownload?: boolean;
+  /** Other folders where a file may already lie: the model that came with the installer. It is checked, and used from there. */
+  alsoIn?: readonly string[];
   /** Per-request inactivity timeout in milliseconds. Defaults to 30000 ms. */
   timeoutMs?: number;
   /** Maximum HTTP redirects to follow. Defaults to 5. */

@@ -90,7 +90,7 @@ export async function downloadVerifiedFile(
     throw new ModelDownloadError(`Destination path escapes target directory: ${destPath}`);
   }
 
-  if (!options.forceRedownload && fs.existsSync(destPath)) {
+  if (fs.existsSync(destPath)) {
     if (await verifyFileSha256(destPath, expectedSha256)) {
       const existingStat = fs.statSync(destPath);
       emitProgress(options.onProgress, {
@@ -217,11 +217,11 @@ const bytesAt = (file: string): number => {
 };
 
 /** What an earlier download of this version left: its whole files, and the part of the next one. */
-export function bytesKept(variant: ModelVariantSpec, modelsDir: string): number {
+export function bytesKept(variant: ModelVariantSpec, modelsDir: string, alsoIn: readonly string[] = []): number {
   const stageDir = stagingOf(variant, path.resolve(modelsDir));
   return variant.files.reduce((sum, { filename, sizeBytes }) => {
     const staged = path.join(stageDir, filename);
-    if ([path.join(modelsDir, filename), staged].some((file) => bytesAt(file) === sizeBytes)) return sum + sizeBytes;
+    if ([...[modelsDir, ...alsoIn].map((dir) => path.join(dir, filename)), staged].some((file) => bytesAt(file) === sizeBytes)) return sum + sizeBytes;
     const part = bytesAt(`${staged}.part`);
     // More than the file holds is not this file: it is taken again from the start.
     return part > sizeBytes ? sum : sum + part;
@@ -257,28 +257,29 @@ export async function downloadVariant(
         throw new ModelDownloadError(`Variant file escapes models directory: ${finalPath}`);
       }
 
-      if (!options.forceRedownload && fs.existsSync(finalPath)) {
-        if (await verifyFileSha256(finalPath, fileSpec.sha256)) {
-          const stat = fs.statSync(finalPath);
-          emitProgress(options.onProgress, {
-            filename: safeName,
-            role: fileSpec.role,
-            bytesDownloaded: stat.size,
-            totalBytes: stat.size,
-            resumedFromBytes: stat.size,
-            percent: 100,
-            phase: "complete",
-          });
-          results.push({
-            role: fileSpec.role,
-            filename: safeName,
-            path: finalPath,
-            sizeBytes: stat.size,
-            sha256: fileSpec.sha256.toLowerCase(),
-            ...(fileSpec.lazyMmapSsd !== undefined ? { lazyMmapSsd: fileSpec.lazyMmapSsd } : {}),
-          });
-          continue;
-        }
+      const places = [finalPath, ...(options.alsoIn ?? []).map((dir) => path.join(path.resolve(dir), safeName))];
+      let here: string | undefined;
+      for (const place of places) if (!here && await verifyFileSha256(place, fileSpec.sha256)) here = place;
+      if (here) {
+        const { size } = fs.statSync(here);
+        emitProgress(options.onProgress, {
+          filename: safeName,
+          role: fileSpec.role,
+          bytesDownloaded: size,
+          totalBytes: size,
+          resumedFromBytes: size,
+          percent: 100,
+          phase: "complete",
+        });
+        results.push({
+          role: fileSpec.role,
+          filename: safeName,
+          path: here,
+          sizeBytes: size,
+          sha256: fileSpec.sha256.toLowerCase(),
+          ...(fileSpec.lazyMmapSsd !== undefined ? { lazyMmapSsd: fileSpec.lazyMmapSsd } : {}),
+        });
+        continue;
       }
 
       const staged = await downloadVerifiedFile(fileSpec, stageDir, options);
