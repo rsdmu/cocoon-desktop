@@ -38,8 +38,8 @@ const site = http.createServer((req, res) => {
   res.end(served[name]);
 });
 
-/** `finer`: the files of a second version, finer. `heavy`: the training takes more room than any disk has. */
-function manifestWith(learned, { finer = null, heavy = false } = {}) {
+/** `base`: the model itself. `finer`: the files of a second version, finer. `heavy`: the training takes more room than any disk has. */
+function manifestWith(learned, { base = "plain.gguf", finer = null, heavy = false } = {}) {
   const file = (filename, role = "model") => ({
     role, filename, url: `http://127.0.0.1:${site.address().port}/${filename}`, sizeBytes: heavy && role === "tuning" ? 1e15 : FILES[filename].length,
     sha256: crypto.createHash("sha256").update(FILES[filename]).digest("hex"),
@@ -48,7 +48,7 @@ function manifestWith(learned, { finer = null, heavy = false } = {}) {
   const tier = (id, minSystemRamGb) => ({
     id, labelEn: id, labelFr: id, minSystemRamGb, recommendedRamGb: minSystemRamGb, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini", license: "Apache-2.0", baseModel: "b",
     defaultVariantId: "one", defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true, supportsLazyPleSsd: false,
-    variants: [variant("one", 1, [file("plain.gguf"), ...(learned ? [file(learned, "tuning")] : [])]), ...(finer ? [variant("finer", 2, finer.map((name) => file(name, name.startsWith("learned") ? "tuning" : "model")))] : [])],
+    variants: [variant("one", 1, [file(base), ...(learned ? [file(learned, "tuning")] : [])]), ...(finer ? [variant("finer", 2, finer.map((name) => file(name, name.startsWith("learned") ? "tuning" : "model")))] : [])],
   });
   return JSON.stringify({
     schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-28T00:00:00Z", fineTunedCheckpoints: [],
@@ -270,5 +270,23 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
       assert.equal((await cocoon.prepare({ upgrade: true })).training, "on");
       assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
     }
+    // The same once a newer Cocoon knows another model only: the one that is here goes on.
+    await cocoon.close();
+    fs.rmSync(path.join(dataDir, "models/learned-1.gguf"));
+    plan(null, { base: "finer.gguf" });
+    cocoon = await cocoonAt(dataDir);
+    assert.equal((await cocoon.status()).ready, true);
+    assert.equal(await cocoon.asked(), null);
+  });
+
+  it("does not keep a new installation from mending the model", async () => {
+    plan("learned-1.gguf");
+    const cocoon = await cocoonAt(dataDir);
+    await cocoon.prepare();
+    await cocoon.back();
+    const file = path.join(dataDir, "models/plain.gguf");
+    fs.writeFileSync(file, FILES["plain.gguf"].toLowerCase());
+    assert.deepEqual(on(await cocoon.prepare()), [true, "on", false, true]);
+    assert.equal(fs.readFileSync(file, "utf8"), FILES["plain.gguf"]);
   });
 });
