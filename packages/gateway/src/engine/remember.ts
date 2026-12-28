@@ -1,7 +1,7 @@
 import { newId } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { askedOf, isOfThem, lastingIn, type Asked } from "../memory/asked.js";
-import { isPrivate } from "../memory/secrets.js";
+import { isPrivate } from "../memory/private.js";
 import { clip } from "./language.js";
 import { docSource } from "./material.js";
 import type { Run } from "./run.js";
