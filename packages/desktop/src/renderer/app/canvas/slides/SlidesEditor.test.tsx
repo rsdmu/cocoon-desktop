@@ -80,6 +80,14 @@ describe("SlidesEditor", () => {
     expect(thumbs()[2].getAttribute("aria-current")).toBe("true");
   });
 
+  it("gives the next key to the slide just chosen, in the same frame", () => {
+    render(<Held first={[slide("1"), slide("2"), slide("3")]} />);
+    thumbs()[0].focus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown", altKey: true });
+    expect(lastOps()).toEqual([{ op: "move_slide", slideId: "2", afterId: "3" }]);
+  });
+
   it("deletes from the strip and shows the next slide", () => {
     render(<Held first={[slide("1"), slide("2")]} />);
     fireEvent.keyDown(thumbs()[0], { key: "Delete" });
