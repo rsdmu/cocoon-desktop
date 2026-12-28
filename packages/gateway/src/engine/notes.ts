@@ -103,15 +103,16 @@ function isNamed(who: string, heard: ReadonlySet<string>, labels: readonly strin
 /** What the model wrote for one part. `left`: whether each line that nothing said there bears out was a decision. */
 function read(answer: string, part: readonly Line[], all: readonly Line[], labels: readonly string[]): { items: Item[]; left: boolean[] } {
   const heard = new Set(words(all.map(({ text }) => text).join("\n")));
+  // « Voice 2 brings the tables »: this 2 is a name, and nobody said it. « Voice 12 » goes before « Voice 1 ».
+  const unnamed = (text: string): string => labels.reduceRight((rest, label) => rest.replaceAll(label, " "), text);
+  const spoken = all.map((line) => ({ ...line, text: unnamed(line.text) }));
   const left: boolean[] = [];
   const items = answer.split("\n").flatMap((raw): Item[] => {
     const [, kind, n, rest = ""] = LINE.exec(raw.trim()) ?? [];
     if (!kind) return [];
     const line = part.find((one) => one.n === Number(n));
     const [text = "", who = "", when = ""] = rest.split("|").map(place);
-    // « Voice 2 brings the tables »: this 2 is a name.
-    const bare = labels.reduce((words, label) => words.replaceAll(label, " "), `${text} ${when}`);
-    if (!line || line.typed || !text || !isSaid(bare, all, line)) {
+    if (!line || line.typed || !text || !isSaid(unnamed(`${text} ${when}`), spoken, line)) {
       left.push(kind === "DECIDED");
       return [];
     }

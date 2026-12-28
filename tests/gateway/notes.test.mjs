@@ -62,6 +62,9 @@ describe("the notes of a meeting", () => {
       assert.equal(message.leftOut, 1, wrong);
       assert.equal(text, "**To do**\n\n- Write to the mayor, Friday. Ada. [1]", "it does not say that nothing was decided");
     }
+    const evening = await notes(["Léa: On commence à sept heures du soir.", "?: J’apporte les tables."], ["DECIDED 1: La rencontre commence à 19 h.\nTODO 2: Voix 2 apporte les tables | Voix 2 |"], { request: "Écris les notes de cette réunion" });
+    assert.equal(evening.message.leftOut, undefined, "« sept heures du soir » is 19 h, and the 2 of « Voix 2 » is a name");
+    assert.equal((await notes(["?: We pay the rink.", "?: I bring the tables."], ["DECIDED 1: The rink costs $1."])).message.leftOut, 1, "« Voice 1 » is no figure that was said");
     const none = await notes(talk, ["DECIDED 1: The rink costs $54."]);
     assert.equal(none.message.leftOut, 1);
     assert.match(none.text, /no answer to give/);
@@ -89,13 +92,14 @@ describe("the notes of a meeting", () => {
     const answer = ({ messages }) => {
       const numbers = [...messages[0].content.matchAll(/^(\d+) Ada: /gm)].map(([, n]) => Number(n));
       seen.push([numbers[0], numbers.at(-1)]);
-      return `DECIDED ${numbers.at(-1) - 2}: The ice stays (${seen.length}).\nDECIDED ${numbers[0] + 1}: The benches go to part ${seen.length}.\nTODO ${numbers[0] + 9}: Paint the scoreboard | Ada |`.replace(/ \(\d\)/, seen.length === 1 ? "" : " longer");
+      return `DECIDED ${numbers.at(-1) - 4}: The ice stays (${seen.length}).\nDECIDED ${numbers[0] + 1}: The benches go to part ${seen.length}.\nTODO ${numbers[0] + 9}: Paint the scoreboard | Ada |`.replace(/ \(\d\)/, seen.length === 1 ? "" : " longer");
     };
     const { text, message, calls } = await notes(long, [answer]);
     assert.ok(calls.length >= 3, `${calls.length} parts`);
     seen.forEach(([first], i) => i && assert.equal(first, seen[i - 1][1] - 5));
     assert.equal(seen.at(-1)[1], 420);
     assert.equal(text.match(/Paint the scoreboard/g).length, 1);
+    assert.equal(text.match(/The ice stays/g).length, 1, "of one line read twice, what the later part says");
     const at = message.citations.map((one) => one.at);
     const decided = at.slice(0, -1);
     assert.deepEqual(decided, [...decided].sort((a, b) => a - b));
