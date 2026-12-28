@@ -25,29 +25,16 @@ import subprocess
 import sys
 from typing import Any, Callable
 
-from lean_python import make_lean
-
-REQUIRED_PYTHON_PACKAGES: tuple[str, ...] = (
-    "olefile==0.47",
-    "openpyxl==3.1.5",
-    "pillow==11.1.0",
-    "pydantic==2.10.6",
-    "pypdfium2==5.16.0",
-    "python-docx==1.1.2",
-    "python-pptx==1.0.0",
-    "truststore==0.10.5",
-)
+from lean_python import CHECK, PYTHON_VERSION, install_packages, make_lean, requirements
 
 LINUX_ARCH_SPECS: dict[str, dict[str, str]] = {
     "x64": {
         "triple": "x86_64-unknown-linux-gnu",
-        "uvGlob": "cpython-3.11.*-linux-x86_64-gnu",
-        "uvRequest": "cpython-3.11-linux-x86_64-gnu",
+        "uvPython": f"cpython-{PYTHON_VERSION}-linux-x86_64-gnu",
     },
     "arm64": {
         "triple": "aarch64-unknown-linux-gnu",
-        "uvGlob": "cpython-3.11.*-linux-aarch64-gnu",
-        "uvRequest": "cpython-3.11-linux-aarch64-gnu",
+        "uvPython": f"cpython-{PYTHON_VERSION}-linux-aarch64-gnu",
     },
 }
 
@@ -227,15 +214,12 @@ def _find_or_install_standalone_python(arch: str) -> pathlib.Path:
     env_dir = os.environ.get("UV_PYTHON_INSTALL_DIR")
     uv_py_root = pathlib.Path(env_dir) if env_dir else pathlib.Path.home() / ".local" / "share" / "uv" / "python"
 
-    candidates = sorted(uv_py_root.glob(spec["uvGlob"]))
-    if not candidates and (uv_bin := shutil.which("uv")):
-        _run([uv_bin, "python", "install", spec["uvRequest"]])
-        candidates = sorted(uv_py_root.glob(spec["uvGlob"]))
-    if not candidates:
-        raise FileNotFoundError(
-            f"No uv python-build-standalone CPython 3.11 ({spec['triple']}) found under {uv_py_root}"
-        )
-    return candidates[-1].resolve()
+    found = uv_py_root / spec["uvPython"]
+    if not found.is_dir() and (uv_bin := shutil.which("uv")):
+        _run([uv_bin, "python", "install", spec["uvPython"]])
+    if not found.is_dir():
+        raise FileNotFoundError(f"No standalone Python ({spec['triple']}) at {found}")
+    return found.resolve()
 
 
 def bundle_relocatable_python(
@@ -244,9 +228,6 @@ def bundle_relocatable_python(
     wheelhouse: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     """Copy `uv` python-build-standalone CPython 3.11 and install pinned Cocoon wheels."""
-    if wheelhouse is not None and not wheelhouse.is_dir():
-        raise FileNotFoundError(f"Wheelhouse directory does not exist: {wheelhouse}")
-
     src_py = _find_or_install_standalone_python(arch)
     py_env = out_root / "python_env"
     if py_env.exists():
@@ -260,27 +241,13 @@ def bundle_relocatable_python(
     for marker in py_env.rglob("EXTERNALLY-MANAGED"):
         marker.unlink(missing_ok=True)
 
-    uv_bin = shutil.which("uv")
-    if uv_bin:
-        cmd = [uv_bin, "pip", "install", "--python", str(py_bin), "--system", "--break-system-packages"]
-        installer = "uv"
-    else:
-        cmd = [str(py_bin), "-m", "pip", "install", "--break-system-packages", "--no-cache-dir"]
-        installer = "pip"
-
-    if wheelhouse is not None:
-        cmd.extend(["--no-index", "--find-links", str(wheelhouse)])
-    cmd.extend(REQUIRED_PYTHON_PACKAGES)
-    _run(cmd)
-
+    install_packages(["--python", str(py_bin), "--system", "--break-system-packages"], wheelhouse)
     make_lean(py_env)
 
     return {
         "pythonBin": str(py_bin),
         "targetTriple": LINUX_ARCH_SPECS[arch]["triple"],
-        "installer": installer,
         "wheelhouse": str(wheelhouse) if wheelhouse else None,
-        "packageCount": len(REQUIRED_PYTHON_PACKAGES),
     }
 
 
@@ -290,13 +257,7 @@ def verify_linux_runtime(out_root: pathlib.Path, skip_tesseract: bool = False) -
         return {"verified": False, "skipped": True, "reason": "non-linux host"}
 
     sterile_prefix = ["env", "-i", "PATH=/usr/bin:/bin", "HOME=/tmp", "PYTHONNOUSERSITE=1"]
-    py_check = _run([
-        *sterile_prefix,
-        str(out_root / "python_env" / "bin" / "python3"),
-        "-c",
-        "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, PIL, truststore; "
-        "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
-    ])
+    py_check = _run([*sterile_prefix, str(out_root / "python_env" / "bin" / "python3"), "-c", CHECK])
     result: dict[str, Any] = {"verified": True, "skipped": False, "pythonImports": py_check.stdout.strip()}
     if not skip_tesseract:
         tess_check = _run([*sterile_prefix, str(out_root / "bin" / "tesseract"), "--version"])
@@ -328,8 +289,8 @@ def write_runtime_manifest(
         "platform": f"linux-{arch}",
         "arch": arch,
         "targetTriple": LINUX_ARCH_SPECS[arch]["triple"],
-        "pythonVersion": "3.11",
-        "requiredPythonPackages": list(REQUIRED_PYTHON_PACKAGES),
+        "pythonVersion": PYTHON_VERSION,
+        "requiredPythonPackages": requirements(),
         "excludedSystemLibPrefixes": list(CORE_SYSTEM_SO_EXACT_PREFIXES + CORE_SYSTEM_DYNAMIC_PREFIXES),
         "fileCount": len(hashed_files),
         "files": hashed_files,
@@ -348,9 +309,9 @@ def build_dry_run_plan(args: argparse.Namespace, out_root: pathlib.Path) -> dict
         "platform": f"linux-{args.arch}",
         "arch": args.arch,
         "targetTriple": LINUX_ARCH_SPECS[args.arch]["triple"],
-        "uvPythonRequest": LINUX_ARCH_SPECS[args.arch]["uvRequest"],
+        "uvPythonRequest": LINUX_ARCH_SPECS[args.arch]["uvPython"],
         "outDir": str(out_root),
-        "requiredPythonPackages": list(REQUIRED_PYTHON_PACKAGES),
+        "requiredPythonPackages": requirements(),
         "wheelhouse": str(args.wheelhouse) if args.wheelhouse else None,
         "skipTesseract": args.skip_tesseract,
         "tesseractBin": str(args.tesseract_bin) if args.tesseract_bin else None,

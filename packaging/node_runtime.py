@@ -38,7 +38,12 @@ def read_lock(repo_root: pathlib.Path) -> dict[str, Any]:
     return json.loads((repo_root / "package-lock.json").read_text(encoding="utf-8"))["packages"]
 
 
-def _resolve(lock: dict[str, Any], importer: str, name: str) -> str | None:
+def name_and_version(package_json: pathlib.Path) -> tuple[str, str]:
+    package = json.loads(package_json.read_text(encoding="utf-8"))
+    return str(package.get("name", "")), str(package.get("version", ""))
+
+
+def resolve(lock: dict[str, Any], importer: str, name: str) -> str | None:
     """The way Node looks for a package: beside the importer, then in each folder above."""
     folder = importer
     while True:
@@ -57,7 +62,7 @@ def runtime_packages(lock: dict[str, Any]) -> list[RuntimePackage]:
     waiting = [(APP, name, False) for name in lock[APP].get("dependencies", {})]
     while waiting:
         importer, name, in_renderer = waiting.pop()
-        at = _resolve(lock, importer, name)
+        at = resolve(lock, importer, name)
         if at is None:
             raise ValueError(f"{name}, needed by {importer}, is not in package-lock.json. Run npm install.")
         in_renderer = in_renderer or name in BUNDLED_IN_RENDERER

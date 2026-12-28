@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any, Callable
 
 from cocoon_adapters import pdf_text
-from cocoon_adapters._upstream import locate_upstream_paths
 from cocoon_adapters.pdf_layout import Box, Line, Word, union
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import sha256_file
@@ -41,13 +40,20 @@ class OcrExecutionError(PolicyError):
     """Raised when Tesseract OCR cannot run or bundled tessdata is missing."""
 
 
+def _bundled_tessdata() -> Path:
+    here = Path(__file__).resolve()
+    shipped = here.parents[2] / "tessdata"
+    beside = shipped if shipped.is_dir() else here.parents[4] / "packages" / "desktop" / "assets" / "tessdata"
+    return Path(os.environ.get("COCOON_TESSDATA_DIR") or beside)
+
+
 def resolve_tessdata_dir(explicit_dir: str | Path | None = None) -> Path:
     if explicit_dir is not None:
         candidate = Path(explicit_dir).expanduser().resolve()
         if candidate.is_dir():
             return candidate
         raise OcrExecutionError(f"Explicit tessdata directory not found: {candidate}")
-    bundled = locate_upstream_paths().tessdata_dir
+    bundled = _bundled_tessdata()
     if bundled.is_dir():
         return bundled
     raise OcrExecutionError(f"Bundled tessdata directory not found at {bundled}")

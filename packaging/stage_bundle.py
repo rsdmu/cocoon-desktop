@@ -11,7 +11,9 @@ Stages:
   - Verified tier GGUF model & lazy PLE SSD shard (when present, or skipped via --skip-model-if-missing)
   - app/: the compiled desktop package and the node_modules it needs at run time (node_runtime.py)
   - plugins/ (bundled plugins) and word/ (manifest template and icons of the Word pane)
-  - Python policy/adapters/excel_mcp, tessdata_fast EN/FR, examples, LICENSE, NOTICE, SBOM
+  - Python policy/adapters, tessdata_fast EN/FR, examples, LICENSE
+  - NOTICE, sbom.cdx.json and MANIFESTS.json of this installer, made from what is in it (what_ships.py)
+A part that nobody named, or one that is missing, stops the build.
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ import tempfile
 import zipfile
 from typing import Any
 
+import generate_notices
+import what_ships
 from node_runtime import stage_node_modules
 
 ALL_PLATFORMS = (
@@ -215,6 +219,14 @@ def _stage_selfcontained(
     return self_contained_python, self_contained_tesseract
 
 
+def _built_versions(data_root: pathlib.Path, platform: str) -> dict[str, str]:
+    """The versions of Python and Tesseract that the bundler wrote down: they differ from one system to the other."""
+    path = data_root / "runtime" / f"{platform}-selfcontained" / "runtime-bundle-manifest.json"
+    built = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    tesseract = (built.get("verification") or {}).get("tesseractVersion", "").removeprefix("tesseract").strip(" v")
+    return {key: value for key, value in (("python", built.get("pythonVersion")), ("tesseract", tesseract)) if value}
+
+
 def _stage_app(repo_root: pathlib.Path, app_dir: pathlib.Path, *, skip_missing: bool) -> list[str]:
     """The app folder Electron starts: package.json, dist, node_modules."""
     desktop = repo_root / "packages" / "desktop"
@@ -332,16 +344,13 @@ def stage_bundle(
     if tess_src.exists():
         shutil.copytree(tess_src, out_dir / "tessdata")
 
-    # 5. Stage Python policy + adapters + excel-mcp-server upstream module
+    # 5. Stage Python policy + adapters
     py_dir = out_dir / "python_runtime"
     shutil.copytree(repo_root / "packages" / "policy" / "cocoon_policy", py_dir / "cocoon_policy")
     shutil.copytree(
         repo_root / "packages" / "adapters" / "office_python" / "cocoon_adapters",
         py_dir / "cocoon_adapters",
     )
-    excel_upstream = repo_root.parent / "repos" / "excel-mcp-server-main" / "src" / "excel_mcp"
-    if excel_upstream.exists():
-        shutil.copytree(excel_upstream, py_dir / "excel_mcp")
 
     # 6. Stage the app, its bundled plugins and what Word needs
     staged_packages = _stage_app(repo_root, out_dir / "app", skip_missing=skip_runtime_if_missing)
@@ -351,18 +360,22 @@ def stage_bundle(
         elif not skip_runtime_if_missing:
             raise FileNotFoundError(f"Missing {source}")
 
-    # 7. Stage bundled EN/FR examples and legal notices
+    # 7. Stage bundled EN/FR examples
     shutil.copytree(repo_root / "examples" / "en", out_dir / "examples" / "en")
     shutil.copytree(repo_root / "examples" / "fr", out_dir / "examples" / "fr")
     shutil.copytree(
         repo_root / "examples" / "packs" / "municipal-quebec",
         out_dir / "examples" / "packs" / "municipal-quebec",
     )
+
+    # 8. Open what was staged, then write its notices
+    shipped = what_ships.look(out_dir, manifest, repo_root)
+    lost = what_ships.missing(out_dir, platform, manifest, shipped)
+    if shipped.faults or (lost and not skip_runtime_if_missing):
+        raise RuntimeError("\n".join(["This installer cannot ship:", *shipped.faults, *(f"{part} is missing" for part in lost)]))
     shutil.copy2(repo_root / "LICENSE", out_dir / "LICENSE")
-    shutil.copy2(repo_root / "NOTICE", out_dir / "NOTICE")
-    shutil.copy2(repo_root / "docs" / "MANIFESTS.json", out_dir / "MANIFESTS.json")
-    if (repo_root / "docs" / "sbom.cdx.json").exists():
-        shutil.copy2(repo_root / "docs" / "sbom.cdx.json", out_dir / "sbom.cdx.json")
+    for name, text in generate_notices.for_installer(repo_root, out_dir, platform, shipped, _built_versions(data_root, platform)).items():
+        (out_dir / name).write_text(text, encoding="utf-8")
 
     bundle_meta: dict[str, Any] = {
         "cocoonVersion": manifest["version"],
@@ -387,6 +400,7 @@ def stage_bundle(
         "nodePackages": staged_packages,
         "selfContainedPython": self_contained_python,
         "selfContainedTesseract": self_contained_tesseract,
+        "missing": lost,
         "signed": False,
         "installedSizeBytes": dir_size_bytes(out_dir),
     }

@@ -10,22 +10,13 @@ Eliminates host Homebrew / Conda / system Python requirements in packaged Cocoon
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import re
 import shutil
 import subprocess
 
-from lean_python import make_lean
-
-REQUIRED_PYTHON_PACKAGES = [
-    "olefile==0.47",
-    "openpyxl==3.1.5",
-    "pillow==11.1.0",
-    "pydantic==2.10.6",
-    "pypdfium2==5.16.0",
-    "python-docx==1.1.2",
-    "python-pptx==1.0.0",
-]
+from lean_python import CHECK, PYTHON_VERSION, install_packages, make_lean, requirements
 
 
 def _run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
@@ -154,11 +145,10 @@ def bundle_relocatable_tesseract(out_root: pathlib.Path) -> dict:
 
 
 def _find_standalone_python() -> pathlib.Path:
-    uv_py_root = pathlib.Path.home() / ".local" / "share" / "uv" / "python"
-    candidates = sorted(uv_py_root.glob("cpython-3.11.*-macos-aarch64-none"))
-    if not candidates:
-        raise FileNotFoundError(f"No uv standalone Python 3.11 found under {uv_py_root}")
-    return candidates[-1].resolve()
+    found = pathlib.Path.home() / ".local" / "share" / "uv" / "python" / f"cpython-{PYTHON_VERSION}-macos-aarch64-none"
+    if not found.is_dir():
+        raise FileNotFoundError(f"No standalone Python at {found}. Run: uv python install cpython-{PYTHON_VERSION}-macos-aarch64-none")
+    return found.resolve()
 
 
 def bundle_relocatable_python(out_root: pathlib.Path) -> dict:
@@ -177,46 +167,12 @@ def bundle_relocatable_python(out_root: pathlib.Path) -> dict:
     for marker in py_env.rglob("EXTERNALLY-MANAGED"):
         marker.unlink(missing_ok=True)
 
-    uv_bin = shutil.which("uv")
-    if uv_bin:
-        _run(
-            [
-                uv_bin,
-                "pip",
-                "install",
-                "--python",
-                str(py_bin),
-                "--system",
-                "--break-system-packages",
-                *REQUIRED_PYTHON_PACKAGES,
-            ]
-        )
-    else:
-        _run(
-            [
-                str(py_bin),
-                "-m",
-                "pip",
-                "install",
-                "--break-system-packages",
-                "--no-cache-dir",
-                *REQUIRED_PYTHON_PACKAGES,
-            ]
-        )
-
+    install_packages(["--python", str(py_bin), "--system", "--break-system-packages"])
     make_lean(py_env)
 
     # Verify with completely stripped PATH=/usr/bin:/bin (zero Conda/Homebrew!)
     verify_env = {"PATH": "/usr/bin:/bin", "HOME": "/tmp", "PYTHONNOUSERSITE": "1"}
-    check = _run(
-        [
-            str(py_bin),
-            "-c",
-            "import sys, openpyxl, olefile, pydantic, docx, pptx, pypdfium2, PIL; "
-            "print(sys.executable, openpyxl.__version__, pptx.__version__, pypdfium2.PYPDFIUM_INFO)",
-        ],
-        env=verify_env,
-    )
+    check = _run([str(py_bin), "-c", CHECK], env=verify_env)
     return {
         "pythonBin": str(py_bin),
         "verifiedImports": check.stdout.strip(),
@@ -232,9 +188,13 @@ def main() -> int:
     out_root.mkdir(parents=True, exist_ok=True)
     tess_info = bundle_relocatable_tesseract(out_root)
     py_info = bundle_relocatable_python(out_root)
-    import json
-
-    print(json.dumps({"tesseract": tess_info, "python": py_info}, indent=2))
+    # Read by stage_bundle.py, as on the other systems.
+    built = {
+        "schemaVersion": "1.0.0", "platform": "macos-arm64", "pythonVersion": PYTHON_VERSION, "requiredPythonPackages": requirements(),
+        "tesseract": tess_info, "python": py_info, "verification": {"tesseractVersion": tess_info["version"]},
+    }
+    (out_root / "runtime-bundle-manifest.json").write_text(json.dumps(built, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(built, indent=2))
     return 0
 
 

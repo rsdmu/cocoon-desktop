@@ -60,7 +60,7 @@ python3 "$REPO_ROOT/packaging/stage_bundle.py" \
   --tier "$TIER" \
   --data-root "$DATA_ROOT" \
   --out "$STAGE_DIR" \
-  "${STAGE_FLAGS[@]}"
+  ${STAGE_FLAGS[@]+"${STAGE_FLAGS[@]}"}
 
 echo "==> Assembling macOS .app bundle (${PLATFORM})..."
 mkdir -p "$DIST_DIR"
