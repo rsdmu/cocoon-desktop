@@ -10,10 +10,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
-const tier = (process.env.COCOON_TIER ?? "small").toLowerCase();
 const stageDir =
   process.env.COCOON_STAGE_DIR ??
-  path.resolve(repoRoot, "packaging", "staging", `macos-arm64-${tier}`);
+  path.resolve(repoRoot, "packaging", "staging", "macos-arm64");
 
 /** What the staged folder holds, but for `app`, which Forge packs itself. Without a staged folder: what the checkout has. */
 function resolveExtraResources(): string[] {
@@ -81,7 +80,7 @@ const config: CocoonForgeConfig = {
       name: "@electron-forge/maker-dmg",
       platforms: ["darwin"],
       config: {
-        name: `Cocoon-${tier}-macos-arm64`,
+        name: "Cocoon-macos-arm64",
         format: "ULFO",
         overwrite: true,
       },

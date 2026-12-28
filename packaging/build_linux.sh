@@ -3,20 +3,15 @@ set -euo pipefail
 
 # Reproducible Linux (x64 or arm64) offline bundle builder for Cocoon.
 # Usage:
-#   bash packaging/build_linux.sh [small|medium|large] [x64|arm64]
+#   bash packaging/build_linux.sh [x64|arm64]
 # Produces:
-#   packaging/dist/Cocoon-<tier>-linux-<arch>.tar.gz
-#   packaging/dist/Cocoon-<tier>-linux-<arch>.tar.gz.sha256
-#   packaging/dist/Cocoon-<tier>-linux-<arch>.AppImage (optional, when appimagetool is in PATH)
-#   packaging/dist/build-linux-<arch>-<tier>.json
+#   packaging/dist/Cocoon-linux-<arch>.tar.gz
+#   packaging/dist/Cocoon-linux-<arch>.tar.gz.sha256
+#   packaging/dist/Cocoon-linux-<arch>.AppImage (optional, when appimagetool is in PATH)
+#   packaging/dist/build-linux-<arch>.json
 
-TIER="${1:-small}"
-ARCH="${2:-x64}"
+ARCH="${1:-x64}"
 
-if [[ "$TIER" != "small" && "$TIER" != "medium" && "$TIER" != "large" ]]; then
-  echo "ERROR: TIER must be small, medium, or large (got: $TIER)" >&2
-  exit 1
-fi
 if [[ "$ARCH" != "x64" && "$ARCH" != "arm64" ]]; then
   echo "ERROR: ARCH must be x64 or arm64 (got: $ARCH)" >&2
   exit 1
@@ -35,9 +30,9 @@ fi
 PLATFORM="linux-${ARCH}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_ROOT="${COCOON_DATA_ROOT:-$(cd "$REPO_ROOT/.." && pwd)/data}"
-STAGE_DIR="$REPO_ROOT/packaging/staging/${PLATFORM}-${TIER}"
+STAGE_DIR="$REPO_ROOT/packaging/staging/${PLATFORM}"
 DIST_DIR="$REPO_ROOT/packaging/dist"
-BUNDLE_NAME="Cocoon-${TIER}-${PLATFORM}"
+BUNDLE_NAME="Cocoon-${PLATFORM}"
 BUNDLE_DIR="$REPO_ROOT/packaging/staging/assemble-${BUNDLE_NAME}"
 TARBALL_PATH="$DIST_DIR/${BUNDLE_NAME}.tar.gz"
 APP_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$REPO_ROOT/package.json")"
@@ -52,21 +47,11 @@ node "$REPO_ROOT/node_modules/electron/install.js"
 echo "==> Generating provenance NOTICE & CycloneDX SBOM..."
 python3 "$REPO_ROOT/packaging/generate_notices.py"
 
-STAGE_FLAGS=()
-if [[ "${COCOON_SKIP_MODEL_IF_MISSING:-0}" == "1" ]]; then
-  STAGE_FLAGS+=(--skip-model-if-missing)
-fi
-if [[ -n "${COCOON_VARIANT:-}" ]]; then
-  STAGE_FLAGS+=(--variant "$COCOON_VARIANT")
-fi
-
-echo "==> Staging offline bundle for ${PLATFORM} (${TIER})..."
+echo "==> Staging offline bundle for ${PLATFORM}..."
 python3 "$REPO_ROOT/packaging/stage_bundle.py" \
   --platform "$PLATFORM" \
-  --tier "$TIER" \
   --data-root "$DATA_ROOT" \
-  --out "$STAGE_DIR" \
-  ${STAGE_FLAGS[@]+"${STAGE_FLAGS[@]}"}
+  --out "$STAGE_DIR"
 
 echo "==> Assembling Linux ${ARCH} offline bundle..."
 mkdir -p "$DIST_DIR"
@@ -82,7 +67,7 @@ mv "$TARGET_ROOT/electron/electron" "$TARGET_ROOT/electron/cocoon"
 rm -rf "$TARGET_ROOT/electron/resources"
 ln -s ../resources "$TARGET_ROOT/electron/resources"
 
-# The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
+# The staged folder is the resources folder: app, plugins, word, runtimes, notices.
 cp -RP "$STAGE_DIR/." "$RES_DIR/"
 for file_item in LICENSE NOTICE MANIFESTS.json bundle-manifest.json sbom.cdx.json; do
   if [[ -f "$STAGE_DIR/$file_item" ]]; then
@@ -163,13 +148,12 @@ TAR_SHA="$(python3 -c 'import hashlib,pathlib,sys; h=hashlib.sha256(); fh=open(s
 TAR_BYTES="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).stat().st_size)' "$TARBALL_PATH")"
 echo "${TAR_SHA}  $(basename "$TARBALL_PATH")" > "${TARBALL_PATH}.sha256"
 
-python3 - "$DIST_DIR/build-linux-${ARCH}-${TIER}.json" "$PLATFORM" "$TIER" "$APP_VERSION" "$TARBALL_PATH" "$TAR_BYTES" "$INSTALLED_BYTES" "$TAR_SHA" "$APPIMAGE_ARTIFACT" "$APPIMAGE_SHA" <<'PY'
+python3 - "$DIST_DIR/build-linux-${ARCH}.json" "$PLATFORM" "$APP_VERSION" "$TARBALL_PATH" "$TAR_BYTES" "$INSTALLED_BYTES" "$TAR_SHA" "$APPIMAGE_ARTIFACT" "$APPIMAGE_SHA" <<'PY'
 import json, sys, pathlib
-out, platform, tier, version, tar_path, tar_b, inst_b, sha, appimage_art, appimage_sha = sys.argv[1:]
+out, platform, version, tar_path, tar_b, inst_b, sha, appimage_art, appimage_sha = sys.argv[1:]
 data = {
     "version": version,
     "platform": platform,
-    "tier": tier,
     "llamaCppRelease": "b13171",
     "artifact": pathlib.Path(tar_path).name,
     "downloadBytes": int(tar_b),

@@ -1,7 +1,7 @@
 {
   "name": "cocoon-windows-installer",
   "private": true,
-  "description": "What makes the installer of Windows, apart from the rest: nothing of it ships.",
+  "description": "What makes the installer of Windows, apart from the rest. What the installer keeps of it: `installerParts` in docs/MANIFESTS.json.",
   "license": "Apache-2.0",
   "devDependencies": {
     "electron-builder": "26.18.0",

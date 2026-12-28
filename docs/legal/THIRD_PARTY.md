@@ -14,6 +14,8 @@ Cocoon's own code is under Apache-2.0 (`LICENSE`). What it ships or downloads st
 | pdf.js, @usejunior/docx-core and docx-compare, Tesseract, tessdata_fast | Apache-2.0 | Pass on the licence and their notices | `LICENSE`, `NOTICE` |
 | Python and its packages | PSF-2.0, MIT, BSD, MIT-CMU | Keep the copyright lines and the texts | `NOTICE` |
 | GNU libiconv, inside the lxml package | LGPL-2.1-or-later | Text, source address, a module anyone can rebuild | `NOTICE` |
+| NSIS and electron-builder, which make the Windows installer, and two of its plug-ins (UAC, WinShell) | Zlib, MIT, « freeware » | Keep the notices | `NOTICE` |
+| StdUtils and Nsis7z, plug-ins inside the Windows installer | LGPL-2.1-or-later | Text, source address, unchanged copies. The author of StdUtils says that an installer which only loads it is a work that uses the library | `NOTICE` |
 | Geist, Outfit | OFL-1.1 | Text beside each font, never sold alone. Neither reserves a name. Bundling with Apache-2.0 software is allowed | `*.OFL.txt` beside the fonts, `NOTICE` |
 | Microsoft Visual C++ runtime, Windows only | Microsoft terms | Only a licensed Visual Studio user may redistribute it | The person who builds for Windows |
 | Office.js | Microsoft terms | Loaded from Microsoft, never copied | `packages/desktop/src/renderer/word.html` |

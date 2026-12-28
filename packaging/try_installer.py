@@ -94,7 +94,7 @@ def main() -> int:
         installer, program, resources = install(folder)
         print(f"{installer.name}: {_size(installer) / 1e6:.1f} MB, installed in {time.monotonic() - start:.0f} s, {_size(folder) / 1e6:.0f} MB on the disk", flush=True)
         _run([sys.executable, REPO_ROOT / "scripts" / "audit_licenses.py", "--runtime", resources])
-        _run([sys.executable, REPO_ROOT / "packaging" / "verify_offline_install.py", resources, "--no-live-inference"])
+        _run([sys.executable, REPO_ROOT / "packaging" / "verify_offline_install.py", resources])
         window = [sys.executable, "-m", "pytest", "-q", "-s", REPO_ROOT / "tests" / "test_ui_and_website_visual.py", "-k", "electron"]
         _run(window, env={**os.environ, "COCOON_APP": str(program)}, cwd=REPO_ROOT)
         if sys.platform == "darwin":

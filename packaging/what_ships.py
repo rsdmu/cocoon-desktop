@@ -15,9 +15,9 @@ from typing import Any
 
 import node_runtime
 
-# Copyleft, or a tool that Cocoon no longer uses, or one that installs packages, or what Python writes beside its files with
-# the folder they are in: under any name in any folder.
-NEVER = re.compile(r"__pycache__|.*\.pyc|goose.*|_?(py)?mupdf.*|fitz.*|pypdf([-.].*)?|certifi.*|pip([-.].*)?|setuptools.*|pkg_resources|_dbm.*", re.IGNORECASE)
+# Copyleft, or a tool that Cocoon no longer uses, or one that installs packages, or a model, or what Python writes beside its
+# files with the folder they are in: under any name in any folder.
+NEVER = re.compile(r"__pycache__|.*\.pyc|goose.*|_?(py)?mupdf.*|fitz.*|pypdf([-.].*)?|certifi.*|pip([-.].*)?|setuptools.*|pkg_resources|_dbm.*|.*\.gguf", re.IGNORECASE)
 PROGRAMS = re.compile(r"bin/(llama-server|tesseract)(\.exe)?|python_env/(bin/python(3(\.\d+)?)?|pythonw?\.exe)")
 _LIBRARY = re.compile(r"\.(dylib|dll|node|so(\.[\d.]+)?)$", re.IGNORECASE)
 # The modules of Python and of its packages, which come with them.
@@ -96,9 +96,7 @@ def look(folder: pathlib.Path, inventory: dict[str, Any], repo_root: pathlib.Pat
             found.faults.append(f"{shown} must not ship")
         if not path.is_file():
             continue
-        with path.open("rb") as file:
-            # A model is checked by its sum, and too large to be read here.
-            content = file.read(4 if where[0] == "models" else -1)
+        content = path.read_bytes()
         if names_the_builder(content):
             found.faults.append(f"{shown} holds the home folder of the person who builds")
         if "site-packages" in where and path not in of_packages:

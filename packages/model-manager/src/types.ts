@@ -141,7 +141,7 @@ export interface DownloadProgress {
  * Options for `downloadVerifiedFile` and `downloadVariant`.
  */
 export interface DownloadOptions {
-  /** Other folders where a file may already lie: the model that came with the installer. It is checked, and used from there. */
+  /** Other folders where a file may already lie, beside a checkout for example. It is checked, and used from there. */
   alsoIn?: readonly string[];
   /** Per-request inactivity timeout in milliseconds. Defaults to 30000 ms. */
   timeoutMs?: number;
