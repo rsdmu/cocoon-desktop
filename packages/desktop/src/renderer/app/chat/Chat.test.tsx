@@ -88,6 +88,26 @@ describe("Chat", () => {
     expect(heard).toHaveBeenCalledWith({ sessionId: "s", citation });
   });
 
+  it("goes to the message that a source names, marks it, and a reload does not go there again", async () => {
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = shown;
+    window.location.hash = "#/s/s?a1";
+    await open(session([say("u1", "user", "The deposit?"), say("a1", "assistant", "It is $500."), say("u2", "user", "Thanks"), say("a2", "assistant", "Good.")]));
+    const one = document.querySelector<HTMLElement>("[data-message='a1']")!;
+    expect(one.dataset.sought).toBe("");
+    expect(document.activeElement).toBe(one);
+    expect(shown.mock.contexts[0]).toBe(one);
+    expect(window.location.hash).toBe("#/s/s");
+    // Pressed again, from the same page.
+    act(() => {
+      window.location.hash = "#/s/s?u1";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(document.activeElement?.getAttribute("data-message")).toBe("u1");
+    expect(one.dataset.sought).toBeUndefined();
+    window.location.hash = "";
+  });
+
   it("says what is remembered, with the way back", async () => {
     const kept = say("a1", "assistant", "", { remembered: { id: "m1", text: "the office closes at 4 pm", where: "memory" } });
     await open(session([say("u1", "user", "Remember that the office closes at 4 pm"), kept]));
