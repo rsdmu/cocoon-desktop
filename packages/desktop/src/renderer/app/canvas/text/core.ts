@@ -1,4 +1,5 @@
 import { runsText, type Block, type DocOp } from "@cocoon/shared";
+import type { Step } from "../../../client/types.js";
 import { boxEl, cellOf, readRuns, syncRuns, textEl, toPoint, toPos } from "./dom.js";
 import {
   caret, covered, emptyParagraph, hasMark, indexOf, insertText, isCaret, isText, MARKS, marksAt, ordered, replaceBlock, selectedText,
@@ -37,14 +38,14 @@ export class EditorCore {
   /** The marks chosen with nothing selected: the next letters take them. */
   marks: Partial<Record<Mark, boolean>> | null = null;
   composing = false;
-  /** One speaks: what is written leaves when it ends, as one step. A page that goes away sends it all the same. */
-  hold = false;
+  /** One speaks: the words leave as they come, and « undo » takes back all that carries this id. */
+  spoken: string | null = null;
   /** The next paste takes the words alone. */
   plainPaste = false;
   /** Asked by an act of the editor: the page puts the caret back once the blocks are drawn. */
   wantSel = false;
   root: HTMLElement | null = null;
-  onOps: (ops: DocOp[], step: boolean) => void = () => undefined;
+  onOps: (ops: DocOp[], step: Step) => void = () => undefined;
   /** Draws at once, so that the caret can be put in what was just made. */
   drawNow: (act: () => void) => void = (act) => act();
 
@@ -93,7 +94,7 @@ export class EditorCore {
     const ops = diffBlocks(this.base, this.blocks);
     this.dirty = false;
     this.base = this.blocks;
-    if (ops.length) this.onOps(ops, step);
+    if (ops.length) this.onOps(ops, step || (this.spoken ?? false));
   };
 
   private touch(): void {
@@ -101,7 +102,6 @@ export class EditorCore {
     const now = Date.now();
     this.since ||= now;
     window.clearTimeout(this.timer);
-    if (this.hold) return;
     this.timer = window.setTimeout(() => this.flush(), Math.max(0, Math.min(PAUSE_MS, this.since + LONGEST_MS - now)));
   }
 
