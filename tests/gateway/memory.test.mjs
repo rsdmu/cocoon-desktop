@@ -393,6 +393,9 @@ describe("the lines that serve", () => {
     ["Je travaille le mardi", "Propose a time to meet with the plumber", "Propose un moment pour rencontrer le plombier"],
     ["Le dépôt est de 500 $", "Le dépôt est-il remboursable ?", "Is the deposit refundable?"],
     ["The daycare closes at 5:30", "When does the daycare close?", "Écris un mot à la garderie"],
+    ["Nos factures se paient en 30 jours", "Un client demande quand payer notre facture. Réponds-lui.", "Quand se paient nos factures ?"],
+    ["Our invoices are due within 45 days", "Tell the client when to pay our invoice"],
+    ["The delivery policy pays for broken boxes", "Which policies pay for a broken box?"],
   ];
   it("one serves and 199 others stay out", () => {
     for (const [line, ...requests] of FACTS) for (const request of requests) assert.deepEqual(factsFor(request, [...OTHERS.slice(0, 90), line, ...OTHERS.slice(90)]), [line], request);
