@@ -270,8 +270,7 @@ export class AdapterBridge {
     }
 
     const runtime = (this.runtime ??= new mod.LlamaServerRuntime());
-    const tuningPath = process.env.COCOON_TUNING_PATH ?? resolvedModel.tuningPath;
-    const key = [binary.path, resolvedModel.modelPath, resolvedModel.pleShardPath, tuningPath].join("|");
+    const key = `${binary.path}|${resolvedModel.modelPath}|${resolvedModel.pleShardPath ?? ""}`;
     let warm = this.warm;
     if (warm?.key !== key || !(warm.loading || runtime.isRunning())) {
       warm = this.warm = load(runtime, key, {
@@ -279,7 +278,7 @@ export class AdapterBridge {
         variantId: resolvedModel.variantId,
         modelPath: resolvedModel.modelPath,
         pleShardPath: resolvedModel.pleShardPath,
-        tuningPath,
+        tuningPath: process.env.COCOON_TUNING_PATH ?? resolvedModel.tuningPath,
         adapterId: resolvedModel.adapterId,
         binaryPath: binary.path,
         manifestPath,

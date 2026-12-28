@@ -210,7 +210,7 @@ export function buildLlamaServerLaunchPlan(
     modelPath: model.modelPath,
     pleShardPath: model.pleShardPath,
     draftModelPath: model.draftModelPath,
-    tuningPath: resolveTuning(options.tuningPath ?? env.COCOON_TUNING_PATH ?? model.tuningPath),
+    tuningPath: resolveTuning(options.tuningPath ?? env.COCOON_TUNING_PATH),
     contextTokens,
     maxOutputTokens,
     threads,

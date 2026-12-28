@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
+import { resolveRuntimeModel } from "../../packages/inference/dist/index.js";
 import { load } from "./_dist.mjs";
 
 const { compose } = await load("services/compose.js");
@@ -37,16 +38,17 @@ const site = http.createServer((req, res) => {
   res.end(served[name]);
 });
 
-function manifestWith(learned, { finer = false } = {}) {
+/** `finer`: the files of a second version, finer. `heavy`: the training takes more room than any disk has. */
+function manifestWith(learned, { finer = null, heavy = false } = {}) {
   const file = (filename, role = "model") => ({
-    role, filename, url: `http://127.0.0.1:${site.address().port}/${filename}`, sizeBytes: FILES[filename].length,
+    role, filename, url: `http://127.0.0.1:${site.address().port}/${filename}`, sizeBytes: heavy && role === "tuning" ? 1e15 : FILES[filename].length,
     sha256: crypto.createHash("sha256").update(FILES[filename]).digest("hex"),
   });
   const variant = (id, precisionRank, files) => ({ id, quantization: id, precisionRank, minSystemRamGb: 1, estimatedRuntimeRamGb: 0.1, repo: "r", revision: "1", files });
   const tier = (id, minSystemRamGb) => ({
     id, labelEn: id, labelFr: id, minSystemRamGb, recommendedRamGb: minSystemRamGb, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini", license: "Apache-2.0", baseModel: "b",
     defaultVariantId: "one", defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true, supportsLazyPleSsd: false,
-    variants: [variant("one", 1, [file("plain.gguf"), ...(learned ? [file(learned, "tuning")] : [])]), ...(finer ? [variant("finer", 2, [file("finer.gguf")])] : [])],
+    variants: [variant("one", 1, [file("plain.gguf"), ...(learned ? [file(learned, "tuning")] : [])]), ...(finer ? [variant("finer", 2, finer.map((name) => file(name, name.startsWith("learned") ? "tuning" : "model")))] : [])],
   });
   return JSON.stringify({
     schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-28T00:00:00Z", fineTunedCheckpoints: [],
@@ -84,7 +86,7 @@ async function cocoonAt(dataDir) {
     },
     back: () => api("POST", "/api/model/rollback"),
     /** The training that the engine was started with for this question; null for none. */
-    async asked() {
+    async asked(model = "plain.gguf") {
       const { id } = await api("POST", "/api/sessions", {});
       const { assistant } = await api("POST", `/api/sessions/${id}/messages`, { text: "Hello" });
       for (;;) {
@@ -95,7 +97,7 @@ async function cocoonAt(dataDir) {
         await wait(20);
       }
       const args = JSON.parse(fs.readFileSync(path.join(root, "launches.log"), "utf8").trim().split("\n").at(-1));
-      assert.equal(path.basename(args[args.indexOf("-m") + 1]), "plain.gguf");
+      assert.equal(path.basename(args[args.indexOf("-m") + 1]), model);
       const at = args.indexOf("--lora");
       return at < 0 ? null : args[at + 1];
     },
@@ -147,6 +149,69 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     cocoon = await cocoonAt(dataDir);
     assert.deepEqual(on(await cocoon.status()), [true, "on", false, true]);
     assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+    assert.deepEqual(on(await cocoon.back()), [true, "off", true, false], "one way back, however often it was put on");
+  });
+
+  it("that was put beside the model by hand, or came with the installer, is used", async () => {
+    plan("learned-1.gguf");
+    fs.mkdirSync(path.join(dataDir, "models"));
+    const put = (name) => fs.writeFileSync(path.join(dataDir, "models", name), FILES[name]);
+    put("plain.gguf");
+    let cocoon = await cocoonAt(dataDir);
+    // The engine finds its files by the manifest that ships, so it is asked apart.
+    const found = () => resolveRuntimeModel({ tier: "medium", modelsDir: path.join(dataDir, "models"), manifestPath: path.join(dataDir, "manifests/models.active.json"), stateDir: dataDir }).tuningPath;
+    assert.deepEqual(on(await cocoon.status()), [true, "off", true, false]);
+    assert.equal(found(), undefined);
+    await cocoon.close();
+    put("learned-1.gguf");
+    cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.status()), [true, "on", false, false]);
+    assert.equal(found(), path.join(dataDir, "models/learned-1.gguf"));
+    assert.deepEqual(sent, []);
+  });
+
+  it("gives way to the one of COCOON_TUNING_PATH, and to none when that is empty", async () => {
+    plan("learned-1.gguf");
+    const mine = path.join(dataDir, "mine.gguf");
+    fs.writeFileSync(mine, "GGUF of my own");
+    try {
+      for (const [given, wanted] of [[mine, `"${mine}"`], ["", null]]) {
+        process.env.COCOON_TUNING_PATH = given;
+        const cocoon = await cocoonAt(dataDir);
+        await cocoon.prepare();
+        assert.equal(await cocoon.asked(), wanted);
+        await cocoon.close();
+      }
+    } finally {
+      delete process.env.COCOON_TUNING_PATH;
+    }
+  });
+
+  it("is neither proposed nor begun without the room for it", async () => {
+    plan("learned-1.gguf", { heavy: true });
+    let cocoon = await cocoonAt(dataDir);
+    await cocoon.prepare();
+    assert.deepEqual([cocoon.failures.map(({ why }) => why), sent], [["space"], []]);
+    await cocoon.close();
+    plan(null);
+    cocoon = await cocoonAt(dataDir);
+    await cocoon.prepare();
+    await cocoon.close();
+    plan("learned-1.gguf", { heavy: true });
+    cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.status()), [true, "off", false, false]);
+  });
+
+  it("of a finer version comes with that version, never on the one that is there", async () => {
+    plan(null);
+    let cocoon = await cocoonAt(dataDir);
+    await cocoon.prepare();
+    await cocoon.close();
+    plan(null, { finer: ["finer.gguf", "learned-2.gguf"] });
+    cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
+    assert.deepEqual(sent, ["plain.gguf", "finer.gguf", "learned-2.gguf"]);
+    assert.equal(await cocoon.asked("finer.gguf"), quoted("learned-2.gguf"));
   });
 
   it("is refused when it is not the file that was announced, and the model works without it", async () => {
@@ -179,11 +244,11 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
   });
 
   it("counts for more than a finer model without it", async () => {
-    plan(null, { finer: true });
+    plan(null, { finer: ["finer.gguf"] });
     let cocoon = await cocoonAt(dataDir);
     assert.equal((await cocoon.status()).recommendedVariantId, "finer");
     await cocoon.close();
-    plan("learned-1.gguf", { finer: true });
+    plan("learned-1.gguf", { finer: ["finer.gguf"] });
     cocoon = await cocoonAt(dataDir);
     assert.deepEqual(on(await cocoon.prepare()), [true, "on", false, true]);
     assert.deepEqual(sent, ["plain.gguf", "learned-1.gguf"]);

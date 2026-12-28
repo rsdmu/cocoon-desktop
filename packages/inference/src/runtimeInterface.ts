@@ -45,7 +45,7 @@ export interface RuntimeStartOptions {
   pleShardPath?: string;
   /** Optional path to a speculative-decoding draft GGUF model (e.g. dspark-Inkling-2-Mini). */
   draftModelPath?: string;
-  /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`, then to the installed one. Empty: none. */
+  /** Optional path to the training of the model, loaded beside it. Defaults to `COCOON_TUNING_PATH`. Empty: none. */
   tuningPath?: string;
   /** Explicit `@cocoon/model-adapters` adapter id override (e.g. `"nanbeige-4.3"`, `"qwen4-35b-a3b"`). */
   adapterId?: string;

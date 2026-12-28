@@ -166,6 +166,14 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
         },
         pattern: /Unsupported schemaVersion/i,
       },
+      {
+        name: "two-trainings",
+        mutate: (m) => {
+          const [file] = m.tiers.small.variants[0].files;
+          for (const n of [1, 2]) m.tiers.small.variants[0].files.push({ ...file, role: "tuning", filename: `learned-${n}.gguf` });
+        },
+        pattern: /one file with role "tuning"/,
+      },
     ];
 
     for (const tc of cases) {

@@ -51,7 +51,7 @@ const parseTierEnv = (): TierId | undefined => {
 
 /** It is the same version when these are the same files. */
 const holds = (record: InstalledModelRecord | null, files: readonly ModelFileSpec[]): boolean =>
-  record?.files.length === files.length && files.every((f) => record.files.some((one) => one.sha256 === f.sha256 && isFile(one.path)));
+  record?.files.length === files.length && files.every((f) => record.files.some((one) => one.sha256 === f.sha256));
 
 const filesPresentInDirs = (files: readonly ModelFileSpec[], dirs: readonly string[]): boolean =>
   files.length > 0 && files.every((f) => dirs.some((d) => isFile(path.join(d, f.filename))));
@@ -168,7 +168,7 @@ export class ModelLifecycleService {
     const dirs = this.getModelSearchDirs();
     // More precise and without its training is not better.
     const higher = tierEntry.variants
-      .filter((v) => v.precisionRank > current.precisionRank && (!(used ?? known) || tuningFor(v)))
+      .filter((v) => v.precisionRank > current.precisionRank && (!used || tuningFor(v)))
       .sort((a, b) => b.precisionRank - a.precisionRank);
     return higher.find((c) =>
       checkMemoryFit(hardware, c, { alreadyInstalledOnDisk: true }).fits

@@ -683,6 +683,11 @@ describe("Cocoon Launch Plan — the training of a model, in a file beside it", 
     assert.equal(args("small", { env: { COCOON_TUNING_PATH: "  " } }).includes("--lora"), false);
   });
 
+  it("puts between quotes a path that holds a comma: the server would read two files", { skip: process.platform === "win32" }, () => {
+    const odd = file('one, "two".gguf');
+    assert.equal(getFlagValue(args("small", { tuningPath: odd }), "--lora"), `"${path.dirname(odd)}/one, ""two"".gguf"`);
+  });
+
   it("refuses a file that cannot be one, before the server starts", () => {
     assert.throws(() => args("small", { tuningPath: path.join(dir, "gone.gguf") }), /not found/);
     assert.throws(() => args("small", { tuningPath: file("notes.txt", "Hello") }), /Not a GGUF file/);
