@@ -38,7 +38,7 @@ function listen() {
       fs.rmSync(`${notes}.fall`);
       process.exit(1);
     }
-    if (fs.existsSync(`${notes}.refuse`)) return res.writeHead(500).end("{}");
+    if (fs.existsSync(`${notes}.refuse`)) return res.writeHead(500).end(JSON.stringify({ text: "refused" }));
     const body = Buffer.concat(chunks);
     const bytes = body.readUInt32LE(body.indexOf("RIFF") + 40);
     return res.end(JSON.stringify({ text: `heard ${bytes}${body.includes('name="response_format"') ? "" : ", no format"}` }));

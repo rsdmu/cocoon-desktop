@@ -7,8 +7,14 @@ const FRAME = rate / 50;
 /** Under this nobody speaks: about −50 dB. What reads a silence makes words up. */
 const SILENCE = 100;
 const PAUSE = 0.3 * rate;
-/** A sound is read whole up to `short`; past `long` it is cut even without a pause. No piece is shorter than `least`. */
-const PIECE = { least: 4 * rate, short: 12 * rate, long: 24 * rate };
+/**
+ * A sound is read whole up to `short`; past `long` it is cut even without a pause. No piece is shorter than `least`, and one
+ * second at least stays after the cut. What is not cut yet is read again every two seconds: ten seconds take 1 to 3 on an
+ * ordinary processor.
+ */
+const PIECE = { least: 3 * rate, short: 8 * rate, long: 10 * rate, after: rate };
+/** Of less than this, what reads makes words up. */
+const LEAST = rate / 2;
 
 /** The samples of a WAV of the one form that a window sends; null for any other. */
 export function samplesOf(wav: Buffer): Int16Array | null {
@@ -46,6 +52,7 @@ function level(samples: Int16Array, from: number, to: number): number {
 }
 
 export function isSilent(samples: Int16Array): boolean {
+  if (samples.length < LEAST) return true;
   for (let at = 0; at + FRAME <= samples.length; at += FRAME) if (level(samples, at, at + FRAME) > SILENCE) return false;
   return true;
 }
@@ -53,12 +60,12 @@ export function isSilent(samples: Int16Array): boolean {
 /** Where a long sound can be cut without cutting a word: in the middle of its quietest moment. 0: not yet. */
 export function cutIn(samples: Int16Array): number {
   if (samples.length <= PIECE.short) return 0;
-  const end = Math.min(samples.length, PIECE.long);
+  const end = Math.min(samples.length - PIECE.after, PIECE.long);
   let best = { at: 0, level: Infinity };
   for (let at = PIECE.least; at + PAUSE <= end; at += FRAME) {
     const here = level(samples, at, at + PAUSE);
     if (here < best.level) best = { at, level: here };
   }
   const isPause = best.level < Math.max(SILENCE, level(samples, 0, end) / 4);
-  return isPause || samples.length >= PIECE.long ? best.at + PAUSE / 2 : 0;
+  return isPause || samples.length >= PIECE.long + PIECE.after ? best.at + PAUSE / 2 : 0;
 }

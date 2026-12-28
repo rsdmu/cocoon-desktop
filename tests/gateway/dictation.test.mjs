@@ -72,18 +72,20 @@ describe("the sound", () => {
     assert.ok(isSilent(new Int16Array(RATE)));
     assert.ok(isSilent(speech(1).map((one) => Math.sign(one) * 60)));
     assert.ok(!isSilent(speech(1).map((one) => Math.sign(one) * 400)), "a low voice");
+    assert.ok(isSilent(speech(1).slice(0, 0.4 * RATE)), "too short to hold a word that can be told");
   });
-  it("is cut in a pause, never in a word while there is one, and not before 12 seconds", () => {
-    assert.equal(cutIn(speech(15)), 0, "short");
+  it("is cut in a pause, never in a word while there is one, and not before 8 seconds", () => {
+    assert.equal(cutIn(speech(8)), 0, "short");
     for (const noise of [0, 90, 400]) {
-      const long = speech(24, { noise });
+      const long = speech(14, { noise });
       const cut = cutIn(long);
-      assert.ok(cut > 4 * RATE && cut < long.length, `noise ${noise}: ${cut}`);
+      assert.ok(cut > 3 * RATE && cut < long.length - RATE, `noise ${noise}: ${cut}`);
       assert.doesNotMatch(`${heard(wavOf(long.slice(0, cut)))} ${heard(wavOf(long.slice(cut)))}`, /…/, `noise ${noise}`);
     }
-    const breathless = speech(33, { pauseEvery: 0, gap: 0 });
-    assert.equal(cutIn(breathless.slice(0, 19 * RATE)), 0, "one waits for a pause");
-    assert.ok(cutIn(speech(60, { pauseEvery: 0, gap: 0 })) <= 24 * RATE, "then one no longer waits");
+    const breathless = speech(60, { pauseEvery: 0, gap: 0 });
+    assert.equal(cutIn(breathless.slice(0, 10 * RATE)), 0, "one waits for a pause");
+    const cut = cutIn(breathless);
+    assert.ok(cut > 3 * RATE && cut <= 10 * RATE, `then one no longer waits: ${cut}`);
   });
 });
 
@@ -102,8 +104,8 @@ describe("the words that come while one speaks", () => {
     assert.equal(answers.at(-1), words(200));
     assert.match(answers[0], /^w0 w1/);
     assert.ok(answers.every((text, i) => i === 0 || text.length >= answers[i - 1].length - 4), "the words only grow");
-    assert.ok(longest <= 24, `${longest} s at once`);
-    assert.ok(read < (samples.length / RATE) * 6, `${Math.round(read)} s read for ${Math.round(samples.length / RATE)}`);
+    assert.ok(longest <= 11, `${longest} s at once`);
+    assert.ok(read < (samples.length / RATE) * 4, `${Math.round(read)} s read for ${Math.round(samples.length / RATE)}`);
   });
   it("a silence is not read, and ends with nothing", async () => {
     const dictations = createDictations(() => assert.fail("a silence was read"));
@@ -114,6 +116,7 @@ describe("the words that come while one speaks", () => {
     const waiting = [];
     const dictations = createDictations((wav) => new Promise((done) => waiting.push(() => done(heard(wav)))));
     const [one, two, three] = parts(speech(8, { pauseEvery: 0 }));
+    const whole = heard(wavOf(speech(8, { pauseEvery: 0 }).slice(0, 4 * RATE)));
     const started = Date.now();
     assert.equal(await dictations.add("v_1", 0, false, one), "");
     assert.ok(Date.now() - started < 4_000);
@@ -126,16 +129,28 @@ describe("the words that come while one speaks", () => {
       await pause(20);
     }
     assert.equal(await end, words(8));
+
+    // The last part comes while an older one is still being read: it is read too.
+    await dictations.add("v_2", 0, false, one);
+    const last = dictations.add("v_2", 1, true, two);
+    for (let i = 0; i < 4; i += 1) {
+      waiting.shift()?.();
+      await pause(20);
+    }
+    assert.equal(await last, whole);
   });
   it("one voice at a time; a window that left does not hold the microphone", async () => {
     let now = 1_000_000;
     const dictations = createDictations(async (wav) => heard(wav), () => now);
     const [one, two] = parts(speech(4));
-    await dictations.add("v_1", 0, false, one);
+    for (let part = 0; part < 20; part += 1) {
+      await dictations.add("v_1", part, false, one);
+      now += 2_000;
+    }
     await assert.rejects(dictations.add("v_2", 0, false, one), refuses("busy"));
     now += 31_000;
     assert.match(await dictations.add("v_2", 0, false, one), /^w0/);
-    await assert.rejects(dictations.add("v_1", 1, false, two), refuses("not_found"));
+    await assert.rejects(dictations.add("v_1", 20, false, two), refuses("not_found"));
     dictations.drop("v_1");
     await assert.rejects(dictations.add("v_3", 0, false, one), refuses("busy"));
     dictations.drop("v_2");
@@ -258,6 +273,7 @@ describe("the files and the program of the voice", () => {
     assert.equal(pids().length, 2);
     fs.writeFileSync(`${notes}.refuse`, "");
     await assert.rejects(voice.dictate("v_3", 0, true, first), refuses("model_failed"));
+    assert.equal(pids().length, 3, "one that refuses is started again too");
     fs.rmSync(`${notes}.refuse`);
     assert.equal(await voice.dictate("v_4", 0, true, first), said);
   });
@@ -281,7 +297,7 @@ describe("the files and the program of the voice", () => {
     const started = Date.now();
     await assert.rejects(with_(process.execPath, ["-e", "process.exit(3)"]).read(first, never), refuses("model_failed"));
     await assert.rejects(with_(path.join(root, "nothing"), []).read(first, never), refuses("model_failed"));
-    const slow = with_(process.execPath, ["-e", "setTimeout(() => 0, 60000)"]);
+    const slow = with_(process.execPath, ["-e", "setTimeout(() => 0, 60000)", "--"]);
     slow.warm();
     await pause(300);
     await slow.stop();
