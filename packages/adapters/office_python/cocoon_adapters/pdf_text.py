@@ -46,7 +46,7 @@ class PdfPageText:
         return sum(len(word.text) for line in self.lines for word in line.words)
 
 
-@dataclass
+@dataclass(slots=True)
 class _Glyph:
     text: str
     left: float
@@ -118,6 +118,8 @@ class Frame:
         return x - self.left, self.top - y
 
     def box(self, left: float, bottom: float, right: float, top: float) -> Box:
+        if self.rotation == 0 and left <= right and bottom <= top:
+            return left - self.left, self.top - top, right - self.left, self.top - bottom
         (x0, y0), (x1, y1) = self._point(left, bottom), self._point(right, top)
         return (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
 
@@ -128,29 +130,38 @@ class Frame:
 
 def _glyphs(textpage: Any) -> Iterator[_Glyph | None]:
     """Characters in the order of the file; None between two words."""
+    raw = textpage.raw
+    code_at, box_at, angle_at = pdfium_c.FPDFText_GetUnicode, pdfium_c.FPDFText_GetLooseCharBox, pdfium_c.FPDFText_GetCharAngle
     rect = pdfium_c.FS_RECTF()
+    here = ctypes.byref(rect)
     left, right, bottom, top = (ctypes.c_double() for _ in range(4))
     for index in range(textpage.count_chars()):
-        code = pdfium_c.FPDFText_GetUnicode(textpage, index)
-        # A soft hyphen that is drawn is a hyphen; some fonts name theirs so.
-        char = "-" if code in (2, 0xAD) or pdfium_c.FPDFText_IsHyphen(textpage, index) == 1 else chr(code)
-        if char.isspace():
-            yield None
-            continue
-        if code and unicodedata.category(char) in ("Cc", "Cf"):
-            continue
-        if not pdfium_c.FPDFText_GetLooseCharBox(textpage, index, rect) or rect.top - rect.bottom < 0.5:
-            pdfium_c.FPDFText_GetCharBox(textpage, index, left, right, bottom, top)
+        code = code_at(raw, index)
+        char = chr(code)
+        if not char.isalnum():
+            # A soft hyphen that is drawn is a hyphen; some fonts name theirs so.
+            if code in (2, 0xAD) or pdfium_c.FPDFText_IsHyphen(raw, index) == 1:
+                char = "-"
+            if char.isspace():
+                yield None
+                continue
+            if code and unicodedata.category(char) in ("Cc", "Cf"):
+                continue
+        if not box_at(raw, index, here) or rect.top - rect.bottom < 0.5:
+            pdfium_c.FPDFText_GetCharBox(raw, index, left, right, bottom, top)
             rect.left, rect.right, rect.bottom, rect.top = left.value, right.value, bottom.value, top.value
-        # PDFium turns with the clock, the places of a PDF against it.
-        degrees = round(-math.degrees(pdfium_c.FPDFText_GetCharAngle(textpage, index))) % 360
-        nearest = round(degrees / 90) * 90
-        angle = nearest % 360 if abs(degrees - nearest) <= 10 else degrees
+        angle = 0
+        turned = angle_at(raw, index)
+        if turned:
+            # PDFium turns with the clock, the places of a PDF against it.
+            degrees = round(-math.degrees(turned)) % 360
+            nearest = round(degrees / 90) * 90
+            angle = nearest % 360 if abs(degrees - nearest) <= 10 else degrees
         yield _Glyph(char, rect.left, rect.bottom, rect.right, rect.top, angle)
 
 
 def _readable(glyph: _Glyph) -> bool:
-    return glyph.text not in ("\0", "\ufffd") and unicodedata.category(glyph.text) not in ("Co", "Cn", "Cs")
+    return glyph.text.isalnum() or glyph.text not in ("\0", "\ufffd") and unicodedata.category(glyph.text) not in ("Co", "Cn", "Cs")
 
 
 def _clean(text: str) -> str:
@@ -171,12 +182,15 @@ class _WordBuilder:
         self.angle = 0
 
     def add(self, glyph: _Glyph) -> None:
-        turn = math.radians(glyph.angle)
-        cos, sin = math.cos(turn), math.sin(turn)
-        corners = [(x, y) for x in (glyph.left, glyph.right) for y in (glyph.bottom, glyph.top)]
-        us = [x * cos + y * sin for x, y in corners]
-        vs = [x * sin - y * cos for x, y in corners]
-        here = (min(us), min(vs), max(us), max(vs))
+        if glyph.angle == 0 and glyph.left <= glyph.right and glyph.bottom <= glyph.top:
+            here = (glyph.left, -glyph.top, glyph.right, -glyph.bottom)
+        else:
+            turn = math.radians(glyph.angle)
+            cos, sin = math.cos(turn), math.sin(turn)
+            corners = [(x, y) for x in (glyph.left, glyph.right) for y in (glyph.bottom, glyph.top)]
+            us = [x * cos + y * sin for x, y in corners]
+            vs = [x * sin - y * cos for x, y in corners]
+            here = (min(us), min(vs), max(us), max(vs))
         if self.boxes and self._starts_a_word(glyph, here):
             self.close()
         self.angle = glyph.angle

@@ -89,16 +89,27 @@ def _same_baseline(a: Fragment, b: Fragment) -> bool:
 
 
 def fragments_of(words: list[Word]) -> list[Fragment]:
+    """Each word meets every line of the page: hundreds of thousands of times in a book, so nothing is called here."""
     done: list[Fragment] = []
     still_open: list[Fragment] = []
     for word in sorted(words, key=lambda w: (w.u0, w.v0)):
-        piece = Fragment([word], word.u0, word.v0, word.u1, word.v1)
-        near = [f for f in still_open if f.u1 >= piece.u0 - 1.0 * f.size]
-        done.extend(f for f in still_open if f.u1 < piece.u0 - 1.0 * f.size)
-        still_open = near
-        home = next(
-            (f for f in near if _same_baseline(f, piece) and piece.u0 - f.u1 >= -0.5 * piece.size), None
-        )
+        u0, v0, v1, size = word.u0, word.v0, word.v1, word.size
+        home: Fragment | None = None
+        passed: list[Fragment] = []
+        for f in still_open:
+            top, bottom = f.v0, f.v1
+            tall = bottom - top if bottom - top > 1.0 else 1.0
+            if f.u1 < u0 - tall:
+                passed.append(f)
+            elif home is None and top < v1 and bottom > v0:
+                overlap = (bottom if bottom < v1 else v1) - (top if top > v0 else v0)
+                if overlap >= 0.55 * (tall if tall < size else size) and u0 - f.u1 >= -0.5 * size:
+                    home = f
+        if passed:
+            done += passed
+            gone = {id(f) for f in passed}
+            still_open = [f for f in still_open if id(f) not in gone]
+        piece = Fragment([word], u0, v0, word.u1, v1)
         if home is None:
             still_open.append(piece)
         else:

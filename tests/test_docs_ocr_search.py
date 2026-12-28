@@ -15,6 +15,7 @@ from cocoon_adapters.local_search import (
     LocalSearchIndex,
     validate_embedding_model,
 )
+from cocoon_adapters.pdf_layout import Word, fragments_of
 from cocoon_adapters.pdf_text import PdfReadError
 from cocoon_policy import PathAccessDeniedError, PathPolicy
 from pdf_files import PdfMaker, stacked
@@ -258,6 +259,25 @@ def test_pdf_columns_hyphens_and_tables_read_in_order(tmp_path: Path) -> None:
     assert first_word["text"] == "Les"
     assert first_word["box"][0] == pytest.approx(320, abs=2)
     assert first_word["box"][1] < 107 < first_word["box"][3] + 1
+
+
+def test_words_join_the_first_line_that_holds_them() -> None:
+    def word(text: str, left: float, top: float, right: float, bottom: float) -> Word:
+        return Word(text, (left, top, right, bottom), left, top, right, bottom)
+
+    def lines(*words: Word) -> list[str]:
+        return [piece.text for piece in fragments_of(list(words))]
+
+    # Two lines that touch: the word stands as much in one as in the other.
+    assert lines(word("one", 0, 0, 20, 10), word("two", 1, 4, 20, 14), word("more", 22, 2, 40, 12)) == ["one more", "two"]
+    # A little of the same height is another line; so is a word printed over another.
+    assert lines(word("first", 0, 0, 20, 10), word("lower", 22, 6, 40, 16)) == ["first", "lower"]
+    assert lines(word("under", 0, 0, 40, 10), word("over", 10, 0, 30, 10)) == ["under", "over"]
+    # Past the width of a letter, the line is over: the same word printed twice stays twice.
+    assert lines(word("a", 0, 0, 10, 10), word("b", 21, 0, 30, 10), word("c", 32, 0, 40, 10)) == ["a", "b c"]
+    assert lines(word("a", 0, 0, 10, 10), word("a", 0, 0, 10, 10), word("b", 50, 0, 60, 10)) == ["a", "a", "b"]
+    # A dot is less than a point high, and reaches as far as one point.
+    assert lines(word("·", 0, 5, 1, 5.6), word("·", 1.9, 5, 3, 5.6)) == ["· ·"]
 
 
 @pytest.mark.parametrize("rotation", [90, 180, 270])
