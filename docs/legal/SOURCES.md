@@ -96,6 +96,10 @@ Read on 2026-12-24. LégisQuébec refused the automated reading: the consolidate
 - llama.cpp: MIT → https://github.com/ggml-org/llama.cpp/blob/master/LICENSE → 2026-12-24
 - Tesseract and tessdata_fast: Apache-2.0 → https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE , https://github.com/tesseract-ocr/tessdata_fast/blob/main/LICENSE → 2026-12-24
 - Electron: MIT → https://github.com/electron/electron/blob/main/LICENSE → 2026-12-24
+- NSIS: zlib/libpng, but for its bzip2 and LZMA modules, which our installer does not use → the file COPYING of NSIS 3.0.4.1 → 2026-12-28
+- StdUtils: LGPL-2.1-or-later, with a clarification for installers → https://github.com/lordmulder/stdutils → 2026-12-28
+- Nsis7z: the licence of 7-Zip, LGPL-2.1-or-later → https://nsis.sourceforge.io/Nsis7z_plug-in , https://www.7-zip.org/license.txt → 2026-12-28
+- UAC: zlib; WinShell: « Freeware », no text → https://nsis.sourceforge.io/UAC_plug-in , https://nsis.sourceforge.io/WinShell_plug-in → 2026-12-28
 - FFmpeg: LGPL-2.1-or-later → https://ffmpeg.org/legal.html → 2026-12-24
 - Geist and Outfit: OFL-1.1, no reserved name → https://github.com/vercel/geist-font , https://github.com/Outfitio/Outfit-Fonts → 2026-12-24
 - OFL-1.1: may be bundled with any software, never sold by itself → https://openfontlicense.org/open-font-license-official-text/ → 2026-12-24

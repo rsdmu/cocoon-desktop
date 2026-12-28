@@ -3,21 +3,16 @@ set -euo pipefail
 
 # Reproducible macOS (Apple Silicon arm64 or Intel x64) offline installer builder for Cocoon.
 # Usage:
-#   bash packaging/build_macos.sh [small|medium|large] [arm64|x64]
+#   bash packaging/build_macos.sh [arm64|x64]
 # Produces:
-#   packaging/dist/Cocoon-<tier>-macos-<arch>.app
-#   packaging/dist/Cocoon-<tier>-macos-<arch>.dmg (and .sha256)
-#   packaging/dist/build-macos-<arch>-<tier>.json
+#   packaging/dist/Cocoon-macos-<arch>.app
+#   packaging/dist/Cocoon-macos-<arch>.dmg (and .sha256)
+#   packaging/dist/build-macos-<arch>.json
 # Signing/notarization runs only when APPLE_SIGNING_IDENTITY is configured;
 # otherwise outputs are explicitly recorded as unsigned/ad-hoc.
 
-TIER="${1:-small}"
-ARCH="${2:-arm64}"
+ARCH="${1:-arm64}"
 
-if [[ "$TIER" != "small" && "$TIER" != "medium" && "$TIER" != "large" ]]; then
-  echo "ERROR: TIER must be small, medium, or large (got: $TIER)" >&2
-  exit 1
-fi
 if [[ "$ARCH" != "arm64" && "$ARCH" != "x64" ]]; then
   echo "ERROR: ARCH must be arm64 or x64 (got: $ARCH)" >&2
   exit 1
@@ -26,11 +21,11 @@ fi
 PLATFORM="macos-${ARCH}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_ROOT="${COCOON_DATA_ROOT:-$(cd "$REPO_ROOT/.." && pwd)/data}"
-STAGE_DIR="$REPO_ROOT/packaging/staging/${PLATFORM}-${TIER}"
+STAGE_DIR="$REPO_ROOT/packaging/staging/${PLATFORM}"
 DIST_DIR="$REPO_ROOT/packaging/dist"
-APP_NAME="Cocoon-${TIER}-${PLATFORM}.app"
+APP_NAME="Cocoon-${PLATFORM}.app"
 APP_PATH="$DIST_DIR/$APP_NAME"
-DMG_PATH="$DIST_DIR/Cocoon-${TIER}-${PLATFORM}.dmg"
+DMG_PATH="$DIST_DIR/Cocoon-${PLATFORM}.dmg"
 APP_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$REPO_ROOT/package.json")"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -48,21 +43,11 @@ node "$REPO_ROOT/node_modules/electron/install.js"
 echo "==> Generating provenance NOTICE & CycloneDX SBOM..."
 python3 "$REPO_ROOT/packaging/generate_notices.py"
 
-STAGE_FLAGS=()
-if [[ "${COCOON_SKIP_MODEL_IF_MISSING:-0}" == "1" ]]; then
-  STAGE_FLAGS+=(--skip-model-if-missing)
-fi
-if [[ -n "${COCOON_VARIANT:-}" ]]; then
-  STAGE_FLAGS+=(--variant "$COCOON_VARIANT")
-fi
-
-echo "==> Staging offline bundle for ${PLATFORM} (${TIER})..."
+echo "==> Staging offline bundle for ${PLATFORM}..."
 python3 "$REPO_ROOT/packaging/stage_bundle.py" \
   --platform "$PLATFORM" \
-  --tier "$TIER" \
   --data-root "$DATA_ROOT" \
-  --out "$STAGE_DIR" \
-  ${STAGE_FLAGS[@]+"${STAGE_FLAGS[@]}"}
+  --out "$STAGE_DIR"
 
 echo "==> Assembling macOS .app bundle (${PLATFORM})..."
 mkdir -p "$DIST_DIR"
@@ -72,7 +57,7 @@ ELECTRON_APP="$REPO_ROOT/node_modules/electron/dist/Electron.app"
 cp -RP "$ELECTRON_APP" "$APP_PATH"
 RESOURCES="$APP_PATH/Contents/Resources"
 rm -rf "$RESOURCES/default_app.asar" "$RESOURCES/app"
-# The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
+# The staged folder is the resources folder: app, plugins, word, runtimes, notices.
 cp -RP "$STAGE_DIR/." "$RESOURCES/"
 # Electron.app does not hold the licences of Chromium: they stand beside it.
 cp "$REPO_ROOT/node_modules/electron/dist/LICENSES.chromium.html" "$RESOURCES/"
@@ -114,7 +99,7 @@ else
 fi
 
 echo "==> Creating offline DMG installer..."
-DMG_STAGE="$REPO_ROOT/packaging/staging/dmg-${PLATFORM}-${TIER}"
+DMG_STAGE="$REPO_ROOT/packaging/staging/dmg-${PLATFORM}"
 rm -rf "$DMG_STAGE"
 mkdir -p "$DMG_STAGE"
 cp -RP "$APP_PATH" "$DMG_STAGE/Cocoon.app"
@@ -122,7 +107,7 @@ ln -s /Applications "$DMG_STAGE/Applications"
 
 # Two steps: packed while it is made, the image is a fifth larger than packed afterwards.
 RAW_DMG="$DMG_STAGE-raw.dmg"
-hdiutil create -volname "Cocoon ($TIER, $ARCH)" -srcfolder "$DMG_STAGE" -ov -format UDRO "$RAW_DMG"
+hdiutil create -volname "Cocoon" -srcfolder "$DMG_STAGE" -ov -format UDRO "$RAW_DMG"
 hdiutil convert "$RAW_DMG" -ov -format ULMO -o "$DMG_PATH"
 
 rm -rf "$DMG_STAGE" "$RAW_DMG" "$STAGE_DIR"
@@ -132,13 +117,12 @@ DMG_BYTES=$(stat -f%z "$DMG_PATH")
 APP_BYTES=$(du -sk "$APP_PATH" | awk '{print $1 * 1024}')
 echo "$DMG_SHA  $(basename "$DMG_PATH")" > "${DMG_PATH}.sha256"
 
-python3 - "$DIST_DIR/build-macos-${ARCH}-${TIER}.json" "$PLATFORM" "$TIER" "$APP_VERSION" "$DMG_PATH" "$DMG_BYTES" "$APP_BYTES" "$DMG_SHA" "$SIGNED_STATUS" <<'PY'
+python3 - "$DIST_DIR/build-macos-${ARCH}.json" "$PLATFORM" "$APP_VERSION" "$DMG_PATH" "$DMG_BYTES" "$APP_BYTES" "$DMG_SHA" "$SIGNED_STATUS" <<'PY'
 import json, sys, pathlib
-out, platform, tier, version, dmg, dmg_b, app_b, sha, signed = sys.argv[1:]
+out, platform, version, dmg, dmg_b, app_b, sha, signed = sys.argv[1:]
 data = {
     "version": version,
     "platform": platform,
-    "tier": tier,
     "llamaCppRelease": "b13171",
     "artifact": pathlib.Path(dmg).name,
     "downloadBytes": int(dmg_b),

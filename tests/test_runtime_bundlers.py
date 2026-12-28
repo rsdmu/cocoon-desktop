@@ -227,6 +227,7 @@ def test_what_ships_is_known_by_name(tmp_path: pathlib.Path, windows: bool) -> N
 
 @pytest.mark.parametrize(("name", "text", "said"), [
     ("bin/goose", "", "bin/goose must not ship"),
+    ("models/model.gguf", "GGUF", "models/model.gguf must not ship"),
     ("python_env/lib/python3.11/site-packages/pymupdf/__init__.py", "", "site-packages/pymupdf must not ship"),
     ("python_env/lib/python3.11/site-packages/pypdf-6.0.dist-info/METADATA", "Name: pypdf\nVersion: 6.0", "pypdf 6.0 is not in pythonPackages"),
     ("python_env/lib/python3.11/site-packages/pip/_vendor/certifi/cacert.pem", "", "site-packages/pip must not ship"),
@@ -264,7 +265,7 @@ def test_what_nobody_named_stops_the_build(tmp_path: pathlib.Path, name: str, te
 
 @pytest.mark.usefixtures("ann")
 def test_what_looks_like_a_program_and_is_none_ships(tmp_path: pathlib.Path) -> None:
-    files = {"app/dist/main/serve.js": "#!/usr/bin/env node", "python_env/lib/python3.11/pdb.py": "#! /usr/bin/env python3", "models/model.gguf": f"GGUF {HOME}",
+    files = {"app/dist/main/serve.js": "#!/usr/bin/env node", "python_env/lib/python3.11/pdb.py": "#! /usr/bin/env python3",
              "python_env/_socket.pyd": "MZ", "python_env/lib/python3.11/lib-dynload/math.cpython-311-darwin.so": "\x7fELF", "examples/en/letter.txt": "M"}
     assert what_ships.look(_runtime(_whole_runtime(tmp_path), files), INVENTORY, REPO_ROOT).faults == []
 
@@ -277,7 +278,7 @@ def test_a_build_machine_names_no_one(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _stage(data: pathlib.Path, out: pathlib.Path, platform: str, **more: bool) -> dict[str, object]:
-    return stage_bundle.stage_bundle(repo_root=REPO_ROOT, data_root=data, platform=platform, tier="small", out_dir=out, skip_model_if_missing=True, **more)
+    return stage_bundle.stage_bundle(repo_root=REPO_ROOT, data_root=data, platform=platform, out_dir=out, **more)
 
 
 @pytest.mark.parametrize("platform", ["windows-x64", "windows-arm64", "linux-x64", "macos-arm64"])
@@ -315,6 +316,7 @@ def test_an_installer_carries_its_own_notices(tmp_path: pathlib.Path) -> None:
         # Only what is there, and what is there with its sum.
         assert "libpng" in parts and "- libpng —" in notice, "it is inside Tesseract, where no file shows it"
         assert ("LLVM OpenMP" in parts) is False
+        assert ("NSIS" in parts) == ("StdUtils plug-in" in parts) == ("lordmulder/stdutils" in notice) == (platform == "windows-x64")
         assert ("Microsoft Visual C++ runtime" in parts) == ("vcruntime140.dll" in notice) == (platform == "windows-x64")
         assert "ncurses" not in parts and "SQLite" in parts and "--- pillow ---" in notice
         name, file, text = ("pillow", "python_env/lib/python3.11/site-packages/PIL/.dylibs/libz.1.3.1.zlib-ng.dylib", b"") if platform == "macos-arm64" else ("pypdfium2", "python_env/Lib/site-packages/pypdfium2_raw/pdfium.dll", b"pdfium")

@@ -9,7 +9,6 @@ The same sources always give the same files, so scripts/audit_licenses.py can te
 from __future__ import annotations
 
 import base64
-import copy
 import hashlib
 import json
 import pathlib
@@ -109,6 +108,9 @@ def _library_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[
     lines += [f"- {', '.join(p['libraries'])}: inside {p['name']}, whose text below holds their licences" for p in manifest["pythonPackages"] if p.get("libraries")]
     lines += ["", *_section("LIBRARIES INSIDE TESSERACT, OR BESIDE THE ENGINE")]
     lines += [f"- {lib['name']} — {lib['license']}" for lib in manifest["nativeLibraries"]]
+    if manifest["installerParts"]:
+        lines += ["", *_section("INSIDE THE WINDOWS INSTALLER AND UNINSTALLER")]
+        lines += [f"- {p['name']} {p['version']} — {p['license']}. {p['copyright']}. {p['source']}" for p in manifest["installerParts"]]
     lines += ["", *_section("LGPL PARTS: THEIR SOURCE CODE")]
     for item in manifest["weakCopyleft"]:
         lines += [f"- {item['component']} — {item['license']}", f"  Source: {item['source']}", f"  {item['why']}", ""]
@@ -132,7 +134,7 @@ def _text_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[dic
     for group in engine_parts(repo_root, manifest):
         if group["text"]:
             covered[group["text"]] = [part["name"] for part in group["parts"]]
-    for item in [*manifest["upstreamModules"], *manifest["nativeLibraries"], *manifest["pythonLibraries"], *npm]:
+    for item in [*manifest["upstreamModules"], *manifest["nativeLibraries"], *manifest["pythonLibraries"], *manifest["installerParts"], *npm]:
         if item.get("text"):
             cover(str(item.get("package") or item["name"]), folder / item["text"])
     for item in manifest["pythonPackages"]:
@@ -234,6 +236,11 @@ def _listed_components(manifest: dict[str, Any], sums: dict[str, dict[str, str]]
         for lib in manifest[key]
     ]
     components += [
+        _component("library", item["name"], item["version"], item["license"], copyright=item["copyright"],
+                   properties={"component": "inside the Windows installer and uninstaller", "source": item["source"]})
+        for item in manifest["installerParts"]
+    ]
+    components += [
         _component("library", item["name"], "as shipped by Microsoft", item["license"], copyright=item["copyright"],
                    properties={"component": "vendor redistributable", **files(item)})
         for item in manifest["vendorRedistributables"]
@@ -291,22 +298,19 @@ def for_installer(
     engine["platforms"] = {platform: engine["platforms"][platform]}
     # Tesseract has its parts inside: no file of theirs is to be seen.
     reads = any((folder / "bin" / name).is_file() for name in ("tesseract", "tesseract.exe"))
-    for key in ("nativeLibraries", "pythonLibraries", "vendorRedistributables"):
-        here = [item for item in manifest[key] if platform in item.get("platforms", [platform])]
-        manifest[key] = [item for item in here if key == "pythonLibraries" or item["name"] in shipped.libraries or (reads and "port" in item)]
+    for key in ("nativeLibraries", "pythonLibraries", "vendorRedistributables", "installerParts", "weakCopyleft"):
+        manifest[key] = [item for item in manifest[key] if platform in item.get("platforms", [platform])]
+    for key in ("nativeLibraries", "vendorRedistributables"):
+        manifest[key] = [item for item in manifest[key] if item["name"] in shipped.libraries or (reads and "port" in item)]
     for item in manifest["upstreamModules"]:
         if python and item["id"] == "python":
             item["version"] = python
-    # The models that are in it. The others are downloaded later, and NOTICE credits them all.
-    inside = copy.deepcopy(catalog)
-    for tier in inside["tiers"].values():
-        for variant in tier["variants"]:
-            variant["files"] = [file for file in variant["files"] if (folder / "models" / file["filename"]).is_file()]
     sums = {
         name: {path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         for name, paths in shipped.libraries.items()
     }
-    sbom = build_cyclonedx_sbom(repo_root, manifest, inside, sums)
+    # No model is in it: NOTICE credits those that Cocoon downloads later.
+    sbom = build_cyclonedx_sbom(repo_root, manifest, {"tiers": {}}, sums)
     return {
         "NOTICE": build_notice(repo_root, manifest, catalog),
         "MANIFESTS.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",

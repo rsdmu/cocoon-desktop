@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:4c328bf6-af9d-5315-8ec3-21afb77de8ea",
+  "serialNumber": "urn:uuid:13fbec2d-91f2-5b73-9830-6981d8a3ff77",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -963,6 +963,144 @@
         {
           "name": "cocoon:component",
           "value": "inside Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "NSIS",
+      "version": "3.0.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 1999-2018 Contributors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside the Windows installer and uninstaller"
+        },
+        {
+          "name": "cocoon:source",
+          "value": "https://nsis.sourceforge.io"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "electron-builder",
+      "version": "26.18.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015 Loopline Systems",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside the Windows installer and uninstaller"
+        },
+        {
+          "name": "cocoon:source",
+          "value": "https://github.com/electron-userland/electron-builder"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "StdUtils plug-in",
+      "version": "1.14",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2004-2018 LoRd_MuldeR <mulder2@gmx.de>",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside the Windows installer and uninstaller"
+        },
+        {
+          "name": "cocoon:source",
+          "value": "https://github.com/lordmulder/stdutils"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Nsis7z plug-in",
+      "version": "19.00",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 1999-2016 Igor Pavlov, Nik Medved, Marek Mizanin, Stuart Welch",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside the Windows installer and uninstaller"
+        },
+        {
+          "name": "cocoon:source",
+          "value": "https://nsis.sourceforge.io/Nsis7z_plug-in"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "UAC plug-in",
+      "version": "of nsis-resources 3.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "copyright": "Written by Anders",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside the Windows installer and uninstaller"
+        },
+        {
+          "name": "cocoon:source",
+          "value": "https://nsis.sourceforge.io/UAC_plug-in"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "WinShell plug-in",
+      "version": "of nsis-resources 3.4.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Freeware"
+          }
+        }
+      ],
+      "copyright": "Written by Anders",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside the Windows installer and uninstaller"
+        },
+        {
+          "name": "cocoon:source",
+          "value": "https://nsis.sourceforge.io/WinShell_plug-in"
         }
       ]
     },

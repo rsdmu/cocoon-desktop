@@ -38,12 +38,14 @@ MODEL_LICENSES = frozenset({"APACHE-2.0", "MIT", "ISC", "BSD-2-CLAUSE", "BSD-3-C
 SHIPPED_LICENSES = MODEL_LICENSES | {"0BSD", "ZLIB", "PSF-2.0", "MIT-CMU", "CC0-1.0", "IJG", "LIBPNG-2.0", "LIBTIFF"}
 # Of libraries inside Python, and of the LLVM parts beside the engine.
 SHIPPED_LICENSES |= {"BZIP2-1.0.6", "X11-DISTRIBUTE-MODIFICATIONS-VARIANT", "APACHE-2.0 WITH LLVM-EXCEPTION", "LICENSEREF-PUBLIC-DOMAIN"}
+# WinShell, a file of 3 KB in the Windows installer.
+SHIPPED_LICENSES |= {"LICENSEREF-FREEWARE"}
 STRICT_MANIFEST_PERMISSIVE = MODEL_LICENSES
 DEV_LICENSES = SHIPPED_LICENSES | {"MIT-0", "BLUEOAK-1.0.0", "CC-BY-4.0", "PYTHON-2.0", "UNLICENSE"}
 FONT_LICENSES = frozenset({"OFL-1.1"})
 FONT_SUFFIXES = (".woff2", ".woff", ".ttf", ".otf")
 # LGPL allowed in these components only: replaceable, unchanged, source named in NOTICE.
-ALLOWED_WEAK_COPYLEFT = {"ffmpeg (in Electron)": "LGPL-2.1-or-later", "lxml": "LGPL-2.1-or-later"}
+ALLOWED_WEAK_COPYLEFT = dict.fromkeys(("ffmpeg (in Electron)", "lxml", "StdUtils plug-in", "Nsis7z plug-in"), "LGPL-2.1-or-later")
 VENDOR_LICENSES = frozenset({"LicenseRef-Microsoft-Visual-Cpp-Runtime"})
 IMPORT_NAMES = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow", "excel_mcp": "excel-mcp-server"}
 OUR_MODULES = frozenset({"cocoon_adapters", "cocoon_policy"})
@@ -288,7 +290,7 @@ def audit_manifest(root: Path, manifest: dict[str, Any], violations: list[str], 
         for item in (model, *(model.get("auxiliaryShards") or [])):
             _check(item["filename"], item.get("license", ""), MODEL_LICENSES, violations)
             _check_sha(item["filename"], item.get("sha256"), violations)
-    listed = [*manifest["upstreamModules"], *manifest["pythonPackages"], *manifest["nativeLibraries"], *manifest["pythonLibraries"]]
+    listed = [*manifest["upstreamModules"], *manifest["pythonPackages"], *manifest["nativeLibraries"], *manifest["pythonLibraries"], *manifest["installerParts"]]
     for item in listed:
         name = str(item.get("package") or item["name"])
         _check_component(name, item["license"], violations)
@@ -354,6 +356,9 @@ def audit_package_lock(root: Path, manifest: dict[str, Any], violations: list[st
             violations.append(f"{item['package']}: docs/MANIFESTS.json says {item['version']}, package-lock.json {wanted}")
     if not any(item["source"].endswith(f"/v{electron}") for item in manifest["weakCopyleft"]):
         violations.append(f"weakCopyleft: the source of ffmpeg is not that of Electron {electron}")
+    packer = json.loads((root / "packaging/windows/package.json").read_text(encoding="utf-8"))["devDependencies"]["electron-builder"]
+    if not any((item["name"], item["version"]) == ("electron-builder", packer) for item in manifest["installerParts"]):
+        violations.append(f"installerParts: those of another electron-builder than {packer}. Its installer may hold other plug-ins")
     notes.append(f"package-lock.json: {len(shipped)} packages ship, {others} are for development")
 
 

@@ -182,7 +182,7 @@ jobs:
 
       - name: Validate cross-platform installer CLI & lean offline staging
         run: |
-          python packaging/stage_bundle.py --platform ${{ matrix.platform_id }} --tier small --out packaging/staging/ci-${{ matrix.platform_id }} --skip-model-if-missing --skip-runtime-if-missing
+          python packaging/stage_bundle.py --platform ${{ matrix.platform_id }} --out packaging/staging/ci-${{ matrix.platform_id }} --skip-runtime-if-missing
 
       - name: Verify PowerShell packaging script syntax (Windows)
         if: runner.os == 'Windows'

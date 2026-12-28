@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage a complete offline Cocoon bundle for all 6 platform targets and tiers (small|medium|large).
+"""Stage a complete offline Cocoon bundle for all 6 platform targets.
 
 The staged folder is exactly the `resources` folder of the installed app: the builders copy it whole.
 
@@ -8,12 +8,11 @@ Stages:
   - Verified llama.cpp b13171 server binary + co-located shared libraries
   - Self-contained Python/Tesseract runtimes for all 6 platforms
   - Versioned manifests/models.v1.json
-  - Verified tier GGUF model & lazy PLE SSD shard (when present, or skipped via --skip-model-if-missing)
   - app/: the compiled desktop package and the node_modules it needs at run time (node_runtime.py)
   - plugins/ (bundled plugins) and word/ (manifest template and icons of the Word pane)
   - Python policy/adapters, tessdata_fast EN/FR, examples, LICENSE
   - NOTICE, sbom.cdx.json and MANIFESTS.json of this installer, made from what is in it (what_ships.py)
-A part that nobody named, or one that is missing, stops the build.
+A part that nobody named, or one that is missing, stops the build. No model is in it: Cocoon installs the one for the computer.
 """
 
 from __future__ import annotations
@@ -199,11 +198,8 @@ def stage_bundle(
     repo_root: pathlib.Path,
     data_root: pathlib.Path,
     platform: str,
-    tier: str,
     out_dir: pathlib.Path,
     *,
-    variant_id: str | None = None,
-    skip_model_if_missing: bool = False,
     skip_runtime_if_missing: bool = False,
 ) -> dict[str, Any]:
     if platform not in ALL_PLATFORMS:
@@ -211,16 +207,6 @@ def stage_bundle(
 
     manifest = json.loads((repo_root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
     models_catalog_path = repo_root / "manifests" / "models.v1.json"
-    models_catalog = json.loads(models_catalog_path.read_text(encoding="utf-8"))
-
-    tier_spec = (models_catalog.get("tiers") or {}).get(tier)
-    if not tier_spec:
-        raise ValueError(f"Unknown tier: {tier}")
-
-    chosen_vid = variant_id or tier_spec["defaultVariantId"]
-    variant_spec = next((v for v in tier_spec["variants"] if v["id"] == chosen_vid), None)
-    if not variant_spec:
-        raise ValueError(f"Variant '{chosen_vid}' not found for tier '{tier}'")
 
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -244,54 +230,12 @@ def stage_bundle(
     manifests_out.mkdir()
     shutil.copy2(models_catalog_path, manifests_out / "models.v1.json")
 
-    # 3. Stage pinned tier GGUF model & any lazy PLE SSD shard with SHA-256 verification
-    models_dir = out_dir / "models"
-    models_dir.mkdir()
-    staged_files_meta: list[dict[str, Any]] = []
-    primary_file = next((f for f in variant_spec["files"] if f["role"] == "model"), variant_spec["files"][0])
-    primary_staged = False
-
-    for file_entry in variant_spec["files"]:
-        fname = file_entry["filename"]
-        expected_sha = str(file_entry["sha256"]).lower()
-        model_src = data_root / "models" / fname
-        file_staged = False
-        if model_src.is_file():
-            actual_sha = sha256_file(model_src).lower()
-            if actual_sha != expected_sha:
-                raise ValueError(
-                    f"Model SHA-256 mismatch for {fname}: expected {expected_sha}, got {actual_sha}"
-                )
-            dst = models_dir / fname
-            try:
-                dst.hardlink_to(model_src)
-            except OSError:
-                shutil.copy2(model_src, dst)
-            file_staged = True
-        elif not skip_model_if_missing:
-            raise FileNotFoundError(
-                f"Missing pinned GGUF file ({file_entry['role']}): {model_src}. "
-                f"It comes from {file_entry['url']}"
-            )
-        if fname == primary_file["filename"]:
-            primary_staged = file_staged
-        staged_files_meta.append(
-            {
-                "role": file_entry["role"],
-                "filename": fname,
-                "sha256": expected_sha,
-                "sizeBytes": int(file_entry["sizeBytes"]),
-                "lazyMmapSsd": bool(file_entry.get("lazyMmapSsd", False)),
-                "staged": file_staged,
-            }
-        )
-
-    # 4. Stage tessdata_fast EN/FR assets
+    # 3. Stage tessdata_fast EN/FR assets
     tess_src = repo_root / "packages" / "desktop" / "assets" / "tessdata"
     if tess_src.exists():
         shutil.copytree(tess_src, out_dir / "tessdata")
 
-    # 5. Stage Python policy + adapters
+    # 4. Stage Python policy + adapters
     py_dir = out_dir / "python_runtime"
     shutil.copytree(repo_root / "packages" / "policy" / "cocoon_policy", py_dir / "cocoon_policy", ignore=_UNUSED)
     shutil.copytree(
@@ -300,7 +244,7 @@ def stage_bundle(
         ignore=_UNUSED,
     )
 
-    # 6. Stage the app, its bundled plugins and what Word needs
+    # 5. Stage the app, its bundled plugins and what Word needs
     staged_packages = _stage_app(repo_root, out_dir / "app", skip_missing=skip_runtime_if_missing)
     for source, name in ((repo_root / "plugins", "plugins"), (repo_root / "packages" / "desktop" / "assets" / "word", "word")):
         if source.is_dir():
@@ -308,7 +252,7 @@ def stage_bundle(
         elif not skip_runtime_if_missing:
             raise FileNotFoundError(f"Missing {source}")
 
-    # 7. Stage bundled EN/FR examples
+    # 6. Stage bundled EN/FR examples
     shutil.copytree(repo_root / "examples" / "en", out_dir / "examples" / "en")
     shutil.copytree(repo_root / "examples" / "fr", out_dir / "examples" / "fr")
     shutil.copytree(
@@ -316,7 +260,7 @@ def stage_bundle(
         out_dir / "examples" / "packs" / "municipal-quebec",
     )
 
-    # 8. Open what was staged, then write its notices
+    # 7. Open what was staged, then write its notices
     shipped = what_ships.look(out_dir, manifest, repo_root)
     lost = what_ships.missing(out_dir, platform, manifest, shipped)
     if shipped.faults or (lost and not skip_runtime_if_missing):
@@ -329,19 +273,8 @@ def stage_bundle(
 
     bundle_meta: dict[str, Any] = {
         "cocoonVersion": manifest["version"],
-        "modelManifestVersion": models_catalog["manifestVersion"],
+        "modelManifestVersion": json.loads(models_catalog_path.read_text(encoding="utf-8"))["manifestVersion"],
         "platform": platform,
-        "tier": tier,
-        "variantId": chosen_vid,
-        "quantization": variant_spec["quantization"],
-        "modelFamily": tier_spec["modelFamily"],
-        "adapterId": tier_spec["adapterId"],
-        "targetRamGb": int(tier_spec["minSystemRamGb"]),
-        "modelFilename": primary_file["filename"],
-        "modelSha256": str(primary_file["sha256"]).lower(),
-        "modelStaged": primary_staged,
-        "allModelShardsStaged": all(item["staged"] for item in staged_files_meta),
-        "modelFiles": staged_files_meta,
         "llamaCppRelease": llama_info["release"],
         "llamaServerBin": llama_info["serverBin"],
         "llamaRuntimeStaged": llama_info["staged"],
@@ -363,15 +296,12 @@ def stage_bundle(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage Cocoon offline resources for any supported platform")
     parser.add_argument("--platform", required=True, choices=list(ALL_PLATFORMS))
-    parser.add_argument("--tier", required=True, choices=["small", "medium", "large"])
-    parser.add_argument("--variant", default=None, help="Optional variant id from manifests/models.v1.json")
     parser.add_argument("--out", required=True, type=pathlib.Path)
     parser.add_argument(
         "--data-root",
         type=pathlib.Path,
         default=pathlib.Path(__file__).resolve().parent.parent.parent / "data",
     )
-    parser.add_argument("--skip-model-if-missing", action="store_true")
     parser.add_argument("--skip-runtime-if-missing", action="store_true")
     args = parser.parse_args()
 
@@ -380,10 +310,7 @@ def main() -> int:
         repo_root=repo_root,
         data_root=args.data_root,
         platform=args.platform,
-        tier=args.tier,
         out_dir=args.out,
-        variant_id=args.variant,
-        skip_model_if_missing=args.skip_model_if_missing,
         skip_runtime_if_missing=args.skip_runtime_if_missing,
     )
     print(json.dumps(meta, indent=2))

@@ -27,7 +27,11 @@ const ACTIONS = {
   back: () => models.rollbackLocalModel(onProgress),
 };
 
-process.on("SIGINT", () => models.cancelPrepare());
+// Stopped is not done: a script that called it can tell.
+process.on("SIGINT", () => {
+  process.exitCode = 130;
+  models.cancelPrepare();
+});
 const action = ACTIONS[positionals[0] ?? "status"];
 if (!action) {
   console.error(`« ${positionals[0]} » is not one of: ${Object.keys(ACTIONS).join(", ")}.`);
