@@ -45,6 +45,7 @@ export function isSecret(text: string): boolean {
   return named !== null && COMES.test(said.slice(named.index + named[0].length));
 }
 
-/** Kept when the person asks for it, and never offered. */
-const PRIVATE = /\b(?:health|sick|ill|illness|disease|cancer|diabet\w*|depress\w*|anxi\w*|pregnan\w*|medic\w*|therap\w*|allerg\w*|disab\w*|hiv|religio\w*|church|mosque|synagogue|temple|muslim|christian|jew\w*|catholic|god|pray\w*|gay|lesbian|trans|sexual\w*|vote\w*|politic\w*|union member|immigra\w*|refugee|criminal|arrest\w*|debts?|sante|malad\w*|enceinte|medec\w*|handicap\w*|eglise|mosquee|musulman\w*|chretien\w*|juif|juive|catholique|dieu|pri(?:er|ere)s?|homosexuel\w*|lesbienne|politique|syndi\w*|refugiee?|criminel\w*|dettes?)\b/;
-export const isPrivate = (text: string): boolean => PRIVATE.test(fold(text));
+/** Kept when the person asks for it, never offered, and given only where the request speaks of it. */
+const PRIVATE = /\b(?:health|sick|ill|illness|disease|cancer|diabet\w*|depress\w*|anxi\w*|pregnan\w*|medic\w*|therap\w*|allerg\w*|disab\w*|hiv|religio\w*|church|mosque|synagogue|temple|muslim|christian|jew\w*|catholic|god|pray\w*|gay|lesbian|trans|sexual\w*|vote\w*|politic\w*|union member|immigra\w*|refugee|criminal|arrest\w*|debts?|divorc\w*|laid off|fired|bankrupt\w*|addict\w*|alcoholi\w*|suicid\w*|miscarriage|abus\w*|sante|malad\w*|enceinte|medec\w*|handicap\w*|eglise|mosquee|musulman\w*|chretien\w*|juif|juive|catholique|dieu|pri(?:er|ere)s?|homosexuel\w*|lesbienne|politique(?! d(?:e|u|es)\b| d')|syndi\w*|refugiee?|criminel\w*|dettes?|licencie\w*|congedie\w*|faillite|toxicoman\w*|alcooli\w*|fausse couche|perdu (?:mon|son|leur) emploi|lost (?:my|his|her|their) job)\b/g;
+export const privateIn = (text: string): string[] => fold(text).match(PRIVATE) ?? [];
+export const isPrivate = (text: string): boolean => privateIn(text).length > 0;

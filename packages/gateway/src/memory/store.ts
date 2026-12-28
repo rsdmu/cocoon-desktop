@@ -156,7 +156,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
       if (open(who) !== "open") return [];
       const lines = now().filter(({ id }) => !just.includes(id)).map(({ text }) => text);
       const how = writes ? lines.filter(isOnWriting).slice(0, HOW) : [];
-      const facts = factsFor(request, lines.filter((line) => !isOnWriting(line))).slice(0, FACTS);
+      const facts = factsFor(request, lines.filter((line) => !isOnWriting(line)), writes).slice(0, FACTS);
       // Room for both: a memory full of ways to write leaves no fact out, nor the other way round.
       return [...now().filter(({ id }) => just.includes(id)).map(({ text }) => text), ...facts.slice(0, 5), ...how.slice(0, 3), ...facts.slice(5), ...how.slice(3)];
     },

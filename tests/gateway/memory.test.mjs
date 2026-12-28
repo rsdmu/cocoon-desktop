@@ -356,7 +356,7 @@ describe("a lasting wish", () => {
 
   it("is not offered for what is private, for a question nor for a secret", async () => {
     const work = box();
-    for (const said of ["I never eat meat because of my diabetes", "I always go to church on Sunday", "Do I always have to sign?", "Always use my password tulip-4417", "Write a letter that always works"]) assert.equal((await another(work)(said)).offer, undefined, said);
+    for (const said of ["I never eat meat because of my diabetes", "I always go to church on Sunday", "I always see my son on Friday since my divorce", "Do I always have to sign?", "Always use my password tulip-4417", "Write a letter that always works"]) assert.equal((await another(work)(said)).offer, undefined, said);
   });
 });
 
@@ -397,6 +397,21 @@ describe("the lines that serve", () => {
   it("one serves and 199 others stay out", () => {
     for (const [line, ...requests] of FACTS) for (const request of requests) assert.deepEqual(factsFor(request, [...OTHERS.slice(0, 90), line, ...OTHERS.slice(90)]), [line], request);
     for (const request of ["Explain photosynthesis", "Write a poem about the sea", "Résume ce texte", "Write a cover letter for a job in accounting"]) assert.deepEqual(factsFor(request, [...OTHERS, ...FACTS.map(([line]) => line)]), [], request);
+  });
+
+  it("what is private about someone stays out of a text for someone, unless the request speaks of it", () => {
+    const out = [
+      ["My brother is depressed", "Write an email to my brother to invite him to supper on Sunday"], ["Mon frère est en dépression", "Écris un courriel à mon frère pour l’inviter à souper"],
+      ["My sister is getting divorced", "Write a birthday card for my sister"], ["Ma voisine Rosa est malade", "Écris un mot pour remercier ma voisine Rosa"],
+      ["My colleague Omar was fired in May", "Write to my colleague Omar about the lunch"], ["Our tenant Luc has debts", "Write a letter to our tenant Luc about the new lock"],
+    ];
+    for (const [line, request] of out) assert.deepEqual([factsFor(request, [line], true), factsFor(request, [line])], [[], [line]], request);
+    for (const [line, request] of [
+      ["I am allergic to peanuts", "Write an email to the caterer to order 12 lunches"], ["Je suis allergique aux noix", "Écris au traiteur pour commander un repas"],
+      ["My son has diabetes", "Write a letter to the school about my son’s diabetes"], ["Ma mère est malade depuis mars", "Écris à la clinique : ma mère est toujours malade"],
+      ["Mon médecin est le Dr Roy", "Write a letter to my doctor"], ["My church is at 12 Oak Street", "Write an invitation to the supper at my church"],
+      ["Notre politique de remboursement est de 30 jours", "Écris à Malik au sujet de son remboursement"], ["My brother is called Hugo", "Write an email to my brother"],
+    ]) assert.deepEqual(factsFor(request, [line], true), [line], request);
   });
 
   it("how to write goes with each text, and not with an answer", async () => {
