@@ -21,6 +21,7 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Allowed files and folders, list of saves (paths, dates, fingerprints) | Permission file in the data folder | **Not sealed** | Permission: until removed. List of saves: no limit |
 | Files saved by the person | The folder they choose; `Documents/Cocoon` by default | As that folder | The person decides |
 | What the person says to Cocoon in place of typing | Memory (`services/voice/dictation.ts`) | Never written to the disk, nor sent. The microphone opens after a press, for our own window only (`main.ts`) | Until the words are written |
+| Meetings the person records: the sound, the words, the names given to the voices, notes typed meanwhile | `vault/recording-sound`, `vault/recording-words`, `vault/recordings` (`services/voice/kept.ts`) | Sealed, part by part as it comes. On this computer only: a phone and Word are refused. No voice is recognized from one meeting to the next | With their conversation. The sound can be deleted alone |
 | Files given through a browser or dropped in the window | Memory, then a private temporary folder | Account only | 1 hour (`docs/uploads.ts`), except the invoices above |
 | Working copies during one act | `files/work` | Account only | Deleted after the act, and at the next start |
 | Records that no longer open | `vault/*.damaged` | Sealed | No limit |

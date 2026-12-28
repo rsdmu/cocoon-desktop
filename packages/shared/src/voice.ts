@@ -20,6 +20,8 @@ export interface VoiceStatus {
   /** The whole download, and what of it is already here. */
   bytes: number;
   keptBytes: number;
+  /** This Cocoon also records meetings: only then does a window offer one, or read `recordings`. */
+  meetings?: boolean;
 }
 
 /** Some words, and where they stand in the sound, in seconds from its beginning. */
@@ -45,6 +47,8 @@ export interface Recording {
   state: "recording" | "paused" | "reading" | "ready" | "failed";
   /** Why it is `paused` without the person, or `failed`. What was said before is kept. */
   reason?: "microphone" | "space" | "engine";
+  /** The number of the next part expected: a window opened again goes on from there. */
+  parts: number;
   /** How many lines there are now. */
   lines: number;
   /** How many voices were told apart: 0 until then. */
@@ -74,11 +78,13 @@ export interface Recording {
  *   PATCH  /api/recordings/:id           {title?, names?}      → Recording          an empty name takes it back
  *   DELETE /api/recordings/:id                                 → 204
  *   POST   /api/recordings/:id/sound?part=N  WAV               → Recording          the same part again changes nothing: a window that got no answer sends it again
+ *                                                                                   a part that is not kept is always an error (no room: `internal`, and `paused` with `space`): the window holds it,
+ *                                                                                   and sends it again under the same number after `resume`. `parts` counts only those that are kept
  *   GET    /api/recordings/:id/sound?from=&to=                 → WAV                seconds, ten minutes at most
  *   DELETE /api/recordings/:id/sound                           → Recording          the words stay
  *   GET    /api/recordings/:id/lines?from=N                    → {lines: Spoken[], total}   500 at most
  *   POST   /api/recordings/:id/typed     {text}                → Recording          « Write a note »
- *   POST   /api/recordings/:id/pause | /resume | /finish       → Recording
+ *   POST   /api/recordings/:id/pause | /resume | /finish       → Recording          `finish` again after `failed` tries again
  */
 export type VoiceEvent =
   /** `progress`: as for the assistant, with its phases and `why`. */

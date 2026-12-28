@@ -19,7 +19,7 @@ Cocoon Lab, in Montréal, Québec, is responsible only for what you send it your
 
 Conversations, working documents, what you asked Cocoon to remember, the copies made before a file is replaced, settings and sign-in tokens are encrypted. The key is kept by your system when it offers a place for it; otherwise, in a file that only your computer account can read.
 
-When you speak in place of typing, your computer turns the sound into words. The sound is never written to the disk and goes nowhere. The microphone opens only when you press its button.
+When you speak in place of typing, your computer turns the sound into words. The sound goes nowhere. It is not written to the disk, except when you record a meeting: it is then encrypted and kept with its conversation until you delete it, and you can delete the sound alone. The microphone opens only when you press its button. Tell the others that you are recording.
 
 Two things are not encrypted by Cocoon: the files you save, and the list of allowed folders and saved files. Protect your computer with a password and disk encryption.
 

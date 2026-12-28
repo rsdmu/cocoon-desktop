@@ -15,6 +15,8 @@ const PAUSE = 0.3 * rate;
 const PIECE = { least: 4 * rate, short: 8 * rate, long: 10 * rate, after: rate };
 /** Of less than this, what reads makes words up. */
 const LEAST = rate;
+/** A sound of this length can always be cut. */
+export const CUTTABLE = PIECE.long + PIECE.after;
 
 /** The samples of a WAV of the one form that a window sends; null for any other. */
 export function samplesOf(wav: Buffer): Int16Array | null {
@@ -67,5 +69,5 @@ export function cutIn(samples: Int16Array): number {
     if (here < best.level) best = { at, level: here };
   }
   const isPause = best.level < Math.max(SILENCE, level(samples, 0, end) / 4);
-  return isPause || samples.length >= PIECE.long + PIECE.after ? best.at + PAUSE / 2 : 0;
+  return isPause || samples.length >= CUTTABLE ? best.at + PAUSE / 2 : 0;
 }
