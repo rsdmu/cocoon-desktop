@@ -132,7 +132,7 @@ const fromPath = resolveLlamaServerBinary({{
   workspaceRoots: [{json.dumps(str(tmp / "empty-ws"))}],
   env: {{ PATH: {json.dumps(str(path_dir))} }},
 }});
-const hostStaged = resolveLlamaServerBinary();
+const fromHost = resolveLlamaServerBinary();
 
 // 3. Desktop resolveRuntimePaths manifestPath + AdapterBridge.getDiagnostics
 const runtimePaths = resolveRuntimePaths({json.dumps(str(desktop_data))});
@@ -148,13 +148,13 @@ console.log(JSON.stringify({{
   fromEnv,
   fromResources,
   fromPath,
-  hostStaged,
+  fromHost,
   manifestPath: runtimePaths.manifestPath,
   manifestExists: fs.existsSync(runtimePaths.manifestPath),
   diag,
 }}));
 """
-        res = run_node_esm(script, timeout=60)
+        res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(explicit_bin)})
         assert res["supportedCount"] == 6
         assert res["winName"] == "llama-server.exe"
         assert res["macName"] == "llama-server"
@@ -169,7 +169,7 @@ console.log(JSON.stringify({{
         assert res["fromEnv"]["source"] == "env"
         assert res["fromResources"]["source"] == "resources"
         assert res["fromPath"]["source"] == "path"
-        assert pathlib.Path(res["hostStaged"]["path"]).is_file()
+        assert pathlib.Path(res["fromHost"]["path"]).resolve() == explicit_bin.resolve()
 
         assert res["manifestExists"] is True
         assert res["manifestPath"].endswith("manifests/models.v1.json")
@@ -189,6 +189,9 @@ def test_qwen4_lazy_ple_args_preflight_guard_and_single_model_invariant() -> Non
         fake_qwen_ple = tmp / "Qwen4-35B-A3B-ngram-Q8_0.gguf"
         fake_qwen_model.write_bytes(b"GGUF")
         fake_qwen_ple.write_bytes(b"GGUF-PLE")
+        # Never started: there is no engine to find on a machine that only tests.
+        fake_server = tmp / "llama-server"
+        fake_server.write_text("stub-bin", encoding="utf-8")
 
         script = f"""
 import {{
@@ -266,7 +269,7 @@ console.log(JSON.stringify({{
     computeRamSafeContextCap(tier, ram)),
 }}));
 """
-        res = run_node_esm(script, timeout=60)
+        res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(fake_server)})
         args: list[str] = res["args"]
         assert res["adapterId"] == "qwen4-35b-a3b"
         assert res["useLazyPleSsd"] is True

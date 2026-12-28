@@ -191,7 +191,8 @@ def _walk_window(page) -> None:
     page.get_by_test_id("onboarding").wait_for(timeout=20000)
     page.get_by_role("radio", name="English").check(force=True)
     _assert_plain_words(page, "first run")
-    page.get_by_role("button", name=re.compile("^(Start|Later)$")).click()
+    # « Look around » is what a computer without the memory for an assistant offers.
+    page.get_by_role("button", name=re.compile("^(Start|Later|Look around)$")).click()
     page.get_by_role("heading", name="What do you need?").wait_for()
 
     pages = ["", "connections", "plugins", "devices", "settings", "settings/writing", "settings/files", "settings/model"]
