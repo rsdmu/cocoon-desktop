@@ -22,7 +22,7 @@ const BASELINE = path.join(ROOT, "scripts/code_health_baseline.json");
 const MAX_FUNCTION = 150;
 const MAX_FILE = 600;
 const SKIP = /(^|\/)(node_modules|dist|out|build|staging|coverage)(\/|$)|\.d\.ts$/;
-const TEST = /(\.test\.tsx?$|\/dev\/|\/testing\/|\/mock\/|\/bench\/)/;
+const TEST = /(\.test\.tsx?$|\/dev\/|\/testing\/|\/mock\/)/;
 
 /** From the ground up. A file imports from its own layer's folder or from the layers named here. */
 const LAYERS = [

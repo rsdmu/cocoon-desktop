@@ -299,8 +299,10 @@ export function selectTierAndVariant(
     }
 
     const defaultVariant = resolveDefaultVariant(tierEntry);
+    // What a model learned for Cocoon counts for more than its precision.
+    const learned = (variant: CatalogVariantLike) => Number(variant.files.some((file) => file.role === "tuning"));
     const rankedVariants = [...tierEntry.variants].sort(
-      (a, b) => b.precisionRank - a.precisionRank,
+      (a, b) => learned(b) - learned(a) || b.precisionRank - a.precisionRank,
     );
 
     let defaultFailureReason: string | undefined;
