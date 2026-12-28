@@ -51,6 +51,8 @@ EXCLUDED_LLAMA_LIB_FRAGMENTS = (
     "-perplexity-impl",
     "-quantize-impl",
 )
+# Python writes the first beside its files, with the folder they are in. Nobody runs the second on their computer.
+_UNUSED = shutil.ignore_patterns("__pycache__", "test")
 
 def sha256_file(path: pathlib.Path) -> str:
     h = hashlib.sha256()
@@ -171,7 +173,7 @@ def _stage_selfcontained(built: pathlib.Path, bin_dir: pathlib.Path, out_dir: pa
     if (built / "bin").is_dir():
         shutil.copytree(built / "bin", bin_dir, dirs_exist_ok=True)
     if (built / "python_env").is_dir():
-        shutil.copytree(built / "python_env", out_dir / "python_env", symlinks=True)
+        shutil.copytree(built / "python_env", out_dir / "python_env", symlinks=True, ignore=_UNUSED)
     python, tesseract = (("python_env/python.exe", "python_env/bin/python3"), ("bin/tesseract.exe", "bin/tesseract"))
     return any((out_dir / name).is_file() for name in python), any((out_dir / name).is_file() for name in tesseract)
 
@@ -291,17 +293,18 @@ def stage_bundle(
 
     # 5. Stage Python policy + adapters
     py_dir = out_dir / "python_runtime"
-    shutil.copytree(repo_root / "packages" / "policy" / "cocoon_policy", py_dir / "cocoon_policy")
+    shutil.copytree(repo_root / "packages" / "policy" / "cocoon_policy", py_dir / "cocoon_policy", ignore=_UNUSED)
     shutil.copytree(
         repo_root / "packages" / "adapters" / "office_python" / "cocoon_adapters",
         py_dir / "cocoon_adapters",
+        ignore=_UNUSED,
     )
 
     # 6. Stage the app, its bundled plugins and what Word needs
     staged_packages = _stage_app(repo_root, out_dir / "app", skip_missing=skip_runtime_if_missing)
     for source, name in ((repo_root / "plugins", "plugins"), (repo_root / "packages" / "desktop" / "assets" / "word", "word")):
         if source.is_dir():
-            shutil.copytree(source, out_dir / name)
+            shutil.copytree(source, out_dir / name, ignore=_UNUSED)
         elif not skip_runtime_if_missing:
             raise FileNotFoundError(f"Missing {source}")
 

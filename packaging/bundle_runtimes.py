@@ -23,6 +23,7 @@ from typing import Any
 from fetch_runtimes import download_file, sha256_file
 from lean_python import CHECK, PYTHON_VERSION, install_packages, make_lean
 from verify_offline_install import host_platform
+from what_ships import names_the_builder
 
 HERE = pathlib.Path(__file__).resolve().parent
 INVENTORY = json.loads((HERE.parent / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
@@ -135,7 +136,7 @@ def build_tesseract(system: System, work: pathlib.Path, out: pathlib.Path) -> pa
 
 def check_alone(program: pathlib.Path) -> None:
     """It holds no name of the person who built it, and asks for nothing that a new computer does not have."""
-    if str(pathlib.Path.home()).encode() in program.read_bytes():
+    if names_the_builder(program.read_bytes()):
         raise RuntimeError(f"{program.name} holds the folder of the person who built it")
     if os.name == "nt":
         return
@@ -165,7 +166,7 @@ def bundle(out: pathlib.Path, work: pathlib.Path) -> dict[str, Any]:
     built = {
         "platform": platform,
         "python": version,
-        "imports": _run(python_env / ("python.exe" if system.embedded else "bin/python3"), "-c", CHECK, env=alone).strip(),
+        "imports": _run(python_env / ("python.exe" if system.embedded else "bin/python3"), "-B", "-c", CHECK, env=alone).strip(),
         "tesseract": _run(program, "--version", env=alone).strip().splitlines(),
     }
     (out / "runtime-bundle-manifest.json").write_text(json.dumps(built, indent=2) + "\n", encoding="utf-8")

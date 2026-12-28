@@ -11,6 +11,8 @@ import re
 import shutil
 import subprocess
 
+from what_ships import names_the_builder
+
 # For macOS and Linux. Windows takes the last 3.11 that python.org publishes ready to embed.
 PYTHON_VERSION = "3.11.15"
 _HERE = pathlib.Path(__file__).resolve().parent
@@ -28,7 +30,7 @@ _NAMES = (
     # Tcl and Tk, for windows that Cocoon never opens.
     "_tkinter*", "libtcl*", "libtk*", "tcl[0-9]*", "tk[0-9]*", "itcl[0-9]*", "thread[0-9]*",
     # What compiles extensions, or puts Python in another program. The macOS python has it all inside.
-    "include", "pkgconfig", "config-3.*", "libpython3*.dylib",
+    "include", "pkgconfig", "config-3.*", "libpython3*.dylib", "fetch_macholib",
 )
 # Loaded from files of their own: Berkeley DB, which is under a copyleft licence on Linux, and what only tests Python itself.
 _MODULES = ("_dbm*", "_test*", "_ctypes_test*", "_xx*")
@@ -78,6 +80,6 @@ def make_lean(py_env: pathlib.Path) -> None:
         config.write_text(re.sub(re.escape(home) + r"[^\s'\"]*?/python/cpython-[^/\s'\"]+", "/install", text), encoding="utf-8")
 
     left = [path for path in py_env.rglob("*") if path.name.lower() in _NEVER]
-    left += [path for path in py_env.rglob("*") if path.is_file() and home.encode() in path.read_bytes()]
+    left += [path for path in py_env.rglob("*") if path.is_file() and names_the_builder(path.read_bytes())]
     if left:
         raise RuntimeError("The bundled Python still holds " + ", ".join(sorted(str(path.relative_to(py_env)) for path in left)))
