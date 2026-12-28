@@ -189,7 +189,8 @@ export interface FilesPort {
   blanks(from: string | Buffer): Promise<FormField[]>;
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
-  searchFolders(query: string, folders: string[]): Promise<Citation[]>;
+  /** `left` is told how many files of very large folders are still to be read, if any. The next search goes on from there. */
+  searchFolders(query: string, folders: string[], left?: (files: number) => void): Promise<Citation[]>;
   render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images; original?: () => Buffer | null }): Promise<Rendered>;
   save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
@@ -254,6 +255,8 @@ export interface ModelPort {
   }): Promise<string>;
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;
+  /** The person begins to write: what takes time to load is loaded now. */
+  warm?(): void;
   dispose(): Promise<void>;
 }
 
@@ -289,6 +292,8 @@ export interface EnginePort {
   send(sessionId: string, input: SendMessageInput, device: Device): { user: ChatMessage; assistant: ChatMessage };
   stop(messageId: string): ChatMessage;
   retry(messageId: string, device: Device): { user: ChatMessage; assistant: ChatMessage };
+  /** Before the request: see `ModelPort.warm`. */
+  warm(): void;
 }
 
 export interface ApprovalsPort {

@@ -14,15 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-import docx
-import openpyxl
-from pptx import Presentation
-from pypdf import PdfReader
-from pypdf.errors import PyPdfError
-
 from cocoon_adapters import pdf_text
 from cocoon_adapters._upstream import locate_upstream_paths
-from cocoon_adapters.excel_adapter import cells_in
 from cocoon_adapters.pdf_layout import Box, Line, Word, union
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import sha256_file
@@ -250,30 +243,6 @@ def _ocr_page(
     return _page_result(page.number, method, list(enumerate(merged, start=1)), include_words)
 
 
-def _extract_pdf_text_only(canonical: Path, *, start_page: int) -> tuple[list[dict[str, Any]], int, int, bool, list[str]]:
-    """Without PDFium: the text pypdf finds, no boxes and no scanned pages."""
-    try:
-        reader = PdfReader(str(canonical))
-        if reader.is_encrypted and not reader.decrypt(""):
-            raise pdf_text.PdfReadError(pdf_text.locked_message(canonical.name))
-        total_pages = len(reader.pages)
-        texts = [reader.pages[idx].extract_text() or "" for idx in range(start_page - 1, total_pages)]
-    except PyPdfError as error:
-        raise pdf_text.PdfReadError(pdf_text.damaged_message(canonical.name)) from error
-    pages_out: list[dict[str, Any]] = []
-    for page_num, text in enumerate(texts, start=start_page):
-        if len("".join(text.split())) < MIN_NATIVE_PDF_CHARS:
-            continue
-        lines = _text_to_lines(text, page_number=page_num)
-        joined = "\n".join(line["text"] for line in lines)
-        pages_out.append({"pageNumber": page_num, "method": "pdf_text", "lines": lines, "text": joined})
-    warnings = [
-        f"pypdfium2 is not installed: columns are not sorted and {len(texts) - len(pages_out)} page(s) "
-        'with little or no text were skipped. Install it with: pip install -e ".[dev]"'
-    ]
-    return pages_out, total_pages, 0, False, warnings
-
-
 def _extract_pdf(
     canonical: Path,
     *,
@@ -283,9 +252,6 @@ def _extract_pdf(
     tessdata_dir: Path | None,
     include_words: bool,
 ) -> tuple[list[dict[str, Any]], int, int, bool, list[str]]:
-    if not pdf_text.is_available():
-        return _extract_pdf_text_only(canonical, start_page=start_page)
-
     warnings: list[str] = []
     pages_out: list[dict[str, Any]] = []
     unread_pictures: list[int] = []
@@ -351,6 +317,8 @@ def _refuse_heavy(canonical: Path, ext: str) -> None:
 
 
 def _extract_docx(canonical: Path) -> list[dict[str, Any]]:
+    import docx
+
     document = docx.Document(str(canonical))
     lines: list[dict[str, Any]] = []
     line_idx = 0
@@ -384,6 +352,10 @@ def _extract_docx(canonical: Path) -> list[dict[str, Any]]:
 
 
 def _extract_xlsx(canonical: Path) -> list[dict[str, Any]]:
+    import openpyxl
+
+    from cocoon_adapters.excel_adapter import cells_in
+
     wb = openpyxl.load_workbook(canonical, data_only=False)
     pages: list[dict[str, Any]] = []
     for idx, ws in enumerate(wb.worksheets, start=1):
@@ -411,6 +383,8 @@ def _extract_xlsx(canonical: Path) -> list[dict[str, Any]]:
 
 
 def _extract_pptx(canonical: Path) -> list[dict[str, Any]]:
+    from pptx import Presentation
+
     prs = Presentation(str(canonical))
     pages: list[dict[str, Any]] = []
     for s_idx, slide in enumerate(prs.slides, start=1):

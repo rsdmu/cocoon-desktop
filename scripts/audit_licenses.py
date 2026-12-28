@@ -41,8 +41,6 @@ VENDOR_LICENSES = frozenset({"LicenseRef-Microsoft-Visual-Cpp-Runtime"})
 # Copied as source files into python_runtime/, not installed by pip.
 SOURCE_COPIES = {"excel-mcp-server": "excel_mcp"}
 IMPORT_NAMES = {"docx": "python-docx", "pptx": "python-pptx", "PIL": "pillow"}
-# Used only when the person installed it: never in the bundle.
-OPTIONAL_IMPORTS = frozenset({"fastembed"})
 OUR_MODULES = frozenset({"cocoon_adapters", "cocoon_policy", "excel_mcp"})
 PDF_VIEWER = "packages/desktop/src/renderer/app/canvas/source/pdf.ts"
 EXCLUDED_ALTERNATIVE_KEYWORDS = ("lookatmyquant",)
@@ -379,7 +377,7 @@ def _imports(root: Path) -> set[str]:
                     names.update(alias.name.split(".")[0] for alias in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
                     names.add(node.module.split(".")[0])
-    return names - set(sys.stdlib_module_names) - OUR_MODULES - OPTIONAL_IMPORTS
+    return names - set(sys.stdlib_module_names) - OUR_MODULES
 
 
 def audit_python(root: Path, manifest: dict[str, Any], violations: list[str], notes: list[str]) -> None:

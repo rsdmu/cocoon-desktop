@@ -283,6 +283,11 @@ export interface ChatMessage extends MemoryTold {
   approvalId?: string;
   /** Its request may also have asked to change the open document: this can be offered, until the next message. */
   mayChange?: boolean;
+  /**
+   * Files of the searched folders that are still to be read when this answer is made; the next question goes on from
+   * there. Absent when all was read. It is kept with the message and never given to the model.
+   */
+  filesLeft?: number;
   /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
   asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };

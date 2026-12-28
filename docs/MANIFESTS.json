@@ -174,11 +174,6 @@
       "name": "LookAtMyQuant custom GGUF builds",
       "status": "excluded_from_defaults",
       "reason": "Custom community quantizations require independent reproducibility, provenance, and quality audit before inclusion as default bundled assets."
-    },
-    {
-      "name": "FastEmbed Jina (CC-BY-NC-4.0) & Gemma models",
-      "status": "blocked_by_allowlist",
-      "reason": "Non-commercial or restrictive license terms incompatible with Cocoon universal open-source distribution."
     }
   ],
   "upstreamModules": [
@@ -339,12 +334,6 @@
       "version": "2.27.2",
       "license": "MIT",
       "text": "python-pydantic-core.txt"
-    },
-    {
-      "name": "pypdf",
-      "version": "6.14.2",
-      "license": "BSD-3-Clause",
-      "text": "python-pypdf.txt"
     },
     {
       "name": "pypdfium2",

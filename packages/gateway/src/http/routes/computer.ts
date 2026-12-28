@@ -65,6 +65,10 @@ export const computerRoutes: Route[] = [
   }),
 
   scoped("GET", "/api/model", ({ services }) => services.system.model()),
+  admin("POST", "/api/model/warm", ({ services }) => {
+    services.engine.warm();
+    return noContent;
+  }),
   admin("POST", "/api/model/prepare", async ({ services, body }) => {
     const from = await body();
     services.system.prepareModel(maybe(from, "upgrade", () => flag(from, "upgrade")) ?? false);

@@ -178,6 +178,8 @@ export function createEngine(deps: EngineDeps): Engine {
       return { user, assistant: answerIn(sessionId, input, device, assistant) };
     },
 
+    warm: () => deps.model.warm?.(),
+
     dispose() {
       for (const [sessionId, work] of running) halt(sessionId, work);
     },

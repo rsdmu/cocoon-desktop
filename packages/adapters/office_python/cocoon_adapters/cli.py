@@ -7,26 +7,28 @@ import json
 import sys
 from typing import Any, Callable
 
-from cocoon_adapters.docs_ocr import extract_document
-from cocoon_adapters.email_adapter import (
-    email_draft,
-    email_export_eml,
-    email_prepare_reply,
-    email_rewrite,
-    email_summarize,
-)
-from cocoon_adapters.excel_adapter import (
-    excel_create_or_edit,
-    excel_evaluate_formulas,
-    excel_read,
-)
-from cocoon_adapters.excel_model import excel_read_model, excel_write_model
+from cocoon_adapters import on_use
 from cocoon_adapters.mcp_server import AdapterRuntime
-from cocoon_adapters.pdf_blanks import pdf_blanks_read
-from cocoon_adapters.pdf_form import pdf_form_read, pdf_form_write
-from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
-from cocoon_adapters.pptx_model import pptx_read_model, pptx_write_model
 from cocoon_policy.paths import PolicyError
+
+extract_document = on_use("docs_ocr", "extract_document")
+email_draft = on_use("email_adapter", "email_draft")
+email_export_eml = on_use("email_adapter", "email_export_eml")
+email_prepare_reply = on_use("email_adapter", "email_prepare_reply")
+email_rewrite = on_use("email_adapter", "email_rewrite")
+email_summarize = on_use("email_adapter", "email_summarize")
+excel_create_or_edit = on_use("excel_adapter", "excel_create_or_edit")
+excel_evaluate_formulas = on_use("excel_adapter", "excel_evaluate_formulas")
+excel_read = on_use("excel_adapter", "excel_read")
+excel_read_model = on_use("excel_model", "excel_read_model")
+excel_write_model = on_use("excel_model", "excel_write_model")
+pdf_blanks_read = on_use("pdf_blanks", "pdf_blanks_read")
+pdf_form_read = on_use("pdf_form", "pdf_form_read")
+pdf_form_write = on_use("pdf_form", "pdf_form_write")
+pptx_create_or_edit = on_use("pptx_adapter", "pptx_create_or_edit")
+pptx_read = on_use("pptx_adapter", "pptx_read")
+pptx_read_model = on_use("pptx_model", "pptx_read_model")
+pptx_write_model = on_use("pptx_model", "pptx_write_model")
 
 
 def _read_document(rt: AdapterRuntime, a: dict[str, Any]) -> dict[str, Any]:
@@ -93,6 +95,7 @@ def _build_handlers(rt: AdapterRuntime) -> dict[str, Callable[[dict[str, Any]], 
             lang=str(a.get("lang", "eng+fra")),
             max_ocr_pages=int(a.get("maxOcrPages", 10)),
             recursive=bool(a.get("recursive", True)),
+            seconds=a.get("seconds"),
         ),
         "docs_search": lambda a: rt.search_index(a.get("indexPath")).search(
             str(a["query"]),

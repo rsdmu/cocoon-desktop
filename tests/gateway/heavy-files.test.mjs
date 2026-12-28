@@ -76,7 +76,8 @@ describe("a file full of signs that never close", () => {
 
   it("opens, and four times the length takes about four times as long", async () => {
     for (const [name, text] of texts) {
-      const small = Math.min(await timeOf(name, text(40_000)), await timeOf(name, text(40_000)));
+      // Two texts, since one that was just read is not read again.
+      const small = Math.min(await timeOf(name, text(40_000)), await timeOf(name, `${text(40_000)}.`));
       const large = await timeOf(name, text(160_000));
       // The start of the thread counts in both. With the square of the length: sixteen times, and minutes.
       assert.ok(large < 9 * small, `${name} ${text(3)}: ${Math.round(small)} ms, then ${Math.round(large)} ms`);

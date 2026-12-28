@@ -121,7 +121,8 @@ async function read(run: Run, attachment: Attachment, figures: boolean): Promise
 }
 
 async function search(run: Run, folders: string[]): Promise<Source[]> {
-  const found = await run.deps.files.searchFolders(keywords(run.request).join(" ") || run.request, folders);
+  const { message } = run.live;
+  const found = await run.deps.files.searchFolders(keywords(run.request).join(" ") || run.request, folders, (files) => (message.filesLeft = (message.filesLeft ?? 0) + files));
   const byFile = new Map<string, Source>();
   for (const citation of found.slice(0, 60)) {
     if (!citation.excerpt.trim()) continue;

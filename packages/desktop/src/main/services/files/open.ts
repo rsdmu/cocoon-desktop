@@ -5,6 +5,7 @@ import { checkArchive } from "./docxParts.js";
 import { MAX_BYTES, OPENS, SOURCES, TooLarge } from "./formats.js";
 import { isRefusal, type Office } from "./office.js";
 import { readApart } from "./readApart.js";
+import { createReadings } from "./readings.js";
 import type { Read } from "./readers.js";
 import { fail } from "./refusals.js";
 import { keyFor, sha256, type Stash } from "./stash.js";
@@ -23,28 +24,42 @@ const isLocked = (bytes: Buffer, error: unknown): boolean =>
   (bytes.subarray(0, CONTAINER.length).equals(CONTAINER) && bytes.includes(Buffer.from("EncryptedPackage", "utf16le"))) ||
   (error instanceof Error && error.message.includes("is protected by a password"));
 
+/** The files whose next save starts from the original. */
+const ORIGINALS = new Set([".docx", ".xlsx", ".pptx", ".csv"]);
+/** In memory, a heavy sheet weighs more than the second it saves. Of a PDF, only the words are kept. */
+const MOST_KEPT = 2 * 1024 * 1024;
+
 export function createOpener({ grants, stash, office }: { grants: GrantsPort; stash: Stash; office: Office }): Opener {
+  const readings = createReadings();
+
+  async function read(name: string, ext: string, bytes: Buffer): Promise<Read> {
+    const key = keyFor(bytes);
+    if (SOURCES[ext]) {
+      const { pages, fields, warnings } = await office.openSource(bytes, ext);
+      return { content: { kind: "source", mime: SOURCES[ext], pages, ...(fields.length ? { fields } : {}) }, warnings };
+    }
+    if (ext !== ".xlsx" && ext !== ".pptx") return readApart(name, bytes, key);
+    checkArchive(bytes);
+    if (ext === ".xlsx") {
+      const { sheets, warnings } = await office.openSheet(bytes, key);
+      return { content: { kind: "sheet", sheets }, warnings };
+    }
+    const { slides, warnings } = await office.openSlides(bytes, key);
+    return { content: { kind: "slides", slides }, warnings };
+  }
+
   async function parse(name: string, bytes: Buffer, keep: boolean): Promise<Read> {
     const ext = path.extname(name).toLowerCase();
     if (!OPENS.has(ext)) throw fail.unknownType(name);
     if (bytes.length > MAX_BYTES) throw fail.tooLarge(name);
     if (!bytes.length) throw fail.empty(name);
-    const key = keyFor(bytes);
     try {
-      if (ext === ".xlsx" || ext === ".pptx") {
-        checkArchive(bytes);
-        const opened = ext === ".xlsx" ? await office.openSheet(bytes, key).then((o) => ({ content: { kind: "sheet" as const, sheets: o.sheets }, warnings: o.warnings }))
-          : await office.openSlides(bytes, key).then((o) => ({ content: { kind: "slides" as const, slides: o.slides }, warnings: o.warnings }));
-        if (keep) stash.keep(bytes, ext);
-        return opened;
-      }
-      if (SOURCES[ext]) {
-        const { pages, fields, warnings } = await office.openSource(bytes, ext);
-        return { content: { kind: "source", mime: SOURCES[ext], pages, ...(fields.length ? { fields } : {}) }, warnings };
-      }
-      const opened = await readApart(name, bytes, key);
+      const heavy = !SOURCES[ext] && bytes.length > MOST_KEPT;
+      const { content, ...rest } = await (heavy ? read(name, ext, bytes) : readings(`${sha256(bytes)} ${name}`, () => read(name, ext, bytes)));
+      // A document is made of a copy: what is kept does not change with it.
+      const opened = { ...rest, content: heavy ? content : structuredClone(content) };
       // Last, with nothing to wait for after it: a tidy-up cannot come before the document exists.
-      if (keep && (ext === ".docx" || ext === ".csv")) stash.keep(bytes, ext);
+      if (keep && ORIGINALS.has(ext)) stash.keep(bytes, ext);
       return opened;
     } catch (error) {
       if (isRefusal(error)) throw error;

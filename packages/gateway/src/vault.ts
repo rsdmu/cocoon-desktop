@@ -181,10 +181,13 @@ export function createVault({ dir, keeper }: { dir: string; keeper: KeyKeeper })
       try {
         writeBytes(name, bytes);
       } catch (error) {
-        // Held first: the log can be on the same full disk.
         late.set(name, bytes);
         later();
-        console.error(`[vault] « ${name} » is not on the disk yet: ${(error as NodeJS.ErrnoException).code ?? "refused"}.`);
+        try {
+          console.error(`[vault] « ${name} » is not on the disk yet: ${(error as NodeJS.ErrnoException).code ?? "refused"}.`);
+        } catch {
+          // The log is on the same full disk: the work is held all the same.
+        }
       }
     },
     late: (name) => (name ? late.has(name) : late.size > 0),
