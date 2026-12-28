@@ -74,7 +74,7 @@ def _widgets(page: Any, form: Any) -> Iterator[tuple[Any, str]]:
 # --- The fields ------------------------------------------------------------------------------------------------------
 
 
-def _displayed(word: Word) -> Word:
+def displayed(word: Word) -> Word:
     """An upright word, measured on the page as displayed: where the fields are."""
     left, top, right, bottom = word.box
     return replace(word, u0=left, v0=top, u1=right, v1=bottom, turn=0)
@@ -94,7 +94,7 @@ def _collect(document: Any) -> tuple[list[Field], dict[int, Any]]:
             continue
         pages[index] = page
         frame = Frame(page)
-        words[index] = [_displayed(word) for word in read_words(page, frame) if word.turn == frame.rotation]
+        words[index] = [displayed(word) for word in read_words(page, frame) if word.turn == frame.rotation]
         rules[index] = read_rules(page, frame)
         for number, (annot, kind) in enumerate(widgets):
             if len(found) >= MAX_FIELDS:
@@ -163,7 +163,7 @@ def _share(box: Box, size: tuple[float, float]) -> list[float]:
     return [round(min(1.0, max(0.0, x)), 4) for x in share]
 
 
-def _shown(one: Field) -> dict[str, Any]:
+def described(one: Field) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": one.id,
         "page": one.page + 1,
@@ -214,11 +214,11 @@ def pdf_form_read(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
         if why:
             return {"fields": [], "why": why}
         fields, pages = _collect(document)
-        shown = [_shown(one) for one in fields]
-        for one, out in zip(fields, shown, strict=True):
+        read = [described(one) for one in fields]
+        for one, out in zip(fields, read, strict=True):
             if most := one.most or _most(one, document.formenv, pages):
                 out["most"] = most
-        return {"fields": shown, "why": None}
+        return {"fields": read, "why": None}
 
 
 # --- Filling ---------------------------------------------------------------------------------------------------------
