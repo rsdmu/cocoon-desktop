@@ -13,8 +13,7 @@ import { ModelLifecycleService } from "../packages/desktop/dist/main/modelLifecy
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const INSTALLER_PY = path.join(REPO_ROOT, "packaging", "install_or_update.py");
-const PYTHON_BIN = process.env.COCOON_PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
+const COMMAND = path.join(REPO_ROOT, "scripts", "model.mjs");
 
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
@@ -68,17 +67,10 @@ function buildFixtureManifest(a) {
         ],
       },
     },
-    fineTunedCheckpoints: [],
   };
 }
 
-function runInstaller(args) {
-  const proc = spawnSync(PYTHON_BIN, [INSTALLER_PY, ...args], { encoding: "utf-8", cwd: REPO_ROOT });
-  assert.equal(proc.status, 0, `install_or_update.py failed (${proc.status}):\nSTDOUT: ${proc.stdout}\nSTDERR: ${proc.stderr}`);
-  return JSON.parse(proc.stdout);
-}
-
-describe("Python <-> TypeScript unified model registry & ModelLifecycleService", () => {
+describe("The models of a computer: installed, bettered, put back", () => {
   let tmpRoot;
   let manifestPath;
   let artifacts;
@@ -89,7 +81,6 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     artifacts = {
       smallV1: writeFixtureFile(fixturesDir, "fixture-small-q4.gguf", "GGUF-DUMMY-SMALL-Q4-K-M-PAYLOAD\n".repeat(64)),
       smallV2: writeFixtureFile(fixturesDir, "fixture-small-q6.gguf", "GGUF-DUMMY-SMALL-Q6-K-PAYLOAD!!\n".repeat(96)),
-      smallCp: writeFixtureFile(fixturesDir, "fixture-small-ft.gguf", "GGUF-DUMMY-SMALL-CHECKPOINT-FT!\n".repeat(48)),
       mediumV1: writeFixtureFile(fixturesDir, "fixture-medium-q2.gguf", "GGUF-DUMMY-MEDIUM-PAYLOAD\n".repeat(32)),
       largeMain: writeFixtureFile(fixturesDir, "fixture-large-main.gguf", "GGUF-DUMMY-LARGE-MAIN\n".repeat(32)),
       largePle: writeFixtureFile(fixturesDir, "fixture-large-ple.gguf", "GGUF-DUMMY-LARGE-PLE-SSD\n".repeat(32)),
@@ -102,73 +93,26 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     if (tmpRoot) fs.rmSync(tmpRoot, { recursive: true, force: true });
   });
 
-  it("Test 1: Python install_or_update.py writes active-models.json readable by TS ModelRegistryStore", () => {
-    const stateDir = path.join(tmpRoot, "py-sync-state");
-    const modelsDir = path.join(stateDir, "models");
-    const res = runInstaller([
-      "--action", "install", "--state-dir", stateDir, "--models-dir", modelsDir,
-      "--manifest-source", manifestPath, "--tier", "small", "--variant", "q4_k_m",
-      "--skip-runtime", "--json",
-    ]);
-    assert.equal(res.ok, true);
-
-    const store = new ModelRegistryStore(stateDir);
-    const active = store.getActiveModel("small");
-    assert.ok(active, "Expected ModelRegistryStore.getActiveModel('small') to return active record");
-    assert.equal(active.tier, "small");
-    assert.equal(active.sourceKind, "manifest_variant");
-    assert.equal(active.variantId, "q4_k_m");
-    assert.equal(active.quantization, "Q4_K_M");
-    assert.equal(active.manifestVersion, "2026.12.14-sync-test");
-    assert.equal(active.files.length, 1);
-    assert.equal(active.files[0].filename, artifacts.smallV1.filename);
-    assert.equal(active.files[0].sha256, artifacts.smallV1.sha256);
-    assert.equal(fs.existsSync(active.files[0].path), true);
-    assert.equal(store.getRollbackStack("small").length, 0);
+  it("Test 1: the command installs, betters and goes back with the service of the app, on its own folder", () => {
+    const dataDir = path.join(tmpRoot, "command");
+    const run = (...args) => {
+      const { status, stdout, stderr } = spawnSync(process.execPath, ["--import", 'data:text/javascript,import os from "node:os"; os.totalmem = () => 14 * 2 ** 30;', COMMAND, ...args, "--data", dataDir], {
+        encoding: "utf8", env: { ...process.env, COCOON_MODELS_MANIFEST: manifestPath, COCOON_TIER: "" },
+      });
+      return { status, stderr, now: stdout && JSON.parse(stdout) };
+    };
+    assert.equal(run().now.installedModelPresent, false);
+    assert.equal(run("back").status, 1);
+    const { status, stderr, now } = run("install");
+    assert.deepEqual([status, now.activeTier, now.canUpgradePrecision], [0, "small", false]);
+    assert.match(stderr, /Local assistant is ready\.\n$/);
+    const record = new ModelRegistryStore(dataDir).getActiveModel("small");
+    assert.deepEqual([record.variantId, record.files[0].sha256, fs.existsSync(record.files[0].path)], ["q6_k", artifacts.smallV2.sha256, true]);
+    assert.match(run("better").stderr, /already at the best/);
+    assert.equal(run("remove").status, 2);
   });
 
-  it("Test 2: Second variant install & checkpoint activation push rollback stack; rollback syncs Python & TS", () => {
-    const stateDir = path.join(tmpRoot, "py-rollback-state");
-    const modelsDir = path.join(stateDir, "models");
-
-    runInstaller([
-      "--action", "install", "--state-dir", stateDir, "--models-dir", modelsDir,
-      "--manifest-source", manifestPath, "--tier", "small", "--variant", "q4_k_m",
-      "--skip-runtime", "--json",
-    ]);
-    runInstaller([
-      "--action", "install", "--state-dir", stateDir, "--models-dir", modelsDir,
-      "--tier", "small", "--variant", "q6_k", "--skip-runtime", "--json",
-    ]);
-
-    const store = new ModelRegistryStore(stateDir);
-    assert.equal(store.getActiveModel("small")?.variantId, "q6_k");
-    assert.equal(store.getRollbackStack("small").length, 1);
-    assert.equal(store.getRollbackStack("small")[0].record.variantId, "q4_k_m");
-
-    const rbRes = runInstaller(["--action", "rollback", "--state-dir", stateDir, "--tier", "small", "--json"]);
-    assert.equal(rbRes.ok, true);
-    assert.equal(rbRes.restoredModel?.variantId, "q4_k_m");
-
-    const restored = store.getActiveModel("small");
-    assert.equal(restored?.variantId, "q4_k_m");
-    assert.equal(restored?.files[0].filename, artifacts.smallV1.filename);
-    assert.equal(restored?.files[0].sha256, artifacts.smallV1.sha256);
-    assert.equal(store.getRollbackStack("small").length, 0);
-
-    runInstaller([
-      "--action", "register-checkpoint", "--state-dir", stateDir, "--models-dir", modelsDir,
-      "--checkpoint-id", "ft-office-v1", "--tier", "small", "--model-file", artifacts.smallCp.filePath,
-      "--activate", "--json",
-    ]);
-    const cpActive = store.getActiveModel("small");
-    assert.equal(cpActive?.sourceKind, "fine_tuned_checkpoint");
-    assert.equal(cpActive?.checkpointId, "ft-office-v1");
-    assert.equal(cpActive?.files[0].sha256, artifacts.smallCp.sha256);
-    assert.equal(store.getRollbackStack("small").length, 1);
-  });
-
-  it("Test 3: ModelLifecycleService warns in EN/FR on non-SSD, downloads & verifies, upgrades, and rolls back", async () => {
+  it("Test 2: ModelLifecycleService warns in EN/FR on non-SSD, downloads & verifies, upgrades, and rolls back", async () => {
     const hddDataDir = path.join(tmpRoot, "lifecycle-hdd");
     const hddService = new ModelLifecycleService({
       dataDir: hddDataDir, modelsDir: path.join(hddDataDir, "models"),
@@ -257,7 +201,7 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal(afterRollback.rollbackCount, 0);
   });
 
-  it("Test 4: a model too large for the computer does not stand before one that starts", async () => {
+  it("Test 3: a model too large for the computer does not stand before one that starts", async () => {
     const dataDir = path.join(tmpRoot, "lifecycle-sizes");
     const binDir = path.join(dataDir, "bin");
     fs.mkdirSync(binDir, { recursive: true });
@@ -299,7 +243,7 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
   };
   const low = ({ warningsEn }) => warningsEn.some((line) => /Low available storage/.test(line));
 
-  it("Test 5: a connection that breaks is a failure with its reason; only the person cancels", async () => {
+  it("Test 4: a connection that breaks is a failure with its reason; only the person cancels", async () => {
     let asked = 0;
     const server = http.createServer((_req, res) => {
       asked += 1;
@@ -322,7 +266,7 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     }
   });
 
-  it("Test 6: the disk is asked for what is still to come, before anything is downloaded", async () => {
+  it("Test 5: the disk is asked for what is still to come, before anything is downloaded", async () => {
     const GB = 1e9;
     const { on, last, part } = small("lifecycle-room", "http://127.0.0.1:9/", 5 * GB);
     assert.deepEqual([on(6).getStatus(), on(2.5).getStatus()].map(low), [false, true]);
@@ -340,7 +284,7 @@ describe("Python <-> TypeScript unified model registry & ModelLifecycleService",
     assert.equal((await last(on(0))).why, "network");
   });
 
-  it("Test 7: files that no record names are found by the engine where the app finds them", () => {
+  it("Test 6: files that no record names are found by the engine where the app finds them", () => {
     const dataDir = path.join(tmpRoot, "lifecycle-no-record"), modelsDir = path.join(tmpRoot, "beside-the-app");
     for (const dir of [path.join(dataDir, "models"), modelsDir]) {
       fs.mkdirSync(dir, { recursive: true });

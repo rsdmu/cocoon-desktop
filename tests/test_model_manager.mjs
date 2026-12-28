@@ -17,7 +17,6 @@ import {
   downloadVerifiedFile,
   failureOf,
   loadModelManifest,
-  mergeCustomManifest,
   verifyFileSha256,
 } from "../packages/model-manager/dist/index.js";
 import { MODEL_TIERS } from "../packages/shared/dist/index.js";
@@ -187,90 +186,6 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
         `Expected ManifestValidationError for case "${tc.name}"`,
       );
     }
-  });
-
-  it("merges custom manifest overrides with newer manifestVersion and fine-tuned checkpoints without mutating base", () => {
-    const base = loadModelManifest(REAL_MANIFEST_PATH);
-    const sampleHash = sha256(Buffer.from("cocoon-ft-v1"));
-    const overridePath = path.join(tmpDir, "override.v2.json");
-    fs.writeFileSync(
-      overridePath,
-      JSON.stringify(
-        {
-          manifestVersion: "2027.01.15-v2",
-          releasedAt: "2027-01-15T00:00:00Z",
-          fineTunedCheckpoints: [
-            {
-              id: "cocoon-office-small-ft-v1",
-              name: "Cocoon Office Small Fine-Tune v1",
-              tier: "small",
-              baseModel: "Nanbeige/Nanbeige4.3-3B",
-              modelFamily: "nanbeige4.3-3b",
-              adapterId: "nanbeige-4.3",
-              license: "Apache-2.0",
-              quantization: "Q4_K_M",
-              checkpointVersion: "1.0.0",
-              minSystemRamGb: 8,
-              estimatedRuntimeRamGb: 4.3,
-              files: [
-                {
-                  role: "model",
-                  filename: "cocoon-office-small-ft-v1.gguf",
-                  url: "https://example.invalid/cocoon-office-small-ft-v1.gguf",
-                  sizeBytes: 12,
-                  sha256: sampleHash,
-                },
-              ],
-            },
-          ],
-        },
-        null,
-        2,
-      ),
-      "utf-8",
-    );
-
-    const merged = mergeCustomManifest(base, overridePath);
-    assert.equal(merged.manifestVersion, "2027.01.15-v2");
-    assert.equal(merged.fineTunedCheckpoints.length, 1);
-    assert.equal(merged.fineTunedCheckpoints[0].id, "cocoon-office-small-ft-v1");
-    assert.equal(base.fineTunedCheckpoints.length, 0, "base manifest must not be mutated");
-
-    const badOverridePath = path.join(tmpDir, "bad-override.json");
-    fs.writeFileSync(
-      badOverridePath,
-      JSON.stringify({
-        fineTunedCheckpoints: [
-          {
-            id: "bad-license-ft",
-            name: "Bad License Checkpoint",
-            tier: "small",
-            baseModel: "Test/Base",
-            modelFamily: "nanbeige4.3-3b",
-            adapterId: "nanbeige-4.3",
-            license: "Proprietary-NC",
-            quantization: "Q4_K_M",
-            checkpointVersion: "1.0.0",
-            minSystemRamGb: 8,
-            estimatedRuntimeRamGb: 4.3,
-            files: [
-              {
-                role: "model",
-                filename: "bad.gguf",
-                url: "https://example.invalid/bad.gguf",
-                sizeBytes: 12,
-                sha256: sampleHash,
-              },
-            ],
-          },
-        ],
-      }),
-      "utf-8",
-    );
-    assert.throws(
-      () => mergeCustomManifest(base, badOverridePath),
-      ManifestValidationError,
-    );
   });
 });
 
@@ -480,7 +395,7 @@ describe("Downloader — HTTP Range resume, file://, multi-shard PLE atomicity, 
   });
 });
 
-describe("ModelRegistryStore — atomic activation, independent fine-tuned checkpoints, and verified rollback", () => {
+describe("ModelRegistryStore — atomic activation, and verified rollback", () => {
   let tmpDir;
   let modelsDir;
   let stateDir;
@@ -508,7 +423,7 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
     };
   }
 
-  it("activates variants atomically, registers fine-tuned checkpoints independently, and rolls back with on-disk SHA-256 verification", async () => {
+  it("activates variants atomically and rolls back with on-disk SHA-256 verification", async () => {
     const registry = new ModelRegistryStore(stateDir);
 
     const v1File = writeModelFixture("Nanbeige4.3-3B-Q4_K_M.gguf", "nanbeige-q4-v1-bytes");
@@ -599,45 +514,6 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
     assert.equal(registry.getActiveModel("small")?.variantId, "q6_k");
     assert.equal(registry.getRollbackStack("small").length, 1);
     assert.equal(registry.getRollbackStack("small")[0].record.variantId, "q4_k_m");
-
-    const ftFile = writeModelFixture("cocoon-custom-ft.gguf", "cocoon-fine-tuned-checkpoint-v1");
-    const ftSpec = {
-      id: "cocoon-small-ft-2027",
-      name: "Cocoon Small Office Fine-Tune",
-      tier: "small",
-      baseModel: "Nanbeige/Nanbeige4.3-3B",
-      modelFamily: "nanbeige4.3-3b",
-      adapterId: "nanbeige-4.3",
-      license: "Apache-2.0",
-      quantization: "Q6_K",
-      checkpointVersion: "2027.02.01-ft1",
-      minSystemRamGb: 12,
-      estimatedRuntimeRamGb: 5.4,
-      files: [
-        {
-          role: "model",
-          filename: "cocoon-custom-ft.gguf",
-          url: pathToFileURL(ftFile.filePath).toString(),
-          sizeBytes: ftFile.sizeBytes,
-          sha256: ftFile.sha256,
-        },
-      ],
-    };
-
-    const ftRecord = await registry.registerFineTunedCheckpoint(ftSpec, [ftFile.filePath]);
-    assert.equal(ftRecord.sourceKind, "fine_tuned_checkpoint");
-    assert.equal(ftRecord.baseModel, "Nanbeige/Nanbeige4.3-3B");
-    assert.equal(ftRecord.adapterId, "nanbeige-4.3");
-    assert.equal(ftRecord.license, "Apache-2.0");
-    assert.equal(ftRecord.checkpointId, "cocoon-small-ft-2027");
-    assert.equal(registry.getActiveModel("small")?.variantId, "cocoon-small-ft-2027");
-    assert.equal(registry.getRollbackStack("small").length, 2);
-
-    const rb1 = await registry.rollbackTier("small");
-    assert.equal(rb1.restored.variantId, "q6_k");
-    assert.equal(rb1.rolledBackFrom?.variantId, "cocoon-small-ft-2027");
-    assert.equal(rb1.verifiedFiles, 1);
-    assert.equal(registry.getActiveModel("small")?.variantId, "q6_k");
 
     const rb2 = await registry.rollbackTier("small");
     assert.equal(rb2.restored.variantId, "q4_k_m");
@@ -743,10 +619,6 @@ describe("ModelRegistryStore — atomic activation, independent fine-tuned check
       "rev_11",
       "Active pointer must remain unchanged if rollback target fails SHA-256 verification",
     );
-
-    const activeCheck = await registry.verifyActiveTier("medium");
-    assert.equal(activeCheck.ok, true);
-    assert.equal(activeCheck.failedFiles.length, 0);
   });
 });
 

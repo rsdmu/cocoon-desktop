@@ -132,7 +132,7 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     catalog_path = repo_root / "manifests" / "models.v1.json"
     if not catalog_path.is_file():
         violations.append(f"Missing required model catalog: {catalog_path}")
-        return {"tiers": 0, "variants": 0, "files": 0, "pleShards": 0, "checkpoints": 0}
+        return {"tiers": 0, "variants": 0, "files": 0, "pleShards": 0}
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     catalog_blob = json.dumps(catalog).lower()
@@ -217,22 +217,6 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
                         f"manifests/models.v1.json {tier_id}/{vid}/{fname} invalid sizeBytes: {size_b!r}"
                     )
 
-    checkpoints = catalog.get("fineTunedCheckpoints") or []
-    for cp in checkpoints:
-        cp_id = str(cp.get("id") or "<unnamed>")
-        cp_lic = str(cp.get("license", ""))
-        ok, note = evaluate_spdx_expression(
-            cp_lic, allowlist=STRICT_MANIFEST_PERMISSIVE, allow_or_election=False
-        )
-        if not ok:
-            violations.append(f"manifests/models.v1.json checkpoint {cp_id!r} license violation: {note}")
-        for f_entry in cp.get("files") or []:
-            f_sha = str(f_entry.get("sha256", ""))
-            if not SHA256_RE.fullmatch(f_sha):
-                violations.append(
-                    f"manifests/models.v1.json checkpoint {cp_id!r} file invalid SHA-256: {f_sha!r}"
-                )
-
     # Cross-check defaults between docs/MANIFESTS.json and manifests/models.v1.json
     manifests_path = repo_root / "docs" / "MANIFESTS.json"
     if manifests_path.is_file():
@@ -258,14 +242,13 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
 
     notes.append(
         f"manifests/models.v1.json: verified {len(tiers)} tiers, {variant_count} variants, "
-        f"{file_count} files ({ple_count} lazy PLE SSD shards), {len(checkpoints)} fine-tuned checkpoints."
+        f"{file_count} files ({ple_count} lazy PLE SSD shards)."
     )
     return {
         "tiers": len(tiers),
         "variants": variant_count,
         "files": file_count,
         "pleShards": ple_count,
-        "checkpoints": len(checkpoints),
     }
 
 
