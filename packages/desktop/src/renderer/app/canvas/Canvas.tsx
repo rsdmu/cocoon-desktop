@@ -118,6 +118,12 @@ function typingElsewhere(canvas: HTMLElement | null): boolean {
   return !canvas?.contains(at) || at.matches(".cv-name-field, .cv-src-bar input");
 }
 
+/** Quitting now would lose work: it stays in sight, and goes by itself once the disk has it. */
+function Unwritten() {
+  const t = useT(canvasWords);
+  return <Notice tone="danger" title={t("unwritten")} className="cv-unwritten" data-testid="cv-unwritten">{t("unwrittenLine")}</Notice>;
+}
+
 interface WorkProps extends Omit<CanvasProps, "sessionId"> { session: SessionDetail; doc: CanvasDoc; canEdit: boolean }
 
 function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProps) {
@@ -231,8 +237,7 @@ function Work({ session, doc, canEdit, decisions, earlier, onEarlier }: WorkProp
             onReveal={reveal}
             onClose={close}
           />
-          {/* Quitting now would lose work: it stays in sight, and goes by itself once the disk has it. */}
-          {doc.unwritten && <Notice tone="danger" title={t("unwritten")} className="cv-unwritten" data-testid="cv-unwritten">{t("unwrittenLine")}</Notice>}
+          {doc.unwritten && <Unwritten />}
           <div className="cv-room">
             <div ref={work} className="cv-work">
               <Frame doc={doc} sessionId={session.id} changeSets={sets} readOnly={readOnly} onReady={onReady} />
