@@ -9,7 +9,7 @@ export const STEP = {
   connector: (name: string) => b(`Reading from ${name}`, `Lecture depuis ${name}`),
   thinking: b("Thinking", "Réflexion"),
   writing: b("Writing", "Rédaction"),
-  back: b("Bringing the assistant back. It was put away while you recorded.", "Retour de l’assistant. Il était rangé pendant que vous enregistriez."),
+  back: b("Bringing the assistant back. It was put away while you recorded.", "L’assistant revient. Il était rangé pendant que vous enregistriez."),
   editing: (name: string) => b(`Preparing changes to ${name}`, `Préparation des modifications de ${name}`),
   filling: (name: string) => b(`Looking for the answers of ${name}`, `Recherche des réponses de ${name}`),
   comparing: b("Comparing the two versions", "Comparaison des deux versions"),
