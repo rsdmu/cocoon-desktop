@@ -44,15 +44,28 @@ const written = (text: string): string => text.split("\n").filter((line) => !DRA
 
 /** The longest stretch in words that can come back. */
 const MOST_PERIOD = 200;
+/** Lines to fill in repeat by nature: a sheet to sign may be for a whole association. */
+const BLANK = /_{2,}|\.{4,}|:\s*…|\[\s?\]|[☐□▢]/u;
+const FILLED = { times: 100, words: 2000 };
+/** Whole lines that are the same: one a day for a month, as long as they make no more than a page together. */
+const LINES = { times: 31, words: 400 };
 
-/** The last words are the same stretch, said again at once as many times, with nothing new between: not even a number. */
-function endsInARound(words: readonly string[], least: number, times: number): boolean {
-  for (let period = least; period <= MOST_PERIOD && period * times <= words.length; period += 1) {
+/** The stretch of words said again and again at the end of a text, with nothing new between, not even a number: how many times, and how many such a stretch may be. */
+function roundAtTheEnd(text: string): { times: number; most: number } | undefined {
+  const found = [...text.matchAll(/[\p{L}\p{N}%$€]+/gu)].map((one) => ({ word: one[0].toLocaleLowerCase(), at: one.index }));
+  const last = found.length - 1;
+  for (let period = 1; period <= MOST_PERIOD && period * TIMES <= found.length; period += 1) {
     let same = 0;
-    while (same < period * (times - 1) && words[words.length - 1 - same] === words[words.length - 1 - same - period]) same += 1;
-    if (same === period * (times - 1)) return true;
+    while (last - same - period >= 0 && found[last - same]!.word === found[last - same - period]!.word) same += 1;
+    const times = Math.floor(same / period) + 1;
+    if (times < TIMES) continue;
+    const stretch = text.slice(found[last - period]!.at, found[last]!.at);
+    const kind = BLANK.test(stretch) ? FILLED : stretch.includes("\n") ? LINES : undefined;
+    if (kind) return { times, most: Math.min(kind.times, Math.max(TIMES, Math.ceil(kind.words / period))) };
+    // « Very, very, very »: a few words inside a line are judged with those around them.
+    if (period >= SENTENCE_WORDS) return { times, most: TIMES };
   }
-  return false;
+  return undefined;
 }
 
 /** How many times in a row a text says the same few words: a refrain, a line of a form. */
@@ -70,22 +83,23 @@ function roundsIn(text: string): number {
 }
 
 /**
- * For a text that nothing checks after it, and that the person reads as it comes: a schedule, a lease or a menu says a
- * sentence many times. Only the same words again and again, with nothing between and more often than what was given
- * says them, are a loop.
+ * For a text that nothing checks after it, and that the person reads as it comes: a schedule, a lease or a sheet to
+ * sign says a line many times. Only the same words again and again, with nothing between, more often than such a
+ * page does and than what was given does, are a loop.
  */
 export function createTextGuard(given: readonly string[]): StreamGuard {
   let looked = 0;
-  let times = 0;
+  let before = 0;
   return {
     push(all) {
       if (all.length - looked < 40) return undefined;
       looked = all.length;
       if (BLANKS.test(all.slice(-120)) || ENDLESS.test(all.slice(-200))) return "runaway";
-      const words = plain(written(all.slice(-12_000))).split(" ");
-      if (!endsInARound(words, SENTENCE_WORDS, TIMES)) return undefined;
-      times ||= Math.max(TIMES, 1 + Math.max(0, ...given.map(roundsIn)));
-      return endsInARound(words, SENTENCE_WORDS, times) ? "loop" : undefined;
+      // Most texts say nothing three times: the long look is for the others.
+      const round = roundAtTheEnd(written(all.slice(-12_000))) && roundAtTheEnd(written(all.slice(-60_000)));
+      if (!round || round.times < round.most) return undefined;
+      before ||= 1 + Math.max(0, ...given.map(roundsIn));
+      return round.times >= before ? "loop" : undefined;
     },
   };
 }

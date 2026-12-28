@@ -82,6 +82,32 @@ test("a text for the person may say a sentence many times", () => {
   assert.equal(heard(`${SENTENCE.repeat(2)}Thank you for reading this far, and see you soon.`), null);
 });
 
+test("a sheet to fill in comes whole, and one that never ends is stopped", () => {
+  const lines = ["Name: ____ Phone: ____\n", "Nom : ________ Signature : ________ Arrivée : ________\n", "- [ ] Windows shut, heating down, lights out\n", "☐ Ranger les chaises de la grande salle\n", "Prénom : … Âge : …\n"];
+  for (const line of lines) {
+    assert.equal(heard(`Here it is.\n\n${line.repeat(40)}\nThank you.`), null, line);
+    assert.equal(heard(line.repeat(300))[0], "loop", line);
+  }
+  const card = "Participant\nName: ____\nPhone: ____\nEmergency contact: ____\nAllergies: ____\n\n";
+  assert.equal(heard(card.repeat(25)), null);
+});
+
+test("the same line may stand for each day of a month, not a whole page again and again", () => {
+  const line = "Water the plants, feed the cat, take in the mail\n";
+  assert.equal(heard(line.repeat(30)), null);
+  assert.equal(heard("Oui\n".repeat(30)), null);
+  assert.equal(heard(line.repeat(90))[0], "loop");
+  assert.ok(heard(line.repeat(90))[1] < line.length * 33);
+  const page = `${Array.from({ length: 12 }, (_, i) => `The ${"abcdefghijkl"[i]} room is cleaned before noon by the team of the ${"abcdefghijkl"[11 - i]} floor.`).join("\n")}\n\n`;
+  assert.equal(heard(page.repeat(2)), null);
+  assert.ok(heard(page.repeat(12))[1] < page.length * 4);
+});
+
+test("a few words said again inside a line are no loop", () => {
+  assert.equal(heard(`They all sang ${"la ".repeat(17)}until the bell rang.`), null);
+  assert.equal(heard(`It was a very, very, very, very, very long day.`, [SENTENCE.repeat(4)]), null);
+});
+
 test("a refrain is let through as often as what was given says it", () => {
   const song = "Row the boat along the river, row it home tonight. ".repeat(5);
   assert.equal(heard(song, ["Translate this:", song]), null);
