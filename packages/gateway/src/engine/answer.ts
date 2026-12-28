@@ -1,7 +1,8 @@
 import { understand, type TaskKind } from "@cocoon/harness";
 import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
-import { CitationFilter, fence, numberSources, rank, type Source } from "./context.js";
+import { CitationFilter } from "./citing.js";
+import { fence, numberSources, rank, type Source } from "./context.js";
 import { goesOn, standsAlone } from "./filesBefore.js";
 import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
