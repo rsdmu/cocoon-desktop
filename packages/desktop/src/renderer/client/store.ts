@@ -198,7 +198,7 @@ async function sendNow(sessionId: string, asked: SendMessageInput): Promise<{ us
   const input: SendMessageInput = given && !asked.docId ? { ...asked, docId: given } : asked;
   const local: ChatMessage = {
     id: LOCAL + newId("m"), sessionId, role: "user", text: input.text, createdAt: new Date().toISOString(), status: "done",
-    steps: [], citations: [], attachments: input.attachments ?? [], selection: input.selection, command: input.command,
+    steps: [], citations: [], attachments: input.attachments ?? [], selection: input.selection, command: input.command, recordingId: input.recordingId,
   };
   update((s) => putMessage(s, local));
   const without = () => update((s) => dropMessage(s, sessionId, local.id));

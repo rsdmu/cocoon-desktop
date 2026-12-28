@@ -112,3 +112,47 @@ def test_a_meeting_is_recorded_kept_and_read_again(speaking: Person, cocoon: Coc
     assert abs(heard_bytes / 32_000 - 60 * int(minutes) - int(seconds)) < 1.5, (heard_bytes, clock)
     page.reload()
     expect(lines).to_have_count(after, timeout=LONG)
+
+
+@pytest.mark.account
+def test_the_notes_of_a_meeting_lead_to_what_was_said(speaking: Person, cocoon: Cocoon, tmp_path: pathlib.Path) -> None:
+    person, page = speaking, speaking.page
+    says = tmp_path / "voice" / "notes.says"
+    said = person.pick(["We open the doors on 3 May.", "I call the printer."], ["On ouvre les portes le 3 mai.", "Je prépare les affiches."])
+    person.button("voice.speak").click()
+    person.button("voice.get", page.get_by_test_id("voice-missing")).click()
+    person.see(person.t("voice.ready"), timeout=LONG)
+    says.write_text("\n".join(said), "utf-8")
+    person.button("composer.attach").click()
+    page.get_by_role("menuitem", name=person.t("voice.meeting")).click()
+    page.wait_for_url(re.compile("#/s/"), timeout=LONG)
+    lines = page.get_by_label(person.t("voice.lines")).get_by_role("listitem")
+    expect(lines.filter(has_text=said[0])).to_have_count(1, timeout=30_000)
+    expect(person.button("voice.notes")).to_have_count(0)
+    page.wait_for_timeout(1500)
+    person.button("voice.finish").click()
+    expect(lines.filter(has_text=said[1])).to_have_count(1, timeout=30_000)
+    person.button("voice.notes").click()
+    person.see(person.t("voice.notesAsked"))
+    answer = page.locator(".ch-md").last
+    expect(answer).to_contain_text(person.pick("Nobody was named.", "Personne n’a été nommé."), timeout=LONG)
+    expect(answer).to_contain_text(said[0])
+    # Asked once: the answer has its own « Try again ».
+    expect(person.button("voice.notes")).to_have_count(0)
+    time = lines.filter(has_text=said[1]).locator("time").inner_text()
+    moment = answer.get_by_role("button", name=time, exact=True)
+    expect(answer.get_by_role("button")).to_have_count(2)
+    moment.focus()
+    page.keyboard.press("Enter")
+    expect(lines.filter(has_text=said[1])).to_be_focused()
+    expect(lines.filter(has_text=said[1])).to_have_attribute("data-sought", "")
+    # No source is told twice.
+    expect(page.get_by_role("list", name=person.t("chat.sources"))).to_have_count(0)
+    # A line that nobody said is told, and only counted.
+    session = page.url.rsplit("/", 1)[1].split("?")[0]
+    message = page.locator("[data-message]").last.get_attribute("data-message")
+    cocoon.event(type="message", message={
+        "id": message, "sessionId": session, "role": "assistant", "text": said[0], "createdAt": "2026-12-28T15:00:00.000Z",
+        "status": "done", "steps": [], "citations": [], "attachments": [], "leftOut": 2,
+    })
+    person.see(re.compile(person.pick("^2 lines were left out", "^2 lignes ont été écartées")))

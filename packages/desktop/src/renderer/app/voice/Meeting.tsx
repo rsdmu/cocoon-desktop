@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Recording, Spoken } from "@cocoon/shared";
-import { Button, Dialog, Field, Pixels, isComposing, type MenuItem } from "@cocoon/kit";
+import { Button, Dialog, Field, Pixels, isComposing, toast, type MenuItem } from "@cocoon/kit";
 import { toastError } from "../../client/say.js";
-import { client, useLocale, useStore } from "../../client/store.js";
+import { actions, client, useLocale, useMe, useSession, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { clock, howMany, voiceWords } from "../../i18n/voice.js";
+import { hear } from "../areas.js";
+import { FOUND_MS, showFound } from "../chat/found.js";
 import { Send } from "../chat/composer/Foot.js";
 import { end, finishPaused, finishWithout, goOnWith, meetingLevel, useLive, useUnsent } from "./recorder.js";
 import { Level } from "./Speak.js";
@@ -99,12 +101,48 @@ function Naming({ meeting, asked, onDone }: { meeting: Recording; asked: number 
   );
 }
 
+/** The second pressed in the notes: the line said then is shown, or its words where the meeting is not in sight. */
+function useMoments(meeting: Recording): RefObject<HTMLOListElement | null> {
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    let over = () => undefined as void;
+    let timer = 0;
+    const off = hear("citation", ({ citation: { sourcePath, at, excerpt } }) => {
+      if (at === undefined || sourcePath !== meeting.id) return;
+      window.clearTimeout(timer);
+      over();
+      const found = [...(list.current?.children ?? [])].find((one): one is HTMLElement => one instanceof HTMLElement && Number(one.dataset.at) === at && !one.dataset.mine);
+      if (!found?.offsetParent) return void toast({ text: excerpt });
+      over = showFound(found);
+      timer = window.setTimeout(over, FOUND_MS);
+    });
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
+  }, [meeting.id]);
+  return list;
+}
+
+/** Offered until it is asked: then the answer has its own « Try again ». */
+function WriteNotes({ meeting }: { meeting: Recording }) {
+  const t = useT(voiceWords);
+  const { kind, scope } = useMe();
+  const messages = useSession(meeting.sessionId)?.messages;
+  const [busy, once] = useOnce();
+  if (!messages || !scope.canEdit || (kind !== "desktop" && kind !== "browser") || messages.some((one) => one.recordingId === meeting.id)) return null;
+  // The store says in a toast why it failed.
+  const ask = () => actions.send(meeting.sessionId, { text: t("notesAsked"), recordingId: meeting.id }).catch(() => undefined);
+  return <Button busy={busy} onPress={() => once(ask)}>{t("notes")}</Button>;
+}
+
 /** What was said, and what one typed meanwhile, in the order of time. */
 export function Meeting({ meeting }: { meeting: Recording }) {
   const t = useT(voiceWords);
   const spoken = useStore((s) => s.spoken[meeting.id]) ?? NONE;
   const live = useLive();
   const [asked, setAsked] = useState<number | null>(null);
+  const list = useMoments(meeting);
   const lines = useMemo(() => [
     ...spoken.map((one, i) => ({ key: `s${i}`, at: one.from, text: one.text, speaker: one.speaker, mine: false })),
     ...meeting.typed.map((one, i) => ({ key: `t${i}`, at: one.at, text: one.text, speaker: undefined, mine: true })),
@@ -117,9 +155,9 @@ export function Meeting({ meeting }: { meeting: Recording }) {
     <section className="mt" data-told={told || undefined} aria-label={t("lines")}>
       {meeting.state === "ready" && told && <Naming meeting={meeting} asked={asked} onDone={() => setAsked(null)} />}
       {lines.length > 0 && (
-        <ol className="mt-lines">
+        <ol ref={list} className="mt-lines">
           {lines.map(({ key, at, text, speaker, mine }) => (
-            <li key={key} data-mine={mine || undefined}>
+            <li key={key} data-at={at} data-mine={mine || undefined}>
               <time>{clock(at)}</time>
               {told && (
                 <span className="mt-speaker">
@@ -143,6 +181,7 @@ export function Meeting({ meeting }: { meeting: Recording }) {
         {meeting.state === "failed" && <p>{why}</p>}
         {meeting.state === "ready" && lines.length === 0 && <p>{t("silent")}</p>}
       </div>
+      {(meeting.state === "ready" || meeting.state === "failed") && spoken.length > 0 && <WriteNotes meeting={meeting} />}
       {isOpen(meeting) && !here && unsent > 0 && <Button kind="plain" onPress={() => void finishWithout(meeting.id)}>{t("finishWithout")}</Button>}
       {meeting.state === "failed" && <Button onPress={() => void finishPaused(meeting.id)}>{t("tryAgain")}</Button>}
     </section>

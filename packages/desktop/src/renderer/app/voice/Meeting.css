@@ -51,6 +51,11 @@
   content-visibility: auto;
 }
 
+.mt-lines [data-sought] {
+  background: var(--ct-hover);
+  box-shadow: calc(-1 * var(--ct-space-2)) 0 var(--ct-hover), var(--ct-space-2) 0 var(--ct-hover);
+}
+
 .mt-lines p {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
