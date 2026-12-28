@@ -1,4 +1,5 @@
-import { recalculate, type LocaleCode, type Slide } from "@cocoon/shared";
+import type { LocaleCode, Slide } from "@cocoon/shared";
+import { bare, grown, mended, worked, writtenOnce } from "./deckMend.js";
 import { fold } from "./language.js";
 import { numbersIn } from "./sheets.js";
 
@@ -16,20 +17,6 @@ export function ofGiven(formula: string, given: Set<number>): boolean {
   });
 }
 
-/** « 1 845,50 + 620 » and « 1,845.50+620 » as a formula: the marks of people are not those of a sheet. */
-export const bare = (formula: string): string => {
-  const tight = formula.replace(/[$€]/g, "").replace(/(\d)[\s\u00a0\u202f](?=\d{3}(?!\d))/g, "$1").replace(/[×✕]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-");
-  return `=${tight.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/(\d),(?=\d)/g, "$1.")}`;
-};
-
-/** A calculation of numbers, or null when it holds anything else or does not work out. */
-export function worked(formula: string): number | null {
-  if (!/^=[\d\s.()+*/%-]+$/.test(formula)) return null;
-  const [sheet] = recalculate([{ id: "x", name: "x", charts: [], rows: [[{ value: null, formula }]] }]);
-  const value = sheet!.rows[0]![0]!.value;
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 /** « {=175+90} = $265 », « {=212*85} 18 020 $ »: the model wrote its own result too. Only one is kept, the one that is worked out. */
 const SAID_TWICE = /(\{\s*=([^{}]+)\})\s*(=?)\s*[-−–]?(\$?)\s*(\d(?:[\d.,]*\d)?(?:[\s\u00a0\u202f]\d{3}(?!\d))*(?:[.,]\d+)?)(\s*[%$])?/g;
 
@@ -42,7 +29,7 @@ function onlyOnce(all: string, sum: string, formula: string, equals: string, bef
 }
 
 /** « 20 more people {=12+8} »: the calculation behind a number that was said. After « = » or « : » it is the number itself. */
-const SAID_BEFORE = /(?:(?<![^|{}\n])|(?<=\}\)))([^|{}\n]*[^|{}\s=:~≈(])\s*\(?\{\s*=([^{}]+)\}\)?(?=\s*(?:\||$|[.;]))/gm;
+const SAID_BEFORE = /(?:(?<![^|{}\n])|(?<=\}\)))([^|{}\n]*[^|{}\s=:~≈($])\s*\(?\{\s*=([^{}]+)\}\)?(?=\s*(?:\||$|[.;]))/gm;
 
 /** « 895*60 »: one amount in dollars, so many times. One amount over another is a share. */
 export function inDollars(formula: string, dollars: ReadonlySet<number>): boolean {
@@ -99,7 +86,7 @@ const SAME_AGAIN = /(?<![^\s|])([^\s|→][^|→]*?)\s*→\s*\1(?=\s*(?:\||$))/g;
 
 /** `{=…}` → its result, written as people write it: cents for money, one decimal at most for a share. */
 export function workedOut(text: string, locale: LocaleCode, dollars: ReadonlySet<number> = new Set()): string {
-  const once = shares(text.replace(/\{\s*=\s*\{+([^{}]+)\}+/g, "{=$1}")).replace(SAID_TWICE, onlyOnce)
+  const once = grown(shares(mended(text.replace(/\{\s*=\s*\{+([^{}]+)\}+/g, "{=$1}")))).replace(SAID_TWICE, onlyOnce)
     .replace(SAID_BEFORE, (all, words: string, formula: string) => (numbersIn(words).has(worked(bare(formula)) ?? NaN) ? words : all));
   const shown = cents(grouped(once).replace(/(\$\s*)?\{\s*=\s*([^{}]+?)\s*\}(\s*[%$])?/g, (all, before: string | undefined, formula: string, after: string | undefined) => {
     const value = worked(bare(formula));
@@ -113,7 +100,7 @@ export function workedOut(text: string, locale: LocaleCode, dollars: ReadonlySet
     if (unsaid) return locale === "fr" ? `${shown}\u00a0$` : `$${shown}`;
     return `${before ?? ""}${shown}${after ?? ""}`;
   }));
-  return once.includes("{") ? shown.replace(SAME_AGAIN, "$1") : shown;
+  return writtenOnce(once.includes("{") ? shown.replace(SAME_AGAIN, "$1") : shown);
 }
 
 /** An order, a part, a year or a telephone is no amount. */

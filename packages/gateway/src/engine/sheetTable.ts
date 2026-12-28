@@ -2,6 +2,7 @@ import { newId, parseA1, parseInput, recalculate, toA1, type Cell, type LocaleCo
 import { isPreamble } from "./draft.js";
 import { fold } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
+import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
@@ -16,6 +17,8 @@ export interface MadeSheet {
   empty: Wrong[];
   /** Formulas that do not calculate, left out. */
   wrong: Wrong[];
+  /** Cells that held a draft of the model, left out. */
+  drafts: number;
   /** What the person must know, and the readers of the sheet must not. */
   said: string[];
 }
@@ -200,15 +203,28 @@ function namedFigures(cell: Cell, sheet: Sheet, given: Set<number>): Cell | null
   return cell.formula && formula !== cell.formula && !unknownIn(named, given).length ? named : null;
 }
 
+const CALCULATION = /=\s*(?:[A-Z]{2,}\(|[([]*[\p{L}\d][^=?;]*?[-+*/])/gu;
+/** « no, use =1280*3/16? », « =CEILING(2,1); =CEILING(2,1)*48 »: a model that thinks aloud. « 38 of 42 (=42-4) » is a remark. */
+function isDraft(text: string): boolean {
+  if (text.startsWith("=")) return false;
+  const found = [...text.matchAll(CALCULATION)];
+  return found.length > 1 || (found.length === 1 && text.indexOf("?", found[0]!.index) > 0);
+}
+
 export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode, dollars = new Set<number>()): MadeSheet | null {
   const grid = gridOf(text);
   if (!grid) return null;
   const names = new Names(grid);
   const lost: Array<Wrong & { cell: Cell }> = [];
+  let drafts = 0;
   const rows: Cell[][] = grid.map((line, r) =>
     line.map((typed, c): Cell => {
       if (r === 0) return { value: stripMarks(typed) || null, bold: true, author: "cocoon" };
       const bold = /^\*\*.*\*\*$/.test(typed.trim()) || saysTotal(line[0] ?? "", line.slice(1).some((one) => one.trim().startsWith("=")));
+      if (c > 0 && isDraft(typed)) {
+        drafts += 1;
+        return { value: null, author: "cocoon" };
+      }
       const plain = fraction(grid, typed.trim().replace(/^\*\*(.*)\*\*$/, "$1"), c).replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
@@ -224,6 +240,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   );
   flatAmounts(rows, new Set(lost.map(({ ref }) => ref)));
   sumTotals(rows, grid[0]!.length);
+  pointed(rows);
   const width = grid[0]!.length;
   const { readers, person } = notesOf(text, given);
   if (readers.length) rows.push([], ...readers.map((note): Cell[] => [{ value: workedOut(note, locale), author: "cocoon" }]));
@@ -241,7 +258,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   const wrong = tried!.rows.flatMap((row, r) => row.flatMap((cell, c) => (cell.formula && cell.error && c < width ? [{ ref: toA1(r, c), formula: cell.formula, error: cell.error }] : [])));
   const bad = new Set(wrong.map((w) => w.ref));
   sheet.rows = rows.map((row, r) => row.map((cell, c) => (bad.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
-  return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong, said: person.map((note) => workedOut(note, locale)) };
+  return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong, drafts, said: person.map((note) => workedOut(note, locale)) };
 }
 
 /** One hose, one delivery: nobody says « 1 », and it is no invention. */
