@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:bdf31247-14c5-53c1-8904-68d64c29c63d",
+  "serialNumber": "urn:uuid:4c328bf6-af9d-5315-8ec3-21afb77de8ea",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -196,7 +196,7 @@
     {
       "type": "library",
       "name": "tesseract-ocr/tesseract",
-      "version": "5.5",
+      "version": "5.5.6",
       "licenses": [
         {
           "license": {
@@ -577,7 +577,7 @@
     {
       "type": "library",
       "name": "tesseract",
-      "version": "as built",
+      "version": "5.5.6",
       "licenses": [
         {
           "license": {
@@ -588,14 +588,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "leptonica",
-      "version": "as built",
+      "version": "1.87.0",
       "licenses": [
         {
           "license": {
@@ -606,50 +606,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "libarchive",
-      "version": "as built",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "libb2",
-      "version": "as built",
-      "licenses": [
-        {
-          "license": {
-            "id": "CC0-1.0"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "giflib",
-      "version": "as built",
+      "version": "6.1.3",
       "licenses": [
         {
           "license": {
@@ -660,14 +624,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "libjpeg-turbo",
-      "version": "as built",
+      "version": "3.2.0",
       "licenses": [
         {
           "expression": "IJG AND BSD-3-Clause AND Zlib"
@@ -676,50 +640,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "lz4",
-      "version": "as built",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "liblzma",
-      "version": "as built",
-      "licenses": [
-        {
-          "license": {
-            "id": "0BSD"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "OpenJPEG",
-      "version": "as built",
+      "version": "2.5.4",
       "licenses": [
         {
           "license": {
@@ -730,14 +658,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "libpng",
-      "version": "as built",
+      "version": "1.6.59",
       "licenses": [
         {
           "license": {
@@ -748,14 +676,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "libtiff",
-      "version": "as built",
+      "version": "4.7.2",
       "licenses": [
         {
           "license": {
@@ -766,14 +694,14 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
       "name": "libwebp",
-      "version": "as built",
+      "version": "1.6.0",
       "licenses": [
         {
           "license": {
@@ -784,61 +712,25 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
     {
       "type": "library",
-      "name": "libwebp (mux)",
-      "version": "as built",
+      "name": "zlib",
+      "version": "1.3.2",
       "licenses": [
         {
           "license": {
-            "id": "BSD-3-Clause"
+            "id": "Zlib"
           }
         }
       ],
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "libwebp (sharpyuv)",
-      "version": "as built",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-3-Clause"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "zstd",
-      "version": "as built",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-3-Clause"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },
@@ -854,7 +746,7 @@
       "properties": [
         {
           "name": "cocoon:component",
-          "value": "beside the engine and tesseract"
+          "value": "inside Tesseract, or beside the engine"
         }
       ]
     },

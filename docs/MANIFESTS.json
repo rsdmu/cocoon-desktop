@@ -187,7 +187,7 @@
     {
       "id": "tesseract",
       "package": "tesseract-ocr/tesseract",
-      "version": "5.5",
+      "version": "5.5.6",
       "license": "Apache-2.0",
       "copyright": "Copyright 2006 Google Inc. and Tesseract contributors",
       "role": "Reads the text of scanned pages and pictures",
@@ -462,92 +462,65 @@
   "nativeLibraries": [
     {
       "name": "tesseract",
-      "file": "libtesseract",
+      "port": "tesseract",
+      "version": "5.5.6",
       "license": "Apache-2.0"
     },
     {
       "name": "leptonica",
-      "file": "libleptonica",
+      "port": "leptonica",
+      "version": "1.87.0",
       "license": "BSD-2-Clause",
       "text": "native-leptonica.txt"
     },
     {
-      "name": "libarchive",
-      "file": "libarchive",
-      "license": "BSD-2-Clause",
-      "text": "native-libarchive.txt"
-    },
-    {
-      "name": "libb2",
-      "file": "libb2",
-      "license": "CC0-1.0",
-      "text": "native-libb2.txt"
-    },
-    {
       "name": "giflib",
-      "file": "libgif",
+      "port": "giflib",
+      "version": "6.1.3",
       "license": "MIT",
       "text": "native-giflib.txt"
     },
     {
       "name": "libjpeg-turbo",
-      "file": "libjpeg",
+      "port": "libjpeg-turbo",
+      "version": "3.2.0",
       "license": "IJG AND BSD-3-Clause AND Zlib",
       "text": "native-jpeg-turbo.txt"
     },
     {
-      "name": "lz4",
-      "file": "liblz4",
-      "license": "BSD-2-Clause",
-      "text": "native-lz4.txt"
-    },
-    {
-      "name": "liblzma",
-      "file": "liblzma",
-      "license": "0BSD",
-      "text": "native-xz.txt"
-    },
-    {
       "name": "OpenJPEG",
-      "file": "libopenjp2",
+      "port": "openjpeg",
+      "version": "2.5.4",
       "license": "BSD-2-Clause",
       "text": "native-openjpeg.txt"
     },
     {
       "name": "libpng",
-      "file": "libpng16",
+      "port": "libpng",
+      "version": "1.6.59",
       "license": "libpng-2.0",
       "text": "native-libpng.txt"
     },
     {
       "name": "libtiff",
-      "file": "libtiff",
+      "port": "tiff",
+      "version": "4.7.2",
       "license": "libtiff",
       "text": "native-libtiff.txt"
     },
     {
       "name": "libwebp",
-      "file": "libwebp",
+      "port": "libwebp",
+      "version": "1.6.0",
       "license": "BSD-3-Clause",
       "text": "native-webp.txt"
     },
     {
-      "name": "libwebp (mux)",
-      "file": "libwebpmux",
-      "license": "BSD-3-Clause",
-      "text": "native-webp.txt"
-    },
-    {
-      "name": "libwebp (sharpyuv)",
-      "file": "libsharpyuv",
-      "license": "BSD-3-Clause",
-      "text": "native-webp.txt"
-    },
-    {
-      "name": "zstd",
-      "file": "libzstd",
-      "license": "BSD-3-Clause",
-      "text": "native-zstd.txt"
+      "name": "zlib",
+      "port": "zlib",
+      "version": "1.3.2",
+      "license": "Zlib",
+      "text": "native-zlib.txt"
     },
     {
       "name": "LLVM OpenMP",

@@ -99,14 +99,15 @@ python3 packaging/stage_bundle.py \
 # Verify staged bundle end-to-end with network access blocked (live CPU inference + .eml/.xlsx/.docx/OCR)
 python3 packaging/verify_offline_install.py packaging/staging/macos-arm64-small
 
-# The Python and the Tesseract of an installer, made on the system it is for. They need uv; on Linux and Windows also --out <data>/runtime/<platform>-selfcontained
-python3 packaging/bundle_runtimes_macos.py --out ../data/runtime/macos-arm64-selfcontained
+# The Python and the Tesseract of an installer, made on the system it is for. Tesseract is built from its sources, a few minutes.
+# They need git, uv and a C++ compiler; on macOS and Linux also pkg-config, on x64 also nasm
+python3 packaging/bundle_runtimes.py
 
 # Build platform installers / portable bundles. A part that is missing, or that docs/MANIFESTS.json does not name, stops them:
 bash packaging/build_macos.sh small arm64      # macOS Apple Silicon (.app + .dmg)
 bash packaging/build_macos.sh small x64        # macOS Intel (.app + .dmg): stops for now, nothing makes its Python and Tesseract yet
-pwsh packaging/build_windows.ps1 -Tier small -Arch x64    # Windows x64 (zip / NSIS)
-pwsh packaging/build_windows.ps1 -Tier small -Arch arm64  # Windows ARM64 (zip / NSIS)
+pwsh packaging/build_windows.ps1 -Tier small -Arch x64    # Windows x64 (NSIS)
+pwsh packaging/build_windows.ps1 -Tier small -Arch arm64  # Windows ARM64 (NSIS)
 bash packaging/build_linux.sh small x64        # Linux x64 (.tar.gz + .sha256)
 bash packaging/build_linux.sh small arm64      # Linux ARM64 (.tar.gz + .sha256)
 ```

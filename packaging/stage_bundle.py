@@ -168,65 +168,14 @@ def _stage_llama_runtime(
     }
 
 
-def _stage_selfcontained(
-    *,
-    platform: str,
-    data_root: pathlib.Path,
-    bin_dir: pathlib.Path,
-    out_dir: pathlib.Path,
-) -> tuple[bool, bool]:
-    self_contained_python = False
-    self_contained_tesseract = False
-
-    # Auto-stage self-contained Python, Tesseract, and shared-lib runtimes for all 6 platforms
-    sc_root = data_root / "runtime" / f"{platform}-selfcontained"
-    if not sc_root.is_dir():
-        return self_contained_python, self_contained_tesseract
-
-    is_windows = platform.startswith("windows-")
-    sc_bin = sc_root / "bin"
-    sc_lib = sc_root / "lib"
-    sc_py = sc_root / "python_env"
-
-    if sc_lib.is_dir():
-        shutil.copytree(sc_lib, out_dir / "lib", symlinks=True, dirs_exist_ok=True)
-
-    if is_windows:
-        if sc_bin.is_dir():
-            tess_exe = sc_bin / "tesseract.exe"
-            if tess_exe.is_file():
-                shutil.copy2(tess_exe, bin_dir / "tesseract.exe")
-                self_contained_tesseract = True
-            for entry in sorted(sc_bin.iterdir(), key=lambda p: p.name.lower()):
-                if entry.is_file() and entry.suffix.lower() == ".dll":
-                    shutil.copy2(entry, bin_dir / entry.name)
-        if (sc_py / "python.exe").is_file():
-            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True, ignore=_UNUSED)
-            self_contained_python = True
-    else:
-        if sc_bin.is_dir():
-            tess_src = sc_bin / "tesseract"
-            if tess_src.is_file():
-                shutil.copy2(tess_src, bin_dir / "tesseract")
-                (bin_dir / "tesseract").chmod(0o755)
-                tess_bin_src = sc_bin / "tesseract.bin"
-                if tess_bin_src.is_file():
-                    shutil.copy2(tess_bin_src, bin_dir / "tesseract.bin")
-                    (bin_dir / "tesseract.bin").chmod(0o755)
-                self_contained_tesseract = True
-        if (sc_py / "bin" / "python3").is_file():
-            shutil.copytree(sc_py, out_dir / "python_env", symlinks=True, ignore=_UNUSED)
-            self_contained_python = True
-
-    return self_contained_python, self_contained_tesseract
-
-
-def _built_versions(data_root: pathlib.Path, platform: str) -> dict[str, str]:
-    """The versions of Python and Tesseract that the bundler wrote down: they differ from one system to the other."""
-    path = data_root / "runtime" / f"{platform}-selfcontained" / "runtime-bundle-manifest.json"
-    built = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    tesseract = (built.get("verification") or {}).get("tesseractVersion", "").removeprefix("tesseract").strip(" v")
-    return {key: value for key, value in (("python", built.get("pythonVersion")), ("tesseract", tesseract)) if value}
+def _stage_selfcontained(built: pathlib.Path, bin_dir: pathlib.Path, out_dir: pathlib.Path) -> tuple[bool, bool]:
+    """The Python and the Tesseract that bundle_runtimes.py made. Says which of the two are there."""
+    if (built / "bin").is_dir():
+        shutil.copytree(built / "bin", bin_dir, dirs_exist_ok=True)
+    if (built / "python_env").is_dir():
+        shutil.copytree(built / "python_env", out_dir / "python_env", symlinks=True, ignore=_UNUSED)
+    python, tesseract = (("python_env/python.exe", "python_env/bin/python3"), ("bin/tesseract.exe", "bin/tesseract"))
+    return any((out_dir / name).is_file() for name in python), any((out_dir / name).is_file() for name in tesseract)
 
 
 def _stage_app(repo_root: pathlib.Path, app_dir: pathlib.Path, *, skip_missing: bool) -> list[str]:
@@ -287,12 +236,8 @@ def stage_bundle(
         bin_dir=bin_dir,
         skip_runtime_if_missing=skip_runtime_if_missing,
     )
-    self_contained_python, self_contained_tesseract = _stage_selfcontained(
-        platform=platform,
-        data_root=data_root,
-        bin_dir=bin_dir,
-        out_dir=out_dir,
-    )
+    built = data_root / "runtime" / f"{platform}-selfcontained"
+    self_contained_python, self_contained_tesseract = _stage_selfcontained(built, bin_dir, out_dir)
 
     # 2. Stage manifests/models.v1.json
     manifests_out = out_dir / "manifests"
@@ -377,7 +322,9 @@ def stage_bundle(
     if shipped.faults or (lost and not skip_runtime_if_missing):
         raise RuntimeError("\n".join(["This installer cannot ship:", *shipped.faults, *(f"{part} is missing" for part in lost)]))
     shutil.copy2(repo_root / "LICENSE", out_dir / "LICENSE")
-    for name, text in generate_notices.for_installer(repo_root, out_dir, platform, shipped, _built_versions(data_root, platform)).items():
+    said = built / "runtime-bundle-manifest.json"
+    python = json.loads(said.read_text(encoding="utf-8"))["python"] if said.is_file() else None
+    for name, text in generate_notices.for_installer(repo_root, out_dir, platform, shipped, python).items():
         (out_dir / name).write_text(text, encoding="utf-8")
 
     bundle_meta: dict[str, Any] = {

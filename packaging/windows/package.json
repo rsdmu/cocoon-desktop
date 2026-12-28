@@ -1,0 +1,10 @@
+{
+  "name": "cocoon-windows-installer",
+  "private": true,
+  "description": "What makes the installer of Windows, apart from the rest: nothing of it ships.",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "electron-builder": "26.18.0",
+    "rcedit": "5.0.2"
+  }
+}

@@ -36,12 +36,10 @@ jobs:
         run: node --test tests/test_website_journey.mjs
       - name: Verify cross-platform packaging & installer CLI scripts
         run: |
-          python3 -m py_compile packaging/install_or_update.py packaging/stage_bundle.py packaging/verify_offline_install.py packaging/generate_notices.py packaging/fetch_runtimes.py packaging/bundle_runtimes_windows.py packaging/bundle_runtimes_linux.py packaging/engine_parts.py scripts/audit_licenses.py
+          python3 -m py_compile packaging/install_or_update.py packaging/stage_bundle.py packaging/verify_offline_install.py packaging/generate_notices.py packaging/fetch_runtimes.py packaging/bundle_runtimes.py packaging/engine_parts.py scripts/audit_licenses.py
           bash -n packaging/build_macos.sh
           bash -n packaging/build_linux.sh
           python3 packaging/install_or_update.py --action status --json
-          python3 packaging/bundle_runtimes_windows.py --dry-run
-          python3 packaging/bundle_runtimes_linux.py --dry-run
 
   interface-and-code-health:
     name: Code Health, Style & Interface

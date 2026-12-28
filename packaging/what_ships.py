@@ -18,7 +18,7 @@ import node_runtime
 # Copyleft, or a tool that Cocoon no longer uses, or one that installs packages, or what Python writes beside its files with
 # the folder they are in: under any name in any folder.
 NEVER = re.compile(r"__pycache__|.*\.pyc|goose.*|_?(py)?mupdf.*|fitz.*|pypdf([-.].*)?|certifi.*|pip([-.].*)?|setuptools.*|pkg_resources|_dbm.*", re.IGNORECASE)
-PROGRAMS = re.compile(r"bin/(llama-server|tesseract(\.bin)?)(\.exe)?|python_env/(bin/python(3(\.\d+)?)?|pythonw?\.exe)")
+PROGRAMS = re.compile(r"bin/(llama-server|tesseract)(\.exe)?|python_env/(bin/python(3(\.\d+)?)?|pythonw?\.exe)")
 _LIBRARY = re.compile(r"\.(dylib|dll|node|so(\.[\d.]+)?)$", re.IGNORECASE)
 # The modules of Python and of its packages, which come with them.
 _MODULE = re.compile(r"\.(cpython-3\d+[^.]*|abi3)\.so$|\.pyd$")
@@ -62,9 +62,9 @@ def _named_in(where: tuple[str, ...], inventory: dict[str, Any]) -> list[tuple[s
     if where[0] == "python_env":
         inside = [(item["file"], item["name"]) for item in inventory["pythonLibraries"] if item.get("file")]
         return [*inside, *vendor, ("python3", "CPython"), ("python311", "CPython")]
-    if where[0] in ("bin", "lib"):
+    if where[0] == "bin":
         engine = [(name, inventory["llamaCppRuntime"]["name"]) for name in inventory["llamaCppRuntime"]["libraries"]]
-        return [*engine, *((item["file"], item["name"]) for item in inventory["nativeLibraries"]), *vendor]
+        return [*engine, *((item["file"], item["name"]) for item in inventory["nativeLibraries"] if "file" in item), *vendor]
     return []
 
 
@@ -84,7 +84,7 @@ def _of_packages(folder: pathlib.Path, known: dict[str, str]) -> set[pathlib.Pat
 
 
 def look(folder: pathlib.Path, inventory: dict[str, Any], repo_root: pathlib.Path) -> Shipped:
-    """Opens the resources of an installer, or a bundled runtime alone (python_env, lib, bin)."""
+    """Opens the resources of an installer, or a bundled runtime alone (python_env, bin)."""
     found = Shipped()
     known = {canonical(item["name"]): item["version"] for item in inventory["pythonPackages"]}
     of_packages = _of_packages(folder, known)

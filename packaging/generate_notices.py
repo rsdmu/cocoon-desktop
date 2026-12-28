@@ -107,7 +107,7 @@ def _library_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[
     lines += ["", *_section("LIBRARIES INSIDE PYTHON AND ITS PACKAGES")]
     lines += [f"- {lib['name']} — {lib['license']}" for lib in manifest["pythonLibraries"]]
     lines += [f"- {', '.join(p['libraries'])}: inside {p['name']}, whose text below holds their licences" for p in manifest["pythonPackages"] if p.get("libraries")]
-    lines += ["", *_section("LIBRARIES BESIDE THE ENGINE AND TESSERACT")]
+    lines += ["", *_section("LIBRARIES INSIDE TESSERACT, OR BESIDE THE ENGINE")]
     lines += [f"- {lib['name']} — {lib['license']}" for lib in manifest["nativeLibraries"]]
     lines += ["", *_section("LGPL PARTS: THEIR SOURCE CODE")]
     for item in manifest["weakCopyleft"]:
@@ -229,8 +229,8 @@ def _listed_components(manifest: dict[str, Any], sums: dict[str, dict[str, str]]
         for p in manifest["pythonPackages"]
     ]
     components += [
-        _component("library", lib["name"], "as built", lib["license"], properties={"component": place, **files(lib)})
-        for place, key in (("beside the engine and tesseract", "nativeLibraries"), ("inside Python", "pythonLibraries"))
+        _component("library", lib["name"], lib.get("version", "as built"), lib["license"], properties={"component": place, **files(lib)})
+        for place, key in (("inside Tesseract, or beside the engine", "nativeLibraries"), ("inside Python", "pythonLibraries"))
         for lib in manifest[key]
     ]
     components += [
@@ -282,18 +282,21 @@ def build_all(repo_root: pathlib.Path) -> dict[str, str]:
 
 
 def for_installer(
-    repo_root: pathlib.Path, folder: pathlib.Path, platform: str, shipped: Shipped, versions: dict[str, str]
+    repo_root: pathlib.Path, folder: pathlib.Path, platform: str, shipped: Shipped, python: str | None = None
 ) -> dict[str, str]:
-    """NOTICE, the list of parts and the inventory of one installer: its system, the files that are in it, the versions that were built."""
+    """NOTICE, the list of parts and the inventory of one installer: its system, and the files that are in it. `python`: the version it carries."""
     manifest = json.loads((repo_root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
     catalog = json.loads((repo_root / "manifests" / "models.v1.json").read_text(encoding="utf-8"))
     engine = manifest["llamaCppRuntime"]
     engine["platforms"] = {platform: engine["platforms"][platform]}
+    # Tesseract has its parts inside: no file of theirs is to be seen.
+    reads = any((folder / "bin" / name).is_file() for name in ("tesseract", "tesseract.exe"))
     for key in ("nativeLibraries", "pythonLibraries", "vendorRedistributables"):
         here = [item for item in manifest[key] if platform in item.get("platforms", [platform])]
-        manifest[key] = [item for item in here if key == "pythonLibraries" or item["name"] in shipped.libraries]
+        manifest[key] = [item for item in here if key == "pythonLibraries" or item["name"] in shipped.libraries or (reads and "port" in item)]
     for item in manifest["upstreamModules"]:
-        item["version"] = versions.get(item["id"], item["version"])
+        if python and item["id"] == "python":
+            item["version"] = python
     # The models that are in it. The others are downloaded later, and NOTICE credits them all.
     inside = copy.deepcopy(catalog)
     for tier in inside["tiers"].values():
