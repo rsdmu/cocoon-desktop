@@ -408,7 +408,10 @@ describe("the lines that serve", () => {
       ["My sister is getting divorced", "Write a birthday card for my sister"], ["Our tenant Luc has debts", "Write a letter to our tenant Luc about the new lock"],
       ["Rosa est enceinte", "Écris un mot à Rosa pour la fête"], ["The divorce of Omar ends in May", "Write to Omar about the lunch in May"], ["Omar’s rehab ends in June", "Write to Omar to plan the barbecue in June"],
       ["Mon père fait de la chimiothérapie", "Écris à mon père pour l’inviter"], ["Mon fils est autiste", "Écris à l’entraîneur de mon fils pour l’inscrire"],
-      ["My boss goes to church every Sunday", "Write to my boss about the budget"], ["Omar votes liberal", "Write to Omar about the parking"], ["At the depot, Luc has debts", "Write to the depot about the lumber"], ["Marie-Ève est syndiquée", "Écris à Marie-Ève pour lui demander le rapport"],
+      ["My boss goes to church every Sunday", "Write to my boss about the budget"], ["Omar votes liberal", "Write to Omar about the parking"], ["At the depot, Luc has debts", "Write to the depot about the lumber"], ["Ines from the shop is pregnant", "Write to Ines about the shop"], ["Hugo: autistic, likes trains", "Write to Hugo about the picnic"], ["The Gagnons are getting divorced", "Write to the Gagnons about the hedge"],
+      // Typed as it comes: a bracket is a letter like another.
+      ["My boss goes to (the old church", "Write to my boss about the budget"], ["Omar goes :) to church", "Write to Omar about the budget"],
+      ["Marie-Ève est syndiquée", "Écris à Marie-Ève pour lui demander le rapport"],
       // Of another thing that is private too.
       ["My client Rosa is a lesbian", "Write to my client Rosa about the vote of the union members"], ["My aunt had a miscarriage", "Write to my aunt about the sale of the church"],
       ["Mon voisin a été congédié", "Écris à mon voisin au sujet de ma rampe pour handicapés"], ["My cousin is in rehab", "Write to my cousin: I need a drive to my medical exam"],
@@ -421,7 +424,7 @@ describe("the lines that serve", () => {
       // Of a place, an event or a thing.
       ["The basement of the temple is free on Friday", "Write to Rosa about the basement"], ["Our council votes on the budget on May 3", "Write to the council about the budget"], ["The diabetes clinic opens at 8", "Write to the clinic to book a visit"],
       ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"],
-      ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
+      ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["The depression group meets each Monday", "Write to the group about the room"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
       ["If a child is sick, call the school before 8", "Write to the school about the calls"],
     ]) assert.deepEqual(factsFor(request, [line], true), [line], `${line} | ${request}`);
   });

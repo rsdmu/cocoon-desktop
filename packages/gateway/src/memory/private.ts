@@ -31,27 +31,30 @@ const PERSON = new RegExp(
     "|(?<!\\b(?:an?|any|each|every|une?|tout|toute|chaque) )\\b(?:son|daughter|child|wife|husband|spouse|partner|mother|mom|mum|father|dad|sister|brother|parents|cousin|aunt|uncle|niece|nephew|grandmother|grandfather|friend|neighbou?r|roommate|colleague|coworker|boss|manager|supervisor|employee|assistant|client|customer|patient|student|tenant|landlord" +
     "|fils|fille|enfant|femme|mari|conjointe?|epoux|epouse|mere|maman|pere|papa|soeur|frere|cousine|tante|oncle|neveu|amie?|voisine?|coloc\\w*|collegue|patronn?e?|gestionnaire|superviseure?|employee?|adjointe?|cliente?|patiente?|eleve|etudiante?|locataire|proprietaire)\\b",
 );
-const NAME = /(?<=[^.!?\s] |['’(«])\p{Lu}[\p{L}'’-]+/gu;
-const HAS = "(?:'s\\b| (?:\\S+ )?(?=(?:is|was|has|had|got|gets|lost|takes|needs|suffers|goes|went|votes|voted|joined|est|etait|a|avait|prend|souffre|va|fait|vote)\\b))";
-/** « The centre on Oak Street is for refugees »: for whom it is there, and nobody by name. */
-const FOR_ALL = "(?:for|pour) (?:(?:the|les|des|our|nos) )?(?:people|persons?|personnes?|visitors?|clients?|members?|refugees|diabetics|refugies|diabetiques)\\b";
-/** « The cancer gala », « la journée de la santé mentale » */
+/** « The cancer gala », « la journée de la santé mentale »: said just after the thing, or just before. */
 const EVENT = "(?:gala|committee|comite|fund|fonds|foundation|fondation|association|parking|stationnement|week|semaine|day|journee|month|mois|research|recherche|policy|access|acces|entrance|entree|ramp|rampe)";
+const OF_AN_EVENT = [new RegExp(`^ ${EVENT}\\b`), new RegExp(`\\b${EVENT} (?:(?:for|of|on|pour|de|du|des|la|le|les|contre|sur|the) |(?:d|l)')*$`)] as const;
 
-/** Whether a line says it of a person, by a word for one or by a name. A word that opens the line is a name when the request writes it as one. */
-function isOfSomeone(line: string, thing: string, request: string): boolean {
-  const said = fold(line);
-  if (new RegExp(`${thing} ${EVENT}\\b|\\b${EVENT} (?:(?:for|of|on|pour|de|du|des|la|le|les|contre|sur|the) |(?:d|l)')*${thing}`).test(said)) return false;
-  if (PERSON.test(said)) return true;
-  const names = [...(line.match(NAME) ?? []), ...(request.match(NAME) ?? [])].map(fold).filter((name) => said.includes(name)).join("|");
-  return names !== "" && new RegExp(`\\b(?:${names})${HAS}(?:(?! ${FOR_ALL}).)*${thing}|${thing} (?:of |de |d')(?:${names})\\b`).test(said);
+const CAPITAL = /\p{Lu}[\p{L}'’-]*\p{Ll}[\p{L}'’-]*/gu;
+const OPENS = /(?:^|[.!?])\s*$/;
+/** « on Oak Street », « à Laval »: where, and not who. */
+const WHERE = /(?:^|\s)(?:[Ii]n|[Oo]n|[Aa]t|[Nn]ear|[Àà]|[Aa]u|[Ss]ur|rue)\s+(?:\p{Lu}[\p{L}'’-]*\s+)*$/u;
+const WHEN = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)$/;
+
+const nameOf = (word: string): string => fold(word).replace(/'s$/, "");
+/** Every word opens a line with a capital: there it is a name when the request writes it as one. */
+function hasName(line: string, request: string): boolean {
+  const capitals = (text: string) => [...text.matchAll(CAPITAL)].map(({ 0: word, index }) => ({ name: nameOf(word), before: text.slice(0, index) }));
+  const known = capitals(request).filter(({ before }) => !OPENS.test(before)).map(({ name }) => name);
+  return capitals(line).some(({ name, before }) => (OPENS.test(before) ? known.includes(name) : !WHERE.test(before) && !WHEN.test(name)));
 }
 
-/** What a line says that is private about someone, and that a request does not speak of. */
+/** What a line says that is private about someone, by a word for a person or a name, and that a request does not speak of. In doubt, it is private. */
 export function privateBeside(line: string, request: string): string[] {
   const [said, asked] = [fold(line), fold(request)];
-  return THINGS.flatMap((thing) => {
-    const [found] = thing.exec(said) ?? [];
-    return found && !thing.test(asked) && isOfSomeone(line, found, request) ? [found] : [];
+  const found = THINGS.flatMap((thing) => {
+    const one = thing.exec(said);
+    return one && !thing.test(asked) && !OF_AN_EVENT[0].test(said.slice(one.index + one[0].length)) && !OF_AN_EVENT[1].test(said.slice(0, one.index)) ? [one[0]] : [];
   });
+  return found.length && (PERSON.test(said) || hasName(line, request)) ? found : [];
 }
