@@ -83,9 +83,9 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
   return {
     forgetRevoked,
 
-    async searchFolders(query, folders) {
+    async searchFolders(query, folders, tellLeft) {
       const words = query.trim().slice(0, 500);
-      if (!words || !folders.length) return { found: [], left: 0 };
+      if (!words || !folders.length) return [];
       const real = [...new Set(folders.map((f) => grants.assert(f, "read")))];
       const found: Citation[] = [];
       const unread: string[] = [];
@@ -102,6 +102,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
       } catch (error) {
         throw isRefusal(error) ? error : fail.searchFailed(error);
       }
+      if (left) tellLeft?.(left);
       const seen = new Set<string>();
       const shown = found
         .filter((r) => allowed(r.sourcePath) && !seen.has(`${r.sourcePath}\n${r.location}\n${r.excerpt}`) && seen.add(`${r.sourcePath}\n${r.location}\n${r.excerpt}`))
@@ -109,7 +110,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
         .slice(0, 12);
       // « Nothing about this » would be false: the answer may be in a file that was not read.
       if (!shown.length && unread.length) throw fail.notFoundNorRead(unread);
-      return { found: shown, left };
+      return shown;
     },
   };
 }

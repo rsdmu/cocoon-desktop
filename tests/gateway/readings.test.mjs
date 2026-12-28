@@ -56,6 +56,23 @@ describe("files read again", () => {
     assert.equal(kept.length, 1);
   });
 
+  it("are read again under another name, which says how to read them", async () => {
+    const { parse, seen } = counting();
+    await parse("a.pdf", Buffer.from("first"), false);
+    await parse("a.png", Buffer.from("first"), false);
+    assert.equal(seen.length, 2);
+  });
+
+  it("are kept when they are light, or when only their words are", async () => {
+    const { parse, seen } = counting();
+    const heavy = Buffer.alloc(2 * 1024 * 1024 + 1, "a");
+    for (let i = 0; i < 2; i += 1) await parse("a.pdf", heavy, false);
+    assert.equal(seen.length, 1);
+    const [one, two] = [await parse("a.txt", heavy, false), await parse("a.txt", heavy, false)];
+    one.content.blocks[0].runs[0].text = "edited";
+    assert.notEqual(two.content.blocks[0].runs[0].text, "edited");
+  });
+
   it("leave the memory: the oldest when a ninth comes, all of them after some minutes", async () => {
     mock.timers.enable({ apis: ["setTimeout"] });
     try {

@@ -93,27 +93,36 @@ describe("the local model", () => {
     assert.deepEqual(seen, ["asked", "released"]);
 
     t.mock.timers.tick(14 * 60_000);
-    const words = model.generate(input());
+    const [words, more] = [model.generate(input()), model.generate(input())];
     await settled();
     t.mock.timers.tick(60 * 60_000);
     await settled();
     assert.ok(!seen.includes("left"), "not while it works, however long");
-    answer();
-    assert.equal(await words, "ok");
-    await settled();
+    for (const work of [words, more]) {
+      answer();
+      assert.equal(await work, "ok");
+      await settled();
+      if (work === words) t.mock.timers.tick(60 * 60_000);
+    }
     t.mock.timers.tick(14 * 60_000);
     await settled();
     assert.ok(!seen.includes("left"));
     t.mock.timers.tick(60_000);
     await settled();
     assert.equal(seen.filter((one) => one === "left").length, 1);
+    // The person began to write, and went away without a request.
+    model.warm();
+    await settled();
+    t.mock.timers.tick(15 * 60_000);
+    await settled();
+    assert.equal(seen.filter((one) => one === "left").length, 2);
     // Closed, nothing is left that runs later.
     model.warm();
     await settled();
     await model.dispose();
     t.mock.timers.tick(60 * 60_000);
     await settled();
-    assert.equal(seen.filter((one) => one === "left").length, 2);
+    assert.equal(seen.filter((one) => one === "left").length, 3);
   });
   it("shows the marks of a model's own template as plain text", async () => {
     let sent;

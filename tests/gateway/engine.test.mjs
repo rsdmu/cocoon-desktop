@@ -87,18 +87,27 @@ describe("answers", () => {
     const m = await box.ask("When is the visit?", { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
     assert.ok(m.text.includes(words.en), m.text);
   });
-  it("says on its step how many files of a very large folder are still to be read", async () => {
-    for (const [left, asked, said] of [[1515, "What is the rent?", /^1515 files are still to be read\. Ask again/], [1, "Quel est le montant du loyer ?", /^Il reste un fichier à lire/], [0, "What is the rent?", undefined]]) {
-      const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], left });
-      const { steps, text } = await box.ask(asked, { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
-      const { status, detail } = steps.find((step) => step.kind === "search");
-      assert.equal(status, "done");
-      if (said) assert.match(detail, said);
-      else assert.equal(detail, undefined);
-      assert.doesNotMatch(text, /1515|reste/);
-    }
+  it("has the model loaded before the request, when the model can", () => {
+    const warmed = [];
+    setup({ model: { ...saying("Yes."), warm: () => warmed.push(1) } }).engine.warm();
+    setup().engine.warm();
+    assert.equal(warmed.length, 1);
   });
-
+  it("says how many files of very large folders are still to be read, and never to the model", async () => {
+    let left = 1515;
+    const model = saying("The rent is 1200 dollars [1].");
+    const box = setup({ model, found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], left: () => left });
+    const folder = (name) => ({ kind: "folder", path: `/ok/${name}`, name });
+    const m = await box.ask("What is the rent?", { attachments: [folder("Plans"), folder("Leases")] });
+    assert.equal(box.sessions.getMessage(m.id).filesLeft, 3030);
+    // Asked again: its own number, and none once all is read.
+    left = 2;
+    const again = () => box.ended(box.engine.retry(m.id, device).assistant.id);
+    assert.equal((await again()).filesLeft, 4);
+    left = 0;
+    assert.ok(!("filesLeft" in (await again())));
+    assert.doesNotMatch(JSON.stringify(model.calls), /1515|3030/);
+  });
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
     const m = await box.ask("What is the rent?", { shortcut: "documents" });

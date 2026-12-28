@@ -7,7 +7,6 @@ import {
   type Citation,
   type DocContent,
   type LocaleCode,
-  type RunStep,
 } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { choose, passagesOf, type Passage, type Source } from "./context.js";
@@ -93,7 +92,7 @@ function problem(run: Run, name: string, error: unknown, searched: boolean): str
   return SAY.unread(run.locale, name);
 }
 
-async function read(run: Run, attachment: Attachment, figures: boolean, step?: RunStep): Promise<Source[]> {
+async function read(run: Run, attachment: Attachment, figures: boolean): Promise<Source[]> {
   const { files, grants, docs, connectors } = run.deps;
   switch (attachment.kind) {
     case "file": {
@@ -110,8 +109,10 @@ async function read(run: Run, attachment: Attachment, figures: boolean, step?: R
     case "doc":
       // The open one with the changes that wait, as the rest of the request sees it.
       return [docSource(run.doc?.id === attachment.docId ? run.doc : docs.get(attachment.docId), run.locale, figures)];
-    case "folder":
-      return search(run, [grants.assert(attachment.path, "read")], step);
+    case "folder": {
+      const real = grants.assert(attachment.path, "read");
+      return search(run, [real]);
+    }
     case "connector": {
       const found = await connectors.read(attachment, run.signal);
       return [{ name: attachment.name, passages: fromExtract(found, { sourcePath: `${attachment.connectorId}:${attachment.itemId ?? ""}`, fileName: attachment.name }, run.locale) }];
@@ -119,9 +120,9 @@ async function read(run: Run, attachment: Attachment, figures: boolean, step?: R
   }
 }
 
-async function search(run: Run, folders: string[], step?: RunStep): Promise<Source[]> {
-  const { found, left } = await run.deps.files.searchFolders(keywords(run.request).join(" ") || run.request, folders);
-  if (step && left) run.live.progress(step, STEP.left(left)[run.locale]);
+async function search(run: Run, folders: string[]): Promise<Source[]> {
+  const { message } = run.live;
+  const found = await run.deps.files.searchFolders(keywords(run.request).join(" ") || run.request, folders, (files) => (message.filesLeft = (message.filesLeft ?? 0) + files));
   const byFile = new Map<string, Source>();
   for (const citation of found.slice(0, 60)) {
     if (!citation.excerpt.trim()) continue;
@@ -202,7 +203,7 @@ async function attachedBefore(run: Run, figures: boolean): Promise<Kept[]> {
  */
 export async function gather(run: Run, options: { doc?: boolean; folders?: boolean; figures?: boolean } = {}): Promise<Material> {
   const figures = options.figures ?? false;
-  const tasks: Array<{ name: string; kind: "read" | "search" | "connector"; label: ReturnType<typeof STEP.reading>; work: (step: RunStep) => Promise<Source[]> }> = [];
+  const tasks: Array<{ name: string; kind: "read" | "search" | "connector"; label: ReturnType<typeof STEP.reading>; work: () => Promise<Source[]> }> = [];
   const own = run.input.attachments ?? [];
   const kept = own.length || options.folders ? [] : await attachedBefore(run, figures);
   const out: Material = { sources: [], problems: [] };
@@ -214,21 +215,21 @@ export async function gather(run: Run, options: { doc?: boolean; folders?: boole
   for (const a of attachments) {
     const kind = a.kind === "folder" ? "search" : a.kind === "connector" ? "connector" : "read";
     const label = kind === "search" ? STEP.searching(a.name) : kind === "connector" ? STEP.connector(a.name) : STEP.reading(a.name);
-    tasks.push({ name: a.name, kind, label, work: async (step) => kept.find((one) => one.file === a)?.sources ?? read(run, a, figures, step) });
+    tasks.push({ name: a.name, kind, label, work: async () => kept.find((one) => one.file === a)?.sources ?? read(run, a, figures) });
   }
   if (options.folders && !attachments.length) {
     const folders = run.deps.grants.list().filter((g) => g.kind === "directory");
     if (!folders.length) out.problems.push(SAY.noFolder(run.locale));
     else {
       const names = folders.map((f) => f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path).slice(0, 3).join(", ");
-      tasks.push({ name: names, kind: "search", label: STEP.searching(names), work: (step) => search(run, folders.map((f) => f.path), step) });
+      tasks.push({ name: names, kind: "search", label: STEP.searching(names), work: () => search(run, folders.map((f) => f.path)) });
     }
   }
   for (const task of tasks) {
     check(run);
     const step = run.live.step(task.kind, task.label);
     try {
-      const sources = await orStop(run.signal, task.work(step));
+      const sources = await orStop(run.signal, task.work());
       const found = sources.filter((s) => s.passages.length);
       const blank = sources.some((s) => s.blank);
       if (!found.length) out.problems.push(task.kind === "search" ? SAY.nothingFound(run.locale) : (blank ? SAY.blank : SAY.unread)(run.locale, task.name));

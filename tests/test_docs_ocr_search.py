@@ -6,13 +6,16 @@ import os
 import sqlite3
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import docx
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
+from cocoon_adapters.cli import dispatch_cli_command
 from cocoon_adapters.docs_ocr import extract_document, resolve_tessdata_dir
 from cocoon_adapters.local_search import LocalSearchIndex
+from cocoon_adapters.mcp_server import AdapterRuntime
 from cocoon_adapters.pdf_layout import Word, fragments_of
 from cocoon_adapters.pdf_text import PdfReadError
 from cocoon_policy import PathAccessDeniedError, PathPolicy
@@ -422,3 +425,57 @@ def test_a_folder_with_a_sign_of_sql_in_its_name_keeps_to_itself(tmp_path: Path)
     index.index_folder(tmp_path / "myXfiles")
     index.index_folder(tmp_path / "my_files")
     assert len(index.search("lantern")["results"]) == 2
+
+
+def test_what_is_hidden_or_leads_elsewhere_is_not_read(tmp_path: Path) -> None:
+    approved, policy = _folder(tmp_path)
+    (approved / ".kept").mkdir()
+    (tmp_path / "private.txt").write_text("The lantern is private.", encoding="utf-8")
+    for name in (".note.txt", ".kept/note.txt", "note.txt"):
+        (approved / name).write_text("The lantern is here.", encoding="utf-8")
+    (approved / "link.txt").symlink_to(tmp_path / "private.txt")
+    (approved / "lost.txt").symlink_to(tmp_path / "gone.txt")
+    index = LocalSearchIndex(tmp_path / "state" / "index.sqlite3", policy=policy)
+    assert index.index_folder(approved)["indexedFiles"] == 1
+    assert [hit["excerpt"] for hit in index.search("lantern")["results"]] == ["The lantern is here."]
+
+
+def test_a_reading_that_is_stopped_keeps_what_it_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, policy = _folder(tmp_path)
+    clock = iter(range(0, 10_000, 2))
+    monkeypatch.setattr("cocoon_adapters.local_search.time.monotonic", lambda: next(clock))
+    for day, name in enumerate(("third", "second", "first")):
+        (approved / f"{name}.txt").write_text(f"The lantern is {name}.", encoding="utf-8")
+        os.utime(approved / f"{name}.txt", (day * 1000, day * 1000))
+
+    def stopped(path: Path, **more: Any) -> dict[str, Any]:
+        if path.name == "third.txt":
+            raise KeyboardInterrupt
+        return extract_document(path, **more)
+
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", stopped)
+    place = tmp_path / "index.sqlite3"
+    with pytest.raises(KeyboardInterrupt):
+        LocalSearchIndex(place, policy=policy).index_folder(approved)
+    assert len(LocalSearchIndex(place, policy=policy).search("lantern")["results"]) == 2
+
+
+def test_pictures_have_a_part_of_the_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    approved, _ = _folder(tmp_path)
+    for age, name in enumerate(("a.png", "b.png", "c.png", "note.txt")):
+        (approved / name).write_bytes(b"x")
+        os.utime(approved / name, (9000 - age, 9000 - age))
+    now = [0.0]
+
+    def slow(path: Path, **more: Any) -> dict[str, Any]:
+        now[0] += 10
+        return {"pages": [], "unsupportedWarnings": []}
+
+    monkeypatch.setattr("cocoon_adapters.local_search.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("cocoon_adapters.local_search.extract_document", slow)
+    helper = AdapterRuntime(state_dir=tmp_path / "state")
+    dispatch_cli_command("policy_grant", {"path": str(approved)}, runtime=helper)
+    code, answer = dispatch_cli_command("docs_index_folder", {"folderPath": str(approved), "seconds": 60}, runtime=helper)
+    # Ten seconds for the text, then a quarter of the minute: two pictures, though the minute is not over.
+    assert code == 0, answer
+    assert answer["result"]["leftFiles"] == ["c.png"]

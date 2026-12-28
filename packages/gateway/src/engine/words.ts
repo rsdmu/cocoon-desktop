@@ -6,10 +6,6 @@ const b = (en: string, fr: string): Bilingual => ({ en, fr: fr.replace(/« /g, "
 export const STEP = {
   reading: (name: string) => b(`Reading ${name}`, `Lecture de ${name}`),
   searching: (name: string) => b(`Searching ${name}`, `Recherche dans ${name}`),
-  /** Of a very large folder. */
-  left: (n: number) =>
-    n === 1 ? b("One file is still to be read. Ask again, and Cocoon reads it.", "Il reste un fichier à lire. Redemandez, et Cocoon le lira.")
-      : b(`${n} files are still to be read. Ask again, and Cocoon goes on from there.`, `Il reste ${n} fichiers à lire. Redemandez, et Cocoon reprendra là où il s’est arrêté.`),
   connector: (name: string) => b(`Reading from ${name}`, `Lecture depuis ${name}`),
   thinking: b("Thinking", "Réflexion"),
   writing: b("Writing", "Rédaction"),

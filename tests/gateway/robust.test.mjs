@@ -79,7 +79,7 @@ describe("a full disk", { timeout: 60_000 }, () => {
     const vault = make(folder());
     const empty = fillDisk();
     quiet.mock.mockImplementation(() => { throw errno("ENOSPC"); });
-    assert.throws(() => vault.keep("docs/one", { n: 1 }));
+    vault.keep("docs/one", { n: 1 });
     assert.deepEqual([vault.late("docs/one"), vault.read("docs/one")], [true, { n: 1 }]);
     empty();
     vault.flush();

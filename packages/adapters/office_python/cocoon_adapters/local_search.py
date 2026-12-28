@@ -227,12 +227,12 @@ class LocalSearchIndex:
                 conn.execute("DELETE FROM documents WHERE source_path = ?", (str(path),))
             conn.commit()
 
-            pictures = began
+            pictures = None  # when the first of them began
             for path in new:
                 now = time.monotonic()
-                if path.suffix.lower() not in IMAGE_EXTENSIONS:
+                if pictures is None and path.suffix.lower() in IMAGE_EXTENSIONS:
                     pictures = now
-                if seconds is not None and read and (now - began > seconds or now - pictures > seconds * PICTURES_SHARE):
+                if seconds is not None and read and (now - began > seconds or now - (pictures or now) > seconds * PICTURES_SHARE):
                     break
                 read += 1
                 try:
