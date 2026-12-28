@@ -1,54 +1,47 @@
 {
- "release": "b13171",
+ "release": "b13755",
  "groups": [
   {
    "text": "",
    "parts": [
     {
      "name": "BoringSSL",
-     "version": "b13171",
+     "version": "b13755",
      "license": "Apache-2.0",
      "copyright": "",
      "platforms": [
       "macos-arm64",
-      "macos-x64",
       "windows-arm64",
       "windows-x64"
      ]
     },
     {
      "name": "SHA-1 by Steve Reid",
-     "version": "b13171",
+     "version": "b13755",
      "license": "LicenseRef-public-domain",
      "copyright": ""
     },
     {
      "name": "SHA-256 by Igor Pavlov",
-     "version": "b13171",
+     "version": "b13755",
      "license": "LicenseRef-public-domain",
      "copyright": ""
     },
     {
      "name": "miniaudio",
-     "version": "b13171",
+     "version": "b13755",
      "license": "Unlicense OR MIT-0",
      "copyright": ""
     },
     {
-     "name": "stb_image",
-     "version": "b13171",
-     "license": "MIT OR Unlicense",
-     "copyright": ""
-    },
-    {
      "name": "subprocess.h",
-     "version": "b13171",
+     "version": "b13755",
      "license": "Unlicense",
      "copyright": ""
     },
     {
      "name": "big-integer",
-     "version": "b13171",
+     "version": "b13755",
      "license": "Unlicense",
      "copyright": ""
     },
@@ -95,37 +88,37 @@
    "parts": [
     {
      "name": "cpp-httplib",
-     "version": "b13171",
+     "version": "b13755",
      "license": "MIT",
      "copyright": "Copyright (c) 2017 yhirose"
     },
     {
      "name": "JSON for Modern C++",
-     "version": "b13171",
+     "version": "b13755",
      "license": "MIT",
      "copyright": "Copyright (c) 2013-2025 Niels Lohmann"
     },
     {
      "name": "rotate-bits",
-     "version": "b13171",
+     "version": "b13755",
      "license": "MIT",
      "copyright": "Copyright (c) 2021 William Casarin <jb55@jb55.com>"
     },
     {
      "name": "llamafile (sgemm)",
-     "version": "b13171",
+     "version": "b13755",
      "license": "MIT",
      "copyright": "Copyright 2024 Mozilla Foundation"
     },
     {
      "name": "decimal.js",
-     "version": "b13171",
+     "version": "b13755",
      "license": "MIT",
      "copyright": "Copyright (c) 2025 Michael Mclaughlin"
     },
     {
      "name": "nerdamer-prime",
-     "version": "b13171",
+     "version": "b13755",
      "license": "MIT",
      "copyright": "Copyright (c) 2023 together-science"
     },
@@ -1210,9 +1203,20 @@
    "parts": [
     {
      "name": "xxHash",
-     "version": "b13171",
+     "version": "b13755",
      "license": "BSD-2-Clause",
      "copyright": "Copyright (c) 2012-2021 Yann Collet"
+    }
+   ]
+  },
+  {
+   "text": "This software is distributed under the terms of both the MIT license and the\nApache License (Version 2.0).\n\n\nMIT license\n\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\n\nApache 2 license",
+   "parts": [
+    {
+     "name": "Wuffs",
+     "version": "b13755",
+     "license": "MIT OR Apache-2.0",
+     "copyright": "Copyright 2023 The Wuffs Authors"
     }
    ]
   },

@@ -257,7 +257,7 @@ test("a line put in the place of another brings nothing around it", async () => 
   assert.ok(!quote.includes("«") && !bold.includes("*"), "what the old line had is allowed");
 });
 
-/** A server that gives these pieces, byte for byte as llama-server b13171 does, and closes. */
+/** A server that gives these pieces, byte for byte as llama-server b13755 does, and closes. */
 async function onTheWire(t, ...pieces) {
   const chunk = (frame) => `data: ${JSON.stringify(frame)}\n\n`;
   const sized = (text) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;

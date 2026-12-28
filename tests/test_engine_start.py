@@ -1,4 +1,4 @@
-"""How the engine (llama.cpp b13171) is found and started: its place, its arguments, what is refused. No model is loaded."""
+"""How the engine (llama.cpp b13755) is found and started: its place, its arguments, what is refused. No model is loaded."""
 
 from __future__ import annotations
 
@@ -52,8 +52,8 @@ def run_node_esm(
     return json.loads(lines[-1])
 
 
-def test_runtime_resolver_all_6_platforms_and_desktop_diagnostics() -> None:
-    """Verify 6-platform llama-server resolution and AdapterBridge diagnostics."""
+def test_runtime_resolver_on_every_platform_and_desktop_diagnostics() -> None:
+    """Verify llama-server resolution on every platform and AdapterBridge diagnostics."""
     with tempfile.TemporaryDirectory(prefix="cocoon-resolver-test-") as tmp_dir:
         tmp = pathlib.Path(tmp_dir)
         ws = tmp / "workspace"
@@ -63,14 +63,13 @@ def test_runtime_resolver_all_6_platforms_and_desktop_diagnostics() -> None:
 
         platforms = [
             ("macos-arm64", "llama-server"),
-            ("macos-x64", "llama-server"),
             ("windows-x64", "llama-server.exe"),
             ("windows-arm64", "llama-server.exe"),
             ("linux-x64", "llama-server"),
             ("linux-arm64", "llama-server"),
         ]
         for plat, bin_name in platforms:
-            nested = ws / "data" / "runtime" / "llama-b13171" / plat / "llama-b13171"
+            nested = ws / "data" / "runtime" / "llama-b13755" / plat / "llama-b13755"
             nested.mkdir(parents=True, exist_ok=True)
             (nested / bin_name).write_text("stub-bin", encoding="utf-8")
 
@@ -91,7 +90,7 @@ import {{
 import {{ AdapterBridge }} from {json.dumps(ADAPTER_BRIDGE_DIST.as_uri())};
 import {{ resolveRuntimePaths }} from {json.dumps(RUNTIME_PATHS_DIST.as_uri())};
 
-// 1. Recursive dev workspace resolution across all 6 platforms
+// 1. Recursive dev workspace resolution across all platforms
 const workspaceResolved = {{}};
 for (const platformId of SUPPORTED_RUNTIME_PLATFORMS) {{
   workspaceResolved[platformId] = resolveLlamaServerBinary({{
@@ -148,7 +147,7 @@ console.log(JSON.stringify({{
 }}));
 """
         res = run_node_esm(script, timeout=60, extra_env={"COCOON_LLAMA_SERVER_BIN": str(explicit_bin)})
-        assert res["supportedCount"] == 6
+        assert res["supportedCount"] == len(platforms)
         assert res["winName"] == "llama-server.exe"
         assert res["macName"] == "llama-server"
 
@@ -156,7 +155,7 @@ console.log(JSON.stringify({{
             entry = res["workspaceResolved"][plat]
             assert entry["source"] == "workspace"
             assert entry["binaryName"] == bin_name
-            assert entry["path"].endswith(f"llama-b13171/{bin_name}")
+            assert entry["path"].endswith(f"llama-b13755/{bin_name}")
 
         assert res["fromExplicit"]["source"] == "explicit"
         assert res["fromEnv"]["source"] == "env"

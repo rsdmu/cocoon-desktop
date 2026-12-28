@@ -47,7 +47,7 @@ interface DynamicInferenceModule {
 
 /**
  * Runs the document tools (docx CLI, Python adapters) and keeps the local model warm
- * (`LlamaServerRuntime`, llama.cpp b13171). Everything it starts can be cancelled by its request.
+ * (`LlamaServerRuntime`, llama.cpp b13755). Everything it starts can be cancelled by its request.
  */
 export class AdapterBridge {
   readonly paths: RuntimePaths;

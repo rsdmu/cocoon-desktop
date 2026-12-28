@@ -23,9 +23,9 @@ MODELS
 ========================================================================
 PROGRAMS AND FILES
 ========================================================================
-- llama.cpp b13171 — MIT
+- llama.cpp b13755 — MIT
   Copyright (c) 2023-2026 The ggml authors
-  Source: https://github.com/ggml-org/llama.cpp/releases/tag/b13171
+  Source: https://github.com/ggml-org/llama.cpp/releases/tag/b13755
 
 - tesseract: tesseract-ocr/tesseract 5.5.6 — Apache-2.0
   Copyright 2006 Google Inc. and Tesseract contributors
@@ -79,25 +79,24 @@ FONTS (SIL OPEN FONT LICENSE 1.1, FULL TEXT ALSO BESIDE EACH FONT)
 ========================================================================
 INSIDE LLAMA.CPP AND THE PAGE THAT COMES WITH IT (COCOON NEVER OPENS THIS PAGE)
 ========================================================================
-- BoringSSL b13171 — Apache-2.0
-- SHA-1 by Steve Reid b13171 — LicenseRef-public-domain
-- SHA-256 by Igor Pavlov b13171 — LicenseRef-public-domain
-- miniaudio b13171 — Unlicense OR MIT-0
-- stb_image b13171 — MIT OR Unlicense
-- subprocess.h b13171 — Unlicense
-- big-integer b13171 — Unlicense
+- BoringSSL b13755 — Apache-2.0
+- SHA-1 by Steve Reid b13755 — LicenseRef-public-domain
+- SHA-256 by Igor Pavlov b13755 — LicenseRef-public-domain
+- miniaudio b13755 — Unlicense OR MIT-0
+- subprocess.h b13755 — Unlicense
+- big-integer b13755 — Unlicense
 - @internationalized/date 3.12.2 — Apache-2.0
 - @swc/helpers 0.5.24 — Apache-2.0
 - axobject-query 4.1.0 — Apache-2.0
 - dompurify 3.4.17 — (MPL-2.0 OR Apache-2.0)
 - pdfjs-dist 5.4.54 — Apache-2.0
 - aria-query 5.3.1 — Apache-2.0
-- cpp-httplib b13171 — MIT. Copyright (c) 2017 yhirose
-- JSON for Modern C++ b13171 — MIT. Copyright (c) 2013-2025 Niels Lohmann
-- rotate-bits b13171 — MIT. Copyright (c) 2021 William Casarin <jb55@jb55.com>
-- llamafile (sgemm) b13171 — MIT. Copyright 2024 Mozilla Foundation
-- decimal.js b13171 — MIT. Copyright (c) 2025 Michael Mclaughlin
-- nerdamer-prime b13171 — MIT. Copyright (c) 2023 together-science
+- cpp-httplib b13755 — MIT. Copyright (c) 2017 yhirose
+- JSON for Modern C++ b13755 — MIT. Copyright (c) 2013-2025 Niels Lohmann
+- rotate-bits b13755 — MIT. Copyright (c) 2021 William Casarin <jb55@jb55.com>
+- llamafile (sgemm) b13755 — MIT. Copyright 2024 Mozilla Foundation
+- decimal.js b13755 — MIT. Copyright (c) 2025 Michael Mclaughlin
+- nerdamer-prime b13755 — MIT. Copyright (c) 2023 together-science
 - @codemirror/autocomplete 6.20.4 — MIT. Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - @codemirror/commands 6.11.1 — MIT. Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - @codemirror/lang-css 6.3.1 — MIT. Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -277,7 +276,8 @@ INSIDE LLAMA.CPP AND THE PAGE THAT COMES WITH IT (COCOON NEVER OPENS THIS PAGE)
 - zimmerframe 1.1.5 — MIT. Copyright (c) 2023 [these people](https://github.com/Rich-Harris/zimmerframe/graphs/contributors)
 - zod 4.6.7 — MIT. Copyright (c) 2025 Colin McDonnell
 - zwitch 2.0.4 — MIT. Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
-- xxHash b13171 — BSD-2-Clause. Copyright (c) 2012-2021 Yann Collet
+- xxHash b13755 — BSD-2-Clause. Copyright (c) 2012-2021 Yann Collet
+- Wuffs b13755 — MIT OR Apache-2.0. Copyright 2023 The Wuffs Authors
 - @ggml-org/llama-brand 0.1.0 — CC-BY-NC-4.0 AND MIT AND OFL-1.1. Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 - @lucide/svelte 1.46.0 — ISC. Copyright (c) 2026 Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis
 - @modelcontextprotocol/client 2.4.0 — Apache-2.0. Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC.
@@ -481,6 +481,42 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--- Wuffs ---
+
+This software is distributed under the terms of both the MIT license and the
+Apache License (Version 2.0).
+
+
+MIT license
+
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+Apache 2 license
 
 --- @ggml-org/llama-brand ---
 

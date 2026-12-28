@@ -16,4 +16,6 @@ One for each system, without a model: Cocoon downloads the one that suits the co
 
 1. **Signing**: Apple Developer ID and notarisation, and a certificate for Windows. See [legal/INSTALLERS.md](legal/INSTALLERS.md).
 2. **Real computers**: the installers were tried on rented machines only.
-3. **Macs with Intel, and Windows or Linux on ARM**: the engine is there for each, and the tests run on a Mac with Intel. No installer was tried, and nothing makes the Python and the Tesseract of a Mac with Intel yet.
+3. **Windows or Linux on ARM**: the engine is there for both. No installer was tried.
+
+On a Mac, Cocoon needs an Apple chip: the makers of the engine no longer build it for Intel.

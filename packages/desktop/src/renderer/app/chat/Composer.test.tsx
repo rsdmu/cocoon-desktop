@@ -112,6 +112,12 @@ describe("sending", () => {
     type("Write a letter");
     expect(screen.getByText("The assistant cannot run: Cocoon needs 16 GB of memory.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Install" })).toBeNull();
+    cleanup();
+    await start({ model: { ready: false, totalRamGb: 64, otherChip: true } as AppState["model"] });
+    render(<Composer sessionId={null} place="alone" />);
+    type("Write a letter");
+    expect(screen.getByText("The assistant cannot run: Cocoon needs a Mac with an Apple chip.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Install" })).toBeNull();
   });
 
   it("keeps the words after a refusal, says why, and uses the same conversation again", async () => {

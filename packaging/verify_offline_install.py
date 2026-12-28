@@ -5,7 +5,7 @@ Checks:
   1. Required offline assets: LICENSE, NOTICE, MANIFESTS.json, manifests/models.v1.json,
      tessdata_fast EN/FR, bundled examples, Python adapters/policy, the app with its two pages and the
      node_modules it runs on, the bundled plugins and the Word manifest with its icons.
-  2. Bundled llama-server b13171 binary presence and `--version` execution (on matching host OS/arch).
+  2. Bundled llama-server b13755 binary presence and `--version` execution (on matching host OS/arch).
   3. The browser entry (serve.js) starts from the bundle alone and gives its two pages.
   4. Offline OCR + saved .eml, .xlsx (formula eval), and .docx through bundled Python & Node adapters.
 """
@@ -107,8 +107,8 @@ def verify_bundle(bundle_resources: pathlib.Path) -> dict[str, Any]:
         raise AssertionError(f"Missing staged offline assets: {missing}")
 
     models_catalog = json.loads((bundle_resources / "manifests" / "models.v1.json").read_text(encoding="utf-8"))
-    assert models_catalog.get("compatibility", {}).get("minLlamaCppBuild") == "b13171", (
-        "manifests/models.v1.json must declare minLlamaCppBuild=b13171"
+    assert models_catalog.get("compatibility", {}).get("minLlamaCppBuild") == "b13755", (
+        "manifests/models.v1.json must declare minLlamaCppBuild=b13755"
     )
 
     host_plat = host_platform()
@@ -129,7 +129,7 @@ def verify_bundle(bundle_resources: pathlib.Path) -> dict[str, Any]:
         "savedDocumentVerified": False,
     }
 
-    # 2. Verify bundled llama-server b13171 `--version` & saved docs on matching host
+    # 2. Verify bundled llama-server b13755 `--version` & saved docs on matching host
     if same_host:
         with tempfile.TemporaryDirectory(prefix="cocoon-offline-verify-") as tmp:
             tmp_root = pathlib.Path(tmp)
@@ -182,7 +182,7 @@ def verify_bundle(bundle_resources: pathlib.Path) -> dict[str, Any]:
                     check=True,
                 )
                 ver_out = (ver_proc.stdout + "\n" + ver_proc.stderr).strip()
-                assert "13171" in ver_out, f"Expected llama-server build 13171, got: {ver_out}"
+                assert "13755" in ver_out, f"Expected llama-server build 13755, got: {ver_out}"
                 results["llamaServerVersionVerified"] = True
                 results["llamaServerVersion"] = ver_out.splitlines()[0]
 

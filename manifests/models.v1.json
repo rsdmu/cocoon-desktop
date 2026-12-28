@@ -4,10 +4,9 @@
   "releasedAt": "2026-12-28T00:00:00Z",
   "compatibility": {
     "minAppVersion": "0.1.0",
-    "minLlamaCppBuild": "b13171",
+    "minLlamaCppBuild": "b13755",
     "supportedPlatforms": [
       "macos-arm64",
-      "macos-x64",
       "windows-x64",
       "windows-arm64",
       "linux-x64",

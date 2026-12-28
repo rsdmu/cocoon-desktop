@@ -154,7 +154,7 @@ out, platform, version, tar_path, tar_b, inst_b, sha, appimage_art, appimage_sha
 data = {
     "version": version,
     "platform": platform,
-    "llamaCppRelease": "b13171",
+    "llamaCppRelease": "b13755",
     "artifact": pathlib.Path(tar_path).name,
     "downloadBytes": int(tar_b),
     "installedBytes": int(inst_b),

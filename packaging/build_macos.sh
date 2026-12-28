@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Reproducible macOS (Apple Silicon arm64 or Intel x64) offline installer builder for Cocoon.
+# Reproducible macOS (Apple Silicon) offline installer builder for Cocoon.
 # Usage:
-#   bash packaging/build_macos.sh [arm64|x64]
+#   bash packaging/build_macos.sh
 # Produces:
 #   packaging/dist/Cocoon-macos-<arch>.app
 #   packaging/dist/Cocoon-macos-<arch>.dmg (and .sha256)
@@ -13,8 +13,8 @@ set -euo pipefail
 
 ARCH="${1:-arm64}"
 
-if [[ "$ARCH" != "arm64" && "$ARCH" != "x64" ]]; then
-  echo "ERROR: ARCH must be arm64 or x64 (got: $ARCH)" >&2
+if [[ "$ARCH" != "arm64" ]]; then
+  echo "ERROR: Cocoon is built for Apple Silicon only (got: $ARCH)" >&2
   exit 1
 fi
 
@@ -123,7 +123,7 @@ out, platform, version, dmg, dmg_b, app_b, sha, signed = sys.argv[1:]
 data = {
     "version": version,
     "platform": platform,
-    "llamaCppRelease": "b13171",
+    "llamaCppRelease": "b13755",
     "artifact": pathlib.Path(dmg).name,
     "downloadBytes": int(dmg_b),
     "installedBytes": int(app_b),

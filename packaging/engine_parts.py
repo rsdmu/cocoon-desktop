@@ -34,14 +34,14 @@ COMPILED = [
     ("SHA-1 by Steve Reid", "LicenseRef-public-domain", None),
     ("SHA-256 by Igor Pavlov", "LicenseRef-public-domain", None),
     ("miniaudio", "Unlicense OR MIT-0", None),
-    ("stb_image", "MIT OR Unlicense", None),
+    ("Wuffs", "MIT OR Apache-2.0", "vendor/wuffs/LICENSE"),
     ("subprocess.h", "Unlicense", None),
     ("decimal.js", "MIT", f"{PAGE}src/lib/vendors/decimal.js/LICENCE.md"),
     ("nerdamer-prime", "MIT", f"{PAGE}src/lib/vendors/nerdamer-prime/LICENSE"),
     ("big-integer", "Unlicense", None),
 ]
 # On Linux the engine takes OpenSSL from the system.
-_ELSEWHERE = {"BoringSSL": ["macos-arm64", "macos-x64", "windows-arm64", "windows-x64"]}
+_ELSEWHERE = {"BoringSSL": ["macos-arm64", "windows-arm64", "windows-x64"]}
 # What builds, tests or serves the page is not in it.
 _TOOLS = re.compile(r"storybook|chromatic|eslint|playwright|vitest|vite|prettier|typescript|sass|tailwindcss$|@tailwindcss|http-server|mdsvex|svelte-check|@types|globals|load-config|adapter-static|protocol/(node|server)$")
 _TERMS = re.compile(r"[^/]+/(licen[sc]e(\.\w+)?|notice(\.\w+)?|fonts/OFL\.txt|BRAND-USAGE\.md)", re.IGNORECASE)

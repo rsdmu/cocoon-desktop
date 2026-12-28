@@ -41,7 +41,7 @@ node --test tests/test_streaming_and_tool_loop.mjs
 node --test tests/test_one_model.mjs
 node --test tests/test_registry_sync.mjs
 
-echo "=== 10. Python Runtime Bundlers, Policy, Office, Round-Trip Visual, MCP, Live llama-server b13171, Live GUI & E2E Tests ==="
+echo "=== 10. Python Runtime Bundlers, Policy, Office, Round-Trip Visual, MCP, Live llama-server b13755, Live GUI & E2E Tests ==="
 pytest tests/ -v
 
 echo "=== ALL COCOON VERIFICATION CHECKS PASSED ==="
