@@ -118,6 +118,10 @@ class Cocoon:
         """With `WITH_ACCOUNT`: changes that wait for a yes on the document in sight, one for each of `ops`."""
         self._tell(json.dumps({"sessionId": session_id, "ops": ops}))
 
+    def event(self, **event: object) -> None:
+        """With `WITH_ACCOUNT`: an event of the gateway, to every window."""
+        self._tell(json.dumps({"event": event}))
+
     def download(self, phase: str | None, done: int = 0, total: int = 0, ready: bool = False, why: str | None = None, **computer: object) -> None:
         """With `WITH_ACCOUNT`: what the window is told while the assistant comes. No file moves."""
         progress = phase and {
