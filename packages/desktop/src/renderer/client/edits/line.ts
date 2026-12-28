@@ -1,6 +1,6 @@
 import type { CanvasDoc, DocOp } from "@cocoon/shared";
 import { asClientError, clientWords } from "../say.js";
-import { ClientError, type CocoonClient } from "../types.js";
+import { ClientError, type CocoonClient, type Step } from "../types.js";
 import { applyToDoc, coalesce } from "./ops.js";
 import { rebase } from "./rebase.js";
 
@@ -18,8 +18,8 @@ export interface LineEvents {
 const isLater = (doc: CanvasDoc, other: CanvasDoc): boolean =>
   doc.revision > other.revision || (doc.revision === other.revision && Boolean(other.unwritten) && !doc.unwritten);
 
-/** What leaves in one request. `step`: one act of the person, that « undo » takes back alone. */
-interface Part { ops: DocOp[]; step: boolean; done?: (doc: CanvasDoc) => void }
+/** What leaves in one request, and how « undo » takes it back. */
+interface Part { ops: DocOp[]; step: Step; done?: (doc: CanvasDoc) => void }
 
 const GATHER_MS = 250;
 const FIRST_WAIT_MS = 1000;
@@ -29,7 +29,7 @@ const TRIES = 3;
 /**
  * What the person does by hand in one document: shown at once, sent behind. One request is on its
  * way at a time; what is typed meanwhile waits, joined, and goes with the next one. An act that is
- * a step of its own is joined to nothing, before or after.
+ * a step of its own is joined to nothing, before or after; what is said aloud, to the same dictation only.
  * The screen shows the last document of the gateway + what is on its way + what waits.
  */
 export class EditLine {
@@ -51,13 +51,13 @@ export class EditLine {
     private readonly on: LineEvents,
   ) {}
 
-  add(ops: DocOp[], step = false): Promise<CanvasDoc> {
+  add(ops: DocOp[], step: Step = false): Promise<CanvasDoc> {
     return new Promise((done, failed) => {
       this.waiting.push({ done, failed });
       const last = this.queue.at(-1);
-      if (last && !step && !last.step) last.ops = ops.reduce(coalesce, last.ops);
+      if (last && step !== true && step === last.step) last.ops = ops.reduce(coalesce, last.ops);
       // A step ends with the document it made, not with the one made by what was typed after it.
-      else this.queue.push({ ops: ops.reduce(coalesce, [] as DocOp[]), step, ...(step ? { done } : {}) });
+      else this.queue.push({ ops: ops.reduce(coalesce, [] as DocOp[]), step, ...(step === true ? { done } : {}) });
       this.show();
       this.plan(this.wait || GATHER_MS);
     });

@@ -16,8 +16,8 @@ from .journey_text import paper
 from .person import LONG, Person
 
 # A note of 220 Hz, in the place of the microphone. `mode`: what the system answers.
-MICROPHONE = """(mode) => { window.tracks = []; Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => {
-  if (mode !== "open") throw new DOMException("", mode);
+MICROPHONE = """(mode) => { window.tracks = []; Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async (asked) => {
+  window.asked = asked?.audio; if (mode !== "open") throw new DOMException("", mode);
   const context = new AudioContext({ sampleRate: 16000 }); const note = context.createOscillator(); const out = context.createMediaStreamDestination();
   note.frequency.value = 220; note.connect(out); note.start(); window.tracks.push(...out.stream.getTracks()); return out.stream; } } }); }"""
 SAID = ["Écrivez à", "Écrivez à Mme Tremblay", "Écrivez à Mme Tremblay que la visite passe à jeudi."]
@@ -74,6 +74,7 @@ def test_one_speaks_and_reads_before_sending(person: Person) -> None:
     expect(person.button("voice.speak")).to_be_visible()
     expect(person.composer).to_be_focused()
     assert messages == [], "It was sent by itself"
+    assert page.evaluate("() => window.asked") == {"channelCount": 1, "autoGainControl": True, "echoCancellation": True}
     assert page.evaluate("() => window.tracks.every(one => one.readyState === 'ended')"), "The microphone is still open"
     assert [number for number, _, _ in voice.parts] == list(range(len(voice.parts)))
     assert [last for _, last, _ in voice.parts] == [False] * (len(voice.parts) - 1) + [True]
@@ -230,6 +231,9 @@ def test_one_speaks_in_a_document(person: Person) -> None:
     page = person.page
     Voice(person)
     letter(person, "Bonjour merci.")
+    page.wait_for_timeout(1000)
+    left: list[dict] = []
+    page.on("request", lambda request: left.append(request.post_data_json) if request.url.endswith("/ops") else None)
     for _ in range(6):
         page.keyboard.press("ArrowLeft")
     person.button("voice.speak", person.work).click()
@@ -238,12 +242,17 @@ def test_one_speaks_in_a_document(person: Person) -> None:
     page.keyboard.type("xyz")
     page.keyboard.press("Backspace")
     expect(line).to_have_text(f"Bonjour {SAID[1]} merci.", timeout=LONG)
+    # One still speaks, and the words are with Cocoon already: a crash does not take them.
+    page.wait_for_timeout(1000)
+    assert SAID[1] in str(left), left
+    expect(person.button("voice.stop", person.work)).to_be_visible()
     page.keyboard.press("Enter")
     expect(line).to_have_text(f"Bonjour {SAID[2]} merci.")
     expect(person.button("voice.speak", person.work)).to_be_visible()
     assert page.evaluate("() => window.tracks.every(one => one.readyState === 'ended')")
     page.keyboard.press("ControlOrMeta+z")
     expect(line).to_have_text("Bonjour merci.")
+    assert len({one.get("join") for one in left}) == 1 and left[0]["join"], left
     page.keyboard.press("ControlOrMeta+Shift+z")
     expect(line).to_have_text(f"Bonjour {SAID[2]} merci.")
     # The text is an ordinary one again, and what was said is kept.

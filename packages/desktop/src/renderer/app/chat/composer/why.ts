@@ -16,11 +16,11 @@ export interface Why {
 }
 
 /** Why the message cannot leave now; null when it can. The field stays usable in every case. */
-export function whyNot(draft: Draft, { linked, modelReady, weak, answer, command }: Pick<Around, "linked" | "modelReady" | "weak" | "answer" | "command">): Why | null {
+export function whyNot(draft: Draft, { linked, modelReady, weak, otherChip, answer, command }: Pick<Around, "linked" | "modelReady" | "weak" | "otherChip" | "answer" | "command">): Why | null {
   const { text, items } = draft;
   const empty = !text.trim() && !command;
   if (!linked) return { key: "whyLink", early: !empty };
-  if (!modelReady && weak) return { key: "whyWeak", n: LEAST_GB, early: !empty };
+  if (!modelReady && weak) return { key: otherChip ? "whyChip" : "whyWeak", n: LEAST_GB, early: !empty };
   if (!modelReady) return { key: "whyModel", early: !empty };
   if (text.length > LIMIT) return { key: "whyLong", n: text.length - LIMIT, early: true };
   if (items.length > MOST_ATTACHMENTS) return { key: "whyMany", n: items.length - MOST_ATTACHMENTS, early: true };
