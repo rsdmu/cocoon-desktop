@@ -18,4 +18,4 @@ One for each system, without a model: Cocoon downloads the one that suits the co
 2. **Real computers**: the installers were tried on rented machines only.
 3. **Windows or Linux on ARM**: the engine is there for both. No installer was tried.
 
-A Mac with Intel is not supported: the makers of the engine no longer build it for one.
+On a Mac, Cocoon needs an Apple chip: the makers of the engine no longer build it for Intel.

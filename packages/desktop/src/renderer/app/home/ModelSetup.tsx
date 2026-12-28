@@ -69,14 +69,15 @@ function useRoom(tight: boolean): void {
 /** What answers is not there, though its files are: only the installer of Cocoon brings it back, no download does. */
 export const isBroken = ({ installedModelPresent, runtimePresent }: ModelReadinessStatus) => installedModelPresent && !runtimePresent;
 
-export function memoryWords(t: Say, model: ModelReadinessStatus, locale: LocaleCode): string {
+export function weakWords(t: Say, model: ModelReadinessStatus, locale: LocaleCode): string {
+  if (model.otherChip) return t("modelChip");
   const has = gigabytes(locale, Math.round(model.totalRamGb) * GIGA);
   return t("modelWeak", { has, needs: gigabytes(locale, LEAST_GB * GIGA) });
 }
 
 /** Why no download would help. Nothing when one would. */
 function dead(t: Say, model: ModelReadinessStatus, locale: LocaleCode): { title: string; why: string } | null {
-  if (isWeak(model)) return { title: t("modelNever"), why: memoryWords(t, model, locale) };
+  if (isWeak(model)) return { title: t("modelNever"), why: weakWords(t, model, locale) };
   return isBroken(model) ? { title: t("modelTitle"), why: t("modelBroken") } : null;
 }
 

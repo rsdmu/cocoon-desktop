@@ -269,6 +269,16 @@ describe("Home", () => {
     expect(fake.prepareModel).not.toHaveBeenCalled();
   });
 
+  it("offers no download on a Mac with Intel, however much memory it has", async () => {
+    await open({ model: { ...model, ready: false, otherChip: true, totalRamGb: 64 } });
+    expect(screen.getByTestId("model-missing").textContent).toContain("Cocoon needs a Mac with an Apple chip.");
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+    cleanup();
+    await open({ model: { ...model, ready: false, otherChip: true, totalRamGb: 64 } }, { onboarded: false });
+    expect(screen.getByTestId("onboarding").textContent).toMatch(/cannot run on this computer.*Cocoon needs a Mac with an Apple chip\. Nothing was downloaded\./);
+    expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
+  });
+
   it("says before the download that answers are slow, only where they are", async () => {
     const line = /slow on this computer/;
     for (const onboarded of [false, true]) {
