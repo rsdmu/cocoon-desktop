@@ -5,13 +5,14 @@ import { Aborted, check, orStop, type Run } from "../run.js";
 import { SAY, STEP } from "../words.js";
 import { asksForInvoices } from "./ask.js";
 import { invoicesIn, type Invoice } from "./read.js";
-import { doubtsOf, invoiceSheet, onceEach, type Entry } from "./sheet.js";
+import { doubtsOf, invoiceSheet, moneyOf, onceEach, type Entry } from "./sheet.js";
 import { INVOICES } from "./words.js";
 
 /** Files read at the same time. Each has its own reader, and a picture takes memory. */
 const LANES = 2;
 
-const isOne = (invoice: Invoice): boolean => Boolean(invoice.total || invoice.before);
+/** Amounts that can be read in two ways are left to the person, on a line of their own. */
+const isOne = (invoice: Invoice): boolean => Boolean(invoice.total || invoice.before || invoice.unsure.length);
 
 /** What a file gives: its invoices, or a line that says why it gave none. Null when it is a sheet or slides: no invoice as one receives them. */
 async function entriesOf(run: Run, given: Given): Promise<Entry[] | null> {
@@ -27,8 +28,11 @@ async function entriesOf(run: Run, given: Given): Promise<Entry[] | null> {
     const found = invoicesIn(content, source, locale).filter(isOne);
     if (!found.length) return none(say.notInvoice);
     return found.map((invoice): Entry => {
-      const first = invoice.total ?? invoice.before!;
-      return { files: [given.name], from: { ...first.from, excerpt: given.name }, invoice, notes: doubtsOf(invoice, locale) };
+      const first = invoice.total ?? invoice.before;
+      const line = { files: [given.name], from: { ...source, location: first?.from.location ?? "", excerpt: given.name } };
+      if (invoice.paper !== "offer") return { ...line, invoice, notes: doubtsOf(invoice, locale) };
+      const { before: _before, total: _total, ...rest } = invoice;
+      return { ...line, invoice: { ...rest, taxes: {} }, notes: [say.offer(first && moneyOf(invoice, locale)(first.value))] };
     });
   } catch (error) {
     if (error instanceof Aborted) throw error;

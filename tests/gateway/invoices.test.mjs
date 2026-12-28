@@ -91,6 +91,32 @@ describe("invoices into a sheet", () => {
     assert.ok(m.text.includes("the total counts both:\n- tools.pdf + slip.pdf"));
   });
 
+  it("an invoice and the one that corrects it keep both lines, and it is told", async () => {
+    const bill = (total) => page("Harbour Tools Ltd.", "Invoice no. 9", "Invoice date: 2026-04-05", "Bill to: Cedar Housing", `Total | CA$${total}`);
+    const work = box({ "nine.pdf": bill("115.00"), "nine-new.pdf": bill("230.00") });
+    const m = await send(work, ["nine.pdf", "nine-new.pdf"]);
+    const sheet = sheetOf(work, m);
+    assert.match(sheet.rows[2].at(-1).value, /^Perhaps the same invoice as line 2: the total counts both\./);
+    assert.match(m.text, /- nine\.pdf \+ nine-new\.pdf/);
+  });
+
+  it("a credit note is taken off the total, and an estimate is not in it", async () => {
+    const credit = page("Harbour Tools Ltd.", "Credit note no. 77", "Date: 2026-04-08", "Bill to: Cedar Housing", "Subtotal | CA$20.00", "HST | CA$3.00", "Total | CA$23.00");
+    const estimate = page("Harbour Tools Ltd.", "ESTIMATE", "Date: 2026-04-09", "Subtotal | CA$100.00", "HST | CA$15.00", "Total | CA$115.00");
+    const work = box({ "tools.pdf": tools, "credit.pdf": credit, "estimate.pdf": estimate });
+    const sheet = sheetOf(work, await send(work, ["tools.pdf", "credit.pdf", "estimate.pdf"]));
+    assert.deepEqual(shown(sheet).map((row) => row.slice(3, 7)), [["Before tax", "GST/HST", "Total", "Currency"], [100, 15, 115, "CAD"], [-20, -3, -23, "CAD"], [null, null, null, null], [80, 12, 92, "CAD"]]);
+    assert.deepEqual(sheet.rows.slice(1, 4).map((row) => row.at(-1).value), [null, "A credit note: its amounts are taken off the total.", "An estimate or an order, not an invoice: $115.00 is not counted."]);
+  });
+
+  it("amounts with two readings keep their line, empty, with both", async () => {
+    const work = box({ "tools.pdf": tools, "row.pdf": page("Pine Rentals Inc.", "Invoice no. 4", "Subtotal GST QST Total", "1 112.04 55.60 110.93 1 278.57") });
+    const sheet = sheetOf(work, await send(work, ["tools.pdf", "row.pdf"]));
+    assert.equal(sheet.rows[2][6].value, null);
+    assert.match(sheet.rows[2].at(-1).value, /Total: which one, \$1,278\.57 \/ \$278\.57\?/);
+    assert.equal(shown(sheet)[3][6], 115);
+  });
+
   it("the same rent every month is several invoices", async () => {
     const rent = (number, day) => page("Pine Rentals Inc.", `Invoice no. ${number}`, `Invoice date: ${day}`, "Bill to: Cedar Housing", "Total | CA$900.00");
     const work = box({ "may.pdf": rent("R-5", "2026-05-01"), "june.pdf": rent("R-6", "2026-06-01") });

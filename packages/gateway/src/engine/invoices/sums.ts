@@ -1,4 +1,4 @@
-import { amountsIn, kindOf, TAX_KINDS, type Amount, type Kind, type Printed, type Tax } from "./amounts.js";
+import { amountsIn, asCut, kindOf, TAX_KINDS, type Kind, type Printed, type Tax } from "./amounts.js";
 
 export interface Line {
   cells: readonly string[];
@@ -7,7 +7,7 @@ export interface Line {
 }
 
 /** An amount that the page names: « GST 5.00 », and the line that says it. */
-export interface Named extends Amount {
+export interface Named extends Printed {
   kind: Kind;
   line: Line;
 }
@@ -22,9 +22,9 @@ const isTotal = (kind: Kind | null): boolean => kind === "grand" || kind === "to
 function onTheLine(line: Line): Named[] {
   const out: Named[] = [];
   let kind: Kind | null = null;
-  let held: Amount | null = null;
+  let held: Printed | null = null;
   const end = (): void => {
-    if (kind && held) out.push({ kind, line, value: held.value, sign: held.sign });
+    if (kind && held) out.push({ ...held, kind, line });
     [kind, held] = [null, null];
   };
   const hear = (words: string): void => {
@@ -102,7 +102,7 @@ function underTheirNames(lines: readonly Line[]): Named[] {
       const kinds = kindsAlong(above.cells);
       const last = kinds.findIndex(isTotal);
       const known = kinds.slice(0, last + 1);
-      const proven = provenBy(known, row);
+      const proven = provenBy(known, row) ?? provenBy(known, asCut(row));
       if (proven) return proven.map((one, n) => ({ ...one, kind: known[n]!, line: first }));
     }
     return [];
@@ -114,13 +114,15 @@ function alongTheTotal(lines: readonly Line[]): Named[] {
   /** The taxes that the last headings name, by how many they are. */
   const heads = new Map<number, Tax[]>();
   return lines.flatMap((line): Named[] => {
-    const row = amountsIn(line.text);
+    let row = amountsIn(line.text);
     if (!row.length) {
       const named = kindsAlong(line.cells).filter(isTax);
       if (named.length) heads.set(named.length, named);
     }
     if (row.length < 3 || !isTotal(kindOf(line.text.slice(0, row[0]!.at)))) return [];
-    if (!near(sum(row.slice(0, -1).map((one) => one.value)), row.at(-1)!.value) || row.at(-1)!.value === 0) return [];
+    const addsUp = (all: readonly Printed[]): boolean => near(sum(all.slice(0, -1).map((one) => one.value)), all.at(-1)!.value) && all.at(-1)!.value !== 0;
+    if (!addsUp(row)) row = asCut(row);
+    if (!addsUp(row)) return [];
     const taxes = heads.get(row.length - 2) ?? (row.length === 3 ? ["TAX" as const] : null);
     return taxes ? row.map((one, n) => ({ ...one, line, kind: n === 0 ? "before" : (taxes[n - 1] ?? "total") })) : [];
   });
@@ -141,14 +143,16 @@ export interface Sums {
 const distinct = (all: readonly Named[]): Named[] => all.filter((one, i) => all.findIndex((other) => near(other.value, one.value)) === i).slice(0, 8);
 const RANK: Partial<Record<Kind, number>> = { grand: 2, total: 1, due: 0 };
 
-/** The amounts that agree with each other, among all that the pages name; else each one that has only one value. */
-export function sumsOf(named: readonly Named[]): Sums {
-  const of = (kind: Kind): Named[] => distinct(named.filter((one) => one.kind === kind));
-  const totals = named.filter(({ kind }) => isTotal(kind)).sort((a, b) => RANK[b.kind]! - RANK[a.kind]! || b.value - a.value);
-  const befores = of("before");
+const ofKind = (named: readonly Named[], kind: Kind): Named[] => distinct(named.filter((one) => one.kind === kind));
+const totalsIn = (named: readonly Named[]): Named[] => named.filter(({ kind }) => isTotal(kind)).sort((a, b) => RANK[b.kind]! - RANK[a.kind]! || b.value - a.value);
+
+/** The amounts that agree with each other. */
+function agreeing(named: readonly Named[]): (Sums & { before: Named; total: Named }) | null {
+  const totals = totalsIn(named);
+  const befores = ofKind(named, "before");
   // Two rates of one tax: each has its line, and their sum may have none.
   const choices = TAX_KINDS.flatMap((kind): Array<{ kind: Tax; from: Named[] }> => {
-    const found = of(kind);
+    const found = ofKind(named, kind);
     const all = found.length > 1 ? [{ ...found[0]!, value: Math.round(sum(found.map((one) => one.value)) * 100) / 100 }] : [];
     return found.length ? [{ kind, from: [...found, ...all] }] : [];
   });
@@ -164,14 +168,27 @@ export function sumsOf(named: readonly Named[]): Sums {
       if (set) return { before, taxes: set, total, unsure: [], ...(more === undefined ? {} : { more }) };
     }
   }
+  return null;
+}
+
+/** The amounts that agree, among all that the pages name; else each one that has only one value. */
+export function sumsOf(named: readonly Named[]): Sums {
+  const whole = agreeing(named);
+  const cut = named.some((one) => one.cut !== undefined) ? agreeing(asCut(named)) : null;
+  // Without their thousands, the parts still make the total: a sum that agrees both ways proves neither.
+  const both = Boolean(whole && cut);
+  if (!whole && cut) return cut;
+  if (whole && !(both && [whole.before, whole.total, ...Object.values(whole.taxes)].some((one) => one.loose))) return whole;
   const unsure: Sums["unsure"] = [];
   const only = (kind: Sums["unsure"][number]["kind"], found: readonly Named[]): Named | undefined => {
-    if (found.length > 1) unsure.push({ kind, values: found.map((one) => one.value) });
-    return found.length === 1 ? found[0] : undefined;
+    const [one] = found;
+    if (found.length === 1 && !one!.loose) return one;
+    if (one) unsure.push({ kind, values: found.flatMap(({ value, cut: other, loose }) => (loose && other !== undefined ? [value, other] : [value])) });
+    return undefined;
   };
-  const best = distinct(totals.filter((one) => RANK[one.kind] === RANK[totals[0]!.kind]));
-  const before = only("before", befores);
-  const total = only("total", best);
-  const alone = Object.fromEntries(choices.flatMap(({ kind }) => { const tax = only(kind, of(kind)); return tax ? [[kind, tax]] : []; }));
+  const totals = whole ? [whole.total] : totalsIn(named);
+  const before = only("before", whole ? [whole.before] : ofKind(named, "before"));
+  const total = only("total", distinct(totals.filter((one) => RANK[one.kind] === RANK[totals[0]!.kind])));
+  const alone = Object.fromEntries(TAX_KINDS.flatMap((kind) => { const tax = only(kind, whole ? Object.values(whole.taxes).filter((one) => one.kind === kind) : ofKind(named, kind)); return tax ? [[kind, tax]] : []; }));
   return { ...(before ? { before } : {}), taxes: alone, ...(total ? { total } : {}), unsure };
 }

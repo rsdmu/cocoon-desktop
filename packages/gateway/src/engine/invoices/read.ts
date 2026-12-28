@@ -3,7 +3,8 @@ import { dayIn } from "../form/dates.js";
 import { linesOf } from "../form/facts.js";
 import { clip, fold } from "../language.js";
 import { amountsIn, kindOf, type Tax } from "./amounts.js";
-import { namedIn, sumsOf, type Line, type Sums } from "./sums.js";
+import { isTitle, paperOf, type Paper } from "./paper.js";
+import { namedIn, sumsOf, type Line, type Named, type Sums } from "./sums.js";
 
 /** Something read, and where. */
 export interface Read<T> {
@@ -12,6 +13,7 @@ export interface Read<T> {
 }
 
 export interface Invoice {
+  paper: Paper;
   date?: Read<string>;
   /** A day that can be read in two ways, or two days of which nothing says which one it is. */
   dates: string[];
@@ -112,11 +114,14 @@ const NO_MORE = /^[\W\d]*$/;
 const MARKED = /^(?:invoice|facture|bill|receipt|re[cç]u)\s*(?:(?:no|nr|num|number|num[eé]ro|id)\b\.?|n ?[°ºo]|#)?\s*[:#]*\s*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})/iu;
 const TOKEN = /^[#: ]*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})(?![\p{L}\d])/u;
 
+const CREDITED = /^(?:credit (?:note|memo)|note de cr[ée]dit|avoir)\s*(?:(?:no|nr|num|number|num[eé]ro|id)\b\.?|n ?[°ºo]|#)?\s*[:#]*\s*(?=\S*\d)([\p{L}\d][\p{L}\d/_.-]{0,39})/iu;
+
 function numberOf(lines: readonly Line[], pairs: readonly Pair[]): { value: string; line: Line } | undefined {
   const fits = (value: string): boolean => !dayIn(value) && !/^\d{4}-\d\d-\d\d$/.test(value) && !/^\d+[.,]\d{2}$/.test(value);
   const marked = pairs.flatMap(({ label, value, line }) => (NUMBER.test(plain(label)) && NO_MORE.test(plain(label).replace(NUMBER, "")) ? [{ value: TOKEN.exec(value)?.[1] ?? "", line }] : []));
-  const inOne = lines.flatMap((line) => line.cells.map((cell) => ({ value: MARKED.exec(cell)?.[1] ?? "", line })));
-  return [...inOne, ...marked].map((one) => ({ ...one, value: one.value.replace(/[.,]+$/, "") })).find(({ value }) => value && fits(value));
+  const inOne = (form: RegExp) => lines.flatMap((line) => line.cells.map((cell) => ({ value: form.exec(cell)?.[1] ?? "", line })));
+  // A credit note also names the invoice it gives back.
+  return [...(paperOf(lines) === "credit" ? inOne(CREDITED) : []), ...inOne(MARKED), ...marked].map((one) => ({ ...one, value: one.value.replace(/[.,]+$/, "") })).find(({ value }) => value && fits(value));
 }
 
 const SELLER = /^(?:sold by|seller|vendor|supplier|bill(?:ed)? from|issued by|service provider|remit to|(?:make )?cheques? payable to|payable to|vendeur|vendu par|fournisseur|emetteur|emise? par|(?:cheque )?a l'ordre de|from|de)$/;
@@ -128,7 +133,7 @@ const letters = (text: string): string => fold(text).replace(/[^a-z0-9]/g, "");
 
 /** Words that can be the name of a business: not an address, a day, an amount nor a title. */
 function nameIn(cell: string): string | null {
-  if (TITLE.test(plain(cell).slice(0, 70))) return null;
+  if (TITLE.test(plain(cell).slice(0, 70)) || MARKED.test(cell) || isTitle(cell)) return null;
   const text = cell.replace(/[\s,;]*(?:invoice|receipt|facture|re[cç]u)$/i, "").replace(/[\s,;|]+$/, "").trim();
   if (text.length < 2 || text.length > 70 || !/^[\p{Lu}\d]/u.test(text) || (text.match(/\p{L}/gu)?.length ?? 0) < 2) return null;
   if (/[:@<>]|https?|www\.|\d{3}[ -]\d{4}/.test(text) || /^\d+[ ,]/.test(text) || /[A-Z]\d[A-Z] ?\d[A-Z]\d/.test(text)) return null;
@@ -171,20 +176,25 @@ function currencyOf(lines: readonly Line[], signs: readonly string[], taxes: Sum
 function readOne(lines: readonly Line[], base: Source, photos: ReadonlySet<string>): Invoice {
   const pairs = pairsOf(lines);
   const read = <T,>(value: T, line: Line): Read<T> => ({ value, from: { ...base, location: line.place, excerpt: clip(line.text, 280) } });
+  const paper = paperOf(lines);
   const { before, taxes, total, unsure, more } = sumsOf(namedIn(lines));
+  // What a credit note gives back is taken off. Some already print it so.
+  const sign = paper === "credit" && (total ?? before ?? { value: 0 }).value > 0 ? -1 : 1;
+  const amount = ({ value, line }: Named): Read<number> => read(sign * value, line);
   const { date, dates } = dateOf(lines, pairs);
   const seller = sellerOf(lines, pairs);
   const number = numberOf(lines, pairs);
   const signs = [total, before, ...Object.values(taxes)].map((one) => one?.sign ?? "");
   return {
+    paper,
     ...(date ? { date: read(date.value, date.line) } : {}),
     dates,
     ...(seller ? { seller: read(seller.value, seller.line) } : {}),
     guessed: seller?.guessed ?? false,
     ...(number ? { number: read(number.value, number.line) } : {}),
-    ...(before ? { before: read(before.value, before.line) } : {}),
-    taxes: Object.fromEntries(Object.entries(taxes).map(([kind, one]) => [kind, read(one.value, one.line)])),
-    ...(total ? { total: read(total.value, total.line) } : {}),
+    ...(before ? { before: amount(before) } : {}),
+    taxes: Object.fromEntries(Object.entries(taxes).map(([kind, one]) => [kind, amount(one)])),
+    ...(total ? { total: amount(total) } : {}),
     currency: currencyOf(lines, signs, taxes),
     unsure,
     ...(more === undefined ? {} : { more }),

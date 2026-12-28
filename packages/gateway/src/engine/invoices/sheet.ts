@@ -18,10 +18,12 @@ const letters = (text = ""): string => fold(text).replace(/[^a-z0-9]/g, "");
 const moneyFormat = (currency: string): "currency" | "number" => (["CAD", "USD", "$"].includes(currency) ? "currency" : "number");
 const taxesOf = (invoice: Invoice): number[] => Object.values(invoice.taxes).map((tax) => tax.value);
 
+export const moneyOf = ({ currency }: Invoice, locale: LocaleCode) => (value: number): string => cellText({ value, format: moneyFormat(currency) }, locale);
+
 /** What a person should look at in the invoice itself, before they trust its line. */
 export function doubtsOf(invoice: Invoice, locale: LocaleCode): string[] {
   const say = INVOICES[locale];
-  const money = (value: number): string => cellText({ value, format: moneyFormat(invoice.currency) }, locale);
+  const money = moneyOf(invoice, locale);
   const { before, total, unsure, taxes, more } = invoice;
   const parts = before && [before.value, ...taxesOf(invoice)].reduce((all, one) => all + one, 0);
   const names = { ...say.taxes, before: say.before, total: say.total };
@@ -29,6 +31,7 @@ export function doubtsOf(invoice: Invoice, locale: LocaleCode): string[] {
   const proven = parts !== undefined && total !== undefined && Math.abs(parts - total.value) < 0.025 && Object.keys(taxes).length > 0;
   const open = new Set(unsure.map(({ kind }) => kind));
   return [
+    ...(invoice.paper === "credit" ? [say.credit] : invoice.paper === "account" ? [say.account] : []),
     ...(invoice.photo && !proven ? [say.photo] : []),
     ...(parts !== undefined && total && Math.abs(parts - total.value) >= 0.025 ? [say.noSum(money(parts), money(total.value))] : []),
     ...unsure.map(({ kind, values }) => say.which(names[kind], values.map(money).join(" / "))),
@@ -56,8 +59,11 @@ export function onceEach(entries: readonly Entry[], locale: LocaleCode): { lines
       if (!known.notes.includes(say.twice)) known.notes.unshift(say.twice);
       continue;
     }
+    const isTwin = ({ invoice: other }: Entry): boolean => Boolean(other && invoice && other.paper === invoice.paper && same(other.seller, invoice.seller) && same(other.number, invoice.number));
     // Two numbers that differ are two invoices: a rent is the same every month.
-    const like = others.find((line) => !(line.invoice!.number && invoice!.number) ? same(line.invoice!.seller, invoice!.seller) && (same(line.invoice!.date, invoice!.date) || !line.invoice!.date || !invoice!.date) : same(line.invoice!.number, invoice!.number));
+    const like = others.find((line) => !(line.invoice!.number && invoice!.number) ? same(line.invoice!.seller, invoice!.seller) && (same(line.invoice!.date, invoice!.date) || !line.invoice!.date || !invoice!.date) : same(line.invoice!.number, invoice!.number))
+      // The same number with another total: an invoice, and the one that corrects it.
+      ?? lines.find(isTwin);
     if (like) perhaps.push([like.files[0]!, entry.files[0]!]);
     lines.push({ ...entry, files: [...entry.files], notes: [...(like ? [say.perhaps(String(lines.indexOf(like) + 2))] : []), ...entry.notes] });
   }
