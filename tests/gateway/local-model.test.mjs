@@ -103,7 +103,18 @@ describe("the local model", () => {
       const [first] = sent;
       assert.match(first.grammar, /^root ::= <\|message_model\|> <\|content_text\|> answer\n/);
       assert.deepEqual([first.reasoning_effort, first.max_tokens, first.messages.map(({ role }) => role)], ["none", 3074, ["system", "user"]]);
-      ends = "length";
+      // A schedule says the same sentence each day: it comes whole. A text that only goes round is cut, and said to be.
+      const day = "La bibliothèque est ouverte de neuf heures à midi ce jour-là.";
+      words = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"].flatMap((name) => [`${name} : `, day, "\n"]);
+      assert.deepEqual([await ask(), cut], [words.join("").trim(), 0]);
+      words = Array.from({ length: 60 }, () => `${day} `);
+      const round = await ask();
+      assert.ok(round.length < day.length * 5 && cut === 1, `${round.length} ${cut}`);
+      // What was given says it five times in a row: so may the answer.
+      words = words.slice(0, 5);
+      assert.deepEqual([await model.generate(input({ messages: [{ role: "user", content: "Come in, the library is open today. ".repeat(5) }], onCut: () => (cut += 1) })), cut], [words.join("").trim(), 1]);
+      words = ["Bon", "jour"];
+      [ends, cut, sent.length] = ["length", 0, 2];
       assert.deepEqual([await ask(), cut], ["Bonjour", 1]);
       // As an untuned one: nothing is said of thinking, and each adapter gives its own effort.
       for (const making of ["sheet", "slides"]) assert.equal(await ask(making), "ok");

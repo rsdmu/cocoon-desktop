@@ -211,10 +211,10 @@ export interface DocsPort {
   getUpload(uploadId: string): { name: string; bytes: Buffer };
 }
 
-/** Words in, words out. The local model behind it can change without the engine knowing. */
 /** What comes out of a request to the model. */
 export type Making = "text" | "sheet" | "slides";
 
+/** Words in, words out. The local model behind it can change without the engine knowing. */
 export interface ModelPort {
   ready(): boolean;
   /** Throws `model_missing` or `model_failed`. */

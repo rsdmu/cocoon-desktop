@@ -146,7 +146,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
           // By the way of the steps: a low effort alone does not stop every model from thinking, and there its answer is opened for it.
           const model = await modelOf(session.runtime);
           if (!model) throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
-          const { finish } = await model.generate({ messages, kind: "write", maxTokens: session.maxOutputTokens, signal: AbortSignal.any([signal, session.signal]), onDelta: give });
+          const { finish } = await model.generate({ messages, kind: "write", asItComes: true, maxTokens: session.maxOutputTokens, signal: AbortSignal.any([signal, session.signal]), onDelta: give });
           if (finish !== "stop") input.onCut?.();
           return text.trim();
         }
