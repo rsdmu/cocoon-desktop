@@ -123,6 +123,7 @@ export const SAY = {
   leftOutEdit: s((t) => `${t} is long: I did not reach the end of it.`, (t) => `${t} est long : je ne suis pas allé jusqu’à la fin.`),
   notAllowed: s((t) => `I could not read ${t}: Cocoon does not have access to it. Give access, then ask again.`, (t) => `Je n’ai pas pu lire ${t} : Cocoon n’y a pas accès. Donnez l’accès, puis redemandez.`),
   unread: s((t) => `I could not read ${t}.`, (t) => `Je n’ai pas pu lire ${t}.`),
+  blank: s((t) => `${t} is empty: there is nothing to read in it yet.`, (t) => `${t} est vide : il n’y a encore rien à y lire.`),
   connectorOff: s((t) => `I could not read ${t}: the connection is off. Turn it on in Connections.`, (t) => `Je n’ai pas pu lire ${t} : la connexion est désactivée. Activez-la dans Connexions.`),
   nothingFound: s(() => "I found nothing about this in the folders you allowed.", () => "Je n’ai rien trouvé à ce sujet dans les dossiers autorisés."),
   noFolder: s(() => "Cocoon has no folder to search yet. Allow a folder, or attach a file.", () => "Cocoon n’a encore aucun dossier où chercher. Autorisez un dossier ou joignez un fichier."),

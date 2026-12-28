@@ -12,6 +12,8 @@ export interface Passage {
 export interface Source {
   name: string;
   passages: Passage[];
+  /** Nothing is written in it yet: no passage comes from it, and nothing went wrong. */
+  blank?: boolean;
 }
 
 /** BM25 over a handful of passages: enough to keep what the request is about. */
