@@ -45,6 +45,9 @@ import { createSystem } from "./system.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// What Cocoon says can go to a file, on a disk that is full: without a listener, Node ends the program.
+for (const out of [process.stdout, process.stderr]) out.on("error", () => undefined);
+
 export interface ComposeInput {
   dataDir: string;
   /** The person chose the data folder: what they save goes there too, not in their documents. */

@@ -496,12 +496,12 @@ export class LlamaServerRuntime implements InferenceRuntime {
 
     const timeoutMs = request.timeoutMs ?? DEFAULT_COMPLETION_TIMEOUT_MS;
     let timedOut = false;
-    // Starts again at each word: a slow computer that still writes is not stopped, one that hangs is.
-    const timer = setTimeout(() => {
+    const giveUp = () => {
       timedOut = true;
       abortController.abort(new Error(`Chat completion timed out after ${timeoutMs}ms.`));
-    }, timeoutMs + readingMs(request.messages));
-    timer.unref();
+    };
+    // Starts again at each word, without the time to read: a slow computer that still writes is not stopped, one that hangs is.
+    let timer = setTimeout(giveUp, timeoutMs + readingMs(request.messages)).unref();
 
     const startedAt = Date.now();
     try {
@@ -540,7 +540,7 @@ export class LlamaServerRuntime implements InferenceRuntime {
         rawJson = await postLoopbackSseChatCompletion(
           `${this.baseUrl}/v1/chat/completions`,
           payload,
-          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken, onFrame: () => timer.refresh() },
+          { signal: abortController.signal, onToken: request.onToken, onReasoningToken: request.onReasoningToken, onFrame: () => { clearTimeout(timer); timer = setTimeout(giveUp, timeoutMs).unref(); } },
         );
       } else {
         const response = await postLoopbackJson(

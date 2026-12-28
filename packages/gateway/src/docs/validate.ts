@@ -48,6 +48,7 @@ const cell = shape({
   bold: opt(bool),
   error: opt(str),
   author: opt(author),
+  from: opt(shape({ sourcePath: str, fileName: str, location: str, excerpt: str })),
 });
 const charts = list(shape({ id, type: chartType, title: str, labelsRange: str, valuesRanges: strings }));
 const sheet = shape({ id, name: str, rows: list(list(cell)), columnWidths: opt(list(num)), charts });

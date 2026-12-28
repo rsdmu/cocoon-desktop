@@ -1,4 +1,4 @@
-import type { Attachment, Device, SendMessageInput, Selection } from "@cocoon/shared";
+import { MOST_ATTACHMENTS, type Attachment, type Device, type SendMessageInput, type Selection } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { BAD } from "./words.js";
 
@@ -47,7 +47,7 @@ export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (text.length > MAX_TEXT) throw new GatewayError("too_large", BAD.long);
   if (!text.trim() && command === undefined) throw bad(BAD.empty);
   if (!Array.isArray(attachments) || !attachments.every(isAttachment)) throw bad();
-  if (attachments.length > 20) throw bad(BAD.attachments);
+  if (attachments.length > MOST_ATTACHMENTS) throw bad(BAD.attachments);
   if (selection !== undefined && selection !== null && !isSelection(selection)) throw bad();
   if (shortcut !== undefined && shortcut !== null && !SHORTCUTS.includes(shortcut as string)) throw bad();
   if (command !== undefined && command !== null && !(isObject(command) && str(command.pluginId, 200) && str(command.commandId, 200))) throw bad();

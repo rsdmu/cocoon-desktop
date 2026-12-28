@@ -1,15 +1,17 @@
 // A bad day: a full disk, a file that does not open, a helper that does not end, a server that says nothing.
 // Nothing is lost, nothing hangs, and what happened is said in plain words.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, describe, it, mock } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { LlamaServerRuntime, SingleModelGuard } from "../../packages/inference/dist/index.js";
 import { p, saying, setup } from "./_box.mjs";
-import { load } from "./_dist.mjs";
+import { load, repoRoot } from "./_dist.mjs";
 
 const { createVault, diskFull, isDiskFull } = await import("@cocoon/gateway");
 const { describeError } = await load("gateway/http/errors.js");
@@ -73,6 +75,25 @@ describe("a full disk", { timeout: 60_000 }, () => {
     assert.ok(!quiet.mock.calls.some(({ arguments: [said] }) => /"n"/.test(said)), "the log names the record, never its words");
   });
 
+  it("work is held also when the log is on the same disk", () => {
+    const vault = make(folder());
+    const empty = fillDisk();
+    quiet.mock.mockImplementation(() => { throw errno("ENOSPC"); });
+    assert.throws(() => vault.keep("docs/one", { n: 1 }));
+    assert.deepEqual([vault.late("docs/one"), vault.read("docs/one")], [true, { n: 1 }]);
+    empty();
+    vault.flush();
+    assert.equal(vault.late(), false);
+  });
+
+  it("a log that cannot be written does not end Cocoon", () => {
+    // Node says so a moment later, and ends a program that does not listen.
+    const compose = pathToFileURL(path.join(repoRoot, "packages/desktop/dist/main/services/compose.js")).href;
+    const program = (more) => `${more}for (const out of [process.stdout, process.stderr]) out.emit("error", new Error("ENOSPC"));`;
+    const ends = (more) => spawnSync(process.execPath, ["--input-type=module", "-e", program(more)]).status;
+    assert.deepEqual([ends(""), ends(`await import(${JSON.stringify(compose)});`)], [1, 0]);
+  });
+
   it("what is taken away meanwhile does not come back, and a later write is the one that counts", () => {
     const dir = folder();
     const vault = make(dir);
@@ -124,6 +145,11 @@ describe("a full disk", { timeout: 60_000 }, () => {
     fillDisk((file) => /docassets.*-1\.sealed/.test(file));
     await assert.rejects(work.docs.open(work.session.id, { path: "/ok/a.docx" }), isDiskFull);
     assert.deepEqual([work.vault.list("docassets"), work.vault.list("docs")], [[], []]);
+    mock.restoreAll();
+    const uploads = ["one", "two"].map((name) => work.docs.putUpload(`${name}.pdf`, Buffer.from(name)).uploadId);
+    fillDisk((file) => /docuploads.*-1\.sealed/.test(file));
+    assert.throws(() => work.docs.start(work.session.id, { kind: "text", uploads }), isDiskFull);
+    assert.deepEqual([work.vault.list("docuploads"), work.vault.list("docs")], [[], []]);
   });
 
   it("an answer that needs the disk says why it stopped", async () => {
@@ -285,6 +311,12 @@ describe("a slow model server", { skip: process.platform === "win32", timeout: 6
     // Three seconds in silence: too long for a few words, not for a hundred letters.
     assert.equal((await ask(`reads ${"a".repeat(100)}`)).content.trim(), "1 2 3 4 5 6 7 8 9 10");
     await assert.rejects(ask("reads"), /timed out/);
+  });
+
+  it("the time to read counts once: after the first word, a long request is not waited for any longer", async () => {
+    const start = performance.now();
+    await assert.rejects(ask(`hangs ${"a".repeat(1000)}`), /timed out/);
+    assert.ok(performance.now() - start < 5_000);
   });
 
   for (const mode of ["hangs", "mute"]) it(`that says nothing ${mode === "mute" ? "at all" : "any more"} is left`, async () => {
