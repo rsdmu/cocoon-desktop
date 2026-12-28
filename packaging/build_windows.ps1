@@ -51,8 +51,9 @@ try {
 
   Write-Host "==> Putting the app together..."
   if (Test-Path $WinAppDir) { Remove-Item -Recurse -Force $WinAppDir }
+  # npm installs Electron without its program: this fetches it, checked, unless it is there.
+  node node_modules\electron\install.js
   $ElectronDist = Join-Path $RepoRoot "node_modules\electron\dist"
-  if (-not (Test-Path $ElectronDist)) { throw "Electron is not at $ElectronDist. Run npm ci on this Windows." }
   Copy-Item -Recurse $ElectronDist $WinAppDir
   Rename-Item (Join-Path $WinAppDir "electron.exe") "Cocoon.exe"
   $CocoonExe = Join-Path $WinAppDir "Cocoon.exe"

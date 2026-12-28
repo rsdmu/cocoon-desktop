@@ -22,6 +22,16 @@ if [[ "$ARCH" != "x64" && "$ARCH" != "arm64" ]]; then
   exit 1
 fi
 
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) HOST="x64" ;;
+  Linux-aarch64 | Linux-arm64) HOST="arm64" ;;
+  *) HOST="another system" ;;
+esac
+if [[ "$ARCH" != "$HOST" ]]; then
+  echo "ERROR: Cocoon for Linux ($ARCH) is built on a Linux of the same kind: this is $HOST" >&2
+  exit 1
+fi
+
 PLATFORM="linux-${ARCH}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_ROOT="${COCOON_DATA_ROOT:-$(cd "$REPO_ROOT/.." && pwd)/data}"
@@ -36,6 +46,8 @@ if [[ "${COCOON_SKIP_BUILD:-0}" != "1" ]]; then
   echo "==> Building the Cocoon workspace..."
   (cd "$REPO_ROOT" && npm run build)
 fi
+# npm installs Electron without its program: this fetches it, checked, unless it is there.
+node "$REPO_ROOT/node_modules/electron/install.js"
 
 echo "==> Generating provenance NOTICE & CycloneDX SBOM..."
 python3 "$REPO_ROOT/packaging/generate_notices.py"
@@ -43,9 +55,6 @@ python3 "$REPO_ROOT/packaging/generate_notices.py"
 STAGE_FLAGS=()
 if [[ "${COCOON_SKIP_MODEL_IF_MISSING:-0}" == "1" ]]; then
   STAGE_FLAGS+=(--skip-model-if-missing)
-fi
-if [[ "${COCOON_SKIP_RUNTIME_IF_MISSING:-0}" == "1" ]]; then
-  STAGE_FLAGS+=(--skip-runtime-if-missing)
 fi
 if [[ -n "${COCOON_VARIANT:-}" ]]; then
   STAGE_FLAGS+=(--variant "$COCOON_VARIANT")
@@ -67,19 +76,11 @@ mkdir -p "$BUNDLE_DIR/$BUNDLE_NAME/resources"
 TARGET_ROOT="$BUNDLE_DIR/$BUNDLE_NAME"
 RES_DIR="$TARGET_ROOT/resources"
 
-# Include native Electron runtime if building on matching Linux host
-ELECTRON_BUNDLED="false"
-HOST_ARCH="$(uname -m)"
-if [[ "$(uname -s)" == "Linux" ]]; then
-  if { [[ "$ARCH" == "x64" && "$HOST_ARCH" == "x86_64" ]] || [[ "$ARCH" == "arm64" && ( "$HOST_ARCH" == "aarch64" || "$HOST_ARCH" == "arm64" ) ]]; } && [[ -d "$REPO_ROOT/node_modules/electron/dist" ]]; then
-    cp -RP "$REPO_ROOT/node_modules/electron/dist" "$TARGET_ROOT/electron"
-    # Electron looks for `resources` beside its own binary, and calls itself packaged only under another name.
-    mv "$TARGET_ROOT/electron/electron" "$TARGET_ROOT/electron/cocoon"
-    rm -rf "$TARGET_ROOT/electron/resources"
-    ln -s ../resources "$TARGET_ROOT/electron/resources"
-    ELECTRON_BUNDLED="true"
-  fi
-fi
+cp -RP "$REPO_ROOT/node_modules/electron/dist" "$TARGET_ROOT/electron"
+# Electron looks for `resources` beside its own binary, and calls itself packaged only under another name.
+mv "$TARGET_ROOT/electron/electron" "$TARGET_ROOT/electron/cocoon"
+rm -rf "$TARGET_ROOT/electron/resources"
+ln -s ../resources "$TARGET_ROOT/electron/resources"
 
 # The staged folder is the resources folder: app, plugins, word, runtimes, models, notices.
 cp -RP "$STAGE_DIR/." "$RES_DIR/"
@@ -101,14 +102,7 @@ if [[ -x "${ROOT_DIR}/resources/bin/tesseract" ]]; then
   export COCOON_TESSERACT_BIN="${ROOT_DIR}/resources/bin/tesseract"
 fi
 export HF_HUB_OFFLINE=1
-if [[ -x "${ROOT_DIR}/electron/cocoon" ]]; then
-  exec "${ROOT_DIR}/electron/cocoon" "$@"
-elif command -v electron >/dev/null 2>&1; then
-  exec electron "${ROOT_DIR}/resources/app" "$@"
-else
-  echo "Cocoon resources staged at ${ROOT_DIR}/resources (install Electron or run on matching Linux host build)." >&2
-  exit 1
-fi
+exec "${ROOT_DIR}/electron/cocoon" "$@"
 SH
 chmod 0755 "$TARGET_ROOT/cocoon-launcher.sh"
 
@@ -169,9 +163,9 @@ TAR_SHA="$(python3 -c 'import hashlib,pathlib,sys; h=hashlib.sha256(); fh=open(s
 TAR_BYTES="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).stat().st_size)' "$TARBALL_PATH")"
 echo "${TAR_SHA}  $(basename "$TARBALL_PATH")" > "${TARBALL_PATH}.sha256"
 
-python3 - "$DIST_DIR/build-linux-${ARCH}-${TIER}.json" "$PLATFORM" "$TIER" "$APP_VERSION" "$TARBALL_PATH" "$TAR_BYTES" "$INSTALLED_BYTES" "$TAR_SHA" "$ELECTRON_BUNDLED" "$APPIMAGE_ARTIFACT" "$APPIMAGE_SHA" <<'PY'
+python3 - "$DIST_DIR/build-linux-${ARCH}-${TIER}.json" "$PLATFORM" "$TIER" "$APP_VERSION" "$TARBALL_PATH" "$TAR_BYTES" "$INSTALLED_BYTES" "$TAR_SHA" "$APPIMAGE_ARTIFACT" "$APPIMAGE_SHA" <<'PY'
 import json, sys, pathlib
-out, platform, tier, version, tar_path, tar_b, inst_b, sha, electron_bundled, appimage_art, appimage_sha = sys.argv[1:]
+out, platform, tier, version, tar_path, tar_b, inst_b, sha, appimage_art, appimage_sha = sys.argv[1:]
 data = {
     "version": version,
     "platform": platform,
@@ -183,7 +177,6 @@ data = {
     "sha256": sha,
     "appImageArtifact": appimage_art or None,
     "appImageSha256": appimage_sha or None,
-    "electronBundled": electron_bundled == "true",
     "signingStatus": "unsigned",
 }
 pathlib.Path(out).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

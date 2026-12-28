@@ -27,6 +27,16 @@ import stage_bundle
 import what_ships
 
 
+HOME = pathlib.Path("/Users/ann")
+
+
+@pytest.fixture
+def ann(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ann builds, on a computer of their own."""
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(HOME))
+
+
 def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -82,12 +92,12 @@ def test_what_is_inside_tesseract_is_what_the_inventory_names(tmp_path: pathlib.
     ("macos-arm64", "bin/tesseract:\n\t/usr/lib/libc++.1.dylib (compatibility version 1.0.0)\n\t/usr/lib/libSystem.B.dylib (x)", ""),
     ("macos-arm64", "bin/tesseract:\n\t/opt/homebrew/opt/libpng/lib/libpng16.16.dylib (x)", "libpng16"),
 ])
+@pytest.mark.usefixtures("ann")
 def test_tesseract_asks_for_nothing_that_a_new_computer_does_not_have(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, platform: str, listed: str, foreign: str
 ) -> None:
     program = tmp_path / "tesseract"
     program.write_bytes(b"a program")
-    monkeypatch.setattr(bundle_runtimes.os, "name", "posix")
     monkeypatch.setattr(bundle_runtimes, "host_platform", lambda: platform)
     monkeypatch.setattr(bundle_runtimes, "_run", lambda *_command, **_more: listed)
     if foreign:
@@ -95,19 +105,9 @@ def test_tesseract_asks_for_nothing_that_a_new_computer_does_not_have(
             bundle_runtimes.check_alone(program)
         return
     bundle_runtimes.check_alone(program)
-    program.write_bytes(f"assert in {pathlib.Path.home()}/build/x.cpp".encode())
+    program.write_bytes(f"assert in {HOME}/build/x.cpp".encode())
     with pytest.raises(RuntimeError, match="folder of the person"):
         bundle_runtimes.check_alone(program)
-
-
-HOME = pathlib.Path("/Users/ann")
-
-
-@pytest.fixture
-def ann(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ann builds, on a computer of their own."""
-    for name in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(name, str(HOME))
 
 
 def _fake_python(root: pathlib.Path) -> pathlib.Path:

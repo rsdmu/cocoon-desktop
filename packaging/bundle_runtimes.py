@@ -138,7 +138,7 @@ def check_alone(program: pathlib.Path) -> None:
     """It holds no name of the person who built it, and asks for nothing that a new computer does not have."""
     if names_the_builder(program.read_bytes()):
         raise RuntimeError(f"{program.name} holds the folder of the person who built it")
-    if os.name == "nt":
+    if host_platform().startswith("windows"):
         return
     listed = _run(*(["otool", "-L"] if host_platform().startswith("macos") else ["ldd"]), program).splitlines()
     asked = [line.strip() for line in listed if line.startswith(("\t", " "))]

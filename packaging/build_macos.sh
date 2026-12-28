@@ -42,6 +42,8 @@ if [[ "${COCOON_SKIP_BUILD:-0}" != "1" ]]; then
   echo "==> Building the Cocoon workspace..."
   (cd "$REPO_ROOT" && npm run build)
 fi
+# npm installs Electron without its program: this fetches it, checked, unless it is there.
+node "$REPO_ROOT/node_modules/electron/install.js"
 
 echo "==> Generating provenance NOTICE & CycloneDX SBOM..."
 python3 "$REPO_ROOT/packaging/generate_notices.py"
@@ -67,11 +69,6 @@ mkdir -p "$DIST_DIR"
 rm -rf "$APP_PATH" "$DMG_PATH"
 
 ELECTRON_APP="$REPO_ROOT/node_modules/electron/dist/Electron.app"
-if [[ ! -d "$ELECTRON_APP" ]]; then
-  echo "ERROR: Electron.app not found at $ELECTRON_APP. Run 'npm install' first." >&2
-  exit 1
-fi
-
 cp -RP "$ELECTRON_APP" "$APP_PATH"
 RESOURCES="$APP_PATH/Contents/Resources"
 rm -rf "$RESOURCES/default_app.asar" "$RESOURCES/app"
