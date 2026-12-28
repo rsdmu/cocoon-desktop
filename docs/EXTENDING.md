@@ -1,10 +1,6 @@
 # Extending Cocoon
 
-Cocoon is architected so models, model adapters and document tools can be extended cleanly without breaking core safety invariants or coupling to app releases.
-
----
-
-## 1. Adding a Model
+## 1. Adding a model
 
 `manifests/models.v1.json` names every model that Cocoon can install, with the address, size and hash of each file. To use another copy of it, start Cocoon with `COCOON_MODELS_MANIFEST=/path/to/models.json`.
 
@@ -31,14 +27,14 @@ Add a variant under `tiers.<medium|large>.variants` (with a valid 64-character `
 }
 ```
 
-Then validate your catalog and regenerate provenance:
+Then write the notices again and check the licences:
 
 ```bash
 python3 packaging/generate_notices.py
 python3 scripts/audit_licenses.py
 ```
 
-### Option C: Add What a Model Learned (a LoRA File Beside It)
+### What a model learned (a LoRA file beside it)
 
 A training that leaves the published model as it is ships as one small GGUF adapter. Add it to the `files` of the version it was trained on, with the role `tuning`:
 
@@ -57,82 +53,29 @@ A training that leaves the published model as it is ships as one small GGUF adap
 - The way back in Settings puts it off, an upgrade puts it on again. Neither downloads anything twice.
 - To try a file that is in no manifest, start Cocoon with `COCOON_TUNING_PATH=/path/to/file.gguf`. Empty, it starts the model without any.
 
-Programmatically in TypeScript, use `@cocoon/model-manager` (`loadModelManifest`, `downloadVariant` and `ModelRegistryStore`).
+## 2. Another kind of model
 
----
+What differs between models is in `packages/model-adapters/src`: the arguments of `llama-server`, the numbers of the sampling, how thinking is asked for. The prompts are not there: they are the same for all, in `packages/gateway/src/engine`. An unknown model takes `genericAdapter`, and most GGUF files need nothing more.
 
-## 2. Writing and Registering a Custom `ModelAdapter`
-
-Model-specific `llama-server` CLI flags, localized EN/FR system prompts, request payload shaping, and tool-call / reasoning extraction live in `packages/model-adapters/`.
-
-Implement `ModelAdapter` (or compose with `buildCommonLlamaServerArgs`, `buildCocoonSystemPrompt`, `buildOpenAiChatPayload`, and `normalizeOpenAiCompletionResponse` from `@cocoon/model-adapters`):
+If yours does, write its adapter beside `inklingAdapter.ts`:
 
 ```ts
-import {
-  buildCocoonSystemPrompt,
-  buildCommonLlamaServerArgs,
-  buildOpenAiChatPayload,
-  defaultModelAdapterRegistry,
-  normalizeOpenAiCompletionResponse,
-  type ChatPayloadParams,
-  type LocaleCode,
-  type ModelAdapter,
-  type ModelLaunchContext,
-  type NormalizedChatResponse,
-} from "@cocoon/model-adapters";
+import { normalizeOpenAiCompletionResponse } from "./completionResponse.js";
+import { buildCommonLlamaServerArgs, buildOpenAiChatPayload } from "./genericAdapter.js";
+import type { ModelAdapter } from "./types.js";
 
-export const MY_CUSTOM_ADAPTER_ID = "my-custom-3b";
-
-export const myCustomAdapter: ModelAdapter = {
-  id: MY_CUSTOM_ADAPTER_ID,
-  family: "my-custom-3b",
-  displayName: "My Custom 3B (Apache-2.0)",
-  supportsToolCalling: true,
-  supportsReasoningEffort: false,
-  samplingDefaults: {
-    temperature: 0.25,
-    topP: 0.9,
-    minP: 0.05,
-    repeatPenalty: 1.05,
-  },
-
-  buildServerArgs(ctx: ModelLaunchContext): string[] {
-    return buildCommonLlamaServerArgs(ctx, {
-      maxContextTokens: 8192,
-      maxThreads: 6,
-      batchSize: 512,
-    });
-  },
-
-  buildSystemPrompt(locale: LocaleCode, extraInstructions?: string): string {
-    return buildCocoonSystemPrompt(
-      locale,
-      {
-        en: "Prioritize concise bilingual civic drafting with explicit source citations.",
-        fr: "Privilégie une rédaction municipale bilingue concise avec citations vérifiables.",
-      },
-      extraInstructions,
-    );
-  },
-
-  buildChatPayload(params: ChatPayloadParams): Record<string, unknown> {
-    return buildOpenAiChatPayload(this.samplingDefaults, params);
-  },
-
-  normalizeCompletionResponse(rawOpenAiResponse: unknown): NormalizedChatResponse {
-    return normalizeOpenAiCompletionResponse(rawOpenAiResponse);
-  },
+export const myAdapter: ModelAdapter = {
+  id: "my-model",
+  family: "my-model",
+  buildServerArgs: (ctx) => buildCommonLlamaServerArgs(ctx, { maxContextTokens: 32_768, reasoningFormat: "deepseek" }),
+  buildChatPayload: (params) => buildOpenAiChatPayload(params, { temperature: 0.6, topP: 0.95 }),
+  normalizeCompletionResponse: normalizeOpenAiCompletionResponse,
 };
-
-// Register so manifests referencing `"adapterId": "my-custom-3b"` resolve automatically
-defaultModelAdapterRegistry.register(myCustomAdapter);
 ```
 
-Any checkpoint whose `adapterId` is omitted or unknown automatically falls back to `generic-gguf` (`genericAdapter`), so standard GGUF models work out of the box.
+Register it in the constructor of `registry.ts`, and give its `id` as `adapterId` in the manifest and in `MODEL_TIERS` (`packages/shared/src/tiers.ts`).
 
----
-
-## 3. Adding a Document Tool
+## 3. Adding a document tool
 
 Python tools live in `packages/adapters/office_python/cocoon_adapters/`. The app calls them through `cli.py`; `mcp_server.py` offers them to other programs.
 

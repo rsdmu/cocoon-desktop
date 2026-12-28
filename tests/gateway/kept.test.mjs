@@ -61,6 +61,13 @@ for (const family of ["glimmer", "inkling"]) describe(`what a change keeps, ${fa
       for (const name of names) assert.ok(got.said.includes(name), `${request}: ${got.said}`);
     }
   });
+  it("a word for the text itself, line or message, does not say that another paragraph may go", async () => {
+    for (const [request, ...lines] of [
+      ["Enlève la ligne sur le stationnement", "Noor,", "La ligne 55 ne circule pas du 3 au 9 juillet.", "Apportez vos patins.", "Le stationnement est gratuit derrière l’aréna.", "Inès"],
+      ["Delete the part about parking from this message", "Noor,", "For a message, call 418-555-0142 after 5 p.m.", "Bring your skates.", "Parking is free behind the rink.", "Ines"],
+      ["Remove the sentence about parking. Change nothing else.", "Noor,", "We change the ice on July 3 at 6 a.m.", "Bring your skates.", "Parking is free behind the rink.", "Ines"],
+    ]) assert.deepEqual((await edit(family, lines, request, like(lines, { 2: "", 4: "" }))).lines, lines.filter((_, i) => i !== 3), request);
+  });
   it("two paragraphs made one stay one when nothing is lost, and come back as two when something is", async () => {
     const whole = "Seats cost $15 for neighbours and $25 for visitors; please pay the $40 for the costumes before April 28.";
     assert.deepEqual((await edit(family, LETTER, "Make it shorter", like(LETTER, { 3: whole, 4: "" }))).lines, [...LETTER.slice(0, 2), whole, ...LETTER.slice(4)]);

@@ -8,7 +8,23 @@ const { GatewayError } = await load("gateway/ports.js");
 const { createScriptedModel } = await load("gateway/engine/scripted.js");
 const { LineProtocol, parseLine } = await load("gateway/engine/protocol.js");
 const { CitationFilter } = await load("gateway/engine/citing.js");
-const { fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
+const { stem } = await load("gateway/engine/language.js");
+const { choose, fence, numberSources, passagesOf } = await load("gateway/engine/context.js");
+
+describe("the passages of a long file", () => {
+  it("are found by a word or its plural, in both languages", () => {
+    for (const pair of ["facture factures", "adresse adresses", "classe classes", "taxe taxes", "tâche tâches", "partie parties", "bureau bureaux", "jeu jeux", "semaine semaines", "repas repas", "invoice invoices", "house houses", "price prices", "box boxes", "class classes", "address addresses", "tax taxes", "fee fees", "day days", "size sizes", "search searches", "party parties", "policy policies", "copy copies"]) {
+      const [one, many] = pair.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(" ").map(stem);
+      assert.equal(one, many, pair);
+    }
+    assert.equal(new Set(["marie", "mari", "cours", "course", "louis", "louise", "post", "poste", "note", "not"].map(stem)).size, 9, "only « post » and « poste » become one");
+    const texts = ["Title", ...Array.from({ length: 60 }, (_, i) => `Paragraph ${i} speaks of the river, the trees and the benches near the old mill.`)];
+    for (const [asked, said] of [["Quand payer les factures ?", "La facture arrive le 3 mars."], ["Quand payer la facture ?", "Les factures arrivent le 3 mars."], ["What do the policies cover?", "The policy covers water damage."], ["Which box is blue?", "Two boxes are blue."]]) {
+      const held = [...texts.slice(0, 50), said, ...texts.slice(50)];
+      assert.ok(choose(held, asked, 200).keep.includes(50), asked);
+    }
+  });
+});
 
 describe("the line protocol", () => {
   const run = (text, size) => {

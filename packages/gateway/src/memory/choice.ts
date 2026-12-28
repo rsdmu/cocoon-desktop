@@ -1,10 +1,10 @@
-import { fold, keywords, stem, words } from "../engine/language.js";
+import { fold, formsOf, keywords, listOf, stem, words } from "../engine/language.js";
 import { isOnWriting } from "./ways.js";
 
 /** Which lines serve a request, by code: on how to write, for each text that is written; a fact, when the request speaks of it. */
 
 /** Words of the work, and of any day: that both hold them says nothing. */
-const OF_THE_WORK = new Set("write draft make send give tell ask need want help please reply answer create prepare thank thanks propose suggest explain short shorter long longer good better best email emails letter message text report note word page new today tomorrow week month year day time thing people person french english know like work ecris ecrire redige fais faire envoie envoyer donne dis demande besoin aide repondre reponse prepare merci propose explique court courte long bon bonne courriel lettre message texte rapport mot page nouveau nouvelle aujourd hui demain semaine mois annee jour heure temps chose gens personne francais anglais savoir aime travail".split(" ").map(stem));
+const OF_THE_WORK = listOf("write draft make send give tell ask need want help please reply answer create prepare thank thanks propose suggest explain short shorter long longer good better best email emails letter message text report note word page new today tomorrow week month year day time thing people person french english know like work ecris ecrire redige fais faire envoie envoyer donne dis demande besoin aide repondre reponse prepare merci propose explique court courte long bon bonne courriel lettre message texte rapport mot page nouveau nouvelle aujourd hui demain semaine mois annee jour heure temps chose gens personne francais anglais savoir aime travail");
 /** Of someone: each person has one, so that « address » alone does not say whose. */
 const OF_SOMEONE = new Set("address phone telephone cell number birthday birth age name code job salary price size hours adresse numero cellulaire fete anniversaire naissance nom emploi salaire prix taille heures horaire".split(" ").map(stem));
 
@@ -20,9 +20,9 @@ const SAME: ReadonlyArray<readonly [RegExp, RegExp?]> = [
 ];
 
 /** What a text speaks of: its own words, and the number of what is said in other words. */
-export function topicsOf(text: string, asked: boolean): Set<string> {
+export function topicsOf(text: string, asked: boolean, ...besides: ReadonlySet<string>[]): Set<string> {
   const said = fold(text);
-  const own = keywords(text).filter((word) => !OF_THE_WORK.has(word));
+  const own = keywords(text, OF_THE_WORK, ...besides);
   return new Set([...own, ...SAME.flatMap(([asks, says], i) => ((asked ? asks : (says ?? asks)).test(said) ? [`=${i}`] : []))]);
 }
 
@@ -30,10 +30,11 @@ export function topicsOf(text: string, asked: boolean): Set<string> {
 export function subjectsOf(topics: ReadonlySet<string>): Array<(said: string) => boolean> {
   const own = [...topics].filter((topic) => !topic.startsWith("="));
   const others = [...topics].filter((topic) => topic.startsWith("=")).map((topic) => SAME[Number(topic.slice(1))]![0]);
-  const word = (one: string): RegExp => new RegExp(`\\b${one}(?:es|s|x)?\\b`);
+  const word = (one: string): RegExp => new RegExp(`\\b(?:${formsOf(one).join("|")})\\b`);
+  const isOf = (way: RegExp, one: string): boolean => formsOf(one).some((form) => way.test(form));
   return [
-    ...others.map((way) => { const ways = [way, ...own.filter((one) => way.test(one)).map(word)]; return (said: string) => ways.some((one) => one.test(said)); }),
-    ...own.filter((one) => !others.some((way) => way.test(one))).map((one) => { const way = word(one); return (said: string) => way.test(said); }),
+    ...others.map((way) => { const ways = [way, ...own.filter((one) => isOf(way, one)).map(word)]; return (said: string) => ways.some((one) => one.test(said)); }),
+    ...own.filter((one) => !others.some((way) => isOf(way, one))).map((one) => { const way = word(one); return (said: string) => way.test(said); }),
   ];
 }
 
