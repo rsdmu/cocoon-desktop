@@ -145,6 +145,13 @@ export class MockClient extends OfficeLinks implements CocoonClient {
   rollbackModel(): Promise<ModelReadinessStatus> {
     return this.model();
   }
+  /** The mock has no voice: `AppState.voice` is absent, and no microphone is shown. */
+  prepareVoice(): Promise<never> {
+    return this.reply(() => refuse("unsupported", both("No voice here.", "Pas de voix ici.")));
+  }
+  cancelVoice = () => this.prepareVoice();
+  dictate = () => this.prepareVoice();
+  dropDictation = () => this.prepareVoice();
   diagnostics(): Promise<DiagnosticsInfo> {
     return this.reply(() => places.diagnostics);
   }

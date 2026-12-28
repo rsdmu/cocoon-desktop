@@ -4,13 +4,17 @@ import { newId } from "@cocoon/shared";
 import { client } from "../../../client/store.js";
 import { textWords } from "../../../i18n/text-editor.js";
 import { useSay, useT } from "../../../i18n/index.js";
-import { IconButton, toast, useNarrow, useRoving } from "@cocoon/kit";
+import { Dialog, IconButton, toast, useNarrow, useRoving } from "@cocoon/kit";
 import { ClientError } from "../../../client/types.js";
+import { voiceWords } from "../../../i18n/voice.js";
+import { Speak } from "../../voice/Speak.js";
+import { VoiceSetup } from "../../voice/VoiceSetup.js";
 import { useRailSlot } from "../context.js";
 import type { EditorCore, Tools } from "./core.js";
 import { Marks } from "./Marks.js";
 import { insertBlocks } from "./model.js";
 import { actAt, StyleMenu } from "./StyleMenu.js";
+import { useSpeakIn } from "./useSpeakIn.js";
 
 const LARGEST = 20 * 1024 * 1024;
 const KINDS = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -43,6 +47,8 @@ export function Rail({ core, tools }: Props) {
   const file = useRef<HTMLInputElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   useRoving(pane, { axis: "horizontal" });
+  const voice = useT(voiceWords);
+  const speak = useSpeakIn(core, pane);
   if (!slot) return null;
 
   const table = () => actAt(core, () => insertBlocks(core.blocks, core.sel!, [
@@ -70,6 +76,10 @@ export function Rail({ core, tools }: Props) {
           <IconButton icon="image" label={t("image")} onPress={() => file.current?.click()} />
         </>
       )}
+      {/* A cell has its own words, which the voice does not reach. */}
+      {speak.has && (!tools.inCell || speak.state !== "off") && <Speak state={speak.state} level={speak.level} onStart={speak.start} onStop={speak.stop} />}
+      <span className="unseen" role="status">{speak.told}</span>
+      <Dialog open={speak.setup} size="m" title={voice("speak")} onClose={speak.closeSetup}><VoiceSetup onClose={speak.closeSetup} /></Dialog>
       <input ref={file} type="file" accept={KINDS.join(",")} hidden tabIndex={-1}
         onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; if (picked) void image(picked); }} />
     </div>,
