@@ -68,7 +68,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
     searchFolders: async (query, folders, tellLeft) => {
       const files = typeof left === "function" ? left() : left;
       if (files) tellLeft(files);
-      return typeof found === "function" ? found() : found;
+      return typeof found === "function" ? found(query) : found;
     },
     render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx", warnings: lost }),
   };
