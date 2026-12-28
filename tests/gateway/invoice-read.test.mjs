@@ -273,10 +273,10 @@ describe("its number, its currency and its file", () => {
       return (user + system) / 1000;
     }));
     all(page("total ", 500));
-    // Four times the length takes four times the time; with its square, sixteen.
+    // Four times the length takes four times the time; with its square, sixteen. The clock of Windows goes by steps of 16 ms.
     for (const bit of ["1,", "total ", "Page 1 ", "original ", "tps/tvq ", "$ ", "(1 ", "a: ", "1 000 ", "Total | "]) {
       const [short, full] = [timeOf(bit, 250), timeOf(bit, 1000)];
-      assert.ok(full < short * 8 + 20, `« ${bit} »: ${Math.round(short)} ms, then ${Math.round(full)} ms`);
+      assert.ok(full < short * 8 + 40, `« ${bit} »: ${Math.round(short)} ms, then ${Math.round(full)} ms`);
     }
   });
 });
