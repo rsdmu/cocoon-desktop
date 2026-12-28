@@ -51,12 +51,12 @@ export function Line({ name, line, children }: { name: ReactNode; line?: ReactNo
 }
 
 /** A line that opens a place one press deeper, or a page outside. */
-export function Go({ name, value, to }: { name: string; value?: ReactNode; to: SettingsSection | Route | `https://${string}` }) {
+export function Go({ name, line, value, to }: { name: string; line?: string; value?: ReactNode; to: SettingsSection | Route | `https://${string}` }) {
   const outside = typeof to === "string" && to.startsWith("https://");
   const inside = typeof to === "string" ? hrefOf({ page: "settings", section: to as SettingsSection }) : hrefOf(to);
   return (
     <a className="st-line st-go" href={outside ? to : inside} {...(outside ? { target: "_blank", rel: "noreferrer" } : {})}>
-      <Name name={name} />
+      <Name name={name} line={line} />
       <span className="st-line-control">{value}<Icon name={outside ? "external" : "chevron-right"} /></span>
     </a>
   );

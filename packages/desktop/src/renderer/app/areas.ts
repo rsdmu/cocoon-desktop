@@ -41,7 +41,7 @@ export type Route =
   | { page: "devices" }
   | { page: "settings"; section?: SettingsSection };
 
-export type SettingsSection = "general" | "writing" | "files" | "privacy" | "shortcuts" | "model" | "updates" | "about";
+export type SettingsSection = "general" | "writing" | "files" | "privacy" | "shortcuts" | "model" | "about";
 
 export function readRoute(hash: string): Route {
   const [page, id] = hash.replace(/^#\/?/, "").split("?")[0].split("/").map(decodeURIComponent);

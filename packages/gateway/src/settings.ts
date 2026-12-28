@@ -79,7 +79,6 @@ const CHECKS: { [K in keyof Settings]: Check<K> } = {
   exportStyle: oneOf("clean", "marked"),
   keepHistoryDays: oneOf(null, 0, 30, 90, 365),
   shortcuts,
-  updatesOptIn: bool,
   onboarded: bool,
   nameAsked: bool,
 };

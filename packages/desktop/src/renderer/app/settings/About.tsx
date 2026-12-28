@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DiagnosticsInfo, LocaleCode, Settings } from "@cocoon/shared";
+import type { DiagnosticsInfo, LocaleCode } from "@cocoon/shared";
 import { Button, Skeleton, State, toast, type T } from "@cocoon/kit";
 import { client, useLocale, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
@@ -9,22 +9,19 @@ import { Legal } from "./Legal.js";
 import { SITE } from "./links.js";
 import { useLoaded } from "./loading.js";
 import { Facts, Go, Line, More, Section } from "./Section.js";
-import { useSaver } from "./saving.js";
-import { Updates } from "./Updates.js";
 
 type Words = T<keyof (typeof settingsWords)["en"]>;
 
-/** The version, its updates, the legal texts. The names of the model and of its engine are folded. */
-export function About({ settings }: { settings: Settings }) {
+/** The version, where the next ones are, the legal texts. The names of the model and of its engine are folded. */
+export function About() {
   const t = useT(settingsWords);
-  const saver = useSaver();
   const version = useStore((s) => s.app?.version ?? "");
   return (
-    <Section title={t("about")} saver={saver}>
+    <Section title={t("about")}>
       <p>{t("aboutLine")}</p>
       <div className="st-lines">
         <Line name={t("version")}><span className="st-value">{version}</span></Line>
-        <Updates allowed={settings.updatesOptIn} busy={saver.state === "saving"} onAllow={(updatesOptIn) => void saver.save({ updatesOptIn })} />
+        <Go name={t("versions")} line={t("versionsLine")} to={`${SITE}/releases`} />
         <Go name={t("source")} to={SITE} />
         <Go name={t("help")} to={`${SITE}/discussions`} />
       </div>

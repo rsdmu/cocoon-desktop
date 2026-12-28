@@ -74,7 +74,4 @@ export const computerRoutes: Route[] = [
   admin("POST", "/api/model/rollback", ({ services }) => services.system.rollbackModel()),
   admin("GET", "/api/diagnostics", ({ services }) => services.system.diagnostics()),
   admin("GET", "/api/licences", ({ services }) => ({ text: services.system.licences() })),
-  admin("GET", "/api/updates", ({ services }) => services.system.updates()),
-  admin("POST", "/api/updates/check", async ({ services, body }) => services.system.checkUpdate(id((await body()).uploadId))),
-  admin("POST", "/api/updates/rollback", ({ services }) => services.system.rollbackUpdate()),
 ];

@@ -9,7 +9,7 @@ A description for people who redistribute Cocoon. Not legal advice.
 | Conversations, settings and account tokens at rest | AES-256-GCM; the key is wrapped by the system keychain when there is one |
 | Word pane and paired phones | TLS, with P-256 certificates made on the computer |
 | Google, Microsoft, web pages and model downloads | TLS |
-| Checking downloads and updates | SHA-256 |
+| Checking downloads | SHA-256 |
 
 **United States.** Source code that is publicly available and classified 5D002 is not subject to the EAR. The e-mail notice to BIS and the NSA in 15 CFR 742.15(b)(2) applies to « non-standard cryptography ». Cocoon uses none, so on our reading no notice is due. This changes if someone adds a secret or home-made algorithm: do not.
 

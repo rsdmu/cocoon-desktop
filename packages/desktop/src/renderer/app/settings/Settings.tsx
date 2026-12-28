@@ -19,7 +19,6 @@ const DEEPER: Partial<Record<SettingsSection, ComponentType<{ settings: Settings
   files: Files,
   shortcuts: Shortcuts,
   model: Model,
-  updates: About,
   about: About,
 };
 

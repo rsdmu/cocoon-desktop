@@ -105,9 +105,6 @@ export const GATEWAY = {
  *        POST   /api/model/cancel | /rollback                       → ModelReadinessStatus
  *        GET    /api/diagnostics                                    → DiagnosticsInfo
  *        GET    /api/licences                                       → {text}
- *        GET    /api/updates                                        → UpdateStatus
- *        POST   /api/updates/check        {uploadId}                → UpdateStatus       a manifest from a file, offline
- *        POST   /api/updates/rollback                               → UpdateStatus
  */
 export interface HelloResult {
   token: string;
@@ -166,15 +163,6 @@ export interface AppState {
   host: HostAbilities;
 }
 
-export interface UpdateStatus {
-  currentVersion: string;
-  optIn: boolean;
-  available: { version: string; notes: { en: string; fr: string }; sizeBytes: number } | null;
-  canRollback: boolean;
-  previousVersion: string | null;
-  lastCheckedAt: string | null;
-}
-
 export type GatewayEvent =
   | { type: "hello"; at: string }
   | { type: "ping"; at: string }
@@ -222,7 +210,6 @@ export const DEFAULT_SETTINGS: Settings = {
     focusCanvas: "Mod+K",
     search: "Mod+F",
   },
-  updatesOptIn: false,
   onboarded: false,
   nameAsked: false,
 };

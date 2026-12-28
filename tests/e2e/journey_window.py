@@ -223,24 +223,10 @@ def test_a_link_opens_beside_cocoon(person: Person) -> None:
     person.page.reload()
     assert web_page(person, person.talk.get_by_role("link", name="Horaires")) == "https://example.org/city"
     person.visit("settings/about")
-    for key, end in (("source", ""), ("help", "/discussions")):
+    # A newer Cocoon too is fetched by the person, on the page of its versions.
+    for key, end in (("source", ""), ("help", "/discussions"), ("versions", "/releases")):
         line = person.page.get_by_role("link", name=person.t(f"settings.{key}"))
         assert web_page(person, line) == f"https://github.com/cocoonlab/cocoon-desktop{end}"
-
-
-def test_a_newer_cocoon_is_fetched_by_the_person(person: Person) -> None:
-    """« See versions » opens the page of the versions: nothing is downloaded by itself."""
-    calls = Outside(person.page, "updates")
-    newer = {"version": "9.0.0", "notes": {"en": "Faster", "fr": "Plus rapide"}, "sizeBytes": GIGA}
-    calls.answers["updates"] = lambda: {
-        "currentVersion": "2.0.0", "optIn": True, "available": newer, "canRollback": False, "previousVersion": None, "lastCheckedAt": None,
-    }
-    person.visit("settings/about")
-    link = person.page.get_by_role("link", name=person.t("settings.getIt"), exact=True)
-    expect(link).to_have_count(0)
-    person.page.get_by_role("switch").check(force=True)
-    assert web_page(person, link) == "https://github.com/cocoonlab/cocoon-desktop/releases"
-    assert calls.asked == []
 
 
 def test_a_document_made_before_is_opened(person: Person) -> None:

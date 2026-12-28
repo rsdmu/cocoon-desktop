@@ -7,7 +7,6 @@ import { load, repoRoot } from "./_dist.mjs";
 
 const { createSystem } = await load("services/system.js");
 const { createNodeHost, safeExternal } = await load("services/hostNode.js");
-const { CocoonUpdater } = await load("updater.js");
 const { resolveRuntimePaths } = await load("runtimePaths.js");
 
 const code = (wanted) => (error) => error.code === wanted && Boolean(error.words.en) && Boolean(error.words.fr);
@@ -18,8 +17,7 @@ before(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-system-"))));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 function make(over = {}) {
-  const settings = { locale: "en", updatesOptIn: false };
-  const uploads = new Map();
+  const settings = { locale: "en" };
   const calls = { read: 0, disposed: 0, cancelled: 0 };
   let finish;
   const lifecycle = {
@@ -33,11 +31,8 @@ function make(over = {}) {
     rollbackLocalModel: async () => ({}),
     ...over.lifecycle,
   };
-  const dataDir = fs.mkdtempSync(path.join(dir, "data-"));
-  const updater = new CocoonUpdater(dataDir, "1.2.0");
   const system = createSystem({
     lifecycle,
-    updater,
     bridge: {
       dispose: async () => void calls.disposed++,
       getDiagnostics: (appVersion, approvedFolderCount, offlineMode) => ({ appVersion, approvedFolderCount, offlineMode }),
@@ -45,13 +40,11 @@ function make(over = {}) {
     },
     permissions: { listGrants: () => [{ kind: "directory" }, { kind: "file" }] },
     examplesDir: path.join(repoRoot, "examples"),
-    dataDir,
     version: "1.2.0",
-    getUpload: (id) => ({ name: "update.json", bytes: uploads.get(id) }),
     settings: { get: () => settings },
     online: () => over.online ?? false,
   });
-  return { system, settings, uploads, calls, updater, dataDir, finish: () => finish };
+  return { system, settings, calls, finish: () => finish };
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -110,71 +103,12 @@ describe("system: the assistant on this computer", () => {
   });
 });
 
-describe("system: updates", () => {
-  const manifest = (values) => Buffer.from(JSON.stringify(values));
-
-  it("compares versions by number", async () => {
-    const { system, settings, uploads } = make();
-    settings.updatesOptIn = true;
-    const offered = { "1.10.0": true, "1.2.1": true, "2.0": true, "1.2": false, "1.2.0": false, "1.2.0-beta.1": false, "1.1.9": false };
-    for (const [version, newer] of Object.entries(offered)) {
-      uploads.set("v", manifest({ version }));
-      assert.equal((await system.checkUpdate("v")).available !== null, newer, version);
-    }
-  });
-
-  it("does nothing until the person turned updates on", async () => {
-    const { system } = make();
-    await assert.rejects(system.checkUpdate("u1"), code("not_allowed"));
-  });
-
-  it("finds a newer version in a file and leaves no file behind", async () => {
-    const { system, settings, uploads, dataDir } = make();
-    settings.updatesOptIn = true;
-    uploads.set("u1", manifest({ version: "1.3.0", notes: { en: "Faster", fr: "Plus rapide" }, sizeBytes: 12 }));
-    const status = await system.checkUpdate("u1");
-    assert.deepEqual(status.available, { version: "1.3.0", notes: { en: "Faster", fr: "Plus rapide" }, sizeBytes: 12 });
-    assert.ok(status.lastCheckedAt);
-    assert.deepEqual(fs.readdirSync(dataDir).filter((name) => name.startsWith("manifest")), []);
-    settings.updatesOptIn = false;
-    assert.equal(system.updates().available, null);
-  });
-
-  it("does not offer an older version, and refuses what is not a manifest", async () => {
-    const { system, settings, uploads } = make();
-    settings.updatesOptIn = true;
-    uploads.set("old", manifest({ version: "1.0.0" }));
-    assert.equal((await system.checkUpdate("old")).available, null);
-    for (const bytes of [Buffer.from("{"), manifest(null), manifest([]), manifest({ version: "../../x" }), manifest({ version: 3 })]) {
-      uploads.set("bad", bytes);
-      await assert.rejects(system.checkUpdate("bad"), code("bad_request"));
-    }
-  });
-
-  it("goes back to the version kept before the last update", async () => {
-    const { system, updater } = make();
-    const install = fs.mkdtempSync(path.join(dir, "install-"));
-    fs.writeFileSync(path.join(install, "app.txt"), "old");
-    const artifact = path.join(dir, "artifact.bin");
-    fs.writeFileSync(artifact, "new");
-    const sha256 = (await import("node:crypto")).createHash("sha256").update("new").digest("hex");
-    const file = path.join(dir, "manifest.json");
-    fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, version: "1.3.0", platform: "p", tier: "small", sha256 }));
-    updater.setOptIn(true);
-    assert.equal(updater.stageVerifiedUpdate({ manifestPath: file, artifactPath: artifact, targetInstallDir: install, platform: "p", tier: "small" }).ok, true);
-    assert.equal(system.updates().previousVersion, "1.2.0");
-    const status = await system.rollbackUpdate();
-    assert.equal(status.canRollback, false);
-    assert.equal(fs.readFileSync(path.join(install, "app.txt"), "utf-8"), "old");
-    await assert.rejects(system.rollbackUpdate(), code("not_found"));
-  });
-});
-
 describe("system: about, examples, host", () => {
   it("says offline only when nothing can reach the network", () => {
     assert.equal(make().system.diagnostics().offlineMode, true);
     assert.equal(make({ online: true }).system.diagnostics().offlineMode, false);
     assert.equal(make().system.diagnostics().approvedFolderCount, 1);
+    assert.equal(make().system.diagnostics().appVersion, "1.2.0");
   });
 
   it("gives the examples in both languages, and the file of the language in use", () => {
