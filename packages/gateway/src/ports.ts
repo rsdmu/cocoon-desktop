@@ -252,6 +252,8 @@ export interface ModelPort {
   }): Promise<string>;
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;
+  /** The person begins to write: what takes time to load is loaded now. */
+  warm?(): void;
   dispose(): Promise<void>;
 }
 
@@ -287,6 +289,8 @@ export interface EnginePort {
   send(sessionId: string, input: SendMessageInput, device: Device): { user: ChatMessage; assistant: ChatMessage };
   stop(messageId: string): ChatMessage;
   retry(messageId: string, device: Device): { user: ChatMessage; assistant: ChatMessage };
+  /** Before the request: see `ModelPort.warm`. */
+  warm(): void;
 }
 
 export interface ApprovalsPort {

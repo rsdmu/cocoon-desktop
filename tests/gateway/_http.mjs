@@ -109,7 +109,7 @@ export function fakes() {
     }),
     files: group("files", { copies: { files: 2, bytes: 5000 }, deleteCopies: { files: 0, bytes: 0 } }),
     memory: group("memory", { list: [{ id: "mem_1", text: "REMEMBERED" }], change: (id, text) => ({ id, text }), remove: undefined, clear: undefined, undo: {}, answer: {} }),
-    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {} }),
+    engine: group("engine", { send: {}, stop: (id) => TALK.find((message) => message.id === id), retry: {}, warm: undefined }),
     approvals: group("approvals", { decide: {} }),
     connectors: group("connectors", { list: [{ id: "browser", account: "PRIVATE" }], setup: {}, connect: {}, cancel: {}, disconnect: {}, patch: {}, items: [] }),
     plugins: group("plugins", { list: [{ id: "p", settingsValues: { key: "PRIVATE" } }], install: {}, accept: {}, patch: {}, remove: undefined }),

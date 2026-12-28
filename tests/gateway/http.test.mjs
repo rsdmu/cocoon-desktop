@@ -265,6 +265,7 @@ describe("routes", () => {
     await passes("POST", "/api/messages/m_1/offer", { answer: "yes" }, ["memory.answer", "m_1", "yes"]);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
     await passes("POST", "/api/model/prepare", {}, ["system.prepareModel", false], 202);
+    await passes("POST", "/api/model/warm", undefined, ["engine.warm"], 204);
     await passes("POST", "/api/settings/reset", { keys: ["theme"] }, ["settings.reset", ["theme"]]);
     for (const [method, target, json, status] of [
       ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400],
@@ -351,7 +352,7 @@ describe("a phone", () => {
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
       ["GET", "/api/devices"], ["POST", "/api/devices/pair", { sessionId: "s_1" }], ["POST", "/api/devices/d_web/decide", { approved: true }], ["DELETE", "/api/devices/d_web"], ["DELETE", "/api/devices/pair"],
       ["GET", "/api/word"], ["POST", "/api/word/install", { trustCertificate: true }], ["POST", "/api/word/remove"],
-      ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"],
+      ["PATCH", "/api/settings", { theme: "dark" }], ["POST", "/api/settings/reset", {}], ["POST", "/api/model/prepare", {}], ["POST", "/api/model/cancel"], ["POST", "/api/model/rollback"], ["POST", "/api/model/warm"],
       ["GET", "/api/diagnostics"], ["GET", "/api/licences"],
       says({ attachments: [{ kind: "file", path: "/Users/me/tax.pdf", name: "t" }] }),
       says({ attachments: [{ kind: "connector", connectorId: "browser", name: "t" }] }),

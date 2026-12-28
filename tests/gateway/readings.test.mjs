@@ -1,0 +1,79 @@
+// A question that follows another does not read the same files again.
+import assert from "node:assert/strict";
+import { describe, it, mock } from "node:test";
+import { load } from "./_dist.mjs";
+
+const { createOpener } = await load("services/files/open.js");
+const { createReadings } = await load("services/files/readings.js");
+
+describe("files read again", () => {
+  /** An opener whose reader counts what it reads. */
+  const counting = (fails = () => false) => {
+    const seen = [];
+    const kept = [];
+    const office = {
+      openSource: async (bytes) => {
+        seen.push(String(bytes));
+        if (fails(seen.length)) throw new Error("no");
+        return { pages: [{ number: 1, text: String(bytes), ocr: false }], fields: [], warnings: [] };
+      },
+    };
+    return { ...createOpener({ grants: {}, stash: { keep: (...one) => kept.push(one) }, office }), seen, kept };
+  };
+  const words = (read) => read.content.pages[0].text;
+
+  it("are read once, by what they hold, also when two ask at the same time", async () => {
+    const { parse, seen } = counting();
+    const [one, two] = await Promise.all([1, 2].map(() => parse("a.pdf", Buffer.from("first"), false)));
+    assert.deepEqual([words(one), words(two), seen], ["first", "first", ["first"]]);
+    assert.equal(words(await parse("a.pdf", Buffer.from("changed"), true)), "changed");
+    assert.equal(words(await parse("a.pdf", Buffer.from("first"), true)), "first");
+    assert.deepEqual(seen, ["first", "changed"]);
+  });
+
+  it("are given as they are in the file, whatever was done to them before", async () => {
+    const { parse } = counting();
+    const one = await parse("a.pdf", Buffer.from("first"), true);
+    one.content.pages[0].text = "edited";
+    assert.equal(words(await parse("a.pdf", Buffer.from("first"), false)), "first");
+  });
+
+  it("are read again after a failure", async () => {
+    const { parse, seen } = counting((count) => count === 1);
+    await assert.rejects(parse("a.pdf", Buffer.from("first"), false));
+    assert.equal(words(await parse("a.pdf", Buffer.from("first"), false)), "first");
+    assert.equal(seen.length, 2);
+  });
+
+  it("keep their original also when they are not read again", async () => {
+    const { parse, kept } = counting();
+    const csv = Buffer.from("a,b\n1,2\n");
+    await parse("a.csv", csv, false);
+    assert.equal(kept.length, 0);
+    await parse("a.csv", csv, true);
+    assert.deepEqual(kept, [[csv, ".csv"]]);
+    await parse("a.pdf", Buffer.from("first"), true);
+    assert.equal(kept.length, 1);
+  });
+
+  it("leave the memory: the oldest when a ninth comes, all of them after some minutes", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const readings = createReadings();
+      const read = [];
+      const ask = (key) => readings(key, async () => { read.push(key); return key; });
+      for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", "1", "9", "1", "2"]) await ask(key);
+      assert.deepEqual(read, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "2"]);
+      mock.timers.tick(9 * 60_000);
+      await ask("1");
+      mock.timers.tick(9 * 60_000);
+      await ask("1");
+      assert.equal(read.length, 10);
+      mock.timers.tick(10 * 60_000);
+      await ask("1");
+      assert.equal(read.length, 11);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+});

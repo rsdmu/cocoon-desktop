@@ -101,9 +101,26 @@ function notStarted(error: unknown): GatewayError {
   });
 }
 
+/** The model holds more memory than all the rest of Cocoon, and comes back in some seconds. */
+const LEAVES_AFTER_MS = 15 * 60_000;
+
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
 export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
   let queue: Promise<unknown> = Promise.resolve();
+  let turns = 0;
+  let idle: NodeJS.Timeout | undefined;
+  /** One after the other. Some time after the last one, the model leaves the memory. */
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    clearTimeout(idle);
+    const turn = (turns += 1);
+    const mine = queue.then(work);
+    queue = mine.catch(() => undefined).then(() => {
+      if (turn !== turns) return;
+      idle = setTimeout(() => (queue = queue.then(() => bridge.dispose())), LEAVES_AFTER_MS);
+      idle.unref();
+    });
+    return mine;
+  };
   let warm = false;
   const modelOf = modelBehind();
 
@@ -228,20 +245,23 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         countTokens: (text) => first.countTokens(text),
         estimateMs: (prompt, output) => first.estimateMs(prompt, output),
         generate(request) {
-          const mine = queue.then(() => held(request.signal, (model, stop) => model.generate({ ...request, signal: stop })));
-          queue = mine.catch(() => undefined);
-          return mine.then((result) => {
+          return inTurn(() => held(request.signal, (model, stop) => model.generate({ ...request, signal: stop }))).then((result) => {
             if (!result) throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
             return result;
           });
         },
       };
     },
-    generate(input) {
-      const mine = queue.then(() => run(input));
-      queue = mine.catch(() => undefined);
-      return mine;
+    generate: (input) => inTurn(() => run(input)),
+    warm() {
+      // One that did not start is not tried at each letter: the request itself tries again, and says why.
+      if (!ready() || bridge.startError) return;
+      void bridge.acquireWarmLlamaSession(`warm-${(calls += 1)}`).then((session) => session?.release());
+      void inTurn(async () => undefined);
     },
-    dispose: () => bridge.dispose(),
+    dispose() {
+      clearTimeout(idle);
+      return bridge.dispose();
+    },
   };
 }

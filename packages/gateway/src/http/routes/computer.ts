@@ -3,7 +3,7 @@ import path from "node:path";
 import { DEFAULT_SETTINGS, type RemovalResult, type Settings } from "@cocoon/shared";
 import { flag, id, list, maybe, oneOf, text } from "../body.js";
 import { badRequest, unsupported } from "../errors.js";
-import { Reply, admin, noContent, scoped, type Route } from "../router.js";
+import { noContent, Reply, admin, noContent, scoped, type Route } from "../router.js";
 import { settingsFor } from "../scope.js";
 import { absolutePath } from "./docs.js";
 
@@ -65,6 +65,10 @@ export const computerRoutes: Route[] = [
   }),
 
   scoped("GET", "/api/model", ({ services }) => services.system.model()),
+  admin("POST", "/api/model/warm", ({ services }) => {
+    services.engine.warm();
+    return noContent;
+  }),
   admin("POST", "/api/model/prepare", async ({ services, body }) => {
     const from = await body();
     services.system.prepareModel(maybe(from, "upgrade", () => flag(from, "upgrade")) ?? false);
