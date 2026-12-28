@@ -593,7 +593,7 @@ describe("Reading for the assistant", () => {
 
   it("searches the folders that were allowed", async () => {
     fs.writeFileSync(path.join(out, "horaire.txt"), "La patinoire ouvre samedi à neuf heures.\n");
-    const found = await files.searchFolders("patinoire samedi", [out]);
+    const { found } = await files.searchFolders("patinoire samedi", [out]);
     assert.ok(found.some((c) => c.fileName === "horaire.txt" && /patinoire/.test(c.excerpt)));
     await assert.rejects(files.searchFolders("x", [root]), code("not_allowed"));
   });
@@ -602,11 +602,11 @@ describe("Reading for the assistant", () => {
     const folder = path.join(out, "Garage");
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, "liste.txt"), "Deux pneus et une pompe.\n");
-    assert.deepEqual(await files.searchFolders("chandelle", [folder]), []);
+    assert.deepEqual(await files.searchFolders("chandelle", [folder]), { found: [], left: 0 });
     fs.writeFileSync(path.join(folder, "facture.pdf"), "%PDF-1.4 cut short");
     const named = (error) => code("unsupported")(error) && ["en", "fr"].every((l) => error.words[l].includes("facture.pdf"));
     await assert.rejects(files.searchFolders("chandelle", [folder]), named);
-    assert.equal((await files.searchFolders("pompe", [folder]))[0].fileName, "liste.txt");
+    assert.equal((await files.searchFolders("pompe", [folder])).found[0].fileName, "liste.txt");
   });
 
   it("keeps the words of a folder sealed, and only while it is allowed", async () => {
@@ -620,7 +620,7 @@ describe("Reading for the assistant", () => {
     const before = sealed();
     const { id } = permissions.grantPath(folder, "directory");
     const twice = await Promise.all([1, 2].map(() => files.searchFolders("zibeline", [folder])));
-    for (const found of twice) assert.equal(found[0].fileName, "cles.txt");
+    for (const { found } of twice) assert.equal(found[0].fileName, "cles.txt");
     assert.deepEqual(holding("zibeline"), []);
     assert.ok(sealed() > before);
     files.forgetRevoked();

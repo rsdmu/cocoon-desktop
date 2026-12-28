@@ -56,10 +56,6 @@ class _Glyph:
     angle: int
 
 
-def is_available() -> bool:
-    return pdfium is not None
-
-
 def locked_message(name: str) -> str:
     return f"{name} is protected by a password. Remove the password, or save an open copy, then try again."
 

@@ -87,6 +87,18 @@ describe("answers", () => {
     const m = await box.ask("When is the visit?", { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
     assert.ok(m.text.includes(words.en), m.text);
   });
+  it("says on its step how many files of a very large folder are still to be read", async () => {
+    for (const [left, asked, said] of [[1515, "What is the rent?", /^1515 files are still to be read\. Ask again/], [1, "Quel est le montant du loyer ?", /^Il reste un fichier à lire/], [0, "What is the rent?", undefined]]) {
+      const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], left });
+      const { steps, text } = await box.ask(asked, { attachments: [{ kind: "folder", path: "/ok", name: "Plans" }] });
+      const { status, detail } = steps.find((step) => step.kind === "search");
+      assert.equal(status, "done");
+      if (said) assert.match(detail, said);
+      else assert.equal(detail, undefined);
+      assert.doesNotMatch(text, /1515|reste/);
+    }
+  });
+
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
     const m = await box.ask("What is the rent?", { shortcut: "documents" });

@@ -7,26 +7,27 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Any, Callable, TextIO
+from typing import TYPE_CHECKING, Any, Callable, TextIO
 
-from cocoon_adapters.docs_ocr import extract_document
-from cocoon_adapters.email_adapter import (
-    email_draft,
-    email_export_eml,
-    email_prepare_reply,
-    email_rewrite,
-    email_summarize,
-)
-from cocoon_adapters.excel_adapter import (
-    excel_create_or_edit,
-    excel_evaluate_formulas,
-    excel_read,
-)
-from cocoon_adapters.local_search import LocalSearchIndex
-from cocoon_adapters.pptx_adapter import pptx_create_or_edit, pptx_read
+from cocoon_adapters import on_use
 from cocoon_policy.audit import LocalAuditLog
 from cocoon_policy.paths import PathPolicy, PolicyError
 from cocoon_policy.revisions import RecoverableFileStore
+
+if TYPE_CHECKING:
+    from cocoon_adapters.local_search import LocalSearchIndex
+
+extract_document = on_use("docs_ocr", "extract_document")
+email_draft = on_use("email_adapter", "email_draft")
+email_export_eml = on_use("email_adapter", "email_export_eml")
+email_prepare_reply = on_use("email_adapter", "email_prepare_reply")
+email_rewrite = on_use("email_adapter", "email_rewrite")
+email_summarize = on_use("email_adapter", "email_summarize")
+excel_create_or_edit = on_use("excel_adapter", "excel_create_or_edit")
+excel_evaluate_formulas = on_use("excel_adapter", "excel_evaluate_formulas")
+excel_read = on_use("excel_adapter", "excel_read")
+pptx_create_or_edit = on_use("pptx_adapter", "pptx_create_or_edit")
+pptx_read = on_use("pptx_adapter", "pptx_read")
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "cocoon-office-mcp", "version": "0.1.0"}
@@ -63,6 +64,8 @@ class AdapterRuntime:
     def search_index(self, index_path: str | None = None) -> LocalSearchIndex:
         """The index at a granted path, or this runtime's own. Opened when asked for: it writes a file."""
         place = self.policy.resolve_and_check(index_path, write=True) if index_path else self.state_dir / "search_index.sqlite3"
+        from cocoon_adapters.local_search import LocalSearchIndex
+
         return LocalSearchIndex(place, policy=self.policy, tessdata_dir=self.tessdata_dir)
 
 
@@ -285,6 +288,7 @@ class CocoonMcpServer:
                 lang=str(a.get("lang", "eng+fra")),
                 max_ocr_pages=int(a.get("maxOcrPages", 10)),
                 recursive=bool(a.get("recursive", True)),
+                seconds=a.get("seconds"),
             ),
             "docs_search": lambda a: runtime.search_index(a.get("indexPath")).search(
                 str(a["query"]),
