@@ -9,6 +9,7 @@ import sqlite3
 import time
 import unicodedata
 from contextlib import closing
+from itertools import accumulate
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,9 @@ SKIP_DIR_NAMES = frozenset(
 VERSION = 2
 # A picture takes seconds, a document hundredths of one: it waits, and has this part of the time.
 PICTURES_SHARE = 0.25
+# A file that failed is tried again, unchanged, once so many times what it took have passed, it and the quicker ones:
+# a locked one opens later, and those that never will do not cost their time to each question.
+PATIENCE = 100
 # Between the lines of one piece of text: no word holds it.
 LINE = "\x1f"
 
@@ -144,6 +148,13 @@ class LocalSearchIndex:
                     size INTEGER NOT NULL,
                     mtime_ns INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS failures (
+                    source_path TEXT PRIMARY KEY,
+                    size INTEGER NOT NULL,
+                    mtime_ns INTEGER NOT NULL,
+                    seconds REAL NOT NULL,
+                    tried_at REAL NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS chunks (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     source_path TEXT NOT NULL,
@@ -200,7 +211,8 @@ class LocalSearchIndex:
         seconds: float | None = None,
     ) -> dict[str, Any]:
         """
-        Reads what is new in an approved folder: what is read at once, then PDF, then pictures; the newest first.
+        Reads what is new in an approved folder: what is read at once, then PDF, then pictures; the newest first,
+        and those that failed before after all others.
         Past `seconds` it stops between two files, and goes on from there the next time.
         """
         root = self._policy.resolve_and_check(folder_path, write=False)
@@ -208,27 +220,37 @@ class LocalSearchIndex:
             raise NotADirectoryError(f"Expected directory to index: {root}")
 
         began = saved = time.monotonic()
-        read = chunk_count = 0
+        read = indexed = chunk_count = 0
         warnings: list[str] = []
-        unreadable: list[str] = []
         with self._connect() as conn:
             files = self._files_in(root, recursive)
             prefix = str(root) + os.sep
-            known = {
-                Path(row["source_path"]): (row["size"], row["mtime_ns"])
-                for row in conn.execute("SELECT * FROM documents WHERE substr(source_path, 1, ?) = ?", (len(prefix), prefix))
-            }
-            new = [path for path, now in files.items() if known.get(path) != (now.st_size, now.st_mtime_ns)]
-            new.sort(key=lambda path: (_slowness(path), -files[path].st_mtime_ns, path))
+            known, failed = (
+                {Path(row["source_path"]): row for row in conn.execute(f"SELECT * FROM {table} WHERE substr(source_path, 1, ?) = ?", (len(prefix), prefix))}
+                for table in ("documents", "failures")
+            )
             # What a file that is gone said, or an older version of one, is no longer true.
-            gone = [path for path in known if path not in files or known[path] != (files[path].st_size, files[path].st_mtime_ns)]
+            gone = [
+                path
+                for path, was in [*known.items(), *failed.items()]
+                if path not in files or (was["size"], was["mtime_ns"]) != (files[path].st_size, files[path].st_mtime_ns)
+            ]
             for path in gone:
-                conn.execute("DELETE FROM chunks WHERE source_path = ?", (str(path),))
-                conn.execute("DELETE FROM documents WHERE source_path = ?", (str(path),))
+                for table in ("chunks", "documents", "failures"):
+                    conn.execute(f"DELETE FROM {table} WHERE source_path = ?", (str(path),))
+                known.pop(path, None)
+                failed.pop(path, None)
             conn.commit()
+            changed = bool(gone)
+            unreadable = set(failed)
+            new = [path for path in files if path not in known and path not in failed]
+            new.sort(key=lambda path: (_slowness(path), -files[path].st_mtime_ns, path))
+            slower = sorted(failed, key=lambda path: failed[path]["seconds"])
+            took_until = accumulate(failed[path]["seconds"] for path in slower)
+            again = [path for path, spent in zip(slower, took_until) if not 0 <= time.time() - failed[path]["tried_at"] < PATIENCE * spent]
 
             pictures = None  # when the first of them began
-            for path in new:
+            for path in new + again:
                 now = time.monotonic()
                 if pictures is None and path.suffix.lower() in IMAGE_EXTENSIONS:
                     pictures = now
@@ -240,9 +262,20 @@ class LocalSearchIndex:
                         path, policy=self._policy, lang=lang, max_ocr_pages=max_ocr_pages, tessdata_dir=self._tessdata_dir
                     )
                 except Exception as error:  # each format has its own errors; one bad file must not hide the others
-                    unreadable.append(path.name)
+                    unreadable.add(path)
                     warnings.append(f"{path.name} was not read: {error}")
+                    took = time.monotonic() - now
+                    conn.execute(
+                        "INSERT OR REPLACE INTO failures VALUES (?, ?, ?, ?, ?)",
+                        (str(path), files[path].st_size, files[path].st_mtime_ns, took, time.time()),
+                    )
+                    # The same failure, told at once, is not worth writing the index again.
+                    changed = changed or path not in failed or took > 1
                     continue
+                changed = True
+                if path in failed:
+                    unreadable.remove(path)
+                    conn.execute("DELETE FROM failures WHERE source_path = ?", (str(path),))
                 warnings.extend(extracted["unsupportedWarnings"])
                 chunks = _chunk_pages(extracted["pages"], max_chars=MAX_CHUNK_CHARS)
                 conn.execute("INSERT INTO documents VALUES (?, ?, ?)", (str(path), files[path].st_size, files[path].st_mtime_ns))
@@ -251,6 +284,7 @@ class LocalSearchIndex:
                     [(str(path), path.name, one["text"], json.dumps(one["places"], ensure_ascii=False)) for one in chunks],
                 )
                 chunk_count += len(chunks)
+                indexed += 1
                 # A folder that is stopped loses a second of work, and not one write of the disk for each file.
                 if time.monotonic() - saved > 1:
                     conn.commit()
@@ -259,11 +293,11 @@ class LocalSearchIndex:
 
         return {
             "folderPath": str(root),
-            "indexedFiles": read - len(unreadable),
-            "skippedUnchanged": len(files) - len(new),
+            "indexedFiles": indexed,
+            "skippedUnchanged": len(known),
             "chunksWritten": chunk_count,
-            "changed": bool(gone) or read > len(unreadable),
-            "unreadableFiles": sorted(unreadable),
+            "changed": changed,
+            "unreadableFiles": sorted(path.name for path in unreadable),
             "leftFiles": [path.name for path in new[read:]],
             "unsupportedWarnings": warnings,
         }
