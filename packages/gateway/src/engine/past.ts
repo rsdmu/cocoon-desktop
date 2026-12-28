@@ -66,8 +66,8 @@ export function lookBefore(run: Run): Source[] | string | null {
   const recent = lastOf(session.messages);
   const here = [...hereIn(recent), ...(run.doc ? docSource(run.doc, locale).passages.map(({ text }) => text) : [])];
   // A file given a moment ago is what « what did we decide » speaks of, whatever its text holds.
-  if (!asked.sure && (recent.some(({ attachments }) => attachments.length) || subjectsOf(asked.topics).some((speaks) => speaks(fold(here.join("\n")))))) return null;
-  const nothing = (sentence: string): string | null => (asked.sure || !here.length ? sentence : null);
+  if (!asked.sure && ((here.length && asked.ofAnswer) || recent.some(({ attachments }) => attachments.length) || subjectsOf(asked.topics).some((speaks) => speaks(fold(here.join("\n")))))) return null;
+  const nothing = (sentence: string): string | null => (asked.ours && (asked.sure || !here.length) ? sentence : null);
   const may = memory.open({ sessionId: session.id, device });
   // A phone was given one conversation, not the others.
   if (device.kind === "phone") return nothing(SAY.beforeShut.phone(locale));

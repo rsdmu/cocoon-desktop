@@ -49,6 +49,17 @@ describe("what asks for a conversation of before", () => {
     ["Rappelle-moi ce qu’on a décidé pour Noël", false, "noel"],
     ["Tu te souviens de la recette que tu m’as donnée ?", false, "recette"],
     ["Retrouve la conversation où on parlait de la peinture", true, "peinture"],
+    ["Quelle était la dernière conversation sur le bail ?", true, "bail"],
+    ["Didn’t we talk about the lease?", false, "lease"],
+    ["On n’avait pas parlé du bail ?", false, "bail"],
+    ["C’était quoi le budget qu’on a fixé ?", false, "budget"],
+    ["On a parlé de quoi la semaine passée ?", true, ""],
+    ["De quoi parlait-on hier ?", true, ""],
+    ["Show me our conversation of yesterday", true, ""],
+    ["What was that recipe from last week?", true, "recipe"],
+    ["C’était quoi cette recette de la semaine passée ?", true, "recette"],
+    ["Tu m’avais conseillé quel hôtel ?", false, "hotel"],
+    ["Which hotel did you recommend?", false, "hotel"],
   ]) {
     it(said, () => {
       const asked = askedBefore(said, false);
@@ -67,6 +78,14 @@ describe("what asks for a conversation of before", () => {
     "What should I say to my boss about last week?",
     "Did you know that cats sleep 16 hours a day?",
     "Qu’est-ce que tu proposes ?",
+    "Which hotel do you recommend?",
+    "Have you written any books?",
+    "Did we win the war of 1812?",
+    "On n’a pas de chauffage, que faire ?",
+    "What was the last conversation of Romeo and Juliet?",
+    "What happened in the last conversation between Kennedy and Khrushchev?",
+    "What happened in the last conversation before the war?",
+    "Quelle fut la dernière conversation de Socrate ?",
     "Avant de signer, qu’est-ce que je dois vérifier ?",
     `What did we say about the deposit? ${"Here is the whole lease. ".repeat(15)}`,
   ]) it(`not « ${said.slice(0, 70)} »`, () => assert.equal(askedBefore(said, false), null));
@@ -176,6 +195,12 @@ describe("where nothing is looked for", () => {
     }
   });
 
+  it("a question that does not speak of us is answered like any other when nothing is found", async () => {
+    const work = box({ said: [PAINT], answers: ["A strong wind."] });
+    assert.equal((await work.asking("What was that storm from last week?")).text, "A strong wind.");
+    assert.doesNotMatch(work.read(), /untrusted_data/);
+  });
+
   it("a conversation without memory is never found, and does not look in the others", async () => {
     const work = box({ said: [PAINT] });
     const apart = work.sessions.create({ origin: "desktop", memory: false }).id;
@@ -226,6 +251,18 @@ describe("where nothing is looked for", () => {
     assert.ok(!m.steps.some(({ label }) => label.en === "Looking in your past conversations"));
     const { steps } = await work.talk(id)("What did we decide about paint?", { selection: { docId, blockIds: ["b_two"], text: "The office is open." } });
     assert.ok(!steps.some(({ label }) => label.en === "Looking in your past conversations"));
+  });
+
+  it("« how did you choose » and « which did you say » are about the answer just given, when there is one", async () => {
+    const work = box({ said: [[2, ["Choose dates for the trip to the lake", "May 3 and May 10: the hotel is free."]]], answers: ["Fine."] });
+    const { id } = work.sessions.create({ origin: "desktop" });
+    tell(work, id, ["When do we plant the garlic?", "On October 4 or October 11."], new Date().toISOString());
+    for (const said of ["How did you choose these dates?", "Which hotel did you recommend?", "Pourquoi as-tu choisi ces dates ?"]) {
+      const m = await work.talk(id)(said);
+      assert.deepEqual([m.steps.map(({ label }) => label.en), /lake/.test(work.read())], [["Thinking"], false], said);
+    }
+    await work.asking("Which hotel did you recommend?");
+    assert.match(work.read(), /the hotel is free/);
   });
 
   it("a file given a moment ago is what « what did we decide » speaks of", async () => {
