@@ -7,8 +7,6 @@ export {
 } from "./runtimeGuard.js";
 
 export type {
-  BenchmarkCompatibilityCheck,
-  BenchmarkReport,
   ChatCompletionRequest,
   ChatCompletionResult,
   ChatCompletionTimings,
@@ -77,9 +75,3 @@ export {
   LlamaServerRuntime,
   type LlamaServerRuntimeOptions,
 } from "./llamaServerRuntime.js";
-
-export {
-  BENCHMARK_OFFICE_TOOLS,
-  runRuntimeBenchmark,
-  type BenchmarkRunOptions,
-} from "./benchmarkRunner.js";
