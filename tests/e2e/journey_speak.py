@@ -26,14 +26,14 @@ SAID = ["Écrivez à", "Écrivez à Mme Tremblay", "Écrivez à Mme Tremblay que
 class Voice:
     """The gateway's side of a dictation: every part it got, and whether it was dropped."""
 
-    def __init__(self, person: Person, status: str = "ready", microphone: str = "open", fails: bool = False) -> None:
+    def __init__(self, person: Person, status: str = "ready", microphone: str = "open", fails: bool = False, meetings: bool = False) -> None:
         self.parts: list[tuple[int, bool, bytes]] = []
         self.dropped = 0
         self.asked: list[str] = []
         self.fails = fails
         self.said = SAID
         self.holds = False
-        state(person, lambda said: said.update(voice={"state": status, "bytes": 560_000_000, "keptBytes": 0}))
+        state(person, lambda said: said.update(voice={"state": status, "bytes": 560_000_000, "keptBytes": 0, "meetings": meetings}))
         person.page.route(re.compile(r"/api/voice/"), self._answer)
         # The end of the first run is still being written.
         person.page.wait_for_timeout(300)

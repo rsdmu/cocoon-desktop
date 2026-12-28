@@ -3,6 +3,7 @@ import type { Bilingual } from "@cocoon/shared";
 import { voiceWords } from "../../../i18n/voice.js";
 import { useStore } from "../../../client/store.js";
 import { useT } from "../../../i18n/index.js";
+import { useLive } from "../../voice/recorder.js";
 import { useDictation } from "../../voice/useDictation.js";
 import { isAtWork } from "../../home/ModelSetup.js";
 import { readDraft } from "./drafts.js";
@@ -20,6 +21,8 @@ export function useSpeak({ key, words, tell, onTrouble }: SpeakInput) {
   const t = useT(voiceWords);
   const status = useStore((s) => s.app?.voice?.state);
   const coming = useStore((s) => isAtWork(s.voiceProgress));
+  const meetings = useStore((s) => Boolean(s.app?.voice?.meetings));
+  const recording = useLive() !== null;
   /** One pressed the microphone while what it needs is not there. */
   const [wanted, setWanted] = useState(false);
   const around = useRef({ before: "", over: "", after: "", said: "" });
@@ -54,8 +57,12 @@ export function useSpeak({ key, words, tell, onTrouble }: SpeakInput) {
   }, [status, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    /** Absent: this Cocoon has no voice, or it is not the window of the computer. */
-    has: status !== undefined,
+    /** Absent: this Cocoon has no voice, it is not the window of the computer, or a meeting has the microphone. */
+    has: status !== undefined && !recording,
+    /** The first press: what is needed is shown. */
+    want: () => setWanted(true),
+    ready: status === "ready",
+    meetings,
     state, level, stop,
     /** The field belongs to the voice. */
     live: state !== "off",
