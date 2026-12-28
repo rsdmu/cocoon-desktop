@@ -227,6 +227,22 @@ describe("the list", () => {
     expect(screen.getByText(/Its document is closed/)).toBeTruthy();
   });
 
+  it("says before the yes that a phone uses the memory, only when it does", async () => {
+    const scope = { sessionId: "s1", docId: null, canEdit: true, canApprove: false };
+    const says = async (values: Partial<AppState>, asked = scope) => {
+      await start({ devices: [phone({ id: crypto.randomUUID(), scope: asked })], ...values });
+      render(<DeviceRequests />);
+      await screen.findAllByText(/Sees “/);
+      const said = screen.queryByText("Uses and changes your memory") !== null;
+      cleanup();
+      return said;
+    };
+    expect(await says({})).toBe(true);
+    expect(await says({ settings: { ...DEFAULT_SETTINGS, locale: "en", useMemory: false } })).toBe(false);
+    expect(await says({ sessions: [{ ...session, memory: false }] })).toBe(false);
+    expect(await says({}, { ...scope, canEdit: false })).toBe(false);
+  });
+
   it("names what has no name after its document, never with empty quotation marks", async () => {
     const scope = { sessionId: "s1", docId: null, canEdit: true, canApprove: false };
     for (const [docs, name] of [[session.docs, "Letter"], [[], "Untitled"]] as const) {

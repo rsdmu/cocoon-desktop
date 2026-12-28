@@ -125,7 +125,9 @@ def let_phone_in(person: Person, people) -> tuple[Person, str]:
     digits = re.sub(r"\D", "", phone.page.locator("body").inner_text())
     assert digits[:4] in re.sub(r"\D", "", person.dialog.inner_text()), f"{digits} is not on the computer"
     # The question names the letter, never the conversation: the phone does not get its title.
-    expect(person.dialog.get_by_role("listitem")).to_have_count(2)
+    # That it uses the memory is said there too, before the yes.
+    expect(person.dialog.get_by_role("listitem")).to_have_count(3)
+    expect(person.dialog.get_by_text(person.t("devices.canMemory"))).to_be_visible()
     person.see(re.compile(re.escape(person.t("devices.canDoc").split("{")[0])))
     allow.click()
     expect(phone.composer).to_be_visible(timeout=LONG)

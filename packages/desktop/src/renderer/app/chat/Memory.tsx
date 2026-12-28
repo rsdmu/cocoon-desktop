@@ -22,7 +22,7 @@ function useAct(): [boolean, (act: () => Promise<unknown>) => void] {
 /** Kept or deleted at the person's own request, with the way back. What went into the settings names its page. */
 export function Remembered({ message }: { message: ChatMessage }) {
   const t = useT(chatWords);
-  const mayUndo = useMe().kind !== "phone";
+  const mayUndo = useMe().scope.canEdit;
   const [busy, act] = useAct();
   const { remembered, forgotten } = message;
   const told = remembered ?? forgotten;
@@ -39,7 +39,7 @@ export function Remembered({ message }: { message: ChatMessage }) {
 /** Said twice: it can be kept, or not. Asked once. */
 export function Offer({ message, offer }: { message: ChatMessage; offer: NonNullable<ChatMessage["offer"]> }) {
   const t = useT(chatWords);
-  const may = useMe().kind !== "phone";
+  const may = useMe().scope.canEdit;
   const [busy, act] = useAct();
   if (offer.answer || !may) return null;
   return (
