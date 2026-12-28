@@ -49,9 +49,9 @@ nsis:
   # Never without asking: assets/installer/uninstall.nsh puts the question.
   deleteAppDataOnUninstall: false
   include: installer/uninstall.nsh
+  # NSIS has one French, taken for French Canada too: named twice, the installer is not made.
   installerLanguages:
     - en_US
-    - fr_CA
     - fr_FR
   language: "1033"
 
