@@ -22,13 +22,13 @@ interface Open extends Meeting {
 }
 
 type Kept = ReturnType<typeof createKept>;
-/** Writes it down and tells the windows. */
+/** Writes it down and tells the windows. Its conversation is in use: it is not old, whatever its last message says. */
 type Change = (one: Open, values: Partial<Recording>) => Recording;
 
 interface RecordingsDeps {
   vault: Vault;
   bus: Bus;
-  sessions: Pick<SessionsPort, "get">;
+  sessions: Pick<SessionsPort, "get" | "used">;
   read: Read;
   /** Throws while the files of the voice are not there, or while somebody speaks in a box. */
   assertFree(): void;
@@ -145,6 +145,7 @@ export function createRecordings({ vault, bus, sessions, read, assertFree, onOpe
     // A reason belongs to its state.
     one.recording = { ...(values.state ? rest : one.recording), ...values };
     kept.keep({ recording: one.recording, sizes: one.sizes });
+    sessions.used(one.recording.sessionId);
     bus.emit({ type: "recording", recording: one.recording });
     return one.recording;
   };
