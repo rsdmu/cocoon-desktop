@@ -43,7 +43,7 @@ afterEach(() => {
 function start(more = {}) {
   vault = createVault({ dir: path.join(root, "vault"), keeper: createFileKeeper(root) });
   const sessions = { get: (id) => (id.startsWith("s_") ? {} : assert.fail("no such conversation")), used: () => undefined };
-  const made = createRecordings({ vault, bus, sessions, read: listener, assertFree: () => undefined, onOpen: () => undefined, hasRoom: () => true, ...more });
+  const made = createRecordings({ vault, bus, sessions, read: listener, tellApart: async () => [], assertFree: () => undefined, onOpen: () => undefined, hasRoom: () => true, ...more });
   open.push(made);
   return made.port;
 }
@@ -118,8 +118,62 @@ describe("a meeting", () => {
     for (const call of [() => port.get("r_no"), () => port.add("r_no", 0, one), () => port.lines("r_no", 0), () => port.remove("r_no")]) assert.throws(call, refuses("not_found"));
   });
 
+  it("each line has the voice that speaks most in it, once the meeting is over", async () => {
+    let asked = 0;
+    const turns = [{ from: 0, to: 9, speaker: 2 }, { from: 8, to: 20.5, speaker: 1 }, { from: 20.5, to: 21, speaker: 3 }, { from: 21, to: 24, speaker: 2 }];
+    const samples = talk(40);
+    const port = start({
+      async tellApart(total, sound) {
+        asked += 1;
+        assert.equal(total, samples.length);
+        assert.deepEqual(sound(9.5 * RATE, 10.5 * RATE), samples.slice(9.5 * RATE, 10.5 * RATE), "across two parts");
+        return turns;
+      },
+    });
+    const { id } = port.begin("s_1", "");
+    for (const [part, wav] of tenSeconds(samples).entries()) port.add(id, part, wav);
+    await until(() => port.lines(id, 0).total > 1, "some lines");
+    assert.deepEqual([asked, port.get(id).speakers], [0, 0], "not while one records");
+    port.finish(id);
+    await settled(port, id);
+    const { lines } = port.lines(id, 0);
+    assert.equal(said(port, id), words(40));
+    assert.deepEqual([asked, port.get(id).speakers, lines[0].speaker], [1, 2, 1], "numbered as they come; one that holds no line has no number");
+    assert.ok(lines.some(({ speaker }) => !speaker), "nobody was told in the last line");
+    for (const { from, to, speaker } of lines) {
+      const most = turns.map((turn) => [Math.min(to, turn.to) - Math.max(from, turn.from), turn.speaker]).filter(([share]) => share > 0).sort((a, b) => b[0] - a[0])[0]?.[1];
+      assert.equal(speaker, { 2: 1, 1: 2, undefined: undefined }[most], `${from}-${to}`);
+    }
+    assert.deepEqual(start().get(id).speakers, 2, "kept");
+  });
+
+  it("keeps its words when the voices cannot be told apart, and tries again after a restart", async () => {
+    const failing = start({ tellApart: async () => { throw new Error("a file is damaged"); } });
+    const record = async (port, count) => {
+      const { id } = port.begin("s_1", "");
+      port.add(id, 0, tenSeconds(talk(count))[0]);
+      port.finish(id);
+      return id;
+    };
+    const first = await record(failing, 5);
+    await settled(failing, first);
+    assert.deepEqual([said(failing, first), failing.get(first).speakers, failing.get(first).reason], [words(5), 0, undefined]);
+
+    const slow = start({ tellApart: (_total, _sound, signal) => new Promise((_done, fail) => signal.addEventListener("abort", () => fail(new Error("gone")))) });
+    const second = await record(slow, 5);
+    await until(() => said(slow, second) === words(5), "the words");
+    assert.equal(slow.get(second).state, "reading");
+    open.at(-1).dispose();
+    await pause(20);
+    const after = start({ tellApart: async () => [{ from: 0, to: 5, speaker: 1 }] });
+    assert.equal(after.get(second).state, "reading");
+    after.of("s_1");
+    await settled(after, second);
+    assert.deepEqual([said(after, second), after.get(second).speakers], [words(5), 1]);
+  });
+
   it("a silence is not read", async () => {
-    const port = start({ read: () => assert.fail("a silence was read") });
+    const port = start({ read: () => assert.fail("a silence was read"), tellApart: () => assert.fail("nobody spoke") });
     const { id } = port.begin("s_1", "");
     for (let part = 0; part < 3; part += 1) port.add(id, part, silence(10));
     port.finish(id);

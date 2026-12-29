@@ -128,10 +128,10 @@ def test_a_meeting_from_its_beginning_to_the_names(person: Person, cocoon: Cocoo
     # Who spoke. The names are the person's.
     room.lines = [{**one, "speaker": who} for one, who in zip(LINES, (1, 2, 1))]
     room.becomes(state="ready", speakers=2, lines=3, seconds=41)
-    person.see(person.pick("Two people spoke. Who is Speaker 1?", "Deux personnes ont parlé. Qui est la voix 1?"))
+    person.see(person.pick("About two people spoke. Who is Speaker 1?", "Environ deux personnes ont parlé. Qui est la voix 1?"))
     page.get_by_test_id("meeting-name").fill("Ana")
     page.keyboard.press("Enter")
-    person.see(person.pick("Two people spoke. Who is Speaker 2?", "Deux personnes ont parlé. Qui est la voix 2?"))
+    person.see(person.pick("About two people spoke. Who is Speaker 2?", "Environ deux personnes ont parlé. Qui est la voix 2?"))
     expect(lines.nth(0)).to_contain_text("Ana")
     page.get_by_test_id("meeting-name").fill("Marc Roy")
     page.get_by_role("button", name=person.t("voice.name"), exact=True).click()

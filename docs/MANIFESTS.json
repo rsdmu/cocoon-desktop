@@ -247,6 +247,34 @@
       "role": "Colours in PDFs",
       "integration": "inside app/dist/renderer",
       "text": "pdfjs-qcms.txt"
+    },
+    {
+      "id": "pyannote-audio",
+      "package": "pyannote.audio (its grouping of voices)",
+      "version": "4.0.0",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2020 CNRS",
+      "role": "Which voice of a meeting is which",
+      "integration": "followed by our own code in services/voice/speakers",
+      "text": "adapted-pyannote-audio.txt"
+    },
+    {
+      "id": "vbx",
+      "package": "VBx of BUT Speech@FIT (its grouping of voices)",
+      "version": "as in pyannote.audio 4.0.0",
+      "license": "Apache-2.0",
+      "copyright": "By L. Burget, P. Pálka and H. Bredin, after https://github.com/BUTSpeechFIT/VBx",
+      "role": "Which voice of a meeting is which",
+      "integration": "followed by our own code in services/voice/speakers"
+    },
+    {
+      "id": "kaldi-fbank",
+      "package": "Kaldi (its bands of sound)",
+      "version": "as computed by kaldi-native-fbank 1.24.0",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2009-2012 Karel Vesely; 2009-2011 Phonexia s.r.o., Microsoft Corporation; 2016 Johns Hopkins University (author: Daniel Povey)",
+      "role": "What the network of the voices reads",
+      "integration": "followed by our own code in services/voice/speakers"
     }
   ],
   "pythonPackages": [
@@ -604,6 +632,12 @@
         "windows-x64",
         "windows-arm64"
       ]
+    },
+    {
+      "component": "Eigen (in ONNX Runtime)",
+      "license": "MPL-2.0",
+      "source": "https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33",
+      "why": "Compiled by Microsoft into the WebAssembly file that tells voices apart. Cocoon does not change it. The MPL covers its own files only: what is built with them keeps its licence."
     }
   ],
   "vendorRedistributables": [

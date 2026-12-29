@@ -217,6 +217,12 @@ describe("the files and the program of the voice", () => {
     assert.ok(args.includes("--offline"));
     assert.deepEqual(files.map(({ filename }) => profileFor(filename).family), ["unknown", "unknown"], "it is not taken for the assistant");
   });
+  it("what tells voices apart comes with the others, and only where meetings are offered", (t) => {
+    const shipped = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../manifests/voice.v1.json"), "utf8"));
+    assert.deepEqual(shipped.speakers.files.map(({ role }) => role), ["segmentation", "embedding", "plda", "transform"]);
+    const bytes = (meetings) => withVoice(t, (manifest) => ({ ...manifest, meetings, speakers: shipped.speakers })).voice.status().bytes;
+    assert.deepEqual([bytes(false), bytes(true)], [19, 19 + 32_804_802]);
+  });
   it("the files come after a yes, are told as they come, and are then there", async (t) => {
     const { voice, events, dir, ready } = withVoice(t);
     assert.deepEqual(voice.status(), { state: "missing", bytes: 19, keptBytes: 0, meetings: true });
