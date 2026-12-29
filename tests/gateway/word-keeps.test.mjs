@@ -47,6 +47,21 @@ const last = p(r("Nobody touches "), '<w:proofErr w:type="spellStart"/>', r("thi
 const second = [r("The audit"), note(1), r(" follows "), link("the terms"), r(" of May.")];
 
 describe("the words of a Word file that go to another paragraph", () => {
+  it("words typed after a date or a page number stand after it, or Word would erase them with its next count", () => {
+    const field = (text) => [mark("begin"), "<w:r><w:instrText>PAGE</w:instrText></w:r>", mark("separate"), r(text), mark("end")];
+    const type = (bytes, text) => saved(bytes, ([block]) => [say(block, text)]).body;
+    const last = word(p(r("Page "), ...field("3")));
+    same(type(last, "Page 3 of our report"), p(r("Page "), ...field("3"), r(" of our report")));
+    const middle = word(p(r("Page "), ...field("3"), r(" of 9")));
+    same(type(middle, "Page 3 and more of 9"), p(r("Page "), ...field("3"), r(" and more of 9")));
+    // Typed before it, and one letter after: nothing goes in.
+    same(type(last, "See page 3"), p(r("See page "), ...field("3")));
+    same(type(last, "Page 3."), p(r("Page "), ...field("3"), r(".")));
+    // A note after the field stays there.
+    const noted = word(p(...field("3"), note(1)));
+    same(type(noted, "3 pages"), p(...field("3"), note(1), r(" pages")));
+  });
+
   it("Backspace: two paragraphs in one keep the note and the link of the second", () => {
     const { body, warnings } = saved(word(p(r("It begins here. ")), p(...second), last), join(0));
     same(body, p(r("It begins here. "), ...second) + last);
