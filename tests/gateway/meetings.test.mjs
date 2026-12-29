@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { SOUND } from "../../packages/shared/dist/index.js";
 import { load } from "./_dist.mjs";
 import { ask, DESK, device, everything, fakes, freePort, pause, PHONE } from "./_http.mjs";
@@ -16,6 +16,7 @@ const { createVoice } = await load("services/voice/index.js");
 const { createBus } = await load("gateway/bus.js");
 const { createVault } = await load("gateway/vault.js");
 const { createFileKeeper } = await load("gateway/keeper.js");
+const { createSessions } = await load("gateway/sessions.js");
 const { createGateway } = await load("gateway/server.js");
 const refuses = (code) => (error) => error.code === code && Boolean(error.words.en && error.words.fr);
 
@@ -40,7 +41,7 @@ afterEach(() => {
 /** Cocoon, begun again on the same disk each time. */
 function start(more = {}) {
   vault = createVault({ dir: path.join(root, "vault"), keeper: createFileKeeper(root) });
-  const sessions = { get: (id) => (id.startsWith("s_") ? {} : assert.fail("no such conversation")) };
+  const sessions = { get: (id) => (id.startsWith("s_") ? {} : assert.fail("no such conversation")), used: () => undefined };
   const made = createRecordings({ vault, bus, sessions, read: listener, assertFree: () => undefined, onOpen: () => undefined, hasRoom: () => true, ...more });
   open.push(made);
   return made.port;
@@ -278,13 +279,56 @@ describe("a meeting", () => {
     await pause(50);
     assert.deepEqual([kept, filesOf().filter((file) => file.includes("recording")).length], [5, 1], "only the other meeting is left");
   });
+
+  it("keeps its conversation as a message does: one that is old is not swept while a meeting is recorded, typed in or named", () => {
+    const day = 86_400_000;
+    mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+    try {
+      const own = createVault({ dir: path.join(root, "vault"), keeper: createFileKeeper(root) });
+      const sessions = createSessions({ vault: own, bus, settings: { get: () => ({ keepHistoryDays: 30 }) }, docSummary: () => null, dropDoc: () => undefined });
+      const port = start({ sessions });
+      const { id: sessionId } = sessions.create({ origin: "desktop" });
+      const { id } = port.begin(sessionId, "Board");
+      for (const act of [() => port.pause(id), () => port.resume(id), () => port.add(id, 0, tenSeconds(talk(5))[0]), () => port.type(id, "ask the city"), () => port.patch(id, { names: { 1: "Ada" } }), () => port.finish(id)]) {
+        mock.timers.tick(29 * day);
+        act();
+        mock.timers.tick(2 * day);
+        sessions.sweep();
+        assert.equal(port.of(sessionId).length, 1, String(act));
+      }
+      mock.timers.tick(31 * day);
+      sessions.sweep();
+      assert.deepEqual([port.of(sessionId), filesOf().filter((file) => file.includes("recording"))], [[], []], "left for 31 days, it goes with its sound");
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it("deleted while a file of it is held: it is gone for the person, and the next start deletes the rest", async () => {
+    const port = start();
+    const { id } = port.begin("s_1", "Secret budget");
+    tenSeconds(talk(28)).forEach((wav, part) => port.add(id, part, wav));
+    port.finish(id);
+    await settled(port, id);
+    const { remove } = vault;
+    let held = 0;
+    vault.remove = (name) => (name.endsWith("-1") ? assert.fail(`busy ${(held += 1)}`) : remove(name));
+    const log = mock.method(console, "error", () => undefined);
+    bus.emit({ type: "session_deleted", sessionId: "s_1" });
+    log.mock.restore();
+    assert.equal(held, 1);
+    assert.deepEqual([port.of("s_1"), events.at(-1).type], [[], "recording_deleted"]);
+    assert.ok(filesOf().some((file) => file.includes("recording")));
+    assert.deepEqual(start().of("s_1"), []);
+    assert.deepEqual(filesOf().filter((file) => file.includes("recording")), []);
+  });
 });
 
 describe("a meeting and the rest of the voice", () => {
   it("needs the files of the voice, shares its program and its microphone, and outlives it", async () => {
     const { manifestPath, notes } = makeVoice(root);
     const made = () => {
-      const voice = createVoice({ bus, vault: createVault({ dir: path.join(root, "vault"), keeper: createFileKeeper(root) }), sessions: { get: () => ({}) }, dir: path.join(root, "voice"), binDir: root, manifestPath, onMeeting: () => (rested += 1) });
+      const voice = createVoice({ bus, vault: createVault({ dir: path.join(root, "vault"), keeper: createFileKeeper(root) }), sessions: { get: () => ({}), used: () => undefined }, dir: path.join(root, "voice"), binDir: root, manifestPath, onMeeting: () => (rested += 1) });
       open.push(voice);
       return voice;
     };

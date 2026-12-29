@@ -19,7 +19,7 @@ interface VoiceManifest extends Pick<ModelVariantSpec, "id" | "repo" | "revision
 interface VoiceDeps {
   bus: Bus;
   vault: Vault;
-  sessions: Pick<SessionsPort, "get">;
+  sessions: Pick<SessionsPort, "get" | "used">;
   /** A meeting begins: what else holds memory can give it back. */
   onMeeting(): void;
   /** The files stand in it, and nothing else: it is deleted with them. */

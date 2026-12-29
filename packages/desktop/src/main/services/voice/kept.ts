@@ -13,6 +13,8 @@ export interface Meeting {
   recording: Recording;
   /** How many samples each part has. */
   sizes: number[];
+  /** Deleted, though a file of it may still be there: the next start finishes. */
+  deleted?: true;
 }
 
 const RECORDS = "recordings";
@@ -24,13 +26,28 @@ export const samplesIn = ({ sizes }: Meeting): number => sizes.reduce((sum, size
 
 export function createKept(vault: Vault) {
   const words = (id: string): Words => vault.read<Words>(wordsAt(id)) ?? { read: 0, lines: [] };
+  const dropSound = ({ recording: { id }, sizes }: Meeting): void => sizes.forEach((_size, part) => vault.remove(soundAt(id, part)));
+
+  /** All of it, the record last. Windows may hold a file for a moment: the record then says that the meeting is gone. */
+  const remove = (one: Meeting): void => {
+    const { id } = one.recording;
+    try {
+      vault.keep(nameOf(id), { ...one, deleted: true });
+      dropSound(one);
+      vault.remove(wordsAt(id));
+      vault.remove(nameOf(id));
+    } catch (error) {
+      console.error("[meetings] a file could not be deleted: the next start tries again", error);
+    }
+  };
 
   return {
     /** A window that was recording when Cocoon ended is no longer there. */
     all(): Meeting[] {
       return vault.list(RECORDS).flatMap((name) => {
         const one = vault.read<Meeting>(name);
-        if (!one) return [];
+        if (one?.deleted) remove(one);
+        if (!one || one.deleted) return [];
         const { recording } = one;
         const left = recording.state === "recording" ? { state: "paused" as const, reason: "microphone" as const } : {};
         return [{ ...one, recording: { ...recording, ...left, lines: recording.state === "ready" ? recording.lines : words(recording.id).lines.length } }];
@@ -54,12 +71,8 @@ export function createKept(vault: Vault) {
       }
       return out;
     },
-    dropSound: ({ recording: { id }, sizes }: Meeting): void => sizes.forEach((_size, part) => vault.remove(soundAt(id, part))),
-    remove(one: Meeting): void {
-      this.dropSound(one);
-      vault.remove(wordsAt(one.recording.id));
-      vault.remove(nameOf(one.recording.id));
-    },
+    dropSound,
+    remove,
   };
 }
 
