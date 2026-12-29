@@ -1,8 +1,9 @@
 import type { Images } from "@cocoon/gateway";
 import type { Bilingual, Block } from "@cocoon/shared";
-import { viewDocx, type Unit } from "./docxRead.js";
+import { atomsOf, viewDocx, type Unit } from "./docxRead.js";
+import { carry, movable, type OldParagraph } from "./docxCarry.js";
 import { newTable, syncTable } from "./docxTable.js";
-import { baseLook, pictureRun, setAlign, setKind, setRuns, type TextBlock } from "./docxWrite.js";
+import { baseLook, newChars, pictureRun, setAlign, setKind, setRuns, type Carried, type TextBlock } from "./docxWrite.js";
 import { warn } from "./words.js";
 import { append, child, detach, insertAfter, insertAt, isElement, topOf, xml, type XmlElement, type XmlNode } from "./xml.js";
 
@@ -35,6 +36,23 @@ function steady(order: number[]): Set<number> {
   return kept;
 }
 
+/** What the texts take from the paragraphs of others. Nobody touched the rest: nothing leaves it. */
+function carriedBy(units: Unit[], blocks: Block[], unitOf: (b: Block) => Unit | null, kept: Set<Unit>): { texts: Map<Block, Carried>; unsure: boolean } {
+  const written = blocks.filter(isText);
+  const placeOf = new Map(written.map((block, i) => [unitOf(block), i] as const));
+  const gone = new Set(units.flatMap((unit) => (unit.picture && !kept.has(unit) ? [unit.picture] : [])));
+  const still = new Set<Block>();
+  const olds = units.flatMap((unit): OldParagraph[] => {
+    if (!isText(unit.block)) return [];
+    const to = placeOf.get(unit) ?? -1;
+    const atoms = to >= 0 && same(unit.block.runs, written[to].runs) ? null : movable(unit.element, gone);
+    if (to >= 0 && !atoms) still.add(written[to]);
+    return [{ to, atoms: atoms ?? [] }];
+  });
+  const { texts, unsure } = carry(olds, written.map((block) => (still.has(block) ? [] : newChars(block.runs).map(({ char }) => char))));
+  return { texts: new Map([...texts].map(([i, carried]) => [written[i], carried])), unsure };
+}
+
 /**
  * Makes a Word file say what the workspace says. Blocks are found again by their id; what did not
  * change is not touched, so styles, headers, pictures and comments stay as they were.
@@ -54,6 +72,9 @@ export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Im
   const model = (b: Block): XmlElement | null => units.find((u) => !u.picture && kindOf(u.block) === kindOf(b))?.element ?? null;
   const models = new Map(blocks.map((b) => [b, model(b)] as const));
   const looks = new Map([...models].map(([b, m]) => [b, isText(b) ? baseLook(m) : ""]));
+
+  const carried = carriedBy(fresh ? [] : units, blocks, unitOf, kept);
+  if (carried.unsure) warnings.add(warn.unsurePlace);
 
   const elements = [...new Set(units.map((u) => u.element))];
   const order = [...new Set(blocks.map((b) => unitOf(b)?.element).filter((e): e is XmlElement => Boolean(e)))];
@@ -95,12 +116,13 @@ export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Im
   /** Gives back the last piece it stands on: the caption when one was added. */
   function change(unit: Unit, block: Block): XmlElement {
     if (same(plain(unit.block), plain(block))) return unit.element;
-    if (block.type === "table") syncTable(unit.element, block.headers, block.rows);
-    else if (block.type === "image") describe(unit.picture!, block.alt);
+    if (block.type === "table") {
+      if (syncTable(unit.element, block.headers, block.rows)) warnings.add(warn.unsurePlace);
+    } else if (block.type === "image") describe(unit.picture!, block.alt);
     else if (isText(unit.block)) {
       if (kindOf(unit.block) !== kindOf(block)) setKind(pack, unit.element, block, models.get(block) ?? null);
       else if (block.type === "paragraph") setAlign(unit.element, block.align);
-      if (!same(unit.block.runs, block.runs)) setRuns(unit.element, block.runs);
+      if (!same(unit.block.runs, block.runs)) setRuns(unit.element, block.runs, new Set(), "", carried.texts.get(block));
     }
     if (block.type !== "image" || !block.caption) return unit.element;
     const words = caption(block.caption);
@@ -123,7 +145,7 @@ export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Im
       return paragraph;
     }
     setKind(pack, paragraph, block, models.get(block) ?? null);
-    setRuns(paragraph, block.runs, new Set(), looks.get(block));
+    setRuns(paragraph, block.runs, new Set(), looks.get(block), carried.texts.get(block));
     return paragraph;
   }
 
@@ -170,6 +192,8 @@ function clean(units: Unit[], kept: Set<Unit>): void {
     const words = own.find((u) => !u.picture);
     if (words && !kept.has(words)) setRuns(element, [], pictures);
     else for (const picture of pictures) detach(picture);
+    // Its words are in another paragraph, and its pictures went with them.
+    if (words && !kept.has(words) && !atomsOf(element).length && !(props && child(props, "w:sectPr"))) detach(element);
   }
 }
 

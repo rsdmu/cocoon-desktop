@@ -2,6 +2,7 @@ import path from "node:path";
 import { strToU8 } from "fflate";
 import type { Block, TextRun } from "@cocoon/shared";
 import type { DocxPackage } from "./docxParts.js";
+import { continued } from "./docxMatch.js";
 import { answered, isAsking, lookOfAnswer, release, shellOf } from "./docxControl.js";
 import { atomsOf, flagsOf, type Atom, type Wrap } from "./docxRead.js";
 import {
@@ -11,7 +12,7 @@ import {
 
 /** Writing words into the paragraphs of a Word file while their look stays. */
 export type TextBlock = Exclude<Block, { type: "table" | "image" }>;
-interface NewChar {
+export interface NewChar {
   char: string;
   /** Absent: keeps the look of its neighbour. */
   flags?: Omit<TextRun, "text">;
@@ -38,63 +39,41 @@ function withFlags(look: string, flags: Omit<TextRun, "text">): string {
   return props.children.length ? writeXml(props) : "";
 }
 
-const newChars = (runs: TextRun[]): NewChar[] =>
+export const newChars = (runs: TextRun[]): NewChar[] =>
   runs.flatMap(({ text, ...flags }) => [...text.replace(/\r\n?/g, "\n")].map((char) => ({ char, flags })));
 
 export const plainChars = (text: string): NewChar[] => [...text].map((char) => ({ char }));
 
-export function setRuns(paragraph: XmlElement, runs: TextRun[], dropped: Set<XmlNode> = new Set(), look = ""): void {
-  setChars(paragraph, newChars(runs), dropped, look);
+export function setRuns(paragraph: XmlElement, runs: TextRun[], dropped: Set<XmlNode> = new Set(), look = "", carried?: Carried): void {
+  setChars(paragraph, newChars(runs), dropped, look, carried);
 }
 
-const MAX_COMPARED = 1500;
-
-/** For each new character, the old one it continues, or -1. Whole words are compared, not letters. */
-function continued(old: string[], now: string[]): Int32Array {
-  const from = new Int32Array(now.length).fill(-1);
-  let head = 0;
-  while (head < old.length && head < now.length && old[head] === now[head]) from[head] = head++;
-  let tail = 0;
-  while (tail < old.length - head && tail < now.length - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) {
-    tail += 1;
-    from[now.length - tail] = old.length - tail;
-  }
-  const wordsOf = (chars: string[], end: number) => {
-    const words: Array<{ text: string; at: number }> = [];
-    for (let i = head; i < end; i += 1) {
-      const joins = i > head && /[\p{L}\p{N}]/u.test(chars[i]) && /[\p{L}\p{N}]/u.test(chars[i - 1]);
-      if (joins) words.at(-1)!.text += chars[i];
-      else words.push({ text: chars[i], at: i });
-    }
-    return words;
-  };
-  const a = wordsOf(old, old.length - tail);
-  const b = wordsOf(now, now.length - tail);
-  if (!a.length || !b.length || a.length > MAX_COMPARED || b.length > MAX_COMPARED) return from;
-  const best = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      best[i][j] = a[i].text === b[j].text ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
-    }
-  }
-  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
-    if (a[i].text === b[j].text) {
-      [...a[i].text].forEach((_, k) => (from[b[j].at + k] = a[i].at + k));
-      i += 1;
-      j += 1;
-    } else if (best[i + 1][j] >= best[i][j + 1]) i += 1;
-    else j += 1;
-  }
-  return from;
+/** What comes to a paragraph from its own old words and from those of others. */
+export interface Carried {
+  atoms: Atom[];
+  /** For each new character, the old one it continues among `atoms`, or -1. */
+  from: Int32Array;
+  /** The controls and fields that left a part of their words elsewhere. */
+  cut: ReadonlySet<Wrap>;
 }
+
+/** Among the marks between two characters, where those that belong to the first one end. */
+export function marksUntil(atoms: Atom[], start: number, belongs: (atom: Atom) => boolean): number {
+  let end = start;
+  for (let at = start; atoms[at] && atoms[at].char === undefined; at += 1) if (belongs(atoms[at])) end = at + 1;
+  return end;
+}
+
+const isNote = ({ node }: Atom): boolean => Boolean(node && isElement(node) && /^w:(footnote|endnote|comment)Reference$/.test(node.name));
 
 /** Only the words that changed are written again; the others keep their font, link and colour. */
-export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<XmlNode>, look = ""): void {
-  const atoms = atomsOf(paragraph).filter((a) => !a.node || !dropped.has(a.node));
+export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<XmlNode>, look = "", carried?: Carried): void {
+  const atoms = carried?.atoms ?? atomsOf(paragraph).filter((a) => !a.node || !dropped.has(a.node));
   const old = atoms.filter((a) => a.char !== undefined);
-  const from = continued(old.map((a) => a.char!), chars.map((c) => c.char));
-  const asBefore = old.length === from.length && from.every((i, j) => i === j);
+  const from = carried?.from ?? continued(old.map((a) => a.char!), chars.map((c) => c.char));
+  const asBefore = !carried && old.length === from.length && from.every((i, j) => i === j);
   const changed = asBefore ? new Set<Wrap | null>() : changedWraps(paragraph, old, from);
+  carried?.cut.forEach((wrap) => changed.add(wrap));
   // The characters of one run share their flags: the look is worked out once for all of them.
   let known: { base: string; flags: NewChar["flags"]; look: string } = { base: "", flags: undefined, look: "" };
   const styled = (base: string, { flags }: NewChar): string => {
@@ -121,6 +100,8 @@ export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<X
     const replaced = next > passed ? old[passed] : undefined;
     // A picture or a mark that stood before the old words stays before the new ones.
     if (replaced) for (; atoms[at] !== replaced; at += 1) result.push(atoms[at]);
+    // The mark of a note stays on the word before it (« audit¹ »), not on those typed after.
+    else if (before) for (const end = marksUntil(atoms, at, isNote); at < end; at += 1) result.push(atoms[at]);
     const like = replaced ?? before ?? after ?? { look, wrap: null };
     const base = lookOfAnswer(paragraph, like);
     // Words typed at the edge of a link are not part of it.
