@@ -159,7 +159,7 @@ const ASKED_BY = /\bfor whom (?:this|the) .{2,60} (?:is|are) (?:being )?(?:asked
 export const CARE_OF = /\b(?:in )?care of\b|\bc\/o\b|\ba\/s\b|\baux (?:bons )?soins de\b/;
 
 /** « A-number » is a number. */
-const isSomeone = (word: string, form = SOMEONE): boolean => form.test(word) && !THINGS.has(word.replace(/s$/, "").replace(/^.*-/, ""));
+export const isSomeone = (word: string, form = SOMEONE): boolean => form.test(word) && !THINGS.has(word.replace(/s$/, "").replace(/^.*-/, ""));
 /** Fewer endings, for a title: « Travail communautaire » names nobody. */
 const IN_TITLE = /[a-z]{3}(?:er|or|ist|ian|ant|eur|euse|trice|iste)s?$|^(?:designee|trustee|nominee|advisee|assignee|appointee|consignee|payee)s?$/;
 /** They may be the one who fills in the form. */
@@ -174,17 +174,24 @@ const IN_TITLES = words("official decedent business enterprise corporation entit
 const OF_THE_WRITER = /\b(?:accounts?|comptes?|autorite|authority|household|menage|family|famille|stay|sejour|trip|voyage|visit|visite|move|demenagement|change|changement|marriage|mariage|home|residence|domicile|membership|participation)\b/;
 /** « Other material advisors »: more of them, whoever fills in the form. */
 const MORE_OF_THEM = /^(?:other|additional|autres) (?:[a-z-]+ ){0,2}?([a-z-]+s)\b/;
+/** « Investors included in this request », « The builder and their family »: whoever it is stands before. */
+const CLAUSE = /(?<=[a-z]{3}) (?:(?:[a-z]+ed )?(?:in|on|by|under|from|at|as|to|for|with|who|that)|(?:and|et) (?:their|his|her|leurs?|ses|sa|son))\b.*$/;
 /** « Sewage system installer information », « E. Builder », « Renseignements sur l'installateur »: a title that names someone else. */
 export function strangerIn(title: string): string {
+  // « Information on the builder. Mailing address and contact information »: the closest heading that names someone.
+  const headings = title.split(". ");
+  if (headings.length > 1) return strangerIn(headings.findLast((one) => strangerIn(one) || namesWhoAsks(one)) ?? "");
   const more = MORE_OF_THEM.exec(title)?.[1] ?? "";
   if (isSomeone(more, IN_TITLE) || asks(more)) return more;
-  const said = title.replace(/\b(?:informations?|info|identification|details|renseignements|coordonnees|name|nom|contact|(?:mailing |physical |street )?address|sur|of|the|la|le|les)\b|\b[dl]'/g, " ").replace(/ (?:for|of|de|du|des|au|aux|who|that|which|where|with|qui|avec|chez)\b.*$/, "").trim().split(/[^a-z-]+/).filter(Boolean);
+  const named = title.replace(/\b(?:informations?|info|identification|details|renseignements|coordonnees|name|nom|contact|(?:mailing |physical |street )?address|sur|of|the|la|le|les)\b|\b[dl]'/g, " ");
+  const said = named.replace(/ (?:for|of|de|du|des|au|aux|who|that|which|where|with|qui|avec|chez)\b.*$/, "").trim().split(/[^a-z-]+/).filter(Boolean);
   const [first, last] = [said[0] ?? "", said.at(-1) ?? ""];
   // « Information about the certifying official »: whoever it is, the form says « the », and not « your ».
   const about = ABOUT_THE.exec(title)?.[1]?.replace(/ (?:for|of|who|whom|de|du|des|qui|to|in|on|with|from)\b.*$/, "") ?? "";
   if (about && !OF_THE_WRITER.test(about) && !A_FORM.test(about) && !about.split(/[^a-z-]+/).some(asks)) return about;
   const names = (word: string): boolean => isSomeone(word, IN_TITLE) || SOME.has(word) || IN_TITLES.has(word);
-  const one = names(last) ? last : FRENCH_WORDS.test(title) && names(first) ? first : "";
+  const head = /([a-z-]+)$/.exec(named.replace(CLAUSE, "").trim())?.[1] ?? "";
+  const one = names(last) ? last : (FRENCH_WORDS.test(title) || /(?:eur|euse|trice)s?$/.test(first)) && names(first) ? first : isSomeone(head, IN_TITLE) ? head : "";
   return asks(one) ? "" : one;
 }
 

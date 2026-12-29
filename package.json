@@ -54,6 +54,7 @@
     "test:harness": "node --test \"tests/harness/*.test.mjs\"",
     "test:ui": "npm run test --workspace=packages/desktop",
     "test:gateway": "node --test \"tests/gateway/*.test.mjs\"",
+    "test:trained": "node --test \"tests/trained/*.test.mjs\"",
     "test:e2e": "pytest tests/test_workspace_e2e.py"
   },
   "engines": {
