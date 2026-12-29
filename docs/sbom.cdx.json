@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:9b060446-6e61-5e40-ba8d-90238b7fa62b",
+  "serialNumber": "urn:uuid:3ddd2dda-6b5c-5530-9f6b-4306fe9beef4",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -391,6 +391,75 @@
         {
           "name": "cocoon:integration",
           "value": "inside app/dist/renderer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pyannote.audio (its grouping of voices)",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 CNRS",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Which voice of a meeting is which"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "followed by our own code in services/voice/speakers"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "VBx of BUT Speech@FIT (its grouping of voices)",
+      "version": "as in pyannote.audio 4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "By L. Burget, P. Pálka and H. Bredin, after https://github.com/BUTSpeechFIT/VBx",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "Which voice of a meeting is which"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "followed by our own code in services/voice/speakers"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Kaldi (its bands of sound)",
+      "version": "as computed by kaldi-native-fbank 1.24.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2009-2012 Karel Vesely; 2009-2011 Phonexia s.r.o., Microsoft Corporation; 2016 Johns Hopkins University (author: Daniel Povey)",
+      "properties": [
+        {
+          "name": "cocoon:role",
+          "value": "What the network of the voices reads"
+        },
+        {
+          "name": "cocoon:integration",
+          "value": "followed by our own code in services/voice/speakers"
         }
       ]
     },
@@ -5323,6 +5392,44 @@
     },
     {
       "type": "library",
+      "name": "onnxruntime-common",
+      "version": "1.31.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/onnxruntime-common@1.31.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "17e9e760d890b66349f7957a47f8ac049aa2569740342aec30483539a17e0646e5dc602dcd62d1ecd835ecb77442d62d609ca8b4e1cf2733909f563a3cb663a6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "onnxruntime-web",
+      "version": "1.31.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/onnxruntime-web@1.31.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e46787f9b590f87c4cd74cfb7ab1a5b16aabcabc0c6d2be6ff5b6422c2934f8f20d1f235f555d5542e37e6de2ded5b0f75241e4bb366b993d7ad0ef793cd9447"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "pako",
       "version": "1.0.11",
       "licenses": [
@@ -5824,6 +5931,166 @@
         {
           "name": "cocoon:size_bytes",
           "value": "383457888"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "segmentation.onnx",
+      "version": "defe86adf9df",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7685bc5f1e4511cba0184c9eb54e47848e871408f6d18fadf9811b9abc8941dd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "speakers"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "pyannote-community-1"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "segmentation"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "daniel-g-c/scriba-models"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "5984564"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "embedding.onnx",
+      "version": "defe86adf9df",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "de40fb83e3378845941a5dc6ee4a59776ec58649f8c2ebbb7c82131561ac3f4a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "speakers"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "pyannote-community-1"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "embedding"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "daniel-g-c/scriba-models"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "26552010"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "plda.npz",
+      "version": "defe86adf9df",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b77bcd840692710dd3496f62ecfeed8d8e5f002fd991b785079b244eab7d255"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "speakers"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "pyannote-community-1"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "plda"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "daniel-g-c/scriba-models"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "133852"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "xvec_transform.npz",
+      "version": "defe86adf9df",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "speakers"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "pyannote-community-1"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "transform"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "daniel-g-c/scriba-models"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "134376"
         }
       ]
     }

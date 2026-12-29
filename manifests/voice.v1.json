@@ -24,5 +24,44 @@
       "sizeBytes": 383457888,
       "sha256": "8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c"
     }
-  ]
+  ],
+  "speakers": {
+    "id": "pyannote-community-1",
+    "license": "CC-BY-4.0",
+    "baseModel": "pyannote/speaker-diarization-community-1",
+    "credit": "By pyannote / CNRS (who speaks in a window), WeSpeaker (the voices, learned on VoxCeleb) and BUT Speech@FIT (the tables). Converted to ONNX by daniel-g-c. https://creativecommons.org/licenses/by/4.0/",
+    "quantization": "none",
+    "repo": "daniel-g-c/scriba-models",
+    "revision": "defe86adf9df365e3ebd70943e5608147d40fe8b",
+    "files": [
+      {
+        "role": "segmentation",
+        "filename": "segmentation.onnx",
+        "url": "https://huggingface.co/daniel-g-c/scriba-models/resolve/defe86adf9df365e3ebd70943e5608147d40fe8b/segmentation.onnx",
+        "sizeBytes": 5984564,
+        "sha256": "7685bc5f1e4511cba0184c9eb54e47848e871408f6d18fadf9811b9abc8941dd"
+      },
+      {
+        "role": "embedding",
+        "filename": "embedding.onnx",
+        "url": "https://huggingface.co/daniel-g-c/scriba-models/resolve/defe86adf9df365e3ebd70943e5608147d40fe8b/embedding.onnx",
+        "sizeBytes": 26552010,
+        "sha256": "de40fb83e3378845941a5dc6ee4a59776ec58649f8c2ebbb7c82131561ac3f4a"
+      },
+      {
+        "role": "plda",
+        "filename": "plda.npz",
+        "url": "https://huggingface.co/daniel-g-c/scriba-models/resolve/defe86adf9df365e3ebd70943e5608147d40fe8b/plda.npz",
+        "sizeBytes": 133852,
+        "sha256": "9b77bcd840692710dd3496f62ecfeed8d8e5f002fd991b785079b244eab7d255"
+      },
+      {
+        "role": "transform",
+        "filename": "xvec_transform.npz",
+        "url": "https://huggingface.co/daniel-g-c/scriba-models/resolve/defe86adf9df365e3ebd70943e5608147d40fe8b/xvec_transform.npz",
+        "sizeBytes": 134376,
+        "sha256": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f"
+      }
+    ]
+  }
 }
