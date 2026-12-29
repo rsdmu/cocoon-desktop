@@ -63,6 +63,10 @@ function wordsOf(text: string, said: string): Words {
   return languageOf(text, /[à-ÿœ]/i.test(text) ? "fr" : "en") === "fr" ? FR : EN;
 }
 
+/** Of somebody near, no day and no place: « my son plays in Laval on Saturdays » says when nobody is home. */
+const AT_TIMES = new RegExp(`\\d|\\b(?:${DAYS}|${MONTHS}|every|each|always|often|until|weekends?|weeks?|evenings?|nights?|mornings?|afternoons?|days?|months?|shifts?|chaque|tou(?:s|tes) les|souvent|jusqu|fins? de semaine|week-ends?|semaines?|soirs?|soirees?|nuits?|matins?|midis?|jours?|mois|quarts?)\\b`);
+const ELSEWHERE = /\b(?:in|near|outside|à|au|aux|en|près de) \p{Lu}/u;
+
 /** It says one of the things that serve, and nothing else is said of anybody. */
 export function serves(text: string): boolean {
   const said = fold(text).replace(/’/g, "'");
@@ -77,6 +81,8 @@ export function serves(text: string): boolean {
     // Counted from the end: « sœur » is longer once it is folded.
     return both ? ofSelf(rest.slice(both[0].length)) : words.kinDoes.test(rest) || NAMED.test(text.slice(text.length - rest.length));
   };
-  if (!own.length && !kin.length) return everyone.length > 0 || words.thing.test(said) || words.work.test(said) || ROLE.test(text);
+  if (!own.length && !kin.length) return (everyone.length > 0 && !AT_TIMES.test(said) && !ELSEWHERE.test(text)) || words.thing.test(said) || words.work.test(said) || ROLE.test(text);
+  const isTogether = kin.some((one) => TOGETHER.test(after(one)));
+  if (everyone.length && !isTogether && (AT_TIMES.test(said) || ELSEWHERE.test(text))) return false;
   return own.every((one) => ofSelf(after(one))) && kin.every((one) => ofKin(after(one)));
 }

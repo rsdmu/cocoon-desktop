@@ -65,6 +65,8 @@ describe("what the daily review may read", () => {
       "We are two months behind on rent", "I earn 45,000 a year", "The Roys never pay on time", "My son failed math", "Je gagne 45 000 par année", "Mon fils a échoué son examen",
       // Said without one word that a list would have.
       "Dad puts his under the loose stone", "Kevin from upstairs can help you with that at any hour", "Every February we go to my brother’s", "My sister does a double on Saturdays", "Our biggest client argues over every bill", "My son won’t answer my calls", "I get dizzy on the stairs",
+      "My son plays hockey in Laval on Saturdays", "My wife teaches at the college every evening", "The shop closes for all of August", "The shed by the pool is open all season", "The deposit goes to the bank on Fridays at three", "Rosa signs the cheques", "The bank calls about the loan", "My cousin works for us off the books",
+      "Ma fille étudie à Québec du lundi au jeudi", "Mon mari travaille de soir", "Le chalet de l’équipe reste ouvert tout l’été", "Le café ferme tout le mois d’août", "L’argent du bar part le lundi matin", "La banque nous rappelle chaque semaine",
       "Mon chum est dans le Nord deux semaines par mois", "Le vendredi, on revient tard des quilles", "Ma sœur et moi, on se parle plus", "Mémère oublie le rond allumé", "Mon frère m’en demande chaque mois",
       "Nobody is home on Tuesdays", "We are in Florida every winter", "We leave for the cottage every weekend", "Ma mère est seule le mardi",
     ]) assert.deepEqual(read(message), [], message);

@@ -27,6 +27,19 @@ const ABSENT = oneOf(
   "alone|empty|away|vacant|unoccupied|unattended|vacations?|holidays?|abroad|out of (?:town|the (?:country|house|office))|travel(?:s|ling|ing)?|cottage|chalet|cabin|florida|snowbirds?|down south|nobody|no one|no-one|(?:not|never|isn't|aren't|rarely) (?:at )?(?:home|there|in|around)|leaves? (?:the house|home|for)|gone|asleep|sleeps?|naps?|napping|deserted|unstaffed|quiet|(?:only|just) (?:me|one)\\b|the only|not a soul|until late|weeks? (?:on|off|out of|in)\\b|days? out of|(?:the|our|my|his|her|their) house(?! style| wine)|flat|by (?:myself|himself|herself|themselves)|(?<!day )nights?",
   "seule?s?|vides?|inoccupee?s?|absente?s?|absences?|sans surveillance|vacances|conges?|a l'etranger|en voyage|voyagent?|floride|dans le sud|personne|quitte\\w*|part (?:le|chaque|tous|toutes|en|pour)|partent|dort|dorment|sieste|desert\\w*|(?:pas|plus) un chat|tranquilles?|(?:semaines?|jours?|mois) sur|(?:la|notre|ma|sa|leur) maison(?! d)|logement|nuits?",
 );
+/** What a list of words does not hold, for each word is harmless alone. */
+const TOGETHER_THEY_SAY = [
+  // Closed for a month, open all season: nobody is there, or anybody may go in.
+  /\b(?:clos(?:e[sd]?|ing)|shuts?|ferme\w*)\b.*\b(?:january|february|march|april|may|june|july|august|september|october|november|december|months?|summer|winter|season|weeks?|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|ete|hiver|saison|semaines?|fetes)\b/,
+  /\b(?:sheds?|huts?|barns?|garages?|lock-?ups?|storage|cabins?|remises?|cabanons?|cabanes?(?! a sucre)|granges?|hangars?)\b/, /\b(?:left|stays?|kept|always|remains?) open\b|\b(?:reste\w*|toujours|laissee?s?) ouverte?s?\b/,
+  // Money and papers on their way, and who may sign for them.
+  /\b(?:cheques?|checks|envelopes?|enveloppes?|bank run|armou?red|night deposit|paperwork|to the bank|a la banque|recettes? (?:de|du) (?:la |le )?(?:journee|semaine|jour|soir)|sac de la)\b/, /\b(?:deposits?|depots?|money|argent)\b.*\b(?:goes?|leaves?|runs?|made|taken|picked|part(?:ent)?|se fait|porte\w*|ramasse\w*)\b/,
+  /\b(?:two|both|joint|second|deux|double|seconde) signatures?\b|\bsigning (?:officer|authority|power)|\bsignataires?\b|\bpower of attorney\b|\bprocuration\b|\bsign(?:s|e|ent)? (?:the |our |all |les |nos |tous les )?(?:cheques?|contracts?|leases?|contrats?|baux)\b/,
+  /\b(?:banks?|collectors?|collections?|credit union|creditors?|banque|caisse|agence|recouvrement|creanciers?|huissier)\b.{0,40}\b(?:calls?|calling|phones?|writes|letters?|relance\w*|(?:r)?appelle\w*|ecri(?:t|vent)|lettres?)\b/, /\b(?:off the books|under the table|cash in hand|au noir|sous la table|de la main a la main)\b/,
+  // Help with a sickness, a name that tells more, a schooling to do again.
+  /\b(?:nurse|infirmiere?|sponsor|parrain|marraine|home care|soins a domicile|preposee?)\b.*\b(?:calls?|comes?|visits?|passe|vient|appelle|every|chaque)\b|\b(?:calls?|phones?|sees?|visits?|appelle|voit|rencontre)\b.*\b(?:nurse|infirmiere?|sponsor|parrain|marraine)\b|\b(?:helpline|hotline|crisis line|ligne d'(?:aide|ecoute)|clsc|info-sante)\b/,
+  /\b(?:birth|legal|dead|former|old) name\b|\bchang(?:ed?|es) (?:her|his|their|my) (?:first |last )?name\b|\bnom de naissance\b|\bchange de (?:pre)?nom\b/, /\b(?:redo(?:es|ing)?|retak\w+|resit\w*|(?:reprend|recommence|refait) (?:son|sa|ses|mon|ma|mes))\b/,
+];
 /** Nowhere to stay in a line: a hospital is one, but for those who work there. */
 const CARE = oneOf("clinics?|hospitals?|cliniques?|hopita(?:l|ux)|emergency|urgences?|pharmac\\w+");
 const WORKS_THERE = /\b(?:work(?:s|ing)?|teach(?:es)?|volunteers?|job|travaill\w+|enseigne\w*|benevole)\b/;
@@ -43,5 +56,5 @@ const holdsACode = (said: string): boolean =>
 /** Nobody asked for it, so it is not kept. */
 export function isNobodys(text: string): boolean {
   const said = fold(text);
-  return isSecret(text) || isPrivate(text) || holdsACode(said) || [OPENS, PRIVATE, MONEY, ABSENT].some((one) => one.test(said)) || (CARE.test(said) && !WORKS_THERE.test(said));
+  return isSecret(text) || isPrivate(text) || holdsACode(said) || [OPENS, PRIVATE, MONEY, ABSENT, ...TOGETHER_THEY_SAY].some((one) => one.test(said)) || (CARE.test(said) && !WORKS_THERE.test(said));
 }
