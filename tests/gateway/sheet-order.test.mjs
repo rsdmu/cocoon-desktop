@@ -125,3 +125,20 @@ describe("the references of a formula", () => {
     assert.deepEqual(areasRead("=A1+Other!B2:C3", "List").map(({ sheet, range }) => [sheet, range.startRow, range.endRow]), [["List", 0, 0], ["Other", 1, 2]]);
   });
 });
+
+describe("a column of amounts where some are words", () => {
+  it("is ordered by the amounts that they hold, and the cells without one go last and are told", () => {
+    const list = () => book([["Item", "Amount"], ["a", 900], ["x", "later"], ["b", "1 000 €"], ["c", "$50"], ["d", 70], ["e", null]]);
+    for (const [order, names] of [["", ["c", "d", "a", "b", "x", "e"]], [" DESC", ["b", "a", "d", "c", "x", "e"]]]) {
+      const { work, values } = after(list(), `SORT A2:B7 BY B${order}`);
+      assert.deepEqual(column(values[0], 0), names);
+      assert.equal(values[0][names.indexOf("b") + 1][1], "1 000 €", "the cell stays as it was");
+      assert.deepEqual([...work.last], [`B${names.indexOf("x") + 2} (later)`]);
+    }
+    // Numbers of apartments are no amounts.
+    const doors = after(book([["Who", "Door"], ["a", 3], ["b", "2B"], ["c", 2], ["d", 12]]), "SORT A2:B5 BY B");
+    assert.deepEqual([column(doors.values[0], 0), doors.work.last.size], [["c", "b", "a", "d"], 0]);
+    assert.match(SAY.putLast("en", "B6 (later)"), /Put last.*: B6 \(later\)\./);
+    assert.match(SAY.putLast("fr", "B6 (later)"), /Mis à la fin.*: B6 \(later\)\./);
+  });
+});

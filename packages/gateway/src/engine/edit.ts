@@ -10,7 +10,8 @@ import { decideJob, editShape, plain, someSlides, wholeDeck } from "./intent.js"
 import { kept, type Kept } from "./kept.js";
 import { clip, fold, tokens, words } from "./language.js";
 import { blocksOf, cellsOf, replaceRange, stripMarks } from "./markdown.js";
-import { addressesIn, docSource, gather, type Material } from "./material.js";
+import { addressesIn } from "./addresses.js";
+import { docSource, gather, type Material } from "./material.js";
 import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
@@ -139,9 +140,13 @@ function blockEdits(blocks: Block[], acts: Directive[]): Edit[] {
 function peopleIn(run: Run, email: EmailContent): Edit[] | null {
   const people = addressesIn(run.input.text);
   if (!people.length || !/\b(?:add|put|ajoute[rz]?|mets|mettez)\b/.test(plain(run.input.text))) return null;
-  const field = /\bcc\b/i.test(run.input.text) ? "cc" : "to";
+  const field = /\bcc\b|\b(?:in|en) cop(?:y|ie)\b/i.test(run.input.text) ? "cc" : "to";
   return [{ op: { op: "set_email", [field]: [...new Set([...email[field], ...people])] } }];
 }
+
+/** « Add bo@… in bcc »: an email has no place for a hidden copy until it leaves, and in « To » everyone would see it. */
+const asksHidden = (run: Run, doc: CanvasDoc): boolean =>
+  doc.content.kind === "email" && addressesIn(run.input.text).length > 0 && /\b(?:bcc|cci|copie (?:cachee|invisible)|(?:blind|hidden) copy)\b/.test(plain(run.input.text));
 
 const FOR_WORDS = /^(?:explain|expli\w*|tell|dis|dites|check|verifie\w*|list|liste\w*|count|compte\w*|compare\w*|summari[sz]e|sum up|resume\w*|find|trouve\w*)\b/;
 
@@ -180,6 +185,7 @@ const label = (block: Block, i: number): string => {
 
 export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const blocks = blocksIn(doc);
+  if (asksHidden(run, doc)) return run.live.note(SAY.hiddenCopy(run.locale, addressesIn(run.input.text).join(", ")));
   const fields = emailFields(run, doc);
   if (fields) return propose(run, doc, fields);
   const picked = selected(blocks, run.input.selection);

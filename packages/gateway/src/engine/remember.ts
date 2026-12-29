@@ -23,6 +23,7 @@ function forget(run: Run, { words, rest }: Extract<Asked, { act: "forget" }>): b
   const before = live.message.forgotten;
   const lines = before || input.changes ? [] : memory!.matching(words);
   // « Forget the budget »: of the work above, unless a line of the memory speaks of it.
+  if (!lines.length && !before && !input.changes && memory!.isInSettings(words)) return told(run, SAY.inWriting(run.locale), rest);
   if (!lines.length && !before) return !rest && !input.changes && isOfThem(words) && told(run, SAY.notInMemory(run.locale));
   const listed = lines.slice(0, NAMED).map(({ text }) => SAY.quoted(run.locale, clip(text, 100))).join(", ");
   if (lines.length > 1) return told(run, SAY.severalInMemory(run.locale, lines.length > NAMED ? `${listed}…` : listed), rest);
@@ -85,7 +86,7 @@ function writtenIn({ live: { message }, deps: { docs, sessions }, locale }: Run)
 export function tellOfMemory(run: Run): void {
   const { deps: { memory }, live: { message, closed }, input, session, device, locale } = run;
   if (!memory || closed) return;
-  if (run.told?.length) {
+  if (run.told?.length && run.gaveTold) {
     const given = [input.text, ...session.messages.filter(({ id }) => id !== message.id).map(({ text }) => text), ...(run.doc ? docSource(run.doc, locale).passages.map(({ text }) => text) : []), ...(run.read ?? [])].join("\n");
     const used = memory.standing({ told: run.told, written: writtenIn(run), given });
     if (used.length) message.used = used;

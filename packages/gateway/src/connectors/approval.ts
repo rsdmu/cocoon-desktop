@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import type { Approval, ConnectorId } from "@cocoon/shared";
+import { isAddress } from "../engine/addresses.js";
 import { fail, type ActionName, type OutFile, type OutMail } from "./types.js";
 
 /** The limit of the simple upload of Google and of the attachments of Microsoft. */
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_ATTACHED_BYTES = 3 * 1024 * 1024;
 const MAX_PEOPLE = 50;
-const ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 
 export type Outgoing = { action: "send_email"; mail: OutMail } | { action: "upload_file"; file: OutFile };
 
@@ -23,7 +23,7 @@ function people(value: unknown): string[] {
   if (value === undefined || value === null || value === "") return [];
   const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;]/) : [null];
   const addresses = list.map((one) => (typeof one === "string" ? one.trim() : "")).filter((one, index) => one !== "" || typeof list[index] !== "string");
-  if (addresses.length > MAX_PEOPLE || addresses.some((one) => one.length > 254 || !ADDRESS.test(one))) {
+  if (addresses.length > MAX_PEOPLE || !addresses.every(isAddress)) {
     throw invalid("An email address is not valid.", "Une adresse courriel n’est pas valide.");
   }
   return [...new Set(addresses)];

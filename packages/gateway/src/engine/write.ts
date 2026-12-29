@@ -9,7 +9,8 @@ import { piecesToBlocks, sayDoubts, viaHarness } from "./harness.js";
 import { besideOpen } from "./intent.js";
 import { fold, keywords } from "./language.js";
 import { MarkdownReader, blocksOf, stripMarks } from "./markdown.js";
-import { addressesIn, docSource, gather, senderOf, type Material } from "./material.js";
+import { addressesIn } from "./addresses.js";
+import { docSource, gather, senderOf, type Material } from "./material.js";
 import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { sheetActs } from "./sheetActs.js";
@@ -260,6 +261,7 @@ export async function writeSlides(run: Run): Promise<void> {
   if (beyond.length) run.live.note(SAY.noMore(run.locale, String(MAX_SLIDES), saysOver(beyond, run.locale, draft.doc.content.kind === "slides" ? draft.doc.content.slides : [])));
   const partial = deck.leftOut();
   if (partial.length) run.live.note(SAY.chartPart(run.locale, partial.join("; ")));
+  if (deck.unread.length) run.live.note(SAY.notOnChart(run.locale, deck.unread.slice(0, 6).join("; ") + (deck.unread.length > 6 ? "…" : "")));
   if (deck.unsure.length) run.live.note(SAY.unsureChart(run.locale, deck.unsure.slice(0, 6).join("; ")));
   closing(run, material, prompt.cut);
 }

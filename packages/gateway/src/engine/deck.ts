@@ -4,8 +4,9 @@ import { alike, commas, inDollars, ofGiven, ofItsLine, tied, untied, workedOut, 
 import { bare, worked } from "./deckMend.js";
 import { capital, cutRows, inWords, ownName, rowsOf, tableFrom, tablesIn, unrepeated } from "./deckTable.js";
 import { holds, partsOf } from "./deckRoom.js";
+import { amountIn } from "./invoices/amounts.js";
 import { slideOf } from "./draft.js";
-import { fold } from "./language.js";
+import { clip, fold } from "./language.js";
 import { stripMarks } from "./markdown.js";
 import { numbersIn } from "./sheets.js";
 
@@ -70,7 +71,9 @@ function pointOf(typed: string, given: Set<number>, locale: LocaleCode, percent:
     const value = share ? Math.round(cell.value * 1e6) / 1e4 : cell.value;
     return { value, sure: given.has(value) || ((share || percent) && isShare(value, plain, given)) };
   }
-  return null;
+  // « 50 € », « 2 000 $ CAD »
+  const amount = amountIn(plain, true);
+  return amount === null ? null : { value: amount, sure: given.has(amount) };
 }
 
 /** A total or a gap of two others that are known, or what is left of a whole that is known. */
@@ -81,7 +84,15 @@ function follows(values: number[], sure: boolean[], i: number, given: Set<number
   return others.some((a, k) => others.slice(k + 1).some((b) => same(a + b) || same(Math.abs(a - b))));
 }
 
-function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: string, title: string, before?: Before): { chart: Chart; unsure: string[]; said: string[] } | null {
+interface Drawn {
+  chart: Chart;
+  unsure: string[];
+  said: string[];
+  /** « Feb (about 15) »: the points that the chart leaves out. */
+  unread: string[];
+}
+
+function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: string, title: string, before?: Before): Drawn | null {
   const cells = line.split(/(?<!\\)\|/).map((p) => p.trim()).filter(Boolean);
   const type = TYPES.find(([, word]) => word.test(fold(cells[0] ?? "")))?.[0];
   // The whole is no part of itself.
@@ -98,13 +109,18 @@ function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: st
   const labels: string[] = [];
   const rows: number[][] = [];
   const sure: boolean[][] = [];
+  const unread: string[] = [];
   for (const part of values) {
     const at = part.indexOf("=");
     const label = stripMarks(part.slice(0, at).trim());
     const typed = part.slice(at + 1).trim();
     const several = names.length > 1 && !typed.includes(";") ? typed.split(/,\s+/) : typed.split(";");
     const points = several.map((one) => pointOf(one, given, locale, percent));
-    if (!label || points.some((p) => p === null)) continue;
+    if (!label) continue;
+    if (points.some((p) => p === null)) {
+      unread.push(`${label} (${clip(stripMarks(typed), 40)})`);
+      continue;
+    }
     labels.push(label);
     rows.push(points.map((p) => p!.value));
     sure.push(points.map((p) => p!.sure));
@@ -122,7 +138,7 @@ function chartOf(line: string, given: Set<number>, locale: LocaleCode, words: st
   const was = (text: string): string => before?.texts.get(text) ?? text;
   const parted = type === "pie" && count === 1 && series[0]!.values.every((v) => v >= 0) && !(percent && Math.abs(whole - 100) > 2);
   const chart = { type: type === "pie" && !parted && !before ? "bar" as const : (type ?? "bar"), labels: labels.map(was), series: series.map((one) => ({ ...one, name: was(one.name) })) };
-  return { chart, unsure, said };
+  return { chart, unsure, said, unread };
 }
 
 /** What the columns of a table add up to, when each figure in them was given: a chart may show it. */
@@ -200,6 +216,8 @@ export interface DeckOptions {
 export class DeckReader {
   /** Values of charts that nobody gave. */
   readonly unsure: string[] = [];
+  /** Points of charts that hold no number. */
+  readonly unread: string[] = [];
   /** What had no room, when the number of slides was said. */
   readonly over: Over[] = [];
   private readonly ids: string[] = [];
@@ -369,7 +387,7 @@ export class DeckReader {
     let [own = [], ...later] = read.tables;
     const drawn = open.charts.flatMap((line) => {
       const same = before?.charts.get(keyOf([line]));
-      return same ? { chart: same, unsure: [], said: [] } : (chartOf(line, this.given, this.locale, this.options.words ?? "", titleOf(open.line), before) ?? []);
+      return same ? { chart: same, unsure: [], said: [], unread: [] } : (chartOf(line, this.given, this.locale, this.options.words ?? "", titleOf(open.line), before) ?? []);
     });
     // « The budget and the dates on one slide »: a slide draws one table, the short one after it is said in points, once.
     if (free) later = later.map((parts) => parts.filter((table) => !this.toldOf(table, open, read.said)));
@@ -389,7 +407,10 @@ export class DeckReader {
       if (figures.length > 0 && figures.every((n) => inChart.has(n))) own = [];
       else if (!this.wantsChart && [...inChart].every((n) => figures.includes(n))) charts = [];
     }
-    if (charts.length) this.unsure.push(...drawn.flatMap((one) => one.unsure));
+    if (charts.length) {
+      this.unsure.push(...drawn.flatMap((one) => one.unsure));
+      this.unread.push(...drawn.flatMap((one) => one.unread));
+    }
     const rowsBefore = new Map<Slide["table"], Slide["table"]>();
     const drawings = (parts: Table[]): Drawing[] => {
       const all = parts.map((part) => alike(part, speaks, this.knows));

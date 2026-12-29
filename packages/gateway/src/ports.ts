@@ -282,6 +282,8 @@ export interface MemoryPort {
   isSecret(text: string): boolean;
   /** The lines that speak of all this. « My old address »: the ones that were replaced, when there are some. */
   matching(said: string): MemoryLine[];
+  /** « My signature », « I use client, not customer »: said once, and kept in the settings, not in a line. */
+  isInSettings(said: string): boolean;
   /** True once for the same words, when they say how to write; never for what is in the memory. */
   mayOffer(words: string): boolean;
   /** « Undo », and the answer to an offer, under a message. */
