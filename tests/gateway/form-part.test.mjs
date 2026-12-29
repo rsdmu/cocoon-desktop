@@ -49,6 +49,8 @@ for (const [language, words] of Object.entries(LANGUAGES)) describe(`a part that
       assert.deepEqual(following(where, [birth, false], [investor, alone]), NOTHING, "farther up, over a heading that names nobody");
       assert.deepEqual(following(where, [mine, alone], [investor, true]), HOME, "the closest that names someone");
     }
+    // « Your address » is the writer's, whoever stands before it.
+    for (const alone of [true, false]) assert.deepEqual(following(language === "en" ? "Your address" : "Votre adresse", [investor, alone]), HOME);
     // Nothing is asked under « Spouse »: it is over the next heading.
     for (const who of [spouse, emergency]) assert.deepEqual([following(where, [who, true]), following(where, [who, false])], [NOTHING, HOME], who);
   });
@@ -59,6 +61,7 @@ for (const [language, words] of Object.entries(LANGUAGES)) describe(`a part that
     for (const headings of [{ title: where, follows }, { title: "", near: [where], follows }, { title: "", follows }]) assert.deepEqual(after(words, headings), NOTHING, JSON.stringify(headings));
     for (const headings of [{ title: declaration, follows }, { title: "", near: [declaration], follows }]) assert.deepEqual(after(words, headings), HOME, JSON.stringify(headings));
     assert.deepEqual(after(words, { title: language === "en" ? "Applicant's declaration" : "Déclaration du demandeur", within: OTHERS[language].at(-1) }, [...NADIA, ...LUC]), HOME);
+    assert.deepEqual(after(words, { title: OTHERS[language].at(-1), near: [language === "en" ? "Applicant's declaration" : "Déclaration du demandeur"] }, [...NADIA, ...LUC]), HOME, "in small letters");
   });
 
   it("a title far away, on another page, is over nothing here", () => {

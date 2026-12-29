@@ -45,10 +45,15 @@ interface Heading {
 
 /** « Mailing address », « Identification », « Date et lieu de naissance »: what is asked, and of nobody that it names. */
 const OF_NOBODY = /^(?:(?:mailing|home|postal|current|contact|residential|street) (?:address|information|details|info)|address|contact|identification|identity|residence|(?:date|place|country)(?: (?:and|et) (?:place|lieu))? (?:of|de) (?:birth|naissance)|adresse|coordonnees|identite|domicile|(?:lieu|pays) de naissance)\b/;
-const namesNobody = (line: string): boolean => OF_NOBODY.test(titledAs(line)) && !roleOf(line) && strangerIn(titledAs(line)) === "" && !isAboutYou(line) && !isSelf(line);
+const namesNobody = (line: string): boolean => OF_NOBODY.test(titledAs(line)) && !roleOf(line) && strangerIn(titledAs(line)) === "" && !ofTheWriter(line);
 
-/** « The builder », and not « Spouse » nor « Emergency contact »: after their name, « Mailing address » in the same letters is more likely theirs than the writer's. */
-const LIVES_APART = /^(?:|employer|supervisor|manager|landlord|seller|buyer|witness|reference|lawyer|notary|contractor|supplier|broker|interpreter|representative|sponsor|executor|other side)$/;
+/** « Spouse », « Emergency contact », « Order »: after their name, « Mailing address » in the same letters may be the writer's. After any other, « The builder », it is more likely theirs. */
+const MAY_BE_HERE = /^(?:mother|father|guardian|parent|adult|child|student|patient|brother|sibling|sister|grandmother|grandfather|grandparent|spouse|co-applicant|roommate|relative|family|heir|beneficiary|deceased|tenant|listed|pet|emergency|contact|second contact|customer|donor|company|event|place|venue|billing|delivery|before|new|studies|assets)$/;
+const livesApart = (line: string): boolean => !roleOf(line).split("+").some((role) => MAY_BE_HERE.test(role));
+
+/** « Applicant's declaration », in « Part 4. Spouse » */
+const DECLARES = /\b(?:declaration|signature|certification|statement|attestation|consent(?:ement)?)\b/;
+const namesTheWriter = (line: string): boolean => withoutSelf(line) !== evened(line);
 
 /** Whom a field of a page is about: the closest line over it that says so, else its heading. `near`: the closest first. `over`: the heading over that one. `within`: the part they stand in. `follows`: the headings before it. */
 function partOf(near: readonly string[], title: string, over: string, within: string, follows: Heading[], label: string): string {
@@ -57,11 +62,10 @@ function partOf(near: readonly string[], title: string, over: string, within: st
   // « Section 2. The club », over « 2.1 Address »; « Part 4. The investor », and farther down « Mailing address »
   // « The investor », with nothing asked under it, then « Mailing address » in the same letters
   const before = (title ? namesNobody(title) : !near.length || near.some(namesNobody)) ? follows.find((one) => !namesNobody(one.title)) : undefined;
-  const theirs = before && (before.alone || LIVES_APART.test(roleOf(before.title))) ? before.title : "";
-  // « Applicant's declaration », in « Part 4. Spouse »
-  const whose = says(title) || roleOf(title) ? "" : says(over) ? over : [over, theirs, ofTheWriter(title) ? "" : within].find(isAnother);
+  const theirs = before && (before.alone || livesApart(before.title)) ? before.title : "";
+  const whose = says(title) || roleOf(title) ? "" : says(over) ? over : [over, theirs, namesTheWriter(title) ? "" : within].find(isAnother);
   const heading = [whose, title].filter(Boolean).join(". ");
-  const closest = near.find((line) => says(line) || (isOtherName(line) && /name/.test(askedBy(label)?.key ?? ""))) ?? heading;
+  const closest = near.find((line) => says(line) || (line.length < 60 && DECLARES.test(evened(line)) && namesTheWriter(line)) || (isOtherName(line) && /name/.test(askedBy(label)?.key ?? ""))) ?? heading;
   // « Applicant (if different from the owner) »: the owner is somebody else, and « if different » is said below.
   const whom = isSelf(closest) ? shortest(closest) : closest;
   // « Mother. Place of birth », « Mother. Mailing address »

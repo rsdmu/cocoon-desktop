@@ -668,7 +668,8 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
             # Nothing stands over it: the part goes on from the page before.
             one.title, one.over, one.within, one.follows = before.title, before.over, before.within, before.follows
     open_part = still
-    parts = [p for p in headings if A_PART.match(p.text) or any(q.size + 1 < p.size < largest - 1 for q in headings)]
+    top = max((p.size for p in headings if p.size < largest - 1), default=0.0)
+    parts = [p for p in headings if A_PART.match(p.text)] or [p for p in headings if top - 1 < p.size < largest - 1]
     if parts:
         # In two columns, which one is the last is not sure.
         last = parts[-1]

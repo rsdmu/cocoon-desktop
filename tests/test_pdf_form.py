@@ -322,19 +322,20 @@ def test_the_headings_that_one_follows(tmp_path: Path, policy: PathPolicy) -> No
     assert follows(made) == [[], [("Builder", True), ("Skipper", False)], [("Mailing address", False), ("Builder", True), ("Skipper", False)]]
 
 
-@pytest.mark.parametrize("top", ["heading", "letters like the rest", "another part", "two columns"])
+@pytest.mark.parametrize("top", ["heading", "larger letters", "letters like the rest", "another part", "two columns"])
 def test_a_part_that_goes_on_over_the_page(tmp_path: Path, policy: PathPolicy, top: str) -> None:
-    made = FormMaker().say(50, 40, "Boat harbour", 22).say(50, 90, "Part 1. Skipper", 15).say(50, 120, "First name").text("a", 150, 108)
+    first, second = ("Skipper", "Builder") if top == "larger letters" else ("Part 1. Skipper", "Part 2. Builder")
+    made = FormMaker().say(50, 40, "Boat harbour", 22).say(50, 90, first, 15).say(50, 120, "First name").text("a", 150, 108)
     if top == "two columns":
-        made.say(330, 90, "Part 2. Builder", 15).say(330, 120, "First name").text("b", 430, 108, 100)
+        made.say(330, 90, second, 15).say(330, 120, "First name").text("b", 430, 108, 100)
     else:
-        made.say(50, 200, "Part 2. Builder", 15).say(50, 230, "First name").text("b", 150, 218)
+        made.say(50, 200, second, 15).say(50, 230, "First name").text("b", 150, 218)
     made.page()
     if top == "another part":
         made.say(50, 50, "Part 3. Boat")
-    made.say(50, 90, "Mailing address", 11 if top == "letters like the rest" else 15).say(50, 120, "Town").text("c", 150, 108)
+    made.say(50, 90, "Mailing address", {"letters like the rest": 11, "larger letters": 13}.get(top, 15)).say(50, 120, "Town").text("c", 150, 108)
     # In two columns, nobody knows which part is the last.
-    goes_on = [] if top in ("another part", "two columns") else [{"title": "Part 2. Builder", "alone": True}]
+    goes_on = [] if top in ("another part", "two columns") else [{"title": second, "alone": True}]
     assert read(made.save(tmp_path / "part.pdf"), policy)["c"].get("follows", []) == goes_on
 
 
