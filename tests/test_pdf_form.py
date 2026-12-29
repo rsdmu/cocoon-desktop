@@ -277,6 +277,52 @@ def test_a_heading_under_another_one_is_given_with_it(tmp_path: Path, policy: Pa
     assert over(made) == [("2.1 Name", "Section 2. The skipper"), ("2.2 Harbour", "Section 2. The skipper"), ("3. The boat", ""), ("5.1 Its port", ""), ("3.1 Its harbour", "3. The boat"), ("4.1 Its sails", "")]
 
 
+@pytest.mark.parametrize("words", [("Part 4. Builder", "Part 5. Boat", "Mailing address", "Town"), ("Partie 4. Constructeur", "Partie 5. Bateau", "Adresse postale", "Ville")])
+@pytest.mark.parametrize("look", ["strips", "sizes", "numbers"])
+def test_a_part_is_over_the_headings_that_stand_farther_down_in_it(tmp_path: Path, policy: PathPolicy, words: tuple[str, ...], look: str) -> None:
+    part, after, where, town = words
+    if look == "sizes":
+        part, after = part.split(". ")[1], after.split(". ")[1]
+
+    def heading(made: FormMaker, y: int, text: str, size: int) -> None:
+        if look == "strips":
+            made.draw(40, y - 13, 520, 18, grey=0.8)
+        made.say(50, y, text, 11 if look == "strips" else size if look == "sizes" else 13)
+
+    def within(made: FormMaker) -> dict[str, str | None]:
+        return {name: one.get("within") for name, one in read(made.save(tmp_path / "part.pdf"), policy).items()}
+
+    made = FormMaker().say(50, 40, "Boat harbour", 22)
+    heading(made, 90, part, 16)
+    made.say(50, 120, "First name").text("name", 150, 108)
+    for y, name in ((200, "a"), (290, "b")):
+        heading(made, y, where, 13)
+        made.say(50, y + 30, town).text(name, 150, y + 18)
+    heading(made, 400, after, 16)
+    made.say(50, 430, "Colour").text("c", 150, 418)
+    heading(made, 500, where, 13)
+    made.say(50, 530, town).text("d", 150, 518)
+    # On the next page, nobody knows whether it goes on.
+    heading(made.page(), 60, where, 13)
+    made.say(50, 90, town).text("e", 150, 78)
+    assert within(made) == {"name": None, "a": part, "b": part, "c": None, "d": after, "e": None}
+
+
+def test_what_is_over_no_other_heading(tmp_path: Path, policy: PathPolicy) -> None:
+    def within(made: FormMaker) -> list[str]:
+        return [one.get("within", "") for one in read(made.save(tmp_path / "part.pdf"), policy).values()]
+
+    # The name of the form, a heading with a number of its own, and the part of the other column.
+    assert within(FormMaker().say(50, 50, "Skipper registration", 22).say(50, 100, "Harbour", 15).say(50, 130, "Town").text("a", 150, 118)) == [""]
+    assert within(FormMaker().say(50, 60, "Part 2. Skipper", 15).say(50, 100, "3. Harbour", 15).say(50, 130, "Town").text("a", 150, 118)) == [""]
+    sides = FormMaker().say(50, 60, "Part 2. Skipper", 15).say(50, 100, "Name").text("n", 100, 88, 120).say(330, 160, "Harbour", 15).say(330, 190, "Town").text("a", 400, 178, 120)
+    assert within(sides) == ["", ""]
+    # A strip as wide as the page is over both columns, and over the next page when nothing stands there; a line in small letters is no part.
+    wide = FormMaker().draw(40, 47, 520, 18, grey=0.7).say(50, 60, "Part 2. Skipper").draw(320, 147, 240, 18, grey=0.85).say(330, 160, "Harbour").say(330, 175, "Part 7 of the deed").say(330, 205, "Town").text("a", 400, 193, 120)
+    wide.draw(320, 227, 240, 18, grey=0.85).say(330, 240, "Winter").say(330, 270, "Town").text("w", 400, 258, 120).page().say(330, 60, "Street").text("b", 400, 48, 120)
+    assert within(wide) == ["Part 2. Skipper"] * 3
+
+
 def test_a_part_goes_on_over_the_page(tmp_path: Path, policy: PathPolicy) -> None:
     first = FormMaker().say(50, 60, "Skipper", 16).say(50, 100, "Name").text("a", 100, 88)
     on = first.page().say(50, 60, "Town").text("b", 100, 48).say(50, 120, "Boat", 16).say(50, 160, "Colour").text("c", 100, 148)

@@ -37,11 +37,13 @@ const maybePlace = (label: string): boolean => {
 /** « 8. Residence in the United States »: a heading, and not the end of a sentence. */
 const isAbroad = (line: string): boolean => line.length < MAX_TITLE && /^\W?(?:\d|\p{Lu})/u.test(line) && landAsked(line) !== null;
 
-/** Whom a field of a page is about: the closest line over it that says so, else its heading. `near`: the closest first. `over`: the heading over that one. */
-function partOf(near: readonly string[], title: string, over: string, label: string): string {
+/** Whom a field of a page is about: the closest line over it that says so, else its heading. `near`: the closest first. `over`: the heading over that one. `within`: the part they stand in. */
+function partOf(near: readonly string[], title: string, over: string, within: string, label: string): string {
   const says = (line: string): boolean => (isWhom(line) && !isOrder(line)) || namesAStranger(line) || isAboutYou(line) || isSelf(line) || isParticipant(line) || isForOffice(line);
-  // « Section 2. The club », over « 2.1 Address »
-  const heading = over && !says(title) && !roleOf(title) && says(over) ? `${over}. ${title}` : title;
+  const isAnother = (line: string): boolean => (says(line) && !isAboutYou(line) && !isSelf(line)) || strangerIn(titledAs(line)) !== "";
+  // « Section 2. The club », over « 2.1 Address »; « Part 4. The investor », and farther down « Mailing address »
+  const whose = says(title) || roleOf(title) ? "" : says(over) ? over : [over, within].find(isAnother);
+  const heading = whose ? `${whose}. ${title}` : title;
   const closest = near.find((line) => says(line) || (isOtherName(line) && /name/.test(askedBy(label)?.key ?? ""))) ?? heading;
   // « Applicant (if different from the owner) »: the owner is somebody else, and « if different » is said below.
   const whom = isSelf(closest) ? shortest(closest) : closest;
@@ -143,17 +145,18 @@ function labelOf(label: string, also: string, title: string): string {
   return day ? `${name} (${day})` : name;
 }
 
-/** A field as it was read on the page. `also`: its other name. `over`: the heading over its title. `near`: the lines over it, up to its heading, the closest first. */
+/** A field as it was read on the page. `also`: its other name. `over`: the heading over its title. `within`: the part that the two stand in, when it starts farther up. `near`: the lines over it, up to its heading, the closest first. */
 export interface ReadField extends Omit<FormField, "part" | "was"> {
   also?: string;
   title?: string;
   over?: string;
+  within?: string;
   near?: string[];
 }
 
-export function asField({ also = "", title = "", over = "", near = [], ...read }: ReadField): FormField {
+export function asField({ also = "", title = "", over = "", within = "", near = [], ...read }: ReadField): FormField {
   // « Brother 1_First name »
   const field = { ...read, label: spoken(inATable(read.label).replace(/(?<=[\p{L}\d])_+(?=[\p{L}\d])/gu, " ")) };
-  const part = partOf(near, title, over, field.label);
+  const part = partOf(near, title, over, within, field.label);
   return { ...field, label: labelOf(printed(field.label, spoken(also), near), spoken(inATable(also)), part), ...(part ? { part } : {}) };
 }

@@ -46,6 +46,8 @@ RELATION = re.compile(r"\W?(?:relationship|relation|lien)\b", re.I)
 """« Relationship to the parent/ », over « Guardian 1 »: what a column asks, however its heading is cut in lines."""
 A_PERSON = re.compile(r"(?:\W?\d{1,2}[.)]\s)?\W?(?:(?:legal )?guardian|mother|father|mom|dad|parent|spouse|partner|m[eè]re|p[eè]re|tut(?:eur|rice)|conjointe?)\b(?:\W*\w+){0,2}\W*", re.I)
 """« Father », « Parent / guardian 1 »: of whom a row is, when it is printed in a list."""
+A_PART = re.compile(r"\W?(?:part|section|step|partie|étape|volet)\s(?:\d{1,2}|[A-Z]|[IVX]{1,4})\b", re.I)
+"""« Part 4. The crew »: over the headings after it that bear no number, up to the next part."""
 UNDER = re.compile(r"(\d{1,2})\.\d{1,2}\b(?![.,]?\d)")
 OVER = re.compile(r"(?:(?:part|section|step|partie|étape|volet)\s+)?(\d{1,2})\b(?!\s?[.,/-]?\d)", re.I)
 """« 2.1 Address » stands under « Section 2 » or « 2. The club »."""
@@ -79,6 +81,8 @@ class Field:
     """The heading it stands under."""
     over: str = ""
     """The heading over that heading: « Section 2. The club », over « 2.1 Address »."""
+    within: str = ""
+    """The part that these two stand in, when it starts farther up: « Part 4. The crew »."""
     near: list[str] = field(default_factory=list)
     """The lines between that heading and the field that belong to no field, the closest first."""
     most: int = 0
@@ -548,9 +552,9 @@ def _before_a_box(piece: Fragment, ticks: list[Box], bands: list[Box]) -> Fragme
     return Fragment(piece.words[:at], *union([w.box for w in piece.words[:at]]))
 
 
-def _place(fields: list[Field], words: list[Word], taken: list[Word], written: list[tuple[Fragment, Box]], bands: list[Box], heads: dict[str, str], before: Field | None) -> list[Field]:
+def _place(fields: list[Field], words: list[Word], taken: list[Word], written: list[tuple[Fragment, Box]], bands: list[Box], heads: dict[str, str], before: Field | None, largest: float) -> list[Field]:
     """Give the fields of a page their titles, and put them in the order one fills them: title by title, line by line.
-    `written`: what is printed in the rows of a list. `heads`: the numbered headings so far. `before`: the last field of the page before."""
+    `written`: what is printed in the rows of a list. `heads`: the numbered headings so far. `before`: the last field of the page before. `largest`: the size of the name of the form."""
     used = {id(word) for word in taken}
     rows_say = {id(word) for piece, _ in written for word in piece.words}
     words = [word for word in words if id(word) not in rows_say]
@@ -576,6 +580,12 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
 
     def strip(piece: Fragment) -> int:
         return next((i for i, band in enumerate(bands) if _middle_in(piece.words[0].box, band)), -1)
+
+    def leads(part: Fragment, title: Fragment) -> bool:
+        """« Part 4. The crew », or a larger heading that is not the name of the form, over « Harbour »: in its column or under its strip, and not in the other column."""
+        band = bands[strip(part)] if strip(part) >= 0 else None
+        wide = band[0] - 3 <= title.u0 <= band[2] if band else abs(part.u0 + part.u1 - 2 * middle) < 80
+        return bool(A_PART.match(part.text) or title.size + 1 < part.size < largest - 1) and (wide or abs(part.u0 - title.u0) < CLOSE)
 
     middle = (min((p.u0 for p in free), default=0.0) + max((p.u1 for p in free), default=0.0)) / 2
     places: dict[int, tuple[float, float]] = {}
@@ -603,6 +613,8 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
                     break
                 title.insert(0, piece)
             one.title = _said([w for piece in title for w in piece.words])
+            if not (A_PART.match(one.title) or re.match(r"\W?\d", one.title)):
+                one.within = next((_said(piece.words) for piece in over[at + 1 :] if id(piece) in strong and leads(piece, title[0])), "")
             number = UNDER.match(one.title)
             if number:
                 higher = (_said(piece.words) for piece in over[at + 1 :] if id(piece) in strong and (its := OVER.match(piece.text)) and its[1] == number[1])
@@ -611,7 +623,7 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
     for one in fields:
         if before and not one.title and not any(p.v0 < one.box[1] and _speaks(p.text) for p in free):
             # Nothing stands over it: the part goes on from the page before.
-            one.title, one.over = before.title, before.over
+            one.title, one.over, one.within = before.title, before.over, before.within
     heads.update({its[1]: _said(piece.words) for piece in pieces if id(piece) in strong and (its := OVER.match(piece.text))})
     ordered = sorted(fields, key=lambda f: (places.get(id(f), (0.0, 0.0)), f.box[1]))
     lines: list[list[Field]] = []
@@ -640,14 +652,15 @@ def name_fields(fields: list[Field], words: dict[int, list[Word]], rules: dict[i
             one.label, one.also = first.label, first.also
     out: list[Field] = []
     heads: dict[str, str] = {}
+    largest = max((piece.size for piece in pieces[min(taken)]), default=0.0) if taken else 0.0
     for page in sorted(taken):
         here = [f for f in fields if f.page == page]
         try:
-            out += _place(here, words[page], taken[page], written[page], rules[page].bands, heads, out[-1] if out else None)
+            out += _place(here, words[page], taken[page], written[page], rules[page].bands, heads, out[-1] if out else None, largest)
         except Exception:  # The form is still there to fill by hand.
             for one in here:
                 # « Name », without its title « Mother », would be taken for the person's.
-                one.label = one.also = one.title = one.over = ""
+                one.label = one.also = one.title = one.over = one.within = ""
                 one.near = []
             out += sorted(here, key=lambda f: (f.box[1], f.box[0]))
     return out
