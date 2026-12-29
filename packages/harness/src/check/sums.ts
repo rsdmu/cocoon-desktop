@@ -160,6 +160,29 @@ function written(one: Placed, all: Placed[], draft: string): number | undefined 
   return signs ? valueOf([...opened(start), ...tokens]) : undefined;
 }
 
+const OPERATOR = String.raw`\s?[×÷*+]\s?|\sx\s|\s[-−–/]\s|(?<=\d)/(?=\d)|\s(?:times|multiplied by|divided by|plus|minus|fois|multiplies? par|divises? par|moins)\s`;
+const A_NUMBER = String.raw`(?:\$\s?)?(?<![\d.,]|\d\s)(?:\d{1,3}(?:[,\s]\d{3})+(?:\.\d{1,2})?|\d{1,9}(?:[.,]\d{1,2})?)(?![\d,.]*\d)(?:\s?\$)?`;
+const CALCULATION = new RegExp(`${A_NUMBER}(?:(?:${OPERATOR})${A_NUMBER})+`, "g");
+const PART_OF = new RegExp(String.raw`(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s?(?:%|percent|per cent|pour ?cent)\s(?:of|de|du)\s(${A_NUMBER})`, "g");
+const signOf = (text: string): Sign => (/[×*x]|times|multipli|fois/.test(text) ? "×" : /[÷/]|divi/.test(text) ? "÷" : /\+|plus/.test(text) ? "+" : "-");
+const numberOf = (text: string): number => Number(text.replace(/[,\s](?=\d{3}(?!\d))|[$\s]/g, "").replace(",", "."));
+
+/** « What is 17 times 6? », beside a file or not: what the calculations of the request itself give, worked out here. */
+export function askedFor(brief: Brief): number[] {
+  if (brief.task.kind !== "ask" && brief.task.kind !== "docqa") return [];
+  const said = fold(brief.sources.filter(({ n }) => !n).map(({ text }) => text).join("\n"));
+  const written = [...said.matchAll(CALCULATION)].flatMap(([one]) => {
+    const signs = [...one.trim().matchAll(new RegExp(OPERATOR, "g"))];
+    const numbers = one.trim().split(new RegExp(OPERATOR)).map(numberOf);
+    const result = numbers.length === signs.length + 1 ? valueOf(numbers.flatMap((n, i) => (i ? [signOf(signs[i - 1]![0]), n] : [n]))) : undefined;
+    return result === undefined ? [] : [result];
+  });
+  return [...written, ...[...said.matchAll(PART_OF)].map((m) => (numberOf(m[1]!) * numberOf(m[2]!)) / 100)];
+}
+/** Exactly, or to the cent: « 33.33 » for 100 ÷ 3, and not « 33 ». */
+export const isAskedFor = (fact: Fact, results: number[]): boolean =>
+  figure(fact) && fact.kind !== "percent" && results.some((n) => Math.abs(n - fact.value!.n) <= (decimals(fact) ? 0.5 / 10 ** decimals(fact) : 0) + 1e-9);
+
 /**
  * The figures of an answer that nothing holds against it, when no file was given. What one knows, the days of a leap year,
  * is in no request. But when a sum is asked for, a figure has to come out of those that are given, in two steps at most from

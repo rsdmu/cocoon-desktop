@@ -416,6 +416,18 @@ test("a sum that is asked for is worked out from its figures, and one that is wr
   ]) assert.deepEqual(held(request, draft, out), wrong, draft);
 });
 
+test("a calculation that the question itself writes is worked out, beside a file too, and nothing else is let through", () => {
+  const beside = (request, draft, out = "en") => checks.verify(draft, brief("docqa", out, "", { sources: [{ n: 1, text: "Each member rents one plot for 70 dollars. The season runs from April 15." }, { text: request }] })).filter((f) => f.check === "new-fact").map((f) => draft.slice(f.span.start, f.span.end));
+  for (const [request, draft, out] of [
+    ["What is 17 times 6?", "17 times 6 is 102."], ["What is 17 × 6?", "102."], ["Combien font 15 fois 8 ?", "15 fois 8 font 120.", "fr"], ["What is 15% of 240?", "It is 36."],
+    ["12 + 30 - 2 = ?", "That makes 40."], ["What is 100 divided by 3?", "It is 33.33."],
+  ]) assert.deepEqual(beside(request, draft, out), [], draft);
+  for (const [request, draft, wrong, out] of [
+    ["What is 17 times 6?", "17 times 6 is 112.", ["112"]], ["Combien font 15 fois 8 ?", "15 fois 8 font 125.", ["125"], "fr"],
+    ["What is 17 times 6?", "102. A plot costs $95.", ["$95"]], ["What does a plot cost from 10-15 April?", "It costs $5.", ["$5"]], ["Is it 70 dollars for 2 plots?", "Two plots cost $145.", ["$145"]],
+  ]) assert.deepEqual(beside(request, draft, out), wrong, draft);
+});
+
 test("what a sentence was reproached with never takes its place", async () => {
   const b = brief("docqa", "en", "The rent is 900 $ a month. The lease ends in June.");
   const draft = "The rent is 950 $ a month [1]. The lease ends in June [1].";
