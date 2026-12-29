@@ -374,3 +374,63 @@ test("how much a model leans to a word is counted among the two words, and its b
     assert.equal(await of([{ token: "perhaps", p: 1 }], text), p);
   }
 });
+
+/** A question without any file: the only source is what was asked. */
+const plainly = (request, out = "en") => ({ ...brief("ask", out, request), sources: [{ n: 0, text: request }], facts: evidence.facts(request, out, "request") });
+const held = (request, draft, out) => checks.verify(draft, plainly(request, out)).filter((f) => f.check === "new-fact").map((f) => draft.slice(f.span.start, f.span.end));
+
+test("without a file, what one knows is not held against the question, but for what nobody can know", () => {
+  for (const [request, draft, out] of [
+    ["How many days are there in a leap year?", "There are 366 days in a leap year."],
+    ["How do I boil an egg?", "Simmer the egg for 10 to 12 minutes, then cool it."],
+    ["Convert 5 miles to kilometres", "It is 8.05 km."],
+    ["Give me 3 ideas for a party of 20 people", "A quiz with 5 teams of 4, a potluck with 40 plates, a film at 7 p.m."],
+    ["Comment cuire un œuf dur ?", "Laissez-le 10 minutes dans l’eau bouillante.", "fr"],
+  ]) assert.deepEqual(held(request, draft, out), [], draft);
+  assert.deepEqual(held("What is the phone number of the library?", "Call 514-555-0142."), ["514-555-0142"]);
+  // With a file, every figure is held as before.
+  assert.ok(ids("The rent is 950 $ [1].", brief("docqa", "en", "The rent is 900 $ a month.")).includes("new-fact"));
+  assert.ok(ids("It takes 12 minutes.", brief("ask", "en", "It takes 10 minutes.")).includes("new-fact"));
+});
+
+test("a sum that is asked for is worked out from its figures, and one that is wrong is seen", () => {
+  const hall = "The hall cost 340 dollars and the referee 95. Split it equally between our 15 players.";
+  const rent = "Three of us share a rent of 2400 dollars by room size: Ben's room is 10 m², Cleo's 12 m², Dev's 18 m².";
+  const bill = "Split a 210 dollar bill between five of us. Omar pays 15 dollars more than each of the others.";
+  for (const [request, draft, out] of [
+    [hall, "Each player pays $29."], [hall, "$340 + $95 = $435, and $435 ÷ 15 = $29."],
+    [rent, "| Ben | 10 m² | $600 |\n| Cleo | 12 m² | $720 |\n| Dev | 18 m² | $1080 |\n| Total | 40 m² | $2400 |"],
+    [rent, "- Ben: \\(2400 \\times \\frac{10}{40} = 600\\)\n- Cleo: 12 / 40 × $2400 = $720"],
+    [bill, "The others pay (210 − 15) ÷ 5 = 39 dollars. Omar pays 39 + 15 = 54 dollars."],
+    ["A jacket is 120 dollars with 30% off, then 13% tax. What do I pay?", "The price is $84 and the tax $10.92. You pay $94.92."],
+    ["If I save 40 dollars a week, how much is it after 3 years?", "3 years is 156 weeks, so $6,240."],
+    ["Order: 20 chairs at 12.50 each, 4 tables at 85 each, delivery 40. What is the total?", "The total is $630."],
+    ["Partage 96 $ entre Léa, Tom et Zoé selon les heures : 4, 6 et 2.", "Léa : 32 $. Tom : 48 $. Zoé : 16 $. Total : 96 $.", "fr"],
+    ["We are 7 and dinner is 200 dollars. How much each?", "Each pays about $29, or $28.57 exactly."],
+  ]) assert.deepEqual(held(request, draft, out), [], draft);
+  for (const [request, draft, wrong, out] of [
+    [hall, "Each player pays $30.", ["$30"]], [hall, "340 + 95 = 445 dollars.", ["445 dollars"]],
+    ["What is 17 times 6?", "17 × 6 = 112.", ["112"]], ["How much is 15% of 240?", "15% of 240 is 34.", ["34"]],
+    ["A jacket is 120 dollars with 30% off. What do I pay?", "You pay $90.", ["$90"]],
+    ["Nous sommes 7 et le souper coûte 231 $. Combien chacun ?", "Chacun paie 32 $.", ["32 $"], "fr"],
+  ]) assert.deepEqual(held(request, draft, out), wrong, draft);
+});
+
+test("a calculation that the question itself writes is worked out, beside a file too, and nothing else is let through", () => {
+  const beside = (request, draft, out = "en") => checks.verify(draft, brief("docqa", out, "", { sources: [{ n: 1, text: "Each member rents one plot for 70 dollars. The season runs from April 15." }, { text: request }] })).filter((f) => f.check === "new-fact").map((f) => draft.slice(f.span.start, f.span.end));
+  for (const [request, draft, out] of [
+    ["What is 17 times 6?", "17 times 6 is 102."], ["What is 17 × 6?", "102."], ["Combien font 15 fois 8 ?", "15 fois 8 font 120.", "fr"], ["What is 15% of 240?", "It is 36."],
+    ["12 + 30 - 2 = ?", "That makes 40."], ["What is 100 divided by 3?", "It is 33.33."],
+  ]) assert.deepEqual(beside(request, draft, out), [], draft);
+  for (const [request, draft, wrong, out] of [
+    ["What is 17 times 6?", "17 times 6 is 112.", ["112"]], ["Combien font 15 fois 8 ?", "15 fois 8 font 125.", ["125"], "fr"],
+    ["What is 17 times 6?", "102. A plot costs $95.", ["$95"]], ["What does a plot cost from 10-15 April?", "It costs $5.", ["$5"]], ["Is it 70 dollars for 2 plots?", "Two plots cost $145.", ["$145"]],
+  ]) assert.deepEqual(beside(request, draft, out), wrong, draft);
+});
+
+test("what a sentence was reproached with never takes its place", async () => {
+  const b = brief("docqa", "en", "The rent is 900 $ a month. The lease ends in June.");
+  const draft = "The rent is 950 $ a month [1]. The lease ends in June [1].";
+  const { text } = await settle(draft, b, model(["“950 $” is not in the sources.", "“950 $” is not in the sources. They say “900 $”."]));
+  assert.doesNotMatch(text, /not in the sources/);
+});
