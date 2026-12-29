@@ -3,7 +3,7 @@ import { worked } from "./deckMend.js";
 import { isPreamble } from "./draft.js";
 import { fold } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
-import { apartFromBudget, noEmptySums, ofTheAmount, sharesOff, wholeTotals } from "./sheetMends.js";
+import { apartFromBudget, ofTheAmount, sharesOff, waitingFor, wholeTotals } from "./sheetMends.js";
 import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
@@ -280,14 +280,16 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   if (readers.length) rows.push([], ...readers.map((note): Cell[] => [{ value: workedOut(note, locale), author: "cocoon" }]));
   const sheet: Sheet = { id: newId("sh"), name, rows, charts: [] };
   const waiting = new Set(lost.map(({ ref }) => ref));
+  let left = new Set<string>();
   const meant = (): string[] => {
     apartFromBudget(rows);
-    wholeTotals(rows, waiting);
+    wholeTotals(rows, waiting, left);
     return ofTheAmount(rows, said);
   };
   meant();
   const open = workedFrom(sheet, lost, totals, given, said);
   waiting.clear();
+  left = new Set(open.map(({ ref }) => ref));
   // Once more, for the calculations that took the place of a result, and what is worked out from their totals.
   meant();
   const empty = workedFrom(sheet, open, totals, given, said).map(({ cell: _cell, ...one }) => one);
@@ -300,7 +302,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   wrong.push(...off);
   const bad = new Set(wrong.map((w) => w.ref));
   sheet.rows = rows.map((row, r) => row.map((cell, c) => (bad.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
-  noEmptySums(sheet.rows, [...empty, ...wrong].map(({ ref }) => ref));
+  waitingFor(sheet.rows, [...empty, ...wrong].map(({ ref }) => ref), said);
   return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong, drafts, said: person.map((note) => workedOut(note, locale)) };
 }
 

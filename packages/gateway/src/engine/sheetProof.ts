@@ -1,6 +1,6 @@
 import { recalculate, toA1, type Cell } from "@cocoon/shared";
 import { fold } from "./language.js";
-import { numbersIn } from "./sheets.js";
+import { isEmpty, numbersIn } from "./sheets.js";
 import { saysTotal } from "./sheetRows.js";
 
 /**
@@ -19,6 +19,11 @@ export const percentsIn = (text: string): number[] => [...new Set([...fold(text)
 export const HALF_OF_OTHERS = /\b(?:half|moitie)\b[^.;:]{0,40}\b(?:others?|autres?)\b/;
 const TWICE = /\b(?:double|twice|half|moitie|deux fois|demi\w*)\b/;
 const THRICE = /\b(?:triple|three times|thrice|third|tiers|trois fois)\b/;
+export const SUB = /^\W*(?:sub-?total|sous-total)/;
+export const REDUCED = /\b(?:discount|rebate|rabais|remise|reduction|escompte)\b/;
+const EVENLY = /\b(?:equal\w*|evenly|egal\w*|parts egales)\b/;
+const LESS = /\b(?:less|fewer|moins)\b/;
+const MORE = /\b(?:more|extra|plus)\b/;
 /** What the label of a line says of its figure: without it, a figure that only happens to fit would be taken. */
 const ADDS = /\b(?:total|gross|brut|sum|somme|spent|spending|expenses?|costs?|depenses?|depense|couts?|all|tout)\b/;
 const TAKES = /\b(?:left|left over|remain\w*|rest|reste\w*|balance|after|net|due|owe[ds]?|owing|solde|apres|profit|surplus|difference|payer|pay)\b/;
@@ -45,7 +50,7 @@ class Proofs {
     for (let before = -1; this.open.length && before !== this.open.length;) {
       before = this.open.length;
       this.shown = recalculate([{ id: "x", name: "x", charts: [], rows: this.rows }])[0]!.rows;
-      const found = this.shares() ?? this.alongRows() ?? this.downColumn();
+      const found = this.shares() ?? this.sharesButOne() ?? this.alongRows() ?? this.likeTheOthers() ?? this.downColumn() ?? this.byName();
       for (const [claim, formula] of found ?? []) this.rows[claim.row]![claim.col] = { ...this.rows[claim.row]![claim.col]!, value: null, formula };
       this.open = this.open.filter((claim) => !found?.has(claim));
     }
@@ -133,6 +138,57 @@ class Proofs {
     return times ? parts.map((part) => `=${whole.text}/(${less}+${n - less}*${times})${near(part, high) ? `*${times}` : ""}`) : null;
   }
 
+  /** « 30, 30, 31 » of 90 shared equally: every part but one follows what the request says, and in one way only. */
+  private sharesButOne(): Map<Claim, string> | null {
+    const people = this.people();
+    const n = people.length;
+    if (n < 3) return null;
+    for (const [col, claims] of this.byColumn()) {
+      if (claims.length !== n || claims.some((claim) => claim.percent || !people.includes(claim.row))) continue;
+      const parts = people.map((r) => claims.find((claim) => claim.row === r)!.value);
+      const ways = this.given.flatMap((whole) => this.waysToShare(people, col, whole)).filter(({ values }) => values.filter((value, i) => near(value, parts[i]!)).length === n - 1);
+      if (new Set(ways.map(({ values }) => values.map(figure).join())).size === 1) return new Map(claims.map((claim) => [claim, ways[0]!.formulas[people.indexOf(claim.row)]!]));
+    }
+    return null;
+  }
+
+  /** What each would have of this amount: equal parts when that is said, by what stands in another column, or one of them less, more or double. */
+  private waysToShare(people: number[], col: number, whole: number): Array<{ values: number[]; formulas: string[] }> {
+    const n = people.length;
+    const out: Array<{ values: number[]; formulas: string[] }> = [];
+    if (EVENLY.test(this.said)) out.push({ values: people.map(() => whole / n), formulas: people.map(() => `=${figure(whole)}/${n}`) });
+    for (let c = 1; c < this.columns; c += 1) {
+      const by = people.map((r) => (c === col ? null : this.at(r, c)));
+      const all = by.reduce<number>((a, b) => a + (b ?? 0), 0);
+      if (all && by.every((one) => one !== null)) out.push({ values: by.map((one) => (whole * one!) / all), formulas: people.map((r) => `=${figure(whole)}*${toA1(r, c)}/${this.area(people, c)}`) });
+    }
+    const one = (odd: number, usual: string, other: string, a: number, b: number): void => void out.push({ values: people.map((_, i) => (i === odd ? b : a)), formulas: people.map((_, i) => (i === odd ? other : usual)) });
+    people.forEach((_, odd) => {
+      for (const d of this.given) {
+        if (d >= whole / n) continue;
+        if (LESS.test(this.said)) one(odd, `=(${figure(whole)}+${figure(d)})/${n}`, `=(${figure(whole)}+${figure(d)})/${n}-${figure(d)}`, (whole + d) / n, (whole + d) / n - d);
+        if (MORE.test(this.said)) one(odd, `=(${figure(whole)}-${figure(d)})/${n}`, `=(${figure(whole)}-${figure(d)})/${n}+${figure(d)}`, (whole - d) / n, (whole - d) / n + d);
+      }
+      if (/\b(?:double|twice|deux fois)\b/.test(this.said)) one(odd, `=${figure(whole)}/${n + 1}`, `=${figure(whole)}/${n + 1}*2`, whole / (n + 1), (2 * whole) / (n + 1));
+    });
+    return out;
+  }
+
+  /** « 340 » for 3 tables at 110, where each other line is its quantity times its price: the same calculation holds for this one. */
+  private likeTheOthers(): Map<Claim, string> | null {
+    const lines = this.people();
+    for (const [col, claims] of this.byColumn()) {
+      const [claim, ...more] = claims.filter(({ row }) => lines.includes(row));
+      if (!claim || more.length) continue;
+      const forms = new Set(lines.flatMap((r) => (r === claim.row || isEmpty(this.rows[r]![col]) ? [] : [(this.rows[r]![col]!.formula ?? "").replace(new RegExp(`(?<=[A-Z])${r + 1}(?!\\d)`, "g"), "#")])));
+      const [form = ""] = forms;
+      const formula = form.replaceAll("#", String(claim.row + 1));
+      const reads = [...form.matchAll(/([A-Z])#/g)].map((m) => this.at(claim.row, m[1]!.charCodeAt(0) - 65));
+      if (forms.size === 1 && reads.length && reads.every((n) => n !== null)) return new Map([[claim, formula]]);
+    }
+    return null;
+  }
+
   /** « 836 » beside 38 and 22: the same calculation in each row of the column. */
   private alongRows(): Map<Claim, string> | null {
     for (const [col, claims] of this.byColumn()) {
@@ -181,6 +237,22 @@ class Proofs {
     for (const claim of this.open) {
       const formula = this.fromAbove(claim);
       if (formula) return new Map([[claim, formula]]);
+    }
+    return null;
+  }
+
+  /** « Subtotal » and « GST 5% », typed wrong: there is one way to work them out, right under the lines and right under the subtotal. */
+  private byName(): Map<Claim, string> | null {
+    for (const claim of this.open) {
+      const { row, col, percent } = claim;
+      const label = this.label(row);
+      const above = Array.from({ length: row - 1 }, (_, i) => i + 1).filter((r) => !isEmpty(this.rows[r]![col]) || this.open.some((one) => one.row === r && one.col === col));
+      if (percent || above.length < 1 || above.some((r) => this.at(r, col) === null)) continue;
+      const subs = above.filter((r) => SUB.test(this.label(r)));
+      if (SUB.test(label) && !subs.length && !above.some((r) => this.isTotal(r) || RATE.test(this.label(r)))) return new Map([[claim, `=SUM(${toA1(above[0]!, col)}:${toA1(row - 1, col)})`]]);
+      const [rate, ...rates] = percentsIn(label);
+      const [sub] = subs;
+      if (rate && !rates.length && subs.length === 1 && above.filter((r) => r > sub!).every((r) => percentsIn(this.label(r)).length && !REDUCED.test(this.label(r)))) return new Map([[claim, `=${toA1(sub!, col)}*${figure(rate)}%`]]);
     }
     return null;
   }

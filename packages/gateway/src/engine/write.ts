@@ -14,7 +14,7 @@ import { docSource, gather, senderOf, type Material } from "./material.js";
 import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { sheetActs } from "./sheetActs.js";
-import { noEmptySums, sharesOff, waitingFor } from "./sheetMends.js";
+import { sharesOff, unwaited, waitingFor } from "./sheetMends.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
 import { SheetWork } from "./sheetWork.js";
 import { dollarsIn, isEmpty, numbersIn, sheetText } from "./sheets.js";
@@ -301,9 +301,10 @@ export async function writeSheet(run: Run): Promise<void> {
 async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<number>, asked: Array<{ role: "user" | "assistant"; content: string }>, words: string): Promise<MadeSheet> {
   const systemText = system(run, "cells", voice);
   const lines = [...made.empty.map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
-  const view = sheetText(made.sheet, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
+  const [plain] = recalculate([{ ...made.sheet, rows: unwaited(made.sheet.rows) }]);
+  const view = sheetText(plain!, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
   const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(voice.locale, lines.join("\n"))}` }], { making: "sheet" });
-  const work = new SheetWork([made.sheet], made.sheet, given, voice.locale);
+  const work = new SheetWork([plain!], plain!, given, voice.locale);
   const open = new Set([...made.empty, ...made.wrong].map((w) => w.ref));
   work.run(sheetActs(full).filter((act) => act.act === "cell" && open.has(toA1(act.at.startRow, act.at.startCol))));
   work.settle();
@@ -311,9 +312,7 @@ async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<numb
   // Parts that still do not add up to what is shared stay empty.
   const off = new Set(sharesOff(filled!.rows, words).map(({ ref }) => ref));
   const rows = filled!.rows.map((row, r) => row.map((cell, c): Cell => (off.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
-  const isOpen = ({ startRow, startCol }: { startRow: number; startCol: number }): boolean => isEmpty(rows[startRow]?.[startCol]);
-  waitingFor(rows, [...made.empty, ...made.wrong].flatMap(({ ref }) => (isOpen(parseA1(ref)!) ? [ref] : [])));
-  noEmptySums(rows, [...open]);
+  waitingFor(rows, [...open], words);
   const [sheet] = recalculate([{ ...filled!, rows }]);
   const still = ({ ref }: { ref: string }): boolean => {
     const at = parseA1(ref)!;
