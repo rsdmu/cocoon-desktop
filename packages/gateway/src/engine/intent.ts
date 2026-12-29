@@ -68,6 +68,8 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 /** « Ten tables and forty chairs », « write to the hall »: tables to sit at, or a message to write. */
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
+/** « Make a spreadsheet: rent 950, food 420. What is left? »: the question is one that the sheet answers. */
+const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})[^?]*[:,.;][^?]*\\?\\s*$`);
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
 const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`;
 const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${OWN}`);
@@ -226,7 +228,7 @@ export function decideJob(input: IntentInput): Job {
   const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
   const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);
   const email = NEED_EMAIL.test(whole);
-  if (question && !table && !email && !REPLY.test(t)) return "answer";
+  if (question && !table && !email && !REPLY.test(t) && !(!kind && !wantsWords(t) && SHEET_FIRST.test(t))) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
   if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !(NEW.test(t) && N_DECK.test(t)))) return "new_slides";
