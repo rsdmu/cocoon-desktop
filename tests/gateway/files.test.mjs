@@ -458,6 +458,20 @@ describe("PowerPoint", () => {
     doc.content.slides = [title];
     assert.equal((await saveCopy(doc, "pptx")).again.content.slides.length, 1);
   });
+
+  it("saves the copy of a slide with what its slide holds, even when that one is gone", async () => {
+    const doc = docOf(await files.open(path.join(examples, "en/projects-briefing.pptx")));
+    const slide = doc.content.slides[1];
+    const copy = { ...slide, id: `${slide.id}_c_ab12`, title: "Copie" };
+    const layouts = async (slides) => {
+      const { receipt } = await saveCopy(docOf({ ...doc, content: { kind: "slides", slides } }), "pptx");
+      const zip = unzipSync(fs.readFileSync(receipt.targetPath));
+      return Object.keys(zip).filter((n) => /slides\/slide\d+\.xml$/.test(n)).sort().map((n) => strFromU8(zip[n]).replace(/<a:t>[^<]*<\/a:t>/g, ""));
+    };
+    const [one, two] = await layouts([slide, copy]);
+    assert.equal(two, one);
+    assert.deepEqual(await layouts([copy]), [one]);
+  });
 });
 
 describe("Email", () => {

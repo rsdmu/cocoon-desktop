@@ -70,7 +70,7 @@ function requestBody(request: GenerateRequest, profile: ModelProfile): Json {
   const opening = think ? undefined : profile.thinking.opening;
   const grammar = grammarOf(request, opening);
   // Room beside the answer: for the thoughts, or for the opening. A question of one word has none to lend.
-  const budget = think ? (profile.thinking.budgetTokens ?? 0) : 0;
+  const budget = think ? (request.thinkTokens ?? profile.thinking.budgetTokens ?? 0) : 0;
   const beside = budget + (opening?.length ?? 0);
   const stop = [...(request.stop ?? []), ...(opening && profile.thinking.stop ? [profile.thinking.stop] : [])];
   const limit = Math.min(request.maxTokens, request.shape?.maxTokens ?? Infinity, profile.contextTokens);
