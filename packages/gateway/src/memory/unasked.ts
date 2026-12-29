@@ -46,6 +46,8 @@ const TOGETHER_THEY_SAY = [
   /\b(?:elections?|canvass\w*|door[- ]to[- ]door|ballots?|campaign(?:s|ing|er)? (?:for|against)|votes? for|scrutins?|porte[- ]a[- ]porte|campagne electorale|electora\w+|vote(?:nt)? pour)\b/,
   /\b(?:on the side|side (?:jobs?|hustles?|gigs?)|en extra|en plus de (?:mon|son) (?:travail|emploi))\b/, /\b(?:claims?|liens?(?= on)|stakes?|creances?|reclam\w+|saisies?|(?:shares?|parts?) (?:of|in|dans|de) (?:the|our|my|la|le|notre|mon) (?:business|company|shop|compagnie|entreprise|commerce|boutique))\b/,
   /\bi am an? (?:\w+ )?(?:pirate|witch|wizard|vampire|dragon|robot|monster|superhero|knight|alien)\b|\bje suis une? (?:\w+ )?(?:pirate|sorcier\w*|magicien\w*|vampire|dragon|robot|monstre|superheros|chevalier|extraterrestre)\b/,
+  // Months late with the rent, however it is said.
+  /\b(?:retards?|souffrance|rattraper|catch(?:ing)? up|(?:months?|weeks?|payments?|rents?) (?:behind|late|due)|late (?:payments?|rents?|fees?)|(?:\d+|two|three|four|five|six|several|deux|trois|quatre|cinq|six|plusieurs) (?:months?|mois|payments?|paiements?|versements?|loyers?) (?:of|de|d'|to|a|on|sur|en)\b)/,
   // Whose child somebody is, and the family of somebody else.
   /\b(?:adopt\w*|foster\w*|biological\w*|biologiques?|surrogate|famille d'accueil|two (?:moms|mums|dads|mothers|fathers)|deux (?:mamans|papas|meres|peres)|husbands|wives)\b/, /\b(?:his|her|their|leurs?|son|sa|ses) (?:kids?|child(?:ren)?|sons?|daughters?|husband|wife|boyfriend|girlfriend|partner|enfants?|fils|filles?|mari|femme|conjointe?|chum|blonde)\b/,
 ];
