@@ -311,6 +311,28 @@ describe("Excel and CSV", () => {
     assert.equal(left.stdout.trim(), "Words 3200");
   });
 
+  it("a row put in on the page takes the merged cells and the note below it along, and a covered cell keeps its words", async () => {
+    const file = path.join(out, "Suivi.xlsx");
+    const made = `import sys,openpyxl
+from openpyxl.comments import Comment
+wb=openpyxl.Workbook(); ws=wb.active
+for r in [["Item","Cost"],["Rent",900],["Part two",None],["Ink",45],["Total","=SUM(B2:B4)"]]: ws.append(r)
+ws.merge_cells("A3:B3"); ws["A4"].comment=Comment("black","Ana"); wb.save(sys.argv[1])`;
+    assert.equal(spawnSync(python, ["-c", made, file]).status, 0);
+    const look = (saved) => spawnSync(python, ["-c", "import sys,openpyxl;ws=openpyxl.load_workbook(sys.argv[1]).active;print([str(m) for m in ws.merged_cells.ranges],[c.coordinate for r in ws.iter_rows() for c in r if c.comment],ws['B6'].value)", saved], { encoding: "utf8" }).stdout.trim();
+    const doc = docOf(await files.open(file));
+    const sheetId = doc.content.sheets[0].id;
+    doc.content = applyDocOps(doc.content, [{ op: "insert_rows", sheetId, at: 1, count: 1 }]);
+    const moved = await saveCopy(doc, "xlsx");
+    assert.equal(look(moved.receipt.targetPath), "['A4:B4'] ['A5'] =SUM(B3:B5)");
+    assert.deepEqual(moved.receipt.unsupportedWarnings, []);
+    doc.content = applyDocOps(doc.content, [{ op: "set_cells", sheetId, cells: [{ row: 3, col: 1, cell: { value: 12 } }] }]);
+    const typed = await saveCopy(doc, "xlsx");
+    assert.equal(typed.again.content.sheets[0].rows[3][1].value, 12);
+    assert.equal(typed.receipt.unsupportedWarnings.length, 1);
+    assert.match(typed.receipt.unsupportedWarnings[0], /merged cells were separated|cellules fusionnées ont été séparées/);
+  });
+
   it("the newer functions work in Excel too, and words that look like them stay", async () => {
     const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=IFNA(XLOOKUP(3,A1:A1,A1:A1),DAYS(A1,A1))" }]];
     const { receipt, again } = await saveCopy(draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows, charts: [] }] }), "xlsx");

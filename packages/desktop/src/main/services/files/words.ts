@@ -63,6 +63,13 @@ export const SHEET_NOTES: Record<string, Bilingual> = {
   shapes: w("Shapes, filters or links to other files are not shown here and can be lost when you save.", "Les formes, les filtres ou les liens vers d’autres fichiers ne sont pas affichés ici et peuvent être perdus à l’enregistrement."),
 };
 
+/** What an Excel file loses when it is saved with rows or columns in other places. */
+export const SHEET_LOSSES: Record<string, Bilingual> = {
+  apart: w("Some merged cells were separated, so that every value stays.", "Des cellules fusionnées ont été séparées pour garder toutes les valeurs."),
+  table: w("A table of this file lost its style and its filter, but none of its cells.", "Un tableau de ce fichier a perdu son style et son filtre, mais aucune de ses cellules."),
+  array: w("A formula that filled several cells now fills only the first one.", "Une formule qui remplissait plusieurs cellules ne remplit plus que la première."),
+};
+
 export const SLIDE_NOTES: Record<string, Bilingual> = {
   boxes: w("Some slides have several boxes. Their words are grouped here in two columns.", "Certaines diapositives ont plusieurs zones. Leur texte est regroupé ici en deux colonnes."),
   charts: w("Some charts are of a kind that cannot be shown here. They stay in the file.", "Certains graphiques sont d’un type qui ne peut pas être affiché ici. Ils restent dans le fichier."),
