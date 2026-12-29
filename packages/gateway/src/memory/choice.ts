@@ -101,13 +101,16 @@ const TIMES = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b|(?<=^(?:on|every|
 /** « 8, rue du Pin »: with its small words, one place. */
 const STREET = /\b\d+[a-z]?,? (?:rue|avenue|av\.|boulevard|boul\.|chemin|ch\.|place|rang|route|all[ée]e|c[ôo]te|mont[ée]e|impasse|ruelle|quai|croissant) [^.,;:]+/gi;
 
-/** The words before the first name that the other line does not hold, or null: « The dentist of », for « The dentist of Zoé is Dr Roy ». */
+/** What stands before a name that the other line does not hold, when something else differs after it: « The dentist of », for « The dentist of Zoé is Dr Roy ». Null for « The club meets at Pine Hall », which moved. */
 function beforeOtherName(line: string, theirs: readonly string[]): string | null {
-  const word = [...line.matchAll(/[\p{L}\d'’.-]+/gu)].find(([one], i) => (isName(one, i) || /\d/.test(one)) && !words(one).some((part) => theirs.includes(part)));
-  return word && isName(word[0], 1) && !new RegExp(DAYS.source).test(fold(word[0])) ? fold(line.slice(0, word.index)) : null;
+  const said = [...line.matchAll(/[\p{L}\d'’.-]+/gu)].map(([one], i) => ({ i, one, day: new RegExp(DAYS.source).test(fold(one)), name: isName(one, i) }));
+  const others = said.filter(({ one, name, day }) => (name || day || /\d/.test(one)) && !words(one).some((part) => theirs.includes(part) || theirs.includes(part.replace(/s$/, ""))));
+  // « Pine Hall » is one name.
+  const [first, second] = others.filter(({ i, name }) => !(name && others.some((one) => one.name && one.i === i - 1)));
+  return first?.name && !first.day && second ? fold(line.slice(0, line.indexOf(first.one))) : null;
 }
-/** What comes next is what is said, and may change: « My landlord is … », « The meeting is with … », « I live in … ». */
-const TELLS = /\b(?:is|are|was|were|est|sont|etait|called|named|s'appelle)\b|[:=]|^(?:i|we|je|j'|nous|on)\b/;
+/** What comes next is what is said, and may change: « My landlord is … », « The meeting is with … », « My mother lives in … ». */
+const TELLS = /\b(?:is|are|was|were|est|sont|etait|called|named|s'appelle|lives?|moved|habit\w+|demeur\w+|vit)\b|[:=]/;
 
 /** Of another thing, or of another time: both stay. */
 function isAside(now: string, before: string, mine: readonly string[], theirs: readonly string[]): boolean {
