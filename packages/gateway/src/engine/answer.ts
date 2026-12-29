@@ -8,7 +8,7 @@ import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
 import { docSource, gather, given } from "./material.js";
 import { waitForYes } from "./outbound.js";
-import { answered, lookBefore } from "./past.js";
+import { lookBefore } from "./past.js";
 import { LineProtocol, parseArgs, type Directive } from "./protocol.js";
 import { askedOfModel, check, cite, generate, history, orStop, roomFor, sayNothing, system, type Run } from "./run.js";
 import { orderIn, voiceOf } from "./voice.js";
@@ -81,7 +81,7 @@ export async function answer(run: Run): Promise<void> {
     const sources = withSelection(run, material.sources);
     const outcome = await viaHarness(run, { sources, apart: apart || !goesOn(run.request, lastWords(run)) });
     if (outcome) {
-      giveAnswer(run, before ? answered(outcome, run.request) : outcome, sources);
+      giveAnswer(run, outcome, sources);
       if (!run.live.message.text.trim()) sayNothing(run);
       for (const sentence of material.problems) run.live.note(sentence);
       return;

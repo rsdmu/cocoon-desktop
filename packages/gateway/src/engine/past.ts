@@ -1,4 +1,4 @@
-import { createEvidence, isClosing, isGreeting, type Outcome } from "@cocoon/harness";
+import { isClosing, isGreeting } from "@cocoon/harness";
 import type { ChatMessage, LocaleCode } from "@cocoon/shared";
 import { subjectsOf } from "../memory/choice.js";
 import { askedBefore, findBefore, type Exchange } from "../memory/past.js";
@@ -37,38 +37,6 @@ function telling(text: string, asked: string): string {
     || ((isGreeting(line) || isTitle(line)) && keywords(line.replace(GREETS, "")).every(isKnown));
   const lines = text.split("\n").filter((line) => !line.trim() || !saysNothing(line));
   return lines.some((line) => line.trim()) ? lines.join("\n") : text;
-}
-
-const { sentences } = createEvidence();
-const SOURCE = /\[\d+\]/;
-const OF_PASSAGES = /\b(?:the|these|any|les|ces|aucun|des) passages?\b/;
-const NOTHING_THERE = /\b(?:not|no|none|nor|never|ne|n|aucune?)\b|\banswers? the question\b|\brepond(?:ent)? a la question\b/;
-/** « …, but they say that the rent is 900 $ »: there is a fact in it. */
-const AND_YET = /\b(?:but|however|only|mais|seulement|sauf)\b/;
-const OF_SAYING = new Set("say says said tell told talk talked speak discuss discussed write wrote written mention mentioned dit dire dis disent parle parler ecrit ecrire mentionne passage passages".split(" "));
-const ASKS = [
-  /\b(?:when|quand|dates?|days?|jours?|time|heures?)\b/, /\b(?:who|whom|qui|names?|noms?|contacts?)\b/, /\b(?:where|ou|places?|locations?|lieux?|endroits?)\b/,
-  /\b(?:how (?:much|many)|combien|amounts?|montants?|prices?|prix|costs?|couts?)\b/, /\b(?:why|pourquoi|reasons?|raisons?)\b/,
-];
-
-/**
- * « The passages do not say who will pay it back », when nobody asked who: after an answer with its source, a sentence that
- * speaks only of what was read tells the person nothing. One on something that was asked stays: it is the answer to that part.
- */
-export function answered(outcome: Outcome, request: string): Outcome {
-  if (outcome.kind !== "answer") return outcome;
-  const all = sentences(outcome.text);
-  const asked = fold(request);
-  const topics = new Set(keywords(request, OF_SAYING));
-  const isAsked = (said: string): boolean => ASKS.some((kind) => kind.test(asked) && kind.test(said)) || keywords(said).some((word) => topics.has(word));
-  const isRemark = (sentence: string): boolean => {
-    const said = fold(sentence.replace(/\[\d+\]/g, ""));
-    return OF_PASSAGES.test(said) && NOTHING_THERE.test(said) && !AND_YET.test(said) && !isAsked(said);
-  };
-  const remarks = all.filter(isRemark);
-  if (!remarks.length || !all.some((sentence) => SOURCE.test(sentence) && !remarks.includes(sentence))) return outcome;
-  const text = remarks.reduce((rest, remark) => rest.replace(remark, ""), outcome.text);
-  return { ...outcome, text: text.replace(/[ \t]{2,}/g, " ").replace(/ *\n(?:\s*\n)+/g, "\n\n").trim() };
 }
 
 /** Who said it stands before the words: what Cocoon answered is no fact of the person. */
