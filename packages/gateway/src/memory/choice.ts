@@ -101,10 +101,20 @@ const TIMES = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b|(?<=^(?:on|every|
 /** « 8, rue du Pin »: with its small words, one place. */
 const STREET = /\b\d+[a-z]?,? (?:rue|avenue|av\.|boulevard|boul\.|chemin|ch\.|place|rang|route|all[ée]e|c[ôo]te|mont[ée]e|impasse|ruelle|quai|croissant) [^.,;:]+/gi;
 
+/** The words before the first name that the other line does not hold, or null: « The dentist of », for « The dentist of Zoé is Dr Roy ». */
+function beforeOtherName(line: string, theirs: readonly string[]): string | null {
+  const word = [...line.matchAll(/[\p{L}\d'’.-]+/gu)].find(([one], i) => (isName(one, i) || /\d/.test(one)) && !words(one).some((part) => theirs.includes(part)));
+  return word && isName(word[0], 1) && !new RegExp(DAYS.source).test(fold(word[0])) ? fold(line.slice(0, word.index)) : null;
+}
+/** What comes next is what is said, and may change: « My landlord is … », « The meeting is with … », « I live in … ». */
+const TELLS = /\b(?:is|are|was|were|est|sont|etait|called|named|s'appelle)\b|[:=]|^(?:i|we|je|j'|nous|on)\b/;
+
 /** Of another thing, or of another time: both stay. */
 function isAside(now: string, before: string, mine: readonly string[], theirs: readonly string[]): boolean {
   const [one, other] = [now, before].map((line) => NUMBERED.exec(fold(line)));
   if (one && other && one[2] !== other[2]) return true;
+  const said = beforeOtherName(now, theirs);
+  if (said !== null && !TELLS.test(said)) return true;
   const [when, then] = [now, before].map((line) => (fold(line).match(TIMES) ?? []).map((time) => time.replace(/s$/, "")));
   const rest = (marks: readonly string[], times: string[]): string => marks.filter((mark) => !times.includes(fold(mark))).join(" ");
   return when!.length > 0 && then!.length > 0 && when!.join() !== then!.join() && rest(mine, when!) !== rest(theirs, then!);

@@ -100,6 +100,27 @@ describe("what is told is remembered", () => {
     assert.deepEqual([writingIn("My name is Ana Roy", now).value, writingIn("My name is Ana Roy", "The night team")], [now, null]);
   });
 
+  it("« Forget my signature » says where it is, and never that there is none", async () => {
+    const values = { letterhead: { name: "", signature: "Ana Roy, Treasurer" }, terminology: [{ use: "client", insteadOf: "customer" }] };
+    for (const said of ["Forget my signature", "Forget my name", "Forget that I sign as Ana Roy", "Forget that I use client, not customer", "Oublie ma signature"]) assert.match((await box([], { values }).ask(said)).text, /under “Writing”|sous «\sRédaction\s»/, said);
+    for (const said of ["Forget my signature", "Forget that I sign as Ana Roy"]) assert.match((await box([]).ask(said)).text, /found nothing about this/, said);
+  });
+
+  it("a line that says just that is the one to forget, beside others that say more", async () => {
+    const work = box();
+    for (const line of ["The gym near work is closed on Sundays", "The gym is closed"]) work.memory.keep({ text: line });
+    await work.ask("Forget that the gym is closed");
+    assert.deepEqual(textsOf(work), ["The gym near work is closed on Sundays"]);
+  });
+
+  it("a new sheet, which is not given the memory, does not say that it followed it", async () => {
+    const work = box(["Item | Cost\nRent | 900\nFood | 300"]);
+    work.memory.keep({ text: "Always write amounts with two decimals" });
+    const m = await work.ask("Make a budget sheet: rent 900, food 300");
+    assert.doesNotMatch(systems(work), /two decimals/);
+    assert.ok(!m.steps.some(({ label }) => label.en === "Followed your memory"), JSON.stringify(m.steps));
+  });
+
   it("a signature in which nobody can tell the name stays, and that is said", async () => {
     const signature = "the night team\n514 555-0123";
     const work = box([], { values: { letterhead: { name: "", signature } } });
@@ -509,6 +530,12 @@ describe("the lines that serve", () => {
     assert.equal(saysAgain("My daughter Léa is 6", "My daughter Léa is 5"), "other");
     // A street, with its small words, is one place. A number in the middle may change, and a meeting may move.
     for (const [now, before] of [["My address is 5 rue des Ormes", "My address is 8 rue du Pin"], ["Mon adresse est le 5, rue des Ormes, Laval", "Mon adresse est le 8, rue du Pin, Lévis"], ["The meeting is in room 5", "The meeting is in room 4"], ["Room 5 holds 25 people", "Room 5 holds 30 people"], ["The meeting is Thursday at 4", "The meeting is Tuesday at 3"], ["The office is open 8 to 4", "The office is open 9 to 5"]]) assert.equal(saysAgain(now, before), "other", now);
+  });
+
+  it("what is said of somebody else, or of another street, replaces nothing", () => {
+    for (const [now, before] of [["The dentist of Zoé is Dr Gagnon", "The dentist of Léo is Dr Roy"], ["The meeting with Marie is on Thursday", "The meeting with Luc is on Tuesday"], ["The key of Luc is under the mat", "The key of Ana is under the mat"], ["The rent for Pine Street is 950 $", "The rent for Oak Street is 900 $"], ["Le bureau de Sherbrooke ouvre à 9 h", "Le bureau de Laval ouvre à 8 h"], ["Le dentiste de Zoé est le Dr Gagnon", "Le dentiste de Léo est le Dr Roy"]]) assert.deepEqual([saysAgain(now, before), saysAgain(before, now)], [null, null], now);
+    // After « is », or said of oneself, it is what changes.
+    for (const [now, before] of [["My landlord is Paul Roy, 418 555-0123", "My landlord is Ana Côté, 418 555-0199"], ["The meeting is with Marie on Thursday", "The meeting is with Luc on Tuesday"], ["I live in Laval", "I live in Lévis"], ["Mon médecin : Dr Gagnon", "Mon médecin : Dr Tremblay"], ["J’habite à Laval depuis 2021", "J’habite à Lévis depuis 2019"]]) assert.equal(saysAgain(now, before), "other", now);
   });
 
   it("what is said of another room, of another day or of another year replaces nothing", () => {

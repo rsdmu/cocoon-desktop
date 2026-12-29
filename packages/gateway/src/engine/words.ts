@@ -82,6 +82,7 @@ export const SAY = {
   andMore: s((n) => `${n} more`, (n) => `${n} de plus`),
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
   notInMemory: s(() => "I found nothing about this in the memory.", () => "Je n’ai rien trouvé à ce sujet dans la mémoire."),
+  inWriting: s(() => "This is in the settings, under “Writing”, and I leave it as it is. Change it or delete it there.", () => "Ceci est dans les réglages, sous « Rédaction », et je le laisse comme il est. Changez-le ou supprimez-le à cet endroit."),
   severalInMemory: s((t) => `Several lines of the memory speak of this, so I deleted none: ${t}. Say which one, or delete it in the settings, under “Memory”.`, (t) => `Plusieurs lignes de la mémoire en parlent, je n’en ai donc supprimé aucune : ${t}. Dites laquelle, ou supprimez-la dans les réglages, sous « Mémoire ».`),
   neverKept: s(
     () => "I never keep a password, the number of a card or of a bank account, nor a social insurance number. Your message itself stays in this conversation until you delete it.",

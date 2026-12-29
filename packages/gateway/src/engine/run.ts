@@ -4,7 +4,7 @@ import { GatewayError, type ApprovalsPort, type Bus, type ConnectorsPort, type D
 import type { Live } from "./emitter.js";
 import { goesOn } from "./filesBefore.js";
 import { clip, fold, tokens, words } from "./language.js";
-import { systemPrompt, type Format } from "./prompt.js";
+import { MOST_WORDS, NO_MEMORY, systemPrompt, type Format } from "./prompt.js";
 import type { Edit } from "./sheets.js";
 import type { Voice } from "./voice.js";
 import type { Waiting } from "./waiting.js";
@@ -44,6 +44,8 @@ export interface Run {
   mayChange?: boolean;
   /** From the memory, what may serve this request: only the person's own words, and only what fits. */
   told?: string[];
+  /** The model was given these lines: the work on a table leaves them out. */
+  gaveTold?: boolean;
   /** What was read in the files for this answer. */
   read?: string[];
   /** The files that its searches could not read. */
@@ -80,6 +82,14 @@ export function orStop<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
   });
 }
 
+/** A prompt has room for some of the preferred words: first those that stand in the request, or in what was read for it. */
+function closestWords({ request, read = [], settings: { terminology } }: Run): Settings["terminology"] {
+  if (terminology.length <= MOST_WORDS) return terminology;
+  const said = ` ${words([request, ...read].join("\n")).join(" ")} `;
+  const stands = ({ use, insteadOf }: Settings["terminology"][number]): boolean => [use, insteadOf].some((one) => one.trim() !== "" && ["", "s", "es", "x"].some((end) => said.includes(` ${words(one).join(" ")}${end} `)));
+  return [...terminology.filter(stands), ...terminology.filter((one) => !stands(one))];
+}
+
 export function system(run: Run, format: Format, voice: Voice, tools: string[] = []): string {
   let guidance: string[] = [];
   try {
@@ -88,7 +98,8 @@ export function system(run: Run, format: Format, voice: Voice, tools: string[] =
     // A broken plugin must not take the answer down with it.
   }
   const today = new Intl.DateTimeFormat(voice.locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "long" }).format(new Date());
-  return systemPrompt({ ...voice, settings: run.settings, guidance, format, today, told: run.told, abroad: otherLanguage(run.request), tools });
+  if (run.told?.length && !NO_MEMORY.has(format)) run.gaveTold = true;
+  return systemPrompt({ ...voice, settings: { ...run.settings, terminology: closestWords(run) }, guidance, format, today, told: run.told, abroad: otherLanguage(run.request), tools });
 }
 
 /** Cocoon cannot answer in one word before it has thought. */
