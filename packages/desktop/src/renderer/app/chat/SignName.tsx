@@ -60,7 +60,7 @@ export function SignName({ message }: { message: ChatMessage }) {
     <div ref={line} className="ch-sign" role="group" aria-label={t("signAs")}>
       <span aria-hidden="true">{t("signAs")}</span>
       <Field bare label={t("signAs")} value={name} onChange={setName} autoComplete="name" onEnter={press} />
-      <Button kind="solid" busy={busy} onPress={press}>{t("sign")}</Button>
+      <Button busy={busy} onPress={press}>{t("sign")}</Button>
       <Button kind="plain" onPress={() => void answer("")}>{t("signNone")}</Button>
     </div>
   );
