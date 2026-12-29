@@ -48,7 +48,7 @@ export async function engineOf(parent) {
   const { stdout: list } = process.platform === "win32"
     ? await listed("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object { "${parent} $([int]($_.WorkingSetSize/1KB)) $($_.CommandLine)" }`], { encoding: "utf8" })
     : await listed("ps", ["-axww", "-o", "ppid=,rss=,args="], { encoding: "utf8", maxBuffer: 1 << 26 });
-  for (const line of list.split("\n")) {
+  for (const line of list.split(/\r?\n/)) {
     const [, owner, kilobytes, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
     const port = Number(owner) === parent && /--port"?\s+"?(\d+)/.exec(args)?.[1];
     if (port) return { port: Number(port), mb: Math.round(Number(kilobytes) / 1024), model: /\s-m\s+"?(.+?\.gguf)/.exec(args)?.[1], training: /\s--lora\s+[\\"]*(.+?\.gguf)/.exec(args)?.[1] };
