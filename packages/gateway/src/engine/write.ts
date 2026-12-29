@@ -283,7 +283,8 @@ export async function writeSheet(run: Run): Promise<void> {
   const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[voice.locale];
   let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, voice.locale, dollarsIn(words), words);
   const { cut } = run;
-  if (made && (made.empty.length || made.wrong.length)) made = await filledIn(run, voice, made, given, prompt.messages, words);
+  // A cell that the model left without anything is told, and not asked for: that step is as it was measured.
+  if (made && (made.empty.some(({ formula }) => formula) || made.wrong.length)) made = await filledIn(run, voice, made, given, prompt.messages, words);
   run.cut = cut;
   run.live.mark(checking, made ? "done" : "failed");
   // No table came: what was written instead is still an answer.
@@ -301,7 +302,7 @@ export async function writeSheet(run: Run): Promise<void> {
 /** The cells left out are asked for once more, alone, with the sheet in view: 19 becomes =23-4, or stays empty. */
 async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<number>, asked: Array<{ role: "user" | "assistant"; content: string }>, words: string): Promise<MadeSheet> {
   const systemText = system(run, "cells", voice);
-  const lines = [...made.empty.map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
+  const lines = [...made.empty.filter(({ formula }) => formula).map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
   const [plain] = recalculate([{ ...made.sheet, rows: unwaited(made.sheet.rows) }]);
   const view = sheetText(plain!, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
   const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(voice.locale, lines.join("\n"))}` }], { making: "sheet" });

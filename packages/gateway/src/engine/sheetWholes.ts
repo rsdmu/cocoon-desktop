@@ -9,6 +9,8 @@ import { isEmpty, numbersIn } from "./sheets.js";
 const calculated = (rows: Cell[][]): Cell[][] => recalculate([{ id: "x", name: "x", charts: [], rows }])[0]!.rows;
 const labelOf = (rows: Cell[][], r: number): string => fold(String(rows[r]?.[0]?.value ?? "")).trim();
 const RUN = /^=\s*SUM\(([A-Z])(\d{1,3}):\1(\d{1,3})\)$/;
+/** Whole lines, added or taken: « =B2+B3-B4 ». */
+const LINES = /^=\s*[A-Z]\d{1,3}(?:\s*[-+]\s*[A-Z]\d{1,3})+$/;
 const REF = /(?<![\w!:])\$?([A-Z])\$?(\d{1,3})(?![\w(:])/g;
 
 /** What is left of an amount: it is a part of it, and not one thing more. */
@@ -36,7 +38,7 @@ export function apartFromWhole(rows: Cell[][]): void {
     const partsOf = (whole: number): number[] => lines.filter((l) => l !== whole);
     const isSum = (whole: number): boolean => partsOf(whole).length > 1 && Math.abs(partsOf(whole).reduce((n, l) => n + value(l), 0) - value(whole)) < 0.02;
     const put = (next: string | null): void => void (rows[r]![c] = { ...cell, value: null, formula: next ?? undefined });
-    const over = (some: number[]): string | null => (some.at(-1)! - some[0]! === some.length - 1 ? `=SUM(${toA1(some[0]!, c)}:${toA1(some.at(-1)!, c)})` : null);
+    const over = (some: number[]): string | null => (some.at(-1)! - some[0]! === some.length - 1 ? some.length === 1 ? `=${toA1(some[0]!, c)}` : `=SUM(${toA1(some[0]!, c)}:${toA1(some.at(-1)!, c)})` : null);
     for (const rest of lines) {
       const whole = lines.find((l) => l !== rest && takesFrom(rest, l));
       if (whole === undefined || !REMAINS.test(labelOf(rows, rest))) continue;
@@ -46,7 +48,17 @@ export function apartFromWhole(rows: Cell[][]): void {
       return put(isSum(whole) ? over(partsOf(whole)) : null);
     }
     const whole = lines.find((l) => THE_WHOLE.test(labelOf(rows, l)) && isSum(l) && partsOf(l).every((part) => reads(part, l)));
-    if (whole !== undefined) put(over(partsOf(whole)));
+    if (whole !== undefined) return put(over(partsOf(whole)));
+    // « All hours =B2+B3 » holds both lines: it is counted, and they are not again. « Profit =B2-B3 » beside them: no total is right.
+    const held = new Set<number>();
+    for (const l of lines) {
+      const terms = LINES.test(formula(l)) ? [...formula(l).matchAll(REF)].map((m) => Number(m[2]) - 1) : [];
+      if (terms.length < 2 || terms.some((of) => of >= l || !lines.includes(of)) || [...formula(l).matchAll(REF)].some((m) => m[1] !== toA1(l, c)[0])) continue;
+      if (formula(l).includes("-")) return put(null);
+      for (const of of terms) held.add(of);
+    }
+    const counted = lines.filter((l) => !held.has(l));
+    if (held.size) put(over(counted) ?? `=${counted.map((l) => toA1(l, c)).join("+")}`);
   }));
 }
 
@@ -57,7 +69,7 @@ const PRICE = /\b(?:price|prix|rate|tarif|cost|cout|each|chacune?)\b/;
 
 /**
  * « =B2*C2 » where both are empty shows 0. When figures of the request stand nowhere in the sheet, they were forgotten:
- * those with one possible place are put in, the other cells are given back, to be asked for. A sheet to be filled in by hand stays as it is.
+ * those with one possible place are put in, the other cells are given back, to be told. A sheet to be filled in by hand stays as it is.
  */
 export function forgotten(rows: Cell[][], columns: number, words: string): string[] {
   const said = fold(words);

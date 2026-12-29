@@ -142,6 +142,11 @@ describe("a sheet that calculates and says nothing", () => {
     assert.deepEqual([column(one, 1).at(-1), column(one, 3).at(-1), left(one)], [null, 640, [[], []]], "the whole and one part: no total is right");
     const off = make("a jacket at 120 dollars, 25% off", "Item|Amount", ["Price|120", "Discount|=B2*25%", "To pay|=B2-B3", "Total|=SUM(B)"]);
     assert.deepEqual([formulas(off, 1).at(-1), column(off, 1).at(-1)], ["=B4", 90]);
+    const total = (...lines) => formulas(make("40 hours at 20, 5 extra at 30, bonus 60, 5% tax", "Item|Pay", [...lines, "Total|=SUM(B)"]), 1).at(-1);
+    assert.equal(total("Regular|=40*20", "Extra|=5*30", "All hours|=[Regular]+[Extra]"), "=B4");
+    assert.equal(total("Regular|=40*20", "Extra|=5*30", "All hours|=[Regular]+[Extra]", "Bonus|60"), "=SUM(B4:B5)");
+    assert.equal(total("Bonus|60", "Regular|=40*20", "Extra|=5*30", "All hours|=[Regular]+[Extra]"), "=B2+B5");
+    assert.equal(total("Regular|=40*20", "Extra|=5*30", "Profit|=[Regular]-[Extra]"), undefined, "no total is right");
   });
   it("and is left alone where the lines are things of their own", () => {
     const total = (asked, ...lines) => formulas(make(asked, "Item|Amount", [...lines, "Total|=SUM(B)"]), 1).at(-1);
@@ -158,4 +163,13 @@ describe("a sheet that calculates and says nothing", () => {
     const blank = make("a sheet for the dues of our 12 members, 2 columns", "Name|Due|Paid|Left", ["|||=B-C", "|||=B-C"]);
     assert.deepEqual([formulas(blank, 3), left(blank)[0]], [["=B2-C2", "=B3-C3"], []]);
   });
+});
+
+it("cells that the model left without anything are told, and the model is asked nothing more", async () => {
+  const model = saying("# Order\n| Item | Qty | Price | Amount |\n|---|---|---|---|\n| Cloths |  |  | =B*C |\n| Lamps |  |  | =B*C |");
+  const box = setup({ model });
+  const { docId, text } = await box.ask("Make a spreadsheet: 6 cloths at 24 dollars and 3 lamps at 15 dollars");
+  assert.equal(model.calls.length, 1);
+  assert.deepEqual(box.docs.get(docId).content.sheets[0].rows.slice(1).map((row) => row[3].value), ["", ""]);
+  assert.match(text, /left 4 amounts empty/);
 });
