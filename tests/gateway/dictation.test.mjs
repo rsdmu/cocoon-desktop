@@ -6,6 +6,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 import { ask, DESK, device, everything, fakes, freePort, listen, pause, PHONE, WEB } from "./_http.mjs";
+import { heard, parts, RATE, silence, speech, words } from "./_speech.mjs";
 import { makeVoice } from "./_voice.mjs";
 
 const { cutIn, isSilent, samplesOf, wavOf } = await load("services/voice/sound.js");
@@ -14,40 +15,11 @@ const { createHearing } = await load("services/voice/hearing.js");
 const { createVoice } = await load("services/voice/index.js");
 const { createGateway } = await load("gateway/server.js");
 const { profileFor } = await import("../../packages/harness/dist/index.js");
+const { createBus } = await load("gateway/bus.js");
+const { createVault } = await load("gateway/vault.js");
+const { createFileKeeper } = await load("gateway/keeper.js");
 
-const RATE = 16_000;
 const refuses = (code) => (error) => error.code === code && Boolean(error.words.en && error.words.fr);
-
-/* A made-up voice: each word is 0.6 s at a level of its own, so that a word cut in two, lost or said twice shows. */
-const WORD = 0.6 * RATE;
-const level = (word) => 2000 + word * 100;
-function speech(count, { gap = 0.1, pauseEvery = 8, rest = 0.6, noise = 0 } = {}) {
-  const pieces = [];
-  const quiet = (seconds) => pieces.push(Int16Array.from({ length: seconds * RATE }, (_, i) => (i % 2 ? noise : -noise)));
-  for (let word = 0; word < count; word += 1) {
-    pieces.push(Int16Array.from({ length: WORD }, (_, i) => (i % 2 ? level(word) : -level(word))));
-    quiet(pauseEvery && word % pauseEvery === pauseEvery - 1 ? rest : gap);
-  }
-  const all = new Int16Array(pieces.reduce((sum, one) => sum + one.length, 0));
-  pieces.reduce((at, one) => (all.set(one, at), at + one.length), 0);
-  return all;
-}
-/** What a perfect listener writes. « … » is a piece of a word. */
-function heard(wav) {
-  const samples = samplesOf(wav);
-  const words = [];
-  for (let at = 0; at < samples.length; ) {
-    const loud = Math.abs(samples[at]);
-    let end = at;
-    while (end < samples.length && Math.abs(samples[end]) === loud) end += 1;
-    if (loud >= 2000) words.push(end - at === WORD ? `w${(loud - 2000) / 100}` : "…");
-    at = end;
-  }
-  return words.join(" ");
-}
-const words = (count, from = 0) => Array.from({ length: count }, (_, i) => `w${i + from}`).join(" ");
-const parts = (samples, seconds = 2) => Array.from({ length: Math.ceil(samples.length / (seconds * RATE)) }, (_, i) => wavOf(samples.slice(i * seconds * RATE, (i + 1) * seconds * RATE)));
-const silence = (seconds) => wavOf(new Int16Array(seconds * RATE));
 
 async function say(dictations, id, samples) {
   const all = parts(samples);
@@ -212,7 +184,9 @@ function withVoice(t, change = (manifest) => manifest) {
   const { manifestPath, notes } = makeVoice(root, change);
   const events = [];
   const dir = path.join(root, "data");
-  const voice = createVoice({ bus: { emit: (event) => events.push(event) }, dir, binDir: root, manifestPath });
+  const bus = createBus();
+  bus.on((event) => events.push(event));
+  const voice = createVoice({ bus, vault: createVault({ dir: path.join(root, "vault"), keeper: createFileKeeper(root) }), sessions: { get: () => ({}) }, dir, binDir: root, manifestPath, onMeeting: () => assert.fail("no meeting") });
   t.after(() => voice.dispose());
   const pids = () => (fs.existsSync(notes) ? fs.readFileSync(notes, "utf8").trim().split("\n").map((line) => Number(line.split(" ")[1])) : []);
   const ready = async () => {
@@ -226,7 +200,7 @@ const said = `heard ${first.length - 44}`;
 
 describe("the files and the program of the voice", () => {
   it("nothing of it shows while no program ships", (t) => {
-    const none = createVoice({ bus: { emit: () => assert.fail("nothing to tell") }, dir: "/nowhere", binDir: "/nowhere", manifestPath: "/nowhere/voice.json" });
+    const none = createVoice({ bus: { emit: () => assert.fail("nothing to tell"), on: () => undefined }, dir: "/nowhere", binDir: "/nowhere", manifestPath: "/nowhere/voice.json" });
     assert.equal(none.status(), null);
     assert.throws(() => none.prepare(), refuses("unsupported"));
     assert.equal(withVoice(t, (manifest) => ({ ...manifest, program: "not-there" })).voice.status(), null);
@@ -236,22 +210,28 @@ describe("the files and the program of the voice", () => {
     t.after(() => fs.rmSync(binDir, { recursive: true, force: true }));
     fs.writeFileSync(path.join(binDir, "llama-server"), "engine");
     const manifestPath = path.join(import.meta.dirname, "../../manifests/voice.v1.json");
-    const voice = createVoice({ bus: { emit: () => assert.fail("nothing to tell") }, dir: path.join(binDir, "voice"), binDir, manifestPath });
+    const voice = createVoice({ bus: { emit: () => assert.fail("nothing to tell"), on: () => undefined }, dir: path.join(binDir, "voice"), binDir, manifestPath });
     assert.deepEqual(voice.status(), { state: "missing", bytes: 473_022_432, keptBytes: 0 });
     const { args, files } = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     assert.deepEqual(args.filter((arg) => arg.startsWith("{")), files.map(({ role }) => `{${role}}`));
     assert.ok(args.includes("--offline"));
     assert.deepEqual(files.map(({ filename }) => profileFor(filename).family), ["unknown", "unknown"], "it is not taken for the assistant");
   });
+  it("what tells voices apart comes with the others, and only where meetings are offered", (t) => {
+    const shipped = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../manifests/voice.v1.json"), "utf8"));
+    assert.deepEqual(shipped.speakers.files.map(({ role }) => role), ["segmentation", "embedding", "plda", "transform"]);
+    const bytes = (meetings) => withVoice(t, (manifest) => ({ ...manifest, meetings, speakers: shipped.speakers })).voice.status().bytes;
+    assert.deepEqual([bytes(false), bytes(true)], [19, 19 + 32_804_802]);
+  });
   it("the files come after a yes, are told as they come, and are then there", async (t) => {
     const { voice, events, dir, ready } = withVoice(t);
-    assert.deepEqual(voice.status(), { state: "missing", bytes: 19, keptBytes: 0 });
+    assert.deepEqual(voice.status(), { state: "missing", bytes: 19, keptBytes: 0, meetings: true });
     await assert.rejects(voice.dictate("v_1", 0, true, first), refuses("model_missing"));
     const coming = ready();
     assert.equal(voice.status().state, "downloading");
     assert.throws(() => voice.prepare(), refuses("busy"));
     await coming;
-    assert.deepEqual(voice.status(), { state: "ready", bytes: 19, keptBytes: 19 });
+    assert.deepEqual(voice.status(), { state: "ready", bytes: 19, keptBytes: 19, meetings: true });
     assert.deepEqual(fs.readdirSync(dir).sort(), ["ears.gguf", "voice.gguf"]);
     assert.deepEqual([events[0].progress.phase, events.at(-2).progress.phase, events.at(-2).status.state], ["checking", "done", "ready"]);
     assert.ok(events.every(({ type, progress }) => type === "voice" && (!progress || (progress.totalBytes === 19 && progress.bytesDownloaded <= 19))));
@@ -323,7 +303,7 @@ describe("the files and the program of the voice", () => {
     const { voice, events, ready, pids, dir } = withVoice(t);
     await ready();
     await voice.dictate("v_1", 0, false, first);
-    assert.deepEqual(await voice.remove(), { state: "missing", bytes: 19, keptBytes: 0 });
+    assert.deepEqual(await voice.remove(), { state: "missing", bytes: 19, keptBytes: 0, meetings: true });
     assert.equal(events.at(-1).status.state, "missing");
     assert.ok(!fs.existsSync(dir));
     await until(() => pids().every((one) => !isAlive(one)), "the program stayed");

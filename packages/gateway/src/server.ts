@@ -10,6 +10,7 @@ import { entryRoutes } from "./http/routes/entry.js";
 import { linkRoutes } from "./http/routes/links.js";
 import { memoryRoutes } from "./http/routes/memory.js";
 import { sessionRoutes } from "./http/routes/sessions.js";
+import { recordingRoutes } from "./http/routes/recordings.js";
 import { voiceRoutes } from "./http/routes/voice.js";
 import { createPortions } from "./http/portions.js";
 import { assertOwnAddress, assertOwnPage, createRateLimit, type Door } from "./http/security.js";
@@ -63,7 +64,7 @@ const toStderr = (error: unknown): void => {
 export function createGateway(services: Services, options: GatewayOptions): Gateway {
   const onError = options.onError ?? toStderr;
   const hub = createEventHub(services, options.pingTime);
-  const router = createRouter([...entryRoutes, ...sessionRoutes, ...memoryRoutes, ...docRoutes, ...linkRoutes, ...computerRoutes, ...voiceRoutes], {
+  const router = createRouter([...entryRoutes, ...sessionRoutes, ...memoryRoutes, ...docRoutes, ...linkRoutes, ...computerRoutes, ...voiceRoutes, ...recordingRoutes], {
     services,
     hub,
     limit: createRateLimit(),

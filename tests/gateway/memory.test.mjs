@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { device, letter, p, root, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
+import { signedAs } from "../../packages/shared/dist/index.js";
 
 const { factsFor, saysAgain } = await load("gateway/memory/choice.js");
 const { askedOf, lastingIn } = await load("gateway/memory/asked.js");
@@ -57,26 +58,80 @@ describe("what is told is remembered", () => {
   });
 
   it("a name, a signature and a word to use fill their place in the settings, and « Undo » gives back what was there", async () => {
-    const work = box(["Fine."], { values: { letterhead: { name: "Ana", address: "", phone: "", email: "", signature: "" }, terminology: [{ use: "customer", insteadOf: "client" }] } });
+    const work = box(["Fine."], { values: { letterhead: { name: "Atelier Nord", signature: "" }, terminology: [{ use: "customer", insteadOf: "client" }] } });
     const before = work.settings.get();
     const name = await work.ask("Remember that my name is Ana Roy");
     const word = await work.ask("Retiens : toujours « client », jamais « customer »");
     assert.deepEqual([name.remembered.where, word.remembered.where, textsOf(work)], ["writing", "writing", []]);
-    assert.equal(work.settings.get().letterhead.name, "Ana Roy");
+    assert.deepEqual(work.settings.get().letterhead, { name: "Atelier Nord", signature: "Ana Roy" });
     assert.deepEqual(work.settings.get().terminology, [{ use: "client", insteadOf: "customer" }]);
     assert.equal(work.memory.undo(word.id).remembered.undone, true);
     assert.equal(work.remembers().undo(name.id).remembered.undone, true);
     assert.deepEqual([work.settings.get().letterhead, work.settings.get().terminology], [before.letterhead, before.terminology]);
     // What the person wrote since is theirs.
     const again = await work.ask("Remember that my name is Ana Roy");
-    work.settings.patch({ letterhead: { ...before.letterhead, name: "A. Roy" } });
+    work.settings.patch({ letterhead: { ...before.letterhead, signature: "A. Roy" } });
     work.memory.undo(again.id);
-    assert.equal(work.settings.get().letterhead.name, "A. Roy");
+    assert.equal(work.settings.get().letterhead.signature, "A. Roy");
   });
 
-  it("words in quotes after « sign » are the signature, and a name without them is the name", () => {
-    for (const [line, place, value] of [["Always sign “The night team”", "signature", "The night team"], ["Signe toujours « L’équipe du jardin »", "signature", "L’équipe du jardin"], ["Sign my letters with “the board”", "signature", "the board"], ["Always sign as Ana Roy", "name", "Ana Roy"], ["Je signe Ana Roy", "name", "Ana Roy"]]) assert.deepEqual(writingIn(line), { place, value }, line);
-    for (const line of ["Always sign “with care” at the end", "I sign the letters on Friday"]) assert.equal(writingIn(line), null, line);
+  it("the name that one says signs the next letter, and nobody asks for it", async () => {
+    for (const [said, request] of [["Remember that my name is Ana Roy", "Write a letter to Marie about the rent"], ["Retiens que je signe Ana Roy", "Écris une lettre à Marie au sujet du loyer"]]) {
+      const work = box(["Hello Marie,\n\nThe rent goes up."]);
+      await work.ask(said);
+      const letter = await another(work)(request);
+      const last = work.docs.get(letter.docId).content.blocks.at(-1);
+      assert.deepEqual([last.runs.map((run) => run.text).join(""), letter.asksName], ["Ana Roy", undefined], said);
+      assert.doesNotMatch(systems(work), /(?:writes for|écrit pour) Ana/);
+    }
+  });
+
+  it("another name takes the place of the first one only, in a signature of several lines", () => {
+    const now = "Kind regards,\nAna Roy, ing.\nAtelier Nord";
+    assert.equal(writingIn("Always sign as Ana B. Roy", now).value, "Kind regards,\nAna B. Roy, ing.\nAtelier Nord");
+    assert.equal(writingIn("Always sign as Ana Roy", "Kind regards,").value, "Kind regards,\nAna Roy");
+    assert.equal(writingIn("Always sign “The night team”", now).value, "The night team");
+    // Words that close are nobody's name, with a comma or not.
+    for (const [before, after] of [
+      ["Best regards\nAna Roy", "Best regards\nZoé Haddad"], ["Cordialement\nAna Roy\nAtelier Nord", "Cordialement\nZoé Haddad\nAtelier Nord"], ["Merci!\n\nAna Roy", "Merci!\n\nZoé Haddad"], ["Take Care\nAna", "Take Care\nZoé Haddad"], ["Avec mes remerciements\nAna", "Avec mes remerciements\nZoé Haddad"], ["Bien à vous", "Bien à vous\nZoé Haddad"],
+      ["Thanks, Ana", "Thanks, Zoé Haddad"], ["**Ana Roy** (elle)\n514 555-0123", "**Zoé Haddad** (elle)\n514 555-0123"], ["Kind regards,\nThe night team", "Kind regards,\nZoé Haddad"], ["Atelier Nord\nZoé Haddad", "Atelier Nord\nZoé Haddad"], ["the night team\n514 555-0123", null],
+    ]) assert.equal(signedAs(before, "Zoé Haddad"), after, before);
+    // A name is not how one signs: said beside a signature, it is a line of the memory.
+    assert.deepEqual([writingIn("My name is Ana Roy", now).value, writingIn("My name is Ana Roy", "The night team")], [now, null]);
+  });
+
+  it("« Forget my signature » says where it is, and never that there is none", async () => {
+    const values = { letterhead: { name: "", signature: "Ana Roy, Treasurer" }, terminology: [{ use: "client", insteadOf: "customer" }] };
+    for (const said of ["Forget my signature", "Forget my name", "Forget that I sign as Ana Roy", "Forget that I use client, not customer", "Oublie ma signature"]) assert.match((await box([], { values }).ask(said)).text, /under “Writing”|sous «\sRédaction\s»/, said);
+    for (const said of ["Forget my signature", "Forget that I sign as Ana Roy"]) assert.match((await box([]).ask(said)).text, /found nothing about this/, said);
+  });
+
+  it("a line that says just that is the one to forget, beside others that say more", async () => {
+    const work = box();
+    for (const line of ["The gym near work is closed on Sundays", "The gym is closed"]) work.memory.keep({ text: line });
+    await work.ask("Forget that the gym is closed");
+    assert.deepEqual(textsOf(work), ["The gym near work is closed on Sundays"]);
+  });
+
+  it("a new sheet, which is not given the memory, does not say that it followed it", async () => {
+    const work = box(["Item | Cost\nRent | 900\nFood | 300"]);
+    work.memory.keep({ text: "Always write amounts with two decimals" });
+    const m = await work.ask("Make a budget sheet: rent 900, food 300");
+    assert.doesNotMatch(systems(work), /two decimals/);
+    assert.ok(!m.steps.some(({ label }) => label.en === "Followed your memory"), JSON.stringify(m.steps));
+  });
+
+  it("a signature in which nobody can tell the name stays, and that is said", async () => {
+    const signature = "the night team\n514 555-0123";
+    const work = box([], { values: { letterhead: { name: "", signature } } });
+    const m = await work.ask("Remember to always sign as Ana Roy");
+    assert.match(m.text, /cannot tell which words of your signature are the name/);
+    assert.deepEqual([m.remembered, work.settings.get().letterhead.signature, textsOf(work)], [undefined, signature, []]);
+  });
+
+  it("words in quotes after « sign » are the signature, and so is a name without them", () => {
+    for (const [line, place, value] of [["Always sign “The night team”", "signature", "The night team"], ["Signe toujours « L’équipe du jardin »", "signature", "L’équipe du jardin"], ["Sign my letters with “the board”", "signature", "the board"], ["Always sign as Ana Roy", "signature", "Ana Roy"], ["Je signe Ana Roy", "signature", "Ana Roy"], ["Mon nom est Ana Roy", "signature", "Ana Roy"]]) assert.deepEqual(writingIn(line, ""), { place, value }, line);
+    for (const line of ["Always sign “with care” at the end", "I sign the letters on Friday"]) assert.equal(writingIn(line, ""), null, line);
   });
 
   it("the same thing with another figure takes the place of the first, which stays in the list", async () => {
@@ -261,6 +316,9 @@ describe("only what the person types is kept", () => {
     for (const line of ["My phone is 418 555-0123", "The order number is 20261227", "I often forget my password", "The card for Luc is in the drawer", "The meeting is on 2027-01-15 at 10:30", "The order number is 123456789"]) assert.equal(isSecret(line), false, line);
     for (const line of ["The gate code is on the blue sheet", "Le code postal est H2X 1Y4", "The project code is 4821", "On compte 1 200 000 visiteurs", "Call the accounts office at 418 555-0123", "The pass is valid until 2027", "The bus pass costs 104 $", "Course code MATH1010"]) assert.equal(isSecret(line), false, line);
     for (const line of ["At the clinic I am ABCD 1234 5678", "It is 4111 1111 1111 1111", "The account at the credit union: 0123456789", "compte 30800 815 7654321", "login ana, pass tulip77", "The code for the garage is 7319", "code d’alarme 9917", "The combination of the safe is 12-34-56"]) assert.equal(isSecret(line), true, line);
+    // Without the word « code ».
+    for (const line of ["The safe opens with 12-34-56", "Le coffre s’ouvre avec 12-34-56", "To open the garage: 7319", "Pour ouvrir la porte : 7319", "Dial 4821 at the gate", "Tapez 4821 pour ouvrir le portail", "To disarm the alarm, 9917", "accès au wifi : tulipe", "The wifi is tulip77", "Le sans-fil : tulipe88"]) assert.equal(isSecret(line), true, line);
+    for (const line of ["The office opens with 12 people", "The door opens at 10:30", "La porte ouvre à 10 h 30", "The gate opens at 1030", "The safe is in room 2045", "Dial 418 555-0123 for the garage", "Use 1200 screws for the door", "Entrez par la porte du 1250 rue Roy", "The garage was built in 1984", "The wifi is slow on the 2nd floor", "The wifi costs 50 $ a month", "The wifi runs at 100mbps", "Wifi : demander à Luc"]) assert.equal(isSecret(line), false, line);
   });
 
   it("from a phone as at the computer: kept, read, deleted, offered, and named in the answer", async () => {
@@ -413,7 +471,8 @@ describe("the lines that serve", () => {
       ["My boss goes to (the old church", "Write to my boss about the budget"], ["Omar goes :) to church", "Write to Omar about the budget"],
       // A name is typed as one likes, and may come after a day.
       ["Omar has cancer", "Write to omar about the ladder"], ["Omar has cancer", "Omar has my ladder, write to him"], ["NOAH has cancer", "Write to NOAH about the budget"], ["Rosa est enceinte", "écris à rosa pour la fête"],
-      ["On Monday Omar starts chemotherapy", "Write to Omar about the budget"], ["In May Ines had an abortion", "Write to Ines about the shop"], ["À Noël Hugo commence sa chimio", "Écris à Hugo au sujet du souper"],
+      ["On Monday Omar starts chemotherapy", "Write to Omar about the budget"], ["In May Ines had an abortion", "Write to Ines about the shop"], ["À Noël Hugo commence sa chimio", "Écris à Hugo au sujet du souper"], ["In Laval Omar goes to rehab", "Write to Omar about the budget"], ["À Laval Omar est en désintox", "Écris à Omar au sujet du budget"],
+      ["My uncle drinks too much", "Write to my uncle about the lunch"], ["Mon oncle boit trop", "Écris à mon oncle au sujet du souper"],
       ["Marie-Ève est syndiquée", "Écris à Marie-Ève pour lui demander le rapport"],
       // Of another thing that is private too.
       ["My client Rosa is a lesbian", "Write to my client Rosa about the vote of the union members"], ["My aunt had a miscarriage", "Write to my aunt about the sale of the church"],
@@ -426,7 +485,7 @@ describe("the lines that serve", () => {
       ["Notre politique de remboursement est de 30 jours", "Écris à Malik au sujet de son remboursement"], ["My brother is called Hugo", "Write an email to my brother"],
       // Of a place, an event or a thing.
       ["The basement of the temple is free on Friday", "Write to Rosa about the basement"], ["Our council votes on the budget on May 3", "Write to the council about the budget"], ["The diabetes clinic opens at 8", "Write to the clinic to book a visit"],
-      ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"],
+      ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"], ["The cancer centre in New York opens at 8", "Write to the centre to book a visit"],
       ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["The depression group meets each Monday", "Write to the group about the room"], ["Refugees get the lunch for free", "Write a note about the lunch"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
       ["If a child is sick, call the school before 8", "Write to the school about the calls"],
     ]) assert.deepEqual(factsFor(request, [line], true), [line], `${line} | ${request}`);
@@ -469,6 +528,18 @@ describe("the lines that serve", () => {
     for (const [now, before] of [["The office closes at 4", "The office closes at 5"], ["Je travaille le mardi", "Je travaille le jeudi"], ["My landlord is Paul Roy", "My landlord is Ana Côté"]]) assert.equal(saysAgain(now, before), "other", now);
     for (const [now, before] of [["The office closes at 4", "The library closes at 4"], ["I work on Tuesdays", "I like the sea"], ["Luc is 12", "Rosa is 14"], ["My daughter Léa is 5", "My daughter Zoé is 8"], ["Mon voisin Luc a un chien", "Mon voisin Omar a un chien"]]) assert.equal(saysAgain(now, before), null, now);
     assert.equal(saysAgain("My daughter Léa is 6", "My daughter Léa is 5"), "other");
+    // A street, with its small words, is one place. A number in the middle may change, and a meeting may move.
+    for (const [now, before] of [["My address is 5 rue des Ormes", "My address is 8 rue du Pin"], ["Mon adresse est le 5, rue des Ormes, Laval", "Mon adresse est le 8, rue du Pin, Lévis"], ["The meeting is in room 5", "The meeting is in room 4"], ["Room 5 holds 25 people", "Room 5 holds 30 people"], ["The meeting is Thursday at 4", "The meeting is Tuesday at 3"], ["The office is open 8 to 4", "The office is open 9 to 5"]]) assert.equal(saysAgain(now, before), "other", now);
+  });
+
+  it("what is said of somebody else, or of another street, replaces nothing", () => {
+    for (const [now, before] of [["The dentist of Zoé is Dr Gagnon", "The dentist of Léo is Dr Roy"], ["The meeting with Marie is on Thursday", "The meeting with Luc is on Tuesday"], ["I pay Luc 20 $ an hour", "I pay Ana 25 $ an hour"], ["The clinic in Lévis opens at 8, on Mondays", "The clinic in Laval opens at 9, on Tuesdays"], ["The rent for Pine Street is 950 $", "The rent for Oak Street is 900 $"], ["Le bureau de Sherbrooke ouvre à 9 h", "Le bureau de Laval ouvre à 8 h"], ["Le dentiste de Zoé est le Dr Gagnon", "Le dentiste de Léo est le Dr Roy"]]) assert.deepEqual([saysAgain(now, before), saysAgain(before, now)], [null, null], now);
+    // After « is », it is what changes; and so is a name that alone is another.
+    for (const [now, before] of [["Send the invoices to Ana Roy", "Send the invoices to Luc Baril"], ["The choir sings at Cedar Hall", "The choir sings at Pine Hall"], ["Ma mère habite à Lévis depuis 2021", "Ma mère habite à Laval depuis 2019"], ["The key is with Ana at the shop", "The key is with Luc at the shop"], ["My landlord is Paul Roy, 418 555-0123", "My landlord is Ana Côté, 418 555-0199"], ["The meeting is with Marie on Thursday", "The meeting is with Luc on Tuesday"], ["I live in Laval", "I live in Lévis"], ["Mon médecin : Dr Gagnon", "Mon médecin : Dr Tremblay"]]) assert.equal(saysAgain(now, before), "other", now);
+  });
+
+  it("what is said of another room, of another day or of another year replaces nothing", () => {
+    for (const [now, before] of [["Room 5 holds 30 people", "Room 4 holds 20 people"], ["Room 5 is booked by Ana", "Room 6 is booked by Ana"], ["La salle 5 contient 30 personnes", "La salle 4 contient 20 personnes"], ["L’appartement 3 est loué à Luc", "L’appartement 4 est loué à Ana"], ["On Mondays the pool opens at 6", "On Saturdays the pool opens at 9"], ["Le mardi je commence à 9 h", "Le jeudi je commence à 10 h"], ["The budget for 2026 is 5000 $", "The budget for 2027 is 6000 $"], ["Le budget de 2026 est de 5000 $", "Le budget de 2027 est de 6000 $"]]) assert.deepEqual([saysAgain(now, before), saysAgain(before, now)], [null, null], now);
   });
 
   it("are found in little time among a thousand", () => {

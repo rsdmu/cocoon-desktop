@@ -25,7 +25,7 @@ const isLocked = (bytes: Buffer, error: unknown): boolean =>
   (error instanceof Error && error.message.includes("is protected by a password"));
 
 /** The files whose next save starts from the original. */
-const ORIGINALS = new Set([".docx", ".xlsx", ".pptx", ".csv"]);
+const ORIGINALS = new Set([".docx", ".xlsx", ".pptx", ".csv", ".md", ".txt"]);
 /** In memory, a heavy sheet weighs more than the second it saves. Of a PDF, only the words are kept. */
 const MOST_KEPT = 2 * 1024 * 1024;
 

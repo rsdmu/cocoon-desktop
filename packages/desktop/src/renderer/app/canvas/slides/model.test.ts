@@ -155,6 +155,17 @@ describe("layouts", () => {
     copySlide(from).bullets.push("x");
     expect(from.bullets).toHaveLength(3);
   });
+  it("says in the id of a copy which slide of the file it comes from", () => {
+    const source = "s0123456789abcdef_3";
+    const copy = copySlide(slide(source));
+    expect(copy.id).toMatch(new RegExp(`^${source}_c_[a-z0-9]+$`));
+    const again = copySlide(copy).id;
+    expect(again).toMatch(new RegExp(`^${source}_c_[a-z0-9]+$`));
+    expect(again).not.toBe(copy.id);
+    expect(copySlide(slide("s_abc")).id).toMatch(/^s_[a-z0-9]+$/);
+    // Cut in two, the pictures stay with the first part.
+    expect(splitSlide(slide(source))!.map(({ id }) => id.startsWith(source))).toEqual([true, false]);
+  });
 });
 
 it("reads the numbers people write", () => {

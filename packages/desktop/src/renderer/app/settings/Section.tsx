@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
-import { Icon, IconButton, SaveMark } from "@cocoon/kit";
+import { Icon, SaveMark } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { settingsWords } from "../../i18n/settings.js";
-import { go, hrefOf, type Route, type SettingsSection } from "../areas.js";
+import { hrefOf, type Route, type SettingsSection } from "../areas.js";
+import { Place } from "../shell/Place.js";
 import type { Saver } from "./saving.js";
 
 /** A page of settings: its name, the quiet « Saved », and the way back when it is one press deeper. */
 export function Section({ title, saver, deeper = true, children }: { title: string; saver?: Saver; deeper?: boolean; children: ReactNode }) {
   const t = useT(settingsWords);
   return (
-    <section className="st-section" aria-labelledby="st-title">
-      <header className="st-head">
-        {deeper ? <IconButton icon="back" label={t("title")} onPress={() => go({ page: "settings" })} /> : null}
-        <h1 id="st-title" tabIndex={-1}>{title}</h1>
+    <Place
+      title={title} titleId="st-title" deeper={deeper}
+      acts={(
         <span className="st-saved" role="status">
           {saver?.state === "saved" ? (
             <><Icon name="check" />{t("saved")}</>
@@ -20,9 +20,10 @@ export function Section({ title, saver, deeper = true, children }: { title: stri
             <SaveMark state={saver.state} label={saver.state === "saving" ? t("saving") : t("notSaved")} onRetry={saver.retry} />
           ) : null}
         </span>
-      </header>
+      )}
+    >
       {children}
-    </section>
+    </Place>
   );
 }
 

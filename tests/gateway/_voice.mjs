@@ -17,7 +17,7 @@ export function makeVoice(root, change = (manifest) => manifest) {
     return { role, filename: name, url: pathToFileURL(path.join(root, name)).href, sizeBytes: Buffer.byteLength(words), sha256: crypto.createHash("sha256").update(words).digest("hex") };
   };
   const manifest = {
-    id: "stand-in", repo: "none", revision: "1", quantization: "none", program: process.execPath, keyName: "VOICE_KEY", args: [here, "-m", "{model}", "--notes", notes],
+    id: "stand-in", repo: "none", revision: "1", quantization: "none", program: process.execPath, keyName: "VOICE_KEY", meetings: true, args: [here, "-m", "{model}", "--notes", notes],
     files: [file("model", "voice.gguf", "GGUF voice"), file("mmproj", "ears.gguf", "GGUF ears")],
   };
   const manifestPath = path.join(root, "voice.json");
@@ -39,6 +39,12 @@ function listen() {
       process.exit(1);
     }
     if (fs.existsSync(`${notes}.refuse`)) return res.writeHead(500).end(JSON.stringify({ text: "refused" }));
+    // What a test wants to be said: a line for each piece of sound.
+    const [said, ...later] = fs.existsSync(`${notes}.says`) ? fs.readFileSync(`${notes}.says`, "utf8").split("\n") : [];
+    if (said) {
+      fs.writeFileSync(`${notes}.says`, later.join("\n"));
+      return res.end(JSON.stringify({ text: said }));
+    }
     const body = Buffer.concat(chunks);
     const bytes = body.readUInt32LE(body.indexOf("RIFF") + 40);
     return res.end(JSON.stringify({ text: `heard ${bytes}${body.includes('name="response_format"') ? "" : ", no format"}` }));

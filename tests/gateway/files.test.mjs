@@ -28,6 +28,7 @@ const code = (wanted) => (error) => error instanceof GatewayError && error.code 
 const documentXml = (bytes) => strFromU8(unzipSync(bytes)["word/document.xml"]);
 
 let python, root, out, files, printed, pdf, locale, permissions;
+let letterhead = { name: "", signature: "" };
 
 const docOf = (opened, more = {}) => ({
   id: "d1", title: opened.title, origin: "file", sourcePath: opened.sourcePath, savedPath: null, revision: 1, savedRevision: 0,
@@ -57,7 +58,7 @@ before(() => {
     bridge: new AdapterBridge(paths),
     permissions,
     backups: new LocalBackupManager(dataDir, vault),
-    settings: { get: () => ({ locale, keepHistoryDays: 90, letterhead: { name: "", signature: "" } }) },
+    settings: { get: () => ({ locale, keepHistoryDays: 90, letterhead }) },
     grants: {
       assert(file, mode) {
         try {
@@ -138,6 +139,13 @@ describe("Word", () => {
     assert.match(text, /<w:ins [^>]*w:author="Cocoon"/);
     assert.match(text, /<w:ins [^>]*w:author="Me"/);
     assert.doesNotMatch(text, /w:author="mark/);
+    // Who signs the letters signs the changes too, before the organization.
+    for (const [now, author] of [[{ name: "Atelier Nord", signature: "" }, "Atelier Nord"], [{ name: "Atelier Nord", signature: "Kind regards,\nAna Roy, Director" }, "Ana Roy"]]) {
+      letterhead = now;
+      const { bytes } = await files.render(doc, "docx", { marked: true, locale: "en" });
+      assert.deepEqual([...new Set(documentXml(bytes).match(/w:author="[^"]*"/g))].sort(), [`w:author="${author}"`, 'w:author="Cocoon"'].sort());
+    }
+    letterhead = { name: "", signature: "" };
     assert.match(text, /<w:delText[^>]*>[^<]*(18|mars)/);
     assert.match(again.content.blocks[1].runs[0].text, /2 avril/);
     assert.equal(again.content.blocks.at(-1).runs[0].text, "Une phrase « ajoutée ».");
@@ -303,6 +311,28 @@ describe("Excel and CSV", () => {
     assert.equal(left.stdout.trim(), "Words 3200");
   });
 
+  it("a row put in on the page takes the merged cells and the note below it along, and a covered cell keeps its words", async () => {
+    const file = path.join(out, "Suivi.xlsx");
+    const made = `import sys,openpyxl
+from openpyxl.comments import Comment
+wb=openpyxl.Workbook(); ws=wb.active
+for r in [["Item","Cost"],["Rent",900],["Part two",None],["Ink",45],["Total","=SUM(B2:B4)"]]: ws.append(r)
+ws.merge_cells("A3:B3"); ws["A4"].comment=Comment("black","Ana"); wb.save(sys.argv[1])`;
+    assert.equal(spawnSync(python, ["-c", made, file]).status, 0);
+    const look = (saved) => spawnSync(python, ["-c", "import sys,openpyxl;ws=openpyxl.load_workbook(sys.argv[1]).active;print([str(m) for m in ws.merged_cells.ranges],[c.coordinate for r in ws.iter_rows() for c in r if c.comment],ws['B6'].value)", saved], { encoding: "utf8" }).stdout.trim();
+    const doc = docOf(await files.open(file));
+    const sheetId = doc.content.sheets[0].id;
+    doc.content = applyDocOps(doc.content, [{ op: "insert_rows", sheetId, at: 1, count: 1 }]);
+    const moved = await saveCopy(doc, "xlsx");
+    assert.equal(look(moved.receipt.targetPath), "['A4:B4'] ['A5'] =SUM(B3:B5)");
+    assert.deepEqual(moved.receipt.unsupportedWarnings, []);
+    doc.content = applyDocOps(doc.content, [{ op: "set_cells", sheetId, cells: [{ row: 3, col: 1, cell: { value: 12 } }] }]);
+    const typed = await saveCopy(doc, "xlsx");
+    assert.equal(typed.again.content.sheets[0].rows[3][1].value, 12);
+    assert.equal(typed.receipt.unsupportedWarnings.length, 1);
+    assert.match(typed.receipt.unsupportedWarnings[0], /merged cells were separated|cellules fusionnées ont été séparées/);
+  });
+
   it("the newer functions work in Excel too, and words that look like them stay", async () => {
     const rows = [[{ value: 3 }], [{ value: null, formula: '=IFS(A1>2,"IFS(x)",TRUE,"no")' }], [{ value: null, formula: "=MAXIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=SUMIFS(A1:A1,A1:A1,3)" }], [{ value: null, formula: "=IFNA(XLOOKUP(3,A1:A1,A1:A1),DAYS(A1,A1))" }]];
     const { receipt, again } = await saveCopy(draft({ kind: "sheet", sheets: [{ id: "n", name: "A", rows, charts: [] }] }), "xlsx");
@@ -376,6 +406,14 @@ describe("Excel and CSV", () => {
     assert.deepEqual(rows.map((r) => r[1].value), ["2025", 415.25]);
   });
 
+  it("a space before the quotes of a CSV cuts no amount in two", async () => {
+    const rowsOf = async (text) => (await files.openUpload("a.csv", Buffer.from(text))).content.sheets[0].rows.map((r) => r.map((c) => c.value));
+    assert.deepEqual(await rowsOf('Item, Price\nTable, "1,250.50"\nLamp,  "2,310.00" , "said ""soon"""\n'), [["Item", " Price"], ["Table", 1250.5], ["Lamp", 2310, 'said "soon"']]);
+    assert.deepEqual(await rowsOf('Poste; Montant\nLoyer; "1 250,50"\n'), [["Poste", " Montant"], ["Loyer", 1250.5]]);
+    // Quotes round a word of the field, or never closed: they are its own.
+    assert.deepEqual(await rowsOf('a, "big" table\nb, 5" pipe\nc, "open\nd,e\n'), [["a", ' "big" table'], ["b", ' 5" pipe'], ["c", ' "open'], ["d", "e"]]);
+  });
+
   it("a CSV is saved the way it was written, and new numbers are written like the others of their column", async () => {
     /** Saves, opens again, and the values are the same: what Cocoon writes, Cocoon reads. */
     const saved = async (text, change = () => {}, { reads = true } = {}) => {
@@ -441,6 +479,20 @@ describe("PowerPoint", () => {
     assert.ok(Object.keys(unzipSync(fs.readFileSync(receipt.targetPath))).some((n) => n.startsWith("ppt/charts/chart")));
     doc.content.slides = [title];
     assert.equal((await saveCopy(doc, "pptx")).again.content.slides.length, 1);
+  });
+
+  it("saves the copy of a slide with what its slide holds, even when that one is gone", async () => {
+    const doc = docOf(await files.open(path.join(examples, "en/projects-briefing.pptx")));
+    const slide = doc.content.slides[1];
+    const copy = { ...slide, id: `${slide.id}_c_ab12`, title: "Copie" };
+    const layouts = async (slides) => {
+      const { receipt } = await saveCopy(docOf({ ...doc, content: { kind: "slides", slides } }), "pptx");
+      const zip = unzipSync(fs.readFileSync(receipt.targetPath));
+      return Object.keys(zip).filter((n) => /slides\/slide\d+\.xml$/.test(n)).sort().map((n) => strFromU8(zip[n]).replace(/<a:t>[^<]*<\/a:t>/g, ""));
+    };
+    const [one, two] = await layouts([slide, copy]);
+    assert.equal(two, one);
+    assert.deepEqual(await layouts([copy]), [one]);
   });
 });
 
@@ -557,6 +609,30 @@ describe("Saving", () => {
     assert.ok(files.receipts(target).every((one) => one.backupPath === null));
     await assert.rejects(files.restore(receipt), code("not_found"));
     assert.equal(sha(fs.readFileSync(target)), sha(original), "the file itself stays");
+  });
+
+  it("replaces a private file by a private one", { skip: process.platform === "win32" }, async () => {
+    const target = path.join(out, "privé.txt");
+    fs.writeFileSync(target, "Un.\n\n\nDeux.", { mode: 0o600 });
+    const opened = await files.open(target);
+    const doc = docOf(opened);
+    doc.content.blocks[0].runs[0].text = "Trois.";
+    await files.save(doc, { format: "txt", mode: "overwrite" }, opened.sourceSha256);
+    assert.deepEqual([fs.readFileSync(target, "utf8"), fs.statSync(target).mode & 0o777], ["Trois.\n\n\nDeux.", 0o600]);
+  });
+
+  it("says what a PDF or a text leaves in the Word file", async () => {
+    const zip = unzipSync(fs.readFileSync(path.join(examples, "en/library-renovation-letter.docx")));
+    zip["word/header1.xml"] = strToU8('<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>City of Laval</w:t></w:r></w:p></w:hdr>');
+    const source = path.join(out, "letterhead.docx");
+    fs.writeFileSync(source, zipSync(zip));
+    const doc = docOf(await files.open(source));
+    assert.ok(doc.warnings.some(({ en }) => /header and footer stay in the Word file/.test(en)), JSON.stringify(doc.warnings));
+    for (const format of ["pdf", "txt", "md"]) {
+      const { warnings } = await files.render(doc, format, { locale: "en" });
+      assert.deepEqual(warnings.map(({ en, fr }) => [/Left out: the header and footer\.$/.test(en), /Laissé de côté : l’en-tête et le pied de page\.$/.test(fr)]), [[true, true]], format);
+    }
+    assert.deepEqual((await files.render(doc, "docx", { locale: "en" })).warnings, []);
   });
 
   it("stays inside the granted places and says what it cannot open", async () => {

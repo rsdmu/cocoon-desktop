@@ -7,7 +7,7 @@ import { asField, GatewayError, type ReadField } from "@cocoon/gateway";
 import type { Original, Stash } from "./stash.js";
 import { TooLarge } from "./formats.js";
 import { fail } from "./refusals.js";
-import { FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
+import { FORM_NOTES, SHEET_LOSSES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
 
 /** Excel, PowerPoint, PDF and pictures go through the Python adapters, on private copies only. */
 interface RawSheet {
@@ -28,8 +28,8 @@ export interface Office {
   openSheet(bytes: Buffer, key: string): Promise<{ sheets: Sheet[]; warnings: Bilingual[] }>;
   openSlides(bytes: Buffer, key: string): Promise<{ slides: Slide[]; warnings: Bilingual[] }>;
   openSource(bytes: Buffer, ext: string): Promise<{ pages: SourcePage[]; fields: FormField[]; warnings: Bilingual[] }>;
-  writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<Buffer>;
-  writeSlides(slides: Slide[], source: Original | null): Promise<Buffer>;
+  writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
+  writeSlides(slides: Slide[], source: Original | null): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
   /** The places to write in on a form that is only printed. */
   readBlanks(bytes: Buffer): Promise<FormField[]>;
   /** The form as it was, with these fields filled. */
@@ -46,6 +46,11 @@ const toCharacters = (pixels: number): number => Math.max(1, Math.round(((pixels
 const indexIn = (source: { key: string } | null, id: string): number | null => {
   const place = source && id.startsWith(`s${source.key}_`) ? id.slice(source.key.length + 2) : "";
   return /^\d+$/.test(place) ? Number(place) : null;
+};
+/** A slide made from one of the file: `s<key>_3_c_…` → 3. */
+const slideSource = (source: { key: string } | null, id: string): { sourceIndex: number | null; copied: boolean } => {
+  const from = id.replace(/_c_[a-z0-9]+$/, "");
+  return { sourceIndex: indexIn(source, from), copied: from !== id };
 };
 /** In clear only inside the folder of one act, which is deleted when the act ends. */
 function placed(folder: string, source: Original | null, ext: string): string | undefined {
@@ -159,22 +164,24 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
         locale,
         sheets: sheets.map((s) => ({ name: s.name, sourceIndex: indexIn(source, s.id), rows: s.rows, widths: (s.columnWidths ?? []).map((w) => (w ? toCharacters(w) : null)), charts: s.charts.map(({ id: _id, ...c }) => c) })),
       };
-      return writing(".xlsx", (file, folder) => run("excel_write_model", { path: file, spec: { ...spec, sourcePath: placed(folder, source, ".xlsx") } })).catch((error: unknown) => {
+      let notes: string[] = [];
+      const bytes = await writing(".xlsx", async (file, folder) => {
+        ({ notes } = await run<{ notes: string[] }>("excel_write_model", { path: file, spec: { ...spec, sourcePath: placed(folder, source, ".xlsx") } }));
+      }).catch((error: unknown) => {
         if (error instanceof AdapterError && error.code === "UnsafeExcelFormulaError") throw fail.badFormula(/^(.+)!([A-Z]+\d+): /.exec(error.message)?.slice(1));
         throw error;
       });
+      return { bytes, warnings: wordsFor(notes, SHEET_LOSSES) };
     },
 
-    writeSlides: (slides, source) =>
-      writing(".pptx", (file, folder) =>
-        run("pptx_write_model", {
-          path: file,
-          spec: {
-            sourcePath: placed(folder, source, ".pptx"),
-            slides: slides.map((s) => ({ ...s, sourceIndex: indexIn(source, s.id) })),
-          },
-        }),
-      ),
+    async writeSlides(slides, source) {
+      let notes: string[] = [];
+      const bytes = await writing(".pptx", async (file, folder) => {
+        const spec = { sourcePath: placed(folder, source, ".pptx"), slides: slides.map((s) => ({ ...s, ...slideSource(source, s.id) })) };
+        ({ notes } = await run<{ notes: string[] }>("pptx_write_model", { path: file, spec }));
+      });
+      return { bytes, warnings: notes.includes("comments") ? [warn.slideComments] : [] };
+    },
 
     async fillPdf(original, values) {
       let undrawn: string[] = [];

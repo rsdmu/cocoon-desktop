@@ -33,6 +33,7 @@
   flex: none;
   width: var(--ct-dot);
   height: var(--ct-dot);
+  border-radius: 1px;
   background: var(--tone);
 }
 

@@ -5,6 +5,7 @@ import { localeNow, toastError } from "../../client/say.js";
 import { ClientError, client } from "../../client/store.js";
 import { cell, stateCell } from "../../client/state.js";
 import { voiceWords } from "../../i18n/voice.js";
+import { onHostCommand } from "../shell/host.js";
 import { openMicrophone } from "./sound.js";
 import { endDictation, reasonOf } from "./useDictation.js";
 
@@ -223,6 +224,9 @@ export async function end(to: "pause" | "finish", why?: keyof typeof voiceWords.
     liveCell.set(null);
   }
 }
+
+// The window is about to close, and the person said that the meeting may wait.
+onHostCommand((command) => void (command === "pauseMeeting" && end("pause")));
 
 // Cocoon stopped the meeting, a full disk for example, or it was deleted: the microphone does not stay open for nothing.
 stateCell.subscribe(() => {

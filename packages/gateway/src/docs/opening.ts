@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { CanvasDoc } from "@cocoon/shared";
@@ -35,10 +36,20 @@ export function createOpening({ files, grants, sessions, examplePath, records, u
       ...(file.content.kind === "source" ? { source: bytes() } : {}),
     });
 
+  /** Another program wrote in the file since: the person who opens it wants what it holds now. The document of before stays open, with what they wrote in it. */
+  const isOlder = ({ knownFiles }: DocRecord, target: string): boolean => {
+    const known = knownFiles[target];
+    try {
+      return known !== undefined && createHash("sha256").update(readFileSync(target)).digest("hex") !== known;
+    } catch {
+      return false;
+    }
+  };
+
   /** The open document of this conversation that came from this file. */
   const alreadyOpen = (sessionId: string, target: string): DocRecord | null => {
     for (const { id, sourcePath } of sessions.get(sessionId).docs) {
-      if (sourcePath === target && !find(id).closed) return find(id);
+      if (sourcePath === target && !find(id).closed && !isOlder(find(id), target)) return find(id);
     }
     return null;
   };

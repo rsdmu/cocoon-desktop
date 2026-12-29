@@ -157,7 +157,8 @@ export function fakes() {
       licences: () => "MIT",
       examples: () => [{ id: "e" }],
     },
-    voice: group("voice", { status: null, prepare: undefined, cancel: {}, remove: {}, dictate: "Bonjour", drop: undefined }),
+    voice: { ...group("voice", { status: null, prepare: undefined, cancel: {}, remove: {}, dictate: "Bonjour", drop: undefined }),
+      recordings: group("recordings", { of: [], get: {}, begin: {}, patch: {}, remove: undefined, add: {}, sound: Buffer.from("RIFF"), dropSound: {}, lines: { lines: [], total: 0 }, type: {}, pause: {}, resume: {}, finish: {} }) },
     host: { abilities: () => ({ nativePicker: true, pdf: true, reveal: true, removal: ["keep", "delete"] }), ...group("host", { pick: ["/a/b"], reveal: undefined, remove: undefined }) },
   };
   return { services, calls, people, listeners };

@@ -79,7 +79,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
   padding: var(--ct-space-3);
   border-top: 1px solid var(--ct-line);
 }

@@ -45,4 +45,20 @@ describe("a helper beside Cocoon", () => {
     assert.deepEqual(fs.readdirSync(adapters).sort(), ["__init__.py", "cli.py", "words.py"]);
     assert.ok(fs.existsSync(path.join(dir, "data", "cache", "python")), "and it is not compiled again each time");
   });
+
+  it("the assistant gives its memory back when nothing is asked of it, and not in the middle of an answer", async () => {
+    const bridge = bridgeTo("");
+    let stopped = 0;
+    bridge.runtime = { stop: async () => { stopped += 1; } };
+    bridge.activeAbortControllers.set("r_1", new AbortController());
+    await bridge.rest();
+    assert.equal(stopped, 0);
+    bridge.activeAbortControllers.clear();
+    await bridge.rest();
+    assert.deepEqual([stopped, bridge.isAway], [1, false], "there was none to put away");
+    bridge.warm = { key: "k", loading: false, ready: Promise.resolve() };
+    await bridge.rest();
+    await bridge.rest();
+    assert.deepEqual([bridge.warm, bridge.isAway], [null, true]);
+  });
 });

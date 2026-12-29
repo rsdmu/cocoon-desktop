@@ -6,13 +6,10 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { setTimeout as wait } from "node:timers/promises";
 import { resolveRuntimeModel } from "../../packages/inference/dist/index.js";
 import { load } from "./_dist.mjs";
+import { cocoonAt, open } from "./_installed.mjs";
 
-const { compose } = await load("services/compose.js");
-const { createNodeHost } = await load("services/hostNode.js");
-const { createFileKeeper } = await load("gateway/keeper.js");
 const { ModelLifecycleService } = await load("modelLifecycle.js");
 
 // The comma: the engine takes it for the end of a file name.
@@ -68,58 +65,14 @@ function manifestWith(learned, { base = "Inkling-plain.gguf", finer = null, heav
 /** The installation refuses a computer with less than Cocoon asks for, as some that run the tests are. */
 os.totalmem = () => 16 * 2 ** 30;
 
-const open = new Set();
-async function cocoonAt(dataDir) {
-  const cocoon = compose({ dataDir, ownDataDir: true, host: createNodeHost(async () => {}), keeper: createFileKeeper(dataDir), version: "9.9.9", model: "local", ports: { port: 0, wordPort: 0, phonePort: 0 } });
-  open.add(cocoon);
-  const { url } = await cocoon.start();
-  const call = async (method, route, body, token) => {
-    const answer = await fetch(new URL(url).origin + route, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
-    const text = await answer.text();
-    assert.ok(answer.ok, `${route} ${answer.status} ${text}`);
-    return text && JSON.parse(text);
-  };
-  const { token } = await call("POST", "/api/hello", { key: new URL(url).hash.replace(/^#k=/, ""), kind: "browser", name: "T" });
-  const api = (method, route, body) => call(method, route, body, token);
-  const failures = [];
-  cocoon.services.system.onModel((_, progress) => progress?.phase === "error" && failures.push(progress));
-  let working = false;
-  cocoon.services.system.onModel((_, progress) => (working = progress !== null));
-  return {
-    failures,
-    status: () => api("GET", "/api/model"),
-    async prepare(body = {}, { until } = {}) {
-      working = true;
-      await api("POST", "/api/model/prepare", body);
-      if (until) {
-        while (!until()) await wait(10);
-        await api("POST", "/api/model/cancel");
-      }
-      while (working) await wait(10);
-      return api("GET", "/api/model");
-    },
-    back: () => api("POST", "/api/model/rollback"),
-    /** The training that the engine was started with for this question; null for none. */
-    async asked(model = "Inkling-plain.gguf") {
-      const { id } = await api("POST", "/api/sessions", {});
-      const { assistant } = await api("POST", `/api/sessions/${id}/messages`, { text: "Hello" });
-      for (;;) {
-        const { messages } = await api("GET", `/api/sessions/${id}`);
-        const { status, error } = messages.find((one) => one.id === assistant.id);
-        if (status === "done") break;
-        assert.ok(["streaming", "waiting"].includes(status), JSON.stringify(error));
-        await wait(20);
-      }
-      const args = JSON.parse(fs.readFileSync(path.join(root, "launches.log"), "utf8").trim().split("\n").at(-1));
-      assert.equal(path.basename(args[args.indexOf("-m") + 1]), model);
-      const at = args.indexOf("--lora");
-      return at < 0 ? null : args[at + 1];
-    },
-    async close() {
-      open.delete(cocoon);
-      await cocoon.dispose();
-    },
-  };
+/** The training that the engine was started with for a question; null for none. */
+async function asked(cocoon, model = "Inkling-plain.gguf") {
+  const { status, error } = await cocoon.ask("Hello");
+  assert.equal(status, "done", JSON.stringify(error));
+  const args = JSON.parse(fs.readFileSync(path.join(root, "launches.log"), "utf8").trim().split("\n").at(-1));
+  assert.equal(path.basename(args[args.indexOf("-m") + 1]), model);
+  const at = args.indexOf("--lora");
+  return at < 0 ? null : args[at + 1];
 }
 
 describe("what a model learned for Cocoon", { skip: process.platform === "win32", timeout: 120_000 }, () => {
@@ -153,17 +106,17 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     let cocoon = await cocoonAt(dataDir);
     assert.deepEqual(on(await cocoon.status()), [false, undefined, false, false]);
     assert.deepEqual(on(await cocoon.prepare()), [true, "on", false, true]);
-    assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+    assert.equal(await asked(cocoon), quoted("learned-1.gguf"));
 
     assert.deepEqual(on(await cocoon.back()), [true, "off", true, false]);
-    assert.equal(await cocoon.asked(), null);
+    assert.equal(await asked(cocoon), null);
 
     assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
     assert.deepEqual(sent, ["Inkling-plain.gguf", "learned-1.gguf"]);
     await cocoon.close();
     cocoon = await cocoonAt(dataDir);
     assert.deepEqual(on(await cocoon.status()), [true, "on", false, true]);
-    assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+    assert.equal(await asked(cocoon), quoted("learned-1.gguf"));
     assert.deepEqual(on(await cocoon.back()), [true, "off", true, false], "one way back, however often it was put on");
   });
 
@@ -194,7 +147,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
         process.env.COCOON_TUNING_PATH = given;
         const cocoon = await cocoonAt(dataDir);
         await cocoon.prepare();
-        assert.equal(await cocoon.asked(), wanted);
+        assert.equal(await asked(cocoon), wanted);
         await cocoon.close();
       }
     } finally {
@@ -226,7 +179,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     cocoon = await cocoonAt(dataDir);
     assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
     assert.deepEqual(sent, ["Inkling-plain.gguf", "Inkling-finer.gguf", "learned-2.gguf"]);
-    assert.equal(await cocoon.asked("Inkling-finer.gguf"), quoted("learned-2.gguf"));
+    assert.equal(await asked(cocoon, "Inkling-finer.gguf"), quoted("learned-2.gguf"));
   });
 
   it("is refused when it is not the file that was announced, and the model works without it", async () => {
@@ -235,7 +188,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     const cocoon = await cocoonAt(dataDir);
     assert.deepEqual(on(await cocoon.prepare()), [true, "off", true, false]);
     assert.deepEqual(cocoon.failures.map(({ operation, why }) => [operation, why]), [["upgrade", "damaged"]]);
-    assert.equal(await cocoon.asked(), null);
+    assert.equal(await asked(cocoon), null);
     served = FILES;
     assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
     assert.equal(sent.filter((name) => name === "Inkling-plain.gguf").length, 1);
@@ -251,11 +204,11 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
       cocoon = await cocoonAt(dataDir);
       assert.equal((await cocoon.status()).canUpgradePrecision, true);
       assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
-      assert.equal(await cocoon.asked(), quoted(learned));
+      assert.equal(await asked(cocoon), quoted(learned));
     }
     assert.deepEqual(sent, ["Inkling-plain.gguf", "learned-1.gguf", "learned-2.gguf"]);
     assert.deepEqual((await cocoon.back()).training, "off");
-    assert.equal(await cocoon.asked(), null);
+    assert.equal(await asked(cocoon), null);
   });
 
   const FINER = { finer: ["Inkling-finer.gguf", "learned-2.gguf"] };
@@ -275,13 +228,13 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
       const stopped = await cocoon.prepare({ upgrade: true }, stop === "cancel" ? { until: () => sent.includes("learned-2.gguf") } : {});
       assert.deepEqual(on(stopped), [true, "on", true, true]);
       assert.deepEqual(cocoon.failures.map(({ operation, why }) => [operation, why]), stop === "cancel" ? [] : [["upgrade", "damaged"]]);
-      assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+      assert.equal(await asked(cocoon), quoted("learned-1.gguf"));
 
       served = FILES;
       assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
-      assert.equal(await cocoon.asked(model), quoted("learned-2.gguf"));
+      assert.equal(await asked(cocoon, model), quoted("learned-2.gguf"));
       assert.equal((await cocoon.back()).training, "off");
-      assert.equal(await cocoon.asked(model), null);
+      assert.equal(await asked(cocoon, model), null);
     });
   }
 
@@ -349,9 +302,9 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
       cocoon = await cocoonAt(dataDir);
       const status = await cocoon.status();
       assert.deepEqual([status.ready, status.training, status.canUpgradePrecision], [true, "off", true]);
-      assert.equal(await cocoon.asked(), null);
+      assert.equal(await asked(cocoon), null);
       assert.equal((await cocoon.prepare({ upgrade: true })).training, "on");
-      assert.equal(await cocoon.asked(), quoted("learned-1.gguf"));
+      assert.equal(await asked(cocoon), quoted("learned-1.gguf"));
     }
     // The same once a newer Cocoon knows another model only: the one that is here goes on.
     await cocoon.close();
@@ -359,7 +312,7 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     plan(null, { base: "Inkling-finer.gguf" });
     cocoon = await cocoonAt(dataDir);
     assert.equal((await cocoon.status()).ready, true);
-    assert.equal(await cocoon.asked(), null);
+    assert.equal(await asked(cocoon), null);
   });
 
   it("does not keep a new installation from mending the model", async () => {

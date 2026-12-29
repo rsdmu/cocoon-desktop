@@ -12,12 +12,12 @@ type Asked = Pick<Context, "device" | "services">;
 
 export const voiceFor = ({ device, services }: Asked): VoiceStatus | null => (isWindow(device) ? services.voice.status() : null);
 
-function voiceOf(asked: Asked): VoicePort {
+export function voiceOf(asked: Asked): VoicePort {
   if (!voiceFor(asked)) throw unsupported();
   return asked.services.voice;
 }
 
-const partOf = (query: URLSearchParams): number => {
+export const partOf = (query: URLSearchParams): number => {
   const part = query.get("part") ?? "";
   if (!/^\d{1,4}$/.test(part)) throw badRequest();
   return Number(part);

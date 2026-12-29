@@ -42,10 +42,10 @@ function Face({ on, className = "", children }: { on: boolean; className?: strin
 }
 
 /**
- * A decision: its word on a row of pixels, never a box. `solid` is the main one, one a screen: its
- * pixels always show, and fill when it is pointed at or held. `why` closes it and stands before it,
- * in words; when the page already says the reason, give its id as `aria-describedby` and it is not
- * written twice. At work it keeps its width, its words and the focus, and takes no second press.
+ * What a person presses: its words on a soft ground. `solid` is the one act of a screen, `plain` a way
+ * out or an act among the words of a row, `danger` what destroys, which is held. `why` closes it and
+ * stands before it, in words; when the page already says the reason, give its id as `aria-describedby`
+ * and it is not written twice. At work it keeps its width, its words and the focus, and takes no second press.
  */
 export function Button(props: ButtonProps) {
   const { children, kind = "quiet", size = "m", busy = false, progress = null, done = false, past, why, hold, onPress } = props;

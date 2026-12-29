@@ -1,5 +1,6 @@
 import type { Brief, Check, Finding, Span, TaskKind } from "../types.js";
 import type { Reader } from "./index.js";
+import { textStarts } from "../evidence/text.js";
 import { allSources, finding, fold, place, wordCount } from "./text.js";
 
 const WRITING: TaskKind[] = ["rewrite", "shorten", "simplify", "correct", "email", "reply", "summary", "translate", "letter", "report"];
@@ -8,11 +9,15 @@ function broken(reader: Reader, draft: string): Finding[] {
   if (!/[\p{L}\p{N}]/u.test(draft)) return [finding("broken", "critical", "resample", { en: "Nothing was written.", fr: "Rien n’a été écrit." })];
   const found: Finding[] = [];
   const seen = new Map<string, number>();
+  // Three messages may each say when the order comes.
+  const starts = textStarts(draft);
   for (const span of place(draft, reader.sentences(draft))) {
+    const text = starts.filter((start) => start <= span.start).length;
     const key = fold(draft.slice(span.start, span.end)).replace(/[^a-z0-9]+/g, " ").trim();
     if (key.split(" ").length < 5) continue;
-    seen.set(key, (seen.get(key) ?? 0) + 1);
-    if (seen.get(key)! > 1) found.push(finding("broken", "major", "code", { en: "A sentence was repeated.", fr: "Une phrase était répétée." }, span, ""));
+    const said = `${text} ${key}`;
+    seen.set(said, (seen.get(said) ?? 0) + 1);
+    if (seen.get(said)! > 1) found.push(finding("broken", "major", "code", { en: "A sentence was repeated.", fr: "Une phrase était répétée." }, span, ""));
   }
   const end = fold(draft.trimEnd().split("\n").at(-1)!);
   if (/(?:[,(«]|\b(?:and|or|the|of|to|a|with|for|et|ou|le|la|les|de|du|des|un|une|avec|pour|que))$/.test(end) && !/[,]$/.test(end) || (/,$/.test(end) && end.split(" ").length > 6))

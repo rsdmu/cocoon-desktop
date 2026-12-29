@@ -44,6 +44,23 @@ export function contentWords(text: string): string[] {
 
 const ABBREVIATION = /(?:^|[\s(«"])(?:M|MM|Mme|Mmes|Mlle|Mr|Mrs|Ms|Dr|Dre|Me|St|Ste|Prof|Jr|Sr|no|nos|No|p|pp|art|vs|env|tél|tel|ext|poste|approx|dept|Inc|Ltd|Ltée|Corp|cf|ex|e\.g|i\.e|[A-Z])\.$/;
 
+/** « Hi Luc, », « **Message 2** », « Pour Léa : »: a line that opens a text. */
+const OPENS = /^(?:(?:hello|hi|hey|dear|good (?:morning|afternoon|evening)|bonjour|bonsoir|salut|chere?s?|madame|monsieur)\b[^.!?]{0,60}[,:!]|(?:message|e-?mail|courriel|lettre|letter|note|texte?|version|option|reply|reponse|reminder|rappel|invitation)s? (?:n[o°.]* ?|#)?(?:\d{1,2}|[a-d]|one|two|three|une?|deux|trois|for|to|pour|a)\b[^.!?]{0,60}|(?:for|to|pour|a) [^.!?]{1,40}:)$/;
+
+/** Where another text begins, when a page holds several: « Hi Luc, » after « Hi Ana, ». The same line again opens nothing. */
+export function textStarts(text: string): number[] {
+  const seen = new Set<string>();
+  const starts: number[] = [];
+  let at = 0;
+  for (const line of text.split("\n")) {
+    const said = line.length < 100 ? fold(line).replace(/^[\s>*_#\d.)-]+|[\s*_]+$/g, "") : "";
+    if (OPENS.test(said) && !seen.has(said)) starts.push(at);
+    seen.add(said);
+    at += line.length + 1;
+  }
+  return starts;
+}
+
 /** Exact slices of the text, trimmed: a line break always ends a sentence. */
 export function sentences(text: string): string[] {
   const out: string[] = [];

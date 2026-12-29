@@ -117,6 +117,8 @@ export function createDictations(read: Read, now: () => number = Date.now) {
       if (failure) throw failure;
       return [...one.done, one.open].filter(Boolean).join(" ");
     },
+    /** Somebody speaks now. */
+    isOpen: (): boolean => current !== null && now() - current.at < LEFT_MS,
     drop(id: string): void {
       if (current?.id === id) end(current);
     },

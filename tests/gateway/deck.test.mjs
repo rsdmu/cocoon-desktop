@@ -8,13 +8,14 @@ const { holds, partsOf } = await load("gateway/engine/deckRoom.js");
 const { countAsked, slideCount } = await load("gateway/engine/deckCount.js");
 const { ofGiven, ofItsLine, workedOut } = await load("gateway/engine/deckFigures.js");
 const { dollarsIn, numbersIn } = await load("gateway/engine/sheets.js");
+const { SAY } = await load("gateway/engine/words.js");
 
 function read(text, { given = "", locale = "en", size = 5, ...options } = {}) {
   const deck = new DeckReader(numbersIn(given), locale, options);
   const slides = [];
   for (let at = 0; at < text.length; at += size) slides.push(...deck.push(text.slice(at, at + size)));
   slides.push(...deck.end());
-  return { slides, unsure: deck.unsure, over: deck.over, leftOut: deck.leftOut(), spoken: deck.spoken(slides) };
+  return { slides, unsure: deck.unsure, unread: deck.unread, over: deck.over, leftOut: deck.leftOut(), spoken: deck.spoken(slides) };
 }
 
 describe("slides as a model writes them", () => {
@@ -562,5 +563,16 @@ SLIDE: Thank you | See you soon`,
     assert.equal(both("ROW: May | 31\nROW: June | 40").layout, "chart");
     assert.equal(both("ROW: May | 31\nROW: June | 40\nROW: Price | $12").layout, "table");
     assert.equal(read("SLIDE: S | a point\nCHART: bar | Visits | May = many").slides[0].layout, "content");
+  });
+});
+
+describe("points of a chart that hold no number", () => {
+  it("are named, and an amount with its currency is a number", () => {
+    const { slides, unread } = read("SLIDE: S\nCHART: bar | Hours | Jan = 12 | Feb = about 15 | Mar = 50 € | Apr = 2 000 $ CAD", { given: "12 50 2000" });
+    assert.deepEqual(slides[0].chart.labels, ["Jan", "Mar", "Apr"]);
+    assert.deepEqual(slides[0].chart.series[0].values, [12, 50, 2000]);
+    assert.deepEqual(unread, ["Feb (about 15)"]);
+    assert.match(SAY.notOnChart("en", unread[0]), /^Not on the chart.*: Feb \(about 15\)\.$/);
+    assert.match(SAY.notOnChart("fr", unread[0]), /^Absent du graphique.*: Feb \(about 15\)\.$/);
   });
 });

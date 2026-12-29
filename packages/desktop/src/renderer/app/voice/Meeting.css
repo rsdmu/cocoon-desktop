@@ -3,7 +3,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ct-space-3);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
 }
 
 .mt-clock,
@@ -51,6 +51,11 @@
   content-visibility: auto;
 }
 
+.mt-lines [data-sought] {
+  background: var(--ct-hover);
+  box-shadow: calc(-1 * var(--ct-space-2)) 0 var(--ct-hover), var(--ct-space-2) 0 var(--ct-hover);
+}
+
 .mt-lines p {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -86,7 +91,7 @@
 .mt-speaker button:focus-visible,
 .mt-elsewhere:focus-visible {
   outline: var(--ct-ring);
-  outline-offset: var(--ct-ring-offset-word);
+  outline-offset: var(--ct-ring-offset);
 }
 
 .mt-who {

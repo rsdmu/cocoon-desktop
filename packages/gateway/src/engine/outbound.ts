@@ -2,7 +2,7 @@ import { blockText, type Approval, type CanvasDoc, type Connector, type ExportFo
 import { approvalFacts } from "../connectors/approval.js";
 import { GatewayError } from "../ports.js";
 import { fold } from "./language.js";
-import { ADDRESSES, addressesIn } from "./material.js";
+import { addressesAt, addressesIn, addressesOf, badAddressIn } from "./addresses.js";
 import { check, orStop, type Run } from "./run.js";
 import { FACT, SAY, STEP } from "./words.js";
 
@@ -39,13 +39,14 @@ const AFTER = /^[>"\s,]*(?:in|as|en)\s+(?:(bcc|cci)|cc|cop(?:y|ie))\b(?!\s*(?::|
 function namedIn(text: string, known: string[]): Record<"to" | "cc" | "bcc", string[]> {
   const lists: Array<{ role: Role | undefined; people: string[] }> = [];
   let end = 0;
-  for (const { 0: address, index } of text.matchAll(ADDRESSES)) {
+  for (const { address, index, end: until } of addressesAt(text)) {
+    if (!address) continue;
     const gap = text.slice(end, index);
     const same = end > 0 && SAME_LIST.test(gap) ? lists.at(-1) : undefined;
     const list = same ?? { role: ROLES[[...gap.matchAll(ROLE)].at(-1)?.slice(1).findIndex(Boolean) ?? -1]?.[0], people: [] };
     if (!same) lists.push(list);
     list.people.push(address);
-    end = index + address.length;
+    end = until;
     const after = AFTER.exec(text.slice(end));
     if (after) list.role = after[1] ? "bcc" : "cc";
   }
@@ -66,12 +67,14 @@ export async function sendEmail(run: Run): Promise<void> {
   if (doc?.content.kind !== "email") return live.note(SAY.noEmail(locale));
   live.about(doc.id);
   const { email } = doc.content;
-  const read = (list: string[]): string[] => list.map((one) => addressesIn(one)[0] ?? one.trim()).filter(Boolean);
+  const [written, copied] = [addressesOf(email.to), addressesOf(email.cc)];
   const own = run.deps.connectors.list().flatMap((c) => (c.account ? addressesIn(c.account) : []));
-  const named = namedIn(run.input.text, [...own, ...read(email.cc)]);
-  const [to = [], cc = [], bcc = []] = once(named.to.length ? named.to : email.to.flatMap((t) => addressesIn(t).slice(0, 1)), [...read(email.cc), ...named.cc], named.bcc);
+  const named = namedIn(run.input.text, [...own, ...copied.people]);
+  const [to = [], cc = [], bcc = []] = once(named.to.length ? named.to : written.people, [...copied.people, ...named.cc], named.bcc);
   // An address that cannot be read must not be dropped in silence.
-  if (!to.length || (!named.to.length && email.to.some((t) => !addressesIn(t).length))) return live.note(SAY.noRecipient(locale));
+  const bad = badAddressIn(run.input.text) ?? copied.bad ?? (named.to.length ? null : written.bad);
+  if (bad && (bad.includes("@") || bad === copied.bad)) return live.note(SAY.badAddress(locale, bad));
+  if (!to.length || bad) return live.note(SAY.noRecipient(locale));
   const connector = connectorFor(run, "send_email");
   if (!connector) return live.note(SAY.sendOff(locale));
   const payload = { to, cc, ...(bcc.length ? { bcc } : {}), subject: email.subject, body: bodyOf(doc) };

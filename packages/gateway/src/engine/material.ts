@@ -11,6 +11,7 @@ import {
 import { GatewayError } from "../ports.js";
 import { choose, passagesOf, type Passage, type Source } from "./context.js";
 import { figuresOf } from "./figures.js";
+import { addressesIn } from "./addresses.js";
 import { needsFiles, needsReading, isAbout, standsAlone } from "./filesBefore.js";
 import { fold, keywords, startsOf } from "./language.js";
 import { askedOfModel, Aborted, check, orStop, teller, type Run } from "./run.js";
@@ -120,9 +121,20 @@ async function read(run: Run, attachment: Attachment, figures: boolean): Promise
   }
 }
 
+/** An older question asked again knows nothing of what came after it. */
+const messagesBefore = (run: Run): ChatMessage[] => run.session.messages.slice(0, run.session.messages.findIndex((m) => m.id === run.live.message.id));
+
+const NAMED = 5;
 async function search(run: Run, folders: string[]): Promise<Source[]> {
   const { message } = run.live;
-  const found = await run.deps.files.searchFolders(keywords(run.request).flatMap(startsOf).join(" ") || run.request, folders, (files) => (message.filesLeft = (message.filesLeft ?? 0) + files));
+  const found = await run.deps.files.searchFolders(keywords(run.request).flatMap(startsOf).join(" ") || run.request, folders, (left, unread) => {
+    if (left) message.filesLeft = (message.filesLeft ?? 0) + left;
+    const told = messagesBefore(run).flatMap(({ filesUnread }) => filesUnread ?? []);
+    run.unread = new Set([...(run.unread ?? []), ...unread]);
+    const fresh = [...run.unread].filter((name) => !told.some(({ names }) => names.includes(name)));
+    // Those that were only counted were told too.
+    if (fresh.length > Math.max(0, ...told.map(({ more }) => more))) message.filesUnread = { names: fresh.slice(0, NAMED), more: Math.max(0, fresh.length - NAMED) };
+  });
   const byFile = new Map<string, Source>();
   for (const citation of found.slice(0, 60)) {
     if (!citation.excerpt.trim()) continue;
@@ -180,8 +192,7 @@ async function isAboutThem(run: Run, kept: Kept[], asked: string): Promise<boole
  */
 async function attachedBefore(run: Run, figures: boolean): Promise<Kept[]> {
   if (run.doc && run.doc.origin !== "draft") return [];
-  // An older question asked again knows nothing of what came after it.
-  const messages = run.session.messages.slice(0, run.session.messages.findIndex((m) => m.id === run.live.message.id));
+  const messages = messagesBefore(run);
   const found = new Map<string, { file: Attachment; answer: ChatMessage | undefined }>();
   for (const [i, message] of [...messages.entries()].toReversed()) {
     for (const file of message.attachments) {
@@ -263,6 +274,3 @@ export function senderOf(run: Run, sources: Source[]): string | null {
   }
   return null;
 }
-
-export const ADDRESSES = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
-export const addressesIn = (text: string): string[] => [...new Set(text.match(ADDRESSES) ?? [])];

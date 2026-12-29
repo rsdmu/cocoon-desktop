@@ -57,6 +57,8 @@ export class AdapterBridge {
   /** The only one of this bridge: it holds one model, and a start waits for the stop before it. */
   private runtime: LlamaServerRuntime | null = null;
   private warm: WarmModel | null = null;
+  /** It gave its memory to a meeting, and is not back yet. */
+  isAway = false;
   /** Why the model did not start the last time. */
   startError: unknown = null;
 
@@ -68,6 +70,13 @@ export class AdapterBridge {
   async dispose(): Promise<void> {
     this.warm = null;
     await this.runtime?.stop().catch(() => undefined);
+  }
+
+  /** Gives back the memory of the model, unless it is at work: the next request starts it again. */
+  async rest(): Promise<void> {
+    if (this.activeAbortControllers.size > 0) return;
+    this.isAway ||= this.warm !== null;
+    await this.dispose();
   }
 
   /** Cocoon quits: no reader goes on without it. */
@@ -307,6 +316,7 @@ export class AdapterBridge {
     try {
       await warm.ready;
       this.startError = null;
+      this.isAway = false;
       return { runtime, maxOutputTokens: resolvedModel.maxOutputTokens, signal: abortController.signal, release };
     } catch (error) {
       release();

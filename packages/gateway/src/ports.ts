@@ -31,6 +31,7 @@ import type {
   PairingOffer,
   Plugin,
   PluginCommand,
+  Recording,
   ReplacedCopies,
   RunStep,
   SaveInput,
@@ -39,6 +40,7 @@ import type {
   SessionDetail,
   SessionSummary,
   Settings,
+  Spoken,
   VoiceStatus,
   WordStatus,
   MemoryLine,
@@ -192,8 +194,8 @@ export interface FilesPort {
   blanks(from: string | Buffer): Promise<FormField[]>;
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
-  /** `left` is told how many files of very large folders are still to be read, if any. The next search goes on from there. */
-  searchFolders(query: string, folders: string[], left?: (files: number) => void): Promise<Citation[]>;
+  /** `tell` is told how many files of very large folders are still to be read, for the next search goes on from there, and the names of those that could not be. */
+  searchFolders(query: string, folders: string[], tell?: (left: number, unread: string[]) => void): Promise<Citation[]>;
   render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images; original?: () => Buffer | null }): Promise<Rendered>;
   save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];
@@ -259,6 +261,8 @@ export interface ModelPort {
   }): Promise<string>;
   /** The same model with all its means, for the harness. Null or absent: it only takes words. */
   local?(signal: AbortSignal): Promise<LocalModel | null>;
+  /** It gave its memory to a meeting that was recorded, and is not back yet. */
+  isAway?(): boolean;
   /** The person begins to write: what takes time to load is loaded now. */
   warm?(): void;
   dispose(): Promise<void>;
@@ -280,6 +284,8 @@ export interface MemoryPort {
   isSecret(text: string): boolean;
   /** The lines that speak of all this. « My old address »: the ones that were replaced, when there are some. */
   matching(said: string): MemoryLine[];
+  /** « My signature », « I use client, not customer »: said once, and kept in the settings, not in a line. */
+  isInSettings(said: string): boolean;
   /** True once for the same words, when they say how to write; never for what is in the memory. */
   mayOffer(words: string): boolean;
   /** « Undo », and the answer to an offer, under a message. */
@@ -389,7 +395,29 @@ export interface VoicePort {
   /** All that was said since the part 0. Throws `model_missing`, `busy` for a second voice, `model_failed`. */
   dictate(id: string, part: number, last: boolean, wav: Buffer): Promise<string>;
   drop(id: string): void;
+  recordings: RecordingsPort;
   dispose(): Promise<void>;
+}
+
+/** Meetings. The sound is sealed on the disk as it comes, and goes with its conversation or when the person deletes it. */
+export interface RecordingsPort {
+  of(sessionId: string): Recording[];
+  get(id: string): Recording;
+  /** Throws `busy` while another one is recorded or somebody dictates, `model_missing` without the files of the voice. */
+  begin(sessionId: string, title: string): Recording;
+  /** An empty name takes it back. */
+  patch(id: string, values: { title?: string; names?: Record<number, string> }): Recording;
+  remove(id: string): void;
+  /** The same part again changes nothing. One that is not taken throws: the window keeps it. */
+  add(id: string, part: number, wav: Buffer): Recording;
+  /** From one second to another. */
+  sound(id: string, from: number, to: number): Buffer;
+  dropSound(id: string): Recording;
+  lines(id: string, from: number): { lines: Spoken[]; total: number };
+  type(id: string, text: string): Recording;
+  pause(id: string): Recording;
+  resume(id: string): Recording;
+  finish(id: string): Recording;
 }
 
 export interface Services {

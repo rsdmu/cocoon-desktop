@@ -7,6 +7,7 @@ import datetime as dt
 import re
 import zipfile
 from copy import copy
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ from cocoon_adapters.excel_adapter import (
     cells_in,
     excel_evaluate_formulas,
 )
+from cocoon_adapters.excel_moved import follow_page
 from cocoon_policy.paths import PathPolicy
 
 
@@ -84,6 +86,15 @@ def _format_kind(number_format: str | None) -> str:
     if re.search(r"[$€£¥]|CAD|USD|EUR", fmt):
         return "currency"
     return "number" if re.search(r"[0#]", fmt) else "general"
+
+
+def _percent_format(value: Any) -> str:
+    """As many decimals as the screen shows, two at most: « 9,98 % » is « 0.00% »."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not abs(value) < 1e15:
+        return _MODEL_FORMATS["percent"]
+    shown = (Decimal(repr(value)) * 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    digits = len(f"{shown:f}".rstrip("0").partition(".")[2])
+    return f"0.{'0' * digits}%" if digits else "0%"
 
 
 def _model_value(value: Any) -> Any:
@@ -273,9 +284,9 @@ def excel_read_model(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
     return {"sheets": sheets, "notes": sorted(notes)}
 
 
-def _told_edge(ws: Worksheet) -> tuple[int, int]:
-    """The rows and columns of the file that were shown to the person when it was opened."""
-    return _content_edge({(c.row, c.column): _model_cell(c, None, None) for c in cells_in(ws, MAX_MODEL_ROWS, MAX_MODEL_COLUMNS)})
+def _told(ws: Worksheet) -> dict[tuple[int, int], dict[str, Any] | None]:
+    """The cells of the file that were shown to the person when it was opened."""
+    return {(c.row, c.column): _model_cell(c, None, None) for c in cells_in(ws, MAX_MODEL_ROWS, MAX_MODEL_COLUMNS)}
 
 
 def _write_model_cell(
@@ -318,7 +329,10 @@ def _write_model_cell(
     kind = want.get("format") or "general"
     # openpyxl gives a date its own format when the value is set, so look at the cell again.
     if want and kind != _format_kind(cell.number_format):
-        cell.number_format = currency if kind == "currency" else _MODEL_FORMATS[kind]
+        if kind == "percent":
+            cell.number_format = _percent_format(want.get("value"))
+        else:
+            cell.number_format = currency if kind == "currency" else _MODEL_FORMATS[kind]
     if want and bool(want.get("bold")) != bool(now.get("bold")):
         font = copy(cell.font)
         font.b = bool(want.get("bold"))
@@ -382,6 +396,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
 
     With `sourcePath`, the original workbook is edited, so styles, widths and pictures stay; a sheet
     names the one it comes from in `sourceName` or `sourceIndex`. The caller works on private copies: no backup here.
+    `notes` are codes for what could not be kept, which the caller puts into words.
     """
     target = policy.resolve_and_check(path, write=True)
     handle = load_excel_mcp()
@@ -408,6 +423,10 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
     for name, ws in originals.items():
         if name not in wanted:
             workbook.remove(ws)
+    known = [(ws, _told(ws), item.get("rows") or []) for item, ws in zip(specs, chosen) if item.get("sourceName") in originals]
+    edges = {ws: _content_edge(cells) for ws, cells, _ in known}
+    moved, notes = follow_page(workbook, [(ws, cells, edges[ws], rows) for ws, cells, rows in known], french=spec.get("locale") == "fr")
+    edges.update(moved)
     for index, ws in enumerate(chosen):
         if ws.title != specs[index]["name"]:
             ws.title = f"cocoon_tmp_{index}"
@@ -435,7 +454,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
     for item, ws in zip(specs, chosen):
         rows = item.get("rows") or []
         from_file = bool(item.get("sourceName"))
-        told = _told_edge(ws) if from_file else (0, 0)
+        told = edges.get(ws, (0, 0))
         asked = {(r, c): want for r, row in enumerate(rows, start=1) for c, want in enumerate(row, start=1)}
         there = {(c.row, c.column) for c in cells_in(ws, MAX_MODEL_ROWS, MAX_MODEL_COLUMNS)} if from_file else set()
         for r_idx, c_idx in sorted(asked.keys() | there):
@@ -459,4 +478,4 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
         _write_model_charts(ws, workbook, item.get("charts") or [])
     workbook.calculation.fullCalcOnLoad = True
     workbook.save(target)
-    return {"path": str(target)}
+    return {"path": str(target), "notes": sorted(notes)}

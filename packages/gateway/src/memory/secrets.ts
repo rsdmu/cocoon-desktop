@@ -32,6 +32,16 @@ const PASS = /\bpass(?:\s*[:=]|\s+is)?\s+(?=\S*\d)(?=\S*[a-z])\S{5,}/;
 const CODE = /\b(?:(\p{L}+)[ -])?(?:code|combination|combinaison)\b(?:([^.!?\d]{0,40}?)(?:[:=]|\b(?:is|est|c'est|it's)\b)|( (?:for|of|to|d'|de |du )[^.!?\d]{0,30}?))?\s*(?:le |the |now )?[«“"#*]?\s*(?:(?:\d[ -]?){4,10}|(?=[a-z]*\d)[a-z\d]{4,10})(?![a-z\d])/gu;
 const NO_LOCK = /\b(?:postal|zip|area|regional|region|country|pays|city|ville|project|projet|product|produit|item|article|stock|part|colou?r|couleur|paint|peinture|course|cours|class|classe|budget|cost|tax|taxe|job|poste|emploi|department|service|order|commande|invoice|facture|error|erreur|flight|vol|promo|promotion|discount|rabais|coupon|sort|activity|activite|conduct|conduite|ethics|ethique|deontologie)\b/;
 const opens = (said: string): boolean => [...said.matchAll(CODE)].some(([, of = "", more = "", whose = ""]) => !NO_LOCK.test(`${of} ${more} ${whose}`));
+/** « The safe opens with 12-34-56 », « pour ouvrir le garage : 7319 », « dial 4821 at the gate »: a code, without the word. */
+const LOCK = "\\b(?:safe|vault|(?:pad)?lock|doors?|gates?|garage|alarm|locker|cabinet|coffre(?:-fort)?|cadenas|serrure|portes?|portail|barriere|alarme|casier|entrance|entree)\\b";
+const KEY = "(?:\\d[ -]?){3,7}\\d(?![ -]?[\\d:]|[.,]\\d)";
+const DIAL = "\\b(?:dial|type|enter|press|punch(?: in)?|key in|use|compose[rz]?|tape[rz]?|fai(?:s|tes|re)|entre[rz]?|utilise[rz]?)";
+const OPENED = new RegExp(
+  `${LOCK}[^.!?\\d]{0,40}\\b(?:with|using|avec)\\b[^.!?\\d]{0,8}${KEY}|\\b(?:open|unlock|disarm|ouvrir|deverrouiller|desarmer)\\b[^.!?\\d]{0,20}${LOCK}[^.!?\\d]{0,12}(?:[:=,]|${DIAL}) ?(?:the |le )?${KEY}` +
+    `|${DIAL} (?:the |le )?${KEY} (?:at|for|to|on|in|a|au|aux|pour|sur|dans)\\b[^.!?\\d]{0,24}${LOCK}`,
+);
+/** « Accès au wifi : tulipe88 »: one word after the colon, or one that holds letters and figures. */
+const WIFI = /\b(?:wi-?fi|sans[- ]fil)\b(?:[^.!?:=]{0,30}[:=]\s*[«“"]?\s*\S{5,}\s*[»”"]?\s*[.!]?$|[^.!?]{0,30}\s(?!\d+(?:[mg]b|[mg]hz))(?=\S*\d)(?=\S*[a-z])[a-z\d_-]{6,}(?=[\s.,!?]|$))/;
 /** « My password is … », « NIP : … »: the thing itself comes. « I forget my password » tells nothing. */
 const COMES = /^[^.!?]{0,40}?(?::|=|\b(?:is|are|est|sont|c'est|it's)\b|\d)/;
 
@@ -40,7 +50,7 @@ export function isSecret(text: string): boolean {
   if (IBAN.test(said) || HEALTH_CARD.test(said)) return true;
   if ([...text.matchAll(RUNS)].map(([run]) => digits(run)).some((run) => (run.length === 9 || (run.length >= 13 && run.length <= 19)) && checks(run))) return true;
   const account = ACCOUNT.exec(said)?.[1];
-  if ((account && !NO_ACCOUNT.test(account)) || PASS.test(said) || opens(said)) return true;
+  if ((account && !NO_ACCOUNT.test(account)) || PASS.test(said) || opens(said) || OPENED.test(said) || WIFI.test(said)) return true;
   const named = BY_NAME.exec(said);
   return named !== null && COMES.test(said.slice(named.index + named[0].length));
 }

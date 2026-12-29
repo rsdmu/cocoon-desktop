@@ -6,7 +6,7 @@ const THINGS: readonly RegExp[] = [
   /\b(?:cancer|chemo\w*|chimio\w*|tumou?r|tumeur)\b/, /\bdiabet\w*/, /\ballerg\w*/, /\b(?:hiv|vih|sida)\b/, /\b(?:disab\w*|handicap\w*|autis\w*)/,
   /\b(?:depress\w*|anxi\w*|burn-?out|bipolar|bipolaire|mental health|sante mentale)\b/, /\b(?:therap\w*|psychiatr\w*|psycholog\w*)/, /\bsuicid\w*/,
   /\b(?:pregnan\w*|enceinte|grossesse)\b/, /\b(?:miscarriage|fausse couche)\b/, /\b(?:abortion|avort\w*)\b/,
-  /\b(?:addict\w*|alcoholi\w*|alcooli\w*|toxicoman\w*|rehab\w*|desintox\w*)/, /\b(?:abus(?:ed?|ive)|violence)\b/,
+  /\b(?:addict\w*|alcoholi\w*|alcooli\w*|toxicoman\w*|rehab\w*|desintox\w*|drunk\b|drink(?:s|ing)? (?:too much|problem)|(?:boi(?:t|vent)|je bois) trop|problemes? d'alcool)/, /\b(?:abus(?:ed?|ive)|violence)\b/,
   /\b(?:gay|lesbian|lesbienne|homosexu\w*|bisexu\w*|trans|transgender|transgenre|sexual\w*)\b/,
   /\b(?:muslim|musulman\w*)\b/, /\b(?:christian|chretien\w*|catholi\w*|protestant\w*)\b/, /\b(?:jew|jewish|juif|juive)\b/, /\b(?:pray(?:s|ed|ing)?|prie|god|dieu|religious|religieu\w*|atheist|athee)\b/,
   /\b(?:go|goes|going|went|belongs?|attends?|vais|va|vont|allait|frequente)\b(?: \S+){0,3} (?:l')?(?:church|mosque|synagogue|temple|eglise|mosquee)\b(?! (?:hall|basement|kitchen|office|supper|sale))/,
@@ -48,10 +48,15 @@ const FEAST = /^(?:christmas|easter|thanksgiving|noel|paques)$/;
 
 const nameOf = (word: string): string => fold(word).replace(/'s$/, "");
 const namesIn = (text: string): string[] => [...text.matchAll(WORD)].map(([word]) => nameOf(word));
+/** « Oak Street », « New York »: two words of one place. In « In Laval Omar goes … », the second one is somebody. */
+const PLACE_ENDS = /^(?:street|road|avenue|lane|drive|court|square|park|hill|hills|heights|city|town|village|beach|bay|lake|river|island|valley|falls|bridge|station|centre|center|hall|school|college|university|hospital|north|south|east|west|nord|sud|est|ouest)$/;
+const PLACE_OPENS = /^(?:new|los|las|san|santa|sao|saint|sainte|st|ste|north|south|east|west|old|upper|lower|mount|mont|lake|lac|port|fort|grand|grande|baie|cap|la|le|les|cote|vieux|notre|rio|hong|tel|abu|cape|costa|sri|puerto|buenos)$/;
 /** « On Monday Omar starts »: the place, or the day, ends before the name. */
-function isPlace(before: string): boolean {
+function isPlace(before: string, word: string): boolean {
   const run = WHERE.exec(before)?.[1];
-  return run !== undefined && !namesIn(run).some((word) => WHEN.test(word) || FEAST.test(word));
+  if (run === undefined) return false;
+  const [said, last] = [namesIn(run), namesIn(run).at(-1)];
+  return !said.some((one) => WHEN.test(one) || FEAST.test(one)) && (!last || PLACE_OPENS.test(last) || PLACE_ENDS.test(nameOf(word)));
 }
 /** Every word opens a line with a capital: there it is a name when the request says it, « omar » as well as « Omar ». */
 function hasName(line: string, request: string): boolean {
@@ -59,7 +64,7 @@ function hasName(line: string, request: string): boolean {
   const opens = ({ index }: { index: number }) => OPENS.test(line.slice(0, index));
   return (
     [...line.matchAll(WORD)].some((word) => asked.has(nameOf(word[0])) && opens(word) && !ORDINARY.test(nameOf(word[0]))) ||
-    [...line.matchAll(CAPITAL)].some((word) => !opens(word) && !isPlace(line.slice(0, word.index)) && !WHEN.test(nameOf(word[0])))
+    [...line.matchAll(CAPITAL)].some((word) => !opens(word) && !isPlace(line.slice(0, word.index), word[0]) && !WHEN.test(nameOf(word[0])))
   );
 }
 

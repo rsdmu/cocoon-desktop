@@ -3,7 +3,7 @@ import type { Plugin } from "@cocoon/shared";
 import { useLocale, useMe, usePlugins, useStore } from "../../client/store.js";
 import { useSay, useT } from "../../i18n/index.js";
 import { pluginWords } from "../../i18n/plugins.js";
-import { Button, IconButton, Skeleton, State, Status } from "@cocoon/kit";
+import { Button, Skeleton, State, Status } from "@cocoon/kit";
 import { Shelf, type Extension } from "../extensions/Shelf.js";
 import { usePluginActs } from "./acts.js";
 import { AddPlugin } from "./AddPlugin.js";
@@ -12,13 +12,14 @@ import { useNews } from "./news.js";
 import { Review } from "./Review.js";
 import { openPlugin, usePluginPage } from "./usePluginPage.js";
 import "./Plugins.css";
+import { PlaceAlone } from "../shell/Place.js";
 
 /** The page of the plugins. A phone reads the work; what runs on the computer is decided there. */
 export function PluginsPage({ id }: { id?: string }) {
   const t = useT(pluginWords);
   const known = useStore((s) => s.app !== null);
   const me = useMe();
-  if (!known) return <div className="ex-page"><Skeleton shape="row" lines={4} label={t("wait")} /></div>;
+  if (!known) return <PlaceAlone><Skeleton shape="row" lines={4} label={t("wait")} /></PlaceAlone>;
   if (me?.kind === "phone") return <State kind="empty" scene="plug" title={t("barred_title")} />;
   return <PluginShelf id={id} />;
 }
@@ -61,7 +62,7 @@ function PluginShelf({ id }: { id?: string }) {
     <Shelf
       title={t("title")}
       kind="plugin"
-      act={<IconButton icon="add" label={t("add")} onPress={() => setAdding(true)} data-testid="plugin-add-open" />}
+      act={<Button onPress={() => setAdding(true)} data-testid="plugin-add-open">{t("add")}</Button>}
       groups={groups}
       chosen={id}
       onOpen={(one) => openPlugin(one === id ? undefined : one)}

@@ -1,4 +1,4 @@
-/* The bar of the document: where one is at the left, what one can do at the right. No ground, no line. */
+/* The bar of the document: where one is at the left, what one can do at the right. Its signs stand 20 from the window. */
 .cv-top {
   position: relative;
   z-index: 2;
@@ -8,7 +8,7 @@
   gap: var(--ct-space-1);
   box-sizing: border-box;
   min-height: var(--ct-h-bar);
-  padding: env(safe-area-inset-top) var(--ct-pad-bar) 0;
+  padding: env(safe-area-inset-top) calc(20px - (var(--ct-h) - var(--ct-icon)) / 2) 0;
 }
 
 .cv-top-name {
@@ -43,7 +43,7 @@
 .cv-name {
   display: grid;
   align-content: center;
-  padding: 0 var(--ct-space-2) 0 var(--ct-space-1h);
+  padding: 0 var(--ct-space-2);
 }
 
 .cv-name > span {
@@ -80,7 +80,7 @@ button.cv-name:focus-visible {
 
 .cv-name-field {
   width: 240px;
-  padding: 0 var(--ct-space-1h);
+  padding: 0 var(--ct-space-2);
   background: var(--ct-surface);
   font-size: var(--ct-text-field);
   font-weight: var(--ct-weight-strong);
@@ -88,9 +88,8 @@ button.cv-name:focus-visible {
   outline-offset: var(--ct-ring-offset);
 }
 
-/* The unseen side of the word stays off the icon after it. */
 .cv-save {
-  margin-inline-end: var(--ct-pad-word);
+  margin-inline: var(--ct-space-1);
   animation: cv-come var(--ct-dur-2) var(--ct-ease);
 }
 

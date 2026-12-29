@@ -10,6 +10,7 @@ import "./Connectors.css";
 import { ConnectorPanel } from "./ConnectorPanel.js";
 import { Disconnect } from "./Disconnect.js";
 import { actOf, lineOf, nameOf, troubleOf } from "./state.js";
+import { PlaceAlone } from "../shell/Place.js";
 
 const order: ConnectorId[] = ["google_workspace", "microsoft_365", "browser"];
 
@@ -24,7 +25,7 @@ export function ConnectorsPage({ id }: { id?: string }) {
   const [leaving, setLeaving] = useState<Connector | null>(null);
   const chosen = connectors.find((one) => one.id === id);
 
-  if (!ready) return <div className="ex-page"><Skeleton shape="row" lines={3} label={t("loading")} /></div>;
+  if (!ready) return <PlaceAlone><Skeleton shape="row" lines={3} label={t("loading")} /></PlaceAlone>;
   if (me?.kind === "phone") return <State kind="empty" scene="plug" title={t("notHere")} />;
   if (connectors.length === 0) return <State kind="failed" scene="plug" title={t("none")} line={t("noneLine")} />;
 

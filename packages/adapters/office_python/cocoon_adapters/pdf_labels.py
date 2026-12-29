@@ -46,6 +46,8 @@ RELATION = re.compile(r"\W?(?:relationship|relation|lien)\b", re.I)
 """« Relationship to the parent/ », over « Guardian 1 »: what a column asks, however its heading is cut in lines."""
 A_PERSON = re.compile(r"(?:\W?\d{1,2}[.)]\s)?\W?(?:(?:legal )?guardian|mother|father|mom|dad|parent|spouse|partner|m[eè]re|p[eè]re|tut(?:eur|rice)|conjointe?)\b(?:\W*\w+){0,2}\W*", re.I)
 """« Father », « Parent / guardian 1 »: of whom a row is, when it is printed in a list."""
+A_PART = re.compile(r"\W?(?:part|section|step|partie|étape|volet)\s(?:\d{1,2}|[A-Z]|[IVX]{1,4})\b", re.I)
+"""« Part 4. The crew »: over the headings after it that bear no number, up to the next part."""
 UNDER = re.compile(r"(\d{1,2})\.\d{1,2}\b(?![.,]?\d)")
 OVER = re.compile(r"(?:(?:part|section|step|partie|étape|volet)\s+)?(\d{1,2})\b(?!\s?[.,/-]?\d)", re.I)
 """« 2.1 Address » stands under « Section 2 » or « 2. The club »."""
@@ -58,6 +60,15 @@ class Button:
     box: Box
     export: str
     label: str = ""
+
+
+@dataclass
+class Part:
+    """« Part 4. The investor »: a part of the form, which may go on over the page."""
+
+    text: str
+    size: float
+    numbered: bool
 
 
 @dataclass
@@ -79,6 +90,10 @@ class Field:
     """The heading it stands under."""
     over: str = ""
     """The heading over that heading: « Section 2. The club », over « 2.1 Address »."""
+    within: str = ""
+    """The part that these two stand in, when it starts farther up: « Part 4. The crew »."""
+    follows: list[dict[str, Any]] = field(default_factory=list)
+    """The headings before its title that look like it, the closest first, then the part that was open at the end of the page before. `alone`: it is over the next one, for nothing is asked under it."""
     near: list[str] = field(default_factory=list)
     """The lines between that heading and the field that belong to no field, the closest first."""
     most: int = 0
@@ -548,9 +563,10 @@ def _before_a_box(piece: Fragment, ticks: list[Box], bands: list[Box]) -> Fragme
     return Fragment(piece.words[:at], *union([w.box for w in piece.words[:at]]))
 
 
-def _place(fields: list[Field], words: list[Word], taken: list[Word], written: list[tuple[Fragment, Box]], bands: list[Box], heads: dict[str, str], before: Field | None) -> list[Field]:
+def _place(fields: list[Field], words: list[Word], taken: list[Word], written: list[tuple[Fragment, Box]], bands: list[Box], heads: dict[str, str], before: Field | None, still: Part | None, largest: float) -> tuple[list[Field], Part | None]:
     """Give the fields of a page their titles, and put them in the order one fills them: title by title, line by line.
-    `written`: what is printed in the rows of a list. `heads`: the numbered headings so far. `before`: the last field of the page before."""
+    `written`: what is printed in the rows of a list. `heads`: the numbered headings so far. `before`: the last field of the page before, and `still`: the part that was open at its end. `largest`: the size of the name of the form.
+    Also the part that is open at the end of this one."""
     used = {id(word) for word in taken}
     rows_say = {id(word) for piece, _ in written for word in piece.words}
     words = [word for word in words if id(word) not in rows_say]
@@ -569,6 +585,8 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
         else:
             rows.append([piece])
 
+    middle = (min((p.u0 for p in free), default=0.0) + max((p.u1 for p in free), default=0.0)) / 2
+
     def crossed(title: Fragment, box: Box) -> bool:
         """Something as wide as the page stands between: the heading of a column ends there."""
         everything = [*walls, *((p.u0, p.v0, p.u1, p.v1) for p in free)]
@@ -577,7 +595,35 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
     def strip(piece: Fragment) -> int:
         return next((i for i, band in enumerate(bands) if _middle_in(piece.words[0].box, band)), -1)
 
-    middle = (min((p.u0 for p in free), default=0.0) + max((p.u1 for p in free), default=0.0)) / 2
+    def leads(part: Fragment, title: Fragment) -> bool:
+        """« Part 4. The crew », or a larger heading that is not the name of the form, over « Harbour »: in its column or under its strip, and not in the other column."""
+        return is_over(part, title.size) and beside(part, title)
+
+    def is_over(part: Fragment, size: float) -> bool:
+        return bool(A_PART.match(part.text) or size + 1 < part.size < largest - 1)
+
+    def beside(part: Fragment, title: Fragment) -> bool:
+        band = bands[strip(part)] if strip(part) >= 0 else None
+        wide = band[0] - 3 <= title.u0 <= band[2] if band else abs(part.u0 + part.u1 - 2 * middle) < 80
+        return wide or abs(part.u0 - title.u0) < CLOSE
+
+    headings = sorted((piece for piece in pieces if id(piece) in strong), key=lambda p: p.middle)
+
+    def alike(one: Fragment, other: Fragment) -> bool:
+        return (strip(one) >= 0) == (strip(other) >= 0) and abs(one.size - other.size) <= 1 and one.size < largest - 1
+
+    def is_bare(part: Fragment) -> bool:
+        """« The investor », and « Mailing address » in the same letters under it, with no field between."""
+        after = next((p for p in headings if p.v0 >= part.v1 and beside(part, p)), None)
+        return bool(after and alike(part, after)) and not any(part.v1 <= (w[1] + w[3]) / 2 < after.v0 for w in walls)
+
+    bare = {id(piece) for piece in headings if is_bare(piece)}
+
+    def goes_on(top: float, size: float) -> list[dict[str, Any]]:
+        """The part of the page before, when no other one starts over this place."""
+        other = still is None or any(A_PART.match(p.text) or (id(p) in strong and is_over(p, size)) for p in pieces if p.v0 < top)
+        return [{"title": still.text, "alone": True}] if still and not other and (still.numbered or size + 1 < still.size) else []
+
     places: dict[int, tuple[float, float]] = {}
     for one in fields:
         over = _over_it(one.box, rows, middle, strong)
@@ -603,15 +649,31 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
                     break
                 title.insert(0, piece)
             one.title = _said([w for piece in title for w in piece.words])
+            if not (A_PART.match(one.title) or re.match(r"\W?\d", one.title)):
+                higher = [piece for piece in over[at + 1 :] if id(piece) in strong and piece not in title]
+                part = next((p for p in higher if leads(p, title[0])), None)
+                one.within = _said(part.words) if part else ""
+                level = higher[: higher.index(part)] if part else higher
+                one.follows = [{"title": _said(p.words), "alone": id(p) in bare} for p in level if alike(p, title[0]) and beside(p, title[0])][:MOST_LINES]
+                one.follows += [] if part else goes_on(title[0].v0, title[0].size)
             number = UNDER.match(one.title)
             if number:
                 higher = (_said(piece.words) for piece in over[at + 1 :] if id(piece) in strong and (its := OVER.match(piece.text)) and its[1] == number[1])
                 one.over = next(higher, heads.get(number[1], one.over))
             places[id(one)] = (over[at].middle, over[at].u0)
+        else:
+            one.follows = goes_on(one.box[1], largest)
     for one in fields:
         if before and not one.title and not any(p.v0 < one.box[1] and _speaks(p.text) for p in free):
             # Nothing stands over it: the part goes on from the page before.
-            one.title, one.over = before.title, before.over
+            one.title, one.over, one.within, one.follows = before.title, before.over, before.within, before.follows
+    open_part = still
+    top = max((p.size for p in headings if p.size < largest - 1), default=0.0)
+    parts = [p for p in headings if A_PART.match(p.text)] or [p for p in headings if top - 1 < p.size < largest - 1]
+    if parts:
+        # In two columns, which one is the last is not sure.
+        last = parts[-1]
+        open_part = Part(_said(last.words), last.size, bool(A_PART.match(last.text))) if all(abs(p.u0 - last.u0) < CLOSE for p in headings) else None
     heads.update({its[1]: _said(piece.words) for piece in pieces if id(piece) in strong and (its := OVER.match(piece.text))})
     ordered = sorted(fields, key=lambda f: (places.get(id(f), (0.0, 0.0)), f.box[1]))
     lines: list[list[Field]] = []
@@ -621,7 +683,7 @@ def _place(fields: list[Field], words: list[Word], taken: list[Word], written: l
             lines[-1].append(one)
         else:
             lines.append([one])
-    return [one for line in lines for one in sorted(line, key=lambda f: f.box[0])]
+    return [one for line in lines for one in sorted(line, key=lambda f: f.box[0])], open_part
 
 
 def name_fields(fields: list[Field], words: dict[int, list[Word]], rules: dict[int, Rules]) -> list[Field]:
@@ -640,14 +702,17 @@ def name_fields(fields: list[Field], words: dict[int, list[Word]], rules: dict[i
             one.label, one.also = first.label, first.also
     out: list[Field] = []
     heads: dict[str, str] = {}
+    still: Part | None = None
+    largest = max((piece.size for piece in pieces[min(taken)]), default=0.0) if taken else 0.0
     for page in sorted(taken):
         here = [f for f in fields if f.page == page]
         try:
-            out += _place(here, words[page], taken[page], written[page], rules[page].bands, heads, out[-1] if out else None)
+            placed, still = _place(here, words[page], taken[page], written[page], rules[page].bands, heads, out[-1] if out else None, still, largest)
+            out += placed
         except Exception:  # The form is still there to fill by hand.
             for one in here:
                 # « Name », without its title « Mother », would be taken for the person's.
-                one.label = one.also = one.title = one.over = ""
-                one.near = []
+                one.label = one.also = one.title = one.over = one.within = ""
+                one.near, one.follows = [], []
             out += sorted(here, key=lambda f: (f.box[1], f.box[0]))
     return out

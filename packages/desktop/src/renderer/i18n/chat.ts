@@ -63,6 +63,8 @@ export const chatWords = words({
     copied: "Copied",
     copyFailed: "Could not copy. Select the answer, then copy it.",
     stopped: "Stopped.",
+    unread: "Cocoon could not read {files}.",
+    andMore: "and {n} more",
     selected: "Selected: {text}",
     attached: "Attached",
     review: "Review",
@@ -147,6 +149,8 @@ export const chatWords = words({
     copied: "Copié",
     copyFailed: "Copie impossible. Sélectionnez la réponse, puis copiez-la.",
     stopped: "Arrêtée.",
+    unread: "Cocoon n’a pas pu lire {files}.",
+    andMore: "et {n} de plus",
     selected: "Sélection : {text}",
     attached: "Joint",
     review: "Réviser",
@@ -178,6 +182,10 @@ export const counted = {
   left: {
     en: ["One file is still to be read. Ask again, and Cocoon goes on from there.", "{n} files are still to be read. Ask again, and Cocoon goes on from there."],
     fr: ["Il reste un fichier à lire. Redemandez, et Cocoon reprendra là où il s’est arrêté.", "Il reste {n} fichiers à lire. Redemandez, et Cocoon reprendra là où il s’est arrêté."],
+  },
+  leftOut: {
+    en: ["One line was left out: it was not found in what was said.", "{n} lines were left out: they were not found in what was said."],
+    fr: ["Une ligne a été écartée : elle ne se retrouve pas dans ce qui s’est dit.", "{n} lignes ont été écartées : elles ne se retrouvent pas dans ce qui s’est dit."],
   },
   changes: { en: ["{n} change proposed", "{n} changes proposed"], fr: ["{n} modification proposée", "{n} modifications proposées"] },
   differences: { en: ["{n} difference", "{n} differences"], fr: ["{n} différence", "{n} différences"] },

@@ -422,6 +422,30 @@ def test_staged_node_modules_keep_versions_apart(tmp_path: pathlib.Path) -> None
     assert not (modules / "react").exists() and not (modules / "vitest").exists()
 
 
+def test_of_onnx_runtime_only_what_node_opens_ships(tmp_path: pathlib.Path) -> None:
+    """The package holds 145 MB of ways to run in a browser, and names packages that its file for Node never opens."""
+    needed = {f"{name}/{file}" for name, files in node_runtime.ONLY_FILES.items() for file in files}
+    lock = {
+        "packages/desktop": {"dependencies": {"onnxruntime-web": "1"}},
+        "node_modules/onnxruntime-web": {"version": "1", "license": "MIT", "dependencies": {"onnxruntime-common": "1", "long": "1", "protobufjs": "1"}},
+        **{f"node_modules/{name}": {"version": "1", "license": "MIT"} for name in ("onnxruntime-common", "long", "protobufjs")},
+    }
+    (tmp_path / "package-lock.json").write_text(json.dumps({"packages": lock}), encoding="utf-8")
+    for file in (*(one for one in needed if not one.endswith("esm")), "onnxruntime-common/dist/esm/index.js", "onnxruntime-common/dist/cjs/index.js", "onnxruntime-web/dist/ort.all.js", "long/index.js", "protobufjs/index.js"):
+        (tmp_path / "node_modules" / file).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "node_modules" / file).write_text("", encoding="utf-8")
+    app = tmp_path / "app"
+    assert sorted(node_runtime.stage_node_modules(tmp_path, app)) == ["onnxruntime-common", "onnxruntime-web"]
+    staged = {path.relative_to(app / "node_modules").as_posix() for path in app.rglob("*") if path.is_file()}
+    assert staged == {one for one in needed if not one.endswith("esm")} | {"onnxruntime-common/dist/esm/index.js"}
+
+    installed = REPO_ROOT / "node_modules"
+    if (installed / "onnxruntime-web").is_dir():
+        assert not [one for one in needed if not (installed / one).exists()], "a new version of ONNX Runtime has other files"
+        opened = re.findall(r"""(?:from|import\(|require\()\s*["']([^"'./][^"']*)["']""", (installed / "onnxruntime-web/dist/ort.node.min.mjs").read_text(encoding="utf-8"))
+        assert set(opened) <= {"module", "onnxruntime-common"}, "it opens a package that does not ship"
+
+
 def test_platform_build_scripts_stage_selfcontained_runtimes() -> None:
     ps1 = (PACKAGING_DIR / "build_windows.ps1").read_text(encoding="utf-8")
     assert '(Join-Path $StageDir "*") $ResDir' in ps1

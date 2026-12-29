@@ -63,6 +63,33 @@ test("the guard sees loops, not tables or drawings", () => {
   assert.equal(createGuard().push("┌──────┐\n│      │\n".repeat(20)), undefined);
 });
 
+test("three messages may say the same things, and one said again and again is a loop", () => {
+  const cut = (text) => {
+    const guard = createGuard();
+    for (let at = 0; at <= text.length; at += 5) if (guard.push(text.slice(0, at))) return at;
+    return null;
+  };
+  const message = (to) => `${to}\n\nThe paint you asked for comes ten days later than planned. We are sorry for the trouble that this makes for your work.\nYou may keep the date or choose another colour that we have here today.\n\nThank you for waiting,\n\n`;
+  const lettre = (to) => `${to}\n\nLa peinture que vous attendez arrivera dix jours plus tard que prévu. Nous sommes désolés des ennuis que cela vous cause au travail.\n\nMerci de votre patience,\n\n`;
+  assert.equal(cut(["Hi Ana,", "Hi Luc,", "Hi Mina,", "Hi Omar,", "Hi Rosa,"].map(message).join("")), null);
+  assert.equal(cut(["**Message 1 – Ana**", "**Message 2 – Luc**", "**Message 3 – Mina**"].map((to) => message(`${to}\n\nHello,`)).join("---\n\n")), null);
+  assert.equal(cut(["Bonjour Ana,", "Bonjour Luc,", "Chère Mina,"].map(lettre).join("")), null);
+  assert.equal(cut(["### Version A", "### Version B", "### Version C"].map(lettre).join("")), null);
+  assert.ok(cut(message("Hi Ana,").repeat(6)) !== null);
+  // A model that loops can count: eight texts may share a sentence, and no more.
+  const counted = (open, write, many) => cut(Array.from({ length: many }, (_, i) => write(open(i + 1))).join(""));
+  for (const [open, write] of [[(n) => `**Option ${n}**`, message], [(n) => `Note ${n} :`, lettre]]) {
+    assert.equal(counted(open, write, 8), null);
+    const at = counted(open, write, 30) ?? Infinity;
+    assert.ok(at < write(open(1)).length * 9 + 40, `cut after ${at} characters`);
+  }
+  const own = (n) => `**Option ${n}**\n\nThe room of plan ${n} is painted in its own colour, number ${n * 7}.\n\n`;
+  assert.equal(cut(Array.from({ length: 30 }, (_, i) => own(i + 1)).join("")), null, "thirty texts that differ");
+  assert.equal(cut(Array.from({ length: 8 }, (_, i) => message(`**Option ${i + 1}**`)).join("") + own(9) + own(10)), null, "eight that share, and two of their own");
+  assert.ok(cut(["Hi Ana,", "Hi Luc,"].map(message).join("").repeat(5)) !== null);
+  assert.ok(cut(`Hi Ana,\n\n${"The paint comes ten days later than planned. ".repeat(5)}`) !== null);
+});
+
 /** What the guard says of a text that comes word by word: null when it lets the whole of it through. */
 const heard = (text, given = []) => {
   const guard = createTextGuard(given);
@@ -150,8 +177,9 @@ test("each request replaces the effort the server was started with", async () =>
   const transport = scripted(words("Yes."));
   const model = createLlamaModel({ transport, profile: profileFor("Muse-Glimmer-1.5-30B.gguf") });
   for (const think of [false, true]) await model.generate({ ...ask, think });
+  await model.generate({ ...ask, think: true, thinkTokens: 900 });
   // The template takes no effort at all for the longest thinking, and « off » is an error for it.
-  assert.deepEqual(transport.bodies.map((body) => [body.reasoning_effort, body.thinking_budget_tokens]), [["low", undefined], ["low", 768]]);
+  assert.deepEqual(transport.bodies.map((body) => [body.reasoning_effort, body.thinking_budget_tokens]), [["low", undefined], ["low", 768], ["low", 900]]);
 });
 
 test("a model that thinks even when told not to is held to the opening of an answer, which nobody sees", async () => {

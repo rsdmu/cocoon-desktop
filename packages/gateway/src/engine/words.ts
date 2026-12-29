@@ -9,6 +9,7 @@ export const STEP = {
   connector: (name: string) => b(`Reading from ${name}`, `Lecture depuis ${name}`),
   thinking: b("Thinking", "Réflexion"),
   writing: b("Writing", "Rédaction"),
+  back: b("Bringing the assistant back. It was put away while you recorded.", "L’assistant revient. Il était rangé pendant que vous enregistriez."),
   editing: (name: string) => b(`Preparing changes to ${name}`, `Préparation des modifications de ${name}`),
   filling: (name: string) => b(`Looking for the answers of ${name}`, `Recherche des réponses de ${name}`),
   comparing: b("Comparing the two versions", "Comparaison des deux versions"),
@@ -38,6 +39,7 @@ export const BAD = {
   attachments: b(`Attach at most ${MOST_ATTACHMENTS} items.`, `Joignez au plus ${MOST_ATTACHMENTS} éléments.`),
   phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
   computer: b("Do this on the computer.", "Faites-le sur l’ordinateur."),
+  meeting: b("Finish the meeting first, then ask for its notes.", "Terminez d’abord la réunion, puis demandez ses notes."),
   retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
   changes: b("This can no longer be made into a change. Ask again.", "Cette demande ne peut plus devenir une modification. Demandez de nouveau."),
 };
@@ -57,6 +59,7 @@ export const SAY = {
   noRoom: s((t) => `This had no room in the number of slides you asked for: ${t}. With more slides, it can be there.`, (t) => `Ceci n’avait pas de place dans le nombre de diapositives demandé : ${t}. Avec plus de diapositives, ce sera possible.`),
   noMore: s((n, t) => `A new deck has at most ${n} slides. This is not in it: ${t}. Ask for it in a second deck.`, (n, t) => `Une nouvelle présentation a au plus ${n} diapositives. Ceci n’y est pas : ${t}. Demandez-le dans une deuxième présentation.`),
   chartPart: s((t) => `Some lines of a table are not in its chart: ${t}.`, (t) => `Des lignes d’un tableau ne sont pas dans son graphique : ${t}.`),
+  notOnChart: s((t) => `Not on the chart, because there is no number I can read: ${t}.`, (t) => `Absent du graphique, faute d’un nombre que je peux lire : ${t}.`),
   unsureChart: s((t) => `These values of a chart are not in your files: ${t}. Please check them.`, (t) => `Ces valeurs d’un graphique ne sont pas dans vos fichiers : ${t}. Vérifiez-les.`),
   wroteSheet: s((t) => `I made the sheet “${t}”.`, (t) => `J’ai préparé la feuille « ${t} ».`),
   totalsAreFormulas: s(() => "The totals are formulas.", () => "Les totaux sont des formules."),
@@ -82,6 +85,7 @@ export const SAY = {
   andMore: s((n) => `${n} more`, (n) => `${n} de plus`),
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
   notInMemory: s(() => "I found nothing about this in the memory.", () => "Je n’ai rien trouvé à ce sujet dans la mémoire."),
+  inWriting: s(() => "This is in the settings, under “Writing”, and I leave it as it is. Change it or delete it there.", () => "Ceci est dans les réglages, sous « Rédaction », et je le laisse comme il est. Changez-le ou supprimez-le à cet endroit."),
   severalInMemory: s((t) => `Several lines of the memory speak of this, so I deleted none: ${t}. Say which one, or delete it in the settings, under “Memory”.`, (t) => `Plusieurs lignes de la mémoire en parlent, je n’en ai donc supprimé aucune : ${t}. Dites laquelle, ou supprimez-la dans les réglages, sous « Mémoire ».`),
   neverKept: s(
     () => "I never keep a password, the number of a card or of a bank account, nor a social insurance number. Your message itself stays in this conversation until you delete it.",
@@ -126,6 +130,7 @@ export const SAY = {
   nothingBack: s(() => "There is no change to go back to in this document.", () => "Il n’y a aucune modification sur laquelle revenir dans ce document."),
   badFormula: s((n) => (n === "1" ? "I left out one thing I could not check." : `I left out ${n} things I could not check.`), (n) => (n === "1" ? "J’ai écarté un élément que je n’ai pas pu vérifier." : `J’ai écarté ${n} éléments que je n’ai pas pu vérifier.`)),
   notRead: s((list) => `Not counted, because there is no number I can read: ${list}.`, (list) => `Non compté, faute d’un nombre que je peux lire : ${list}.`),
+  putLast: s((list) => `Put last, because there is no number I can read: ${list}.`, (list) => `Mis à la fin, faute d’un nombre que je peux lire : ${list}.`),
   sorted: s((area) => `I sorted the cells ${area} and nothing else.`, (area) => `J’ai trié les cellules ${area} et rien d’autre.`),
   notSorted: s((cell) => `I did not sort: the formula in ${cell} depends on the order of the rows, and its figures would be wrong.`, (cell) => `Je n’ai pas trié : la formule de ${cell} dépend de l’ordre des lignes, et ses chiffres seraient faux.`),
   readsMoved: s((cells) => `To check (${cells}): only some of the rows that I sorted are read there, and they hold other figures now.`, (cells) => `À vérifier (${cells}) : seulement certaines des lignes triées y sont lues, et elles contiennent maintenant d’autres chiffres.`),
@@ -163,6 +168,8 @@ export const SAY = {
   noEmail: s(() => "There is no email to send here. Ask me to write one first.", () => "Il n’y a pas de courriel à envoyer ici. Demandez-moi d’abord d’en rédiger un."),
   noDocUpload: s(() => "There is no document to upload here. Open or write one first.", () => "Il n’y a pas de document à téléverser ici. Ouvrez-en un ou rédigez-le d’abord."),
   noRecipient: s(() => "This email has no valid address yet. Fill in “To”, then ask me again.", () => "Ce courriel n’a pas encore d’adresse valide. Remplissez « À », puis redemandez-moi."),
+  badAddress: s((t) => `I cannot send to “${t}”: this is not an address that the mail services take. Correct it, then ask me again.`, (t) => `Je ne peux pas envoyer à « ${t} » : ce n’est pas une adresse que les services de courriel acceptent. Corrigez-la, puis redemandez-moi.`),
+  hiddenCopy: s((a) => `A hidden copy is added when the email leaves. Ask me then: “Send this email, bcc ${a}”.`, (a) => `Une copie cachée s’ajoute au moment de l’envoi. Demandez alors : « Envoie ce courriel, cci ${a} ».`),
   sendOff: s(
     () => "Sending is off. Turn on Google Workspace or Microsoft 365 in Connections and allow it to send. Or save the email as an .eml file and open it in your mail app.",
     () => "L’envoi est désactivé. Activez Google Workspace ou Microsoft 365 dans Connexions et autorisez l’envoi. Vous pouvez aussi enregistrer le courriel en fichier .eml et l’ouvrir dans votre logiciel de messagerie.",
@@ -220,4 +227,13 @@ export const UNTITLED = {
   email: b("New email", "Nouveau courriel"),
   slides: b("New presentation", "Nouvelle présentation"),
   sheet: b("New sheet", "Nouvelle feuille"),
+};
+
+/** The notes of a meeting. */
+export const NOTED = {
+  decided: b("Decided", "Décisions"),
+  todo: b("To do", "À faire"),
+  nobody: b("Nobody was named.", "Personne n’a été nommé."),
+  nothing: b("Nothing was decided.", "Rien n’a été décidé."),
+  noTask: b("Nothing to do.", "Rien à faire."),
 };

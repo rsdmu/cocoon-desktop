@@ -48,6 +48,8 @@ export const voiceWords = words({
     name: "Name",
     nameThis: "Name {name}",
     lines: "What was said",
+    notes: "Write the notes",
+    notesAsked: "Write the notes of this meeting",
     deleteSound: "Delete the sound",
     deleteSoundTitle: "Delete the sound of this meeting?",
     deleteSoundLine: "The words stay. The sound cannot come back.",
@@ -100,6 +102,8 @@ export const voiceWords = words({
     name: "Nommer",
     nameThis: "Nommer {name}",
     lines: "Ce qui s’est dit",
+    notes: "Écrire les notes",
+    notesAsked: "Écrire les notes de cette réunion",
     deleteSound: "Supprimer le son",
     deleteSoundTitle: "Supprimer le son de cette réunion?",
     deleteSoundLine: "Les mots restent. Le son ne pourra pas revenir.",
@@ -109,13 +113,13 @@ export const voiceWords = words({
   },
 });
 
-/** « Three people spoke. » Past ten, digits. */
+/** « About three people spoke. »: the number is wrong for one meeting in three. Past ten, digits. */
 const COUNTS = {
-  en: ["One person", "Two people", "Three people", "Four people", "Five people", "Six people", "Seven people", "Eight people", "Nine people", "Ten people"],
-  fr: ["Une personne", "Deux personnes", "Trois personnes", "Quatre personnes", "Cinq personnes", "Six personnes", "Sept personnes", "Huit personnes", "Neuf personnes", "Dix personnes"],
+  en: ["One person", "About two people", "About three people", "About four people", "About five people", "About six people", "About seven people", "About eight people", "About nine people", "About ten people"],
+  fr: ["Une personne", "Environ deux personnes", "Environ trois personnes", "Environ quatre personnes", "Environ cinq personnes", "Environ six personnes", "Environ sept personnes", "Environ huit personnes", "Environ neuf personnes", "Environ dix personnes"],
 };
 export const howMany = (locale: LocaleCode, n: number): string =>
-  locale === "fr" ? `${COUNTS.fr[n - 1] ?? `${n} personnes`} ${n === 1 ? "a" : "ont"} parlé.` : `${COUNTS.en[n - 1] ?? `${n} people`} spoke.`;
+  locale === "fr" ? `${COUNTS.fr[n - 1] ?? `Environ ${n} personnes`} ${n === 1 ? "a" : "ont"} parlé.` : `${COUNTS.en[n - 1] ?? `About ${n} people`} spoke.`;
 
 /** « 0:41 », « 1:02:07 ». */
 export function clock(seconds: number): string {

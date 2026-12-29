@@ -4,14 +4,14 @@ import { isName, isTheirs, nameOf, personNamed, samePerson, type Person } from "
 import { dateLike } from "./dates.js";
 import type { Fact } from "./facts.js";
 import type { Field } from "./fields.js";
-import { asked, isAddress, isApplicant, isCopy, isLastName, isOfOneself, isOnlyWhom, isOwn, isSameSelf, isStreet, OF_A_PLACE, sameTitle, takesPart, TO_YOU } from "./labels.js";
+import { asked, isAddress, isApplicant, isCopy, isLastName, isOfOneself, isOnlyWhom, isOwn, isSameSelf, isStreet, OF_A_PLACE, sameTitle, takesPart, titledAs, TO_YOU } from "./labels.js";
 import { onlyIfDifferent } from "./part.js";
 import { fitting } from "./pdf.js";
 import { counted, listed, ofPerson, overPreparer, peopleIn, type Wanted } from "./persons.js";
-import { isRow, piecesOf } from "./pieces.js";
+import { isRow, numbered, piecesOf } from "./pieces.js";
 import { holdsTown, landAsked, landIn, placeIn, postalIn } from "./places.js";
 import { digitsIn, unitIn, type Unit } from "./split.js";
-import { evened, namesWhoAsks, roleOf } from "./whom.js";
+import { evened, isSomeone, namesWhoAsks, roleOf, strangerIn } from "./whom.js";
 
 export interface Found {
   value: string;
@@ -278,6 +278,15 @@ function inTheWideBox(out: Matched, fields: readonly Field[], wanted: ReadonlyMa
   }
 }
 
+/** « Mother's name », at the head of a form, then « Name » in the row « Mother » of a list: the same one. Not under « Child 2 » nor « Investor », whose mother is another. */
+function isTheOnlyOne({ role, field: { part } }: Wanted, first: string): boolean {
+  if (!/^(?:mother|father)$/.test(role)) return false;
+  if (roleOf(part) === role) return isOnlyWhom(part);
+  const other = strangerIn(titledAs(part));
+  // « Day camp », over the whole form: whose form it is.
+  return /^(?:child|student|patient|daycare|school|event|company)?$/.test(roleOf(part)) && !numbered(part).nth && (!other || (part === first && !isSomeone(other)));
+}
+
 /** The same question under two titles is two questions: « Delivery » and « Billing ». */
 function askedTwice(one: Wanted, all: readonly Wanted[], files: readonly Fact[]): boolean {
   const again = ({ head, label }: Field): boolean => !!head || isCopy(label);
@@ -291,6 +300,7 @@ function askedTwice(one: Wanted, all: readonly Wanted[], files: readonly Fact[])
     if (isApplicant(one.field.part) && !isApplicant(other.field.part)) return false;
     // « The child », and further on « Identification of the child ».
     if ((isOnlyWhom(one.field.part) && isOnlyWhom(other.field.part)) || isSameSelf(one.field.part, other.field.part)) return false;
+    if (isTheOnlyOne(one, all[0]!.field.part) && isTheOnlyOne(other, all[0]!.field.part)) return false;
     // « About you », and further on « Your identity (continued) »; « Name » under any other title is not theirs.
     if (isOwn(one.field.part) && (isOwn(other.field.part) || TO_YOU.test(evened(one.field.part)))) return false;
     const there = place && placeOf(other.field);

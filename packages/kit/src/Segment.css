@@ -1,17 +1,21 @@
+/* One of a few: a well, and a pill that glides to the one in use. */
 .ct-segment {
+  --well: var(--ct-space-half);
   position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   display: inline-flex;
   min-width: 0;
-  /* The words, not their unseen sides, stand on the edges of the page. */
-  max-width: calc(100% + 2 * var(--ct-pad-word));
-  margin-inline: calc(-1 * var(--ct-pad-word));
+  max-width: 100%;
+  padding: var(--well);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  font-size: var(--ct-text-m);
-  line-height: var(--ct-leading-m);
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-soft);
+  font-size: var(--ct-text-s);
+  line-height: var(--ct-leading-s);
 }
 
 .ct-segment::-webkit-scrollbar {
@@ -22,22 +26,28 @@
   position: relative;
   box-sizing: border-box;
   display: inline-flex;
-  flex: none;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
   gap: var(--ct-space-1h);
-  height: var(--ct-h);
+  height: calc(var(--ct-h) - 2 * var(--well));
   margin: 0;
-  padding: 0 var(--ct-pad-word);
+  padding: 0 var(--ct-space-3);
   border: 0;
-  border-radius: var(--ct-radius-s);
+  border-radius: var(--ct-radius-xs);
   background: none;
   color: var(--ct-ink-2);
   font: inherit;
-  font-weight: var(--ct-weight-strong);
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--ct-dur-1) var(--ct-ease);
+}
+
+/* The well takes nothing from the finger: a part is pressed on the whole height of the strip. */
+.ct-segment-part::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--well)) 0;
 }
 
 .ct-segment-part:hover,
@@ -58,7 +68,6 @@
 
 .ct-segment-count {
   color: var(--ct-ink-3);
-  font-weight: var(--ct-weight);
   font-variant-numeric: var(--ct-figures);
 }
 
@@ -66,25 +75,21 @@
   color: var(--ct-ink-2);
 }
 
-/* The row of pixels under the word chosen, quieter than under a decision; until it is measured, the word carries its own. */
+/* Until it is measured, the part in use carries its own ground. */
 .ct-segment-pill,
-.ct-segment:not(.is-measured) .ct-segment-part.is-shown::after {
-  content: "";
-  position: absolute;
-  bottom: var(--ct-space-half);
-  height: var(--ct-dots-h);
-  background: var(--ct-dots);
-  pointer-events: none;
+.ct-segment:not(.is-measured) .ct-segment-part.is-shown {
+  background: var(--ct-pill);
+  box-shadow: var(--ct-pill-edge);
 }
 
 .ct-segment-pill {
-  left: var(--ct-pad-word);
-  color: var(--ct-ink-3);
-}
-
-.ct-segment:not(.is-measured) .ct-segment-part.is-shown::after {
-  color: var(--ct-ink-3);
-  inset-inline: var(--ct-pad-word);
+  position: absolute;
+  z-index: -1;
+  top: var(--well);
+  left: 0;
+  height: calc(var(--ct-h) - 2 * var(--well));
+  border-radius: var(--ct-radius-xs);
+  pointer-events: none;
 }
 
 .ct-segment-pill.is-gliding {
@@ -93,7 +98,18 @@
     width var(--ct-dur-2) var(--ct-ease);
 }
 
+@media (pointer: coarse), (max-width: 760px) {
+  .ct-segment {
+    font-size: var(--ct-text-m);
+    line-height: var(--ct-leading-m);
+  }
+}
+
 @media (forced-colors: active) {
+  .ct-segment {
+    border: 1px solid CanvasText;
+  }
+
   .ct-segment-part.is-shown {
     outline: 1px solid Highlight;
     outline-offset: -1px;

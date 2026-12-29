@@ -31,11 +31,29 @@ export const warn = {
   csvOneSheet: w("Only the first sheet is in a CSV file.", "Un fichier CSV ne contient que la première feuille."),
   sourceGone: w("The original file could not be used. A new file was made, without the original styles.", "Le fichier d’origine n’a pas pu être utilisé. Un nouveau fichier a été créé, sans les styles d’origine."),
   imageLost: w("A picture could not be added. Its description is there instead.", "Une image n’a pas pu être ajoutée. Sa description la remplace."),
+  unsurePlace: w(
+    "A link, a note or a picture may be missing or in the wrong place, because the words around it moved. Check the Word file.",
+    "Un lien, une note ou une image peut manquer ou être au mauvais endroit, parce que les mots autour ont changé de place. Vérifiez le fichier Word.",
+  ),
   webp: w("A WebP picture is in the file. Some programs, among them older versions of Word, do not show this format.", "Une image WebP est dans le fichier. Certains logiciels, dont d’anciennes versions de Word, n’affichent pas ce format."),
   undrawn: (labels: string) =>
     w(`These answers may not show in full on the form, though they are in the file: ${labels}. Shorten them, or look at them before you send it.`, `Ces réponses peuvent ne pas paraître au complet sur le formulaire, même si elles sont dans le fichier : ${labels}. Raccourcissez-les, ou vérifiez-les avant de l’envoyer.`),
+  leftOut: (en: string, fr: string) => w(`This file does not hold everything that the original holds. Left out: ${en}.`, `Ce fichier ne contient pas tout ce que contient l’original. Laissé de côté : ${fr}.`),
+  linkLost: w("In a paragraph that you changed, a link or a piece of code is now plain words.", "Dans un paragraphe que vous avez modifié, un lien ou un bout de code n’est plus que du texte."),
+  slideComments: w("The comments on a slide stay with the original slide. They are not on its copy.", "Les commentaires d’une diapositive restent sur la diapositive d’origine. Ils ne sont pas sur sa copie."),
   notMarked: w("There is no original Word file to compare with. The changes are not marked.", "Il n’y a pas de fichier Word d’origine à comparer. Les changements ne sont pas marqués."),
 } as const;
+
+/** What stays in the Word file, and its name where it is missing. */
+export const STAYS: ReadonlyArray<readonly [Bilingual, Bilingual]> = [
+  [warn.headers, w("the header and footer", "l’en-tête et le pied de page")],
+  [warn.notes, w("the footnotes", "les notes de bas de page")],
+  [warn.boxes, w("the text boxes, charts and drawings", "les zones de texte, les graphiques et les dessins")],
+  [warn.equations, w("the equations", "les équations")],
+  [warn.objects, w("the objects from other programs", "les objets d’autres logiciels")],
+  [warn.oddPictures, w("some pictures", "certaines images")],
+  [warn.linkedPictures, w("the pictures that are only linked", "les images qui ne sont que des liens")],
+];
 
 export const SHEET_NOTES: Record<string, Bilingual> = {
   truncated: warn.longFile,
@@ -47,6 +65,13 @@ export const SHEET_NOTES: Record<string, Bilingual> = {
   uncalculated: w("Some formulas could not be calculated here. They stay in the file.", "Certaines formules n’ont pas pu être calculées ici. Elles restent dans le fichier."),
   charts: w("Some charts are of a kind that cannot be shown here.", "Certains graphiques sont d’un type qui ne peut pas être affiché ici."),
   shapes: w("Shapes, filters or links to other files are not shown here and can be lost when you save.", "Les formes, les filtres ou les liens vers d’autres fichiers ne sont pas affichés ici et peuvent être perdus à l’enregistrement."),
+};
+
+/** What an Excel file loses when it is saved with rows or columns in other places. */
+export const SHEET_LOSSES: Record<string, Bilingual> = {
+  apart: w("Some merged cells were separated, so that every value stays.", "Des cellules fusionnées ont été séparées pour garder toutes les valeurs."),
+  table: w("A table of this file lost its style and its filter, but none of its cells.", "Un tableau de ce fichier a perdu son style et son filtre, mais aucune de ses cellules."),
+  array: w("A formula that filled several cells now fills only the first one.", "Une formule qui remplissait plusieurs cellules ne remplit plus que la première."),
 };
 
 export const SLIDE_NOTES: Record<string, Bilingual> = {

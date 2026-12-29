@@ -112,6 +112,11 @@ function ChangeAct({ message }: { message: ChatMessage }) {
   return <div ref={place}><Button busy={busy} onPress={change}>{t("changeIt")}</Button></div>;
 }
 
+function Unread({ names, more }: NonNullable<ChatMessage["filesUnread"]>) {
+  const t = useT(chatWords);
+  return <p className="ch-stopped">{t("unread", { files: names.join(", ") + (more ? ` ${t("andMore", { n: more })}` : "") })}</p>;
+}
+
 /** The same request, once more. */
 function useRetry(message: ChatMessage): [boolean, () => void] {
   const [again, setAgain] = useState(false);
@@ -124,12 +129,17 @@ function useRetry(message: ChatMessage): [boolean, () => void] {
   return [again, retry];
 }
 
+/** What was said in a meeting is named by its second, which leads there. */
+const momentsOf = ({ sessionId, citations }: ChatMessage) => citations.map((citation) => (citation.at === undefined ? undefined : (
+  <Chip label={citation.location} onPress={() => tell("citation", { sessionId, citation })} />
+)));
+
 function Answer({ message, changeSet, tells, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
   const t = useT(chatWords);
   const [again, ask] = useRetry(message);
   const [told, setTold] = useState(false);
   const locale = useLocale();
-  const { steps, compared, remembered, offer, used, filesLeft } = message;
+  const { steps, compared, remembered, offer, used, filesLeft, leftOut } = message;
   const streaming = message.status === "streaming";
   // What the person stopped did not fail.
   const failedStep = message.status !== "stopped" && steps.some((step) => step.status === "failed");
@@ -151,18 +161,20 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
   const working = streaming && !waits && (!message.text || busyStep);
   return (
     <>
-      {text && <Markdown ref={shown} text={text} streaming={streaming} sources={message.citations.length} />}
+      {text && <Markdown ref={shown} text={text} streaming={streaming} sources={message.citations.length} moments={momentsOf(message)} />}
       {(working || (!streaming && failedStep && !ended)) && <StepsLine steps={steps} working={streaming} since={since} />}
       {message.asksName && last && canEdit && (streaming || message.status === "done") && <SignName message={message} />}
       {compared && <Compared sessionId={message.sessionId} compared={compared} />}
       {/* Each difference already leads to its place. */}
-      {!compared && <Sources sessionId={message.sessionId} citations={message.citations} />}
+      {!compared && <Sources sessionId={message.sessionId} citations={message.citations.filter(({ at }) => at === undefined)} />}
       {!compared && used && used.length > 0 && <UsedMemory used={used} />}
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
+      {message.status === "done" && message.filesUnread && <Unread {...message.filesUnread} />}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "done" && filesLeft ? <p className="ch-stopped">{plural(locale, filesLeft, ...counted.left[locale])}</p> : null}
+      {message.status === "done" && leftOut ? <p className="ch-stopped">{plural(locale, leftOut, ...counted.leftOut[locale])}</p> : null}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
       {!streaming && <Remembered message={message} />}

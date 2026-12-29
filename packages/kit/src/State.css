@@ -48,6 +48,6 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
   margin-top: var(--ct-space-5);
 }

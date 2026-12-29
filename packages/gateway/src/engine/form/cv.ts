@@ -1,3 +1,4 @@
+import { addressesIn } from "../addresses.js";
 import type { Citation } from "@cocoon/shared";
 import { fold } from "../language.js";
 import type { Fact } from "./facts.js";
@@ -17,7 +18,6 @@ const kindOf = (line: string): number => TITLES.findIndex((form) => form.test(fo
 const OWN = /^(?:curriculum vitae|cv|resume|contact|coordonnees|personal (?:information|details)|renseignements personnels)\W*$/;
 const TOP = 12;
 
-const EMAIL = /(?<![\w.%+-])[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){1,4}(?![\w-])/gi;
 const PHONE = /(?<![\d-])(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]\d{4}(?![\d-])/g;
 const PIECES = /\t+| {3,}|\s[|•·–—]\s/;
 /** Two to four words that begin as names do. */
@@ -36,7 +36,7 @@ export function topOfCv(lines: ReadonlyArray<{ text: string; place: string }>, b
   };
   const out: Fact[] = [];
   top.forEach((line, i) => {
-    for (const [email] of line.text.matchAll(EMAIL)) out.push(fact("email", email, line));
+    for (const email of addressesIn(line.text)) out.push(fact("email", email, line));
     for (const [phone] of line.text.matchAll(PHONE)) out.push(fact("phone", phone, line));
     const piece = line.text.split(PIECES).map((one) => one.trim()).find((one) => postalIn(one) && one.length <= 120 && !one.includes("@") && !one.includes(":"));
     if (!piece) return;
