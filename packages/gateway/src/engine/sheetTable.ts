@@ -1,9 +1,13 @@
-import { newId, parseA1, parseInput, recalculate, toA1, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
+import { columnName, newId, parseA1, parseInput, recalculate, toA1, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
+import { worked } from "./deckMend.js";
 import { isPreamble } from "./draft.js";
 import { fold } from "./language.js";
 import { blocksOf, stripMarks } from "./markdown.js";
+import { apartFromBudget, ofTheAmount, sharesOff, waitingFor, wholeTotals } from "./sheetMends.js";
+import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
+import { figuresAlone, plainFormula, signsBack } from "./sheetTyped.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
 
@@ -25,7 +29,7 @@ export interface MadeSheet {
 
 const COLUMN = "(?<![\\p{L}\\p{N}_$.!'\\]])";
 const ABOVE = /\b(SUM|SOMME|AVERAGE|MOYENNE|MIN|MAX|COUNT|NB|COUNTA|NBVAL)\(\s*(?:\$?([A-Z])(?:\s*:\s*\$?\2)?|\[([^\]]+)\])\s*\)/gu;
-const NAMES = new RegExp(String.raw`"[^"]*"|\[([^\]]+)\]|${COLUMN}([A-Z])(?::([A-Z]))?(?![\p{L}\p{N}_(!:.])`, "gu");
+const NAMES = new RegExp(String.raw`"[^"]*"|\[([^\]]+)\]|${COLUMN}([A-Z])(?::([A-Z]))?(?![\p{L}\p{N}_(!:.$])`, "gu");
 const words = (text: string): string => fold(stripMarks(text)).replace(/[^\p{L}\p{N}%]+/gu, " ").trim();
 
 /** « =Quantity*Price » for « =[Quantity]*[Price] »: the titles of the table and the names of its lines, the longest first. */
@@ -50,31 +54,42 @@ class Names {
   addressed(written: string, row: number, col: number): string {
     const formula = this.bare ? written.replace(this.bare, (all, name?: string) => (name ? `[${name}]` : all)) : written;
     return formula
-      .replace(ABOVE, (all, fn: string, letter?: string, name?: string) => {
+      .replace(ABOVE, (all, fn: string, letter: string | undefined, name: string | undefined, start: number, whole: string) => {
         const said = letter ? letter.charCodeAt(0) - 65 : this.heads.indexOf(words(name!));
         // A letter past the last column is a miscount: the line adds up its own column.
         const at = said < this.heads.length ? said : col;
-        const area = at >= 0 ? this.above(row, at) : "";
+        // « =B/SUM(B)*90 » beside B, in each row: a share of all of B, and not of the rows above.
+        const shared = at !== col && at > 0 && !saysTotal(this.label(row), true) && (/[*/]\s*$/.test(whole.slice(0, start)) || /^\s*[*/]/.test(whole.slice(start + all.length)));
+        const area = shared ? this.wholeColumn(at) : at >= 0 ? this.above(row, at) : "";
         return area ? `${fn}(${area})` : all;
       })
       .replace(NAMES, (all, name?: string, from?: string, to?: string) => {
-        if (name) return this.named(words(name), row, col) ?? all;
+        if (name) return this.named(words(name), row, col, formula) ?? all;
         return from ? `${from}${row + 1}${to ? `:${to}${row + 1}` : ""}` : all;
       });
   }
 
   private isSum(r: number, c: number): boolean {
     const written = this.grid[r]![c] ?? "";
-    return saysTotal(this.label(r), written.trim().startsWith("=")) || /^=\s*(?:SUM|SOMME)\(/i.test(written);
+    return saysTotal(this.label(r), written.trim().startsWith("=")) || /^=\s*(?:SUM|SOMME)\([^()]*\)\s*$/i.test(written);
   }
 
   private label(r: number): string {
     return this.grid[r]!.find((cell) => cell.trim()) ?? "";
   }
 
+  /** The rows of a column over its first total, with « $ »: the same in each row. */
+  private wholeColumn(c: number): string {
+    const end = this.grid.findIndex((_, r) => r > 0 && this.isSum(r, c));
+    return `${toA1(1, c)}:${toA1((end < 0 ? this.grid.length : end) - 1, c)}`.replace(/(\d+)/g, "$$$1");
+  }
+
   /** The rows of the same part: up to the title of the part or the total before. */
   private above(row: number, c: number): string {
     const stops = (r: number): boolean => this.isSum(r, c) || this.grid[r]!.slice(1).every((cell) => !cell.trim());
+    // A table to be filled in: a line that has only its name is no title of a part.
+    const blank = Array.from({ length: Math.max(0, row - 1) }, (_, i) => i + 1);
+    if (blank.length && blank.every((r) => !saysTotal(this.label(r), true) && this.grid[r]!.slice(1).every((cell) => !cell.trim()))) return `${toA1(1, c)}:${toA1(row - 1, c)}`;
     let end = row - 1;
     while (end > 0 && this.grid[end]!.slice(1).every((cell) => !cell.trim())) end -= 1;
     let start = end + 1;
@@ -84,7 +99,7 @@ class Names {
     return Array.from({ length: Math.max(0, row - 1) }, (_, i) => i + 1).filter((r) => this.isSum(r, c) && this.grid[r]![c]?.trim()).map((r) => toA1(r, c)).join(",");
   }
 
-  private named(name: string, row: number, col: number): string | null {
+  private named(name: string, row: number, col: number, formula: string): string | null {
     // « Price » for the column « Price ($ CAD) », when no other starts like it.
     const like = this.heads.flatMap((head, i) => (head.startsWith(`${name} `) ? [i] : []));
     const head = this.heads.includes(name) ? this.heads.indexOf(name) : like.length === 1 ? like[0]! : -1;
@@ -93,6 +108,14 @@ class Names {
     const found = order.find((r) => words(this.label(r)) === name) ?? order.find((r) => words(this.label(r)).startsWith(name));
     if (found === undefined) return null;
     const line = this.grid[found]!;
+    // « =90*B/[Total] » above the total of its own column: the total of B is meant.
+    const beside = /(?<![\p{L}\p{N}_])([A-Z])(?=\s*[*/])|[*/]\s*([A-Z])(?![\p{L}\p{N}_])/u.exec(formula);
+    const read = beside ? (beside[1] ?? beside[2])!.charCodeAt(0) - 65 : col;
+    if (found > row && this.isSum(found, col)) {
+      const others = line.flatMap((cell, c) => (c > 0 && c < col && cell.trim() ? [c] : []));
+      const from = read !== col && line[read]?.trim() ? read : others.length === 1 ? others[0]! : null;
+      if (from !== null) return `${columnName(from)}$${found + 1}`;
+    }
     const at = line[col]?.trim() ? col : line.findLastIndex((cell) => cell.trim());
     return at > 0 ? toA1(found, at) : null;
   }
@@ -103,7 +126,7 @@ function gridOf(text: string): string[][] | null {
   const separator = /\t/.test(text) ? /\t/ : /;/.test(text) ? /;/ : /\s\|\s|,(?=\S)/;
   const grid = table?.type === "table" ? [table.headers, ...table.rows] : text.split("\n").filter((l) => separator.test(l) && !/^\s*```/.test(l)).map((l) => l.split(separator).map((c) => c.trim()));
   if (grid.length < 2 || grid[0]!.length < 2) return null;
-  return unsigned(recounted(grid.slice(0, 500).map((line) => fitted(line, grid[0]!.length).slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1")))));
+  return unsigned(recounted(grid.slice(0, 500).map((line) => fitted(signsBack(line, grid[0]!.length), grid[0]!.length).slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1")))));
 }
 
 /** Ten empty cells for nine columns: one too many, and the total in the last one stands under its title again. */
@@ -212,11 +235,18 @@ function isDraft(text: string): boolean {
   return found.length > 1 || (found.length === 1 && text.indexOf("?", found[0]!.index) > 0);
 }
 
-export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode, dollars = new Set<number>()): MadeSheet | null {
-  const grid = gridOf(text);
-  if (!grid) return null;
+/** « Tom paid nothing »: his 0 is no invention. */
+const SAYS_NONE = /\b(?:nothing|no|none|zero|free|rien|aucune?|gratuit\w*|sans)\b/;
+
+/** `said`: the request and what was read for it, to see whether a result that was typed comes from its figures. */
+export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode, dollars = new Set<number>(), said = ""): MadeSheet | null {
+  const typedGrid = gridOf(text);
+  if (!typedGrid) return null;
+  const grid = figuresAlone(typedGrid);
+  if (SAYS_NONE.test(fold(said))) given = new Set([...given, 0]);
   const names = new Names(grid);
   const lost: Array<Wrong & { cell: Cell }> = [];
+  const totals: Claim[] = [];
   let drafts = 0;
   const rows: Cell[][] = grid.map((line, r) =>
     line.map((typed, c): Cell => {
@@ -226,12 +256,15 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
         drafts += 1;
         return { value: null, author: "cocoon" };
       }
-      const plain = fraction(grid, typed.trim().replace(/^\*\*(.*)\*\*$/, "$1"), c).replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
+      const plain = fraction(grid, plainFormula(typed.trim().replace(/^\*\*(.*)\*\*$/, "$1"), locale), c).replace(ONE_FIGURE, "$1").replace(ONE_DATE, "$1-$2-$3");
       const cell = parseInput(plain.startsWith("=") ? names.addressed(plain, r, c) : plain, locale);
       const ordinal = c === 0 && typeof cell.value === "number" && Number.isInteger(cell.value);
       const format = cell.format ?? (typeof cell.value === "number" && dollars.has(Math.abs(cell.value)) ? "currency" as const : undefined);
       const look = { ...(format ? { format } : {}), ...(bold ? { bold } : {}) };
-      if (PLAIN_TOTAL.test(fold(line[0] ?? "")) && c > 0 && typeof cell.value === "number") return { value: null, author: "cocoon", ...look };
+      if (PLAIN_TOTAL.test(fold(line[0] ?? "")) && c > 0 && typeof cell.value === "number") {
+        totals.push({ row: r, col: c, value: cell.value, percent: format === "percent" });
+        return { value: null, author: "cocoon", ...look };
+      }
       if (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? "")))) {
         lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });
         return { value: null, author: "cocoon", ...look };
@@ -240,26 +273,62 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
     }),
   );
   flatAmounts(rows, new Set(lost.map(({ ref }) => ref)));
-  sumTotals(rows, grid[0]!.length);
+  sumTotals(rows, grid[0]!.length, totals);
   pointed(rows);
   const width = grid[0]!.length;
   const { readers, person } = notesOf(text, given);
   if (readers.length) rows.push([], ...readers.map((note): Cell[] => [{ value: workedOut(note, locale), author: "cocoon" }]));
   const sheet: Sheet = { id: newId("sh"), name, rows, charts: [] };
-  const [before] = recalculate([sheet]);
-  const empty = lost.flatMap(({ cell, ...one }) => {
-    const { startRow, startCol } = parseA1(one.ref)!;
-    const named = namedFigures(cell, before!, given);
-    if (named) rows[startRow]![startCol] = named;
-    return named ? [] : [one];
-  });
+  const waiting = new Set(lost.map(({ ref }) => ref));
+  let left = new Set<string>();
+  const meant = (): string[] => {
+    apartFromBudget(rows);
+    wholeTotals(rows, waiting, left);
+    return ofTheAmount(rows, said);
+  };
+  meant();
+  const open = workedFrom(sheet, lost, totals, given, said);
+  waiting.clear();
+  left = new Set(open.map(({ ref }) => ref));
+  // Once more, for the calculations that took the place of a result, and what is worked out from their totals.
+  meant();
+  const empty = workedFrom(sheet, open, totals, given, said).map(({ cell: _cell, ...one }) => one);
+  const unclear = meant();
   const [first] = recalculate([sheet]);
   rows.forEach((row, r) => row.forEach((cell, c) => { if (cell.formula) rows[r]![c] = { ...cell, formula: takenOnce(first!.rows, cell.formula) }; }));
   const [tried] = recalculate([sheet]);
   const wrong = tried!.rows.flatMap((row, r) => row.flatMap((cell, c) => (cell.formula && cell.error && c < width ? [{ ref: toA1(r, c), formula: cell.formula, error: cell.error }] : [])));
+  const off = [...sharesOff(rows, said), ...unclear.map((ref) => ({ ref, formula: rows[parseA1(ref)!.startRow]![parseA1(ref)!.startCol]!.formula!, error: "%" }))].filter(({ ref }) => !wrong.some((w) => w.ref === ref));
+  wrong.push(...off);
   const bad = new Set(wrong.map((w) => w.ref));
   sheet.rows = rows.map((row, r) => row.map((cell, c) => (bad.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
+  waitingFor(sheet.rows, [...empty, ...wrong].map(({ ref }) => ref), said);
   return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong, drafts, said: person.map((note) => workedOut(note, locale)) };
+}
+
+/** The figures that nobody gave: those that the sheet or the request shows how to work out are put in as calculations. The others are told. */
+function workedFrom(sheet: Sheet, lost: Array<Wrong & { cell: Cell }>, totals: Claim[], given: Set<number>, said: string): Array<Wrong & { cell: Cell }> {
+  const { rows } = sheet;
+  let open = lost;
+  for (let before = -1; before !== open.length;) {
+    before = open.length;
+    const [shown] = recalculate([sheet]);
+    open = open.filter(({ ref, cell }) => {
+      const { startRow, startCol } = parseA1(ref)!;
+      const named = namedFigures(cell, shown!, given);
+      if (named) rows[startRow]![startCol] = named;
+      return !named;
+    });
+    const claims = open.flatMap(({ ref, cell }): Claim[] => {
+      const { startRow: row, startCol: col } = parseA1(ref)!;
+      const value = cell.formula ? worked(cell.formula) : cell.value;
+      return typeof value === "number" && col > 0 ? [{ row, col, value, percent: cell.format === "percent" }] : [];
+    });
+    const left = new Set(proven(rows, rows[0]!.length, [...claims, ...totals.filter(({ row, col }) => !rows[row]![col]!.formula)], said).map(({ row, col }) => toA1(row, col)));
+    const tried = new Set(claims.map(({ row, col }) => toA1(row, col)));
+    open = open.filter(({ ref }) => !tried.has(ref) || left.has(ref));
+  }
+  return open;
 }
 
 /** One hose, one delivery: nobody says « 1 », and it is no invention. */
@@ -306,11 +375,13 @@ function flatAmounts(rows: Cell[][], asked: Set<string>): void {
 }
 
 /** A total row without a formula gets them from code; one with a formula was thought about, and stays as it is. */
-function sumTotals(rows: Cell[][], columns: number): void {
+function sumTotals(rows: Cell[][], columns: number, typed: Claim[]): void {
   rows.forEach((row, r) => {
     if (r < 2 || !PLAIN_TOTAL.test(fold(String(row[0]?.value ?? ""))) || row.some((cell) => cell.formula)) return;
     for (let c = 1; c < columns; c += 1) {
-      if (!addsUp(rows, c)) continue;
+      // A model that typed some totals left the others empty on purpose.
+      const own = typed.filter((one) => one.row === r);
+      if (!addsUp(rows, c) || (own.length && !own.some((one) => one.col === c))) continue;
       const above = rows.slice(1, r).map((line) => line[c]);
       // An amount left empty on purpose still belongs to the sum: it counts once it is filled in.
       if (above.some((cell) => typeof cell?.value === "string") || !above.some((cell) => isNumber(cell) || cell?.value === null)) continue;
