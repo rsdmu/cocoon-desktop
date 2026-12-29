@@ -73,6 +73,14 @@ PLIST="$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$PLIST" || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${APP_VERSION}" "$PLIST" || true
 
+# What the Mac tells the person the first time one speaks to Cocoon, in the language of the Mac.
+/usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription Cocoon writes what you say, on this computer. The sound goes nowhere." "$PLIST"
+echo 'NSMicrophoneUsageDescription = "Cocoon écrit ce que vous dites, sur cet ordinateur. Le son ne va nulle part.";' > "$RESOURCES/fr.lproj/InfoPlist.strings"
+# Electron names these too. Cocoon asks for none of them.
+for unused in NSCameraUsageDescription NSAudioCaptureUsageDescription NSBluetoothAlwaysUsageDescription NSBluetoothPeripheralUsageDescription; do
+  /usr/libexec/PlistBuddy -c "Delete :$unused" "$PLIST"
+done
+
 # The engine asks for macOS 13.3. A program that asks for a newer one would not start on the computers we name.
 OLDEST_MACOS="13.3"
 /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $OLDEST_MACOS" "$PLIST"
@@ -91,7 +99,7 @@ fi
 SIGNED_STATUS="unsigned_adhoc"
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   echo "==> Signing macOS bundle with Developer ID..."
-  codesign --deep --force --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$APP_PATH"
+  codesign --deep --force --options runtime --entitlements "$REPO_ROOT/packaging/macos.entitlements" --sign "$APPLE_SIGNING_IDENTITY" "$APP_PATH"
   SIGNED_STATUS="signed_developer_id"
 else
   echo "==> No APPLE_SIGNING_IDENTITY set; applying ad-hoc local signature (NOT release-signed/notarized)."

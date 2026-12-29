@@ -19,13 +19,15 @@ Cocoon Lab, in Montréal, Québec, is responsible only for what you send it your
 
 Conversations, working documents, what you asked Cocoon to remember, the copies made before a file is replaced, settings and sign-in tokens are encrypted. The key is kept by your system when it offers a place for it; otherwise, in a file that only your computer account can read.
 
+When you speak in place of typing, your computer turns the sound into words. The sound is never written to the disk and goes nowhere. The microphone opens only when you press its button.
+
 Two things are not encrypted by Cocoon: the files you save, and the list of allowed folders and saved files. Protect your computer with a password and disk encryption.
 
 ## What leaves, and when
 
 | When | Who receives it | What |
 |---|---|---|
-| You download the assistant | Hugging Face | A download request |
+| You download the assistant, or the files of the voice | Hugging Face | A download request |
 | You connect an account | Google or Microsoft | Your sign-in, then your searches and the items you ask for |
 | You approve a message or a file | Google or Microsoft | That message or file |
 | You give a web address | That site | A request for the page, without cookies |

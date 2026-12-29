@@ -37,6 +37,7 @@ import { createGrants } from "./grants.js";
 import { defaultSaveFolder, resolveGatewayPaths, type GatewayPaths } from "./paths.js";
 import { contentStays } from "./removal.js";
 import { createSystem } from "./system.js";
+import { createVoice } from "./voice/index.js";
 
 /**
  * Builds the services in the order they need each other, in four steps: what everything stands on,
@@ -210,8 +211,11 @@ export function compose(input: ComposeInput): Composed {
   const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory });
   const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
 
+  // In the folder of the models, which goes when Cocoon is removed.
+  const voice = createVoice({ bus, dir: path.join(dataDir, "models", "voice"), binDir: paths.runtime.binDir, manifestPath: paths.voiceManifest });
+
   const services: Services = {
-    bus, settings, grants, sessions, docs, files, memory, engine, approvals, connectors, plugins, devices, word, tls, system, host, version,
+    bus, settings, grants, sessions, docs, files, memory, engine, approvals, connectors, plugins, devices, word, tls, system, voice, host, version,
   };
   const gateway = createGateway(services, { rendererDir: paths.rendererDir, ...ports });
   lateGateway.set(gateway);
@@ -255,7 +259,7 @@ export function compose(input: ComposeInput): Composed {
         system.cancelModel();
         const steps: Array<() => unknown> = [
           () => gateway.stop(), () => engine.dispose(), () => approvals.dispose(), () => devices.dispose(), () => connectors.dispose(),
-          () => plugins.dispose(), () => model.dispose(), () => bridge.close(), () => sessions.dispose(),
+          () => plugins.dispose(), () => voice.dispose(), () => model.dispose(), () => bridge.close(), () => sessions.dispose(),
           () => copies.dispose(), () => vault.flush(),
         ];
         for (const step of steps) await Promise.resolve().then(step).catch(() => undefined);

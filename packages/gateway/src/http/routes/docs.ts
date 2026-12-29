@@ -102,7 +102,8 @@ export const docRoutes: Route[] = [
     const from = await body();
     const by = { deviceId: device.id, author: "user" as const };
     const step = maybe(from, "step", () => flag(from, "step")) ?? false;
-    return withDoc(guard, () => docFor(guard, services.docs.apply(param("id"), whole(from, "baseRevision"), opsOf(guard, services.docs.get(param("id")), operations(from.ops)), by, { step })));
+    const join = maybe(from, "join", () => id(from.join));
+    return withDoc(guard, () => docFor(guard, services.docs.apply(param("id"), whole(from, "baseRevision"), opsOf(guard, services.docs.get(param("id")), operations(from.ops)), by, { step, ...(join ? { join } : {}) })));
   }),
   scoped("POST", "/api/docs/:id/undo", ({ services, guard, device, param }) => {
     guard.doc(param("id"), true);

@@ -35,6 +35,8 @@ export function loudness(chunk: Float32Array): number {
 }
 
 interface Hearing {
+  /** Many voices, some of them out of a loudspeaker: nothing is taken for an echo. */
+  room?: boolean;
   /** Seconds in one part. */
   part: number;
   onPart: (wav: Blob, last: boolean) => void;
@@ -47,8 +49,8 @@ interface Hearing {
 const FLUSH_MS = 300;
 
 /** Opens the microphone, which the system may ask about. `stop` closes it at once, then gives the last part. */
-export async function openMicrophone({ part, onPart, onLevel, onLost }: Hearing): Promise<{ stop: () => void }> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+export async function openMicrophone({ room = false, part, onPart, onLevel, onLost }: Hearing): Promise<{ stop: () => void }> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, autoGainControl: true, echoCancellation: !room } });
   const tracks = stream.getTracks();
   const context = new AudioContext({ sampleRate: SOUND.rate });
   let held: Float32Array[] = [];

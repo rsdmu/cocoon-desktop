@@ -74,6 +74,7 @@ def verify_bundle(bundle_resources: pathlib.Path) -> dict[str, Any]:
         "NOTICE",
         "MANIFESTS.json",
         "manifests/models.v1.json",
+        "manifests/voice.v1.json",
         "tessdata/eng.traineddata",
         "tessdata/fra.traineddata",
         "examples/en/library-renovation-letter.docx",

@@ -12,6 +12,8 @@ export interface GatewayPaths {
   pluginsDir: string;
   /** Holds `word/manifest.xml`, the model of the add-in's manifest. */
   assetsDir: string;
+  /** What turns sound into words: the program, and the files it reads. */
+  voiceManifest: string;
 }
 
 /** The resources folder of an installed Cocoon, started without its window: `<resources>/app/dist/main/serve.js`. */
@@ -31,6 +33,7 @@ export function resolveGatewayPaths(dataDir: string, resourcesPath?: string): Ga
     rendererDir: path.join(desktop, "dist", "renderer"),
     pluginsDir: path.join(holding("plugins", [...packaged, runtime.cocoonRoot]), "plugins"),
     assetsDir: holding("word", [...packaged, path.join(desktop, "assets")]),
+    voiceManifest: process.env.COCOON_VOICE_MANIFEST ?? path.join(path.dirname(runtime.manifestPath), "voice.v1.json"),
   };
 }
 
