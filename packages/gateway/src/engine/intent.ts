@@ -69,11 +69,16 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
 /** « Make a spreadsheet: rent 950, food 420. What is left? »: the question is one that the sheet answers. */
-const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})(?! (?:reservations?|bookings?|cloths?|settings?|runners?|for \\d+ (?:people|persons|guests)|pour \\d+ (?:personnes|convives)))[^?]*[:,.;][^?]*\\?\\s*$`);
+const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})(?! (?:of contents|des matieres|reservations?|bookings?|cloths?|settings?|runners?|for \\d+ (?:people|persons|guests)|pour \\d+ (?:personnes|convives)))[^?]*[:,.;][^?]*\\?\\s*$`);
 /** « Split it », « show it »: something is asked to be made of the figures. */
-const WORKS_OUT = /^(?:with|avec)\b|(?:^|[,;:]\s*|\b(?:and|then|et|puis)\s+)(?:split|divide|share|show|give|put|list|add|ajoute[rz]?|calculate|work out|partage[rz]?|divise[rz]?|reparti(?:s|r|ssez)|montre[rz]?|donne[rz]?|mets|mettez|calcule[rz]?|presente[rz]?|affiche[rz]?)\b/;
+const WORKS_OUT = new RegExp(
+  String.raw`^(?:with|avec)\b|(?:^|[,;:]\s*|\b(?:and|then|et|puis)\s+)(?:(?:split|divide|share|add|ajoute[rz]?|calculate|work out|partage[rz]?|divise[rz]?|reparti(?:s|r|ssez)|calcule[rz]?)\b` +
+    // « Give me a shorter version », « put this in plain words »: only the figures, or « it », are put in a table.
+    String.raw`|(?:show|give|put|list)(?: me| us)? (?:it|them|these|those|everything|all of (?:it|them)|(?:the|our|my|these|those|all(?: the)?) (?:amounts?|figures?|numbers?|shares?|costs?|prices?|hours?|items?|expenses?|sums?|results?|discounts?))\b` +
+    String.raw`|(?:montre[rz]?|donne[rz]?|mets|mettez|presente[rz]?|affiche[rz]?)(?:[- ](?:moi|nous))?[- ](?:les?|la|ca|cela|tout|(?:les|ces|nos|mes) (?:montants?|chiffres?|parts?|couts?|prix|heures?|depenses?|sommes?|resultats?|rabais))(?=[\s,.;:]|$)(?! (?:texte|phrase|lettre|courriel|message|paragraphe|liste)))`,
+);
 /** « Split 90 $ between Ana and Ben, show it with a total line »: only a table has such a line. */
-const TOTAL_LINE = /\b(?:with|and|add|avec|et|ajoute[rz]?) (?:an? |the |une |la )?(?:totals? (?:line|row)|(?:line|row) (?:for|with|of) the totals?|(?:ligne|rangee) (?:de |du |des |pour le |avec le )?tota(?:l|ux))\b/;
+const TOTAL_LINE = /\b(?:with|and|add|includ(?:e|ing)|avec|et|ajoute[rz]?|inclu\w*) (?:an? |the |une |la )?(?:totals? (?:line|row)|(?:line|row) (?:for|with|of) the totals?|(?:ligne|rangee) (?:de |du |des |pour le |avec le )?tota(?:l|ux))\b/;
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
 const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`;
 const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${OWN}`);
