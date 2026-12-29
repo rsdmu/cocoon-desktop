@@ -127,7 +127,7 @@ describe("answers", () => {
   it("names once in a conversation the files that a search could not read, and never to the model", async () => {
     const unread = ["torn.pdf"];
     const model = saying("The rent is 1200 dollars [1].");
-    const box = setup({ model, found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], unread });
+    const box = setup({ model, found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], left: { files: 0, unread } });
     const ask = (id) => box.ask("What is the rent?", { attachments: [{ kind: "folder", path: "/ok/a", name: "Leases" }, { kind: "folder", path: "/ok/b", name: "Plans" }], ...(id ? { sessionId: id } : {}) });
     const first = await ask();
     assert.deepEqual(box.sessions.getMessage(first.id).filesUnread, { names: ["torn.pdf"], more: 0 });
