@@ -284,9 +284,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       void bridge.acquireWarmLlamaSession(`warm-${(calls += 1)}`).then((session) => session?.release());
       void inTurn(async () => undefined);
     },
-    atRest(next) {
-      work = next;
-    },
+    atRest: (next) => void (work = next),
     dispose() {
       stay();
       return bridge.dispose();

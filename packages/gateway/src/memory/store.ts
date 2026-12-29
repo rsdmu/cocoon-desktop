@@ -33,6 +33,11 @@ const AS_IT_WAS = new Set(keywords("old former previous ancien ancienne vieux vi
 const shown = ({ replacedBy: _by, ...line }: Line): MemoryLine => line;
 /** Asked for, or corrected: the daily review leaves it alone from now on. */
 const theirs = ({ byItself: _itself, isNew: _new, ...line }: Line): Line => line;
+/** What may go in a text or an answer. A line that the person has not seen yet does not, and the one that it replaces goes on until then. */
+function serving(lines: readonly Line[]): Line[] {
+  const unseen = new Set(lines.filter(({ isNew }) => isNew).map(({ id }) => id));
+  return lines.filter(({ id, replacedAt, replacedBy = "" }) => !unseen.has(id) && (!replacedAt || unseen.has(replacedBy))).sort(newestFirst);
+}
 const newestFirst = (a: Line, b: Line): number => Number(!!a.replacedAt) - Number(!!b.replacedAt) || b.createdAt.localeCompare(a.createdAt);
 
 function clean(text: string): string {
@@ -159,7 +164,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     about({ request, writes, just, ...who }) {
       if (open(who) !== "open") return [];
-      const lines = now().filter(({ id, isNew }) => !isNew && !just.includes(id)).map(({ text }) => text);
+      const lines = serving(kept.lines).filter(({ id }) => !just.includes(id)).map(({ text }) => text);
       const how = writes ? lines.filter(isOnWriting).slice(0, HOW) : [];
       const facts = factsFor(request, lines.filter((line) => !isOnWriting(line)), writes).slice(0, FACTS);
       // Room for both: a memory full of ways to write leaves no fact out, nor the other way round.
@@ -168,7 +173,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     standing: ({ told, written, given }) => {
       const stands = new Set(standingIn(told, written, given));
-      return now().filter(({ text }) => stands.has(text)).map(({ id, text, createdAt }) => ({ id, text, createdAt }));
+      return serving(kept.lines).filter(({ text }) => stands.has(text)).map(({ id, text, createdAt }) => ({ id, text, createdAt }));
     },
 
     matching: (said) => speakingOf(said, [...kept.lines].sort(newestFirst)).map(shown),

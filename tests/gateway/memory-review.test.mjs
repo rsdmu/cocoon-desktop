@@ -105,6 +105,20 @@ describe("the daily review of the memory", () => {
     assert.match(work.model.calls.at(-1).system, /- The office closes at 4/);
   });
 
+  it("lets the former line serve until the person has seen the new one", async () => {
+    const work = box();
+    await work.ask("Remember that the gym opens at 6");
+    await tell(work, "The office closes at 4");
+    await review(work, 2);
+    work.memory.seen(work.memory.list().map(({ id }) => id));
+    await tell(work, "The office closes at 5");
+    await review(work, 3);
+    const serves = async () => (await another(work)("Write a letter about the office hours"), /- The office closes at (\d)/.exec(work.model.calls.at(-1).system)?.[1]);
+    assert.equal(await serves(), "4");
+    work.memory.seen(work.memory.list().map(({ id }) => id));
+    assert.equal(await serves(), "5");
+  });
+
   it("reads once a day, only what is new, and asks the model nothing when there is nothing", async () => {
     const work = box();
     const model = pointing();
