@@ -571,3 +571,20 @@ def test_pictures_have_a_part_of_the_time(tmp_path: Path, monkeypatch: pytest.Mo
     # Ten seconds for the text, then a quarter of the minute: two pictures, though the minute is not over.
     assert code == 0, answer
     assert answer["result"]["leftFiles"] == ["c.png"]
+
+
+def test_quotes_of_a_csv(tmp_path: Path) -> None:
+    policy = PathPolicy()
+    policy.grant(tmp_path, kind="directory")
+    path = tmp_path / "list.csv"
+
+    def lines(text: str) -> list[str]:
+        path.write_text(text, encoding="utf-8")
+        return [line["text"] for page in extract_document(path, policy=policy)["pages"] for line in page["lines"]]
+
+    # Round a field, also after a space, with quotes or a line inside, or words after them.
+    assert lines('Table, "1,250.50" ,oak\n"Chair, ""old""\nand blue",\u00a0"3,10"\n"1,250.50" CAD,x\n') == ["Table | 1,250.50 | oak", 'Chair, "old"\nand blue | 3,10', "1,250.50 CAD | x"]
+    # One that never closes, before more signs than Python takes for one field.
+    assert lines('Table, "very long\n' + 'Lamp, "1,250.50"\n' * 20_000) == ['Table | "very long', *["Lamp | 1,250.50"] * 20_000]
+    for opened in ('Table, "very long\n', 'Table,"very long\n'):
+        assert lines(opened + "Lamp,12.50\n" * 20_000) == ['Table | "very long', *["Lamp | 12.50"] * 20_000]

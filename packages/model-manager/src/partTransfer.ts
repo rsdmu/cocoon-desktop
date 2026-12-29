@@ -89,6 +89,12 @@ export function copyLocalFileToPart(
   });
 }
 
+/** The page that a Wi-Fi network answers in place of everything, until one signs in: a page, or a length that is not the one of the file. */
+function isAnotherPage(res: http.IncomingMessage, fileSpec: ModelFileSpec): boolean {
+  const length = Number(res.headers["content-length"] ?? 0);
+  return /^text\/html\b/i.test(res.headers["content-type"] ?? "") || (fileSpec.sizeBytes > 0 && length > 0 && length !== fileSpec.sizeBytes);
+}
+
 /** Writes the body of a 200 or 206 answer to `.part`, after the bytes already there when the server resumes. */
 function writeResponseToPart(
   res: http.IncomingMessage,
@@ -260,7 +266,15 @@ export function downloadHttpToPart(
 
       if (status !== 200 && status !== 206) {
         res.resume();
-        fail(new ModelDownloadError(`Download failed with HTTP ${status} for ${fileSpec.filename}.`, status));
+        // 511: the network itself asks for a sign-in.
+        fail(new ModelDownloadError(`Download failed with HTTP ${status} for ${fileSpec.filename}.`, status, status === 511 ? "network" : "other"));
+        return;
+      }
+
+      if (status === 200 && isAnotherPage(res, fileSpec)) {
+        // Nothing is written: gigabytes may be there already.
+        res.destroy();
+        fail(new ModelDownloadError(`Something else was answered in place of ${fileSpec.filename}.`, status, "network"));
         return;
       }
 

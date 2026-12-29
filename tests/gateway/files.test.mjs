@@ -376,6 +376,14 @@ describe("Excel and CSV", () => {
     assert.deepEqual(rows.map((r) => r[1].value), ["2025", 415.25]);
   });
 
+  it("a space before the quotes of a CSV cuts no amount in two", async () => {
+    const rowsOf = async (text) => (await files.openUpload("a.csv", Buffer.from(text))).content.sheets[0].rows.map((r) => r.map((c) => c.value));
+    assert.deepEqual(await rowsOf('Item, Price\nTable, "1,250.50"\nLamp,  "2,310.00" , "said ""soon"""\n'), [["Item", " Price"], ["Table", 1250.5], ["Lamp", 2310, 'said "soon"']]);
+    assert.deepEqual(await rowsOf('Poste; Montant\nLoyer; "1 250,50"\n'), [["Poste", " Montant"], ["Loyer", 1250.5]]);
+    // Quotes round a word of the field, or never closed: they are its own.
+    assert.deepEqual(await rowsOf('a, "big" table\nb, 5" pipe\nc, "open\nd,e\n'), [["a", ' "big" table'], ["b", ' 5" pipe'], ["c", ' "open'], ["d", "e"]]);
+  });
+
   it("a CSV is saved the way it was written, and new numbers are written like the others of their column", async () => {
     /** Saves, opens again, and the values are the same: what Cocoon writes, Cocoon reads. */
     const saved = async (text, change = () => {}, { reads = true } = {}) => {

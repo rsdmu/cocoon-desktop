@@ -183,6 +183,14 @@ interface Field {
   quoted: boolean;
 }
 
+/** « x, "1,250.50" »: a space came before the quotes. Whether they go round the whole field, and close on its line. By hand: a pattern has no room for a field of megabytes. */
+function closes(source: string, from: number, separator: string): boolean {
+  let at = from + 1;
+  for (; source[at] !== '"' || source[at + 1] === '"'; at += source[at] === '"' ? 2 : 1) if (at >= source.length || source[at] === "\n") return false;
+  do at += 1; while (source[at] === " ");
+  return at >= source.length || source[at] === "\n" || source[at] === separator;
+}
+
 function fieldsOf(text: string, separator: string): Field[][] {
   const rows: Field[][] = [];
   let row: Field[] = [];
@@ -190,11 +198,14 @@ function fieldsOf(text: string, separator: string): Field[][] {
   let field = "";
   let quoted = false;
   let wasQuoted = false;
+  /** Only spaces so far: kept beside the field, which may be megabytes long. */
+  let blank = true;
   const endField = () => {
     row.push({ text: field, quoted: wasQuoted });
     if ((cells += 1) > MAX_CELLS || rows.length > MAX_LINES) throw new TooLarge();
     field = "";
     wasQuoted = false;
+    blank = true;
   };
   const endRow = () => {
     endField();
@@ -208,10 +219,15 @@ function fieldsOf(text: string, separator: string): Field[][] {
       if (c !== '"') field += c;
       else if (source[i + 1] === '"') field += source[++i];
       else quoted = false;
-    } else if (c === '"' && field === "") quoted = wasQuoted = true;
-    else if (c === separator) endField();
+    } else if (c === '"' && blank && (field === "" || closes(source, i, separator))) {
+      field = "";
+      quoted = wasQuoted = true;
+    } else if (c === separator) endField();
     else if (c === "\n") endRow();
-    else field += c;
+    else {
+      field += c;
+      blank &&= c === " " || c === "\u00a0" || c === "\u202f";
+    }
   }
   if (field || row.length) endRow();
   return rows;
