@@ -66,6 +66,14 @@ export function fill({ letterhead, terminology }: Kept, writing: Writing): { pat
 export const isFilled = ({ letterhead, terminology }: Kept, writing: Writing): boolean =>
   writing.place === "word" ? terminology.some(({ use, insteadOf }) => use === writing.use && insteadOf === writing.insteadOf) : letterhead[writing.place] === writing.value;
 
+/** « My signature », « that I use client, not customer »: is it there? */
+export function standsIn(now: Kept, said: string): boolean {
+  const own = said.replace(/^(?:that |que |qu['’])/i, "");
+  if (/^(?:my|ma|mon) (?:full )?(?:signature|name|nom)(?: complet)?$/.test(fold(own))) return now.letterhead.signature.trim() !== "";
+  const writing = writingIn(own, now.letterhead.signature);
+  return writing !== null && writing !== "unsure" && isFilled(now, writing);
+}
+
 /** Null when the person has changed it since: theirs stays. */
 export function giveBack({ letterhead, terminology }: Kept, { writing, former }: Before): Partial<Settings> | null {
   if (writing.place !== "word") return letterhead[writing.place] === writing.value && typeof former === "string" ? { letterhead: { ...letterhead, [writing.place]: former } } : null;

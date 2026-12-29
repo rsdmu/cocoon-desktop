@@ -142,6 +142,15 @@ describe("answers", () => {
     assert.ok(!("filesUnread" in (await ask(first.sessionId))));
     assert.doesNotMatch(JSON.stringify(model.calls), /torn|locked|scan-/);
   });
+  it("of many preferred words, gives the model first those that the request holds", async () => {
+    const terminology = Array.from({ length: 30 }, (_, i) => ({ use: `good${i}`, insteadOf: `bad${i}` }));
+    const model = saying("Hello.");
+    const box = setup({ model, values: { terminology } });
+    await box.ask("Write a letter to Marie about the bad27 and the good25");
+    const said = /Words to use: ([^\n]*)/.exec(model.calls.map(({ system }) => system).join("\n"))[1];
+    assert.match(said, /^“good25” not “bad25”, “good27” not “bad27”, “good0” /);
+    assert.equal(said.split(", ").length, 20);
+  });
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
     const m = await box.ask("What is the rent?", { shortcut: "documents" });
