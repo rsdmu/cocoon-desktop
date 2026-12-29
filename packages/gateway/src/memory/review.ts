@@ -2,7 +2,7 @@ import type { LocalModel } from "@cocoon/harness";
 import { newId, type ChatMessage, type MemoryReview, type SessionDetail } from "@cocoon/shared";
 import { GatewayError, type MemoryPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import { saysAgain } from "./choice.js";
-import { clausesOf, lineOf, type Clause } from "./clauses.js";
+import { clausesOf, lineOf, playsIn, type Clause } from "./clauses.js";
 import { hasTimeFor, MOST_BESIDE, pointed } from "./daily.js";
 import { forgetting, goneFrom, shared, wasDeleted, type Line, type Review, type Stored } from "./record.js";
 
@@ -29,7 +29,12 @@ interface Found { typed: Typed; clause: Clause; act: "keep" | "change" | "end"; 
 /** What was typed since, the oldest first. Only messages with the mark: all typed, while the memory was open. */
 const typedSince = (sessions: readonly Conversation[], read: Stored["read"]): Typed[] =>
   sessions
-    .flatMap(({ id, title, messages }) => messages.slice(messages.findIndex((one) => one.id === read[id]) + 1).filter((one) => one.role === "user" && one.typed).map((message) => ({ message, session: { id, title }, clauses: clausesOf(message.text) })))
+    .flatMap(({ id, title, messages }) => {
+      // « Play the part of a customer »: what is said after it, in the same conversation, is said of somebody made up.
+      const play = messages.findIndex((one) => one.role === "user" && playsIn(one.text));
+      return messages.slice(messages.findIndex((one) => one.id === read[id]) + 1).filter((one) => one.role === "user" && one.typed)
+        .map((message) => ({ message, session: { id, title }, clauses: play >= 0 && messages.indexOf(message) >= play ? [] : clausesOf(message.text) }));
+    })
     .sort((a, b) => a.message.createdAt.localeCompare(b.message.createdAt));
 
 /** Some messages at a time. One that holds nothing to read is not shown. */

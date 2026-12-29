@@ -81,6 +81,13 @@ describe("what the daily review may read", () => {
     const message = "Hello. Choir is not on Wednesdays any more. My boss is Ana Roy.";
     assert.deepEqual(clausesOf(message).map(({ text, at, ends }) => [message.slice(at, at + text.length) === text, ends]), [[true, true], [true, false]]);
   });
+  it("the end of a thing is no fact, and a part to play is nobody's life", () => {
+    const ends = (text) => clausesOf(text).map((clause) => clause.ends);
+    for (const text of ["The board stopped meeting on Thursdays", "The Saturday class is over", "Le comité a cessé de se réunir le jeudi", "Le club est dissous"]) assert.deepEqual(ends(text), [true], text);
+    assert.deepEqual([ends("The class ends at 5"), ends("Le cours se termine à 21 h")], [[false], [false]]);
+    for (const text of ["Play the part of a customer. I run a bakery.", "You play the interviewer. I work at the library.", "Let’s do a mock interview. I manage a team of 12.", "Joue le rôle d’un client. Je travaille à la bibliothèque.", "Mets-toi à la place d’un proprio. Je gère une boutique."]) assert.deepEqual(clausesOf(text), [], text);
+    for (const text of ["I play the cello in an orchestra", "Our class takes part in the fair every spring", "Je joue du violon dans un orchestre"]) assert.equal(clausesOf(text).length, 1, text);
+  });
   it("reads the answer of the model, and nothing else in it", () => {
     assert.deepEqual(picksIn("**KEEP 11**\nCHANGE 12: B\nend 13 A\nKEEP 19\nKEEP 11\nCHANGE 14 K\nThe rest is not useful.", 4, 2), [{ act: "keep", clause: 0 }, { act: "change", clause: 1, line: 1 }, { act: "end", clause: 2, line: 0 }, { act: "change", clause: 3 }]);
     assert.deepEqual(picksIn("NOTHING", 4, 0), []);
@@ -161,6 +168,17 @@ describe("the daily review of the memory", () => {
     assert.deepEqual(work.memory.list(), []);
     // Off from the start, until it is measured.
     assert.equal(setup({ memory: true }).settings.get().memoryDaily, false);
+  });
+
+  it("reads nothing more of a conversation where somebody made up speaks", async () => {
+    const work = box();
+    const talk = another(work);
+    for (const text of ["Choir is on Wednesdays at 7 pm", "Play the part of a customer", "My landlord is Paul Roy"]) await talk(text, typed);
+    await review(work, 2);
+    assert.deepEqual(active(work), ["Choir is on Wednesdays at 7 pm"]);
+    await talk("Our library opens at 9", typed);
+    await review(work, 3);
+    assert.deepEqual(active(work), ["Choir is on Wednesdays at 7 pm"], "the day after, it is still the same game");
   });
 
   it("makes one line of what several conversations say, and the newest serves", async () => {

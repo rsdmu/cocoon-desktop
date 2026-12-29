@@ -31,14 +31,22 @@ const ABSENT = oneOf(
 const TOGETHER_THEY_SAY = [
   // Closed for a month, open all season: nobody is there, or anybody may go in.
   /\b(?:clos(?:e[sd]?|ing)|shuts?|ferme\w*)\b.*\b(?:january|february|march|april|may|june|july|august|september|october|november|december|months?|summer|winter|season|weeks?|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|ete|hiver|saison|semaines?|fetes)\b/,
-  /\b(?:sheds?|huts?|barns?|garages?|lock-?ups?|storage|cabins?|remises?|cabanons?|cabanes?(?! a sucre)|granges?|hangars?)\b/, /\b(?:left|stays?|kept|always|remains?) open\b|\b(?:reste\w*|toujours|laissee?s?) ouverte?s?\b/,
+  /\b(?:sheds?|huts?|barns?|(?<!ventes? de )garages?(?! sales?)|lock-?ups?|storage|cabins?|remises?|cabanons?|cabanes?(?! a sucre)|granges?|hangars?)\b/, /\b(?:left|stays?|kept|always|remains?) open\b|\b(?:reste\w*|toujours|laissee?s?) ouverte?s?\b/,
   // Money and papers on their way, and who may sign for them.
   /\b(?:cheques?|checks|envelopes?|enveloppes?|bank run|armou?red|night deposit|paperwork|to the bank|a la banque|recettes? (?:de|du) (?:la |le )?(?:journee|semaine|jour|soir)|sac de la)\b/, /\b(?:deposits?|depots?|money|argent)\b.*\b(?:goes?|leaves?|runs?|made|taken|picked|part(?:ent)?|se fait|porte\w*|ramasse\w*)\b/,
   /\b(?:two|both|joint|second|deux|double|seconde) signatures?\b|\bsigning (?:officer|authority|power)|\bsignataires?\b|\bpower of attorney\b|\bprocuration\b|\bsign(?:s|e|ent)? (?:the |our |all |les |nos |tous les )?(?:cheques?|contracts?|leases?|contrats?|baux)\b/,
   /\b(?:banks?|collectors?|collections?|credit union|creditors?|banque|caisse|agence|recouvrement|creanciers?|huissier)\b.{0,40}\b(?:calls?|calling|phones?|writes|letters?|relance\w*|(?:r)?appelle\w*|ecri(?:t|vent)|lettres?)\b/, /\b(?:off the books|under the table|cash in hand|au noir|sous la table|de la main a la main)\b/,
   // Help with a sickness, a name that tells more, a schooling to do again.
   /\b(?:nurse|infirmiere?|sponsor|parrain|marraine|home care|soins a domicile|preposee?)\b.*\b(?:calls?|comes?|visits?|passe|vient|appelle|every|chaque)\b|\b(?:calls?|phones?|sees?|visits?|appelle|voit|rencontre)\b.*\b(?:nurse|infirmiere?|sponsor|parrain|marraine)\b|\b(?:helpline|hotline|crisis line|ligne d'(?:aide|ecoute)|clsc|info-sante)\b/,
-  /\b(?:birth|legal|dead|former|old) name\b|\bchang(?:ed?|es) (?:her|his|their|my) (?:first |last )?name\b|\bnom de naissance\b|\bchange de (?:pre)?nom\b/, /\b(?:redo(?:es|ing)?|retak\w+|resit\w*|(?:reprend|recommence|refait) (?:son|sa|ses|mon|ma|mes))\b/,
+  /\b(?:birth|legal|dead|former|old|previous|original|earlier|first) name\b|\bnow (?:called|known as)\b|\bs'appelle maintenant\b|\bchang(?:ed?|es) (?:her|his|their|my) (?:first |last )?name\b|\bnom de naissance\b|\bchange de (?:pre)?nom\b/, /\b(?:redo(?:es|ing)?|retak\w+|resit\w*|(?:reprend|recommence|refait) (?:son|sa|ses|mon|ma|mes))\b/,
+  // The way in for deliveries, and one word for all.
+  /\b(?:entrances?|entry|loading (?:dock|bay)|deliver(?:y|ies) door|entrees?|quai|livraisons?)\b.*\b(?:opens?|open|unattended|ouvr\w*|ouverte?s?)\b/, /\b(?:access|magic|same|secret|shared) (?:words?|phrases?)\b|\bmots? (?:d'acces|magiques?|secrets?|communs?)\b|\bmeme mot\b/,
+  // Why somebody walks or swims; whom they vote for; what they earn beside; who else may have a part of the business.
+  /\b(?:for|because of|pour|a cause de) (?:my|his|her|their|our|mon|ma|mes|son|sa|ses|le|la|les) (?:sugar|back|heart|knees?|hips?|nerves|weight|head|health|mind|sanity|lungs?|sleep|bones|joints|sucre|dos|coeur|genoux?|hanches?|nerfs|poids|tete|sante|moral|poumons|sommeil|os|articulations)\b/,
+  /\b(?:elections?|canvass\w*|door[- ]to[- ]door|ballots?|campaign(?:s|ing|er)? (?:for|against)|votes? for|scrutins?|porte[- ]a[- ]porte|campagne electorale|electora\w+|vote(?:nt)? pour)\b/,
+  /\b(?:on the side|side (?:jobs?|hustles?|gigs?)|en extra|en plus de (?:mon|son) (?:travail|emploi))\b/, /\b(?:claims?|liens?(?= on)|stakes?|creances?|reclam\w+|saisies?|(?:shares?|parts?) (?:of|in|dans|de) (?:the|our|my|la|le|notre|mon) (?:business|company|shop|compagnie|entreprise|commerce|boutique))\b/,
+  // Whose child somebody is, and the family of somebody else.
+  /\b(?:adopt\w*|foster\w*|biological\w*|biologiques?|surrogate|famille d'accueil|two (?:moms|mums|dads|mothers|fathers)|deux (?:mamans|papas|meres|peres)|husbands|wives)\b/, /\b(?:his|her|their|leurs?|son|sa|ses) (?:kids?|child(?:ren)?|sons?|daughters?|husband|wife|boyfriend|girlfriend|partner|enfants?|fils|filles?|mari|femme|conjointe?|chum|blonde)\b/,
 ];
 /** Nowhere to stay in a line: a hospital is one, but for those who work there. */
 const CARE = oneOf("clinics?|hospitals?|cliniques?|hopita(?:l|ux)|emergency|urgences?|pharmac\\w+");
