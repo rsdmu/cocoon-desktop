@@ -1,0 +1,27 @@
+{
+  "id": "cohere-transcribe-2-nano",
+  "license": "Apache-2.0",
+  "baseModel": "CohereLabs/cohere-transcribe-2.0-nano",
+  "quantization": "Q8_0",
+  "repo": "ggml-org/cohere-transcribe-2.0-nano-GGUF",
+  "revision": "b136349f147af4160b079e667e00601eda37a4a8",
+  "program": "llama-server",
+  "keyName": "LLAMA_API_KEY",
+  "args": ["-m", "{model}", "--mmproj", "{mmproj}", "--offline", "--no-webui", "--no-slots", "-np", "1", "--cache-ram", "0"],
+  "files": [
+    {
+      "role": "model",
+      "filename": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+      "url": "https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8/cohere-transcribe-2.0-nano-Q8_0.gguf",
+      "sizeBytes": 89564544,
+      "sha256": "f74c2d3aad7fd4d21a35d4f073c52f773174f23f08e45714310defbc5ca711b7"
+    },
+    {
+      "role": "mmproj",
+      "filename": "mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf",
+      "url": "https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8/mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf",
+      "sizeBytes": 383457888,
+      "sha256": "8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c"
+    }
+  ]
+}

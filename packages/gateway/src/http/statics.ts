@@ -44,7 +44,7 @@ async function locate(root: string, pathname: string): Promise<{ file: string; n
   throw notFound();
 }
 
-export function createStatics(root: string): (req: IncomingMessage, res: ServerResponse, url: URL, door: Door) => Promise<void> {
+export function createStatics(root: string, hasVoice: () => boolean): (req: IncomingMessage, res: ServerResponse, url: URL, door: Door) => Promise<void> {
   return async (req, res, url, door) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       throw new HttpError("bad_request", badRequest().words, 405, { Allow: "GET, HEAD" });
@@ -55,7 +55,7 @@ export function createStatics(root: string): (req: IncomingMessage, res: ServerR
     const html = name.endsWith(".html");
     const headers: Record<string, string | number> = {
       ...BASE_HEADERS,
-      ...pageHeaders(name === "word.html"),
+      ...pageHeaders({ word: name === "word.html", hears: door === "main" && name === "index.html" && hasVoice() }),
       "Content-Type": type,
       "Content-Length": (await stat(file)).size,
       "Cache-Control": html ? "no-store" : HASHED.test(name) ? "public, max-age=31536000, immutable" : "no-cache",

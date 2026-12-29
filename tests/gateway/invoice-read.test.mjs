@@ -265,18 +265,24 @@ describe("its number, its currency and its file", () => {
 
   it("takes no time on a page made to be slow", () => {
     const page = (bit, n) => pages(bit.repeat((20 * n) / bit.length), `${bit.repeat(30)}\n`.repeat(n));
-    /** The best of three, and only the time of this program: a computer that does something else meanwhile is not the code. */
-    const timeOf = (bit, n) => Math.min(...[1, 2, 3].map(() => {
+    /** Only the time of this program: a computer that does something else meanwhile is not the code. */
+    const timeOf = (bit, n, times) => {
       const start = process.cpuUsage();
-      all(page(bit, n));
+      for (let i = 0; i < times; i++) all(page(bit, n));
       const { user, system } = process.cpuUsage(start);
-      return (user + system) / 1000;
-    }));
+      return Math.round((user + system) / 1000);
+    };
     all(page("total ", 500));
-    // Four times the length takes four times the time; with its square, sixteen. The clock of Windows goes by steps of 16 ms.
+    // One long page takes the time of four short ones; with its square, four times that. The same work stands on both sides:
+    // the clock of Windows goes by steps of 16 ms, and says 0 for one short page. One good try of three is enough.
     for (const bit of ["1,", "total ", "Page 1 ", "original ", "tps/tvq ", "$ ", "(1 ", "a: ", "1 000 ", "Total | "]) {
-      const [short, full] = [timeOf(bit, 250), timeOf(bit, 1000)];
-      assert.ok(full < short * 8 + 40, `« ${bit} »: ${Math.round(short)} ms, then ${Math.round(full)} ms`);
+      const seen = [];
+      const straight = () => {
+        const [short, full] = [timeOf(bit, 250, 4), timeOf(bit, 1000, 1)];
+        seen.push(`${short} ms for four short pages, ${full} ms for a long one`);
+        return full < short * 2 + 40;
+      };
+      assert.ok(straight() || straight() || straight(), `« ${bit} »: ${seen.join("; ")}`);
     }
   });
 });

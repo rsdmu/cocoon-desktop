@@ -1,4 +1,5 @@
 import { fold, formsOf, keywords, listOf, stem, words } from "../engine/language.js";
+import { privateBeside } from "./private.js";
 import { isOnWriting } from "./ways.js";
 
 /** Which lines serve a request, by code: on how to write, for each text that is written; a fact, when the request speaks of it. */
@@ -47,11 +48,17 @@ function isAnothers(line: string, asked: ReadonlySet<string>, request: string): 
   return whose.length ? whose.some((word) => !asked.has(word)) : MINE.test(said) && !MINE.test(fold(request));
 }
 
+/** « My brother is depressed », for a letter to this brother: the request speaks of him, not of that. */
+function isTooPrivate(line: string, common: readonly string[], request: string): boolean {
+  const ways = common.filter((topic) => topic.startsWith("=")).map((topic) => SAME[Number(topic.slice(1))]!).map(([asks, says]) => says ?? asks);
+  return privateBeside(line, request).some((thing) => !ways.some((way) => way.test(thing)));
+}
+
 /** Of the best one: a line far behind it is there by a word in common. */
 const NEAR = 0.5;
 
-/** The facts that a request speaks of, the closest first. */
-export function factsFor(request: string, lines: readonly string[]): string[] {
+/** The facts that a request speaks of, the closest first. `writes`: a text for someone else, and not an answer to the person. */
+export function factsFor(request: string, lines: readonly string[], writes = false): string[] {
   const asked = topicsOf(request, true);
   if (!asked.size) return [];
   const topics = lines.map((line) => topicsOf(line, false));
@@ -59,7 +66,7 @@ export function factsFor(request: string, lines: readonly string[]): string[] {
   for (const topic of asked) often.set(topic, topics.filter((one) => one.has(topic)).length);
   const scored = lines.flatMap((line, i) => {
     const common = [...topics[i]!].filter((topic) => asked.has(topic));
-    if (!common.length || (common.every((topic) => OF_SOMEONE.has(topic)) && isAnothers(line, asked, request))) return [];
+    if (!common.length || (common.every((topic) => OF_SOMEONE.has(topic)) && isAnothers(line, asked, request)) || (writes && isTooPrivate(line, common, request))) return [];
     // A word that many lines hold says less.
     return [{ line, i, score: common.reduce((sum, topic) => sum + Math.log(1 + lines.length / often.get(topic)!), 0) }];
   });

@@ -5,7 +5,7 @@ import {
 } from "@cocoon/shared";
 import { applyToDoc } from "../edits/ops.js";
 import { clientWords } from "../say.js";
-import { ClientError } from "../types.js";
+import { ClientError, type Step } from "../types.js";
 import { reportPages, scanText } from "./fixtures/docs.js";
 import { both, summaryOf } from "./fixtures/make.js";
 import * as places from "./fixtures/places.js";
@@ -111,7 +111,7 @@ export class OfficeWork extends Office {
       this.touch(detail, { activeDocId: detail.activeDocId === id ? (detail.docs.at(-1)?.id ?? null) : detail.activeDocId });
     });
   }
-  applyOps(id: string, baseRevision: number, ops: DocOp[], _step?: boolean): Promise<CanvasDoc> {
+  applyOps(id: string, baseRevision: number, ops: DocOp[], _step?: Step): Promise<CanvasDoc> {
     return this.reply(() => {
       const doc = this.found(id);
       if (doc.revision !== baseRevision) throw new ClientError("stale", clientWords.conflict, structuredClone(doc));

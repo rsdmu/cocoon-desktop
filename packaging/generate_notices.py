@@ -2,7 +2,7 @@
 """Writes NOTICE (credits, then every licence text) and docs/sbom.cdx.json (CycloneDX 1.5), for all systems.
 An installer carries its own, made from what is in it: `for_installer`, called by stage_bundle.py.
 
-Sources: docs/MANIFESTS.json, manifests/models.v1.json, package-lock.json, packaging/licenses/*.
+Sources: docs/MANIFESTS.json, manifests/*.json, package-lock.json, packaging/licenses/*.
 The same sources always give the same files, so scripts/audit_licenses.py can tell when one is stale.
 """
 
@@ -277,10 +277,17 @@ def build_cyclonedx_sbom(
     }
 
 
+def read_catalog(repo_root: pathlib.Path) -> dict[str, Any]:
+    """Every model that Cocoon downloads: those of the assistant, and the one of the voice beside them."""
+    catalog, voice = (json.loads((repo_root / "manifests" / name).read_text(encoding="utf-8")) for name in ("models.v1.json", "voice.v1.json"))
+    catalog["tiers"]["voice"] = {**voice, "defaultVariantId": voice["id"], "variants": [voice]}
+    return catalog
+
+
 def build_all(repo_root: pathlib.Path) -> dict[str, str]:
     """The two files, by path in the repository."""
     manifest = json.loads((repo_root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
-    catalog = json.loads((repo_root / "manifests" / "models.v1.json").read_text(encoding="utf-8"))
+    catalog = read_catalog(repo_root)
     sbom = build_cyclonedx_sbom(repo_root, manifest, catalog)
     return {
         "NOTICE": build_notice(repo_root, manifest, catalog),
@@ -293,7 +300,7 @@ def for_installer(
 ) -> dict[str, str]:
     """NOTICE, the list of parts and the inventory of one installer: its system, and the files that are in it. `python`: the version it carries."""
     manifest = json.loads((repo_root / "docs" / "MANIFESTS.json").read_text(encoding="utf-8"))
-    catalog = json.loads((repo_root / "manifests" / "models.v1.json").read_text(encoding="utf-8"))
+    catalog = read_catalog(repo_root)
     engine = manifest["llamaCppRuntime"]
     engine["platforms"] = {platform: engine["platforms"][platform]}
     # Tesseract has its parts inside: no file of theirs is to be seen.

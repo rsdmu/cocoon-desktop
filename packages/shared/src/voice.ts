@@ -60,8 +60,8 @@ export interface Recording {
 }
 
 /**
- * Voice, in the window of this computer only. Every answer is 501 `unsupported` where `AppState.voice` is absent, and
- * 409 `model_missing` while the two files are not there. One microphone: a second dictation or meeting is 409 `busy`.
+ * Voice, in the windows of this computer only. Every answer is `unsupported` where `AppState.voice` is absent, and
+ * `model_missing` while the two files are not there. One microphone: a second dictation or meeting is `busy`.
  *
  *   GET    /api/voice                                          → VoiceStatus
  *   POST   /api/voice/prepare                                  → 202                the download, told by `voice` events

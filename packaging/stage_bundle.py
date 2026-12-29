@@ -7,7 +7,7 @@ Platforms: macos-arm64, windows-x64, windows-arm64, linux-x64, linux-arm64.
 Stages:
   - Verified llama.cpp b13755 server binary + co-located shared libraries
   - Self-contained Python/Tesseract runtimes
-  - Versioned manifests/models.v1.json
+  - Versioned manifests/models.v1.json and voice.v1.json
   - app/: the compiled desktop package and the node_modules it needs at run time (node_runtime.py)
   - plugins/ (bundled plugins) and word/ (manifest template and icons of the Word pane)
   - Python policy/adapters, tessdata_fast EN/FR, examples, LICENSE
@@ -224,10 +224,8 @@ def stage_bundle(
     built = data_root / "runtime" / f"{platform}-selfcontained"
     self_contained_python, self_contained_tesseract = _stage_selfcontained(built, bin_dir, out_dir)
 
-    # 2. Stage manifests/models.v1.json
-    manifests_out = out_dir / "manifests"
-    manifests_out.mkdir()
-    shutil.copy2(models_catalog_path, manifests_out / "models.v1.json")
+    # 2. Stage what says which models to download
+    shutil.copytree(repo_root / "manifests", out_dir / "manifests", ignore=_UNUSED)
 
     # 3. Stage tessdata_fast EN/FR assets
     tess_src = repo_root / "packages" / "desktop" / "assets" / "tessdata"

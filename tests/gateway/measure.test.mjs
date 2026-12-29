@@ -97,8 +97,12 @@ describe("the command", { timeout: 400_000 }, () => {
       { id: "d", task: "rewrite", target: "en", ui: "en", turns: ["Make it shorter", "What is this about?"], doc: { kind: "text", title: "Note", paragraphs: ["We will meet again on Monday to go over everything once more."] } });
     write("known/note.txt", "The meeting is on March 4 at 2:30 p.m.");
     const args = ["--cases", file, "--out", path.join(root, "out"), "--sizes", "medium", "--model", "scripted"];
-    const some = run([...args, "--limit", "2"]);
+    // The first look at the programs takes six seconds, as on a PC: more than Cocoon keeps a connection that says nothing.
+    const slow = path.dirname(write("slow/ps", `#!/bin/sh\n[ -e "$0.seen" ] || { : > "$0.seen"; sleep 6; }\nexec /bin/ps "$@"\n`));
+    fs.chmodSync(path.join(slow, "ps"), 0o755);
+    const some = run([...args, "--limit", "2"], process.platform === "win32" ? {} : { PATH: `${slow}${path.delimiter}${process.env.PATH}` });
     assert.equal(some.status, 0, some.stderr);
+    assert.ok(process.platform === "win32" || fs.existsSync(path.join(slow, "ps.seen")));
     assert.deepEqual(rowsOf("out", "medium").map((row) => row.id), ["a", "c"], "one of each kind first");
     const all = run(args);
     assert.equal(all.status, 0, all.stderr);

@@ -3,7 +3,7 @@ import { toast } from "@cocoon/kit";
 import { putDoc } from "../reduce.js";
 import { asClientError, clientWords, localeNow, toastError } from "../say.js";
 import { getState, update } from "../state.js";
-import type { CocoonClient } from "../types.js";
+import type { CocoonClient, Step } from "../types.js";
 import { EditLine, type LineEvents } from "./line.js";
 import { applyToDoc, coalesce, forced, wordsOf } from "./ops.js";
 
@@ -53,7 +53,7 @@ export function createEdits(client: CocoonClient) {
     return line;
   };
 
-  function edit(docId: string, ops: DocOp[], step = false): Promise<CanvasDoc> {
+  function edit(docId: string, ops: DocOp[], step: Step = false): Promise<CanvasDoc> {
     const doc = getState().docs[docId];
     if (doc && !ops.length) return Promise.resolve(doc);
     let landed: Promise<CanvasDoc>;

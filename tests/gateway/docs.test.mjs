@@ -182,6 +182,31 @@ test("an act sent as a step of its own is undone alone", () => {
   assert.equal(words(docs.redo(doc.id, "dev"))[0], "bold");
 });
 
+test("what is dictated is one step, however long it takes, until another edit comes", async () => {
+  const { docs, start } = setup();
+  const doc = start(p("a", "0"), p("b", "0"));
+  let live = doc;
+  const edit = (id, text, options, hand = by) => (live = docs.apply(doc.id, live.revision, [replace(id, text)], hand, options));
+  const back = () => words(live = docs.undo(doc.id, "dev"));
+  edit("a", "One", { join: "v_1" });
+  await wait(1550);
+  // The words go where the cursor is: the next paragraph is still the same dictation.
+  edit("b", "two", { join: "v_1" });
+  assert.deepEqual(back(), ["0", "0"]);
+  assert.equal(live.canUndo, false);
+
+  edit("a", "One", { join: "v_2" });
+  edit("a", "One two", { join: "v_3" });
+  assert.deepEqual(back(), ["One", "0"]);
+  edit("a", "typed");
+  edit("a", "typed, said", { join: "v_2" });
+  edit("a", "typed, said on", { join: "v_2" });
+  assert.deepEqual(back(), ["typed", "0"]);
+  edit("a", "mine", { join: "v_4" });
+  edit("a", "yours", { join: "v_4" }, { ...by, deviceId: "other" });
+  assert.deepEqual(back(), ["mine", "0"]);
+});
+
 test("undo is 100 deep in memory, 20 after a restart", () => {
   const one = setup();
   const doc = one.start(p("a", "0"), p("b", "0"));
