@@ -20,7 +20,7 @@ export function Pixels({ label }: PixelsProps) {
   );
 }
 
-/** The name of Cocoon, in its own letters. Its C in square cells is the icon of the app, not repeated in the window. */
+/** The name of Cocoon, in its own letters. The logo is the icon of the app, not repeated in the window. */
 export function Wordmark({ className, style }: WordmarkProps) {
   return (
     <span className={className ? `ct-wordmark ${className}` : "ct-wordmark"} style={style} translate="no">Cocoon</span>
