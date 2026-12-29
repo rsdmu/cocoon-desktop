@@ -28,6 +28,7 @@ const code = (wanted) => (error) => error instanceof GatewayError && error.code 
 const documentXml = (bytes) => strFromU8(unzipSync(bytes)["word/document.xml"]);
 
 let python, root, out, files, printed, pdf, locale, permissions;
+let letterhead = { name: "", signature: "" };
 
 const docOf = (opened, more = {}) => ({
   id: "d1", title: opened.title, origin: "file", sourcePath: opened.sourcePath, savedPath: null, revision: 1, savedRevision: 0,
@@ -57,7 +58,7 @@ before(() => {
     bridge: new AdapterBridge(paths),
     permissions,
     backups: new LocalBackupManager(dataDir, vault),
-    settings: { get: () => ({ locale, keepHistoryDays: 90, letterhead: { name: "", signature: "" } }) },
+    settings: { get: () => ({ locale, keepHistoryDays: 90, letterhead }) },
     grants: {
       assert(file, mode) {
         try {
@@ -138,6 +139,13 @@ describe("Word", () => {
     assert.match(text, /<w:ins [^>]*w:author="Cocoon"/);
     assert.match(text, /<w:ins [^>]*w:author="Me"/);
     assert.doesNotMatch(text, /w:author="mark/);
+    // Who signs the letters signs the changes too, before the organization.
+    for (const [now, author] of [[{ name: "Atelier Nord", signature: "" }, "Atelier Nord"], [{ name: "Atelier Nord", signature: "Kind regards,\nAna Roy, Director" }, "Ana Roy"]]) {
+      letterhead = now;
+      const { bytes } = await files.render(doc, "docx", { marked: true, locale: "en" });
+      assert.deepEqual([...new Set(documentXml(bytes).match(/w:author="[^"]*"/g))].sort(), [`w:author="${author}"`, 'w:author="Cocoon"'].sort());
+    }
+    letterhead = { name: "", signature: "" };
     assert.match(text, /<w:delText[^>]*>[^<]*(18|mars)/);
     assert.match(again.content.blocks[1].runs[0].text, /2 avril/);
     assert.equal(again.content.blocks.at(-1).runs[0].text, "Une phrase « ajoutée ».");
