@@ -1,4 +1,4 @@
-import type { Slide } from "@cocoon/shared";
+import { newId, type Slide } from "@cocoon/shared";
 import { copySlide, drawn } from "./model.js";
 
 /** What a full slide takes, as it is drawn: the height of each line, and what a slide has for them. */
@@ -43,7 +43,7 @@ export function roomOf(page: Element | null | undefined, slide: Slide): Room | n
   return { lines: lines.map((line) => line.height), first: body.clientHeight - (lines[0].top - top), rest: body.clientHeight - head + gain };
 }
 
-/** Cuts a slide that is too full into slides where every line is read; the points of a table, its chart and the notes stay with the first. */
+/** Cuts a slide that is too full into slides where every line is read; the points of a table, its chart, the notes and the pictures of the file stay with the first. */
 export function splitSlide(slide: Slide, room: Room | null = null): Slide[] | null {
   const { layout } = slide;
   const { table } = drawn(slide);
@@ -56,7 +56,7 @@ export function splitSlide(slide: Slide, room: Room | null = null): Slide[] | nu
   let from = 0;
   return sizes.map((size, i) => {
     const part = [from, (from += size)] as const;
-    const one: Slide = i === 0 ? { ...slide, author: "user" } : { ...copySlide(slide), notes: "" };
+    const one: Slide = i === 0 ? { ...slide, author: "user" } : { ...copySlide(slide), id: newId("s"), notes: "" };
     if (layout === "content") return { ...one, bullets: slide.bullets.slice(...part) };
     const lined: Slide = { ...one, table: { headers: [...table!.headers], rows: table!.rows.slice(...part) } };
     if (i === 0) return lined;

@@ -163,6 +163,8 @@ describe("layouts", () => {
     expect(again).toMatch(new RegExp(`^${source}_c_[a-z0-9]+$`));
     expect(again).not.toBe(copy.id);
     expect(copySlide(slide("s_abc")).id).toMatch(/^s_[a-z0-9]+$/);
+    // Cut in two, the pictures stay with the first part.
+    expect(splitSlide(slide(source))!.map(({ id }) => id.startsWith(source))).toEqual([true, false]);
   });
 });
 
