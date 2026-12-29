@@ -13,7 +13,7 @@ import { Add, Send } from "./composer/Foot.js";
 import { optionId, Suggest } from "./composer/Suggest.js";
 import { useAround } from "./composer/useAround.js";
 import { useAttach } from "./composer/useAttach.js";
-import { useField } from "./composer/useField.js";
+import { isByHand, useField } from "./composer/useField.js";
 import { useLists } from "./composer/useLists.js";
 import { useSend } from "./composer/useSend.js";
 import { isCounted, LIMIT, whyNot } from "./composer/why.js";
@@ -140,12 +140,12 @@ export function Composer({ sessionId, place, onSent, begin }: ComposerProps) {
           aria-activedescendant={lists.open && lists.active ? optionId(ids.list, lists.active) : undefined}
           aria-describedby={[refusal && ids.refusal, shown && ids.why].filter(Boolean).join(" ") || undefined}
           enterKeyHint={coarse ? "enter" : "send"}
-          onChange={({ target: { value, selectionEnd } }) => {
-            if (speak.live) return changeDraft(key, () => ({ text: value }));
+          onChange={({ target: { value, selectionEnd }, nativeEvent }) => {
+            if (speak.live) return changeDraft(key, () => ({ text: value }), true);
             setAsked(false);
             setRefusal(null);
             if (value) warm();
-            changeDraft(key, () => ({ text: value }));
+            changeDraft(key, () => ({ text: value }), isByHand(nativeEvent));
             lists.follow(value, selectionEnd, value.length > draft.text.length);
           }}
           onSelect={({ currentTarget: { value, selectionEnd } }) => lists.open && lists.follow(value, selectionEnd, false)}

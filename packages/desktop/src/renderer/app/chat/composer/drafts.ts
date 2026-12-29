@@ -17,6 +17,8 @@ export interface DraftItem {
 
 export interface Draft {
   text: string;
+  /** All of the words came from the hand or the voice of the person, since the field was empty. */
+  typed?: boolean;
   items: DraftItem[];
   command: { pluginId: string; commandId: string } | null;
   /** The conversation made for a first message that was then refused: the next try uses it. */
@@ -41,6 +43,7 @@ function read(key: string): Draft {
     if (kept && typeof kept.text === "string") {
       draft = {
         text: kept.text,
+        typed: kept.typed === true,
         items: Array.isArray(kept.items) ? kept.items : [],
         command: kept.command ?? null,
         madeSession: kept.madeSession ?? null,
@@ -64,9 +67,12 @@ function keep(key: string, draft: Draft): void {
   }
 }
 
-export function changeDraft(key: string, change: (draft: Draft) => Partial<Draft>): void {
+/** `byHand`: these words were typed or spoken. Other words, one of them in the whole text, take the mark away until the field is empty. */
+export function changeDraft(key: string, change: (draft: Draft) => Partial<Draft>, byHand = false): void {
   const before = read(key);
-  const after = { ...before, ...change(before) };
+  const changed = change(before);
+  const isNew = changed.text !== undefined && changed.text !== before.text;
+  const after = { ...before, typed: isNew ? byHand && (before.typed || !before.text) : before.typed, ...changed };
   drafts.set(key, after);
   keep(key, after);
   for (const listener of listeners) listener();
@@ -94,8 +100,8 @@ export function goesOnIn(key: string): boolean {
 /** What was already written on home is about what one opens: it goes along. */
 export function takeWords(sessionId: string): void {
   const home = draftKey(null);
-  const { text, items, command, noMemory } = read(home);
-  if (text || items.length || command) changeDraft(sessionId, () => ({ text, items, command }));
+  const { text, typed, items, command, noMemory } = read(home);
+  if (text || items.length || command) changeDraft(sessionId, () => ({ text, typed, items, command }));
   else if (!noMemory) return;
   clearDraft(home);
 }

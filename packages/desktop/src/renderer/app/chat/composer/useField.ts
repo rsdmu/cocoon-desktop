@@ -56,9 +56,10 @@ export function useField(key: string) {
 
   return {
     field,
+    /** Words that the person spoke, or their own with something taken out. */
     write: (words: string, at: number) => {
       caret.current = at;
-      changeDraft(key, () => ({ text: words }));
+      changeDraft(key, () => ({ text: words }), true);
     },
     /** Words that came by themselves become one step of the field: « Undo » gives back `before`, what they replaced included. */
     settle: (before: string, start: number, end: number, words: string) => {
@@ -74,6 +75,12 @@ export function useField(key: string) {
     },
     focus: () => field.current?.focus(),
   };
+}
+
+/** One key after the other, or a deletion. A paste, a drop, an « Undo » that may bring one back, and a replacement of the system are not. */
+export function isByHand(event: Event): boolean {
+  const { inputType = "", data } = event as InputEvent;
+  return /^(?:insert(?:Text|CompositionText|LineBreak|Paragraph)$|delete)/.test(inputType) && (data?.length ?? 0) <= 40;
 }
 
 export type ComposerField = ReturnType<typeof useField>;
