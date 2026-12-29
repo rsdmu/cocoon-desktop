@@ -1,4 +1,4 @@
-import { askedLanguage, daysSaid, FIRST_LINES, numbersSaid, type LocalModel } from "@cocoon/harness";
+import { askedLanguage, daysSaid, FIRST_LINES, numbersGiven, numbersSaid, type LocalModel } from "@cocoon/harness";
 import type { LocaleCode, Recording, Spoken } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { fence } from "./context.js";
@@ -74,14 +74,15 @@ const place = (text = ""): string => {
   return !/[\p{L}\d]/u.test(bare) || NOT_SAID.test(fold(bare).replace(/^[^a-z\d]+/, "")) ? "" : bare.replace(/[\s.;,]+$/, "");
 };
 
-const LINE = /^\W*(DECIDED|TODO)\W*(\d+)\W*?[:.)-]\s*(.+)$/;
+/** « DECIDED 12: … », and the forms that a model gives it: « **Décidé 1, 2 :** … », « TO DO 5. … ». Then the numbers, and the words. */
+const MARK = /^[^\p{L}\d]*(?:(d[eé]cid(?:ed|[eé]e?s?)|d[eé]cisions?)|to[ -]?do|[aà] faire)(?!\p{L})(.*)$/iu;
+const NUMBERED = /^\W*(\d+(?:\s*(?:[,&–-]|and|et|to|à)\s*\d+)*)\W*?[:.)–—-]\s*(.+)$/;
+const NOTHING = /^\W*(?:nothing|rien)(?:[ '’\p{L}]{0,40})\W*$/iu;
 const FIGURE = /\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g;
-/** A model writes small numbers as words where nobody said one: « both », « the two of them ». */
-const SMALL = 12;
 
-/** What was said near a line: every number in it, and the days and months. */
+/** What was said near a line: every number in it, and the days and months. What was typed there was not said. */
 function saidNear(lines: readonly Line[], { n }: Line): { numbers: Set<number>; days: Set<string> } {
-  const near = lines.slice(Math.max(0, n - 1 - NEAR), n + NEAR);
+  const near = lines.filter((one) => !one.typed && Math.abs(one.n - n) <= NEAR);
   const numbers = new Set(near.flatMap(({ text }) => {
     const own = [...numbersIn(text), ...numbersSaid(text)];
     // « 7 in the evening » is written 19 h.
@@ -92,8 +93,10 @@ function saidNear(lines: readonly Line[], { n }: Line): { numbers: Set<number>; 
 
 function isSaid(text: string, lines: readonly Line[], line: Line): boolean {
   const { numbers, days } = saidNear(lines, line);
-  const inWords = Math.max(0, ...numbersSaid(text.replace(/\d+/g, " ")));
-  return (text.match(FIGURE) ?? []).every((one) => [...numbersIn(one)].some((n) => numbers.has(n))) && daysSaid(text).every((day) => days.has(day)) && (inWords <= SMALL || numbers.has(inWords));
+  const inWords = numbersGiven(text);
+  return (text.match(FIGURE) ?? []).every((one) => [...numbersIn(one)].some((n) => numbers.has(n)))
+    && daysSaid(text).every((day) => days.has(day))
+    && inWords.every((run) => run.every((n) => numbers.has(n)) || (run.length === 2 && numbers.has(run[0]! * 100 + run[1]!)));
 }
 
 /** A voice of the meeting, or somebody that it names. */
@@ -103,25 +106,33 @@ function isNamed(who: string, heard: ReadonlySet<string>, labels: readonly strin
   return names.length > 0 && names.every((word) => heard.has(word));
 }
 
-/** What the model wrote for one part. `left`: whether each line that nothing said there bears out was a decision. */
-function read(answer: string, part: readonly Line[], all: readonly Line[], labels: readonly string[]): { items: Item[]; left: boolean[] } {
-  const heard = new Set(words(all.map(({ text }) => text).join("\n")));
+/**
+ * What the model wrote for one part. `left`: of each line that is not kept, because nothing said there bears it out or
+ * because it could not be read, whether it was a decision; null when that is not known. `isForm`: it is an answer.
+ */
+function read(answer: string, part: readonly Line[], all: readonly Line[], labels: readonly string[]): { items: Item[]; left: Array<boolean | null>; isForm: boolean } {
+  const heard = new Set(words(all.flatMap(({ text, typed }) => (typed ? [] : [text])).join("\n")));
   // « Voice 2 brings the tables »: this 2 is a name, and nobody said it. « Voice 12 » goes before « Voice 1 ».
   const unnamed = (text: string): string => labels.reduceRight((rest, label) => rest.replaceAll(label, " "), text);
   const spoken = all.map((line) => ({ ...line, text: unnamed(line.text) }));
-  const left: boolean[] = [];
-  const items = answer.split("\n").flatMap((raw): Item[] => {
-    const [, kind, n, rest = ""] = LINE.exec(raw.trim()) ?? [];
-    if (!kind) return [];
-    const line = part.find((one) => one.n === Number(n));
+  const left: Array<boolean | null> = [];
+  let isForm = false;
+  const items = answer.split("\n").map((raw) => raw.trim()).flatMap((raw): Item[] => {
+    const mark = MARK.exec(raw);
+    isForm ||= Boolean(mark) || NOTHING.test(raw);
+    // A title above the lines, or a rule under them, says nothing by itself.
+    if (!/[\p{L}\d]/u.test(mark ? mark[2]! : raw) || (!mark && (NOTHING.test(raw) || /:\W*$/.test(raw)))) return [];
+    const decided = mark && Boolean(mark[1]);
+    const [, numbers = "", rest = ""] = NUMBERED.exec(mark?.[2] ?? "") ?? [];
+    const line = (numbers.match(/\d+/g) ?? []).map((n) => part.find((one) => one.n === Number(n))).find((one) => one && !one.typed);
     const [text = "", who = "", when = ""] = rest.split("|").map(place);
-    if (!line || line.typed || !text || !isSaid(unnamed(`${text} ${when}`), spoken, line)) {
-      left.push(kind === "DECIDED");
+    if (decided === null || !line || !text || !isSaid(unnamed(`${text} ${when}`), spoken, line)) {
+      left.push(decided);
       return [];
     }
-    return [{ decided: kind === "DECIDED", line, text: clip(text, LONGEST), who: isNamed(who, heard, labels) ? who : "", when }];
+    return [{ decided, line, text: clip(text, LONGEST), who: isNamed(who, heard, labels) ? who : "", when }];
   });
-  return { items, left };
+  return { items, left, isForm };
 }
 
 const sameWords = (a: Item, b: Item): boolean => fold(a.text) === fold(b.text);
@@ -171,7 +182,7 @@ export async function writeNotes(run: Run, id: string): Promise<void> {
     run.live.mark(back, "done");
   }
   const step = run.live.step("write", STEP.writing);
-  const left: boolean[] = [];
+  const left: Array<boolean | null> = [];
   let [items, cut]: [Item[], boolean] = [[], false];
   for (const [i, part] of parts.entries()) {
     if (parts.length > 1) run.live.progress(step, `${i + 1}/${parts.length}`);
@@ -179,7 +190,7 @@ export async function writeNotes(run: Run, id: string): Promise<void> {
     check(run);
     // The last line of an answer that was cut is not whole.
     const own = read(run.cut ? answer.replace(/[^\n]*$/, "") : answer, part, all, labels);
-    if (!own.items.length && !own.left.length && !answer.includes("NOTHING")) throw new GatewayError("model_failed", ERR.model_failed);
+    if (!own.isForm) throw new GatewayError("model_failed", ERR.model_failed);
     cut ||= Boolean(run.cut);
     items = joined(items, own.items, part[0]!.n);
     left.push(...own.left);
@@ -194,7 +205,7 @@ export async function writeNotes(run: Run, id: string): Promise<void> {
   const blocks = shown.flatMap((some, i) => {
     const [title, none] = i ? [NOTED.todo, NOTED.noTask] : [NOTED.decided, NOTED.nothing];
     // « Nothing was decided » is not said when a decision was left out, or may stand in what is missing.
-    if (!some.length && (cut || left.includes(i === 0))) return [];
+    if (!some.length && (cut || left.includes(i === 0) || left.includes(null))) return [];
     return [`**${title[locale]}**\n\n${some.length ? some.map((one) => `- ${said(one, locale)} [${order.indexOf(one) + 1}]`).join("\n") : none[locale]}`];
   });
   run.live.say(blocks.join("\n\n"));

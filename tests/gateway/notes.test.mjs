@@ -71,6 +71,33 @@ describe("the notes of a meeting", () => {
     assert.match(none.text, /no answer to give/);
   });
 
+  it("a line in another form is read all the same; one that cannot be read is counted, and nothing false is said for it", async () => {
+    const whole = "**Decided**\n\n- The club skates on Sunday. [1]\n\n**To do**\n\n- Call the city. Bo. [2]";
+    for (const answer of ["DECIDED 2, 3: The club skates on Sunday.\nTO DO 5: Call the city | Bo |", "Decided 2 and 3: The club skates on Sunday.\nTodo 5. Call the city | Bo", "**DÉCIDÉ 2-3 :** The club skates on Sunday.\n**À FAIRE 5 :** Call the city | Bo |", "Here are the notes:\n\nDecision 4, 2 – The club skates on Sunday.\n- to-do 5) Call the city | Bo |\n---"]) {
+      const { text, message } = await notes(CLUB, [answer]);
+      assert.deepEqual([text, message.leftOut], [whole, undefined], answer);
+    }
+    for (const [answer, left] of [["DECIDED: The club skates on Sunday.\nTODO 5: Call the city | Bo |", 1], ["DECIDED 2: The club skates on Sunday.\nTODO: Call the city | Bo |", 1], ["TODO 5: Call the city | Bo |\nThe club skates on Sunday (line 2).", 1], ["DECIDED 2: The club skates on Sunday.\nBo calls the city.\nAda brings the lights.", 2]]) {
+      const { text, message } = await notes(CLUB, [answer]);
+      assert.equal(message.leftOut, left, answer);
+      assert.doesNotMatch(text, /Nothing/, answer);
+      assert.match(text, /\[1\]/, answer);
+    }
+    assert.equal((await notes(CLUB, ["DECIDED:\nNothing\nTO DO:\nNothing"])).text, "**Decided**\n\nNothing was decided.\n\n**To do**\n\nNothing to do.");
+  });
+
+  it("a small number in words is looked for like a figure, and what was typed was not said", async () => {
+    const talk = ["Ada: We meet at eight on Sunday, and pay forty dollars.", "Bo: Yes.", "[note] ask 300 dollars, Leo knows, on Monday", "Bo: I call the city.", "Ada: The hall is two hundred metres long, we keep it until twenty twenty-seven."];
+    const paroles = ["Léa: On garde le mardi, à huit heures et quart, pour dix personnes.", "Bo: D’accord."];
+    const write = async (lines, line, request) => (await notes(lines, [line], { request })).message.leftOut ?? 0;
+    for (const line of ["DECIDED 1: The club meets at eight.", "DECIDED 1: Both agree, and the two of them pay forty dollars.", "DECIDED 1: One of them asks for a second quote this quarter.", "DECIDED 5: The hall stays until twenty twenty-seven.", "DECIDED 5: The hall is two hundred metres long."]) assert.equal(await write(talk, line), 0, line);
+    for (const line of ["DECIDED 1: The club meets at three.", "DECIDED 1: The club meets at half past eight.", "DECIDED 1: The club pays forty-two dollars.", "DECIDED 1: The club meets at five.", "DECIDED 5: The hall stays until twenty twenty-six.", "DECIDED 5: The two hundred and fifty metres are kept.", "DECIDED 2: The club pays 300 dollars.", "DECIDED 2: The club pays three hundred dollars.", "DECIDED 2: The club meets on Monday."]) assert.equal(await write(talk, line), 1, line);
+    assert.match((await notes(talk, ["TODO 4: Call the city | Leo |"])).text, /Call the city\. Nobody was named\./);
+    const fr = "Écris les notes de cette réunion";
+    for (const line of ["DECIDED 1: Rencontre le mardi à huit heures et quart.", "DECIDED 1: Les deux gardent le mardi, un tapis neuf et dix pour cent.", "DECIDED 1: Une deuxième soumission est demandée."]) assert.equal(await write(paroles, line, fr), 0, line);
+    for (const line of ["DECIDED 1: Rencontre le mardi à dix-huit heures.", "DECIDED 1: Rencontre à neuf heures.", "DECIDED 1: Rencontre pour deux personnes.", "DECIDED 1: Rencontre à huit heures et demie."]) assert.equal(await write(paroles, line, fr), 1, line);
+  });
+
   it("only who speaks or is spoken of is named, and what was not said stays empty", async () => {
     const said = async (line) => (await notes([...CLUB, "Ada: Leo has the ladder."], [line])).text.split("\n").at(-1);
     for (const [who, wanted] of [["Leo", "Leo."], ["Ada and Bo", "Ada and Bo."], ["Marie", "Nobody was named."], ["Voice 9", "Nobody was named."], ["not said", "Nobody was named."], ["(nobody)", "Nobody was named."], ["—", "Nobody was named."], ["I", "Nobody was named."]]) assert.equal(await said(`TODO 6: Bring the lights | ${who} | not specified`), `- Bring the lights. ${wanted} [1]`, who);

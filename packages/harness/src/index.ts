@@ -6,7 +6,7 @@ export { loopbackTransport } from "./model/transport.js";
 export { withoutMarks } from "./model/marks.js";
 export { profileFor } from "./model/profiles.js";
 export { createEvidence } from "./evidence/index.js";
-export { daysSaid, numbersSaid } from "./evidence/numbers.js";
+export { daysSaid, numbersGiven, numbersSaid } from "./evidence/numbers.js";
 export { createChecks } from "./check/index.js";
 export { leaning } from "./check/judge.js";
 export { withoutThinking } from "./check/leftover.js";

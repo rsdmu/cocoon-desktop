@@ -120,7 +120,7 @@ test("a whole and its parts in plain text are added; a doubtful sentence is not"
 });
 
 test("the numbers, the days and the months that were said aloud are found, in words too", () => {
-  const { numbersSaid, daysSaid } = numbers;
+  const { numbersGiven, numbersSaid, daysSaid } = numbers;
   for (const [said, ...wanted] of [
     ["mille deux cents personnes", 1200], ["twelve hundred people", 1200], ["two thousand and five", 2005], ["twenty twenty-seven", 2027], ["deux mille vingt-sept", 2027],
     ["the fifteenth of March", 15], ["the twentieth", 20], ["the twenty-first", 21], ["le quinze", 15], ["à dix-neuf heures", 19], ["mille neuf cent dix-sept", 1917], ["le premier", 1], ["la quatrième", 4], ["le vingt et un", 21],
@@ -129,6 +129,10 @@ test("the numbers, the days and the months that were said aloud are found, in wo
   ]) for (const n of wanted) assert.ok(numbersSaid(said).has(n), `${said}: ${n}, not ${[...numbersSaid(said)]}`);
   assert.deepEqual([...numbersSaid("Nobody said a figure here, not even close.")], []);
   assert.ok(!numbersSaid("forty-five dollars").has(54));
+  for (const [given, ...wanted] of [
+    ["forty-five dollars for the hall, at half past seven", [45], [30], [7]], ["twenty twenty-seven", [20, 27]], ["deux mille vingt-sept", [2027]], ["quatre-vingt-dix-neuf dollars", [99]], ["twice a week, on the second of March", [2], [2]], ["le deux mars, à neuf heures moins le quart", [2], [9], [15]], ["the two hundred chairs", [200]],
+    ["the two of them, both, and one more for a second try next quarter"], ["les deux, une deuxième fois, le premier jour du quart, un tapis neuf"], ["ten per cent, dix pour cent", [10], [10]],
+  ]) assert.deepEqual(numbersGiven(given), wanted, given);
   assert.deepEqual(daysSaid("On Friday, March 3, she may come"), daysSaid("Vendredi le 3 mars, elle vient"));
   assert.deepEqual(daysSaid("They may march in August"), ["month 8"]);
 });
