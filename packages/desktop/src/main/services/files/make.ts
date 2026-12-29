@@ -1,5 +1,5 @@
 import path from "node:path";
-import { pagesNow, type Bilingual, type CanvasDoc, type DocContent, type ExportFormat, type FormField } from "@cocoon/shared";
+import { pagesNow, signerOf, type Bilingual, type CanvasDoc, type DocContent, type ExportFormat, type FormField } from "@cocoon/shared";
 import type { HostPort, Images, Rendered, SettingsPort } from "@cocoon/gateway";
 import { newMark, signChanges } from "./docxAuthors.js";
 import { viewDocx } from "./docxRead.js";
@@ -66,7 +66,8 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
     if (!marked) return made;
     const mark = newMark();
     const compared = await office.compareDocx(source.bytes, made.bytes, mark);
-    const person = settings.get().letterhead.name.trim() || (locale === "fr" ? "Moi" : "Me");
+    const { name, signature } = settings.get().letterhead;
+    const person = signerOf(signature) || name.trim() || (locale === "fr" ? "Moi" : "Me");
     const original = viewDocx(source.bytes, source.key).units.map((u) => u.block);
     return { bytes: signChanges(compared, mark, original, blocks, person), warnings: made.warnings };
   }

@@ -93,7 +93,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
   const now = (): Line[] => kept.lines.filter((line) => !line.replacedAt).sort(newestFirst);
 
   function keepInSettings(text: string, values: Settings): { id: string; text: string; where: "writing" } | null {
-    const writing = writingIn(text);
+    const writing = writingIn(text, values.letterhead.signature);
     if (!writing) return null;
     const { patch, former } = fill(values, writing);
     settings.patch(patch);
@@ -170,7 +170,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     mayOffer(words) {
       const mark = createHash("sha256").update(fold(words)).digest("hex").slice(0, 16);
-      const writing = writingIn(words);
+      const writing = writingIn(words, settings.get().letterhead.signature);
       if (kept.offered.includes(mark) || (writing ? isFilled(settings.get(), writing) : !isOnWriting(words)) || kept.lines.some(({ text }) => saysAgain(words, text) === "same")) return false;
       save({ ...kept, offered: [...kept.offered, mark].slice(-MOST_OFFERED) });
       return true;

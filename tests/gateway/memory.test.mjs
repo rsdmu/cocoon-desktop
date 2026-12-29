@@ -57,26 +57,46 @@ describe("what is told is remembered", () => {
   });
 
   it("a name, a signature and a word to use fill their place in the settings, and « Undo » gives back what was there", async () => {
-    const work = box(["Fine."], { values: { letterhead: { name: "Ana", address: "", phone: "", email: "", signature: "" }, terminology: [{ use: "customer", insteadOf: "client" }] } });
+    const work = box(["Fine."], { values: { letterhead: { name: "Atelier Nord", signature: "" }, terminology: [{ use: "customer", insteadOf: "client" }] } });
     const before = work.settings.get();
     const name = await work.ask("Remember that my name is Ana Roy");
     const word = await work.ask("Retiens : toujours « client », jamais « customer »");
     assert.deepEqual([name.remembered.where, word.remembered.where, textsOf(work)], ["writing", "writing", []]);
-    assert.equal(work.settings.get().letterhead.name, "Ana Roy");
+    assert.deepEqual(work.settings.get().letterhead, { name: "Atelier Nord", signature: "Ana Roy" });
     assert.deepEqual(work.settings.get().terminology, [{ use: "client", insteadOf: "customer" }]);
     assert.equal(work.memory.undo(word.id).remembered.undone, true);
     assert.equal(work.remembers().undo(name.id).remembered.undone, true);
     assert.deepEqual([work.settings.get().letterhead, work.settings.get().terminology], [before.letterhead, before.terminology]);
     // What the person wrote since is theirs.
     const again = await work.ask("Remember that my name is Ana Roy");
-    work.settings.patch({ letterhead: { ...before.letterhead, name: "A. Roy" } });
+    work.settings.patch({ letterhead: { ...before.letterhead, signature: "A. Roy" } });
     work.memory.undo(again.id);
-    assert.equal(work.settings.get().letterhead.name, "A. Roy");
+    assert.equal(work.settings.get().letterhead.signature, "A. Roy");
   });
 
-  it("words in quotes after « sign » are the signature, and a name without them is the name", () => {
-    for (const [line, place, value] of [["Always sign “The night team”", "signature", "The night team"], ["Signe toujours « L’équipe du jardin »", "signature", "L’équipe du jardin"], ["Sign my letters with “the board”", "signature", "the board"], ["Always sign as Ana Roy", "name", "Ana Roy"], ["Je signe Ana Roy", "name", "Ana Roy"]]) assert.deepEqual(writingIn(line), { place, value }, line);
-    for (const line of ["Always sign “with care” at the end", "I sign the letters on Friday"]) assert.equal(writingIn(line), null, line);
+  it("the name that one says signs the next letter, and nobody asks for it", async () => {
+    for (const [said, request] of [["Remember that my name is Ana Roy", "Write a letter to Marie about the rent"], ["Retiens que je signe Ana Roy", "Écris une lettre à Marie au sujet du loyer"]]) {
+      const work = box(["Hello Marie,\n\nThe rent goes up."]);
+      await work.ask(said);
+      const letter = await another(work)(request);
+      const last = work.docs.get(letter.docId).content.blocks.at(-1);
+      assert.deepEqual([last.runs.map((run) => run.text).join(""), letter.asksName], ["Ana Roy", undefined], said);
+      assert.doesNotMatch(systems(work), /(?:writes for|écrit pour) Ana/);
+    }
+  });
+
+  it("another name takes the place of the first one only, in a signature of several lines", () => {
+    const now = "Kind regards,\nAna Roy, ing.\nAtelier Nord";
+    assert.equal(writingIn("Always sign as Ana B. Roy", now).value, "Kind regards,\nAna B. Roy, ing.\nAtelier Nord");
+    assert.equal(writingIn("Always sign as Ana Roy", "Kind regards,").value, "Kind regards,\nAna Roy");
+    assert.equal(writingIn("Always sign “The night team”", now).value, "The night team");
+    // A name is not how one signs: said beside a signature, it is a line of the memory.
+    assert.deepEqual([writingIn("My name is Ana Roy", now).value, writingIn("My name is Ana Roy", "The night team")], [now, null]);
+  });
+
+  it("words in quotes after « sign » are the signature, and so is a name without them", () => {
+    for (const [line, place, value] of [["Always sign “The night team”", "signature", "The night team"], ["Signe toujours « L’équipe du jardin »", "signature", "L’équipe du jardin"], ["Sign my letters with “the board”", "signature", "the board"], ["Always sign as Ana Roy", "signature", "Ana Roy"], ["Je signe Ana Roy", "signature", "Ana Roy"], ["Mon nom est Ana Roy", "signature", "Ana Roy"]]) assert.deepEqual(writingIn(line, ""), { place, value }, line);
+    for (const line of ["Always sign “with care” at the end", "I sign the letters on Friday"]) assert.equal(writingIn(line, ""), null, line);
   });
 
   it("the same thing with another figure takes the place of the first, which stays in the list", async () => {
