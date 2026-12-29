@@ -220,7 +220,7 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
             </span>
           )}
           <span className="cv-review-one">
-            {sight.offered && <Button key="no" kind="plain" busy={busy === "reject"} onPress={() => decide("reject")}>{t("reject")}</Button>}
+            {sight.offered && <Button key="no" busy={busy === "reject"} onPress={() => decide("reject")}>{t("reject")}</Button>}
             <Button key="yes" kind="solid" busy={busy === "accept"} onPress={() => (sight.offered ? decide("accept") : sight.show())}>{t(sight.offered ? "accept" : "showChange")}</Button>
           </span>
         </div>,

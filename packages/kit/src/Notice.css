@@ -21,7 +21,7 @@
 
 /* Beside its act, the first line stands at the middle of the button. */
 .ct-notice.has-acts .ct-notice-told {
-  margin-top: calc((var(--ct-h-s) - var(--ct-leading-m)) / 2);
+  margin-top: calc((var(--ct-h) - var(--ct-leading-m)) / 2);
 }
 
 .ct-notice p {

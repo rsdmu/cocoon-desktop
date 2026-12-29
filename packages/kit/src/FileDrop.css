@@ -17,6 +17,15 @@
     background-color var(--ct-dur-1) var(--ct-ease);
 }
 
+/* On its quiet ground a soft one would not be seen. */
+.ct-drop .ct-button-quiet {
+  background: var(--ct-soft-over);
+}
+
+.ct-drop .ct-button-quiet:hover {
+  background: var(--ct-soft-down);
+}
+
 /* Dashed only while something is held over it. */
 .ct-drop.is-over {
   border-style: dashed;

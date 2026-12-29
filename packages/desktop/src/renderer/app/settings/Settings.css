@@ -1,44 +1,14 @@
-/* Settings: one column of lines, and the places behind it. */
-.st-page {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  max-width: 688px;
-  margin: 0 auto;
-  padding: var(--ct-space-8) var(--ct-space-6) var(--ct-space-12);
-  color: var(--ct-ink);
-  font-size: var(--ct-text-m);
-  line-height: var(--ct-leading-m);
-}
-
-.st-page :is(h1, h2, p, ul, dl, dd, pre) { margin: 0; padding: 0; }
-.st-page ul { list-style: none; }
-.st-page :is(a, summary, .st-key-set, pre):focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); }
-
-.st-section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--ct-space-5); }
-
-.st-head { display: flex; align-items: center; gap: var(--ct-space-2); min-height: var(--ct-leading-2xl); }
-.st-head h1 {
-  flex: 1;
-  min-width: 0;
-  outline: none;
-  font-size: var(--ct-text-2xl);
-  font-weight: var(--ct-weight-strong);
-  line-height: var(--ct-leading-2xl);
-  letter-spacing: var(--ct-tracking-2xl);
-}
-
-/* The way back hangs in the margin: the title keeps the left edge of the lines. */
-@media (min-width: 761px) {
-  .st-head > :first-child:not(h1) { margin-left: calc(-1 * (var(--ct-h) + var(--ct-space-2))); }
-}
+/* Settings: lines with a name and its control. The page itself is `shell/Place`. */
+.st-place :is(h2, p, ul, dl, dd, pre) { margin: 0; padding: 0; }
+.st-place ul { list-style: none; }
+.st-place :is(a, summary, .st-key-set, pre):focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); }
 
 .st-saved { display: inline-flex; align-items: center; gap: var(--ct-space-1); }
+.st-saved:empty { display: none; }
 .st-saved, .st-second { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
 
 .st-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); }
-.st-group h2 { color: var(--ct-ink-2); font-size: var(--ct-text-s); font-weight: var(--ct-weight-strong); line-height: var(--ct-leading-s); }
+.st-group h2 { color: var(--ct-ink-2); font-size: var(--ct-text-s); font-weight: var(--ct-weight); line-height: var(--ct-leading-s); }
 .st-acts { display: flex; flex-wrap: wrap; gap: var(--ct-space-2); }
 .st-form { display: grid; gap: var(--ct-space-4); }
 
@@ -52,27 +22,27 @@
   gap: var(--ct-space-1) var(--ct-space-4);
   box-sizing: border-box;
   min-height: var(--ct-h-row);
-  padding: var(--ct-space-1h) 0;
+  padding: var(--ct-space-1) 0;
   color: inherit;
   text-decoration: none;
 }
 .st-line-name { display: grid; flex: 1 1 0; min-width: 6em; max-width: 100%; }
 .st-line-name:has(small) { min-width: 160px; }
 .st-line-name small { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); }
-.st-line-control { display: flex; flex: none; align-items: center; gap: var(--ct-space-2); max-width: 100%; margin-inline-start: auto; }
+.st-line-control { --ct-bare-end: var(--ct-bare); display: flex; flex: none; align-items: center; gap: var(--ct-space-2); max-width: 100%; margin-inline-start: auto; }
 /* The word stands on the edge of the lines, whatever longer word its button can show. */
-.st-line-control .ct-button-face { justify-self: end; }
-.st-line-control .ct-field { width: 160px; }
+.st-line-control .ct-act:last-child > :is(.ct-button-plain, .ct-button-danger) .ct-button-face { justify-self: end; }
 .st-value, .st-go .st-line-control { color: var(--ct-ink-2); font-variant-numeric: var(--ct-figures); }
 .st-go { transition: background-color var(--ct-dur-1) var(--ct-ease); }
-.st-go:hover { background: var(--ct-hover); box-shadow: calc(-1 * var(--ct-space-2)) 0 var(--ct-hover), var(--ct-space-2) 0 var(--ct-hover); }
+.st-go:hover { background: var(--ct-sunken); box-shadow: calc(-1 * var(--ct-space-3)) 0 var(--ct-sunken), var(--ct-space-3) 0 var(--ct-sunken); }
+.st-place .st-go:focus-visible { margin-inline: calc(-1 * var(--ct-space-3)); padding-inline: var(--ct-space-3); border-radius: var(--ct-radius-s); }
 .st-path { overflow-wrap: anywhere; }
-.st-page .st-grant { padding-inline: 0; }
+.st-place .st-grant { padding-inline: 0; }
 
 /* ── One thing remembered ── */
 .st-memory .ct-field { flex: 1 1 260px; }
 .st-memory[data-old] .st-line-name > span { color: var(--ct-ink-3); }
-.st-memory[data-sought] { background: var(--ct-hover); box-shadow: calc(-1 * var(--ct-space-2)) 0 var(--ct-hover), var(--ct-space-2) 0 var(--ct-hover); }
+.st-memory[data-sought] { background: var(--ct-sunken); box-shadow: calc(-1 * var(--ct-space-3)) 0 var(--ct-sunken), var(--ct-space-3) 0 var(--ct-sunken); }
 .st-memory small a { color: inherit; }
 .st-lines > .st-second { padding: var(--ct-space-4) 0; }
 
@@ -84,14 +54,15 @@
   align-items: center;
   gap: var(--ct-space-1);
   min-height: var(--ct-h);
+  margin-left: calc(-1 * var(--ct-space-2));
+  padding-inline: var(--ct-space-2) var(--ct-space-1h);
   border-radius: var(--ct-radius-s);
   color: var(--ct-ink-2);
-  font-weight: var(--ct-weight-strong);
   list-style: none;
   cursor: pointer;
 }
 .st-more summary::-webkit-details-marker { display: none; }
-.st-more summary:hover { color: var(--ct-ink); }
+.st-more summary:hover { background: var(--ct-hover); color: var(--ct-ink); }
 .st-more summary svg { transition: transform var(--ct-dur-2) var(--ct-ease); }
 .st-more[open] summary svg { transform: rotate(180deg); }
 .st-more .st-acts { margin-top: var(--ct-space-4); }
@@ -110,9 +81,10 @@
   /* One key is a small word: what a finger or a pointer meets is not. */
   min-width: var(--ct-h);
   min-height: var(--ct-h);
-  padding: 0;
+  margin-right: calc(-1 * var(--ct-space-2));
+  padding: 0 var(--ct-space-2);
   border: 0;
-  border-radius: var(--ct-radius-xs);
+  border-radius: var(--ct-radius-s);
   background: none;
   color: var(--ct-ink-2);
   font: inherit;
@@ -121,25 +93,26 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.st-key-set:hover, .st-key-set.is-heard { color: var(--ct-ink); }
-/* It listens: the pixels stand under the words, as under a place to write. */
-.st-key-set.is-heard { background: var(--ct-dots); }
-.st-page .st-key-hint { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); padding-bottom: var(--ct-space-3); text-align: right; }
+.st-key-set:hover { background: var(--ct-hover); color: var(--ct-ink); }
+/* It listens, as a place to write does. */
+.st-key-set.is-heard { background: var(--ct-surface); box-shadow: inset 0 0 0 1px var(--ct-focus); color: var(--ct-ink); }
+.st-place .st-key-hint { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); padding-bottom: var(--ct-space-3); text-align: right; }
 .st-keys .ct-notice { margin-bottom: var(--ct-space-3); }
 
 /* ── The legal texts ── */
-.st-legal { display: flex; flex-wrap: wrap; gap: 0 var(--ct-space-4); }
+.st-legal { display: flex; flex-wrap: wrap; gap: 0; margin-left: calc(-1 * var(--ct-space-2)); }
 .st-legal button {
   min-height: var(--ct-h);
-  padding: 0;
+  padding: 0 var(--ct-space-2);
   border: 0;
+  border-radius: var(--ct-radius-s);
   background: none;
   color: var(--ct-ink-2);
   font: inherit;
   font-size: var(--ct-text-s);
   cursor: pointer;
 }
-.st-legal button:hover { color: var(--ct-ink); text-decoration: underline; text-underline-offset: 3px; }
+.st-legal button:hover { background: var(--ct-hover); color: var(--ct-ink); }
 .st-legal button:focus-visible, .st-text:focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); }
 .st-text { max-width: 68ch; margin: 0 auto; }
 .st-text :is(p, ul, ol, table) { margin: 0 0 var(--ct-space-3); }
@@ -173,7 +146,3 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 760px) {
-  .st-page { padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-12); }
-  .st-head > :first-child:not(h1) { margin-left: calc(-1 * var(--ct-space-3)); }
-}

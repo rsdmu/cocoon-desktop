@@ -86,7 +86,7 @@
 .mt-speaker button:focus-visible,
 .mt-elsewhere:focus-visible {
   outline: var(--ct-ring);
-  outline-offset: var(--ct-ring-offset-word);
+  outline-offset: var(--ct-ring-offset);
 }
 
 .mt-who {

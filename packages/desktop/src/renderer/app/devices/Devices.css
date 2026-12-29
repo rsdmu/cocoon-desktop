@@ -1,22 +1,5 @@
-/* Devices: a page of forms, 640 wide, and the two dialogs of pairing. */
-.dv-page {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 688px;
-  margin: 0 auto;
-  padding: var(--ct-space-8) var(--ct-space-6) var(--ct-space-12);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--ct-space-5);
-}
-.dv-page :is(h1, h2, p), :is(.dv-pair, .dv-ask) p { margin: 0; }
-.dv-page h1 { font-size: var(--ct-text-2xl); line-height: var(--ct-leading-2xl); letter-spacing: var(--ct-tracking-2xl); font-weight: var(--ct-weight-strong); }
-.dv-top { display: flex; align-items: center; gap: var(--ct-space-2); }
-/* As in the settings, the way back hangs in the margin. */
-@media (min-width: 761px) {
-  .dv-top > :first-child { margin-left: calc(-1 * (var(--ct-h) + var(--ct-space-2))); }
-}
+/* Devices: who can open Cocoon, and the two dialogs of pairing. The page itself is `shell/Place`. */
+:is(.dv-allowed, .dv-request, .dv-pair, .dv-ask) :is(h2, p) { margin: 0; }
 .dv-second { font-size: var(--ct-text-s); line-height: var(--ct-leading-s); color: var(--ct-ink-2); }
 .dv-caption { font-size: var(--ct-text-xs); line-height: var(--ct-leading-xs); color: var(--ct-ink-2); }
 .dv-strong { font-weight: var(--ct-weight-strong); overflow-wrap: anywhere; }
@@ -24,9 +7,10 @@
 .dv-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* One left edge: the rows have no inset of their own. */
-.dv-page .dv-row { min-height: 60px; padding-inline: 0; }
+.pl-rows > .ct-list:has(> li > .dv-row), .dv-allowed > .ct-list { --ct-row-inset: 0px; }
+.dv-row.ct-row { padding-block: var(--ct-space-2); }
 .dv-allowed { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-1); padding-top: var(--ct-space-3); }
-.dv-allowed h2 { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); font-weight: var(--ct-weight-strong); }
+.dv-allowed h2 { color: var(--ct-ink-2); font-size: var(--ct-text-s); line-height: var(--ct-leading-s); font-weight: var(--ct-weight); }
 
 /* A request and its digits */
 .dv-code {
@@ -61,6 +45,3 @@
 .dv-more summary:focus-visible { outline: var(--ct-ring); outline-offset: var(--ct-ring-offset); }
 .dv-more .dv-second { padding-top: var(--ct-space-3); }
 
-@media (max-width: 760px) {
-  .dv-page { padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-8); }
-}

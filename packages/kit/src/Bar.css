@@ -8,7 +8,8 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--ct-h-bar);
-  padding: var(--ct-space-1) var(--ct-space-5);
+  /* Its two ends stand on the edges of what is under it: a sign has air round it, so it is the sign that stands there. */
+  padding: var(--ct-space-1) calc((100% - var(--ct-w-page)) / 2 - (var(--ct-h) - var(--ct-icon)) / 2) var(--ct-space-1) calc((100% - var(--ct-w-page)) / 2);
   background: var(--ct-bg);
   color: var(--ct-ink);
   font-size: var(--ct-text-m);
@@ -57,7 +58,7 @@
 
 /* The bar moves the window of a Mac; what is pressed in it does not. */
 [data-window="mac"] .ct-bar[data-place="top"] {
-  padding-left: 78px;
+  padding-left: max(78px, calc((100% - var(--ct-w-page)) / 2));
   -webkit-app-region: drag;
 }
 
@@ -67,10 +68,6 @@
 
 /* On a phone the choice of the middle takes a line of its own, and slides when it is longer. */
 @media (max-width: 760px) {
-  .ct-bar {
-    padding-inline: var(--ct-space-4);
-  }
-
   .ct-bar[data-middle] {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 0;
