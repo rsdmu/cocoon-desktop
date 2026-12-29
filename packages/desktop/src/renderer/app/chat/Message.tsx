@@ -112,6 +112,11 @@ function ChangeAct({ message }: { message: ChatMessage }) {
   return <div ref={place}><Button busy={busy} onPress={change}>{t("changeIt")}</Button></div>;
 }
 
+function Unread({ names, more }: NonNullable<ChatMessage["filesUnread"]>) {
+  const t = useT(chatWords);
+  return <p className="ch-stopped">{t("unread", { files: names.join(", ") + (more ? ` ${t("andMore", { n: more })}` : "") })}</p>;
+}
+
 /** The same request, once more. */
 function useRetry(message: ChatMessage): [boolean, () => void] {
   const [again, setAgain] = useState(false);
@@ -161,6 +166,7 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
+      {message.status === "done" && message.filesUnread && <Unread {...message.filesUnread} />}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "done" && filesLeft ? <p className="ch-stopped">{plural(locale, filesLeft, ...counted.left[locale])}</p> : null}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}

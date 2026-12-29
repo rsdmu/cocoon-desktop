@@ -46,6 +46,8 @@ export interface Run {
   told?: string[];
   /** What was read in the files for this answer. */
   read?: string[];
+  /** The files that its searches could not read. */
+  unread?: Set<string>;
   /** The language of the work, when this model writes it poorly and nothing here can check it. */
   weak?: Bilingual | undefined;
   /** The model gave words that the person has now. */

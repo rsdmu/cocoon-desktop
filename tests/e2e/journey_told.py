@@ -171,6 +171,14 @@ def test_what_is_still_to_be_read_is_said(person: Person) -> None:
         person.page.unroute_all()
 
 
+def test_what_could_not_be_read_is_named(person: Person) -> None:
+    ask_from_home(person, "Question alpha")
+    for names, more, words in ((["page-1.pdf"], 0, person.pick("Cocoon could not read page-1.pdf.", "Cocoon n’a pas pu lire page-1.pdf.")), (["page-1.pdf", "page-2.pdf"], 3, person.pick("page-2.pdf and 3 more.", "page-2.pdf et 3 de plus."))):
+        told(person, lambda message, unread={"names": names, "more": more}: message.update(filesUnread=unread))
+        expect(person.talk.get_by_text(words)).to_have_count(1)
+        person.page.unroute_all()
+
+
 def test_the_assistant_gets_ready_while_one_writes(person: Person) -> None:
     """Once a minute at most, never at each word."""
     asked: list[str] = []

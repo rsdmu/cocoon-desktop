@@ -124,6 +124,24 @@ describe("answers", () => {
     assert.ok(!("filesLeft" in (await again())));
     assert.doesNotMatch(JSON.stringify(model.calls), /1515|3030/);
   });
+  it("names once in a conversation the files that a search could not read, and never to the model", async () => {
+    const unread = ["torn.pdf"];
+    const model = saying("The rent is 1200 dollars [1].");
+    const box = setup({ model, found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")], left: { files: 0, unread } });
+    const ask = (id) => box.ask("What is the rent?", { attachments: [{ kind: "folder", path: "/ok/a", name: "Leases" }, { kind: "folder", path: "/ok/b", name: "Plans" }], ...(id ? { sessionId: id } : {}) });
+    const first = await ask();
+    assert.deepEqual(box.sessions.getMessage(first.id).filesUnread, { names: ["torn.pdf"], more: 0 });
+    // Asked again, it is said again; a later question names only what is new.
+    assert.deepEqual((await box.ended(box.engine.retry(first.id, device).assistant.id)).filesUnread, { names: ["torn.pdf"], more: 0 });
+    unread.push("locked.docx");
+    assert.deepEqual((await ask(first.sessionId)).filesUnread, { names: ["locked.docx"], more: 0 });
+    assert.ok(!("filesUnread" in (await ask(first.sessionId))));
+    // Of a thousand, a few are named, once.
+    unread.push(...Array.from({ length: 1000 }, (_, i) => `scan-${i}.pdf`));
+    assert.deepEqual((await ask(first.sessionId)).filesUnread, { names: [0, 1, 2, 3, 4].map((i) => `scan-${i}.pdf`), more: 995 });
+    assert.ok(!("filesUnread" in (await ask(first.sessionId))));
+    assert.doesNotMatch(JSON.stringify(model.calls), /torn|locked|scan-/);
+  });
   it("searches the allowed folders", async () => {
     const box = setup({ found: [cite("lease.pdf", "page 3", "The rent is 1200 dollars.")] });
     const m = await box.ask("What is the rent?", { shortcut: "documents" });
