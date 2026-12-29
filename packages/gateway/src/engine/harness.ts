@@ -21,7 +21,7 @@ const id = (n: number): string => `d${n + 1}`;
 const NOT_YET: ReadonlySet<TaskKind> = new Set<TaskKind>(["letter", "report"]);
 
 /**
- * Cocoon Max works the simple way: so it was measured (27 December 2026), and so its predecessor was, no better with
+ * Cocoon Wing works the simple way: so it was measured (27 December 2026), and so its predecessor was, no better with
  * the harness. Take it out of here only after a measure on cases nobody has seen.
  */
 const SIMPLE_WAY: ReadonlySet<string> = new Set(["glimmer"]);
@@ -38,7 +38,7 @@ async function modelOf(run: Run): Promise<LocalModel | null> {
   return (await run.deps.model.local?.(run.signal)) ?? null;
 }
 
-/** Cocoon or Cocoon Max, by the family of its model. Null when it only takes words. */
+/** Cocoon Silk or Cocoon Wing, by the family of its model. Null when it only takes words. */
 export async function familyOf(run: Run): Promise<string | null> {
   return (await orStop(run.signal, modelOf(run)))?.profile.family ?? null;
 }

@@ -18,7 +18,7 @@ export const GLIMMER_SAMPLING_DEFAULTS: SamplingDefaults = {
 /** Always said: left out, the template asks for the longest thinking, and « off » is an error for it. */
 const effortOf = (asked: ReasoningEffort = "low"): ReasoningEffort => (asked === "off" ? "low" : asked);
 
-/** Cocoon Max: Muse Glimmer 1.5, 30B, dense, in one file. */
+/** Cocoon Wing: Muse Glimmer 1.5, 30B, dense, in one file. */
 export const glimmerAdapter: ModelAdapter = {
   id: GLIMMER_ADAPTER_ID,
   family: GLIMMER_ADAPTER_ID,

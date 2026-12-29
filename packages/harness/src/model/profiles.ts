@@ -24,7 +24,7 @@ const COCOON: ModelProfile = {
   sampling: SAMPLING,
   wordsPerPiece: 200,
 };
-/** Cocoon Max: Muse Glimmer 1.5. Its template refuses « off », and takes a missing effort for the longest one: « low » is always said. */
+/** Cocoon Wing: Muse Glimmer 1.5. Its template refuses « off », and takes a missing effort for the longest one: « low » is always said. */
 const MAX: ModelProfile = {
   ...COCOON,
   id: "muse-glimmer-1.5",

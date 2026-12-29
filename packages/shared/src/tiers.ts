@@ -1,6 +1,6 @@
 import type { ModelTierSpec, TierId } from "./types.js";
 
-/** Cocoon Max, then Cocoon: where both would do, the larger one first. */
+/** Cocoon Wing, then Cocoon Silk: where both would do, the larger one first. */
 export const TIER_IDS: readonly TierId[] = ["large", "medium"];
 
 /** The file of each size, as Cocoon downloads it the first time. All versions, with their more precise files: `manifests/models.v1.json`. */
