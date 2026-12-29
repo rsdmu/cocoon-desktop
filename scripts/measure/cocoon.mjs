@@ -141,6 +141,8 @@ async function say({ call, listeners }, sessionId, body, timeoutMs) {
     // Whole at once is also a way to come. What failed before any useful word has no first words.
     ms, first: first ?? (!late && message.status === "done" ? ms : null), status: late ? "timeout" : message.status, chat: message.text, error: message.error?.message.en,
     citations: message.citations.map((one, i) => `[${i + 1}] ${one.fileName}, ${one.location}: « ${one.excerpt} »`),
+    // « What changed? » is answered by a list, not by words.
+    ...(message.compared && { compared: message.compared }),
     proposed: set?.changes.length ?? 0, steps: message.steps.map((step) => `${step.kind}:${step.status}`),
     doc: doc ? { kind: doc.content.kind, title: doc.title, text: textOf(doc.content), ...(doc.content.kind === "sheet" && { content: doc.content }), how: set ? "changed" : "made" } : null,
   };
