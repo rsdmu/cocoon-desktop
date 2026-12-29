@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 import { saying, setup } from "./_box.mjs";
 
+const { decideJob } = await load("gateway/engine/intent.js");
 const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { dollarsIn, numbersIn } = await load("gateway/engine/sheets.js");
 
@@ -131,6 +132,18 @@ it("what is worked out from an empty cell is empty too, until the cell is filled
   const { rows } = box.docs.get(docId).content.sheets[0];
   assert.deepEqual(rows.slice(1).map((row) => row.slice(2).map((cell) => cell.value)), [[null, ""], [null, ""], ["", ""]]);
   assert.deepEqual([rows[1][3].formula, rows[3][3].formula], ['=IF(C2="","",B2-C2)', '=IF(COUNT(D2:D3)<2,"",SUM(D2:D3))']);
+});
+
+it("a sheet that is ordered, or a line for the total, makes a sheet; a question about them does not", () => {
+  const job = (text) => decideJob({ text, attachments: [], doc: null });
+  for (const text of ["Make a spreadsheet: rent 950, food 420, income 2800. What is left?", "Fais un tableur : loyer 950 $, revenu 2 800 $. Combien reste-t-il ?", "Split 90 dollars between Ana and Ben, show it with a total line", "Partage 96 $ entre 3 amis, avec une ligne de total"]) assert.equal(job(text), "new_sheet", text);
+  for (const text of ["How do I make a spreadsheet: with a formula, or without?", "How do I add a total line in Excel 2021?", "What is a total line?", "Split 90 dollars between Ana and Ben"]) assert.equal(job(text), "answer", text);
+  for (const text of ["Our costs: hall 200, food 300. Add a total row.", "Hours: Ana 5, Ben 7 at 20 dollars. With a line for the total please", "Partage 90 $ entre Ana et Ben, avec une ligne de total.", "The bill is 90 dollars for 3: divide it up and include a total row.", "Loyer 950, épicerie 420. Montre-les avec une ligne de total."]) assert.equal(job(text), "new_sheet", text);
+  // Another work stays that work, and so does what only names such a line.
+  for (const [text, was] of [["Send Ana an email with a total line: 40 and 50", "new_email"], ["Make 5 slides on our budget with a total line.", "new_slides"], ["Write a poem with a total line of 8 syllables", "write"], ["Remember that I like invoices with a total line, 2 decimals.", "answer"], ["Translate into French: 3 chairs, 2 tables, and a total line.", "answer"],
+    ["My invoice has 3 items and a total line. Is that legal?", "answer"], ["Make a table reservation for 6 people at 7 p.m., is that possible?", "answer"],
+    ["Give me a shorter version: we agreed on 4 columns and a total line.", "answer"], ["Mets ce texte au passé : le tableau a 5 colonnes et une ligne de total.", "answer"], ["List 5 things to check in an invoice with a total line", "answer"]]) assert.equal(job(text), was, text);
+  assert.equal(decideJob({ text: "Split 90 dollars between Ana and Ben, show it with a total line", attachments: [{ kind: "file", name: "lease.pdf" }], doc: null }), "answer", "beside a file, as before");
 });
 
 describe("a sheet that calculates and says nothing", () => {
