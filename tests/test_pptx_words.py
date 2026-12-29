@@ -14,6 +14,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.opc.package import Part
 from pptx.opc.packuri import PackURI
+from pptx.oxml import parse_xml
 from pptx.util import Inches
 
 from cocoon_adapters.pptx_model import pptx_read_model, pptx_write_model
@@ -83,12 +84,34 @@ def deck(tmp_path: Path):
         ([*POINTS[:2], "Read the terms before June"], [FIRST, LINKED, (1, [*MIXED[1][:2], (" before June", None, True)])]),
         ([*POINTS[:2], "Read it before May"], [FIRST, LINKED, (1, [("Read it ", None, None), ("before May", None, True)])]),
         ([*POINTS, "One more"], [FIRST, LINKED, MIXED, (1, [("One more", None, True)])]),
+        # Cut in two, made one, turned round: the words take with them what they had.
+        ([*POINTS[:2], "Read", "the terms before May"], [FIRST, LINKED, (1, [("Read", None, None)]), (1, MIXED[1][1:])]),
+        ([*POINTS[:2], "Read the", "terms before May"], [FIRST, LINKED, (1, [("Read ", None, None), ("the", TERMS, None)]), (1, [("terms", TERMS, None), MIXED[1][2]])]),
+        ([POINTS[0], f"{POINTS[1]} {POINTS[2]}"], [FIRST, (0, [*LINKED[1], (" ", None, None), *MIXED[1]])]),
+        ([*POINTS[:2], "before May Read the terms"], [FIRST, LINKED, (1, [("before May ", None, True), *MIXED[1][:2]])]),
+        # A word that is there by chance takes nothing.
+        ([*POINTS[:2], "Nobody ever told us of their terms or prices"], [FIRST, LINKED, (1, [("Nobody ever told us of their terms or prices", None, True)])]),
     ],
 )
 def test_a_point_is_found_again_by_its_words(deck: tuple, bullets: list[str], want: list) -> None:
     now, write = deck
     (slide,), _ = write({**now, "bullets": bullets})
     assert _seen(slide.placeholders[1].text_frame) == want
+
+
+def test_an_equation_stays_when_its_point_is_joined(tmp_path: Path) -> None:
+    policy = PathPolicy()
+    policy.grant(tmp_path, read_only=False)
+    source, target = tmp_path / "one.pptx", tmp_path / "two.pptx"
+    made = Presentation()
+    frame = made.slides.add_slide(made.slide_layouts[1]).placeholders[1].text_frame
+    _put(frame, [(1, [("First", None, None)]), (0, [("The area ", None, None), ("of the whole hall", None, True)])])
+    frame.paragraphs[1].runs[0]._r.addnext(parse_xml('<a14:m xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"/>'))
+    made.save(str(source))
+    now = pptx_read_model(source, policy=policy)["slides"][0]
+    pptx_write_model(target, {"sourcePath": str(source), "slides": [{**now, "sourceIndex": 0, "bullets": ["First The area of the whole hall"]}]}, policy=policy)
+    (p,) = Presentation(str(target)).slides[0].placeholders[1].text_frame.paragraphs
+    assert p.level == 1 and [one.text if one.tag.endswith("}r") else "=" for one in p._p if not one.tag.endswith("Pr")][-2:] == ["=", "of the whole hall"]
 
 
 def test_the_title_the_rows_and_the_notes_keep_their_links(deck: tuple) -> None:
