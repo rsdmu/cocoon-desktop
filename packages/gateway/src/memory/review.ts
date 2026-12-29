@@ -9,7 +9,7 @@ import { forgetting, goneFrom, shared, wasDeleted, type Line, type Review, type 
 /**
  * Once a day, what the person typed since the last time is read again. Code chooses the sentences that may be read,
  * the model points at those that last, and code keeps them as they were typed, joins what was said twice, and lets the
- * newest of two that disagree serve. Nothing is deleted.
+ * newest of two that disagree serve, once it was shown to the person. Nothing is deleted.
  */
 const A_DAY = 5;
 const BY_ITSELF = 300;
@@ -99,7 +99,7 @@ class Reading {
     if (active.filter(({ byItself }) => byItself).length - others.length >= BY_ITSELF) return;
     const id = newId("mem");
     for (const one of others) this.end(one, id);
-    this.lines = [...this.lines, { id, text, createdAt: this.at, byItself: true, session }];
+    this.lines = [...this.lines, { id, text, createdAt: this.at, byItself: true, isNew: true, session }];
     this.added.push(id);
   }
 }
@@ -152,7 +152,7 @@ interface Reviewing {
 }
 
 /** The review of the day, and the way back. */
-export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<MemoryPort, "isReviewDue" | "review" | "lastReview" | "undoReview"> {
+export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<MemoryPort, "seen" | "isReviewDue" | "review" | "lastReview" | "undoReview"> {
   const isOn = (): boolean => settings.get().useMemory && settings.get().memoryDaily;
   const lastReview = (): MemoryReview | null => {
     const { reviews, lines } = now();
@@ -177,6 +177,11 @@ export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<Me
 
   return {
     lastReview,
+    seen(ids) {
+      const isShown = (line: Line): boolean => line.isNew === true && ids.includes(line.id);
+      const { lines } = now();
+      if (lines.some(isShown)) save({ ...now(), lines: lines.map((line) => (isShown(line) ? { ...line, isNew: undefined } : line)) });
+    },
     isReviewDue: (days, at = new Date()) =>
       isOn() && now().day <= dayOf(new Date(at.getFullYear(), at.getMonth(), at.getDate() - days)) && typedSince(sessions.remembered(), now().read).length > 0,
     async review({ model, signal, at = new Date() }) {

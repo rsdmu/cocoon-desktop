@@ -308,6 +308,8 @@ export interface MemoryPort {
   isReviewDue(days: number, at?: Date): boolean;
   /** Reads what was typed since the last time, once a day at most. Null when it changed nothing. Stopped, it changes nothing. */
   review(input: { model: LocalModel; signal: AbortSignal; at?: Date }): Promise<MemoryReview | null>;
+  /** These lines were shown to the person: from now on they may serve. */
+  seen(ids: readonly string[]): void;
   lastReview(): MemoryReview | null;
   undoReview(id: string): void;
 }

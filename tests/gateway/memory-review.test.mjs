@@ -95,7 +95,12 @@ describe("the daily review of the memory", () => {
     // Each sentence has its number where it stands; a message with nothing to read is not shown.
     assert.match(model.asked[0], /- \[11\] By the way, the office closes at 4\. Write a sign for the door\.\n- \[12\] Mon propriétaire est Paul Roy\. Écris-lui au sujet du chauffage\.\n- \[13\] The weather/);
     assert.doesNotMatch(model.asked[0], /photosynthesis|name="memory"/);
-    // It serves like any other line.
+    // It serves like any other line, but only once it was shown.
+    await another(work)("Write a letter about the office hours");
+    assert.doesNotMatch(work.model.calls.at(-1).system, /The office closes at 4/);
+    assert.ok(work.memory.list().every(({ isNew }) => isNew));
+    work.memory.seen([idOf(work, "office")]);
+    assert.deepEqual(work.memory.list().map(({ text, isNew }) => /office/.test(text) !== Boolean(isNew)), [true, true]);
     await another(work)("Write a letter about the office hours");
     assert.match(work.model.calls.at(-1).system, /- The office closes at 4/);
   });

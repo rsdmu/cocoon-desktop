@@ -32,7 +32,7 @@ const AS_IT_WAS = new Set(keywords("old former previous ancien ancienne vieux vi
 
 const shown = ({ replacedBy: _by, ...line }: Line): MemoryLine => line;
 /** Asked for, or corrected: the daily review leaves it alone from now on. */
-const theirs = ({ byItself: _itself, ...line }: Line): Line => line;
+const theirs = ({ byItself: _itself, isNew: _new, ...line }: Line): Line => line;
 const newestFirst = (a: Line, b: Line): number => Number(!!a.replacedAt) - Number(!!b.replacedAt) || b.createdAt.localeCompare(a.createdAt);
 
 function clean(text: string): string {
@@ -159,7 +159,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     about({ request, writes, just, ...who }) {
       if (open(who) !== "open") return [];
-      const lines = now().filter(({ id }) => !just.includes(id)).map(({ text }) => text);
+      const lines = now().filter(({ id, isNew }) => !isNew && !just.includes(id)).map(({ text }) => text);
       const how = writes ? lines.filter(isOnWriting).slice(0, HOW) : [];
       const facts = factsFor(request, lines.filter((line) => !isOnWriting(line)), writes).slice(0, FACTS);
       // Room for both: a memory full of ways to write leaves no fact out, nor the other way round.
