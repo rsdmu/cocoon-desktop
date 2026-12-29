@@ -109,6 +109,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
     ...(previous ? { previous: previous.task } : {}),
     today: new Date().toLocaleDateString("en-CA"),
   };
+  if (run.told?.length) run.gaveTold = true;
   const harness = createHarness({ model, evidence, checks, recipes });
   const result = await orStop(
     run.signal,

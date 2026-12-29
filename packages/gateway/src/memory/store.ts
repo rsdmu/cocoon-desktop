@@ -6,7 +6,7 @@ import { lastingIn, LONGEST } from "./asked.js";
 import { factsFor, saysAgain, standingIn } from "./choice.js";
 import { isSecret } from "./secrets.js";
 import { isOnWriting } from "./ways.js";
-import { fill, giveBack, isFilled, writingIn, type Before } from "./writing.js";
+import { fill, giveBack, isFilled, standsIn, writingIn, type Before } from "./writing.js";
 
 const RECORD = "app/memory";
 /** Far more than a person reads. The oldest is never taken away for it: the new one is refused. */
@@ -75,6 +75,9 @@ function speakingOf(said: string, lines: readonly Line[]): Line[] {
     const own = new Set(keywords(text));
     return wanted.every((word) => own.has(word));
   });
+  // « Forget that the gym is closed », beside « The gym near work is closed on Sundays »: that very line.
+  const itself = speak.filter(({ text }) => new Set(keywords(text)).size === new Set(wanted).size);
+  if (itself.length === 1 && !itself[0]!.replacedAt) return itself;
   const replaced = speak.filter((line) => line.replacedAt);
   return wanted.length < all.length && replaced.length ? replaced : speak.filter((line) => !line.replacedAt);
 }
@@ -169,6 +172,8 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     },
 
     matching: (said) => speakingOf(said, [...kept.lines].sort(newestFirst)).map(shown),
+
+    isInSettings: (said) => standsIn(settings.get(), said),
 
     mayOffer(words) {
       const mark = createHash("sha256").update(fold(words)).digest("hex").slice(0, 16);
