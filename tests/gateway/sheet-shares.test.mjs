@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 import { saying, setup } from "./_box.mjs";
 
+const { decideJob } = await load("gateway/engine/intent.js");
 const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { dollarsIn, numbersIn } = await load("gateway/engine/sheets.js");
 
@@ -122,4 +123,11 @@ it("what is worked out from an empty cell is empty too, until the cell is filled
   const { rows } = box.docs.get(docId).content.sheets[0];
   assert.deepEqual(rows.slice(1).map((row) => row.slice(2).map((cell) => cell.value)), [[null, ""], [null, ""], ["", ""]]);
   assert.deepEqual([rows[1][3].formula, rows[3][3].formula], ['=IF(C2="","",B2-C2)', '=IF(COUNT(D2:D3)=0,"",SUM(D2:D3))']);
+});
+
+it("a sheet that is ordered, or a line for the total, makes a sheet; a question about them does not", () => {
+  const job = (text) => decideJob({ text, attachments: [], doc: null });
+  for (const text of ["Make a spreadsheet: rent 950, food 420, income 2800. What is left?", "Fais un tableur : loyer 950 $, revenu 2 800 $. Combien reste-t-il ?", "Split 90 dollars between Ana and Ben, show it with a total line", "Partage 96 $ entre 3 amis, avec une ligne de total"]) assert.equal(job(text), "new_sheet", text);
+  for (const text of ["How do I make a spreadsheet: with a formula, or without?", "How do I add a total line in Excel 2021?", "What is a total line?", "Split 90 dollars between Ana and Ben"]) assert.equal(job(text), "answer", text);
+  assert.equal(job("Send Ana an email with a total line: 40 and 50"), "new_email");
 });

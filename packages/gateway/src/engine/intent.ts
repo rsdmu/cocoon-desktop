@@ -68,6 +68,10 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 /** « Ten tables and forty chairs », « write to the hall »: tables to sit at, or a message to write. */
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
+/** « Make a spreadsheet: rent 950, food 420. What is left? »: the question is one that the sheet answers. */
+const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})[^?]*[:,.;][^?]*\\?\\s*$`);
+/** « Split 90 $ between Ana and Ben, show it with a total line »: only a table has such a line. */
+const TOTAL_LINE = /\b(?:with|and|add|avec|et|ajoute[rz]?) (?:an? |the |une |la )?(?:totals? (?:line|row)|(?:line|row) (?:for|with|of) the totals?|(?:ligne|rangee) (?:de |du |des |pour le |avec le )?tota(?:l|ux))\b/;
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
 const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`;
 const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${OWN}`);
@@ -226,6 +230,8 @@ export function decideJob(input: IntentInput): Job {
   const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
   const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);
   const email = NEED_EMAIL.test(whole);
+  const wantsTable = !kind && !file && !wantsWords(t) && !N_DOC.test(t) && !N_SLIDES.test(t) && !email && !REPLY.test(t) && (SHEET_FIRST.test(t) || (TOTAL_LINE.test(t) && /\d/.test(t) && !SEND.test(t) && !/^(?:how|what|why|where|when|comment|pourquoi|ou|quand|qu')\b/.test(t)));
+  if (wantsTable) return "new_sheet";
   if (question && !table && !email && !REPLY.test(t)) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
