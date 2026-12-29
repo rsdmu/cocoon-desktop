@@ -64,7 +64,9 @@ export function marksUntil(atoms: Atom[], start: number, belongs: (atom: Atom) =
   return end;
 }
 
-const isNote = ({ node }: Atom): boolean => Boolean(node && isElement(node) && /^w:(footnote|endnote|comment)Reference$/.test(node.name));
+/** The mark of a note, and the end of a field: a word typed inside a field is erased when Word works it out again. */
+const isOfWordBefore = ({ node }: Atom): boolean =>
+  Boolean(node && isElement(node) && (/^w:(footnote|endnote|comment)Reference$/.test(node.name) || (node.name === "w:fldChar" && attr(node, "w:fldCharType") === "end")));
 
 /** Only the words that changed are written again; the others keep their font, link and colour. */
 export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<XmlNode>, look = "", carried?: Carried): void {
@@ -101,7 +103,7 @@ export function setChars(paragraph: XmlElement, chars: NewChar[], dropped: Set<X
     // A picture or a mark that stood before the old words stays before the new ones.
     if (replaced) for (; atoms[at] !== replaced; at += 1) result.push(atoms[at]);
     // The mark of a note stays on the word before it (« audit¹ »), not on those typed after.
-    else if (before) for (const end = marksUntil(atoms, at, isNote); at < end; at += 1) result.push(atoms[at]);
+    else if (before) for (const end = marksUntil(atoms, at, isOfWordBefore); at < end; at += 1) result.push(atoms[at]);
     const like = replaced ?? before ?? after ?? { look, wrap: null };
     const base = lookOfAnswer(paragraph, like);
     // Words typed at the edge of a link are not part of it.
