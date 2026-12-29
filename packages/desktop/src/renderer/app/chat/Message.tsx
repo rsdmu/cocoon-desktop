@@ -124,12 +124,17 @@ function useRetry(message: ChatMessage): [boolean, () => void] {
   return [again, retry];
 }
 
+function Unread({ names, more }: NonNullable<ChatMessage["filesUnread"]>) {
+  const t = useT(chatWords);
+  return <p className="ch-stopped">{t("unread", { files: names.join(", ") + (more ? ` ${t("andMore", { n: more })}` : "") })}</p>;
+}
+
 function Answer({ message, changeSet, tells, approvals, docs, inSight, request, last, canEdit }: MessageProps) {
   const t = useT(chatWords);
   const [again, ask] = useRetry(message);
   const [told, setTold] = useState(false);
   const locale = useLocale();
-  const { steps, compared, remembered, offer, used, filesLeft, filesUnread } = message;
+  const { steps, compared, remembered, offer, used, filesLeft } = message;
   const streaming = message.status === "streaming";
   // What the person stopped did not fail.
   const failedStep = message.status !== "stopped" && steps.some((step) => step.status === "failed");
@@ -161,9 +166,9 @@ function Answer({ message, changeSet, tells, approvals, docs, inSight, request, 
       {!streaming && made && <DocCard docId={made} name={nameOf(made)} />}
       {elsewhere && <ChangeCard changeSet={elsewhere} name={nameOf(elsewhere.docId)} />}
       {approvals.map((approval) => <ApprovalCard key={approval.id} approval={approval} />)}
+      {message.status === "done" && message.filesUnread && <Unread {...message.filesUnread} />}
       {message.status === "stopped" && <p className="ch-stopped">{t("stopped")}</p>}
       {message.status === "done" && filesLeft ? <p className="ch-stopped">{plural(locale, filesLeft, ...counted.left[locale])}</p> : null}
-      {message.status === "done" && filesUnread ? <p className="ch-stopped">{t("unread", { files: filesUnread.names.join(", ") + (filesUnread.more ? ` ${t("andMore", { n: filesUnread.more })}` : "") })}</p> : null}
       {message.status === "failed" && message.error && <Failure error={message.error} request={request} onRetry={mayRetry} />}
       {message.mayChange && last && canEdit && !streaming && <ChangeAct message={message} />}
       {!streaming && <Remembered message={message} />}
