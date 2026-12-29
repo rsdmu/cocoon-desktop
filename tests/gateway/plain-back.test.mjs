@@ -77,6 +77,23 @@ describe("a Markdown file", () => {
   });
 });
 
+describe("a block that is moved", () => {
+  const move = (from, to) => (blocks) => blocks.splice(to, 0, ...blocks.splice(from, 1));
+  it("leaves the others apart, in both formats", () => {
+    for (const format of ["md", "txt"]) for (const [from, to, after] of [[2, 0, "Three.\n\nOne.\n\nTwo.\n"], [0, 2, "Two.\n\nThree.\n\nOne.\n"], [1, 0, "Two.\n\nOne.\n\nThree.\n"]]) assert.equal(saved("One.\n\nTwo.\n\nThree.\n", move(from, to), format).text, after, `${format} ${from} ${to}`);
+  });
+
+  it("takes along what stood before it, and what stood elsewhere stays there", () => {
+    assert.equal(saved("One.\n\n---\n\nTwo.\n\nThree.\n", move(2, 0)).text, "Three.\n\nOne.\n\n---\n\nTwo.\n");
+    assert.equal(saved("\n\nOne.\n\nTwo.\n", (blocks) => blocks.shift()).text, "Two.\n", "no empty line at the top");
+  });
+});
+
+it("a table keeps the way its columns stand", () => {
+  const text = "| Item | Cost |\n|:-----|-----:|\n| Rent | 900 |\n";
+  assert.equal(saved(text, (blocks) => (blocks[0].rows[0][1] = "950")).text, text.replace("900", "950"));
+});
+
 describe("a text file", () => {
   it("keeps its empty lines, its spaces and the way its lines end", () => {
     const text = "Dear all,\r\n\r\n\r\n   Item   1\r\n\tItem 2\r\n   \r\nBye\r\n\r\n";
