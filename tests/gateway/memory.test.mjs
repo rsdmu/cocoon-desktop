@@ -261,6 +261,9 @@ describe("only what the person types is kept", () => {
     for (const line of ["My phone is 418 555-0123", "The order number is 20261227", "I often forget my password", "The card for Luc is in the drawer", "The meeting is on 2027-01-15 at 10:30", "The order number is 123456789"]) assert.equal(isSecret(line), false, line);
     for (const line of ["The gate code is on the blue sheet", "Le code postal est H2X 1Y4", "The project code is 4821", "On compte 1 200 000 visiteurs", "Call the accounts office at 418 555-0123", "The pass is valid until 2027", "The bus pass costs 104 $", "Course code MATH1010"]) assert.equal(isSecret(line), false, line);
     for (const line of ["At the clinic I am ABCD 1234 5678", "It is 4111 1111 1111 1111", "The account at the credit union: 0123456789", "compte 30800 815 7654321", "login ana, pass tulip77", "The code for the garage is 7319", "code d’alarme 9917", "The combination of the safe is 12-34-56"]) assert.equal(isSecret(line), true, line);
+    // Without the word « code ».
+    for (const line of ["The safe opens with 12-34-56", "Le coffre s’ouvre avec 12-34-56", "To open the garage: 7319", "Pour ouvrir la porte : 7319", "Dial 4821 at the gate", "Tapez 4821 pour ouvrir le portail", "To disarm the alarm, 9917", "accès au wifi : tulipe", "The wifi is tulip77", "Le sans-fil : tulipe88"]) assert.equal(isSecret(line), true, line);
+    for (const line of ["The office opens with 12 people", "The door opens at 10:30", "La porte ouvre à 10 h 30", "The gate opens at 1030", "The safe is in room 2045", "Dial 418 555-0123 for the garage", "Use 1200 screws for the door", "Entrez par la porte du 1250 rue Roy", "The garage was built in 1984", "The wifi is slow on the 2nd floor", "The wifi costs 50 $ a month", "The wifi runs at 100mbps", "Wifi : demander à Luc"]) assert.equal(isSecret(line), false, line);
   });
 
   it("from a phone as at the computer: kept, read, deleted, offered, and named in the answer", async () => {
@@ -413,7 +416,8 @@ describe("the lines that serve", () => {
       ["My boss goes to (the old church", "Write to my boss about the budget"], ["Omar goes :) to church", "Write to Omar about the budget"],
       // A name is typed as one likes, and may come after a day.
       ["Omar has cancer", "Write to omar about the ladder"], ["Omar has cancer", "Omar has my ladder, write to him"], ["NOAH has cancer", "Write to NOAH about the budget"], ["Rosa est enceinte", "écris à rosa pour la fête"],
-      ["On Monday Omar starts chemotherapy", "Write to Omar about the budget"], ["In May Ines had an abortion", "Write to Ines about the shop"], ["À Noël Hugo commence sa chimio", "Écris à Hugo au sujet du souper"],
+      ["On Monday Omar starts chemotherapy", "Write to Omar about the budget"], ["In May Ines had an abortion", "Write to Ines about the shop"], ["À Noël Hugo commence sa chimio", "Écris à Hugo au sujet du souper"], ["In Laval Omar goes to rehab", "Write to Omar about the budget"], ["À Laval Omar est en désintox", "Écris à Omar au sujet du budget"],
+      ["My uncle drinks too much", "Write to my uncle about the lunch"], ["Mon oncle boit trop", "Écris à mon oncle au sujet du souper"],
       ["Marie-Ève est syndiquée", "Écris à Marie-Ève pour lui demander le rapport"],
       // Of another thing that is private too.
       ["My client Rosa is a lesbian", "Write to my client Rosa about the vote of the union members"], ["My aunt had a miscarriage", "Write to my aunt about the sale of the church"],
@@ -426,7 +430,7 @@ describe("the lines that serve", () => {
       ["Notre politique de remboursement est de 30 jours", "Écris à Malik au sujet de son remboursement"], ["My brother is called Hugo", "Write an email to my brother"],
       // Of a place, an event or a thing.
       ["The basement of the temple is free on Friday", "Write to Rosa about the basement"], ["Our council votes on the budget on May 3", "Write to the council about the budget"], ["The diabetes clinic opens at 8", "Write to the clinic to book a visit"],
-      ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"],
+      ["Le syndicat tient son assemblée le 12", "Écris un rappel pour l’assemblée"], ["Le centre pour réfugiés ferme à 17 h", "Écris aux bénévoles du centre au sujet de l’horaire"], ["The centre on Oak Street is for refugees", "Write to the centre on Oak Street about the blankets"], ["The cancer centre in New York opens at 8", "Write to the centre to book a visit"],
       ["My neighbour has the tickets of the cancer gala", "Write to my neighbour about the tickets"], ["Ma voisine a la clé du stationnement pour handicapés", "Écris à ma voisine au sujet de la clé"], ["The depression group meets each Monday", "Write to the group about the room"], ["Refugees get the lunch for free", "Write a note about the lunch"], ["Disabled parking is behind the building", "Write to the visitors about the parking"], ["My neighbour has the key of the church hall", "Write to my neighbour about the key"],
       ["If a child is sick, call the school before 8", "Write to the school about the calls"],
     ]) assert.deepEqual(factsFor(request, [line], true), [line], `${line} | ${request}`);
@@ -469,6 +473,12 @@ describe("the lines that serve", () => {
     for (const [now, before] of [["The office closes at 4", "The office closes at 5"], ["Je travaille le mardi", "Je travaille le jeudi"], ["My landlord is Paul Roy", "My landlord is Ana Côté"]]) assert.equal(saysAgain(now, before), "other", now);
     for (const [now, before] of [["The office closes at 4", "The library closes at 4"], ["I work on Tuesdays", "I like the sea"], ["Luc is 12", "Rosa is 14"], ["My daughter Léa is 5", "My daughter Zoé is 8"], ["Mon voisin Luc a un chien", "Mon voisin Omar a un chien"]]) assert.equal(saysAgain(now, before), null, now);
     assert.equal(saysAgain("My daughter Léa is 6", "My daughter Léa is 5"), "other");
+    // A street, with its small words, is one place. A number in the middle may change, and a meeting may move.
+    for (const [now, before] of [["My address is 5 rue des Ormes", "My address is 8 rue du Pin"], ["Mon adresse est le 5, rue des Ormes, Laval", "Mon adresse est le 8, rue du Pin, Lévis"], ["The meeting is in room 5", "The meeting is in room 4"], ["Room 5 holds 25 people", "Room 5 holds 30 people"], ["The meeting is Thursday at 4", "The meeting is Tuesday at 3"], ["The office is open 8 to 4", "The office is open 9 to 5"]]) assert.equal(saysAgain(now, before), "other", now);
+  });
+
+  it("what is said of another room, of another day or of another year replaces nothing", () => {
+    for (const [now, before] of [["Room 5 holds 30 people", "Room 4 holds 20 people"], ["Room 5 is booked by Ana", "Room 6 is booked by Ana"], ["La salle 5 contient 30 personnes", "La salle 4 contient 20 personnes"], ["L’appartement 3 est loué à Luc", "L’appartement 4 est loué à Ana"], ["On Mondays the pool opens at 6", "On Saturdays the pool opens at 9"], ["Le mardi je commence à 9 h", "Le jeudi je commence à 10 h"], ["The budget for 2026 is 5000 $", "The budget for 2027 is 6000 $"], ["Le budget de 2026 est de 5000 $", "Le budget de 2027 est de 6000 $"]]) assert.deepEqual([saysAgain(now, before), saysAgain(before, now)], [null, null], now);
   });
 
   it("are found in little time among a thousand", () => {

@@ -94,12 +94,28 @@ export function standingIn(lines: readonly string[], written: string, given: str
 const SEVERAL = /\b(?:daughters?|sons?|child|children|kids?|friends?|colleagues?|coworkers?|neighbou?rs?|clients?|customers?|brothers?|sisters?|cousins?|aunts?|uncles?|cats?|dogs?|filles?|fils|enfants?|amie?s?|collegues?|voisine?s?|cliente?s?|freres?|soeurs?|cousine?s?|tantes?|oncles?|chatte?s?|chats?|chiens?|chiennes?)\b/;
 const namesOf = (marks: string[]): string => marks.filter((mark) => /^\p{L}/u.test(mark) && !new RegExp(DAYS.source).test(mark)).join(" ");
 
+/** « Room 5 holds 30 people »: the number is the name of the thing, and room 4 is another. */
+const NUMBERED = /^(?:(?:the|our|my|in|on|at|for|la|le|les|notre|nos|mon|ma|mes|dans|au|a|pour|sur) |l')*((?:class|meeting )?room|(?:floor|apartment|apt|unit|suite|office|building|block|tower|door|gate|locker|lot|space|spot|table|bed|desk|bus|train|line|route|highway|exit|group|team|section|class|grade|level|phase|step|chapter|store|site|court|field|machine|printer|account|local|chambre|etage|appartement|logement|bureau|batiment|bloc|tour|porte|casier|place|lit|autobus|ligne|sortie|groupe|equipe|classe|niveau|etape|chapitre|magasin|terrain|imprimante|compte|salle)) (?:no\.? ?|number |numero |# ?)?(\d+)\b/;
+/** « On Tuesdays », « Le mardi, … », « for 2026 »: what is true of a time says nothing of another. Not « The meeting is Tuesday at 3 », which moves. */
+const TIMES = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b|(?<=^(?:on|every|each|le|chaque|tous les) )(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?)\b|(?<=\b(?:for|of|in|pour|de|en) )(?:19|20)\d\d\b/g;
+/** « 8, rue du Pin »: with its small words, one place. */
+const STREET = /\b\d+[a-z]?,? (?:rue|avenue|av\.|boulevard|boul\.|chemin|ch\.|place|rang|route|all[ée]e|c[ôo]te|mont[ée]e|impasse|ruelle|quai|croissant) [^.,;:]+/gi;
+
+/** Of another thing, or of another time: both stay. */
+function isAside(now: string, before: string, mine: readonly string[], theirs: readonly string[]): boolean {
+  const [one, other] = [now, before].map((line) => NUMBERED.exec(fold(line)));
+  if (one && other && one[2] !== other[2]) return true;
+  const [when, then] = [now, before].map((line) => (fold(line).match(TIMES) ?? []).map((time) => time.replace(/s$/, "")));
+  const rest = (marks: readonly string[], times: string[]): string => marks.filter((mark) => !times.includes(fold(mark))).join(" ");
+  return when!.length > 0 && then!.length > 0 && when!.join() !== then!.join() && rest(mine, when!) !== rest(theirs, then!);
+}
+
 /** « The office closes at 4 pm », after « The office closes at 5 pm »: the same thing with another figure, day or name. */
 export function saysAgain(now: string, before: string): "same" | "other" | null {
   if (words(now).join(" ") === words(before).join(" ")) return "same";
   const [mine, theirs] = [marksOf(now), marksOf(before)];
-  if (SEVERAL.test(fold(now)) && namesOf(mine) !== namesOf(theirs)) return null;
-  const without = (line: string, marks: string[]): string => words(line).filter((word) => !marks.some((mark) => words(mark).includes(word) || word === `${mark}s`) && !/^(?:am|pm|h|mr|mrs|ms|m|mme|now|maintenant)$/.test(word)).join(" ");
+  if ((SEVERAL.test(fold(now)) && namesOf(mine) !== namesOf(theirs)) || isAside(now, before, mine, theirs)) return null;
+  const without = (line: string, marks: string[]): string => words(line.replace(STREET, " ")).filter((word) => !marks.some((mark) => words(mark).includes(word) || word === `${mark}s`) && !/^(?:am|pm|h|mr|mrs|ms|m|mme|now|maintenant)$/.test(word)).join(" ");
   const rest = without(now, mine);
   return mine.length && theirs.length && rest.split(" ").length >= 2 && rest === without(before, theirs) ? "other" : null;
 }
