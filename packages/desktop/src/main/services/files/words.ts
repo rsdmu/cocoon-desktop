@@ -31,6 +31,10 @@ export const warn = {
   csvOneSheet: w("Only the first sheet is in a CSV file.", "Un fichier CSV ne contient que la première feuille."),
   sourceGone: w("The original file could not be used. A new file was made, without the original styles.", "Le fichier d’origine n’a pas pu être utilisé. Un nouveau fichier a été créé, sans les styles d’origine."),
   imageLost: w("A picture could not be added. Its description is there instead.", "Une image n’a pas pu être ajoutée. Sa description la remplace."),
+  unsurePlace: w(
+    "A link, a note or a picture may be missing or in the wrong place, because the words around it moved. Check the Word file.",
+    "Un lien, une note ou une image peut manquer ou être au mauvais endroit, parce que les mots autour ont changé de place. Vérifiez le fichier Word.",
+  ),
   webp: w("A WebP picture is in the file. Some programs, among them older versions of Word, do not show this format.", "Une image WebP est dans le fichier. Certains logiciels, dont d’anciennes versions de Word, n’affichent pas ce format."),
   undrawn: (labels: string) =>
     w(`These answers may not show in full on the form, though they are in the file: ${labels}. Shorten them, or look at them before you send it.`, `Ces réponses peuvent ne pas paraître au complet sur le formulaire, même si elles sont dans le fichier : ${labels}. Raccourcissez-les, ou vérifiez-les avant de l’envoyer.`),
