@@ -6,13 +6,14 @@ import csv
 import io
 import itertools
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from cocoon_adapters import pdf_text
 from cocoon_adapters.pdf_layout import Box, Line, Word, union
@@ -432,12 +433,26 @@ def _extract_pptx(canonical: Path) -> list[dict[str, Any]]:
     return pages
 
 
+CSV_FIELD = re.compile(
+    r'''(?:"((?:[^"]++|"")*+)"|[ \u00a0\u202f]+"((?:[^"\n]++|"")*+)"[ ]*(?=[,\n]|\Z))?([^,\n]*)(,|\n|\Z)'''
+)
+"""« "1,250.50" », then what follows its quotes. After a space, they count only when they go round the whole field, on its line. One that never closes is a sign like another: `csv` would take the rest of the file for one field, and stop at 131,072 signs."""
+
+
+def _csv_rows(raw: str) -> Iterator[list[str]]:
+    row: list[str] = []
+    for field in CSV_FIELD.finditer(raw):
+        row.append((field[1] or field[2] or "").replace('""', '"') + field[3])
+        if field[4] != ",":
+            yield row
+            row = []
+
+
 def _extract_text_file(canonical: Path) -> list[dict[str, Any]]:
     raw = canonical.read_text(encoding="utf-8", errors="replace")
     if canonical.suffix.lower() == ".csv":
-        reader = csv.reader(io.StringIO(raw), skipinitialspace=True)
         lines: list[dict[str, Any]] = []
-        for idx, row in enumerate(reader, start=1):
+        for idx, row in enumerate(_csv_rows(raw), start=1):
             joined = " | ".join(col.strip() for col in row if col.strip())
             if joined:
                 lines.append({"lineNumber": idx, "text": joined, "location": f"line {idx}"})
