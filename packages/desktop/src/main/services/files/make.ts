@@ -104,7 +104,8 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
         return done(await host.printPdf(printPage(doc, locale, images)), leftIn(doc));
       }
       if (content.kind === "sheet" && format === "xlsx") {
-        return done(await office.writeSheet(content.sheets, await originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale));
+        const { bytes, warnings } = await office.writeSheet(content.sheets, await originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale);
+        return done(bytes, warnings);
       }
       if (content.kind === "sheet") {
         const first = content.sheets[0] ?? { id: "empty", name: "", rows: [], charts: [] };
