@@ -75,8 +75,12 @@ const openTo = (settings: SettingsPort, sessions: Pick<SessionsPort, "remembers"
   return useMemory ? "open" : "off";
 };
 
+/** Without the daily review nothing comes back by itself: then nothing is noted of what is deleted. */
+const noting = (settings: SettingsPort, sessions: Pick<SessionsPort, "get" | "getMessage">) => (kept: Stored, lines: readonly Line[]): Stored["gone"] => (settings.get().memoryDaily ? forgetting(kept, lines, sessions) : kept.gone);
+
 /** What the person asked to remember, sealed in the vault with their conversations. */
 export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "remembered" | "getMessage" | "putMessage"> }): MemoryPort {
+  const gone = noting(settings, sessions);
   let kept = readRecord(vault);
   const save = (next: Stored): void => {
     writeRecord(vault, next);
@@ -117,7 +121,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     if (isFull(kept)) throw new GatewayError("bad_request", REFUSED.full);
     const at = new Date().toISOString();
     const made: Line = { id: newId("mem"), text: line, createdAt: at, ...(session ? { session } : {}) };
-    save({ ...kept, gone: askedAgain(kept, line), lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at, replacedBy: made.id } : one)), made] });
+    save({ ...kept, gone: askedAgain(kept, line, sessions), lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at, replacedBy: made.id } : one)), made] });
     return { id: made.id, text: line, where: "memory" };
   }
 
@@ -126,7 +130,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     const patch = before && giveBack(settings.get(), before);
     if (patch) settings.patch(patch);
     const line = kept.lines.find((one) => one.id === id);
-    if (before || line) save({ ...kept, gone: forgetting(kept, line ? [line.text] : []), lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
+    if (before || line) save({ ...kept, gone: gone(kept, line ? [line] : []), lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
   }
 
   /** A line that was deleted, as it was; and what was said since holds. */
@@ -135,7 +139,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     if (isFull(kept)) throw new GatewayError("bad_request", REFUSED.full);
     const since = line.replacedAt ? undefined : now().find(({ text }) => saysAgain(text, line.text));
     if (since && saysAgain(since.text, line.text) === "same") return;
-    save({ ...kept, gone: askedAgain(kept, line.text), lines: [...kept.lines, since ? { ...line, replacedAt: since.createdAt, replacedBy: since.id } : line] });
+    save({ ...kept, gone: askedAgain(kept, line.text, sessions), lines: [...kept.lines, since ? { ...line, replacedAt: since.createdAt, replacedBy: since.id } : line] });
   }
 
   /** Writes what became of it under the message, and gives the message back. */
@@ -212,15 +216,15 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     remove(id) {
       const line = find(id);
-      save({ ...kept, gone: forgetting(kept, [line.text]), lines: without(kept.lines, id, false) });
+      save({ ...kept, gone: gone(kept, [line]), lines: without(kept.lines, id, false) });
       return line;
     },
 
     // What was read stays read, and what was deleted stays so: an empty memory begins now.
-    clear: () => save({ ...kept, lines: [], before: [], offered: [], reviews: [], gone: forgetting(kept, kept.lines.map(({ text }) => text)), read: readUpTo(sessions.remembered()) }),
+    clear: () => save({ ...kept, lines: [], before: [], offered: [], reviews: [], gone: gone(kept, kept.lines), read: readUpTo(sessions.remembered()) }),
 
     mayRead: (who) => settings.get().memoryDaily && open(who) === "open",
-    ...reviewing({ now: () => kept, save, sessions, isOn: () => settings.get().useMemory && settings.get().memoryDaily }),
+    ...reviewing({ now: () => kept, save, sessions, settings }),
 
     isSecret,
   };

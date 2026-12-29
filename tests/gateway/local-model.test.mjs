@@ -73,6 +73,52 @@ describe("the local model", () => {
     assert.equal(model.ready(), true);
     assert.equal(new ThoughtFilter().push("a < b"), "a < b");
   });
+  it("does what waits for a quiet moment, only while it is loaded, and stops for the next request", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const settled = async () => { for (let i = 0; i < 5; i += 1) await new Promise((done) => setImmediate(done)); };
+    const seen = [];
+    const runtime = { getActiveAdapter: () => ({ id: "x" }), isTuned: () => false, streamChatCompletion: async () => ({ content: "ok" }), health: async () => ({ baseUrl: "http://127.0.0.1:9", modelFilename: "inkling.gguf", contextTokens: 8192 }) };
+    const own = { ...bridge(null, root), isLoaded: true, acquireWarmLlamaSession: async () => ({ runtime, maxOutputTokens: 100, signal: new AbortController().signal, release: () => undefined }), dispose: async () => void seen.push("left") };
+    const model = createLocalModel({ bridge: own });
+    let due = true;
+    let work = async () => undefined;
+    model.atRest({ isDue: (leaving) => (seen.push(leaving ? "leaving?" : "quiet?"), due), run: (local, signal) => (seen.push(`read with ${local.profile.family}`), work(signal)) });
+    const after = async (minutes) => (t.mock.timers.tick(minutes * 60_000), await settled());
+
+    await model.generate(input());
+    await settled();
+    await after(2);
+    assert.deepEqual(seen, []);
+    await after(1);
+    assert.deepEqual(seen, ["quiet?", "read with inkling"]);
+    due = false;
+    await after(12);
+    assert.deepEqual(seen.splice(0), ["quiet?", "read with inkling", "leaving?", "left"]);
+
+    // The person asks for something while it reads: it stops, and the model stays.
+    due = true;
+    let stopped = false;
+    work = (signal) => new Promise((_, no) => signal.addEventListener("abort", () => ((stopped = true), no(new Error("stopped")))));
+    await model.generate(input());
+    await settled();
+    await after(3);
+    assert.equal(stopped, false);
+    assert.equal(await model.generate(input()), "ok");
+    assert.equal(stopped, true);
+    // One that fails does not keep the model there.
+    work = async () => { throw new TypeError("x"); };
+    await settled();
+    seen.length = 0;
+    await after(15);
+    assert.equal(seen.at(-1), "left");
+    // Not loaded any more, for a meeting: it is not loaded for this.
+    await model.generate(input());
+    await settled();
+    own.isLoaded = false;
+    seen.length = 0;
+    await after(3);
+    assert.deepEqual(seen, []);
+  });
   it("is loaded when the person begins to write, and leaves the memory a quarter of an hour after its last work", async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const dir = path.join(root, "warm");

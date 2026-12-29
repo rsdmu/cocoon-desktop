@@ -64,6 +64,10 @@ export class AdapterBridge {
     this.paths = paths;
   }
 
+  get isLoaded(): boolean {
+    return this.warm !== null;
+  }
+
   /** Lets the model go, even while it loads. A request that waits for it asks again, unless it was cancelled. */
   async dispose(): Promise<void> {
     this.warm = null;

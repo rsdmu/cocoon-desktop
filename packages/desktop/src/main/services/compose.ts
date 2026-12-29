@@ -45,7 +45,6 @@ import { createVoice } from "./voice/index.js";
  * the work, what reaches outside, the doors. Two services that need each other meet through `later`.
  */
 
-const REVIEW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ROOMY = 23 * 1024 ** 3;
 
@@ -227,6 +226,8 @@ export function compose(input: ComposeInput): Composed {
   const gateway = createGateway(services, { rendererDir: paths.rendererDir, ...ports });
   lateGateway.set(gateway);
 
+  model.atRest?.({ isDue: (leaving) => memory.isReviewDue(leaving), run: (local, signal) => memory.review({ model: local, signal }) });
+
   const stops = [system.onModel((_status, progress) => bus.emit({ type: "model", status: system.model(), progress }))];
   let port = 0;
   let disposing: Promise<void> | null = null;
@@ -248,18 +249,6 @@ export function compose(input: ComposeInput): Composed {
       const daily = setInterval(sweep, DAY_MS);
       daily.unref();
       stops.push(() => clearInterval(daily));
-      const review = () => {
-        try {
-          memory.review();
-        } catch (error) {
-          console.error("[memory] the daily review could not be made", error);
-        }
-      };
-      review();
-      // A new day is seen within ten minutes. The review is code alone, and takes a few milliseconds.
-      const reviews = setInterval(review, REVIEW_MS);
-      reviews.unref();
-      stops.push(() => clearInterval(reviews));
       port = (await gateway.start()).port;
       // Word and phones find their way again after a restart. A port taken since must not stop the rest.
       if (word.shouldListen()) await gateway.startWord().catch(() => undefined);

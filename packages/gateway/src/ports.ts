@@ -264,6 +264,11 @@ export interface ModelPort {
   local?(signal: AbortSignal): Promise<LocalModel | null>;
   /** The person begins to write: what takes time to load is loaded now. */
   warm?(): void;
+  /**
+   * What is done while nobody asks for anything: some minutes after the last request, and once more just before the
+   * model leaves (`leaving`). The next request stops it. The model is never loaded for it.
+   */
+  atRest?(work: { isDue(leaving: boolean): boolean; run(model: LocalModel, signal: AbortSignal): Promise<unknown> }): void;
   dispose(): Promise<void>;
 }
 
@@ -297,8 +302,10 @@ export interface MemoryPort {
   clear(): void;
   /** May what is typed here now be read by the daily review? */
   mayRead(input: { sessionId: string; device: Device }): boolean;
-  /** Reads what was typed since the last time, once a day at most. Null when it changed nothing. */
-  review(now?: Date): MemoryReview | null;
+  /** Is there something to read for today? `leaving`: the model is about to leave the memory of the computer, the best moment. */
+  isReviewDue(leaving: boolean, at?: Date): boolean;
+  /** Reads what was typed since the last time, once a day at most. Null when it changed nothing. Stopped, it changes nothing. */
+  review(input: { model: LocalModel; signal: AbortSignal; at?: Date }): Promise<MemoryReview | null>;
   lastReview(): MemoryReview | null;
   undoReview(id: string): void;
 }

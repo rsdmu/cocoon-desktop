@@ -1,60 +1,68 @@
-import { createEvidence } from "@cocoon/harness";
+import type { LocalModel } from "@cocoon/harness";
 import { newId, type ChatMessage, type MemoryReview, type SessionDetail } from "@cocoon/shared";
-import { asksIn } from "./apart.js";
+import { GatewayError, type MemoryPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import { saysAgain } from "./choice.js";
-import { factIn, lineOf, mayStayByItself, takesBack, type Fact } from "./facts.js";
-import { fold, keywords } from "../engine/language.js";
-import { GatewayError, type MemoryPort, type SessionsPort } from "../ports.js";
-import { forgetting, newReviewId, wasDeleted, type Line, type Review, type Stored } from "./record.js";
+import { clausesOf, lineOf, type Clause } from "./clauses.js";
+import { MOST_BESIDE, pointed } from "./daily.js";
+import { forgetting, goneFrom, shared, wasDeleted, type Line, type Review, type Stored } from "./record.js";
 
 /**
- * Once a day, what the person typed since the last time is read again, by code. It keeps their own sentence or nothing,
- * joins what was said twice, and lets the newest of two that disagree serve. No model, and nothing is deleted.
+ * Once a day, what the person typed since the last time is read again. Code chooses the sentences that may be read,
+ * the model points at those that last, and code keeps them as they were typed, joins what was said twice, and lets the
+ * newest of two that disagree serve. Nothing is deleted.
  */
 const A_DAY = 5;
 const BY_ITSELF = 300;
 const MOST_REVIEWS = 60;
-const LONGEST_MESSAGE = 1500;
-const MOST_LINES = 6;
-
-/** What is made up, or said for somebody else. */
-const NOT_THEIRS = /\b(?:story|stories|poem|novel|characters?|role-?play|pretend|imagine|dialogue|fiction|jokes?|songs?|lyrics|scene|example|on behalf of|as if|histoires?|poemes?|romans?|personnages?|fais semblant|jeu de role|blagues?|chansons?|scenes?|exemples?|au nom de|de la part de|comme si)\b/;
-
-const evidence = createEvidence();
-/** The sentences that tell something, up to a colon or a quotation: what stands after is of a text. */
-function sentencesOf(text: string): string[] {
-  if (text.length > LONGEST_MESSAGE || text.split("\n").length > MOST_LINES || NOT_THEIRS.test(fold(text))) return [];
-  const own = text.split(/(?<!\d):|:(?!\d)|[«“"]/)[0]!;
-  // The sentence that a colon or a quotation cuts is not whole.
-  const cut = own.length < text.length;
-  const all = own.split("\n").flatMap((line) => evidence.sentences(line));
-  return (cut ? all.slice(0, -1) : all).filter((one) => !asksIn(one));
-}
+/** What the model reads at a time, and how many times in one day: the rest waits for the day after. */
+const SENTENCES = 24;
+const LETTERS = 6000;
+const MOST_PARTS = 4;
 
 type Conversation = Pick<SessionDetail, "id" | "title" | "messages">;
-interface Typed { message: ChatMessage; session: { id: string; title: string } }
+interface Typed { message: ChatMessage; session: NonNullable<Line["session"]>; clauses: Clause[] }
+/** What the model pointed at: a sentence, and the line that it replaces or ends. */
+interface Found { typed: Typed; clause: Clause; act: "keep" | "change" | "end"; line?: Line }
 
 /** What was typed since, the oldest first. Only messages with the mark: all typed, while the memory was open. */
-function typedSince(sessions: readonly Conversation[], read: Stored["read"]): Typed[] {
-  return sessions
-    .flatMap(({ id, title, messages }) => messages.slice(messages.findIndex((one) => one.id === read[id]) + 1).filter((one) => one.role === "user" && one.typed).map((message) => ({ message, session: { id, title } })))
+const typedSince = (sessions: readonly Conversation[], read: Stored["read"]): Typed[] =>
+  sessions
+    .flatMap(({ id, title, messages }) => messages.slice(messages.findIndex((one) => one.id === read[id]) + 1).filter((one) => one.role === "user" && one.typed).map((message) => ({ message, session: { id, title }, clauses: clausesOf(message.text) })))
     .sort((a, b) => a.message.createdAt.localeCompare(b.message.createdAt));
+
+/** Some messages at a time. One that holds nothing to read is not shown. */
+function partsOf(typed: readonly Typed[]): Typed[][] {
+  const parts: Typed[][] = [];
+  let [sentences, letters] = [Infinity, Infinity];
+  for (const one of typed.filter(({ clauses }) => clauses.length)) {
+    if (sentences + one.clauses.length > SENTENCES || letters + one.message.text.length > LETTERS) {
+      parts.push([]);
+      [sentences, letters] = [0, 0];
+    }
+    parts.at(-1)!.push(one);
+    sentences += one.clauses.length;
+    letters += one.message.text.length;
+  }
+  return parts;
 }
 
-const isSame = (a: Fact, b: Fact): boolean => a.about === b.about && a.says.length === b.says.length && a.says.every((one) => b.says.includes(one));
-/** Another day and another hour: a second time of the same thing, and not a change. */
-const isAnother = (a: Fact, b: Fact): boolean => a.several || (a.about.startsWith("time:") && !a.says.some((one) => b.says.includes(one)) && a.says.length > 1 && b.says.length > 1);
+const serves = (line: Line): boolean => !line.replacedAt;
+/** The lines that speak of what a part speaks of, the closest first. */
+const beside = (part: readonly Typed[], lines: readonly Line[]): Line[] =>
+  lines.filter(serves)
+    .map((line) => ({ line, near: Math.max(...part.flatMap(({ clauses }) => clauses.map(({ text }) => shared(line.text, text)))) }))
+    .filter(({ near }) => near > 0).sort((a, b) => b.near - a.near).slice(0, MOST_BESIDE).map(({ line }) => line);
 
 /** One review at work on a copy of the lines. */
 class Reading {
-  readonly id = newReviewId();
+  readonly id = newId("rv");
   readonly added: string[] = [];
   readonly before = new Map<string, Line>();
   replaced = 0;
   merged = 0;
   lines: Line[];
 
-  constructor(private readonly stored: Stored, private readonly at: string) {
+  constructor(stored: Stored, private readonly gone: ReadonlyArray<{ text: string }>, private readonly at: string) {
     this.lines = [...stored.lines];
   }
 
@@ -67,33 +75,28 @@ class Reading {
     this.replaced += 1;
   }
 
-  /** « Choir is not on Wednesdays any more »: the line that it takes back no longer serves. */
-  takeBack(sentence: string): void {
-    const fact = factIn(lineOf(sentence));
-    for (const line of this.lines) {
-      if (!line.byItself || line.replacedAt) continue;
-      const own = factIn(line.text);
-      if ((fact?.ends && own && isSame(fact, own)) || takesBack(sentence, line.text, keywords)) this.end(line, this.id);
-    }
-  }
-
-  take(text: string, session: Line["session"]): void {
-    const fact = factIn(text);
-    if (!fact || fact.ends) return;
-    const active = this.lines.filter((line) => !line.replacedAt).map((line) => ({ line, own: factIn(line.text) }));
-    const same = active.find(({ line, own }) => saysAgain(text, line.text) === "same" || (own && isSame(fact, own)));
-    if (same) {
-      this.merged += 1;
-      if (same.line.byItself) this.set(same.line, { ...same.line, text, createdAt: this.at, ...(session ? { session } : {}) });
+  take({ act, clause, typed: { session }, line: named }: Found): void {
+    const active = this.lines.filter(serves);
+    // It may have changed, or gone, while the model read. What the person asked for or corrected is theirs alone.
+    const target = named && active.find((one) => one.id === named.id && one.text === named.text);
+    if (act === "end") {
+      if (clause.ends && target?.byItself && shared(target.text, clause.text) >= 0.5) this.end(target, this.id);
       return;
     }
-    const others = active.filter(({ line, own }) => (own ? own.about === fact.about && !isAnother(fact, own) : saysAgain(text, line.text) === "other"));
-    // What the person asked for, or corrected, is theirs alone.
-    if (others.some(({ line }) => !line.byItself) || wasDeleted(this.stored, text)) return;
-    if (active.filter(({ line }) => line.byItself).length - others.length >= BY_ITSELF) return;
+    if (clause.ends) return;
+    const text = lineOf(clause.text);
+    const same = active.find((one) => saysAgain(text, one.text) === "same");
+    if (same) {
+      this.merged += 1;
+      if (same.byItself) this.set(same, { ...same, text, createdAt: this.at, session });
+      return;
+    }
+    const others = active.filter((one) => saysAgain(text, one.text) === "other" || (act === "change" && one === target));
+    if (others.some((one) => !one.byItself) || wasDeleted(text, this.gone)) return;
+    if (active.filter(({ byItself }) => byItself).length - others.length >= BY_ITSELF) return;
     const id = newId("mem");
-    for (const { line } of others) this.end(line, id);
-    this.lines = [...this.lines, { id, text, createdAt: this.at, byItself: true, ...(session ? { session } : {}) }];
+    for (const one of others) this.end(one, id);
+    this.lines = [...this.lines, { id, text, createdAt: this.at, byItself: true, session }];
     this.added.push(id);
   }
 }
@@ -101,35 +104,38 @@ class Reading {
 const dayOf = (now: Date): string => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
 /** The record after the review of this day. The lines and what was read are written together, or not at all. */
-function reviewed(stored: Stored, sessions: readonly Conversation[], now: Date): Stored {
-  const reading = new Reading(stored, now.toISOString());
-  const read = Object.fromEntries(Object.entries(stored.read).filter(([id]) => sessions.some((one) => one.id === id)));
-  for (const { message, session } of typedSince(sessions, stored.read)) {
+function reviewed(stored: Stored, sessions: Reviewing["sessions"], typed: readonly Typed[], found: readonly Found[], now: Date): Stored {
+  const there = sessions.remembered();
+  const gone = goneFrom(stored.gone, sessions);
+  const reading = new Reading(stored, gone, now.toISOString());
+  const read = Object.fromEntries(Object.entries(stored.read).filter(([id]) => there.some((one) => one.id === id)));
+  for (const { message, session } of typed) {
+    // A message is read whole; those after it wait for the day after.
     if (reading.added.length >= A_DAY) break;
-    for (const sentence of sentencesOf(message.text)) {
-      reading.takeBack(sentence);
-      const line = lineOf(sentence);
-      if (reading.added.length < A_DAY && mayStayByItself(line)) reading.take(line, session);
-    }
+    // Its conversation was deleted, or left the memory, while the model read.
+    if (!there.some(({ id, messages }) => id === session.id && messages.some((one) => one.id === message.id))) continue;
+    for (const one of found) if (one.typed.message.id === message.id) reading.take(one);
     read[session.id] = message.id;
   }
   const { id, added, replaced, merged, lines } = reading;
   const review: Review = { id, at: now.toISOString(), added, before: [...reading.before.values()], replaced, merged };
-  return { ...stored, lines, read, day: dayOf(now), reviews: added.length || review.before.length ? [...stored.reviews, review].slice(-MOST_REVIEWS) : stored.reviews };
+  return { ...stored, lines, read, gone: gone.map(({ mark }) => mark), day: dayOf(now), reviews: added.length || review.before.length ? [...stored.reviews, review].slice(-MOST_REVIEWS) : stored.reviews };
 }
 
-/** Takes back what a review did, and leaves what the person did since. The lines that go do not come back by themselves. */
-function withoutReview(stored: Stored, id: string): { lines: Line[]; went: string[] } | null {
-  const review = stored.reviews.find((one) => one.id === id);
-  if (!review) return null;
-  const ours = new Set([id, ...review.added]);
-  const isGone = (line: Line): boolean => review.added.includes(line.id) && line.byItself === true;
-  const lines = stored.lines.filter((line) => !isGone(line)).map((line) => {
+/** Takes back what the last review did, and leaves what the person did since. */
+function withoutLast(stored: Stored, review: Review): { lines: Line[]; went: Line[] } {
+  const ours = new Set([review.id, ...review.added]);
+  const went = stored.lines.filter((line) => line.byItself && review.added.includes(line.id));
+  const stay = stored.lines.filter((line) => !went.includes(line));
+  const lines = stay.map((line) => {
     const was = review.before.find((one) => one.id === line.id);
-    const untouched = line.byItself && (line.replacedBy ? ours.has(line.replacedBy) : line.createdAt === review.at);
-    return was && untouched ? was : line;
+    if (!was || !line.byItself || !(line.replacedBy ? ours.has(line.replacedBy) : line.createdAt === review.at)) return line;
+    // What took its place was replaced in its turn, or the person said otherwise since: that holds.
+    const next = stored.lines.find((one) => one.id === line.replacedBy)?.replacedBy;
+    const newer = stay.find((one) => one.id === next) ?? stay.find((one) => serves(one) && one !== line && saysAgain(one.text, was.text) !== null);
+    return newer && !was.replacedAt ? { ...was, replacedAt: newer.createdAt, replacedBy: newer.id } : was;
   });
-  return { lines, went: stored.lines.filter(isGone).map(({ text }) => text) };
+  return { lines, went };
 }
 
 /** The last message of each conversation: all of it counts as read. */
@@ -138,30 +144,59 @@ export const readUpTo = (sessions: readonly Conversation[]): Stored["read"] => O
 interface Reviewing {
   now(): Stored;
   save(next: Stored): void;
-  sessions: Pick<SessionsPort, "remembered">;
-  isOn(): boolean;
+  sessions: Pick<SessionsPort, "remembered" | "get" | "getMessage">;
+  settings: SettingsPort;
 }
 
 /** The review of the day, and the way back. */
-export function reviewing({ now, save, sessions, isOn }: Reviewing): Pick<MemoryPort, "review" | "lastReview" | "undoReview"> {
+export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<MemoryPort, "isReviewDue" | "review" | "lastReview" | "undoReview"> {
+  const isOn = (): boolean => settings.get().useMemory && settings.get().memoryDaily;
   const lastReview = (): MemoryReview | null => {
     const { reviews, lines } = now();
     const last = reviews.at(-1);
-    return last ? { id: last.id, at: last.at, added: last.added.length, replaced: last.replaced, merged: last.merged, full: lines.filter((line) => line.byItself && !line.replacedAt).length >= BY_ITSELF } : null;
+    return last ? { id: last.id, at: last.at, added: last.added.length, replaced: last.replaced, merged: last.merged, full: lines.filter((line) => line.byItself && serves(line)).length >= BY_ITSELF } : null;
   };
+
+  /** Each part, beside the lines that it speaks of. */
+  async function findIn(parts: readonly Typed[][], model: LocalModel, signal: AbortSignal): Promise<Found[]> {
+    const found: Found[] = [];
+    for (const part of parts) {
+      const lines = beside(part, now().lines);
+      const all = part.flatMap((typed) => typed.clauses.map((clause) => ({ typed, clause })));
+      const picks = await pointed(model, { messages: part.map(({ message, clauses }) => ({ text: message.text, clauses })), lines: lines.map(({ text }) => text), locale: settings.get().locale, signal });
+      signal.throwIfAborted();
+      for (const { act, clause, line } of picks ?? []) found.push({ ...all[clause]!, act, ...(line === undefined ? {} : { line: lines[line]! }) });
+    }
+    return found;
+  }
+
   return {
     lastReview,
-    review(at = new Date()) {
+    isReviewDue(leaving, at = new Date()) {
+      if (!isOn() || now().day === dayOf(at)) return false;
+      // Before the model leaves, nothing is lost by it. Somebody who always closes Cocoon sooner is not forgotten.
+      const yesterday = new Date(at.getFullYear(), at.getMonth(), at.getDate() - 1);
+      return (leaving || now().day < dayOf(yesterday)) && typedSince(sessions.remembered(), now().read).length > 0;
+    },
+    async review({ model, signal, at = new Date() }) {
       if (!isOn() || now().day === dayOf(at)) return null;
+      const typed = typedSince(sessions.remembered(), now().read);
+      const parts = partsOf(typed);
+      const today = parts.slice(0, MOST_PARTS);
+      const rest = parts[MOST_PARTS]?.[0];
+      const found = await findIn(today, model, signal);
+      // It may have been switched off meanwhile.
+      if (!isOn()) return null;
       const before = lastReview()?.id;
-      save(reviewed(now(), sessions.remembered(), at));
+      save(reviewed(now(), sessions, rest ? typed.slice(0, typed.indexOf(rest)) : typed, found, at));
       const last = lastReview();
       return last && last.id !== before ? last : null;
     },
     undoReview(id) {
-      const undone = withoutReview(now(), id);
-      if (!undone) throw new GatewayError("not_found", { en: "This review can no longer be undone.", fr: "Cette mise à jour ne peut plus être annulée." });
-      save({ ...now(), lines: undone.lines, gone: forgetting(now(), undone.went), reviews: now().reviews.filter((one) => one.id !== id) });
+      const review = now().reviews.at(-1);
+      if (review?.id !== id) throw new GatewayError("not_found", { en: "This review can no longer be undone.", fr: "Cette mise à jour ne peut plus être annulée." });
+      const { lines, went } = withoutLast(now(), review);
+      save({ ...now(), lines, gone: forgetting(now(), went, sessions), reviews: now().reviews.slice(0, -1) });
     },
   };
 }
