@@ -9,10 +9,11 @@ import { writeMail } from "./mail.js";
 import { isRefusal, type Office } from "./office.js";
 import type { Opener } from "./open.js";
 import { printPage } from "./page.js";
+import { writeBack } from "./plainBack.js";
 import { decode, readText, writeCsv, writeMarkdown, writeText } from "./plain.js";
 import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
 import { fail } from "./refusals.js";
-import { warn } from "./words.js";
+import { STAYS, warn } from "./words.js";
 
 /** From the work on the left to the bytes of a file. */
 export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images, original?: () => Buffer | null) => Promise<Rendered>;
@@ -37,6 +38,12 @@ function blocksOf(content: DocContent): Extract<DocContent, { kind: "text" }>["b
     ...(s.chart ? [{ id: `${s.id}_c`, type: "table" as const, headers: ["", ...s.chart.series.map((x) => x.name)], rows: s.chart.labels.map((l, i) => [l, ...s.chart!.series.map((x) => String(x.values[i] ?? ""))]), author: s.author }] : []),
     ...(s.notes ? [{ id: `${s.id}_n`, type: "quote" as const, runs: [{ text: s.notes }], author: s.author }] : []),
   ]);
+}
+
+/** What was opened stays in its own file: a PDF or a text made from here does not hold it. */
+function leftIn(doc: CanvasDoc): Bilingual[] {
+  const parts = STAYS.filter(([told]) => doc.warnings.some(({ en }) => en === told.en)).map(([, part]) => part);
+  return parts.length ? [warn.leftOut(parts.map(({ en }) => en).join(", "), parts.map(({ fr }) => fr).join(", "))] : [];
 }
 
 export function createMaker({ stash, office, host, settings, readGranted }: { stash: Stash; office: Office; host: HostPort; settings: SettingsPort; readGranted: Opener["readGranted"] }): Make {
@@ -94,7 +101,7 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
           return done(bytes, warnings);
         }
         if (!host.abilities().pdf) throw fail.noPdf();
-        return done(await host.printPdf(printPage(doc, locale, images)));
+        return done(await host.printPdf(printPage(doc, locale, images)), leftIn(doc));
       }
       if (content.kind === "sheet" && format === "xlsx") {
         return done(await office.writeSheet(content.sheets, await originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale));
@@ -109,7 +116,10 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
       }
       if (content.kind === "email" && format === "eml") return done(writeMail(content.email, locale, images));
       const blocks = blocksOf(content);
-      return done(Buffer.from(format === "md" ? writeMarkdown(blocks) : writeText(blocks), "utf8"), blocks.some((b) => b.type === "image") ? [warn.imageLost] : []);
+      const source = content.kind === "text" && (format === "md" || format === "txt") ? await originalOf(doc, blocks.map((b) => b.id), `.${format}`) : null;
+      const back = source && writeBack(blocks, source, format as "md" | "txt");
+      const lost = [...(blocks.some((b) => b.type === "image") ? [warn.imageLost] : []), ...(back?.lost ? [warn.linkLost] : []), ...leftIn(doc)];
+      return done(back?.bytes ?? Buffer.from(format === "md" ? writeMarkdown(blocks) : writeText(blocks), "utf8"), lost);
     } catch (error) {
       if (isRefusal(error)) throw error;
       throw fail.notWritten(error);

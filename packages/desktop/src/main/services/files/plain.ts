@@ -17,14 +17,32 @@ type Bare = Block extends infer B ? (B extends Block ? Omit<B, "id" | "author"> 
 const numbered = (blocks: Bare[], key: string): Block[] =>
   blocks.map((b, i) => ({ ...b, id: `s${key}_${i}`, author: "source" }) as Block);
 
-export function readText(text: string, key: string): Block[] {
-  const parts = text.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((p) => p.replace(/^\n+/, "").trimEnd()).filter((p) => p.trim());
-  return numbered(parts.map((p) => ({ type: "paragraph", runs: [{ text: p }] })), key);
+export const linesOf = (text: string): string[] => text.replace(/\r\n?/g, "\n").split("\n");
+
+/** A block and the lines of the file that it was read from; `to` is not one of them. */
+export interface Placed {
+  block: Bare;
+  from: number;
+  to: number;
 }
+
+export function placedText(lines: string[]): Placed[] {
+  const out: Placed[] = [];
+  for (let from = 0; from < lines.length; from += 1) {
+    if (!lines[from]!.trim()) continue;
+    let to = from;
+    while (lines[to]?.trim()) to += 1;
+    out.push({ block: { type: "paragraph", runs: [{ text: lines.slice(from, to).join("\n").trimEnd() }] }, from, to });
+    from = to;
+  }
+  return out;
+}
+
+export const readText = (text: string, key: string): Block[] => numbered(placedText(linesOf(text)).map(({ block }) => block), key);
 
 /** Stands for each thing that is not bold or italic while those are read: a sign written `\*`, `code`, a link, `<u>`. */
 const HELD = "\ue000";
-const OTHERS = /\\([\\`*_{}[\]()#+\-.!|<>~])|`([^`]+)`|!?\[([^[\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s[^()]*)?\)|<\/?u>|\ue000/g;
+export const OTHERS = /\\([\\`*_{}[\]()#+\-.!|<>~])|`([^`]+)`|!?\[([^[\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s[^()]*)?\)|<\/?u>|\ue000/g;
 
 function inline(text: string): TextRun[] {
   const held: string[] = [];
@@ -68,49 +86,53 @@ function isBreak(line: string): boolean {
 const flow = (lines: string[]): string =>
   lines.map((l, i) => (i === lines.length - 1 ? l : l.endsWith("\\") ? `${l.slice(0, -1)}\n` : l.endsWith("  ") ? `${l.trimEnd()}\n` : `${l} `)).join("");
 
-export function readMarkdown(text: string, key: string): Block[] {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const blocks: Bare[] = [];
+export const readMarkdown = (text: string, key: string): Block[] => numbered(placedMarkdown(linesOf(text)).map(({ block }) => block), key);
+
+export function placedMarkdown(lines: string[]): Placed[] {
+  const out: Placed[] = [];
   let paragraph: string[] = [];
+  let i = 0;
+  const add = (block: Bare, from: number, to = i + 1) => out.push({ block, from, to });
   const close = () => {
-    if (paragraph.length) blocks.push({ type: "paragraph", runs: inline(flow(paragraph)) });
+    if (paragraph.length) add({ type: "paragraph", runs: inline(flow(paragraph)) }, i - paragraph.length, i);
     paragraph = [];
   };
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
+  for (; i < lines.length; i += 1) {
+    const from = i;
+    const line = lines[i]!;
     const heading = /^#{1,6}(?=\s)/.exec(line)?.[0].length;
     const item = /^(\s*)([-*+]|\d+[.)])\s+/.exec(line);
     if (/^\s*```/.test(line)) {
       close();
       const code: string[] = [];
       for (i += 1; i < lines.length && !/^\s*```/.test(lines[i]); i += 1) code.push(lines[i]);
-      if (code.length) blocks.push({ type: "paragraph", runs: [{ text: code.join("\n") }] });
+      if (code.length) add({ type: "paragraph", runs: [{ text: code.join("\n") }] }, from, Math.min(i + 1, lines.length));
     } else if (!line.trim() || isBreak(line)) close();
     else if (heading) {
       close();
-      blocks.push({ type: "heading", level: Math.min(3, heading) as 1 | 2 | 3, runs: inline(line.slice(heading).trim().replace(/(^|\s)#+$/, "").trim()) });
+      add({ type: "heading", level: Math.min(3, heading) as 1 | 2 | 3, runs: inline(line.slice(heading).trim().replace(/(^|\s)#+$/, "").trim()) }, from);
     } else if (item) {
       close();
       const indent = Math.min(8, Math.floor(item[1].replace(/\t/g, "    ").length / 2));
-      blocks.push({ type: "list_item", ordered: /\d/.test(item[2]), indent, runs: inline(line.slice(item[0].length)) });
+      add({ type: "list_item", ordered: /\d/.test(item[2]), indent, runs: inline(line.slice(item[0].length)) }, from);
     } else if (/^\s*>/.test(line)) {
       close();
       const quote = [line];
       while (/^\s*>/.test(lines[i + 1] ?? "")) quote.push(lines[++i]);
-      blocks.push({ type: "quote", runs: inline(quote.map((q) => q.replace(/^\s*>\s?/, "").trimEnd()).join("\n")) });
+      add({ type: "quote", runs: inline(quote.map((q) => q.replace(/^\s*>\s?/, "").trimEnd()).join("\n")) }, from);
     } else if (line.includes("|") && isRule(lines[i + 1])) {
       close();
       const headers = tableRow(line);
       const rows: string[][] = [];
       for (i += 1; (lines[i + 1] ?? "").includes("|"); ) rows.push(tableRow(lines[++i]));
-      blocks.push({ type: "table", headers, rows });
+      add({ type: "table", headers, rows }, from);
     } else paragraph.push(line);
   }
   close();
-  return numbered(blocks.filter((b) => !("runs" in b) || b.runs.length > 0), key);
+  return out.filter(({ block }) => !("runs" in block) || block.runs.length > 0);
 }
 
-const escapeMd = (text: string): string => text.replace(/([\\`*_[\]]|<(?=\/?u>))/g, "\\$1");
+export const escapeMd = (text: string): string => text.replace(/([\\`*_[\]]|<(?=\/?u>))/g, "\\$1");
 
 function mdRuns(runs: TextRun[]): string {
   return joinRuns(runs).map((r) => {
@@ -130,6 +152,25 @@ const mdTable = (headers: string[], rows: string[][]): string => {
   return [line(headers), `|${" --- |".repeat(headers.length)}`, ...rows.map(line)].join("\n");
 };
 
+type Way = (block: Block) => string;
+const markdownOf = (blocks: Block[]): Way => {
+  const numbers = listNumbers(blocks);
+  return (b) => (b.type === "heading" ? `${"#".repeat(b.level)} ${mdRuns(b.runs)}`
+    : b.type === "list_item" ? `${"   ".repeat(b.indent)}${b.ordered ? `${numbers.get(b.id)}.` : "-"} ${mdRuns(b.runs)}`
+    : b.type === "quote" ? mdRuns(b.runs).split("\n").map((l) => `> ${l}`).join("\n")
+    : b.type === "table" ? mdTable(b.headers, b.rows)
+    : b.type === "image" ? `*${escapeMd(b.caption || b.alt)}*`
+    : mdRuns(b.runs).replace(/^(\s*)([#>+-]|\d+[.)])(\s)/, "$1\\$2$3"));
+};
+const wordsOf = (blocks: Block[]): Way => {
+  const numbers = listNumbers(blocks);
+  return (b) => (b.type === "table" ? [b.headers, ...b.rows].map((r) => r.join("\t")).join("\n")
+    : b.type === "image" ? `[${b.caption || b.alt}]`
+    : `${b.type === "list_item" ? `${"   ".repeat(b.indent)}${b.ordered ? `${numbers.get(b.id)}.` : "•"} ` : ""}${b.runs.map((r) => r.text).join("")}`);
+};
+/** How each block is written in this format, in a file of its own. */
+export const WAYS = { md: markdownOf, txt: wordsOf } as const;
+
 /** The number of each item in a numbered list; it starts again after anything else. */
 function listNumbers(blocks: Block[]): Map<string, number> {
   const numbers = new Map<string, number>();
@@ -145,32 +186,11 @@ function listNumbers(blocks: Block[]): Map<string, number> {
   return numbers;
 }
 
-export function writeMarkdown(blocks: Block[]): string {
-  const numbers = listNumbers(blocks);
-  let out = "";
-  blocks.forEach((b, i) => {
-    const text = b.type === "heading" ? `${"#".repeat(b.level)} ${mdRuns(b.runs)}`
-      : b.type === "list_item" ? `${"   ".repeat(b.indent)}${b.ordered ? `${numbers.get(b.id)}.` : "-"} ${mdRuns(b.runs)}`
-      : b.type === "quote" ? mdRuns(b.runs).split("\n").map((l) => `> ${l}`).join("\n")
-      : b.type === "table" ? mdTable(b.headers, b.rows)
-      : b.type === "image" ? `*${escapeMd(b.caption || b.alt)}*`
-      : mdRuns(b.runs).replace(/^(\s*)([#>+-]|\d+[.)])(\s)/, "$1\\$2$3");
-    out += (i === 0 ? "" : b.type === "list_item" && blocks[i - 1].type === "list_item" ? "\n" : "\n\n") + text;
-  });
-  return `${out}\n`;
-}
-
-export function writeText(blocks: Block[]): string {
-  const numbers = listNumbers(blocks);
-  let out = "";
-  blocks.forEach((b, i) => {
-    const text = b.type === "table" ? [b.headers, ...b.rows].map((r) => r.join("\t")).join("\n")
-      : b.type === "image" ? `[${b.caption || b.alt}]`
-      : `${b.type === "list_item" ? `${"   ".repeat(b.indent)}${b.ordered ? `${numbers.get(b.id)}.` : "•"} ` : ""}${b.runs.map((r) => r.text).join("")}`;
-    out += (i === 0 ? "" : b.type === "list_item" && blocks[i - 1].type === "list_item" ? "\n" : "\n\n") + text;
-  });
-  return `${out}\n`;
-}
+/** Items of a list follow each other; all the rest has an empty line between. */
+export const between = (before: Block, next: Block): string => (next.type === "list_item" && before.type === "list_item" ? "\n" : "\n\n");
+const writeAll = (blocks: Block[], write: Way): string => `${blocks.map((b, i) => (i ? between(blocks[i - 1]!, b) : "") + write(b)).join("")}\n`;
+export const writeMarkdown = (blocks: Block[]): string => writeAll(blocks, markdownOf(blocks));
+export const writeText = (blocks: Block[]): string => writeAll(blocks, wordsOf(blocks));
 
 /** The separator that cuts the first lines most often: Excel in French writes « ; ». */
 function separatorOf(text: string): string {

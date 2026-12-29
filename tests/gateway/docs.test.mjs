@@ -442,6 +442,24 @@ test("save writes, keeps what was typed meanwhile unsaved, and refuses a file ch
   assert.equal((await docs.download(doc.id, "docx", true)).options.locale, "fr");
 });
 
+test("a file that another program changed opens as it is now, beside what was written in the one of before", async () => {
+  const { docs, session } = setup();
+  const target = textFile("r.txt", "un");
+  const old = await docs.open(session, { path: target });
+  docs.apply(old.id, 1, [replace("b0", "à moi")], by);
+  fs.writeFileSync(target, "ailleurs");
+  await assert.rejects(docs.save(old.id, { format: "txt", mode: "overwrite" }), code("stale"));
+  const now = await docs.open(session, { path: target });
+  assert.notEqual(now.id, old.id);
+  assert.deepEqual([words(now), words(docs.get(old.id))], [["ailleurs"], ["à moi"]]);
+  // It is the one that opens again, and it can be saved; a file that is gone opens nothing else.
+  docs.apply(now.id, 1, [replace("b0", "ici")], by);
+  await docs.save(now.id, { format: "txt", mode: "overwrite" });
+  assert.equal((await docs.open(session, { path: target })).id, now.id);
+  fs.rmSync(target);
+  assert.ok([now.id, old.id].includes((await docs.open(session, { path: target })).id));
+});
+
 test("history mixes versions and files; restoring either can be undone", async () => {
   const { docs, session } = setup();
   const target = textFile("h.txt", "un");
