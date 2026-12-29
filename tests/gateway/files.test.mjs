@@ -575,6 +575,30 @@ describe("Saving", () => {
     assert.equal(sha(fs.readFileSync(target)), sha(original), "the file itself stays");
   });
 
+  it("replaces a private file by a private one", { skip: process.platform === "win32" }, async () => {
+    const target = path.join(out, "privé.txt");
+    fs.writeFileSync(target, "Un.\n\n\nDeux.", { mode: 0o600 });
+    const opened = await files.open(target);
+    const doc = docOf(opened);
+    doc.content.blocks[0].runs[0].text = "Trois.";
+    await files.save(doc, { format: "txt", mode: "overwrite" }, opened.sourceSha256);
+    assert.deepEqual([fs.readFileSync(target, "utf8"), fs.statSync(target).mode & 0o777], ["Trois.\n\n\nDeux.", 0o600]);
+  });
+
+  it("says what a PDF or a text leaves in the Word file", async () => {
+    const zip = unzipSync(fs.readFileSync(path.join(examples, "en/library-renovation-letter.docx")));
+    zip["word/header1.xml"] = strToU8('<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>City of Laval</w:t></w:r></w:p></w:hdr>');
+    const source = path.join(out, "letterhead.docx");
+    fs.writeFileSync(source, zipSync(zip));
+    const doc = docOf(await files.open(source));
+    assert.ok(doc.warnings.some(({ en }) => /header and footer stay in the Word file/.test(en)), JSON.stringify(doc.warnings));
+    for (const format of ["pdf", "txt", "md"]) {
+      const { warnings } = await files.render(doc, format, { locale: "en" });
+      assert.deepEqual(warnings.map(({ en, fr }) => [/Left out: the header and footer\.$/.test(en), /Laissé de côté : l’en-tête et le pied de page\.$/.test(fr)]), [[true, true]], format);
+    }
+    assert.deepEqual((await files.render(doc, "docx", { locale: "en" })).warnings, []);
+  });
+
   it("stays inside the granted places and says what it cannot open", async () => {
     const doc = draft({ kind: "text", blocks: [paragraph("b1", "un")] });
     await assert.rejects(files.save(doc, { format: "txt", mode: "copy", path: path.join(root, "ailleurs.txt") }, null), code("not_allowed"));

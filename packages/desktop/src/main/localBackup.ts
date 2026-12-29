@@ -174,6 +174,8 @@ export class LocalBackupManager {
           : params.content;
       const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.cocoon.tmp`;
       fs.writeFileSync(tmpPath, buffer);
+      // Who may read the file does not change.
+      if (fs.existsSync(targetPath)) fs.chmodSync(tmpPath, fs.statSync(targetPath).mode & 0o777);
       fs.renameSync(tmpPath, targetPath);
 
       return {

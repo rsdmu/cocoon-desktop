@@ -28,7 +28,7 @@ export interface Stash {
 const FOLDER = "originals";
 const KEY = /^[sa]([0-9a-f]{16})_/;
 const KEYS = /"[sa]([0-9a-f]{16})_/g;
-const ORIGINAL = /^([0-9a-f]{16})\.(docx|xlsx|pptx|csv)$/;
+const ORIGINAL = /^([0-9a-f]{16})\.(docx|xlsx|pptx|csv|md|txt)$/;
 
 export const keyOf = (id: string): string | null => KEY.exec(id)?.[1] ?? null;
 export const sha256 = (bytes: Uint8Array): string => crypto.createHash("sha256").update(bytes).digest("hex");
