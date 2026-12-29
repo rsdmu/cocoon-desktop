@@ -23,8 +23,8 @@ services of this computer                           packages/desktop/src/main
 
 | Size | In the code | Memory | Model (Apache-2.0) | More precise when memory allows |
 |---|---|---:|---|---|
-| Cocoon | `medium` | 16 GB | `Inkling-2-Mini` GSQ-RCO Q2_K_XL | IQ3_XXS (20 GB), IQ3_S (22 GB), UD-Q4_K_M (28 GB) |
-| Cocoon Max | `large` | 24 GB, on a Mac with a Pro, Max or Ultra chip | `Muse-Glimmer-1.5-30B` GSQ-RCO IQ3_XXS | |
+| Cocoon Silk | `medium` | 16 GB | `Inkling-2-Mini` GSQ-RCO Q2_K_XL | IQ3_XXS (20 GB), IQ3_S (22 GB), UD-Q4_K_M (28 GB) |
+| Cocoon Wing | `large` | 24 GB, on a Mac with a Pro, Max or Ultra chip | `Muse-Glimmer-1.5-30B` GSQ-RCO IQ3_XXS | |
 
 Both have the same features.
 

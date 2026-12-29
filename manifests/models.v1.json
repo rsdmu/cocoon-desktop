@@ -16,8 +16,8 @@
   "tiers": {
     "medium": {
       "id": "medium",
-      "labelEn": "Cocoon",
-      "labelFr": "Cocoon",
+      "labelEn": "Cocoon Silk",
+      "labelFr": "Cocoon Silk",
       "minSystemRamGb": 16,
       "recommendedRamGb": 16,
       "modelFamily": "inkling-2-mini",
@@ -105,8 +105,8 @@
     },
     "large": {
       "id": "large",
-      "labelEn": "Cocoon Max",
-      "labelFr": "Cocoon Max",
+      "labelEn": "Cocoon Wing",
+      "labelFr": "Cocoon Wing",
       "minSystemRamGb": 24,
       "recommendedRamGb": 24,
       "modelFamily": "muse-glimmer-1.5",

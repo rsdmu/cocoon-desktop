@@ -4,7 +4,7 @@ The sizes and their models are in [ARCHITECTURE.md](ARCHITECTURE.md), the comput
 
 ## The engine and the model alone, 13 December 2026
 
-`llama.cpp b13171`, version 0.2.0 of Cocoon, network off. Each run wrote a short letter in French and called one tool. Cocoon only: Cocoon Max was not measured this way yet.
+`llama.cpp b13171`, version 0.2.0 of Cocoon, network off. Each run wrote a short letter in French and called one tool. Cocoon Silk only: Cocoon Wing was not measured this way yet.
 
 | Computer | Start | First word | Read, tokens a second | Written | Memory at its highest |
 |---|---:|---:|---:|---:|---:|

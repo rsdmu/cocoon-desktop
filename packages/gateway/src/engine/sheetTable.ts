@@ -7,6 +7,7 @@ import { apartFromBudget, ofTheAmount, sharesOff, waitingFor, wholeTotals } from
 import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
+import { apartFromWhole, forgotten } from "./sheetWholes.js";
 import { figuresAlone, plainFormula, signsBack } from "./sheetTyped.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
@@ -276,6 +277,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   sumTotals(rows, grid[0]!.length, totals);
   pointed(rows);
   const width = grid[0]!.length;
+  const unfilled = forgotten(rows, width, said);
   const { readers, person } = notesOf(text, given);
   if (readers.length) rows.push([], ...readers.map((note): Cell[] => [{ value: workedOut(note, locale), author: "cocoon" }]));
   const sheet: Sheet = { id: newId("sh"), name, rows, charts: [] };
@@ -284,6 +286,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   const meant = (): string[] => {
     apartFromBudget(rows);
     wholeTotals(rows, waiting, left);
+    if (!waiting.size) apartFromWhole(rows);
     return ofTheAmount(rows, said);
   };
   meant();
@@ -292,7 +295,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   left = new Set(open.map(({ ref }) => ref));
   // Once more, for the calculations that took the place of a result, and what is worked out from their totals.
   meant();
-  const empty = workedFrom(sheet, open, totals, given, said).map(({ cell: _cell, ...one }) => one);
+  const empty = [...workedFrom(sheet, open, totals, given, said).map(({ cell: _cell, ...one }) => one), ...unfilled.map((ref) => ({ ref, formula: "", error: "" }))];
   const unclear = meant();
   const [first] = recalculate([sheet]);
   rows.forEach((row, r) => row.forEach((cell, c) => { if (cell.formula) rows[r]![c] = { ...cell, formula: takenOnce(first!.rows, cell.formula) }; }));

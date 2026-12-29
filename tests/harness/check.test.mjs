@@ -407,6 +407,7 @@ test("a sum that is asked for is worked out from its figures, and one that is wr
     ["Order: 20 chairs at 12.50 each, 4 tables at 85 each, delivery 40. What is the total?", "The total is $630."],
     ["Partage 96 $ entre Léa, Tom et Zoé selon les heures : 4, 6 et 2.", "Léa : 32 $. Tom : 48 $. Zoé : 16 $. Total : 96 $.", "fr"],
     ["We are 7 and dinner is 200 dollars. How much each?", "Each pays about $29, or $28.57 exactly."],
+    ["Ana paid 220 dollars for the cabin, Ben 148 for food and Cleo 148 for gas. We split it all equally. Who owes how much?", "The total is $516, so $172 each. Ana gets back $48. Ben owes $24."],
   ]) assert.deepEqual(held(request, draft, out), [], draft);
   for (const [request, draft, wrong, out] of [
     [hall, "Each player pays $30.", ["$30"]], [hall, "340 + 95 = 445 dollars.", ["445 dollars"]],

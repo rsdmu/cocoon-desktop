@@ -102,7 +102,11 @@ function givenIn(request: string, own: Fact[]): Known[] {
   let at = 0;
   const lines = request.split(/[,;:.](?!\d)|(?<=\s)(?:and|et|plus|less|moins)(?=\s)/).flatMap((part) => {
     const here: Fact[] = [];
-    while (own[at] && part.includes(own[at]!.raw)) here.push(own[at++]!);
+    // Each stands after the one before: « Ben 148 for food » does not hold the 148 of Cleo too.
+    for (let from = 0, i; own[at] && (i = part.indexOf(own[at]!.raw, from)) >= 0; at += 1) {
+      here.push(own[at]!);
+      from = i + own[at]!.raw.length;
+    }
     const counted = here.filter((f) => f.kind !== "percent");
     if (counted.length === 2 && EACH.test(fold(part)) && mayBeMoney(counted[1]!)) return [{ n: counted[0]!.value!.n * counted[1]!.value!.n }];
     return counted.length === 1 && isAmount(counted[0]!, part) ? [{ n: counted[0]!.value!.n }] : [];

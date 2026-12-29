@@ -37,7 +37,7 @@ function buildFixtureManifest(a) {
     },
     tiers: {
       medium: {
-        id: "medium", labelEn: "Cocoon", labelFr: "Cocoon",
+        id: "medium", labelEn: "Cocoon Silk", labelFr: "Cocoon Silk",
         minSystemRamGb: 16, recommendedRamGb: 16, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini",
         license: "Apache-2.0", baseModel: "thinkingmachines/Inkling-2-Mini", defaultVariantId: "gsq_rco_q2_k_xl",
         defaultContextTokens: 12288, maxOutputTokens: 3072, cpuCapable: true,
@@ -47,7 +47,7 @@ function buildFixtureManifest(a) {
         ],
       },
       large: {
-        id: "large", labelEn: "Cocoon Max", labelFr: "Cocoon Max",
+        id: "large", labelEn: "Cocoon Wing", labelFr: "Cocoon Wing",
         minSystemRamGb: 24, recommendedRamGb: 24, modelFamily: "muse-glimmer-1.5", adapterId: "muse-glimmer-1.5",
         license: "Apache-2.0", baseModel: "meta-models/Muse-Glimmer-1.5-30B", defaultVariantId: "gsq_rco_iq3_xxs",
         defaultContextTokens: 16384, maxOutputTokens: 4096, cpuCapable: true,

@@ -145,3 +145,44 @@ it("a sheet that is ordered, or a line for the total, makes a sheet; a question 
     ["Give me a shorter version: we agreed on 4 columns and a total line.", "answer"], ["Mets ce texte au passé : le tableau a 5 colonnes et une ligne de total.", "answer"], ["List 5 things to check in an invoice with a total line", "answer"]]) assert.equal(job(text), was, text);
   assert.equal(decideJob({ text: "Split 90 dollars between Ana and Ben, show it with a total line", attachments: [{ kind: "file", name: "lease.pdf" }], doc: null }), "answer", "beside a file, as before");
 });
+
+describe("a sheet that calculates and says nothing", () => {
+  it("a total never adds a whole and its parts", () => {
+    const clinic = "Un traitement à la clinique coûte 640 $ et l’assurance en rembourse 80 %.";
+    const parts = make(clinic, "Élément|Calcul", ["Coût du traitement|640", "Assurance (80 %)|=640*0.8", "Reste au patient|=640-(640*0.8)", "Total|=SUM(B)"], "fr");
+    assert.deepEqual([formulas(parts, 1).at(-1), column(parts, 1)], ["=SUM(B3:B4)", [640, 512, 128, 640]]);
+    const one = make(clinic, "Élément|Coût ($)|Taux|Montant ($)", ["Traitement|640|80%|=B*C", "Reste au patient|=B2-D2|=100%-80%|=B2-D2", "Total|=SUM(B)||=SUM(D)"], "fr");
+    assert.deepEqual([column(one, 1).at(-1), column(one, 3).at(-1), left(one)], [null, 640, [[], []]], "the whole and one part: no total is right");
+    const off = make("a jacket at 120 dollars, 25% off", "Item|Amount", ["Price|120", "Discount|=B2*25%", "To pay|=B2-B3", "Total|=SUM(B)"]);
+    assert.deepEqual([formulas(off, 1).at(-1), column(off, 1).at(-1)], ["=B4", 90]);
+    const total = (...lines) => formulas(make("40 hours at 20, 5 extra at 30, bonus 60, 5% tax", "Item|Pay", [...lines, "Total|=SUM(B)"]), 1).at(-1);
+    assert.equal(total("Regular|=40*20", "Extra|=5*30", "All hours|=[Regular]+[Extra]"), "=B4");
+    assert.equal(total("Regular|=40*20", "Extra|=5*30", "All hours|=[Regular]+[Extra]", "Bonus|60"), "=SUM(B4:B5)");
+    assert.equal(total("Bonus|60", "Regular|=40*20", "Extra|=5*30", "All hours|=[Regular]+[Extra]"), "=B2+B5");
+    assert.equal(total("Regular|=40*20", "Extra|=5*30", "Profit|=[Regular]-[Extra]"), undefined, "no total is right");
+  });
+  it("and is left alone where the lines are things of their own", () => {
+    const total = (asked, ...lines) => formulas(make(asked, "Item|Amount", [...lines, "Total|=SUM(B)"]), 1).at(-1);
+    assert.equal(total("Ana pays 60, Ben and Cleo half of it", "Ana|60", "Ben|=B2/2", "Cleo|=B2/2"), "=SUM(B2:B4)");
+    assert.equal(total("hall 100, 5% tax", "Hall|100", "Tax|=B2*5%"), "=SUM(B2:B3)");
+    assert.equal(total("hall 30, cake 10, drinks 20", "Hall|30", "Cake|10", "Drinks|20"), "=SUM(B2:B4)", "30 is 10 and 20 by chance");
+    assert.equal(total("Ana pays 60, Ben 30 less, Cleo 30 less", "Ana|60", "Ben|=B2-30", "Cleo|=B2-30"), "=SUM(B2:B4)");
+  });
+  it("the two figures of an order find their places again, others are asked for, and a blank sheet stays blank", () => {
+    const cloths = make("J’achète 6 nappes à 24 $ chacune avec un rabais de 20 %.", "Élément|Quantité|Prix unitaire|Calcul", ["Sous-total|||=B*C", "Rabais (20 %)|||=B2*C2*20%", "Montant à payer|||=B2*C2-(B2*C2*20%)"], "fr");
+    assert.deepEqual([column(cloths, 3), left(cloths)], [[144, 28.8, 115.2], [[], []]]);
+    const two = make("6 cloths at 24 dollars and 3 lamps at 15 dollars", "Item|Qty|Price|Amount", ["Cloths|||=B*C", "Lamps|||=B*C"]);
+    assert.deepEqual([column(two, 3), left(two)[0]], [["", ""], ["B2", "C2", "B3", "C3"]], "no 0 is shown");
+    const blank = make("a sheet for the dues of our 12 members, 2 columns", "Name|Due|Paid|Left", ["|||=B-C", "|||=B-C"]);
+    assert.deepEqual([formulas(blank, 3), left(blank)[0]], [["=B2-C2", "=B3-C3"], []]);
+  });
+});
+
+it("cells that the model left without anything are told, and the model is asked nothing more", async () => {
+  const model = saying("# Order\n| Item | Qty | Price | Amount |\n|---|---|---|---|\n| Cloths |  |  | =B*C |\n| Lamps |  |  | =B*C |");
+  const box = setup({ model });
+  const { docId, text } = await box.ask("Make a spreadsheet: 6 cloths at 24 dollars and 3 lamps at 15 dollars");
+  assert.equal(model.calls.length, 1);
+  assert.deepEqual(box.docs.get(docId).content.sheets[0].rows.slice(1).map((row) => row[3].value), ["", ""]);
+  assert.match(text, /left 4 amounts empty/);
+});
