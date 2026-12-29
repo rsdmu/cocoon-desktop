@@ -435,7 +435,7 @@ def _extract_pptx(canonical: Path) -> list[dict[str, Any]]:
 def _extract_text_file(canonical: Path) -> list[dict[str, Any]]:
     raw = canonical.read_text(encoding="utf-8", errors="replace")
     if canonical.suffix.lower() == ".csv":
-        reader = csv.reader(io.StringIO(raw))
+        reader = csv.reader(io.StringIO(raw), skipinitialspace=True)
         lines: list[dict[str, Any]] = []
         for idx, row in enumerate(reader, start=1):
             joined = " | ".join(col.strip() for col in row if col.strip())

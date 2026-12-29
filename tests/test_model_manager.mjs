@@ -642,11 +642,20 @@ describe("Why a download stopped, and what it left", () => {
   let dir;
   let server;
   let base;
+  /** What a Wi-Fi network answers in place of all, until one signs in. */
+  let hotel = null;
 
   before(async () => {
     server = http.createServer((req, res) => {
       if (req.url === "/gone") return res.writeHead(404).end();
       if (req.url === "/ill") return res.writeHead(503).end();
+      if (req.url === "/sign-in") return res.writeHead(511).end();
+      if (req.url === "/welcome") return res.writeHead(200, { "Content-Type": "text/html" }).end("<h1>Welcome</h1>");
+      if (hotel === "page") return res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<h1>Welcome</h1>");
+      if (hotel === "words") return res.writeHead(200, { "Content-Length": "7" }).end("Welcome");
+      if (hotel === "elsewhere") return res.writeHead(302, { Location: "/welcome" }).end();
+      const from = Number(/^bytes=(\d+)-/.exec(req.headers.range ?? "")?.[1] ?? 0);
+      if (req.url === "/whole" && from) return res.writeHead(206, { "Content-Length": String(SIZE - from), "Content-Range": `bytes ${from}-${SIZE - 1}/${SIZE}` }).end(payload.subarray(from));
       res.writeHead(200, { "Content-Length": String(SIZE) });
       if (req.url === "/cut") return res.write(payload.subarray(0, SIZE / 2), () => setTimeout(() => res.destroy(), 30));
       if (req.url === "/silent") return void res.write(payload.subarray(0, 100));
@@ -671,6 +680,29 @@ describe("Why a download stopped, and what it left", () => {
       ["network", "network", "network", "damaged"],
     );
     assert.deepEqual([await why(`${base}/gone`), await why(`${base}/ill`), await why(`${base}/whole`)], ["other", "other", "arrived"]);
+  });
+
+  it("keeps what came when a Wi-Fi network answers with its own page, and goes on after the sign-in", async (t) => {
+    t.after(() => void (hotel = null));
+    const part = path.join(dir, ".staging", "v-0123456789ab", "one.gguf.part");
+    fs.mkdirSync(path.dirname(part), { recursive: true });
+    fs.writeFileSync(part, payload.subarray(0, SIZE / 2));
+    for (hotel of ["page", "words", "elsewhere"]) {
+      assert.equal(await why(`${base}/whole`), "network", hotel);
+      assert.deepEqual(fs.readFileSync(part), payload.subarray(0, SIZE / 2), `${hotel}: what came is still there`);
+    }
+    assert.equal(await why(`${base}/sign-in`), "network");
+    hotel = null;
+    let resumed = 0;
+    assert.equal(await why(`${base}/whole`, { onProgress: ({ resumedFromBytes }) => (resumed = Math.max(resumed, resumedFromBytes)) }), "arrived");
+    assert.equal(resumed, SIZE / 2);
+  });
+
+  it("does not call a page « damaged » when nothing had come yet", async (t) => {
+    t.after(() => void (hotel = null));
+    hotel = "page";
+    assert.equal(await why(`${base}/whole`), "network");
+    assert.equal(fs.existsSync(path.join(dir, ".staging", "v-0123456789ab", "one.gguf.part")), false);
   });
 
   it("says the disk is full, not that the connection broke", async (t) => {

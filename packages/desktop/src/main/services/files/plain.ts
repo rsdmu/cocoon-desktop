@@ -183,6 +183,9 @@ interface Field {
   quoted: boolean;
 }
 
+/** « x, "1,250.50" »: a space came before the quotes, and they go round the whole field. Within a line only. */
+const quotedLater = (separator: string): RegExp => new RegExp(`"(?:[^"\\n]|"")*"[^\\S\\n]*(?=[${separator}\\n]|$)`, "y");
+
 function fieldsOf(text: string, separator: string): Field[][] {
   const rows: Field[][] = [];
   let row: Field[] = [];
@@ -202,6 +205,11 @@ function fieldsOf(text: string, separator: string): Field[][] {
     row = [];
   };
   const source = text.replace(/\r\n?/g, "\n");
+  const later = quotedLater(separator);
+  const isWhole = (at: number): boolean => {
+    later.lastIndex = at;
+    return later.test(source);
+  };
   for (let i = 0; i < source.length; i += 1) {
     const c = source[i];
     if (quoted) {
@@ -209,6 +217,10 @@ function fieldsOf(text: string, separator: string): Field[][] {
       else if (source[i + 1] === '"') field += source[++i];
       else quoted = false;
     } else if (c === '"' && field === "") quoted = wasQuoted = true;
+    else if (c === '"' && !field.trim() && separator !== "\t" && isWhole(i)) {
+      field = "";
+      quoted = wasQuoted = true;
+    }
     else if (c === separator) endField();
     else if (c === "\n") endRow();
     else field += c;
