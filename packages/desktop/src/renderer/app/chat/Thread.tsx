@@ -5,14 +5,13 @@ import { useLocale, useStore } from "../../client/store.js";
 import { plural, useT } from "../../i18n/index.js";
 import { chatWords, counted } from "../../i18n/chat.js";
 import { sought, soughtSeen } from "../areas.js";
+import { FOUND_MS, showFound } from "./found.js";
 import { plainText } from "./markdown.js";
 import { Message } from "./Message.js";
 import "./Thread.css";
 
 /** This near its end, the thread follows what comes. */
 const NEAR_PX = 48;
-/** Long enough to find it with the eye. */
-const SOUGHT_MS = 3000;
 
 function byMessage<T extends { messageId: string }>(list: readonly T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -103,19 +102,12 @@ export function Thread({ detail, all, inSight, canEdit, before, empty }: { detai
     const found = [...(list.current?.children ?? [])].find((one): one is HTMLElement => one instanceof HTMLElement && one.dataset.message === asked[0]);
     if (!found || !all) return;
     atEnd.current = false;
-    const show = () => found.scrollIntoView({ block: "center" });
-    show();
-    // What was far is laid out only now: its place is right on the next frame.
-    const frame = requestAnimationFrame(show);
-    found.tabIndex = -1;
-    found.focus({ preventScroll: true });
-    found.dataset.sought = "";
+    const over = showFound(found);
     soughtSeen();
-    const timer = window.setTimeout(() => setAsked([]), SOUGHT_MS);
+    const timer = window.setTimeout(() => setAsked([]), FOUND_MS);
     return () => {
-      cancelAnimationFrame(frame);
+      over();
       window.clearTimeout(timer);
-      delete found.dataset.sought;
     };
   }, [asked, all, messages.length]);
 

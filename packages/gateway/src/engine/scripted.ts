@@ -1,5 +1,5 @@
 import type { ModelPort } from "../ports.js";
-import { FORMAT, type Format } from "./prompt.js";
+import { FORMAT, NOTES, type Format } from "./prompt.js";
 import { fold } from "./language.js";
 
 /**
@@ -178,9 +178,20 @@ function slideEdits({ data, request, fr }: Asked): string {
   }).join("\n");
 }
 
+/** « We hold it on Friday » is decided, « I call the printer » is to do. */
+function noted(data: string[]): string {
+  const lines = (data[0] ?? "").split("\n").flatMap((line) => {
+    const [, n, voice, said = ""] = /^(\d+) (?:([^:[]{1,40}?) ?: )?(?!\[note\])(.+)$/.exec(line) ?? [];
+    if (/^(?:we|on|nous) /i.test(said)) return [`DECIDED ${n}: ${said}`];
+    return /^(?:I|je) /i.test(said) ? [`TODO ${n}: ${said.replace(/^(?:I will|I|je) /i, "")} | ${voice ?? ""} |`] : [];
+  });
+  return lines.join("\n") || "NOTHING";
+}
+
 /** The whole answer for a prompt. Exported for the tests. */
 function scriptedAnswer(system: string, content: string): string {
   const asked = read(system, content);
+  if (Object.values(NOTES).some((rule) => content.startsWith(rule))) return noted(asked.data);
   switch (asked.format) {
     case "write": return letter(asked);
     case "email": return email(asked);

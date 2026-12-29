@@ -39,6 +39,12 @@ function listen() {
       process.exit(1);
     }
     if (fs.existsSync(`${notes}.refuse`)) return res.writeHead(500).end(JSON.stringify({ text: "refused" }));
+    // What a test wants to be said: a line for each piece of sound.
+    const [said, ...later] = fs.existsSync(`${notes}.says`) ? fs.readFileSync(`${notes}.says`, "utf8").split("\n") : [];
+    if (said) {
+      fs.writeFileSync(`${notes}.says`, later.join("\n"));
+      return res.end(JSON.stringify({ text: said }));
+    }
     const body = Buffer.concat(chunks);
     const bytes = body.readUInt32LE(body.indexOf("RIFF") + 40);
     return res.end(JSON.stringify({ text: `heard ${bytes}${body.includes('name="response_format"') ? "" : ", no format"}` }));

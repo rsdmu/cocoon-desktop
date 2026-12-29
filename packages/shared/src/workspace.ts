@@ -290,6 +290,8 @@ export interface ChatMessage extends MemoryTold {
    * there. Absent when all was read. It is kept with the message and never given to the model.
    */
   filesLeft?: number;
+  /** Of the notes of a meeting: the lines that code left out, since nobody said there what they give. Never given to the model. */
+  leftOut?: number;
   /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
   asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };
@@ -297,6 +299,8 @@ export interface ChatMessage extends MemoryTold {
   attachments: Attachment[];
   selection?: Selection;
   command?: { pluginId: string; commandId: string };
+  /** User only: it asks for the notes of this meeting. */
+  recordingId?: string;
 }
 
 export type ClientKind = "desktop" | "browser" | "word" | "phone";
@@ -328,6 +332,8 @@ export interface SendMessageInput {
   selection?: Selection;
   shortcut?: TaskShortcut;
   command?: { pluginId: string; commandId: string };
+  /** « Write the notes » of this meeting, which is finished and of this conversation. The answer names each moment: `Citation.at`. */
+  recordingId?: string;
   /** The work it is about; else the active one of the session. */
   docId?: string;
   /**
