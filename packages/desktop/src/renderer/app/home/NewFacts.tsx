@@ -49,13 +49,16 @@ export function NewFacts() {
   const undo = async (id: string) => {
     setBusy(true);
     try {
-      await client().undoMemoryReview(id);
-      place.current?.parentElement?.querySelector<HTMLElement>("textarea")?.focus();
-      setFound(null);
+      const after = new Set((await client().undoMemoryReview(id)).map((line) => line.id));
+      // One press takes back one review: what an earlier day brought is still there, and still said.
+      const rest = lines.filter((line) => after.has(line.id));
+      const before = rest.length ? await client().memoryReview().catch(() => null) : null;
+      if (!rest.length) place.current?.parentElement?.querySelector<HTMLElement>("textarea")?.focus();
+      setFound({ lines: rest, review: before });
     } catch (error) {
       toastError(error);
-      setBusy(false);
     }
+    setBusy(false);
   };
   const title = open ? t("newFactsTitle") : plural(locale, lines.length, t("newFactsOne"), t("newFacts"));
 

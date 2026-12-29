@@ -422,6 +422,22 @@ describe("Onboarding", () => {
     expect(fake.undoMemoryReview).toHaveBeenCalledExactlyOnceWith("rv1");
   });
 
+  it("goes on showing what an earlier review brought when the last one is taken back", async () => {
+    remembered = kept(3);
+    await open({}, { memoryDaily: true });
+    await screen.findByText("3 new facts in your memory");
+    press("Show");
+    fake.undoMemoryReview.mockResolvedValueOnce(kept(1).map(({ isNew: _, ...line }) => line));
+    fake.memoryReview.mockResolvedValueOnce({ id: "rv0", at: "2026-01-04T10:00:00Z", added: 1, replaced: 0, merged: 0, full: false });
+    press("Undo");
+    await waitFor(() => expect(screen.queryByText("Fact 1")).toBeNull());
+    screen.getByText("Fact 0");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Undo" }).getAttribute("aria-busy")).not.toBe("true"));
+    press("Undo");
+    await waitFor(() => expect(screen.queryByText("New in your memory")).toBeNull());
+    expect(fake.undoMemoryReview).toHaveBeenLastCalledWith("rv0");
+  });
+
   it("says one new line in French", async () => {
     remembered = kept(1);
     await open({}, { memoryDaily: true, locale: "fr" });
