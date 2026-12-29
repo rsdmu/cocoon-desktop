@@ -1,6 +1,7 @@
 import type {
   Approval, AppState, AskResult, AskState, CanvasDoc, ChangeSet, ChatMessage, ClientKind, Connector, ContentAfter, ConnectorId,
   ConnectorItem, Device, DiagnosticsInfo, DocKind, DocOp, ExportFormat, FileGrant, GatewayEvent, HelloResult, MemoryLine,
+  MemoryReview,
   HistoryEntry, ModelReadinessStatus, PairingOffer, Plugin, RemovalResult, ReplacedCopies, SaveInput, SaveResult, SendMessageInput, SessionDetail,
   SessionSummary, Settings, Recording, Spoken, WordStatus, VoiceStatus, Block, Bilingual, ErrorCode,
 } from "@cocoon/shared";
@@ -37,6 +38,12 @@ export interface CocoonClient {
   changeMemory(id: string, text: string): Promise<MemoryLine>;
   deleteMemory(id: string): Promise<void>;
   deleteAllMemory(): Promise<void>;
+  /** What the last daily review changed; null when there was none. */
+  memoryReview(): Promise<MemoryReview | null>;
+  /** Takes that review back, and gives the lines as they are then. */
+  undoMemoryReview(id: string): Promise<MemoryLine[]>;
+  /** These lines were shown to the person: from now on they serve. */
+  seenMemory(ids: string[]): Promise<void>;
 
   openDoc(sessionId: string, input: { path: string } | { uploadId: string } | { exampleId: string } | { kind: DocKind; title?: string }): Promise<CanvasDoc>;
   doc(id: string): Promise<CanvasDoc>;

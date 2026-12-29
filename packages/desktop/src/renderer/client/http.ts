@@ -1,4 +1,4 @@
-import type { AppState, ApiError, CanvasDoc, ErrorCode, GatewayEvent } from "@cocoon/shared";
+import type { AppState, ApiError, CanvasDoc, ErrorCode, GatewayEvent, MemoryReview } from "@cocoon/shared";
 import { clientWords } from "./say.js";
 import { readEvents } from "./sse.js";
 import { ClientError, type CocoonClient } from "./types.js";
@@ -278,6 +278,9 @@ export function createHttpClient(options: HttpOptions): CocoonClient {
     changeMemory: (one, text) => patch(`/api/memory/${id(one)}`, { text }),
     deleteMemory: (one) => remove(`/api/memory/${id(one)}`),
     deleteAllMemory: () => remove("/api/memory"),
+    memoryReview: () => get<{ review: MemoryReview | null }>("/api/memory/review").then(({ review }) => review),
+    undoMemoryReview: (one) => post(`/api/memory/review/${id(one)}/undo`),
+    seenMemory: (ids) => post("/api/memory/seen", { ids }),
 
     openDoc: (one, input) => post(`${session(one)}/docs`, input),
     doc: (one) => get(doc(one)),

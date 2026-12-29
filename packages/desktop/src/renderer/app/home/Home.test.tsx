@@ -1,7 +1,7 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  DEFAULT_SETTINGS, MODEL_TIERS, type AppState, type CanvasDoc, type FileGrant, type GatewayEvent, type ModelReadinessStatus, type SessionDetail,
+  DEFAULT_SETTINGS, MODEL_TIERS, type AppState, type CanvasDoc, type FileGrant, type GatewayEvent, type MemoryLine, type ModelReadinessStatus, type SessionDetail,
   type SessionSummary, type Settings,
 } from "@cocoon/shared";
 import { startStore } from "../../client/store.js";
@@ -47,6 +47,8 @@ const many = [...sessions, ...Array.from({ length: 6 }, (_, i) => session(`m${i}
 let emit: (event: GatewayEvent) => void;
 let link: (state: "on" | "off") => void;
 let fake: Record<string, ReturnType<typeof vi.fn>>;
+let remembered: MemoryLine[] = [];
+const kept = (n: number): MemoryLine[] => Array.from({ length: n }, (_, i) => ({ id: `k${i}`, text: `Fact ${i}`, createdAt: "2026-01-05T10:00:00Z", byItself: true, isNew: true }));
 
 async function open(change: Partial<AppState> = {}, settings: Partial<Settings> = {}) {
   const app: AppState = {
@@ -77,6 +79,10 @@ async function open(change: Partial<AppState> = {}, settings: Partial<Settings> 
     patchSettings: vi.fn(async (values: Partial<Settings>) => (held = { ...held, ...values })),
     prepareModel: vi.fn(async () => undefined),
     cancelModel: vi.fn(async () => ({ ...model, ready: false })),
+    memory: vi.fn(async () => remembered),
+    memoryReview: vi.fn(async () => ({ id: "rv1", at: "2026-01-05T10:00:00Z", added: remembered.length, replaced: 0, merged: 0, full: false })),
+    undoMemoryReview: vi.fn(async () => []),
+    seenMemory: vi.fn(async () => undefined),
   };
   await startStore(fake as unknown as CocoonClient);
   render(<Home />);
@@ -374,5 +380,51 @@ describe("Onboarding", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/s/s_new"));
     expect(fake.send).not.toHaveBeenCalled();
     expect(readDraft("s_new").text).toBe("Check the totals");
+  });
+
+  it.each([
+    ["the daily update off", {}, {}],
+    ["the memory off", { memoryDaily: true, useMemory: false }, {}],
+    ["a phone", { memoryDaily: true }, { me: { deviceId: "p", kind: "phone", scope: { sessionId: null, docId: null, canEdit: true, canApprove: true } } }],
+  ] as const)("fetches and says nothing of new lines with %s", async (_, settings, change) => {
+    remembered = kept(2);
+    await open(change, settings);
+    expect(fake.memory).not.toHaveBeenCalled();
+    expect(screen.queryByText("2 new facts in your memory")).toBeNull();
+  });
+
+  it("counts the new lines, and holds them out of the page until « Show »", async () => {
+    remembered = [...kept(2), { id: "a", text: "Asked for", createdAt: "2026-01-01T10:00:00Z" }];
+    await open({}, { memoryDaily: true });
+    await screen.findByText("2 new facts in your memory");
+    expect(document.body.innerHTML).not.toContain("Fact 0");
+    expect(fake.seenMemory).not.toHaveBeenCalled();
+    press("Show");
+    screen.getByText("New in your memory");
+    screen.getByText("Fact 1");
+    expect(screen.queryByText("Asked for")).toBeNull();
+    expect(fake.seenMemory).toHaveBeenCalledExactlyOnceWith(["k0", "k1"]);
+    expect(document.activeElement?.className).toBe("hm-new");
+    press("See all");
+    expect(window.location.hash).toBe("#/settings/memory");
+  });
+
+  it("shows five lines and tells only those as seen, then takes the review back", async () => {
+    remembered = kept(7);
+    await open({}, { memoryDaily: true });
+    await screen.findByText("7 new facts in your memory");
+    press("Show");
+    screen.getByText("and 2 more");
+    expect(screen.queryByText("Fact 5")).toBeNull();
+    expect(fake.seenMemory).toHaveBeenCalledExactlyOnceWith(["k0", "k1", "k2", "k3", "k4"]);
+    press("Undo");
+    await waitFor(() => expect(screen.queryByText("New in your memory")).toBeNull());
+    expect(fake.undoMemoryReview).toHaveBeenCalledExactlyOnceWith("rv1");
+  });
+
+  it("says one new line in French", async () => {
+    remembered = kept(1);
+    await open({}, { memoryDaily: true, locale: "fr" });
+    await screen.findByText("1 nouveau fait dans votre mémoire");
   });
 });

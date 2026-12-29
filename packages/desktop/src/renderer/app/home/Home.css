@@ -20,6 +20,24 @@
   font-weight: var(--ct-weight-strong);
   text-wrap: balance;
 }
+/* What the daily review kept: said under the field, the lines only once asked. */
+.hm-new {
+  margin-block: var(--ct-space-6);
+}
+.hm-new:focus-visible {
+  outline: var(--ct-ring);
+  outline-offset: var(--ct-space-2);
+}
+.hm-new ul {
+  margin: var(--ct-space-1) 0 var(--ct-space-2);
+  padding-inline-start: 1.2em;
+  list-style: disc;
+  color: var(--ct-ink);
+}
+.hm-new .hm-new-more {
+  list-style: none;
+  color: var(--ct-ink-2);
+}
 .hm-read {
   position: absolute;
   width: 1px;

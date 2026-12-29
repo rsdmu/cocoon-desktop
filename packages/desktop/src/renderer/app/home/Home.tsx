@@ -8,6 +8,7 @@ import { changeDraft, draftKey, useDraft } from "../chat/composer/drafts.js";
 import { Conversations } from "./Conversations.js";
 import { Examples } from "./Examples.js";
 import { ModelSetup } from "./ModelSetup.js";
+import { NewFacts } from "./NewFacts.js";
 import { Onboarding } from "./Onboarding.js";
 import { useStartWork } from "./startWork.js";
 import "./Home.css";
@@ -31,6 +32,7 @@ function Desk() {
   // The shell already says it over the page; a closed act still tells its reason.
   const why = useStore((s) => s.link === "off") ? t("offlineWhy") : undefined;
   const remembers = useStore((s) => s.app?.settings.useMemory && s.app.me.kind !== "phone");
+  const daily = useStore((s) => Boolean(s.app?.settings.memoryDaily));
   const { noMemory } = useDraft(draftKey(null));
   const begin: MenuItem[] = [
     { id: "new", kind: "title", label: t("startNew") },
@@ -45,6 +47,7 @@ function Desk() {
     <div className="hm-page">
       <h1>{t("title")}</h1>
       <Composer sessionId={null} place="alone" begin={{ items: begin, last, busy: busy !== null }} onSent={(sessionId) => go({ page: "session", sessionId })} />
+      {remembers && daily ? <NewFacts /> : null}
       {here && missing && <ModelSetup />}
       {isNew ? <Examples busy={busy} onTry={(example) => void tryExample(example)} /> : <Conversations />}
     </div>
