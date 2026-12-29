@@ -186,7 +186,8 @@ describe("SettingsPage", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(2);
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(screen.queryByText("Updated today")).toBeNull();
-    expect(fake.seenMemory).not.toHaveBeenCalled();
+    // Kept before it was put off, and shown now like the others: it must serve like the others.
+    expect(fake.seenMemory).toHaveBeenCalledExactlyOnceWith(["k1"]);
   });
 
   it("parts what was asked for from what was kept, and tells the new lines as seen once", async () => {

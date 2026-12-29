@@ -154,14 +154,14 @@ export function Memory({ settings }: { settings: Settings }) {
   const daily = settings.memoryDaily;
   const told = useRef(new Set<string>());
 
-  // A new line that stands on the page was shown to the person: said once.
+  // A new line that stands on the page was shown to the person: said once, and also when the daily review was put off since.
   useEffect(() => {
-    if (!daily || loaded.state !== "ready") return;
+    if (loaded.state !== "ready") return;
     const fresh = loaded.value.filter((line) => line.isNew && !told.current.has(line.id)).map((line) => line.id);
     if (!fresh.length) return;
     for (const id of fresh) told.current.add(id);
     void client().seenMemory(fresh).catch(() => undefined);
-  }, [daily, loaded]);
+  }, [loaded]);
 
   // What had the focus is about to go: the first switch takes it.
   const toTop = () => page.current?.querySelector<HTMLElement>("[role=switch]")?.focus();
