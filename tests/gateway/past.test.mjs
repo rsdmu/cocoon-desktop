@@ -6,6 +6,7 @@ import { readSourceRef } from "../../packages/shared/dist/sourceRef.js";
 import { load } from "./_dist.mjs";
 
 const { askedBefore } = await load("gateway/memory/past.js");
+const { answered } = await load("gateway/engine/past.js");
 const { giveAnswer } = await load("gateway/engine/harness.js");
 const { messageFor } = await load("gateway/http/scope.js");
 
@@ -180,10 +181,24 @@ describe("the answer comes from what was said", () => {
     assert.match(work.read(), /written on [^\]]+\] We chose the blue tiles, at 4 \$ each\.\nThey come on Friday/);
     assert.doesNotMatch(work.read(), /Best,|Hi Mei|Blue tiles for the bathroom|Nothing is sent/);
     // The request did not say to whom: the greeting does.
-    const other = work.docs.start(id, { kind: "text", title: "Tiles", content: { kind: "text", blocks: ["Dear Mr. Okafor,", "We chose the slate for the porch.", "Best,"].map((text, i) => ({ ...letter.blocks[0], id: `b_${i}`, runs: [{ text }] })) } });
+    const other = work.docs.start(id, { kind: "text", title: "Tiles", content: { kind: "text", blocks: ["Porch: the slate we chose", "Dear Mr. Okafor,", "We chose the slate for the porch.", "Day of the work: [to fill in]", "See you soon,"].map((text, i) => ({ ...letter.blocks[0], id: `b_${i}`, runs: [{ text }] })) } });
     tell(work, id, ["Write a letter: we chose the slate for the porch", "Here is the letter.", other.id], new Date(Date.now() - DAY + 1000).toISOString());
     await work.asking("What did we choose for the porch in our last conversation?");
     assert.match(work.read(), /Dear Mr\. Okafor,\nWe chose the slate/);
+    assert.doesNotMatch(work.read(), /Porch: the|fill in|See you soon/);
+  });
+
+  it("after an answer with its source, what nobody asked and the passages do not say is not told", () => {
+    const after = (request, text) => answered({ kind: "answer", text }, request).text;
+    assert.equal(after("What did we say about the hall?", "The hall is 300 $. [1] [2]\n\nThe year is not specified in the passages. [2]\n\nWe pay by June 8. [1]"), "The hall is 300 $. [1] [2]\n\nWe pay by June 8. [1]");
+    assert.equal(after("Quelles tuiles avions-nous choisies ?", "Les vertes, à 5 $ [1]. Les passages répondent à la question."), "Les vertes, à 5 $ [1].");
+    for (const [request, text] of [
+      // It was asked, the answer is only this, or there is a fact in it.
+      ["What did we say about the deposit, and who pays it back?", "The deposit is 300 $ [1]. The passages do not say who pays it back."],
+      ["Pourquoi a-t-on dit non à Paul ?", "On a dit non à Paul [1]. Les passages n’en donnent pas la raison."],
+      ["What did we say about the rent?", "The passages do not give the rent."],
+      ["What did we say about the hall?", "The hall is 300 $ [1]. The passages do not name the owner, but they say it opens on Sunday [2]."],
+    ]) assert.equal(after(request, text), text);
   });
 
   it("the text written then is read too, and where it is gone, what was said of it stays", async () => {
