@@ -1,8 +1,9 @@
+import { isClosing, isGreeting } from "@cocoon/harness";
 import type { ChatMessage, LocaleCode } from "@cocoon/shared";
 import { subjectsOf } from "../memory/choice.js";
 import { askedBefore, findBefore, type Exchange } from "../memory/past.js";
 import { passagesOf, rank, type Passage, type Source } from "./context.js";
-import { fold } from "./language.js";
+import { fold, keywords } from "./language.js";
 import { docSource } from "./material.js";
 import type { Run } from "./run.js";
 import { SAY, STEP } from "./words.js";
@@ -14,6 +15,14 @@ const PIECES = 3;
 function dayOf(at: string, locale: LocaleCode): string {
   const day = new Date(at);
   return new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", { day: "numeric", month: "long", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }).format(day);
+}
+
+/** « Best, », « Dear Ana, », a title that only names what was asked: given as a passage, each would be told as a fact. */
+function telling(text: string, asked: string): string {
+  const known = new Set(keywords(asked));
+  const isTitle = (line: string): boolean => !/[.!?:\d]/.test(line) && line.trim().split(/\s+/).length <= 8 && keywords(line).every((word) => known.has(word));
+  const lines = text.split("\n").filter((line) => !line.trim() || !(isClosing(line) || isGreeting(line) || isTitle(line)));
+  return lines.some((line) => line.trim()) ? lines.join("\n") : text;
 }
 
 /** Who said it stands before the words: what Cocoon answered is no fact of the person. */
@@ -33,7 +42,8 @@ function passagesFrom(run: Run, { conversation, asked, answers }: Exchange): Pas
       const own = said(answer.text.replace(/ ?\[\d+\]/g, ""), answer, SAY.answeredThen(locale, day));
       try {
         const work = answer.docId && docs.get(answer.docId);
-        return work ? [...own, ...said(docSource(work, locale).passages.map(({ text }) => text).join("\n\n"), answer, SAY.writtenThen(locale, work.title, day))] : own;
+        // « I drafted the email. Nothing is sent until you say so. »: the work itself says more.
+        return work ? said(telling(docSource(work, locale).passages.map(({ text }) => text).join("\n\n"), asked.text), answer, SAY.writtenThen(locale, work.title, day)) : own;
       } catch {
         // The work was deleted since: what was said of it stays.
         return own;
