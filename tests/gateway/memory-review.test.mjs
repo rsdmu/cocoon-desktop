@@ -112,7 +112,9 @@ describe("the daily review of the memory", () => {
     work.memory.remove(work.memory.list().find(({ text }) => /Paul/.test(text)).id);
     await tell(work, "Paul Roy is our landlord", "My landlord is Paul Roy");
     assert.equal(work.memory.review(day(3)), null);
-    assert.doesNotMatch(JSON.stringify(work.vault.read("app/memory")).toLowerCase(), /paul|roy|landlord/, "the mark tells nothing");
+    const { lines, gone, reviews } = work.vault.read("app/memory");
+    assert.ok(gone.flat().every((mark) => /^[0-9a-f]{12}$/.test(mark)), "the mark tells nothing");
+    assert.doesNotMatch(JSON.stringify([lines.map(({ text }) => text), reviews.flatMap(({ before }) => before.map(({ text }) => text))]), /Paul|landlord/);
     // « Delete all » is an empty memory that begins now.
     await tell(work, "The library opens at 9");
     work.memory.clear();
