@@ -1,19 +1,42 @@
+import { isClosing, isGreeting } from "@cocoon/harness";
 import type { ChatMessage, LocaleCode } from "@cocoon/shared";
 import { subjectsOf } from "../memory/choice.js";
 import { askedBefore, findBefore, type Exchange } from "../memory/past.js";
 import { passagesOf, rank, type Passage, type Source } from "./context.js";
-import { fold } from "./language.js";
+import { fold, keywords } from "./language.js";
 import { docSource } from "./material.js";
 import type { Run } from "./run.js";
 import { SAY, STEP } from "./words.js";
 
 /** Of one answer or one work of before: the pieces closest to the request. */
 const PIECES = 3;
+const GREETS = /^\s*(?:hello|hi|hey|dear|good (?:morning|afternoon|evening)|bonjour|bonsoir|salut|chère?s?|cher)\b/i;
 
 /** « December 12 », and the year when it is not this one. */
 function dayOf(at: string, locale: LocaleCode): string {
   const day = new Date(at);
   return new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", { day: "numeric", month: "long", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }).format(day);
+}
+
+const PARTS_WITH = /^(?:a (?:tres )?bientot|a plus tard|au revoir|bonne (?:journee|soiree|fin de semaine)|see you(?: soon)?|talk (?:to you )?soon|have a (?:nice|good|great) (?:day|evening|weekend))[\s,.!]*$/;
+/** « Place: [to fill in] »: nothing was said of it. */
+const LEFT_OPEN = /^[^.!?[\]\d]{0,60}\[(?:to fill in|a completer)[^\]]*\]\W*$/;
+
+/**
+ * « Best, », « Place: [to fill in] », « Dear Ana, » when Ana was named in the request, a title that only names what was
+ * asked: given as a passage, each would be told as a fact.
+ */
+function telling(text: string, asked: string): string {
+  const known = keywords(asked);
+  // « Repair » after « repaired »: the title says it as a noun.
+  const isKnown = (word: string): boolean => known.some((one) => one === word || (word.length > 5 && one.slice(0, 5) === word.slice(0, 5)));
+  const isTitle = (line: string): boolean => !/[.!?\d]/.test(line) && line.trim().split(/\s+/).length <= 10;
+  const saysNothing = (line: string): boolean =>
+    isClosing(line) || PARTS_WITH.test(fold(line).trim()) || LEFT_OPEN.test(fold(line).trim())
+    // « Dear Mr. Okafor, » may be the only place that says to whom one wrote.
+    || ((isGreeting(line) || isTitle(line)) && keywords(line.replace(GREETS, "")).every(isKnown));
+  const lines = text.split("\n").filter((line) => !line.trim() || !saysNothing(line));
+  return lines.some((line) => line.trim()) ? lines.join("\n") : text;
 }
 
 /** Who said it stands before the words: what Cocoon answered is no fact of the person. */
@@ -33,7 +56,8 @@ function passagesFrom(run: Run, { conversation, asked, answers }: Exchange): Pas
       const own = said(answer.text.replace(/ ?\[\d+\]/g, ""), answer, SAY.answeredThen(locale, day));
       try {
         const work = answer.docId && docs.get(answer.docId);
-        return work ? [...own, ...said(docSource(work, locale).passages.map(({ text }) => text).join("\n\n"), answer, SAY.writtenThen(locale, work.title, day))] : own;
+        // « I drafted the email. Nothing is sent until you say so. »: the work itself says more.
+        return work ? said(telling(docSource(work, locale).passages.map(({ text }) => text).join("\n\n"), asked.text), answer, SAY.writtenThen(locale, work.title, day)) : own;
       } catch {
         // The work was deleted since: what was said of it stays.
         return own;
