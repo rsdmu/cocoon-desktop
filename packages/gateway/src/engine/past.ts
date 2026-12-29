@@ -10,6 +10,7 @@ import { SAY, STEP } from "./words.js";
 
 /** Of one answer or one work of before: the pieces closest to the request. */
 const PIECES = 3;
+const GREETS = /^\s*(?:hello|hi|hey|dear|good (?:morning|afternoon|evening)|bonjour|bonsoir|salut|chère?s?|cher)\b/i;
 
 /** « December 12 », and the year when it is not this one. */
 function dayOf(at: string, locale: LocaleCode): string {
@@ -17,11 +18,13 @@ function dayOf(at: string, locale: LocaleCode): string {
   return new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", { day: "numeric", month: "long", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }).format(day);
 }
 
-/** « Best, », « Dear Ana, », a title that only names what was asked: given as a passage, each would be told as a fact. */
+/** « Best, », « Dear Ana, » when Ana was named in the request, a title that only names what was asked: given as a passage, each would be told as a fact. */
 function telling(text: string, asked: string): string {
   const known = new Set(keywords(asked));
-  const isTitle = (line: string): boolean => !/[.!?:\d]/.test(line) && line.trim().split(/\s+/).length <= 8 && keywords(line).every((word) => known.has(word));
-  const lines = text.split("\n").filter((line) => !line.trim() || !(isClosing(line) || isGreeting(line) || isTitle(line)));
+  const isTitle = (line: string): boolean => !/[.!?:\d]/.test(line) && line.trim().split(/\s+/).length <= 8;
+  // « Dear Mr. Okafor, » may be the only place that says to whom one wrote.
+  const saysNothing = (line: string): boolean => isClosing(line) || ((isGreeting(line) || isTitle(line)) && keywords(line.replace(GREETS, "")).every((word) => known.has(word)));
+  const lines = text.split("\n").filter((line) => !line.trim() || !saysNothing(line));
   return lines.some((line) => line.trim()) ? lines.join("\n") : text;
 }
 

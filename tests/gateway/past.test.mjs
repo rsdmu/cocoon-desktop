@@ -179,6 +179,11 @@ describe("the answer comes from what was said", () => {
     assert.match(work.read(), /the person wrote\] Write an email to Mei/);
     assert.match(work.read(), /written on [^\]]+\] We chose the blue tiles, at 4 \$ each\.\nThey come on Friday/);
     assert.doesNotMatch(work.read(), /Best,|Hi Mei|Blue tiles for the bathroom|Nothing is sent/);
+    // The request did not say to whom: the greeting does.
+    const other = work.docs.start(id, { kind: "text", title: "Tiles", content: { kind: "text", blocks: ["Dear Mr. Okafor,", "We chose the slate for the porch.", "Best,"].map((text, i) => ({ ...letter.blocks[0], id: `b_${i}`, runs: [{ text }] })) } });
+    tell(work, id, ["Write a letter: we chose the slate for the porch", "Here is the letter.", other.id], new Date(Date.now() - DAY + 1000).toISOString());
+    await work.asking("What did we choose for the porch in our last conversation?");
+    assert.match(work.read(), /Dear Mr\. Okafor,\nWe chose the slate/);
   });
 
   it("the text written then is read too, and where it is gone, what was said of it stays", async () => {
