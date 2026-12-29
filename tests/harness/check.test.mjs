@@ -172,6 +172,14 @@ test("a sentence brought back by the last repair is not said twice", async () =>
   assert.ok(!v.findings.some((f) => /repeated/.test(f.note.en)));
 });
 
+test("what each of three messages says is not said twice; what one message says twice is", async () => {
+  const b = brief("email", "en", "The paint comes ten days late. Write to Ana, Luc and Mina.");
+  const each = (to) => `Hi ${to},\n\nThe paint comes ten days later than planned.\nThank you for waiting with us.`;
+  const three = [each("Ana"), each("Luc"), each("Mina")].join("\n\n");
+  assert.equal((await settle(three, b, model([]))).text.match(/ten days later/g).length, 3);
+  assert.equal((await settle([each("Ana"), each("Ana")].join("\n\n"), b, model([]))).text.match(/ten days later/g).length, 1);
+});
+
 const invented = (draft, source, kind = "docqa", out = "en", request) => {
   const b = brief(kind, out, source);
   if (request) b.sources.unshift({ n: 0, text: request });
