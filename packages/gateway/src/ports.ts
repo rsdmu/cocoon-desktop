@@ -151,6 +151,8 @@ export interface SessionsPort {
   patch(id: string, values: { title?: string; pinned?: boolean; activeDocId?: string | null }): SessionSummary;
   remove(id: string): void;
   removeAll(): void;
+  /** The person worked there without a word to Cocoon, in a document for instance: it keeps the conversation as a message does. */
+  used(id: string): void;
   /** Removes what is older than `keepHistoryDays`; nothing when the person set no limit. Called at start and once a day. */
   sweep(): void;
   attachDoc(sessionId: string, docId: string): void;

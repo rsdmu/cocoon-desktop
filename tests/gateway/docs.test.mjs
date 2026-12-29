@@ -73,12 +73,12 @@ function fakeFiles() {
   return files;
 }
 
-function setup(dir = path.join(root, `v${count++}`)) {
+function setup(dir = path.join(root, `v${count++}`), keepHistoryDays = 90) {
   const vault = createVault({ dir, keeper: { masterKey: () => Buffer.alloc(32, 7) } });
   const bus = createBus();
   const events = [];
   bus.on((event) => events.push(event));
-  const settings = { get: () => ({ locale: "fr", keepHistoryDays: 90 }) };
+  const settings = { get: () => ({ locale: "fr", keepHistoryDays }) };
   const files = fakeFiles();
   const grants = {
     assert(target) {
@@ -115,6 +115,23 @@ function textFile(name, text) {
   fs.writeFileSync(target, text);
   return target;
 }
+
+test("a text that is written in day after day is not old, whatever the age of its conversation", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+  const { docs, sessions, session, start } = setup(undefined, 30);
+  let doc = start(p("a", "day 0"));
+  const left = sessions.create({ origin: "desktop" }).id;
+  for (let day = 1; day <= 40; day += 1) {
+    t.mock.timers.tick(86_400_000);
+    doc = docs.apply(doc.id, doc.revision, [replace("a", `day ${day}`)], by);
+    sessions.sweep();
+  }
+  assert.deepEqual(words(docs.get(doc.id)), ["day 40"]);
+  assert.deepEqual(sessions.list().map(({ id }) => id), [session], `the one that nobody used is gone: ${left}`);
+  t.mock.timers.tick(31 * 86_400_000);
+  sessions.sweep();
+  assert.throws(() => docs.get(doc.id), code("not_found"), "and so is this one, once it is left for 31 days");
+});
 
 test("a write on an older revision is refused with the live document", () => {
   const { docs, start } = setup();
