@@ -13,6 +13,7 @@ import { makeVoice } from "./_voice.mjs";
 const { samplesOf } = await load("services/voice/sound.js");
 const { createRecordings } = await load("services/voice/recordings.js");
 const { createVoice } = await load("services/voice/index.js");
+const { watchMeeting } = await load("services/voice/watch.js");
 const { createBus } = await load("gateway/bus.js");
 const { createVault } = await load("gateway/vault.js");
 const { createFileKeeper } = await load("gateway/keeper.js");
@@ -321,6 +322,47 @@ describe("a meeting", () => {
     assert.ok(filesOf().some((file) => file.includes("recording")));
     assert.deepEqual(start().of("s_1"), []);
     assert.deepEqual(filesOf().filter((file) => file.includes("recording")), []);
+  });
+});
+
+describe("the computer, while a meeting is recorded", () => {
+  const sleeps = () => {
+    const told = [];
+    return { told, watch: watchMeeting(bus, (live) => told.push(live)) };
+  };
+
+  it("stays awake from its beginning to its pause, its end or its deletion, and not for one that is read again", async () => {
+    const port = start({ leftMs: 200 });
+    const { told, watch } = sleeps();
+    const { id } = port.begin("s_1", "Budget");
+    port.add(id, 0, tenSeconds(talk(12))[0]);
+    port.type(id, "a note");
+    assert.deepEqual([told, watch.isLive()], [[true], true], "said once");
+    port.pause(id);
+    port.type(id, "another");
+    assert.deepEqual([told, watch.isLive()], [[true, false], false]);
+    port.resume(id);
+    await until(() => told.length === 4, "a window that is gone: nothing is heard any more, and the computer may sleep");
+    port.resume(id);
+    port.finish(id);
+    const other = port.begin("s_2", "Roof");
+    await settled(port, id);
+    assert.equal(watch.isLive(), true, "the one before is read to its end meanwhile");
+    port.remove(other.id);
+    assert.deepEqual(told, [true, false, true, false, true, false, true, false]);
+  });
+
+  it("says when it is over, and does not make anyone wait longer than asked", async () => {
+    const port = start();
+    const { watch } = sleeps();
+    await watch.over(60_000);
+    const { id } = port.begin("s_1", "Budget");
+    let ended = false;
+    const over = watch.over(60_000).then(() => (ended = true));
+    await watch.over(20);
+    assert.equal(ended, false);
+    port.pause(id);
+    await over;
   });
 });
 
