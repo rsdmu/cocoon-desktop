@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, screen, session, shell, systemPreferences, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, powerSaveBlocker, screen, session, shell, systemPreferences, type Rectangle } from "electron";
 import { diskFull, isDiskFull } from "@cocoon/gateway";
 import { compose, type Composed } from "./services/compose.js";
 import { createElectronHost, createSafeKeeper } from "./services/hostElectron.js";
-import { installMenu, type MenuCommand } from "./menu.js";
+import { watchMeeting } from "./services/voice/watch.js";
+import { installMenu, type PageCommand } from "./menu.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MIN = { width: 360, height: 480 };
@@ -13,6 +14,8 @@ const START = { width: 1280, height: 840 };
 /** `--ct-bg` of the interface: the window has its colour before the page is there. */
 const GROUND = { light: "#fcfcfc", dark: "#131314" };
 const QUIT_AFTER_MS = 5000;
+/** The last words of a meeting reach the disk before the window goes. */
+const LAST_WORDS_MS = 5000;
 /** The icon of the window on Windows and Linux; a Mac takes that of the app. */
 const ICON = path.resolve(here, "../renderer/icon.png");
 /** An installed app has its icon in itself; run from the sources, it would wear that of Electron. */
@@ -23,6 +26,9 @@ let mainWindow: BrowserWindow | null = null;
 /** The address of our own page, without its path. */
 let home = "";
 let quitting = false;
+let meeting: ReturnType<typeof watchMeeting> | null = null;
+/** The person is being asked about the meeting, or has let it go. */
+let asked: "now" | "yes" | null = null;
 let writeBounds = () => {};
 
 const dataDir = () => process.env.COCOON_DATA_DIR ?? path.join(app.getPath("userData"), "cocoon-state");
@@ -140,6 +146,9 @@ function openWindow(composed: Composed): BrowserWindow {
     // The work is kept by the gateway: the page comes back with a new key.
     if (reason !== "clean-exit" && !window.isDestroyed()) void window.loadURL(pageAddress(composed).href);
   });
+  window.on("close", (event) => {
+    if (holdsMeeting(() => window.close())) event.preventDefault();
+  });
   window.on("closed", () => {
     if (mainWindow === window) mainWindow = null;
   });
@@ -161,7 +170,7 @@ function showWindow(): BrowserWindow | null {
 }
 
 /** A command of the menu; with no window left, one opens first and the command waits for its page. */
-function sendCommand(command: MenuCommand): void {
+function sendCommand(command: PageCommand): void {
   const existed = mainWindow !== null;
   const window = showWindow();
   if (!window) return;
@@ -202,6 +211,47 @@ function staysOpen(composed: Composed): boolean {
   return !leaves;
 }
 
+/** A meeting is heard by the window: without it nothing more is recorded. The computer does not sleep meanwhile, though its screen may. */
+function followMeeting(composed: Composed): void {
+  let awake: number | null = null;
+  meeting = watchMeeting(composed.services.bus, (live) => {
+    if (live) asked = null;
+    if (live) awake = powerSaveBlocker.start("prevent-app-suspension");
+    else if (awake !== null) powerSaveBlocker.stop(awake);
+  });
+}
+
+/** True while a meeting is recorded: the person is asked, once, and `then` runs if the meeting may be put on hold. */
+function holdsMeeting(then: () => void): boolean {
+  if (!cocoon || !mainWindow || !meeting?.isLive() || asked === "yes") return false;
+  if (asked === null) void askToPause(cocoon, mainWindow, meeting).then((may) => may && then());
+  return true;
+}
+
+/** Without stopping the rest: the sound goes on coming in while the question stands. */
+async function askToPause(composed: Composed, window: BrowserWindow, live: NonNullable<typeof meeting>): Promise<boolean> {
+  asked = "now";
+  const french = composed.services.settings.get().locale === "fr";
+  const { response } = await dialog.showMessageBox(window, {
+    type: "warning",
+    message: french ? "Une réunion est en cours d’enregistrement." : "A meeting is being recorded.",
+    detail: french
+      ? "Si vous fermez, l’enregistrement est mis en pause. Ce qui a été dit est gardé, et vous pourrez reprendre."
+      : "If you close, the recording is paused. What was said is kept, and you can go on with it later.",
+    buttons: french ? ["Continuer d’enregistrer", "Mettre en pause et fermer"] : ["Keep recording", "Pause and close"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (response !== 1) {
+    asked = null;
+    return false;
+  }
+  sendCommand("pauseMeeting");
+  await live.over(LAST_WORDS_MS);
+  asked = "yes";
+  return true;
+}
+
 /** Our own page may hear once the files of the voice are there; it asks for the microphone only after a press. */
 const hears = (url: string): boolean => cocoon?.services.voice.status()?.state === "ready" && URL.canParse(url) && new URL(url).origin === home;
 
@@ -237,6 +287,7 @@ async function start(): Promise<void> {
   });
   await cocoon.start();
   followSettings(cocoon);
+  followMeeting(cocoon);
   // Nobody watches the computer any more: no phone keeps a way in.
   powerMonitor.on("lock-screen", () => cocoon?.lock());
   showWindow();
@@ -253,7 +304,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", (event) => {
     if (!cocoon) return;
     event.preventDefault();
-    if (quitting || (cocoon.unkept() && staysOpen(cocoon))) return;
+    if (quitting || holdsMeeting(() => app.quit()) || (cocoon.unkept() && staysOpen(cocoon))) return;
     quitting = true;
     writeBounds();
     // The gateway keeps the work: once it has written, no page may hold the end back.

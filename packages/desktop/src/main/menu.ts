@@ -2,7 +2,9 @@ import { app, Menu, type MenuItemConstructorOptions } from "electron";
 import type { Settings } from "@cocoon/shared";
 
 /** The commands of the menu that the page carries out. They bear the names of the shortcuts in the settings. */
-export type MenuCommand = "newSession" | "open" | "save" | "settings";
+type MenuCommand = "newSession" | "open" | "save" | "settings";
+/** What the page is asked to do: those, and to put a meeting on hold before the window goes. */
+export type PageCommand = MenuCommand | "pauseMeeting";
 
 const WORDS = {
   en: {
