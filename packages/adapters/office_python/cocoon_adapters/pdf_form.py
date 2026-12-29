@@ -180,6 +180,8 @@ def described(one: Field) -> dict[str, Any]:
         out["over"] = one.over
     if one.within:
         out["within"] = one.within
+    if one.follows:
+        out["follows"] = one.follows
     if one.near:
         out["near"] = one.near
     if one.kind == "choice":

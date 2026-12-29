@@ -308,6 +308,36 @@ def test_a_part_is_over_the_headings_that_stand_farther_down_in_it(tmp_path: Pat
     assert within(made) == {"name": None, "a": part, "b": part, "c": None, "d": after, "e": None}
 
 
+def test_the_headings_that_one_follows(tmp_path: Path, policy: PathPolicy) -> None:
+    def follows(made: FormMaker) -> list[list[tuple[str, bool]]]:
+        return [[(one["title"], one["alone"]) for one in found.get("follows", [])] for found in read(made.save(tmp_path / "part.pdf"), policy).values()]
+
+    def strip(made: FormMaker, y: int, text: str) -> FormMaker:
+        return made.draw(40, y - 13, 520, 18, grey=0.8).say(50, y, text)
+
+    # In the same letters: nothing is asked under « Builder », and a name under « Skipper ».
+    made = strip(FormMaker().say(50, 40, "Boat harbour", 22), 90, "Skipper").say(50, 120, "First name").text("a", 150, 108)
+    strip(strip(made, 170, "Builder"), 200, "Mailing address").say(50, 230, "Town").text("b", 150, 218)
+    strip(made, 280, "Residence").say(50, 310, "Town").text("c", 150, 298)
+    assert follows(made) == [[], [("Builder", True), ("Skipper", False)], [("Mailing address", False), ("Builder", True), ("Skipper", False)]]
+
+
+@pytest.mark.parametrize("top", ["heading", "letters like the rest", "another part", "two columns"])
+def test_a_part_that_goes_on_over_the_page(tmp_path: Path, policy: PathPolicy, top: str) -> None:
+    made = FormMaker().say(50, 40, "Boat harbour", 22).say(50, 90, "Part 1. Skipper", 15).say(50, 120, "First name").text("a", 150, 108)
+    if top == "two columns":
+        made.say(330, 90, "Part 2. Builder", 15).say(330, 120, "First name").text("b", 430, 108, 100)
+    else:
+        made.say(50, 200, "Part 2. Builder", 15).say(50, 230, "First name").text("b", 150, 218)
+    made.page()
+    if top == "another part":
+        made.say(50, 50, "Part 3. Boat")
+    made.say(50, 90, "Mailing address", 11 if top == "letters like the rest" else 15).say(50, 120, "Town").text("c", 150, 108)
+    # In two columns, nobody knows which part is the last.
+    goes_on = [] if top in ("another part", "two columns") else [{"title": "Part 2. Builder", "alone": True}]
+    assert read(made.save(tmp_path / "part.pdf"), policy)["c"].get("follows", []) == goes_on
+
+
 def test_what_is_over_no_other_heading(tmp_path: Path, policy: PathPolicy) -> None:
     def within(made: FormMaker) -> list[str]:
         return [one.get("within", "") for one in read(made.save(tmp_path / "part.pdf"), policy).values()]
