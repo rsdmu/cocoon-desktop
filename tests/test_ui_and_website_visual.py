@@ -176,6 +176,18 @@ def _assert_plain_words(page, where: str) -> None:
     assert not found, f"Technical words in an ordinary screen ({where}): {found}"
 
 
+def _connect(chromium, url: str):
+    """One that connects while the window is being made may wait for ever: it hangs up after ten seconds and calls again."""
+    from playwright.sync_api import TimeoutError as TooLong
+
+    for _ in range(3):
+        try:
+            return chromium.connect_over_cdp(url, timeout=10_000)
+        except TooLong as late:
+            trouble = late
+    raise trouble
+
+
 def _first_page(browser, timeout_s: float = 25.0):
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -266,7 +278,7 @@ def test_electron_desktop_app_live_gui_and_privacy_invariants() -> None:
         try:
             cdp_url = _wait_for_cdp(cdp_port, timeout_s=25.0)
             with playwright_sync.sync_playwright() as p:
-                browser = p.chromium.connect_over_cdp(cdp_url)
+                browser = _connect(p.chromium, cdp_url)
                 page = _first_page(browser)
                 print(f"The page of the window is there after {time.monotonic() - start:.1f} s")
                 origin = "/".join(page.url.split("/")[:3])
