@@ -45,8 +45,10 @@ export function blankSlide(layout: Layout = "content"): Slide {
   return withLayout(slide, layout, { column: "", row: "", figure: String });
 }
 
+/** A copy of a slide of the file, or of its copy, says in its id where it comes from: its pictures are there. */
 export function copySlide(slide: Slide): Slide {
-  return { ...structuredClone(slide), id: newId("s"), author: "user" };
+  const source = /^s[0-9a-f]{16}_\d+/.exec(slide.id)?.[0];
+  return { ...structuredClone(slide), id: source ? `${source}_${newId("c")}` : newId("s"), author: "user" };
 }
 
 /** What stands on the slide beside its points. A file may hold a table and a chart on one slide: both are shown. */
