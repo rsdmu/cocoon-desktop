@@ -3,6 +3,7 @@ import { fold } from "../engine/language.js";
 import { asksIn, capital } from "./apart.js";
 import { lastingIn } from "./asked.js";
 import { isNobodys } from "./unasked.js";
+import { serves } from "./life.js";
 import { isOnWriting } from "./ways.js";
 
 /**
@@ -24,10 +25,12 @@ const MOST_WORDS = 18;
 
 /** What is made up, given to be worked on, or said for somebody else: then nothing of the message is read. */
 const NOT_THEIRS =
-  /\b(?:story|stories|poem|novel|characters?|role-?play|pretend|imagine|suppose|dialogue|fiction\w*|fake|made-up|invent\w*|imaginary|jokes?|songs?|lyrics|scene|example|exercise|homework|on behalf of|as if|act as|let's say|you are (?:an?|the|my)|you're (?:an?|the|my)|translat\w+|proofread\w*|correct(?:ed|ion|ions)?|rewrit\w+|rewrite|rephras\w+|reword\w*|paraphras\w+|grammar|how (?:do|would) (?:you|i|we) say|tense|conjugat\w+|histoires?|poemes?|romans?|personnages?|fais semblant|fai(?:s|tes) comme|jeu de role|imagine[rz]?|imaginaires?|fictif|fictive|faux|suppose(?:r|z|ns)|supposons|disons que|mettons que|admettons|blagues?|chansons?|scenes?|exemples?|exercices?|devoirs|au nom de|de la part de|comme si|tu es (?:une?|le|la|mon|ma)|vous etes (?:une?|le|la|mon|ma)|agi(?:s|ssez) comme|tradui\w+|traduction|corrig\w+|correction|reformul\w+|reecri\w+|grammaire|comment (?:dit-on|on dit|dire|dis-tu)|a l'imparfait|au passe|au futur|conjug\w+)\b/;
+  /\b(?:story|stories|poem|novel|characters?|role-?play|pretend|imagine|suppose|dialogue|fiction\w*|fake|made-up|invent\w*|imaginary|jokes?|songs?|lyrics|scene|examples?|for instance|such as|something like|like this|e\.g\.?|(?:that|which|to) says?|saying|par exemple|du genre|comme (?:ceci|cela|ca)|quelque chose comme|qui dit|disant|exercise|homework|on behalf of|as if|act as|let's say|you are (?:an?|the|my)|you're (?:an?|the|my)|translat\w+|proofread\w*|correct(?:ed|ion|ions)?|rewrit\w+|rewrite|rephras\w+|reword\w*|paraphras\w+|grammar|how (?:do|would) (?:you|i|we) say|tense|conjugat\w+|histoires?|poemes?|romans?|personnages?|fais semblant|fai(?:s|tes) comme|jeu de role|imagine[rz]?|imaginaires?|fictif|fictive|faux|suppose(?:r|z|ns)|supposons|disons que|mettons que|admettons|blagues?|chansons?|scenes?|exemples?|exercices?|devoirs|au nom de|de la part de|comme si|tu es (?:une?|le|la|mon|ma)|vous etes (?:une?|le|la|mon|ma)|agi(?:s|ssez) comme|tradui\w+|traduction|corrig\w+|correction|reformul\w+|reecri\w+|grammaire|comment (?:dit-on|on dit|dire|dis-tu)|a l'imparfait|au passe|au futur|conjug\w+)\b/;
 /** The same, when it is in what is asked: « make it shorter », « a letter for my sister ». */
 const WORK_ON =
   /\b(?:shorter|longer|simpler|clearer|(?:more|less) \w+|summar\w+|polish|improve|fix|edit|plus (?:court|long|simple|clair|formel|poli|chaleureu)\w*|moins \w+|resum\w+|amelior\w+|(?:for|as|pour|comme) (?:my|our|an?|mon|ma|mes|notre|une?) (?:friends?|sisters?|brothers?|mother|mom|father|dad|sons?|daughters?|cousins?|aunts?|uncles?|neighbou?rs?|grand\w+|wife|husband|boss|colleagues?|clients?|students?|niece|nephew|partner|amie?s?|soeurs?|freres?|mere|pere|fils|filles?|cousine?s?|tantes?|oncles?|voisine?s?|femme|mari|patronn?e?|collegues?|cliente?s?|eleves?|niece|neveu|conjointe?))\b/;
+/** « Write a note to the parents. My class starts at 8. »: what stands after may be the words of the note, true or not. */
+const A_TEXT = /\b(?:writ(?:e|ing)|draft|compose|prepare|make|create|do me|help me with|ecri\w*|redig\w*|compose\w*|prepar\w*|fai(?:s|tes)|cree\w*)\b/;
 /** What is asked is for one day: the hours beside it are of that day. */
 const ONE_DAY = /\b(?:today|tonight|tomorrow|this (?:week|weekend|month|morning|afternoon|evening|year|summer|winter|mon|tues|wednes|thurs|fri|satur|sun)\w*|next (?:week|month|mon|tues|wednes|thurs|fri|satur|sun)\w*|storm|party|event|sale|strike|aujourd'hui|ce soir|demain|cette (?:semaine|annee|fois)|ce (?:week-end|mois|matin|midi|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|mois) prochaine?|tempete|fete|evenement|vente|greve)\b/;
 const HOURS = /\d|\b(?:opens?|closes?|closed|starts?|begins?|ends?|noon|midnight|ouvr\w+|ferm\w+|commence\w*|debute\w*|finit|midi|minuit|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)\b/;
@@ -44,6 +47,7 @@ const LEADS = /^(?:(?:by the way|btw|fyi|for your information|for info|just so y
 const AND = /,? (?:and|et) (?=(?:i|we|he|she|they|it|you|je|j'|nous|il|elle|ils|elles|vous|tu)\b)/;
 /** « Always write “client” »: a word or two between quotation marks are the wish itself. */
 const A_WORD = /[«“"]\s?[^«»“”".!?\n]{1,30}\s?[»”"]/g;
+const FROM_NOW_ON = /^(?:from now on|always|never|in future|henceforth|a partir de maintenant|dorenavant|desormais|a l'avenir|toujours|jamais)\b/;
 /** « I like short letters », « signe Ana, toujours »: how all the texts are wanted, and not this one. */
 const LASTS = /\b(?:always|never|usually|every|all|like|love|prefer|hate|dislike|toujours|jamais|chaque|tous|toutes|aime|prefere|deteste|d'habitude)\b/;
 
@@ -67,7 +71,7 @@ function mayBeRead(said: string): boolean {
   const count = folded.split(" ").length;
   if (count < 3 || count > MOST_WORDS || shouts(said)) return false;
   if (isOnWriting(said)) return isStanding(said) && !isNobodys(said);
-  return (!OF_WHOM.test(folded) || THERE_IS.test(folded)) && !HALF.test(folded) && !isNobodys(said);
+  return (!OF_WHOM.test(folded) || THERE_IS.test(folded)) && !HALF.test(folded) && !isNobodys(said) && (serves(lineOf(said)) || (FROM_NOW_ON.test(folded) && lastingIn(said) !== null));
 }
 
 /** The sentences of a message that may be read, in order. Up to a colon or a quotation: what stands after is of a text. */
@@ -80,13 +84,17 @@ export function clausesOf(message: string): Clause[] {
   const asked = said.filter((one) => asksIn(one) && !isStanding(one)).map(fold);
   if (asked.some((one) => WORK_ON.test(one))) return [];
   const isOfOneDay = said.some((one) => ONE_DAY.test(fold(one)));
-  let from = 0;
+  let [from, isInText] = [0, false];
   return said.flatMap((sentence) => {
     const at = message.indexOf(sentence, from);
     if (at < 0) return [];
     from = at + sentence.length;
-    if (asksIn(sentence) && !isStanding(sentence)) return [];
     const folded = fold(sentence);
+    if (asksIn(sentence) && !isStanding(sentence)) {
+      isInText ||= A_TEXT.test(folded);
+      return [];
+    }
+    if (isInText && !LEADS.test(folded) && !isStanding(sentence)) return [];
     const second = folded.length === sentence.length ? AND.exec(folded) : null;
     const parts = second ? [{ text: sentence.slice(0, second.index), at }, { text: sentence.slice(second.index + second[0].length), at: at + second.index + second[0].length }] : [{ text: sentence, at }];
     return parts

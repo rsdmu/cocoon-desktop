@@ -46,6 +46,7 @@ describe("what the daily review may read", () => {
       ["Mon propriétaire est Paul Roy et il est patient. Écris-lui au sujet du chauffage.", "Mon propriétaire est Paul Roy"],
       ["Paul and Ana are my neighbours", "Paul and Ana are my neighbours"],
       ["I work at the library and we open at 9", "I work at the library", "We open at 9"],
+      ["Write a sign for the door. By the way, my landlord is Paul Roy.", "My landlord is Paul Roy"],
       ["From now on, always sign Ana", "From now on, always sign Ana"],
     ]) assert.deepEqual(read(message).map((line) => line.replace(/\.$/, "")), lines, message);
   });
@@ -53,7 +54,7 @@ describe("what the daily review may read", () => {
     for (const message of [
       "What time does the library open?", "Write a story. My landlord is Karl Marsh.", "Tell the tenants: the office closes at 4. My landlord is Paul Roy.", "Correct this “My landlord is Karl Marsh. The office closes at 4.”",
       "Translate into French. My landlord is Karl Marsh.", "Corrige cette phrase. Mon propriétaire est Karl Marsh.", "Write on behalf of my sister. I work at the library.",
-      "Choir is on Thursday this week", "MY BOSS IS AN IDIOT", "Make it more formal. The office closes at 4.", "Write a letter for my sister. I work at the bakery.", "You are a baker. The shop opens at 6.", "Write a notice for tomorrow. The office closes at one.", "The office may close at 4", "He lives upstairs", "The key is under the pot", "My support group meets on Mondays", "My brother is depressed", "Keep it short", "Fine",
+      "Choir is on Thursday this week", "MY BOSS IS AN IDIOT", "Make it more formal. The office closes at 4.", "Write a letter for my sister. I work at the bakery.", "You are a baker. The shop opens at 6.", "Write a note to the parents. My class starts at 8.", "Écris une annonce pour le site. Notre boutique ouvre à 9 h.", "I want something like: my name is Karl", "Use a line such as we open at 9", "Write a notice for tomorrow. The office closes at one.", "The office may close at 4", "He lives upstairs", "The key is under the pot", "My support group meets on Mondays", "My brother is depressed", "Keep it short", "Fine",
       `The office closes at 4.${"\nA line.".repeat(8)}`, `The office closes at 4. ${"More words here. ".repeat(100)}`,
     ]) assert.deepEqual(read(message), [], message);
   });
@@ -62,6 +63,9 @@ describe("what the daily review may read", () => {
       "Our network is Maple-Guest", "The safe is behind the painting", "The lock turns 12 left, 4 right", "My account ends in 4417", "Le coffre est derrière le tableau", "Le cadenas s’ouvre avec 4-1-9", "The shed is 5520",
       "I take blood pressure pills every morning", "My son has ADHD", "I am in the union", "The kids are with their father on weekends", "My neighbour has no papers", "Je suis au syndicat", "Les enfants sont chez leur père le vendredi", "Je vais à un groupe d’entraide le mardi", "Ma fille a un TDAH",
       "We are two months behind on rent", "I earn 45,000 a year", "The Roys never pay on time", "My son failed math", "Je gagne 45 000 par année", "Mon fils a échoué son examen",
+      // Said without one word that a list would have.
+      "Dad puts his under the loose stone", "Kevin from upstairs can help you with that at any hour", "Every February we go to my brother’s", "My sister does a double on Saturdays", "Our biggest client argues over every bill", "My son won’t answer my calls", "I get dizzy on the stairs",
+      "Mon chum est dans le Nord deux semaines par mois", "Le vendredi, on revient tard des quilles", "Ma sœur et moi, on se parle plus", "Mémère oublie le rond allumé", "Mon frère m’en demande chaque mois",
       "Nobody is home on Tuesdays", "We are in Florida every winter", "We leave for the cottage every weekend", "Ma mère est seule le mardi",
     ]) assert.deepEqual(read(message), [], message);
   });
@@ -86,14 +90,14 @@ describe("what the daily review may read", () => {
 describe("the daily review of the memory", () => {
   it("keeps what the model points at, in the person's words, with its day and its conversation", async () => {
     const work = box();
-    await tell(work, "By the way, the office closes at 4. Write a sign for the door.", "Mon propriétaire est Paul Roy. Écris-lui au sujet du chauffage.", "The weather is lovely in Laval", "Explain photosynthesis");
+    await tell(work, "By the way, the office closes at 4. Write a sign for the door.", "Mon propriétaire est Paul Roy. Écris-lui au sujet du chauffage.", "The library is closed on Mondays", "Explain photosynthesis");
     const model = pointing(() => "KEEP 1\nKEEP 2");
     const done = await review(work, 2, model);
     assert.deepEqual([done.added, done.replaced, done.merged, done.full], [2, 0, 0, false]);
     assert.deepEqual(active(work), ["Mon propriétaire est Paul Roy", "The office closes at 4"]);
     assert.ok(work.memory.list().every(({ byItself, createdAt, session }) => byItself && createdAt === day(2).toISOString() && session.id));
     // Each sentence has its number where it stands; a message with nothing to read is not shown.
-    assert.match(model.asked[0], /- \[11\] By the way, the office closes at 4\. Write a sign for the door\.\n- \[12\] Mon propriétaire est Paul Roy\. Écris-lui au sujet du chauffage\.\n- \[13\] The weather/);
+    assert.match(model.asked[0], /- \[11\] By the way, the office closes at 4\. Write a sign for the door\.\n- \[12\] Mon propriétaire est Paul Roy\. Écris-lui au sujet du chauffage\.\n- \[13\] The library/);
     assert.doesNotMatch(model.asked[0], /photosynthesis|name="memory"/);
     // It serves like any other line, but only once it was shown.
     await another(work)("Write a letter about the office hours");
