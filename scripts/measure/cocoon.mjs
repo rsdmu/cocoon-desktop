@@ -44,11 +44,11 @@ function textOf(content) {
  * The engine that this Cocoon started: its port, its memory in MB, its model and the trained file it was given, if any.
  * Never while everything waits: the first PowerShell of a PC takes seconds, and Cocoon closes a connection left idle for five.
  */
-async function engineOf(parent) {
+export async function engineOf(parent) {
   const { stdout: list } = process.platform === "win32"
     ? await listed("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object { "${parent} $([int]($_.WorkingSetSize/1KB)) $($_.CommandLine)" }`], { encoding: "utf8" })
     : await listed("ps", ["-axww", "-o", "ppid=,rss=,args="], { encoding: "utf8", maxBuffer: 1 << 26 });
-  for (const line of list.split("\n")) {
+  for (const line of list.split(/\r?\n/)) {
     const [, owner, kilobytes, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
     const port = Number(owner) === parent && /--port"?\s+"?(\d+)/.exec(args)?.[1];
     if (port) return { port: Number(port), mb: Math.round(Number(kilobytes) / 1024), model: /\s-m\s+"?(.+?\.gguf)/.exec(args)?.[1], training: /\s--lora\s+[\\"]*(.+?\.gguf)/.exec(args)?.[1] };
@@ -141,6 +141,8 @@ async function say({ call, listeners }, sessionId, body, timeoutMs) {
     // Whole at once is also a way to come. What failed before any useful word has no first words.
     ms, first: first ?? (!late && message.status === "done" ? ms : null), status: late ? "timeout" : message.status, chat: message.text, error: message.error?.message.en,
     citations: message.citations.map((one, i) => `[${i + 1}] ${one.fileName}, ${one.location}: « ${one.excerpt} »`),
+    // « What changed? » is answered by a list, not by words.
+    ...(message.compared && { compared: message.compared }),
     proposed: set?.changes.length ?? 0, steps: message.steps.map((step) => `${step.kind}:${step.status}`),
     doc: doc ? { kind: doc.content.kind, title: doc.title, text: textOf(doc.content), ...(doc.content.kind === "sheet" && { content: doc.content }), how: set ? "changed" : "made" } : null,
   };
