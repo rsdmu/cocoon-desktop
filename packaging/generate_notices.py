@@ -69,6 +69,8 @@ def _model_lines(manifest: dict[str, Any], catalog: dict[str, Any]) -> list[str]
         lines.append(f"  Source: https://huggingface.co/{tier['baseModel']}")
         repos = dict.fromkeys(f"{v['repo']} @ {v['revision']}" for v in tier["variants"])
         lines.extend(f"  Converted files, unchanged by Cocoon: https://huggingface.co/{repo}" for repo in repos)
+        if tier.get("credit"):
+            lines.append(f"  {tier['credit']}")
         extra = terms.get(tier["baseModel"])
         if extra:
             lines.append(f"  Also under: {extra['name']} ({extra['dated']}), {extra['url']}")
@@ -111,7 +113,7 @@ def _library_lines(repo_root: pathlib.Path, manifest: dict[str, Any], npm: list[
     if manifest["installerParts"]:
         lines += ["", *_section("INSIDE THE WINDOWS INSTALLER AND UNINSTALLER")]
         lines += [f"- {p['name']} {p['version']} — {p['license']}. {p['copyright']}. {p['source']}" for p in manifest["installerParts"]]
-    lines += ["", *_section("LGPL PARTS: THEIR SOURCE CODE")]
+    lines += ["", *_section("LGPL AND MPL PARTS: THEIR SOURCE CODE")]
     for item in manifest["weakCopyleft"]:
         lines += [f"- {item['component']} — {item['license']}", f"  Source: {item['source']}", f"  {item['why']}", ""]
     lines += _section("FROM MICROSOFT")
@@ -278,9 +280,11 @@ def build_cyclonedx_sbom(
 
 
 def read_catalog(repo_root: pathlib.Path) -> dict[str, Any]:
-    """Every model that Cocoon downloads: those of the assistant, and the one of the voice beside them."""
+    """Every model that Cocoon downloads: those of the assistant, and beside them the one of the voice and the one that tells voices apart."""
     catalog, voice = (json.loads((repo_root / "manifests" / name).read_text(encoding="utf-8")) for name in ("models.v1.json", "voice.v1.json"))
-    catalog["tiers"]["voice"] = {**voice, "defaultVariantId": voice["id"], "variants": [voice]}
+    speakers = voice.pop("speakers")
+    for tier_id, model in (("voice", voice), ("speakers", speakers)):
+        catalog["tiers"][tier_id] = {**model, "defaultVariantId": model["id"], "variants": [model]}
     return catalog
 
 

@@ -6,6 +6,7 @@ import { GatewayError, type Bus, type SessionsPort, type Vault, type VoicePort }
 import { createDictations } from "./dictation.js";
 import { createHearing } from "./hearing.js";
 import { createRecordings } from "./recordings.js";
+import { whoSpeaks } from "./speakers/index.js";
 
 /** What turns sound into words: a program that Cocoon ships, and the files it reads, which come after a yes. `{model}` in `args` is the file of that role. */
 interface VoiceManifest extends Pick<ModelVariantSpec, "id" | "repo" | "revision" | "quantization" | "files"> {
@@ -14,6 +15,8 @@ interface VoiceManifest extends Pick<ModelVariantSpec, "id" | "repo" | "revision
   keyName: string;
   /** Meetings are offered. Not before a real one of an hour was tried, with a real microphone. */
   meetings?: boolean;
+  /** What tells the voices of a meeting apart. It comes with the others, and only where meetings are offered. */
+  speakers?: Pick<ModelVariantSpec, "files">;
 }
 
 interface VoiceDeps {
@@ -51,7 +54,8 @@ const atWork = (): GatewayError =>
 function readManifest({ manifestPath, binDir }: VoiceDeps): { voice: VoiceManifest; variant: ModelVariantSpec; file: string } | null {
   let voice: VoiceManifest;
   try {
-    voice = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as VoiceManifest;
+    const { speakers, ...rest } = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as VoiceManifest;
+    voice = { ...rest, files: [...rest.files, ...((rest.meetings && speakers?.files) || [])] };
   } catch {
     return null;
   }
@@ -81,9 +85,9 @@ export function createVoice(deps: VoiceDeps): VoicePort {
     bus.emit({ type: "voice", status: status(), progress });
   };
 
+  const at = (role: string): string => path.join(dir, need().voice.files.find((one) => one.role === role)?.filename ?? "");
   const hearing = createHearing(() => {
     const { voice, file } = need();
-    const at = (role: string) => path.join(dir, voice.files.find((one) => one.role === role)?.filename ?? "");
     return { file, args: voice.args.map((arg) => arg.replace(/^\{(\w+)\}$/, (_all, role: string) => at(role))), keyName: voice.keyName, stateDir: dir, model: at("model") };
   });
   const dictations = createDictations(hearing.read);
@@ -92,6 +96,8 @@ export function createVoice(deps: VoiceDeps): VoicePort {
   };
   const recordings = createRecordings({
     vault: deps.vault, bus, sessions: deps.sessions, read: hearing.read,
+    tellApart: (total, sound, signal) =>
+      whoSpeaks({ segmentation: at("segmentation"), embedding: at("embedding"), plda: at("plda"), transform: at("transform") }, total, sound, signal),
     assertFree() {
       assertReady();
       if (dictations.isOpen()) throw inUse();
