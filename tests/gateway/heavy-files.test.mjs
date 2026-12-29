@@ -63,6 +63,9 @@ describe("a file full of signs that never close", () => {
     ["a.md", (n) => `# a${" ".repeat(8 * n)}b`],
     ["a.md", (n) => `a|b\n${" ".repeat(8 * n)}b`],
     ["a.txt", (n) => `a${" ".repeat(8 * n)}b`],
+    ["a.csv", (n) => ' "a'.repeat(n)],
+    ["a.csv", (n) => ` "${'""'.repeat(4 * n)}`],
+    ["a.csv", (n) => ` "${"a".repeat(8 * n)}`],
     ["a.eml", (n) => html("<style>".repeat(n))],
     ["a.eml", (n) => html("<br".repeat(2 * n))],
     ["a.eml", (n) => html(`${"</td>".repeat(n)}b`)],
@@ -70,7 +73,7 @@ describe("a file full of signs that never close", () => {
   const timeOf = async (name, text) => {
     const since = performance.now();
     const { content } = await open(name, text);
-    assert.ok(content.blocks?.length === 1 || content.email, name);
+    assert.ok(content.blocks?.length === 1 || content.email || content.sheets, name);
     return performance.now() - since;
   };
 
