@@ -37,7 +37,7 @@ function manifest() {
   return JSON.stringify({
     schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-29T00:00:00Z",
     compatibility: { minAppVersion: "0.1.0", minLlamaCppBuild: "b1", supportedPlatforms: ["macos-arm64"] },
-    tiers: { medium: tier("medium", 1, [file("Inkling-chance.gguf"), file("training.gguf", "tuning")]), large: tier("large", 100_000, [file("Inkling-chance.gguf")]) },
+    tiers: { medium: tier("medium", 1, [file("Inkling-chance.gguf"), file("training.gguf", "tuning")]), large: tier("large", 100_000, [{ ...file("Inkling-chance.gguf"), filename: "for no computer.gguf" }]) },
   });
 }
 
