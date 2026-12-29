@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { device, letter, p, root, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
+import { signedAs } from "../../packages/shared/dist/index.js";
 
 const { factsFor, saysAgain } = await load("gateway/memory/choice.js");
 const { askedOf, lastingIn } = await load("gateway/memory/asked.js");
@@ -90,8 +91,21 @@ describe("what is told is remembered", () => {
     assert.equal(writingIn("Always sign as Ana B. Roy", now).value, "Kind regards,\nAna B. Roy, ing.\nAtelier Nord");
     assert.equal(writingIn("Always sign as Ana Roy", "Kind regards,").value, "Kind regards,\nAna Roy");
     assert.equal(writingIn("Always sign “The night team”", now).value, "The night team");
+    // Words that close are nobody's name, with a comma or not.
+    for (const [before, after] of [
+      ["Best regards\nAna Roy", "Best regards\nZoé Haddad"], ["Cordialement\nAna Roy\nAtelier Nord", "Cordialement\nZoé Haddad\nAtelier Nord"], ["Merci!\n\nAna Roy", "Merci!\n\nZoé Haddad"], ["Take Care\nAna", "Take Care\nZoé Haddad"], ["Avec mes remerciements\nAna", "Avec mes remerciements\nZoé Haddad"], ["Bien à vous", "Bien à vous\nZoé Haddad"],
+      ["Thanks, Ana", "Thanks, Zoé Haddad"], ["**Ana Roy** (elle)\n514 555-0123", "**Zoé Haddad** (elle)\n514 555-0123"], ["Kind regards,\nThe night team", "Kind regards,\nZoé Haddad"], ["Atelier Nord\nZoé Haddad", "Atelier Nord\nZoé Haddad"], ["the night team\n514 555-0123", null],
+    ]) assert.equal(signedAs(before, "Zoé Haddad"), after, before);
     // A name is not how one signs: said beside a signature, it is a line of the memory.
     assert.deepEqual([writingIn("My name is Ana Roy", now).value, writingIn("My name is Ana Roy", "The night team")], [now, null]);
+  });
+
+  it("a signature in which nobody can tell the name stays, and that is said", async () => {
+    const signature = "the night team\n514 555-0123";
+    const work = box([], { values: { letterhead: { name: "", signature } } });
+    const m = await work.ask("Remember to always sign as Ana Roy");
+    assert.match(m.text, /cannot tell which words of your signature are the name/);
+    assert.deepEqual([m.remembered, work.settings.get().letterhead.signature, textsOf(work)], [undefined, signature, []]);
   });
 
   it("words in quotes after « sign » are the signature, and so is a name without them", () => {

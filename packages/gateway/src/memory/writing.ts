@@ -24,12 +24,15 @@ const inQuotes = new RegExp(`^${SAY}${QUOTED},? ${NOT} (?:the word |le mot |de )
 const VERB = /^(?:(?:i|we|je|on|nous) )?(?:(?:always|toujours|il faut) )?(?:to )?(?:use|say|write|dire|dis|dites|disons|dit|ecri[a-z]+|utilis[a-z]+|emploi[a-z]+|employ[a-z]+)\b/;
 const inWords = new RegExp(`^${SAY}(?:the word |le mot )?${WORD},? ${NOT} ${WORD}$`, "u");
 
-/** The setting that this line fills; null when it is a line of the memory. `now`: the signature of today. */
-export function writingIn(line: string, now: string): Writing | null {
+/** The setting that this line fills; null when it is a line of the memory. `now`: the signature of today; « unsure » when nobody can tell which of its words are the name. */
+export function writingIn(line: string, now: string): Writing | "unsure" | null {
   const signature = (SIGN_SO.exec(line) ?? SIGNED.exec(line))?.[1];
   if (signature) return { place: "signature", value: signature };
   const signs = SIGNS.exec(line)?.[1]?.replace(/\.$/, "");
-  if (signs) return { place: "signature", value: signedAs(now, signs) };
+  if (signs) {
+    const value = signedAs(now, signs);
+    return value === null ? "unsure" : { place: "signature", value };
+  }
   const name = NAMED.exec(line)?.[1]?.replace(/\.$/, "");
   // « My name is Ana », when the letters are signed « The night team »: a fact, and the letters stay as they are.
   if (name && (!now.trim() || signerOf(now) === name)) return { place: "signature", value: now.trim() ? now : name };

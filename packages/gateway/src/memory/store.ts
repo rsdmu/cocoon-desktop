@@ -43,6 +43,7 @@ const REFUSED = {
   empty: { en: "Write what to remember, in one sentence or two.", fr: "Écrivez ce qu’il faut retenir, en une phrase ou deux." },
   secret: { en: "A password, a card, a bank account or a social insurance number is never kept in the memory.", fr: "Un mot de passe, une carte, un compte bancaire ou un numéro d’assurance sociale n’est jamais gardé dans la mémoire." },
   shut: { en: "Nothing is kept: the memory is off, or this conversation is without it.", fr: "Rien n’est retenu : la mémoire est désactivée, ou cette conversation est sans mémoire." },
+  signature: { en: "I cannot tell which words of your signature are the name, so it stays as it is. Change it in the settings, under “Writing”.", fr: "Je ne peux pas dire quels mots de votre signature sont le nom : elle reste donc comme elle est. Changez-la dans les réglages, sous « Rédaction »." },
   full: { en: "The memory is full. Delete what no longer serves, in the settings.", fr: "La mémoire est pleine. Supprimez ce qui ne sert plus, dans les réglages." },
 };
 
@@ -95,6 +96,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
   function keepInSettings(text: string, values: Settings): { id: string; text: string; where: "writing" } | null {
     const writing = writingIn(text, values.letterhead.signature);
     if (!writing) return null;
+    if (writing === "unsure") throw new GatewayError("bad_request", REFUSED.signature);
     const { patch, former } = fill(values, writing);
     settings.patch(patch);
     const id = newId("mw");
@@ -171,6 +173,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     mayOffer(words) {
       const mark = createHash("sha256").update(fold(words)).digest("hex").slice(0, 16);
       const writing = writingIn(words, settings.get().letterhead.signature);
+      if (writing === "unsure") return false;
       if (kept.offered.includes(mark) || (writing ? isFilled(settings.get(), writing) : !isOnWriting(words)) || kept.lines.some(({ text }) => saysAgain(words, text) === "same")) return false;
       save({ ...kept, offered: [...kept.offered, mark].slice(-MOST_OFFERED) });
       return true;
