@@ -3,7 +3,7 @@ import { Icon } from "./Icon.js";
 import type { SegmentProps } from "./props.js";
 import "./Segment.css";
 
-/** Two to five parts of one thing, one of them shown: words, and a row of pixels that glides under the one chosen. */
+/** Two to five parts of one thing, one of them shown: a well, and a pill that glides to the one in use. */
 export function Segment({ label, items, value, onChange, as = "radio", idBase, className, style }: SegmentProps) {
   const own = useId();
   const base = idBase ?? own;
@@ -90,7 +90,7 @@ export function Segment({ label, items, value, onChange, as = "radio", idBase, c
       {pill && (
         <span
           className={glides ? "ct-segment-pill is-gliding" : "ct-segment-pill"}
-          style={{ width: `calc(${pill.width}px - 2 * var(--ct-pad-word))`, transform: `translateX(${pill.left}px)` }}
+          style={{ width: pill.width, transform: `translateX(${pill.left}px)` }}
           aria-hidden="true"
         />
       )}

@@ -1,0 +1,120 @@
+.pl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--ct-space-5);
+  width: var(--ct-w-page);
+  margin-inline: auto;
+  padding-block: var(--ct-space-6) calc(var(--ct-space-12) + env(safe-area-inset-bottom));
+  color: var(--ct-ink);
+  font-size: var(--ct-text-m);
+  line-height: var(--ct-leading-m);
+}
+
+.pl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-1);
+  min-width: 0;
+}
+
+/* The arrow itself stands on the edge, and what is pressed reaches out round it. */
+.pl-head.is-deeper > :first-child {
+  margin-left: calc((var(--ct-icon-l) - var(--ct-h)) / 2 - var(--ct-space-1h));
+}
+
+.pl-head h1 {
+  flex: 1 1 min-content;
+  min-width: 0;
+  outline: none;
+  font-size: var(--ct-text-2xl);
+  font-weight: var(--ct-weight-strong);
+  letter-spacing: var(--ct-tracking-2xl);
+  line-height: var(--ct-leading-2xl);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.pl-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+}
+
+.pl-acts:empty,
+.pl-acts:not(:has(:not(:empty))) {
+  display: none;
+}
+
+.pl-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--ct-space-6);
+  min-width: 0;
+}
+
+@media (min-width: 75rem) {
+  .pl:not(.is-alone) {
+    grid-template-columns: var(--ct-w-side) minmax(0, 1fr);
+    column-gap: var(--ct-w-between);
+    align-items: start;
+    padding-block: 40px 56px;
+  }
+
+  .pl-head {
+    position: sticky;
+    top: 40px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--ct-space-4);
+  }
+
+  .pl-head h1 {
+    flex: none;
+    max-width: 100%;
+  }
+
+  .pl-head.is-deeper {
+    row-gap: var(--ct-space-1);
+  }
+
+  .pl-head.is-deeper > .pl-acts {
+    margin-top: var(--ct-space-3);
+  }
+
+  /* The first row is on the line of the title. */
+  .pl-rows {
+    margin-top: calc((var(--ct-leading-2xl) - var(--ct-h-row)) / 2);
+  }
+
+  .pl-head.is-deeper + .pl-rows {
+    margin-top: calc(var(--ct-h) + var(--ct-space-1) + (var(--ct-leading-2xl) - var(--ct-h-row)) / 2);
+  }
+}
+
+/* A panel at the right takes its room from the page, which keeps one column then. */
+@media (min-width: 761px) {
+  .pl:has(.ct-panel) {
+    --pl-edge: calc((100% - var(--ct-w-page)) / 2);
+    width: calc(100% - var(--pl-edge) - var(--ct-room-right, 0px) - var(--ct-space-6));
+    margin-inline: var(--pl-edge) auto;
+  }
+}
+
+@media (min-width: 75rem) and (max-width: 100rem) {
+  .pl:has(.ct-panel) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pl:has(.ct-panel) > .pl-head {
+    position: static;
+  }
+
+  .pl:has(.ct-panel) > .pl-rows {
+    margin-top: 0;
+  }
+}

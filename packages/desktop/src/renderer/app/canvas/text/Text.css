@@ -36,8 +36,8 @@
   position: relative;
   outline: none;
   color: var(--ct-ink);
-  font-size: var(--ct-text-l);
-  line-height: var(--ct-leading-l);
+  font-size: var(--ct-text-doc);
+  line-height: var(--ct-leading-doc);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   caret-color: var(--ct-ink);
@@ -118,10 +118,10 @@
 }
 
 .cv-text h1 {
-  font-size: var(--ct-text-2xl);
+  font-size: var(--ct-text-doc-title);
   font-weight: var(--ct-weight-strong);
   letter-spacing: var(--ct-tracking-2xl);
-  line-height: var(--ct-leading-2xl);
+  line-height: var(--ct-leading-doc-title);
 }
 
 .cv-text h2 {
@@ -132,9 +132,9 @@
 }
 
 .cv-text h3 {
-  font-size: var(--ct-text-l);
+  font-size: var(--ct-text-doc);
   font-weight: var(--ct-weight-strong);
-  line-height: var(--ct-leading-l);
+  line-height: var(--ct-leading-doc);
 }
 
 .cv-b-bullets,
@@ -189,9 +189,9 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 .cv-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--ct-text-m);
+  font-size: var(--ct-text-doc);
   font-variant-numeric: var(--ct-figures);
-  line-height: var(--ct-leading-m);
+  line-height: var(--ct-leading-doc);
 }
 
 .cv-table :is(th, td) {
@@ -314,10 +314,13 @@ ol.cv-list-2 { list-style-type: lower-roman; }
 }
 
 /* When several wait: the one the words at the foot decide on. */
-.cv-change[aria-current] {
-  border-radius: var(--ct-radius-xs);
-  outline: 1px solid var(--ct-ink);
-  outline-offset: var(--ct-space-1);
+.cv-change[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--ct-space-2)) calc(-1 * var(--ct-space-3));
+  border: 1px solid var(--ct-ink);
+  border-radius: var(--ct-radius-s);
+  pointer-events: none;
 }
 
 /* A whole text that comes: its ground and its edge say it, and its words read as they will. */
@@ -325,8 +328,9 @@ ol.cv-list-2 { list-style-type: lower-roman; }
   display: block;
   padding: var(--ct-space-1) var(--ct-space-2);
   margin: calc(-1 * var(--ct-space-1)) calc(-1 * var(--ct-space-2));
-  border-inline-start: 2px solid var(--ct-success);
+  border-radius: 2px;
   background: var(--ct-success-soft);
+  box-shadow: inset 2px 0 0 var(--ct-success);
   text-decoration: none;
 }
 

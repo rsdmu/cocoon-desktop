@@ -78,6 +78,17 @@ function useGone(sets: ChangeSet[]) {
   return { deciding, tell };
 }
 
+/** Both, or neither, on a line. */
+function AllAtOnce({ onSettle }: { onSettle: (verb: Verb) => void }) {
+  const t = useT(canvasWords);
+  return (
+    <span className="cv-review-both">
+      <Button kind="plain" onPress={() => onSettle("reject")}>{t("rejectAll")}</Button>
+      <Button kind="plain" onPress={() => onSettle("accept")}>{t("acceptAll")}</Button>
+    </span>
+  );
+}
+
 /** While proposals wait on this document: where they are, the one shown, and all of them at once. */
 export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSet[]; /** Where it is drawn. */ place: HTMLElement | null }) {
   const t = useT(canvasWords);
@@ -215,12 +226,11 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
                 </span>
                 <IconButton icon="chevron-down" label={t("next")} onPress={() => step(1)} />
               </span>
-              <Button kind="plain" onPress={() => void settleAll("reject")}>{t("rejectAll")}</Button>
-              <Button kind="plain" onPress={() => void settleAll("accept")}>{t("acceptAll")}</Button>
+              <AllAtOnce onSettle={(verb) => void settleAll(verb)} />
             </span>
           )}
           <span className="cv-review-one">
-            {sight.offered && <Button key="no" kind="plain" busy={busy === "reject"} onPress={() => decide("reject")}>{t("reject")}</Button>}
+            {sight.offered && <Button key="no" busy={busy === "reject"} onPress={() => decide("reject")}>{t("reject")}</Button>}
             <Button key="yes" kind="solid" busy={busy === "accept"} onPress={() => (sight.offered ? decide("accept") : sight.show())}>{t(sight.offered ? "accept" : "showChange")}</Button>
           </span>
         </div>,

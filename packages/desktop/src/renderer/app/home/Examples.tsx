@@ -15,7 +15,7 @@ export function Examples({ busy, onTry }: { busy: string | null; onTry: (example
   return (
     <section className="hm-section">
       <h2>{t("examples")}</h2>
-      <List label={t("examples")}>
+      <List label={t("examples")} lined>
         {examples.map((example) => (
           <Row
             key={example.id}

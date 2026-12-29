@@ -44,7 +44,7 @@
   width: var(--ct-mark);
   height: var(--ct-mark);
   margin: 0;
-  border: 1px solid var(--ct-ink-3);
+  border: 1px solid var(--ct-line-field);
   border-radius: var(--ct-radius-mark);
   outline: none;
   background: var(--ct-surface);

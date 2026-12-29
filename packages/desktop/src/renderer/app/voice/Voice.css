@@ -34,7 +34,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ct-space-2) var(--ct-space-4);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
   padding-bottom: var(--ct-space-3);
   font-size: var(--ct-text-m);
   line-height: var(--ct-leading-m);

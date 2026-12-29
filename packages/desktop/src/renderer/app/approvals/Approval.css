@@ -18,7 +18,7 @@
   flex-direction: column;
   max-height: calc(100dvh - 3 * var(--ct-h-bar));
   padding: var(--ct-space-5);
-  border: 1px solid var(--ct-ink);
+  border: 1px solid var(--ct-line-strong);
   border-radius: var(--ct-radius-m);
   background: var(--ct-surface);
 }
@@ -113,12 +113,12 @@
   font-variant-numeric: var(--ct-figures);
 }
 
-/* Side by side on the edge where every question is decided; only the pixels tell which one acts. */
+/* Side by side on the edge where every question is decided; only the ground tells which one acts. */
 .ap-acts {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
 }
 
 .ap-outcome {

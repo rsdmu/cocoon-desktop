@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { SessionSummary } from "@cocoon/shared";
-import { Button, Icon, IconButton, List, Row, State } from "@cocoon/kit";
+import { Button, Icon, List, Row, State } from "@cocoon/kit";
 import { useDevices, useMe, useStore } from "../../client/store.js";
 import { useT } from "../../i18n/index.js";
 import { devicesWords } from "../../i18n/devices.js";
-import { shellWords } from "../../i18n/shell.js";
 import { go } from "../areas.js";
+import { Place, PlaceAlone } from "../shell/Place.js";
 import { nameOf } from "../names.js";
 import { docOf } from "./format.js";
 import { Allowed, Waiting } from "./DeviceList.js";
@@ -22,30 +22,25 @@ const NONE: SessionSummary[] = [];
 /** Where Cocoon can be used besides this window: who asks, Word, a phone, and who has access. */
 export function DevicesPage() {
   const t = useT(devicesWords);
-  const shell = useT(shellWords);
   const me = useMe();
   // The pane of Word is told by the row of Word.
   const others = useDevices().filter((one) => one.id !== me?.deviceId && one.kind !== "word" && (one.status === "connected" || one.status === "offline"));
   if (me && !canManage(me)) {
     return (
-      <div className="dv-page">
+      <PlaceAlone>
         <State kind="empty" scene="none" title={t("closedTitle")} acts={<Button onPress={() => go({ page: "home" })}>{t("backToWork")}</Button>} />
-      </div>
+      </PlaceAlone>
     );
   }
   return (
-    <div className="dv-page">
-      <header className="dv-top">
-        <IconButton icon="back" label={shell("settings")} onPress={() => go({ page: "settings" })} />
-        <h1>{t("title")}</h1>
-      </header>
+    <Place title={t("title")}>
       <Waiting />
       <List label={t("title")} lined>
         <WordRow />
         <PhoneRow />
       </List>
       {others.length > 0 && <Allowed devices={others} />}
-    </div>
+    </Place>
   );
 }
 

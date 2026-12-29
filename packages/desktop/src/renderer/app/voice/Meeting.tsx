@@ -94,7 +94,7 @@ function Naming({ meeting, asked, onDone }: { meeting: Recording; asked: number 
     <div className="mt-who">
       <p>{asked === null && `${howMany(locale, meeting.speakers)} `}{t("who", { n })}</p>
       <Field key={n} bare label={t("nameThis", { name: t("speaker", { n }) })} value={value} autoFocus={asked !== null} onChange={(words) => setTyped({ n, name: words })} onEnter={name} data-testid="meeting-name" />
-      <Button kind="solid" busy={busy} onPress={name}>{t("name")}</Button>
+      <Button busy={busy} onPress={name}>{t("name")}</Button>
     </div>
   );
 }

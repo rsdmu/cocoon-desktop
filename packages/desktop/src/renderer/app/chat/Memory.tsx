@@ -52,7 +52,7 @@ export function Offer({ message, offer }: { message: ChatMessage; offer: NonNull
   return (
     <div className="ch-work" role="group" aria-label={offer.text}>
       <p>{offer.text}</p>
-      <Button kind="solid" busy={busy} onPress={() => act(() => client().answerOffer(message.id, "yes"))}>{t("remember")}</Button>
+      <Button busy={busy} onPress={() => act(() => client().answerOffer(message.id, "yes"))}>{t("remember")}</Button>
       <Button kind="plain" onPress={() => act(() => client().answerOffer(message.id, "no"))}>{t("no")}</Button>
     </div>
   );

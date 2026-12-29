@@ -8,10 +8,12 @@
 }
 
 .cv-review-all,
+.cv-review-both,
 .cv-review-one {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: var(--ct-space-1) var(--ct-gap-decide);
 }
 
 /* The one that is shown is decided at the right edge, where every question is. */
@@ -23,7 +25,7 @@
 .cv-review-at {
   display: flex;
   align-items: center;
-  margin-inline: calc((20px - var(--ct-h)) / 2) var(--ct-space-4);
+  margin-inline: calc((var(--ct-icon-l) - var(--ct-h)) / 2) var(--ct-space-1);
 }
 
 .cv-review-count {
@@ -34,6 +36,14 @@
   line-height: var(--ct-leading-s);
   text-align: center;
   white-space: nowrap;
+}
+
+/* On a phone, where they are takes less room, so that all of them keep one line where they can. */
+@media (max-width: 760px) {
+  .cv-review-all {
+    --ct-pad: var(--ct-space-1h);
+    column-gap: 0;
+  }
 }
 
 /* What no editor draws is said here, before it is decided. */

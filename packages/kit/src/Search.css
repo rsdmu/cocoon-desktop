@@ -6,23 +6,17 @@
   width: 100%;
   min-width: 0;
   height: var(--ct-h);
-  border: 1px solid var(--ct-line);
+  border: 1px solid var(--ct-line-field);
   border-radius: var(--ct-radius-s);
-  background: var(--ct-sunken);
+  background: var(--ct-surface);
   color: var(--ct-ink);
   outline: var(--ct-ring-forced);
-  transition:
-    border-color var(--ct-dur-1) var(--ct-ease),
-    background-color var(--ct-dur-1) var(--ct-ease);
-}
-
-.ct-search:hover {
-  border-color: var(--ct-line-strong);
+  transition: border-color var(--ct-dur-1) var(--ct-ease);
 }
 
 .ct-search:has(input:focus) {
   border-color: var(--ct-focus);
-  background: var(--ct-surface);
+  box-shadow: var(--ct-field-ring);
 }
 
 .ct-search-glass {

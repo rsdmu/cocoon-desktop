@@ -158,7 +158,7 @@ export function Conversations() {
   else if (settled && !shown.length) body = <p className="hm-none">{t("noResultTitle", { q: query })}</p>;
   else {
     body = (
-      <List label={t("conversations")}>
+      <List label={t("conversations")} lined>
         {visible.map((session) => <Conversation key={session.id} session={session} leaving={session.id === asked?.id} onDelete={ask} />)}
       </List>
     );

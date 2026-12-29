@@ -206,14 +206,13 @@ def test_focus_is_seen(person: Person) -> None:
         page.keyboard.press("Tab")
         page.wait_for_timeout(150)  # the colours have settled
         told = page.evaluate(
-            """() => { const node = document.activeElement;
+            r"""() => { const node = document.activeElement;
             if (!node || node === document.body) return null;
             for (let at = node; at && at !== document.body; at = at.parentElement) {
               const style = getComputedStyle(at);
-              if ((style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1) || (style.boxShadow !== 'none' && at === node)) return null;
-              // The line one writes on: its pixels are at full ink with the focus, at half without.
-              const line = getComputedStyle(at, '::after');
-              if (at.querySelector(':scope > textarea') && line.backgroundImage !== 'none' && line.opacity === '1') return null;
+              if (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1 && !/, 0\)$/.test(style.outlineColor)) return null;
+              // A field is typed in without an edge of its own: its frame has a second line then.
+              if (style.boxShadow !== 'none' && (at === node || at.querySelector(':scope > :is(input, select, textarea)') === node)) return null;
               if (at !== node && !at.matches(':focus-within')) break;
             }
             return node.outerHTML.slice(0, 120); }"""

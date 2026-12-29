@@ -12,6 +12,7 @@ import { Memory } from "./Memory.js";
 import { Model } from "./Model.js";
 import { Shortcuts } from "./Shortcuts.js";
 import { Writing } from "./Writing.js";
+import { PlaceAlone } from "../shell/Place.js";
 import "./Settings.css";
 
 /** What is one press deeper than the page. A new one is a line here and a `Go` in `Main`. */
@@ -40,14 +41,14 @@ export function SettingsPage({ section }: { section?: SettingsSection }) {
     page.current?.querySelector<HTMLElement>("#st-title")?.focus();
   }, [section]);
 
-  if (!loaded) return <div className="st-page"><Skeleton shape="page" label={t("waiting")} /></div>;
+  if (!loaded) return <PlaceAlone><Skeleton shape="page" label={t("waiting")} /></PlaceAlone>;
   if (me?.kind === "phone") {
     return (
-      <div className="st-page">
+      <PlaceAlone>
         <State kind="empty" scene="none" title={t("phoneTitle")} acts={<Button href={hrefOf({ page: "home" })}>{t("backHome")}</Button>} />
-      </div>
+      </PlaceAlone>
     );
   }
   const Shown = (section && DEEPER[section]) || Main;
-  return <div className="st-page" ref={page}><Shown settings={settings} /></div>;
+  return <div className="st-place" ref={page}><Shown settings={settings} /></div>;
 }

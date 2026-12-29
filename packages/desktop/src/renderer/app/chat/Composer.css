@@ -1,4 +1,4 @@
-/* A line to write on, no box: what goes with the words, then the words over a row of pixels. */
+/* A field to write in: what goes with the words over it, then the words and their acts in one box. */
 .ch-composer {
   position: relative;
   display: flex;
@@ -12,16 +12,15 @@
   line-height: var(--ct-leading-m);
 }
 
-.ch-composer[data-place="alone"] {
-  --ct-text-field: var(--ct-text-xl);
-  line-height: var(--ct-leading-xl);
+.ch-composer {
+  --ct-text-field: var(--ct-text-l);
+  line-height: var(--ct-leading-l);
 }
 
-/* One line, whatever the language: on a phone the words of the invitation have the size of the text. */
-@media (max-width: 760px) {
-  .ch-composer[data-place="alone"] {
-    --ct-text-field: var(--ct-text-l);
-    line-height: var(--ct-leading-l);
+/* A phone zooms the page when a field under 16 px takes the focus. */
+@media (pointer: coarse), (max-width: 760px) {
+  .ch-composer {
+    --ct-text-field: max(16px, var(--ct-text-l));
   }
 }
 
@@ -41,7 +40,7 @@
   box-shadow: none;
   color: inherit;
   font: inherit;
-  font-size: max(var(--ct-text-field), var(--ct-text-l));
+  font-size: var(--ct-text-field);
   resize: none;
   scrollbar-width: thin;
 }
@@ -75,7 +74,6 @@
 .ch-refusal,
 .ch-why {
   margin: 0;
-  padding-inline: var(--ct-space-1);
   font-size: var(--ct-text-s);
   line-height: var(--ct-leading-s);
   overflow-wrap: anywhere;
@@ -104,27 +102,18 @@
   display: flex;
   align-items: flex-end;
   gap: var(--ct-space-1);
-  padding-bottom: var(--ct-space-2);
+  padding: calc(var(--ct-space-1) + 2px);
+  border: 1px solid var(--ct-line-field);
+  border-radius: var(--ct-radius-l);
+  background: var(--ct-surface);
+  transition: border-color var(--ct-dur-1) var(--ct-ease);
 }
 
-/* Where one writes: the pixels turn to full ink when the field has the focus. */
-.ch-write::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: var(--ct-dots-h);
-  background: var(--ct-dots);
-  opacity: 0.5;
-  pointer-events: none;
-  transition: opacity var(--ct-dur-1) var(--ct-ease);
-}
-
-.ch-composer:is(:focus-within, [data-over]) .ch-write::after {
-  opacity: 1;
-}
-
-.ch-composer[data-place="alone"] .ch-write {
-  padding-bottom: var(--ct-space-3);
+/* The one edge of a field that is typed in, or that something is held over. */
+.ch-composer[data-over] .ch-write,
+.ch-write:has(textarea:focus) {
+  border-color: var(--ct-focus);
+  box-shadow: var(--ct-field-ring);
 }
 
 .ch-add {
@@ -134,7 +123,6 @@
 
 .ch-count {
   margin: 0;
-  padding-inline: var(--ct-space-1);
   color: var(--ct-ink-2);
   font-size: var(--ct-text-xs);
   font-variant-numeric: tabular-nums;
@@ -157,20 +145,29 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--ct-radius-xs);
+  border-radius: var(--ct-radius-s);
   background: none;
   color: var(--ct-ink-off);
   cursor: default;
-  transition: color var(--ct-dur-1) var(--ct-ease);
 }
 
+/* With something to send, it is the solid act of the page. */
 .ch-send[data-ready] {
-  color: var(--ct-ink);
+  background: var(--ct-solid-fill);
+  box-shadow: var(--ct-shadow-solid);
+  color: var(--ct-on-solid);
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  .ch-send[data-ready]:hover {
+    background: var(--ct-solid-fill-over);
+  }
+}
+
 .ch-send[data-ready]:active {
-  color: var(--ct-ink-3);
+  background: var(--ct-solid);
+  box-shadow: none;
 }
 
 .ch-send[data-still] {
@@ -183,13 +180,19 @@
   outline-offset: var(--ct-ring-offset);
 }
 
+.ch-send[data-ready]:focus-visible {
+  outline-color: currentColor;
+  outline-offset: var(--ct-ring-offset-solid);
+}
+
 /* ── Files held over the line ── */
 .ch-drop {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--ct-bg);
+  border-radius: var(--ct-radius-l);
+  background: var(--ct-surface);
   color: var(--ct-ink);
   font-weight: var(--ct-weight-strong);
   pointer-events: none;
@@ -285,11 +288,7 @@ div.ch-suggest {
     outline: 1px solid Highlight;
   }
 
-  .ch-write {
-    border-bottom: 1px solid ButtonText;
-  }
-
   .ch-write:focus-within {
-    border-bottom: var(--ct-dots-h) solid Highlight;
+    border-color: Highlight;
   }
 }
