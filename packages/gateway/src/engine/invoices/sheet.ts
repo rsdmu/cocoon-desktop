@@ -44,16 +44,18 @@ export function doubtsOf(invoice: Invoice, locale: LocaleCode): string[] {
   ];
 }
 
-/** The same seller, number and total: one line for all its files. */
+/** The same seller, number and total, and no two dates: one line for all its files. */
 export function onceEach(entries: readonly Entry[], locale: LocaleCode): { lines: Entry[]; twice: string[][]; perhaps: string[][] } {
   const say = INVOICES[locale];
   const lines: Entry[] = [];
   const perhaps: string[][] = [];
   const same = (a: Read<string> | undefined, b: Read<string> | undefined): boolean => Boolean(a && b && letters(a.value) === letters(b.value));
+  // « 001 » of 2025 and « 001 » of 2026 are two invoices.
+  const otherDay = (a: Read<string> | undefined, b: Read<string> | undefined): boolean => Boolean(a && b && a.value !== b.value);
   for (const entry of entries) {
     const { invoice } = entry;
     const others = lines.filter((line) => invoice?.total && line.invoice?.total?.value === invoice.total.value && line.invoice.currency === invoice.currency);
-    const known = others.find((line) => same(line.invoice!.seller, invoice!.seller) && same(line.invoice!.number, invoice!.number));
+    const known = others.find((line) => same(line.invoice!.seller, invoice!.seller) && same(line.invoice!.number, invoice!.number) && !otherDay(line.invoice!.date, invoice!.date));
     if (known) {
       known.files.push(...entry.files);
       if (!known.notes.includes(say.twice)) known.notes.unshift(say.twice);

@@ -53,6 +53,12 @@ export function amountsIn(line: string): Printed[] {
   });
 }
 
+/** The one amount that words hold, « environ 1 000 € ». `whole`: they hold nothing else. */
+export function amountIn(text: string, whole = false): number | null {
+  const [one, more] = amountsIn(text);
+  return !one || more || (whole && (one.at > 0 || one.end < text.length)) ? null : one.value;
+}
+
 /** What an amount is, by the words before it. « GST » is also the HST: one return, one column. */
 export const TAX_KINDS = ["GST", "QST", "PST", "VAT", "TAX"] as const;
 export type Tax = (typeof TAX_KINDS)[number];

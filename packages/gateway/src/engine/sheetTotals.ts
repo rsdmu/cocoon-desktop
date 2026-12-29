@@ -1,6 +1,6 @@
 import { columnName, recalculate, toA1, type Cell, type LocaleCode, type Sheet } from "@cocoon/shared";
 import { fold } from "./language.js";
-import { rowsOf, tableAt, titlesOver, type Table } from "./sheetRows.js";
+import { isTotal, rowsOf, tableAt, titlesOver, type Table } from "./sheetRows.js";
 import { isEmpty, isNumber, width, type Edit, type Placed } from "./sheets.js";
 
 /** « Category | Purchases | Total » names columns: it is no line of totals. */
@@ -75,6 +75,7 @@ export function sumsFor(sheet: Sheet, fn: "SUM" | "AVERAGE", locale: LocaleCode,
   const named = sheet.rows.findIndex((row, r) => !isTitles(own(row), r) && own(row).some((c) => typeof c?.value === "string" && /^(?:grand )?(?:totals?|totaux|total general|average|moyennes?)\s*:?$/.test(fold(c.value).trim())));
   const target = named > 0 && own(sheet.rows[named]!).some((c) => fold(String(c?.value ?? "")).startsWith(fold(label).slice(0, 5))) ? named : named > 0 ? Math.max(last + 1, named + 1) : last + 1;
   const end = named > 0 ? Math.min(named, target) - 1 : last;
+  const data = new Set(rowsOf(sheet, { startRow: 0, endRow: 0, startCol: table.from, endCol: table.to }, table));
   const cells: Placed[] = [];
   for (let col = 0; col < width(sheet); col += 1) {
     if (only?.columns.length && !only.columns.includes(col)) continue;
@@ -89,11 +90,13 @@ export function sumsFor(sheet: Sheet, fn: "SUM" | "AVERAGE", locale: LocaleCode,
       bottom = row;
       if (isNumber(cell)) count += 1;
     }
+    const format = sheet.rows[bottom]?.[col]?.format;
+    // « environ 80 » under the last number is in the sum's range, so that it is told as not counted.
+    for (let row = bottom + 1; bottom >= 0 && row <= Math.min(end, last) && !isTotal(sheet, row, table); row += 1) if (data.has(row) && !isEmpty(sheet.rows[row]![col])) bottom = row;
     // An amount that is not there yet belongs to the sum: it counts once it is filled in.
     while (bottom >= 0 && bottom < Math.min(end, last) && isEmpty(sheet.rows[bottom + 1]?.[col]) && own(sheet.rows[bottom + 1]!).filter((c) => !isEmpty(c)).length > 1) bottom += 1;
     const title = fold(String(sheet.rows[Math.max(0, first - 1)]?.[col]?.value ?? ""));
     if (count < (only?.columns.length ? 1 : 2) || (!only?.columns.length && /^(?:year|annee|date|id|no|numero|#|code|month|mois)\b/.test(title)) || !isEmpty(sheet.rows[target]?.[col])) continue;
-    const format = sheet.rows[bottom]?.[col]?.format;
     cells.push({ row: target, col, cell: { value: null, formula: `=${fn}(${toA1(first, col)}:${toA1(bottom, col)})`, bold: true, author: "cocoon", ...(format ? { format } : {}) } });
   }
   if (!cells.length) return [];

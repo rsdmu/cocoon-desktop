@@ -91,6 +91,19 @@ describe("invoices into a sheet", () => {
     assert.ok(m.text.includes("the total counts both:\n- tools.pdf + slip.pdf"));
   });
 
+  it("the same number and total on two dates are two invoices, both counted and told", async () => {
+    const bill = (day) => page("Harbour Tools Ltd.", "Invoice no. 001", `Invoice date: ${day}`, "Bill to: Cedar Housing", "Total | CA$500.00");
+    for (const [locale, note, told] of [["en", /^Perhaps the same invoice as line 2/, "the total counts both:"], ["fr", /^Peut-être la même facture/, "le total compte les deux :"]]) {
+      const work = setup({ model: saying("x"), values: { locale }, allowed: folder, opened: { [path.join(folder, "y1.pdf")]: bill("2025-01-05"), [path.join(folder, "y2.pdf")]: bill("2026-01-05") }, texts: { "y1.pdf": "words", "y2.pdf": "words" } });
+      const m = await send(work, ["y1.pdf", "y2.pdf"], locale === "fr" ? "Mets ces factures dans une feuille de calcul" : undefined);
+      const rows = shown(sheetOf(work, m));
+      assert.equal(rows.length, 4);
+      assert.equal(rows[3][3], 1000);
+      assert.match(rows[2].at(-1), note);
+      assert.ok(m.text.includes(`${told}\n- y1.pdf + y2.pdf`), m.text);
+    }
+  });
+
   it("an invoice and the one that corrects it keep both lines, and it is told", async () => {
     const bill = (total) => page("Harbour Tools Ltd.", "Invoice no. 9", "Invoice date: 2026-04-05", "Bill to: Cedar Housing", `Total | CA$${total}`);
     const work = box({ "nine.pdf": bill("115.00"), "nine-new.pdf": bill("230.00") });

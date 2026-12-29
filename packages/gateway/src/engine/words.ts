@@ -57,6 +57,7 @@ export const SAY = {
   noRoom: s((t) => `This had no room in the number of slides you asked for: ${t}. With more slides, it can be there.`, (t) => `Ceci n’avait pas de place dans le nombre de diapositives demandé : ${t}. Avec plus de diapositives, ce sera possible.`),
   noMore: s((n, t) => `A new deck has at most ${n} slides. This is not in it: ${t}. Ask for it in a second deck.`, (n, t) => `Une nouvelle présentation a au plus ${n} diapositives. Ceci n’y est pas : ${t}. Demandez-le dans une deuxième présentation.`),
   chartPart: s((t) => `Some lines of a table are not in its chart: ${t}.`, (t) => `Des lignes d’un tableau ne sont pas dans son graphique : ${t}.`),
+  notOnChart: s((t) => `Not on the chart, because there is no number I can read: ${t}.`, (t) => `Absent du graphique, faute d’un nombre que je peux lire : ${t}.`),
   unsureChart: s((t) => `These values of a chart are not in your files: ${t}. Please check them.`, (t) => `Ces valeurs d’un graphique ne sont pas dans vos fichiers : ${t}. Vérifiez-les.`),
   wroteSheet: s((t) => `I made the sheet “${t}”.`, (t) => `J’ai préparé la feuille « ${t} ».`),
   totalsAreFormulas: s(() => "The totals are formulas.", () => "Les totaux sont des formules."),
@@ -82,6 +83,7 @@ export const SAY = {
   andMore: s((n) => `${n} more`, (n) => `${n} de plus`),
   youSaid: s(() => "From your request.", () => "D’après votre demande."),
   notInMemory: s(() => "I found nothing about this in the memory.", () => "Je n’ai rien trouvé à ce sujet dans la mémoire."),
+  inWriting: s(() => "This is in the settings, under “Writing”, and I leave it as it is. Change it or delete it there.", () => "Ceci est dans les réglages, sous « Rédaction », et je le laisse comme il est. Changez-le ou supprimez-le à cet endroit."),
   severalInMemory: s((t) => `Several lines of the memory speak of this, so I deleted none: ${t}. Say which one, or delete it in the settings, under “Memory”.`, (t) => `Plusieurs lignes de la mémoire en parlent, je n’en ai donc supprimé aucune : ${t}. Dites laquelle, ou supprimez-la dans les réglages, sous « Mémoire ».`),
   neverKept: s(
     () => "I never keep a password, the number of a card or of a bank account, nor a social insurance number. Your message itself stays in this conversation until you delete it.",
@@ -126,6 +128,7 @@ export const SAY = {
   nothingBack: s(() => "There is no change to go back to in this document.", () => "Il n’y a aucune modification sur laquelle revenir dans ce document."),
   badFormula: s((n) => (n === "1" ? "I left out one thing I could not check." : `I left out ${n} things I could not check.`), (n) => (n === "1" ? "J’ai écarté un élément que je n’ai pas pu vérifier." : `J’ai écarté ${n} éléments que je n’ai pas pu vérifier.`)),
   notRead: s((list) => `Not counted, because there is no number I can read: ${list}.`, (list) => `Non compté, faute d’un nombre que je peux lire : ${list}.`),
+  putLast: s((list) => `Put last, because there is no number I can read: ${list}.`, (list) => `Mis à la fin, faute d’un nombre que je peux lire : ${list}.`),
   sorted: s((area) => `I sorted the cells ${area} and nothing else.`, (area) => `J’ai trié les cellules ${area} et rien d’autre.`),
   notSorted: s((cell) => `I did not sort: the formula in ${cell} depends on the order of the rows, and its figures would be wrong.`, (cell) => `Je n’ai pas trié : la formule de ${cell} dépend de l’ordre des lignes, et ses chiffres seraient faux.`),
   readsMoved: s((cells) => `To check (${cells}): only some of the rows that I sorted are read there, and they hold other figures now.`, (cells) => `À vérifier (${cells}) : seulement certaines des lignes triées y sont lues, et elles contiennent maintenant d’autres chiffres.`),

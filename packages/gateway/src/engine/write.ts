@@ -260,6 +260,7 @@ export async function writeSlides(run: Run): Promise<void> {
   if (beyond.length) run.live.note(SAY.noMore(run.locale, String(MAX_SLIDES), saysOver(beyond, run.locale, draft.doc.content.kind === "slides" ? draft.doc.content.slides : [])));
   const partial = deck.leftOut();
   if (partial.length) run.live.note(SAY.chartPart(run.locale, partial.join("; ")));
+  if (deck.unread.length) run.live.note(SAY.notOnChart(run.locale, deck.unread.slice(0, 6).join("; ") + (deck.unread.length > 6 ? "…" : "")));
   if (deck.unsure.length) run.live.note(SAY.unsureChart(run.locale, deck.unsure.slice(0, 6).join("; ")));
   closing(run, material, prompt.cut);
 }

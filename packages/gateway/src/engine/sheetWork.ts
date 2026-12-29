@@ -1,4 +1,5 @@
 import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, recalculate, shiftFormula, toA1, type A1Range, type Cell, type CellFill, type LocaleCode, type Sheet } from "@cocoon/shared";
+import { amountIn } from "./invoices/amounts.js";
 import { fold } from "./language.js";
 import type { Key, SheetAct } from "./sheetActs.js";
 import { cellsIn, countedTwice, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, nothingYet, rowsNamed, rowsOf, smallTable, sumsOfCells, tableAt, takenOnce, titlesOver, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
@@ -38,6 +39,8 @@ export class SheetWork {
   private readonly fills = new Map<CellFill, string>();
   /** The rows and columns that were sorted, when the table was not sure. */
   readonly extents: string[] = [];
+  /** « B3 (to come) »: sorted by amounts, and holds none. */
+  readonly last = new Set<string>();
 
   /** `insisted`: the cells that the model was told about already, and writes again. */
   constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode, private readonly insisted: ReadonlySet<string> = new Set()) {
@@ -175,7 +178,8 @@ export class SheetWork {
     const table = smallTable(sheet, at) ?? tableAt(sheet, at);
     const rows = rowsOf(sheet, at, table);
     if (!keys.length || rows.length < 2 || keys.some((k) => k.col < table.from || k.col > table.to)) return false;
-    const sorted: NewOrder = { sheet, table, rows, order: [...rows].sort(this.by(sheet, keys)) };
+    const { compare, unread } = this.by(sheet, rows, keys);
+    const sorted: NewOrder = { sheet, table, rows, order: [...rows].sort(compare) };
     const held = heldByOrder(sorted);
     if (held === null) {
       this.put(sheet, inOrder(sorted));
@@ -194,9 +198,12 @@ export class SheetWork {
     if (guessed(sheet, at, table, rows)) this.extents.push(`${toA1(rows[0]!, table.from)}:${toA1(rows.at(-1)!, table.to)}`);
     this.moved.push(...readingMoved(this.sheets, sorted));
     // « D2 » was named as not counted, and stands in another row now.
-    const told = [...this.skipped];
-    this.skipped.clear();
-    for (const one of told) this.skipped.add(one.replace(/^[A-Z]+\d+(?= \()/, (ref) => placeAfter(sorted, ref)));
+    for (const one of unread) this.last.add(one);
+    for (const list of [this.skipped, this.last]) {
+      const told = [...list];
+      list.clear();
+      for (const one of told) list.add(one.replace(/^[A-Z]+\d+(?= \()/, (ref) => placeAfter(sorted, ref)));
+    }
     return true;
   }
 
@@ -247,7 +254,11 @@ export class SheetWork {
     const first = all[0];
     let rows = where ? this.rowsWhere(sheet, at, all, where) : all;
     if (first === undefined || !rows) return first !== undefined && this.refuse(`COPY ${toA1(at.startRow, at.startCol)}:${toA1(at.endRow, at.endCol)} TO ${name} WHERE`, where ?? "", LINE.noTest(this.locale));
-    if (keys.length) rows = [...rows].sort(this.by(sheet, keys));
+    if (keys.length) {
+      const { compare, unread } = this.by(sheet, rows, keys);
+      rows = [...rows].sort(compare);
+      for (const one of unread) this.last.add(one);
+    }
     const line = (r: number): Cell[] => Array.from({ length: at.endCol - at.startCol + 1 }, (_, i) => {
       const { formula: _formula, error: _error, ...cell } = sheet.rows[r]?.[at.startCol + i] ?? { value: null };
       return { ...cell, author: "cocoon" };
@@ -262,21 +273,41 @@ export class SheetWork {
     return true;
   }
 
-  private by(sheet: Sheet, keys: Key[]): (a: number, b: number) => number {
+  /** The order of rows, and the cells of a column of amounts where no amount can be read. */
+  private by(sheet: Sheet, rows: number[], keys: Key[]): { compare: (a: number, b: number) => number; unread: string[] } {
     const words = new Intl.Collator(this.locale, { numeric: true, sensitivity: "base" });
-    return (a, b) => {
-      for (const { col, down } of keys) {
+    const unread: string[] = [];
+    const columns = keys.map(({ col, down }) => {
+      const amounts = this.amounts(sheet, rows, col);
+      for (const r of rows) if (amounts && !isEmpty(sheet.rows[r]![col]) && amounts.get(r) === null) unread.push(`${toA1(r, col)} (${String(sheet.rows[r]![col]!.value).slice(0, 40)})`);
+      return { col, down, amounts };
+    });
+    const compare = (a: number, b: number): number => {
+      for (const { col, down, amounts } of columns) {
         const [x, y] = [sheet.rows[a]?.[col], sheet.rows[b]?.[col]];
-        // What is empty goes last, in both directions.
-        if (isEmpty(x) || isEmpty(y)) {
-          if (isEmpty(x) !== isEmpty(y)) return isEmpty(x) ? 1 : -1;
+        const [m, n] = [amounts?.get(a), amounts?.get(b)];
+        // What is empty or has no amount goes last, in both directions.
+        const [i, k] = [isEmpty(x) ? 2 : m === null ? 1 : 0, isEmpty(y) ? 2 : n === null ? 1 : 0];
+        if (i || k) {
+          if (i !== k) return i - k;
           continue;
         }
-        const side = typeof x!.value === "number" && typeof y!.value === "number" ? x!.value - y!.value : words.compare(String(x!.value), String(y!.value));
+        const [v, w] = [m ?? x!.value, n ?? y!.value];
+        const side = typeof v === "number" && typeof w === "number" ? v - w : words.compare(String(v), String(w));
         if (side) return down ? -side : side;
       }
       return a - b;
     };
+    return { compare, unread };
+  }
+
+  /** « 900 », « 1 000 € », « 50 »: each row's amount, when at least half of the column is amounts. Null for the others, like the apartments « 2 », « 2B », « 3 ». */
+  private amounts(sheet: Sheet, rows: number[], col: number): Map<number, number | null> | null {
+    const cells = rows.filter((r) => !isEmpty(sheet.rows[r]![col])).map((r) => ({ r, cell: sheet.rows[r]![col]! }));
+    const written = cells.filter(({ cell }) => typeof cell.value === "string" && amountIn(cell.value.trim(), true) !== null).length;
+    const plain = written + cells.filter(({ cell }) => typeof cell.value === "number").length;
+    if (!(written || cells.some(({ cell }) => cell.format === "currency")) || plain * 2 < cells.length) return null;
+    return new Map(cells.map(({ r, cell }) => [r, typeof cell.value === "number" ? cell.value : amountIn(String(cell.value))]));
   }
 
   private put(sheet: Sheet, places: Placed[], filled = false): boolean {
