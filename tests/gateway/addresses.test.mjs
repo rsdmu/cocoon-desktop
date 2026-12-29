@@ -33,14 +33,20 @@ describe("an address in the words of a person", () => {
   });
 
   it("is not used in part when it cannot be used", () => {
-    for (const [text, bad] of [["Write to andré.roy@acme.com", "andré.roy@acme.com"], ["à ana@acme.québec", "ana@acme.québec"], ["to ana@acme", "ana@acme"], ["to ana@hôtel.ca and bo@acme.com", "ana@hôtel.ca"]]) assert.deepEqual([addressesIn(text).some((one) => bad.includes(one)), badAddressIn(text)], [false, bad], text);
+    for (const [text, bad] of [["Write to andré.roy@acme.com", "andré.roy@acme.com"], ["à ana@acme.québec", "ana@acme.québec"], ["to ana@acme", "ana@acme"], ["to ana@hôtel.ca and bo@acme.com", "ana@hôtel.ca"], ["to bo..roy@acme.com", "bo..roy@acme.com"], ["to ana@", "ana@"]]) assert.deepEqual([addressesIn(text).some((one) => bad.includes(one)), badAddressIn(text)], [false, bad], text);
+  });
+
+  it("is found beside another, whatever stands between them", () => {
+    for (const sign of ["/", "&", "|", " / ", " & ", ",", ";", " ; ", "\n", "+", "><", ") (", " et ", " and ", "//", " | "]) assert.deepEqual(addressesIn(`Send this to ana@acme.com${sign}bo@acme.com now`), ["ana@acme.com", "bo@acme.com"], JSON.stringify(sign));
+    assert.deepEqual([badAddressIn("to ana @ acme.com"), badAddressIn("2 lamps @ 5 $, says @marie")], ["ana @ acme.com", null]);
   });
 
   it("in « To », each one counts", () => {
+    for (const entry of ["Ana <ana@acme.com>, bo@acme.com", "bo@acme.com, Ana <ana@acme.com>", "Ana <ana@acme.com> bo@acme.com", "ana@acme.com/bo@acme.com", "ana@acme.com & bo@acme.com", "Ana <ana@acme.com>; Bo <bo@acme.com>"]) assert.deepEqual([addressesOf([entry]).people.toSorted(), addressesOf([entry]).bad], [["ana@acme.com", "bo@acme.com"], null], entry);
     assert.deepEqual(addressesOf(["Sean O'Brien <sean.o'brien@acme.com>", '"Roy, Ana" <ana@acme.com>', "bo@acme.com, al@acme.com", "zoe=x@acme.com", ""]), { people: ["sean.o'brien@acme.com", "ana@acme.com", "bo@acme.com", "al@acme.com", "zoe=x@acme.com"], bad: null });
     // The name may hold the address of before.
     assert.deepEqual(addressesOf(["bob@old.com <bob@new.com>"]).people, ["bob@new.com"]);
-    for (const entry of ["Marie", "andré@acme.com", "Marie <marie>", "bo@acme.com, Marie"]) assert.notEqual(addressesOf([entry]).bad, null, entry);
+    for (const entry of ["Marie", "andré@acme.com", "Marie <marie>", "bo@acme.com, Marie", "Ana <ana@acme.com>, André <andré@acme.com>", "Ana <ana@acme.com> and Bo"]) assert.notEqual(addressesOf([entry]).bad, null, entry);
   });
 });
 
