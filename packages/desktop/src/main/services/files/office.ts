@@ -7,7 +7,7 @@ import { asField, GatewayError, type ReadField } from "@cocoon/gateway";
 import type { Original, Stash } from "./stash.js";
 import { TooLarge } from "./formats.js";
 import { fail } from "./refusals.js";
-import { FORM_NOTES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
+import { FORM_NOTES, SHEET_LOSSES, SHEET_NOTES, SLIDE_NOTES, warn } from "./words.js";
 
 /** Excel, PowerPoint, PDF and pictures go through the Python adapters, on private copies only. */
 interface RawSheet {
@@ -28,7 +28,7 @@ export interface Office {
   openSheet(bytes: Buffer, key: string): Promise<{ sheets: Sheet[]; warnings: Bilingual[] }>;
   openSlides(bytes: Buffer, key: string): Promise<{ slides: Slide[]; warnings: Bilingual[] }>;
   openSource(bytes: Buffer, ext: string): Promise<{ pages: SourcePage[]; fields: FormField[]; warnings: Bilingual[] }>;
-  writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<Buffer>;
+  writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
   writeSlides(slides: Slide[], source: Original | null): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
   /** The places to write in on a form that is only printed. */
   readBlanks(bytes: Buffer): Promise<FormField[]>;
@@ -164,10 +164,14 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
         locale,
         sheets: sheets.map((s) => ({ name: s.name, sourceIndex: indexIn(source, s.id), rows: s.rows, widths: (s.columnWidths ?? []).map((w) => (w ? toCharacters(w) : null)), charts: s.charts.map(({ id: _id, ...c }) => c) })),
       };
-      return writing(".xlsx", (file, folder) => run("excel_write_model", { path: file, spec: { ...spec, sourcePath: placed(folder, source, ".xlsx") } })).catch((error: unknown) => {
+      let notes: string[] = [];
+      const bytes = await writing(".xlsx", async (file, folder) => {
+        ({ notes } = await run<{ notes: string[] }>("excel_write_model", { path: file, spec: { ...spec, sourcePath: placed(folder, source, ".xlsx") } }));
+      }).catch((error: unknown) => {
         if (error instanceof AdapterError && error.code === "UnsafeExcelFormulaError") throw fail.badFormula(/^(.+)!([A-Z]+\d+): /.exec(error.message)?.slice(1));
         throw error;
       });
+      return { bytes, warnings: wordsFor(notes, SHEET_LOSSES) };
     },
 
     async writeSlides(slides, source) {
