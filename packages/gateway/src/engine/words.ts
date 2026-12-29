@@ -166,6 +166,8 @@ export const SAY = {
   noEmail: s(() => "There is no email to send here. Ask me to write one first.", () => "Il n’y a pas de courriel à envoyer ici. Demandez-moi d’abord d’en rédiger un."),
   noDocUpload: s(() => "There is no document to upload here. Open or write one first.", () => "Il n’y a pas de document à téléverser ici. Ouvrez-en un ou rédigez-le d’abord."),
   noRecipient: s(() => "This email has no valid address yet. Fill in “To”, then ask me again.", () => "Ce courriel n’a pas encore d’adresse valide. Remplissez « À », puis redemandez-moi."),
+  badAddress: s((t) => `I cannot send to “${t}”: this is not an address that the mail services take. Correct it, then ask me again.`, (t) => `Je ne peux pas envoyer à « ${t} » : ce n’est pas une adresse que les services de courriel acceptent. Corrigez-la, puis redemandez-moi.`),
+  hiddenCopy: s((a) => `A hidden copy is added when the email leaves. Ask me then: “Send this email, bcc ${a}”.`, (a) => `Une copie cachée s’ajoute au moment de l’envoi. Demandez alors : « Envoie ce courriel, cci ${a} ».`),
   sendOff: s(
     () => "Sending is off. Turn on Google Workspace or Microsoft 365 in Connections and allow it to send. Or save the email as an .eml file and open it in your mail app.",
     () => "L’envoi est désactivé. Activez Google Workspace ou Microsoft 365 dans Connexions et autorisez l’envoi. Vous pouvez aussi enregistrer le courriel en fichier .eml et l’ouvrir dans votre logiciel de messagerie.",

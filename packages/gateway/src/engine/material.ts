@@ -11,6 +11,7 @@ import {
 import { GatewayError } from "../ports.js";
 import { choose, passagesOf, type Passage, type Source } from "./context.js";
 import { figuresOf } from "./figures.js";
+import { addressesIn } from "./addresses.js";
 import { needsFiles, needsReading, isAbout, standsAlone } from "./filesBefore.js";
 import { fold, keywords, startsOf } from "./language.js";
 import { askedOfModel, Aborted, check, orStop, teller, type Run } from "./run.js";
@@ -273,6 +274,3 @@ export function senderOf(run: Run, sources: Source[]): string | null {
   }
   return null;
 }
-
-export const ADDRESSES = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
-export const addressesIn = (text: string): string[] => [...new Set(text.match(ADDRESSES) ?? [])];
