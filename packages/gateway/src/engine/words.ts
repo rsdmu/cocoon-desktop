@@ -9,6 +9,7 @@ export const STEP = {
   connector: (name: string) => b(`Reading from ${name}`, `Lecture depuis ${name}`),
   thinking: b("Thinking", "Réflexion"),
   writing: b("Writing", "Rédaction"),
+  back: b("Bringing the assistant back. It was put away while you recorded.", "L’assistant revient. Il était rangé pendant que vous enregistriez."),
   editing: (name: string) => b(`Preparing changes to ${name}`, `Préparation des modifications de ${name}`),
   filling: (name: string) => b(`Looking for the answers of ${name}`, `Recherche des réponses de ${name}`),
   comparing: b("Comparing the two versions", "Comparaison des deux versions"),
@@ -38,6 +39,7 @@ export const BAD = {
   attachments: b(`Attach at most ${MOST_ATTACHMENTS} items.`, `Joignez au plus ${MOST_ATTACHMENTS} éléments.`),
   phone: b("Attach this from the computer.", "Joignez cet élément depuis l’ordinateur."),
   computer: b("Do this on the computer.", "Faites-le sur l’ordinateur."),
+  meeting: b("Finish the meeting first, then ask for its notes.", "Terminez d’abord la réunion, puis demandez ses notes."),
   retry: b("There is no request to answer again.", "Il n’y a pas de demande à reprendre."),
   changes: b("This can no longer be made into a change. Ask again.", "Cette demande ne peut plus devenir une modification. Demandez de nouveau."),
 };
@@ -225,4 +227,13 @@ export const UNTITLED = {
   email: b("New email", "Nouveau courriel"),
   slides: b("New presentation", "Nouvelle présentation"),
   sheet: b("New sheet", "Nouvelle feuille"),
+};
+
+/** The notes of a meeting. */
+export const NOTED = {
+  decided: b("Decided", "Décisions"),
+  todo: b("To do", "À faire"),
+  nobody: b("Nobody was named.", "Personne n’a été nommé."),
+  nothing: b("Nothing was decided.", "Rien n’a été décidé."),
+  noTask: b("Nothing to do.", "Rien à faire."),
 };

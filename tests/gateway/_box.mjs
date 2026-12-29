@@ -48,7 +48,7 @@ export function saying(...answers) {
 }
 
 let boxes = 0;
-export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], left = 0, connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."], memory } = {}) {
+export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], left = 0, connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."], memory, recordings } = {}) {
   const bus = createBus();
   const dir = path.join(root, `box${(boxes += 1)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -115,7 +115,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
   // `memory: true`: the real one. A stand-in of a test says what it wants.
   const remembers = () => createMemory({ vault, settings, sessions });
   if (memory === true) memory = remembers();
-  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings, ...(memory ? { memory } : {}) });
+  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings, ...(memory ? { memory } : {}), ...(recordings ? { recordings } : {}) });
   const events = [];
   bus.on((e) => events.push(e));
   const session = sessions.create({ origin: "desktop" });

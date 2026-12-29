@@ -38,7 +38,7 @@ function isSelection(s: unknown): s is Selection {
 /** Everything in a request comes from a screen: only known fields of the right shape go on. */
 export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (!isObject(raw) || typeof raw.text !== "string") throw bad();
-  const { text, attachments = [], selection, shortcut, command, docId, changes } = raw;
+  const { text, attachments = [], selection, shortcut, command, docId, recordingId, changes } = raw;
   if (changes !== undefined) {
     // The request is already written: nothing comes with it.
     if (!str(changes, 200) || text.trim()) throw bad();
@@ -52,6 +52,9 @@ export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (shortcut !== undefined && shortcut !== null && !SHORTCUTS.includes(shortcut as string)) throw bad();
   if (command !== undefined && command !== null && !(isObject(command) && str(command.pluginId, 200) && str(command.commandId, 200))) throw bad();
   if (docId !== undefined && docId !== null && !str(docId, 200)) throw bad();
+  if (recordingId !== undefined && !str(recordingId, 200)) throw bad();
+  // A meeting is heard and read on this computer only.
+  if (recordingId && !["desktop", "browser"].includes(device.kind)) throw new GatewayError("not_allowed", BAD.computer);
   // A phone is paired with one conversation: it does not reach the files and accounts around it.
   if (device.kind === "phone" && attachments.some((a) => a.kind !== "upload" && !(a.kind === "doc" && a.docId === device.scope.docId))) {
     throw new GatewayError("not_allowed", BAD.phone);
@@ -66,5 +69,6 @@ export function checkInput(raw: unknown, device: Device): SendMessageInput {
     ...(shortcut ? { shortcut: shortcut as NonNullable<SendMessageInput["shortcut"]> } : {}),
     ...(command ? { command: { pluginId: (command as { pluginId: string }).pluginId, commandId: (command as { commandId: string }).commandId } } : {}),
     ...(docId ? { docId: docId as string } : {}),
+    ...(recordingId ? { recordingId } : {}),
   };
 }

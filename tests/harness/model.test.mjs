@@ -177,8 +177,9 @@ test("each request replaces the effort the server was started with", async () =>
   const transport = scripted(words("Yes."));
   const model = createLlamaModel({ transport, profile: profileFor("Muse-Glimmer-1.5-30B.gguf") });
   for (const think of [false, true]) await model.generate({ ...ask, think });
+  await model.generate({ ...ask, think: true, thinkTokens: 900 });
   // The template takes no effort at all for the longest thinking, and « off » is an error for it.
-  assert.deepEqual(transport.bodies.map((body) => [body.reasoning_effort, body.thinking_budget_tokens]), [["low", undefined], ["low", 768]]);
+  assert.deepEqual(transport.bodies.map((body) => [body.reasoning_effort, body.thinking_budget_tokens]), [["low", undefined], ["low", 768], ["low", 900]]);
 });
 
 test("a model that thinks even when told not to is held to the opening of an answer, which nobody sees", async () => {

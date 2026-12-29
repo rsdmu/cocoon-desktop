@@ -36,6 +36,7 @@ export const warn = {
     w(`These answers may not show in full on the form, though they are in the file: ${labels}. Shorten them, or look at them before you send it.`, `Ces réponses peuvent ne pas paraître au complet sur le formulaire, même si elles sont dans le fichier : ${labels}. Raccourcissez-les, ou vérifiez-les avant de l’envoyer.`),
   leftOut: (en: string, fr: string) => w(`This file does not hold everything that the original holds. Left out: ${en}.`, `Ce fichier ne contient pas tout ce que contient l’original. Laissé de côté : ${fr}.`),
   linkLost: w("In a paragraph that you changed, a link or a piece of code is now plain words.", "Dans un paragraphe que vous avez modifié, un lien ou un bout de code n’est plus que du texte."),
+  slideComments: w("The comments on a slide stay with the original slide. They are not on its copy.", "Les commentaires d’une diapositive restent sur la diapositive d’origine. Ils ne sont pas sur sa copie."),
   notMarked: w("There is no original Word file to compare with. The changes are not marked.", "Il n’y a pas de fichier Word d’origine à comparer. Les changements ne sont pas marqués."),
 } as const;
 

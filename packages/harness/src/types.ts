@@ -60,6 +60,8 @@ export interface GenerateRequest {
   shape?: Shape<unknown>;
   sampling?: Partial<Sampling>;
   think?: boolean;
+  /** Room for the thoughts, when a step was measured with another than the profile gives. */
+  thinkTokens?: number;
   stop?: string[];
   seed?: number;
   /** Ask for the probabilities of the first tokens: the judge, the doubts. */

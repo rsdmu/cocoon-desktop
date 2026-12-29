@@ -210,15 +210,14 @@ export function compose(input: ComposeInput): Composed {
   const system = composeSystem(input, ground, () => connectors.list().some((connector) => connector.state === "on"));
   lateSystem.set(system);
   const model = input.model === "scripted" ? createScriptedModel() : createLocalModel({ bridge });
-  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory });
-  const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
-
   const voice = createVoice({
     // In the folder of the models, which goes when Cocoon is removed.
     dir: path.join(dataDir, "models", "voice"), bus, vault, sessions, binDir: paths.runtime.binDir, manifestPath: paths.voiceManifest,
     // With 16 GB, the assistant and what writes a meeting do not stand side by side.
     onMeeting: () => void (os.totalmem() < ROOMY && bridge.rest()),
   });
+  const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory, recordings: voice.recordings });
+  const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
 
   const services: Services = {
     bus, settings, grants, sessions, docs, files, memory, engine, approvals, connectors, plugins, devices, word, tls, system, voice, host, version,

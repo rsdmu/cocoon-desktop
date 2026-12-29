@@ -55,6 +55,10 @@ describe("a helper beside Cocoon", () => {
     assert.equal(stopped, 0);
     bridge.activeAbortControllers.clear();
     await bridge.rest();
-    assert.equal(stopped, 1);
+    assert.deepEqual([stopped, bridge.isAway], [1, false], "there was none to put away");
+    bridge.warm = { key: "k", loading: false, ready: Promise.resolve() };
+    await bridge.rest();
+    await bridge.rest();
+    assert.deepEqual([bridge.warm, bridge.isAway], [null, true]);
   });
 });

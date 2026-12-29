@@ -276,6 +276,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
         },
       };
     },
+    isAway: () => bridge.isAway,
     generate: (input) => inTurn(() => run(input)),
     warm() {
       // One that did not start is not tried at each letter: the request itself tries again, and says why.
