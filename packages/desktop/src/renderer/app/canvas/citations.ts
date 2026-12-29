@@ -145,7 +145,8 @@ export function useCitations(sessionId: string): void {
   );
   useEffect(
     () => hear("citation", ({ sessionId: asked, citation }) => {
-      if (asked !== sessionId) return;
+      // A moment of a meeting is shown in what was said.
+      if (asked !== sessionId || citation.at !== undefined) return;
       after((before) => open(citation, before));
     }),
     [after, open, sessionId],

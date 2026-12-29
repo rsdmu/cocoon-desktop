@@ -91,6 +91,12 @@ const TONE: Record<Settings["tone"], Pair> = {
   plain: { en: "Plain language: short words, short sentences.", fr: "Langage simple : mots courts, phrases courtes." },
 };
 
+/** « Write the notes » of a meeting. The owner approved these words on 28 December 2026, in both languages: another wording needs another yes. */
+export const NOTES: Pair = {
+  en: "Write only lines like these, from what was said in the meeting:\nDECIDED 12: The library stays open.\nTODO 15: Call the printer | Marie | before 12 January\nThe number is that of the line where it was said. DECIDED: what the people settled, not an idea that nobody took up, nor what they put off. TODO: what somebody must do, then who, then by when; leave empty what was not said. When a later line changes an earlier one, keep only the last. Lines marked [note] were typed, not said: they help you understand, write nothing from them alone. Add nothing that was not said. If there is nothing to write: NOTHING.",
+  fr: "Écrivez seulement des lignes comme celles-ci, tirées de ce qui s’est dit à la réunion :\nDECIDED 12: La bibliothèque reste ouverte.\nTODO 15: Appeler l’imprimeur | Marie | avant le 12 janvier\nLe numéro est celui de la ligne où c’est dit. DECIDED : ce que les gens ont tranché, pas une idée que personne n’a reprise, ni ce qu’ils ont remis à plus tard. TODO : ce que quelqu’un doit faire, puis qui, puis pour quand ; laissez vide ce qui n’a pas été dit. Quand une ligne en change une autre plus haut, ne gardez que la dernière. Les lignes marquées [note] ont été tapées, pas dites : elles aident à comprendre, n’écrivez rien à partir d’elles seules. N’ajoutez rien qui n’a pas été dit. S’il n’y a rien à écrire : NOTHING.",
+};
+
 /** Only for a person who asks what to say. */
 export const SPEAK = {
   en: "Under each slide, one line « NOTES: » says what the speaker says, with facts from the request or the data only.",

@@ -97,7 +97,9 @@
       "memory-shorter-en": "1 eb468d2907a497d3",
       "memory-slides-en": "3 49660675b49a5429",
       "memory-translate-doc": "1 1b916cf41ffb732f",
-      "memory-sheet-edit": "1 5eaa924692fd77e8"
+      "memory-sheet-edit": "1 5eaa924692fd77e8",
+      "notes-en": "1 18416f81d16908c7",
+      "notes-fr": "1 ebfb3553794df4c8"
     }
   },
   "large": {
@@ -198,7 +200,9 @@
       "memory-shorter-en": "1 68106e2fb81082c7",
       "memory-slides-en": "1 4b4750ae6435a8ac",
       "memory-translate-doc": "1 d3b9f1a2a170b46a",
-      "memory-sheet-edit": "1 1a8bc29855e211f0"
+      "memory-sheet-edit": "1 1a8bc29855e211f0",
+      "notes-en": "1 18416f81d16908c7",
+      "notes-fr": "1 ebfb3553794df4c8"
     }
   }
 }
