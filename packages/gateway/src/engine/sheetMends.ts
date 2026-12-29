@@ -164,12 +164,13 @@ export function waitingFor(rows: Cell[][], open: string[]): void {
   }
 }
 
-/** A total over cells that are all empty shows nothing, and not 0. It counts as soon as one of them is filled in. */
-export function noEmptySums(rows: Cell[][]): void {
+/** A total over cells that were all left empty shows nothing, and not 0; it counts as soon as one of them is filled in. That of a blank table stays plain. */
+export function noEmptySums(rows: Cell[][], left: readonly string[]): void {
   for (const cell of rows.flat()) {
     const [, col, first, last] = RUN.exec(cell.formula ?? "") ?? [];
     if (!col) continue;
     const area = rows.slice(Number(first) - 1, Number(last)).map((row) => row[col.charCodeAt(0) - 65]);
-    if (area.every(isEmpty)) cell.formula = orNothing(cell.formula!);
+    const isLeft = (ref: string): boolean => ref[0] === col && Number(ref.slice(1)) >= Number(first) && Number(ref.slice(1)) <= Number(last);
+    if (area.every(isEmpty) && left.some(isLeft)) cell.formula = orNothing(cell.formula!);
   }
 }

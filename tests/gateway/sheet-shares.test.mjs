@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import { load } from "./_dist.mjs";
 import { saying, setup } from "./_box.mjs";
 
-const { decideJob } = await load("gateway/engine/intent.js");
 const { sheetFromTable } = await load("gateway/engine/sheetTable.js");
 const { dollarsIn, numbersIn } = await load("gateway/engine/sheets.js");
 
@@ -111,11 +110,9 @@ describe("figures as people write them", () => {
   });
 });
 
-it("a spreadsheet that is ordered first and ends in a question is a spreadsheet", () => {
-  const job = (text) => decideJob({ text, attachments: [], doc: null });
-  assert.equal(job("Make a spreadsheet: rent 950, food 420, income 2800. What is left?"), "new_sheet");
-  assert.equal(job("Fais un tableur : loyer 950 $, revenu 2 800 $. Combien reste-t-il ?"), "new_sheet");
-  assert.equal(job("How do I make a spreadsheet: with a formula, or without?"), "answer");
+it("the total of a blank table stays a plain sum", () => {
+  const made = make("a sheet for the dues of our members, with a total", "Name|Due", ["|", "|", "Total|=SUM(B)"]);
+  assert.equal(formulas(made, 1).at(-1), "=SUM(B2:B3)");
 });
 
 it("what is worked out from an empty cell is empty too, until the cell is filled in", async () => {

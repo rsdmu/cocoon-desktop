@@ -313,7 +313,7 @@ async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<numb
   const rows = filled!.rows.map((row, r) => row.map((cell, c): Cell => (off.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
   const isOpen = ({ startRow, startCol }: { startRow: number; startCol: number }): boolean => isEmpty(rows[startRow]?.[startCol]);
   waitingFor(rows, [...made.empty, ...made.wrong].flatMap(({ ref }) => (isOpen(parseA1(ref)!) ? [ref] : [])));
-  noEmptySums(rows);
+  noEmptySums(rows, [...open]);
   const [sheet] = recalculate([{ ...filled!, rows }]);
   const still = ({ ref }: { ref: string }): boolean => {
     const at = parseA1(ref)!;

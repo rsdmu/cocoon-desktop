@@ -87,6 +87,9 @@ class Names {
   /** The rows of the same part: up to the title of the part or the total before. */
   private above(row: number, c: number): string {
     const stops = (r: number): boolean => this.isSum(r, c) || this.grid[r]!.slice(1).every((cell) => !cell.trim());
+    // A table to be filled in: a line that has only its name is no title of a part.
+    const blank = Array.from({ length: Math.max(0, row - 1) }, (_, i) => i + 1);
+    if (blank.length && blank.every((r) => !saysTotal(this.label(r), true) && this.grid[r]!.slice(1).every((cell) => !cell.trim()))) return `${toA1(1, c)}:${toA1(row - 1, c)}`;
     let end = row - 1;
     while (end > 0 && this.grid[end]!.slice(1).every((cell) => !cell.trim())) end -= 1;
     let start = end + 1;
@@ -297,7 +300,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   wrong.push(...off);
   const bad = new Set(wrong.map((w) => w.ref));
   sheet.rows = rows.map((row, r) => row.map((cell, c) => (bad.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
-  noEmptySums(sheet.rows);
+  noEmptySums(sheet.rows, [...empty, ...wrong].map(({ ref }) => ref));
   return { sheet: recalculate([{ ...sheet, rows: moneyAlong(sheet.rows) }])[0]!, empty, wrong, drafts, said: person.map((note) => workedOut(note, locale)) };
 }
 
