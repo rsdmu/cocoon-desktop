@@ -16,6 +16,7 @@ from .server import ROOT, Cocoon
 
 # What the program writes: the bytes of sound that it was given.
 HEARD = re.compile(r"^heard (\d+)$")
+HEARD_LINE = re.compile(r"heard \d+")
 
 
 def heard(person: Person) -> int:
@@ -66,3 +67,48 @@ def test_the_voice_comes_after_a_yes_and_writes(speaking: Person, cocoon: Cocoon
     person.button("voice.stop").click()
     expect(person.composer).to_have_value(re.compile(rf"^heard {whole} heard \d+$"), timeout=LONG)
     expect(page).not_to_have_url(re.compile("#/s/"))
+
+
+def test_a_meeting_is_recorded_kept_and_read_again(speaking: Person, cocoon: Cocoon) -> None:
+    """The window and the real service of meetings: sound on the disk, a pause, Cocoon that ends in the middle, the end."""
+    person, page = speaking, speaking.page
+    person.button("voice.speak").click()
+    person.button("voice.get", page.get_by_test_id("voice-missing")).click()
+    person.see(person.t("voice.ready"), timeout=LONG)
+    person.button("composer.attach").click()
+    page.get_by_role("menuitem", name=person.t("voice.meeting")).click()
+    page.wait_for_url(re.compile("#/s/"), timeout=LONG)
+    lines = page.get_by_label(person.t("voice.lines")).get_by_role("listitem")
+    note = page.get_by_test_id("meeting-note")
+    note.fill("Demander un devis")
+    note.press("Enter")
+    expect(lines.filter(has_text="Demander un devis")).to_have_count(1)
+    # The words come while one speaks: a part leaves every ten seconds.
+    expect(lines.filter(has_text=HEARD_LINE).first).to_be_visible(timeout=30_000)
+    person.button("chat.more").click()
+    page.get_by_role("menuitem", name=person.t("voice.pause")).click()
+    person.see(person.t("voice.paused"), timeout=LONG)
+    before = lines.count()
+    person.button("voice.goOn").click()
+    expect(person.button("voice.finish")).to_be_enabled(timeout=LONG)
+    page.wait_for_timeout(1500)
+    # Cocoon ends in the middle, and comes back: nothing that was heard since is lost.
+    cocoon.stop()
+    page.wait_for_timeout(11_000)
+    cocoon.start()
+    expect(person.button("voice.goOn")).to_be_visible(timeout=30_000)
+    person.button("voice.goOn").click()
+    expect(person.button("voice.finish")).to_be_enabled(timeout=LONG)
+    page.wait_for_timeout(1500)
+    person.button("voice.finish").click()
+    expect(person.button("voice.finish")).to_have_count(0, timeout=30_000)
+    expect(page.get_by_text(person.t("voice.reading"))).to_have_count(0, timeout=30_000)
+    after = lines.count()
+    assert after > before, (before, after)
+    # Every second that was heard was read once: the lines hold as many bytes as the clock says.
+    heard_bytes = sum(int(one) for text in lines.all_inner_texts() for one in re.findall(r"heard (\d+)", text))
+    clock = page.locator(".mt-clock").inner_text()
+    minutes, seconds = clock.split(":")
+    assert abs(heard_bytes / 32_000 - 60 * int(minutes) - int(seconds)) < 1.5, (heard_bytes, clock)
+    page.reload()
+    expect(lines).to_have_count(after, timeout=LONG)

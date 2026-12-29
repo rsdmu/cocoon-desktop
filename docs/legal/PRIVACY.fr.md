@@ -19,7 +19,7 @@ Cocoon Lab, à Montréal, au Québec, est responsable seulement de ce que vous l
 
 Les conversations, les documents de travail, ce que vous avez demandé à Cocoon de retenir, les copies faites avant de remplacer un fichier, les paramètres et les jetons de connexion sont chiffrés. La clé est gardée par votre système s’il offre un endroit pour elle; sinon, dans un fichier que seul votre compte d’ordinateur peut lire.
 
-Quand vous parlez au lieu d’écrire, votre ordinateur change le son en mots. Le son n’est jamais écrit sur le disque et ne va nulle part. Le micro s’ouvre seulement quand vous appuyez sur son bouton.
+Quand vous parlez au lieu d’écrire, votre ordinateur change le son en mots. Le son ne va nulle part. Il n’est pas écrit sur le disque, sauf quand vous enregistrez une réunion : il est alors chiffré et gardé avec sa conversation jusqu’à ce que vous le supprimiez, et vous pouvez supprimer le son seul. Le micro s’ouvre seulement quand vous appuyez sur son bouton. Dites aux autres que vous enregistrez.
 
 Deux choses ne sont pas chiffrées par Cocoon : les fichiers que vous enregistrez, et la liste des dossiers autorisés et des fichiers enregistrés. Protégez votre ordinateur par un mot de passe et le chiffrement du disque.
 

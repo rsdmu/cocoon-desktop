@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { GATEWAY } from "@cocoon/shared";
 import { AdapterBridge } from "../adapterBridge.js";
@@ -45,6 +46,7 @@ import { createVoice } from "./voice/index.js";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const ROOMY = 23 * 1024 ** 3;
 
 // What Cocoon says can go to a file, on a disk that is full: without a listener, Node ends the program.
 for (const out of [process.stdout, process.stderr]) out.on("error", () => undefined);
@@ -211,8 +213,12 @@ export function compose(input: ComposeInput): Composed {
   const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors, plugins, settings, memory });
   const { tls, devices, word } = composeDoors(input, ground, lateGateway.get, ports.wordPort);
 
-  // In the folder of the models, which goes when Cocoon is removed.
-  const voice = createVoice({ bus, dir: path.join(dataDir, "models", "voice"), binDir: paths.runtime.binDir, manifestPath: paths.voiceManifest });
+  const voice = createVoice({
+    // In the folder of the models, which goes when Cocoon is removed.
+    dir: path.join(dataDir, "models", "voice"), bus, vault, sessions, binDir: paths.runtime.binDir, manifestPath: paths.voiceManifest,
+    // With 16 GB, the assistant and what writes a meeting do not stand side by side.
+    onMeeting: () => void (os.totalmem() < ROOMY && bridge.rest()),
+  });
 
   const services: Services = {
     bus, settings, grants, sessions, docs, files, memory, engine, approvals, connectors, plugins, devices, word, tls, system, voice, host, version,

@@ -70,6 +70,11 @@ export class AdapterBridge {
     await this.runtime?.stop().catch(() => undefined);
   }
 
+  /** Gives back the memory of the model, unless it is at work: the next request starts it again. */
+  async rest(): Promise<void> {
+    if (this.activeAbortControllers.size === 0) await this.dispose();
+  }
+
   /** Cocoon quits: no reader goes on without it. */
   async close(): Promise<void> {
     for (const requestId of [...this.activeProcesses.keys()]) this.cancel(requestId);

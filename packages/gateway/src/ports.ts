@@ -31,6 +31,7 @@ import type {
   PairingOffer,
   Plugin,
   PluginCommand,
+  Recording,
   ReplacedCopies,
   RunStep,
   SaveInput,
@@ -39,6 +40,7 @@ import type {
   SessionDetail,
   SessionSummary,
   Settings,
+  Spoken,
   VoiceStatus,
   WordStatus,
   MemoryLine,
@@ -389,7 +391,29 @@ export interface VoicePort {
   /** All that was said since the part 0. Throws `model_missing`, `busy` for a second voice, `model_failed`. */
   dictate(id: string, part: number, last: boolean, wav: Buffer): Promise<string>;
   drop(id: string): void;
+  recordings: RecordingsPort;
   dispose(): Promise<void>;
+}
+
+/** Meetings. The sound is sealed on the disk as it comes, and goes with its conversation or when the person deletes it. */
+export interface RecordingsPort {
+  of(sessionId: string): Recording[];
+  get(id: string): Recording;
+  /** Throws `busy` while another one is recorded or somebody dictates, `model_missing` without the files of the voice. */
+  begin(sessionId: string, title: string): Recording;
+  /** An empty name takes it back. */
+  patch(id: string, values: { title?: string; names?: Record<number, string> }): Recording;
+  remove(id: string): void;
+  /** The same part again changes nothing. One that is not taken throws: the window keeps it. */
+  add(id: string, part: number, wav: Buffer): Recording;
+  /** From one second to another. */
+  sound(id: string, from: number, to: number): Buffer;
+  dropSound(id: string): Recording;
+  lines(id: string, from: number): { lines: Spoken[]; total: number };
+  type(id: string, text: string): Recording;
+  pause(id: string): Recording;
+  resume(id: string): Recording;
+  finish(id: string): Recording;
 }
 
 export interface Services {
