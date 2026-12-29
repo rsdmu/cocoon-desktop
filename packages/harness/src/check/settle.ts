@@ -99,6 +99,13 @@ function support(reader: Reader, now: State, sentence: string, wanted: string): 
 /** Two sentences that differ only by their source number say the same. */
 const uncited = (sentence: string): string => fold(sentence.replace(/\s*\[\d+\]/g, "")).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+/** A small model may answer with what it was reproached: « “$29” is not in the sources. » is no sentence of a text. */
+const REPROACH = /\b(?:is|are) not (?:named )?in the sources?\b|\b(?:n'est|ne sont) pas (?:nommee?s? )?dans les sources\b/;
+const isReproach = (text: string, findings: Finding[]): boolean => {
+  const said = fold(text).replace(/’/g, "'");
+  return REPROACH.test(said) || findings.some(({ note }) => [note.en, note.fr].some((one) => said.includes(fold(one).replace(/’/g, "'"))));
+};
+
 const LINE_MARK = /^\s*(?:(?:[-*•]|\d+[.)])\s+|#+\s+)/;
 
 async function oneSentence(run: Settling, now: State, target: Finding, parts: Parts, round: number): Promise<State | null> {
@@ -125,7 +132,7 @@ async function oneSentence(run: Settling, now: State, target: Finding, parts: Pa
   let fresh = parts.polish(reply.text, now.brief).replace(LINE_MARK, "").split("\n")[0].trim();
   if (!/^[«“"]/.test(old.slice(mark.length))) fresh = fresh.replace(/^[«“"][\s\u00a0]*([^«»“”"]*?)[\s\u00a0]*[»”"]$/, "$1");
   if (cites && !/\[\d+\]/.test(fresh)) fresh = fresh.replace(/([.!?…]*)$/, `${cites}$1`);
-  if (!fresh || mark + fresh === old) return null;
+  if (!fresh || mark + fresh === old || isReproach(fresh, now.findings)) return null;
   // Out of ideas, a model says the sentence beside it again.
   if (spans.some((s, i) => i !== at && uncited(now.text.slice(s.start, s.end)) === uncited(fresh))) return null;
   const pairs = now.brief.pairs?.map((p) => (p.draft.includes(old) ? { ...p, draft: p.draft.replace(old, () => mark + fresh) } : old.includes(p.draft) && p.draft ? { ...p, draft: mark + fresh } : p));
@@ -142,7 +149,7 @@ async function whole(run: Settling, now: State, parts: Parts, round: number): Pr
   const { maxInputTokens, maxOutputTokens } = run.limits;
   if (await run.count(system + content) > maxInputTokens) return null;
   const reply = await run.ask(system, content, Math.min(maxOutputTokens, Math.ceil(Math.max(now.text.length, Math.min(room, 3000)) / 2) + 120), round);
-  if (reply.finish !== "stop" || !reply.text) return null;
+  if (reply.finish !== "stop" || !reply.text || isReproach(reply.text, now.findings)) return null;
   const text = parts.polish(reply.text, now.brief);
   let { pairs } = now.brief;
   if (pairs?.length) {
