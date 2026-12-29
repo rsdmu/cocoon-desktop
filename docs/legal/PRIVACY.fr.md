@@ -19,13 +19,15 @@ Cocoon Lab, à Montréal, au Québec, est responsable seulement de ce que vous l
 
 Les conversations, les documents de travail, ce que vous avez demandé à Cocoon de retenir, les copies faites avant de remplacer un fichier, les paramètres et les jetons de connexion sont chiffrés. La clé est gardée par votre système s’il offre un endroit pour elle; sinon, dans un fichier que seul votre compte d’ordinateur peut lire.
 
+Quand vous parlez au lieu d’écrire, votre ordinateur change le son en mots. Le son n’est jamais écrit sur le disque et ne va nulle part. Le micro s’ouvre seulement quand vous appuyez sur son bouton.
+
 Deux choses ne sont pas chiffrées par Cocoon : les fichiers que vous enregistrez, et la liste des dossiers autorisés et des fichiers enregistrés. Protégez votre ordinateur par un mot de passe et le chiffrement du disque.
 
 ## Ce qui sort, et quand
 
 | Quand | Qui le reçoit | Quoi |
 |---|---|---|
-| Vous téléchargez l’assistant | Hugging Face | Une demande de téléchargement |
+| Vous téléchargez l’assistant, ou les fichiers de la voix | Hugging Face | Une demande de téléchargement |
 | Vous connectez un compte | Google ou Microsoft | Votre connexion, puis vos recherches et les éléments demandés |
 | Vous approuvez un message ou un fichier | Google ou Microsoft | Ce message ou ce fichier |
 | Vous donnez une adresse Web | Ce site | Une demande de la page, sans témoins |

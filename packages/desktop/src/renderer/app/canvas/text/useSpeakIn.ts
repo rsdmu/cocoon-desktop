@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { runsText, type Bilingual } from "@cocoon/shared";
+import { newId, runsText, type Bilingual } from "@cocoon/shared";
 import { isComposing, toast } from "@cocoon/kit";
 import { useStore } from "../../../client/store.js";
 import { useSay, useT } from "../../../i18n/index.js";
@@ -26,8 +26,8 @@ export function useSpeakIn(core: EditorCore, pane: RefObject<HTMLElement | null>
   const spot = useRef<{ at: Pos; said: string } | null>(null);
 
   const settle = () => {
-    core.hold = false;
-    core.flush(true);
+    core.flush();
+    core.spoken = null;
   };
   const trouble = (why: Bilingual) => void toast({ text: say(why), tone: "warning" });
 
@@ -113,7 +113,7 @@ export function useSpeakIn(core: EditorCore, pane: RefObject<HTMLElement | null>
       if (!core.sel) core.commit({ blocks: core.blocks, sel: caret(last.id, isText(last) ? lengthOf(last) : 0) });
       else core.restoreSel();
       core.flush();
-      core.hold = true;
+      core.spoken = newId("v");
       spot.current = null;
       void start();
     },

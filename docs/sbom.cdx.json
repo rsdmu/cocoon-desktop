@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:72345fdf-789e-50e5-a6e5-90d3f5a9ec49",
+  "serialNumber": "urn:uuid:0212b13c-2b30-5681-b727-9ab9b551ca82",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -5816,6 +5816,86 @@
         {
           "name": "cocoon:size_bytes",
           "value": "12627774976"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+      "version": "b136349f147a",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f74c2d3aad7fd4d21a35d4f073c52f773174f23f08e45714310defbc5ca711b7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "voice"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "cohere-transcribe-2-nano"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ggml-org/cohere-transcribe-2.0-nano-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "89564544"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf",
+      "version": "b136349f147a",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "voice"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "cohere-transcribe-2-nano"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "mmproj"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "ggml-org/cohere-transcribe-2.0-nano-GGUF"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "383457888"
         }
       ]
     }

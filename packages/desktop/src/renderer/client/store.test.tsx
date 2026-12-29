@@ -96,6 +96,16 @@ describe("edit", () => {
     expect(words(letter(), "b_date")).toBe("typed");
   });
 
+  it("keeps what is said apart from what is typed, and all of one dictation together", async () => {
+    const send = vi.spyOn(mock, "applyOps");
+    void actions.edit("d_letter", [write("b_date", "typed")]);
+    void actions.edit("d_letter", [write("b_date", "typed, said")], { step: "v_1" });
+    void actions.edit("d_letter", [write("b_date", "typed, said on")], { step: "v_1" });
+    void actions.edit("d_letter", [write("b_date", "typed, said on, again")], { step: "v_2" });
+    await actions.edit("d_letter", [write("b_date", "by hand")]);
+    expect(send.mock.calls.map(([, , ops, step]) => [ops.length, step])).toEqual([[1, false], [1, "v_1"], [1, "v_2"], [1, false]]);
+  });
+
   it("sends all that waits in one request when the page goes away", async () => {
     const send = vi.spyOn(mock, "applyOps");
     void actions.edit("d_letter", [write("b_date", "typed")]);

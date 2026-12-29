@@ -67,7 +67,9 @@ export {
   type LlamaServerLaunchPlan,
 } from "./launchPlan.js";
 
-export { readProcessRssMb } from "./serverProcess.js";
+export { buildLlamaServerSpawnEnv, findEphemeralLoopbackPort, readProcessRssMb, terminateProcess } from "./serverProcess.js";
+
+export { endLeftServer, strikeOut, writeDown } from "./leftServer.js";
 
 export {
   LLAMA_SERVER_ENGINE_NAME,

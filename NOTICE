@@ -20,6 +20,10 @@ MODELS
   Also under: Muse Glimmer Usage Policy (read 2026-12-28), https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
   The model card asks to follow it on top of Apache-2.0: among others, tell people the known dangers, and do not present its text as written by a person.
 
+- CohereLabs/cohere-transcribe-2.0-nano — Apache-2.0
+  Source: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+  Converted files, unchanged by Cocoon: https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF @ b136349f147af4160b079e667e00601eda37a4a8
+
 ========================================================================
 PROGRAMS AND FILES
 ========================================================================

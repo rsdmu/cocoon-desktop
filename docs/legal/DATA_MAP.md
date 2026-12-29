@@ -20,14 +20,15 @@ What Cocoon stores, what leaves the computer, and where the code does it. Read f
 | Copies made before a file is replaced | `vault/backups` | Sealed | As long as the same setting says (`files/tidy.ts`), or until the person deletes them there (`DELETE /api/replaced`); deleting conversations leaves them |
 | Allowed files and folders, list of saves (paths, dates, fingerprints) | Permission file in the data folder | **Not sealed** | Permission: until removed. List of saves: no limit |
 | Files saved by the person | The folder they choose; `Documents/Cocoon` by default | As that folder | The person decides |
+| What the person says to Cocoon in place of typing | Memory (`services/voice/dictation.ts`) | Never written to the disk, nor sent. The microphone opens after a press, for our own window only (`main.ts`) | Until the words are written |
 | Files given through a browser or dropped in the window | Memory, then a private temporary folder | Account only | 1 hour (`docs/uploads.ts`), except the invoices above |
 | Working copies during one act | `files/work` | Account only | Deleted after the act, and at the next start |
 | Records that no longer open | `vault/*.damaged` | Sealed | No limit |
-| Assistant files, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |
+| Files of the assistant and of the voice, plugins, window position | Data folder | Not sealed; no work content from Cocoon | Until removed |
 
 Cocoon writes no log file and has no usage statistics and no crash report.
 
-Removing Cocoon, from its settings (`services/removal.ts`) or by the uninstaller of Windows (`assets/installer/uninstall.nsh`), asks what becomes of the content. The assistant's files leave with the app in every case.
+Removing Cocoon, from its settings (`services/removal.ts`) or by the uninstaller of Windows (`assets/installer/uninstall.nsh`), asks what becomes of the content. The files of the assistant and of the voice leave with the app in every case.
 
 | Answer | What happens |
 |---|---|
@@ -41,7 +42,7 @@ It speaks only of the account that removes it: those of other people on the same
 
 | When | To | What | Asked first |
 |---|---|---|---|
-| The assistant's files are downloaded | huggingface.co and its delivery servers | An ordinary download request, with the IP address. No work content | The person starts it |
+| The files of the assistant, or of the voice, are downloaded | huggingface.co and its delivery servers | An ordinary download request, with the IP address. No work content | The person starts it |
 | Sign-in | Google or Microsoft | Setup values, permissions asked, sign-in | The person starts it, on the provider's page |
 | Search or read through a connection | Google or Microsoft | The search words, the item asked for | The connection is on and the person asks |
 | Send an email, add a file | Google or Microsoft | The message or the file | Each time, with an approval that shows it |

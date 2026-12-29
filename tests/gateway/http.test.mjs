@@ -188,6 +188,7 @@ describe("pages", () => {
     assert.equal(headers["referrer-policy"], "no-referrer");
     assert.equal(headers["cross-origin-opener-policy"], "same-origin");
     assert.match(headers["permissions-policy"], /camera=\(\)/);
+    assert.match(headers["permissions-policy"], /microphone=\(\)/);
     assert.equal(headers["cache-control"], "no-store");
     const word = (await ask(port, "GET", "/word.html", { token: null })).headers["content-security-policy"];
     assert.match(word, /script-src [^;]*https:\/\/appsforoffice\.microsoft\.com/);
@@ -255,6 +256,7 @@ describe("routes", () => {
     const inForm = [{ op: "set_fields", fields: [{ id: "Page1[0].Phone", value: "514 555-0199" }], beside: "Phone" }];
     await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: inForm }, ["docs.apply", "doc_1", 3, inForm, mine, { step: false }]);
     await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed, step: true }, ["docs.apply", "doc_1", 3, typed, mine, { step: true }]);
+    await passes("POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: typed, join: "v_1" }, ["docs.apply", "doc_1", 3, typed, mine, { step: false, join: "v_1" }]);
     await passes("DELETE", "/api/docs/doc_1?session=s_1", undefined, ["docs.close", "doc_1", "s_1"], 204);
     await passes("POST", "/api/sessions", { title: "Trip", memory: false }, ["sessions.create", { title: "Trip", memory: false, origin: "desktop" }]);
     await passes("POST", "/api/sessions", {}, ["sessions.create", { origin: "desktop" }]);
@@ -271,6 +273,7 @@ describe("routes", () => {
       ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [{ op: "format_disk" }] }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], step: "yes" }, 400],
+      ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], join: "../x" }, 400],
       ["POST", "/api/grants/path", { path: "relative", kind: "file" }, 400],
       ["POST", "/api/connectors/other/connect", {}, 404],
     ]) assert.equal((await ask(port, method, target, { json })).status, status, target);

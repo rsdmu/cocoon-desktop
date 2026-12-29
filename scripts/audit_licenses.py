@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the licence of everything Cocoon ships. Exits 0 when all is right, 1 otherwise.
 
-1. docs/MANIFESTS.json and manifests/models.v1.json: permissive licences, whole SHA-256 sums, licence texts present.
+1. docs/MANIFESTS.json and manifests/*.json: permissive licences, whole SHA-256 sums, licence texts present.
 2. The JavaScript that ships, and the development packages (MIT-0 and data licences pass for those only).
 3. The Python that ships: packaging/requirements.txt, pyproject.toml and the inventory (`pythonPackages`) name the
    same packages at the same versions, and every import of our Python code is among them.
@@ -137,7 +137,7 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
         violations.append(f"Missing required model catalog: {catalog_path}")
         return {"tiers": 0, "variants": 0, "files": 0}
 
-    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    catalog = generate_notices.read_catalog(repo_root)
     catalog_blob = json.dumps(catalog).lower()
     for excluded_kw in EXCLUDED_ALTERNATIVE_KEYWORDS:
         if excluded_kw in catalog_blob:
@@ -162,7 +162,7 @@ def audit_models_catalog(repo_root: Path, violations: list[str], notes: list[str
     variant_count = 0
     file_count = 0
 
-    for tier_id in ("medium", "large"):
+    for tier_id in ("medium", "large", "voice"):
         tier = tiers.get(tier_id)
         if not isinstance(tier, dict):
             violations.append(f"manifests/models.v1.json missing required tier {tier_id!r}.")

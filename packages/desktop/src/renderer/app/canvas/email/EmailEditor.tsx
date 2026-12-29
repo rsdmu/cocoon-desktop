@@ -4,6 +4,7 @@ import { Button, Icon, IconButton, toast } from "@cocoon/kit";
 import { useT, when } from "../../../i18n/index.js";
 import { emailWords } from "../../../i18n/email.js";
 import { actions, useConnectors, useLocale, useMe, useSession } from "../../../client/store.js";
+import type { Step } from "../../../client/types.js";
 import { hrefOf, type EditorProps } from "../../areas.js";
 import { useTimeLeft } from "../../approvals/timeLeft.js";
 import { useZoom } from "../context.js";
@@ -26,7 +27,7 @@ export function EmailEditor({ doc, sessionId, changeSets, readOnly }: EditorProp
   const cc = copied || email.cc.length > 0;
 
   // A failed write has already been said by the store.
-  const edit = (ops: DocOp[], step = false) => void actions.edit(doc.id, ops, { step }).catch(() => undefined);
+  const edit = (ops: DocOp[], step: Step = false) => void actions.edit(doc.id, ops, { step }).catch(() => undefined);
   const set = (fields: Fields) => edit([{ op: "set_email", ...fields }]);
   const fields = changeSets.flatMap((one) => one.changes.filter((c) => c.status === "pending" && c.op.op === "set_email").map((change) => ({ setId: one.id, change })));
   const proposals = (name: keyof Fields) => fields

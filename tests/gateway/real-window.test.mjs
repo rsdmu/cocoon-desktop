@@ -8,6 +8,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { root } from "./_box.mjs";
 import { repoRoot } from "./_dist.mjs";
+import { makeVoice } from "./_voice.mjs";
 
 const require = createRequire(import.meta.url);
 // The Linux of the CI has no screen.
@@ -57,9 +58,9 @@ describe("the real window", { skip: !wanted && "it opens on the screen", timeout
 
   before(async () => {
     fs.mkdirSync(folder, { recursive: true });
-    const own = [`--user-data-dir=${path.join(folder, "profile")}`, "--use-mock-keychain", `--log-net-log=${network}`];
+    const own = [`--user-data-dir=${path.join(folder, "profile")}`, "--use-mock-keychain", "--use-fake-device-for-media-stream", `--log-net-log=${network}`];
     app = spawn(require("electron"), ["--inspect=0", path.join(repoRoot, "packages", "desktop"), ...own], {
-      env: { ...process.env, COCOON_DATA_DIR: path.join(folder, "data"), COCOON_MODEL: "scripted" },
+      env: { ...process.env, COCOON_DATA_DIR: path.join(folder, "data"), COCOON_MODEL: "scripted", COCOON_VOICE_MANIFEST: makeVoice(path.join(folder, "voice")).manifestPath },
       stdio: ["ignore", "ignore", "pipe"],
     });
     let said = "";
@@ -83,6 +84,25 @@ describe("the real window", { skip: !wanted && "it opens on the screen", timeout
     assert.deepEqual(await page("Object.keys(cocoonHost).sort()"), ["onCommand", "pathForFile", "platform"]);
     const rights = await page(`Promise.all(["microphone", "camera", "geolocation", "notifications", "clipboard-read"].map(async (name) => (await navigator.permissions.query({ name })).state))`);
     assert.deepEqual([...new Set(rights)], ["denied"]);
+  });
+
+  it("opens the microphone, and never the camera, once the files of the voice are there", async () => {
+    // The person's answer to the system, which must not be asked for a test.
+    const answers = (yes) => main(`void (globalThis.asked = [], electron.systemPreferences.askForMediaAccess = async (what) => (globalThis.asked.push(what), ${yes}))`);
+    await answers(true);
+    const ownAnswer = "electron.systemPreferences.askForMediaAccess.toString().includes('globalThis.asked')";
+    assert.equal(await main(ownAnswer), true);
+    const open = (wanted) => page(`navigator.mediaDevices.getUserMedia(${JSON.stringify(wanted)}).then((stream) => stream.getTracks().map((track) => (track.stop(), track.kind)).join(), ({ name }) => name)`);
+    const sound = { audio: true };
+    assert.equal(await open(sound), "NotAllowedError", "before the files are there");
+    await page(`fetch("/api/voice/prepare", { method: "POST", headers: { Authorization: "Bearer " + sessionStorage.getItem("cocoon.token") } }).then(({ status }) => status)`);
+    await soon(async () => (await call("GET", "/api/voice")).state === "ready", "the files of the voice");
+    assert.equal(await open(sound), "audio");
+    for (const wanted of [{ video: true }, { audio: true, video: true }]) assert.equal(await open(wanted), "NotAllowedError", JSON.stringify(wanted));
+    if (process.platform !== "darwin") return;
+    assert.deepEqual(await main("globalThis.asked"), ["microphone"]);
+    await answers(false);
+    assert.equal(await open(sound), "NotAllowedError", "refused by the person");
   });
 
   it("stays on Cocoon", async () => {

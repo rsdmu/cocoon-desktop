@@ -39,15 +39,15 @@ export function createEdits({ find, store, tell, tellSets }: Records) {
     record: DocRecord,
     view: View,
     by: By,
-    step: { label: Bilingual; key?: string | null; settled?: Version["settled"]; touched?: string[] },
+    /** `long`: one step with the edit before it of the same key, however long ago. */
+    step: { label: Bilingual; key?: string | null; long?: boolean; settled?: Version["settled"]; touched?: string[] },
   ): CanvasDoc => {
     const now = Date.now();
     const key = step.key ? `${by.author}:${by.deviceId}:${step.key}` : null;
     const last = lastEdit.get(record);
-    const drafts = step.key === DRAFT;
     // Nobody touched it since it was made: a letter does not lose its last line by « undo that ».
-    const untouched = drafts && !record.undo.length;
-    const joins = untouched || (key !== null && last?.key === key && (drafts || now - last.at < ONE_STEP_MS));
+    const untouched = step.key === DRAFT && !record.undo.length;
+    const joins = untouched || (key !== null && last?.key === key && (step.long || now - last.at < ONE_STEP_MS));
     if (joins) {
       record.present = { ...record.present, ...view, at: new Date(now).toISOString() };
     } else {

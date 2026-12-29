@@ -157,6 +157,7 @@ export function fakes() {
       licences: () => "MIT",
       examples: () => [{ id: "e" }],
     },
+    voice: group("voice", { status: null, prepare: undefined, cancel: {}, remove: {}, dictate: "Bonjour", drop: undefined }),
     host: { abilities: () => ({ nativePicker: true, pdf: true, reveal: true, removal: ["keep", "delete"] }), ...group("host", { pick: ["/a/b"], reveal: undefined, remove: undefined }) },
   };
   return { services, calls, people, listeners };
