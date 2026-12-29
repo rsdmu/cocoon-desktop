@@ -316,15 +316,18 @@ describe("the daily review of the memory", () => {
     }
   });
 
-  it("thinks first only where that is quick, and stops after some minutes on a slow computer", async (t) => {
+  it("always thinks first, begins no part after some minutes, and leaves alone a computer that is too slow", async (t) => {
     const work = box();
     const session = work.sessions.create({ origin: "desktop" });
     for (let i = 0; i < 60; i += 1) work.sessions.putMessage({ id: `m_${i}`, sessionId: session.id, role: "user", text: `Shop ${i} sells good bread.`, createdAt: new Date(i).toISOString(), status: "done", steps: [], citations: [], attachments: [], typed: true });
     let clock = 0;
     t.mock.method(performance, "now", () => clock);
+    const tooSlow = pointing(() => "NOTHING", 5 * 60_000);
+    assert.equal(await review(work, 2, tooSlow), null);
+    assert.deepEqual([tooSlow.thought, work.memory.isReviewDue(1, day(2))], [[], true], "nothing was read, and nothing is lost");
     const slow = pointing(() => ((clock += 2 * 60_000), "NOTHING"), 90_000);
     await review(work, 2, slow);
-    assert.deepEqual(slow.thought, [false, false]);
+    assert.deepEqual(slow.thought, [true, true]);
     const quick = pointing(() => "NOTHING", 20_000);
     await review(work, 3, quick);
     assert.deepEqual([quick.thought, work.memory.isReviewDue(1, day(4))], [[true], false], "the rest, the day after");

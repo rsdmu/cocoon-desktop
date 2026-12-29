@@ -3,7 +3,7 @@ import { newId, type ChatMessage, type MemoryReview, type SessionDetail } from "
 import { GatewayError, type MemoryPort, type SessionsPort, type SettingsPort } from "../ports.js";
 import { saysAgain } from "./choice.js";
 import { clausesOf, lineOf, type Clause } from "./clauses.js";
-import { MOST_BESIDE, pointed } from "./daily.js";
+import { hasTimeFor, MOST_BESIDE, pointed } from "./daily.js";
 import { forgetting, goneFrom, shared, wasDeleted, type Line, type Review, type Stored } from "./record.js";
 
 /**
@@ -168,7 +168,9 @@ export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<Me
       if (i === MOST_PARTS || performance.now() > until) return { found, read: i };
       const lines = beside(part, now().lines);
       const all = part.flatMap((typed) => typed.clauses.map((clause) => ({ typed, clause })));
-      const picks = await pointed(model, { messages: part.map(({ message, clauses }) => ({ text: message.text, clauses })), lines: lines.map(({ text }) => text), locale: settings.get().locale, signal });
+      const asked = { messages: part.map(({ message, clauses }) => ({ text: message.text, clauses })), lines: lines.map(({ text }) => text), locale: settings.get().locale, signal };
+      if (!hasTimeFor(model, asked)) return { found, read: i };
+      const picks = await pointed(model, asked);
       signal.throwIfAborted();
       for (const { act, clause, line } of picks ?? []) found.push({ ...all[clause]!, act, ...(line === undefined ? {} : { line: lines[line]! }) });
     }
@@ -190,8 +192,8 @@ export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<Me
       const parts = partsOf(typed);
       const { found, read } = await findIn(parts, model, signal);
       const rest = parts[read]?.[0];
-      // It may have been switched off meanwhile.
-      if (!isOn()) return null;
+      // It may have been switched off meanwhile. And a computer that is too slow keeps what it could not read for a better day.
+      if (!isOn() || (parts.length && !read)) return null;
       const before = lastReview()?.id;
       save(reviewed(now(), sessions, rest ? typed.slice(0, typed.indexOf(rest)) : typed, found, at));
       const last = lastReview();

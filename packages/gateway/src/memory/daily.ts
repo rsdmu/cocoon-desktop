@@ -19,9 +19,10 @@ const DAILY: Record<LocaleCode, string> = {
 const HEADS: Record<LocaleCode, readonly [string, string]> = { en: ["messages", "memory"], fr: ["messages", "mémoire"] };
 
 const ANSWER_TOKENS = 160;
-/** It thinks first only where that takes less than a minute: elsewhere the thoughts are most of the work. */
+/** Without thinking first it finds next to nothing (4 facts of 256 in French), so it always thinks. */
 const THOUGHT_TOKENS = 512;
-const THINKS_WITHIN_MS = 60_000;
+/** The slowest computer that Cocoon is made for, five tokens a second, needs three minutes. A slower one is left alone. */
+const LONGEST_MS = 4 * 60_000;
 /** The numbers of the example stand for no sentence: one that is only repeated keeps nothing. */
 const FIRST = 11;
 const LETTERS = "ABCDEFGHIJKLMNOP";
@@ -77,11 +78,12 @@ export function picksIn(answer: string, sentences: number, lines: number): Pick[
   return isForm ? [...picks.values()] : null;
 }
 
+export const hasTimeFor = (model: LocalModel, asked: Asked): boolean => model.estimateMs(tokens(askOf(asked)), THOUGHT_TOKENS + ANSWER_TOKENS) <= LONGEST_MS;
+
 export async function pointed(model: LocalModel, asked: Asked): Promise<Pick[] | null> {
   const sentences = asked.messages.reduce((sum, { clauses }) => sum + clauses.length, 0);
   const content = askOf(asked);
-  const think = model.estimateMs(tokens(content), THOUGHT_TOKENS + ANSWER_TOKENS) < THINKS_WITHIN_MS;
-  const { text, finish } = await model.generate({ messages: [{ role: "system", content: SYSTEM[asked.locale] }, { role: "user", content }], kind: "choose", think, maxTokens: ANSWER_TOKENS, signal: asked.signal });
+  const { text, finish } = await model.generate({ messages: [{ role: "system", content: SYSTEM[asked.locale] }, { role: "user", content }], kind: "choose", think: true, maxTokens: ANSWER_TOKENS, signal: asked.signal });
   // The last line of an answer that was cut is not whole.
   return picksIn(finish === "stop" ? text : text.replace(/[^\n]*$/, ""), sentences, asked.lines.length);
 }
