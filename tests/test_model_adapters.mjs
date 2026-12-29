@@ -41,7 +41,7 @@ function makeBaseContext(overrides = {}) {
   };
 }
 
-describe("Cocoon Model Adapters — Muse Glimmer 1.5, Cocoon Max", () => {
+describe("Cocoon Model Adapters — Muse Glimmer 1.5, Cocoon Wing", () => {
   it("is one file, thinks little, and has the flags of every model", () => {
     const args = glimmerAdapter.buildServerArgs(makeBaseContext({ modelPath: "/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf", contextTokens: 16384, maxOutputTokens: 4096 }));
     for (const flag of ["--offline", "--jinja", "--cache-prompt"]) assert.ok(args.includes(flag), flag);

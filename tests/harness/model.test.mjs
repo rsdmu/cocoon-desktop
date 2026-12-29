@@ -205,7 +205,7 @@ test("a model that thinks even when told not to is held to the opening of an ans
   assert.equal(await asked({}, profileFor("a-model-nobody-knows.gguf")), undefined);
 });
 
-test("Cocoon Max is held to the opening of its own template, and stops before a second message", async () => {
+test("Cocoon Wing is held to the opening of its own template, and stops before a second message", async () => {
   const profile = profileFor("Muse-Glimmer-1.5-30B.gguf");
   const transport = scripted([" to", "=us", "er<|message|>It is", " open."].map((content) => ({ choices: [{ delta: { content } }] })).concat({ choices: [{ delta: {}, finish_reason: "stop" }] }), words("Yes."), words("Yes."));
   const model = createLlamaModel({ transport, profile });
