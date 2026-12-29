@@ -6,7 +6,7 @@ Cocoon is free software from Cocoon Lab, in Québec, Canada. This page says what
 
 Cocoon is under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). You may use, copy, change and share it under that licence. The models and other parts it uses have their own licences, listed in Settings, under About. Your documents, and what you write with Cocoon, stay yours as far as the law allows. Cocoon Lab claims no right in them.
 
-The assistant uses the model Inkling-2-Mini, by Thinking Machines Lab, or Muse Glimmer 1.5, by Meta, for Cocoon Max. If you install or use one of them, you must follow its maker’s policy: [Inkling-2-Mini](https://thinkingmachines.ai/model-acceptable-use-policy/), [Muse Glimmer](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md). Both forbid, among other things, illegal acts, fraud, harassment, and presenting AI text as written by a person.
+The assistant uses the model Inkling-2-Mini, by Thinking Machines Lab, for Cocoon Silk, or Muse Glimmer 1.5, by Meta, for Cocoon Wing. If you install or use one of them, you must follow its maker’s policy: [Inkling-2-Mini](https://thinkingmachines.ai/model-acceptable-use-policy/), [Muse Glimmer](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md). Both forbid, among other things, illegal acts, fraud, harassment, and presenting AI text as written by a person.
 
 ## An AI assistant
 
@@ -28,7 +28,7 @@ Google, Microsoft and plugins are optional. When you connect one, its own terms 
 
 ## Young people
 
-Cocoon is made for office work, not for children. A parent or guardian decides whether a minor uses it. Meta does not intend the model of Cocoon Max for anyone under 18.
+Cocoon is made for office work, not for children. A parent or guardian decides whether a minor uses it. Meta does not intend the model of Cocoon Wing for anyone under 18.
 
 ## Warranty and responsibility
 

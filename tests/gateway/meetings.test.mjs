@@ -386,7 +386,7 @@ describe("the computer, while a meeting is recorded", () => {
   };
 
   it("stays awake from its beginning to its pause, its end or its deletion, and not for one that is read again", async () => {
-    const port = start({ leftMs: 200 });
+    const port = start({ leftMs: 1500 });
     const { told, watch } = sleeps();
     const { id } = port.begin("s_1", "Budget");
     port.add(id, 0, tenSeconds(talk(12))[0]);

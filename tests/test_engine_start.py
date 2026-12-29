@@ -174,7 +174,7 @@ console.log(JSON.stringify({{
 
 
 def test_arguments_preflight_guard_and_single_model_invariant() -> None:
-    """The arguments of Cocoon Max, a computer with too little memory, and one model at a time."""
+    """The arguments of Cocoon Wing, a computer with too little memory, and one model at a time."""
     with tempfile.TemporaryDirectory(prefix="cocoon-plan-") as tmp_dir:
         tmp = pathlib.Path(tmp_dir)
         fake_model = tmp / "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf"

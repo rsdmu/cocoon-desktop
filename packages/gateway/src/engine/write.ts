@@ -1,5 +1,5 @@
 import type { Outcome } from "@cocoon/harness";
-import { isSigned, parseA1, toA1, type Block, type CanvasDoc, type EmailContent, type Slide } from "@cocoon/shared";
+import { isSigned, parseA1, recalculate, toA1, type Block, type CanvasDoc, type Cell, type EmailContent, type Slide } from "@cocoon/shared";
 import { CitationFilter } from "./citing.js";
 import { fence, numberSources, type Passage, type Source } from "./context.js";
 import { DeckReader, asksChart, asksNotes } from "./deck.js";
@@ -14,9 +14,11 @@ import { docSource, gather, senderOf, type Material } from "./material.js";
 import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { sheetActs } from "./sheetActs.js";
+import { sharesOff, unwaited, waitingFor } from "./sheetMends.js";
+import { apartFromWhole } from "./sheetWholes.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
 import { SheetWork } from "./sheetWork.js";
-import { dollarsIn, numbersIn, sheetText } from "./sheets.js";
+import { dollarsIn, isEmpty, numbersIn, sheetText } from "./sheets.js";
 import { orderIn, voiceOf, type Voice } from "./voice.js";
 import { SAY, STEP, UNTITLED } from "./words.js";
 
@@ -279,9 +281,10 @@ export async function writeSheet(run: Run): Promise<void> {
   const given = numbersIn(words);
   const heading = /^#{1,3}\s+(.+)$/m.exec(full)?.[1];
   const title = heading ? stripMarks(heading).slice(0, 80) : UNTITLED.sheet[voice.locale];
-  let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, voice.locale, dollarsIn(words));
+  let made = sheetFromTable(full.replace(/ ?\[\d{1,3}\](?=\s*(?:\||$))/gm, ""), title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim(), given, voice.locale, dollarsIn(words), words);
   const { cut } = run;
-  if (made && (made.empty.length || made.wrong.length)) made = await filledIn(run, voice, made, given, prompt.messages);
+  // A cell that the model left without anything is told, and not asked for: that step is as it was measured.
+  if (made && (made.empty.some(({ formula }) => formula) || made.wrong.length)) made = await filledIn(run, voice, made, given, prompt.messages, words);
   run.cut = cut;
   run.live.mark(checking, made ? "done" : "failed");
   // No table came: what was written instead is still an answer.
@@ -297,16 +300,23 @@ export async function writeSheet(run: Run): Promise<void> {
 }
 
 /** The cells left out are asked for once more, alone, with the sheet in view: 19 becomes =23-4, or stays empty. */
-async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<number>, asked: Array<{ role: "user" | "assistant"; content: string }>): Promise<MadeSheet> {
+async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<number>, asked: Array<{ role: "user" | "assistant"; content: string }>, words: string): Promise<MadeSheet> {
   const systemText = system(run, "cells", voice);
-  const lines = [...made.empty.map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
-  const view = sheetText(made.sheet, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
+  const lines = [...made.empty.filter(({ formula }) => formula).map((w) => `${w.ref}: ${w.formula}`), ...made.wrong.map((w) => `${w.ref}: ${w.formula} → ${w.error}`)].slice(0, 20);
+  const [plain] = recalculate([{ ...made.sheet, rows: unwaited(made.sheet.rows) }]);
+  const view = sheetText(plain!, run.request, Math.floor(roomFor(systemText, ...asked.map((m) => m.content)) / 2));
   const full = await generate(run, systemText, [{ role: "user", content: `${asked.at(-1)!.content}\n\n${fence(made.sheet.name, view.text)}\n\n${SAY.missingCells(voice.locale, lines.join("\n"))}` }], { making: "sheet" });
-  const work = new SheetWork([made.sheet], made.sheet, given, voice.locale);
+  const work = new SheetWork([plain!], plain!, given, voice.locale);
   const open = new Set([...made.empty, ...made.wrong].map((w) => w.ref));
   work.run(sheetActs(full).filter((act) => act.act === "cell" && open.has(toA1(act.at.startRow, act.at.startCol))));
   work.settle();
-  const [sheet] = work.result();
+  const [filled] = work.result();
+  // Parts that still do not add up to what is shared stay empty.
+  const off = new Set(sharesOff(filled!.rows, words).map(({ ref }) => ref));
+  const rows = filled!.rows.map((row, r) => row.map((cell, c): Cell => (off.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
+  apartFromWhole(rows);
+  waitingFor(rows, [...open], words);
+  const [sheet] = recalculate([{ ...filled!, rows }]);
   const still = ({ ref }: { ref: string }): boolean => {
     const at = parseA1(ref)!;
     const cell = sheet!.rows[at.startRow]?.[at.startCol];

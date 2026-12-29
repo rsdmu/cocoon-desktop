@@ -83,7 +83,7 @@ describe("a new sheet and its second look", () => {
   it("a quantity that is asked for again stays in its amount", () => {
     const made = quote("| Sitters | 15 | 20 | =B*C |\n| Leash, all in | | 45 | =B*C |", "3 sitters, 5 days, 20 a day, leash 45");
     assert.deepEqual(made.empty.map((e) => e.ref), ["B2"]);
-    assert.deepEqual(made.sheet.rows.slice(1).map((r) => r[3].formula), ["=B2*C2", "=C3"]);
+    assert.deepEqual(made.sheet.rows.slice(1).map((r) => r[3].formula), ['=IF(B2="","",B2*C2)', "=C3"]);
   });
 });
 
