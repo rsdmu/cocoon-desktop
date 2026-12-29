@@ -70,6 +70,7 @@ npm run test:lines          # files under 1,000 lines
 npm run test:licenses       # licences, checksums, SBOM
 npm run test:ui             # vitest, beside the parts
 npm run test:gateway        # node:test, tests/gateway
+npm run test:trained        # a trained file through the real engine: COCOON_REAL_ENGINE=<llama-server>, else skipped
 npm run test:e2e            # whole journeys in a browser
 npm run test:python         # policy, office, OCR, packaging
 ```

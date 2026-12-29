@@ -159,6 +159,20 @@ jobs:
           npm run test:harness
           npm run test:gateway
 
+      # The engine that ships, a model and a training made of chance: put in, taken out, put back.
+      - name: Try a trained file with the real engine
+        shell: bash
+        run: |
+          python packaging/fetch_runtimes.py --platforms ${{ matrix.platform_id }} --extract ${{ matrix.platform_id }} --out "$RUNNER_TEMP/engine"
+          python - "$RUNNER_TEMP/engine/runtimes-manifest.json" ${{ matrix.platform_id }} <<'CHECK'
+          import json, sys
+          came, known = json.load(open(sys.argv[1])), json.load(open("docs/MANIFESTS.json", encoding="utf-8"))["llamaCppRuntime"]
+          assert came["platforms"][sys.argv[2]]["sha256"] == known["platforms"][sys.argv[2]]["sha256"], "not the engine that Cocoon ships"
+          CHECK
+          export COCOON_REAL_ENGINE="$(find "$RUNNER_TEMP/engine" -type f \( -name llama-server -o -name llama-server.exe \) | head -1)"
+          test -n "$COCOON_REAL_ENGINE"
+          npm run test:trained
+
       - name: Install the browser that opens the website and the window (macOS)
         if: runner.os == 'macOS'
         run: |

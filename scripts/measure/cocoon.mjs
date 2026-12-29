@@ -44,7 +44,7 @@ function textOf(content) {
  * The engine that this Cocoon started: its port, its memory in MB, its model and the trained file it was given, if any.
  * Never while everything waits: the first PowerShell of a PC takes seconds, and Cocoon closes a connection left idle for five.
  */
-async function engineOf(parent) {
+export async function engineOf(parent) {
   const { stdout: list } = process.platform === "win32"
     ? await listed("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object { "${parent} $([int]($_.WorkingSetSize/1KB)) $($_.CommandLine)" }`], { encoding: "utf8" })
     : await listed("ps", ["-axww", "-o", "ppid=,rss=,args="], { encoding: "utf8", maxBuffer: 1 << 26 });
