@@ -162,3 +162,13 @@ it("a total has its name once in its row", () => {
   assert.deepEqual(after(rows, "CELL A4: Total boats\nTOTAL C").rows[3].map((c) => c.value), ["Total boats", null, 10]);
   assert.deepEqual(after(rows, "TOTAL C").rows[3].map((c) => c.value), [null, "Total", 10]);
 });
+
+it("words under the last number of a column are in the sum's range, and are told as not counted", () => {
+  const sheet = (rows) => ({ id: "s1", name: "K", charts: [], rows: rows.map((r) => r.map((value) => ({ value }))) });
+  const sums = (rows) => totalsFor(sheet(rows), "SUM", "en").flatMap(({ op }) => op.cells.flatMap((c) => c.cell.formula ?? []));
+  const bills = [["Item", "Amount"], ["Rent", 1200], ["Gas", 300], ["Water", "environ 80"]];
+  assert.deepEqual(sums(bills), ["=SUM(B2:B4)"]);
+  assert.deepEqual(after(bills, "TOTAL B").unread, ["B4 (environ 80)"]);
+  assert.deepEqual(sums([...bills, ["Total", null]]), ["=SUM(B2:B4)"]);
+  assert.deepEqual(sums([["Item", "Amount"], ["Rent", 1200], ["Gas", 300], ["Total", 1500], ["Paid by", "Ana"]]), []);
+});

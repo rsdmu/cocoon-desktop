@@ -279,6 +279,21 @@ def test_a_day_has_no_hour_in_excel(tmp_path: Path) -> None:
     assert [cell["value"] for cell in excel_read_model(target, policy=policy)["sheets"][0]["rows"][0]][0] == "2026-04-03"
 
 
+def test_a_share_has_in_excel_the_decimals_of_the_screen(tmp_path: Path) -> None:
+    work, policy, _ = _setup_env(tmp_path)
+    source, target = work / "own.xlsx", work / "shares.xlsx"
+    row = [{"value": value, "format": "percent"} for value in (0.09975, 0.149, 0.05, 1 / 3)]
+    excel_write_model(target, {"locale": "en", "sheets": [{"name": "Taxes", "rows": [row], "widths": [], "charts": []}]}, policy=policy)
+    assert [cell.number_format for cell in openpyxl.load_workbook(target)["Taxes"][1]] == ["0.00%", "0.0%", "0%", "0.00%"]
+    # A file that came with its own format keeps it.
+    book = openpyxl.Workbook()
+    book.active["A1"], book.active["A1"].number_format = 0.5, "0.000%"
+    book.save(source)
+    row = [{"value": 0.09975, "format": "percent"}]
+    excel_write_model(target, {"locale": "en", "sourcePath": str(source), "sheets": [{"name": "Sheet", "sourceIndex": 0, "rows": [row], "widths": [], "charts": []}]}, policy=policy)
+    assert openpyxl.load_workbook(target)["Sheet"]["A1"].number_format == "0.000%"
+
+
 def test_what_was_not_shown_stays_in_the_file(tmp_path: Path) -> None:
     work, policy, _ = _setup_env(tmp_path)
     source, target = work / "wide.xlsx", work / "saved.xlsx"

@@ -7,6 +7,7 @@ import datetime as dt
 import re
 import zipfile
 from copy import copy
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,15 @@ def _format_kind(number_format: str | None) -> str:
     if re.search(r"[$€£¥]|CAD|USD|EUR", fmt):
         return "currency"
     return "number" if re.search(r"[0#]", fmt) else "general"
+
+
+def _percent_format(value: Any) -> str:
+    """As many decimals as the screen shows, two at most: « 9,98 % » is « 0.00% »."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not abs(value) < 1e15:
+        return _MODEL_FORMATS["percent"]
+    shown = (Decimal(repr(value)) * 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    digits = len(f"{shown:f}".rstrip("0").partition(".")[2])
+    return f"0.{'0' * digits}%" if digits else "0%"
 
 
 def _model_value(value: Any) -> Any:
@@ -318,7 +328,10 @@ def _write_model_cell(
     kind = want.get("format") or "general"
     # openpyxl gives a date its own format when the value is set, so look at the cell again.
     if want and kind != _format_kind(cell.number_format):
-        cell.number_format = currency if kind == "currency" else _MODEL_FORMATS[kind]
+        if kind == "percent":
+            cell.number_format = _percent_format(want.get("value"))
+        else:
+            cell.number_format = currency if kind == "currency" else _MODEL_FORMATS[kind]
     if want and bool(want.get("bold")) != bool(now.get("bold")):
         font = copy(cell.font)
         font.b = bool(want.get("bold"))
