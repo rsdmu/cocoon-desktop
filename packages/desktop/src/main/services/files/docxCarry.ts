@@ -15,8 +15,8 @@ export interface OldParagraph {
   to: number;
 }
 
-/** A part of an old paragraph that goes to one new text, or nowhere (-1). `at`: its place there. */
-interface Piece { to: number; at: number; atoms: Atom[]; passage?: Passage }
+/** A part of an old paragraph that goes to one new text, or nowhere (-1). `at`: its place there, unless it `stays` in order in its own. */
+interface Piece { to: number; at: number; stays: boolean; atoms: Atom[]; passage?: Passage }
 
 /** What can leave a paragraph, but not the pictures taken away. Nothing leaves one whose words only ask (« Click here to enter text. »). */
 export function movable(paragraph: XmlElement, gone: ReadonlySet<XmlNode> = new Set()): Atom[] | null {
@@ -46,7 +46,7 @@ function placeOf(atoms: Atom[], char: number): number {
 function cut({ atoms, to: own }: OldParagraph, passages: Passage[], news: string[][], covered: Uint8Array[]): Piece[] {
   const chars = charsOf(atoms);
   const letters = (from: number, to: number) => chars.slice(from, to).filter((c) => c.trim()).length;
-  const found = [...passages].sort((x, y) => x.start - y.start);
+  const found = passages.map((p) => ({ ...p, stays: p.to === own && !p.crossed })).sort((x, y) => x.start - y.start);
   const mostly = 2 * found.reduce((sum, p) => sum + letters(p.start, p.end), 0) >= letters(0, chars.length);
   /** Is the first word from here on, or before, one that the old texts do not have? */
   const isNew = (text: number, at: number, step: 1 | -1): boolean => {
@@ -54,10 +54,11 @@ function cut({ atoms, to: own }: OldParagraph, passages: Passage[], news: string
     while (news[text][i] !== undefined && !news[text][i].trim()) i += step;
     return news[text][i] !== undefined && !covered[text][i];
   };
-  type Place = Pick<Piece, "to" | "at">;
-  const home: Place = { to: own, at: 0 };
-  const side = (before: Passage | undefined, after: Passage | undefined): Place => {
-    if (before && after && before.to === after.to) return before;
+  type Place = Pick<Piece, "to" | "at" | "stays">;
+  const home: Place = { to: own, at: 0, stays: true };
+  type Found = Passage & Place;
+  const side = (before: Found | undefined, after: Found | undefined): Place => {
+    if (before && after && before.to === after.to && !before.crossed && !after.crossed) return before;
     if (own < 0 && !mostly) return home;
     if (own < 0 && !(before && after)) return (before ?? after)!;
     const homeIsNew = own >= 0 && news[own].some((c, i) => c.trim() && !covered[own][i]);
@@ -67,7 +68,7 @@ function cut({ atoms, to: own }: OldParagraph, passages: Passage[], news: string
   };
   const pieces: Piece[] = [];
   const put = (where: Place, start: number, end: number, passage?: Passage): void => {
-    if (end > start) pieces.push({ to: where.to, at: where.at, passage, atoms: atoms.slice(placeOf(atoms, start), placeOf(atoms, end)) });
+    if (end > start) pieces.push({ to: where.to, at: where.at, stays: where.stays, passage, atoms: atoms.slice(placeOf(atoms, start), placeOf(atoms, end)) });
   };
   let at = 0;
   found.forEach((passage, i) => {
@@ -80,7 +81,7 @@ function cut({ atoms, to: own }: OldParagraph, passages: Passage[], news: string
 }
 
 /** What goes by two or more: the marks of a field, the two ends of a bookmark or of a comment. */
-function groupsOf(pieces: Piece[]): Array<{ field: boolean; members: Array<{ atom: Atom; piece: number }> }> {
+function groupsOf(pieces: Array<{ atoms: Atom[] }>): Array<{ field: boolean; members: Array<{ atom: Atom; piece: number }> }> {
   const groups = new Map<string, { field: boolean; members: Array<{ atom: Atom; piece: number }> }>();
   const open: string[] = [];
   let fields = 0;
@@ -100,12 +101,12 @@ function groupsOf(pieces: Piece[]): Array<{ field: boolean; members: Array<{ ato
 }
 
 /** A field stays whole where it begins, or Word could not read it; no bookmark or comment keeps only one of its ends. */
-function keepTogether(pieces: Piece[], own: number): void {
+function keepTogether(pieces: Piece[]): void {
   for (const { field, members } of groupsOf(pieces)) {
     const first = members.find(({ piece }) => pieces[piece].to >= 0);
     if (!first) continue;
     const home = pieces[first.piece];
-    const inOrder = (piece: Piece): boolean => piece.to === home.to && (piece.to === own || piece.at >= home.at);
+    const inOrder = (piece: Piece): boolean => piece.to === home.to && piece.stays === home.stays && (piece.stays || piece.at >= home.at);
     const fits = (piece: Piece): boolean => (field ? inOrder(piece) : piece.to >= 0);
     const move = ({ atom, piece }: (typeof members)[number], late: boolean): void => {
       if (fits(pieces[piece])) return;
@@ -122,10 +123,10 @@ function keepTogether(pieces: Piece[], own: number): void {
 }
 
 /** A link can stand in two paragraphs. A control or a field cannot: it stays around one part, the other has only its words. */
-function unwrapCut(pieces: Piece[], own: number): Set<Wrap> {
+function unwrapCut(pieces: Piece[]): Set<Wrap> {
   const home = new Map<Wrap, number>();
   const cutOnes = new Set<Wrap>();
-  const inOrder = [...pieces.filter((p) => p.to === own), ...pieces.filter((p) => p.to !== own)].filter((p) => p.to >= 0);
+  const inOrder = [...pieces.filter((p) => p.stays), ...pieces.filter((p) => !p.stays)].filter((p) => p.to >= 0);
   const single = (atom: Atom, tell: (wrap: Wrap) => void): void => {
     for (let one = atom.wrap; one; one = one.outer) if (one.element.name !== "w:hyperlink") tell(one);
   };
@@ -140,7 +141,7 @@ function unwrapCut(pieces: Piece[], own: number): Set<Wrap> {
     if (!without.has(wrap)) without.set(wrap, { element: wrap.element, outer });
     return without.get(wrap)!;
   };
-  if (cutOnes.size) for (const piece of inOrder) piece.atoms = piece.atoms.map((atom) => ({ ...atom, wrap: rest(atom.wrap, piece.to) }));
+  if (cutOnes.size) for (const { to, atoms } of inOrder) for (const atom of atoms) atom.wrap = rest(atom.wrap, to);
   return cutOnes;
 }
 
@@ -188,6 +189,37 @@ function fillGaps(from: Int32Array, old: string[], now: string[]): void {
   }
 }
 
+/** The words of a comment or a bookmark can come back the other way round: its two ends are put around them again. */
+function orderEnds(olds: OldParagraph[], texts: Carried[]): void {
+  const old = olds.flatMap(({ atoms }) => atoms);
+  const places = new Map(texts.flatMap(({ atoms }) => atoms).map((atom, i) => [atom, i] as const));
+  const move = (mark: Atom, beside: Atom, after: 0 | 1): void => {
+    for (const { atoms } of texts) if (atoms.includes(mark)) atoms.splice(atoms.indexOf(mark), 1);
+    const { atoms } = texts.find((text) => text.atoms.includes(beside))!;
+    atoms.splice(atoms.indexOf(beside) + after, 0, mark);
+    mark.wrap = beside.wrap;
+  };
+  for (const { field, members } of groupsOf([{ atoms: old }])) {
+    const [start, ...ends] = members.map(({ atom }) => atom);
+    if (field || !ends.length || !nameOf(start).endsWith("Start") || !(places.get(ends[0])! < places.get(start)!)) continue;
+    const words = new Set(old.slice(old.indexOf(start), old.indexOf(ends[0])));
+    const left = texts.flatMap(({ atoms, from }) => {
+      const stay = new Set(from);
+      return atoms.filter(({ char }) => char !== undefined).filter((atom, i) => stay.has(i) && words.has(atom));
+    });
+    if (left.length) move(start, left[0], 0);
+    ends.reduce((before, end) => (move(end, before, 1), end), left.at(-1) ?? start);
+  }
+}
+
+/** In a paragraph written again, one word taken away here may be there by chance: it does not take a part of a link with it. */
+function mayBeChance({ atoms }: OldParagraph, { start, end }: Passage): boolean {
+  const old = atoms.filter(({ char }) => char !== undefined);
+  const words = old.slice(start, end);
+  const around = [old[start - 1]?.wrap, old[end]?.wrap];
+  return !/\S\s+\S/.test(charsOf(words).join("")) && words.some(({ wrap }) => wrap && around.includes(wrap));
+}
+
 const SILENT = new Set(["w:proofErr", "w:lastRenderedPageBreak"]);
 
 /**
@@ -196,27 +228,31 @@ const SILENT = new Set(["w:proofErr", "w:lastRenderedPageBreak"]);
  */
 export function carry(olds: OldParagraph[], news: string[][]): { texts: Map<number, Carried>; unsure: boolean } {
   const { sure, unsure } = passagesOf(olds.map(({ atoms, to }) => ({ chars: charsOf(atoms), to })), news);
-  const covered = news.map((chars) => new Uint8Array(chars.length));
-  for (const { to, at, start, end } of sure) covered[to].fill(1, at, at + end - start);
-  const moving = new Set(sure.filter(({ from, to }) => olds[from].to !== to).map(({ from }) => from));
-  const cutOnes = new Set<Wrap>();
-  const pieces = [...moving].sort((x, y) => x - y).flatMap((from) => {
-    const some = cut(olds[from], sure.filter((p) => p.from === from), news, covered);
-    keepTogether(some, olds[from].to);
-    unwrapCut(some, olds[from].to).forEach((wrap) => cutOnes.add(wrap));
-    return some.map((piece) => ({ ...piece, own: piece.to === olds[from].to }));
-  });
-  const texts = new Map<number, Carried>();
-  news.forEach((now, to) => {
-    const owner = olds.findIndex((old) => old.to === to);
-    const others = pieces.filter((piece) => piece.to === to && !piece.own);
-    if (!others.length && !moving.has(owner)) return;
-    const own = moving.has(owner) ? pieces.filter((piece) => piece.to === to && piece.own).flatMap(({ atoms }) => atoms) : olds[owner]?.atoms ?? [];
-    texts.set(to, assemble(own, others, now, cutOnes));
-  });
   const holds = ({ from, start, end }: Passage): boolean => {
     const { atoms } = olds[from];
     return atoms.slice(placeOf(atoms, start), placeOf(atoms, end)).some((atom) => atom.wrap || (atom.node && !SILENT.has(nameOf(atom))));
   };
-  return { texts, unsure: unsure.some(holds) };
+  const lost = unsure.some(holds);
+  const covered = news.map((chars) => new Uint8Array(chars.length));
+  for (const { to, at, start, end } of sure) covered[to].fill(1, at, at + end - start);
+  const again = news.map((chars, to) => chars.some((char, i) => !covered[to][i] && /[\p{L}\p{N}]/u.test(char)));
+  for (const passage of sure) if (passage.crossed && again[passage.to] && mayBeChance(olds[passage.from], passage)) passage.crossed = false;
+  const moving = new Set(sure.filter(({ from, to, crossed }) => crossed || olds[from].to !== to).map(({ from }) => from));
+  const cutOnes = new Set<Wrap>();
+  const pieces = [...moving].sort((x, y) => x - y).flatMap((from) => {
+    const some = cut(olds[from], sure.filter((p) => p.from === from), news, covered);
+    keepTogether(some);
+    unwrapCut(some).forEach((wrap) => cutOnes.add(wrap));
+    return some;
+  });
+  const texts = new Map<number, Carried>();
+  news.forEach((now, to) => {
+    const owner = olds.findIndex((old) => old.to === to);
+    const others = pieces.filter((piece) => piece.to === to && !piece.stays);
+    if (!others.length && !moving.has(owner)) return;
+    const own = moving.has(owner) ? pieces.filter((piece) => piece.to === to && piece.stays).flatMap(({ atoms }) => atoms) : olds[owner]?.atoms ?? [];
+    texts.set(to, assemble(own, others, now, cutOnes));
+  });
+  if (texts.size) orderEnds(olds, [...texts.values()]);
+  return { texts, unsure: lost };
 }

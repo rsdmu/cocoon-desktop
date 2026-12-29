@@ -1,6 +1,7 @@
 import { copyOf, lookOfAnswer } from "./docxControl.js";
 import { carry, movable } from "./docxCarry.js";
 import { atomsOf, cellText, inside, readTable, rowCells } from "./docxRead.js";
+import { matchRows } from "./docxRows.js";
 import { plainChars, setChars } from "./docxWrite.js";
 import { all, append, child, childrenOf, clone, detach, escapeXml, insertAfter, insertAt, isElement, topOf, xml, type XmlElement } from "./xml.js";
 
@@ -35,7 +36,7 @@ function linesFor(old: string[], text: string): Line[] {
   const full = were.map(({ line }) => Boolean(line.trim()));
   const read = full.includes(true) ? were.slice(full.indexOf(true), full.lastIndexOf(true) + 1) : were.slice(0, 1);
   const wanted = text.split("\n");
-  const from = matchRows(read.map(({ line }) => [line]), wanted.map((line) => [line])).map((i) => (i === null ? null : read[i].paragraph));
+  const from = matchRows(read.map(({ line }) => [line]), wanted.map((line) => [line])).from.map((i) => (i === null ? null : read[i].paragraph));
   const lines: Line[] = [];
   wanted.forEach((line, i) => {
     const last = lines.at(-1);
@@ -145,36 +146,6 @@ function setRow(row: XmlElement, wanted: string[]): boolean {
   return rowCells(row).map((cell, col) => cell !== null && setCell(cell, wanted[col] ?? "")).includes(true);
 }
 
-/** Which old row each new row comes from: equal rows first, then the changed ones in order. */
-function matchRows(old: string[][], wanted: string[][]): Array<number | null> {
-  const same = (a: string[], b: string[]) => a.join("\u0001") === b.join("\u0001");
-  const table = Array.from({ length: old.length + 1 }, () => new Uint32Array(wanted.length + 1));
-  for (let i = old.length - 1; i >= 0; i -= 1) {
-    for (let j = wanted.length - 1; j >= 0; j -= 1) {
-      table[i][j] = same(old[i], wanted[j]) ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
-    }
-  }
-  const from: Array<number | null> = Array(wanted.length).fill(null);
-  let gapOld: number[] = [];
-  let gapNew: number[] = [];
-  const closeGap = () => {
-    gapNew.forEach((j, k) => (from[j] = gapOld[k] ?? null));
-    gapOld = [];
-    gapNew = [];
-  };
-  let i = 0;
-  let j = 0;
-  while (i < old.length || j < wanted.length) {
-    if (i < old.length && j < wanted.length && same(old[i], wanted[j])) {
-      closeGap();
-      from[j++] = i++;
-    } else if (j >= wanted.length || (i < old.length && table[i + 1][j] >= table[i][j + 1])) gapOld.push(i++);
-    else gapNew.push(j++);
-  }
-  closeGap();
-  return from;
-}
-
 /** Makes a table say this. True when something in a cell may have lost its place. */
 export function syncTable(table: XmlElement, headers: string[], rows: string[][]): boolean {
   const width = Math.max(1, headers.length, ...rows.map((r) => r.length));
@@ -182,8 +153,8 @@ export function syncTable(table: XmlElement, headers: string[], rows: string[][]
   const old = readTable(table);
   const elements = inside(table, ["w:tr"]);
   if (!elements.length) return false;
-  const from = matchRows(old, wanted);
-  let unsure = false;
+  const { from, doubtful } = matchRows(old, wanted, true);
+  let unsure = doubtful.some((i) => all(elements[i], "w:p").some((p) => holdsMore(p) || all(p, "w:hyperlink").length > 0));
   let last: XmlElement | null = null;
   /** A row goes with its control. A new one goes into a control only between two rows of it. */
   const follow = (before: XmlElement, row: XmlElement, rest: Array<number | null>): void => {

@@ -95,6 +95,26 @@ describe("the words of a Word file that go to another paragraph", () => {
     same(body, p(...second).replace("May", "June") + last + p(r("The audit follows the terms of May.")));
   });
 
+  it("a sentence that moves inside its own paragraph takes its note and its link with it", () => {
+    const { body, warnings } = saved(word(p(...second, r(" It rains"), note(2), r(".")), last), ([a, b]) => [say(a, " It rains.The audit follows the terms of May."), b]);
+    same(body, p(r(" It rains"), note(2), r("."), ...second) + last);
+    assert.deepEqual(warnings, []);
+    same(saved(word(p(r("Ana"), note(1), r(" and "), link("Bo"), r("."))), ([a]) => [say(a, "Bo and Ana.")]).body, p(link("Bo"), r(" and Ana"), note(1), r(".")));
+  });
+
+  it("a comment stays around its words when they are turned, in a paragraph or by whole paragraphs", () => {
+    const [start, end] = ['<w:commentRangeStart w:id="2"/>', '<w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r>'];
+    const turned = saved(word(p(r("See "), start, r("north road"), end, r(" now."))), ([a]) => [say(a, "See road north now.")]).body;
+    assert.match(turned, /See .*RangeStart.*road.*north.*RangeEnd.* now\./);
+    const whole = saved(word(p(start, r("One.")), p(r("Two."), end), last), ([a, b, c]) => [b, a, c]).body;
+    assert.match(whole, /RangeStart.*RangeEnd.*/);
+    assert.equal(whole.match(/commentR/g).length, 3);
+  });
+
+  it("a note stays on its word when the one typed after it ends with the same letter", () => {
+    same(saved(word(p(r("The first audit"), note(1))), ([a]) => [say(a, "The second audit report")]).body, p(r("The second audit"), note(1), r(" report")));
+  });
+
   it("says it, in both languages, when too few words tell where a link went", () => {
     const { warnings } = saved(word(p(r("The report of the year is long, see "), link("our terms"), r(" for the rest of it.")), p(r("Two.")), p(r("Three."))), ([, b, c]) => [b, say(c, "Three, by our terms.")]);
     assert.deepEqual(warnings, [warn.unsurePlace]);
@@ -126,5 +146,21 @@ describe("the cells of a Word table that hold more than words", () => {
     const bytes = word(form(p(link("Ana Roy"), note(1)), p(picture)));
     const { body } = saved(bytes, ([block]) => [{ ...block, rows: [...block.rows, ["Bo Lee", "Québec"]] }]);
     same(body, table(head, [cell(p(link("Ana Roy"), note(1)), p(picture)), cell(p(r("Laval")))], [cell(p(r("Bo Lee"))), cell(p(r("Québec")))]));
+  });
+
+  it("a row that changed is found again beside one that was added or taken away", () => {
+    const row = (name, n, ...more) => [cell(p(link(name, `rId${n}`), r(" signs"), note(n)), ...more), cell(p(r("Yes")))];
+    const bytes = word(table(head, row("Ana", 1, p(picture)), row("Bo", 2), row("Cy", 3, p(picture))));
+    const { body, warnings } = saved(bytes, ([block]) => [{ ...block, rows: [block.rows[0], ["Dan", "Yes"], ["Bo signs today", "Yes"], block.rows[2]] }]);
+    const changed = [cell(p(link("Bo", "rId2"), r(" signs"), note(2), r(" today"))), cell(p(r("Yes")))];
+    same(body, table(head, row("Ana", 1, p(picture)), [cell(p(r("Dan"))), cell(p(r("Yes")))], changed, row("Cy", 3, p(picture))));
+    assert.deepEqual(warnings, []);
+    const less = saved(bytes, ([block]) => [{ ...block, rows: [["Bo signs today", "Yes"], block.rows[2]] }]);
+    same(less.body, table(head, changed, row("Cy", 3, p(picture))));
+  });
+
+  it("says it when nothing tells which row took the place of another", () => {
+    const bytes = word(table(head, [cell(p(r("Ana")), p(picture)), cell(p(r("Laval")))]));
+    assert.deepEqual(saved(bytes, ([block]) => [{ ...block, rows: [["Bo", "Québec"], ["Cy", "Lévis"]] }]).warnings, [warn.unsurePlace]);
   });
 });

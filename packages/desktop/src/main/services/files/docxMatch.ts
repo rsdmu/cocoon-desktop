@@ -3,6 +3,7 @@ const LETTER = /[\p{L}\p{N}]/u;
 const MAX_COMPARED = 1500;
 
 interface Word { text: string; at: number }
+const isWord = (word: Word): boolean => LETTER.test(word.text);
 
 function wordsOf(chars: string[], start = 0, end = chars.length): Word[] {
   const words: Word[] = [];
@@ -23,13 +24,20 @@ export function continued(old: string[], now: string[]): Int32Array {
     tail += 1;
     from[now.length - tail] = old.length - tail;
   }
+  // Only an edit inside one word leaves a part of it: elsewhere « audit » and « report » do not share their « t ».
+  const inWord = (chars: string[], at: number): boolean => at > 0 && at < chars.length && LETTER.test(chars[at - 1]) && LETTER.test(chars[at]);
+  if ([old, now].some((chars) => chars.slice(head, chars.length - tail).some((char) => !LETTER.test(char)))) {
+    while (head && (inWord(old, head) || inWord(now, head))) from[--head] = -1;
+    while (tail && (inWord(old, old.length - tail) || inWord(now, now.length - tail))) from[now.length - tail--] = -1;
+  }
   const a = wordsOf(old, head, old.length - tail);
   const b = wordsOf(now, head, now.length - tail);
   if (!a.length || !b.length || a.length > MAX_COMPARED || b.length > MAX_COMPARED) return from;
   const best = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i -= 1) {
+    const weight = isWord(a[i]) ? 4 : 1; // a word is worth more than the spaces and the points around it
     for (let j = b.length - 1; j >= 0; j -= 1) {
-      best[i][j] = a[i].text === b[j].text ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+      best[i][j] = a[i].text === b[j].text ? best[i + 1][j + 1] + weight : Math.max(best[i + 1][j], best[i][j + 1]);
     }
   }
   for (let i = 0, j = 0; i < a.length && j < b.length; ) {
@@ -43,8 +51,32 @@ export function continued(old: string[], now: string[]): Int32Array {
   return from;
 }
 
-/** The characters `start` to `end` of the old text `from` stand in the new text `to`, from `at` on. */
-export interface Passage { from: number; to: number; start: number; end: number; at: number }
+/** Something old at `i` that is found again at `j`; `size` is how much it counts. */
+export interface Pair { i: number; j: number; size: number }
+
+/** The heaviest series of pairs that stand in the same order on both sides, each place once. */
+export function inOrder<T extends Pair>(pairs: T[]): Set<T> {
+  interface Step { pair: T; total: number; before?: Step }
+  const best: Array<Step | undefined> = []; // a tree of the best series that end at or before each `j`
+  const width = 1 + pairs.reduce((most, { j }) => Math.max(most, j), 0);
+  for (const pair of [...pairs].sort((x, y) => x.i - y.i || y.j - x.j)) {
+    let before: Step | undefined;
+    for (let k = pair.j; k > 0; k -= k & -k) if ((best[k]?.total ?? 0) > (before?.total ?? 0)) before = best[k];
+    const step: Step = { pair, before, total: pair.size + (before?.total ?? 0) };
+    for (let k = pair.j + 1; k <= width; k += k & -k) if (step.total > (best[k]?.total ?? 0)) best[k] = step;
+  }
+  let last: Step | undefined;
+  for (let k = width; k > 0; k -= k & -k) if ((best[k]?.total ?? 0) > (last?.total ?? 0)) last = best[k];
+  const kept = new Set<T>();
+  for (let step = last; step; step = step.before) kept.add(step.pair);
+  return kept;
+}
+
+/**
+ * The characters `start` to `end` of the old text `from` stand in the new text `to`, from `at` on.
+ * `crossed`: they are in their own paragraph still, but on the other side of words that stayed.
+ */
+export interface Passage { from: number; to: number; start: number; end: number; at: number; crossed: boolean }
 
 /** An old text, and the new one that keeps its paragraph, or -1. */
 export interface OldText { chars: string[]; to: number }
@@ -53,7 +85,6 @@ export interface OldText { chars: string[]; to: number }
 interface Run { from: number; to: number; i: number; j: number; size: number; words: number }
 
 const MAX_SEEN = 50;
-const isWord = (word: Word): boolean => LETTER.test(word.text);
 
 /** Every series of words that an old text and a new one share, each as long as it can be. */
 function sharedRuns(a: Word[][], b: Word[][]): Run[] {
@@ -162,14 +193,16 @@ export function passagesOf(olds: OldText[], news: string[][]): { sure: Passage[]
     }
     return left;
   };
-  const [timesOld, timesNew] = [a, b].map((texts) => {
+  const timesIn = (words: Word[]): Map<string, number> => {
     const times = new Map<string, number>();
-    texts.flat().forEach(({ text }) => times.set(text, (times.get(text) ?? 0) + 1));
+    words.forEach(({ text }) => times.set(text, (times.get(text) ?? 0) + 1));
     return times;
-  });
+  };
+  const hasOne = ({ from, i, size }: Run, old: Map<string, number>, now: Map<string, number>): boolean =>
+    a[from].slice(i, i + size).some((word) => isWord(word) && old.get(word.text) === 1 && now.get(word.text) === 1);
+  const [timesOld, timesNew] = [a, b].map((texts) => timesIn(texts.flat()));
   /** Words with one that is once in the old texts and once in the new ones are likely the same. */
-  const isRare = ({ from, i, size }: Run): boolean =>
-    a[from].slice(i, i + size).some((word) => isWord(word) && timesOld.get(word.text) === 1 && timesNew.get(word.text) === 1);
+  const isRare = (run: Run): boolean => hasOne(run, timesOld, timesNew);
 
   settle(runs.filter(own), stayed);
   settle(runs, isSure);
@@ -177,10 +210,23 @@ export function passagesOf(olds: OldText[], news: string[][]): { sure: Passage[]
   const left = settle(runs, isSure).filter((run) =>
     run.words >= 2 || run.words === inOld[run.from] || run.words === inNew[run.to] || isRare(run) || (near(run.from, run.to) && atOldEdge(run)));
 
+  // Within its own paragraph, what is not in order has crossed the rest. « of the » can be there twice: that says nothing.
+  const crossed = new Set<Run>();
+  olds.forEach(({ to }, from) => {
+    const runs = takenBy.get(`${from}:${to}`) ?? [];
+    const stay = inOrder(runs);
+    if (stay.size === runs.length) return;
+    const [old, now] = [a[from], b[to]].map(timesIn);
+    for (const run of runs) {
+      if (stay.has(run)) continue;
+      if (run.words >= 5 || hasOne(run, old, now)) crossed.add(run);
+      else if (run.words >= 2) left.push(run);
+    }
+  });
   const inChars = (run: Run): Passage => {
     const start = a[run.from][run.i].at;
     const end = a[run.from][run.i + run.size]?.at ?? olds[run.from].chars.length;
-    return { from: run.from, to: run.to, start, end, at: b[run.to][run.j].at };
+    return { from: run.from, to: run.to, start, end, at: b[run.to][run.j].at, crossed: crossed.has(run) };
   };
   return { sure: taken.map(inChars), unsure: left.map(inChars) };
 }

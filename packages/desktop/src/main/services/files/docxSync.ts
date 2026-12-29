@@ -2,10 +2,11 @@ import type { Images } from "@cocoon/gateway";
 import type { Bilingual, Block } from "@cocoon/shared";
 import { atomsOf, viewDocx, type Unit } from "./docxRead.js";
 import { carry, movable, type OldParagraph } from "./docxCarry.js";
+import { inOrder } from "./docxMatch.js";
 import { newTable, syncTable } from "./docxTable.js";
 import { baseLook, newChars, pictureRun, setAlign, setKind, setRuns, type Carried, type TextBlock } from "./docxWrite.js";
 import { warn } from "./words.js";
-import { append, child, detach, insertAfter, insertAt, isElement, topOf, xml, type XmlElement, type XmlNode } from "./xml.js";
+import { append, attr, child, detach, insertAfter, insertAt, isElement, topOf, xml, type XmlElement, type XmlNode } from "./xml.js";
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** The key order of a block that came back from a request is not ours. */
@@ -16,24 +17,21 @@ const kindOf = (b: Block): string =>
   b.type === "heading" ? `h${b.level}` : b.type === "list_item" ? `l${b.ordered}${b.indent}` : b.type;
 
 /** The longest series that already stands in order: these do not move, the others go around them. */
-function steady(order: number[]): Set<number> {
-  const best: number[] = [];
-  const previous: number[] = [];
-  let top = -1;
-  order.forEach((value, i) => {
-    best[i] = 1;
-    previous[i] = -1;
-    for (let j = 0; j < i; j += 1) {
-      if (order[j] < value && best[j] + 1 > best[i]) {
-        best[i] = best[j] + 1;
-        previous[i] = j;
-      }
-    }
-    if (top < 0 || best[i] > best[top]) top = i;
+const steady = (order: number[]): Set<number> => new Set([...inOrder(order.map((j, i) => ({ i, j, size: 1 })))].map(({ j }) => j));
+
+/** The comments and bookmarks whose end comes before their start: Word does not take them. */
+function turned(body: XmlElement): Map<XmlElement, XmlElement> {
+  const ends = new Map<string, XmlElement>();
+  const found = new Map<XmlElement, XmlElement>();
+  const walk = (parent: XmlElement): void => parent.children.filter(isElement).forEach((node) => {
+    const [, kind, side] = /^w:(bookmark|commentRange|perm)(Start|End)$/.exec(node.name) ?? [];
+    const key = kind && `${kind} ${attr(node, "w:id")}`;
+    if (key && side === "End") ends.set(key, node);
+    else if (key && ends.has(key)) found.set(ends.get(key)!, node);
+    walk(node);
   });
-  const kept = new Set<number>();
-  for (let i = top; i >= 0; i = previous[i]) kept.add(order[i]);
-  return kept;
+  walk(body);
+  return found;
 }
 
 /** What the texts take from the paragraphs of others. Nobody touched the rest: nothing leaves it. */
@@ -60,6 +58,7 @@ function carriedBy(units: Unit[], blocks: Block[], unitOf: (b: Block) => Unit | 
 export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Images, fresh = false): { bytes: Buffer; warnings: Bilingual[] } {
   const { pack, units } = viewDocx(bytes, key);
   if (fresh) for (const node of [...pack.body.children]) if (isElement(node) && node.name === "w:p") detach(node);
+  const turnedBefore = turned(pack.body);
   const byId = new Map(units.map((u) => [u.block.id, u]));
   const warnings = new Set<Bilingual>();
   // A table that became a paragraph, or the reverse, is a new piece in the old one's place; so is a picture put for another.
@@ -151,7 +150,16 @@ export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Im
 
   clean(units, kept);
   finish(pack.body, added);
+  // Whole paragraphs that changed places can turn a comment around: its two ends change places too.
+  for (const [end, start] of turned(pack.body)) if (!turnedBefore.has(end)) swap(end, start);
   return { bytes: pack.save(), warnings: [...warnings] };
+}
+
+function swap(first: XmlElement, second: XmlElement): void {
+  const { parent } = second;
+  const at = parent!.children.indexOf(second);
+  insertAfter(first, second);
+  insertAt(parent!, at, first);
 }
 
 function captionRuns(text: string): [XmlElement] {
