@@ -83,7 +83,7 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
   return {
     forgetRevoked,
 
-    async searchFolders(query, folders, tellLeft) {
+    async searchFolders(query, folders, tell) {
       const words = query.trim().slice(0, 500);
       if (!words || !folders.length) return [];
       const real = [...new Set(folders.map((f) => grants.assert(f, "read")))];
@@ -102,14 +102,15 @@ export function createFolderSearch({ grants, office, stash, vault, dataDir }: Se
       } catch (error) {
         throw isRefusal(error) ? error : fail.searchFailed(error);
       }
-      if (left) tellLeft?.(left);
       const seen = new Set<string>();
       const shown = found
         .filter((r) => allowed(r.sourcePath) && !seen.has(`${r.sourcePath}\n${r.location}\n${r.excerpt}`) && seen.add(`${r.sourcePath}\n${r.location}\n${r.excerpt}`))
         .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))
         .slice(0, 12);
       // « Nothing about this » would be false: the answer may be in a file that was not read.
-      if (!shown.length && (unread.length || left)) throw fail.notFoundNorRead(unread, left > 0);
+      const nothing = !shown.length && (unread.length > 0 || left > 0);
+      if (left || (unread.length && !nothing)) tell?.(left, nothing ? [] : unread);
+      if (nothing) throw fail.notFoundNorRead(unread, left > 0);
       return shown;
     },
   };

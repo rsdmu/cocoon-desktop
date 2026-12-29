@@ -288,6 +288,8 @@ export interface ChatMessage extends MemoryTold {
    * there. Absent when all was read. It is kept with the message and never given to the model.
    */
   filesLeft?: number;
+  /** Files of the searched folders that could not be read, though something was found: said once in a conversation. A few names, and how many `more`: a message is sent whole at each word. */
+  filesUnread?: { names: string[]; more: number };
   /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
   asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };

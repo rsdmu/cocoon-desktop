@@ -48,7 +48,7 @@ export function saying(...answers) {
 }
 
 let boxes = 0;
-export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], left = 0, connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."], memory } = {}) {
+export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, opened = {}, found = [], left = 0, unread = [], connectors = [], lost = [], tools = [], network = [], values = {}, allowed = "/ok", guidance = ["Say “client”, never “customer”."], memory } = {}) {
   const bus = createBus();
   const dir = path.join(root, `box${(boxes += 1)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -65,9 +65,9 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
   const files = {
     extract: async (target) => ({ text: texts[target], citations: [] }),
     open: async (target) => ({ title: target, warnings: [], sourcePath: target, sourceSha256: null, content: opened[target] }),
-    searchFolders: async (query, folders, tellLeft) => {
+    searchFolders: async (query, folders, tell) => {
       const files = typeof left === "function" ? left() : left;
-      if (files) tellLeft(files);
+      if (files || unread.length) tell(files, unread);
       return typeof found === "function" ? found(query) : found;
     },
     render: async () => ({ bytes: Buffer.from("file"), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName: "Letter.docx", warnings: lost }),

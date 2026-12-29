@@ -194,8 +194,8 @@ export interface FilesPort {
   blanks(from: string | Buffer): Promise<FormField[]>;
   /** Plain words of any file for the model, with places to cite. */
   extract(path: string): Promise<{ text: string; citations: Citation[] }>;
-  /** `left` is told how many files of very large folders are still to be read, if any. The next search goes on from there. */
-  searchFolders(query: string, folders: string[], left?: (files: number) => void): Promise<Citation[]>;
+  /** `tell` is told how many files of very large folders are still to be read, for the next search goes on from there, and the names of those that could not be. */
+  searchFolders(query: string, folders: string[], tell?: (left: number, unread: string[]) => void): Promise<Citation[]>;
   render(doc: CanvasDoc, format: ExportFormat, options: { marked?: boolean; locale: "en" | "fr"; images: Images; original?: () => Buffer | null }): Promise<Rendered>;
   save(doc: CanvasDoc, input: SaveInput, expectedSha256: string | null, images: Images, original?: () => Buffer | null): Promise<EditReceipt>;
   receipts(path: string): EditReceipt[];

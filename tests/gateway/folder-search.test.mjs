@@ -45,6 +45,14 @@ describe("the search of the folders", () => {
     assert.deepEqual(asked.filter(([tool]) => tool === "docs_index_folder").map(([, args]) => args.seconds), [60, 60]);
   });
 
+  it("names the files that could not be read beside what was found", async () => {
+    report = (folder) => ({ unreadableFiles: folder === "/one" ? ["torn.pdf"] : ["locked.docx"], leftFiles: [], changed: true });
+    hits = [hit("note.txt")];
+    const told = [];
+    await search.searchFolders("note", ["/one", "/two"], (...said) => told.push(said));
+    assert.deepEqual(told, [[0, ["torn.pdf", "locked.docx"]]]);
+  });
+
   it("never says that there is nothing while files are left", async () => {
     const told = [];
     const look = () => search.searchFolders("note", ["/one"], (files) => told.push(files));
