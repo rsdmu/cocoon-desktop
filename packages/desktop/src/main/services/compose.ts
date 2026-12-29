@@ -226,7 +226,8 @@ export function compose(input: ComposeInput): Composed {
   const gateway = createGateway(services, { rendererDir: paths.rendererDir, ...ports });
   lateGateway.set(gateway);
 
-  model.atRest?.({ isDue: (leaving) => memory.isReviewDue(leaving), run: (local, signal) => memory.review({ model: local, signal }) });
+  // Once a day before the model leaves; for somebody who always closes Cocoon sooner, the day after; on a battery, later still.
+  model.atRest?.({ isDue: (leaving) => memory.isReviewDue(host.onBattery?.() ? 4 : leaving ? 1 : 2), run: (local, signal) => memory.review({ model: local, signal }) });
 
   const stops = [system.onModel((_status, progress) => bus.emit({ type: "model", status: system.model(), progress }))];
   let port = 0;

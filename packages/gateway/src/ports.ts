@@ -124,6 +124,8 @@ export interface HostPort {
   openExternal(url: string): Promise<void>;
   /** HTML, already complete and without scripts → a PDF. */
   printPdf(html: string): Promise<Buffer>;
+  /** Absent when this host cannot know. */
+  onBattery?(): boolean;
 }
 
 export interface SettingsPort {
@@ -302,8 +304,8 @@ export interface MemoryPort {
   clear(): void;
   /** May what is typed here now be read by the daily review? */
   mayRead(input: { sessionId: string; device: Device }): boolean;
-  /** Is there something to read for today? `leaving`: the model is about to leave the memory of the computer, the best moment. */
-  isReviewDue(leaving: boolean, at?: Date): boolean;
+  /** Is there something to read, when the last review is this many days old at least? */
+  isReviewDue(days: number, at?: Date): boolean;
   /** Reads what was typed since the last time, once a day at most. Null when it changed nothing. Stopped, it changes nothing. */
   review(input: { model: LocalModel; signal: AbortSignal; at?: Date }): Promise<MemoryReview | null>;
   lastReview(): MemoryReview | null;

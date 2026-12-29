@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { app, BrowserWindow, dialog, safeStorage, session, shell, type OpenDialogOptions, type Session } from "electron";
+import { app, BrowserWindow, dialog, powerMonitor, safeStorage, session, shell, type OpenDialogOptions, type Session } from "electron";
 import { safeExternal, startApart } from "./hostNode.js";
 import { createRemoval, type Removal } from "./removal.js";
 import { createFileKeeper, GatewayError, type HostPort, type KeyKeeper } from "@cocoon/gateway";
@@ -100,6 +100,8 @@ export function createElectronHost(deps: { getWindow: () => BrowserWindow | null
     async openExternal(url) {
       await shell.openExternal(safeExternal(url));
     },
+
+    onBattery: () => powerMonitor.isOnBatteryPower(),
 
     async printPdf(html) {
       const quiet = printSession();

@@ -76,11 +76,15 @@ const openTo = (settings: SettingsPort, sessions: Pick<SessionsPort, "remembers"
 };
 
 /** Without the daily review nothing comes back by itself: then nothing is noted of what is deleted. */
-const noting = (settings: SettingsPort, sessions: Pick<SessionsPort, "get" | "getMessage">) => (kept: Stored, lines: readonly Line[]): Stored["gone"] => (settings.get().memoryDaily ? forgetting(kept, lines, sessions) : kept.gone);
+const noting = (settings: SettingsPort, sessions: Pick<SessionsPort, "get" | "getMessage">) => (kept: Stored, lines: readonly Line[]): Pick<Stored, "gone" | "reviews"> => ({
+  gone: settings.get().memoryDaily ? forgetting(kept, lines, sessions) : kept.gone,
+  // No word of it stays in what a review could give back either.
+  reviews: kept.reviews.map((review) => ({ ...review, before: review.before.filter(({ id }) => !lines.some((line) => line.id === id)) })),
+});
 
 /** What the person asked to remember, sealed in the vault with their conversations. */
 export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "remembered" | "getMessage" | "putMessage"> }): MemoryPort {
-  const gone = noting(settings, sessions);
+  const leave = noting(settings, sessions);
   let kept = readRecord(vault);
   const save = (next: Stored): void => {
     writeRecord(vault, next);
@@ -130,7 +134,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     const patch = before && giveBack(settings.get(), before);
     if (patch) settings.patch(patch);
     const line = kept.lines.find((one) => one.id === id);
-    if (before || line) save({ ...kept, gone: gone(kept, line ? [line] : []), lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
+    if (before || line) save({ ...kept, ...leave(kept, line ? [line] : []), lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
   }
 
   /** A line that was deleted, as it was; and what was said since holds. */
@@ -216,12 +220,12 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     remove(id) {
       const line = find(id);
-      save({ ...kept, gone: gone(kept, [line]), lines: without(kept.lines, id, false) });
+      save({ ...kept, ...leave(kept, [line]), lines: without(kept.lines, id, false) });
       return line;
     },
 
     // What was read stays read, and what was deleted stays so: an empty memory begins now.
-    clear: () => save({ ...kept, lines: [], before: [], offered: [], reviews: [], gone: gone(kept, kept.lines), read: readUpTo(sessions.remembered()) }),
+    clear: () => save({ ...kept, lines: [], before: [], offered: [], ...leave(kept, kept.lines), reviews: [], read: readUpTo(sessions.remembered()) }),
 
     mayRead: (who) => settings.get().memoryDaily && open(who) === "open",
     ...reviewing({ now: () => kept, save, sessions, settings }),

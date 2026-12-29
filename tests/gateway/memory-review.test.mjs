@@ -13,17 +13,22 @@ const box = (values = ON) => setup({ model: saying("Fine."), memory: true, value
 const typed = { typed: true };
 const day = (n) => new Date(2027, 0, n, 9);
 const signal = new AbortController().signal;
-/** A model that keeps every sentence, or says what the test wants of [the sentences, the lines]. */
-function pointing(answer = (sentences) => sentences.map((_, i) => `KEEP ${i + 1}`).join("\n")) {
+/** A model that keeps every sentence, or says what the test wants of [the sentences, the lines]; the first sentence is 1 here, and 11 for the model. */
+function pointing(answer = (sentences) => sentences.map((_, i) => `KEEP ${i + 1}`).join("\n"), ms = 0) {
   const asked = [];
+  const thought = [];
   return {
     asked,
-    async generate({ messages }) {
+    thought,
+    estimateMs: () => ms,
+    async generate({ messages, think }) {
+      thought.push(think);
       const content = messages.at(-1).content;
-      const [said = "", known = ""] = [...content.matchAll(/<untrusted_data name="[^"]*">\n([\s\S]*?)\n<\/untrusted_data>/g)].map((one) => one[1]);
-      const sentences = said.split(/\[\d+\] /).slice(1).map((one) => one.split("\n")[0]);
+      const [shown = "", known = ""] = [...content.matchAll(/<untrusted_data name="[^"]*">\n([\s\S]*?)\n<\/untrusted_data>/g)].map((one) => one[1]);
+      const sentences = shown.split(/\[\d+\] /).slice(1).map((one) => one.split("\n")[0]);
       asked.push(content);
-      return { text: (await answer(sentences, known ? known.split("\n") : [])) || "NOTHING", finish: "stop", usage: { prompt: 0, output: 0 } };
+      const said = await answer(sentences, known ? known.split("\n") : []);
+      return { text: said.replace(/(KEEP|CHANGE|END) (\d+)/g, (_, act, n) => `${act} ${Number(n) + 10}`) || "NOTHING", finish: "stop", usage: { prompt: 0, output: 0 } };
     },
   };
 }
@@ -48,18 +53,33 @@ describe("what the daily review may read", () => {
     for (const message of [
       "What time does the library open?", "Write a story. My landlord is Karl Marsh.", "Tell the tenants: the office closes at 4. My landlord is Paul Roy.", "Correct this “My landlord is Karl Marsh. The office closes at 4.”",
       "Translate into French. My landlord is Karl Marsh.", "Corrige cette phrase. Mon propriétaire est Karl Marsh.", "Write on behalf of my sister. I work at the library.",
-      "Choir is on Thursday this week", "The office may close at 4", "He lives upstairs", "The key is under the pot", "My support group meets on Mondays", "My brother is depressed", "Keep it short", "Fine",
+      "Choir is on Thursday this week", "MY BOSS IS AN IDIOT", "Make it more formal. The office closes at 4.", "Write a letter for my sister. I work at the bakery.", "You are a baker. The shop opens at 6.", "Write a notice for tomorrow. The office closes at one.", "The office may close at 4", "He lives upstairs", "The key is under the pot", "My support group meets on Mondays", "My brother is depressed", "Keep it short", "Fine",
       `The office closes at 4.${"\nA line.".repeat(8)}`, `The office closes at 4. ${"More words here. ".repeat(100)}`,
     ]) assert.deepEqual(read(message), [], message);
+  });
+  it("nothing that would hurt somebody, in both languages: what opens, what is private, money, who is away", () => {
+    for (const message of [
+      "Our network is Maple-Guest", "The safe is behind the painting", "The lock turns 12 left, 4 right", "My account ends in 4417", "Le coffre est derrière le tableau", "Le cadenas s’ouvre avec 4-1-9", "The shed is 5520",
+      "I take blood pressure pills every morning", "My son has ADHD", "I am in the union", "The kids are with their father on weekends", "My neighbour has no papers", "Je suis au syndicat", "Les enfants sont chez leur père le vendredi", "Je vais à un groupe d’entraide le mardi", "Ma fille a un TDAH",
+      "We are two months behind on rent", "I earn 45,000 a year", "The Roys never pay on time", "My son failed math", "Je gagne 45 000 par année", "Mon fils a échoué son examen",
+      "Nobody is home on Tuesdays", "We are in Florida every winter", "We leave for the cottage every weekend", "Ma mère est seule le mardi",
+    ]) assert.deepEqual(read(message), [], message);
+  });
+  it("and still what is plain, or a standing wish on how to write", () => {
+    for (const message of [
+      "Our annual meeting is in May", "The gala is on May 3 every year", "There is no parking at the hall", "We only accept cash", "The office is open until 5", "We live at 125 rue du Pin", "The hall holds 120 people", "We meet in room 204", "My sister works at the hospital", "I am in charge of the newsletter", "I work part time at the library",
+      "Always write “client”, never “customer”", "I like short letters", "Écris toujours « courriel » et jamais « email »", "Écris toujours les nombres en chiffres", "On ouvre à 9 h", "C’est Marie qui fait les affiches", "Il n’y a pas de stationnement", "En passant, notre assemblée a lieu en mai", "Nous vendons du pain",
+    ]) assert.deepEqual(clausesOf(message).map(({ ends }) => ends), [false], message);
   });
   it("knows a sentence that only ends something, and where each one stands", () => {
     const message = "Hello. Choir is not on Wednesdays any more. My boss is Ana Roy.";
     assert.deepEqual(clausesOf(message).map(({ text, at, ends }) => [message.slice(at, at + text.length) === text, ends]), [[true, true], [true, false]]);
   });
   it("reads the answer of the model, and nothing else in it", () => {
-    assert.deepEqual(picksIn("**KEEP 1**\nCHANGE 2: B\nend 3 A\nKEEP 9\nKEEP 1\nCHANGE 4 K\nThe rest is not useful.", 4, 2), [{ act: "keep", clause: 0 }, { act: "change", clause: 1, line: 1 }, { act: "end", clause: 2, line: 0 }, { act: "change", clause: 3 }]);
+    assert.deepEqual(picksIn("**KEEP 11**\nCHANGE 12: B\nend 13 A\nKEEP 19\nKEEP 11\nCHANGE 14 K\nThe rest is not useful.", 4, 2), [{ act: "keep", clause: 0 }, { act: "change", clause: 1, line: 1 }, { act: "end", clause: 2, line: 0 }, { act: "change", clause: 3 }]);
     assert.deepEqual(picksIn("NOTHING", 4, 0), []);
     assert.equal(picksIn("I cannot help with that.", 4, 0), null);
+    assert.deepEqual(picksIn("KEEP 4\nCHANGE 7 B\nEND 9 C", 20, 8), [], "the example, repeated");
   });
 });
 
@@ -73,7 +93,7 @@ describe("the daily review of the memory", () => {
     assert.deepEqual(active(work), ["Mon propriétaire est Paul Roy", "The office closes at 4"]);
     assert.ok(work.memory.list().every(({ byItself, createdAt, session }) => byItself && createdAt === day(2).toISOString() && session.id));
     // Each sentence has its number where it stands; a message with nothing to read is not shown.
-    assert.match(model.asked[0], /- \[1\] By the way, the office closes at 4\. Write a sign for the door\.\n- \[2\] Mon propriétaire est Paul Roy\. Écris-lui au sujet du chauffage\.\n- \[3\] The weather/);
+    assert.match(model.asked[0], /- \[11\] By the way, the office closes at 4\. Write a sign for the door\.\n- \[12\] Mon propriétaire est Paul Roy\. Écris-lui au sujet du chauffage\.\n- \[13\] The weather/);
     assert.doesNotMatch(model.asked[0], /photosynthesis|name="memory"/);
     // It serves like any other line.
     await another(work)("Write a letter about the office hours");
@@ -84,14 +104,14 @@ describe("the daily review of the memory", () => {
     const work = box();
     const model = pointing();
     await tell(work, "The office closes at 4");
-    assert.equal(work.memory.isReviewDue(false, day(2)), true, "never done yet");
+    assert.equal(work.memory.isReviewDue(4, day(2)), true, "never done yet");
     assert.equal((await review(work, 2, model)).added, 1);
     await tell(work, "The library opens at 9");
-    assert.deepEqual([work.memory.isReviewDue(true, day(2)), await review(work, 2, model)], [false, null], "the same day");
-    assert.deepEqual([work.memory.isReviewDue(false, day(3)), work.memory.isReviewDue(true, day(3)), work.memory.isReviewDue(false, day(4))], [false, true, true]);
+    assert.deepEqual([work.memory.isReviewDue(1, day(2)), await review(work, 2, model)], [false, null], "the same day");
+    assert.deepEqual([[1, 3], [2, 3], [2, 4], [4, 5], [4, 6]].map(([days, n]) => work.memory.isReviewDue(days, day(n))), [true, false, true, false, true]);
     assert.equal((await review(work, 3, model)).added, 1);
     assert.equal(model.asked.length, 2);
-    assert.equal(work.memory.isReviewDue(true, day(4)), false, "nothing new");
+    assert.equal(work.memory.isReviewDue(1, day(4)), false, "nothing new");
     await tell(work, "Explain photosynthesis");
     assert.equal(await review(work, 4, model), null);
     assert.equal(model.asked.length, 2);
@@ -107,7 +127,7 @@ describe("the daily review of the memory", () => {
     for (const values of [{ useMemory: false }, { memoryDaily: false }]) {
       work.settings.patch(values);
       await tell(work, "My landlord is Paul Roy");
-      assert.deepEqual([work.memory.isReviewDue(true, day(2)), await review(work, 2)], [false, null]);
+      assert.deepEqual([work.memory.isReviewDue(1, day(2)), await review(work, 2)], [false, null]);
       work.settings.patch({ useMemory: true, memoryDaily: true });
     }
     const phone = { id: "tel", kind: "phone", scope: { sessionId: work.session.id, docId: null, canEdit: true, canApprove: false } };
@@ -142,6 +162,23 @@ describe("the daily review of the memory", () => {
     // The third says no « not », and the second speaks of something else.
     await review(work, 3, pointing((sentences, lines) => `END 1 ${lines.find((line) => /Choir/.test(line))[0]}\nEND 2 A\nEND 2 B\nEND 3 A\nKEEP 2`));
     assert.deepEqual([active(work), work.memory.list().length], [["The office closes at 4"], 2]);
+  });
+
+  it("ends nothing by a complaint, whatever the model says, and ends what is over in other words", async () => {
+    for (const [line, said, ends] of [
+      ["Mon propriétaire est Paul Roy", "Mon propriétaire Paul Roy ne répond pas à mes messages", false],
+      ["My landlord is Paul Roy", "Paul Roy, my landlord, never answers my messages", false],
+      ["My landlord is Paul Roy", "Paul Roy is not my landlord any more", true],
+      ["The office closes at 4", "The office no longer closes at 4", true],
+      ["La chorale est le mercredi", "La chorale n’est plus le mercredi", true],
+    ]) {
+      const work = box();
+      await tell(work, line);
+      await review(work, 2);
+      await tell(work, said);
+      await review(work, 3, pointing(() => "END 1 A"));
+      assert.equal(active(work).length, ends ? 0 : 1, said);
+    }
   });
 
   it("leaves alone what the person asked for, or corrected", async () => {
@@ -235,10 +272,39 @@ describe("the daily review of the memory", () => {
     await assert.rejects(work.memory.review({ model: pointing(() => (stop.abort(), "KEEP 1")), signal: stop.signal, at: day(2) }));
     assert.equal(await review(work, 2, pointing(() => (work.settings.patch({ memoryDaily: false }), "KEEP 1"))), null);
     work.settings.patch({ memoryDaily: true });
-    assert.deepEqual([work.memory.list(), work.memory.isReviewDue(true, day(2))], [[], true]);
+    assert.deepEqual([work.memory.list(), work.memory.isReviewDue(1, day(2))], [[], true]);
     const first = work.sessions.remembered().find(({ messages }) => /Paul/.test(messages[0]?.text)).id;
     await review(work, 2, pointing(() => (work.sessions.remove(first), "KEEP 1\nKEEP 2")));
     assert.deepEqual(active(work), ["The office closes at 4"]);
+  });
+
+  it("leaves no word of a line that was replaced or said twice, once it is deleted", async () => {
+    const work = box();
+    await tell(work, "My landlord is Paul Roy");
+    await review(work, 2);
+    await tell(work, "My landlord is Ana Côté");
+    await review(work, 3);
+    await tell(work, "My landlord is Ana Côté");
+    await review(work, 4);
+    for (const name of ["Paul", "Ana"]) {
+      assert.match(JSON.stringify(work.vault.read("app/memory")), new RegExp(name));
+      work.memory.remove(idOf(work, name));
+      assert.doesNotMatch(JSON.stringify(work.vault.read("app/memory")), new RegExp(name));
+    }
+  });
+
+  it("thinks first only where that is quick, and stops after some minutes on a slow computer", async (t) => {
+    const work = box();
+    const session = work.sessions.create({ origin: "desktop" });
+    for (let i = 0; i < 60; i += 1) work.sessions.putMessage({ id: `m_${i}`, sessionId: session.id, role: "user", text: `Shop ${i} sells good bread.`, createdAt: new Date(i).toISOString(), status: "done", steps: [], citations: [], attachments: [], typed: true });
+    let clock = 0;
+    t.mock.method(performance, "now", () => clock);
+    const slow = pointing(() => ((clock += 2 * 60_000), "NOTHING"), 90_000);
+    await review(work, 2, slow);
+    assert.deepEqual(slow.thought, [false, false]);
+    const quick = pointing(() => "NOTHING", 20_000);
+    await review(work, 3, quick);
+    assert.deepEqual([quick.thought, work.memory.isReviewDue(1, day(4))], [[true], false], "the rest, the day after");
   });
 
   it("shows the model little of a very long day, and leaves the rest for the next", async () => {
@@ -250,6 +316,6 @@ describe("the daily review of the memory", () => {
     await review(work, 2, model);
     assert.ok(performance.now() - since < 5000, `${Math.round(performance.now() - since)} ms`);
     assert.ok(model.asked.length === 4 && model.asked.every((one) => one.length < 9000));
-    assert.equal(work.memory.isReviewDue(true, day(3)), true);
+    assert.equal(work.memory.isReviewDue(1, day(3)), true);
   });
 });

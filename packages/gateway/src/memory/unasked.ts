@@ -1,0 +1,47 @@
+import { fold } from "../engine/language.js";
+import { isPrivate } from "./private.js";
+import { isSecret } from "./secrets.js";
+
+/**
+ * What the daily review never shows the model, so that it cannot be kept without being asked. Far stricter than for
+ * « Remember that … »: a true line that is lost can be asked for, one that hurts somebody cannot be unread.
+ */
+const oneOf = (...lists: string[]): RegExp => new RegExp(`\\b(?:${lists.join("|")})\\b`);
+
+/** What opens, and what lets in. */
+const OPENS = oneOf(
+  "keys?|keypads?|keychains?|locks?|locked|unlock\\w*|(?:pad)?locks?|lockers?|codes?|passcodes?|passwords?|pass ?phrases?|pin (?:number|code|is)|logins?|log ?in|user ?names?|credentials?|combinations?|combos?|safes?|vaults?|alarms?|networks?|wi-?fi|routers?|ssid|fobs?|badges?|tokens?|serial|licen[cs]e (?:key|number)|passports?|driver'?s licen[cs]e|account(?! manager)s?|cards?|(?:last|first) \\w+ digits|(?:ends?|ending) (?:in|with) \\d|hidden|hides?|under the (?:mat|pot|rock|step)|spare",
+  "cles?|clefs?|serrures?|cadenas|casiers?|mots? de passe|nip|identifiants?|codes?|combinaisons?|coffres?|coffre-fort|alarmes?|reseaux?|sans[- ]fil|routeurs?|jetons?|passeports?|permis de conduire|comptes?|cartes?|(?:derniers|premiers) chiffres|(?:finit|finissent|se termine\\w*) par \\d|cachee?s?|caches?|sous le (?:pot|tapis)|double des",
+);
+/** Health, faith, politics, papers, the couple, the roof: said of anybody. */
+const PRIVATE = oneOf(
+  "medicines?|medications?|meds|pills?|tablets?|doses?|dosage|insulin|inhalers?|injections?|prescriptions?|adhd|dementia|alzheimer\\w*|parkinson\\w*|epilep\\w*|asthma\\w*|seizures?|migraines?|wheelchair|hearing aids?|deaf|blind|blood|pressure pills|heart (?:condition|attack|problem)|stroke|disorder|syndrome|diagnos\\w*|symptoms?|infection|(?:in|chronic|back|constant) pain|sober|clean since|aa|al-anon|twelve steps?|meetings? for|help groups?|group therapy|grief|bereave\\w*|recovery|support|therap\\w*|counsel+ing|treatments?|appointments?|dialysis|doctors?|psychiat\\w*|shelters?|homeless|evict\\w*|food bank|welfare|benefits|unemployment|social housing|social worker|papers|visa|permit|status|asylum|citizenship|undocumented|unions?|party|parties|liberals?|conservatives?|ndp|green party|members? of|protest\\w*|activist|petition|mass|prayers?|worship|bible|quran|torah|ramadan|lent|sabbath|parish|imam|priest|pastor|rabbi|custody|(?:with|at) (?:their|his|her) (?:father|mother|dad|mom)|ex|ex-\\w+|exes|separated|affair|cheat\\w*|dating|court|judge|lawyers?|police|probation|parole|charged with|charges against|trial|sued?|suing|week on|other parent|(?:his|her|their) (?:father|mother|dad|mom)'s",
+  "medicaments?|pilules?|comprimes?|cachets?|insuline|inhalateurs?|piqures?|ordonnances?|tdah|demence|asthm\\w*|epilep\\w*|crises?|fauteuil roulant|sourde?s?|aveugles?|tension|avc|troubles?|diagnosti\\w*|symptomes?|douleurs?|sobres?|abstinen\\w*|entraide|deuil|soutien|traitements?|rendez-vous|dialyses?|medecins?|refuges?|sans-abri|itineran\\w*|expuls\\w*|banque alimentaire|aide sociale|assurance-emploi|chomage|prestations?|hlm|travailleu(?:r|se) sociale?|papiers|permis de (?:travail|sejour)|statut|asile|citoyennete|syndica\\w*|syndicats?|partis?|liberaux|conservateurs?|npd|plq|caq|pq|quebec solidaire|militant\\w*|manifest\\w*|membres? d(?:e|u|es)|messes?|prieres?|culte|bible|coran|torah|careme|chabbat|paroisse|imam|cure|pretre|pasteur|rabbin|garde|separee?s?|divorc\\w*|amante?|maitresse|tribuna(?:l|ux)|cour|juges?|avocate?s?|proces|poursuit|accusee?s?|une semaine sur deux|(?:chez|avec) (?:leur|son) (?:pere|mere)",
+);
+const MONEY = oneOf(
+  "owes?|owed|owing|debts?|loans?|mortgages?|arrears|behind (?:on|with)|overdue|late (?:with|on|paying)|(?:pays?|paid) late|(?:never|rarely|seldom|always) pays?|unpaid|(?<!invoices? (?:are|is) )paid|payday|incomes?|earns?|earning|earned|makes? \\d\\S*|makes? \\$|salar(?:y|ies)|wages?|raise|bonus|savings?|overdraft|bounced|credit|broke|afford|bankrupt\\w*|inherit\\w*|fail(?:s|ed|ing)?|failure|flunk\\w*|expelled|suspended|grades?|repeating|fired|laid off|disciplin\\w*",
+  "(?:me|te|se|nous|vous|lui|leur) doi(?:s|t|vent)|doi(?:s|t|vent) (?:\\d|de l'argent|encore|aux? |a \\w)|dettes?|prets?|emprunts?|hypotheque|arrieres?|en retard|impayee?s?|payee?s?|paie jamais|paye jamais|paient jamais|paye pas|paie pas|revenus?|gagne\\w*|salaires?|paies?|augmentation|primes?|epargnes?|economies|decouvert|sans provision|credit|fauchee?s?|faillite|herit\\w*|echou\\w*|echecs?|(?:a|ont|as) rate|ratee?s?|redouble\\w*|renvoyee?s?|suspendue?s?|notes? (?:en|de) (?:math\\w*|francais|anglais|sciences?|classe|passage)|congediee?s?|sanction\\w*",
+);
+/** When nobody is there, or somebody is alone. */
+const ABSENT = oneOf(
+  "alone|empty|away|vacant|unoccupied|unattended|vacations?|holidays?|abroad|out of (?:town|the (?:country|house|office))|travel(?:s|ling|ing)?|cottage|chalet|cabin|florida|snowbirds?|down south|nobody|no one|no-one|(?:not|never|isn't|aren't|rarely) (?:at )?(?:home|there|in|around)|leaves? (?:the house|home|for)|gone|asleep|sleeps?|by (?:myself|himself|herself|themselves)|(?<!day )nights?",
+  "seule?s?|vides?|inoccupee?s?|absente?s?|absences?|sans surveillance|vacances|conges?|a l'etranger|en voyage|voyagent?|floride|dans le sud|personne|quitte\\w*|part (?:le|chaque|tous|toutes|en|pour)|partent|dort|dorment|nuits?",
+);
+/** Nowhere to stay in a line: a hospital is one, but for those who work there. */
+const CARE = oneOf("clinics?|hospitals?|cliniques?|hopita(?:l|ux)|emergency|urgences?|pharmac\\w+");
+const WORKS_THERE = /\b(?:work(?:s|ing)?|teach(?:es)?|volunteers?|job|travaill\w+|enseigne\w*|benevole)\b/;
+
+/** A figure that is no hour, year, price, street number or room. */
+const FIGURE = /(?<![\d:.,h])\d{3,}(?![\d:h]|[.,]\d)/g;
+const HAS_A_NAME = /(?:room|office|suite|unit|apartment|apt|floor|route|highway|bus|building|salle|local|bureau|appartement|etage|autoroute|autobus|batiment)\s(?:no\.? |number |numero |#)?$/;
+const holdsACode = (said: string): boolean =>
+  [...said.matchAll(FIGURE)].some(({ 0: figure, index }) => {
+    const [before, after] = [said.slice(0, index), said.slice(index + figure.length)];
+    return !/^(?:19|20)\d\d$/.test(figure) && !HAS_A_NAME.test(before) && !/^,? ?(?:rue|avenue|av\.|boulevard|boul\.|chemin|rang|route|allee|cote|place|(?:[\w'-]+ ){1,3}(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|drive|court|square|crescent)\b)/.test(after) && !/^ ?(?:\$|dollars?|euros?|people|persons?|seats?|members?|copies|personnes?|places?|exemplaires|metres?|meters?|feet|pieds|km|kg)/.test(after) && !/[$€£]$/.test(before);
+  });
+
+/** Nobody asked for it, so it is not kept. */
+export function isNobodys(text: string): boolean {
+  const said = fold(text);
+  return isSecret(text) || isPrivate(text) || holdsACode(said) || [OPENS, PRIVATE, MONEY, ABSENT].some((one) => one.test(said)) || (CARE.test(said) && !WORKS_THERE.test(said));
+}

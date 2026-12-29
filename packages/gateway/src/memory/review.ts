@@ -18,6 +18,8 @@ const MOST_REVIEWS = 60;
 const SENTENCES = 24;
 const LETTERS = 6000;
 const MOST_PARTS = 4;
+/** On a slow computer, fewer parts. */
+const NO_NEW_PART_AFTER_MS = 3 * 60_000;
 
 type Conversation = Pick<SessionDetail, "id" | "title" | "messages">;
 interface Typed { message: ChatMessage; session: NonNullable<Line["session"]>; clauses: Clause[] }
@@ -80,7 +82,8 @@ class Reading {
     // It may have changed, or gone, while the model read. What the person asked for or corrected is theirs alone.
     const target = named && active.find((one) => one.id === named.id && one.text === named.text);
     if (act === "end") {
-      if (clause.ends && target?.byItself && shared(target.text, clause.text) >= 0.5) this.end(target, this.id);
+      // « My landlord Paul Roy does not answer my messages » says more than the line: it ends nothing.
+      if (clause.ends && target?.byItself && Math.min(shared(target.text, clause.text), shared(clause.text, target.text)) > 0.6) this.end(target, this.id);
       return;
     }
     if (clause.ends) return;
@@ -157,34 +160,31 @@ export function reviewing({ now, save, sessions, settings }: Reviewing): Pick<Me
     return last ? { id: last.id, at: last.at, added: last.added.length, replaced: last.replaced, merged: last.merged, full: lines.filter((line) => line.byItself && serves(line)).length >= BY_ITSELF } : null;
   };
 
-  /** Each part, beside the lines that it speaks of. */
-  async function findIn(parts: readonly Typed[][], model: LocalModel, signal: AbortSignal): Promise<Found[]> {
+  /** Each part, beside the lines that it speaks of. `read`: how many there was time for. */
+  async function findIn(parts: readonly Typed[][], model: LocalModel, signal: AbortSignal): Promise<{ found: Found[]; read: number }> {
     const found: Found[] = [];
-    for (const part of parts) {
+    const until = performance.now() + NO_NEW_PART_AFTER_MS;
+    for (const [i, part] of parts.entries()) {
+      if (i === MOST_PARTS || performance.now() > until) return { found, read: i };
       const lines = beside(part, now().lines);
       const all = part.flatMap((typed) => typed.clauses.map((clause) => ({ typed, clause })));
       const picks = await pointed(model, { messages: part.map(({ message, clauses }) => ({ text: message.text, clauses })), lines: lines.map(({ text }) => text), locale: settings.get().locale, signal });
       signal.throwIfAborted();
       for (const { act, clause, line } of picks ?? []) found.push({ ...all[clause]!, act, ...(line === undefined ? {} : { line: lines[line]! }) });
     }
-    return found;
+    return { found, read: parts.length };
   }
 
   return {
     lastReview,
-    isReviewDue(leaving, at = new Date()) {
-      if (!isOn() || now().day === dayOf(at)) return false;
-      // Before the model leaves, nothing is lost by it. Somebody who always closes Cocoon sooner is not forgotten.
-      const yesterday = new Date(at.getFullYear(), at.getMonth(), at.getDate() - 1);
-      return (leaving || now().day < dayOf(yesterday)) && typedSince(sessions.remembered(), now().read).length > 0;
-    },
+    isReviewDue: (days, at = new Date()) =>
+      isOn() && now().day <= dayOf(new Date(at.getFullYear(), at.getMonth(), at.getDate() - days)) && typedSince(sessions.remembered(), now().read).length > 0,
     async review({ model, signal, at = new Date() }) {
       if (!isOn() || now().day === dayOf(at)) return null;
       const typed = typedSince(sessions.remembered(), now().read);
       const parts = partsOf(typed);
-      const today = parts.slice(0, MOST_PARTS);
-      const rest = parts[MOST_PARTS]?.[0];
-      const found = await findIn(today, model, signal);
+      const { found, read } = await findIn(parts, model, signal);
+      const rest = parts[read]?.[0];
       // It may have been switched off meanwhile.
       if (!isOn()) return null;
       const before = lastReview()?.id;
