@@ -6,6 +6,7 @@ import { createRetention } from "./sessions/retention.js";
 import { createStore } from "./sessions/store.js";
 import { createView } from "./sessions/view.js";
 
+const USED_MS = 3_600_000;
 const ORIGINS: ClientKind[] = ["desktop", "browser", "word", "phone"];
 
 export function createSessions({
@@ -92,6 +93,15 @@ export function createSessions({
       entry.live = true;
       store.write(entry);
       return view.tell(data);
+    },
+
+    used(id) {
+      const entry = store.all().find(({ data }) => data.id === id);
+      // A document is written at each word: once an hour is enough to say that it was used today.
+      if (!entry || (entry.live && Date.now() - Date.parse(entry.data.updatedAt) < USED_MS)) return;
+      store.touch(entry);
+      store.write(entry);
+      view.tell(entry.data);
     },
 
     attachDoc(sessionId, docId) {

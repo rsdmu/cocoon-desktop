@@ -25,6 +25,7 @@ export function createRecords({ vault, bus, sessions }: { vault: Vault; bus: Bus
   const store = (record: DocRecord): void => {
     live.set(record.id, record);
     writeRecord(vault, record);
+    sessions.used(record.sessionId);
   };
 
   const idsOf = (sessionId: string): string[] => vault.read<string[]>(`docsof/${sessionId}`) ?? [];
