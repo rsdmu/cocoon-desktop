@@ -293,6 +293,8 @@ export interface ChatMessage extends MemoryTold {
   /** It writes a letter or an email, and nobody said yet which name signs: the window asks, once. */
   asksName?: true;
   error?: { code: ErrorCode; message: Bilingual };
+  /** User only: all of it was typed or dictated, while the memory was open to the daily review. Without this mark it is never read for it. */
+  typed?: true;
   /** User only. */
   attachments: Attachment[];
   selection?: Selection;
@@ -335,6 +337,8 @@ export interface SendMessageInput {
    * Sent with an empty text. No second request is written: `user` in the reply is the first one.
    */
   changes?: string;
+  /** All of the text was typed or dictated: nothing of it was pasted, dropped, or put there by a button. */
+  typed?: boolean;
 }
 
 /* ───────── Approvals ───────── */
@@ -475,6 +479,8 @@ export interface Settings {
   useMemory: boolean;
   /** From a connected phone too. Says nothing when `useMemory` is off. */
   memoryOnPhone: boolean;
+  /** Once a day, Cocoon keeps by itself a few lasting facts of what was typed. Says nothing when `useMemory` is off. */
+  memoryDaily: boolean;
 }
 
 /* ───────── Saving ───────── */

@@ -58,6 +58,7 @@ function message(body: Json): SendMessageInput {
     input.command = { pluginId: id(command.pluginId), commandId: id(command.commandId) };
   }
   if (body.changes !== undefined) input.changes = id(body.changes);
+  if (body.typed !== undefined) input.typed = flag(body, "typed");
   if (!input.text.trim() && !input.attachments?.length && !input.command && !input.changes) throw badRequest();
   return input;
 }

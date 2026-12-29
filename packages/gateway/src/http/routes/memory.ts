@@ -23,6 +23,11 @@ export const memoryRoutes: Route[] = [
     services.memory.clear();
     return noContent;
   }),
+  admin("GET", "/api/memory/review", ({ services }) => ({ review: services.memory.lastReview() })),
+  admin("POST", "/api/memory/review/:id/undo", ({ services, param }) => {
+    services.memory.undoReview(param("id"));
+    return services.memory.list();
+  }),
   scoped("POST", "/api/messages/:id/remembered/undo", (context) => messageFor(context.guard, context.services.memory.undo(messageId(context)))),
   scoped("POST", "/api/messages/:id/offer", async (context) => {
     const id = messageId(context);

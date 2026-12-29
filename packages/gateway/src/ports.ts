@@ -44,6 +44,7 @@ import type {
   VoiceStatus,
   WordStatus,
   MemoryLine,
+  MemoryReview,
   MemoryTold,
 } from "@cocoon/shared";
 import type {
@@ -294,6 +295,12 @@ export interface MemoryPort {
   /** The line as it was, for `forgotten`: with it, « Undo » gives it back whole. */
   remove(id: string): MemoryLine;
   clear(): void;
+  /** May what is typed here now be read by the daily review? */
+  mayRead(input: { sessionId: string; device: Device }): boolean;
+  /** Reads what was typed since the last time, once a day at most. Null when it changed nothing. */
+  review(now?: Date): MemoryReview | null;
+  lastReview(): MemoryReview | null;
+  undoReview(id: string): void;
 }
 
 export interface EnginePort {

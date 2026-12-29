@@ -425,7 +425,10 @@ describe("the memory as a whole", () => {
     await another(work)("From now on, keep my letters short");
     assert.match(JSON.stringify(work.vault.read("app/memory")), /blue.*Ana Roy/);
     work.memory.clear();
-    assert.deepEqual(work.vault.read("app/memory"), { version: 1, lines: [], before: [], offered: [] });
+    const { key, gone, read, ...rest } = work.vault.read("app/memory");
+    assert.deepEqual(rest, { version: 1, lines: [], before: [], offered: [], reviews: [], day: "" });
+    // Marks stay, so that the daily review brings nothing back. They tell nothing of the words.
+    assert.doesNotMatch(JSON.stringify([key, gone, read]), /blue|green|door|Ana|short/i);
   });
 
   it("refuses a new line when it is full, and loses none", async () => {

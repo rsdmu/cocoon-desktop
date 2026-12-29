@@ -7,6 +7,18 @@ export interface MemoryLine {
   session?: { id: string; title: string };
   /** A later line says otherwise: this one is not used any more. */
   replacedAt?: string;
+  /** Kept by the daily review, and not asked for. */
+  byItself?: true;
+}
+
+/** What the last daily review changed, for the page of the memory. `full`: Cocoon keeps nothing more by itself. */
+export interface MemoryReview {
+  id: string;
+  at: string;
+  added: number;
+  replaced: number;
+  merged: number;
+  full: boolean;
 }
 
 /** What an answer tells of the memory. */

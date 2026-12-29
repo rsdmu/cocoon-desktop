@@ -38,7 +38,7 @@ function isSelection(s: unknown): s is Selection {
 /** Everything in a request comes from a screen: only known fields of the right shape go on. */
 export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (!isObject(raw) || typeof raw.text !== "string") throw bad();
-  const { text, attachments = [], selection, shortcut, command, docId, changes } = raw;
+  const { text, attachments = [], selection, shortcut, command, docId, changes, typed } = raw;
   if (changes !== undefined) {
     // The request is already written: nothing comes with it.
     if (!str(changes, 200) || text.trim()) throw bad();
@@ -64,5 +64,7 @@ export function checkInput(raw: unknown, device: Device): SendMessageInput {
     ...(shortcut ? { shortcut: shortcut as NonNullable<SendMessageInput["shortcut"]> } : {}),
     ...(command ? { command: { pluginId: (command as { pluginId: string }).pluginId, commandId: (command as { commandId: string }).commandId } } : {}),
     ...(docId ? { docId: docId as string } : {}),
+    // A command of a plugin puts words of its own there.
+    ...(typed === true && !command ? { typed } : {}),
   };
 }
