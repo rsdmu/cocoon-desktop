@@ -26,9 +26,18 @@ describe("a result that was typed", () => {
   it("stays empty when they do not", () => {
     const shares = make("split 90 dollars between Ana, Ben and Cleo", "Person|Amount", ["Ana|40", "Ben|25", "Cleo|35", "Total|100"]);
     assert.deepEqual([left(shares)[0], column(shares, 1)], [["B2", "B3", "B4"], [null, null, null, ""]], "and a total of nothing shows nothing");
-    const lines = make("12 chairs at 35, 3 tables at 110, 2 lamps at 24", "Item|Qty|Price|Amount", ["Chairs|12|35|420", "Tables|3|110|340", "Lamps|2|24|48"]);
-    assert.deepEqual([column(lines, 3), left(lines)[0]], [[420, null, 48], ["D3"]], "one product is wrong");
+    const lines = make("12 chairs at 35, 3 tables at 110, 2 lamps at 24", "Item|Qty|Price|Amount", ["Chairs|12|35|400", "Tables|3|110|340", "Lamps|2|24|48", "Total||| 788"]);
+    assert.deepEqual([column(lines, 3), left(lines)[0]], [[null, null, 48, ""], ["D2", "D3"]], "two of three are wrong: the total waits for them");
     assert.deepEqual(left(make("food 1200, vet to come, 3 dogs", "Item|Amount", ["Food|1200", "Vet|999"]))[0], ["B3"]);
+  });
+  it("takes the calculation of all the others, when it alone is wrong", () => {
+    const lines = make("12 chairs at 35, 3 tables at 110, 2 lamps at 24, 5% GST", "Item|Qty|Price|Amount", ["Chairs|12|35|420", "Tables|3|110|340", "Lamps|2|24|48", "Subtotal||| 808", "GST 5%||| 40.40", "Total||| 848.40"]);
+    assert.deepEqual([column(lines, 3), left(lines)], [[420, 330, 48, 798, 39.9, 837.9], [[], []]]);
+    const parts = (asked, amounts) => column(make(asked, "Person|Amount", amounts.map((n, i) => `P${i}|${n}`)), 1);
+    assert.deepEqual(parts("divide 90 dollars equally between three", [30, 31, 30]), [30, 30, 30]);
+    assert.deepEqual(parts("split 186 dollars between four, one pays 12 less", [37.5, 49.5, 48.5, 49.5]), [37.5, 49.5, 49.5, 49.5]);
+    assert.deepEqual(parts("split 90 dollars between three", [30, 31, 30]), [null, null, null], "nobody said that the parts are equal");
+    assert.deepEqual(column(make("share 90 $ by hours: 2, 3 and 5", "Person|Hours|Share", ["Ana|2|18", "Ben|3|28", "Cleo|5|45", "Total|10|91"]), 2), [18, 27, 45, 90]);
   });
   it("of a whole invoice, a pay sheet and a budget", () => {
     const bill = make("14 heures à 65 $, déplacement 40 $, TPS 5 %, TVQ 9,975 %", "Article|Qté|Prix|Montant", ["Travail|14|65 $|910,00 $", "Déplacement|1|40 $|40,00 $", "Sous-total|||950,00 $", "TPS||5 %|47,50 $", "TVQ||9,975 %|94,76 $", "Total|||1 092,26 $"], "fr");
@@ -121,5 +130,5 @@ it("what is worked out from an empty cell is empty too, until the cell is filled
   const { docId } = await box.ask("Make a spreadsheet: Ali paid 96, Bea paid 30, split by weight");
   const { rows } = box.docs.get(docId).content.sheets[0];
   assert.deepEqual(rows.slice(1).map((row) => row.slice(2).map((cell) => cell.value)), [[null, ""], [null, ""], ["", ""]]);
-  assert.deepEqual([rows[1][3].formula, rows[3][3].formula], ['=IF(C2="","",B2-C2)', '=IF(COUNT(D2:D3)=0,"",SUM(D2:D3))']);
+  assert.deepEqual([rows[1][3].formula, rows[3][3].formula], ['=IF(C2="","",B2-C2)', '=IF(COUNT(D2:D3)<2,"",SUM(D2:D3))']);
 });

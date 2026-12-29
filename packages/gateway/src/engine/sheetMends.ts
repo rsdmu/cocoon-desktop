@@ -1,7 +1,7 @@
 import { recalculate, toA1, type Cell } from "@cocoon/shared";
 import { worked } from "./deckMend.js";
 import { fold } from "./language.js";
-import { HALF_OF_OTHERS, percentsIn } from "./sheetProof.js";
+import { HALF_OF_OTHERS, percentsIn, REDUCED, SUB } from "./sheetProof.js";
 import { saysTotal } from "./sheetRows.js";
 import { isEmpty, numbersIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
@@ -27,22 +27,21 @@ export function apartFromBudget(rows: Cell[][]): void {
   }
 }
 
-const SUB = /^\W*(?:sub-?total|sous-total)/;
 const WHOLE = /^\W*(?:grand total|totals?|totaux|total general)\b/;
-const REDUCED = /\b(?:discount|rebate|rabais|remise|reduction|escompte)\b/;
 /** What is paid before the end: it may be in the total or not. */
 const PAID = /\b(?:deposit|paid|payment|credit|refund|acompte|depot|avoir|paye|paiement|verse\w*|rembours\w*)\b/;
 
-/** « Subtotal », « Tax », « Total =SUM(D) »: the total holds the subtotal once, and the lines above it not a second time. `waiting`: cells that may still get their figure. */
-export function wholeTotals(rows: Cell[][], waiting: ReadonlySet<string>): void {
+/** « Subtotal », « Tax », « Total =SUM(D) »: the total holds the subtotal once, and the lines above it not a second time. `waiting`: cells that may still get their figure. `left`: those that will not, and stand in the total all the same. */
+export function wholeTotals(rows: Cell[][], waiting: ReadonlySet<string>, left: ReadonlySet<string>): void {
   const shown = calculated(rows);
   rows.forEach((row, r) => row.forEach((cell, c) => {
     const [, , first, last] = RUN.exec(cell.formula ?? "") ?? [];
     if (!c || !first || Number(last) !== r || !WHOLE.test(labelOf(rows, r))) return;
-    const subs = rows.flatMap((_, s) => (s > 0 && s < r && SUB.test(labelOf(rows, s)) && !isEmpty(rows[s]![c]) ? [s] : []));
+    const isThere = (l: number): boolean => !isEmpty(rows[l]![c]) || left.has(toA1(l, c));
+    const subs = rows.flatMap((_, s) => (s > 0 && s < r && SUB.test(labelOf(rows, s)) && isThere(s) ? [s] : []));
     const [sub] = subs;
-    const between = Array.from({ length: r - (sub ?? r) - 1 }, (_, i) => sub! + 1 + i).filter((l) => !isEmpty(rows[l]![c]));
-    if (rows.some((_, l) => waiting.has(toA1(l, c)) && l < r)) return;
+    const between = Array.from({ length: r - (sub ?? r) - 1 }, (_, i) => sub! + 1 + i).filter(isThere);
+    if (rows.some((_, l) => l < r && (waiting.has(toA1(l, c)) || (left.has(toA1(l, c)) && REDUCED.test(labelOf(rows, l)))))) return;
     if (subs.length !== 1 || !between.length || between.some((l) => PAID.test(labelOf(rows, l)) || saysTotal(labelOf(rows, l), true))) return;
     // « After discount =D4-D5 » is the amount that goes on.
     const base = [...between].reverse().find((l) => termsOf(rows[l]![c]!.formula ?? "").length) ?? sub!;
@@ -136,41 +135,35 @@ export function sharesOff(rows: Cell[][], words: string): Wrong[] {
   });
 }
 
-/** « =SUM(B2:B5) » that shows nothing while there is nothing to add. */
-const orNothing = (sum: string): string => sum.replace(/^=\s*SUM\(([^()]*)\)$/, '=IF(COUNT($1)=0,"",SUM($1))');
+const WAITS = /^=IF\((?:[A-Z]\d+=""|COUNT\([^()]*\)<\d+),"",(.*)\)$/;
 
-/** What is worked out from a cell that was left empty stays empty until that cell is filled in: 150 less a share that is not there is not 150. */
-export function waitingFor(rows: Cell[][], open: string[]): void {
-  const waits = new Set(open);
+/** The formulas as they are when nothing is missing. */
+export const unwaited = (rows: Cell[][]): Cell[][] => rows.map((row) => row.map((cell) => {
+  const plain = WAITS.exec(cell.formula ?? "")?.[1];
+  return plain ? { ...cell, formula: `=${plain}` } : cell;
+}));
+
+/**
+ * What is worked out from a cell that was left empty stays empty until that cell is filled in: 150 less a share that is not
+ * there is not 150, and the total of a bill with a share missing looks whole. An amount that only the person knows, the food
+ * of a budget, holds back no total: they add one after the other.
+ */
+export function waitingFor(rows: Cell[][], open: readonly string[], words: string): void {
+  const isShared = SHARES.test(fold(words));
+  const isWorkedOut = (ref: string): boolean => isShared || (rows[Number(ref.slice(1)) - 1] ?? []).some((cell, c) => c > 0 && c !== ref.charCodeAt(0) - 65 && !isEmpty(cell));
+  const waits = new Set(open.filter((ref) => isEmpty(cellAt(rows, ref))));
   for (let before = -1; before !== waits.size;) {
     before = waits.size;
     rows.forEach((row, r) => row.forEach((cell, c) => {
       const ref = toA1(r, c);
       if (!cell.formula || waits.has(ref) || cell.formula.includes('"')) return;
       const [, col, first, last] = RUN.exec(cell.formula) ?? [];
-      // A sum counts what is there, as it does for a person who fills in one line after the other.
-      if (col) {
-        const summed = Array.from({ length: Number(last) - Number(first) + 1 }, (_, i) => `${col}${Number(first) + i}`);
-        if (!summed.every((one) => waits.has(one) || isEmpty(cellAt(rows, one)))) return;
-        cell.formula = orNothing(cell.formula);
-        waits.add(ref);
-        return;
-      }
-      const missing = (cell.formula.replaceAll("$", "").match(REF) ?? []).find((one) => waits.has(one));
-      if (!missing) return;
-      cell.formula = `=IF(${missing}="","",${cell.formula.slice(1)})`;
+      const read = col ? Array.from({ length: Number(last) - Number(first) + 1 }, (_, i) => `${col}${Number(first) + i}`) : (cell.formula.replaceAll("$", "").match(REF) ?? []);
+      const missing = read.filter((one) => waits.has(one) && (!col || cellAt(rows, one)?.formula || isWorkedOut(one)));
+      if (!missing.length) return;
+      const all = read.filter((one) => waits.has(one) || typeof cellAt(rows, one)?.value === "number" || cellAt(rows, one)?.formula).length;
+      cell.formula = `=IF(${col && missing.length > 1 ? `COUNT(${col}${first}:${col}${last})<${all}` : `${missing[0]}=""`},"",${cell.formula.slice(1)})`;
       waits.add(ref);
     }));
-  }
-}
-
-/** A total over cells that were all left empty shows nothing, and not 0; it counts as soon as one of them is filled in. That of a blank table stays plain. */
-export function noEmptySums(rows: Cell[][], left: readonly string[]): void {
-  for (const cell of rows.flat()) {
-    const [, col, first, last] = RUN.exec(cell.formula ?? "") ?? [];
-    if (!col) continue;
-    const area = rows.slice(Number(first) - 1, Number(last)).map((row) => row[col.charCodeAt(0) - 65]);
-    const isLeft = (ref: string): boolean => ref[0] === col && Number(ref.slice(1)) >= Number(first) && Number(ref.slice(1)) <= Number(last);
-    if (area.every(isEmpty) && left.some(isLeft)) cell.formula = orNothing(cell.formula!);
   }
 }
