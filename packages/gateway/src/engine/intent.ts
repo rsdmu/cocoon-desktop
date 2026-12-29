@@ -69,7 +69,9 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
 /** « Make a spreadsheet: rent 950, food 420. What is left? »: the question is one that the sheet answers. */
-const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})[^?]*[:,.;][^?]*\\?\\s*$`);
+const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})(?! (?:reservations?|bookings?|cloths?|settings?|runners?|for \\d+ (?:people|persons|guests)|pour \\d+ (?:personnes|convives)))[^?]*[:,.;][^?]*\\?\\s*$`);
+/** « Split it », « show it »: something is asked to be made of the figures. */
+const WORKS_OUT = /^(?:with|avec)\b|(?:^|[,;:]\s*|\b(?:and|then|et|puis)\s+)(?:split|divide|share|show|give|put|list|add|ajoute[rz]?|calculate|work out|partage[rz]?|divise[rz]?|reparti(?:s|r|ssez)|montre[rz]?|donne[rz]?|mets|mettez|calcule[rz]?|presente[rz]?|affiche[rz]?)\b/;
 /** « Split 90 $ between Ana and Ben, show it with a total line »: only a table has such a line. */
 const TOTAL_LINE = /\b(?:with|and|add|avec|et|ajoute[rz]?) (?:an? |the |une |la )?(?:totals? (?:line|row)|(?:line|row) (?:for|with|of) the totals?|(?:ligne|rangee) (?:de |du |des |pour le |avec le )?tota(?:l|ux))\b/;
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
@@ -197,7 +199,7 @@ function isQuestion(text: string): boolean {
   return wantsWords(t) || QUESTION.test(t) || (/\?\s*$/.test(t) && t === fold(text).trim());
 }
 
-export function decideJob(input: IntentInput): Job {
+function decided(input: IntentInput): Job {
   const t = plain(input.text);
   const kind: DocKind | null = input.doc?.content.kind ?? null;
   const file = !kind && input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
@@ -230,8 +232,6 @@ export function decideJob(input: IntentInput): Job {
   const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
   const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);
   const email = NEED_EMAIL.test(whole);
-  const wantsTable = !kind && !file && !wantsWords(t) && !N_DOC.test(t) && !N_SLIDES.test(t) && !email && !REPLY.test(t) && (SHEET_FIRST.test(t) || (TOTAL_LINE.test(t) && /\d/.test(t) && !SEND.test(t) && !/^(?:how|what|why|where|when|comment|pourquoi|ou|quand|qu')\b/.test(t)));
-  if (wantsTable) return "new_sheet";
   if (question && !table && !email && !REPLY.test(t)) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
@@ -293,6 +293,24 @@ export function doubtOf(job: Job, input: IntentInput, open: string): Job | null 
   const said = saidOf(input.text);
   if (said !== "order" && !(said === "fact" && isAbout(input.text, open))) return null;
   return changeOf(kind);
+}
+
+/**
+ * What would only be answered in the conversation, though a table is ordered: « Make a spreadsheet: … What is left? »,
+ * « … show it with a total line ». Whatever is another work stays that work.
+ */
+function ordersTable({ text, doc, attachments, shortcut }: IntentInput): boolean {
+  if (doc || attachments.length || shortcut) return false;
+  const t = plain(text);
+  if (/\b(?:remember|souviens|souvenez|retiens|retenez|rappelle-toi)\b/.test(t) || N_DOC.test(t) || N_SLIDES.test(t) || N_EMAIL.test(t) || TALE.test(t)) return false;
+  if (SHEET_FIRST.test(t) && /\d/.test(t)) return true;
+  // The sentence with the total line is an order, and no question about it.
+  return /\d/.test(t) && t.split(/(?<=[.!?])\s+/).some((one) => TOTAL_LINE.test(one) && !/\?\s*$|^(?:how|what|why|where|when|comment|pourquoi|ou|quand|qu')\b/.test(one) && (WORKS_OUT.test(plain(one)) || MAKE.test(one)));
+}
+
+export function decideJob(input: IntentInput): Job {
+  const job = decided(input);
+  return job === "answer" && ordersTable(input) ? "new_sheet" : job;
 }
 
 /** The work that changes a document of this kind. */
