@@ -15,6 +15,7 @@ import { SPEAK, type Format } from "./prompt.js";
 import { cite, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { sheetActs } from "./sheetActs.js";
 import { sharesOff, unwaited, waitingFor } from "./sheetMends.js";
+import { apartFromWhole } from "./sheetWholes.js";
 import { sheetFromTable, type MadeSheet } from "./sheetTable.js";
 import { SheetWork } from "./sheetWork.js";
 import { dollarsIn, isEmpty, numbersIn, sheetText } from "./sheets.js";
@@ -312,6 +313,7 @@ async function filledIn(run: Run, voice: Voice, made: MadeSheet, given: Set<numb
   // Parts that still do not add up to what is shared stay empty.
   const off = new Set(sharesOff(filled!.rows, words).map(({ ref }) => ref));
   const rows = filled!.rows.map((row, r) => row.map((cell, c): Cell => (off.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));
+  apartFromWhole(rows);
   waitingFor(rows, [...open], words);
   const [sheet] = recalculate([{ ...filled!, rows }]);
   const still = ({ ref }: { ref: string }): boolean => {
