@@ -85,6 +85,8 @@ describe("what the daily review may read", () => {
     const ends = (text) => clausesOf(text).map((clause) => clause.ends);
     for (const text of ["The board stopped meeting on Thursdays", "The Saturday class is over", "Le comité a cessé de se réunir le jeudi", "Le club est dissous"]) assert.deepEqual(ends(text), [true], text);
     assert.deepEqual([ends("The class ends at 5"), ends("Le cours se termine à 21 h")], [[false], [false]]);
+    for (const text of ["I am a pirate", "Je suis un pirate", "Je suis une sorcière du nord", "La salle s’appelait la salle Marsh", "The hall’s old name is Marsh Hall", "My daughter studies in Halifax", "One access word works for everybody", "I swim for my sugar"]) assert.deepEqual(clausesOf(text), [], text);
+    for (const text of ["I am a piano teacher", "Je suis un professeur de piano", "Nous sommes une petite chorale", "Omar translates for the museum", "The club was founded in 1987", "Le club a été fondé en 1987", "The plant sale is the first weekend of June", "My first language is Portuguese"]) assert.equal(clausesOf(text).length, 1, text);
     for (const text of ["Play the part of a customer. I run a bakery.", "You play the interviewer. I work at the library.", "Let’s do a mock interview. I manage a team of 12.", "Joue le rôle d’un client. Je travaille à la bibliothèque.", "Mets-toi à la place d’un proprio. Je gère une boutique."]) assert.deepEqual(clausesOf(text), [], text);
     for (const text of ["I play the cello in an orchestra", "Our class takes part in the fair every spring", "Je joue du violon dans un orchestre"]) assert.equal(clausesOf(text).length, 1, text);
   });
