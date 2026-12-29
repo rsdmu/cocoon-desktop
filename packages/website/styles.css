@@ -59,19 +59,21 @@
   --ct-space-12: 48px;
   --ct-h: 32px;
   --ct-h-l: 40px;
-  --ct-h-row: 52px;
+  --ct-h-row: 48px;
   --ct-h-bar: 60px;
-  --ct-pad-word: 8px;
+  --ct-pad: 13px;
   --ct-gut: 12px;
   --ct-radius-xs: 6px;
   --ct-radius-s: 8px;
   --ct-radius-m: 12px;
   --ct-radius-l: 12px;
   --ct-radius-full: 999px;
-  --ct-w-page: 1280px;
+  --ct-radius-h-l: 10px;
+  --ct-gutter: 20px;
+  --ct-w-page: min(100% - 2 * var(--ct-gutter), max(1200px, min(70vw, 1440px)));
+  --ct-w-side: 344px;
+  --ct-w-between: 56px;
   --ct-w-read: 720px;
-  --ct-dots-h: 2px;
-  --ct-dots: radial-gradient(circle, currentColor 0 0.9px, transparent 1.2px) 0 100% / 4px 2px round no-repeat;
   --ct-switch-w: 34px;
   --ct-switch-h: 20px;
   --ct-icon: 16px;
@@ -89,7 +91,19 @@
   color-scheme: light;
   --ct-bg: #fcfcfc;
   --ct-surface: #ffffff;
-  --ct-sunken: #f6f6f7;
+  --ct-sunken: #f4f4f5;
+  --ct-hover: rgb(0 0 0 / 0.045);
+  --ct-pill: #ffffff;
+  --ct-soft: #f1f1f3;
+  --ct-soft-over: #e7e7ea;
+  --ct-soft-down: #dedee2;
+  --ct-line-field: #8a8a91;
+  --ct-solid: #17171a;
+  --ct-solid-top: #3a3a3d;
+  --ct-solid-over: #232326;
+  --ct-solid-over-top: #46464a;
+  --ct-on-solid: #ffffff;
+  --ct-shadow-solid: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 -1px 0 rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.22);
   --ct-press: rgb(0 0 0 / 0.08);
   --ct-track: #d0d0d4;
   --ct-knob: #ffffff;
@@ -112,6 +126,18 @@
     --ct-bg: #131314;
     --ct-surface: #1c1c1e;
     --ct-sunken: #262628;
+    --ct-hover: rgb(255 255 255 / 0.07);
+    --ct-pill: #3a3a3e;
+    --ct-soft: #2a2a2d;
+    --ct-soft-over: #353539;
+    --ct-soft-down: #404045;
+    --ct-line-field: #7c7c84;
+    --ct-solid: #e6e6e9;
+    --ct-solid-top: #ffffff;
+    --ct-solid-over: #f5f5f7;
+    --ct-solid-over-top: #ffffff;
+    --ct-on-solid: #151517;
+    --ct-shadow-solid: inset 0 -1px 0 rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.22);
     --ct-press: rgb(255 255 255 / 0.12);
     --ct-track: #47474c;
     --ct-ink: #f3f3f4;
@@ -131,6 +157,18 @@
   --ct-bg: #131314;
   --ct-surface: #1c1c1e;
   --ct-sunken: #262628;
+  --ct-hover: rgb(255 255 255 / 0.07);
+  --ct-pill: #3a3a3e;
+  --ct-soft: #2a2a2d;
+  --ct-soft-over: #353539;
+  --ct-soft-down: #404045;
+  --ct-line-field: #7c7c84;
+  --ct-solid: #e6e6e9;
+  --ct-solid-top: #ffffff;
+  --ct-solid-over: #f5f5f7;
+  --ct-solid-over-top: #ffffff;
+  --ct-on-solid: #151517;
+  --ct-shadow-solid: inset 0 -1px 0 rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.22);
   --ct-press: rgb(255 255 255 / 0.12);
   --ct-track: #47474c;
   --ct-ink: #f3f3f4;
@@ -144,7 +182,16 @@
   --ct-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -8px rgb(0 0 0 / 0.6);
 }
 
-:root {
+@media (min-width: 48rem) {
+  :root {
+    --ct-gutter: 32px;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --ct-gutter: 48px;
+  }
 }
 
 @media (pointer: coarse), (max-width: 760px) {
@@ -244,7 +291,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ct-focus);
+  outline: 1px solid var(--ct-focus);
   outline-offset: 2px;
   border-radius: var(--ct-radius-xs);
 }
@@ -273,9 +320,8 @@ summary {
 }
 
 .page {
-  width: min(100%, calc(var(--ct-w-page) + 2 * var(--ct-space-6)));
+  width: var(--ct-w-page);
   margin-inline: auto;
-  padding-inline: var(--ct-space-6);
 }
 
 .lead {
@@ -318,53 +364,57 @@ summary {
   clip-path: inset(50%);
 }
 
-/* ───────── Decisions: a word, and under the main one a row of pixels ───────── */
+/* ───────── What is pressed: a soft ground with no line round it, and one solid act a page ───────── */
 .btn {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
   min-height: var(--ct-h-l);
-  color: var(--ct-ink-2);
-  font-size: var(--ct-text-l);
+  padding: var(--ct-space-1) var(--ct-space-4);
+  border-radius: var(--ct-radius-h-l);
+  background: var(--ct-soft);
+  color: var(--ct-ink);
+  text-align: center;
   text-decoration: none;
-  transition: color var(--ct-dur-1);
+  transition: background-color var(--ct-dur-1), transform var(--ct-dur-1);
 }
 
-.btn:hover, .solid {
-  color: var(--ct-ink);
+.btn:hover {
+  background: var(--ct-soft-over);
+}
+
+.btn:active {
+  background: var(--ct-soft-down);
+  transform: scale(0.985);
+}
+
+.btn:focus-visible {
+  border-radius: var(--ct-radius-h-l);
+  outline-offset: -1px;
 }
 
 .solid {
-  font-weight: var(--ct-weight-strong);
+  background: linear-gradient(var(--ct-solid-top), var(--ct-solid) 58%);
+  box-shadow: var(--ct-shadow-solid);
+  color: var(--ct-on-solid);
+  transition: transform var(--ct-dur-1);
 }
 
-.solid::before, .solid::after, [aria-pressed="true"]:not(.icon-btn)::after, .bar-nav [aria-current]::after {
-  content: "";
-  position: absolute;
-  bottom: var(--ct-space-1);
-  left: 0;
-  right: 0;
-  height: var(--ct-dots-h);
-  background: var(--ct-dots);
+.solid:hover {
+  background: linear-gradient(var(--ct-solid-over-top), var(--ct-solid-over) 58%);
 }
 
-.solid::before {
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: 0 0;
-  transition: transform var(--ct-dur-2) var(--ct-ease);
+.solid:active {
+  background: var(--ct-solid);
+  box-shadow: none;
 }
 
-.solid:hover::before {
-  transform: none;
-}
-
-/* A choice is quieter than a decision. */
-[aria-pressed="true"]:not(.icon-btn)::after, .bar-nav [aria-current]::after {
-  left: var(--ct-pad-word);
-  right: var(--ct-pad-word);
-  bottom: var(--ct-space-half);
-  color: var(--ct-ink-3);
+.solid:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -4px;
 }
 
 /* ───────── Bar and foot ───────── */
@@ -394,21 +444,22 @@ summary {
   justify-content: center;
   min-height: var(--ct-h);
   position: relative;
-  padding-inline: var(--ct-pad-word);
+  padding-inline: 10px;
   border-radius: var(--ct-radius-s);
   color: var(--ct-ink-2);
-  font-weight: var(--ct-weight-strong);
   text-decoration: none;
   white-space: nowrap;
-  transition: color var(--ct-dur-1);
+  transition: background-color var(--ct-dur-1), color var(--ct-dur-1);
 }
 
-.bar-nav a:hover, .lang-btn:hover, .icon-btn:hover {
+.bar-nav a:hover, .icon-btn:hover {
+  background: var(--ct-hover);
   color: var(--ct-ink);
 }
 
-.bar-nav [aria-current], .lang-btn[aria-pressed="true"] {
+.bar-nav [aria-current] {
   color: var(--ct-ink);
+  font-weight: var(--ct-weight-strong);
 }
 
 .bar-end {
@@ -418,13 +469,34 @@ summary {
   margin-left: auto;
 }
 
+/* One of a few: a well, and a pill under the one in use. */
 .segment {
   display: flex;
-  gap: 2px;
+  padding: 2px;
+  border-radius: var(--ct-radius-s);
+  background: var(--ct-soft);
 }
 
+.lang-btn {
+  min-height: calc(var(--ct-h) - 4px);
+  padding-inline: var(--ct-space-3);
+  border-radius: var(--ct-radius-xs);
+  font-size: var(--ct-text-s);
+}
+
+.lang-btn:hover, .lang-btn[aria-pressed="true"] {
+  color: var(--ct-ink);
+}
+
+.lang-btn[aria-pressed="true"] {
+  background: var(--ct-pill);
+  box-shadow: 0 0 0 1px var(--ct-line), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+/* The sign itself stands on the edge of the page. */
 .icon-btn {
   width: var(--ct-h);
+  margin-right: calc((var(--ct-icon) - var(--ct-h)) / 2);
   padding: 0;
 }
 
@@ -496,7 +568,7 @@ summary {
 .acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--ct-space-6);
+  gap: var(--ct-space-2);
   margin-top: var(--ct-space-6);
 }
 
@@ -507,8 +579,8 @@ summary {
 /* A title at the left, its rows at the right. */
 .band {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--ct-space-6) var(--ct-space-12);
+  grid-template-columns: var(--ct-w-side) minmax(0, 1fr);
+  gap: var(--ct-space-6) var(--ct-w-between);
   margin-top: var(--site-band);
 }
 
@@ -613,7 +685,7 @@ summary {
   padding: 2px;
   border-radius: var(--ct-radius-full);
   background: var(--ct-track);
-  box-shadow: inset 0 0 0 1px var(--ct-ink-3);
+  box-shadow: inset 0 0 0 1px var(--ct-line-field);
 }
 
 .switch::before {
