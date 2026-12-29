@@ -113,7 +113,8 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
         return done(writeCsv(first, source ? decode(source.bytes).text : undefined), content.sheets.length > 1 ? [warn.csvOneSheet] : []);
       }
       if (content.kind === "slides" && format === "pptx") {
-        return done(await office.writeSlides(content.slides, await originalOf(doc, content.slides.map((s) => s.id), ".pptx")));
+        const { bytes, warnings } = await office.writeSlides(content.slides, await originalOf(doc, content.slides.map((s) => s.id), ".pptx"));
+        return done(bytes, warnings);
       }
       if (content.kind === "email" && format === "eml") return done(writeMail(content.email, locale, images));
       const blocks = blocksOf(content);

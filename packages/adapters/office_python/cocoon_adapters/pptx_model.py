@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 from math import ceil
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,8 @@ from cocoon_adapters.pptx_adapter import (
     _extract_chart_info,
     _scan_unsupported_ooxml_features,
 )
+from cocoon_adapters.pptx_copy import copy_slide
+from cocoon_adapters.pptx_words import cell_words, set_columns, set_rows, set_words, words_of
 from cocoon_policy.paths import PathPolicy
 
 
@@ -41,7 +42,7 @@ def _text_shapes(slide: Any) -> list[Any]:
 
 
 def _lines(shape: Any) -> list[str]:
-    return [p.text.replace("\v", "\n") for p in shape.text_frame.paragraphs if p.text.strip()]
+    return [words_of(p) for p in shape.text_frame.paragraphs if p.text.strip()]
 
 
 def _first(slide: Any, attribute: str) -> Any:
@@ -67,7 +68,7 @@ def _model_slide(slide: Any, notes: set[str]) -> dict[str, Any]:
     table = _first(slide, "has_table")
     chart = _first(slide, "has_chart")
     out: dict[str, Any] = {
-        "title": title.text_frame.text.replace("\v", "\n").strip() if title is not None else "",
+        "title": words_of(title.text_frame).strip() if title is not None else "",
         "bullets": texts[0] if texts else [],
         "notes": "",
     }
@@ -76,7 +77,7 @@ def _model_slide(slide: Any, notes: set[str]) -> dict[str, Any]:
     if len(texts) > 2:
         notes.add("boxes")
     if table is not None:
-        rows = [[cell.text.strip() for cell in row.cells] for row in table.table.rows]
+        rows = [[cell_words(cell) for cell in row.cells] for row in table.table.rows]
         out["table"] = {"headers": rows[0] if rows else [], "rows": rows[1:]}
     if chart is not None:
         model = _model_chart(chart)
@@ -95,7 +96,7 @@ def _model_slide(slide: Any, notes: set[str]) -> dict[str, Any]:
         elif shape.shape_type in (MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.MEDIA):
             notes.add("drawings")
     if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
-        out["notes"] = slide.notes_slide.notes_text_frame.text.strip()
+        out["notes"] = words_of(slide.notes_slide.notes_text_frame).strip()
     if slide._element.find(qn("p:timing")) is not None:
         notes.add("animations")
     if "chart" in out:
@@ -119,36 +120,6 @@ def pptx_read_model(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
     if _scan_unsupported_ooxml_features(canonical):
         notes.add("drawings")
     return {"slides": slides, "notes": sorted(notes)}
-
-
-def _set_lines(shape: Any, lines: list[str]) -> None:
-    """Changes the words and keeps each paragraph's own look; a new line takes the last one's."""
-    body = shape.text_frame._txBody
-    paragraphs = list(shape.text_frame.paragraphs)
-    kept = [p for p in paragraphs if p.text.strip()] or paragraphs[:1]
-    for p in paragraphs:
-        if not any(p._p is k._p for k in kept):
-            body.remove(p._p)
-    while len(kept) > max(1, len(lines)):
-        body.remove(kept.pop()._p)
-    while len(kept) < len(lines):
-        clone = deepcopy(kept[-1]._p)
-        kept[-1]._p.addnext(clone)
-        kept.append(shape.text_frame.paragraphs[-1])
-    for p, line in zip(kept, lines or [""]):
-        if p.text.replace("\v", "\n") != line:
-            _set_paragraph(p, line)
-
-
-def _set_paragraph(paragraph: Any, text: str) -> None:
-    runs = list(paragraph.runs)
-    text = text.replace("\n", "\v")
-    if not runs or "\v" in text or "\v" in paragraph.text:
-        paragraph.text = text
-        return
-    runs[0].text = text
-    for run in runs[1:]:
-        run._r.getparent().remove(run._r)
 
 
 # Sizes of the points, sizes of the cells and margins over and under these, in points and inches: the first that fit the page.
@@ -286,17 +257,7 @@ def _set_table(slide: Any, want: dict[str, Any] | None, wide: float, top: float)
     if shape is not None:
         same = columns == len(shape.table.columns)
         if want and same:
-            tbl = shape.table._tbl
-            while len(tbl.tr_lst) > len(rows):
-                tbl.remove(tbl.tr_lst[-1])
-            while len(tbl.tr_lst) < len(rows):
-                tbl.tr_lst[-1].addnext(deepcopy(tbl.tr_lst[-1]))
-            for r_idx, row in enumerate(rows):
-                for c_idx in range(columns):
-                    cell = shape.table.cell(r_idx, c_idx)
-                    value = row[c_idx] if c_idx < len(row) else ""
-                    if cell.text.strip() != value:
-                        _set_lines(cell, value.split("\n"))
+            set_rows(shape.table, rows)
             return False
         shape._element.getparent().remove(shape._element)
     if not want or not columns:
@@ -344,7 +305,7 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: floa
     now = _model_slide(slide, set())
     if want["title"] != now["title"]:
         if slide.shapes.title is not None:
-            _set_lines(slide.shapes.title, want["title"].split("\n"))
+            set_words(slide.shapes.title, want["title"])
         else:
             box = slide.shapes.add_textbox(Inches(0.8), Inches(0.4), Inches(wide - 1.6), Inches(1))
             box.text_frame.text = want["title"]
@@ -355,25 +316,26 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: floa
     # The points of a slide with a table or a chart stand above it, across the slide.
     drawn = bool(want.get("table") or want.get("chart"))
     top = _under_title(slide, high)
-    held = []
+    held, columns = [], []
     for key, current, index in (("bullets", now["bullets"], 0), ("bulletsRight", right_now, 1)):
         lines = want.get(key) or []
         if lines == current:
             continue
-        spare = full[index] if len(full) > index else (free.pop(0) if free else None)
-        if spare is None:
+        # The right column may have been read from several boxes: each keeps its own points.
+        boxes = full[:1] if index == 0 else full[1:]
+        if not boxes and free:
+            boxes = [free.pop(0)]
+        if not boxes:
             half = (wide - 1.8) / 2
             left = 0.8 if index == 0 else 1.0 + half
             size = (wide - 1.6, 0.45) if drawn and index == 0 else (half, 4)
             spare = slide.shapes.add_textbox(Inches(left), Inches(top if drawn else 1.9), Inches(size[0]), Inches(size[1]))
             spare.text_frame.word_wrap = True
-        if index == 1 and len(full) > 2:
-            for extra in full[2:]:  # the right column was read from several boxes
-                _set_lines(extra, [])
+            boxes = [spare]
         # A box that was too full before the change is as the person wants it.
-        if not drawn and _holds(slide, spare):
-            held.append(spare)
-        _set_lines(spare, lines)
+        held += [box for box in boxes if not drawn and _holds(slide, box)]
+        columns.append((boxes, lines))
+    set_columns(columns)
     _in_their_boxes(slide, held)
     changed = {key for key in ("bullets", "table", "chart") if want.get(key) != now.get(key)}
     made = {
@@ -385,7 +347,7 @@ def _write_model_slide(slide: Any, want: dict[str, Any], wide: float, high: floa
         if shape is not None and changed & {"bullets", key}:
             _on_the_page(slide, shape, now, new, high)
     if want.get("notes", "") != now["notes"]:
-        slide.notes_slide.notes_text_frame.text = want.get("notes", "")
+        set_words(slide.notes_slide.notes_placeholder, want.get("notes", ""))
 
 
 def _wide_deck() -> Any:
@@ -404,7 +366,8 @@ def pptx_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPoli
     """Write the workspace's slides to `path`.
 
     With `sourcePath`, the original deck is edited: a slide names the one it comes from in
-    `sourceIndex`, and only what differs is touched. The caller works on private copies.
+    `sourceIndex`, and only what differs is touched. A slide that is `copied`, or that comes second
+    from the same one, is a copy in the file. The caller works on private copies.
     """
     target = policy.resolve_and_check(path, write=True)
     source = spec.get("sourcePath")
@@ -413,26 +376,38 @@ def pptx_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPoli
     originals = list(deck.slides)
     id_list = deck.slides._sldIdLst
     entries = list(id_list)
-    order = []
-    for want in spec.get("slides") or []:
+    wanted = spec.get("slides") or []
+    # The original keeps its place in the file as long as it is there, wherever its copies stand.
+    kept = {want.get("sourceIndex") for want in wanted if not want.get("copied")}
+    used, notes, order, placed = set(), set(), [], []
+    for want in wanted:
         index = want.get("sourceIndex")
-        if index is not None and 0 <= index < len(originals) and entries[index] not in order:
+        known = index is not None and 0 <= index < len(originals)
+        if known and index not in used and not (want.get("copied") and index in kept):
+            used.add(index)
             slide, entry = originals[index], entries[index]
+        elif known:
+            slide, entry, bare = copy_slide(deck, originals[index])
+            if bare:
+                notes.add("comments")
         else:
             layouts = deck.slide_layouts
             slide = deck.slides.add_slide(layouts[min(_LAYOUT_INDEX[want["layout"]], len(layouts) - 1)])
             entry = list(id_list)[-1]
+        order.append(entry)
+        placed.append((slide, want, known))
+    # Written only now: a copy is made from the slide as it was in the file.
+    for slide, want, known in placed:
         _write_model_slide(slide, want, wide, high)
-        if index is None:
+        if not known:
             for shape in list(slide.placeholders):  # no « Click to add text » left behind
                 if shape.has_text_frame and not shape.text_frame.text.strip():
                     shape._element.getparent().remove(shape._element)
-        order.append(entry)
     for entry in list(id_list):
-        if not any(entry is kept for kept in order):
+        if not any(entry is one for one in order):
             deck.part.drop_rel(entry.rId)
         id_list.remove(entry)
     for entry in order:
         id_list.append(entry)
     deck.save(str(target))
-    return {"path": str(target)}
+    return {"path": str(target), "notes": sorted(notes)}

@@ -29,7 +29,7 @@ export interface Office {
   openSlides(bytes: Buffer, key: string): Promise<{ slides: Slide[]; warnings: Bilingual[] }>;
   openSource(bytes: Buffer, ext: string): Promise<{ pages: SourcePage[]; fields: FormField[]; warnings: Bilingual[] }>;
   writeSheet(sheets: Sheet[], source: Original | null, locale: "en" | "fr"): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
-  writeSlides(slides: Slide[], source: Original | null): Promise<Buffer>;
+  writeSlides(slides: Slide[], source: Original | null): Promise<{ bytes: Buffer; warnings: Bilingual[] }>;
   /** The places to write in on a form that is only printed. */
   readBlanks(bytes: Buffer): Promise<FormField[]>;
   /** The form as it was, with these fields filled. */
@@ -46,6 +46,11 @@ const toCharacters = (pixels: number): number => Math.max(1, Math.round(((pixels
 const indexIn = (source: { key: string } | null, id: string): number | null => {
   const place = source && id.startsWith(`s${source.key}_`) ? id.slice(source.key.length + 2) : "";
   return /^\d+$/.test(place) ? Number(place) : null;
+};
+/** A slide made from one of the file: `s<key>_3_c_…` → 3. */
+const slideSource = (source: { key: string } | null, id: string): { sourceIndex: number | null; copied: boolean } => {
+  const from = id.replace(/_c_[a-z0-9]+$/, "");
+  return { sourceIndex: indexIn(source, from), copied: from !== id };
 };
 /** In clear only inside the folder of one act, which is deleted when the act ends. */
 function placed(folder: string, source: Original | null, ext: string): string | undefined {
@@ -169,16 +174,14 @@ export function createOffice(bridge: AdapterBridge, stash: Stash): Office {
       return { bytes, warnings: wordsFor(notes, SHEET_LOSSES) };
     },
 
-    writeSlides: (slides, source) =>
-      writing(".pptx", (file, folder) =>
-        run("pptx_write_model", {
-          path: file,
-          spec: {
-            sourcePath: placed(folder, source, ".pptx"),
-            slides: slides.map((s) => ({ ...s, sourceIndex: indexIn(source, s.id) })),
-          },
-        }),
-      ),
+    async writeSlides(slides, source) {
+      let notes: string[] = [];
+      const bytes = await writing(".pptx", async (file, folder) => {
+        const spec = { sourcePath: placed(folder, source, ".pptx"), slides: slides.map((s) => ({ ...s, ...slideSource(source, s.id) })) };
+        ({ notes } = await run<{ notes: string[] }>("pptx_write_model", { path: file, spec }));
+      });
+      return { bytes, warnings: notes.includes("comments") ? [warn.slideComments] : [] };
+    },
 
     async fillPdf(original, values) {
       let undrawn: string[] = [];
