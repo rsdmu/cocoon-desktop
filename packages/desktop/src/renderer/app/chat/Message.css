@@ -132,7 +132,7 @@ button.ch-steps-line:hover {
 .ch-work {
   display: flex;
   align-items: center;
-  gap: var(--ct-space-3);
+  gap: var(--ct-gap-decide);
   width: 100%;
   min-height: var(--ct-h);
 }
@@ -150,7 +150,7 @@ button.ch-steps-line:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ct-space-2) var(--ct-space-3);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
   width: 100%;
   color: var(--ct-ink-2);
   font-size: var(--ct-text-s);
@@ -172,7 +172,7 @@ button.ch-steps-line:hover {
 
 .ch-refused {
   display: flex;
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
 }
 
 /* Out of sight until one comes near, by pointer, keyboard or a tap. With a finger, the last answer keeps them. */

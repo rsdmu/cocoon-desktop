@@ -40,7 +40,7 @@
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: var(--ct-space-2);
+  gap: var(--ct-space-2) var(--ct-gap-decide);
 }
 
 /* On a phone the acts take a line of their own, under the words. */

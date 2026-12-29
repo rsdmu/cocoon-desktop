@@ -32,6 +32,7 @@
 .st-line-control { --ct-bare-end: var(--ct-bare); display: flex; flex: none; align-items: center; gap: var(--ct-space-2); max-width: 100%; margin-inline-start: auto; }
 /* The word stands on the edge of the lines, whatever longer word its button can show. */
 .st-line-control .ct-act:last-child > :is(.ct-button-plain, .ct-button-danger) .ct-button-face { justify-self: end; }
+.st-line-control:has(> .ct-act + .ct-act) { column-gap: var(--ct-gap-decide); }
 .st-value, .st-go .st-line-control { color: var(--ct-ink-2); font-variant-numeric: var(--ct-figures); }
 .st-go { transition: background-color var(--ct-dur-1) var(--ct-ease); }
 .st-go:hover { background: var(--ct-sunken); box-shadow: calc(-1 * var(--ct-space-3)) 0 var(--ct-sunken), var(--ct-space-3) 0 var(--ct-sunken); }

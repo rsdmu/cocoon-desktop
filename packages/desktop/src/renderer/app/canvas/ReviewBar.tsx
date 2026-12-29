@@ -215,8 +215,10 @@ export function ReviewBar({ doc, sets, place }: { doc: CanvasDoc; sets: ChangeSe
                 </span>
                 <IconButton icon="chevron-down" label={t("next")} onPress={() => step(1)} />
               </span>
-              <Button kind="plain" onPress={() => void settleAll("reject")}>{t("rejectAll")}</Button>
-              <Button kind="plain" onPress={() => void settleAll("accept")}>{t("acceptAll")}</Button>
+              <span className="cv-review-both">
+                <Button kind="plain" onPress={() => void settleAll("reject")}>{t("rejectAll")}</Button>
+                <Button kind="plain" onPress={() => void settleAll("accept")}>{t("acceptAll")}</Button>
+              </span>
             </span>
           )}
           <span className="cv-review-one">

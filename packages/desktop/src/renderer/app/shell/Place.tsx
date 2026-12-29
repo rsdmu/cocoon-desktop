@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useId, type ReactNode } from "react";
 import { IconButton } from "@cocoon/kit";
 import { useT } from "../../i18n/index.js";
 import { shellWords } from "../../i18n/shell.js";
@@ -13,7 +13,6 @@ interface PlaceProps {
   /** What can be done with the whole of it, and what is said of it. */
   acts?: ReactNode;
   children: ReactNode;
-  ref?: Ref<HTMLDivElement>;
   "data-testid"?: string;
 }
 
@@ -21,17 +20,19 @@ interface PlaceProps {
  * A page of lists, the same everywhere. In a wide window what it is and what is done there stand in a first
  * column and stay in sight, the rows beside them; in a narrower one, over them.
  */
-export function Place({ title, titleId, deeper = true, acts, children, ref, "data-testid": testId }: PlaceProps) {
+export function Place({ title, titleId, deeper = true, acts, children, "data-testid": testId }: PlaceProps) {
   const t = useT(shellWords);
+  const own = useId();
+  const id = titleId ?? own;
   return (
-    <div className="pl" ref={ref} data-testid={testId}>
+    <section className="pl" aria-labelledby={id} data-testid={testId}>
       <header className={deeper ? "pl-head is-deeper" : "pl-head"}>
         {deeper ? <IconButton icon="back" label={t("settings")} onPress={() => go({ page: "settings" })} /> : null}
-        <h1 id={titleId} tabIndex={-1}>{title}</h1>
+        <h1 id={id} tabIndex={-1}>{title}</h1>
         {acts ? <div className="pl-acts">{acts}</div> : null}
       </header>
       <div className="pl-rows">{children}</div>
-    </div>
+    </section>
   );
 }
 

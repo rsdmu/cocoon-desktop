@@ -99,7 +99,11 @@
     const next = words.filter(([, b]) => b.left >= box.right && b.top < y && b.bottom > y).sort((a, b) => a[1].left - b[1].left)[0];
     if (!next || next[1].left - box.right > 60) continue;
     const middle = (box.right + next[1].left) / 2;
-    if (next[1].left - box.right < 15.9) found.push(`too near: ${show(node)} and ${show(next[0])}`);
+    // Two acts on a ground of their own, neither of which decides against the other (« Add a folder », « Add a file »), may stand
+    // 8 px apart. One that is solid, that destroys or that is only its words keeps 16 px from any other: « Send » beside
+    // « Don't send », « Hold to delete » beside « Keep », « Accept all » beside « Reject all ».
+    const least = [node, next[0]].every((one) => one.matches(".ct-button-quiet")) ? 8 : 16;
+    if (next[1].left - box.right < least - 0.1) found.push(`too near: ${show(node)} and ${show(next[0])}`);
     for (let x = box.right + 1; x < next[1].left; x += 1) {
       const got = at(x, y);
       if ((got === next[0] && x < middle - 1) || (got === node && x > middle + 1)) {

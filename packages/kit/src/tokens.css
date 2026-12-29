@@ -66,6 +66,7 @@
 	--ct-h: 32px;
 	--ct-h-l: 40px;
 	--ct-h-row: 48px; /* the least of a row, of a toast */
+	--ct-gap-decide: 16px; /* between two acts that oppose each other, or one of which destroys or cannot be told by a ground: a hand that shakes does not take one for the other */
 	--ct-row-inset: 12px; /* the sides of a row: its ground goes past its words by as much */
 	--ct-h-row-table: 44px; /* a row of a table: rules, people, the log */
 	--ct-h-head: 48px; /* the head of a panel, of a dialog */

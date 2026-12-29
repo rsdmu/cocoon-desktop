@@ -8,11 +8,12 @@
 }
 
 .cv-review-all,
+.cv-review-both,
 .cv-review-one {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ct-space-1) var(--ct-space-2);
+  gap: var(--ct-space-1) var(--ct-gap-decide);
 }
 
 /* The one that is shown is decided at the right edge, where every question is. */
@@ -37,11 +38,11 @@
   white-space: nowrap;
 }
 
-/* On a phone they keep one line. */
+/* On a phone, where they are takes less room, so that all of them keep one line where they can. */
 @media (max-width: 760px) {
   .cv-review-all {
-    --ct-pad: var(--ct-space-2);
-    gap: 0;
+    --ct-pad: var(--ct-space-1h);
+    column-gap: 0;
   }
 }
 

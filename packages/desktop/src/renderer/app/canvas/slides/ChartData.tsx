@@ -67,9 +67,9 @@ export function ChartData({ chart, onChange }: { chart: ChartValue; onChange: (c
         </table>
       </div>
       <div className="cv-chartdata-foot">
-        <Button kind="plain" onPress={() => onChange({ ...chart, labels: [...labels, `${t("row")} ${labels.length + 1}`], series: values((list) => [...list, 0]) })}>{t("addItem")}</Button>
+        <Button onPress={() => onChange({ ...chart, labels: [...labels, `${t("row")} ${labels.length + 1}`], series: values((list) => [...list, 0]) })}>{t("addItem")}</Button>
         {chart.type !== "pie" && series.length < 6 && (
-          <Button kind="plain" onPress={() => onChange({ ...chart, series: [...series, { name: `${t("column")} ${series.length + 1}`, values: labels.map(() => 0) }] })}>{t("addSeries")}</Button>
+          <Button onPress={() => onChange({ ...chart, series: [...series, { name: `${t("column")} ${series.length + 1}`, values: labels.map(() => 0) }] })}>{t("addSeries")}</Button>
         )}
         {chart.type === "pie" && series.length > 1 && <p>{t("pieFirst")}</p>}
       </div>
