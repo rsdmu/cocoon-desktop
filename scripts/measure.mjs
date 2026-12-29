@@ -88,7 +88,7 @@ async function missing(cocoon, { size, trained, model }) {
   if (model !== "local") return trained ? "the scripted assistant has no trained file" : null;
   if ((await cocoon.status()).activeTier !== size) return "its files are not on this computer";
   const { error } = await cocoon.warmUp();
-  const engine = cocoon.engine();
+  const engine = await cocoon.engine();
   if (!engine) return `its engine did not start. ${error ?? ""}`.trim();
   if (Boolean(engine.training) === trained) return null;
   return trained ? "no trained file for it on this computer" : "its trained file cannot be put off";
@@ -114,7 +114,7 @@ async function measure(run, items, { model, models, timeoutMs }) {
       if (!have.size) fs.writeFileSync(about, JSON.stringify({ skipped }));
       return console.log(`${run.name}: ${skipped}`);
     }
-    const openedMs = Math.round(performance.now() - started), engine = cocoon.engine();
+    const openedMs = Math.round(performance.now() - started), engine = await cocoon.engine();
     const of = {
       model: engine ? nameOf(engine.model) : model, training: engine?.training ? nameOf(engine.training) : "none",
       computer: `${os.cpus()[0]?.model.trim()}, ${Math.round(os.totalmem() / 2 ** 30)} GB, ${os.type()} ${os.arch()}`,
@@ -126,7 +126,7 @@ async function measure(run, items, { model, models, timeoutMs }) {
     if (!have.size) fs.writeFileSync(about, JSON.stringify({ openedMs, day: new Date().toISOString().slice(0, 10), of, speed: engine ? await cocoon.speed() : null }, null, 2));
     for (const [n, item] of left.entries()) {
       const turns = await cocoon.ask(item);
-      const row = { id: item.id, asked: askedIn(item), family: item.family, task: item.task, target: item.target, turns, mb: cocoon.engine()?.mb, load: Math.round(os.loadavg()[0]), mark: markOf(item, turns) };
+      const row = { id: item.id, asked: askedIn(item), family: item.family, task: item.task, target: item.target, turns, mb: (await cocoon.engine())?.mb, load: Math.round(os.loadavg()[0]), mark: markOf(item, turns) };
       fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
       console.log(`${run.name} ${n + 1}/${left.length} ${item.task} ${item.target} ${turns.map((turn) => `${turn.status} ${turn.first}/${turn.ms} ms`).join(", ")}`);
     }

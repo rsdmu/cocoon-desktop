@@ -1,10 +1,12 @@
 // Cocoon as a person has it: the whole of it is started, and each case is asked in a conversation of its own.
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 
 const CLOSING_MS = 8_000;
+const listed = promisify(execFile);
 
 const words = (runs) => runs.map((run) => (run.bold ? `**${run.text}**` : run.text)).join("");
 const lines = (rows) => rows.map((row) => row.join(" | ")).join("\n");
@@ -38,11 +40,14 @@ function textOf(content) {
   }
 }
 
-/** The engine that this Cocoon started: its port, its memory in MB, its model and the trained file it was given, if any. */
-function engineOf(parent) {
-  const list = process.platform === "win32"
-    ? execFileSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object { "${parent} $([int]($_.WorkingSetSize/1KB)) $($_.CommandLine)" }`], { encoding: "utf8" })
-    : execFileSync("ps", ["-axww", "-o", "ppid=,rss=,args="], { encoding: "utf8", maxBuffer: 1 << 26 });
+/**
+ * The engine that this Cocoon started: its port, its memory in MB, its model and the trained file it was given, if any.
+ * Never while everything waits: the first PowerShell of a PC takes seconds, and Cocoon closes a connection left idle for five.
+ */
+async function engineOf(parent) {
+  const { stdout: list } = process.platform === "win32"
+    ? await listed("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object { "${parent} $([int]($_.WorkingSetSize/1KB)) $($_.CommandLine)" }`], { encoding: "utf8" })
+    : await listed("ps", ["-axww", "-o", "ppid=,rss=,args="], { encoding: "utf8", maxBuffer: 1 << 26 });
   for (const line of list.split("\n")) {
     const [, owner, kilobytes, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
     const port = Number(owner) === parent && /--port"?\s+"?(\d+)/.exec(args)?.[1];
@@ -181,7 +186,7 @@ export async function openCocoon({ repo, model, models, env, log, timeoutMs }) {
   return {
     status: () => call("GET", "/api/model"),
     engine: () => engineOf(program.pid),
-    speed: async () => speedOf(engineOf(program.pid)),
+    speed: async () => speedOf(await engineOf(program.pid)),
     /** The first answer opens the model. */
     warmUp: async () => (await talk(["Bonjour, dites simplement « prêt »."]))[0],
     async ask(item) {
