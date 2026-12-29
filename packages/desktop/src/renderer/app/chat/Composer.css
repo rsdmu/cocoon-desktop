@@ -74,7 +74,6 @@
 .ch-refusal,
 .ch-why {
   margin: 0;
-  padding-inline: var(--ct-space-1);
   font-size: var(--ct-text-s);
   line-height: var(--ct-leading-s);
   overflow-wrap: anywhere;
@@ -124,7 +123,6 @@
 
 .ch-count {
   margin: 0;
-  padding-inline: var(--ct-space-1);
   color: var(--ct-ink-2);
   font-size: var(--ct-text-xs);
   font-variant-numeric: tabular-nums;

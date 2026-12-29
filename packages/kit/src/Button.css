@@ -16,6 +16,7 @@
 /* At the end of a line that says so, the word itself stands on the edge, not its padding. */
 .ct-act:last-child:has(> :is(.ct-button-plain, .ct-button-danger)) {
   margin-inline-end: var(--ct-bare-end);
+  max-width: calc(100% - var(--ct-bare-end));
 }
 
 .ct-act:first-child:has(> :is(.ct-button-plain, .ct-button-danger)) {
