@@ -1,6 +1,6 @@
 name: Office Files
 
-# The Excel, PowerPoint and Word files that Cocoon writes, read by Microsoft's own checker: what our own code reads back
+# The Excel and PowerPoint files that Cocoon writes, read by Microsoft's own checker: what our own code reads back
 # is no proof of what Office accepts.
 on:
   pull_request:
@@ -8,11 +8,11 @@ on:
     paths:
       - packages/adapters/office_python/**
       - packages/desktop/src/main/services/files/**
-      - tests/office_samples.py
+      - tests/office_*.py
       - scripts/office_check/**
       - .github/workflows/office-files.yml
   push:
-    branches: [main, lead/office-check]
+    branches: [main]
 
 permissions:
   contents: read
@@ -30,10 +30,6 @@ jobs:
       - name: Make the files, and save each one through Cocoon
         run: |
           pip install -e ".[dev]"
-          python -W ignore tests/office_samples.py office-files
-      - name: ONCE, to know the checker - the files that Excel and PowerPoint refused
-        run: |
-          pytest -q tests/test_excel_extras.py tests/test_pptx_order.py --basetemp="$PWD/refused" -p no:cacheprovider
-          dotnet run --project scripts/office_check -- "$PWD/refused" || true
+          for made in tests/office_*.py; do python -W ignore "$made" office-files; done
       - name: Read them with the Open XML SDK
         run: dotnet run --project scripts/office_check -- "$PWD/office-files"
