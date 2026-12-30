@@ -16,15 +16,14 @@ const DONE_AS_IT_IS = /\b(?:correct\w*|proofread\w*|fix\w*|spelling|typos?|corri
 const ONE_LINE = /\b(?:subject|title|heading|headline|objet|titre|en-tete)\b/;
 const MAY_STAY = /\b(?:if (?:not|needed|necessary|need be|it (?:is|needs))|si (?:besoin|necessaire|non|ce n'est|c'est)|au besoin)\b/;
 /**
- * « Make it friendlier » is not done when the same letter comes back. « Put the date at the top » may be: it was there.
- * Only what is asked of the manner or the length is asked again.
+ * « Make it friendlier » is not done when the same letter comes back, nor « shorter » when it is as long as before.
+ * « Put the date at the top » may be: it was there. Asked for both, it is judged on how it sounds.
  */
-export function wantsAnother(request: string): boolean {
+export function asksOfSound(request: string): "manner" | "length" | null {
   const asked = request.replace(/[«“"][^«»“”"]*[»”"]/g, " ");
-  return (TOO_LONG.test(asked) || ON_MANNER.test(asked)) && !DONE_AS_IT_IS.test(asked) && !ONE_LINE.test(asked) && askedLanguage(request) === null && !MAY_STAY.test(asked);
+  if (DONE_AS_IT_IS.test(asked) || ONE_LINE.test(asked) || askedLanguage(request) !== null || MAY_STAY.test(asked)) return null;
+  return ON_MANNER.test(asked) ? "manner" : TOO_LONG.test(asked) ? "length" : null;
 }
-
-export const asksShorter = (request: string): boolean => TOO_LONG.test(request.replace(/[«“"][^«»“”"]*[»”"]/g, " "));
 
 const count = (blocks: Block[]): string[] => blocks.flatMap((block) => words(blockText(block)));
 /** The text that these changes would make. The subject of an email is no part of its length. */
@@ -34,25 +33,27 @@ const after = (blocks: Block[], edits: Edit[]): Block[] => {
 };
 
 /**
- * Whether the letter that these changes would make is the one that was there: no shorter when that was asked, or the
- * same words in the same order, with two paragraphs joined or its title put on top.
+ * Whether the letter that these changes would make is the one that was there: the same words in the same order, with two
+ * paragraphs joined or a title put on top; and no shorter, when only that was asked.
  */
 export function isSameLetter(blocks: Block[], edits: Edit[], request: string, title: string): boolean {
-  const [old, fresh] = [count(blocks), count(after(blocks, edits))];
-  if (asksShorter(request)) return fresh.length >= old.length;
-  const named = words(title).join(" ");
+  const now = after(blocks, edits);
+  const [old, fresh] = [count(blocks), count(now)];
   const [was, is] = [old.join(" "), fresh.join(" ")];
-  return is === was || is === `${named} ${was}`;
+  // A title that nobody asked for makes no letter friendlier.
+  const untitled = now[0]?.type === "heading" ? count(now.slice(1)).join(" ") : null;
+  if ([is, untitled].includes(was) || is === `${words(title).join(" ")} ${was}`) return true;
+  if (asksOfSound(request) !== "length" || fresh.length < old.length) return false;
+  // « It's too long, and the date is May 4 »: the date is changed, whatever the length.
+  const [there, asked] = [new Set(old), new Set(words(request))];
+  return !fresh.some((word) => !there.has(word) && asked.has(word));
 }
 
-/**
- * What a passage asked for alone may become: fewer words when that was asked, and never the rest of the letter, which a
- * model that gave it back once may give back again.
- */
-export function ofItsOwn(blocks: Block[], block: Block, edits: Edit[], shorter: boolean): Edit[] {
+/** What a passage asked for alone may become: never the rest of the letter, which a model that gave it back once may give back again. */
+export function ofItsOwn(blocks: Block[], block: Block, edits: Edit[]): Edit[] {
   const [old, fresh] = [count([block]), count(after([block], edits))];
   const said = ` ${fresh.join(" ")} `;
   const others = blocks.some((one) => one.id !== block.id && count([one]).length > 3 && said.includes(` ${count([one]).join(" ")} `));
   // « Subject : The visit » and « Subject: The visit » are the same words.
-  return others || fresh.join(" ") === old.join(" ") || (shorter && fresh.length >= old.length) ? [] : edits;
+  return others || fresh.join(" ") === old.join(" ") ? [] : edits;
 }

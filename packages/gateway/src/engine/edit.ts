@@ -16,7 +16,7 @@ import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { dollarsIn, numbersIn, type Edit } from "./sheets.js";
-import { asksShorter, isSameLetter, ofItsOwn, wantsAnother } from "./sameLetter.js";
+import { asksOfSound, isSameLetter, ofItsOwn } from "./sameLetter.js";
 import { asksOnlySubject, subjectIn } from "./subject.js";
 import { withoutTopic } from "./topic.js";
 import { takeIn } from "./waiting.js";
@@ -207,7 +207,9 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
     const edits = await editWhole(run, doc, blocks, material);
     took = Date.now() - began;
     const safe = edits && compared(run, doc, blocks, edits, material);
-    same = safe !== null && !safe.refused.length && shape !== "insert" && wantsAnother(asks) && isSameLetter(blocks, safe.edits, asks, doc.title);
+    same = safe !== null && !safe.refused.length && shape !== "insert" && asksOfSound(asks) !== null && isSameLetter(blocks, safe.edits, asks, doc.title);
+    // It says all it had to say in as many words: there is nothing to propose, and a second wait gives nothing shorter.
+    if (same && asksOfSound(asks) === "length") return propose(run, doc, []);
     if (safe && !same && (safe.edits.length || !safe.refused.length)) return propose(run, doc, safe.edits, safe.notes);
     // Nothing of it can be kept, or « make it friendlier » got the same letter back: the next way asks passage by
     // passage, for those that the model wanted to change when there are some.
@@ -221,7 +223,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const asked = plain(run.request);
   const all = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
   const sentences = refused.length ? all.filter((i) => refused.includes(blocks[i]!.id)) : all;
-  const targets = picked.length ? picked : shape === "whole" || written.length === 1 || (same && asksShorter(asks)) ? (sentences.length ? sentences : written) : [];
+  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
   if (targets.length) return same ? askAgain(run, doc, blocks, targets, material, took) : rewriteAll(run, doc, blocks, targets, picked.length > 0, material);
 
@@ -411,12 +413,11 @@ const LEAST_MS = 2000;
  */
 async function askAgain(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], material: Material, took: number): Promise<void> {
   const step = run.live.step("write", STEP.editing(doc.title));
-  const shorter = asksShorter(plain(run.input.text));
   const late = new AbortController();
   const timer = setTimeout(() => late.abort(), Math.max(LEAST_MS, took * AS_LONG));
   const signal = AbortSignal.any([run.signal, late.signal]);
   const edits = new Map<number, Edit[]>();
-  const keep = (i: number, found: Edit[]) => edits.set(i, ofItsOwn(blocks, blocks[i]!, found, shorter));
+  const keep = (i: number, found: Edit[]) => edits.set(i, ofItsOwn(blocks, blocks[i]!, found));
   // Whole, or up to where it was when its time was over.
   const write = async (format: "blocks" | "passage", given: string): Promise<{ text: string; whole: boolean }> => {
     const voice = voiceOf(run, format);
@@ -431,8 +432,8 @@ async function askAgain(run: Run, doc: CanvasDoc, blocks: Block[], targets: numb
     }
   };
   try {
-    // « Thank you. » has nothing to lose, and little to be warmer with.
-    const worth = targets.filter((i) => saysSomething(blocks[i]!, shorter ? 10 : 6));
+    // « Thank you. » has little to be warmer with.
+    const worth = targets.filter((i) => saysSomething(blocks[i]!, 6));
     if (worth.length > 1) {
       const { text, whole } = await write("blocks", fence(doc.title, worth.slice(0, MAX_AGAIN).map((i) => label(blocks[i]!, i)).join("\n")));
       run.cut = !whole;
