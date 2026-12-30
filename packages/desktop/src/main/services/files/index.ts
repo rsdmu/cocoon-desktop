@@ -2,6 +2,7 @@ import path from "node:path";
 import type { AdapterBridge } from "../../adapterBridge.js";
 import type { LocalBackupManager } from "../../localBackup.js";
 import type { PermissionStore } from "../../permissions.js";
+import { Receipts } from "../../receipts.js";
 import type { FilesPort, GrantsPort, HostPort, SettingsPort, Vault } from "@cocoon/gateway";
 import { citationsOf, wordsOf } from "./extract.js";
 import { createMaker } from "./make.js";
@@ -24,7 +25,7 @@ interface FilesDeps {
 
 /** What the composition also needs: originals leave with the last document that names them, an index with its folder. */
 interface Files extends FilesPort {
-  forget: Stash["forget"];
+  forget(keysStillUsed: Set<string>, filesNamed: Set<string>): void;
   forgetRevoked: FolderSearch["forgetRevoked"];
 }
 
@@ -33,15 +34,19 @@ export function createFiles({ bridge, grants, permissions, backups, settings, ho
   const stash = createStash(dataDir, vault);
   const office = createOffice(bridge, stash);
   const { open, parse, readGranted } = createOpener({ grants, stash, office });
+  const receipts = permissions.handOver((older) => new Receipts(vault, older));
   const make = createMaker({ stash, office, host, settings, readGranted });
 
   return {
-    ...createSaver({ grants, permissions, backups, settings, make }),
-    forget: stash.forget,
+    ...createSaver({ grants, receipts, backups, settings, make }),
+    forget(keysStillUsed, filesNamed) {
+      stash.forget(keysStillUsed);
+      receipts.tidy(backups.kept(), filesNamed);
+    },
     open: (file) => open(file, true),
     receipts(file) {
       const kept = backups.kept();
-      return permissions.listRevisions(file).map((r) => (kept.has(r.revisionId) ? r : { ...r, backupPath: null }));
+      return receipts.of(file).map((r) => (kept.has(r.revisionId) ? r : { ...r, backupPath: null }));
     },
     copies: () => backups.size(),
     deleteCopies: () => backups.clear(),

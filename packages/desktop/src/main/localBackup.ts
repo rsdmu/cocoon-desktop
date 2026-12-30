@@ -11,6 +11,7 @@ export interface FileFingerprint {
 }
 
 const FOLDER = "backups";
+const UNFINISHED = "unfinished";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The name of a revision holds its time. Earlier versions wrote the name of the file after it. */
 const REVISION = /^(?:rev|restore)-(\d+)(?:-[0-9a-f]{8})?(?=-|$)/;
@@ -28,6 +29,39 @@ export class LocalBackupManager {
     private readonly vault: Vault,
   ) {
     this.sealOlder(path.join(path.resolve(dataDir), FOLDER));
+    this.sweepUnfinished();
+  }
+
+  /**
+   * A whole copy, in clear, stands beside the file it is for until it takes its place. It goes whatever happens; the
+   * place is noted first, so that one left by a power failure goes at the next start.
+   */
+  beside<T>(folder: string, bytes: Buffer, place: (temporary: string) => T): T {
+    const id = crypto.randomUUID();
+    const temporary = path.join(folder, `.${id}.cocoon.tmp`);
+    this.vault.writeBytes(`${UNFINISHED}/${id}`, Buffer.from(temporary));
+    try {
+      fs.writeFileSync(temporary, bytes);
+      return place(temporary);
+    } finally {
+      this.dropUnfinished(`${UNFINISHED}/${id}`, temporary);
+    }
+  }
+
+  private dropUnfinished(name: string, temporary: string): void {
+    try {
+      fs.rmSync(temporary, { force: true });
+      this.vault.remove(name);
+    } catch (error) {
+      console.error("[files] a half-written copy could not be deleted: it is tried again at the next start", error);
+    }
+  }
+
+  private sweepUnfinished(): void {
+    for (const name of this.vault.list(UNFINISHED)) {
+      const temporary = this.vault.readBytes(name)?.toString("utf8") ?? "";
+      if (path.basename(temporary) === `.${name.slice(UNFINISHED.length + 1)}.cocoon.tmp`) this.dropUnfinished(name, temporary);
+    }
   }
 
   /** The first versions left the backups in clear on the disk. */
@@ -172,11 +206,11 @@ export class LocalBackupManager {
         typeof params.content === "string"
           ? Buffer.from(params.content, "utf-8")
           : params.content;
-      const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.cocoon.tmp`;
-      fs.writeFileSync(tmpPath, buffer);
-      // Who may read the file does not change.
-      if (fs.existsSync(targetPath)) fs.chmodSync(tmpPath, fs.statSync(targetPath).mode & 0o777);
-      fs.renameSync(tmpPath, targetPath);
+      this.beside(path.dirname(targetPath), buffer, (temporary) => {
+        // Who may read the file does not change.
+        if (fs.existsSync(targetPath)) fs.chmodSync(temporary, fs.statSync(targetPath).mode & 0o777);
+        fs.renameSync(temporary, targetPath);
+      });
 
       return {
         targetPath,
@@ -205,9 +239,7 @@ export class LocalBackupManager {
       const { backupPath: preRestoreBackup, previousSha256 } =
         this.createBackupIfExists(targetPath, restoreRevisionId);
 
-      const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.restore.tmp`;
-      fs.writeFileSync(tmpPath, backupData);
-      fs.renameSync(tmpPath, targetPath);
+      this.beside(path.dirname(targetPath), backupData, (temporary) => fs.renameSync(temporary, targetPath));
 
       return {
         targetPath,

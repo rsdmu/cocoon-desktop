@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { CanvasDoc, EditReceipt, SaveInput } from "@cocoon/shared";
 import type { LocalBackupManager } from "../../localBackup.js";
-import type { PermissionStore } from "../../permissions.js";
+import type { Receipts } from "../../receipts.js";
 import type { FilesPort, GrantsPort, Images, SettingsPort } from "@cocoon/gateway";
 import { safeName, type Make } from "./make.js";
 import { isRefusal } from "./office.js";
@@ -13,13 +13,13 @@ import { fail } from "./refusals.js";
 /** Writes to the person's folders: a copy never replaces, a replacement always keeps a backup. */
 export interface SaverDeps {
   grants: GrantsPort;
-  permissions: PermissionStore;
+  receipts: Receipts;
   backups: LocalBackupManager;
   settings: SettingsPort;
   make: Make;
 }
 
-export function createSaver({ grants, permissions, backups, settings, make }: SaverDeps): Pick<FilesPort, "save" | "restore"> {
+export function createSaver({ grants, receipts, backups, settings, make }: SaverDeps): Pick<FilesPort, "save" | "restore"> {
   /** Where a copy goes: a folder, a full path, or the save folder. */
   function copyTarget(input: SaveInput, fileName: string): { folder: string; name: string } {
     const asked = input.path?.trim() ? path.resolve(input.path) : grants.saveFolder();
@@ -34,9 +34,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
     fs.mkdirSync(folder, { recursive: true });
     const ext = path.extname(name);
     const base = path.basename(name, ext);
-    const temporary = path.join(folder, `.${crypto.randomUUID()}.cocoon.tmp`);
-    fs.writeFileSync(temporary, bytes);
-    try {
+    return backups.beside(folder, bytes, (temporary) => {
       for (let n = 1; n < 1000; n += 1) {
         const target = grants.assert(path.join(folder, n === 1 ? name : `${base} (${n})${ext}`), "write");
         try {
@@ -53,9 +51,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
         }
       }
       throw fail.notWritten();
-    } finally {
-      fs.rmSync(temporary, { force: true });
-    }
+    });
   }
 
   async function overwrite(doc: CanvasDoc, input: SaveInput, expected: string | null, summary: string, images: Images, original?: () => Buffer | null): Promise<EditReceipt> {
@@ -68,7 +64,7 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
       const now = backups.fingerprintFile(target);
       if (!now) throw fail.missing(name);
       // Without a known fingerprint, only a file that Cocoon itself wrote last may be replaced.
-      if (now.sha256 !== (expected ?? permissions.listRevisions(target)[0]?.newSha256)) throw fail.changed(name);
+      if (now.sha256 !== (expected ?? receipts.of(target)[0]?.newSha256)) throw fail.changed(name);
       return now;
     };
     check();
@@ -108,19 +104,19 @@ export function createSaver({ grants, permissions, backups, settings, make }: Sa
           unsupportedWarnings: made.warnings.map((w) => w[locale]),
         };
       }
-      permissions.recordReceipt(receipt);
+      receipts.record(receipt);
       return receipt;
     },
 
     async restore(receipt) {
       // Only the receipt kept here is believed: the one in a request could name any two files.
-      const known = permissions.getRevision(receipt.revisionId);
+      const known = receipts.get(receipt.revisionId);
       if (!known || !backups.kept().has(known.revisionId)) throw fail.noBackup();
       grants.assert(known.targetPath, "write");
       const restored = await backups.restoreFromReceipt(known).catch((error: unknown) => {
         throw fail.notWritten(error);
       });
-      permissions.recordReceipt(restored);
+      receipts.record(restored);
       return restored;
     },
   };
