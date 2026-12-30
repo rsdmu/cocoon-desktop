@@ -24,7 +24,7 @@ function canonicalToken(value: string): string {
 /**
  * Registry of {@link ModelAdapter} implementations keyed by `adapter.id`.
  *
- * Ships with the models of Cocoon and Cocoon Max and the `generic-gguf` fallback;
+ * Ships with the models of Cocoon Silk and Cocoon Wing and the `generic-gguf` fallback;
  * {@link register} adds one for another GGUF checkpoint.
  */
 export class ModelAdapterRegistry {

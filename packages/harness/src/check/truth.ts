@@ -2,6 +2,7 @@ import type { Brief, Check, Fact, Finding, Lang, Span, TaskKind } from "../types
 import type { Reader } from "./index.js";
 import { agrees, isExact, ledger, placed, spelled, type Placed } from "./match.js";
 import { shown } from "./shown.js";
+import { askedFor, freed, isAskedFor } from "./sums.js";
 import { allSources, finding, fold, holding, overlap, place, stems } from "./text.js";
 import { worked } from "./worked.js";
 
@@ -30,8 +31,11 @@ function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
   const known = [...facts, ...(brief.told?.facts ?? [])];
   const spans = place(draft, reader.sentences(draft));
   const all = placed(reader, draft, brief.task.out);
+  const free = freed(brief, facts, all, draft);
+  const results = askedFor(brief);
   return all.flatMap((one) => {
     const { fact, span } = one;
+    if (free?.has(one) || isAskedFor(fact, results)) return [];
     const around = holding(spans, span) ?? span;
     // « 9 h » alone is an hour or a length: one reading that holds is enough.
     if (!fact.certain && all.some((other) => other.span.start === span.start && known.some((f) => agrees(other.fact, f)))) return [];

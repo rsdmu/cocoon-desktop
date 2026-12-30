@@ -5,7 +5,7 @@
 
 export type LocaleCode = "en" | "fr";
 
-/** « Cocoon » is medium, « Cocoon Max » is large. */
+/** « Cocoon Silk » is medium, « Cocoon Wing » is large. */
 export type TierId = "medium" | "large";
 
 export type PlatformId =

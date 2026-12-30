@@ -68,6 +68,17 @@ const TALE = /\b(?:poems?|story|stories|songs?|poemes?|histoires?|contes?|chanso
 /** « Ten tables and forty chairs », « write to the hall »: tables to sit at, or a message to write. */
 const NOT_A_TABLE = /\b(?:chairs?|chaises?|seats?|nappes?|tablecloths?)\b|\b(?:write|ecris|ecrivez|ecrire) (?:to|a|aux?) /;
 const MAKE_TABLE = new RegExp(`${MAKE.source}(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${N_TABLE.source}`);
+/** « Make a spreadsheet: rent 950, food 420. What is left? »: the question is one that the sheet answers. */
+const SHEET_FIRST = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}(?:${N_SHEET.source}|${N_TABLE.source})(?! (?:of contents|des matieres|reservations?|bookings?|cloths?|settings?|runners?|for \\d+ (?:people|persons|guests)|pour \\d+ (?:personnes|convives)))[^?]*[:,.;][^?]*\\?\\s*$`);
+/** « Split it », « show it »: something is asked to be made of the figures. */
+const WORKS_OUT = new RegExp(
+  String.raw`^(?:with|avec)\b|(?:^|[,;:]\s*|\b(?:and|then|et|puis)\s+)(?:(?:split|divide|share|add|ajoute[rz]?|calculate|work out|partage[rz]?|divise[rz]?|reparti(?:s|r|ssez)|calcule[rz]?)\b` +
+    // « Give me a shorter version », « put this in plain words »: only the figures, or « it », are put in a table.
+    String.raw`|(?:show|give|put|list)(?: me| us)? (?:it|them|these|those|everything|all of (?:it|them)|(?:the|our|my|these|those|all(?: the)?) (?:amounts?|figures?|numbers?|shares?|costs?|prices?|hours?|items?|expenses?|sums?|results?|discounts?))\b` +
+    String.raw`|(?:montre[rz]?|donne[rz]?|mets|mettez|presente[rz]?|affiche[rz]?)(?:[- ](?:moi|nous))?[- ](?:les?|la|ca|cela|tout|(?:les|ces|nos|mes) (?:montants?|chiffres?|parts?|couts?|prix|heures?|depenses?|sommes?|resultats?|rabais))(?=[\s,.;:]|$)(?! (?:texte|phrase|lettre|courriel|message|paragraphe|liste)))`,
+);
+/** « Split 90 $ between Ana and Ben, show it with a total line »: only a table has such a line. */
+const TOTAL_LINE = /\b(?:with|and|add|includ(?:e|ing)|avec|et|ajoute[rz]?|inclu\w*) (?:an? |the |une |la )?(?:totals? (?:line|row)|(?:line|row) (?:for|with|of) the totals?|(?:ligne|rangee) (?:de |du |des |pour le |avec le )?tota(?:l|ux))\b/;
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
 const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`;
 const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${OWN}`);
@@ -193,7 +204,7 @@ function isQuestion(text: string): boolean {
   return wantsWords(t) || QUESTION.test(t) || (/\?\s*$/.test(t) && t === fold(text).trim());
 }
 
-export function decideJob(input: IntentInput): Job {
+function decided(input: IntentInput): Job {
   const t = plain(input.text);
   const kind: DocKind | null = input.doc?.content.kind ?? null;
   const file = !kind && input.attachments.length === 1 ? editableKind(input.attachments[0]!) : null;
@@ -287,6 +298,24 @@ export function doubtOf(job: Job, input: IntentInput, open: string): Job | null 
   const said = saidOf(input.text);
   if (said !== "order" && !(said === "fact" && isAbout(input.text, open))) return null;
   return changeOf(kind);
+}
+
+/**
+ * What would only be answered in the conversation, though a table is ordered: « Make a spreadsheet: … What is left? »,
+ * « … show it with a total line ». Whatever is another work stays that work.
+ */
+function ordersTable({ text, doc, attachments, shortcut }: IntentInput): boolean {
+  if (doc || attachments.length || shortcut) return false;
+  const t = plain(text);
+  if (/\b(?:remember|souviens|souvenez|retiens|retenez|rappelle-toi)\b/.test(t) || N_DOC.test(t) || N_SLIDES.test(t) || N_EMAIL.test(t) || TALE.test(t)) return false;
+  if (SHEET_FIRST.test(t) && /\d/.test(t)) return true;
+  // The sentence with the total line is an order, and no question about it.
+  return /\d/.test(t) && t.split(/(?<=[.!?])\s+/).some((one) => TOTAL_LINE.test(one) && !/\?\s*$|^(?:how|what|why|where|when|comment|pourquoi|ou|quand|qu')\b/.test(one) && (WORKS_OUT.test(plain(one)) || MAKE.test(one)));
+}
+
+export function decideJob(input: IntentInput): Job {
+  const job = decided(input);
+  return job === "answer" && ordersTable(input) ? "new_sheet" : job;
 }
 
 /** The work that changes a document of this kind. */

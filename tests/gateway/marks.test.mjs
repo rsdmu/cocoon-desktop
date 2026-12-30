@@ -28,6 +28,13 @@ describe("bold and italic words", () => {
     assert.deepEqual(said("**one\ntwo**"), [":**one\ntwo**"]);
   });
 
+  it("with a <br> between them, are on two lines", () => {
+    const said = (text) => runsOf(text).map((r) => (r.bold ? `**${r.text}**` : r.text)).join("");
+    for (const text of ["Warmly,<br>Our team", "Warmly,<br/>Our team", "Warmly,<BR /> Our team", "Warmly, <br>Our team"]) assert.equal(said(text), "Warmly,\nOur team", text);
+    assert.equal(said("**Warmly,**<br>Our team"), "**Warmly,**\nOur team");
+    for (const text of ["Write the <br> tag here.", "Write `<br>` here.", "a < b", "<broad>"]) assert.equal(said(text), text);
+  });
+
   it("are read in a file as other programs write them", () => {
     const said = (text) => fileRunsOf(text).map((r) => `${r.bold ? "B" : ""}${r.italic ? "I" : ""}:${r.text}`);
     assert.deepEqual(said("un*believ*able, *file_name* and snake_case_name"), [":un", "I:believ", ":able, ", "I:file_name", ": and snake_case_name"]);
