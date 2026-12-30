@@ -6,7 +6,7 @@ import { letter, p, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
 const { foundNothing, isOfAnything, isOfWords, mayBeOfElsewhere } = await load("gateway/engine/asides.js");
-const { heldBy } = await load("gateway/engine/filesBefore.js");
+const { goesOn, heldBy } = await load("gateway/engine/filesBefore.js");
 const { decideJob } = await load("gateway/engine/intent.js");
 
 const HEATING = "Dear Mr. Roy, the heating in our apartment has been broken since Monday. Please send somebody before Friday.";
@@ -32,20 +32,38 @@ describe("a question beside the open text", () => {
     for (const request of ["What does « heating » mean?", "What does « RSVP » mean in this letter?", "What is a better word for « broken » in the first line?", "How is the plumber's name spelled?", "Is it Monday or Friday?", "Is there another word for broken?", "Is there a word missing?", "Is there an accent missing?"]) assert.ok(!isOfWords(request, holds), request);
   });
   it("of nothing in particular, is not asked of a draft", () => {
-    for (const request of ["Give me three ideas for a team lunch.", "Suggest a title for a newsletter about spring.", "Donne-moi une façon gentille de refuser une invitation.", "How does cc differ from bcc?", "Can I freeze cooked rice?", "What's a good opening for a speech?", "Quelle serait une bonne accroche pour un discours ?", "Explique-moi ce qu'est un bail", "Comment congeler du fromage ?"]) assert.ok(isOfAnything(request, holds), request);
-    for (const request of ["Give me two ideas for this letter.", "What would be a better opening for the letter?", "What's a good title for this?", "Explique-moi ce que dit la lettre", "How do I fix a broken radiator?", "How does it sound?", "Can I say it better?", "Is Friday soon enough?", "Give me three words that sum up the letter."]) assert.ok(!isOfAnything(request, holds), request);
+    for (const request of ["Give me three ideas for a team lunch.", "Suggest a title for a newsletter about spring.", "Donne-moi une façon gentille de refuser une invitation.", "How does cc differ from bcc?", "What's a good opening for a speech?", "Quelle serait une bonne accroche pour un discours ?", "Explique-moi ce qu'est un bail", "Comment congeler du fromage ?"]) assert.ok(isOfAnything(request, holds), request);
+    for (const request of ["Give me two ideas for this letter.", "What would be a better opening for the letter?", "What's a good title for this?", "Explique-moi ce que dit la lettre", "Are pets allowed?", "Are snacks provided?", "How do I fix a broken radiator?", "How does it sound?", "Can I say it better?", "Is Friday soon enough?", "Give me three words that sum up the letter."]) assert.ok(!isOfAnything(request, holds), request);
   });
   it("is asked again without the text when the text says nothing, unless it points at something", () => {
     for (const request of ["How many ounces are in a pound?", "When was the Eiffel Tower built?", "Pourquoi les feuilles tombent-elles en automne ?", "How long does it take to boil an egg?"]) assert.ok(mayBeOfElsewhere(request, false, held), request);
     for (const request of ["When is the deadline?", "What time does she arrive?", "Is my tone right?", "Any typos?", "Quelle est la date limite ?", "Did I say it clearly?", "Who signs?", "By whom was this written?", "Was anything forgotten?", "Ai-je oublié quelque chose ?", "How many people are coming?", "Could Mr. Roy take offence?"]) assert.ok(!mayBeOfElsewhere(request, false, held), request);
     // « It » of the hour, or of what the request itself speaks of, and not « it » of the letter.
-    for (const request of ["What time is it in Tokyo when it's noon here in Montreal?", "Is it safe or risky to reheat rice?", "My cat keeps sneezing, should I take it to the vet?", "My son hates math, how can I help him?", "Ça veut dire quoi, RSVP ?", "Je suis allergique aux noix, que puis-je mettre dans un gâteau ?", "Mon voisin fait du bruit la nuit, que faire ?", "Combien de temps se conserve le lait ouvert ?", "When do the clocks change?", "Thanks! Is it farther or further for distances?", "Quand change-t-on l'heure ?", "Quand plante-t-on les tomates ?"]) assert.ok(mayBeOfElsewhere(request, false, held), request);
-    for (const request of ["When is it?", "Is it ready to send?", "Is there a date on it?", "Is it polite or too blunt?", "Ça commence à quelle heure ?", "Est-ce que je suis trop direct ?", "Quand a lieu la fête ?", "What's the problem?", "Quand est mon rendez-vous ?", "Combien de temps dure la réunion ?", "When do classes start again?", "Is it signed or sealed?", "Is it Tuesday or Thursday?", "Is it formal or informal?", "Quand commencent les cours ?", "Quand part-on ?"]) assert.ok(!mayBeOfElsewhere(request, false, held), request);
+    for (const request of ["What time is it in Tokyo when it's noon here in Montreal?", "Is it safe or risky to reheat rice?", "My cat keeps sneezing, should I take it to the vet?", "My son hates math, how can I help him?", "Ça veut dire quoi, RSVP ?", "Je suis allergique aux noix, que puis-je mettre dans un gâteau ?", "Mon voisin fait du bruit la nuit, que faire ?", "Combien de temps se conserve le lait ouvert ?", "When do the clocks change?", "Thanks! Is it farther or further for distances?", "Which countries speak Portuguese?", "How many teaspoons go in a tablespoon?", "I always forget, how many feet are in a mile?", "Combien de pattes ont les araignées ?", "Rien à voir, mais quels pays parlent portugais ?", "Quand change-t-on l'heure ?", "Quand plante-t-on les tomates ?"]) assert.ok(mayBeOfElsewhere(request, false, held), request);
+    for (const request of ["When is it?", "Is it ready to send?", "Is there a date on it?", "Is it polite or too blunt?", "Ça commence à quelle heure ?", "Est-ce que je suis trop direct ?", "Quand a lieu la fête ?", "What's the problem?", "Quand est mon rendez-vous ?", "Combien de temps dure la réunion ?", "When do classes start again?", "Which day works best?", "How many chairs are needed?", "Who should I contact?", "Is there a dress code?", "Are pets allowed?", "Do guests have to register?", "Combien coûtent les billets ?", "Qui vient ?", "Faut-il s'inscrire ?", "Is it signed or sealed?", "Is it Tuesday or Thursday?", "Is it formal or informal?", "Quand commencent les cours ?", "Quand part-on ?"]) assert.ok(!mayBeOfElsewhere(request, false, held), request);
     // A file that somebody wrote is held to more.
     assert.ok(!mayBeOfElsewhere("What is the penalty for a late payment?", true, held));
     assert.ok(mayBeOfElsewhere("How many cups are in a litre?", true, held));
     for (const nothing of ["The documents do not say.", "The provided passages do not answer the question. The closest thing is [1].", "Comment s’écrit « accueil » ? Les passages ne répondent pas à cette question.", "La salle n’est pas indiquée. [1] dit que la réunion est terminée.", "No. The passages do not mention it.", "It is Lima. The passages do not say so.", "Lima. The passages do not mention it [1].", "No. The passages do not mention [1] any accent."]) assert.ok(foundNothing(nothing), nothing);
     for (const answer of ["Four adults are needed [1]. The passages do not mention the printer.", "It was not repaired before Friday [1].", "No, the rent is due on Friday [1].", "Occupied."]) assert.ok(!foundNothing(answer), answer);
+  });
+  it("that yes or no would answer reads the draft first, whatever words it takes", async () => {
+    const PICNIC = "You are invited to our summer picnic on Saturday, from noon to 4 p.m. at Elm Park. Hot dogs and lemonade are on us. Please leave pets at home.";
+    const at = heldBy(PICNIC);
+    for (const request of ["Can I bring my dog?", "Do I need an umbrella?", "Are bikes ok?", "Are cats accepted?", "Will there be a raffle?", "Is there wheelchair access?", "Can Marie come too?", "What do people wear?", "Which band plays first?", "What if I am late?", "Peut-on fumer ?", "Est-ce que les chats sont acceptés ?", "Y aura-t-il de la musique ?", "Un enfant de dix ans serait-il accepté ?", "On s'habille comment ?", "Les voisins sont invités aussi ?", "S'il neige, on annule ?", "If it snows, is it cancelled?", "Et mon chien, il peut venir ?", "The food is free?", "How many tables are there?", "C'est combien la soirée ?"]) {
+      assert.ok(!isOfAnything(request, (words) => at(words) > 0), request);
+      for (const isFile of [true, false]) assert.ok(!mayBeOfElsewhere(request, isFile, at), request);
+    }
+    // True or false wherever it is asked: the draft is read, and it may be asked again without it.
+    for (const request of ["Can I freeze cooked rice?", "Do cats dream?", "Is a tomato a fruit?", "Is it rude to eat with your hands?", "Faut-il un visa pour aller au Japon ?", "Les serpents dorment-ils ?", "My cat keeps sneezing, should I take it to the vet?", "C'est quand la fête des Pères ?"]) {
+      assert.ok(!isOfAnything(request, (words) => at(words) > 0), request);
+      assert.ok(mayBeOfElsewhere(request, false, at), request);
+    }
+    const model = silk(true);
+    const box = setup({ model });
+    box.start({ kind: "text", blocks: [p("b1", PICNIC)] });
+    await box.ask("Are cats accepted?");
+    assert.match(model.asked.join("\n"), /leave pets at home/);
   });
   it("a rewriting whose first words say that something was not mentioned is kept", async () => {
     const model = silk();
@@ -172,6 +190,8 @@ describe("what was told long before in the conversation", () => {
       [note, "Our coach is Mr. Delgado.", "Write two lines to our coach, to ask him to move practice to Monday.", true],
       [note, "Hello.", "Écris un mot à ma voisine pour la remercier de son aide", true],
       [note, "Hello.", "J'ai aussi besoin d'un rappel pour les bénévoles", true],
+      [note, "Hello.", "Write a short line for my niece's graduation card", true],
+      [note, "Hello.", "Write a line for the second paragraph", false],
       [note, "Hello.", "Write to the staff to tell them about it", false],
       [note, "The store closes on Sunday.", "Write to them that we are sorry.", false],
       [NOTE, "Our coach is Mr. Delgado.", "Write him that it is urgent.", false],
@@ -186,5 +206,19 @@ describe("what was told long before in the conversation", () => {
       const said = await box.ask(asked);
       assert.equal(said.docId !== doc.id, leaves, asked);
     }
+  });
+  it("beside a text with amounts of its own, « what do I pay? » is asked of it", async () => {
+    const model = silk();
+    const box = setup({ model });
+    box.start(NOTE);
+    await box.ask("Swimming lessons cost 12 dollars a week.");
+    const from = model.asked.length;
+    await box.ask("What do I pay in all?");
+    assert.match(model.asked.slice(from).join("\n"), /heating in our/);
+  });
+  it("a thing of its own does not carry the last question with it", () => {
+    const last = "Que veut dire « pi² » ?\n« pi² » désigne le nombre pi multiplié par lui-même.";
+    for (const request of ["Un nom de chat ?", "Donne-moi un nom de chat, s'il te plaît", "Give me a cat name please", "Il me faut un nom de chat", "Ça se mange cru, le navet ?"]) assert.ok(!goesOn(request, last), request);
+    for (const request of ["Et pour trois carrés ?", "Pourquoi ?", "Plus court", "Plus court, svp", "C'est vrai ?", "Un autre exemple ?"]) assert.ok(goesOn(request, last), request);
   });
 });

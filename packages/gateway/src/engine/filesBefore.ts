@@ -1,5 +1,5 @@
 import { leaning, type LocalModel } from "@cocoon/harness";
-import { LEAD, isOfWords } from "./asides.js";
+import { LEAD, asksItsOwn, isOfWords } from "./asides.js";
 import { clip, fold, listOf, stem, words } from "./language.js";
 import { saidOf } from "./orders.js";
 
@@ -55,7 +55,10 @@ export function isAbout(request: string, files: string, open: string | null): bo
 }
 
 /** Does a request go on with what was said just before? If not, the task of before is over. */
-export const goesOn = (request: string, said: string): boolean => needsReading(request) && isAbout(request, said, null);
+export function goesOn(request: string, said: string): boolean {
+  const bare = request.replace(/(?<![,\s])[,\s]+(?:s['’]il (?:te|vous) pla[iî]t|svp|stp|please|merci(?: d['’]avance)?)[\s.!]*(?=\?|$)/i, "");
+  return needsReading(request) && isAbout(bare, said, null) && !(asksItsOwn(bare) && heldBy(said)(bare) === 0);
+}
 
 /** What one does in any kitchen and no paper says: « sublet », « repair », « paint » and « add someone » are not here. */
 const AT_HOME =

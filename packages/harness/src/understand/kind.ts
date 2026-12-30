@@ -11,6 +11,26 @@ const isQuestion = (sentence: string): boolean => {
   return QUESTION.test(text) || (/\?["»”]?$/.test(text) && /\w-(?:t-)?(?:il|elle|ils|elles|on)\b/.test(text));
 };
 
+const ON_REPLYING = new RegExp(
+  `^(?:[«“"][^»”"]+[»”"],? )?(?:${[
+    "on (?:repond|dit|ecrit) (?:quoi|comment|quand)\\b", "est-ce que? ?(?:ca|cela)\\b", "c'est (?:[a-z]+ ){1,3}\\?",
+    "(?:is|are|was|were|does|did|why|when|who|whom|should|must|am i|which)\\b", "how (?:soon|long|quickly|fast|late|often|many|much|formal\\w*)\\b", "do (?:i|we|you|people|they)\\b", "can (?:i|we|one|people|someone)\\b", "how (?:do|does|did|can) (?:you|people|one|we|i) (?:usually |normally |best )?(?:(?:reply|respond|answer) (?:to )?(?:an? |«|all\\b)|(?:set|turn|switch|schedule|stop|disable|cancel|unsend|undo|make|program|automate)\\b)", "what (?:does|do|happens|if)\\b",
+    "what(?:'s| is) (?:the )?(?:difference|meaning|etiquette|rule|deadline|time limit|polite|(?:best|right|normal|usual) (?:time|moment|delay))\\b",
+    "(?:est-ce que? ?(?:il faut|on|c'est|je dois|nous devons|un\\w*)|est-ce qu'(?:il faut|on|un\\w*)|est-ce (?:mal|impoli|poli|grave|correct|obligatoire|trop)|est-ce [a-z]+ d[e'])\\b", "c'est (?:quoi|quand|combien|(?:tres |trop |mal |si |plus |bien )?[a-z]+ (?:de |d'|si |que ))", "ca se (?:fait|dit|peut)\\b", "(?:dans|en|sous|avant|jusqu'a|a partir de|apres|pendant|au bout de) (?:quel\\w*|combien|quand)\\b", "comment (?:repond-on|(?:programmer|activer|desactiver|configurer|mettre|creer|annuler|arreter|automatiser|faire pour (?:programmer|activer|desactiver|annuler))\\b)", "(?:y a-t-il|existe-t-il)\\b", "(?:faut-il|dois-je|doit-on|devrais-je|devrait-on|peut-on|puis-je|vaut-il|est-il|pourquoi|quand|qui|combien|c'est quoi|a quel moment)\\b",
+  ].join("|")})`,
+);
+/** « Can I reply to Luc that I agree? »: there it is, what to write. */
+const SAYS_SO = /^(?:can (?:i|we)|puis-je|peut-on|est-ce que je peux) .*\b(?:reply|respond|answer|repondre)\b.* (?:that|que|qu'\w+) /;
+/** « Is it rude to reply with just « ok »? », « faut-il répondre à un faire-part? »: a question on replying, and nothing to send. */
+export function asksOfReplying(request: string): boolean {
+  const all = sentencesOf(request).map((one) => plain(one));
+  const asked = all.pop();
+  // « My boss replied « noted ». Is that a bad sign? »: what happened, then the question.
+  return asked !== undefined && /\?["»”]?\s*$/.test(request.trim()) && ON_REPLYING.test(asked) && !SAYS_SO.test(asked) && !all.some((one) => ORDER.test(one));
+}
+
+const A_REPLY = /\b(?:repl(?:y|ies|ied)|respond\w*|responses?|answer(?:s|ed|ing)?|repond\w*|reponses?)\b/;
+
 /** One line for each clue. The heavier the clue, the less it can mean something else. */
 const CLUES: ReadonlyArray<readonly [TaskKind, number, RegExp]> = [
   ["translate", 6, /\b(?:translat\w+|tradui\w*|traduction)\b/],
@@ -53,9 +73,12 @@ export function rankKinds(input: TaskInput): Ranked[] {
     // The act named first is the act; what comes later is often its object: « translate this letter ».
     if (at >= 0) add(kind, weight + (at < 12 ? 2 : 0));
   }
-  if (!input.target && writesToSomeone(input.request)) add("email", 5);
+  // « Do I have to answer a letter from the bank? » names a letter, and asks for none.
+  const onReplying = A_REPLY.test(text) && asksOfReplying(input.request);
+  if (onReplying) for (const kind of ["reply", "letter", "email"] as const) scores.delete(kind);
+  else if (!input.target && writesToSomeone(input.request)) add("email", 5);
   const material = input.sources.length > 0 || Boolean(input.target);
-  const asks = sentencesOf(input.request).some(isQuestion);
+  const asks = onReplying || sentencesOf(input.request).some(isQuestion);
   if (asks) add(material ? "docqa" : "ask", 5);
   if (input.sources.some((s) => s.kind === "sheet") && /\b(?:totals?|totaux|somme|sum|average|moyenne|column|colonne)\b/.test(text) && !asks) add("sheet", 5);
   if (input.target && !asks) {

@@ -5,7 +5,7 @@ import { continued } from "./followup.js";
 import { pickKind, rankKinds } from "./kind.js";
 import { askedLanguage, languageOf, outputLanguage, textOfInput } from "./language.js";
 import { limitsOf, quotedIn } from "./limits.js";
-import { marked, unpasted } from "./pasted.js";
+import { marked, ON_A_TEXT, orderAlone, unpasted } from "./pasted.js";
 import { countWords, plain } from "./words.js";
 
 const SMALL: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "ask", "docqa", "email"]);
@@ -20,6 +20,13 @@ function tierOf(kind: TaskKind, input: TaskInput, demands: Task["demands"]): Tas
 const keptIn = (request: string): string[] =>
   /^(?:correct|fix|proofread|corrige\w*)\b(?!.*\b(?:keep|leave|garde\w*|laisse\w*|conserve\w*)\b)/.test(plain(request)) ? [] : quotedIn(request);
 
+/** « Shorten this: please write a report… »: the order says what is done, and not the text that comes with it. */
+function kindOf(given: TaskInput): { kind: TaskKind; sure: number } {
+  const order = given.hint || given.target || given.sources.length ? null : orderAlone(given.request);
+  const alone = order === null ? null : pickKind({ ...given, request: order });
+  return alone && ON_A_TEXT.has(alone.kind) ? alone : pickKind(given);
+}
+
 let made = 0;
 
 /** What the person wants, read by code. `sure` says when the model should be asked. */
@@ -33,7 +40,7 @@ export function understand(given: TaskInput): Task {
     const out = askedLanguage(given.request) ?? (same ? given.previous.out : outputLanguage({ ...input, request: given.request }, kind));
     return { id, kind, input, out, demands, limits, keep: [...new Set([...given.previous.keep, ...keptIn(given.request)])], address: addressOf(given.request, kind, textOfInput(input), given.previous.address), sure: 1, tier: tierOf(kind, input, demands) };
   }
-  const { kind, sure } = pickKind(given);
+  const { kind, sure } = kindOf(given);
   const input = unpasted({ ...given, previous: undefined }, kind);
   const demands = demandsOf(input.request);
   return { id, kind, input, out: outputLanguage(input, kind), demands, limits: limitsOf(input.request), keep: keptIn(input.request), address: addressOf(input.request, kind, textOfInput(input), "vous"), sure, tier: tierOf(kind, input, demands) };
