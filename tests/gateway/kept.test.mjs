@@ -22,7 +22,7 @@ async function edit(family, lines, request, ...answers) {
     if (op.op === "delete_block") out.splice(at, 1);
     if (op.op === "insert_block") out.splice(at + 1, 0, { id: op.block.id, line: words });
   }
-  return { lines: out.map(({ line }) => line), said, calls: model.calls.length };
+  return { lines: out.map(({ line }) => line), said, calls: model.calls.length, changed: box.docs.changeSets(id).at(-1)?.changes.length ?? 0 };
 }
 
 for (const family of ["glimmer", "inkling"]) describe(`what a change keeps, ${family}`, () => {
@@ -220,4 +220,14 @@ it("a line that is added may hold a new figure: it is named, for the person to c
   const got = await edit("inkling", LETTER, "Add a line about the parking", "Parking costs $6 behind the hall.");
   assert.ok(got.lines.includes("Parking costs $6 behind the hall."));
   assert.match(got.said, /\$6/);
+});
+
+it("the two lines that end a letter stay two lines, as the model is shown them", async () => {
+  const signed = ["Hi,", "Thank you for finishing the sky before the rain. The brushes wait for you on Thursday evening.", "Warmly,\nOur team"];
+  const warmer = "Thank you so much for finishing the sky before the rain. The brushes wait for you on Thursday evening.";
+  for (const family of ["glimmer", "inkling"]) {
+    const got = await edit(family, signed, "Make it warmer", `Hi,\n\n${warmer}\n\nWarmly,<br>Our team`);
+    assert.deepEqual(got.lines, ["Hi,", warmer, "Warmly,\nOur team"], family);
+    assert.equal(got.changed, 1, "the end is the same, and is no change");
+  }
 });

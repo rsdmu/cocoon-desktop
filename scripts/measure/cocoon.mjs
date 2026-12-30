@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { cellText } from "../../packages/shared/dist/index.js";
 
 const CLOSING_MS = 8_000;
 const listed = promisify(execFile);
@@ -17,9 +18,10 @@ function blockText(block) {
   return mark + words(block.runs);
 }
 const blocksText = (blocks) => blocks.map(blockText).join("\n\n");
-const cellText = (cell) => (cell?.formula ? `${cell.error ?? cell.value} {${cell.formula}}` : (cell?.error ?? cell?.value ?? ""));
-const sheetText = ({ name, rows, charts = [] }) =>
-  [name, lines(rows.map((row) => row.map(cellText))), ...charts.map((one) => `[${one.type} chart « ${one.title} »: ${one.labelsRange} by ${one.valuesRanges.join(", ")}]`)].join("\n");
+/** « 48,61 % », as the screen says it, and not 0.486075949367. The formula is beside it. */
+const cellSaid = (cell, locale) => cellText(cell, locale).replace(/[\u00a0\u202f]/g, " ") + (cell?.formula ? ` {${cell.formula}}` : "");
+const sheetText = ({ name, rows, charts = [] }, locale) =>
+  [name, lines(rows.map((row) => row.map((cell) => cellSaid(cell, locale)))), ...charts.map((one) => `[${one.type} chart « ${one.title} »: ${one.labelsRange} by ${one.valuesRanges.join(", ")}]`)].join("\n");
 const slideText = ({ title, bullets, bulletsRight = [], table, chart, notes }) =>
   [
     `## ${title}`, ...bullets.map((one) => `- ${one}`),
@@ -29,12 +31,14 @@ const slideText = ({ title, bullets, bulletsRight = [], table, chart, notes }) =
     ...(notes ? [`[speaker notes] ${notes}`] : []),
   ].join("\n");
 
-/** What a person reads in a document of any kind. */
-function textOf(content) {
+const HEAD = { en: { to: "To: ", subject: "Subject: " }, fr: { to: "À : ", subject: "Objet : " } };
+
+/** What a person reads in a document of any kind, on a Cocoon in this language. */
+export function textOf(content, locale) {
   switch (content.kind) {
     case "text": return blocksText(content.blocks);
-    case "email": return [content.email.to.length ? `To: ${content.email.to.join(", ")}` : "", `Subject: ${content.email.subject}`, "", blocksText(content.email.blocks)].join("\n").trim();
-    case "sheet": return content.sheets.map(sheetText).join("\n\n");
+    case "email": return [content.email.to.length ? HEAD[locale].to + content.email.to.join(", ") : "", HEAD[locale].subject + content.email.subject, "", blocksText(content.email.blocks)].join("\n").trim();
+    case "sheet": return content.sheets.map((one) => sheetText(one, locale)).join("\n\n");
     case "slides": return content.slides.map(slideText).join("\n\n");
     default: return "";
   }
@@ -110,7 +114,7 @@ async function connect(url) {
 }
 
 /** One request, as it is typed: what came back, and when its first useful words came. */
-async function say({ call, listeners }, sessionId, body, timeoutMs) {
+async function say({ call, listeners }, sessionId, body, timeoutMs, locale) {
   const started = performance.now();
   const since = () => Math.round(performance.now() - started);
   let first = null, id = null, end;
@@ -118,7 +122,7 @@ async function say({ call, listeners }, sessionId, body, timeoutMs) {
   // An event may come before the answer that names the message: it waits for it.
   const listen = async (event) => {
     await asked;
-    const filled = event.type === "doc" && event.sessionId === sessionId && event.by.author === "cocoon" && Boolean(textOf(event.doc.content).trim());
+    const filled = event.type === "doc" && event.sessionId === sessionId && event.by.author === "cocoon" && Boolean(textOf(event.doc.content, locale).trim());
     // Useful: words in the conversation, a document with words in it, or changes to look at.
     const useful = filled || (event.type === "delta" && event.messageId === id && event.text.trim()) || (event.type === "changes" && event.sessionId === sessionId && event.changeSet.messageId === id);
     if (first === null && useful) first = since();
@@ -144,7 +148,7 @@ async function say({ call, listeners }, sessionId, body, timeoutMs) {
     // « What changed? » is answered by a list, not by words.
     ...(message.compared && { compared: message.compared }),
     proposed: set?.changes.length ?? 0, steps: message.steps.map((step) => `${step.kind}:${step.status}`),
-    doc: doc ? { kind: doc.content.kind, title: doc.title, text: textOf(doc.content), ...(doc.content.kind === "sheet" && { content: doc.content }), how: set ? "changed" : "made" } : null,
+    doc: doc ? { kind: doc.content.kind, title: doc.title, text: textOf(doc.content, locale), ...(doc.content.kind === "sheet" && { content: doc.content }), how: set ? "changed" : "made" } : null,
   };
 }
 
@@ -177,11 +181,12 @@ export async function openCocoon({ repo, model, models, env, log, timeoutMs }) {
   const gone = new Promise((resolve) => program.once("exit", resolve));
   const link = await connect(await addressOf(program));
   const { call } = link;
+  let locale = "en";
   const talk = async (turns, attachments, prepare) => {
     const { id } = await call("POST", "/api/sessions", {});
     await prepare?.(id);
     const answers = [];
-    for (const [i, text] of turns.entries()) answers.push(await say(link, id, { text, ...(!i && attachments?.length && { attachments }) }, timeoutMs));
+    for (const [i, text] of turns.entries()) answers.push(await say(link, id, { text, ...(!i && attachments?.length && { attachments }) }, timeoutMs, locale));
     return answers;
   };
 
@@ -193,6 +198,7 @@ export async function openCocoon({ repo, model, models, env, log, timeoutMs }) {
     warmUp: async () => (await talk(["Bonjour, dites simplement « prêt »."]))[0],
     async ask(item) {
       await call("PATCH", "/api/settings", { locale: item.ui });
+      locale = item.ui;
       // What was said on other days, each in a conversation of its own: a thing to remember, a subject to come back to.
       for (const turns of item.earlier ?? []) await talk(turns);
       const attachments = [];

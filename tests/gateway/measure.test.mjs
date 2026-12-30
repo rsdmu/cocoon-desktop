@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
+import { textOf } from "../../scripts/measure/cocoon.mjs";
 import { figures, markOf, score } from "../../scripts/measure/score.mjs";
 import { at, tableOf } from "../../scripts/measure/table.mjs";
 
@@ -48,6 +49,21 @@ describe("what code says of an answer", () => {
     assert.equal(markOf(item, [turn("I changed 48 words."), turn("I propose 12 changes.", "The hall is open to you and the team.")]).invented, "undecided");
     assert.equal(markOf(item, [turn("It seats 48 of you.")]).invented, "fail");
     assert.equal(markOf(item, [turn("", null, "timeout"), turn("The hall is open to you and the team.")]).runtime, "fail");
+  });
+});
+
+describe("what is printed of a document", () => {
+  it("is what the screen says, in its language", () => {
+    const email = { kind: "email", email: { to: ["ana@example.org"], cc: [], subject: "Réunion", blocks: [{ id: "b", type: "paragraph", author: "cocoon", runs: [{ text: "Bonjour," }] }] } };
+    assert.equal(textOf(email, "fr"), "À : ana@example.org\nObjet : Réunion\n\nBonjour,");
+    assert.equal(textOf(email, "en"), "To: ana@example.org\nSubject: Réunion\n\nBonjour,");
+    const row = [
+      { value: "Pain" }, { value: 0.486075949367, format: "percent", formula: "=B2/B5" }, { value: 1250.5, format: "currency" }, { value: 1 / 3, format: "number", formula: "=1/3" },
+      { value: 2.123456789012 }, { value: null, error: "#DIV/0!", formula: "=1/0" }, null,
+    ];
+    const sheet = { kind: "sheet", sheets: [{ id: "s", name: "Budget", rows: [row] }] };
+    assert.equal(textOf(sheet, "fr"), "Budget\nPain | 48,61 % {=B2/B5} | 1 250,50 $ | 0,33 {=1/3} | 2,123456789 | #DIV/0! {=1/0} | ");
+    assert.equal(textOf(sheet, "en"), "Budget\nPain | 48.61% {=B2/B5} | $1,250.50 | 0.33 {=1/3} | 2.123456789 | #DIV/0! {=1/0} | ");
   });
 });
 
