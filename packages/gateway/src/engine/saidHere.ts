@@ -16,6 +16,8 @@ const PLACE_LEAD = /^(?:for|on|in|at|from|since|during|after|before|by|until|bec
 const SOMEBODY = /^(?:(?:Mr|Mrs|Ms|Miss|Dr|M|Mme|Mlle|Me)\.? \p{Lu}|\p{Lu}[\p{L}'’-]+(?: (?:and|et) \p{Lu}[\p{L}'’-]+)? (?:is|are|was|were|has|have|had|will|can|cannot|can't|wants?|needs?|pays?|owes?|gets?|comes?|works?|lives?|likes?|est|sont|était|a (?:un|une|deux|trois|quatre|été|\p{L}+é) ?|ont|sera|seront|va|vont|veut|veulent|doit|doivent|peut|peuvent|paie|vient|viennent|travaille|habite|aime)(?![\p{L}]))/u;
 /** « Remember that… » is for the memory, which has its own rules; what the person wants forgotten is not told again. */
 const FORGETS = /^(?:please |now |ok(?:ay)?,? )*(?:forget|never mind|oublie[rz]?|laisse[rz]? tomber)\b/;
+/** « Swimming lessons cost 12 dollars a week », « rent is 900 dollars »: a thing without « the », and what is so of it. */
+const OF_THINGS = /^(?!(?:please|make|check|remind|remember|ensure|verify|let|see|be|do|have|get|keep|go|come|bring|call|send|open|close|turn|ask|tell|say|show|give|take|put|add|use|write|draft|note|mention|explain|say|confirm|invite|thank|if|when|and|but|or|so|that|this|it|what|who|how|why|where|which|is|are|was|were|can|could|will|would|should|does|did|dites?|dis|verifie[rz]?|assure[rz]?|rappelle[rz]?|demande[rz]?|si|quand|et|ou|mais)\b)(?:(?!(?:that|if|sure|que|si)\b)[\w'-]+ ){1,4}?(?:is|are|was|were|costs?|starts?|begins?|ends?|opens?|closes?|has|have|holds?|takes?|needs?|meets?|lasts?|must|pays?|gets?|coutent?|sont|est|ont|commencent?|finissent|ouvrent|ferment|durent?)\b(?! \?)/;
 const QUOTED = /[«“"][^«»“”"]{12,}[»”"]/;
 
 /** What the person says in passing, in their own words: neither an order, nor a question, nor a text that they brought. */
@@ -25,7 +27,7 @@ function isTold(one: string): boolean {
   const bare = said.replace(TOLD_LEAD, "");
   // « Nous » before a verb may be polite (« nous dire »); « nous avons » is not.
   const told = bare.replace(PLACE_LEAD, "").replace(/^nous (?=\w+(?:ons|mes)\b)/, "on ");
-  return SOMEBODY.test(one.slice(said.length - bare.length).trim()) || sentence(told) === "fact";
+  return SOMEBODY.test(one.slice(said.length - bare.length).trim()) || sentence(told) === "fact" || (sentence(told) === "order" && OF_THINGS.test(told));
 }
 
 /** « Mme Gauthier orders 6 boxes. Write a line to confirm it »: what is told first, then what is asked. */
@@ -35,11 +37,14 @@ export function toldThenAsked(request: string): { told: string; asked: string } 
   return first > 0 ? { told: all.slice(0, first).join(" "), asked: all.slice(first).join(" ") } : { told: "", asked: request };
 }
 
-const ASKS_AMOUNT = /\b(?:pay|pays|owes?|costs?|fees?|price|prices|charge[sd]?|spend|how much|combien|coute\w*|couter\w*|paie\w*|paye\w*|payer|doit|doivent|prix|tarif)\b/;
-const AN_AMOUNT = /\$\s?\d|\d\s?\$|\b\d+(?:[.,]\d+)? (?:dollars?|cents?|euros?)\b/;
+const ASKS_AMOUNT = /\b(?:pay|pays|owes?|costs?|fees?|price|prices|charge[sd]?|spend|how much|combien|coute\w*|couter\w*|paie\w*|paye\w*|payer|doit|doivent|prix|tarif|totals?|sum|in all|altogether|en tout|somme)\b/;
+const AN_AMOUNT = /\$\s?\d|\d\s?\$|\b\d+(?:[.,]\d+)? (?:dollars?|cents?|euros?)\b|\b(?:is|are|est|sont) (?:free|gratuite?s?)\b/;
 /** « Write to him », « écris-lui »: somebody of before, who has no name here. */
 const SOMEONE = /\b(?:he|she|him|her|them|they|lui|leur|elle|(?<!-t-)il)\b/;
 const NAMES_SOMEBODY = /(?<=\S\s)(?:(?:Mr|Mrs|Ms|Dr|M|Mme|Mlle|Me)\.? )?(?!(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|January|February|March|April|May|June|July|August|September|October|November|December)\b)\p{Lu}\p{Ll}{2,}/u;
+
+/** « What do I pay? », beside a text that has amounts of its own: it is read. */
+export const asksAmountOf = (request: string, open: string): boolean => ASKS_AMOUNT.test(fold(request)) && AN_AMOUNT.test(open);
 
 /** « Écris-lui… »: somebody they told of by name, earlier in this conversation. */
 export const toldOfSomebody = (run: Run): boolean => saidHere(run, true).some((line) => NAMES_SOMEBODY.test(line));

@@ -1,10 +1,10 @@
 import { writesToSomeone } from "@cocoon/harness";
-import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, mayBeOfElsewhere } from "./asides.js";
+import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, isYesOrNo, mayBeOfElsewhere } from "./asides.js";
 import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
 import { fold, words } from "./language.js";
 import { docSource } from "./material.js";
 import { history, type Run } from "./run.js";
-import { toldOfSomebody, toldThenAsked } from "./saidHere.js";
+import { asksAmountOf, toldOfSomebody, toldThenAsked } from "./saidHere.js";
 
 /** What a request has to do with the text that is open on the left: a good part of what is asked has nothing to do with it. */
 
@@ -28,7 +28,7 @@ function namesItsDays(run: Run): boolean {
 const POINTS_HERE = /\b(?:this|these|those|it|its|here|ce|cet|cette|ces|ca|cela|ceci|ici)\b/;
 /** « How many cakes will there be? »: they said here how many volunteers there are, and the open draft has no word of the question. */
 const isOfWhatWasTold = (run: Run, held: (words: string) => number): boolean =>
-  Boolean(run.here?.size) && held(run.request) === 0 && !isOnTheText(run.request) && !POINTS_HERE.test(fold(run.request)) && !namesItsDays(run);
+  Boolean(run.here?.size) && held(run.request) === 0 && !isYesOrNo(run.request) && !isOnTheText(run.request) && !POINTS_HERE.test(fold(run.request)) && !namesItsDays(run) && !asksAmountOf(run.request, openIn(run));
 
 /** Beside a draft that Cocoon wrote, « give me three ideas for a team lunch » and « and for a birthday? »: the draft is not read for these. */
 export function isBesideDraft(run: Run): boolean {
@@ -60,6 +60,16 @@ const WRITES = /^(?:(?:please|now|then|and|also|ok|okay|maintenant|et|puis|alors
 const TO = /\s(?:to|for|à|aux?|pour|a(?= (?:(?:mon|ma|mes|notre|nos|la)(?!\p{L})|\p{Lu}|l['’]))) ((?:(?:my|our|the|mon|ma|mes|notre|nos|le|la|les) |l['’])?[\p{L}'’-]+(?:\.? \p{Lu}[\p{L}'’-]+)*)/u;
 const INSIDE = /\b(?:in|into|under|after|before|dans|sous|apres|avant) (?:the|this|my|le|la|l'|ce|cet|cette|mon|ma)\b|\b(?:at the (?:top|end|bottom|start|beginning)|a la fin|au debut|in (?:there|here)|somewhere|la-dedans|quelque part)\b/;
 
+const THEM_AGAIN = /(?<![\p{L}'’])(?:him|her|his|hers|them|their|lui|leurs?|eux|elles?|ils?)(?!\p{L})|(?<![\p{L}'’])(?:l[ea]s? |l['’])(?=\p{L}{3,}(?:er|ir)(?!\p{L}))/giu;
+/** « Write to our coach, to ask him… »: « him » is the coach, and nobody of before. */
+function withoutThemAgain(request: string): string {
+  const to = TO.exec(request);
+  // « To thank him »: nobody was named.
+  if (!to || !/^(?:(?:my|our|the|mon|ma|mes|notre|nos) |\p{Lu})/u.test(to[1]!)) return request;
+  const at = to.index + to[0].length;
+  return request.slice(0, at) + request.slice(at).replace(THEM_AGAIN, " ");
+}
+
 /** « Write to my sister that I will be late », beside a report that does not speak of her: words for somebody else, in a text of their own. */
 function writesElsewhere(request: string, held: (words: string) => number): boolean {
   const text = request.replace(A_FEW_LINES, "a message").replace(DOES, "write");
@@ -89,6 +99,6 @@ export function leavesOpenText(run: Run): boolean {
   if (bringsItsText(run.request, held) || writesToThem(run)) return true;
   // « The hall is booked for May. Write a line to thank the owner »: what is told first is for the new text too.
   const { told, asked } = toldThenAsked(run.request);
-  const request = told && held(told) === 0 ? asked : run.request;
+  const request = withoutThemAgain(told && held(told) === 0 ? asked : run.request);
   return writesElsewhere(request, held) || (!INSIDE.test(fold(request)) && isTextOfItsOwn(request, rootsOf, held));
 }
