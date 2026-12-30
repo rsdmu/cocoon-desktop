@@ -12,7 +12,7 @@ on:
       - scripts/office_check/**
       - .github/workflows/office-files.yml
   push:
-    branches: [main]
+    branches: [main, lead/office-check]
 
 permissions:
   contents: read
@@ -31,5 +31,11 @@ jobs:
         run: |
           pip install -e ".[dev]"
           for made in tests/office_*.py; do python -W ignore "$made" office-files; done
+      - name: Their own tests
+        run: pytest -q tests/test_excel_extras.py tests/test_pptx_order.py tests/test_excel_moved.py tests/test_pptx_adapter.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: office-files
+          path: office-files
       - name: Read them with the Open XML SDK
         run: dotnet run --project scripts/office_check -- "$PWD/office-files"
