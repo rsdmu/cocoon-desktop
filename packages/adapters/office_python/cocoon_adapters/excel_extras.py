@@ -33,7 +33,9 @@ _TYPES = "http://schemas.openxmlformats.org/package/2006/content-types"
 _THREADED = "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment"
 _PERSON = "http://schemas.microsoft.com/office/2017/10/relationships/person"
 _METADATA = f"{_OFFICE}/sheetMetadata"
-_NS = {"m": _MAIN, "x14": _X14, "xm": _XM, "r": _RELS, "mc": "http://schemas.openxmlformats.org/markup-compatibility/2006"}
+_MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+_XR = "http://schemas.microsoft.com/office/spreadsheetml/2014/revision"
+_NS = {"m": _MAIN, "x14": _X14, "xm": _XM, "r": _RELS, "mc": _MC}
 # Whole in themselves: they name no other part of the file.
 _LISTS, _COLOURS, _SMALL_CHARTS = "{CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF}", "{78C0D931-6437-407D-A8EE-F0AAD7539E65}", "{05C60535-1F16-4FD2-B633-F4F36F0B64E0}"
 _BAR_LINK = "{B025F937-C7B1-47D3-B67F-A62EFF666E3E}"
@@ -225,6 +227,19 @@ def _open_formulas(old: etree._Element, new: etree._Element, sheet: _Sheet) -> b
     return done
 
 
+def _tied(comments: etree._Element, authors: list[str], kept: set[str]) -> etree._Element:
+    """The first comment of a conversation carries its identifier, as Excel writes it. Old programs leave that out."""
+    root = etree.Element(comments.tag, nsmap={None: _MAIN, "mc": _MC, "xr": _XR})
+    root.set(f"{{{_MC}}}Ignorable", "xr")
+    names = {f"tc={first.lower()}": first for first in kept}
+    for comment in comments.iterfind("m:commentList/m:comment", _NS):
+        first = names.get(authors[int(comment.get("authorId", "0"))])
+        if first:
+            comment.set(f"{{{_XR}}}uid", first)
+    root.extend(list(comments))
+    return root
+
+
 def _conversation(old: _Pack, new: _Pack, before: str, now: str, sheet: _Sheet) -> bool:
     """The answers under a comment, and who wrote them. The first comment is in the new file already, in the old way."""
     part, plain = old.one(before, _THREADED), new.one(now, f"{_OFFICE}/comments")
@@ -244,6 +259,7 @@ def _conversation(old: _Pack, new: _Pack, before: str, now: str, sheet: _Sheet) 
         one.set("ref", ref)
     if not len(root):
         return False
+    new.put(plain, _tied(comments, authors, kept))
     count = sum(name.startswith("xl/threadedComments/") for name in new.parts) + 1
     content = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
     new.add(now, f"xl/threadedComments/threadedComment{count}.xml", content, _THREADED, "application/vnd.ms-excel.threadedcomments+xml")
