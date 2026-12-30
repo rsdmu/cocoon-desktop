@@ -1,7 +1,8 @@
 import { recalculate, toA1, type Cell } from "@cocoon/shared";
-import { fold } from "./language.js";
+import { fold, stem, words } from "./language.js";
 import { REDUCED } from "./sheetProof.js";
 import { saysTotal } from "./sheetRows.js";
+import { lineOf } from "./sheetSaid.js";
 import { isEmpty, numbersIn } from "./sheets.js";
 
 /** A new sheet that calculates and says nothing: a total of a whole and of its parts, a product of cells that are empty. */
@@ -62,8 +63,8 @@ export function apartFromWhole(rows: Cell[][]): void {
   }));
 }
 
-/** « 6 tablecloths at 24 $ »: one thing is ordered, and its two figures have one place each. */
-const ORDER = /(?<![\d.,])(\d+(?:[.,]\d+)?) (?:(?!et |and |ou |or )[a-z'-]+ ){1,4}(?:a|at|@) \$? ?(\d+(?:[.,]\d+)?)(?![\d.,]*\d)(?! ?(?:h\b|am\b|pm\b|a\.m|p\.m|:|%|heures?|o'clock))/g;
+/** « 6 tablecloths at 24 $ »: a thing is ordered, and its two figures have one place each. */
+const ORDER = /(?<![\d.,])(\d+(?:[.,]\d+)?) ((?:(?!et |and |ou |or )[a-z'-]+ ){1,4})(?:a|at|@) \$? ?(\d+(?:[.,]\d+)?)(?![\d.,]*\d)(?! ?(?:h\b|am\b|pm\b|a\.m|p\.m|:|%|heures?|o'clock))/g;
 const COUNT = /\b(?:qty|qte|quantit\w*|number|nombre|nb|count|units?|unites?)\b/;
 const PRICE = /\b(?:price|prix|rate|tarif|cost|cout|each|chacune?)\b/;
 
@@ -71,10 +72,10 @@ const PRICE = /\b(?:price|prix|rate|tarif|cost|cout|each|chacune?)\b/;
  * « =B2*C2 » where both are empty shows 0. When figures of the request stand nowhere in the sheet, they were forgotten:
  * those with one possible place are put in, the other cells are given back, to be told. A sheet to be filled in by hand stays as it is.
  */
-export function forgotten(rows: Cell[][], columns: number, words: string): string[] {
-  const said = fold(words);
+export function forgotten(rows: Cell[][], columns: number, request: string): string[] {
+  const said = fold(request);
   const there = new Set(rows.flat().flatMap((cell) => [...(typeof cell.value === "number" ? [cell.value] : []), ...numbersIn(`${cell.formula ?? ""} ${typeof cell.value === "string" ? cell.value : ""}`)]));
-  const lost = [...numbersIn(words)].filter((n) => n > 1 && !there.has(n) && !there.has(n / 100));
+  const lost = [...numbersIn(request)].filter((n) => n > 1 && !there.has(n) && !there.has(n / 100));
   if (lost.length < 2) return [];
   const orders = [...said.matchAll(ORDER)];
   const open = new Set<string>();
@@ -86,13 +87,19 @@ export function forgotten(rows: Cell[][], columns: number, words: string): strin
       if (read.length && read.every((at) => at.c > 0 && isEmpty(rows[at.r]?.[at.c]))) for (const at of read) if (rows[at.r]?.[at.c]) open.add(toA1(at.r, at.c));
     }
   });
-  const placeOf = (title: RegExp): string[] => [...open].filter((ref) => title.test(fold(String(rows[0]?.[ref.charCodeAt(0) - 65]?.value ?? ""))));
-  const [count, price] = [placeOf(COUNT), placeOf(PRICE).filter((ref) => !placeOf(COUNT).includes(ref))];
-  if (orders.length === 1 && count.length === 1 && price.length === 1) {
-    [count[0]!, price[0]!].forEach((ref, i) => {
-      rows[Number(ref.slice(1)) - 1]![ref.charCodeAt(0) - 65] = { value: Number(orders[0]![i + 1]!.replace(",", ".")), author: "cocoon" };
-      open.delete(ref);
-    });
+  const labels = rows.map((_, r) => labelOf(rows, r));
+  // « 6 tablecloths at 24 $ and 4 chairs at 15 $ »: each on its own line, by its name. All of them find theirs, or none is put in.
+  const places = orders.map(([, many, things, each]) => {
+    const line = orders.length === 1 ? undefined : words(things!).map((word) => lineOf(labels, stem(word))).find((r) => r > 0) ?? -1;
+    const placeOf = (title: RegExp): string[] => [...open].filter((ref) => (line === undefined || Number(ref.slice(1)) === line + 1) && title.test(fold(String(rows[0]?.[ref.charCodeAt(0) - 65]?.value ?? ""))));
+    const [count, price] = [placeOf(COUNT), placeOf(PRICE).filter((ref) => !placeOf(COUNT).includes(ref))];
+    return count.length === 1 && price.length === 1 ? [[count[0]!, many!], [price[0]!, each!]] as const : [];
+  });
+  const filled = places.flat();
+  if (places.some((place) => !place.length) || new Set(filled.map(([ref]) => ref)).size < filled.length) return [...open];
+  for (const [ref, figure] of filled) {
+    rows[Number(ref.slice(1)) - 1]![ref.charCodeAt(0) - 65] = { value: Number(figure.replace(",", ".")), author: "cocoon" };
+    open.delete(ref);
   }
   return [...open];
 }
