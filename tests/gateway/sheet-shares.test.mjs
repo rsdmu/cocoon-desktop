@@ -235,5 +235,7 @@ it("cells that the model left without anything are told, and the model is asked 
   const { docId, text } = await box.ask("Make a spreadsheet: 6 cloths at 24 dollars and 3 lamps at 15 dollars");
   assert.equal(model.calls.length, 1);
   assert.deepEqual(box.docs.get(docId).content.sheets[0].rows.slice(1).map((row) => row[3].value), ["", ""]);
-  assert.match(text, /left 4 amounts empty/);
+  // They were in the request: it is not said that nobody gave them.
+  assert.match(text, /I did not find an answer for these, so I left them empty: Fabric \(Qty\), Fabric \(Price\), Lights \(Qty\), Lights \(Price\)\./);
+  assert.doesNotMatch(text, /not in your request/);
 });

@@ -268,6 +268,13 @@ export async function writeSlides(run: Run): Promise<void> {
   closing(run, material, prompt.cut);
 }
 
+/** « Chairs, Price »: how a person finds a cell again. */
+function placeName(rows: Cell[][], ref: string): string {
+  const { startRow, startCol } = parseA1(ref)!;
+  const names = [rows[startRow]?.[0], rows[0]?.[startCol]].map((cell) => String(cell?.value ?? "").trim());
+  return names.every(Boolean) ? `${names[0]} (${names[1]})` : ref;
+}
+
 export async function writeSheet(run: Run): Promise<void> {
   const material = await gather(run, { doc: aboutDoc(run) });
   if (unreadable(run, material)) return;
@@ -293,7 +300,10 @@ export async function writeSheet(run: Run): Promise<void> {
   new Draft(run, title, () => content).open(content, title);
   const works = made.sheet.rows.some((row) => row.some((cell) => cell.formula));
   run.live.note([SAY.wroteSheet(run.locale, title), ...(works ? [SAY.totalsAreFormulas(run.locale)] : [])].join(" "));
-  if (made.empty.length) run.live.note(SAY.leftEmpty(run.locale, String(made.empty.length)));
+  // Cells that the model forgot, though their figures were given: it is not true that nobody gave them.
+  const [nobodyGave, forgotten] = [made.empty.filter(({ formula }) => formula), made.empty.filter(({ formula }) => !formula)];
+  if (nobodyGave.length) run.live.note(SAY.leftEmpty(run.locale, String(nobodyGave.length)));
+  if (forgotten.length) run.live.note(SAY.notFound(run.locale, forgotten.slice(0, 8).map(({ ref }) => placeName(made.sheet.rows, ref)).join(", ") + (forgotten.length > 8 ? "…" : "")));
   if (made.wrong.length + made.drafts) run.live.note(SAY.badFormula(run.locale, String(made.wrong.length + made.drafts)));
   if (made.said.length) run.live.note(made.said.map((line) => `- ${line}`).join("\n"));
   closing(run, material, prompt.cut);
