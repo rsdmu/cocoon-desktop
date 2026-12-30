@@ -1,4 +1,5 @@
 import type { Fact, FactKind, Lang, Quantity } from "../types.js";
+import { dottedHours } from "./hours.js";
 import { statements } from "./statements.js";
 import { MONTHS, NUMBER, WEEKDAYS, WORD_NUMBER, monthOf, pad, parseNumber, scaleOf, tidy, weekdayOf, wordNumber } from "./numbers.js";
 import { contentWords, fold, sentences } from "./text.js";
@@ -51,7 +52,13 @@ const dates: Rule[] = [
   { re: rx(`${L}(${MONTHS})${R}\\.?${S}+${YEAR}`), read: (m) => date(monthOf(m[1]!), undefined, m[2]) },
   { re: rx(`${L}(${WEEKDAYS})${R}`), read: (m) => ({ kind: "date", key: `date:day${weekdayOf(m[1]!)}` }) },
 ];
+/** A number beside the hour that it may be: neither reading blocks the other. */
+const maybe = (time: Found | null, n: number): Found[] | null => time && [{ ...time, certain: false }, { kind: "number", key: `number:${n}`, value: { n }, certain: false }];
 const times: Rule[] = [
+  // « 4 in the afternoon » is an hour, or four people.
+  { re: rx(`${L}(1[0-2]|[1-9])(?:[.:]([0-5]\\d))?(?:${S}+o['’]clock)?${S}+(?:in${S}+the|at)${S}+(morning|afternoon|evening|night)${R}`), read: (m) => maybe(clock(m[1]!, m[2], /^m/i.test(m[3]!) ? "a" : "p"), Number(m[2] ? `${m[1]}.${m[2]}` : m[1])) },
+  { re: rx(`${L}(1[0-2]|[1-9])${S}?h(?:${S}?([0-5]\\d))?${S}+(?:du${S}+(matin|soir)|de${S}+l['’](après-midi|apres-midi))${R}`), read: (m) => clock(m[1]!, m[2], m[3]?.toLowerCase() === "matin" ? "a" : "p") },
+  { re: rx(`${L}(\\d{1,2})\\.([0-5]\\d)(?![\\d.,]*\\d)`), read: (m, lang) => (lang === "en" && dottedHours(m.input).some(({ index }) => index === m.index) ? maybe(clock(m[1]!, m[2]), Number(m[0])) : null) },
   { re: rx(`${L}(\\d{1,2}):(\\d\\d)(?:${S}*${HALF})?(?!\\d|:)`), read: (m) => clock(m[1]!, m[2], m[3]) },
   { re: rx(`${L}(\\d{1,2})${S}*${HALF}`), read: (m) => clock(m[1]!, "00", m[2]) },
   { re: rx(`${L}(\\d{1,2})(?=${S}*(?:-|–|to|and)${S}*\\d{1,2}(?::\\d\\d)?${S}*${HALF})`), read: (m) => clock(m[1]!, "00", m[2]) },

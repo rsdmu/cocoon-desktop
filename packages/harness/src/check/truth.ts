@@ -2,7 +2,7 @@ import type { Brief, Check, Fact, Finding, Lang, Span, TaskKind } from "../types
 import type { Reader } from "./index.js";
 import { agrees, isExact, ledger, placed, spelled, type Placed } from "./match.js";
 import { shown } from "./shown.js";
-import { askedFor, freed, isAskedFor } from "./sums.js";
+import { askedFor, freed, isAskedFor, totalled } from "./sums.js";
 import { allSources, finding, fold, holding, overlap, place, stems } from "./text.js";
 import { worked } from "./worked.js";
 
@@ -39,7 +39,7 @@ function newFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
     const around = holding(spans, span) ?? span;
     // « 9 h » alone is an hour or a length: one reading that holds is enough.
     if (!fact.certain && all.some((other) => other.span.start === span.start && known.some((f) => agrees(other.fact, f)))) return [];
-    if (known.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end)) || shown(one, all, facts, draft, spans)) return [];
+    if (known.some((f) => agrees(fact, f)) || worked(fact, facts, brief, draft.slice(around.start, around.end)) || shown(one, all, facts, draft, spans) || totalled(one, all, facts, brief, draft, around)) return [];
     // « Trois points » may count what is written; a spelled number is not held against the draft.
     if (spelled(fact) && fact.kind === "number") return [];
     const code = mend(fact, facts, brief.task.out);
@@ -88,6 +88,8 @@ function lostFacts(reader: Reader, draft: string, brief: Brief): Finding[] {
 }
 
 function keptWords(reader: Reader, draft: string, brief: Brief): Finding[] {
+  // « What does « RSVP » mean? »: an answer explains the word, and may say it in others.
+  if (brief.task.kind === "ask" || brief.task.kind === "docqa") return [];
   const written = bare(draft);
   return brief.task.keep.filter((word) => word.trim() && !written.includes(bare(word))).map((word) => {
     const span = home(reader, draft, brief.sources.flatMap((s) => reader.sentences(s.text)).find((s) => bare(s).includes(bare(word))) ?? word);

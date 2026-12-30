@@ -1,4 +1,5 @@
-import type { Lang } from "../types.js";
+import { hoursInFrench } from "../evidence/hours.js";
+import type { Brief, Lang } from "../types.js";
 
 const NB = "\u00a0";
 const SP = "[ \\t\\u00a0\\u202f]";
@@ -46,4 +47,10 @@ export function typography(text: string, lang: Lang): string {
   return text.normalize("NFC").split(new RegExp(KEEP.source, "gm"))
     .map((part, i) => (i % 2 ? part : rules.reduce((t, [find, by]) => t.replace(find, by), part)))
     .join("");
+}
+
+/** The same for a work, whose sources say which figures are hours: « ouvre à 8.20 » is « ouvre à 8 h 20 ». */
+export function styled(text: string, { task, sources, pairs = [] }: Brief): string {
+  const own = typography(text, task.out);
+  return task.out === "fr" && task.kind === "translate" ? hoursInFrench(own, [...sources, ...pairs.map(({ source }) => ({ text: source }))].map((one) => one.text)) : own;
 }
