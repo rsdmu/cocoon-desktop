@@ -89,7 +89,10 @@ export async function sendEmail(run: Run): Promise<void> {
   });
 }
 
-const FORMAT_OF: Partial<Record<CanvasDoc["content"]["kind"], ExportFormat>> = { text: "docx", sheet: "xlsx", slides: "pptx", email: "eml" };
+const FORMAT_OF = { text: "docx", sheet: "xlsx", slides: "pptx", email: "eml" } as const;
+/** A PDF goes with what was written in its fields. A photo goes as it is: nothing is ever written on one. */
+const formatOf = ({ content }: CanvasDoc): ExportFormat | null =>
+  content.kind !== "source" ? FORMAT_OF[content.kind] : content.mime === "application/pdf" ? "pdf" : null;
 
 export async function uploadDoc(run: Run): Promise<void> {
   const { live, locale, doc } = run;
@@ -97,9 +100,9 @@ export async function uploadDoc(run: Run): Promise<void> {
   live.about(doc.id);
   const connector = connectorFor(run, "upload_file");
   if (!connector) return live.note(SAY.uploadOff(locale));
-  const format = FORMAT_OF[doc.content.kind];
+  const format = formatOf(doc);
   const source = format ? null : run.deps.docs.source(doc.id);
-  const file = format ? await orStop(run.signal, run.deps.docs.download(doc.id, format, false)) : { bytes: source!.bytes, mime: source!.mime, fileName: `${doc.title}${source!.mime === "application/pdf" ? ".pdf" : ""}`, warnings: [] };
+  const file = format ? await orStop(run.signal, run.deps.docs.download(doc.id, format, false)) : { bytes: source!.bytes, mime: source!.mime, fileName: doc.title, warnings: [] };
   const name = file.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim().slice(0, 200);
   for (const warning of file.warnings) live.note(warning[locale]);
   await approveAndAct(run, connector, "upload_file", { name, mimeType: file.mime.split(";")[0]!.trim(), contentBase64: file.bytes.toString("base64") }, {
