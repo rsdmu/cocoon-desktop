@@ -18,7 +18,15 @@ export const percentsIn = (text: string): number[] => [...new Set([...fold(text)
 /** « Ines pays half of what the others pay »: against the others, and not half of an even part. */
 export const HALF_OF_OTHERS = /\b(?:half|moitie)\b[^.;:]{0,40}\b(?:others?|autres?)\b/;
 const TWICE = /\b(?:double|twice|half|moitie|deux fois|demi\w*)\b/;
-const THRICE = /\b(?:triple|three times|thrice|third|tiers|trois fois)\b/;
+const THRICE = /\b(?:triple|three times|thrice|(?<!two )third|(?<!deux )tiers|trois fois)\b/;
+const TWO_THIRDS = /\b(?:two[- ]thirds|deux[- ]tiers)\b/;
+/** « A third of what each of the others pays », « le double des autres »: even parts are not what was asked. « Ben the other half » and « a third for each of the others » are even. */
+const NOT_EVEN = new RegExp([
+  "\\b(?:half|moitie|thirds?|tiers|quarter|quart|double|twice|triple|three times|deux fois|trois fois) ",
+  "(?:(?:of |de |du |d'|plus )?(?:what|as much|more|ce que?|the (?:amount|share|part)|la part|montant|part)\\b[^.;:]{0,30}\\b(?:others?|autres?)\\b",
+  "|(?:of )?(?:the others?|des autres|les autres|(?:the|each|any|every) other(?: one| person)?)\\b(?! (?:half|third|quarter|moitie|tiers|quart)))",
+].join(""));
+const FOURFOLD = /\b(?:four times|quarter|quart|quatre fois)\b/;
 export const SUB = /^\W*(?:sub-?total|sous-total)/;
 export const REDUCED = /\b(?:discount|rebate|rabais|remise|reduction|escompte)\b/;
 const EVENLY = /\b(?:equal\w*|evenly|egal\w*|parts egales)\b/;
@@ -120,7 +128,7 @@ class Proofs {
   private sharing(people: number[], col: number, parts: number[], whole: { value: number; text: string }, percent: boolean): string[] | null {
     const n = parts.length;
     const [low, high] = [Math.min(...parts), Math.max(...parts)];
-    if (near(low, high, percent)) return percent ? null : parts.map(() => `=${whole.text}/${n}`);
+    if (near(low, high, percent)) return percent || NOT_EVEN.test(this.said) ? null : parts.map(() => `=${whole.text}/${n}`);
     for (let c = 1; c < this.columns; c += 1) {
       const by = people.map((r) => (c === col ? null : this.at(r, c)));
       const all = by.reduce<number>((a, b) => a + (b ?? 0), 0);
@@ -134,7 +142,7 @@ class Proofs {
     if (percent || !parts.every((part) => near(part, low) || near(part, high))) return null;
     const gap = this.given.find((d) => Math.abs(d - (high - low)) <= 0.0205);
     if (gap !== undefined) return parts.map((part) => `=(${whole.text}+${less > 1 ? `${less}*` : ""}${figure(gap)})/${n}${near(part, low) ? `-${figure(gap)}` : ""}`);
-    const times = [TWICE.test(this.said) ? 2 : 0, THRICE.test(this.said) ? 3 : 0].find((m) => m && Math.abs(high - m * low) <= 0.0105 * (m + 1));
+    const times = [TWICE.test(this.said) ? 2 : 0, THRICE.test(this.said) ? 3 : 0, TWO_THIRDS.test(this.said) ? 1.5 : 0, FOURFOLD.test(this.said) ? 4 : 0].find((m) => m && Math.abs(high - m * low) <= 0.0105 * (m + 1));
     return times ? parts.map((part) => `=${whole.text}/(${less}+${n - less}*${times})${near(part, high) ? `*${times}` : ""}`) : null;
   }
 
@@ -196,7 +204,7 @@ class Proofs {
       for (const way of this.ways(col)) {
         const found = new Map(claims.flatMap((claim): Array<[Claim, string]> => {
           const made = way(claim.row);
-          return made && near(made.value, claim.value, claim.percent) ? [[claim, made.formula]] : [];
+          return made && claim.value !== 0 && near(made.value, claim.value, claim.percent) ? [[claim, made.formula]] : [];
         }));
         if (found.size > best.size) best = found;
       }

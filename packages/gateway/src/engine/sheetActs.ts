@@ -115,9 +115,9 @@ function about(act: SheetAct): string {
 const within = (act: SheetAct, area: SheetAct): boolean =>
   area.act === "fill" && (act.act === "cell" || act.act === "fill") && act.sheet === area.sheet && act.at.startCol >= area.at.startCol && act.at.endCol <= area.at.endCol && act.at.startRow >= area.at.startRow && act.at.startRow <= area.at.endRow;
 
-const refOf = ({ at }: Extract<SheetAct, { act: "cell" }>): string => toA1(at.startRow, at.startCol);
+const refOf = ({ at }: Extract<SheetAct, { act: "cell" | "fill" }>): string => toA1(at.startRow, at.startCol);
 /** The cells that the model was told about and writes again: it means them. */
-export const writtenAgain = (told: string[], second: SheetAct[]): Set<string> => new Set(told.filter((ref) => second.some((act) => act.act === "cell" && refOf(act) === ref)));
+export const writtenAgain = (told: string[], second: SheetAct[]): Set<string> => new Set(told.filter((ref) => second.some((act) => (act.act === "cell" || act.act === "fill") && refOf(act) === ref)));
 
 /**
  * The lines of a second try stand where those they correct stood: the total or the sort that came

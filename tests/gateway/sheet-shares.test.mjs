@@ -24,6 +24,39 @@ describe("a result that was typed", () => {
     const twice = make("partage 135 $ entre Léa, Omar et Tim ; Tim paie le double", "Nom|Montant", ["Léa|33,75 $", "Omar|33,75 $", "Tim|67,50 $"], "fr");
     assert.deepEqual(formulas(twice, 1), ["=135/(2+1*2)", "=135/(2+1*2)", "=135/(2+1*2)*2"]);
   });
+  it("« a third of what each of the others pays », half, two thirds, a quarter, in both languages", () => {
+    for (const [asked, times, locale] of [
+      ["Split 160 dollars between Ana, Ben and Cleo; Cleo pays a third of what each of the others pays", 3], ["Split 160 dollars between Ana, Ben and Cleo; Cleo pays half of what the others pay", 2],
+      ["Split 160 dollars between Ana, Ben and Cleo; Cleo pays two thirds of what the others pay", 1.5], ["Split 160 dollars between Ana, Ben and Cleo; Cleo pays a quarter of what the others pay", 4],
+      ["Partage 160 $ entre Ana, Ben et Cleo ; Cleo paie un tiers de ce que paie chacun des autres", 3, "fr"], ["Partage 160 $ entre Ana, Ben et Cleo ; Cleo paie la moitié de ce que paient les autres", 2, "fr"],
+      ["Partage 160 $ entre Ana, Ben et Cleo ; Cleo paie les deux tiers de ce que paient les autres", 1.5, "fr"],
+    ]) {
+      const [more, less] = [(160 * times) / (1 + 2 * times), 160 / (1 + 2 * times)];
+      const typed = (...parts) => make(asked, "Person|Amount", ["Ana", "Ben", "Cleo"].map((name, i) => `${name}|${round(parts[i])}`), locale);
+      const right = typed(more, more, less);
+      assert.deepEqual([column(right, 1), formulas(right, 1)[2]], [[round(more), round(more), round(less)], `=160/(1+2*${times})`], asked);
+      assert.deepEqual(left(typed(160 / 3, 160 / 3, 160 / 3))[0], ["B2", "B3", "B4"], `even parts are not what was asked: ${asked}`);
+    }
+  });
+  it("even parts that are asked for in such words stay, and an empty split shows no 0", () => {
+    const even = (asked, names, part, total, locale) => column(make(asked, "Person|Amount", [...names.map((name) => `${name}|${part}`), `Total|${total}`], locale), 1);
+    assert.deepEqual(even("Dinner was 80 dollars. Ana pays half and Ben the other half.", ["Ana", "Ben"], 40, 80), [40, 40, 80]);
+    assert.deepEqual(even("Partage 90 $ en trois parts égales : un tiers pour Lou, un tiers pour chacun des autres, Ana et Ben.", ["Lou", "Ana", "Ben"], 30, 90, "fr"), [30, 30, 30, 90]);
+    const asked = "Dinner was 90 dollars for Ana, Ben and Mia. Mia pays half of what each of the others pays.";
+    assert.deepEqual(even(asked, ["Ana", "Ben", "Mia"], 30, 90), [null, null, null, ""]);
+    for (const other of ["Mia pays double what the others pay", "Mia pays twice as much as the others", "Mia paie le double des autres", "Mia paie la moitié de la part des autres"]) assert.deepEqual(even(`Dinner was 90 dollars for Ana, Ben and Mia. ${other}.`, ["Ana", "Ben", "Mia"], 30, 90), [null, null, null, ""], other);
+  });
+  it("what somebody paid and nobody knows yet is not 0", () => {
+    const paid = (asked, locale) => column(make(asked, "Person|Paid", ["Lou|60", "Ben|30", "Mia|0"], locale), 1)[2];
+    for (const [asked, locale] of [["Lou paid 60, Ben paid 30, Mia will tell me tomorrow what she paid. Who owes what?"], ["Lou paid 60, Ben paid 30, Mia? Who owes what?"], ["Lou a payé 60, Ben 30, Mia va me dire combien. Qui doit quoi ?", "fr"]]) assert.equal(paid(asked, locale), null, asked);
+    assert.equal(paid("Lou paid 60 and Ben paid 30 for the three of us with Mia. Who owes what?"), 0);
+  });
+  it("who paid nothing has 0, and the shares follow the nights", () => {
+    const made = make("5 of us rented a hut: me (Ana), Tom, Luc, Ben and Mia. I paid the rent 600 and the wood 40, Tom paid the food 210. Mia came 1 night, we came 3. Who owes how much?",
+      "Person|Nights|Share|Paid|Balance", ["Ana|3|196.15|=600+40|=D2-C2", "Tom|3|196.15|210|=D3-C3", "Luc|3|196.15|0|=D4-C4", "Ben|3|196.15|0|=D5-C5", "Mia|1|65.38|0|=D6-C6"]);
+    assert.deepEqual([column(made, 2), column(made, 3), left(made)], [[196.15, 196.15, 196.15, 196.15, 65.38], [640, 210, 0, 0, 0], [[], []]]);
+    assert.equal(column(made, 4).reduce((a, b) => a + b, 0).toFixed(1), "0.0");
+  });
   it("stays empty when they do not", () => {
     const shares = make("split 90 dollars between Ana, Ben and Cleo", "Person|Amount", ["Ana|40", "Ben|25", "Cleo|35", "Total|100"]);
     assert.deepEqual([left(shares)[0], column(shares, 1)], [["B2", "B3", "B4"], [null, null, null, ""]], "and a total of nothing shows nothing");
@@ -117,6 +150,23 @@ describe("figures as people write them", () => {
   it("nothing paid is 0", () => {
     assert.deepEqual(left(make("Sam paid 150, Tom paid nothing", "Name|Paid", ["Sam|150", "Tom|0"]))[0], []);
     assert.deepEqual(left(make("Sam paid 150, Tom?", "Name|Paid", ["Sam|150", "Tom|0"]))[0], ["B3"]);
+  });
+});
+
+describe("a timetable", () => {
+  const asked = "a schedule for 4 weeks from Monday January 4, 2027, one person a week, with the first and last day";
+  const weeks = (cells) => make(asked, "Week|Person|From|To", cells.map(([from, to], i) => `${i + 1}|${["Ana", "Ben", "Cleo", "Dan"][i]}|${from}|${to}`));
+  const days = ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"];
+  it("a day, and the same number of days later in each row", () => {
+    const from = weeks([0, 7, 14, 21].map((n) => [`=DATE(2027,1,4)+${n}`, `=DATE(2027,1,4)+${n + 6}`]));
+    assert.deepEqual([column(from, 2), column(from, 3)[3], left(from)], [days, "2027-01-31", [[], []]]);
+    const under = weeks([["2027-01-04", "=C2+6"], ["=C2+7", "=C3+6"], ["=C2+14", "=C4+6"], ["=C2+21", "=C5+6"]]);
+    assert.deepEqual([column(under, 2), column(under, 3)[3], left(under)], [days, "2027-01-31", [[], []]]);
+  });
+  it("an odd step, or one from a figure that is no day, is still nobody's figure", () => {
+    assert.deepEqual(left(weeks([0, 7, 15, 21].map((n) => [`=DATE(2027,1,4)+${n}`, ""])))[0].filter((ref) => ref.startsWith("C")), ["C4", "C5"]);
+    const rent = make("rent of 500 for four months", "Month|Rent", ["May|500", "June|=B2+16", "July|=B2+32", "August|=B2+48"]);
+    assert.deepEqual(left(rent)[0], ["B3", "B4", "B5"]);
   });
 });
 

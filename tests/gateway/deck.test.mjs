@@ -83,6 +83,8 @@ SLIDE: Thank you | See you soon`,
     assert.deepEqual(slides.map((s) => s.bullets), [["Since 1987", "Two docks / one ramp", "Life vests are lent"], ["Point\u00a0: un seul numéro"]]);
     assert.deepEqual(slides[0].table.rows, [["Canoe", "$18"]]);
     assert.deepEqual(read("SLIDE: Joindre le club | Point : un seul numéro").slides[0].bullets, ["Point\u00a0: un seul numéro"]);
+    assert.deepEqual(read("SLIDE: The vote | One | POINTS: Four for, one against\nPOINTS: Two thirds must say yes\nPUCES: Rien d’autre").slides[0].bullets, ["One", "Four for, one against", "Two thirds must say yes", "Rien d’autre"]);
+    assert.deepEqual(read("SLIDE: The match | POINTS: 42", { given: "42" }).slides[0].bullets, ["POINTS: 42"], "a score");
   });
 
   it("what stands right under a slide or its chart, or after the values of the chart, belongs to the slide", () => {

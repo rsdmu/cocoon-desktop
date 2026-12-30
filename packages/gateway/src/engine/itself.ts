@@ -1,5 +1,5 @@
 import { blockText, newId, type Block } from "@cocoon/shared";
-import { createEvidence, isClosing, type Fact } from "@cocoon/harness";
+import { createEvidence, isClosing, isGreeting, type Fact } from "@cocoon/harness";
 import { plain } from "./intent.js";
 import { fold, keywords } from "./language.js";
 import { replaceRange } from "./markdown.js";
@@ -159,16 +159,44 @@ const UNDER_IT = /\bp\.? ?s\b|\bpost-?scriptum\b|\b(?:signature|my name|mon nom|
 /** What comes after « that » is what is said, and not where it goes. */
 const WHAT_IS_SAID = /\b(?:that|saying|asking|que|disant|demandant)\b.*$|\bqu'.*$/s;
 
+/** « Thanks,\nLou », in one paragraph. */
+const startsClosing = (text: string): boolean => {
+  const [first, ...under] = text.split("\n");
+  return under.length > 0 && under.length < 5 && isClosing(first!);
+};
+
 /** What is added to a letter stands above « Regards, », unless it goes with the name. */
 export function aboveTheClosing(blocks: Block[], asked: string): number {
-  let at = UNDER_IT.test(asked.replace(WHAT_IS_SAID, "")) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)));
+  let at = UNDER_IT.test(asked.replace(WHAT_IS_SAID, "")) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)) || startsClosing(blockText(block)));
   while (at > 1 && isClosing(blockText(blocks[at - 1]!))) at -= 1;
   return at > 0 && blocks.length - at <= 6 ? at - 1 : blocks.length - 1;
+}
+
+/** A letter can be one paragraph, « Hi, … Thanks. » in it: where its last words start. Null when they do not stand there, or when nothing stands over them. */
+function lastWordsIn(text: string): number | null {
+  const lines = text.split("\n");
+  const at = lines.findLastIndex((line, i) => i >= lines.length - 5 && isClosing(line));
+  return at > 0 && lines.slice(0, at).some((line) => line.trim() && !isGreeting(line)) ? lines.slice(0, at).join("\n").length + 1 : null;
+}
+
+/** What is added under such a letter goes in it, above its last words. */
+export function aboveLastWords(blocks: Block[], edits: Edit[], asked: string): Edit[] {
+  const last = blocks.at(-1);
+  if (!last || UNDER_IT.test(plain(asked).replace(WHAT_IS_SAID, ""))) return edits;
+  const added: Block[] = [];
+  for (const { op } of edits) if (op.op === "insert_block" && op.afterId === (added.at(-1) ?? last).id) added.push(op.block);
+  const now = edits.flatMap(({ op }) => (op.op === "replace_block" && op.blockId === last.id ? [op.block] : [])).at(-1) ?? last;
+  const at = "runs" in now ? lastWordsIn(blockText(now)) : null;
+  if (!added.length || at === null || !("runs" in now) || edits.some(({ op }) => op.op === "delete_block" && op.blockId === last.id)) return edits;
+  if (added.some((block) => block.type !== "paragraph" || blockText(block).split("\n").some(isClosing))) return edits;
+  const runs = replaceRange(now.runs, at, at, `${added.map(blockText).join("\n")}\n`);
+  const own = edits.filter(({ op }) => (op.op === "insert_block" ? !added.includes(op.block) : !(op.op === "replace_block" && op.blockId === last.id)));
+  return [...own, { op: { op: "replace_block", blockId: last.id, block: { ...now, runs, author: "cocoon" } } }];
 }
 
 /** The changes that the request holds in full; null when a model has words to find. */
 export function ofItself(blocks: Block[], request: string): Edit[] | null {
   const words = addedWords(request);
-  const added = (text: string): Edit[] => [{ op: { op: "insert_block", afterId: blocks[aboveTheClosing(blocks, plain(request))]?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text }], author: "cocoon" } } }];
+  const added = (text: string): Edit[] => aboveLastWords(blocks, [{ op: { op: "insert_block", afterId: blocks[aboveTheClosing(blocks, plain(request))]?.id ?? null, block: { id: newId("b"), type: "paragraph", runs: [{ text }], author: "cocoon" } } }], request);
   return newFigures(blocks, words ?? request) ?? signedBy(blocks, request) ?? (words && !saysOtherwise(blocks.map((block) => ("runs" in block ? blockText(block) : "")).join("\n"), words) ? added(words) : null);
 }

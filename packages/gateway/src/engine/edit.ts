@@ -5,7 +5,7 @@ import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout 
 import { isPreamble, textOf } from "./draft.js";
 import { onlyNew } from "./givenBack.js";
 import { familyOf, giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
-import { aboveTheClosing, ofItself } from "./itself.js";
+import { aboveLastWords, aboveTheClosing, ofItself } from "./itself.js";
 import { decideJob, editShape, plain, someSlides, wholeDeck } from "./intent.js";
 import { kept, type Kept } from "./kept.js";
 import { clip, fold, tokens, words } from "./language.js";
@@ -54,7 +54,7 @@ function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], mate
   const given = [doc.title, doc.content.kind === "email" ? doc.content.email.subject : "", letterhead.name, letterhead.signature, ...(run.told ?? []), ...history(run).map(({ content }) => content), ...material.sources.flatMap(({ passages }) => passages.map(({ text }) => text))];
   const asked = run.input.text || run.request;
   const safe = kept(blocks, found, { request: asked, given, shape: editShape(asked), translating, locale: run.locale });
-  return { ...safe, notes: [...material.problems, ...safe.notes] };
+  return { ...safe, edits: aboveLastWords(blocks, safe.edits, asked), notes: [...material.problems, ...safe.notes] };
 }
 
 const blocksIn = (doc: CanvasDoc): Block[] => (doc.content.kind === "text" ? doc.content.blocks : doc.content.kind === "email" ? doc.content.email.blocks : []);

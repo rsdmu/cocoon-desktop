@@ -160,6 +160,10 @@ export function waitingFor(rows: Cell[][], open: readonly string[], words: strin
       const [, col, first, last] = RUN.exec(cell.formula) ?? [];
       const read = col ? Array.from({ length: Number(last) - Number(first) + 1 }, (_, i) => `${col}${Number(first) + i}`) : (cell.formula.replaceAll("$", "").match(REF) ?? []);
       const missing = read.filter((one) => waits.has(one) && (!col || cellAt(rows, one)?.formula || isWorkedOut(one)));
+      // All that it adds up is still to come: it shows nothing, not 0, until one of them is there.
+      const none = Boolean(col) && !missing.length && read.some((one) => waits.has(one)) && read.every((one) => isEmpty(cellAt(rows, one)));
+      if (none) cell.formula = `=IF(COUNT(${col}${first}:${col}${last})<1,"",${cell.formula.slice(1)})`;
+      if (none) waits.add(ref);
       if (!missing.length) return;
       const all = read.filter((one) => waits.has(one) || typeof cellAt(rows, one)?.value === "number" || cellAt(rows, one)?.formula).length;
       cell.formula = `=IF(${col && missing.length > 1 ? `COUNT(${col}${first}:${col}${last})<${all}` : `${missing[0]}=""`},"",${cell.formula.slice(1)})`;
