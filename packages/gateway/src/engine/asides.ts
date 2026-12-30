@@ -46,17 +46,39 @@ const OF_WRITING = /\b(?:sign(?:s|ed|ing)?|forg[eo]t\w*|mention\w*|sa(?:y|ys|id)
 /** « Je suis allergique aux noix, que puis-je… »: said of oneself, and then the question. */
 const OF_ONESELF = /^(?:je suis|j'ai|i am|i'm|i have) [^?]{3,}?[,.;:] (?=.{8,}$)/;
 /** « Who pays? », « how many are coming? »: only the text can know, unless it is asked of any person, any egg, or a country. */
-const OF_AN_EVENT = /^(?:is|was|were|will|who|whom|whose|by whom|when|where|which|how long (?=will|is|are|was)|how (?:many|much)|what (?:time|day|date|year)|qui|par qui|a qui|quand|ou|combien(?! de temps (?:se|ca|cela|faut-il|faut|peut-on|met|prend) )|quel(?:le)?s?|a quelle|de quelle|en quelle)\b/;
+const OF_AN_EVENT = /^(?:is|was|were|will|who|whom|whose|by whom|when|where|which|how (?:long|big|far|old|large|hard|tall|wide|heavy|busy|late|early|loud|strict|crowded) (?=will|is|are|was)|how (?:many|much)|what (?:time|day|date|year)|qui|par qui|a qui|quand|ou|combien(?! de temps (?:se|ca|cela|faut-il|faut|peut-on|met|prend) )|quel(?:le)?s?|a quelle|de quelle|en quelle)\b/;
 const OF_ANY = /\b(?:the (?:\w+est|most|first)|l[ea]s? plus|quel(?:le)?s? (?:est|sont) (?:l[ea]s? |l')\w+ (?:de|du|des|d')|une?|should|could|can|would|usually|normally|generally|in general|peut|peut-on|doit-on|faut-il|d'habitude|normalement|en general|world|monde|combien d\S* ?[a-z]+ (?:y a-t-il|il y a) (?:en|dans une?))\b/;
 /** « How many days are in a year? ». « À », without its accent, is no « a ». */
 const OF_ANY_ONE = /^(?:is|was|were|will|who|whom|whose|by whom|when|where|which|how|what)\b.*\ban?\b/;
 /** What comes back every year, or that anybody does: « when do the clocks change? », « quand plante-t-on les tomates? ». */
 const EVERY_YEAR = /\b(?:clocks|daylight saving|easter|christmas|thanksgiving|halloween|hanukkah|ramadan|diwali|lent|new year|leap year|(?:mother|father|valentine|labou?r|canada|family|remembrance|boxing)'?s?'? day|equinox|solstice|tax(?:es)? (?:due|season)|changement d'heure|l'heure (?:d'ete|d'hiver|avancee|normale)|change\S* l'heure|paques|noel|action de grace|carnaval|careme|jour de l'an|fete d(?:es (?:meres|peres|patriotes)|u (?:travail|canada))|saint-(?:jean|valentin)|equinoxe|impots)\b|^when (?:do|does) (?:[a-z]+ ){1,3}(?:bloom|flower|hatch|migrate|ripen|hibernate|sprout|nest|fall|rise|set)\b|^quand (?:est-ce que )?(?:l[ea]s? )?(?:[a-z]+ )?(?:fleuri\w*|eclo\w*|migre\w*|muri\w*|pousse\w*|tombe\w*|hiberne\w*)\b|^quand (?:est-ce qu'on [a-z]+|[a-z]+(?:-t)?-on) (?:l[ea]s? |l'|des |du )/;
 /** What people arrange among themselves: who comes, what is brought, what is allowed. Only the text can know it, and it may be silent. */
-const ARRANGED = /\b(?:allowed|provided|permitted|included|welcome|needed|required|necessary|available|invited|expected|coming|attending|going|registered|booked|reserved|confirmed|cancell?ed|postponed|open|closed|free|paid|due|in charge|responsible|(?:is|are) left|remaining|restent?|reste-t-il|brings?|(?<!\b(?:quels?|les|des|un|ce|de|du|le) )pays?|meet|starts?|begins?|leaves?|(?<!n')arrives?(?! pas| a )|register|sign up|attend|parking|tickets?|part(?:y|ies)|food|dessert|snacks?|lunch|dinner|breakfast|repas|souper|dejeuner|doors?|rooms?|(?:which|what) (?:day|bus|form|time (?!zone|is it))|seats?|chairs?|guests?|volunteers?|permise?s?|autorisee?s?|fournie?s?|inclu(?:s|ses?)|comprise?s?|bienvenue?s?|necessaires?|requise?s?|disponibles?|invitee?s?|attendue?s?|inscrite?s?|reservee?s?|confirmee?s?|annulee?s?|reportee?s?|(?:est|sont|sera|seront|reste|restent)(?:-(?:il|elle|ils|elles|ce))? (?:ouverte?s?|fermee?s?)|gratuite?s?|payante?s?|responsables?|apport\w*|pai\w+|pay(?:er|ez|ons)|rencontr\w*|commence\w*|fini(?:t|ssent|ra)|(?<!n')(?<!pas )arriv\w*\b(?! pas| a )|(?<!d'ou )vien(?:t|s|nent|dra|dront)|s'inscri\w*|aura(?:-t-il)?|stationnement|billets?|fetes?|a (?:manger|boire)|collations?|portes?|salles?|quels? (?:jour|autobus|bus|formulaire)|places?|chaises?|benevoles?)\b/;
+const ARRANGED = /\b(?:allowed|provided|permitted|included|welcome|needed|required|necessary|available|invited|expected|coming|attending|going|registered|booked|reserved|confirmed|cancell?ed|postponed|open|closed|free|paid|due|in charge|responsible|(?:is|are) left|remaining|restent?|reste-t-il|brings?|(?<!\b(?:quels?|les|des|un|ce|de|du|le) )pays?|meet|starts?|begins?|leaves?|(?<!n')arrives?(?! pas| a )|register|sign up|attend|wears?|worn|dress(?:ed)?|plays?|serve[ds]?|accept\w*|access\w*|wheelchairs?|parking|tickets?|part(?:y|ies)|food|dessert|snacks?|lunch|dinner|breakfast|repas|souper|dejeuner|doors?|rooms?|(?:which|what) (?:day|bus|form|time (?!zone|is it))|seats?|chairs?|guests?|volunteers?|permise?s?|autorisee?s?|fournie?s?|inclu(?:s|ses?)|comprise?s?|bienvenue?s?|necessaires?|requise?s?|disponibles?|invitee?s?|attendue?s?|inscrite?s?|reservee?s?|confirmee?s?|annulee?s?|reportee?s?|(?:est|sont|sera|seront|reste|restent)(?:-(?:il|elle|ils|elles|ce))? (?:ouverte?s?|fermee?s?)|gratuite?s?|payante?s?|responsables?|apport\w*|pai\w+|pay(?:er|ez|ons)|rencontr\w*|commence\w*|fini(?:t|ssent|ra)|(?<!n')(?<!pas )arriv\w*\b(?! pas| a )|(?<!d'ou )vien(?:t|s|nent|dra|dront)|s'inscri\w*|habill\w*|port(?:e|er|ons|ez)|joue\w*|servi\w*|sert|fauteuil|aura(?:-t-il)?|stationnement|billets?|fetes?|a (?:manger|boire)|collations?|portes?|salles?|quels? (?:jour|autobus|bus|formulaire)|places?|chaises?|benevoles?)\b/;
 /** « How many chairs do we need? »: of us, or of the very thing. « Le », « la » say nothing: « combien de pattes ont les araignées? ». */
+/** A question that « yes » or « no » would answer. */
+const YES_OR_NO = /^(?:(?:and|et|but|mais),? )?(?:(?:is|are|am|was|were|do|does|did|can|could|may|might|must|should|shall|will|would|has|have|had|est-ce|est-il|est-elle|sont-|peut|peuvent|puis-je|pouvons|pourra\w*|pourrait\w*|pourrons|doit|dois|doivent|devons|devra\w*|faut-il|faudra\w*|y a-t|y aura|il y a(?:ura)?|a-t-on|ont-|avons|aurons|sera|seront|serons)\b|(?!(?:pourquoi|quand|comment|combien|quel\w*|ou|a (?:quel\w*|quoi|qui)|qui|que|de (?:quel\w*|quoi)|d'ou|depuis|jusqu'a|en quel\w*)\b)(?:(?:l[ea]s? |l'|une? |mon |ma |mes |notre |nos )?[\w'-]+ ){1,6}[\w']+-(?:t-)?(?:il|elle|ils|elles|on)\b)/;
+export const isYesOrNo = (request: string): boolean => YES_OR_NO.test(bareOf(request));
+const PEOPLE = "(?:i|we|you|they|people|everyone|anyone|someone|somebody|anybody|kids?|child(?:ren)?|adults?|guests?|members?|parents?|friends?|seniors?|teens?|on|je|tu|nous|vous|gens|enfants?|adultes?|invites?|membres|amis?|aines|ados|quelqu'un)";
+/**
+ * « Do cats dream? », « is a tomato a fruit? », « can I freeze rice? », « is it rude to…? »: true or false wherever it is
+ * asked. Any other yes or no is taken to be of the open text: « are bikes ok? », « is there live music? ».
+ */
+const OF_THE_WORLD = new RegExp(
+  `^(?:(?:do|does|can) (?!(?:an? )?${PEOPLE}\\b)(?:an? )?[a-z-]+ (?!need|have|cost)[a-z]+|(?:is|are) (?:an? )?[a-z-]+ (?:really |actually )?an? (?!(?:good |bad |real )?(?:idea|problem|must|requirement|option|issue)\\b)[a-z]+` +
+    `|(?:is|are) (?:an? )?[a-z-]+ (?:really |actually )?(?:good|bad|healthy|safe|toxic|poisonous|dangerous) (?:for|to) (?!(?:us|me|our|my|the|kids?|children)\\b)[a-z]+|est-ce (?!(?:possible|permis|autorise|necessaire|obligatoire|prevu)\\b)[a-z]+ (?:de |d')[a-z]+(?:er|ir|re)\\b|est-ce qu'on (?:met|ecrit|dit|prononce|accorde) (?:un |une )?[^ ]{1,8} (?:a|au|avec|dans) «x»` +
+    `|(?:can|may|should|could) (?:i|you|we|one) (?:still |safely |also )?(?:freeze|refreeze|boil|bake|cook|fry|grill|roast|reheat|microwave|thaw|defrost|melt|peel|clean|wash|iron|sew|paint|glue|recycle|compost|grow|plant|prune|eat raw|eat|swallow|mix) (?!(?:the|our|my|there|here|at|in|inside|outside)\\b)[a-z]` +
+    `|(?:(?:est-ce qu'on )?peut(?:-on)?|puis-je|est-ce que je peux|faut-il|doit-on) (?:congeler|recongeler|bouillir|cuire|frire|griller|rechauffer|fondre|eplucher|laver|nettoyer|repasser|peindre|coller|recycler|composter|planter|tailler|melanger|manger) (?!sur|la-bas|ici)` +
+    `|(?:est-ce qu(?:e (?:l[ea]s? |l')|'une? ))(?!${PEOPLE}\\b)[\\w'-]+ (?!a |ont |aura|va |vont )[a-z]+|(?:l[ea]s? |l'|une? )(?!${PEOPLE}\\b)[\\w'-]+ [a-z]+-(?:t-)?(?:il|elle|ils|elles)\\b)`,
+);
+/** « Faut-il un visa pour aller au Japon ? », and not « can Marie come? ». */
+const OF_A_PLACE = /(?<=[^\s.!?]\s)(?:in|au|aux|en|(?:fly|travel|move|go|aller|voyager) (?:to|à)) \p{Lu}\p{Ll}{2,}/u;
+/** « Can Marie come too? » */
+const OF_SOMEBODY = /^\W*(?:[Cc]an|[Cc]ould|[Mm]ay|[Dd]oes|[Dd]id|[Ww]ill|[Ii]s|[Hh]as|[Ss]hould|[Ee]st-ce qu(?:e |['’]))\s*\p{Lu}\p{Ll}/u;
+/** « Which band plays first? »: one of those that are named there. */
+const IN_LINE = /\b(?:first|second|third|next|last|premiere?|deuxieme|troisieme|prochaine?|derniere?)[\s?]*$/;
+
 /** « Is there a dress code? », « who should I contact? » */
-const OF_THE_DAY = /^(?:(?:is|are|will) there (?:be )?(?:an?|any|some)|(?:y a(?:ura)?-t-il|est-ce qu'il y (?:a|aura)) (?:une?|des|du)) [\w'-]+(?: [\w'-]+)?[\s?]*$|^(?:who|whom|qui)\b.*(?:\b(?:i|we|nous)\b|-(?:je|on)\b)/;
+const OF_THE_DAY = /^(?:and )?(?:what if|what happens if|et si|que se passe-t-il si) (?:i|we|it|je|j'|on|nous|il|the|my|our|l[ea]s? |l'|mon|ma)|^(?:(?:is|are|will) there (?:be )?(?:an?|any|some)|(?:y a(?:ura)?-t-il|est-ce qu'il y (?:a|aura)) (?:une?|des|du)) [\w'-]+(?: [\w'-]+)?[\s?]*$|^(?:who|whom|qui)\b.*(?:\b(?:i|we|nous)\b|-(?:je|on)\b)/;
 const OF_OURS = /\b(?:the(?! (?:first|last|world|moon|sun|earth|sky|sea|ocean|human|alphabet|olympics|\w+est|most)\b)|our|my|your|we|you|i|notre|nos|mon|ma|mes|nous|(?<=-|qu'|quand |ou |que )on|je|tu|vous)\b/;
 const FRENCH = /\b(?:le|y|aura|ont|la|les|des|du|est|sont|quand|quels?|quelles?|combien|qui|dans|elles?|je|vous|comment|pourquoi|lieu)\b/;
 /** « À » and « il a » are no « a ». */
@@ -147,7 +169,8 @@ const FOR_ANOTHER = /^(?:what(?:'s| is| would be)|give(?: me| us)?|suggest|find(
 export function isOfAnything(request: string, holds: (words: string) => boolean): boolean {
   const text = bareOf(request).replace(/\bce (?=qu)/g, "").replace(/^(?:tell me|(?:donne|trouve|propose|suggere|parle|explique)[rz]?[- ](?:moi|nous))/, (lead) => lead.replace(/moi|nous/, "x"));
   if (FOR_ANOTHER.test(bareOf(request)) && !POINTS.test(text) && !holds(request)) return true;
-  if (ARRANGED.test(text) && !isOfOne(text)) return false;
+  // Never before the draft was read: it may say it in other words, « dogs are welcome » for « can I bring my pet? ».
+  if (YES_OR_NO.test(bareOf(request)) || (ARRANGED.test(text) && !isOfOne(text))) return false;
   return OF_ANYTHING.test(bareOf(request)) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
 }
 
@@ -155,7 +178,7 @@ const GOES_ON = /^(?:and|et|or|ou|also|aussi|what about|how about|another|more|s
 /** « And for a birthday? »: whatever it goes on with, it is not the open text. */
 export function goesOnBeside(request: string, holds: (words: string) => boolean): boolean {
   const text = fold(request).trim();
-  return GOES_ON.test(text) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
+  return GOES_ON.test(text) && !YES_OR_NO.test(text.replace(/^(?:or|ou|also|aussi) /, "")) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
 }
 
 const SMALL = /^(?:what|which|when|where|how|many|much|long|time|year|do|does|did|is|are|was|were|will|have|has|go|in|on|at|of|to|for|de|du|des|les?|la|en|dans|sur|a|quels?|quelles?|quand|ou|combien|est|sont|ont|y|il|elle|ils|elles|t)$/;
@@ -175,8 +198,12 @@ export function mayBeOfElsewhere(request: string, isFile: boolean, held: (words:
   if (names.some((name) => held(name) > 0) || held(request) >= 0.5) return false;
   const yearly = EVERY_YEAR.test(text);
   if (REFERS.test(text) || isOnTheText(text) || (!yearly && (ADVICE.test(whole) ? OF_THEIR_OWN : OF_A_FACT).test(text))) return false;
+  if (THE_ONE.test(text) || OF_THE_DAY.test(text) || IN_LINE.test(text)) return false;
+  const yesOrNo = YES_OR_NO.test(text);
+  // The hour and « is it rude to… » are taken out of `text`: what is left of them points at nothing.
+  if (yesOrNo && !OF_A_PLACE.test(request) && (OF_SOMEBODY.test(request) || !OF_THE_WORLD.test(text))) return false;
   const ofOne = isOfOne(text);
-  if (THE_ONE.test(text) || OF_THE_DAY.test(text) || (!yearly && !ofOne && ARRANGED.test(text))) return false;
+  if (!yearly && (yesOrNo || !ofOne) && ARRANGED.test(text)) return false;
   // « Who pays? » is asked of the text; « which countries speak Portuguese? » is asked of nobody.
   const general = OF_ANY.test(text) || ofOne || yearly || names.length > 0 || (!OF_OURS.test(text) && !/^(?:who|whom|whose|by whom|par qui|a qui|qui)\b/.test(text) && rootsOfAll(text) > 1);
   if (OF_AN_EVENT.test(text) && (isFile ? !(OF_ANY.test(text) || OF_ANY_ONE.test(text) || yearly || names.length > 0) : !general)) return false;
