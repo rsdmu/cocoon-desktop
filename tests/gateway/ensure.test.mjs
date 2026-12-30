@@ -1,6 +1,7 @@
 // « Make sure the hours are in it », with a text open: it is done in the text, and not answered.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { profileFor } from "../../packages/harness/dist/index.js";
 import { p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
@@ -42,5 +43,17 @@ describe("something is to be so in the open text", () => {
       assert.deepEqual(changes, [], request);
       assert.match(said.text, /no change to propose|aucune modification/, request);
     }
+  });
+  it("an order that names the letter changes it too, in a text too long to be written again whole", async () => {
+    const long = { kind: "text", blocks: [...lines.slice(0, 3), ...Array.from({ length: 14 }, (_, i) => `Point ${i + 1}: the library was closed twice this year for the new roof, and the readers were told of it by a notice on the door and by a letter sent to each of them.`), ...lines.slice(3)].map((text, i) => p(`b${i + 1}`, text)) };
+    for (const request of ["Make sure the letter is polite", "Ensure the text says 7 p.m.", "Assure-toi que la lettre tient sur une page", "Fais en sorte que le courriel soit clair"]) {
+      const generate = async ({ kind }) => ({ text: kind === "choose" ? "1" : "Please bring your books back in good time.", finish: "stop", usage: { prompt: 1, output: 1 } });
+      const model = { ...saying("A whole new letter."), local: async () => ({ profile: profileFor("Inkling-2-Mini"), generate, countTokens: async (text) => Math.ceil(text.length / 4), estimateMs: () => 1 }) };
+      const box = setup({ model });
+      const doc = box.start(long);
+      const said = await box.ask(request, { docId: doc.id });
+      assert.ok(said.docId === doc.id && said.changeSetId, request);
+    }
+    assert.equal(job("Write an email to Ana and make sure the email says 7 p.m.", letter), "new_email");
   });
 });
