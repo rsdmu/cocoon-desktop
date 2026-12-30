@@ -253,7 +253,7 @@ describe("a line added on a small model", () => {
       const said = await one.ask(request, { docId: id });
       return { calls: model.calls.length, set: said.changeSetId !== undefined };
     };
-    for (const request of ["Make it friendlier", "Rends-la plus ferme", "It's too long, one page at most, and keep our two requests"]) assert.ok((await box(request, back, "It is said another way here.")).calls > 1, request);
-    for (const request of ["Correct the mistakes", "Is it polite enough? Make it warmer if not", "Translate this into English"]) assert.deepEqual(await box(request, back), { calls: 1, set: false }, request);
+    for (const request of ["Make it friendlier", "Rends-la plus ferme", "Make it more formal", "Simplify it", "It's too long, one page at most, and keep our two requests"]) assert.ok((await box(request, back, "It is said another way here.")).calls > 1, request);
+    for (const request of ["Put « Hello everyone » at the top", "Sign it Lou", "Make sure the closing day is in it", "Replace hall with gym", "Move the short paragraph up", "Change « warmer » to « warm »", "Assure-toi que la date y est", "Correct the mistakes", "Is it polite enough? Make it warmer if not", "Translate this into English"]) assert.deepEqual(await box(request, back), { calls: 1, set: false }, request);
   });
 });

@@ -60,13 +60,22 @@ function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], mate
 
 const blocksIn = (doc: CanvasDoc): Block[] => (doc.content.kind === "text" ? doc.content.blocks : doc.content.kind === "email" ? doc.content.email.blocks : []);
 
-/** « Is it fine? Correct it if not »: the same text may be the right answer. To « warmer », « shorter », it is none. */
-const MAY_STAY = /\b(?:if (?:not|needed|necessary|need be|it (?:is|needs)|there (?:is|are))|si (?:besoin|necessaire|non|ce n'est|il y a|c'est)|au besoin|any (?:mistakes?|errors?|typos?)|des (?:fautes|erreurs|coquilles))\b/;
 /** « It's too long, one page at most, and keep our four requests »: every passage can be shorter. */
-const TOO_LONG = /\b(?:too long|shorter|shorten|one page|half (?:a|the) (?:page|length)|trop long\w*|plus court\w*|raccourci\w*|une page|moitie)\b/;
-function wantsAnother(run: Run): boolean {
-  const asked = plain(run.request);
-  return !CORRECT.test(asked) && !TRANSLATE.test(asked) && askedLanguage(run.request) === null && !MAY_STAY.test(asked);
+const TOO_LONG = /\b(?:too long|shorter|shorten|condense|(?:one|half a|a single) page|(?:half|a third of) the length|trop long\w*|plus court\w*|raccourci\w*|condense\w*|(?:une(?: seule)?|une demi-?) page|de moitie)\b/;
+const MANNER = "(?:warm|friendly|kind|firm|strict|polite|courteous|formal|casual|relaxed|simple|plain|clear|professional|soft|gentle|direct|concise|brief|lively|personal|neutral|serious|enthusiastic|chaleureu\\w*|ami\\w*|gentil\\w*|ferme|strict\\w*|poli\\w*|courtois\\w*|formel\\w*|familier\\w*|detendu\\w*|simples?|clair\\w*|professionnel\\w*|dou(?:x|ce)|direct\\w*|concis\\w*|bref|breve|vivant\\w*|personnel\\w*|neutre|serieu\\w*)";
+/** How it is said, and not what. */
+const ON_MANNER = new RegExp(
+  `\\b(?:warmer|friendlier|kinder|firmer|stricter|politer|simpler|plainer|clearer|softer|gentler|livelier|briefer|tighter|longer|soften|tighten|simplify|lengthen|rewrite|rephrase|reword|polish|improve|simplifie\\w*|adouci\\w*|allonge\\w*|resserre\\w*|reformule\\w*|reecri\\w*|ameliore\\w*|rechauffe\\w*)\\b` +
+    `|\\b(?:more|less|too|very|plus|moins|trop|tres|assez) (?:\\w+ )?${MANNER}\\b|\\b(?:make|sound|sounds|keep|rends?|rendez|soi[st]|soyez) (?:(?:it|this|me|us|la|le|les|-la|-le|ca|the \\w+) ?)?${MANNER}\\b|\\brend\\w*-l[ea]s? ${MANNER}\\b|\\bin an? (?:\\w+ )?tone\\b|\\b(?:d'|sur )un ton\\b`,
+);
+const MAY_STAY = /\b(?:if (?:not|needed|necessary|need be|it (?:is|needs))|si (?:besoin|necessaire|non|ce n'est|c'est)|au besoin)\b/;
+/**
+ * « Make it friendlier » is not done when the same letter comes back. « Put the date at the top » may be: it was there.
+ * Only what is asked of the manner or the length is asked again.
+ */
+function wantsAnother(run: Run, shape: string | null): boolean {
+  const asked = plain(run.request.replace(/[«“"][^«»“”"]*[»”"]/g, " "));
+  return shape !== "insert" && (TOO_LONG.test(asked) || ON_MANNER.test(asked)) && !CORRECT.test(asked) && !TRANSLATE.test(asked) && askedLanguage(run.request) === null && !MAY_STAY.test(asked);
 }
 
 /** The answer of a model that was asked for one passage: no quotes, no « Here it is: », no id. */
@@ -212,7 +221,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   if (!picked.length && writesAgain(family, shape === "insert")) {
     const edits = await editWhole(run, doc, blocks, material);
     const safe = edits && compared(run, doc, blocks, edits, material);
-    if (safe && (safe.edits.length || (!safe.refused.length && !wantsAnother(run)))) return propose(run, doc, safe.edits, safe.notes);
+    if (safe && (safe.edits.length || (!safe.refused.length && !wantsAnother(run, shape)))) return propose(run, doc, safe.edits, safe.notes);
     // Nothing of it can be kept, or it gave « make it friendlier » the same letter back: the next way asks passage by
     // passage, for those that it wanted to change when there are some.
     refused = safe?.refused ?? [];
