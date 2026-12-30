@@ -218,7 +218,7 @@ describe("an answer in several fields, or in one", () => {
 
   it("a date is turned when it can be read in one way only, and never put in the wrong order", () => {
     for (const [said, label, wanted] of [["05/31/2012", "(YYYY-MM-DD)", "2012-05-31"], ["31/05/2012", "(MM/DD/YYYY)", "05/31/2012"], ["04/04/2012", "(YYYY-MM-DD)", "2012-04-04"], ["05/06/2012", "(YYYY-MM-DD)", "05/06/2012"], ["13/31/2012", "(YYYY-MM-DD)", "13/31/2012"], ["31 May 2012", "(month / day / year)", "05/31/2012"], ["2012-05-31", "(jour-mois-année)", "31-05-2012"]]) assert.equal(dateLike(said, label), wanted, said);
-    const born = { type: "text", most: 8, label: "Date of birth. Year, 4 digits. Month, 2 digits. Day, 2 digits." };
+    const born = { type: "text", box: [0, 0, 1, 0.02], most: 8, label: "Date of birth. Year, 4 digits. Month, 2 digits. Day, 2 digits." };
     assert.deepEqual([fitting(born, "birth date", "2012-05-31"), fitting(born, "birth date", "05/06/2012"), ...["05/06/2012", "2012-06-05"].map((day) => fitting({ ...born, label: "Born" }, "birth date", day))], ["20120531", null, "05062012", "20120605"]);
     assert.deepEqual(answers([{ id: "f", page: 1, box: [], value: "", part: "", ...born }], ["Date of birth: 3 May 1980"]), ["19800503"]);
   });

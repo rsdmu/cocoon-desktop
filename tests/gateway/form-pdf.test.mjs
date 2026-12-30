@@ -61,7 +61,7 @@ describe("a PDF form", () => {
 
   it("names a wide box without words as the narrow one before it", async () => {
     const at = (x, width) => ({ box: [x, 0.3, width, 0.02] });
-    const boat = pdf(field("Name", at(0.05, 0.02)), field("Address", at(0.09, 0.1)), field("", { ...at(0.2, 0.38), id: "wide" }), field("City", at(0.6, 0.1)));
+    const boat = pdf(field("Name", { box: [0.05, 0.25, 0.3, 0.02] }), field("Address", at(0.09, 0.1)), field("", { ...at(0.2, 0.38), id: "wide" }), field("City", at(0.6, 0.1)));
     const { changes, said, notes } = await asked(boat);
     assert.deepEqual([...said].sort(), ["Address | 8 Pine Road", "City | Lévis", "Name | Nadia Fortin"]);
     assert.deepEqual([changes.find(({ after }) => after.startsWith("Address")).op.fields[0].id, notes], ["wide", []]);
@@ -112,7 +112,7 @@ describe("an answer in a field", () => {
       [{ type: "text", most: 2 }, "province", "Québec", "QC"], [{ type: "text", most: 10 }, "phone", "(418) 555-0123", "4185550123"], [{ type: "text", most: 10 }, "phone", "418 555-0123 ext. 4", null],
       [{ type: "text", most: 6 }, "postal code", "G6V 2B3", "G6V2B3"], [{ type: "text", most: 7 }, "name", "Jean-Luc", null], [{ type: "text" }, "name", "Jean-Luc", "Jean-Luc"], [{ type: "text", most: 12 }, "phone", "418 555-0123", "418 555-0123"],
       [{ type: "text", label: "Born", most: 8 }, "birth date", "3 May 1980", null], [{ type: "text", label: "Born", most: 10 }, "birth date", "3 September 1980", "1980-09-03"], [{ type: "text", label: "Arrival", most: 10 }, "arrival", "3 September 2020", "2020-09-03"],
-    ]) assert.equal(fitting(one, key, value), wanted, `${value} in ${JSON.stringify(one)}`);
+    ]) assert.equal(fitting({ box: [0, 0, 1, 0.02], ...one }, key, value), wanted, `${value} in ${JSON.stringify(one)}`);
   });
 });
 

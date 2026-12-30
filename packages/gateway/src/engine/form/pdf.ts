@@ -65,8 +65,17 @@ const evened = (text: string): string => fold(text).replace(/\s+/g, " ").trim();
 /** What is written with or without its spaces and its dashes. */
 const NUMBERS = /phone|cell|postal code|health card|social (?:insurance|security)/;
 
-/** The answer as this field takes it: one of its options, or no more letters than it holds. Null when it does not fit. */
-export function fitting({ type, label, options = [], most }: FormField, key: string, value: string): string | null {
+/** Letters across a whole page, at six points: smaller, nobody reads them. */
+const ACROSS = 204;
+/** « N° », the first of four boxes after « Adresse »: a whole address would be cut at its edge. */
+const shows = ({ type, lines, box }: FormField, answer: string): boolean => type !== "text" || !!lines || answer.length <= Math.max(1, box[2] * ACROSS);
+
+/** The answer as this field takes it: one of its options, or no more letters than it holds and shows. Null when it does not fit. */
+export function fitting(field: FormField, key: string, value: string): string | null {
+  const answer = taken(field, key, value);
+  return answer !== null && shows(field, answer) ? answer : null;
+}
+function taken({ type, label, options = [], most }: FormField, key: string, value: string): string | null {
   const province = key === "province" ? provinceOf(value) : undefined;
   if (type === "choice" && /^birth (?:day|month)$/.test(key)) return options.find((one) => (key === "birth month" ? isMonth(one, value) : Number(one) === Number(value))) ?? null;
   if (type === "choice") return options.find((one) => evened(one) === evened(value)) ?? options.find((one) => province && provinceOf(one) === province) ?? null;
