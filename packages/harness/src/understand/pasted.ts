@@ -1,7 +1,7 @@
 import type { SourceInput, TaskInput, TaskKind } from "../types.js";
 import { countWords, fold, plain } from "./words.js";
 
-const ON_A_TEXT: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate", "summary", "reply"]);
+export const ON_A_TEXT: ReadonlySet<TaskKind> = new Set(["rewrite", "shorten", "simplify", "correct", "translate", "summary", "reply"]);
 
 /** « Translate “see you soon” into French »: one text between marks, soon after the verb. */
 const MARKED = /^([^«“"\n]{3,60})(?:«([^«»]{2,640})»|“([^“”]{2,600})”|"([^"\n]{2,600})")([^«“"\n]*)$/;
@@ -51,6 +51,16 @@ export function leftUnfilled(request: string): boolean {
   return here && HOW.test(fold(found[2]!));
 }
 
+const AFTER_ORDER = /^([^\n]{3,240}?)(?::\s+|:?\s*\n+)([\s\S]+)$/;
+
+/** « Translate « make a table of the costs » into French »: the order alone, when the text to work on comes with it. */
+export function orderAlone(request: string): string | null {
+  const quote = marked(request, true);
+  if (quote) return quote.order;
+  const cut = request.trim().match(AFTER_ORDER);
+  return cut?.[1] && cut[2] && ON_IT.test(plain(cut[1])) && countWords(cut[2]) >= 5 ? cut[1].trim() : null;
+}
+
 /** « Correct this: … »: the pasted text is material, not part of the order. */
 export function unpasted(input: TaskInput, kind: TaskKind): TaskInput {
   if (input.sources.length || input.target || !ON_A_TEXT.has(kind)) return input;
@@ -61,6 +71,9 @@ export function unpasted(input: TaskInput, kind: TaskKind): TaskInput {
   };
   const quote = marked(input.request, false);
   if (quote) return given(quote.order, quote.text);
-  const cut = input.request.match(/^([^\n]{3,240}?)(?::\s+|:?\s*\n+)([\s\S]+)$/);
-  return cut?.[1] && cut[2] && countWords(cut[2]) >= 5 ? given(cut[1].trim(), cut[2]) : input;
+  const cut = input.request.match(AFTER_ORDER);
+  if (cut?.[1] && cut[2] && countWords(cut[2]) >= 5) return given(cut[1].trim(), cut[2]);
+  // « Is this sentence correct? « … » »: there is no other text to work on.
+  const only = kind === "correct" && !ON_IT.test(plain(input.request)) ? [...input.request.matchAll(/[«“"]([^«»“”"]{2,640})[»”"]/g)] : [];
+  return only.length === 1 && countWords(only[0]![1]!) >= 4 ? given(input.request.replace(only[0]![0], " ").trim(), only[0]![1]!.trim()) : input;
 }

@@ -78,6 +78,34 @@ test("a pasted text is material, not an order", () => {
   assert.equal(task.input.request, "Correct this");
 });
 
+test("the words of a pasted text say neither the task nor that there is none", () => {
+  for (const [request, kind] of [
+    ["Shorten this: Please write a report on the visit before Friday.", "shorten"],
+    ["Traduis « Fais un tableau des dépenses » en anglais", "translate"],
+    ["Rewrite this more politely: Send me a spreadsheet of the hours now.", "rewrite"],
+    ["Corrige ce texte :\nJe vous ecris une lettre pour vous dire que le tableau est pret.", "correct"],
+  ]) {
+    const task = read(request);
+    assert.deepEqual([task.kind, task.sure > 0.5, task.input.sources.length], [kind, true, 1], request);
+  }
+  // « Is this sentence correct? « … » »: there is no other text to work on.
+  for (const request of ["Is this sentence correct? « He don't like coffee. »", "Is « He don't like coffee. » correct?"]) assert.deepEqual(read(request, { hint: "correct" }).input.sources[0]?.paragraphs, ["He don't like coffee."], request);
+  assert.equal(read("Is « recieve » correct?", { hint: "correct" }).input.sources.length, 0);
+});
+
+test("a correction of a few words is kept, and a new text in its place is not", async () => {
+  for (const [before, after, kept] of [
+    ["Jai recu votre coli hier matin", "J’ai reçu votre colis hier matin.", true],
+    ["sa fais lontemp que jé pas vu ma tante", "Ça fait longtemps que je n’ai pas vu ma tante.", true],
+    ["Its to bad they was late agen", "It’s too bad they were late again.", true],
+    ["Send me the file now", "I would be grateful if you could forward the document.", false],
+    ["Les enfant joue dehors", "Il fait beau et tout le monde s’amuse au parc.", false],
+  ]) {
+    const outcome = await run(read(`Correct this: « ${before} »`), kitOf(after).kit);
+    assert.equal(outcome.text, kept ? after : before);
+  }
+});
+
 test("a text between marks is the text to work on, and it is new work", () => {
   const before = read("How much is the rink?", { sources: notes("The rink is 28 dollars.") });
   const cases = [
