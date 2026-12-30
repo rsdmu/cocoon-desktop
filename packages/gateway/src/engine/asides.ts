@@ -23,8 +23,9 @@ const OF_WORDS = new RegExp(
     "how (?:do|does|would|should|can|is|are) (?:(?:i|you|we|one|people) )?(?:spell|pronounce|hyphenate|conjugate|write|say)\\b",
     "how (?:is|are) .{1,40} (?:spelled|spelt|pronounced|written)\\b",
     `${ASK_FOR}(?:(?:an?|the|some|another|any|two|three|un|une|des|le|la|l'|d'autres|deux|trois|quelques) ?)?(?:(?:good|better|other|simple|simpler|short|nice|nicer|more formal|bon|autre|autres|meilleur|simple) ){0,2}(?:synonyms?|antonyms?|opposites?|plurals?|words?|spelling|past tense|past participle|infinitive|participe passe|infinitif|abbreviations?|synonymes?|antonymes?|contraires?|pluriel|feminin|masculin|mots?|abreviations?|orthographe) (?:of|for|de|d'|du|pour|a) ?`,
-    "(?:(?:think of|do you know|give(?: me| us)?|find(?: me| us)?|what(?:'s| is)|i need|donne[rz]?-moi|trouve[rz]?-moi|connais-tu|quel est) )?(?:an?|the|another|un|une|le|un autre) (?:[a-z-]+ ){0,2}(?:word|mot) (?:[a-z]+ ){0,2}(?:for|than|that means|meaning|pour(?: dire)?|que|qui (?:veut dire|signifie)) ",
+    "(?:(?:think of|do you know|need|give(?: me| us)?|find(?: me| us)?|what(?:'s| is)|i need|donne[rz]?-moi|trouve[rz]?-moi|connais-tu|quel est) )?(?:an?|the|another|un|une|le|un autre) (?:[a-z-]+ ){0,2}(?:word|mot) (?:[a-z]+ ){0,2}(?:for|than|that means|meaning|pour(?: dire)?|que|qui (?:veut dire|signifie)) ",
     "(?:is|are) «x» (?:correct|right|wrong|proper|good english|well written|grammatical|ok|okay)\\b", "(?:est-ce que )?«x»,? (?:est|est-il|est-ce|c'est|ca se) (?:que c'est )?(?:correct|juste|bon|bien (?:ecrit|dit)|dit|ecrit|du bon francais)\\b",
+    "an? (?:accent|hyphen|apostrophe|dash|space|silent [a-z]|double [a-z]) (?:on|in|over|between) (?:the word )?«x»", "un(?:e)? (?:accent|trait d'union|apostrophe|cedille|trema|espace|double [a-z]|[a-z]) (?:sur|a|dans|entre|au mot|a la fin de) (?:le mot )?«x»",
     "(?:does|do) (?:the (?:word|expression) )?«x» (?:even |really |actually )?exist\\b", "(?:est-ce que )?(?:le mot |l'expression |ca )?«x»,? (?:ca |il |elle )?(?:existe|se dit)(?:-t-il|-t-elle|-tu)?\\b", "such an? (?:word|expression) as «x»", "is «x» even\\b", "ca (?:existe|se dit)(?:-t-il|-tu)?,? (?:le mot |l'expression )?«x»",
     "is «x» (?:an? )?(?:real |correct |proper |good )?(?:word|verb|noun|adjective|expression|english|french)\\b", "(?:est-ce que )?«x» (?:est|est-il|est-ce) (?:bien )?(?:une? )?(?:vrai )?(?:mot|verbe|nom|adjectif|expression|francais|anglais)\\b",
     "comment (?:est-ce qu(?:e |'))?(?:(?:on|je|j'|tu|ca) ?)?(?:s'|se )?(?:ecri\\w*|epelle\\w*|prononce\\w*|dit|dit-on)\\b",
@@ -63,6 +64,12 @@ const ADVICE = /\b(?:que (?:faire|puis-je|dois-je|devrais-je|pourrais-je)|quoi f
 const THE_HOUR = /\bit(?:'s| is| was| gets?| will be)?(?= (?:[a-z]+ )?(?:noon|midnight|\d|morning|afternoon|evening|night|day(?:time|light)|dark|light out|cold|hot|warm|cool|rain\w*|snow\w*|sunny|windy|cloudy|spring|summer|fall|autumn|winter)\b)|\bil (?=(?:pleut|neige|fait|gele|vente)\b)/g;
 /** « Is it safe or risky to reheat rice? »: « it » is what follows. « Is it ready to send? » is not. */
 const IT_IS_TO = /\b(?:is|was|would) it(?= (?!(?:ready|clear|too|long|short|good|fit|done|time)\b)(?:be )?(?:[a-z]+ ){1,4}?(?:to|if|that) [a-z]+)/g;
+/** « Is it affect or effect? », « is it fewer or less people? »: two words, and « it » is the right one. */
+const IT_OR = /\bis it (?:an? |the )?([a-z'-]+) or (?:an? |the )?([a-z'-]+)\b/g;
+const PAIRS = /^(?:fewer less|who whom|lay lie|i me|me i|good well|which that|much many|between among|like as|can may|bring take)$/;
+const A_DATE = /(?:day|^january|^june|^july|^march|^may)$/;
+const alike = (one: string, two: string): boolean =>
+  PAIRS.test(`${one} ${two}`) || PAIRS.test(`${two} ${one}`) || (!A_DATE.test(one) && one.length > 2 && !one.endsWith(two) && !two.endsWith(one) && Math.abs(one.length - two.length) < 3 && one.at(-1) === two.at(-1) && [...one].filter((letter) => two.includes(letter)).length >= one.length - 1);
 const A_THING = /\b(?:an?|some|my|our|une?|des|du|mon|ma|mes|notre|nos) [a-z][a-z'-]+/;
 const SOMEBODY_THEIRS = /\b(?:my|our|mon|ma|mes|notre|nos) [a-z][a-z'-]+/;
 /**
@@ -70,7 +77,7 @@ const SOMEBODY_THEIRS = /\b(?:my|our|mon|ma|mes|notre|nos) [a-z][a-z'-]+/;
  * vet? », « what time is it in Tokyo when it's noon in Montreal? », « ça sert à quoi, un bail? ».
  */
 function withoutItsOwn(text: string, request: string): string {
-  let left = text.replace(THE_HOUR, " ").replace(IT_IS_TO, " ").replace(/\bhere(?= (?:in|at) [a-z])|\bici(?= (?:a|au|en) [a-z])/g, " ");
+  let left = text.replace(THE_HOUR, " ").replace(IT_IS_TO, " ").replace(IT_OR, (all, one: string, two: string) => (alike(one, two) ? " " : all)).replace(/\bhere(?= (?:in|at) [a-z])|\bici(?= (?:a|au|en) [a-z])/g, " ");
   const thing = A_THING.exec(left);
   if (thing || /(?<![\p{L}\d])\p{Lu}{2,6}(?![\p{L}\d])/u.test(request)) left = left.replace(/\bca(?= (?:veut dire|s'|se |sert|signifie|prend|coute|existe|dure|mange))/g, " ");
   if (!thing) return left;
@@ -91,7 +98,7 @@ const OF_ANYTHING = new RegExp(
     "why (?:do|does|is|are|did)\\b",
     "is an? ", "are (?!(?:guests|members|people|children|kids)\\b)[a-z]+s ",
     "(?:can|may|should|must) (?:i|you|one|people) ",
-    "(?:tell me|explain|parle[rz]?-moi|explique[rz]?(?:-moi)?) ",
+    "(?:tell me|explain|parle[rz]?-moi|(?:m')?explique[rz]?(?:-moi)?) ",
     "comment\\b", "pourquoi\\b", "c'est quoi (?:une?|des|du|de la|la difference)\\b", "qu'est-ce qu'une? ", "(?:peut|doit)-on ", "est-ce qu'(?:on (?:peut|doit)|une? )",
   ].join("|")})`,
 );
@@ -101,7 +108,7 @@ const NAME = /\b(?:names?|noms?|prenoms?)\b/;
 
 /** A question on the words of a language. What a word means may be said by the text that holds it. */
 export function isOfWords(request: string, holds: (words: string) => boolean): boolean {
-  const text = bareOf(request).replace(/^(?:is there|are there|y a-t-il|est-ce qu'il y a) /, "");
+  const text = bareOf(request).replace(/^(?:is there|are there|y a-t-il|est-ce qu'il y a|il y a|does it have|ca prend) /, "");
   // « What does ASAP stand for? »: capitals say as much as marks.
   const quoted = [...request.matchAll(ANY_QUOTE), ...request.matchAll(/(?<![\p{L}\d])\p{Lu}{2,6}(?![\p{L}\d])/gu)].map(([one]) => one).join(" ");
   const rest = text.replace(/«x»/g, " ").replace(/^what(?:'s| is) the /, "").replace(/^qu'est-ce que ca /, "");
@@ -116,7 +123,7 @@ const FOR_ANOTHER = /^(?:what(?:'s| is| would be)|give(?: me| us)?|suggest|find(
 
 /** Of nothing that is there: neither the open draft, nor anybody, nor a text at all. Only beside a draft: a file may well say how. */
 export function isOfAnything(request: string, holds: (words: string) => boolean): boolean {
-  const text = bareOf(request).replace(/^(?:tell me|(?:donne|trouve|propose|suggere|parle|explique)[rz]?[- ](?:moi|nous))/, (lead) => lead.replace(/moi|nous/, "x"));
+  const text = bareOf(request).replace(/\bce (?=qu)/g, "").replace(/^(?:tell me|(?:donne|trouve|propose|suggere|parle|explique)[rz]?[- ](?:moi|nous))/, (lead) => lead.replace(/moi|nous/, "x"));
   if (FOR_ANOTHER.test(bareOf(request)) && !POINTS.test(text) && !holds(request)) return true;
   return OF_ANYTHING.test(bareOf(request)) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
 }
@@ -159,11 +166,12 @@ const SILENT = new RegExp(
 );
 /**
  * « The passages do not answer the question. The closest thing they say is… »: an answer that begins so found nothing.
- * So did one that draws on no passage, wherever it says it: « No. The passages do not mention… ».
+ * So did one that says it anywhere, when nothing else in it comes from a passage: « No. The passages do not mention… ».
  */
 export function foundNothing(answer: string): boolean {
-  const said = fold(answer).replace(/ ?\[\d+\]/g, "").split(/(?<=[.!?])\s+/).filter((one) => /\w/.test(one) && !/\?\s*$/.test(one));
-  return (/\[\d+\]/.test(answer) ? said.slice(0, 1) : said).some((one) => SILENT.test(one));
+  const all = fold(answer).split(/(?<=[.!?])\s+(?!\[\d)/).filter((one) => /[a-z]{2}/.test(one.replace(/^(?:no|non|yes|oui)\b[\W\d]*$/, "")) && !/\?\s*$/.test(one));
+  const silent = all.map((one) => SILENT.test(one.replace(/ ?\[\d+\]/g, "")));
+  return silent.includes(true) && (silent[0]! || !all.some((one, i) => !silent[i] && /\[\d+\]/.test(one)));
 }
 
 const A_SENTENCE = /[«“"]([^«»“”"\n]+)[»”"]/g;
@@ -196,11 +204,16 @@ const A_TEXT = new RegExp(`^${MAKES} (?:${SOME} )?(?!(?:the|my|our|your|le|la|le
 /** Of somebody or something that was named before, or one more of what stands there: other rules know what to do with those. */
 export const OF_BEFORE = /\b(?:only|seulement|uniquement|instead|rather|plutot|a la place|au lieu|this|these|those|it|here|there|him|her|them|too|also|as well|more|same|separate\w*|second|another|along with|to go with|lui|leur|ca|cela|ceci|ici|aussi|de plus|egalement|memes?|separee?s?|deuxieme|autre|accompagn\w+|celu\w+|celle\w*|ceux\w*|ce (?:texte|courriel|document)|cette (?:lettre|page|note)|(?:pour|de|a) (?:l[ea]s? \w{3,}(?:er|ir)|l'\w{3,}er)|(?:(?:the|my|our|le|la|mon|ma|notre) |l')(?:letter|notice|e-?mail|text|document|report|draft|lettre|avis|texte|courriel|rapport|brouillon))\b/;
 
+/** « J'ai aussi besoin d'un rappel pour les bénévoles »: one more text, beside the open one. */
+const NEEDS_ONE = /^(?:(?:and|now|et|maintenant),? )?(?:(?:i|we)(?:'d| would)?(?: also| still)? (?:need|like|want)|(?:j'(?:ai|aurais)|on a(?:urait)?|nous avons)(?: aussi| encore)? besoin|il (?:(?:me|nous) )?(?:faut|faudrait)(?: aussi| encore)?|(?:je voudrais|j'aimerais|on voudrait|on aimerait)(?: aussi)?) (?:an?|some|une?|d'une?|des?) (?:[a-z-]+ ){0,2}?(?:reminder|rappel|note|message|mot|card|carte|invitation|sign|poster|affiche|announcement|annonce|text|texte|petit mot)s? (?=(?:for|to|about|that|saying|pour|sur|de|d'|a|aux?|qui|disant)\b|d')/;
+
 const HOW_IT_READS = /\b(?:tone|wording|spelling|grammar|style|structure|layout|capitals?|bold|italics?|underlined?|ton|formulation|orthographe|grammaire|mise en page|majuscules?|gras|italique|souligne\w*)\b/;
 
 /** « Write a haiku about snow », beside a letter on the heating: a text of its own, of which the letter says nothing. */
 export function isTextOfItsOwn(request: string, speaksOf: (text: string) => ReadonlySet<string>, held: (words: string) => number): boolean {
   const text = fold(request).trim();
+  const need = NEEDS_ONE.exec(text);
+  if (need && !OF_BEFORE.test(text.replace(/\b(?:also|aussi|encore|still)\b/, "")) && !HOW_IT_READS.test(text) && held(text.slice(need[0].length)) === 0) return true;
   const asked = request.replace(new RegExp(MAKES, "i"), " ");
   if (OF_BEFORE.test(text) || HOW_IT_READS.test(text) || held(asked) > 0) return false;
   if (LINES_TO_SAY.test(text)) return true;
