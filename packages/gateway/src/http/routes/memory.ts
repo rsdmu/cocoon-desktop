@@ -1,4 +1,4 @@
-import { oneOf, text } from "../body.js";
+import { ids, oneOf, text } from "../body.js";
 import { notAllowed } from "../errors.js";
 import { admin, noContent, scoped, type Context, type Route } from "../router.js";
 import { messageFor } from "../scope.js";
@@ -22,6 +22,15 @@ export const memoryRoutes: Route[] = [
   admin("DELETE", "/api/memory", ({ services }) => {
     services.memory.clear();
     return noContent;
+  }),
+  admin("POST", "/api/memory/seen", async ({ services, body }) => {
+    services.memory.seen(ids((await body()).ids, 500));
+    return noContent;
+  }),
+  admin("GET", "/api/memory/review", ({ services }) => ({ review: services.memory.lastReview() })),
+  admin("POST", "/api/memory/review/:id/undo", ({ services, param }) => {
+    services.memory.undoReview(param("id"));
+    return services.memory.list();
   }),
   scoped("POST", "/api/messages/:id/remembered/undo", (context) => messageFor(context.guard, context.services.memory.undo(messageId(context)))),
   scoped("POST", "/api/messages/:id/offer", async (context) => {

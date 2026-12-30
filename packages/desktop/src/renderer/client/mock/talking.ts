@@ -1,5 +1,5 @@
 import {
-  newId, type Approval, type CanvasDoc, type ChangeSet, type ChatMessage, type MemoryLine, type ReplacedCopies, type RunStep, type SendMessageInput, type SessionDetail,
+  newId, type Approval, type CanvasDoc, type ChangeSet, type ChatMessage, type MemoryLine, type MemoryReview, type ReplacedCopies, type RunStep, type SendMessageInput, type SessionDetail,
   type SessionSummary,
 } from "@cocoon/shared";
 import { both, p } from "./fixtures/make.js";
@@ -81,6 +81,16 @@ export class OfficeTalk extends OfficeWork {
   }
   deleteAllMemory(): Promise<void> {
     return this.reply(() => void (this.held.memory = []));
+  }
+  // The mock keeps nothing by itself: there is never a review to take back.
+  memoryReview(): Promise<MemoryReview | null> {
+    return this.reply(() => null);
+  }
+  undoMemoryReview(_id: string): Promise<MemoryLine[]> {
+    return this.reply(() => this.held.memory);
+  }
+  seenMemory(ids: string[]): Promise<void> {
+    return this.reply(() => void (this.held.memory = this.held.memory.map(({ isNew, ...line }) => (ids.includes(line.id) || !isNew ? line : { ...line, isNew }))));
   }
   copies(): Promise<ReplacedCopies> {
     return this.reply(() => this.kept);

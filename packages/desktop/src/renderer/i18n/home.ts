@@ -47,6 +47,16 @@ export const homeWords = words({
 
     examples: "Examples",
 
+    newFacts: "{n} new facts in your memory",
+    newFactsOne: "{n} new fact in your memory",
+    newFactsLine: "From what you typed lately. Nothing uses them before you have seen them.",
+    newFactsShow: "Show",
+    newFactsTitle: "New in your memory",
+    newFactsMore: "and {n} more",
+    newFactsDaily: "Cocoon looks once a day at what you typed.",
+    newFactsUndo: "Undo",
+    newFactsAll: "See all",
+
     modelTitle: "The assistant is not installed",
     modelSpace: "It takes {size}, and {free} is left. Free up some space.",
     modelNever: "The assistant cannot run here",
@@ -125,6 +135,16 @@ export const homeWords = words({
     deleted: "Supprimé",
 
     examples: "Exemples",
+
+    newFacts: "{n} nouveaux faits dans votre mémoire",
+    newFactsOne: "{n} nouveau fait dans votre mémoire",
+    newFactsLine: "Tirés de ce que vous avez tapé dernièrement. Rien ne s’en sert avant que vous les ayez vus.",
+    newFactsShow: "Afficher",
+    newFactsTitle: "Nouveau dans votre mémoire",
+    newFactsMore: "et {n} autres",
+    newFactsDaily: "Cocoon regarde une fois par jour ce que vous avez tapé.",
+    newFactsUndo: "Annuler",
+    newFactsAll: "Tout voir",
 
     modelTitle: "L’assistant n’est pas installé",
     modelSpace: "Il prend {size}, et il reste {free}. Libérez de l’espace.",

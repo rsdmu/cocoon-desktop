@@ -6,9 +6,10 @@ import { lastingIn, LONGEST } from "./asked.js";
 import { factsFor, saysAgain, standingIn } from "./choice.js";
 import { isSecret } from "./secrets.js";
 import { isOnWriting } from "./ways.js";
-import { fill, giveBack, isFilled, standsIn, writingIn, type Before } from "./writing.js";
+import { askedAgain, forgetting, readRecord, writeRecord, type Line, type Stored } from "./record.js";
+import { readUpTo, reviewing } from "./review.js";
+import { fill, giveBack, isFilled, standsIn, writingIn } from "./writing.js";
 
-const RECORD = "app/memory";
 /** Far more than a person reads. The oldest is never taken away for it: the new one is refused. */
 const MOST = 2000;
 const MOST_BEFORE = 200;
@@ -16,27 +17,6 @@ const MOST_OFFERED = 1000;
 /** Of the facts and of the lines on how to write: the model has room for eight. */
 const FACTS = 16;
 const HOW = 16;
-
-interface Line extends MemoryLine {
-  /** The line that took the place of this one: « Undo » there gives this one back. */
-  replacedBy?: string;
-}
-interface Stored {
-  version: 1;
-  lines: Line[];
-  /** What the settings held before. */
-  before: Before[];
-  /** What was offered once, as a mark that tells nothing of the words. */
-  offered: string[];
-}
-
-const isText = (value: unknown): value is string => typeof value === "string";
-const isLine = (value: unknown): value is Line => typeof value === "object" && value !== null && isText((value as Line).id) && isText((value as Line).text) && isText((value as Line).createdAt);
-
-function read(vault: Vault): Stored {
-  const saved = vault.read<Partial<Stored>>(RECORD);
-  return { version: 1, lines: Array.isArray(saved?.lines) ? saved.lines.filter(isLine) : [], before: Array.isArray(saved?.before) ? saved.before : [], offered: Array.isArray(saved?.offered) ? saved.offered.filter(isText) : [] };
-}
 
 const REFUSED = {
   gone: { en: "This is no longer in the memory.", fr: "Ceci n’est plus dans la mémoire." },
@@ -51,6 +31,13 @@ const REFUSED = {
 const AS_IT_WAS = new Set(keywords("old former previous ancien ancienne vieux vieille precedent precedente"));
 
 const shown = ({ replacedBy: _by, ...line }: Line): MemoryLine => line;
+/** Asked for, or corrected: the daily review leaves it alone from now on. */
+const theirs = ({ byItself: _itself, isNew: _new, ...line }: Line): Line => line;
+/** What may go in a text or an answer. A line that the person has not seen yet does not, and the one that it replaces goes on until then. */
+function serving(lines: readonly Line[]): Line[] {
+  const unseen = new Set(lines.filter(({ isNew }) => isNew).map(({ id }) => id));
+  return lines.filter(({ id, replacedAt, replacedBy = "" }) => !unseen.has(id) && (!replacedAt || unseen.has(replacedBy))).sort(newestFirst);
+}
 const newestFirst = (a: Line, b: Line): number => Number(!!a.replacedAt) - Number(!!b.replacedAt) || b.createdAt.localeCompare(a.createdAt);
 
 function clean(text: string): string {
@@ -82,11 +69,30 @@ function speakingOf(said: string, lines: readonly Line[]): Line[] {
   return wanted.length < all.length && replaced.length ? replaced : speak.filter((line) => !line.replacedAt);
 }
 
+/** What was asked for has its own room: what comes by itself never takes it. */
+const isFull = ({ lines }: Stored): boolean => lines.filter(({ byItself }) => !byItself).length >= MOST;
+
+const openTo = (settings: SettingsPort, sessions: Pick<SessionsPort, "remembers">): MemoryPort["open"] => ({ sessionId, device }) => {
+  const { useMemory, memoryOnPhone } = settings.get();
+  const isPhone = device.kind === "phone" || device.scope.sessionId !== null || device.scope.docId !== null;
+  if (isPhone && !(useMemory && memoryOnPhone && device.scope.canEdit && device.scope.memory)) return "phone";
+  if (!sessions.remembers(sessionId)) return "without";
+  return useMemory ? "open" : "off";
+};
+
+/** Without the daily review nothing comes back by itself: then nothing is noted of what is deleted. */
+const noting = (settings: SettingsPort, sessions: Pick<SessionsPort, "get" | "getMessage">) => (kept: Stored, lines: readonly Line[]): Pick<Stored, "gone" | "reviews"> => ({
+  gone: settings.get().memoryDaily ? forgetting(kept, lines, sessions) : kept.gone,
+  // No word of it stays in what a review could give back either.
+  reviews: kept.reviews.map((review) => ({ ...review, before: review.before.filter(({ id }) => !lines.some((line) => line.id === id)) })),
+});
+
 /** What the person asked to remember, sealed in the vault with their conversations. */
-export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "getMessage" | "putMessage"> }): MemoryPort {
-  let kept = read(vault);
+export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "remembered" | "getMessage" | "putMessage"> }): MemoryPort {
+  const leave = noting(settings, sessions);
+  let kept = readRecord(vault);
   const save = (next: Stored): void => {
-    vault.write(RECORD, next);
+    writeRecord(vault, next);
     kept = next;
   };
   const find = (id: string): Line => {
@@ -107,13 +113,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     return { id, text, where: "writing" };
   }
 
-  const open: MemoryPort["open"] = ({ sessionId, device }) => {
-    const { useMemory, memoryOnPhone } = settings.get();
-    const isPhone = device.kind === "phone" || device.scope.sessionId !== null || device.scope.docId !== null;
-    if (isPhone && !(useMemory && memoryOnPhone && device.scope.canEdit && device.scope.memory)) return "phone";
-    if (!sessions.remembers(sessionId)) return "without";
-    return useMemory ? "open" : "off";
-  };
+  const open = openTo(settings, sessions);
 
   function keep({ text, session }: Parameters<MemoryPort["keep"]>[0]): ReturnType<MemoryPort["keep"]> {
     const line = clean(text);
@@ -121,12 +121,16 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     if (writing) return writing;
     const lines = now();
     const same = lines.find((one) => saysAgain(line, one.text) === "same");
-    if (same) return { id: same.id, text: same.text, where: "memory" };
+    if (same) {
+      // Asked for now: it is theirs.
+      if (same.byItself) save({ ...kept, lines: kept.lines.map((one) => (one === same ? theirs(one) : one)) });
+      return { id: same.id, text: same.text, where: "memory" };
+    }
     const replaces = lines.filter((one) => saysAgain(line, one.text) === "other").map(({ id }) => id);
-    if (kept.lines.length >= MOST) throw new GatewayError("bad_request", REFUSED.full);
+    if (isFull(kept)) throw new GatewayError("bad_request", REFUSED.full);
     const at = new Date().toISOString();
     const made: Line = { id: newId("mem"), text: line, createdAt: at, ...(session ? { session } : {}) };
-    save({ ...kept, lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at, replacedBy: made.id } : one)), made] });
+    save({ ...kept, gone: askedAgain(kept, line, sessions), lines: [...kept.lines.map((one) => (replaces.includes(one.id) ? { ...one, replacedAt: at, replacedBy: made.id } : one)), made] });
     return { id: made.id, text: line, where: "memory" };
   }
 
@@ -134,16 +138,17 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     const before = kept.before.find((one) => one.id === id);
     const patch = before && giveBack(settings.get(), before);
     if (patch) settings.patch(patch);
-    if (before || kept.lines.some((line) => line.id === id)) save({ ...kept, lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
+    const line = kept.lines.find((one) => one.id === id);
+    if (before || line) save({ ...kept, ...leave(kept, line ? [line] : []), lines: without(kept.lines, id, true), before: kept.before.filter((one) => one !== before) });
   }
 
   /** A line that was deleted, as it was; and what was said since holds. */
   function putBack(line: Line): void {
     if (kept.lines.some(({ id }) => id === line.id)) return;
-    if (kept.lines.length >= MOST) throw new GatewayError("bad_request", REFUSED.full);
+    if (isFull(kept)) throw new GatewayError("bad_request", REFUSED.full);
     const since = line.replacedAt ? undefined : now().find(({ text }) => saysAgain(text, line.text));
     if (since && saysAgain(since.text, line.text) === "same") return;
-    save({ ...kept, lines: [...kept.lines, since ? { ...line, replacedAt: since.createdAt, replacedBy: since.id } : line] });
+    save({ ...kept, gone: askedAgain(kept, line.text, sessions), lines: [...kept.lines, since ? { ...line, replacedAt: since.createdAt, replacedBy: since.id } : line] });
   }
 
   /** Writes what became of it under the message, and gives the message back. */
@@ -159,7 +164,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     about({ request, writes, just, ...who }) {
       if (open(who) !== "open") return [];
-      const lines = now().filter(({ id }) => !just.includes(id)).map(({ text }) => text);
+      const lines = serving(kept.lines).filter(({ id }) => !just.includes(id)).map(({ text }) => text);
       const how = writes ? lines.filter(isOnWriting).slice(0, HOW) : [];
       const facts = factsFor(request, lines.filter((line) => !isOnWriting(line)), writes).slice(0, FACTS);
       // Room for both: a memory full of ways to write leaves no fact out, nor the other way round.
@@ -168,7 +173,7 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     standing: ({ told, written, given }) => {
       const stands = new Set(standingIn(told, written, given));
-      return now().filter(({ text }) => stands.has(text)).map(({ id, text, createdAt }) => ({ id, text, createdAt }));
+      return serving(kept.lines).filter(({ text }) => stands.has(text)).map(({ id, text, createdAt }) => ({ id, text, createdAt }));
     },
 
     matching: (said) => speakingOf(said, [...kept.lines].sort(newestFirst)).map(shown),
@@ -213,18 +218,22 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
 
     change(id, text) {
       const line = find(id);
-      const next = { ...line, text: clean(text) };
+      const next = theirs({ ...line, text: clean(text) });
       save({ ...kept, lines: kept.lines.map((one) => (one === line ? next : one)) });
       return shown(next);
     },
 
     remove(id) {
       const line = find(id);
-      save({ ...kept, lines: without(kept.lines, id, false) });
+      save({ ...kept, ...leave(kept, [line]), lines: without(kept.lines, id, false) });
       return line;
     },
 
-    clear: () => save({ version: 1, lines: [], before: [], offered: [] }),
+    // What was read stays read, and what was deleted stays so: an empty memory begins now.
+    clear: () => save({ ...kept, lines: [], before: [], offered: [], ...leave(kept, kept.lines), reviews: [], read: readUpTo(sessions.remembered()) }),
+
+    mayRead: (who) => settings.get().memoryDaily && open(who) === "open",
+    ...reviewing({ now: () => kept, save, sessions, settings }),
 
     isSecret,
   };

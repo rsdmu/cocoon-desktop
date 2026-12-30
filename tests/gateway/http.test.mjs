@@ -264,6 +264,8 @@ describe("routes", () => {
     await passes("PATCH", "/api/memory/mem_1", { text: "The door is blue" }, ["memory.change", "mem_1", "The door is blue"]);
     await passes("DELETE", "/api/memory/mem_1", undefined, ["memory.remove", "mem_1"], 204);
     await passes("DELETE", "/api/memory", undefined, ["memory.clear"], 204);
+    await passes("POST", "/api/memory/seen", { ids: ["mem_1", "mem_2"] }, ["memory.seen", ["mem_1", "mem_2"]], 204);
+    await passes("POST", "/api/sessions/s_1/messages", { text: "Hi", typed: true }, ["engine.send", "s_1", { text: "Hi", typed: true }], 202);
     await passes("POST", "/api/messages/m_1/remembered/undo", {}, ["memory.undo", "m_1"]);
     await passes("POST", "/api/messages/m_1/offer", { answer: "yes" }, ["memory.answer", "m_1", "yes"]);
     await passes("PATCH", "/api/connectors/browser", { readOnly: true }, ["connectors.patch", "browser", { readOnly: true }]);
@@ -271,7 +273,7 @@ describe("routes", () => {
     await passes("POST", "/api/model/warm", undefined, ["engine.warm"], 204);
     await passes("POST", "/api/settings/reset", { keys: ["theme"] }, ["settings.reset", ["theme"]]);
     for (const [method, target, json, status] of [
-      ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400],
+      ["PATCH", "/api/settings", { other: 1 }, 400], ["POST", "/api/messages/m_1/offer", { answer: "maybe" }, 400], ["PATCH", "/api/memory/mem_1", {}, 400], ["POST", "/api/sessions/s_1/messages", { text: "Hi", typed: "yes" }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [{ op: "format_disk" }] }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], step: "yes" }, 400],
       ["POST", "/api/docs/doc_1/ops", { baseRevision: 3, ops: [], join: "../x" }, 400],
@@ -350,7 +352,7 @@ describe("a phone", () => {
       ["POST", "/api/docs/doc_1/save", { ...copy, mode: "overwrite" }], ["POST", "/api/docs/doc_1/save", { ...copy, path: "/tmp/x" }],
       ["POST", "/api/approvals/a_1", { approved: true }],
       ["GET", "/api/grants"], ["POST", "/api/grants", { kind: "file" }], ["POST", "/api/grants/path", { path: "/", kind: "folder" }], ["DELETE", "/api/grants/g_1"], ["POST", "/api/reveal", { path: "/a" }], ["POST", "/api/app/remove", { content: "keep" }], ["GET", "/api/replaced"], ["DELETE", "/api/replaced"],
-      ["GET", "/api/memory"], ["PATCH", "/api/memory/mem_1", { text: "x" }], ["DELETE", "/api/memory/mem_1"], ["DELETE", "/api/memory"], ["POST", "/api/messages/m_one/remembered/undo"], ["POST", "/api/messages/m_one/offer", { answer: "yes" }],
+      ["GET", "/api/memory"], ["GET", "/api/memory/review"], ["POST", "/api/memory/seen", { ids: ["mem_1"] }], ["POST", "/api/memory/review/rv_1/undo"], ["PATCH", "/api/memory/mem_1", { text: "x" }], ["DELETE", "/api/memory/mem_1"], ["DELETE", "/api/memory"], ["POST", "/api/messages/m_one/remembered/undo"], ["POST", "/api/messages/m_one/offer", { answer: "yes" }],
       ["GET", "/api/connectors"], ["PUT", "/api/connectors/browser/setup", { values: {} }], ["POST", "/api/connectors/browser/connect"], ["POST", "/api/connectors/browser/cancel"],
       ["POST", "/api/connectors/browser/disconnect"], ["PATCH", "/api/connectors/browser", {}], ["GET", "/api/connectors/browser/items"],
       ["GET", "/api/plugins"], ["POST", "/api/plugins", { path: "/a" }], ["POST", "/api/plugins/p/accept"], ["PATCH", "/api/plugins/p", {}], ["DELETE", "/api/plugins/p"],
@@ -459,7 +461,7 @@ describe("a phone", () => {
         for (const id of ["m_2", ...(token === ONE_DOC ? ["m_two", "m_none"] : [])]) assert.equal((await phone("POST", `/api/messages/${id}/${act}`, json, token)).status, 403, `${act} ${id}`);
         assert.equal(calls.length, reached + 1);
       }
-      for (const [method, target, json] of [["GET", "/api/memory"], ["PATCH", "/api/memory/mem_1", { text: "x" }], ["DELETE", "/api/memory/mem_1"], ["DELETE", "/api/memory"]]) assert.equal((await phone(method, target, json, token)).status, 403, `${method} ${target}`);
+      for (const [method, target, json] of [["GET", "/api/memory"], ["PATCH", "/api/memory/mem_1", { text: "x" }], ["DELETE", "/api/memory/mem_1"], ["DELETE", "/api/memory"], ["GET", "/api/memory/review"], ["POST", "/api/memory/review/rv_1/undo"]]) assert.equal((await phone(method, target, json, token)).status, 403, `${method} ${target}`);
     }
     // One that may only read: it sees the same conversation, and changes nothing.
     const reader = people.get(PHONE);

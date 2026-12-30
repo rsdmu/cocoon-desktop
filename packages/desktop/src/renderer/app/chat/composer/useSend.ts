@@ -32,6 +32,7 @@ export function useSend(sessionId: string | null, onSent: (sessionId: string) =>
       }
       const attachments = draft.items.flatMap(({ attachment }) => (attachment ? [attachment] : []));
       const input: SendMessageInput = { text: draft.text.trim() };
+      if (draft.typed) input.typed = true;
       if (attachments.length) input.attachments = attachments;
       if (selection) Object.assign(input, { selection, docId: selection.docId });
       if (draft.command) input.command = draft.command;

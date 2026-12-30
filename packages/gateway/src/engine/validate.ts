@@ -62,6 +62,8 @@ export function checkInput(raw: unknown, device: Device): SendMessageInput {
   if (device.kind === "phone" && command) throw new GatewayError("not_allowed", BAD.computer);
   return {
     text,
+    // A command of a plugin puts words of its own there.
+    ...(raw.typed === true && !command ? { typed: true } : {}),
     attachments,
     ...(selection ? { selection: { ...(selection as Selection), text: (selection as Selection).text.slice(0, MAX_SELECTION) } } : {}),
     ...(shortcut ? { shortcut: shortcut as NonNullable<SendMessageInput["shortcut"]> } : {}),

@@ -425,7 +425,9 @@ describe("the memory as a whole", () => {
     await another(work)("From now on, keep my letters short");
     assert.match(JSON.stringify(work.vault.read("app/memory")), /blue.*Ana Roy/);
     work.memory.clear();
-    assert.deepEqual(work.vault.read("app/memory"), { version: 1, lines: [], before: [], offered: [] });
+    const { read, ...rest } = work.vault.read("app/memory");
+    assert.deepEqual(rest, { version: 1, lines: [], before: [], offered: [], gone: [], reviews: [], day: "" });
+    assert.deepEqual(Object.keys(read).filter((id) => !work.sessions.get(id)), []);
   });
 
   it("refuses a new line when it is full, and loses none", async () => {

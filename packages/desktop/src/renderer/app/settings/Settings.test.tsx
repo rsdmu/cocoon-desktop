@@ -32,6 +32,9 @@ async function open(section: SettingsSection, given: { settings?: Partial<Settin
     }),
     deleteAllSessions: vi.fn(async () => undefined),
     memory: vi.fn(async () => []),
+    memoryReview: vi.fn(async () => null),
+    undoMemoryReview: vi.fn(async () => []),
+    seenMemory: vi.fn(async () => undefined),
     copies: vi.fn(async () => ({ files: 0, bytes: 0 })),
     revokeGrant: vi.fn(async () => undefined),
     pick: vi.fn(async () => ({ grants: app.grants, picked: ["/Users/a/Letters"] })),
@@ -168,6 +171,66 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getByRole("switch", { name: /^Use memory/ }));
     await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ useMemory: false }));
     expect(deleteAllMemory).not.toHaveBeenCalled();
+  });
+
+  const two: MemoryLine[] = [
+    { id: "k1", text: "Choir is on Thursdays", createdAt: "2025-12-29T12:00:00Z", byItself: true, isNew: true },
+    { id: "a1", text: "The hall is free on Tuesdays", createdAt: "2025-12-04T12:00:00Z" },
+    { id: "k2", text: "I work at the library", createdAt: "2025-12-02T12:00:00Z", byItself: true },
+  ];
+  const review = { id: "rv1", at: new Date().toISOString(), added: 2, replaced: 1, merged: 0, full: false };
+
+  it("shows the memory as before while the daily update is off", async () => {
+    const { fake } = await open("memory", { client: { memory: async () => two, memoryReview: async () => review } });
+    await screen.findByText("Choir is on Thursdays");
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByText("Updated today")).toBeNull();
+    // Kept before it was put off, and shown now like the others: it must serve like the others.
+    expect(fake.seenMemory).toHaveBeenCalledExactlyOnceWith(["k1"]);
+  });
+
+  it("parts what was asked for from what was kept, and tells the new lines as seen once", async () => {
+    const changeMemory = vi.fn(async (id: string, text: string) => ({ id, text, createdAt: two[0].createdAt }));
+    const { fake } = await open("memory", { settings: { memoryDaily: true }, client: { memory: async () => two, changeMemory, memoryReview: async () => review } });
+    await screen.findByText("2 added, 1 replaced");
+    screen.getByText("Updated today");
+    const order = () => [...document.querySelectorAll(".st-head, .st-memory .st-line-name > span")].map((one) => one.textContent);
+    expect(order()).toEqual(["You asked for", "The hall is free on Tuesdays", "Kept by Cocoon", "Choir is on Thursdays", "I work at the library"]);
+    expect(fake.seenMemory).toHaveBeenCalledExactlyOnceWith(["k1"]);
+    // A line that one changes becomes one that was asked for.
+    fireEvent.click(screen.getByRole("button", { name: "Change “I work at the library”" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "What to remember" }), { target: { value: "I work at the school" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("I work at the school");
+    expect(order()).toEqual(["You asked for", "The hall is free on Tuesdays", "I work at the school", "Kept by Cocoon", "Choir is on Thursdays"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Change “I work at the school”");
+    expect(fake.seenMemory).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("switch", { name: /^Update by itself each day/ }));
+    await waitFor(() => expect(fake.patchSettings).toHaveBeenCalledWith({ memoryDaily: false }));
+  });
+
+  it("takes the last review back and shows the list as it is then", async () => {
+    const memoryReview = vi.fn().mockResolvedValueOnce(review).mockResolvedValue(null);
+    const undoMemoryReview = vi.fn(async () => [two[1]]);
+    await open("memory", { settings: { memoryDaily: true }, client: { memory: async () => two, memoryReview, undoMemoryReview } });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.queryByText("Choir is on Thursdays")).toBeNull());
+    expect(undoMemoryReview).toHaveBeenCalledExactlyOnceWith("rv1");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.queryByText("Kept by Cocoon")).toBeNull();
+    expect(document.activeElement?.getAttribute("role")).toBe("switch");
+  });
+
+  it.each([
+    ["en", { added: 1, replaced: 0, merged: 2, full: false }, "1 added, 2 merged"],
+    ["fr", { added: 1, replaced: 1, merged: 1, full: false }, "1 ajouté, 1 remplacé, 1 réuni"],
+    ["fr", { added: 2, replaced: 2, merged: 2, full: false }, "2 ajoutés, 2 remplacés, 2 réunis"],
+    ["en", { added: 5, replaced: 0, merged: 0, full: true }, "The memory is full: nothing more is kept by itself."],
+  ] as const)("says in %s what the review did: %o", async (locale, counts, said) => {
+    await open("memory", { settings: { memoryDaily: true, locale }, client: { memory: async () => two, memoryReview: async () => ({ ...review, ...counts, at: "2025-12-29T12:00:00Z" }) } });
+    await screen.findByText(said);
+    screen.getByText(locale === "fr" ? "Mis à jour le 29 décembre 2025" : "Updated on December 29, 2025");
   });
 
   it("removes Cocoon with the choice made for the content, and says why it could not", async () => {

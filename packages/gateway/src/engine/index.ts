@@ -146,6 +146,8 @@ export function createEngine(deps: EngineDeps): Engine {
       requestOf(input);
       const now = Date.now();
       const user = asking(sessionId, input, new Date(now).toISOString(), device);
+      // Said now, for good: what is typed while the memory is shut is never read later.
+      if (input.typed && deps.memory?.mayRead({ sessionId, device })) user.typed = true;
       const assistant = { ...blank(newId("m"), sessionId, new Date(now + 1).toISOString()), ...tiedTo(device) };
       inputs.set(user.id, input);
       if (inputs.size > 500) inputs.delete(inputs.keys().next().value!);

@@ -106,6 +106,44 @@ describe("sending", () => {
     expect(onSent).toHaveBeenCalledWith("s9");
   });
 
+  it("says that the words were typed only when all of them were, since the field was empty", async () => {
+    render(<Composer sessionId="s1" place="foot" />);
+    const write = (value: string, inputType: string, data: string | null = null) => fireEvent.input(field(), { target: { value }, inputType, data });
+    const sent = async () => {
+      fake.send.mockClear();
+      press("Enter");
+      await waitFor(() => expect(fake.send).toHaveBeenCalled());
+      await waitFor(() => expect(field().value).toBe(""));
+      return (fake.send.mock.calls[0]![1] as { typed?: boolean }).typed ?? false;
+    };
+    const typed = () => { write("H", "insertText", "H"); write("Hi", "insertText", "i"); };
+    typed();
+    expect(await sent()).toBe(true);
+    for (const inputType of ["insertFromPaste", "insertFromDrop", "insertReplacementText", "historyUndo", ""]) {
+      typed();
+      write("Hi you", inputType);
+      write("Hi you!", "insertText", "!");
+      expect(await sent(), inputType).toBe(false);
+    }
+    // A whole sentence at once is no key.
+    write("The office closes at 4 on every day of the week", "insertText", "The office closes at 4 on every day of the week");
+    expect(await sent()).toBe(false);
+    // Emptied, it begins again; « Undo » brings the paste back.
+    write("Pasted", "insertFromPaste");
+    write("", "deleteContentBackward");
+    typed();
+    expect(await sent()).toBe(true);
+    write("Pasted", "insertFromPaste");
+    write("", "deleteContentBackward");
+    write("Pasted", "historyUndo");
+    write("Pasted!", "insertText", "!");
+    expect(await sent()).toBe(false);
+    // Words that another part of the window puts there.
+    act(() => tell("compose", { text: "Make it shorter" }));
+    write("Make it shorter!", "insertText", "!");
+    expect(await sent()).toBe(false);
+  });
+
   it("offers no installation where the assistant cannot run", async () => {
     await start({ model: { ready: false, totalRamGb: 3.8 } as AppState["model"] });
     render(<Composer sessionId={null} place="alone" />);

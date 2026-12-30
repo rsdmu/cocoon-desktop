@@ -44,6 +44,7 @@ import type {
   VoiceStatus,
   WordStatus,
   MemoryLine,
+  MemoryReview,
   MemoryTold,
 } from "@cocoon/shared";
 import type {
@@ -123,6 +124,8 @@ export interface HostPort {
   openExternal(url: string): Promise<void>;
   /** HTML, already complete and without scripts → a PDF. */
   printPdf(html: string): Promise<Buffer>;
+  /** Absent when this host cannot know. */
+  onBattery?(): boolean;
 }
 
 export interface SettingsPort {
@@ -265,6 +268,11 @@ export interface ModelPort {
   isAway?(): boolean;
   /** The person begins to write: what takes time to load is loaded now. */
   warm?(): void;
+  /**
+   * What is done while nobody asks for anything: some minutes after the last request, and once more just before the
+   * model leaves (`leaving`). The next request stops it. The model is never loaded for it.
+   */
+  atRest?(work: { isDue(leaving: boolean): boolean; run(model: LocalModel, signal: AbortSignal): Promise<unknown> }): void;
   dispose(): Promise<void>;
 }
 
@@ -296,6 +304,16 @@ export interface MemoryPort {
   /** The line as it was, for `forgotten`: with it, « Undo » gives it back whole. */
   remove(id: string): MemoryLine;
   clear(): void;
+  /** May what is typed here now be read by the daily review? */
+  mayRead(input: { sessionId: string; device: Device }): boolean;
+  /** Is there something to read, when the last review is this many days old at least? */
+  isReviewDue(days: number, at?: Date): boolean;
+  /** Reads what was typed since the last time, once a day at most. Null when it changed nothing. Stopped, it changes nothing. */
+  review(input: { model: LocalModel; signal: AbortSignal; at?: Date }): Promise<MemoryReview | null>;
+  /** These lines were shown to the person: from now on they may serve. */
+  seen(ids: readonly string[]): void;
+  lastReview(): MemoryReview | null;
+  undoReview(id: string): void;
 }
 
 export interface EnginePort {

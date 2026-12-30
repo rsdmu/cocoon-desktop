@@ -104,30 +104,49 @@ function notStarted(error: unknown): GatewayError {
 
 /** The model holds more memory than all the rest of Cocoon, and comes back in some seconds. */
 const LEAVES_AFTER_MS = 15 * 60_000;
+const QUIET_AFTER_MS = 3 * 60_000;
 
-/** One request after the other. Some time after the last one, `leave` is called, until `stay`. */
-function oneAtATime(leave: () => Promise<unknown>) {
+/** One request after the other. Some time after the last one it is quiet, then `leave` is called, until `stay`. */
+function oneAtATime(leave: () => Promise<unknown>, atRest: (leaving: boolean, signal: AbortSignal) => Promise<unknown>) {
   let queue: Promise<unknown> = Promise.resolve();
   let turns = 0;
-  let idle: NodeJS.Timeout | undefined;
-  const stay = (): void => clearTimeout(idle);
+  let timers: NodeJS.Timeout[] = [];
+  let rest = new AbortController();
+  const stay = (): void => {
+    timers.forEach(clearTimeout);
+    rest.abort();
+  };
+  const restFor = (ms: number, leaving: boolean, { signal }: AbortController): NodeJS.Timeout =>
+    setTimeout(() => {
+      queue = queue.then(async () => {
+        if (!signal.aborted) await atRest(leaving, signal);
+        if (leaving && !signal.aborted) await leave();
+      }).catch(() => undefined);
+    }, ms).unref();
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     stay();
     const turn = (turns += 1);
     const mine = queue.then(work);
     queue = mine.catch(() => undefined).then(() => {
       if (turn !== turns) return;
-      idle = setTimeout(() => (queue = queue.then(leave)), LEAVES_AFTER_MS);
-      idle.unref();
+      rest = new AbortController();
+      timers = [restFor(QUIET_AFTER_MS, false, rest), restFor(LEAVES_AFTER_MS, true, rest)];
     });
     return mine;
   };
   return { inTurn, stay };
 }
 
+type AtRest = Parameters<NonNullable<ModelPort["atRest"]>>[0];
+/** Without its message: that could hold the person's words. */
+const sayFailed = (error: unknown): void => console.error(`[model] what is done at rest failed: ${error instanceof Error ? error.name : typeof error}`);
+
 /** The model of this computer, kept warm by the bridge. It answers one request at a time. */
 export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPort {
-  const { inTurn, stay } = oneAtATime(() => bridge.dispose());
+  let work: AtRest | null = null;
+  const { inTurn, stay } = oneAtATime(() => bridge.dispose(), async (leaving, signal) => {
+    if (bridge.isLoaded && work?.isDue(leaving)) await held(signal, work.run).catch((error: unknown) => signal.aborted || sayFailed(error));
+  });
   let warm = false;
   const modelOf = modelBehind();
 
@@ -265,6 +284,7 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       void bridge.acquireWarmLlamaSession(`warm-${(calls += 1)}`).then((session) => session?.release());
       void inTurn(async () => undefined);
     },
+    atRest: (next) => void (work = next),
     dispose() {
       stay();
       return bridge.dispose();

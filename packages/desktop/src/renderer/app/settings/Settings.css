@@ -45,6 +45,10 @@
 .st-memory[data-old] .st-line-name > span { color: var(--ct-ink-3); }
 .st-memory[data-sought] { background: var(--ct-sunken); box-shadow: calc(-1 * var(--ct-space-3)) 0 var(--ct-sunken), var(--ct-space-3) 0 var(--ct-sunken); }
 .st-memory small a { color: inherit; }
+/* With the daily review: two groups, and each line behind a bullet. */
+.st-lines > .st-head { padding: var(--ct-space-6) 0 var(--ct-space-2); font-size: var(--ct-text-m); font-weight: var(--ct-weight-strong); line-height: var(--ct-leading-m); }
+.st-lines[data-daily] .st-memory .st-line-name > span { display: list-item; margin-inline-start: 1.2em; list-style: disc outside; }
+.st-lines[data-daily] .st-memory .st-line-name small { padding-inline-start: 1.45em; }
 .st-lines > .st-second { padding: var(--ct-space-4) 0; }
 
 .st-lines > .st-switch { margin-inline: 0; padding: var(--ct-space-2) 0; border-radius: 0; }

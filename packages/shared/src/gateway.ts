@@ -54,6 +54,9 @@ export const GATEWAY = {
  *        PATCH  /api/memory/:id           {text}                    → MemoryLine
  *        DELETE /api/memory/:id                                     → 204
  *        DELETE /api/memory                                         → 204
+ *        POST   /api/memory/seen          {ids}                     → 204   these lines were shown: they may serve
+ *        GET    /api/memory/review                                  → {review: MemoryReview | null}   the last one that changed something
+ *        POST   /api/memory/review/:id/undo                         → MemoryLine[]
  *
  *        POST   /api/sessions/:id/docs    {path} | {uploadId} | {kind, title?} | {exampleId} → CanvasDoc   open or start
  *        GET    /api/docs/:id                                       → CanvasDoc
@@ -225,6 +228,8 @@ export const DEFAULT_SETTINGS: Settings = {
   nameAsked: false,
   useMemory: true,
   memoryOnPhone: true,
+  // Off until it is measured.
+  memoryDaily: false,
 };
 
 export const say = (words: { en: string; fr: string }, locale: LocaleCode): string => words[locale];
