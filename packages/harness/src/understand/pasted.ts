@@ -62,5 +62,8 @@ export function unpasted(input: TaskInput, kind: TaskKind): TaskInput {
   const quote = marked(input.request, false);
   if (quote) return given(quote.order, quote.text);
   const cut = input.request.match(/^([^\n]{3,240}?)(?::\s+|:?\s*\n+)([\s\S]+)$/);
-  return cut?.[1] && cut[2] && countWords(cut[2]) >= 5 ? given(cut[1].trim(), cut[2]) : input;
+  if (cut?.[1] && cut[2] && countWords(cut[2]) >= 5) return given(cut[1].trim(), cut[2]);
+  // « Is this sentence correct? « … » »: there is no other text to work on.
+  const only = kind === "correct" && !ON_IT.test(plain(input.request)) ? [...input.request.matchAll(/[«“"]([^«»“”"]{2,640})[»”"]/g)] : [];
+  return only.length === 1 && countWords(only[0]![1]!) >= 4 ? given(input.request.replace(only[0]![0], " ").trim(), only[0]![1]!.trim()) : input;
 }
