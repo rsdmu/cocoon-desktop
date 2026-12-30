@@ -56,4 +56,12 @@ describe("something is to be so in the open text", () => {
     }
     assert.equal(job("Write an email to Ana and make sure the email says 7 p.m.", letter), "new_email");
   });
+  it("a remark on the open text is an order too, and a question or a remark on something else is not", () => {
+    for (const request of [
+      "Too long, one page at most", "Much too long, half a page please", "Still too long.", "One page max, please", "It has to fit on one page", "The letter must fit on a single page", "Not warm enough", "No, still too formal",
+      "Trop long, une page au plus", "Encore trop long", "Une demi-page maximum", "Il faut que ça tienne en une page", "Doit tenir sur une page", "Pas assez chaleureux",
+    ]) for (const content of [letter, mail]) assert.equal(job(request, content), "edit_text", request);
+    for (const request of ["Is it too long?", "Too long?", "How long is too long for a letter?", "Trop long ?", "Do letters have to fit on one page?", "La réunion était trop longue, non ?"]) assert.equal(job(request, letter), "answer", request);
+    assert.equal(job("One page at most", null), "answer");
+  });
 });

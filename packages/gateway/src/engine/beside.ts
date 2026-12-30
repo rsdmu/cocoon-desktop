@@ -1,6 +1,7 @@
 import { writesToSomeone } from "@cocoon/harness";
 import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, isYesOrNo, mayBeOfElsewhere } from "./asides.js";
 import { besidesEnsuring } from "./ensure.js";
+import { isRemark } from "./remark.js";
 import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
 import { fold, words } from "./language.js";
 import { docSource } from "./material.js";
@@ -99,7 +100,7 @@ export function leavesOpenText(run: Run): boolean {
   const held = heldBy(openIn(run));
   if (bringsItsText(run.request, held) || writesToThem(run)) return true;
   // « Fais en sorte que ce soit facile à lire »: of the open text, whatever verb it takes.
-  if (besidesEnsuring(run.request) === "") return false;
+  if (besidesEnsuring(run.request) === "" || isRemark(run.request)) return false;
   // « The hall is booked for May. Write a line to thank the owner »: what is told first is for the new text too.
   const { told, asked } = toldThenAsked(run.request);
   const request = withoutThemAgain(told && held(told) === 0 ? asked : run.request);
