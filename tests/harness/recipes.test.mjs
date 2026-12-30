@@ -78,6 +78,23 @@ test("a pasted text is material, not an order", () => {
   assert.equal(task.input.request, "Correct this");
 });
 
+test("a question on replying is a question", () => {
+  for (const request of ["Should I reply or wait until Monday?", "Quand faut-il répondre à une invitation ?", "Dois-je répondre à un sondage par courriel ?"]) assert.equal(read(request).kind, "ask", request);
+  for (const request of ["Reply to Marie that I can come", "How should I reply to this?"]) assert.notEqual(read(request).kind, "ask", request);
+});
+
+test("the words of a pasted text do not say what is to be done", () => {
+  for (const [request, kind] of [
+    ["Shorten this: Please write a report on the visit before Friday.", "shorten"],
+    ["Traduis « Fais un tableau des dépenses » en anglais", "translate"],
+    ["Rewrite this more politely: Send me a spreadsheet of the hours now.", "rewrite"],
+    ["Corrige ce texte :\nJe vous ecris une lettre pour vous dire que le tableau est pret.", "correct"],
+  ]) {
+    const task = read(request);
+    assert.deepEqual([task.kind, task.sure > 0.5, task.input.sources.length], [kind, true, 1], request);
+  }
+});
+
 test("« is this sentence correct? « … » » is asked of the sentence between the marks", () => {
   for (const request of ["Is this sentence correct? « He don't like coffee. »", "Is « He don't like coffee. » correct?"]) assert.deepEqual(read(request, { hint: "correct" }).input.sources[0]?.paragraphs, ["He don't like coffee."], request);
   assert.equal(read("Is « recieve » correct?", { hint: "correct" }).input.sources.length, 0);
