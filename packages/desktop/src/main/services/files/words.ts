@@ -55,6 +55,13 @@ export const STAYS: ReadonlyArray<readonly [Bilingual, Bilingual]> = [
   [warn.linkedPictures, w("the pictures that are only linked", "les images qui ne sont que des liens")],
 ];
 
+/** What a PDF for others leaves out, and its name where it is missing. */
+export const HIDDEN = {
+  slides: w("the hidden slides", "les diapositives masquées"),
+  sheet: w("the hidden sheets", "les feuilles masquées"),
+  notes: w("the speaker notes", "les notes du présentateur"),
+} as const;
+
 export const SHEET_NOTES: Record<string, Bilingual> = {
   truncated: warn.longFile,
   merged: w("Merged cells are shown as separate cells. They stay merged in the file.", "Les cellules fusionnées sont affichées séparément. Elles restent fusionnées dans le fichier."),

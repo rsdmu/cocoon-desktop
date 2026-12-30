@@ -570,6 +570,37 @@ describe("Text, Markdown, PDF and pictures", () => {
     assert.ok(scan.content.pages[0].text.length > 10);
   });
 
+  it("a PDF made for others holds no speaker notes, and no slide or sheet that its file hides", async () => {
+    // The same file with one of its parts changed.
+    const changed = (file, part, change) => {
+      const parts = unzipSync(fs.readFileSync(file));
+      const key = Object.keys(parts).filter((one) => part.test(one)).sort()[0];
+      const text = strFromU8(parts[key]);
+      assert.notEqual(change(text), text, key);
+      return Buffer.from(zipSync({ ...parts, [key]: strToU8(change(text)) }));
+    };
+    const told = async (doc, locale = "en") => (await files.render(doc, "pdf", { locale })).warnings.map((one) => one[locale]).filter((one) => /Left out|Laissé/.test(one));
+    const deck = docOf(await files.openUpload("deck.pptx", changed(path.join(examples, "en/projects-briefing.pptx"), /^ppt\/slides\/slide2\.xml$/, (text) => text.replace("<p:sld ", '<p:sld show="0" '))));
+    const { slides } = deck.content;
+    const [first, second] = slides.map(({ title }) => title);
+    slides[0].notes = "Say nothing of the lawsuit";
+    slides.push({ ...slides[1], id: `${slides[1].id}_c_x1`, title: "A copy of it" }, { id: "n1", layout: "content", title: "Made here", bullets: ["One"], notes: "", author: "cocoon" });
+    assert.deepEqual(await told(deck), ["This file does not hold everything that the original holds. Left out: the hidden slides, the speaker notes."]);
+    for (const words of [first, "Made here"]) assert.ok(printed.includes(words), words);
+    for (const words of [second, "A copy of it", "lawsuit", "Notes"]) assert.ok(!printed.includes(words), words);
+    assert.match((await told(deck, "fr"))[0], /les diapositives masquées, les notes du présentateur\.$/);
+    // Everything hidden: it is given whole.
+    deck.content.slides = [slides[1]];
+    assert.deepEqual([await told(deck), printed.includes(second)], [[], true]);
+
+    const sheet = (id, name) => ({ id, name, rows: [[{ value: `In ${name}` }]], charts: [] });
+    const { receipt } = await saveCopy(docOf({ title: "Pay", content: { kind: "sheet", sheets: [sheet("a", "Team"), sheet("b", "Salaries"), sheet("c", "Rooms")] }, warnings: [] }), "xlsx");
+    const book = docOf(await files.openUpload("book.xlsx", changed(receipt.targetPath, /^xl\/workbook\.xml$/, (text) => text.replace(/(name="Salaries"[^>]*?)state="visible"/, '$1state="hidden"'))));
+    assert.deepEqual(book.content.sheets.map(({ name }) => name), ["Team", "Salaries", "Rooms"]);
+    assert.deepEqual(await told(book), ["This file does not hold everything that the original holds. Left out: the hidden sheets."]);
+    assert.deepEqual(["In Team", "Salaries", "In Rooms"].map((words) => printed.includes(words)), [true, false, true]);
+  });
+
   it("prints complete pages without a script, or says how", async () => {
     const sheet = docOf(await files.open(path.join(examples, "en/quarterly-budget.xlsx")), { title: "<script>x</script>" });
     const { mime } = await files.render(sheet, "pdf", { locale: "fr" });
