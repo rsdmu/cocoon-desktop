@@ -7,6 +7,9 @@ import { numbersIn } from "./sheets.js";
 const PAIR = /([a-z][a-z'-]*)(?: ?[:=])? (?:\$ ?)?(\d+(?:[.,]\d+)?)(?: ?(?:\$|dollars?|hours?|heures?|h)(?![a-z]))?(?= ?(?:[,;\n]|\.(?!\d)|and\b|et\b|$))/g;
 const FIGURE = /^[\s*$]*\d[\d\s\u00a0\u202f.,]*[\s*$]*$/;
 
+/** « The last one ended up with the same as the first », « Then swap the first two »: what was said first is no longer what is wanted. */
+const CHANGES = /\b(?:same|equal\w*|as (?:much|many|for)|like|match\w*|swap\w*|switch\w*|instead|then|now|but|except|chang\w*|correct\w*|meme|egal\w*|autant|comme|pareil\w*|echang\w*|invers\w*|plutot|puis|ensuite|maintenant|finalement|mais|sauf|corrig\w*)\b/;
+
 /** The figure of each name that the request says once, and says nothing else of. */
 function pairsIn(said: string): Map<string, number> {
   const times = new Map<string, number>();
@@ -25,7 +28,7 @@ export function lineOf(labels: readonly string[], name: string): number {
  * where the column holds the others, all but this one, and only when what stands there is the figure of another name.
  */
 export function asSaid(grid: string[][], said: string): string[][] {
-  const pairs = pairsIn(said);
+  const pairs = CHANGES.test(fold(said)) ? new Map<string, number>() : pairsIn(said);
   if (pairs.size < 3) return grid;
   const labels = grid.map((line) => line[0] ?? "");
   const lines = [...pairs].flatMap(([name, figure]) => { const r = lineOf(labels, name); return r < 0 ? [] : [{ r, figure }]; });
@@ -39,13 +42,14 @@ export function asSaid(grid: string[][], said: string): string[][] {
   return out;
 }
 
-const MORE_THAN = /(?<![\d.,])(\d+(?:[.,]\d+)?) ?(?:\$|dollars?)? (?:(?:less|more) than\b|de (?:moins|plus) qu(?:e\b|'))/g;
-/** « Lou pays 12 dollars less than the others »: 12 is what parts them, and what nobody pays. */
-export function apartIn(said: string): Set<number> {
+const MORE_THAN = /([^.,;:!?\n]*?)(?<![\d.,])(\d+(?:[.,]\d+)?) ?(?:\$|dollars?)? (?:(?:less|more) than\b|de (?:moins|plus) qu(?:e\b|'))/g;
+/**
+ * « Lou pays 12 dollars less than the others »: 12 is what parts them, and what nobody pays. It leaves the line of Lou, in a table
+ * of one figure a line; « Savings, 12 », « Raise, 3 » say what it is, and stay. The figure, and the words that say of whom.
+ */
+export function apartIn(said: string): (label: string, value: number) => boolean {
   const plain = fold(said);
-  const apart = [...plain.matchAll(MORE_THAN)].map((m) => Number(m[1]!.replace(",", ".")));
   const elsewhere = numbersIn(plain.replace(MORE_THAN, " | "));
-  return new Set(apart.filter((n) => !elsewhere.has(n)));
+  const apart = [...plain.matchAll(MORE_THAN)].map(([, before, figure]) => ({ of: new Set(words(before!).map(stem)), figure: Number(figure!.replace(",", ".")) })).filter(({ figure }) => !elsewhere.has(figure));
+  return (label, value) => apart.some(({ of, figure }) => figure === value && words(label).length > 0 && words(label).every((word) => of.has(stem(word))));
 }
-/** « Difference », « Less »: a line or a column where such a figure has its place. */
-export const saysApart = (title: string): boolean => /\b(?:diff\w*|less|more|extra|gap|ecart|moins|plus|supplement\w*|discount|rabais|adjust\w*|ajust\w*)\b/.test(fold(title));

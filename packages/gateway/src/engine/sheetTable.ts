@@ -7,7 +7,7 @@ import { apartFromBudget, ofTheAmount, sharesOff, waitingFor, wholeTotals } from
 import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
-import { apartIn, asSaid, saysApart } from "./sheetSaid.js";
+import { apartIn, asSaid } from "./sheetSaid.js";
 import { apartFromWhole, forgotten } from "./sheetWholes.js";
 import { figuresAlone, plainFormula, signsBack } from "./sheetTyped.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
@@ -268,7 +268,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
         totals.push({ row: r, col: c, value: cell.value, percent: format === "percent" });
         return { value: null, author: "cocoon", ...look };
       }
-      const parts = c > 0 && !cell.formula && typeof cell.value === "number" && apart.has(cell.value) && !saysApart(`${line[0]} ${grid[0]![c]}`);
+      const parts = c > 0 && line.length === 2 && !cell.formula && typeof cell.value === "number" && apart(line[0]!, cell.value);
       if (parts || (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? ""))))) {
         lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });
         return { value: null, author: "cocoon", ...look };

@@ -88,16 +88,18 @@ export function forgotten(rows: Cell[][], columns: number, request: string): str
     }
   });
   const labels = rows.map((_, r) => labelOf(rows, r));
-  for (const [, many, things, each] of orders) {
-    // « 6 tablecloths at 24 $ and 4 chairs at 15 $ »: each on its own line, by its name.
+  // « 6 tablecloths at 24 $ and 4 chairs at 15 $ »: each on its own line, by its name. All of them find theirs, or none is put in.
+  const places = orders.map(([, many, things, each]) => {
     const line = orders.length === 1 ? undefined : words(things!).map((word) => lineOf(labels, stem(word))).find((r) => r > 0) ?? -1;
     const placeOf = (title: RegExp): string[] => [...open].filter((ref) => (line === undefined || Number(ref.slice(1)) === line + 1) && title.test(fold(String(rows[0]?.[ref.charCodeAt(0) - 65]?.value ?? ""))));
     const [count, price] = [placeOf(COUNT), placeOf(PRICE).filter((ref) => !placeOf(COUNT).includes(ref))];
-    if (count.length !== 1 || price.length !== 1) continue;
-    [[count[0]!, many!], [price[0]!, each!]].forEach(([ref, figure]) => {
-      rows[Number(ref!.slice(1)) - 1]![ref!.charCodeAt(0) - 65] = { value: Number(figure!.replace(",", ".")), author: "cocoon" };
-      open.delete(ref!);
-    });
+    return count.length === 1 && price.length === 1 ? [[count[0]!, many!], [price[0]!, each!]] as const : [];
+  });
+  const filled = places.flat();
+  if (places.some((place) => !place.length) || new Set(filled.map(([ref]) => ref)).size < filled.length) return [...open];
+  for (const [ref, figure] of filled) {
+    rows[Number(ref.slice(1)) - 1]![ref.charCodeAt(0) - 65] = { value: Number(figure.replace(",", ".")), author: "cocoon" };
+    open.delete(ref);
   }
   return [...open];
 }
