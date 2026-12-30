@@ -6,8 +6,11 @@ const isSpace = (c: string): boolean => /\s/.test(c);
 const isWord = (c: string): boolean => /[\w*]/.test(c);
 const isLetter = (c = ""): boolean => /[\p{L}\p{N}_]/u.test(c);
 
+/** « Warmly,<br>Our team »: a new line, for an assistant. Not « the <br> tag » nor « `<br>` », which are words. */
+const NEW_LINE = /(?<![\s`])<br ?\/?> ?(?!`)|(?<!`) ?<br ?\/?>(?![\s`]|$)/gi;
+
 /** The bold and italic words of a text that an assistant wrote. */
-export const runsOf = (text: string): TextRun[] => read(text, false);
+export const runsOf = (text: string): TextRun[] => read(text.includes("<") ? text.replace(NEW_LINE, "\n") : text, false);
 
 /**
  * The same in a file, where other programs write more: `un*believ*able`, a mark inside another one,
