@@ -246,6 +246,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   if (!typedGrid) return null;
   const grid = asSaid(figuresAlone(typedGrid), said);
   const apart = apartIn(said);
+  const dated = timetables(grid);
   if (SAYS_NONE.test(fold(said))) given = new Set([...given, 0]);
   const names = new Names(grid);
   const lost: Array<Wrong & { cell: Cell }> = [];
@@ -268,6 +269,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
         totals.push({ row: r, col: c, value: cell.value, percent: format === "percent" });
         return { value: null, author: "cocoon", ...look };
       }
+      if ((cell.formula && dated.has(c)) || (cell.value === 0 && saysWhoPaid(grid, c, given))) return { ...cell, ...look, author: "cocoon" };
       const parts = c > 0 && line.length === 2 && !cell.formula && typeof cell.value === "number" && apart(line[0]!, cell.value);
       if (parts || (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? ""))))) {
         lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });
@@ -351,6 +353,27 @@ function fraction(grid: string[][], typed: string, c: number): string {
   const numbers = others.length > 0 && others.every((one) => /^=|^[\s$€-]*\d[\d\s.,]*[%$€]?$/.test(one));
   return numbers ? `=${whole ? `${whole}+` : ""}${part}/${of}` : typed;
 }
+
+/** « =DATE(2027,1,4)+14 », « =C2+14 » under a day: so many days later. */
+const LATER = /^=\s*(DATE\([^()]*\)|\$?[A-Z]\$?\d{1,3})(?:\s*\+\s*(\d{1,3}))?$/i;
+const A_DAY = /^\W*(?:=\s*DATE\(|\d{4}-\d{1,2}-\d{1,2}\b)/i;
+/** The columns of a timetable: the same day, then 7, 14 and 21 days later. Nobody gave these figures, and nobody has to. */
+function timetables(grid: string[][]): Set<number> {
+  const steady = (days: number[]): boolean => days.length > 2 && days[1]! > days[0]! && days.every((n, i) => !i || n - days[i - 1]! === days[1]! - days[0]!);
+  return new Set(grid[0]!.flatMap((_, c) => {
+    const cells = grid.slice(1).map((line) => (line[c] ?? "").replace(/\*\*/g, "").trim()).filter(Boolean);
+    const later = cells.map((cell) => LATER.exec(cell));
+    const from = new Set(later.flatMap((m) => (m ? [m[1]!.replace(/[\s$]/g, "").toUpperCase()] : [])));
+    // Its first line may be the day itself.
+    const days = later.flatMap((m, i) => (m ? [Number(m[2] ?? 0)] : i === 0 && A_DAY.test(cells[0]!) ? [0] : []));
+    const [one = ""] = from;
+    return from.size === 1 && days.length === cells.length && steady(days) && (one.startsWith("DATE") || A_DAY.test(grid[Number(one.slice(1)) - 1]?.[one.charCodeAt(0) - 65] ?? "")) ? [c] : [];
+  }));
+}
+/** « Paid »: with two amounts or more that the request gives, a 0 says who paid nothing. */
+const PAID = /\b(?:paid|paye\w*|verse\w*|advanced|avance\w*)\b/;
+const saysWhoPaid = (grid: string[][], c: number, given: Set<number>): boolean =>
+  PAID.test(fold(grid[0]![c] ?? "")) && grid.slice(1).filter((line) => !PLAIN_TOTAL.test(fold(line[0] ?? "")) && [...numbersIn(line[c] ?? "")].some((n) => n > 1 && given.has(n))).length > 1;
 
 /** « =40 », « =35-0 »: a figure, not a calculation. */
 const ONE_FIGURE = /^=\s*(-?\d+(?:\.\d+)?)(?:\s*[-+]\s*0|\s*[*/]\s*1)?$/;

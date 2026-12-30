@@ -185,6 +185,22 @@ The tires ($400) are not counted.`;
   });
 });
 
+describe("a formula over what a person typed", () => {
+  const orders = () => book([["No", "Client", "Amount", "Ordered", "Delivered"], [4101, "School", 86, "May 4", "May 8"], [4107, "Ana", 42, "May 11", null], [4103, "Café", 71, "May 6", "May 7"]]);
+  it("is told once, and nothing is lost", () => {
+    const { wrong, values } = after(orders(), "CELL E1: Amount\nFILL E2:E4: =IF(C2=\"\",\"\",C2)");
+    assert.deepEqual(wrong.map(({ ref, error }) => [ref, /holds “(.+?)”/.exec(error)?.[1]]), [["E1", "Delivered"], ["E2", "May 8"]]);
+    assert.deepEqual(values[0].map((row) => row[4]), ["Delivered", "May 8", null, "May 7"]);
+  });
+  it("is written when the model writes it again, and in a free column, or over figures, at once", () => {
+    const insisted = new SheetWork(orders(), orders()[0], new Set(), "en", new Set(["E1", "E2"]));
+    insisted.run(sheetActs("CELL E1: Amount\nFILL E2:E4: =C2"));
+    assert.deepEqual([insisted.settle(), insisted.edits().length > 0], [[], true]);
+    assert.deepEqual(after(orders(), "CELL F1: Double\nFILL F2:F4: =C2*2").values[0].map((row) => row[5]), ["Double", 172, 84, 142]);
+    assert.deepEqual(after(orders(), "FILL C2:C4: =A2*2").values[0].map((row) => row[2]), ["Amount", 8202, 8214, 8206]);
+  });
+});
+
 describe("totals without a model", () => {
   for (const [words, fn] of [
     ["Add the totals", "SUM"], ["Please add a total row at the bottom of the table", "SUM"], ["Calculate the average of each column", "AVERAGE"],

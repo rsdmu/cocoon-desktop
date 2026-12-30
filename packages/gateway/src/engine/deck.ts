@@ -20,14 +20,14 @@ type Kind = "slide" | "row" | "chart" | "notes" | "point";
 
 export const LEAD = /^[\s>*`#•-]*/;
 /** « SLIDE: Prices | ROW: Group | Price »: all on one line. In capitals only: « Ligne : 418 555-0100 » is a point. */
-const JOINED = /\s*\|\s*(?=\**(?:ROW|LIGNE|RANG[ÉE]E|CHART|GRAPH|GRAPHIQUE|NOTES?|POINT|PUCE|BULLET)\s*\d*\s*:)/;
+const JOINED = /\s*\|\s*(?=\**(?:ROW|LIGNE|RANG[ÉE]E|CHART|GRAPH|GRAPHIQUE|NOTES?|POINT|PUCE|BULLET|(?:POINT|PUCE|BULLET)S(?=\s*:\s*[^\d\s]))\s*\d*\s*:)/;
 const LINES: Array<[Kind, RegExp]> = [
   ["slide", /^(?:SLIDE|DIAPO(?:SITIVE)?)\s*\d*\s*[:.]\s*(.*)$/i],
   ["row", /^(?:ROW|LIGNE|RANG[ÉE]E)\s*\d*\s*:\s*(.*)$/i],
   ["chart", /^(?:CHART|GRAPH|GRAPHIQUE)\s*:\s*(.*)$/i],
   ["notes", /^NOTES?\s*:\s*(.*)$/i],
-  // In capitals only: « Point : un seul » is what a slide says.
-  ["point", /^(?:POINT|PUCE|BULLET)\s*\d*\s*:\s*(.*)$/],
+  // In capitals only: « Point : un seul » is what a slide says, and so is « POINTS: 42 ».
+  ["point", /^(?:POINT|PUCE|BULLET|(?:POINT|PUCE|BULLET)S(?=\s*:\s*[^\d\s]))\s*\d*\s*:\s*(.*)$/],
 ];
 const TYPES: Array<[Chart["type"], RegExp]> = [["line", /^(?:line|ligne|lignes|courbe)s?$/], ["pie", /^(?:pie|secteurs?|camembert|tarte|circulaire)$/], ["bar", /^(?:bars?|columns?|barres?|colonnes?|histogramme)$/]];
 

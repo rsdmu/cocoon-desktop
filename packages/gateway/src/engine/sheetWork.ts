@@ -2,7 +2,7 @@ import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, rec
 import { amountIn } from "./invoices/amounts.js";
 import { fold } from "./language.js";
 import type { Key, SheetAct } from "./sheetActs.js";
-import { cellsIn, countedTwice, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, nothingYet, rowsNamed, rowsOf, smallTable, sumsOfCells, tableAt, takenOnce, titlesOver, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
+import { cellsIn, countedTwice, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, nothingYet, rowsNamed, rowsOf, smallTable, sumsOfCells, tableAt, takenOnce, titlesOver, typedUnder, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
 import { changedBy, heldByOrder, inOrder, placeAfter, readingMoved, type NewOrder } from "./sheetSort.js";
 import { looksOf } from "./sheetLook.js";
 import { isSummed, missedBy, sumsBy, sumsFor, type ByName } from "./sheetTotals.js";
@@ -17,6 +17,7 @@ interface Done { sheet: string; places: Placed[]; filled: boolean }
 
 export class SheetWork {
   private sheets: Sheet[];
+  private acts: readonly SheetAct[] = [];
   private readonly done: Done[] = [];
   private readonly made = new Set<string>();
   private sorted = false;
@@ -48,7 +49,13 @@ export class SheetWork {
     this.base = before;
   }
 
+  /** A line of this answer goes down over what a person typed under this title. */
+  private goesOver(sheet: Sheet, row: number, col: number): boolean {
+    return this.acts.some((act) => act.act === "fill" && act.value.startsWith("=") && act.at.startCol === col && act.at.startRow > row && this.named(act.sheet, false) === sheet && typedUnder(sheet, rowsOf(sheet, act.at, tableAt(sheet, act.at)), col) !== undefined);
+  }
+
   run(acts: SheetAct[]): void {
+    this.acts = acts;
     for (const act of acts) {
       const sheet = this.named(act.sheet, act.act === "total");
       if (!sheet || !this.take(sheet, act)) this.refused += 1;
@@ -121,6 +128,8 @@ export class SheetWork {
     const old = sheet.rows[row]?.[col];
     // The amount of a person, written over the name of their team: the column is not the right one.
     if (typeof cell.value === "number" && !this.insisted.has(toA1(row, col)) && mostlyWords(sheet, row, col)) return this.refuse(toA1(row, col), value, LINE.holdsWords(this.locale, String(old!.value)));
+    // « Amount », written over « Delivered on », and a formula to go down over the days that stand there.
+    if (typeof cell.value === "string" && typeof old?.value === "string" && fold(cell.value) !== fold(old.value) && !this.insisted.has(toA1(row, col)) && this.goesOver(sheet, row, col)) return this.refuse(toA1(row, col), value, LINE.holdsWords(this.locale, old.value));
     const format = cell.format ?? old?.format ?? (cell.formula ? sheet.rows[row - 1]?.[col]?.format : undefined);
     const title = row === 0 ? sheet.rows[0]?.some((c) => c.bold) : old?.bold;
     return this.put(sheet, [{ row, col, cell: { ...cell, ...(format ? { format } : {}), ...(title ? { bold: true } : {}), ...(old?.fill ? { fill: old.fill } : {}) } }]);
@@ -138,6 +147,8 @@ export class SheetWork {
     // « C1:C9: =B2*2 » starts on the titles: the formula says itself for which row it is written.
     if (formula && !own.rows.includes(at.startRow)) own = rowsNamed(formula).map((row) => this.beside(sheet, at, formula, row)).find((o) => o.rows.includes(o.written)) ?? own;
     const { written, reads, table, rows } = own;
+    const typed = formula && !this.insisted.has(toA1(at.startRow, at.startCol)) ? typedUnder(sheet, rows, at.startCol) : undefined;
+    if (typed) return this.refuse(toA1(at.startRow, at.startCol), value, LINE.holdsWords(this.locale, cellText(typed, this.locale)));
     const places: Placed[] = [];
     for (const row of rows) {
       const line = sheet.rows[row]!;

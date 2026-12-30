@@ -104,6 +104,10 @@ export function mostlyWords(sheet: Sheet, row: number, col: number): boolean {
   return others.length > 1 && others.filter(isText).length * 2 > others.length;
 }
 
+/** The first thing typed by a person, words or a day, in the cells that a formula would go down over. */
+export const typedUnder = (sheet: Sheet, rows: readonly number[], col: number): Cell | undefined =>
+  rows.map((r) => sheet.rows[r]?.[col]).find((c) => !isEmpty(c) && !c!.formula && (typeof c!.value === "string" || c!.format === "date"));
+
 /** « A2="x" AND B2>5 »: said between two tests, in a formula it goes before them. */
 export function joined(test: string): string {
   for (const [word, name] of [["OR|OU", "OR"], ["AND|ET", "AND"]] as const) {

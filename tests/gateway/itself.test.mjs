@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { ofItself } = await load("gateway/engine/itself.js");
+const { aboveLastWords, ofItself } = await load("gateway/engine/itself.js");
 const B = (...texts) => texts.map((text, i) => p(`b${i + 1}`, text));
 const wordsOf = (block) => block.runs.map((run) => run.text).join("");
 const seen = (blocks, request) => ofItself(blocks, request)?.map(({ op }) => [op.blockId ?? `after ${op.afterId}`, wordsOf(op.block)]) ?? null;
@@ -121,6 +121,22 @@ describe("words that the request holds", () => {
     for (const blocks of [B("The hall is free."), B("Ana Roy", "The hall is free."), B("The hall is free.", "Regards,"), B("The hall is free.", "Regards,", "Ana Roy, secretary since 2019.")]) assert.equal(seen(blocks, "Sign it from Leo Wright"), null);
     const bold = [...letter.slice(0, 5), { ...letter[5], runs: [{ text: "Ana Roy", bold: true }] }];
     assert.deepEqual(ofItself(bold, "Sign it from Leo Wright")[0].op.block.runs, [{ text: "Leo Wright", bold: true }]);
+  });
+  it("in a letter of one paragraph, what is added stands above its last words too", async () => {
+    const [short, court] = [B("Hi,\nPickup is at 5:45. Two pizzas.\nThanks."), B("Bonjour,\nLe départ est à 8 h.\nMerci,\nAna Roy")];
+    assert.deepEqual(seen(short, "Add that the hall is closed"), [["b1", "Hi,\nPickup is at 5:45. Two pizzas.\nThe hall is closed.\nThanks."]]);
+    assert.deepEqual(seen(court, "Ajoute que la salle est fermée"), [["b1", "Bonjour,\nLe départ est à 8 h.\nLa salle est fermée.\nMerci,\nAna Roy"]]);
+    const under = (blocks, text, asked = "Add a line about the oven", type = "paragraph") => aboveLastWords(blocks, [{ op: { op: "insert_block", afterId: blocks.at(-1).id, block: { ...p("n1", text), type } } }], asked).map(({ op }) => op.op);
+    assert.deepEqual(under(short, "Keep it if it is in the oven."), ["replace_block"]);
+    // A list, a second letter, a P.S., a text without last words: as before.
+    for (const args of [[short, "One", undefined, "list_item"], [short, "Hello,\nKeep it.\nThanks."], [short, "P.S. Keep it.", "Add a P.S. on the oven"], [B("Hi,\nThanks."), "Keep it."], [B("The hall is free."), "Keep it."]]) assert.deepEqual(under(...args), ["insert_block"], args[1]);
+    // As the model does it: the line comes back alone.
+    const model = { ...saying("If it is in the oven, keep it as it is."), local: async () => ({ profile: { family: "inkling" } }) };
+    const box = setup({ model });
+    const { id } = box.start({ kind: "email", email: { to: [], cc: [], subject: "Pickup", blocks: short } });
+    await box.ask("Add a line asking them to keep the order as it is if it is already in the oven.", { docId: id });
+    const { changes } = box.docs.changeSets(id).at(-1);
+    assert.deepEqual(changes.map(({ op }) => wordsOf(op.block)), ["Hi,\nPickup is at 5:45. Two pizzas.\nIf it is in the oven, keep it as it is.\nThanks."]);
   });
   it("no model is asked, but on Max, and when the person has picked a place", async () => {
     const ask = async (family, selection) => {

@@ -106,8 +106,8 @@ export function unknownIn(cell: Cell, given: Set<number>): number[] {
   const gave = (n: number): boolean => given.has(n) || given.has(Math.round(n * 1e6) / 1e4);
   // A payment of 500 is taken away: the same figure, with its sign.
   if (!cell.formula) return typeof cell.value === "number" && !gave(Math.abs(cell.value)) ? [cell.value] : [];
-  // A day of the calendar is no amount, nor are the days after it (« DATE(2027,1,4)+14 »), and « /16 » is a number of shares.
-  const bare = cell.formula.replace(/\bDATE\(\s*\d{4}\s*[,;]\s*\d{1,2}\s*[,;]\s*\d{1,2}\s*\)(?:\s*[-+]\s*\d{1,3}(?![\d.,*/%]))*/gi, " ").replace(REFERENCE, " ");
+  // A day of the calendar is no amount, and « /16 » is a number of shares.
+  const bare = cell.formula.replace(/\bDATE\(\s*\d{4}\s*,\s*\d{1,2}\s*,\s*\d{1,2}\s*\)/gi, " ").replace(REFERENCE, " ");
   return [...bare.matchAll(/(\/\s*)?(?<![\w.])(\d+(?:\.\d+)?)/g)].flatMap(([, by, written]) => {
     const n = Number(written);
     return COMMON.has(n) || (by && Number.isInteger(n) && n <= 100) || gave(n) || gave(Math.round((n - 1) * 1e6) / 1e6) ? [] : [n];
