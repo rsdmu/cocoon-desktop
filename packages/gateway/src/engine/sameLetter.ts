@@ -53,5 +53,6 @@ export function ofItsOwn(blocks: Block[], block: Block, edits: Edit[], shorter: 
   const [old, fresh] = [count([block]), count(after([block], edits))];
   const said = ` ${fresh.join(" ")} `;
   const others = blocks.some((one) => one.id !== block.id && count([one]).length > 3 && said.includes(` ${count([one]).join(" ")} `));
-  return others || (shorter && fresh.length >= old.length) ? [] : edits;
+  // « Subject : The visit » and « Subject: The visit » are the same words.
+  return others || fresh.join(" ") === old.join(" ") || (shorter && fresh.length >= old.length) ? [] : edits;
 }
