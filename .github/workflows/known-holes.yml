@@ -2,13 +2,15 @@ name: Known Holes in the Parts We Ship
 
 # The parts of other people that Cocoon ships are looked up in the public list of known holes (osv.dev):
 # when one of them changes, on main, and every Monday, as a hole can become known in a part that did not change.
+# The tools that make the installers (packaging/windows) are not in it: they open only what our own build made or fetched
+# by its sum, and nothing of them ships.
 on:
   pull_request:
     branches: [main]
-    paths: [package-lock.json, packaging/windows/package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
+    paths: [package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
   push:
     branches: [main]
-    paths: [package-lock.json, packaging/windows/package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
+    paths: [package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
   schedule:
     - cron: "20 6 * * 1"
 
@@ -31,4 +33,4 @@ jobs:
           echo "${OSV_SHA256}  osv-scanner" | sha256sum --check
           chmod +x osv-scanner
       - name: JavaScript and Python parts
-        run: ./osv-scanner scan source --config osv-scanner.toml --lockfile package-lock.json --lockfile packaging/windows/package-lock.json --lockfile packaging/requirements.txt
+        run: ./osv-scanner scan source --config osv-scanner.toml --lockfile package-lock.json --lockfile packaging/requirements.txt
