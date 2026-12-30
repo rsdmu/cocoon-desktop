@@ -13,15 +13,17 @@ const isQuestion = (sentence: string): boolean => {
 
 const ON_REPLYING = new RegExp(
   `^(?:${[
-    "(?:is|are|was|were|does|did|why|when|who|whom|should|must|am i|which)\\b", "how (?:soon|long|quickly|fast|late|often|many|much|formal\\w*)\\b", "do (?:i|we|you|people|they)\\b", "what (?:does|do|happens|if)\\b",
-    "what(?:'s| is) (?:the )?(?:difference|meaning|etiquette|rule|deadline|time limit|polite)\\b",
-    "(?:est-ce que? ?(?:il faut|on|c'est|je dois|nous devons|un\\w*)|est-ce qu'(?:il faut|on|un\\w*)|est-ce (?:mal|impoli|poli|grave|correct|obligatoire|trop))\\b", "(?:faut-il|dois-je|doit-on|devrais-je|devrait-on|peut-on|puis-je|vaut-il|est-il|pourquoi|quand|qui|combien|c'est quoi|a quel moment)\\b",
+    "(?:is|are|was|were|does|did|why|when|who|whom|should|must|am i|which)\\b", "how (?:soon|long|quickly|fast|late|often|many|much|formal\\w*)\\b", "do (?:i|we|you|people|they)\\b", "can (?:i|we|one|people|someone)\\b", "how (?:do|does|did|can) (?:you|people|one|we|i) (?:usually |normally |best )?(?:(?:reply|respond|answer) (?:to )?(?:an? |«|all\\b)|(?:set|turn|switch|schedule|stop|disable|cancel|unsend|undo|make|program|automate)\\b)", "what (?:does|do|happens|if)\\b",
+    "what(?:'s| is) (?:the )?(?:difference|meaning|etiquette|rule|deadline|time limit|polite|(?:best|right|normal|usual) (?:time|moment|delay))\\b",
+    "(?:est-ce que? ?(?:il faut|on|c'est|je dois|nous devons|un\\w*)|est-ce qu'(?:il faut|on|un\\w*)|est-ce (?:mal|impoli|poli|grave|correct|obligatoire|trop)|est-ce [a-z]+ d[e'])\\b", "c'est (?:quoi|quand|combien|(?:tres |trop |mal |si |plus |bien )?[a-z]+ (?:de |d'|si |que ))", "ca se (?:fait|dit|peut)\\b", "(?:dans|en|sous|avant|jusqu'a|a partir de|apres|pendant|au bout de) (?:quel\\w*|combien|quand)\\b", "comment (?:repond-on|(?:programmer|activer|desactiver|configurer|mettre|creer|annuler|arreter|automatiser|faire pour (?:programmer|activer|desactiver|annuler))\\b)", "(?:y a-t-il|existe-t-il)\\b", "(?:faut-il|dois-je|doit-on|devrais-je|devrait-on|peut-on|puis-je|vaut-il|est-il|pourquoi|quand|qui|combien|c'est quoi|a quel moment)\\b",
   ].join("|")})`,
 );
+/** « Can I reply to Luc that I agree? »: there it is, what to write. */
+const SAYS_SO = /^(?:can (?:i|we)|puis-je|peut-on|est-ce que je peux) .*\b(?:reply|respond|answer|repondre)\b.* (?:that|que|qu'\w+) /;
 /** « Is it rude to reply with just « ok »? », « faut-il répondre à un faire-part? »: a question on replying, and nothing to send. */
 export function asksOfReplying(request: string): boolean {
   const all = sentencesOf(request);
-  return all.length === 1 && /\?["»”]?\s*$/.test(request.trim()) && ON_REPLYING.test(plain(all[0]!));
+  return all.length === 1 && /\?["»”]?\s*$/.test(request.trim()) && ON_REPLYING.test(plain(all[0]!)) && !SAYS_SO.test(plain(all[0]!));
 }
 
 /** One line for each clue. The heavier the clue, the less it can mean something else. */
