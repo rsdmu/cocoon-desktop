@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { before, describe, it } from "node:test";
 import { applyDocOps, pagesNow, putBack } from "../../packages/shared/dist/index.js";
-import { device, p, root, saying, setup } from "./_box.mjs";
+import { device, google, next, p, root, saying, setup } from "./_box.mjs";
 import { load, repoRoot } from "./_dist.mjs";
 
 const { factsIn } = await load("gateway/engine/form/facts.js");
@@ -173,8 +173,8 @@ describe("a real PDF form", () => {
     const paths = resolveRuntimePaths(path.join(folder, "data"));
     const made = spawnSync(paths.pythonBin, ["-c", MAKE, path.join(repoRoot, "tests"), folder], { encoding: "utf8" });
     assert.equal(made.status, 0, made.stderr);
-    make = () => {
-      const work = setup({ allowed: folder, model: { ...saying("A written answer."), ready: () => false } });
+    make = (more = {}) => {
+      const work = setup({ allowed: folder, model: { ...saying("A written answer."), ready: () => false }, ...more });
       const dataDir = path.join(folder, `data${Math.random()}`);
       const permissions = new PermissionStore(dataDir, []);
       permissions.grantPath(folder, "directory");
@@ -189,6 +189,22 @@ describe("a real PDF form", () => {
   const held = (doc) => Object.fromEntries(doc.content.fields.filter((one) => one.value).map((one) => [one.id, one.value]));
   const type = (work, doc, id, value) => work.docs.apply(doc.id, work.docs.get(doc.id).revision, [{ op: "set_fields", fields: [{ id, value }] }], { deviceId: "dev", author: "user" });
 
+  it("goes to the Drive with its answers, and not as it was opened", async () => {
+    const work = make({ connectors: [google()] });
+    const form = path.join(folder, "club.pdf");
+    const doc = await work.docs.open(work.session.id, { path: form });
+    type(work, doc, doc.content.fields[0].id, "Nadia Fortin");
+    const { assistant } = work.engine.send(work.session.id, { text: "Upload this to Drive", docId: doc.id }, device);
+    const { approval } = await next(work.bus, (e) => e.type === "approval");
+    const end = work.ended(assistant.id);
+    work.approvals.decide(approval.id, true);
+    await end;
+    const [{ payload }] = work.acted;
+    assert.deepEqual([payload.name, payload.mimeType], ["club.pdf", "application/pdf"]);
+    const sent = path.join(folder, "sent.pdf");
+    fs.writeFileSync(sent, Buffer.from(payload.contentBase64, "base64"));
+    assert.deepEqual(held(await work.docs.open(work.session.id, { path: sent })), { [doc.content.fields[0].id]: "Nadia Fortin" });
+  });
   it("opens with its fields, is filled, and the saved copy holds the answers; the file is untouched", async () => {
     const work = make();
     const form = path.join(folder, "club.pdf");
