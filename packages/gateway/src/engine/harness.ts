@@ -137,7 +137,8 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
   check(run);
   if (!result || !holdsWords(result.outcome)) return null;
   const { task, outcome } = result;
-  if (work.orWithout && outcome.kind === "answer" && foundNothing(outcome.text)) return viaHarness(run, { ...work, sources: [], noFile: true, orWithout: false });
+  // Only an answer drawn from the text says that the text is silent: « your letter did not mention the fee » may open a letter.
+  if (work.orWithout && task.kind === "docqa" && outcome.kind === "answer" && foundNothing(outcome.text)) return viaHarness(run, { ...work, sources: [], noFile: true, orWithout: false });
   // « Shorter », after an answer written the simple way: the conversation holds the text.
   if (outcome.kind === "answer" && outcome.empty && history(run).length) return null;
   last.delete(session.id);

@@ -1,5 +1,5 @@
 import { writesToSomeone } from "@cocoon/harness";
-import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isTextOfItsOwn, mayBeOfElsewhere } from "./asides.js";
+import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, mayBeOfElsewhere } from "./asides.js";
 import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
 import { fold } from "./language.js";
 import { docSource } from "./material.js";
@@ -35,9 +35,11 @@ export function mayDoWithout(run: Run): boolean {
   if (!run.doc || !pointsNowhere(run)) return false;
   const held = heldBy(openIn(run));
   // « Which room did we choose? »: they said it here, ten messages ago.
-  return Boolean(run.here?.size) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), (words) => held(words) > 0);
+  return (Boolean(run.here?.size) && !isOnTheText(run.request)) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), held);
 }
 
+/** « Can you do a quick message to … »: it is written, like any other. */
+const DOES = /\b(?:do|make|type|jot down)(?= (?:me |us )?(?:an?|some) )/i;
 const A_FEW_LINES = /\b(?:an?|one|two|three|four|a few|some|une?|deux|trois|quatre|quelques) (?:short |petite?s? )?(?:lines?|words|sentences?|lignes?|mots|phrases?)(?= (?:to|for|à|a|aux?|pour) )/i;
 const WRITES = /^(?:(?:please|now|then|and|also|ok|okay|maintenant|et|puis|alors|(?:can|could|would) you|(?:peux|pourrais)-tu|(?:pouvez|pourriez)-vous)[, ]+)*(?:write|draft|compose|send|ecris|ecrivez|ecrire|redige[rz]?|envoie|envoyez)\b/;
 const TO = /\s(?:to|for|à|aux?|pour|a(?= (?:(?:mon|ma|mes|notre|nos|la)(?!\p{L})|\p{Lu}|l['’]))) ((?:(?:my|our|the|mon|ma|mes|notre|nos|le|la|les) |l['’])?[\p{L}'’-]+(?:\.? \p{Lu}[\p{L}'’-]+)*)/u;
@@ -45,7 +47,7 @@ const INSIDE = /\b(?:in|into|under|after|before|dans|sous|apres|avant) (?:the|th
 
 /** « Write to my sister that I will be late », beside a report that does not speak of her: words for somebody else, in a text of their own. */
 function writesElsewhere(request: string, held: (words: string) => number): boolean {
-  const text = request.replace(A_FEW_LINES, "a message");
+  const text = request.replace(A_FEW_LINES, "a message").replace(DOES, "write");
   const said = fold(text).trim();
   // « Write to Mr. Roy instead », « … about it »: the open text is what is sent.
   if (!WRITES.test(said) || INSIDE.test(said) || OF_BEFORE.test(said.replace(/^(?:also|aussi)\b/, "")) || !writesToSomeone(text)) return false;

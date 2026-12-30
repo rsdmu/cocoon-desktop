@@ -1,5 +1,8 @@
 import { marked } from "@cocoon/harness";
-import { fold } from "./language.js";
+import { fold as folded } from "./language.js";
+
+/** « Vœux », « sœur »: one letter for the eye, and none that « \w » knows. */
+const fold = (text: string): string => folded(text).replace(/œ/g, "oe").replace(/æ/g, "ae");
 
 /**
  * With a text open on the left, much of what is asked has nothing to do with it: how a word is spelled, ideas for
@@ -8,7 +11,8 @@ import { fold } from "./language.js";
  */
 
 const ANY_QUOTE = /[«“"][^«»“”"\n]+[»”"]|(?<=^|\s)['‘][^'‘’\n]{2,40}['’](?=[\s,.?!]|$)/g;
-const LEAD = /^(?:(?:(?:hey|hi|hello|ok|okay|so|and|also|now|by the way|quick question|please|bonjour|salut|allo|sinon|au fait|alors|dis|et|maintenant)[,:! ]+)|(?:(?:can|could|would) you (?:please )?|(?:peux-tu|pourrais-tu|pouvez-vous|pourriez-vous|tu peux|vous pouvez) (?:me )?|(?:in general|en general|par curiosite|just wondering),? ))+/;
+/** « Thanks! By the way, … »: what comes before a question. */
+export const LEAD = /^(?:(?:(?:thanks|thank you|thx|great|perfect|merci|parfait|super|hey|hi|hello|ok|okay|so|and|also|now|by the way|quick question|please|bonjour|salut|allo|sinon|au fait|alors|dis|et|maintenant)[,:! ]+)|(?:(?:can|could|would) you (?:please )?|(?:peux-tu|pourrais-tu|pouvez-vous|pourriez-vous|tu peux|vous pouvez) (?:me )?|(?:in general|en general|par curiosite|just wondering),? ))+/;
 /** The request folded, its politeness off, with « x » in the place of what stands between marks. */
 const bareOf = (request: string): string => fold(request.replace(ANY_QUOTE, "«x»")).trim().replace(LEAD, "");
 
@@ -18,10 +22,11 @@ const OF_WORDS = new RegExp(
   `^(?:${[
     "how (?:do|does|would|should|can|is|are) (?:(?:i|you|we|one|people) )?(?:spell|pronounce|hyphenate|conjugate|write|say)\\b",
     "how (?:is|are) .{1,40} (?:spelled|spelt|pronounced|written)\\b",
-    `${ASK_FOR}(?:(?:an?|the|some|another|any|two|three|un|une|des|le|la|l'|d'autres|deux|trois|quelques) ?)?(?:(?:good|better|other|simple|simpler|short|nice|nicer|more formal|bon|autre|autres|meilleur|simple) ){0,2}(?:synonyms?|antonyms?|opposites?|plurals?|words?|spelling|past tense|abbreviations?|synonymes?|antonymes?|contraires?|pluriel|feminin|masculin|mots?|abreviations?|orthographe) (?:of|for|de|d'|du|pour|a) ?`,
+    `${ASK_FOR}(?:(?:an?|the|some|another|any|two|three|un|une|des|le|la|l'|d'autres|deux|trois|quelques) ?)?(?:(?:good|better|other|simple|simpler|short|nice|nicer|more formal|bon|autre|autres|meilleur|simple) ){0,2}(?:synonyms?|antonyms?|opposites?|plurals?|words?|spelling|past tense|past participle|infinitive|participe passe|infinitif|abbreviations?|synonymes?|antonymes?|contraires?|pluriel|feminin|masculin|mots?|abreviations?|orthographe) (?:of|for|de|d'|du|pour|a) ?`,
+    "(?:is|are) «x» (?:correct|right|wrong|proper|good english|well written|grammatical|ok|okay)\\b", "(?:est-ce que )?«x»,? (?:est|est-il|est-ce|c'est|ca se) (?:que c'est )?(?:correct|juste|bon|bien (?:ecrit|dit)|dit|ecrit|du bon francais)\\b",
     "is «x» (?:an? )?(?:real |correct |proper |good )?(?:word|verb|noun|adjective|expression|english|french)\\b", "(?:est-ce que )?«x» (?:est|est-il|est-ce) (?:bien )?(?:une? )?(?:vrai )?(?:mot|verbe|nom|adjectif|expression|francais|anglais)\\b",
     "comment (?:est-ce qu(?:e |'))?(?:(?:on|je|j'|tu|ca) ?)?(?:s'|se )?(?:ecri\\w*|epelle\\w*|prononce\\w*|dit|dit-on)\\b",
-    "(?:is it|do (?:you|we|i) (?:say|write|spell)|should (?:i|we|one) (?:say|write)|which is (?:right|correct)[:,]?|(?:est-ce(?: qu'on (?:dit|ecrit))?|c'est|dit-on|ecrit-on|on (?:dit|ecrit)|faut-il (?:dire|ecrire)|doit-on (?:dire|ecrire))) ?«x» (?:or|ou) «x»",
+    "(?:is it(?: (?:better|right|correct) to (?:say|write))?|do (?:you|we|i) (?:say|write|spell)|should (?:i|we|one) (?:say|write)|which is (?:right|correct)[:,]?|(?:est-ce(?: qu'on (?:dit|ecrit))?|c'est|dit-on|ecrit-on|on (?:dit|ecrit)|faut-il (?:dire|ecrire)|doit-on (?:dire|ecrire))) ?«x» (?:or|ou) «x»",
   ].join("|")})`,
 );
 /** « What does « RSVP » mean? »: a file may say what its own words mean. */
@@ -30,11 +35,18 @@ const OF_MEANING = /^(?:what (?:does|do) .{1,40} (?:mean|stand for)\b|what(?:'s|
 /** Something that is there already, or somebody spoken of: said of the open text, or of what came before. */
 const POINTS = /\b(?:the|this|that|these|those|it|its|here|there|my|our|your|his|her|hers|their|theirs|he|she|him|they|them|we|us|mine|ours|ones|ce|cet|cette|ces|ca|cela|ceci|celui|celle|ceux|celles|ici|la-dedans|la-dessus|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leurs?|(?<!-t-|-)(?:il|elle|ils|elles)|lui|eux|nous|y)\b|\b[jtsmn]'en\b/;
 /** Of any text: « any typos? », « too long? ». */
-const OF_A_TEXT = /\b(?:words?|letters?|pages?|paragraphs?|sentences?|lines?|typos?|mistakes?|errors?|spelling|grammar|tone|wording|missing|unclear|text|draft|version|mots?|lettres?|paragraphes?|phrases?|lignes?|fautes?|erreurs?|coquilles?|orthographe|grammaire|ton|(?:too|trop) [a-z]+|formulation|manque\w*|texte|brouillon)\b/;
+const OF_A_TEXT = /\b(?:words?|letters?|pages?|paragraphs?|sentences?|lines?|typos?|mistakes?|errors?|spelling|grammar|tone|wording|missing|unclear|text|draft|version|mots?|lettres?|paragraphes?|phrases?|lignes?|fautes?|erreurs?|coquilles?|orthographe|grammaire|ton|(?<=^|\b(?:it|this|est-ce|c'est) )(?:too|trop) [a-z]+|formulation|manque\w*|texte|brouillon|requests?|purpose|clear|convincing|persuasive|demandes?|but principal|claire?|convaincante?|part|passages?|partie)\b/;
 /** Somebody or something of before, which has no name here. « How long does it take », « this summer » point at nothing. */
 const REFERS = /\b(?:this(?! (?:year|month|week|morning|afternoon|evening|spring|summer|fall|winter|christmas)\b)|that|these|those|its|it(?! takes?\b)(?<!\bwhat time is it)(?!(?<=\bis it) (?:ok|okay|better|best|safe|true|possible|legal|rude|polite|normal|necessary|worth|bad|good|healthy|correct|right|too late)\b.* (?:to|that|if)\b)|here|there(?<!\b(?:is|are) there)|his|her|hers|their|theirs|he|she|him|they|them|we|us|ours|(?<!-)ce(?! qu)|cet|cette(?! (?:annee|semaine)\b)|ces|ca|cela|ceci|celui|celle|ceux|celles|ici|la-dedans|la-dessus|son|sa|ses|leurs?|(?<!-t-|-)(?:elle|ils|elles)|lui|eux|nous)\b/;
+/** Of what one wrote, and whether it is right: « who signed? », « did I forget something? », « is anything repeated? ». */
+const OF_WRITING = /\b(?:sign(?:s|ed|ing)?|forg[eo]t\w*|mention\w*|sa(?:y|ys|id)|tells?|told|written|wrote|address(?:ed)?|sent|sounds?|reads?|repeat\w*|includ\w*|attach\w*|enclos\w*|explain(?:s|ed)|ask(?:s|ed)|remove|delete|cut|signe\w*|oubli\w*|mentionn\w*|di[st]|ecri(?:s|t|te|ts|tes|vez)|adress\w*|envoy\w*|repet\w*|inclu\w*|joint\w*|explique|enleve\w*|retire\w*|tout y est)\b|\b(?:did|have|am|was) i\b|\b(?:ai-je|suis-je|j'ai|je suis)\b(?! besoin)/;
+/** « Who pays? », « how many are coming? »: only the text can know, unless it is asked of any person, any egg, or a country. */
+const OF_AN_EVENT = /^(?:is|was|were|will|who|whom|whose|by whom|when|where|which|how (?:many|much)|what (?:time|day|date|year)|qui|par qui|a qui|quand|ou|combien|quel(?:le)?s?|a quelle|de quelle|en quelle)\b/;
+const OF_ANY = /\b(?:the (?:\w+est|most)|l[ea]s? plus|quel(?:le)?s? (?:est|sont) (?:l[ea]s? |l')\w+ (?:de|du|des|d')|an?|une?|should|could|can|would|usually|normally|generally|in general|peut|peut-on|doit-on|faut-il|d'habitude|normalement|en general|world|monde)\b/;
+const A_NAME = /(?<=[^\s.!?]\s)\p{Lu}[\p{Ll}'’-]{2,}/gu;
+
 /** What a letter or a notice says of a thing: when the text is silent on it, nobody else knows. */
-const OF_A_FACT = /\b(?:the|our|my|le|la|les|l'|notre|nos|mon|ma|mes) ?(?:[\w'-]+ )?(?:deadlines?|dates?|days?|time|hours?|prices?|costs?|fees?|amounts?|totals?|sums?|budget|address|places?|locations?|rooms?|hall|meetings?|appointments?|names?|numbers?|phone|rent|deposit|payments?|invoices?|bills?|orders?|sender|recipient|subject|guests?|members?|people|echeance|delais?|jours?|heures?|prix|couts?|frais|montants?|sommes?|adresse|lieu|endroit|salles?|reunions?|rendez-vous|noms?|numeros?|telephone|loyer|depot|paiements?|factures?|commandes?|objet|invites?|membres|gens|signature)\b/;
+const OF_A_FACT = /\b(?:(?:the|our|my|le|la|les|notre|nos|mon|ma|mes) |l')(?:[\w'-]+ )?(?:deadlines?|dates?|days?|time|hours?|prices?|costs?|fees?|amounts?|totals?|sums?|budget|address|places?|locations?|rooms?|hall|meetings?|appointments?|names?|numbers?|phone|rent|deposit|payments?|invoices?|bills?|orders?|sender|recipient|subject|guests?|members?|people|echeance|delais?|jours?|heures?|prix|couts?|frais|montants?|sommes?|adresse|lieu|endroit|salles?|reunions?|rendez-vous|noms?|numeros?|telephone|loyer|depot|paiements?|factures?|commandes?|objet|invites?|membres|gens|signature)\b/;
 const THINGS = "(?:ideas?|names?|titles?|slogans?|themes?|activit(?:y|ies)|games?|gifts?|presents?|ways?|tips?|tricks?|topics?|questions?|examples?|quotes?|recipes?|jokes?|riddles?|books?|movies?|songs?|idees?|noms?|titres?|activites?|jeux?|cadeaux?|facons?|manieres?|trucs?|conseils?|astuces?|sujets?|exemples?|citations?|recettes?|blagues?|devinettes?|livres?|films?|chansons?)";
 /** What anybody could ask, of nothing in particular: « three ideas for a team lunch », « how does cc differ from bcc ». */
 const OF_ANYTHING = new RegExp(
@@ -57,7 +69,8 @@ const NAME = /\b(?:names?|noms?|prenoms?)\b/;
 /** A question on the words of a language. What a word means may be said by the text that holds it. */
 export function isOfWords(request: string, holds: (words: string) => boolean): boolean {
   const text = bareOf(request);
-  const quoted = [...request.matchAll(ANY_QUOTE)].map(([one]) => one).join(" ");
+  // « What does ASAP stand for? »: capitals say as much as marks.
+  const quoted = [...request.matchAll(ANY_QUOTE), ...request.matchAll(/(?<![\p{L}\d])\p{Lu}{2,6}(?![\p{L}\d])/gu)].map(([one]) => one).join(" ");
   const rest = text.replace(/«x»/g, " ").replace(/^what(?:'s| is) the /, "").replace(/^qu'est-ce que ca /, "");
   if (OF_MEANING.test(text)) return quoted !== "" && !holds(quoted) && !POINTS.test(rest);
   if (!OF_WORDS.test(text)) return false;
@@ -80,12 +93,22 @@ export function goesOnBeside(request: string, holds: (words: string) => boolean)
 
 /**
  * The open text says nothing of it, and it may be asked of nobody in particular: « How many ounces are in a pound? » is then
- * answered as it is without a text. `isFile`: a file that somebody wrote, or a table, is held to more: « the documents do not say » is an answer.
+ * answered as it is without a text. A question on the text itself is not: the model could only make an answer up.
+ * `isFile`: a file that somebody wrote, or a table, is held to more: « the documents do not say » is an answer.
  */
-export function mayBeOfElsewhere(request: string, isFile: boolean, holds: (words: string) => boolean): boolean {
+export function mayBeOfElsewhere(request: string, isFile: boolean, held: (words: string) => number): boolean {
   const text = bareOf(request);
-  if (REFERS.test(text) || OF_A_TEXT.test(text) || OF_A_FACT.test(text)) return false;
-  return !isFile || (!holds(request) && !/\b(?:the|le|la|les|my|our|mon|ma|mes|notre|nos|how (?:many|much)|combien)\b|\bl'/.test(text));
+  const names = request.match(A_NAME) ?? [];
+  // « Could Mr. Roy take offence? », « when do classes start again? »: of somebody, or of the very things, that are there.
+  if (names.some((name) => held(name) > 0) || held(request) >= 0.5) return false;
+  if (REFERS.test(text) || isOnTheText(request) || OF_A_FACT.test(text)) return false;
+  if (OF_AN_EVENT.test(text) && !OF_ANY.test(text) && !names.length) return false;
+  return !isFile || (held(request) === 0 && !/\b(?:the|le|la|les|my|our|mon|ma|mes|notre|nos)\b|\bl'/.test(text));
+}
+/** « Any typos? », « who signed? »: of what is written there. */
+export function isOnTheText(request: string): boolean {
+  const text = bareOf(request).replace(/^(?:tell me|explain(?: to me)?|dis[- ]moi|dites[- ]moi|explique[rz]?(?:[- ]moi)?)\b/, "");
+  return OF_A_TEXT.test(text) || OF_WRITING.test(text);
 }
 
 const PAPERS = "(?:passages?|documents?|sources?|texts?|textes?|files?|fichiers?|letters?|lettres?|notes?|emails?|courriels?)";
@@ -101,13 +124,27 @@ export function foundNothing(answer: string): boolean {
   return first !== undefined && SILENT.test(first);
 }
 
-/** « Make this shorter: « … » »: the text to work on comes with the request, and is not in what is open. */
+const A_SENTENCE = /[«“"]([^«»“”"\n]+)[»”"]/g;
+/** « Add « … » at the end », « replace the title by « … » », « tell her « … » »: the words are for the open text. */
+const PLACES = /\b(?:add|insert|put|include|mention|replace|swap|use|end|start|begin|finish|close|sign|title|subject|call|name|repl(?:y|ies)|answer|respond|tell|say|quote|cite|remove|delete|keep|ajout\w*|inser\w*|met[st]?|mettez|mettre|inclu\w*|mentionn\w*|remplac\w*|utilis\w*|termin\w*|commenc\w*|sign\w*|titre|objet|repon\w*|dis|dites|dire|cit\w*|enlev\w*|retir\w*|supprim\w*|gard\w*)\b/;
+/** « Put « … » in the active voice », « mets « … » au passé »: a way to say it, and no place. */
+const A_WAY = /\b(?:in|into|a|au|en|dans)(?: (?:the|la|le|un|une|a))? (?:active|passive|past|present|future|plural|singular|first person|third person|other words|simpler|plainer?|formal|informal|[a-z]+ (?:words|terms|tense|voice)|voix|passe|futur|pluriel|singulier|d'autres (?:mots|termes)|(?:mots|termes)|premiere personne|french|english|spanish|francais|anglais|espagnol)\b/;
+const THE_OPEN = /\b(?:(?:the|my|our|this|in|of) (?:letter|notice|e-?mail|text|document|report|draft|note|paragraph)|(?:la|le|ma|mon|cette|ce|du|de la|dans la|dans le) (?:lettre|avis|texte|courriel|document|rapport|brouillon|note|paragraphe)|l'avis)\b/;
+/**
+ * « Make this shorter: « … » », « is « … » correct? »: the text to work on comes with the request, and is not in what is
+ * open. The verbs that can be asked of it have no end; those that put words in a letter do.
+ */
 export function bringsItsText(request: string, holds: (words: string) => number): boolean {
-  const own = marked(request, true);
-  return own !== null && holds(own.text) < 0.5;
+  const own = marked(request, true)?.text;
+  if (own) return holds(own) < 0.5;
+  const quoted = [...request.matchAll(A_SENTENCE)].map(([, words]) => words!);
+  const order = fold(request.replace(A_SENTENCE, " "));
+  // « Change the last line to « See you all on Monday » ».
+  if (/\b(?:to|by|for|with|as|pour|par|avec|comme|en)\s+$/.test(fold(request.slice(0, request.search(/[«“"]/))))) return false;
+  return quoted.length === 1 && quoted[0]!.trim().split(/\s+/).length > 3 && (!PLACES.test(order) || A_WAY.test(order)) && !THE_OPEN.test(order) && holds(quoted[0]!) < 0.5;
 }
 
-const MAKES = "(?:(?:please|now|then|and|also|ok|okay|maintenant|et|puis|alors|svp|(?:can|could|would) you(?: please)?|(?:peux|pourrais)-tu|(?:pouvez|pourriez)-vous)[, ]+)*(?:write|draft|compose|create|make|prepare|ecris|ecrivez|ecrire|redige[rz]?|compose[rz]?|cree[rz]?|fais|faites|prepare[rz]?)(?:[- ](?:me|us|moi|nous))?";
+const MAKES = "(?:(?:please|now|then|and|also|ok|okay|maintenant|et|puis|alors|svp|(?:can|could|would) you(?: please)?|(?:peux|pourrais)-tu|(?:pouvez|pourriez)-vous)[, ]+)*(?:write|draft|compose|create|make|prepare|do(?= (?:me )?(?:an?|some) )|jot down|ecris|ecrivez|ecrire|redige[rz]?|compose[rz]?|cree[rz]?|fais|faites|prepare[rz]?)(?:[- ](?:me|us|moi|nous))?";
 const SOME = "(?:an?|some|\\d+|one|two|three|four|une?|des|deux|trois|quatre|quelques|a few)";
 /** What stands inside a text, or is made of it. */
 const A_PART = /(?<![-\w])(?:something|quelque chose|changes?|corrections?|edits?|improvements?|adjustments?|changements?|modifications?|ameliorations?|titles?|headings?|headlines?|subject|paragraphs?|sentences?|lines?|sections?|points?|conclusions?|intro\w*|openings?|endings?|closings?|signatures?|beginnings?|ps|postscript|summar(?:y|ies)|versions?|translations?|repl(?:y|ies)|answers?|responses?|cop(?:y|ies)|follow-?up|tables?|spreadsheet|slides?|titres?|objets?|en-tetes?|accroches?|paragraphes?|phrases?|lignes?|debut|fin|formule de politesse|salutations?|resumes?|traductions?|reponses?|copies?|suites?|tableaux?|diapos?\w*|formules?|post-scriptum)$/;
@@ -115,7 +152,7 @@ const A_PART = /(?<![-\w])(?:something|quelque chose|changes?|corrections?|edits
 const LINES_TO_SAY = new RegExp(`^${MAKES} ${SOME} (?:[\\w'-]+ )?(?:lines?|sentences?|words|lignes?|phrases?|mots) (?:to|pour) (?!the (?:end|top)\\b)[a-z]{3,} `);
 const A_TEXT = new RegExp(`^${MAKES} (?:${SOME} )?(?!(?:the|my|our|your|le|la|les|mon|ma|mes|notre|nos)\\b)((?:[\\w'-]+ ){0,3}?[\\w'-]+)(?= (?:to|for|about|on|of|that|saying|which|from|with|because|at|in|a|au|aux|pour|sur|de|du|d'|des|qui|que|disant|au sujet|asking|telling|thanking|explaining|inviting|warning|reminding|announcing)\\b|d'| ?:|[.!?]?$)`);
 /** Of somebody or something that was named before, or one more of what stands there: other rules know what to do with those. */
-export const OF_BEFORE = /\b(?:only|seulement|uniquement|instead|rather|plutot|a la place|au lieu|this|these|those|it|here|there|him|her|them|too|also|as well|more|same|separate\w*|second|another|along with|to go with|lui|leur|ca|cela|ceci|ici|aussi|de plus|egalement|memes?|separee?s?|deuxieme|autre|accompagn\w+|celu\w+|celle\w*|ceux\w*|ce (?:texte|courriel|document)|cette (?:lettre|page|note)|l[ea]s? \w+(?:er|ir)|l'\w+er|(?:(?:the|my|our|le|la|mon|ma|notre) |l')(?:letter|notice|e-?mail|text|document|report|draft|lettre|avis|texte|courriel|rapport|brouillon))\b/;
+export const OF_BEFORE = /\b(?:only|seulement|uniquement|instead|rather|plutot|a la place|au lieu|this|these|those|it|here|there|him|her|them|too|also|as well|more|same|separate\w*|second|another|along with|to go with|lui|leur|ca|cela|ceci|ici|aussi|de plus|egalement|memes?|separee?s?|deuxieme|autre|accompagn\w+|celu\w+|celle\w*|ceux\w*|ce (?:texte|courriel|document)|cette (?:lettre|page|note)|(?:pour|de|a) (?:l[ea]s? \w{3,}(?:er|ir)|l'\w{3,}er)|(?:(?:the|my|our|le|la|mon|ma|notre) |l')(?:letter|notice|e-?mail|text|document|report|draft|lettre|avis|texte|courriel|rapport|brouillon))\b/;
 
 const HOW_IT_READS = /\b(?:tone|wording|spelling|grammar|style|structure|layout|capitals?|bold|italics?|underlined?|ton|formulation|orthographe|grammaire|mise en page|majuscules?|gras|italique|souligne\w*)\b/;
 

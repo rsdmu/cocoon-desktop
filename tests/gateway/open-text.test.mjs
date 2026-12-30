@@ -36,12 +36,21 @@ describe("a question beside the open text", () => {
     for (const request of ["Give me two ideas for this letter.", "How do I fix a broken radiator?", "How does it sound?", "Can I say it better?", "Is Friday soon enough?", "Give me three words that sum up the letter."]) assert.ok(!isOfAnything(request, holds), request);
   });
   it("is asked again without the text when the text says nothing, unless it points at something", () => {
-    for (const request of ["How many ounces are in a pound?", "When was the Eiffel Tower built?", "Pourquoi les feuilles tombent-elles en automne ?", "How long does it take to boil an egg?"]) assert.ok(mayBeOfElsewhere(request, false, holds), request);
-    for (const request of ["When is the deadline?", "What time does she arrive?", "Is my tone right?", "Any typos?", "Quelle est la date limite ?", "Did I say it clearly?"]) assert.ok(!mayBeOfElsewhere(request, false, holds), request);
+    for (const request of ["How many ounces are in a pound?", "When was the Eiffel Tower built?", "Pourquoi les feuilles tombent-elles en automne ?", "How long does it take to boil an egg?"]) assert.ok(mayBeOfElsewhere(request, false, held), request);
+    for (const request of ["When is the deadline?", "What time does she arrive?", "Is my tone right?", "Any typos?", "Quelle est la date limite ?", "Did I say it clearly?", "Who signs?", "By whom was this written?", "Was anything forgotten?", "Ai-je oublié quelque chose ?", "How many people are coming?", "Could Mr. Roy take offence?"]) assert.ok(!mayBeOfElsewhere(request, false, held), request);
     // A file that somebody wrote is held to more.
-    assert.ok(!mayBeOfElsewhere("What is the penalty for a late payment?", true, holds));
+    assert.ok(!mayBeOfElsewhere("What is the penalty for a late payment?", true, held));
+    assert.ok(mayBeOfElsewhere("How many cups are in a litre?", true, held));
     for (const nothing of ["The documents do not say.", "The provided passages do not answer the question. The closest thing is [1].", "Comment s’écrit « accueil » ? Les passages ne répondent pas à cette question.", "La salle n’est pas indiquée. [1] dit que la réunion est terminée."]) assert.ok(foundNothing(nothing), nothing);
     for (const answer of ["Four adults are needed [1]. The passages do not mention the printer.", "It was not repaired before Friday [1].", "Occupied."]) assert.ok(!foundNothing(answer), answer);
+  });
+  it("a rewriting whose first words say that something was not mentioned is kept", async () => {
+    const model = silk();
+    const own = await model.local();
+    const box = setup({ model: { ...model, local: async () => ({ ...own, generate: async () => ({ text: "The letter did not mention the fee, and we would love to hear about it.", finish: "stop", usage: { prompt: 9, output: 9 } }) }) } });
+    box.start({ kind: "text", blocks: [p("b1", "Your letter did not mention the fee. Tell us what it is.")] });
+    const said = await box.ask("Say it more warmly, here in the chat");
+    assert.match(said.text, /did not mention the fee/);
   });
   it("is answered as if nothing was open, at once or after the text was read", async () => {
     for (const [request, reads] of [["What is a synonym for « busy »?", 0], ["Give me three ideas for a team lunch.", 0], ["How many ounces are in a pound?", 1]]) {
@@ -67,11 +76,11 @@ describe("work beside the open text", () => {
   const doc = { id: "d", title: "Note", content: NOTE };
   const job = (text) => decideJob({ text, doc, attachments: [] });
   it("a note with its own words, or a thank you to somebody, is a new text; a part of the letter is not", () => {
-    for (const request of ["Write a two line note: the printer is out of paper.", "Écris un mot de deux lignes : l'imprimante n'a plus de papier.", "Write a one line thank you to a neighbour.", "Draft a short message saying we are closed"]) assert.equal(job(request), "write", request);
+    for (const request of ["Write a two line note: the printer is out of paper.", "Écris un mot de deux lignes : l'imprimante n'a plus de papier.", "Write a one line thank you to a neighbour.", "Draft a short message saying we are closed", "I also need a note for the babysitter", "J'ai aussi besoin d'une affiche pour la vente"]) assert.equal(job(request), "write", request);
     for (const request of ["Add a note: the printer is out of paper", "Write a closing line", "Write a note at the end: call before 5", "Write one line to thank him", "Écris un post-scriptum sur la fenêtre brisée"]) assert.equal(job(request), "edit_text", request);
   });
   it("words for somebody whom the text does not name leave it as it is", async () => {
-    for (const [request, made] of [["Now write two lines to our plumber to confirm Thursday morning.", true], ["Write to my sister that I will be late", true], ["Write to Mr. Roy that we will call", false], ["Write to Mrs. Diaz instead", false], ["Write to my sister about it", false], ["Write to Ana only", false], ["Write to the tenants", false], ["Écris un objet pour parents pressés", false], ["Write a message to the tenants at the end of the letter", false]]) {
+    for (const [request, made] of [["Now write two lines to our plumber to confirm Thursday morning.", true], ["Write to my sister that I will be late", true], ["Can you do a quick message to the plumber about the sink?", true], ["Write to Mr. Roy that we will call", false], ["Write to Mrs. Diaz instead", false], ["Write to my sister about it", false], ["Write to Ana only", false], ["Write to the tenants", false], ["Écris un objet pour parents pressés", false], ["Write a message to the tenants at the end of the letter", false]]) {
       const box = setup();
       const open = box.start(NOTE);
       const said = await box.ask(request);
@@ -80,7 +89,7 @@ describe("work beside the open text", () => {
     }
   });
   it("a text on something else is a new one, and what is of the letter is proposed in the letter", async () => {
-    for (const [request, made] of [["Write a haiku about snow.", true], ["Make a packing list for a weekend of camping.", true], ["Écris une phrase pour féliciter une collègue.", true], ["Write a conclusion.", false], ["Write a list of what is broken.", false], ["Make some changes to the tone.", false], ["Write a line to thank him.", false], ["Write a paragraph about parking.", false], ["Write a one paragraph review of a restaurant.", true]]) {
+    for (const [request, made] of [["Write a haiku about snow.", true], ["Make a packing list for a weekend of camping.", true], ["Écris une phrase pour féliciter une collègue.", true], ["Write a conclusion.", false], ["Write a list of what is broken.", false], ["Make some changes to the tone.", false], ["Write a line to thank him.", false], ["Write a paragraph about parking.", false], ["Write a one paragraph review of a restaurant.", true], ["Écris des vœux pour une amie malade.", true], ["Add « Please bring your own chairs and a warm coat » at the end.", false]]) {
       const box = setup();
       const open = box.start(NOTE);
       const said = await box.ask(request);
@@ -89,14 +98,14 @@ describe("work beside the open text", () => {
     }
   });
   it("a text that comes with the request is the one that is worked on", async () => {
-    for (const request of ["Make this shorter: « I am writing to let you know that the meeting is over. »", "Raccourcis ceci : « Je vous écris afin de vous informer que la réunion est terminée. »"]) {
+    for (const request of ["Make this shorter: « I am writing to let you know that the meeting is over. »", "Raccourcis ceci : « Je vous écris afin de vous informer que la réunion est terminée. »", "Could this be shorter? « I would like to take this opportunity to thank you all. »", "Is « Me and him went to the store yesterday » correct?", "Mets « Le rapport a été rédigé par Sam » à la voix active."]) {
       const box = setup();
       const open = box.start(NOTE);
       const said = await box.ask(request);
       assert.equal(said.changeSetId, undefined, request);
       assert.equal(textOf(box.docs.get(open.id)), textOf({ content: NOTE }), request);
     }
-    // Quoted from the letter, it is the letter that changes.
+    // Words to put in the letter, and words quoted from it: it is the letter that changes.
     const box = setup();
     const open = box.start(letter);
     const said = await box.ask("Make this shorter: « The meeting is on Monday. It will be very long. »");

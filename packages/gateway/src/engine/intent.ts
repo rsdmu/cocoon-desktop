@@ -44,7 +44,7 @@ const COMPLAINT = /^(?:(?:it|this|that|c')(?: is|'s|est)? ?)?(?:(?:much|way|a bi
 const PAGE = /\b(?:one|two|1|2|une|deux)[- ]pages?\b/;
 const MAKE = /(?:\b(?:write|draft|compose|create|make|prepare|generate|build|redige\w*|ecris|ecrire|ecrivez|prepare[rz]?|cree[rz]?|creer|fais|faites|faire|genere[rz]?|compose[rz]?|monte[rz]?|type up|bati(?:s|r|ssez)|pond(?:s|re|ez))\b|(?:^|[.;!]\s*)(?:set up|put together|draw up|lay out|dresse[rz]?|etabli(?:s|r|ssez)|elabore[rz]?)\b)/;
 /** « I need a flyer… », « il me faut une lettre… »: the thing named first is asked for, as with « make a… ». */
-const NEED = String.raw`(?:^|[.;:!,]\s*|\b(?:mais|but|so|donc|alors)\s+)(?:(?:i|we)(?:'d like|'d love| would like| would love| need| want| could use)|(?:can|could|may) (?:i|we) (?:have|get)|(?:j'ai|on a|nous avons|on aurait|j'aurais) besoin|il (?:(?:me|nous) )?(?:faut|faudrait)|(?:j'|on |nous )(?:aimerais|aimerait|aimerions)|(?:puis-je|pourrais-je|peut-on|pourrait-on|je peux|on peut) avoir|(?:ca|cela) (?:me|nous) (?:prend|prendrait|faut|faudrait)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait|voudrions|souhaite|souhaitons|souhaiterais))\s+`;
+const NEED = String.raw`(?:^|[.;:!,]\s*|\b(?:mais|but|so|donc|alors)\s+)(?:(?:i|we)(?:'d(?: also)? like|'d(?: also)? love| would(?: also)? like| would(?: also)? love|(?: also| still)? need|(?: also)? want| could(?: also)? use)|(?:can|could|may) (?:i|we)(?: also)? (?:have|get)|(?:j'ai|on a|nous avons|on aurait|j'aurais)(?: aussi| encore)? besoin|il (?:(?:me|nous) )?(?:faut|faudrait)(?: aussi| encore)?|(?:j'|on |nous )(?:aimerais|aimerait|aimerions)|(?:puis-je|pourrais-je|peut-on|pourrait-on|je peux|on peut) avoir|(?:ca|cela) (?:me|nous) (?:prend|prendrait|faut|faudrait)|(?:je|on|nous) (?:veux|veut|voulons|voudrais|voudrait|voudrions|souhaite|souhaitons|souhaiterais))\s+`;
 const COUNT = String.raw`(?:an?|some|\d+|two|three|four|five|six|seven|eight|une?|des|d'une?|de|d'|quelques|de quelques|deux|trois|quatre|cinq|sept|huit)\s*`;
 /** At most three words between the count and the thing: « a summary of the report » asks for a summary. */
 const DESCRIBED = String.raw`(?:(?!(?:of|for|from|about|on|in|with|and|to|de|du|des|pour|sur|dans|avec|et)\b)[\w'-]+\s+){0,3}`;
@@ -188,8 +188,10 @@ export interface IntentInput {
   attachments: Attachment[];
 }
 
+/** « Do a quick message to Paul »: it is written. « Do a check » is not. */
+const DO_WRITE = /^do (?:me |us )?(?=(?:an?|some) (?:[\w'-]+ ){0,3}(?:messages?|notes?|texts?|e-?mails?|letters?|cards?|speech|posts?|posters?|flyers?|reminders?|invitations?|lists?|drafts?|memos?)\b)/;
 export function plain(text: string): string {
-  return fold(text).trim().replace(POLITE, "").trim();
+  return fold(text).trim().replace(POLITE, "").trim().replace(DO_WRITE, "write ");
 }
 
 /** What is asked once the orders to leave the file alone are off, or null when there is none. */

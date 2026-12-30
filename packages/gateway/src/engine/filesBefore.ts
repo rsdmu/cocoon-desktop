@@ -1,5 +1,5 @@
 import { leaning, type LocalModel } from "@cocoon/harness";
-import { isOfWords } from "./asides.js";
+import { LEAD, isOfWords } from "./asides.js";
 import { clip, fold, listOf, stem, words } from "./language.js";
 import { saidOf } from "./orders.js";
 
@@ -103,7 +103,7 @@ export function heldBy(known: string): (words: string) => number {
 export function standsAlone(request: string, known: string): boolean {
   const held = heldBy(known);
   if (isOfWords(request, (words) => held(words) > 0)) return true;
-  const text = fold(request).trim().replace(/^(?:(?:hey|hi|hello|ok|okay|so|and|by the way|quick question|please|bonjour|salut|allo|sinon|au fait|alors|dis|et)[,:! ]+)+/, "");
+  const text = fold(request).trim().replace(LEAD, "");
   if (!(GENERAL.test(text) || A_WORK.test(request.trim())) || WITH_SOMEONE.test(text) || QUOTED.test(text) || REFERS.test(text.replace("does it take", "")) || SOMEONE.test(text)) return false;
   const there = rootsOf(known);
   return !about(text).some((word) => there.has(root(word)));
