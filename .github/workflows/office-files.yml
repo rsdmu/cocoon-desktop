@@ -31,5 +31,9 @@ jobs:
         run: |
           pip install -e ".[dev]"
           python -W ignore tests/office_samples.py office-files
+      - name: ONCE, to know the checker - the files that Excel and PowerPoint refused
+        run: |
+          pytest -q tests/test_excel_extras.py tests/test_pptx_order.py --basetemp="$PWD/refused" -p no:cacheprovider
+          dotnet run --project scripts/office_check -- "$PWD/refused" || true
       - name: Read them with the Open XML SDK
         run: dotnet run --project scripts/office_check -- "$PWD/office-files"

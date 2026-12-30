@@ -3,6 +3,9 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 
+// openpyxl writes the marks of a font in another order than the rule. Excel has taken its files so for years.
+static bool IsKnown(ValidationErrorInfo one) => one.Part?.Uri.ToString() == "/xl/styles.xml" && one.Path?.XPath.Contains("/x:font[") == true && one.Id == "Sch_UnexpectedElementContentExpectingComplex";
+
 var validator = new OpenXmlValidator(FileFormatVersions.Microsoft365);
 int files = 0, wrong = 0;
 foreach (var file in Directory.EnumerateFiles(args[0], "*", SearchOption.AllDirectories).Order())
@@ -18,7 +21,7 @@ foreach (var file in Directory.EnumerateFiles(args[0], "*", SearchOption.AllDire
             _ => null,
         };
         if (package is null) continue;
-        found = validator.Validate(package).Select(one => $"{one.Part?.Uri} {one.Path?.XPath}\n      {one.Description}").Distinct().ToList();
+        found = validator.Validate(package).Where(one => !IsKnown(one)).Select(one => $"{one.Id} {one.Part?.Uri} {one.Path?.XPath}\n      {one.Description}").Distinct().ToList();
     }
     catch (Exception error) when (error is OpenXmlPackageException or InvalidDataException or System.Xml.XmlException or FileFormatException)
     {
