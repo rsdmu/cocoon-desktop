@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newId } from "@cocoon/shared";
@@ -23,6 +23,31 @@ export function safeName(name: unknown): string {
   return clean === "" || clean === "." || clean === ".." ? "file" : clean.slice(-200);
 }
 
+const FOLDER = /^cocoon-uploads-(\d+)-/;
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** What a Cocoon that did not end by itself left in the folder of the system. */
+function sweep(): void {
+  for (const name of readdirSync(tmpdir())) {
+    const pid = Number(FOLDER.exec(name)?.[1]);
+    if (!pid || isRunning(pid)) continue;
+    const folder = path.join(tmpdir(), name);
+    try {
+      if (lstatSync(folder).isDirectory()) rmSync(folder, { recursive: true, force: true });
+    } catch {
+      // Of another person on this computer.
+    }
+  }
+}
+
 /** Files given by a browser: in memory while they are few, then in a private folder, for an hour. */
 export function createUploads(options: { memoryLimit?: number; keepMs?: number } = {}) {
   const memoryLimit = options.memoryLimit ?? LIMIT;
@@ -30,10 +55,15 @@ export function createUploads(options: { memoryLimit?: number; keepMs?: number }
   const uploads = new Map<string, Upload>();
   let inMemory = 0;
   let folder: string | null = null;
+  try {
+    sweep();
+  } catch (error) {
+    console.error("[files] the folder of large files could not be looked at", error);
+  }
 
   const privateFolder = (): string => {
     if (!folder) {
-      const made = mkdtempSync(path.join(tmpdir(), "cocoon-uploads-"));
+      const made = mkdtempSync(path.join(tmpdir(), `cocoon-uploads-${process.pid}-`));
       chmodSync(made, 0o700);
       folder = made;
       process.once("exit", () => rmSync(made, { recursive: true, force: true }));

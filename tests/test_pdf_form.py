@@ -715,6 +715,14 @@ def test_the_second_copy_that_adobe_adds_does_not_hide_the_answers(tmp_path: Pat
     again = PdfReader(tmp_path / "out.pdf")
     assert "/XFA" not in again.trailer["/Root"]["/AcroForm"] and "/Perms" not in again.trailer["/Root"]
     assert again.is_encrypted == bool(password) and kept(tmp_path / "out.pdf")["Text1"] == VALUES["Text1"]
+    # Nor can it be read in the raw file: it held the answers from before.
+    parts = [stream for stream in map(again.get_object, range(1, len(again.xref[0]) + 1)) if hasattr(stream, "get_data")]
+    assert b"<xdp>" in source_streams(source) and not [one for one in parts if b"<xdp>" in one.get_data() or b"<template/>" in one.get_data()]
+
+
+def source_streams(path: Path) -> bytes:
+    reader = PdfReader(path)
+    return b" ".join(one.get_data() for one in map(reader.get_object, range(1, len(reader.xref[0]) + 1)) if hasattr(one, "get_data"))
 
 
 def test_a_label_can_stand_far_from_its_field(tmp_path: Path, policy: PathPolicy) -> None:

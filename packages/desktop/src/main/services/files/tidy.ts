@@ -1,19 +1,22 @@
 import type { Bus, SettingsPort, Vault } from "@cocoon/gateway";
 import type { LocalBackupManager } from "../../localBackup.js";
-import { keysIn, type Stash } from "./stash.js";
+import { keysIn } from "./stash.js";
 
 interface TidyDeps {
   vault: Vault;
   bus: Bus;
   settings: SettingsPort;
   backups: LocalBackupManager;
-  forget: Stash["forget"];
+  forget(keysStillUsed: Set<string>, filesNamed: Set<string>): void;
 }
+
+/** The files that a stored document was opened from, or saved to. */
+const filesIn = (text: string): string[] => [...text.matchAll(/"(?:sourcePath|savedPath)":("(?:[^"\\]|\\.)*")/g)].map(([, name]) => JSON.parse(name!) as string);
 
 /**
  * The copies of the person's files leave with the history. An original lives as long as a stored
  * document names it, in its present or an earlier version; a backup as long as the settings say:
- * « Delete all » promises that it stays. Many deleted at once ask for one pass only.
+ * « Delete all » promises that it stays. What was saved, and where, is known as long as one of the two needs it. Many deleted at once ask for one pass only.
  */
 export function createTidy({ vault, bus, settings, backups, forget }: TidyDeps): { now(): void; dispose(): void } {
   let waiting: NodeJS.Timeout | null = null;
@@ -23,7 +26,8 @@ export function createTidy({ vault, bus, settings, backups, forget }: TidyDeps):
     waiting = null;
     try {
       backups.sweep(settings.get().keepHistoryDays);
-      forget(new Set(vault.list("docs").flatMap((name) => keysIn(vault.readBytes(name)?.toString("utf8") ?? ""))));
+      const texts = vault.list("docs").map((name) => vault.readBytes(name)?.toString("utf8") ?? "");
+      forget(new Set(texts.flatMap(keysIn)), new Set(texts.flatMap(filesIn)));
     } catch (error) {
       // A document that cannot be read now may still need its original: the next pass tries again.
       console.error("[files] the private copies could not be tidied", error);

@@ -6,12 +6,13 @@ import type { EditReceipt, FileGrant } from "@cocoon/shared";
 interface PersistedState {
   version: 1;
   grants: FileGrant[];
-  revisions: Record<string, EditReceipt>;
+  /** Of the first versions: what was saved is sealed in the vault now (`receipts.ts`). */
+  revisions?: Record<string, EditReceipt>;
 }
 
 const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
 
-function normalizePath(inputPath: string): string {
+export function normalizePath(inputPath: string): string {
   const resolved = path.resolve(inputPath);
   try {
     return realpathNative(resolved);
@@ -159,28 +160,20 @@ export class PermissionStore {
     return outputsDir;
   }
 
-  recordReceipt(receipt: EditReceipt): void {
-    this.state.revisions[receipt.revisionId] = { ...receipt };
-    this.saveState();
-  }
-
-  getRevision(revisionId: string): EditReceipt | undefined {
-    const found = this.state.revisions[revisionId];
-    return found ? { ...found } : undefined;
-  }
-
-  listRevisions(targetPath: string): EditReceipt[] {
-    const normalized = normalizePath(targetPath);
-    return Object.values(this.state.revisions)
-      .filter((r) => normalizePath(r.targetPath) === normalized)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  /** The receipts of the first versions. Once `take` has them, they leave this file, which is in clear. */
+  handOver<T>(take: (older: EditReceipt[]) => T): T {
+    const taken = take(Object.values(this.state.revisions ?? {}));
+    if (this.state.revisions) {
+      delete this.state.revisions;
+      this.saveState();
+    }
+    return taken;
   }
 
   private loadState(): PersistedState {
     const fallback: PersistedState = {
       version: 1,
       grants: [],
-      revisions: {},
     };
 
     if (!fs.existsSync(this.statePath)) {
@@ -193,10 +186,7 @@ export class PermissionStore {
       return {
         version: 1,
         grants: Array.isArray(parsed.grants) ? parsed.grants : [],
-        revisions:
-          parsed.revisions && typeof parsed.revisions === "object"
-            ? parsed.revisions
-            : {},
+        ...(parsed.revisions && typeof parsed.revisions === "object" ? { revisions: parsed.revisions } : {}),
       };
     } catch {
       return fallback;
