@@ -456,7 +456,13 @@ test("an hour written with a full stop is an hour in French, and « 4 in the aft
   const French = (source, draft) => checks.polish(draft, into(source)).replaceAll(NB, " ");
   assert.equal(French("The gate opens at 8.20 and classes begin at 8.40.", "La grille ouvre à 8.20 et les cours commencent à 8.40."), "La grille ouvre à 8 h 20 et les cours commencent à 8 h 40.");
   assert.equal(French("We are open from 7.30 to 6.00 on weekdays.", "Nous ouvrons de 7.30 à 6.00 en semaine."), "Nous ouvrons de 7 h 30 à 6 h en semaine.");
-  for (const [source, draft] of [["The average rose from 2.50 to 3.25 last year.", "La moyenne est passée de 2.50 à 3.25."], ["Tea costs from 2.50 to 3.10 on Mondays.", "Le thé coûte de 2.50 à 3.10 le lundi."], ["The gate opens at 8.20. Pay 7.45 dollars.", "Payez 7.45 dollars."]]) assert.equal(French(source, draft), draft);
+  assert.equal(French("Tickets cost 4.50 and doors open at 7.30. A walking group leaves from the fountain at 8.10.", "Les billets coûtent 4.50 et les portes ouvrent à 7.30. Un groupe part de la fontaine à 8.10."), "Les billets coûtent 4.50 et les portes ouvrent à 7 h 30. Un groupe part de la fontaine à 8 h 10.");
+  for (const [source, draft] of [["The average rose from 2.50 to 3.25 last year.", "La moyenne est passée de 2.50 à 3.25."], ["Tea costs from 2.50 to 3.10 on Mondays.", "Le thé coûte de 2.50 à 3.10 le lundi."],
+    // Said of a price or a measure, « opened », « closed » and a day of the week make no hour.
+    ["The dollar closed at 1.36 on Friday.", "Le dollar a clôturé à 1.36 vendredi."], ["The river rose from 2.50 to 3.10 on Monday.", "La rivière est montée de 2.50 à 3.10 lundi."], ["Version 2.10 opens files made before 2.05.", "La version 2.10 ouvre les fichiers créés avant 2.05."],
+    ["The pH went from 6.50 to 7.10 in the morning sample.", "Le pH est passé de 6.50 à 7.10."], ["Bitcoin opened at 1.62 on Monday.", "Le bitcoin a ouvert à 1.62 lundi."], ["The students started at 2.40 on the reading scale.", "Les élèves ont commencé à 2.40."],
+    // An hour in one place and a price in another: nobody knows which was copied.
+    ["Doors open at 7.45. The toast is at 7.45 for two.", "Le pain grillé est à 7.45 pour deux."], ["The gate opens at 8.20. Pay 7.45 dollars.", "Payez 7.45 dollars."]]) assert.equal(French(source, draft), draft);
   const pair = (source, draft) => { const b = { ...into(source), facts: evidence.facts(source, "en", "source"), pairs: [{ source, draft }] }; return ids(draft, b); };
   for (const [source, draft] of [["School ends at 3.15 in the afternoon.", `L’école finit à 15${NB}h${NB}15.`], ["We close at 4 in the afternoon.", `Nous fermons à 16${NB}h.`], ["The bus leaves at 6 p.m.", `L’autobus part à 6${NB}h du soir.`]]) assert.deepEqual(pair(source, draft), [], source);
   assert.ok(pair("The bus leaves at 6 p.m.", `L’autobus part à 17${NB}h.`).includes("new-fact"));
