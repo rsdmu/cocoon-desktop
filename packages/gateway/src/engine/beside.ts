@@ -1,7 +1,7 @@
 import { writesToSomeone } from "@cocoon/harness";
 import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, mayBeOfElsewhere } from "./asides.js";
 import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
-import { fold } from "./language.js";
+import { fold, words } from "./language.js";
 import { docSource } from "./material.js";
 import { history, type Run } from "./run.js";
 
@@ -30,10 +30,15 @@ export function isBesideDraft(run: Run): boolean {
   }
 }
 
+const A_DAY_OR_FIGURE = /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+)\b/g;
+
 /** The open text is read first; if it says nothing of the question, is there an answer without it? */
 export function mayDoWithout(run: Run): boolean {
   if (!run.doc || !pointsNowhere(run)) return false;
   const held = heldBy(openIn(run));
+  // « Is Friday soon enough? »: the Friday of the letter.
+  const open = new Set(words(openIn(run)));
+  if ((fold(run.request).match(A_DAY_OR_FIGURE) ?? []).some((one) => open.has(one))) return false;
   // « Which room did we choose? »: they said it here, ten messages ago.
   return (Boolean(run.here?.size) && !isOnTheText(run.request)) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), held);
 }
