@@ -72,12 +72,16 @@ export function sheetFor(sheets: Sheet[], selection: Selection | undefined, text
 
 export type Placed = { row: number; col: number; cell: Cell | null };
 
+const IN_COMMAS = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+const IN_DOTS = /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/;
 /** Every number the person or a file gave, written the same way: « 1 200,50 $ » is 1200.5. */
 export function numbersIn(text: string): Set<number> {
   const out = new Set<number>();
   for (const raw of text.match(/\d(?:[\d\s\u00a0\u202f.,]*\d)?/g) ?? []) {
     const packed = raw.replace(/[\s\u00a0\u202f]/g, "");
-    for (const one of [packed.replace(/,/g, ""), packed.replace(/\./g, "").replace(",", "."), packed.replace(",", ".")]) if (Number.isFinite(Number(one))) out.add(Number(one));
+    // « 12.5 » is not 125: a sign goes away between thousands only.
+    const read = [IN_COMMAS.test(packed) ? packed.replace(/,/g, "") : "", IN_DOTS.test(packed) ? packed.replace(/\./g, "").replace(",", ".") : "", packed.replace(",", ".")];
+    for (const one of read) if (one && Number.isFinite(Number(one))) out.add(Number(one));
     // « 15.50, 6 cans »: two numbers, and the comma belongs to the sentence.
     for (const part of raw.split(/[\s\u00a0\u202f]+/).map((one) => one.replace(/[.,]+$/, ""))) if (part && Number.isFinite(Number(part.replace(",", ".")))) out.add(Number(part.replace(",", ".")));
   }

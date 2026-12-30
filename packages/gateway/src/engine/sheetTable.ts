@@ -7,6 +7,7 @@ import { apartFromBudget, ofTheAmount, sharesOff, waitingFor, wholeTotals } from
 import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
+import { apartIn, asSaid, saysApart } from "./sheetSaid.js";
 import { apartFromWhole, forgotten } from "./sheetWholes.js";
 import { figuresAlone, plainFormula, signsBack } from "./sheetTyped.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
@@ -243,7 +244,8 @@ const SAYS_NONE = /\b(?:nothing|no|none|zero|free|rien|aucune?|gratuit\w*|sans)\
 export function sheetFromTable(text: string, name: string, given: Set<number>, locale: LocaleCode, dollars = new Set<number>(), said = ""): MadeSheet | null {
   const typedGrid = gridOf(text);
   if (!typedGrid) return null;
-  const grid = figuresAlone(typedGrid);
+  const grid = asSaid(figuresAlone(typedGrid), said);
+  const apart = apartIn(said);
   if (SAYS_NONE.test(fold(said))) given = new Set([...given, 0]);
   const names = new Names(grid);
   const lost: Array<Wrong & { cell: Cell }> = [];
@@ -266,7 +268,8 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
         totals.push({ row: r, col: c, value: cell.value, percent: format === "percent" });
         return { value: null, author: "cocoon", ...look };
       }
-      if (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? "")))) {
+      const parts = c > 0 && !cell.formula && typeof cell.value === "number" && apart.has(cell.value) && !saysApart(`${line[0]} ${grid[0]![c]}`);
+      if (parts || (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? ""))))) {
         lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });
         return { value: null, author: "cocoon", ...look };
       }
