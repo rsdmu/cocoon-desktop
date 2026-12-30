@@ -113,7 +113,7 @@ export function setup({ model = createScriptedModel({ wordMs: 0 }), texts = {}, 
     },
   };
   // `memory: true`: the real one. A stand-in of a test says what it wants.
-  const remembers = () => createMemory({ vault, settings, sessions });
+  const remembers = () => createMemory({ vault, bus, settings, sessions });
   if (memory === true) memory = remembers();
   const engine = createEngine({ bus, sessions, docs, files, grants, model, approvals, connectors: connectorPort, plugins, settings, ...(memory ? { memory } : {}), ...(recordings ? { recordings } : {}) });
   const events = [];
