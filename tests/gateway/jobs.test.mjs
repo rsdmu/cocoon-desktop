@@ -30,6 +30,8 @@ describe("the job is decided by code", () => {
     ["great. now mark the ones where the margin is under 30% so I see them right away", sheet, "edit_sheet"],
     ["Peux-tu marquer les impayées ?", sheet, "edit_sheet"],
     ["How do I redo the calculations?", sheet, "answer"],
+    ["Redo the math and tell me if it's correct", sheet, "answer"],
+    ["Refais les calculs et dis-moi si c'est bon", sheet, "answer"],
     ["Mark is late again, who replaces him?", sheet, "answer"],
     ["Which rows should I flag?", sheet, "answer"],
     ["Recalculate with 55 people", null, "answer"],

@@ -227,7 +227,7 @@ function decided(input: IntentInput): Job {
   const onText = kind === "text" || kind === "email";
   const asks = /\?\s*$/.test(whole);
   const retitles = kind === "email" && FIND_SUBJECT.test(t);
-  const wished = retitles || ((kind ?? file) === "sheet" && !asks && REDOES_SUMS.test(t)) || (Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole)))));
+  const wished = retitles || ((kind ?? file) === "sheet" && !asks && REDOES_SUMS.test(t) && !wantsWords(t)) || (Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole)))));
   // « Could we have a title on this? » is asked politely. « Il faut une signature ? » is a question.
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
   const said = kind && kind !== "source" ? saidOf(input.text) : null;
