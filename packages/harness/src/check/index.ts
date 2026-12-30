@@ -1,5 +1,5 @@
 import type { Brief, ChecksPort, EvidencePort, Finding } from "../types.js";
-import { typography } from "./typography.js";
+import { styled } from "./typography.js";
 import { stripLeftovers } from "./leftover.js";
 import { formChecks } from "./form.js";
 import { truthChecks } from "./truth.js";
@@ -11,7 +11,7 @@ export type Reader = Pick<EvidencePort, "facts" | "detect" | "sentences" | "term
 
 export function createChecks(evidence: Reader): ChecksPort {
   const checks = [...formChecks(evidence), ...truthChecks(evidence), ...meaningChecks(evidence)];
-  const polish = (draft: string, brief: Brief): string => typography(stripLeftovers(draft, brief), brief.task.out);
+  const polish = (draft: string, brief: Brief): string => styled(stripLeftovers(draft, brief), brief);
   const verify = (draft: string, brief: Brief): Finding[] => {
     const found = checks.filter((c) => c.kinds === "all" || c.kinds.includes(brief.task.kind)).flatMap((c) => c.run(draft, brief));
     const rank = { critical: 0, major: 1, minor: 2 };

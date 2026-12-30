@@ -4,7 +4,7 @@ import { cleared, isDoubt } from "./judge.js";
 import { inPlaceOf } from "../model/grammar.js";
 import { agrees, placed } from "./match.js";
 import { finding, fold, holding, overlap, place, stems } from "./text.js";
-import { typography } from "./typography.js";
+import { styled } from "./typography.js";
 
 type Tools = Parameters<ChecksPort["settle"]>[3];
 interface Parts { polish: ChecksPort["polish"]; verify: ChecksPort["verify"]; reader: Reader }
@@ -236,7 +236,7 @@ async function round(run: Settling, start: State, parts: Parts, n: number, onRep
 /** Polish, check, mend at most twice, and give back the best text ever seen with what is still in doubt. */
 export async function settle(draft: string, brief: Brief, finish: Finish, tools: Tools, parts: Parts): Promise<Verdict> {
   const run = new Settling(parts, tools.model, tools.signal);
-  const pairs = brief.pairs?.map((p) => ({ ...p, draft: typography(p.draft, brief.task.out).trim() }));
+  const pairs = brief.pairs?.map((p) => ({ ...p, draft: styled(p.draft, brief).trim() }));
   const text = parts.polish(draft, brief);
   const own = pairs ? { ...brief, pairs } : brief;
   const cut = FINISH[finish];

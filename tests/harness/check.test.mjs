@@ -435,3 +435,35 @@ test("what a sentence was reproached with never takes its place", async () => {
   const { text } = await settle(draft, b, model(["“950 $” is not in the sources.", "“950 $” is not in the sources. They say “900 $”."]));
   assert.doesNotMatch(text, /not in the sources/);
 });
+
+test("the total of the parts that an answer names is worked out from the file, and a wrong one is seen", () => {
+  const lines = ["Van hire: $289", "Two movers: $420", "Boxes: $76", "Packing tape: $18", "Furniture covers: $54", "Paint: $88", "Mail forwarding: $62", "Lunch for helpers: $70"];
+  const about = (request, more = lines) => ({ ...brief("docqa", "en", ""), sources: [{ n: 0, text: request }, ...more.map((text, i) => ({ n: i + 1, text }))] });
+  const asked = about("What do the boxes, the tape and the furniture covers add up to?");
+  for (const right of ["Boxes are $76 [3], packing tape is $18 [4] and furniture covers are $54 [5], so they add up to $148.", "They add up to $148: $76 [3], $18 [4] and $54 [5].", "They add up to $148 [3] [4] [5].", "$76 + $18 + $54 = $148."]) assert.ok(!ids(right, asked).includes("new-fact"), right);
+  for (const wrong of ["Boxes are $76 [3], packing tape is $18 [4] and furniture covers are $54 [5], so they add up to $149.", "They add up to $149 [3] [4] [5].", "$76 + $18 + $54 = $149."]) assert.ok(ids(wrong, asked).includes("new-fact"), wrong);
+  assert.ok(ids("Boxes are $76 [3], tape is $18 [4] and covers are $54 [5]: $148.", about("What is in the budget?")).includes("new-fact"), "nobody asked for a sum, and nothing calls it one");
+});
+
+test("an answer need not repeat the word it is asked about", () => {
+  const about = (kind) => brief(kind, "en", "What does « RSVP » mean?", { task: { keep: ["RSVP"] } });
+  assert.deepEqual(ids("It asks you to say whether you will come.", about("ask")), []);
+  assert.ok(ids("It asks you to say whether you will come.", about("rewrite")).includes("keep"));
+});
+
+test("an hour written with a full stop is an hour in French, and « 4 in the afternoon » is 16 h", () => {
+  const into = (source) => brief("translate", "fr", source);
+  const French = (source, draft) => checks.polish(draft, into(source)).replaceAll(NB, " ");
+  assert.equal(French("The gate opens at 8.20 and classes begin at 8.40.", "La grille ouvre à 8.20 et les cours commencent à 8.40."), "La grille ouvre à 8 h 20 et les cours commencent à 8 h 40.");
+  assert.equal(French("We are open from 7.30 to 6.00 on weekdays.", "Nous ouvrons de 7.30 à 6.00 en semaine."), "Nous ouvrons de 7 h 30 à 6 h en semaine.");
+  assert.equal(French("Tickets cost 4.50 and doors open at 7.30. A walking group leaves from the fountain at 8.10.", "Les billets coûtent 4.50 et les portes ouvrent à 7.30. Un groupe part de la fontaine à 8.10."), "Les billets coûtent 4.50 et les portes ouvrent à 7 h 30. Un groupe part de la fontaine à 8 h 10.");
+  for (const [source, draft] of [["The average rose from 2.50 to 3.25 last year.", "La moyenne est passée de 2.50 à 3.25."], ["Tea costs from 2.50 to 3.10 on Mondays.", "Le thé coûte de 2.50 à 3.10 le lundi."],
+    // Said of a price or a measure, « opened », « closed » and a day of the week make no hour.
+    ["The dollar closed at 1.36 on Friday.", "Le dollar a clôturé à 1.36 vendredi."], ["The river rose from 2.50 to 3.10 on Monday.", "La rivière est montée de 2.50 à 3.10 lundi."], ["Version 2.10 opens files made before 2.05.", "La version 2.10 ouvre les fichiers créés avant 2.05."],
+    ["The pH went from 6.50 to 7.10 in the morning sample.", "Le pH est passé de 6.50 à 7.10."], ["Bitcoin opened at 1.62 on Monday.", "Le bitcoin a ouvert à 1.62 lundi."], ["The students started at 2.40 on the reading scale.", "Les élèves ont commencé à 2.40."],
+    // An hour in one place and a price in another: nobody knows which was copied.
+    ["Doors open at 7.45. The toast is at 7.45 for two.", "Le pain grillé est à 7.45 pour deux."], ["The gate opens at 8.20. Pay 7.45 dollars.", "Payez 7.45 dollars."]]) assert.equal(French(source, draft), draft);
+  const pair = (source, draft) => { const b = { ...into(source), facts: evidence.facts(source, "en", "source"), pairs: [{ source, draft }] }; return ids(draft, b); };
+  for (const [source, draft] of [["School ends at 3.15 in the afternoon.", `L’école finit à 15${NB}h${NB}15.`], ["We close at 4 in the afternoon.", `Nous fermons à 16${NB}h.`], ["The bus leaves at 6 p.m.", `L’autobus part à 6${NB}h du soir.`]]) assert.deepEqual(pair(source, draft), [], source);
+  assert.ok(pair("The bus leaves at 6 p.m.", `L’autobus part à 17${NB}h.`).includes("new-fact"));
+});
