@@ -1,4 +1,4 @@
-import { understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
+import { orderAlone, understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
 import { isAbout, saidOf } from "./orders.js";
@@ -322,6 +322,9 @@ function ordersTable({ text, doc, attachments, shortcut }: IntentInput): boolean
 
 export function decideJob(input: IntentInput): Job {
   const job = decided(input);
+  // « Translate « make a table of the costs » into French »: the text that was brought gives no order.
+  const order = job !== "answer" && !input.doc && !input.attachments.length && !input.selection ? orderAlone(input.text) : null;
+  if (order !== null && decided({ ...input, text: order }) === "answer") return "answer";
   return job === "answer" && ordersTable(input) ? "new_sheet" : job;
 }
 
