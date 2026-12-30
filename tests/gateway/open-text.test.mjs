@@ -28,8 +28,8 @@ describe("a question beside the open text", () => {
   const held = heldBy(HEATING);
   const holds = (words) => held(words) > 0;
   it("on the words of a language, is not asked of the text", () => {
-    for (const request of ["What is a synonym for « busy »?", "How do I spell « necessary »?", "Is it « fewer people » or « less people »?", "Comment s'écrit « accueil » ?", "Trouve un synonyme de « occupé ».", "Dit-on « des après-midi » ou « des après-midis » ?", "Is « irregardless » a real word?", "What does « RSVP » mean?", "Que veut dire « RSVP » ?"]) assert.ok(isOfWords(request, holds), request);
-    for (const request of ["What does « heating » mean?", "What does « RSVP » mean in this letter?", "What is a better word for « broken » in the first line?", "How is the plumber's name spelled?", "Is it Monday or Friday?"]) assert.ok(!isOfWords(request, holds), request);
+    for (const request of ["What is a synonym for « busy »?", "How do I spell « necessary »?", "Is it « fewer people » or « less people »?", "Comment s'écrit « accueil » ?", "Trouve un synonyme de « occupé ».", "Dit-on « des après-midi » ou « des après-midis » ?", "Is « irregardless » a real word?", "Is there another word for happy?", "Give me a stronger word than nice", "Un mot plus doux que vieux ?", "What does « RSVP » mean?", "Que veut dire « RSVP » ?"]) assert.ok(isOfWords(request, holds), request);
+    for (const request of ["What does « heating » mean?", "What does « RSVP » mean in this letter?", "What is a better word for « broken » in the first line?", "How is the plumber's name spelled?", "Is it Monday or Friday?", "Is there another word for broken?", "Is there a word missing?"]) assert.ok(!isOfWords(request, holds), request);
   });
   it("of nothing in particular, is not asked of a draft", () => {
     for (const request of ["Give me three ideas for a team lunch.", "Suggest a title for a newsletter about spring.", "Donne-moi une façon gentille de refuser une invitation.", "How does cc differ from bcc?", "Can I freeze cooked rice?", "Comment congeler du fromage ?"]) assert.ok(isOfAnything(request, holds), request);
@@ -38,10 +38,13 @@ describe("a question beside the open text", () => {
   it("is asked again without the text when the text says nothing, unless it points at something", () => {
     for (const request of ["How many ounces are in a pound?", "When was the Eiffel Tower built?", "Pourquoi les feuilles tombent-elles en automne ?", "How long does it take to boil an egg?"]) assert.ok(mayBeOfElsewhere(request, false, held), request);
     for (const request of ["When is the deadline?", "What time does she arrive?", "Is my tone right?", "Any typos?", "Quelle est la date limite ?", "Did I say it clearly?", "Who signs?", "By whom was this written?", "Was anything forgotten?", "Ai-je oublié quelque chose ?", "How many people are coming?", "Could Mr. Roy take offence?"]) assert.ok(!mayBeOfElsewhere(request, false, held), request);
+    // « It » of the hour, or of what the request itself speaks of, and not « it » of the letter.
+    for (const request of ["What time is it in Tokyo when it's noon here in Montreal?", "Is it safe or risky to reheat rice?", "My cat keeps sneezing, should I take it to the vet?", "My son hates math, how can I help him?", "Ça veut dire quoi, RSVP ?", "Je suis allergique aux noix, que puis-je mettre dans un gâteau ?", "Mon voisin fait du bruit la nuit, que faire ?", "Combien de temps se conserve le lait ouvert ?"]) assert.ok(mayBeOfElsewhere(request, false, held), request);
+    for (const request of ["When is it?", "Is it ready to send?", "Is there a date on it?", "Is it polite or too blunt?", "Ça commence à quelle heure ?", "Est-ce que je suis trop direct ?", "Quand a lieu la fête ?", "What's the problem?", "Quand est mon rendez-vous ?", "Combien de temps dure la réunion ?"]) assert.ok(!mayBeOfElsewhere(request, false, held), request);
     // A file that somebody wrote is held to more.
     assert.ok(!mayBeOfElsewhere("What is the penalty for a late payment?", true, held));
     assert.ok(mayBeOfElsewhere("How many cups are in a litre?", true, held));
-    for (const nothing of ["The documents do not say.", "The provided passages do not answer the question. The closest thing is [1].", "Comment s’écrit « accueil » ? Les passages ne répondent pas à cette question.", "La salle n’est pas indiquée. [1] dit que la réunion est terminée."]) assert.ok(foundNothing(nothing), nothing);
+    for (const nothing of ["The documents do not say.", "The provided passages do not answer the question. The closest thing is [1].", "Comment s’écrit « accueil » ? Les passages ne répondent pas à cette question.", "La salle n’est pas indiquée. [1] dit que la réunion est terminée.", "No. The passages do not mention it.", "It is Lima. The passages do not say so."]) assert.ok(foundNothing(nothing), nothing);
     for (const answer of ["Four adults are needed [1]. The passages do not mention the printer.", "It was not repaired before Friday [1].", "Occupied."]) assert.ok(!foundNothing(answer), answer);
   });
   it("a rewriting whose first words say that something was not mentioned is kept", async () => {
