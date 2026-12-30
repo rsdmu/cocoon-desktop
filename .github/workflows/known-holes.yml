@@ -3,7 +3,7 @@ name: Known Holes in the Parts We Ship
 # The parts of other people that Cocoon ships are looked up in the public list of known holes (osv.dev):
 # when one of them changes, on main, and every Monday, as a hole can become known in a part that did not change.
 # The tools that make the installers (packaging/windows) are not in it: they open only what our own build made or fetched
-# by its sum, and nothing of them ships.
+# by its sum. What an installer keeps of them is named in docs/MANIFESTS.json, `installerParts`: none of it is from npm.
 on:
   pull_request:
     branches: [main]
