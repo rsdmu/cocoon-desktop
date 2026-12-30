@@ -51,7 +51,10 @@ function writesElsewhere(request: string, held: (words: string) => number): bool
   if (!WRITES.test(said) || INSIDE.test(said) || OF_BEFORE.test(said.replace(/^(?:also|aussi)\b/, "")) || !writesToSomeone(text)) return false;
   const whom = TO.exec(text)?.[1];
   // « Pour les remercier »: whoever they are, they are not named here.
-  return whom !== undefined && !/^(?:l[ea]s? |l['’])\S+[ei]r$/.test(whom) && held(whom) === 0;
+  if (whom === undefined || /^(?:l[ea]s? |l['’])\S+[ei]r$/.test(whom) || held(whom) > 0) return false;
+  // « Write to the tenants », and nothing of what to say: it is for the open letter to say.
+  const known = rootsOf(whom);
+  return [...rootsOf(request.replace(/^\s*\S+/, ""))].some((one) => !known.has(one));
 }
 
 /** Work that would only spoil the open text: it is done as if nothing was open. */

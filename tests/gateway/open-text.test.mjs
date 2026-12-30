@@ -71,7 +71,7 @@ describe("work beside the open text", () => {
     for (const request of ["Add a note: the printer is out of paper", "Write a closing line", "Write a note at the end: call before 5", "Write one line to thank him"]) assert.equal(job(request), "edit_text", request);
   });
   it("words for somebody whom the text does not name leave it as it is", async () => {
-    for (const [request, made] of [["Now write two lines to our plumber to confirm Thursday morning.", true], ["Write to my sister that I will be late", true], ["Write to Mr. Roy that we will call", false], ["Write to Mrs. Diaz instead", false], ["Write to my sister about it", false], ["Write a message to the tenants at the end of the letter", false]]) {
+    for (const [request, made] of [["Now write two lines to our plumber to confirm Thursday morning.", true], ["Write to my sister that I will be late", true], ["Write to Mr. Roy that we will call", false], ["Write to Mrs. Diaz instead", false], ["Write to my sister about it", false], ["Write to Ana only", false], ["Write to the tenants", false], ["Écris un objet pour parents pressés", false], ["Write a message to the tenants at the end of the letter", false]]) {
       const box = setup();
       const open = box.start(NOTE);
       const said = await box.ask(request);
