@@ -23,7 +23,7 @@ const OF_SOMEONE = /\b(?:he|she|they|him|her|hers|them|his|theirs?|elles?|ils|lu
 const STILL_TO_FIND = /\b(?:line|sentence|note|word) that (?:(?:is|are|was|has|can|will|would|should|must|may|might|makes?)\b|\w+s (?!(?:are|were|have|must|can|cannot|can't|will|may|should|need|cost|stay|get|do|don't)\b))/;
 /** Where or how, and no part of what is added. */
 const WHERE_OR_HOW = /\b(?:in an? (?:[\w-]+ ){0,3}(?:way|tone|manner|style|voice)|with (?:an? )?(?:[\w-]+ ){0,2}(?:tone|tact|warmth|kindness|empathy|humou?r|diplomacy|respect)|without (?:being|sounding|seeming|making)|(?:firm|brief|clear|warm|kind|soft|tactful|diplomatical|formal|casual|subt|polite|nice|gent)ly|(?:d'une|de) (?:facon|maniere)|(?:sur|avec) un ton|avec (?:tact|douceur|humour|chaleur|diplomatie|fermete|delicatesse|gentillesse|politesse|bienveillance|respect)|sans (?:etre|paraitre|avoir l'air|vexer|froisser|brusquer)|(?:ferme|breve|claire|chaleureuse|diplomatique|delicate|douce|courtoise|subtile)ment|in (?:bold|italics?)|en (?:gras|italique)|at the (?:top|start|end|bottom|beginning)|(?:before|after|under|below|above|in|into|to) the (?:\w+ )?(?:paragraph|sentence|line|title|signature|letter|email|text|subject)|(?:au debut|a la fin|en haut|en bas)|(?:avant|apres|sous|dans) (?:le|la|l') ?(?:\w+ )?(?:paragraphe|phrase|ligne|titre|signature|lettre|courriel|texte|objet)|in (?:french|english)|en (?:francais|anglais)|poliment|gentiment)\b/;
-const POLITE = /[,\s]+(?:please|pls|svp|stp|s['’]il (?:te|vous) pla[iî]t)[\s.!]*$/i;
+const POLITE = /(?<![,\s])[,\s]+(?:please|pls|svp|stp|s['’]il (?:te|vous) pla[iî]t)[\s.!]*$/i;
 
 /** « The pool is closed on Mondays. », or null when the request says something else too. */
 function addedWords(request: string): string | null {
