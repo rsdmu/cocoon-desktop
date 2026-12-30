@@ -28,7 +28,7 @@ describe("a question beside the open text", () => {
   const held = heldBy(HEATING);
   const holds = (words) => held(words) > 0;
   it("on the words of a language, is not asked of the text", () => {
-    for (const request of ["What is a synonym for « busy »?", "How do I spell « necessary »?", "Is it « fewer people » or « less people »?", "Comment s'écrit « accueil » ?", "Trouve un synonyme de « occupé ».", "Dit-on « des après-midi » ou « des après-midis » ?", "What does « RSVP » mean?", "Que veut dire « RSVP » ?"]) assert.ok(isOfWords(request, holds), request);
+    for (const request of ["What is a synonym for « busy »?", "How do I spell « necessary »?", "Is it « fewer people » or « less people »?", "Comment s'écrit « accueil » ?", "Trouve un synonyme de « occupé ».", "Dit-on « des après-midi » ou « des après-midis » ?", "Is « irregardless » a real word?", "What does « RSVP » mean?", "Que veut dire « RSVP » ?"]) assert.ok(isOfWords(request, holds), request);
     for (const request of ["What does « heating » mean?", "What does « RSVP » mean in this letter?", "What is a better word for « broken » in the first line?", "How is the plumber's name spelled?", "Is it Monday or Friday?"]) assert.ok(!isOfWords(request, holds), request);
   });
   it("of nothing in particular, is not asked of a draft", () => {
@@ -68,7 +68,7 @@ describe("work beside the open text", () => {
   const job = (text) => decideJob({ text, doc, attachments: [] });
   it("a note with its own words, or a thank you to somebody, is a new text; a part of the letter is not", () => {
     for (const request of ["Write a two line note: the printer is out of paper.", "Écris un mot de deux lignes : l'imprimante n'a plus de papier.", "Write a one line thank you to a neighbour.", "Draft a short message saying we are closed"]) assert.equal(job(request), "write", request);
-    for (const request of ["Add a note: the printer is out of paper", "Write a closing line", "Write a note at the end: call before 5", "Write one line to thank him"]) assert.equal(job(request), "edit_text", request);
+    for (const request of ["Add a note: the printer is out of paper", "Write a closing line", "Write a note at the end: call before 5", "Write one line to thank him", "Écris un post-scriptum sur la fenêtre brisée"]) assert.equal(job(request), "edit_text", request);
   });
   it("words for somebody whom the text does not name leave it as it is", async () => {
     for (const [request, made] of [["Now write two lines to our plumber to confirm Thursday morning.", true], ["Write to my sister that I will be late", true], ["Write to Mr. Roy that we will call", false], ["Write to Mrs. Diaz instead", false], ["Write to my sister about it", false], ["Write to Ana only", false], ["Write to the tenants", false], ["Écris un objet pour parents pressés", false], ["Write a message to the tenants at the end of the letter", false]]) {
@@ -80,7 +80,7 @@ describe("work beside the open text", () => {
     }
   });
   it("a text on something else is a new one, and what is of the letter is proposed in the letter", async () => {
-    for (const [request, made] of [["Write a haiku about snow.", true], ["Make a packing list for a weekend of camping.", true], ["Écris une phrase pour féliciter une collègue.", true], ["Write a conclusion.", false], ["Write a list of what is broken.", false], ["Make some changes to the tone.", false], ["Write a line to thank him.", false], ["Write a paragraph about parking.", false]]) {
+    for (const [request, made] of [["Write a haiku about snow.", true], ["Make a packing list for a weekend of camping.", true], ["Écris une phrase pour féliciter une collègue.", true], ["Write a conclusion.", false], ["Write a list of what is broken.", false], ["Make some changes to the tone.", false], ["Write a line to thank him.", false], ["Write a paragraph about parking.", false], ["Write a one paragraph review of a restaurant.", true]]) {
       const box = setup();
       const open = box.start(NOTE);
       const said = await box.ask(request);
