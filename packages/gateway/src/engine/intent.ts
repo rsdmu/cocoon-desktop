@@ -1,4 +1,4 @@
-import { orderAlone, understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
+import { asksOfReplying, orderAlone, understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
 import { fold } from "./language.js";
 import { isAbout, saidOf } from "./orders.js";
@@ -246,11 +246,12 @@ function decided(input: IntentInput): Job {
   const asTable = AS_TABLE.test(t) && !TALE.test(t) && (makes || GIVE.test(t) || NEED_ANY.test(whole));
   const table = !kind && !N_DOC.test(t) && !NOT_A_TABLE.test(t) && (NEED_SHEET.test(whole) || asTable);
   const email = NEED_EMAIL.test(whole);
-  if (question && !table && !email && !REPLY.test(t)) return "answer";
+  const replies = REPLY.test(t) && !asksOfReplying(input.text);
+  if (question && !table && !email && !replies) return "answer";
   if ((kind === "text" || kind === "email") && COMPLAINT.test(t)) return "edit_text";
 
   if (N_SLIDES.test(t) && (makes || !kind || NEED_SLIDES.test(whole)) && !(kind === "slides" && !(NEW.test(t) && N_DECK.test(t)))) return "new_slides";
-  if (REPLY.test(t) || (N_EMAIL.test(t) && (makes || email || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
+  if (replies || (N_EMAIL.test(t) && (makes || email || SEND.test(t)) && !(kind === "email" && !NEW.test(t)))) return "new_email";
   // « Put the budget and the steps on the same slide »: said of the deck, not of a file of numbers.
   const inDeck = kind === "slides" && N_SLIDES.test(t) && !N_WORKBOOK.test(t);
   if (N_SHEET.test(t) && makes && kind !== "sheet" && !inDeck) return "new_sheet";

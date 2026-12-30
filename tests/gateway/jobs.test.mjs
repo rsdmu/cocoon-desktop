@@ -16,6 +16,14 @@ describe("the job is decided by code", () => {
     ["Rédigez une lettre à Marie au sujet du déménagement", null, "write"],
     ["Pouvez-vous traduire ce document en anglais ?", text, "edit_text"],
     ["Make this shorter", text, "edit_text"],
+    // A question on replying sends nothing.
+    ["Is it rude to reply with just « ok »?", null, "answer"],
+    ["Faut-il répondre à une carte de vœux ?", email, "answer"],
+    ["What does « reply all » do?", email, "answer"],
+    ["Is this a good reply?", email, "answer"],
+    ["How should I reply to this?", email, "new_email"],
+    ["What's a good reply to a complaint?", null, "new_email"],
+    ["Peux-tu répondre à ce courriel ?", email, "new_email"],
     // The words of a text that was brought are not the order.
     ["Traduis « Fais un tableau des dépenses » en anglais", null, "answer"],
     ["Make this shorter: « We will prepare a presentation for the board »", null, "answer"],

@@ -78,6 +78,11 @@ test("a pasted text is material, not an order", () => {
   assert.equal(task.input.request, "Correct this");
 });
 
+test("a question on replying is a question", () => {
+  for (const request of ["Should I reply or wait until Monday?", "Quand faut-il répondre à une invitation ?", "Dois-je répondre à un sondage par courriel ?"]) assert.equal(read(request).kind, "ask", request);
+  for (const request of ["Reply to Marie that I can come", "How should I reply to this?"]) assert.notEqual(read(request).kind, "ask", request);
+});
+
 test("the words of a pasted text do not say what is to be done", () => {
   for (const [request, kind] of [
     ["Shorten this: Please write a report on the visit before Friday.", "shorten"],

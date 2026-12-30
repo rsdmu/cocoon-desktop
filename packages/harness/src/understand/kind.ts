@@ -11,6 +11,19 @@ const isQuestion = (sentence: string): boolean => {
   return QUESTION.test(text) || (/\?["»”]?$/.test(text) && /\w-(?:t-)?(?:il|elle|ils|elles|on)\b/.test(text));
 };
 
+const ON_REPLYING = new RegExp(
+  `^(?:${[
+    "(?:is|are|was|were|does|did|why|when|who|whom|should|must|am i|which)\\b", "how (?:soon|long|quickly|fast|late|often|many|much|formal\\w*)\\b", "do (?:i|we|you|people|they)\\b", "what (?:does|do|happens|if)\\b",
+    "what(?:'s| is) (?:the )?(?:difference|meaning|etiquette|rule|deadline|time limit|polite)\\b",
+    "(?:est-ce que? ?(?:il faut|on|c'est|je dois|nous devons|un\\w*)|est-ce qu'(?:il faut|on|un\\w*)|est-ce (?:mal|impoli|poli|grave|correct|obligatoire|trop))\\b", "(?:faut-il|dois-je|doit-on|devrais-je|devrait-on|peut-on|puis-je|vaut-il|est-il|pourquoi|quand|qui|combien|c'est quoi|a quel moment)\\b",
+  ].join("|")})`,
+);
+/** « Is it rude to reply with just « ok »? », « faut-il répondre à un faire-part? »: a question on replying, and nothing to send. */
+export function asksOfReplying(request: string): boolean {
+  const all = sentencesOf(request);
+  return all.length === 1 && /\?["»”]?\s*$/.test(request.trim()) && ON_REPLYING.test(plain(all[0]!));
+}
+
 /** One line for each clue. The heavier the clue, the less it can mean something else. */
 const CLUES: ReadonlyArray<readonly [TaskKind, number, RegExp]> = [
   ["translate", 6, /\b(?:translat\w+|tradui\w*|traduction)\b/],
@@ -53,9 +66,11 @@ export function rankKinds(input: TaskInput): Ranked[] {
     // The act named first is the act; what comes later is often its object: « translate this letter ».
     if (at >= 0) add(kind, weight + (at < 12 ? 2 : 0));
   }
-  if (!input.target && writesToSomeone(input.request)) add("email", 5);
+  const onReplying = scores.has("reply") && asksOfReplying(input.request);
+  if (onReplying) scores.delete("reply");
+  else if (!input.target && writesToSomeone(input.request)) add("email", 5);
   const material = input.sources.length > 0 || Boolean(input.target);
-  const asks = sentencesOf(input.request).some(isQuestion);
+  const asks = onReplying || sentencesOf(input.request).some(isQuestion);
   if (asks) add(material ? "docqa" : "ask", 5);
   if (input.sources.some((s) => s.kind === "sheet") && /\b(?:totals?|totaux|somme|sum|average|moyenne|column|colonne)\b/.test(text) && !asks) add("sheet", 5);
   if (input.target && !asks) {
