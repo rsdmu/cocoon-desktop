@@ -66,10 +66,10 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
     const lost = !source && doc.sourcePath?.toLowerCase().endsWith(".docx") ? [warn.sourceGone] : [];
     if (!source) {
       const blank = await office.newDocx(doc.title);
-      const made = syncDocx(blank, keyFor(blank), blocks, images, true);
+      const made = syncDocx(blank, keyFor(blank), blocks, images, { fresh: true });
       return { bytes: made.bytes, warnings: [...lost, ...made.warnings, ...(marked ? [warn.notMarked] : [])] };
     }
-    const made = syncDocx(source.bytes, source.key, blocks, images);
+    const made = syncDocx(source.bytes, source.key, blocks, images, { marked });
     if (!marked) return made;
     const mark = newMark();
     const compared = await office.compareDocx(source.bytes, made.bytes, mark);
