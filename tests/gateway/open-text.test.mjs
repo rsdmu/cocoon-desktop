@@ -50,12 +50,12 @@ describe("a question beside the open text", () => {
   it("that yes or no would answer reads the draft first, whatever words it takes", async () => {
     const PICNIC = "You are invited to our summer picnic on Saturday, from noon to 4 p.m. at Elm Park. Hot dogs and lemonade are on us. Please leave pets at home.";
     const at = heldBy(PICNIC);
-    for (const request of ["Can I bring my dog?", "Do I need an umbrella?", "Are bikes ok?", "Are cats accepted?", "Will there be a raffle?", "Is there wheelchair access?", "Can Marie come too?", "What do people wear?", "Which band plays first?", "What if I am late?", "Peut-on fumer ?", "Est-ce que les chats sont acceptés ?", "Y aura-t-il de la musique ?", "Un enfant de dix ans serait-il accepté ?", "On s'habille comment ?"]) {
+    for (const request of ["Can I bring my dog?", "Do I need an umbrella?", "Are bikes ok?", "Are cats accepted?", "Will there be a raffle?", "Is there wheelchair access?", "Can Marie come too?", "What do people wear?", "Which band plays first?", "What if I am late?", "Peut-on fumer ?", "Est-ce que les chats sont acceptés ?", "Y aura-t-il de la musique ?", "Un enfant de dix ans serait-il accepté ?", "On s'habille comment ?", "Les voisins sont invités aussi ?", "S'il neige, on annule ?", "If it snows, is it cancelled?", "Et mon chien, il peut venir ?", "The food is free?", "How many tables are there?", "C'est combien la soirée ?"]) {
       assert.ok(!isOfAnything(request, (words) => at(words) > 0), request);
       for (const isFile of [true, false]) assert.ok(!mayBeOfElsewhere(request, isFile, at), request);
     }
     // True or false wherever it is asked: the draft is read, and it may be asked again without it.
-    for (const request of ["Can I freeze cooked rice?", "Do cats dream?", "Is a tomato a fruit?", "Is it rude to eat with your hands?", "Faut-il un visa pour aller au Japon ?", "Les serpents dorment-ils ?"]) {
+    for (const request of ["Can I freeze cooked rice?", "Do cats dream?", "Is a tomato a fruit?", "Is it rude to eat with your hands?", "Faut-il un visa pour aller au Japon ?", "Les serpents dorment-ils ?", "My cat keeps sneezing, should I take it to the vet?", "C'est quand la fête des Pères ?"]) {
       assert.ok(!isOfAnything(request, (words) => at(words) > 0), request);
       assert.ok(mayBeOfElsewhere(request, false, at), request);
     }

@@ -57,7 +57,18 @@ const ARRANGED = /\b(?:allowed|provided|permitted|included|welcome|needed|requir
 /** « How many chairs do we need? »: of us, or of the very thing. « Le », « la » say nothing: « combien de pattes ont les araignées? ». */
 /** A question that « yes » or « no » would answer. */
 const YES_OR_NO = /^(?:(?:and|et|but|mais),? )?(?:(?:is|are|am|was|were|do|does|did|can|could|may|might|must|should|shall|will|would|has|have|had|est-ce|est-il|est-elle|sont-|peut|peuvent|puis-je|pouvons|pourra\w*|pourrait\w*|pourrons|doit|dois|doivent|devons|devra\w*|faut-il|faudra\w*|y a-t|y aura|il y a(?:ura)?|a-t-on|ont-|avons|aurons|sera|seront|serons)\b|(?!(?:pourquoi|quand|comment|combien|quel\w*|ou|a (?:quel\w*|quoi|qui)|qui|que|de (?:quel\w*|quoi)|d'ou|depuis|jusqu'a|en quel\w*)\b)(?:(?:l[ea]s? |l'|une? |mon |ma |mes |notre |nos )?[\w'-]+ ){1,6}[\w']+-(?:t-)?(?:il|elle|ils|elles|on)\b)/;
-export const isYesOrNo = (request: string): boolean => YES_OR_NO.test(bareOf(request));
+/** « Les voisins ont un rôle ? », « the pool is open? »: a statement, and only the mark makes it a question. */
+const A_STATEMENT = /^(?:et |and |mais |but |donc |so )?(?:l[ea]s? |l'|un |une |des |du |mon |ma |mes |notre |nos |votre |vos |ce |cet |cette |ces |on |il |elle |ils |elles |tu |vous |nous |je |j'|c'est |ca |tout |chacun |personne |the |my |our |your |this |these |we |they |you |it |it's |there |everyone |nobody )/;
+const ASKS_WHAT = /\b(?:who|whom|whose|what|when|where|why|how|which|qui|quoi|quand|ou|comment|combien|pourquoi|quel\w*|lequel|laquelle)\b|\bque\b.*\?|[a-z]-(?:t-)?(?:il|elle|ils|elles|on)\b/;
+/** « S'il fait froid, on annule ? »: what is asked comes after. « If a plant has yellow leaves, … » is of any plant. */
+const IN_CASE = /^(?:s'(?:ils?)?|si|if|when|in case|au cas ou) (?![^,?]*\b(?:an?|une?)\b)[^,?]+, /;
+/** `whole`: the same request before « it » and « il » were taken out of it. */
+function answersYesOrNo(text: string, whole = text): boolean {
+  const said = whole.replace(IN_CASE, "");
+  const states = /\?\s*$/.test(said) && A_STATEMENT.test(said) && !ASKS_WHAT.test(said) && !/, (?!(?:ils?|elles?|on|c'est|ca|it|they|he|she) )/.test(said);
+  return states || YES_OR_NO.test(text.replace(IN_CASE, ""));
+}
+export const isYesOrNo = (request: string): boolean => answersYesOrNo(bareOf(request));
 const PEOPLE = "(?:i|we|you|they|people|everyone|anyone|someone|somebody|anybody|kids?|child(?:ren)?|adults?|guests?|members?|parents?|friends?|seniors?|teens?|on|je|tu|nous|vous|gens|enfants?|adultes?|invites?|membres|amis?|aines|ados|quelqu'un)";
 /**
  * « Do cats dream? », « is a tomato a fruit? », « can I freeze rice? », « is it rude to…? »: true or false wherever it is
@@ -78,7 +89,7 @@ const OF_SOMEBODY = /^\W*(?:[Cc]an|[Cc]ould|[Mm]ay|[Dd]oes|[Dd]id|[Ww]ill|[Ii]s|
 const IN_LINE = /\b(?:first|second|third|next|last|premiere?|deuxieme|troisieme|prochaine?|derniere?)[\s?]*$/;
 
 /** « Is there a dress code? », « who should I contact? » */
-const OF_THE_DAY = /^(?:and )?(?:what if|what happens if|et si|que se passe-t-il si) (?:i|we|it|je|j'|on|nous|il|the|my|our|l[ea]s? |l'|mon|ma)|^(?:(?:is|are|will) there (?:be )?(?:an?|any|some)|(?:y a(?:ura)?-t-il|est-ce qu'il y (?:a|aura)) (?:une?|des|du)) [\w'-]+(?: [\w'-]+)?[\s?]*$|^(?:who|whom|qui)\b.*(?:\b(?:i|we|nous)\b|-(?:je|on)\b)/;
+const OF_THE_DAY = /^(?:how many [a-z' -]+ are there|combien (?:de |d')[a-z' -]+ y a-t-il|il y a combien (?:de |d')[a-z' -]+)[\s?]*$|^c'est (?:combien|quand|ou|qui) (?:l[ea]s? |l')|^(?:and )?(?:what if|what happens if|et si|que se passe-t-il si) (?:i|we|it|je|j'|on|nous|il|the|my|our|l[ea]s? |l'|mon|ma)|^(?:(?:is|are|will) there (?:be )?(?:an?|any|some)|(?:y a(?:ura)?-t-il|est-ce qu'il y (?:a|aura)) (?:une?|des|du)) [\w'-]+(?: [\w'-]+)?[\s?]*$|^(?:who|whom|qui)\b.*(?:\b(?:i|we|nous)\b|-(?:je|on)\b)/;
 const OF_OURS = /\b(?:the(?! (?:first|last|world|moon|sun|earth|sky|sea|ocean|human|alphabet|olympics|\w+est|most)\b)|our|my|your|we|you|i|notre|nos|mon|ma|mes|nous|(?<=-|qu'|quand |ou |que )on|je|tu|vous)\b/;
 const FRENCH = /\b(?:le|y|aura|ont|la|les|des|du|est|sont|quand|quels?|quelles?|combien|qui|dans|elles?|je|vous|comment|pourquoi|lieu)\b/;
 /** « À » and « il a » are no « a ». */
@@ -170,7 +181,7 @@ export function isOfAnything(request: string, holds: (words: string) => boolean)
   const text = bareOf(request).replace(/\bce (?=qu)/g, "").replace(/^(?:tell me|(?:donne|trouve|propose|suggere|parle|explique)[rz]?[- ](?:moi|nous))/, (lead) => lead.replace(/moi|nous/, "x"));
   if (FOR_ANOTHER.test(bareOf(request)) && !POINTS.test(text) && !holds(request)) return true;
   // Never before the draft was read: it may say it in other words, « dogs are welcome » for « can I bring my pet? ».
-  if (YES_OR_NO.test(bareOf(request)) || (ARRANGED.test(text) && !isOfOne(text))) return false;
+  if (answersYesOrNo(bareOf(request)) || (ARRANGED.test(text) && !isOfOne(text))) return false;
   return OF_ANYTHING.test(bareOf(request)) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
 }
 
@@ -178,7 +189,7 @@ const GOES_ON = /^(?:and|et|or|ou|also|aussi|what about|how about|another|more|s
 /** « And for a birthday? »: whatever it goes on with, it is not the open text. */
 export function goesOnBeside(request: string, holds: (words: string) => boolean): boolean {
   const text = fold(request).trim();
-  return GOES_ON.test(text) && !YES_OR_NO.test(text.replace(/^(?:or|ou|also|aussi) /, "")) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
+  return GOES_ON.test(text) && !answersYesOrNo(text.replace(/^(?:or|ou|also|aussi) /, "")) && !POINTS.test(text) && !OF_A_TEXT.test(text) && !holds(request);
 }
 
 const SMALL = /^(?:what|which|when|where|how|many|much|long|time|year|do|does|did|is|are|was|were|will|have|has|go|in|on|at|of|to|for|de|du|des|les?|la|en|dans|sur|a|quels?|quelles?|quand|ou|combien|est|sont|ont|y|il|elle|ils|elles|t)$/;
@@ -198,8 +209,8 @@ export function mayBeOfElsewhere(request: string, isFile: boolean, held: (words:
   if (names.some((name) => held(name) > 0) || held(request) >= 0.5) return false;
   const yearly = EVERY_YEAR.test(text);
   if (REFERS.test(text) || isOnTheText(text) || (!yearly && (ADVICE.test(whole) ? OF_THEIR_OWN : OF_A_FACT).test(text))) return false;
-  if (THE_ONE.test(text) || OF_THE_DAY.test(text) || IN_LINE.test(text)) return false;
-  const yesOrNo = YES_OR_NO.test(text);
+  if (THE_ONE.test(text) || (!yearly && OF_THE_DAY.test(text)) || IN_LINE.test(text)) return false;
+  const yesOrNo = answersYesOrNo(text, whole);
   // The hour and « is it rude to… » are taken out of `text`: what is left of them points at nothing.
   if (yesOrNo && !OF_A_PLACE.test(request) && (OF_SOMEBODY.test(request) || !OF_THE_WORLD.test(text))) return false;
   const ofOne = isOfOne(text);
