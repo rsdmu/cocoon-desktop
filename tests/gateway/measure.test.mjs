@@ -64,6 +64,12 @@ describe("what is printed of a document", () => {
     const sheet = { kind: "sheet", sheets: [{ id: "s", name: "Budget", rows: [row] }] };
     assert.equal(textOf(sheet, "fr"), "Budget\nPain | 48,61 % {=B2/B5} | 1 250,50 $ | 0,33 {=1/3} | 2,123456789 | #DIV/0! {=1/0} | ");
     assert.equal(textOf(sheet, "en"), "Budget\nPain | 48.61% {=B2/B5} | $1,250.50 | 0.33 {=1/3} | 2.123456789 | #DIV/0! {=1/0} | ");
+    const block = (type, text, more = {}) => ({ id: text, type, author: "cocoon", runs: [{ text }], ...more });
+    const text = { kind: "text", blocks: [
+      block("heading", "Trip", { level: 2 }), block("list_item", "Pay", { ordered: true, indent: 0 }), block("list_item", "by card", { ordered: false, indent: 1 }), block("list_item", "Pack", { ordered: true, indent: 0 }),
+      { id: "t", type: "table", author: "cocoon", headers: ["Year", "Books"], rows: [["2022", "31"]] }, block("list_item", "Go", { ordered: true, indent: 0 }),
+    ] };
+    assert.equal(textOf(text, "en"), "## Trip\n\n1. Pay\n  - by card\n2. Pack\n\n| Year | Books |\n| --- | --- |\n| 2022 | 31 |\n\n1. Go");
   });
 });
 

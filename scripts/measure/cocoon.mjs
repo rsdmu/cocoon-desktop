@@ -11,13 +11,28 @@ const listed = promisify(execFile);
 
 const words = (runs) => runs.map((run) => (run.bold ? `**${run.text}**` : run.text)).join("");
 const lines = (rows) => rows.map((row) => row.join(" | ")).join("\n");
-function blockText(block) {
-  if (block.type === "table") return lines([block.headers, ...block.rows]);
+/** A table looks like one, and not like lines with bars in them. */
+const tableText = (headers, rows) => [headers, headers.map(() => "---"), ...rows].map((row) => `| ${row.join(" | ")} |`).join("\n");
+function blockText(block, number) {
+  if (block.type === "table") return tableText(block.headers, block.rows);
   if (block.type === "image") return `[image ${block.alt}]`;
-  const mark = { heading: `${"#".repeat(block.level)} `, list_item: "- ", quote: "> " }[block.type] ?? "";
+  const mark = { heading: `${"#".repeat(block.level)} `, list_item: `${"  ".repeat(block.indent ?? 0)}${block.ordered ? `${number}.` : "-"} `, quote: "> " }[block.type] ?? "";
   return mark + words(block.runs);
 }
-const blocksText = (blocks) => blocks.map(blockText).join("\n\n");
+/** The lines of a list stand together, and those that the screen numbers are numbered. */
+function blocksText(blocks) {
+  const counts = [];
+  return blocks.map((block, i) => {
+    const goesOn = block.type === "list_item" && blocks[i - 1]?.type === "list_item";
+    if (!goesOn) counts.length = 0;
+    const deep = block.indent ?? 0;
+    if (block.type === "list_item") {
+      counts.length = Math.min(counts.length, deep + 1);
+      counts[deep] = (counts[deep] ?? 0) + 1;
+    }
+    return (i ? (goesOn ? "\n" : "\n\n") : "") + blockText(block, counts[deep]);
+  }).join("");
+}
 /** « 48,61 % », as the screen says it, and not 0.486075949367. The formula is beside it. */
 const cellSaid = (cell, locale) => cellText(cell, locale).replace(/[\u00a0\u202f]/g, " ") + (cell?.formula ? ` {${cell.formula}}` : "");
 const sheetText = ({ name, rows, charts = [] }, locale) =>
@@ -26,7 +41,7 @@ const slideText = ({ title, bullets, bulletsRight = [], table, chart, notes }) =
   [
     `## ${title}`, ...bullets.map((one) => `- ${one}`),
     ...(bulletsRight.length ? ["[right column]", ...bulletsRight.map((one) => `- ${one}`)] : []),
-    ...(table ? [lines([table.headers, ...table.rows])] : []),
+    ...(table ? [tableText(table.headers, table.rows)] : []),
     ...(chart ? [`[${chart.type} chart: ${chart.labels.join(", ")}; ${chart.series.map((one) => `${one.name} = ${one.values.join(", ")}`).join("; ")}]`] : []),
     ...(notes ? [`[speaker notes] ${notes}`] : []),
   ].join("\n");
