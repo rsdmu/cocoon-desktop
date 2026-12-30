@@ -14,9 +14,10 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from cocoon_adapters.cli import dispatch_cli_command
-from cocoon_adapters.docs_ocr import extract_document, resolve_tessdata_dir
+from cocoon_adapters.docs_ocr import extract_document
 from cocoon_adapters.local_search import LocalSearchIndex
 from cocoon_adapters.mcp_server import AdapterRuntime
+from cocoon_adapters.ocr_page import resolve_tessdata_dir
 from cocoon_adapters.pdf_layout import Word, fragments_of
 from cocoon_adapters.pdf_text import PdfReadError
 from cocoon_policy import PathAccessDeniedError, PathPolicy
