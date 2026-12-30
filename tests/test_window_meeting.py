@@ -18,7 +18,7 @@ import urllib.request
 
 import pytest
 
-from test_ui_and_website_visual import DESKTOP_DIR, ELECTRON_BIN, REPO_ROOT, _first_page, _free_port
+from test_ui_and_website_visual import DESKTOP_DIR, ELECTRON_BIN, REPO_ROOT, _connect, _first_page, _free_port
 
 INSTEAD = """
 import fs from "node:fs";
@@ -91,7 +91,7 @@ def test_the_window_is_not_closed_under_a_meeting(tmp_path: pathlib.Path, how: s
     try:
         with playwright_sync.sync_playwright() as p:
             _until(lambda: _has_page(port), "no window", 40)
-            page = _first_page(p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}"))
+            page = _first_page(_connect(p.chromium, f"http://127.0.0.1:{port}"))
             page.get_by_test_id("onboarding").wait_for(timeout=20_000)
             page.get_by_role("radio", name="English").check(force=True)
             page.get_by_role("button", name="Start").or_(page.get_by_role("button", name="Later")).or_(page.get_by_role("button", name="Look around")).first.click()
