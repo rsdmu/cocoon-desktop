@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { newId, type ChatMessage, type MemoryLine, type MemoryTold, type Settings } from "@cocoon/shared";
-import { GatewayError, type MemoryPort, type SessionsPort, type SettingsPort, type Vault } from "../ports.js";
+import { GatewayError, type Bus, type MemoryPort, type SessionsPort, type SettingsPort, type Vault } from "../ports.js";
 import { fold, keywords } from "../engine/language.js";
 import { lastingIn, LONGEST } from "./asked.js";
 import { factsFor, saysAgain, standingIn } from "./choice.js";
@@ -82,8 +82,12 @@ function speakingOf(said: string, lines: readonly Line[]): Line[] {
   return wanted.length < all.length && replaced.length ? replaced : speak.filter((line) => !line.replacedAt);
 }
 
+/** What was remembered outlives its conversation; the title of that conversation does not. */
+const untitled = (lines: readonly Line[], isGone: (sessionId: string) => boolean): Line[] =>
+  lines.map(({ session, ...line }) => (session && !isGone(session.id) ? { ...line, session } : line));
+
 /** What the person asked to remember, sealed in the vault with their conversations. */
-export function createMemory({ vault, settings, sessions }: { vault: Vault; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "remembers" | "getMessage" | "putMessage"> }): MemoryPort {
+export function createMemory({ vault, bus, settings, sessions }: { vault: Vault; bus?: Bus; settings: SettingsPort; sessions: Pick<SessionsPort, "get" | "list" | "remembers" | "getMessage" | "putMessage"> }): MemoryPort {
   let kept = read(vault);
   const save = (next: Stored): void => {
     vault.write(RECORD, next);
@@ -94,6 +98,12 @@ export function createMemory({ vault, settings, sessions }: { vault: Vault; sett
     if (!line) throw new GatewayError("not_found", REFUSED.gone);
     return line;
   };
+  const forgetTitles = (isGone: (sessionId: string) => boolean): void => {
+    if (kept.lines.some(({ session }) => session && isGone(session.id))) save({ ...kept, lines: untitled(kept.lines, isGone) });
+  };
+  const there = new Set(sessions.list().map(({ id }) => id));
+  forgetTitles((id) => !there.has(id));
+  bus?.on((event) => event.type === "session_deleted" && forgetTitles((id) => id === event.sessionId));
   const now = (): Line[] => kept.lines.filter((line) => !line.replacedAt).sort(newestFirst);
 
   function keepInSettings(text: string, values: Settings): { id: string; text: string; where: "writing" } | null {
