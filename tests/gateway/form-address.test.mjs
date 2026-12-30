@@ -86,7 +86,11 @@ describe("the parts of one address", () => {
     // It was answered: nothing says that « Address » is empty, nor that the street is too long.
     assert.deepEqual([left(formOf("Name", ...short), CA), left(formOf("Name", ["Address", at(0.09, 0.1)], ["", at(0.2, 0.38)]), CA)], [[], []]);
     // A box of its own, one as wide, one further on, one to tick, or one that takes less: the street stays.
-    for (const [label, box] of [["Buzzer code", at(0.2, 0.38)], ["", at(0.2, 0.14)], ["", at(0.3, 0.28)], ["", { ...at(0.2, 0.38), type: "check" }], ["", at(0.2, 0.38, { most: 4 })], ["Emergency contact's street", at(0.2, 0.38)], ["", { box: [0.2, 0.34, 0.38, 0.02] }]]) assert.match(given(["Address", at(0.09, 0.1)], [label, box])[0] ?? "", /^8 Pine Road/, `${label} ${JSON.stringify(box)}`);
+    for (const [label, box] of [["Buzzer code", at(0.2, 0.38)], ["", at(0.2, 0.14)], ["", at(0.3, 0.28)], ["", { ...at(0.2, 0.38), type: "check" }], ["", at(0.2, 0.38, { most: 4 })], ["", { box: [0.2, 0.34, 0.38, 0.02] }]]) assert.match(given(["Address", at(0.09, 0.1)], [label, box])[0] ?? "", /^8 Pine Road/, `${label} ${JSON.stringify(box)}`);
+    // Beside someone else's street, all of the address is asked in it: it shows in a wide box, and is told to be too long for a narrow one.
+    const theirs = (width) => [["Address", at(0.09, width)], ["Emergency contact's street", at(0.5, 0.38)]];
+    assert.match(answers(formOf("Name", ...theirs(0.4)), CA)[1], /^8 Pine Road, Lévis/);
+    assert.deepEqual([answers(formOf("Name", ...theirs(0.067)), CA)[1], left(formOf("Name", ...theirs(0.067)), CA).includes("f1")], [null, true]);
   });
   it("are of whoever asks, by any name", () => {
     for (const title of ["# Appellant", "# Requestor", "# Requester’s information", "# Appelante"]) assert.deepEqual(answers(formOf(title, "Name", "Street address", "City"), US), ["Nadia Fortin", "8 Pine Road", "Albany"], title);
