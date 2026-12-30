@@ -200,7 +200,7 @@ describe("what was told long before in the conversation", () => {
   });
   it("a thing of its own does not carry the last question with it", () => {
     const last = "Que veut dire « pi² » ?\n« pi² » désigne le nombre pi multiplié par lui-même.";
-    for (const request of ["Un nom de chat ?", "Il me faut un nom de chat", "Ça se mange cru, le navet ?"]) assert.ok(!goesOn(request, last), request);
-    for (const request of ["Et pour trois carrés ?", "Pourquoi ?", "Plus court", "C'est vrai ?", "Un autre exemple ?"]) assert.ok(goesOn(request, last), request);
+    for (const request of ["Un nom de chat ?", "Donne-moi un nom de chat, s'il te plaît", "Give me a cat name please", "Il me faut un nom de chat", "Ça se mange cru, le navet ?"]) assert.ok(!goesOn(request, last), request);
+    for (const request of ["Et pour trois carrés ?", "Pourquoi ?", "Plus court", "Plus court, svp", "C'est vrai ?", "Un autre exemple ?"]) assert.ok(goesOn(request, last), request);
   });
 });
