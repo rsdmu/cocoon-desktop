@@ -243,4 +243,17 @@ describe("a line added on a small model", () => {
       assert.deepEqual([op.afterId, op.block.type, op.block.runs], [null, "heading", [{ text: title }]]);
     }
   });
+  it("a letter given back as it was is asked again, passage by passage, unless it may stay so", async () => {
+    const letter = { kind: "text", blocks: lines.map((text, i) => p(`b${i + 1}`, text)) };
+    const back = lines.join("\n\n");
+    const box = async (request, ...answers) => {
+      const model = large(...answers);
+      const one = setup({ model });
+      const { id } = one.start(letter);
+      const said = await one.ask(request, { docId: id });
+      return { calls: model.calls.length, set: said.changeSetId !== undefined };
+    };
+    for (const request of ["Make it friendlier", "Rends-la plus ferme", "It's too long, one page at most, and keep our two requests"]) assert.ok((await box(request, back, "It is said another way here.")).calls > 1, request);
+    for (const request of ["Correct the mistakes", "Is it polite enough? Make it warmer if not", "Translate this into English"]) assert.deepEqual(await box(request, back), { calls: 1, set: false }, request);
+  });
 });

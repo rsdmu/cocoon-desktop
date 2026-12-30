@@ -1,3 +1,4 @@
+import { askedLanguage } from "@cocoon/harness";
 import { blockText, newId, runsOf, type Block, type CanvasDoc, type DocOp, type EmailContent, type Selection, type Slide } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
@@ -58,6 +59,15 @@ function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], mate
 }
 
 const blocksIn = (doc: CanvasDoc): Block[] => (doc.content.kind === "text" ? doc.content.blocks : doc.content.kind === "email" ? doc.content.email.blocks : []);
+
+/** « Is it fine? Correct it if not »: the same text may be the right answer. To « warmer », « shorter », it is none. */
+const MAY_STAY = /\b(?:if (?:not|needed|necessary|need be|it (?:is|needs)|there (?:is|are))|si (?:besoin|necessaire|non|ce n'est|il y a|c'est)|au besoin|any (?:mistakes?|errors?|typos?)|des (?:fautes|erreurs|coquilles))\b/;
+/** « It's too long, one page at most, and keep our four requests »: every passage can be shorter. */
+const TOO_LONG = /\b(?:too long|shorter|shorten|one page|half (?:a|the) (?:page|length)|trop long\w*|plus court\w*|raccourci\w*|une page|moitie)\b/;
+function wantsAnother(run: Run): boolean {
+  const asked = plain(run.request);
+  return !CORRECT.test(asked) && !TRANSLATE.test(asked) && askedLanguage(run.request) === null && !MAY_STAY.test(asked);
+}
 
 /** The answer of a model that was asked for one passage: no quotes, no « Here it is: », no id. */
 function cleanPassage(raw: string): string {
@@ -198,12 +208,15 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const itself = picked.length || family === "glimmer" ? null : ofItself(blocks, run.input.text || run.request);
   if (itself) return propose(run, doc, itself, material.problems);
   let refused: string[] = [];
+  let same = false;
   if (!picked.length && writesAgain(family, shape === "insert")) {
     const edits = await editWhole(run, doc, blocks, material);
     const safe = edits && compared(run, doc, blocks, edits, material);
-    if (safe && (safe.edits.length || !safe.refused.length)) return propose(run, doc, safe.edits, safe.notes);
-    // Nothing of it can be kept: the next way asks passage by passage, for those that the model wanted to change.
+    if (safe && (safe.edits.length || (!safe.refused.length && !wantsAnother(run)))) return propose(run, doc, safe.edits, safe.notes);
+    // Nothing of it can be kept, or it gave « make it friendlier » the same letter back: the next way asks passage by
+    // passage, for those that it wanted to change when there are some.
     refused = safe?.refused ?? [];
+    same = safe !== null && !refused.length;
   }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
   const asks = plain(run.input.text);
@@ -214,7 +227,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const asked = plain(run.request);
   const all = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
   const sentences = refused.length ? all.filter((i) => refused.includes(blocks[i]!.id)) : all;
-  const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
+  const targets = picked.length ? picked : shape === "whole" || written.length === 1 || (same && TOO_LONG.test(asked)) ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
   if (targets.length) return rewriteAll(run, doc, blocks, targets, picked.length > 0, material);
 
