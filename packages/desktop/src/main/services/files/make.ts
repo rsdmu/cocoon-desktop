@@ -5,6 +5,7 @@ import { newMark, signChanges } from "./docxAuthors.js";
 import { viewDocx } from "./docxRead.js";
 import { syncDocx } from "./docxSync.js";
 import { BECOMES, MIME } from "./formats.js";
+import { withoutHidden } from "./hidden.js";
 import { writeMail } from "./mail.js";
 import { isRefusal, type Office } from "./office.js";
 import type { Opener } from "./open.js";
@@ -13,7 +14,7 @@ import { writeBack } from "./plainBack.js";
 import { decode, readText, writeCsv, writeMarkdown, writeText } from "./plain.js";
 import { keyFor, keyOf, type Original, type Stash } from "./stash.js";
 import { fail } from "./refusals.js";
-import { STAYS, warn } from "./words.js";
+import { HIDDEN, STAYS, warn } from "./words.js";
 
 /** From the work on the left to the bytes of a file. */
 export type Make = (doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images, original?: () => Buffer | null) => Promise<Rendered>;
@@ -41,8 +42,8 @@ function blocksOf(content: DocContent): Extract<DocContent, { kind: "text" }>["b
 }
 
 /** What was opened stays in its own file: a PDF or a text made from here does not hold it. */
-function leftIn(doc: CanvasDoc): Bilingual[] {
-  const parts = STAYS.filter(([told]) => doc.warnings.some(({ en }) => en === told.en)).map(([, part]) => part);
+function leftIn(doc: CanvasDoc, more: Bilingual[] = []): Bilingual[] {
+  const parts = [...STAYS.filter(([told]) => doc.warnings.some(({ en }) => en === told.en)).map(([, part]) => part), ...more];
   return parts.length ? [warn.leftOut(parts.map(({ en }) => en).join(", "), parts.map(({ fr }) => fr).join(", "))] : [];
 }
 
@@ -85,6 +86,16 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
     return written.length ? office.fillPdf(original, Object.fromEntries(written.map(({ id, value }) => [id, value]))) : { bytes: original, warnings: [] };
   }
 
+  /** A PDF is made to be given: without the notes of the speaker, nor the slides and sheets that its file hides. */
+  async function forOthers(doc: CanvasDoc): Promise<{ shown: CanvasDoc; left: Bilingual[] }> {
+    const { content } = doc;
+    if (content.kind !== "slides" && content.kind !== "sheet") return { shown: doc, left: [] };
+    const [ids, ext] = content.kind === "slides" ? [content.slides.map((s) => s.id), ".pptx"] : [content.sheets.map((s) => s.id), ".xlsx"];
+    const seen = withoutHidden(content, await originalOf(doc, ids, ext));
+    const spoken = seen.content.kind === "slides" && seen.content.slides.some(({ notes }) => notes.trim());
+    return { shown: { ...doc, content: seen.content }, left: [...(seen.left ? [HIDDEN[content.kind]] : []), ...(spoken ? [HIDDEN.notes] : [])] };
+  }
+
   return async function make(doc: CanvasDoc, format: ExportFormat, marked: boolean, locale: "en" | "fr", images: Images, original?: () => Buffer | null): Promise<Rendered> {
     const { content } = doc;
     if (!BECOMES[content.kind].includes(format)) throw fail.cannotBecome(format);
@@ -101,7 +112,8 @@ export function createMaker({ stash, office, host, settings, readGranted }: { st
           return done(bytes, warnings);
         }
         if (!host.abilities().pdf) throw fail.noPdf();
-        return done(await host.printPdf(printPage(doc, locale, images)), leftIn(doc));
+        const { shown, left } = await forOthers(doc);
+        return done(await host.printPdf(printPage(shown, locale, images)), leftIn(doc, left));
       }
       if (content.kind === "sheet" && format === "xlsx") {
         const { bytes, warnings } = await office.writeSheet(content.sheets, await originalOf(doc, content.sheets.map((s) => s.id), ".xlsx"), locale);

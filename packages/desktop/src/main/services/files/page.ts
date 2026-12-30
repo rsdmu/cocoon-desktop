@@ -114,8 +114,7 @@ function htmlSlide(slide: Slide, locale: Locale): string {
       : list(slide.bullets);
   const table = slide.table ? htmlTable(slide.table.headers, slide.table.rows) : "";
   const chart = slide.chart ? chartSvg(slide.chart, locale) : "";
-  const notes = slide.notes ? `<aside><strong>Notes</strong><br>${esc(slide.notes).replace(/\n/g, "<br>")}</aside>` : "";
-  return `<section class="slide ${slide.layout}"><h1>${esc(slide.title).replace(/\n/g, "<br>")}</h1>${body}${table}${chart}${notes}</section>`;
+  return `<section class="slide ${slide.layout}"><h1>${esc(slide.title).replace(/\n/g, "<br>")}</h1>${body}${table}${chart}</section>`;
 }
 
 function bodyOf(doc: CanvasDoc, locale: Locale, images: Images): { html: string; wide: boolean } {
@@ -152,8 +151,7 @@ th,td{border:1px solid #bbb;padding:4px 7px;text-align:left;vertical-align:top}t
 .mail{width:auto}.mail th,.mail td{border:0;background:none;padding:1px 10px 1px 0}
 figure{margin:1em 0;break-inside:avoid}figcaption{font-size:9.5pt;color:#444;margin:.3em 0}img,svg{max-width:100%;height:auto}img{max-height:200mm}
 .sheet+.sheet,.slide+.slide,.page+.page{break-before:page}
-.slide{font-size:15pt}.slide h1{font-size:26pt}.slide.title{padding-top:50mm;text-align:center}.columns{display:grid;grid-template-columns:1fr 1fr;gap:10mm}
-aside{margin-top:8mm;padding-top:3mm;border-top:1px solid #bbb;font-size:10pt;color:#333;text-align:left}`;
+.slide{font-size:15pt}.slide h1{font-size:26pt}.slide.title{padding-top:50mm;text-align:center}.columns{display:grid;grid-template-columns:1fr 1fr;gap:10mm}`;
 
 export function printPage(doc: CanvasDoc, locale: Locale, images: Images): string {
   const { html, wide } = bodyOf(doc, locale, images);
