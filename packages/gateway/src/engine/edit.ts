@@ -3,6 +3,7 @@ import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
 import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout } from "./deckChange.js";
 import { isPreamble, textOf } from "./draft.js";
+import { besidesEnsuring } from "./ensure.js";
 import { onlyNew } from "./givenBack.js";
 import { familyOf, giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
 import { aboveLastWords, aboveTheClosing, ofItself } from "./itself.js";
@@ -16,6 +17,7 @@ import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { dollarsIn, numbersIn, type Edit } from "./sheets.js";
+import { asksOfSound, isSameLetter, ofItsOwn } from "./sameLetter.js";
 import { asksOnlySubject, subjectIn } from "./subject.js";
 import { withoutTopic } from "./topic.js";
 import { takeIn } from "./waiting.js";
@@ -197,16 +199,24 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   // What the request says word for word is no work for a model, but Max puts it better.
   const itself = picked.length || family === "glimmer" ? null : ofItself(blocks, run.input.text || run.request);
   if (itself) return propose(run, doc, itself, material.problems);
+  const asks = plain(run.input.text);
   let refused: string[] = [];
+  let same = false;
+  let took = 0;
   if (!picked.length && writesAgain(family, shape === "insert")) {
+    const began = Date.now();
     const edits = await editWhole(run, doc, blocks, material);
+    took = Date.now() - began;
     const safe = edits && compared(run, doc, blocks, edits, material);
-    if (safe && (safe.edits.length || !safe.refused.length)) return propose(run, doc, safe.edits, safe.notes);
-    // Nothing of it can be kept: the next way asks passage by passage, for those that the model wanted to change.
+    same = safe !== null && !safe.refused.length && shape !== "insert" && asksOfSound(asks) !== null && isSameLetter(blocks, safe.edits, asks, doc.title);
+    // It says all it had to say in as many words: there is nothing to propose, and a second wait gives nothing shorter.
+    if (same && asksOfSound(asks) === "length") return propose(run, doc, []);
+    if (safe && !same && (safe.edits.length || !safe.refused.length)) return propose(run, doc, safe.edits, safe.notes);
+    // Nothing of it can be kept, or « make it friendlier » got the same letter back: the next way asks passage by
+    // passage, for those that the model wanted to change when there are some.
     refused = safe?.refused ?? [];
   }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
-  const asks = plain(run.input.text);
   if (doc.content.kind === "email" && written.length && (asksOnlySubject(run.input.text) || A_TITLE.test(asks))) return newSubject(run, doc, blocks);
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material);
 
@@ -216,7 +226,7 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const sentences = refused.length ? all.filter((i) => refused.includes(blocks[i]!.id)) : all;
   const targets = picked.length ? picked : shape === "whole" || written.length === 1 ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
-  if (targets.length) return rewriteAll(run, doc, blocks, targets, picked.length > 0, material);
+  if (targets.length) return same ? askAgain(run, doc, blocks, targets, material, took) : rewriteAll(run, doc, blocks, targets, picked.length > 0, material);
 
   // One precise thing in a longer text: the model says where, line by line.
   const step = run.live.step("write", STEP.editing(doc.title));
@@ -261,6 +271,8 @@ async function editChecked(run: Run, doc: CanvasDoc, blocks: Block[], targets: n
   const texts = new Map(targets.map((i) => [blocks[i]!.id, part ?? blockText(blocks[i]!)]));
   const outcome = await viaHarness(run, {
     sources: material.sources,
+    // « Make sure the letter is polite » names a letter, and asks for none.
+    ...(besidesEnsuring(run.request) === null ? {} : { hint: "rewrite" as const }),
     target: {
       blocks: targets.map((i) => ({ id: blocks[i]!.id, text: texts.get(blocks[i]!.id)!, kind: KIND[blocks[i]!.type] ?? "paragraph" })),
       ...(anywhere ? {} : { selected: targets.map((i) => blocks[i]!.id) }),
@@ -393,6 +405,61 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
   const safe = compared(run, doc, blocks, [...edits.keys()].sort((a, b) => a - b).flatMap((i) => edits.get(i)!), material);
   propose(run, doc, safe.edits, [...safe.notes, ...notes]);
 }
+
+/** The second wait is about as long as the first, and never much longer. */
+const AS_LONG = 1.25;
+const LEAST_MS = 2000;
+
+/**
+ * The same letter came back. Its passages are asked for together, then the longest of those that stayed as they were,
+ * one by one. When the time of the first answer has gone by once more, what is there is proposed.
+ */
+async function askAgain(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], material: Material, took: number): Promise<void> {
+  const step = run.live.step("write", STEP.editing(doc.title));
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), Math.max(LEAST_MS, took * AS_LONG));
+  const signal = AbortSignal.any([run.signal, late.signal]);
+  const edits = new Map<number, Edit[]>();
+  const keep = (i: number, found: Edit[]) => edits.set(i, ofItsOwn(blocks, blocks[i]!, found));
+  // Whole, or up to where it was when its time was over.
+  const write = async (format: "blocks" | "passage", given: string): Promise<{ text: string; whole: boolean }> => {
+    const voice = voiceOf(run, format);
+    let heard = "";
+    try {
+      const text = await generate(run, system(run, format, voice), [{ role: "user", content: orderIn(run, voice, [given]) }], { onDelta: (words) => void (heard += words), signal });
+      return { text, whole: !run.cut };
+    } catch (error) {
+      check(run);
+      if (!late.signal.aborted) throw error;
+      return { text: heard, whole: false };
+    }
+  };
+  try {
+    // « Thank you. » has little to be warmer with.
+    const worth = targets.filter((i) => saysSomething(blocks[i]!, 6));
+    if (worth.length > 1) {
+      const { text, whole } = await write("blocks", fence(doc.title, worth.slice(0, MAX_AGAIN).map((i) => label(blocks[i]!, i)).join("\n")));
+      run.cut = !whole;
+      const parser = new LineProtocol();
+      const acts = wholeOnes(run, [...parser.push(text).acts, ...parser.end().acts]).filter(({ act }) => act !== "delete");
+      for (const i of worth) keep(i, blockEdits(blocks, acts.filter((a) => "id" in a && a.id === `b${i + 1}`).map(untitle)));
+    }
+    const left = worth.filter((i) => !edits.get(i)?.length).sort((a, b) => blockText(blocks[b]!).length - blockText(blocks[a]!).length);
+    for (const i of left) {
+      if (late.signal.aborted) break;
+      const { text, whole } = await write("passage", fence("passage", blockText(blocks[i]!)));
+      if (whole) keep(i, rewritten(blocks[i]!, cleanPassage(text), undefined));
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  run.cut = false;
+  run.live.mark(step, "done");
+  const safe = compared(run, doc, blocks, [...edits.keys()].sort((a, b) => a - b).flatMap((i) => edits.get(i)!), material);
+  propose(run, doc, safe.edits, safe.notes);
+}
+/** As many passages as one request holds. */
+const MAX_AGAIN = 24;
 
 /** « (title) » is a hint for the model, sometimes copied back. */
 const untitle = (act: Directive): Directive => ("text" in act ? { ...act, text: act.text.replace(/^\s*\((?:title|table|list)\)\s*/i, "") } : act);

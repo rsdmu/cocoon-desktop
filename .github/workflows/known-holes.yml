@@ -1,0 +1,36 @@
+name: Known Holes in the Parts We Ship
+
+# The parts of other people that Cocoon ships are looked up in the public list of known holes (osv.dev):
+# when one of them changes, on main, and every Monday, as a hole can become known in a part that did not change.
+# The tools that make the installers (packaging/windows) are not in it: they open only what our own build made or fetched
+# by its sum. What an installer keeps of them is named in docs/MANIFESTS.json, `installerParts`: none of it is from npm.
+on:
+  pull_request:
+    branches: [main]
+    paths: [package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
+  push:
+    branches: [main]
+    paths: [package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
+  schedule:
+    - cron: "20 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  look-up:
+    name: Look up every part
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OSV_VERSION: v2.8.1
+      OSV_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Fetch OSV-Scanner (Apache-2.0; nothing of it is shipped)
+        run: |
+          curl --fail --silent --show-error --location --output osv-scanner "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  osv-scanner" | sha256sum --check
+          chmod +x osv-scanner
+      - name: JavaScript and Python parts
+        run: ./osv-scanner scan source --config osv-scanner.toml --lockfile package-lock.json --lockfile packaging/requirements.txt

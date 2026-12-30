@@ -1,5 +1,6 @@
 import { asksOfReplying, orderAlone, understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
+import { besidesEnsuring } from "./ensure.js";
 import { fold } from "./language.js";
 import { isAbout, saidOf } from "./orders.js";
 
@@ -325,6 +326,12 @@ function ordersTable({ text, doc, attachments, shortcut }: IntentInput): boolean
 
 export function decideJob(input: IntentInput): Job {
   const job = decided(input);
+  // « Make sure the hours are in it »: the open text is changed, unless the message asks for something else first.
+  if (["text", "email"].includes(input.doc?.content.kind ?? "") && !input.shortcut) {
+    const rest = besidesEnsuring(input.text);
+    // « Sum it up. Make sure to keep the dates »: that is how to sum it up.
+    if (rest !== null) return !rest || ["fact", "talk"].includes(saidOf(rest)) ? "edit_text" : decided({ ...input, text: rest });
+  }
   // « Translate « make a table of the costs » into French »: the text that was brought gives no order.
   const order = job !== "answer" && !input.doc && !input.attachments.length && !input.selection ? orderAlone(input.text) : null;
   if (order !== null && decided({ ...input, text: order }) === "answer") return "answer";

@@ -5,26 +5,22 @@ from __future__ import annotations
 import csv
 import io
 import itertools
-import os
 import re
-import shutil
-import subprocess
 import tempfile
 import zipfile
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from cocoon_adapters import pdf_text
-from cocoon_adapters.pdf_layout import Box, Line, Word, union
-from cocoon_policy.paths import PathPolicy, PolicyError
+from cocoon_adapters.ocr_page import OcrExecutionError, read_photo, read_picture
+from cocoon_adapters.pdf_layout import Box, Line, union
+from cocoon_policy.paths import PathPolicy
 from cocoon_policy.revisions import sha256_file
 from cocoon_policy.untrusted import UntrustedDataGuard
 
 MAX_OCR_PAGES_PER_BATCH = 10
 MIN_NATIVE_PDF_CHARS = 20
 MIN_PICTURE_CONFIDENCE = 60.0
-OCR_TIMEOUT_SECONDS = 90.0
 # The same limits as `formats.ts`: past them, reading a file takes the memory of a small computer.
 MAX_BYTES = 100 * 1024 * 1024
 MAX_XML_BYTES = 40 * 1024 * 1024
@@ -37,148 +33,9 @@ SUPPORTED_EXTENSIONS = (
 )
 
 
-class OcrExecutionError(PolicyError):
-    """Raised when Tesseract OCR cannot run or bundled tessdata is missing."""
-
-
-def _bundled_tessdata() -> Path:
-    here = Path(__file__).resolve()
-    shipped = here.parents[2] / "tessdata"
-    beside = shipped if shipped.is_dir() else here.parents[4] / "packages" / "desktop" / "assets" / "tessdata"
-    return Path(os.environ.get("COCOON_TESSDATA_DIR") or beside)
-
-
-def resolve_tessdata_dir(explicit_dir: str | Path | None = None) -> Path:
-    if explicit_dir is not None:
-        candidate = Path(explicit_dir).expanduser().resolve()
-        if candidate.is_dir():
-            return candidate
-        raise OcrExecutionError(f"Explicit tessdata directory not found: {candidate}")
-    bundled = _bundled_tessdata()
-    if bundled.is_dir():
-        return bundled
-    raise OcrExecutionError(f"Bundled tessdata directory not found at {bundled}")
-
-
-def _validate_tessdata_langs(tessdata_dir: Path, lang: str) -> list[str]:
-    langs = [part.strip() for part in lang.split("+") if part.strip()]
-    if not langs:
-        raise OcrExecutionError("At least one OCR language (e.g. 'eng', 'fra', 'eng+fra') is required.")
-    missing = [code for code in langs if not (tessdata_dir / f"{code}.traineddata").is_file()]
-    if missing:
-        raise OcrExecutionError(
-            f"Missing traineddata model(s) in {tessdata_dir}: {', '.join(missing)}"
-        )
-    return langs
-
-
-def resolve_tesseract_bin() -> str:
-    """Prefer explicit or bundled Cocoon tesseract binary before system PATH."""
-    env_bin = os.environ.get("COCOON_TESSERACT_BIN")
-    if env_bin and Path(env_bin).is_file():
-        return str(Path(env_bin).resolve())
-    here = Path(__file__).resolve()
-    if len(here.parents) > 2:
-        exe_name = "tesseract.exe" if os.name == "nt" else "tesseract"
-        bundled = here.parents[2] / "bin" / exe_name
-        if bundled.is_file():
-            return str(bundled)
-    found = shutil.which("tesseract")
-    if found:
-        return found
-    raise OcrExecutionError("Tesseract binary was not found (checked COCOON_TESSERACT_BIN, bundled bin/, and PATH).")
-
-
-def _run_tesseract(
-    image_path: Path,
-    *,
-    lang: str,
-    tessdata_dir: str | Path | None,
-    timeout_seconds: float,
-    options: tuple[str, ...] = (),
-) -> str:
-    tesseract_bin = resolve_tesseract_bin()
-    resolved_tessdata = resolve_tessdata_dir(tessdata_dir)
-    _validate_tessdata_langs(resolved_tessdata, lang)
-    cmd = [tesseract_bin, str(image_path), "stdout", "--oem", "1", "--psm", "3"]
-    cmd += ["--tessdata-dir", str(resolved_tessdata), "-l", lang, *options]
-    try:
-        proc = subprocess.run(
-            cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout_seconds, check=False
-        )
-    except subprocess.TimeoutExpired as error:
-        raise OcrExecutionError(f"Tesseract OCR took more than {timeout_seconds:.0f} seconds on one page.") from error
-    if proc.returncode != 0:
-        raise OcrExecutionError(f"Tesseract OCR failed (exit {proc.returncode}): {proc.stderr.strip()}")
-    return proc.stdout
-
-
-def run_tesseract_ocr(
-    image_path: Path,
-    *,
-    lang: str = "eng+fra",
-    tessdata_dir: str | Path | None = None,
-    timeout_seconds: float = 45.0,
-) -> str:
-    """Run offline Tesseract OCR (`--oem 1`) against one image using bundled `tessdata_fast`."""
-    return _run_tesseract(image_path, lang=lang, tessdata_dir=tessdata_dir, timeout_seconds=timeout_seconds)
-
-
-def _text_to_lines(text: str, *, page_number: int | None = None, prefix: str | None = None) -> list[dict[str, Any]]:
-    lines: list[dict[str, Any]] = []
-    for idx, raw_line in enumerate(text.splitlines(), start=1):
-        cleaned = raw_line.strip()
-        if not cleaned:
-            continue
-        if prefix is not None:
-            location = f"{prefix}, line {idx}"
-        elif page_number is not None:
-            location = f"page {page_number}, line {idx}"
-        else:
-            location = f"line {idx}"
-        lines.append({"lineNumber": idx, "text": cleaned, "location": location})
-    return lines
-
-
-@dataclass
-class _OcrLine:
-    number: int
-    line: Line
-
-
-def _ocr_lines(
-    image_path: Path, scale: float, *, lang: str, tessdata_dir: Path | None, wanted: Callable[[Box, float], bool]
-) -> list[_OcrLine]:
-    """Tesseract's words with their boxes in points. Numbers count the blank line it leaves between paragraphs."""
-    table = _run_tesseract(
-        image_path,
-        lang=lang,
-        tessdata_dir=tessdata_dir,
-        timeout_seconds=OCR_TIMEOUT_SECONDS,
-        options=("-c", "tessedit_create_tsv=1"),
-    )
-    lines: list[_OcrLine] = []
-    number, paragraph, words = 0, None, []
-
-    def close() -> None:
-        if words:
-            text = " ".join(word.text for word in words)
-            lines.append(_OcrLine(number, Line(text, union(word.box for word in words), list(words))))
-            words.clear()
-
-    for row in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE):
-        if row["level"] == "4":
-            close()
-            here = (row["block_num"], row["par_num"])
-            number += 1 if paragraph in (None, here) else 2
-            paragraph = here
-        elif row["level"] == "5" and (row["text"] or "").strip():
-            left, top = int(row["left"]) / scale, int(row["top"]) / scale
-            box = (left, top, left + int(row["width"]) / scale, top + int(row["height"]) / scale)
-            if wanted(box, float(row["conf"])):
-                words.append(Word(row["text"].strip(), box, *box))
-    close()
-    return lines
+def _text_to_lines(text: str) -> list[dict[str, Any]]:
+    numbered = ((idx, raw.strip()) for idx, raw in enumerate(text.splitlines(), start=1))
+    return [{"lineNumber": idx, "text": line, "location": f"line {idx}"} for idx, line in numbered if line]
 
 
 def _insert_by_place(lines: list[Line], block: list[Line]) -> None:
@@ -232,7 +89,8 @@ def _ocr_page(
         scale = pdf_text.draw_page(document, page.number - 1, image)
         if scale is None:
             return None
-        found = _ocr_lines(image, scale, lang=lang, tessdata_dir=tessdata_dir, wanted=wanted)
+        # A photo beside text says nothing on how the page stands.
+        found = read_picture(image, scale, lang=lang, tessdata_dir=tessdata_dir, wanted=wanted, turning=whole_page)
 
     if not page.lines:
         return _page_result(page.number, "ocr", [(item.number, item.line) for item in found], include_words)
@@ -457,7 +315,7 @@ def _extract_text_file(canonical: Path) -> list[dict[str, Any]]:
             if joined:
                 lines.append({"lineNumber": idx, "text": joined, "location": f"line {idx}"})
     else:
-        lines = _text_to_lines(raw, page_number=None)
+        lines = _text_to_lines(raw)
     return [
         {
             "pageNumber": 1,
@@ -521,8 +379,10 @@ def extract_document(
         else:
             method = "pdf_text"
     elif ext in IMAGE_EXTENSIONS:
-        ocr_text = run_tesseract_ocr(canonical, lang=lang, tessdata_dir=resolved_tessdata)
-        lines = _text_to_lines(ocr_text, page_number=1)
+        lines = [
+            {"lineNumber": item.number, "text": item.line.text, "location": f"page 1, line {item.number}"}
+            for item in read_photo(canonical, lang=lang, tessdata_dir=resolved_tessdata)
+        ]
         pages = [
             {
                 "pageNumber": 1,
