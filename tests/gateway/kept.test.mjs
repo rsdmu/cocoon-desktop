@@ -70,9 +70,9 @@ for (const family of ["glimmer", "inkling"]) describe(`what a change keeps, ${fa
   });
   it("two paragraphs made one stay one when nothing is lost, and come back as two when something is", async () => {
     const whole = "Seats cost $15 for neighbours and $25 for visitors; please pay the $40 for the costumes before April 28.";
-    assert.deepEqual((await edit(family, LETTER, "Make it shorter", like(LETTER, { 3: whole, 4: "" }))).lines, [...LETTER.slice(0, 2), whole, ...LETTER.slice(4)]);
+    assert.deepEqual((await edit(family, LETTER, "Merge the paragraphs about money", like(LETTER, { 3: whole, 4: "" }))).lines, [...LETTER.slice(0, 2), whole, ...LETTER.slice(4)]);
     const part = "Seats cost $15 for neighbours and $25 for visitors; please pay for the costumes before April 28.";
-    assert.deepEqual((await edit(family, LETTER, "Make it shorter", like(LETTER, { 3: part, 4: "", 6: "Regards," }))).lines, LETTER.map((line) => line.replace("Best regards,", "Regards,")));
+    assert.deepEqual((await edit(family, LETTER, "Merge the paragraphs about money", like(LETTER, { 3: part, 4: "", 6: "Regards," }))).lines, LETTER.map((line) => line.replace("Best regards,", "Regards,")));
   });
   it("the same thing said another way is left as it is", async () => {
     for (const [request, changes] of [

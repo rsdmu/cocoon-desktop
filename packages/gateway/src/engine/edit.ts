@@ -1,4 +1,3 @@
-import { askedLanguage } from "@cocoon/harness";
 import { blockText, newId, runsOf, type Block, type CanvasDoc, type DocOp, type EmailContent, type Selection, type Slide } from "@cocoon/shared";
 import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
@@ -17,6 +16,7 @@ import { saidOf } from "./orders.js";
 import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { dollarsIn, numbersIn, type Edit } from "./sheets.js";
+import { asksShorter, isSameLetter, ofItsOwn, wantsAnother } from "./sameLetter.js";
 import { asksOnlySubject, subjectIn } from "./subject.js";
 import { withoutTopic } from "./topic.js";
 import { takeIn } from "./waiting.js";
@@ -59,24 +59,6 @@ function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], mate
 }
 
 const blocksIn = (doc: CanvasDoc): Block[] => (doc.content.kind === "text" ? doc.content.blocks : doc.content.kind === "email" ? doc.content.email.blocks : []);
-
-/** « It's too long, one page at most, and keep our four requests »: every passage can be shorter. */
-const TOO_LONG = /\b(?:too long|shorter|shorten|condense|(?:one|half a|a single) page|(?:half|a third of) the length|trop long\w*|plus court\w*|raccourci\w*|condense\w*|(?:une(?: seule)?|une demi-?) page|de moitie)\b/;
-const MANNER = "(?:warm|friendly|kind|firm|strict|polite|courteous|formal|casual|relaxed|simple|plain|clear|professional|soft|gentle|direct|concise|brief|lively|personal|neutral|serious|enthusiastic|chaleureu\\w*|ami\\w*|gentil\\w*|ferme|strict\\w*|poli\\w*|courtois\\w*|formel\\w*|familier\\w*|detendu\\w*|simples?|clair\\w*|professionnel\\w*|dou(?:x|ce)|direct\\w*|concis\\w*|bref|breve|vivant\\w*|personnel\\w*|neutre|serieu\\w*)";
-/** How it is said, and not what. */
-const ON_MANNER = new RegExp(
-  `\\b(?:warmer|friendlier|kinder|firmer|stricter|politer|simpler|plainer|clearer|softer|gentler|livelier|briefer|tighter|longer|soften|tighten|simplify|lengthen|rewrite|rephrase|reword|polish|improve|simplifie\\w*|adouci\\w*|allonge\\w*|resserre\\w*|reformule\\w*|reecri\\w*|ameliore\\w*|rechauffe\\w*)\\b` +
-    `|\\b(?:more|less|too|very|plus|moins|trop|tres|assez) (?:\\w+ )?${MANNER}\\b|\\b(?:make|sound|sounds|keep|rends?|rendez|soi[st]|soyez) (?:(?:it|this|me|us|la|le|les|-la|-le|ca|the \\w+) ?)?${MANNER}\\b|\\brend\\w*-l[ea]s? ${MANNER}\\b|\\bin an? (?:\\w+ )?tone\\b|\\b(?:d'|sur )un ton\\b`,
-);
-const MAY_STAY = /\b(?:if (?:not|needed|necessary|need be|it (?:is|needs))|si (?:besoin|necessaire|non|ce n'est|c'est)|au besoin)\b/;
-/**
- * « Make it friendlier » is not done when the same letter comes back. « Put the date at the top » may be: it was there.
- * Only what is asked of the manner or the length is asked again.
- */
-function wantsAnother(run: Run, shape: string | null): boolean {
-  const asked = plain(run.request.replace(/[«“"][^«»“”"]*[»”"]/g, " "));
-  return shape !== "insert" && (TOO_LONG.test(asked) || ON_MANNER.test(asked)) && !CORRECT.test(asked) && !TRANSLATE.test(asked) && askedLanguage(run.request) === null && !MAY_STAY.test(asked);
-}
 
 /** The answer of a model that was asked for one passage: no quotes, no « Here it is: », no id. */
 function cleanPassage(raw: string): string {
@@ -216,19 +198,19 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   // What the request says word for word is no work for a model, but Max puts it better.
   const itself = picked.length || family === "glimmer" ? null : ofItself(blocks, run.input.text || run.request);
   if (itself) return propose(run, doc, itself, material.problems);
+  const asks = plain(run.input.text);
   let refused: string[] = [];
   let same = false;
   if (!picked.length && writesAgain(family, shape === "insert")) {
     const edits = await editWhole(run, doc, blocks, material);
     const safe = edits && compared(run, doc, blocks, edits, material);
-    if (safe && (safe.edits.length || (!safe.refused.length && !wantsAnother(run, shape)))) return propose(run, doc, safe.edits, safe.notes);
-    // Nothing of it can be kept, or it gave « make it friendlier » the same letter back: the next way asks passage by
-    // passage, for those that it wanted to change when there are some.
+    same = safe !== null && !safe.refused.length && shape !== "insert" && wantsAnother(asks) && isSameLetter(blocks, safe.edits, asks, doc.title);
+    if (safe && !same && (safe.edits.length || !safe.refused.length)) return propose(run, doc, safe.edits, safe.notes);
+    // Nothing of it can be kept, or « make it friendlier » got the same letter back: the next way asks passage by
+    // passage, for those that the model wanted to change when there are some.
     refused = safe?.refused ?? [];
-    same = safe !== null && !refused.length;
   }
   const written = blocks.flatMap((b, i) => (b.type !== "image" && blockText(b).trim() ? [i] : []));
-  const asks = plain(run.input.text);
   if (doc.content.kind === "email" && written.length && (asksOnlySubject(run.input.text) || A_TITLE.test(asks))) return newSubject(run, doc, blocks);
   if (shape === "insert" || !written.length) return addText(run, doc, blocks, picked, material);
 
@@ -236,9 +218,9 @@ export async function editText(run: Run, doc: CanvasDoc): Promise<void> {
   const asked = plain(run.request);
   const all = TABLE.test(asked) || TRANSLATE.test(asked) || CORRECT.test(asked) ? written : written.filter((i) => blocks[i]!.type !== "table");
   const sentences = refused.length ? all.filter((i) => refused.includes(blocks[i]!.id)) : all;
-  const targets = picked.length ? picked : shape === "whole" || written.length === 1 || (same && TOO_LONG.test(asked)) ? (sentences.length ? sentences : written) : [];
+  const targets = picked.length ? picked : shape === "whole" || written.length === 1 || (same && asksShorter(asks)) ? (sentences.length ? sentences : written) : [];
   if (await editChecked(run, doc, blocks, targets.length ? targets : written, targets.length === 0, material)) return;
-  if (targets.length) return rewriteAll(run, doc, blocks, targets, picked.length > 0, material);
+  if (targets.length) return rewriteAll(run, doc, blocks, targets, picked.length > 0, material, same ? (asksShorter(asks) ? "shorter" : "other") : null);
 
   // One precise thing in a longer text: the model says where, line by line.
   const step = run.live.step("write", STEP.editing(doc.title));
@@ -366,8 +348,11 @@ const BLANK = /^\W*\[[^\]]*\]\W*$/;
 /** Alone, « Regards, » or « [to fill in] » says nothing to change: the model talks about it, and its talk would stand in the letter. */
 const saysSomething = (block: Block, least: number): boolean => !BLANK.test(blockText(block)) && words(blockText(block)).length >= least;
 
+/** A greeting, an address or « Thank you. » has nothing to lose. */
+const LEAST_TO_SHORTEN = 10;
+
 /** The same thing done to every block, a few at a time: a whole document fits in no small model. */
-async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], picked: boolean, material: Material): Promise<void> {
+async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: number[], picked: boolean, material: Material, again: "shorter" | "other" | null = null): Promise<void> {
   const step = run.live.step("write", STEP.editing(doc.title));
   const translating = TRANSLATE.test(plain(run.request));
   const named = TABLE.test(plain(run.request));
@@ -395,6 +380,8 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
     if (run.cut) lost = true;
     else edits.set(i, rewritten(block, cleanPassage(full), part));
   };
+  // The whole came back as long as it was: each passage is asked for alone, and none that is no shorter is proposed.
+  if (again === "shorter") chunks.splice(0, chunks.length, ...targets.filter((i) => saysSomething(blocks[i]!, LEAST_TO_SHORTEN)).map((i) => [i]));
   for (const [n, chunk] of chunks.slice(0, MAX_CHUNKS).entries()) {
     if (chunks.length > 1) run.live.progress(step, `${n + 1} / ${Math.min(chunks.length, MAX_CHUNKS)}`);
     if (chunk.length === 1) {
@@ -412,7 +399,7 @@ async function rewriteAll(run: Run, doc: CanvasDoc, blocks: Block[], targets: nu
   run.cut = lost;
   run.live.mark(step, "done");
   const notes = chunks.length > MAX_CHUNKS ? [SAY.leftOutEdit(run.locale, doc.title)] : [];
-  const safe = compared(run, doc, blocks, [...edits.keys()].sort((a, b) => a - b).flatMap((i) => edits.get(i)!), material);
+  const safe = compared(run, doc, blocks, [...edits.keys()].sort((a, b) => a - b).flatMap((i) => (again ? ofItsOwn(blocks, blocks[i]!, edits.get(i)!, again === "shorter") : edits.get(i)!)), material);
   propose(run, doc, safe.edits, [...safe.notes, ...notes]);
 }
 

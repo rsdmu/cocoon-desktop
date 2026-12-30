@@ -254,6 +254,41 @@ describe("a line added on a small model", () => {
       return { calls: model.calls.length, set: said.changeSetId !== undefined };
     };
     for (const request of ["Make it friendlier", "Rends-la plus ferme", "Make it more formal", "Simplify it", "It's too long, one page at most, and keep our two requests"]) assert.ok((await box(request, back, "It is said another way here.")).calls > 1, request);
-    for (const request of ["Put « Hello everyone » at the top", "Sign it Lou", "Make sure the closing day is in it", "Replace hall with gym", "Move the short paragraph up", "Change « warmer » to « warm »", "Assure-toi que la date y est", "Correct the mistakes", "Is it polite enough? Make it warmer if not", "Translate this into English"]) assert.deepEqual(await box(request, back), { calls: 1, set: false }, request);
+    for (const request of ["Put « Hello everyone » at the top", "Sign it Lou", "Find a clearer subject", "Un titre plus court", "Make sure the closing day is in it", "Replace hall with gym", "Move the short paragraph up", "Change « warmer » to « warm »", "Assure-toi que la date y est", "Correct the mistakes", "Is it polite enough? Make it warmer if not", "Translate this into English"]) assert.deepEqual(await box(request, back), { calls: 1, set: false }, request);
+  });
+  it("too long: a letter no shorter is asked for again, and nothing that is no shorter is proposed", async () => {
+    const body = ["The rink is closed on Tuesday for the new boards, and the work will take the whole of the day.", "Please bring your skates and your sticks home before then, so that the workers have room to move."];
+    const blocks = ["Hello everyone,", ...body, "Thank you.", "Lou"].map((text, i) => p(`b${i + 1}`, text));
+    const texts = blocks.map((block) => block.runs[0].text);
+    const ask = async (request, content, ...answers) => {
+      const model = large(...answers);
+      const box = setup({ model });
+      const doc = box.start(content);
+      const said = await box.ask(request, { docId: doc.id });
+      const changes = said.changeSetId ? box.docs.changeSets(doc.id).at(-1).changes.map(({ op }) => op.block?.runs.map(({ text }) => text).join("") ?? op.op) : [];
+      return { calls: model.calls.length, changes, text: said.text };
+    };
+    const letter = { kind: "text", blocks };
+    const short = ["The rink is closed all Tuesday for the new boards.", "Please take your skates and sticks home before then."];
+    const joined = [texts[0], `${body[0]} ${body[1]}`, ...texts.slice(3)].join("\n\n");
+    for (const request of ["It's too long, one page at most", "Raccourcis-la", "Make it shorter"]) {
+      // Two paragraphs joined, or the title on top: as long as before.
+      for (const back of [texts.join("\n\n"), joined, `# Untitled document\n\n${texts.join("\n\n")}`]) {
+        const { calls, changes } = await ask(request, letter, back, ...short);
+        assert.deepEqual([calls, changes], [3, short], request);
+      }
+      // One word less is an answer.
+      assert.equal((await ask(request, letter, texts.join("\n\n").replace("the whole of the day", "all day"))).calls, 1, request);
+      // Nothing shorter the second time: it is said, and nothing is proposed.
+      const none = await ask(request, letter, joined, `${body[0]} Really.`, body[1]);
+      assert.deepEqual(none.changes, [], request);
+      assert.match(none.text, /no change to propose|aucune modification/);
+    }
+    // For the manner, the same words in the same order are the same letter; other words are not.
+    assert.ok((await ask("Make it friendlier", letter, joined, "Hi all, the rink takes Tuesday off for its new boards.")).calls > 1);
+    assert.equal((await ask("Make it friendlier", letter, texts.join("\n\n").replace("Please bring", "Could you please bring"))).calls, 1);
+    // An email comes back with its subject.
+    const email = { kind: "email", email: { to: [], cc: [], subject: "Rink closed", blocks } };
+    assert.deepEqual((await ask("Make it shorter", email, `Subject: Rink closed\n\n${texts.join("\n\n")}`, ...short)).changes, short);
   });
 });
