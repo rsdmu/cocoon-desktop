@@ -5,10 +5,10 @@ name: Known Holes in the Parts We Ship
 on:
   pull_request:
     branches: [main]
-    paths: [package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
+    paths: [package-lock.json, packaging/windows/package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
   push:
     branches: [main]
-    paths: [package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
+    paths: [package-lock.json, packaging/windows/package-lock.json, packaging/requirements.txt, osv-scanner.toml, .github/workflows/known-holes.yml]
   schedule:
     - cron: "20 6 * * 1"
 
@@ -31,4 +31,4 @@ jobs:
           echo "${OSV_SHA256}  osv-scanner" | sha256sum --check
           chmod +x osv-scanner
       - name: JavaScript and Python parts
-        run: ./osv-scanner scan source --lockfile package-lock.json --lockfile packaging/requirements.txt
+        run: ./osv-scanner scan source --config osv-scanner.toml --lockfile package-lock.json --lockfile packaging/windows/package-lock.json --lockfile packaging/requirements.txt
