@@ -167,10 +167,17 @@ const AGAIN = new RegExp(
 const N_REMINDER = /\b(?:follow-?up|reminder|rappel|relance)\b/;
 const TOTAL = /\b(?:totals?|totaux|sums?|somme|sommes|subtotals?|sous-total|sous-totaux|average|averages|moyennes?|formulas?|formules?|calculate|calcule[rz]?|column|colonne|row|ligne|cell|cellule)\b/;
 
+/** « Redo » alone gives back what was undone; with the sums, it is work. */
+const REDO_SUMS = "(?:redo|rework|rerun) (?:(?:the|these|those|all|my|its) ){0,2}(?:math|maths|numbers|figures|calculations?|amounts?)";
+const REDOES_SUMS = new RegExp(`(?:^|[.,;:!]\\s*|\\b(?:and|then)\\s+)(?:now,? )?${REDO_SUMS}\\b`);
+
 /** What is only ever done to rows and columns: « sort by date », « arrondis les prix », « garde seulement les impayées ». */
-const SHEET_WORK = new RegExp(String.raw`(?:^|[.,;:!]\s*|\b(?:and|then|et|puis)\s+)(?:${[
+const SHEET_WORK = new RegExp(String.raw`(?:^|[.,;:!]\s*|\b(?:and|then|et|puis)\s+)(?:(?:now|maintenant),? )?(?:${[
   "(?:re)?sort(?! of)", "alphabeti[sz]e", "order (?:the|these|those|this|them|it|by|my|rows|from)", "(?:rank|round|group)(?! \\d)", "multiply", "divide", "subtract", "deduct", "convert", "fill(?! me)", "rename(?! (?:the |this |my )?(?:file|folder)s?\\b)", "split", "separate", "swap", "merge", "combine", "duplicate", "filter", "(?:keep|show|leave) only", "only (?:keep|show)",
   "(?:re)?tri(?:e[rz]?)", "(?:re)?classe[rz]?", "(?:arrondi|converti|rempli|multipli|interverti)(?:[rst]?|ssez|e[rz]?|ssons)", "divise[rz]?", "soustra(?:i[st]|ire|yez)", "complete[rz]?", "renomme[rz]?(?! (?:le |ce |mon |les |mes )?(?:fichier|dossier)s?\\b)", "(?:re)?groupe[rz]?", "separe[rz]?", "inverse[rz]?", "fusionne[rz]?", "combine[rz]?", "duplique[rz]?", "filtre[rz]?", "(?:garde|laisse|montre|affiche)[rz]? (?:seulement|uniquement|juste)",
+  // « Redo the math for 55 people », « now mark the ones under 30% ». « Mark is late » and « Marc est en retard » are about somebody.
+  "(?:re-?calculate|re-?compute)", REDO_SUMS, "(?:mark|flag) (?:the|those|these|all|every|each|them|rows|lines|cells)",
+  "recalcule[rz]?", "(?:refai(?:s|re)|refaites) (?:(?:tous|toutes|les|le|mes|ces|ses) ){0,2}(?:calculs?|chiffres|montants?|comptes?)", "(?:marque|signale)[rz]?(?:-moi)? (?:les|la|le|ceux|celles|celui|celle|tous|toutes|chaque)",
 ].join("|")})\b`);
 
 export interface IntentInput {
@@ -220,7 +227,7 @@ function decided(input: IntentInput): Job {
   const onText = kind === "text" || kind === "email";
   const asks = /\?\s*$/.test(whole);
   const retitles = kind === "email" && FIND_SUBJECT.test(t);
-  const wished = retitles || (Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole)))));
+  const wished = retitles || ((kind ?? file) === "sheet" && !asks && REDOES_SUMS.test(t)) || (Boolean(kind ?? file) && !asks && (WANT_DONE.test(whole) || DONT.test(whole) || (onText && (LACKS.test(whole) || NEED_PLACED.test(whole)))));
   // « Could we have a title on this? » is asked politely. « Il faut une signature ? » is a question.
   const part = onText && NEED_PART.test(whole) && (!asks || /^(?:can|could|may|puis-je|pourrais-je|peut-on|pourrait-on|on peut|je peux)\b/.test(whole));
   const said = kind && kind !== "source" ? saidOf(input.text) : null;
