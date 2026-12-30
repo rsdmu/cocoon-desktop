@@ -102,7 +102,11 @@ describe("Word", () => {
     const bare = (list) => list.map(({ id, author, ...b }) => b);
     assert.deepEqual(bare(again.content.blocks), bare(blocks));
     const [was, is] = [unzipSync(fs.readFileSync(source)), unzipSync(fs.readFileSync(receipt.targetPath))];
-    for (const name of Object.keys(was)) if (name !== "word/document.xml") assert.deepEqual(is[name], was[name], name);
+    // The small picture of the first page and the list of headings show the old words: they go, and Word makes them again.
+    const small = ["docProps/thumbnail.jpeg", "_rels/.rels", "docProps/app.xml"];
+    for (const name of Object.keys(was)) if (name !== "word/document.xml" && !small.includes(name)) assert.deepEqual(is[name], was[name], name);
+    assert.equal(is[small[0]], undefined);
+    assert.match(Buffer.from(is[small[2]]).toString(), /<Application>Microsoft Macintosh Word<\/Application>/);
     assert.deepEqual(receipt.unsupportedWarnings, []);
   });
 

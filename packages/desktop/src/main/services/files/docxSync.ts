@@ -2,6 +2,7 @@ import type { Images } from "@cocoon/gateway";
 import type { Bilingual, Block } from "@cocoon/shared";
 import { atomsOf, viewDocx, type Unit } from "./docxRead.js";
 import { carry, movable, type OldParagraph } from "./docxCarry.js";
+import { heldBy, letGo } from "./docxGone.js";
 import { inOrder } from "./docxMatch.js";
 import { newTable, syncTable } from "./docxTable.js";
 import { baseLook, newChars, pictureRun, setAlign, setKind, setRuns, type Carried, type TextBlock } from "./docxWrite.js";
@@ -55,8 +56,10 @@ function carriedBy(units: Unit[], blocks: Block[], unitOf: (b: Block) => Unit | 
  * Makes a Word file say what the workspace says. Blocks are found again by their id; what did not
  * change is not touched, so styles, headers, pictures and comments stay as they were.
  */
-export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Images, fresh = false): { bytes: Buffer; warnings: Bilingual[] } {
+export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Images, { fresh = false, marked = false } = {}): { bytes: Buffer; warnings: Bilingual[] } {
   const { pack, units } = viewDocx(bytes, key);
+  // With its changes marked, the file shows what was taken out: its notes and pictures stay with it.
+  const held = fresh || marked ? null : heldBy(pack);
   if (fresh) for (const node of [...pack.body.children]) if (isElement(node) && node.name === "w:p") detach(node);
   const turnedBefore = turned(pack.body);
   const byId = new Map(units.map((u) => [u.block.id, u]));
@@ -152,7 +155,18 @@ export function syncDocx(bytes: Buffer, key: string, blocks: Block[], images: Im
   finish(pack.body, added);
   // Whole paragraphs that changed places can turn a comment around: its two ends change places too.
   for (const [end, start] of turned(pack.body)) if (!turnedBefore.has(end)) swap(end, start);
+  if (held) letGo(pack, held, (title) => titleNow(title, units, blocks));
   return { bytes: pack.save(), warnings: [...warnings] };
+}
+
+const wordsOf = (block: Block): string => (isText(block) ? block.runs.map((run) => run.text).join("").trim() : "");
+
+/** The title of a file is often its first line. When that line was changed or taken out, so is the title. */
+function titleNow(title: string, units: Unit[], blocks: Block[]): string | null {
+  const line = title && units.find(({ block }) => wordsOf(block) === title);
+  if (!line || blocks.some((block) => wordsOf(block) === title)) return null;
+  const now = blocks.find(({ id }) => id === line.block.id);
+  return now ? wordsOf(now) : "";
 }
 
 function swap(first: XmlElement, second: XmlElement): void {
