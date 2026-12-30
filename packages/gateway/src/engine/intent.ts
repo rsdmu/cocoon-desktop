@@ -80,7 +80,7 @@ const WORKS_OUT = new RegExp(
 /** « Split 90 $ between Ana and Ben, show it with a total line »: only a table has such a line. */
 const TOTAL_LINE = /\b(?:with|and|add|includ(?:e|ing)|avec|et|ajoute[rz]?|inclu\w*) (?:an? |the |une |la )?(?:totals? (?:line|row)|(?:line|row) (?:for|with|of) the totals?|(?:ligne|rangee) (?:de |du |des |pour le |avec le )?tota(?:l|ux))\b/;
 /** « Draft an invitation: … », « make a poster », beside a letter: a text of its own. A list, a title or a line is for the letter. */
-const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte) (?:to|for|a|aux?|pour) )`;
+const OWN = String.raw`(?:(?:invitations?|speech|toast|flyers?|posters?|signs?|cards?|posts?|ads?|biography|bio|recipes?|discours|affiches?|cartes?|annonces?|publications?|recettes?|poems?|story|stories|songs?|poemes?|histoires?|contes?|chansons?)\b|(?:message|note|text|mot|texte)(?: (?:de|d'|of|in|en) ${COUNT}(?:lines?|sentences?|words|lignes?|phrases?|mots))?(?: (?:to|for|a|aux?|pour|that says|saying|qui dit|disant) | ?: )|thank[- ]you(?: note| message| card)? (?:to|for) )`;
 const OWN_TEXT = new RegExp(`^(?:${MAKE.source})(?:[- ](?:moi|nous|me|us))? ${COUNT}${DESCRIBED}${OWN}`);
 /** « I need a poster for the open house » asks for the same thing. */
 const NEED_OWN = new RegExp(`^${naming(new RegExp(OWN)).source}`);

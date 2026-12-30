@@ -1,4 +1,5 @@
 import { leaning, type LocalModel } from "@cocoon/harness";
+import { isOfWords } from "./asides.js";
 import { clip, fold, listOf, stem, words } from "./language.js";
 import { saidOf } from "./orders.js";
 
@@ -24,7 +25,7 @@ const QUOTED = /[«“"][^«»“”"]+[»”"]/;
 
 const about = (text: string): string[] => words(text).filter((word) => (word.length > 1 || /\d/.test(word)) && !HELP.has(word));
 const root = (word: string): string => (/\d/.test(word) ? word : stem(word).slice(0, 5));
-const rootsOf = (text: string): Set<string> => new Set(about(text).filter((word) => !TIME.has(word) && !/^\d{1,2}$/.test(word)).map(root));
+export const rootsOf = (text: string): Set<string> => new Set(about(text).filter((word) => !TIME.has(word) && !/^\d{1,2}$/.test(word)).map(root));
 
 /** « Write to Lise », and Lise is in the file. */
 const namesOf = (text: string): string[] => (text.match(/\p{Lu}(?<=\S\s+\p{Lu})[\p{L}-]+/gu) ?? []).flatMap(about);
@@ -86,11 +87,22 @@ const A_WORK = /(?:^|\s)(?:[Ww]ho (?:wrote|painted|composed)|[Qq]ui a (?:écrit|
 /** Done with an office, a club or a shop, or said in a letter: a file may well say how. */
 const WITH_SOMEONE = /\b(?:apply|register|enrol\w*|sign|join|cancel|renew|book|reserve|pay|claim|file|submit|request|report|contact|reach|return|get|obtain|receive|access|enter|complain\w*|complaint|refund|appeal|vote|refer|qualify|inscri\w*|annul\w*|renouvel\w*|reserv\w*|pay\w*|reclam\w*|demand\w*|signal\w*|contact\w*|joindre|retourn\w*|rembours\w*|obten\w*|avoir|recevoir|plainte|adher\w*|resili\w*|permi[st]|permits?|licen[cs]es?|licences?|keys?|cles?|cards?|cartes?|forms?|formulaires?|appointments?|rendez-vous|deposits?|depots?|transfers?|virements?|cop(?:y|ies?)|motions?|offers?|offres?|propos\w*|changes?|changements?|modifications?|exceptions?|donations?|dons?)\b/;
 
+/** The part of the words of a text, 0 to 1, that is in what is known: small words, days and figures say nothing. */
+export function heldBy(known: string): (words: string) => number {
+  const there = rootsOf(known);
+  return (words) => {
+    const own = [...rootsOf(words)];
+    return own.length ? own.filter((one) => there.has(one)).length / own.length : 0;
+  };
+}
+
 /**
  * « How do I boil an egg? », with a report open: a question that stands on its own, and no word of it is in what the
  * person was reading. Given the report, a model speaks of the report. In doubt, the file stays.
  */
 export function standsAlone(request: string, known: string): boolean {
+  const held = heldBy(known);
+  if (isOfWords(request, (words) => held(words) > 0)) return true;
   const text = fold(request).trim().replace(/^(?:(?:hey|hi|hello|ok|okay|so|and|by the way|quick question|please|bonjour|salut|allo|sinon|au fait|alors|dis|et)[,:! ]+)+/, "");
   if (!(GENERAL.test(text) || A_WORK.test(request.trim())) || WITH_SOMEONE.test(text) || QUOTED.test(text) || REFERS.test(text.replace("does it take", "")) || SOMEONE.test(text)) return false;
   const there = rootsOf(known);

@@ -1,0 +1,62 @@
+import { writesToSomeone } from "@cocoon/harness";
+import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isTextOfItsOwn, mayBeOfElsewhere } from "./asides.js";
+import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
+import { fold } from "./language.js";
+import { docSource } from "./material.js";
+import { history, type Run } from "./run.js";
+
+/** What a request has to do with the text that is open on the left: a good part of what is asked has nothing to do with it. */
+
+/** The last question of the conversation and its answer. */
+export const lastWords = (run: Run): string => history(run).slice(-2).map((turn) => turn.content).join("\n");
+
+const openIn = (run: Run): string => (run.doc ? docSource(run.doc, run.locale).passages.map(({ text }) => text).join("\n") : "");
+const isText = (run: Run): boolean => run.doc?.content.kind === "text" || run.doc?.content.kind === "email";
+const pointsNowhere = ({ input: { shortcut, attachments, selection } }: Run): boolean => !shortcut && !attachments?.length && !selection?.text.trim();
+
+/** A question of its own is answered as if nothing was open and nothing was said. */
+export const isApart = (run: Run): boolean => pointsNowhere(run) && standsAlone(run.request, [openIn(run), lastWords(run)].join("\n"));
+
+/** Beside a draft that Cocoon wrote, « give me three ideas for a team lunch » and « and for a birthday? »: the draft is not read for these. */
+export function isBesideDraft(run: Run): boolean {
+  if (run.doc?.origin !== "draft" || !isText(run) || !pointsNowhere(run)) return false;
+  const held = heldBy(openIn(run));
+  const holds = (words: string): boolean => held(words) > 0;
+  const asked = history(run).filter(({ role }) => role === "user").map(({ content }) => content);
+  let at = asked.length;
+  for (let text = run.request; ; text = asked[--at]!) {
+    if (isOfWords(text, holds) || isOfAnything(text, holds)) return true;
+    if (!at || !goesOnBeside(text, holds)) return false;
+  }
+}
+
+/** The open text is read first; if it says nothing of the question, is there an answer without it? */
+export function mayDoWithout(run: Run): boolean {
+  if (!run.doc || !pointsNowhere(run)) return false;
+  const held = heldBy(openIn(run));
+  // « Which room did we choose? »: they said it here, ten messages ago.
+  return Boolean(run.here?.size) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), (words) => held(words) > 0);
+}
+
+const A_FEW_LINES = /\b(?:an?|one|two|three|four|a few|some|une?|deux|trois|quatre|quelques) (?:short |petite?s? )?(?:lines?|words|sentences?|lignes?|mots|phrases?)(?= (?:to|for|à|a|aux?|pour) )/i;
+const WRITES = /^(?:(?:please|now|then|and|also|ok|okay|maintenant|et|puis|alors|(?:can|could|would) you|(?:peux|pourrais)-tu|(?:pouvez|pourriez)-vous)[, ]+)*(?:write|draft|compose|send|ecris|ecrivez|ecrire|redige[rz]?|envoie|envoyez)\b/;
+const TO = /\s(?:to|for|à|aux?|pour|a(?= (?:(?:mon|ma|mes|notre|nos|la)(?!\p{L})|\p{Lu}|l['’]))) ((?:(?:my|our|the|mon|ma|mes|notre|nos|le|la|les) |l['’])?[\p{L}'’-]+(?:\.? \p{Lu}[\p{L}'’-]+)*)/u;
+const INSIDE = /\b(?:in|into|under|after|before|dans|sous|apres|avant) (?:the|this|my|le|la|l'|ce|cet|cette|mon|ma)\b|\b(?:at the (?:top|end|bottom|start|beginning)|a la fin|au debut|in (?:there|here)|somewhere|la-dedans|quelque part)\b/;
+
+/** « Write to my sister that I will be late », beside a report that does not speak of her: words for somebody else, in a text of their own. */
+function writesElsewhere(request: string, held: (words: string) => number): boolean {
+  const text = request.replace(A_FEW_LINES, "a message");
+  const said = fold(text).trim();
+  // « Write to Mr. Roy instead », « … about it »: the open text is what is sent.
+  if (!WRITES.test(said) || INSIDE.test(said) || OF_BEFORE.test(said.replace(/^(?:also|aussi)\b/, "")) || !writesToSomeone(text)) return false;
+  const whom = TO.exec(text)?.[1];
+  // « Pour les remercier »: whoever they are, they are not named here.
+  return whom !== undefined && !/^(?:l[ea]s? |l['’])\S+[ei]r$/.test(whom) && held(whom) === 0;
+}
+
+/** Work that would only spoil the open text: it is done as if nothing was open. */
+export function leavesOpenText(run: Run): boolean {
+  if (!isText(run) || !pointsNowhere(run) || run.input.command || run.input.changes) return false;
+  const held = heldBy(openIn(run));
+  return bringsItsText(run.request, held) || writesElsewhere(run.request, held) || (!INSIDE.test(fold(run.request)) && isTextOfItsOwn(run.request, rootsOf, held));
+}

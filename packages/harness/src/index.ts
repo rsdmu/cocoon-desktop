@@ -12,7 +12,7 @@ export { leaning } from "./check/judge.js";
 export { withoutThinking } from "./check/leftover.js";
 export { agrees, isExact } from "./check/match.js";
 export { askedLanguage, isElsewhere, languageOf, otherLanguage, SMALL_WORDS } from "./understand/language.js";
-export { leftUnfilled } from "./understand/pasted.js";
+export { leftUnfilled, marked } from "./understand/pasted.js";
 export { understand } from "./understand/index.js";
 export { writesToSomeone } from "./understand/someone.js";
 export { isClosing, isGreeting } from "./recipes/ending.js";
