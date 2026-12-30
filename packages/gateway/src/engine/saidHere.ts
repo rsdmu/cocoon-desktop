@@ -37,11 +37,14 @@ export function toldThenAsked(request: string): { told: string; asked: string } 
   return first > 0 ? { told: all.slice(0, first).join(" "), asked: all.slice(first).join(" ") } : { told: "", asked: request };
 }
 
-const ASKS_AMOUNT = /\b(?:pay|pays|owes?|costs?|fees?|price|prices|charge[sd]?|spend|how much|combien|coute\w*|couter\w*|paie\w*|paye\w*|payer|doit|doivent|prix|tarif)\b/;
+const ASKS_AMOUNT = /\b(?:pay|pays|owes?|costs?|fees?|price|prices|charge[sd]?|spend|how much|combien|coute\w*|couter\w*|paie\w*|paye\w*|payer|doit|doivent|prix|tarif|totals?|sum|in all|altogether|en tout|somme)\b/;
 const AN_AMOUNT = /\$\s?\d|\d\s?\$|\b\d+(?:[.,]\d+)? (?:dollars?|cents?|euros?)\b|\b(?:is|are|est|sont) (?:free|gratuite?s?)\b/;
 /** « Write to him », « écris-lui »: somebody of before, who has no name here. */
 const SOMEONE = /\b(?:he|she|him|her|them|they|lui|leur|elle|(?<!-t-)il)\b/;
 const NAMES_SOMEBODY = /(?<=\S\s)(?:(?:Mr|Mrs|Ms|Dr|M|Mme|Mlle|Me)\.? )?(?!(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|January|February|March|April|May|June|July|August|September|October|November|December)\b)\p{Lu}\p{Ll}{2,}/u;
+
+/** « What do I pay? », beside a text that has amounts of its own: it is read. */
+export const asksAmountOf = (request: string, open: string): boolean => ASKS_AMOUNT.test(fold(request)) && AN_AMOUNT.test(open);
 
 /** « Écris-lui… »: somebody they told of by name, earlier in this conversation. */
 export const toldOfSomebody = (run: Run): boolean => saidHere(run, true).some((line) => NAMES_SOMEBODY.test(line));
