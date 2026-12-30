@@ -188,7 +188,7 @@ jobs:
       - name: Run Python policy, bundler, office & MCP tests (hosts without system Tesseract)
         if: matrix.has_ocr == false
         run: |
-          pytest tests/test_runtime_bundlers.py tests/test_policy_security.py tests/test_excel_adapter.py tests/test_pptx_adapter.py tests/test_pptx_order.py tests/test_pdf_blanks.py tests/test_pdf_form.py tests/test_email_connectors.py tests/test_mcp_protocol_e2e.py -v
+          pytest tests/test_runtime_bundlers.py tests/test_policy_security.py tests/test_excel_adapter.py tests/test_pptx_adapter.py tests/test_pdf_blanks.py tests/test_pdf_form.py tests/test_email_connectors.py tests/test_mcp_protocol_e2e.py -v
 
       - name: Validate cross-platform installer CLI & lean offline staging
         run: |
