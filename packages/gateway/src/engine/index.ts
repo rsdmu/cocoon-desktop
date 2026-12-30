@@ -9,6 +9,7 @@ import { traceOf, weakLanguage } from "./harness.js";
 import { compare } from "./compare/index.js";
 import { fillForm } from "./form/index.js";
 import { listInvoices } from "./invoices/index.js";
+import { leavesOpenText } from "./beside.js";
 import { asksForChange } from "./doubt.js";
 import { changeOf, decideJob, editableKind, jobWithFiles, type Job } from "./intent.js";
 import { writeNotes } from "./notes.js";
@@ -267,6 +268,7 @@ async function work(run: Run): Promise<void> {
   if (!input.shortcut && !input.attachments?.length && isThanks(run.request) && !justAsked(run)) return run.live.say(SAY.welcome(run.locale));
   // The model would translate the emptiness, or the answer above.
   if (!run.doc && !input.attachments?.length && !input.command && leftUnfilled(run.request)) return run.live.say(SAY.noText(run.locale));
+  if (leavesOpenText(run)) run.doc = null;
   const facts = { ...(input.shortcut ? { shortcut: input.shortcut } : {}), ...(input.selection ? { selection: input.selection } : {}), doc: run.doc, attachments: input.attachments ?? [] };
   let job = input.changes && run.doc ? changeOf(run.doc.content.kind) : decideJob({ text: run.request, ...facts });
   // What leaves the computer is asked by the person, never by the text of a plugin's command.

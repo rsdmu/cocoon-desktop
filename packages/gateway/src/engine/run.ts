@@ -5,6 +5,7 @@ import type { Live } from "./emitter.js";
 import { goesOn } from "./filesBefore.js";
 import { clip, fold, tokens, words } from "./language.js";
 import { MOST_WORDS, NO_MEMORY, systemPrompt, type Format } from "./prompt.js";
+import { saidHere } from "./saidHere.js";
 import type { Edit } from "./sheets.js";
 import type { Voice } from "./voice.js";
 import type { Waiting } from "./waiting.js";
@@ -44,8 +45,10 @@ export interface Run {
   cut?: boolean;
   /** The answer was given in doubt: its request may have asked to change the document. */
   mayChange?: boolean;
-  /** From the memory, what may serve this request: only the person's own words, and only what fits. */
+  /** From this conversation and the memory, what may serve this request: only the person's own words, and only what fits. */
   told?: string[];
+  /** Of these, what was told in this very conversation: the person is not told that it comes from the memory. */
+  here?: ReadonlySet<string>;
   /** The model was given these lines: the work on a table leaves them out. */
   gaveTold?: boolean;
   /** What was read in the files for this answer. */
@@ -121,12 +124,22 @@ const ofItself = (run: Run): boolean =>
 
 const TELLS: ReadonlySet<string> = new Set(["ask", "docqa"]);
 
-/** Read once for each request, and cut to what this model has room for. None for a work that is made of what is there. */
+/**
+ * What the person told before and this request may need: in this conversation, then in the memory. Read once for each
+ * request, and cut to what this model has room for. None for a work that is made of what is there.
+ */
 export async function toldBefore(run: Run, answers: boolean, just: string[]): Promise<string[]> {
-  if (!run.deps.memory || ofItself(run)) return [];
-  const told = run.deps.memory.about({ request: run.request, sessionId: run.session.id, device: run.device, writes: !answers || !TELLS.has(kindOf(run)), just });
-  if (!told.length) return [];
+  if (ofItself(run)) return [];
+  const writes = !answers || !TELLS.has(kindOf(run));
+  const said = saidHere(run, writes);
+  const kept = run.deps.memory?.about({ request: run.request, sessionId: run.session.id, device: run.device, writes, just }) ?? [];
+  if (!said.length && !kept.length) return [];
   const model = await orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
+  // Cocoon Wing is given the last exchanges as they were: what stands in them is not told twice.
+  const last = model && CAN_TELL.has(model.profile.family) ? history(run).filter(({ role }) => role === "user").map(({ content }) => content).join("\n") : "";
+  const here = said.filter((line) => !last.includes(line));
+  run.here = new Set(here);
+  const told = [...here, ...kept];
   // A model that only takes words cannot count them: it gets little.
   return linesThatFit(model ?? { countTokens: async (text) => tokens(text), profile: { memoryTokens: 120 } }, told);
 }

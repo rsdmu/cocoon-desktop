@@ -86,12 +86,14 @@ function writtenIn({ live: { message }, deps: { docs, sessions }, locale }: Run)
 export function tellOfMemory(run: Run): void {
   const { deps: { memory }, live: { message, closed }, input, session, device, locale } = run;
   if (!memory || closed) return;
-  if (run.told?.length && run.gaveTold) {
+  // What was told in this conversation is no news from the memory.
+  const told = (run.told ?? []).filter((line) => !run.here?.has(line));
+  if (told.length && run.gaveTold) {
     const given = [input.text, ...session.messages.filter(({ id }) => id !== message.id).map(({ text }) => text), ...(run.doc ? docSource(run.doc, locale).passages.map(({ text }) => text) : []), ...(run.read ?? [])].join("\n");
-    const used = memory.standing({ told: run.told, written: writtenIn(run), given });
+    const used = memory.standing({ told, written: writtenIn(run), given });
     if (used.length) message.used = used;
     // A line on how to write goes with each text: it stands in the list of what was done, not under the answer.
-    const followed = run.wrote ? run.told.filter(isOnWriting) : [];
+    const followed = run.wrote ? told.filter(isOnWriting) : [];
     if (followed.length) run.live.mark(run.live.step("read", STEP.memory, followed.join(" · ")), "done");
   }
   if (input.command || input.changes || message.remembered || session.messages.some(({ offer }) => offer)) return;
