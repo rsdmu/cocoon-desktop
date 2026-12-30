@@ -3,6 +3,7 @@ import { choose, fence, numberSources } from "./context.js";
 import { DeckReader, asksNotes } from "./deck.js";
 import { beforeOf, deckEdits, deckLines, drawingsGone, slideEdits, wantsWithout } from "./deckChange.js";
 import { isPreamble, textOf } from "./draft.js";
+import { besidesEnsuring } from "./ensure.js";
 import { onlyNew } from "./givenBack.js";
 import { familyOf, giveAnswer, sayDoubts, viaHarness, writesAgain } from "./harness.js";
 import { aboveLastWords, aboveTheClosing, ofItself } from "./itself.js";
@@ -270,6 +271,8 @@ async function editChecked(run: Run, doc: CanvasDoc, blocks: Block[], targets: n
   const texts = new Map(targets.map((i) => [blocks[i]!.id, part ?? blockText(blocks[i]!)]));
   const outcome = await viaHarness(run, {
     sources: material.sources,
+    // « Make sure the letter is polite » names a letter, and asks for none.
+    ...(besidesEnsuring(run.request) === null ? {} : { hint: "rewrite" as const }),
     target: {
       blocks: targets.map((i) => ({ id: blocks[i]!.id, text: texts.get(blocks[i]!.id)!, kind: KIND[blocks[i]!.type] ?? "paragraph" })),
       ...(anywhere ? {} : { selected: targets.map((i) => blocks[i]!.id) }),
