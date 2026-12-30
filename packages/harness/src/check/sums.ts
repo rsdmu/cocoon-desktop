@@ -1,7 +1,7 @@
-import type { Brief, Fact } from "../types.js";
-import type { Placed } from "./match.js";
+import type { Brief, Fact, Span } from "../types.js";
+import { agrees, type Placed } from "./match.js";
 import { fold } from "./text.js";
-import { family, isYear, oneOf } from "./worked.js";
+import { CALLED, family, isYear, near, oneOf } from "./worked.js";
 
 /** What nobody can work out is held whatever is asked. */
 const NEVER_KNOWN: ReadonlySet<Fact["kind"]> = new Set(["email", "phone", "url"]);
@@ -246,4 +246,29 @@ export function freed(brief: Brief, facts: Fact[], all: Placed[], draft: string)
     }
   }
   return free;
+}
+
+/** With all the figures of a file two of them meet a wrong total by chance: these words count only for the parts that are named. */
+const ADDS_UP = oneOf("add(?:s|ed|ing)? up|adding|plus|additionn\\w*|cumul\\w*");
+/**
+ * « Boxes are $76, tape is $18 and covers are $54, so they add up to $148 »: the answer to a question on a file names the
+ * parts, each is in the file, and the total is theirs. Or it writes the calculation, or gives the number of each part.
+ */
+export function totalled(one: Placed, all: Placed[], facts: Fact[], brief: Brief, draft: string, sentence: Span): boolean {
+  const { fact } = one;
+  const own = family(fact);
+  if (brief.task.kind !== "docqa" || !fact.value || !own || fact.kind === "percent") return false;
+  const known = (f: Fact): boolean => facts.some((other) => agrees(f, other));
+  const isTotal = (parts: Fact[]): boolean => parts.length > 1 && near(sum(parts.map((f) => f.value!)), fact.value!.n);
+  const parts = all.filter((p) => p !== one && p.fact.value && family(p.fact) === own && known(p.fact));
+  const result = written(one, all, draft);
+  if (result !== undefined && near(result, fact.value.n)) return parts.length > 1;
+  const words = draft.slice(sentence.start, sentence.end);
+  const says = (text: string): boolean => CALLED.test(fold(text)) || ADDS_UP.test(fold(text));
+  if (!says(words) && !says(brief.sources.filter(({ n }) => !n).map(({ text }) => text).join("\n"))) return false;
+  const here = parts.filter(({ span }) => span.start >= sentence.start && span.end <= sentence.end);
+  if ([parts, here, parts.filter(({ span }) => span.end <= one.span.start)].some((some) => isTotal(some.map((p) => p.fact)))) return true;
+  const cited = new Set([...words.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+  const held = brief.sources.filter(({ n }) => n > 0 && cited.has(n)).map(({ text }) => facts.filter((f) => f.from === "source" && f.value && family(f) === own && f.sentence && text.includes(f.sentence)));
+  return held.length === cited.size && held.every((some) => new Set(some.map((f) => f.value!.n)).size === 1) && isTotal(held.map((some) => some[0]!));
 }

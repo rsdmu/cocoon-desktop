@@ -8,7 +8,7 @@ const FEW = 6;
 
 export const oneOf = (words: string): RegExp => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`);
 /** Without one of these, in the sentence or in the question, a sum is an accident: « the deposit is $95 ». */
-const CALLED = oneOf("less|fewer|more|below|above|short|shortfall|gap|differ\\w*|remain\\w*|left|leftover|leaves?|balance|reconcil\\w*|unexplained|total\\w*|sum|altogether|together|combined|in all|de moins|de plus|en moins|en plus|ecart|manque\\w*|differ\\w*|rest(?:e|ent|era|erait|ant|ants)|solde|en tout|somme|ensemble");
+export const CALLED = oneOf("less|fewer|more|below|above|short|shortfall|gap|differ\\w*|remain\\w*|left|leftover|leaves?|balance|reconcil\\w*|unexplained|total\\w*|sum|altogether|together|combined|in all|de moins|de plus|en moins|en plus|ecart|manque\\w*|differ\\w*|rest(?:e|ent|era|erait|ant|ants)|solde|en tout|somme|ensemble");
 const FELL = oneOf("fell|fall(?:s|en|ing)?|drop(?:s|ped)?|declin\\w+|decreas\\w+|down|lower|lost|loss|less|baiss\\w+|recul\\w*|diminu\\w+|chut\\w+|repli|moins|perd\\w*|perte");
 const EACH = oneOf("each|per|apiece|every|par|chaque|chacune?");
 /** A table says it once, above its figures: « in millions of dollars ». */
@@ -64,7 +64,8 @@ export function worked(fact: Fact, facts: Fact[], brief: Brief, sentence: string
   const n = fact.value?.n;
   const own = family(fact);
   if (!n || !own) return false;
-  const given = facts.filter((f) => f.from === "source" && f.value && !isYear(f));
+  // What the person told before is as good as a source.
+  const given = [...facts.filter((f) => f.from === "source"), ...(brief.told?.facts ?? [])].filter((f) => f.value && !isYear(f));
   const same = given.filter((f) => family(f) === own);
   const said = fold(sentence);
   if (FELL.test(said) && same.some((f) => f.value!.n === -n)) return true;
@@ -72,7 +73,7 @@ export function worked(fact: Fact, facts: Fact[], brief: Brief, sentence: string
   const scales = [...textOf(brief.sources.filter((s) => s.n)).matchAll(HEADED)].map((m) => SCALE[m[1]]);
   if (own !== "percent" && scales.some((by) => given.some((f) => f.kind === "number" && near(f.value!.n * by, n)))) return true;
   if (!COUNTS.has(brief.task.kind)) return false;
-  if (fact.kind === "money" && priced(fact, same, facts)) return true;
+  if (fact.kind === "money" && priced(fact, same, [...facts, ...(brief.told?.facts ?? [])])) return true;
   const asked = CALLED.test(textOf(brief.sources.filter((s) => !s.n)));
   const called = CALLED.test(said);
   return (called || asked) && added(fact, same, called && asked);
