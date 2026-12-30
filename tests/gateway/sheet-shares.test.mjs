@@ -38,6 +38,19 @@ describe("a result that was typed", () => {
       assert.deepEqual(left(typed(160 / 3, 160 / 3, 160 / 3))[0], ["B2", "B3", "B4"], `even parts are not what was asked: ${asked}`);
     }
   });
+  it("even parts that are asked for in such words stay, and an empty split shows no 0", () => {
+    const even = (asked, names, part, total, locale) => column(make(asked, "Person|Amount", [...names.map((name) => `${name}|${part}`), `Total|${total}`], locale), 1);
+    assert.deepEqual(even("Dinner was 80 dollars. Ana pays half and Ben the other half.", ["Ana", "Ben"], 40, 80), [40, 40, 80]);
+    assert.deepEqual(even("Partage 90 $ en trois parts égales : un tiers pour Lou, un tiers pour chacun des autres, Ana et Ben.", ["Lou", "Ana", "Ben"], 30, 90, "fr"), [30, 30, 30, 90]);
+    const asked = "Dinner was 90 dollars for Ana, Ben and Mia. Mia pays half of what each of the others pays.";
+    assert.deepEqual(even(asked, ["Ana", "Ben", "Mia"], 30, 90), [null, null, null, ""]);
+    for (const other of ["Mia pays double what the others pay", "Mia pays twice as much as the others", "Mia paie le double des autres", "Mia paie la moitié de la part des autres"]) assert.deepEqual(even(`Dinner was 90 dollars for Ana, Ben and Mia. ${other}.`, ["Ana", "Ben", "Mia"], 30, 90), [null, null, null, ""], other);
+  });
+  it("what somebody paid and nobody knows yet is not 0", () => {
+    const paid = (asked, locale) => column(make(asked, "Person|Paid", ["Lou|60", "Ben|30", "Mia|0"], locale), 1)[2];
+    for (const [asked, locale] of [["Lou paid 60, Ben paid 30, Mia will tell me tomorrow what she paid. Who owes what?"], ["Lou paid 60, Ben paid 30, Mia? Who owes what?"], ["Lou a payé 60, Ben 30, Mia va me dire combien. Qui doit quoi ?", "fr"]]) assert.equal(paid(asked, locale), null, asked);
+    assert.equal(paid("Lou paid 60 and Ben paid 30 for the three of us with Mia. Who owes what?"), 0);
+  });
   it("who paid nothing has 0, and the shares follow the nights", () => {
     const made = make("5 of us rented a hut: me (Ana), Tom, Luc, Ben and Mia. I paid the rent 600 and the wood 40, Tom paid the food 210. Mia came 1 night, we came 3. Who owes how much?",
       "Person|Nights|Share|Paid|Balance", ["Ana|3|196.15|=600+40|=D2-C2", "Tom|3|196.15|210|=D3-C3", "Luc|3|196.15|0|=D4-C4", "Ben|3|196.15|0|=D5-C5", "Mia|1|65.38|0|=D6-C6"]);

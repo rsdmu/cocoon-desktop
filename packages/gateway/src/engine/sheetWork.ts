@@ -2,7 +2,7 @@ import { cellText, columnName, newId, normalizeFormula, parseA1, parseInput, rec
 import { amountIn } from "./invoices/amounts.js";
 import { fold } from "./language.js";
 import type { Key, SheetAct } from "./sheetActs.js";
-import { cellsIn, countedTwice, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, nothingYet, rowsNamed, rowsOf, smallTable, sumsOfCells, tableAt, takenOnce, titlesOver, typedUnder, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
+import { cellsIn, countedTwice, forEachRow, forRow, guessed, isTotal, joined, mostlyWords, namesColumn, nothingYet, rowsNamed, rowsOf, smallTable, sumsOfCells, tableAt, takenOnce, titlesOver, typedUnder, unreadBeside, unreadIn, wholeSums, type Table } from "./sheetRows.js";
 import { changedBy, heldByOrder, inOrder, placeAfter, readingMoved, type NewOrder } from "./sheetSort.js";
 import { looksOf } from "./sheetLook.js";
 import { isSummed, missedBy, sumsBy, sumsFor, type ByName } from "./sheetTotals.js";
@@ -43,10 +43,16 @@ export class SheetWork {
   /** « B3 (to come) »: sorted by amounts, and holds none. */
   readonly last = new Set<string>();
 
-  /** `insisted`: the cells that the model was told about already, and writes again. */
-  constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode, private readonly insisted: ReadonlySet<string> = new Set()) {
+  /** `insisted`: the cells that the model was told about already, and writes again. `request`: the words of the person. */
+  constructor(private readonly before: Sheet[], private readonly home: Sheet, private readonly given: Set<number>, private readonly locale: LocaleCode, private readonly insisted: ReadonlySet<string> = new Set(), private readonly request = "") {
     this.sheets = before;
     this.base = before;
+  }
+
+  /** « CELL E1: Amount » in the same answer, over « Delivered on »: the column that is filled is taken for a free one. */
+  private retitled(sheet: Sheet, { startRow, startCol }: A1Range): boolean {
+    return this.acts.some((act) => act.act === "cell" && act.at.startCol === startCol && act.at.startRow < startRow && !act.value.startsWith("=") && this.named(act.sheet, false) === sheet
+      && typeof sheet.rows[act.at.startRow]?.[startCol]?.value === "string" && fold(act.value) !== fold(String(sheet.rows[act.at.startRow]![startCol]!.value)));
   }
 
   /** A line of this answer goes down over what a person typed under this title. */
@@ -148,7 +154,7 @@ export class SheetWork {
     if (formula && !own.rows.includes(at.startRow)) own = rowsNamed(formula).map((row) => this.beside(sheet, at, formula, row)).find((o) => o.rows.includes(o.written)) ?? own;
     const { written, reads, table, rows } = own;
     const typed = formula && !this.insisted.has(toA1(at.startRow, at.startCol)) ? typedUnder(sheet, rows, at.startCol) : undefined;
-    if (typed) return this.refuse(toA1(at.startRow, at.startCol), value, LINE.holdsWords(this.locale, cellText(typed, this.locale)));
+    if (typed && (this.retitled(sheet, at) || !namesColumn(this.request, sheet, at.startRow, at.startCol))) return this.refuse(toA1(at.startRow, at.startCol), value, LINE.holdsWords(this.locale, cellText(typed, this.locale)));
     const places: Placed[] = [];
     for (const row of rows) {
       const line = sheet.rows[row]!;

@@ -20,8 +20,12 @@ export const HALF_OF_OTHERS = /\b(?:half|moitie)\b[^.;:]{0,40}\b(?:others?|autre
 const TWICE = /\b(?:double|twice|half|moitie|deux fois|demi\w*)\b/;
 const THRICE = /\b(?:triple|three times|thrice|(?<!two )third|(?<!deux )tiers|trois fois)\b/;
 const TWO_THIRDS = /\b(?:two[- ]thirds|deux[- ]tiers)\b/;
-/** « A third of what each of the others pays »: even parts are not what was asked. */
-const NOT_EVEN = /\b(?:half|moitie|third|thirds|tiers|quarter|quart|double|twice|triple)\b[^.;:]{0,40}\b(?:others?|autres?)\b/;
+/** « A third of what each of the others pays », « le double des autres »: even parts are not what was asked. « Ben the other half » and « a third for each of the others » are even. */
+const NOT_EVEN = new RegExp([
+  "\\b(?:half|moitie|thirds?|tiers|quarter|quart|double|twice|triple|three times|deux fois|trois fois) ",
+  "(?:(?:of |de |du |d'|plus )?(?:what|as much|more|ce que?|the (?:amount|share|part)|la part|montant|part)\\b[^.;:]{0,30}\\b(?:others?|autres?)\\b",
+  "|(?:of )?(?:the others?|des autres|les autres|(?:the|each|any|every) other(?: one| person)?)\\b(?! (?:half|third|quarter|moitie|tiers|quart)))",
+].join(""));
 const FOURFOLD = /\b(?:four times|quarter|quart|quatre fois)\b/;
 export const SUB = /^\W*(?:sub-?total|sous-total)/;
 export const REDUCED = /\b(?:discount|rebate|rabais|remise|reduction|escompte)\b/;

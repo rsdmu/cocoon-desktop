@@ -192,6 +192,15 @@ describe("a formula over what a person typed", () => {
     assert.deepEqual(wrong.map(({ ref, error }) => [ref, /holds “(.+?)”/.exec(error)?.[1]]), [["E1", "Delivered"], ["E2", "May 8"]]);
     assert.deepEqual(values[0].map((row) => row[4]), ["Delivered", "May 8", null, "May 7"]);
   });
+  it("goes over the place of a figure at once, and over words when the request names their column", () => {
+    const tasks = () => book([["Task", "Start", "End"], ["paint", "May 4", "May 8"], ["floor", "May 11", "May 12"]]);
+    const write = (sheets, lines, request) => { const work = new SheetWork(sheets, sheets[0], numbersIn(figures(sheets)), "en", new Set(), request); work.run(sheetActs(lines)); return work.settle().map(({ ref }) => ref); };
+    for (const typed of ["n/a", "-", "to calculate", "à venir", "28 $"]) assert.deepEqual(write(book([["Item", "Qty", "Total"], ["Lamp", 2, typed], ["Rug", 1, null]]), "FILL C2:C3: =B2*2", "add them up"), [], typed);
+    assert.deepEqual(write(tasks(), "FILL B2:B3: =C2", "the start is the same day as the end"), []);
+    assert.deepEqual(write(tasks(), "FILL B2:B3: =C2", "column B is the same as C"), []);
+    assert.deepEqual(write(tasks(), "FILL C2:C3: =B2", "how long is each one?"), ["C2"]);
+    assert.deepEqual(write(tasks(), "CELL C1: Days\nFILL C2:C3: =B2", "the days between start and end"), ["C1", "C2"], "its title is written over");
+  });
   it("is written when the model writes it again, and in a free column, or over figures, at once", () => {
     const insisted = new SheetWork(orders(), orders()[0], new Set(), "en", new Set(["E1", "E2"]));
     insisted.run(sheetActs("CELL E1: Amount\nFILL E2:E4: =C2"));

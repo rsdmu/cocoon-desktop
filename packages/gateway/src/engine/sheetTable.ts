@@ -269,7 +269,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
         totals.push({ row: r, col: c, value: cell.value, percent: format === "percent" });
         return { value: null, author: "cocoon", ...look };
       }
-      if ((cell.formula && dated.has(c)) || (cell.value === 0 && saysWhoPaid(grid, c, given))) return { ...cell, ...look, author: "cocoon" };
+      if ((cell.formula && dated.has(c)) || (cell.value === 0 && saysWhoPaid(grid, c, given) && !isToCome(line[0]!, said))) return { ...cell, ...look, author: "cocoon" };
       const parts = c > 0 && line.length === 2 && !cell.formula && typeof cell.value === "number" && apart(line[0]!, cell.value);
       if (parts || (!ordinal && !known(cell, given) && !(cell.value === 1 && QUANTITY.test(fold(grid[0]![c] ?? ""))))) {
         lost.push({ ref: toA1(r, c), formula: plain, error: "", cell: { ...cell, ...look, author: "cocoon" } });
@@ -374,6 +374,13 @@ function timetables(grid: string[][]): Set<number> {
 const PAID = /\b(?:paid|paye\w*|verse\w*|advanced|avance\w*)\b/;
 const saysWhoPaid = (grid: string[][], c: number, given: Set<number>): boolean =>
   PAID.test(fold(grid[0]![c] ?? "")) && grid.slice(1).filter((line) => !PLAIN_TOTAL.test(fold(line[0] ?? "")) && [...numbersIn(line[c] ?? "")].some((n) => n > 1 && given.has(n))).length > 1;
+
+/** « Mia will tell me what she paid », « Tom? »: nobody knows it yet, and it is not 0. */
+const LATER_ON = /\b(?:will (?:tell|say|send|let|check|confirm)|(?:don't|do not|doesn't|does not) know|not sure|no idea|(?:va|vont) (?:me |nous )?(?:dire|envoyer|confirmer|verifier)|(?:me|nous) (?:dira|diront|enverra|confirmera)|(?:sais|sait|savons) pas|pas sure?|aucune idee|to be confirmed|a confirmer)\b/;
+function isToCome(name: string, words: string): boolean {
+  const [said, who] = [fold(words).replace(/’/g, "'"), fold(name).replace(/\*/g, "").trim()];
+  return LATER_ON.test(said) || (who.length > 1 && said.includes(`${who}?`)) || said.includes(`${who} ?`);
+}
 
 /** « =40 », « =35-0 »: a figure, not a calculation. */
 const ONE_FIGURE = /^=\s*(-?\d+(?:\.\d+)?)(?:\s*[-+]\s*0|\s*[*/]\s*1)?$/;

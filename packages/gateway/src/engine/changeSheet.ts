@@ -60,7 +60,7 @@ export async function editSheet(run: Run, doc: CanvasDoc): Promise<void> {
     const written = sheetActs(full);
     const told = first.wrong.map((w) => w.ref);
     const acts = mended(first.acts, written, told);
-    const work = new SheetWork(sheets, sheet, given, voice.locale, writtenAgain(told, written));
+    const work = new SheetWork(sheets, sheet, given, voice.locale, writtenAgain(told, written), run.request);
     work.run(acts);
     return { full, acts, work, wrong: work.settle() };
   };

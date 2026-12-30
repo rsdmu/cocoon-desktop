@@ -126,6 +126,7 @@ describe("words that the request holds", () => {
     const [short, court] = [B("Hi,\nPickup is at 5:45. Two pizzas.\nThanks."), B("Bonjour,\nLe départ est à 8 h.\nMerci,\nAna Roy")];
     assert.deepEqual(seen(short, "Add that the hall is closed"), [["b1", "Hi,\nPickup is at 5:45. Two pizzas.\nThe hall is closed.\nThanks."]]);
     assert.deepEqual(seen(court, "Ajoute que la salle est fermée"), [["b1", "Bonjour,\nLe départ est à 8 h.\nLa salle est fermée.\nMerci,\nAna Roy"]]);
+    assert.deepEqual(seen(B("Hi Ana,", "The hall is free.", "Thanks,\nLou"), "Add that the pool is closed"), [["after b2", "The pool is closed."]]);
     const under = (blocks, text, asked = "Add a line about the oven", type = "paragraph") => aboveLastWords(blocks, [{ op: { op: "insert_block", afterId: blocks.at(-1).id, block: { ...p("n1", text), type } } }], asked).map(({ op }) => op.op);
     assert.deepEqual(under(short, "Keep it if it is in the oven."), ["replace_block"]);
     // A list, a second letter, a P.S., a text without last words: as before.

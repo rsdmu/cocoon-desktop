@@ -159,9 +159,15 @@ const UNDER_IT = /\bp\.? ?s\b|\bpost-?scriptum\b|\b(?:signature|my name|mon nom|
 /** What comes after « that » is what is said, and not where it goes. */
 const WHAT_IS_SAID = /\b(?:that|saying|asking|que|disant|demandant)\b.*$|\bqu'.*$/s;
 
+/** « Thanks,\nLou », in one paragraph. */
+const startsClosing = (text: string): boolean => {
+  const [first, ...under] = text.split("\n");
+  return under.length > 0 && under.length < 5 && isClosing(first!);
+};
+
 /** What is added to a letter stands above « Regards, », unless it goes with the name. */
 export function aboveTheClosing(blocks: Block[], asked: string): number {
-  let at = UNDER_IT.test(asked.replace(WHAT_IS_SAID, "")) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)));
+  let at = UNDER_IT.test(asked.replace(WHAT_IS_SAID, "")) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)) || startsClosing(blockText(block)));
   while (at > 1 && isClosing(blockText(blocks[at - 1]!))) at -= 1;
   return at > 0 && blocks.length - at <= 6 ? at - 1 : blocks.length - 1;
 }

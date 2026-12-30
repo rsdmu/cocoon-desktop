@@ -1,5 +1,6 @@
-import { parseA1, shiftFormula, toA1, type A1Range, type Cell, type Sheet } from "@cocoon/shared";
-import { fold } from "./language.js";
+import { columnName, parseA1, shiftFormula, toA1, type A1Range, type Cell, type Sheet } from "@cocoon/shared";
+import { amountIn } from "./invoices/amounts.js";
+import { fold, keywords } from "./language.js";
 import { isEmpty, width } from "./sheets.js";
 
 /** What belongs together in a sheet: the columns of one table, its rows of data, its totals. */
@@ -104,9 +105,17 @@ export function mostlyWords(sheet: Sheet, row: number, col: number): boolean {
   return others.length > 1 && others.filter(isText).length * 2 > others.length;
 }
 
-/** The first thing typed by a person, words or a day, in the cells that a formula would go down over. */
+/** « - », « n/a », « to calculate »: the place of a figure, and nothing to lose. */
+const TO_COME = /^(?:[^\p{L}\d]*|\W*(?:n\/?a|n\.a\.?|tbd|tba|s\/?o|to (?:calculate|come|fill in|do)|a (?:calculer|venir|remplir|completer|faire|determiner)|none|aucune?|unknown|inconnue?|pending)\W*)$/u;
+/** The first thing typed by a person, words or a day, in the cells that a formula would go down over. « 28 $ » is an amount. */
 export const typedUnder = (sheet: Sheet, rows: readonly number[], col: number): Cell | undefined =>
-  rows.map((r) => sheet.rows[r]?.[col]).find((c) => !isEmpty(c) && !c!.formula && (typeof c!.value === "string" || c!.format === "date"));
+  rows.map((r) => sheet.rows[r]?.[col]).find((c) => !isEmpty(c) && !c!.formula && (c!.format === "date" || (typeof c!.value === "string" && !TO_COME.test(fold(c!.value)) && amountIn(c!.value.trim(), true) === null)));
+/** « Put the names in capitals », « fill column C »: the request says which column it is about. */
+export function namesColumn(request: string, sheet: Sheet, row: number, col: number): boolean {
+  const said = new Set(keywords(request));
+  const title = sheet.rows.slice(0, row).findLast((line) => isText(line[col]))?.[col]?.value ?? "";
+  return keywords(String(title)).some((word) => said.has(word)) || new RegExp(`\\b(?:column|colonne) ${columnName(col)}\\b`, "i").test(request);
+}
 
 /** « A2="x" AND B2>5 »: said between two tests, in a formula it goes before them. */
 export function joined(test: string): string {
