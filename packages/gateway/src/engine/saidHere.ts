@@ -28,11 +28,21 @@ function isTold(one: string): boolean {
   return SOMEBODY.test(one.slice(said.length - bare.length).trim()) || sentence(told) === "fact";
 }
 
+/** « Mme Gauthier orders 6 boxes. Write a line to confirm it »: what is told first, then what is asked. */
+export function toldThenAsked(request: string): { told: string; asked: string } {
+  const all = sentences(request).map((one) => one.trim()).filter(Boolean);
+  const first = all.findIndex((one) => !isTold(one));
+  return first > 0 ? { told: all.slice(0, first).join(" "), asked: all.slice(first).join(" ") } : { told: "", asked: request };
+}
+
 const ASKS_AMOUNT = /\b(?:pay|pays|owes?|costs?|fees?|price|prices|charge[sd]?|spend|how much|combien|coute\w*|couter\w*|paie\w*|paye\w*|payer|doit|doivent|prix|tarif)\b/;
 const AN_AMOUNT = /\$\s?\d|\d\s?\$|\b\d+(?:[.,]\d+)? (?:dollars?|cents?|euros?)\b/;
 /** « Write to him », « écris-lui »: somebody of before, who has no name here. */
 const SOMEONE = /\b(?:he|she|him|her|them|they|lui|leur|elle|(?<!-t-)il)\b/;
-const NAMES_SOMEBODY = /(?<=\S\s)(?:(?:Mr|Mrs|Ms|Dr|M|Mme|Mlle|Me)\.? )?\p{Lu}\p{Ll}{2,}/u;
+const NAMES_SOMEBODY = /(?<=\S\s)(?:(?:Mr|Mrs|Ms|Dr|M|Mme|Mlle|Me)\.? )?(?!(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|January|February|March|April|May|June|July|August|September|October|November|December)\b)\p{Lu}\p{Ll}{2,}/u;
+
+/** « Écris-lui… »: somebody they told of by name, earlier in this conversation. */
+export const toldOfSomebody = (run: Run): boolean => saidHere(run, true).some((line) => NAMES_SOMEBODY.test(line));
 
 /**
  * What the person told earlier in this conversation and this request may need, the closest first: « our plumber is

@@ -4,6 +4,7 @@ import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
 import { fold, words } from "./language.js";
 import { docSource } from "./material.js";
 import { history, type Run } from "./run.js";
+import { toldOfSomebody, toldThenAsked } from "./saidHere.js";
 
 /** What a request has to do with the text that is open on the left: a good part of what is asked has nothing to do with it. */
 
@@ -17,10 +18,23 @@ const pointsNowhere = ({ input: { shortcut, attachments, selection } }: Run): bo
 /** A question of its own is answered as if nothing was open and nothing was said. */
 export const isApart = (run: Run): boolean => pointsNowhere(run) && standsAlone(run.request, [openIn(run), lastWords(run)].join("\n"));
 
+const A_DAY_OR_FIGURE = /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+)\b/g;
+/** « Is Friday soon enough? »: the Friday of the letter. */
+function namesItsDays(run: Run): boolean {
+  const open = new Set(words(openIn(run)));
+  return (fold(run.request).match(A_DAY_OR_FIGURE) ?? []).some((one) => open.has(one));
+}
+
+const POINTS_HERE = /\b(?:this|these|those|it|its|here|ce|cet|cette|ces|ca|cela|ceci|ici)\b/;
+/** « How many cakes will there be? »: they said here how many volunteers there are, and the open draft has no word of the question. */
+const isOfWhatWasTold = (run: Run, held: (words: string) => number): boolean =>
+  Boolean(run.here?.size) && held(run.request) === 0 && !isOnTheText(run.request) && !POINTS_HERE.test(fold(run.request)) && !namesItsDays(run);
+
 /** Beside a draft that Cocoon wrote, « give me three ideas for a team lunch » and « and for a birthday? »: the draft is not read for these. */
 export function isBesideDraft(run: Run): boolean {
   if (run.doc?.origin !== "draft" || !isText(run) || !pointsNowhere(run)) return false;
   const held = heldBy(openIn(run));
+  if (isOfWhatWasTold(run, held)) return true;
   const holds = (words: string): boolean => held(words) > 0;
   const asked = history(run).filter(({ role }) => role === "user").map(({ content }) => content);
   let at = asked.length;
@@ -30,15 +44,11 @@ export function isBesideDraft(run: Run): boolean {
   }
 }
 
-const A_DAY_OR_FIGURE = /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+)\b/g;
-
 /** The open text is read first; if it says nothing of the question, is there an answer without it? */
 export function mayDoWithout(run: Run): boolean {
   if (!run.doc || !pointsNowhere(run)) return false;
+  if (namesItsDays(run)) return false;
   const held = heldBy(openIn(run));
-  // « Is Friday soon enough? »: the Friday of the letter.
-  const open = new Set(words(openIn(run)));
-  if ((fold(run.request).match(A_DAY_OR_FIGURE) ?? []).some((one) => open.has(one))) return false;
   // « Which room did we choose? »: they said it here, ten messages ago.
   return (Boolean(run.here?.size) && !isOnTheText(run.request)) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), held);
 }
@@ -64,9 +74,21 @@ function writesElsewhere(request: string, held: (words: string) => number): bool
   return [...rootsOf(request.replace(/^\s*\S+/, ""))].some((one) => !known.has(one));
 }
 
+const TO_THEM = /^(?:(?:please|now|then|and|also|ok|okay|maintenant|et|puis|alors|(?:can|could|would) you|(?:peux|pourrais)-tu|(?:pouvez|pourriez)-vous)[, ]+)*(?:(?:write|send|draft)(?: [\w ]{1,30}?)?(?: to)? (?:him|her|them)\b|(?:ecris|ecrivez|envoie|envoyez|redige[rz]?)[- ](?:lui|leur)\b|(?:lui|leur) (?:ecrire|envoyer)\b).*\b(?:that|to (?:say|tell|ask|thank|confirm|let)|saying|about|que|qu'|pour|afin)\b/;
+const OF_SOMEBODY = /(?:^|\n)\W*(?:dear|hello|hi|hey|good (?:morning|afternoon|evening)|chere?s?|bonjour|bonsoir|salut|madame|monsieur|mesdames|messieurs)\b|\b(?:he|she|him|her|his|they|them|their|il|elle|ils|elles|lui|leurs?|mr|mrs|ms|mme|mlle|m\.)(?!\w)/;
+/** « Écris-lui que le chauffage fonctionne », beside a note that speaks of nobody: it is for somebody they told of before. */
+const writesToThem = (run: Run): boolean => {
+  const said = fold(run.request).trim();
+  return TO_THEM.test(said) && !INSIDE.test(said) && !OF_SOMEBODY.test(fold(openIn(run))) && toldOfSomebody(run);
+};
+
 /** Work that would only spoil the open text: it is done as if nothing was open. */
 export function leavesOpenText(run: Run): boolean {
   if (!isText(run) || !pointsNowhere(run) || run.input.command || run.input.changes) return false;
   const held = heldBy(openIn(run));
-  return bringsItsText(run.request, held) || writesElsewhere(run.request, held) || (!INSIDE.test(fold(run.request)) && isTextOfItsOwn(run.request, rootsOf, held));
+  if (bringsItsText(run.request, held) || writesToThem(run)) return true;
+  // « The hall is booked for May. Write a line to thank the owner »: what is told first is for the new text too.
+  const { told, asked } = toldThenAsked(run.request);
+  const request = told && held(told) === 0 ? asked : run.request;
+  return writesElsewhere(request, held) || (!INSIDE.test(fold(request)) && isTextOfItsOwn(request, rootsOf, held));
 }

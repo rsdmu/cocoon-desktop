@@ -145,4 +145,38 @@ describe("what was told long before in the conversation", () => {
       assert.doesNotMatch(sent, /earlier conversations/, first);
     }
   });
+  it("beside a note that has no word of the question, the note is not read; it is when it has one", async () => {
+    for (const [told, asked, reads] of [
+      ["Our hall holds 80 people.", "How many people can we invite to the hall?", 0],
+      ["Our hall holds 80 people.", "Since when has the heating been broken?", 1],
+      ["The visit is on Tuesday.", "Is this about the visit?", 1],
+    ]) {
+      const model = silk();
+      const box = setup({ model });
+      box.start(NOTE);
+      await box.ask(told);
+      const from = model.asked.length;
+      await box.ask(asked);
+      assert.equal(model.asked.slice(from).some((one) => /heating in our/.test(one)), reads > 0, asked);
+    }
+  });
+  it("« write him two lines » is for somebody they told of, unless the open text is to somebody", async () => {
+    const note = { kind: "text", blocks: [p("b1", "The printer is out of paper. Please refill the tray.")] };
+    for (const [open, told, asked, leaves] of [
+      [note, "Our coach is Mr. Delgado.", "Write him two lines to say practice is cancelled.", true],
+      [note, "Mon propriétaire s'appelle M. Bélanger.", "Écris-lui deux lignes pour dire que le chauffage fonctionne.", true],
+      [note, "The store closes on Sunday.", "Write to them that we are sorry.", false],
+      [NOTE, "Our coach is Mr. Delgado.", "Write him that it is urgent.", false],
+      // What is told first, then what is asked.
+      [note, "Hello.", "Ms. Lin ordered 12 lamps at 30 dollars each. Write a line to confirm the order.", true],
+      [note, "Hello.", "The tray is empty again. Write a line to say thank you.", false],
+      [note, "Hello.", "Our coach is ill. Add a line to say so.", false],
+    ]) {
+      const box = setup({ model: silk() });
+      const doc = box.start(open);
+      await box.ask(told);
+      const said = await box.ask(asked);
+      assert.equal(said.docId !== doc.id, leaves, asked);
+    }
+  });
 });
