@@ -243,4 +243,77 @@ describe("a line added on a small model", () => {
       assert.deepEqual([op.afterId, op.block.type, op.block.runs], [null, "heading", [{ text: title }]]);
     }
   });
+  it("a letter given back as it was is asked again, passage by passage, unless it may stay so", async () => {
+    const letter = { kind: "text", blocks: lines.map((text, i) => p(`b${i + 1}`, text)) };
+    const back = lines.join("\n\n");
+    const box = async (request, ...answers) => {
+      const model = large(...answers);
+      const one = setup({ model });
+      const { id } = one.start(letter);
+      const said = await one.ask(request, { docId: id });
+      return { calls: model.calls.length, set: said.changeSetId !== undefined };
+    };
+    for (const request of ["Make it friendlier", "Rends-la plus ferme", "Make it more formal", "Simplify it"]) assert.ok((await box(request, back, "It is said another way here.")).calls > 1, request);
+    for (const request of ["It's too long, one page at most, and keep our two requests", "Put « Hello everyone » at the top", "Sign it Lou", "Find a clearer subject", "Un titre plus court", "Make sure the closing day is in it", "Replace hall with gym", "Move the short paragraph up", "Change « warmer » to « warm »", "Assure-toi que la date y est", "Correct the mistakes", "Is it polite enough? Make it warmer if not", "Translate this into English"]) assert.deepEqual(await box(request, back), { calls: 1, set: false }, request);
+  });
+  describe("the letter comes back as it was", () => {
+    const body = ["The rink is closed on Tuesday for the new boards, and the work will take the whole of the day.", "Please bring your skates and your sticks home before then, so that the workers have room to move."];
+    const blocks = ["Hello everyone,", ...body, "Thank you.", "Lou"].map((text, i) => p(`b${i + 1}`, text));
+    const texts = blocks.map((block) => block.runs[0].text);
+    const letter = { kind: "text", blocks };
+    const short = ["The rink is closed all Tuesday for the new boards.", "Please take your skates and sticks home before then."];
+    const together = short.map((text, i) => `REPLACE b${i + 2}: ${text}`).join("\n");
+    const joined = [texts[0], `${body[0]} ${body[1]}`, ...texts.slice(3)].join("\n\n");
+    const ask = async (request, content, ...answers) => {
+      const model = answers[0]?.generate ? answers[0] : large(...answers);
+      const box = setup({ model });
+      const doc = box.start(content);
+      const said = await box.ask(request, { docId: doc.id });
+      const changes = said.changeSetId ? box.docs.changeSets(doc.id).at(-1).changes.map(({ op }) => op.block?.runs.map(({ text }) => text).join("") ?? op.op) : [];
+      return { calls: model.calls.length, changes, text: said.text };
+    };
+    it("too long, and it is no shorter: it is said at once, and nothing is proposed", async () => {
+      for (const request of ["It's too long, one page at most", "Raccourcis-la", "Make it shorter"]) {
+        // Two paragraphs joined, the title on top, or other words, as many: as long as before.
+        for (const back of [texts.join("\n\n"), joined, `# Untitled document\n\n${texts.join("\n\n")}`, joined.replace("Please bring", "Kindly bring")]) {
+          const { calls, changes, text } = await ask(request, letter, back, together);
+          assert.deepEqual([calls, changes], [1, []], request);
+          assert.match(text, /no change to propose|aucune modification/, request);
+        }
+        // One word less is an answer.
+        const less = await ask(request, letter, texts.join("\n\n").replace("the whole of the day", "all day"));
+        assert.deepEqual([less.calls, less.changes.length], [1, 1], request);
+      }
+      // What else was asked is done, whatever the length.
+      assert.equal((await ask("It's too long, and the rink is closed on Wednesday", letter, texts.join("\n\n").replace("Tuesday", "Wednesday"))).changes.length, 1);
+      // An email comes back with its subject.
+      const email = { kind: "email", email: { to: [], cc: [], subject: "Rink closed", blocks } };
+      assert.deepEqual((await ask("Make it shorter", email, `Subject: Rink closed\n\n${texts.join("\n\n")}`, together)).changes, []);
+    });
+    it("friendlier: its passages are asked for together, and one that stayed is asked for alone", async () => {
+      for (const request of ["Make it friendlier", "Rends-la plus chaleureuse"]) {
+        for (const back of [texts.join("\n\n"), joined, `# Untitled document\n\n${texts.join("\n\n")}`]) assert.deepEqual(await ask(request, letter, back, together).then(({ calls, changes }) => [calls, changes]), [2, short], request);
+        assert.deepEqual(await ask(request, letter, joined, `REPLACE b2: ${short[0]}`, short[1]).then(({ calls, changes }) => [calls, changes]), [3, short], request);
+      }
+    });
+    it("for the manner, the same words in the same order are the same letter, and other spaces are no change", async () => {
+      assert.ok((await ask("Make it friendlier", letter, joined, "REPLACE b2: Hi all, the rink takes Tuesday off for its new boards.")).calls > 1);
+      assert.equal((await ask("Make it friendlier", letter, texts.join("\n\n").replace("Please bring", "Could you please bring"))).calls, 1);
+      assert.deepEqual((await ask("Make it friendlier", letter, joined, `REPLACE b2: ${body[0].replace("boards,", "boards ,")}`, body[0].replace("boards,", "boards ,"))).changes, []);
+    });
+    it("the second wait ends, and what is there by then is proposed", async () => {
+      const calls = [];
+      const slow = { ...large(""), calls, generate: ({ onDelta, signal, messages }) => {
+        calls.push(messages);
+        if (calls.length === 1) return Promise.resolve(joined);
+        onDelta(`REPLACE b2: ${short[0]}\nREPLACE b3: Please take your`);
+        return new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason), { once: true }));
+      } };
+      const began = Date.now();
+      const { changes, text } = await ask("Make it friendlier", letter, slow);
+      assert.deepEqual(changes, [short[0]]);
+      assert.match(text, /one change/);
+      assert.ok(Date.now() - began < 6000 && calls.length === 2);
+    });
+  });
 });

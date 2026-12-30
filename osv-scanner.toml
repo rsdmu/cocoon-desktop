@@ -1,0 +1,5 @@
+# Known holes that cannot reach the person who uses Cocoon, each with its reason and a day to look again.
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-03-31
+reason = "Pillow's ImageMath divides by -1 and stops. Cocoon and the parts it ships never use ImageMath. No corrected version on 30 December 2026."
