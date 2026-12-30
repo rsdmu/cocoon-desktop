@@ -1,6 +1,7 @@
 import { sourceIds } from "../model/grammar.js";
+import { turnsNot } from "../check/negation.js";
 import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } from "../types.js";
-import { countWords } from "../understand/words.js";
+import { countWords, fold } from "../understand/words.js";
 import { grouped, noText, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
 import { isClosing, isGreeting } from "./ending.js";
 import { inOneLine, inside, noMore } from "./inside.js";
@@ -83,18 +84,38 @@ async function changed(task: Task, text: string, all: number, evidence: Evidence
   brief.facts = [...brief.facts, ...source];
   const verdict = await settle(kit, { ...draft, text: first }, brief);
   // A correction that rewrites is not a correction: the first text is safer.
-  if (task.kind === "correct" && drift(text, verdict.text) > 0.35) return { ...verdict, text, findings: [], status: "usable" };
+  if (task.kind === "correct" && (turnsNot(text, verdict.text) || drift(text, verdict.text) > 0.35)) return { ...verdict, text, findings: [], status: "usable" };
   if (!line) return verdict;
   const words = noMore(inside(verdict.text, text, task.input.request) ?? "", text, task.input.request);
   return words ? { ...verdict, text: words } : asItWas;
 }
 
+/** « J’ai reçu » and « Jai recu »: the same letters. Accents, apostrophes and hyphens are what a correction puts right. */
+const bare = (text: string): string => fold(text).replace(/œ/g, "oe").replace(/(?<=\p{L})['’-](?=\p{L})/gu, "");
+
+/** The least letters to put in, take out or change to go from one to the other, for each letter of the longer. */
+function lettersApart(before: string, after: string): number {
+  const [a, b] = [before, after].map((text) => text.replace(/[^\p{L}\d]/gu, "")) as [string, string];
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next.push(Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length]! / Math.max(1, a.length, b.length);
+}
+
+/** Of a text no longer than this, a few mistakes are a good part of the words: its letters are held to each other too. */
+const SHORT = 400;
+
 /** The share of words that are not in the other text, spelling put aside by their first letters. */
 function drift(before: string, after: string): number {
-  const stems = (text: string): string[] => (text.toLowerCase().match(/\p{L}+/gu) ?? []).map((w) => w.slice(0, 3));
-  const known = new Set(stems(before));
-  const now = stems(after);
-  return now.length ? now.filter((w) => !known.has(w)).length / now.length : 1;
+  const [a, b] = [bare(before), bare(after)];
+  const stems = (text: string): string[] => (text.match(/\p{L}+/gu) ?? []).map((w) => w.slice(0, 3));
+  const known = new Set(stems(a));
+  const now = stems(b);
+  const words = now.length ? now.filter((w) => !known.has(w)).length / now.length : 1;
+  return Math.max(a.length, b.length) > SHORT ? words : Math.min(words, lettersApart(a, b));
 }
 
 export const rewrite: Recipe = {
