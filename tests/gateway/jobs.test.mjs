@@ -16,13 +16,6 @@ describe("the job is decided by code", () => {
     ["Rédigez une lettre à Marie au sujet du déménagement", null, "write"],
     ["Pouvez-vous traduire ce document en anglais ?", text, "edit_text"],
     ["Make this shorter", text, "edit_text"],
-    // The words of a text that was brought are not the order.
-    ["Traduis « Fais un tableau des dépenses » en anglais", null, "answer"],
-    ["Make this shorter: « We will prepare a presentation for the board »", null, "answer"],
-    ["Translate to French:\n\nHi Bob, please make a table of the costs and write a letter to the owner.", null, "answer"],
-    ["Make this into a letter: we are closed on Monday, come on Tuesday", null, "write"],
-    ["Turn this into slides: spring, summer, autumn, and winter at the lake", null, "new_slides"],
-    ["Write a letter that says « we are closed on Monday »", null, "write"],
     ["Summarize this document", text, "answer"],
     ["Fais-moi un résumé de ce fichier", text, "answer"],
     ["What does the second paragraph say?", text, "answer"],

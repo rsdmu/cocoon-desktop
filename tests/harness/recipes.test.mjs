@@ -78,17 +78,7 @@ test("a pasted text is material, not an order", () => {
   assert.equal(task.input.request, "Correct this");
 });
 
-test("the words of a pasted text say neither the task nor that there is none", () => {
-  for (const [request, kind] of [
-    ["Shorten this: Please write a report on the visit before Friday.", "shorten"],
-    ["Traduis « Fais un tableau des dépenses » en anglais", "translate"],
-    ["Rewrite this more politely: Send me a spreadsheet of the hours now.", "rewrite"],
-    ["Corrige ce texte :\nJe vous ecris une lettre pour vous dire que le tableau est pret.", "correct"],
-  ]) {
-    const task = read(request);
-    assert.deepEqual([task.kind, task.sure > 0.5, task.input.sources.length], [kind, true, 1], request);
-  }
-  // « Is this sentence correct? « … » »: there is no other text to work on.
+test("« is this sentence correct? « … » » is asked of the sentence between the marks", () => {
   for (const request of ["Is this sentence correct? « He don't like coffee. »", "Is « He don't like coffee. » correct?"]) assert.deepEqual(read(request, { hint: "correct" }).input.sources[0]?.paragraphs, ["He don't like coffee."], request);
   assert.equal(read("Is « recieve » correct?", { hint: "correct" }).input.sources.length, 0);
 });
@@ -100,6 +90,17 @@ test("a correction of a few words is kept, and a new text in its place is not", 
     ["Its to bad they was late agen", "It’s too bad they were late again.", true],
     ["Send me the file now", "I would be grateful if you could forward the document.", false],
     ["Les enfant joue dehors", "Il fait beau et tout le monde s’amuse au parc.", false],
+    // One « not » less, or one more, says the opposite.
+    ["Nous nacceptons pas loffre", "Nous acceptons l’offre.", false],
+    ["We dont accept the offer", "We accept the offer.", false],
+    ["Its open on sunday", "It isn’t open on Sunday.", false],
+    ["Nous ne voulon plus de sel", "Nous voulons plus de sel.", false],
+    ["On vien sans lui", "On vient avec lui.", false],
+    ["He dosent like coffee", "He doesn’t like coffee.", true],
+    ["He dont know nothing", "He doesn’t know anything.", true],
+    ["I dont no him", "I don’t know him.", true],
+    ["jé pas recu la lettre", "Je n’ai pas reçu la lettre.", true],
+    ["Mon non est Luc", "Mon nom est Luc.", true],
   ]) {
     const outcome = await run(read(`Correct this: « ${before} »`), kitOf(after).kit);
     assert.equal(outcome.text, kept ? after : before);

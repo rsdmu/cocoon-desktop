@@ -1,4 +1,5 @@
 import { sourceIds } from "../model/grammar.js";
+import { turnsNot } from "../check/negation.js";
 import type { Evidence, Finding, Kit, Piece, Recipe, Task, TaskKind, Verdict } from "../types.js";
 import { countWords, fold } from "../understand/words.js";
 import { grouped, noText, stretchesOf, wordsOf, type Stretch } from "./blocks.js";
@@ -83,7 +84,7 @@ async function changed(task: Task, text: string, all: number, evidence: Evidence
   brief.facts = [...brief.facts, ...source];
   const verdict = await settle(kit, { ...draft, text: first }, brief);
   // A correction that rewrites is not a correction: the first text is safer.
-  if (task.kind === "correct" && drift(text, verdict.text) > 0.35) return { ...verdict, text, findings: [], status: "usable" };
+  if (task.kind === "correct" && (turnsNot(text, verdict.text) || drift(text, verdict.text) > 0.35)) return { ...verdict, text, findings: [], status: "usable" };
   if (!line) return verdict;
   const words = noMore(inside(verdict.text, text, task.input.request) ?? "", text, task.input.request);
   return words ? { ...verdict, text: words } : asItWas;

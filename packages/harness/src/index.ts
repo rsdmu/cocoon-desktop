@@ -19,4 +19,3 @@ export { isClosing, isGreeting } from "./recipes/ending.js";
 export { recipes } from "./recipes/index.js";
 export { FIRST_LINES } from "./recipes/work.js";
 export { linesThatFit, toldBlock, usesMemory } from "./recipes/told.js";
-export { orderAlone } from "./understand/pasted.js";
