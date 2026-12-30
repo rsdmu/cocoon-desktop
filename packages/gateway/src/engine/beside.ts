@@ -4,7 +4,7 @@ import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
 import { fold, words } from "./language.js";
 import { docSource } from "./material.js";
 import { history, type Run } from "./run.js";
-import { toldOfSomebody, toldThenAsked } from "./saidHere.js";
+import { asksAmountOf, toldOfSomebody, toldThenAsked } from "./saidHere.js";
 
 /** What a request has to do with the text that is open on the left: a good part of what is asked has nothing to do with it. */
 
@@ -28,7 +28,7 @@ function namesItsDays(run: Run): boolean {
 const POINTS_HERE = /\b(?:this|these|those|it|its|here|ce|cet|cette|ces|ca|cela|ceci|ici)\b/;
 /** « How many cakes will there be? »: they said here how many volunteers there are, and the open draft has no word of the question. */
 const isOfWhatWasTold = (run: Run, held: (words: string) => number): boolean =>
-  Boolean(run.here?.size) && held(run.request) === 0 && !isOnTheText(run.request) && !POINTS_HERE.test(fold(run.request)) && !namesItsDays(run);
+  Boolean(run.here?.size) && held(run.request) === 0 && !isOnTheText(run.request) && !POINTS_HERE.test(fold(run.request)) && !namesItsDays(run) && !asksAmountOf(run.request, openIn(run));
 
 /** Beside a draft that Cocoon wrote, « give me three ideas for a team lunch » and « and for a birthday? »: the draft is not read for these. */
 export function isBesideDraft(run: Run): boolean {
