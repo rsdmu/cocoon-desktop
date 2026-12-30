@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 import pytest
+from PIL import Image
 from pptx import Presentation
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml import parse_xml
 from pptx.util import Inches
 
@@ -89,3 +91,61 @@ def test_slides_in_another_order_are_each_in_one_section(through) -> None:
     found = through(lambda slides: slides.insert(4, slides.pop(1)))
     assert (found["order"], found["sections"]) == (["Welcome", "Heat", "Secret", "Thanks", "Rent"], [["Welcome"], ["Heat", "Secret", "Thanks", "Rent"]])
     assert through(lambda slides: slides.reverse())["sections"] == [[], ["Thanks", "Secret", "Heat", "Rent", "Welcome"]]
+
+
+@pytest.fixture
+def told_everywhere(tmp_path: Path) -> tuple[Path, PathPolicy]:
+    """What PowerPoint writes of a slide outside of it: its title and a picture of the first one in the properties, the outline that was open, a zoom."""
+    policy = PathPolicy()
+    policy.grant(tmp_path, read_only=False)
+    deck = Presentation()
+    for name in NAMES:
+        deck.slides.add_slide(deck.slide_layouts[1]).shapes.title.text = name
+    deck.core_properties.title = "Welcome"
+    first, secret, entry = deck.slides[0], deck.slides[3], deck.slides._sldIdLst[3]
+    picture = tmp_path / "small.png"
+    Image.new("RGB", (40, 30), "red").save(picture)
+    _, held = first.part.get_or_add_image_part(str(picture))
+    jump = first.part.relate_to(secret.part, RT.SLIDE)
+    first.shapes._spTree.append(parse_xml(
+        f'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" {SPACES} xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        f'<mc:Choice xmlns:pslz="http://schemas.microsoft.com/office/powerpoint/2016/slidezoom" Requires="pslz"><p:graphicFrame><pslz:sldZm><pslz:sldZmObj sldId="{entry.id}" cId="1"><a:blip r:embed="{held}"/></pslz:sldZmObj></pslz:sldZm></p:graphicFrame></mc:Choice>'
+        f'<mc:Fallback><p:pic><p:nvPicPr><p:cNvPr id="90" name="Zoom"><a:hlinkClick r:id="{jump}" action="ppaction://hlinksldjump"/></p:cNvPr></p:nvPicPr><p:blipFill><a:blip r:embed="{held}"/></p:blipFill></p:pic></mc:Fallback></mc:AlternateContent>'
+    ))  # fmt: skip
+    view = deck.part.part_related_by(RT.VIEW_PROPS)
+    line = view.rels.get_or_add(RT.SLIDE, secret.part)
+    view._blob = f'<p:viewPr {SPACES}><p:outlineViewPr><p:cViewPr/><p:sldLst><p:sld r:id="{line}"/></p:sldLst></p:outlineViewPr></p:viewPr>'.encode()
+    words = "".join(f"<vt:lpstr>{name}</vt:lpstr>" for name in NAMES)
+    own = deck.part.package.part_related_by(RT.EXTENDED_PROPERTIES)
+    own._blob = (
+        '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+        f'<Application>Microsoft Office PowerPoint</Application><Slides>5</Slides><HeadingPairs/><TitlesOfParts><vt:vector size="5" baseType="lpstr">{words}</vt:vector></TitlesOfParts></Properties>'
+    ).encode()
+    deck.save(tmp_path / "told.pptx")
+    return tmp_path / "told.pptx", policy
+
+
+def _saved(source: Path, policy: PathPolicy, act: Callable[[list[dict[str, Any]]], None]) -> dict[str, bytes]:
+    slides = [{**slide, "sourceIndex": i} for i, slide in enumerate(pptx_read_model(source, policy=policy)["slides"])]
+    act(slides)
+    pptx_write_model(source.with_name("saved.pptx"), {"sourcePath": str(source), "slides": slides}, policy=policy)
+    assert len(Presentation(source.with_name("saved.pptx")).slides) == len(slides)
+    with zipfile.ZipFile(source.with_name("saved.pptx")) as archive:
+        return {name: archive.read(name) for name in archive.namelist()}
+
+
+def test_a_slide_taken_out_is_in_no_property_view_or_zoom(told_everywhere) -> None:
+    source, policy = told_everywhere
+    parts = _saved(source, policy, lambda slides: slides.pop(3))
+    assert [name for name, text in parts.items() if b"Secret" in text] == []
+    assert not [name for name in parts if "media/image" in name or "thumbnail" in name]  # The small pictures of the slide.
+    assert b"sldZm" not in parts["ppt/slides/slide1.xml"] and b"<Slides>4</Slides>" in parts["docProps/app.xml"]
+    assert b"p:outlineViewPr" in parts["ppt/viewProps.xml"] and b"p:sld " not in parts["ppt/viewProps.xml"]
+    assert b"Welcome" in parts["docProps/core.xml"]
+
+
+def test_the_old_title_of_a_slide_is_in_no_property(told_everywhere) -> None:
+    source, policy = told_everywhere
+    parts = _saved(source, policy, lambda slides: slides[0].update(title="Hello all"))
+    assert [name for name, text in parts.items() if b"Welcome" in text] == [] and b"Hello all" in parts["docProps/core.xml"]
+    assert b"sldZm" in parts["ppt/slides/slide1.xml"] and [name for name in parts if "media/image" in name]  # The zoom stays: its slide is there.
