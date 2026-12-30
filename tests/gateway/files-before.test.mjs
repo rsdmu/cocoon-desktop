@@ -115,7 +115,7 @@ describe("files attached before in the conversation", () => {
   });
 
   it("the model is not asked for thanks, nor when it cannot tell; when the question fails, words decide", async () => {
-    for (const [p, name, words, times, reads] of [[0.9, "Muse-Glimmer-1.5-30B.gguf", "Thanks a lot!", 0, false], [0.1, "Inkling-2-Mini", "And the budget?", 0, true], [null, "Muse-Glimmer-1.5-30B.gguf", "And the budget?", 1, true], [null, "Muse-Glimmer-1.5-30B.gguf", "How do I spell « rink »?", 1, false]]) {
+    for (const [p, name, words, times, reads] of [[0.9, "Muse-Glimmer-1.5-30B.gguf", "Thanks a lot!", 0, false], [0.1, "Inkling-2-Mini", "And the budget?", 0, true], [null, "Muse-Glimmer-1.5-30B.gguf", "And the budget?", 1, true], [null, "Muse-Glimmer-1.5-30B.gguf", "What rhymes with orange?", 1, false], [0.9, "Muse-Glimmer-1.5-30B.gguf", "How do I spell « rink »?", 0, false]]) {
       const model = leaning(p, name);
       const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
       await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });
@@ -180,11 +180,11 @@ describe("files attached before in the conversation", () => {
     const model = saying("Fine.");
     const box = setup({ model, texts: { "/ok/plan.txt": PLAN } });
     const system = () => model.calls.at(-1).system;
-    await box.ask("How do I spell « rink »?");
+    await box.ask("What rhymes with orange?");
     assert.match(system(), /do not speak of files/);
     await box.ask("When does the project begin?", { attachments: [file("plan.txt")] });
     assert.match(system(), /After each fact taken from the data/);
-    await box.ask("How do I spell « rink »?");
+    await box.ask("What rhymes with orange?");
     assert.match(system(), /do not speak of files/);
     assert.equal(model.calls.at(-1).messages.at(-3).content, "When does the project begin?\n[Attached: plan.txt]", "the model knows where its answer came from");
   });

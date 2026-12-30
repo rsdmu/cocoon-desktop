@@ -1,6 +1,7 @@
 import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } from "@cocoon/harness";
 import { createChecks, createEvidence, createHarness, OPEN_TEXT, otherLanguage, recipes } from "@cocoon/harness";
 import { newId, runsOf, type Bilingual, type Block, type RunStep } from "@cocoon/shared";
+import { foundNothing } from "./asides.js";
 import { CitationFilter } from "./citing.js";
 import type { Passage, Source } from "./context.js";
 import { cite, check, history, orStop, type Run } from "./run.js";
@@ -77,6 +78,10 @@ export interface Work {
   target?: TaskInput["target"];
   /** The request has nothing to do with the last one: that task is not continued. */
   apart?: boolean;
+  /** The open text is left aside: a task that was done on files is not continued either. */
+  noFile?: boolean;
+  /** When the files say nothing of it, it is asked again without them. */
+  orWithout?: boolean;
 }
 
 /**
@@ -95,7 +100,8 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
     return null;
   }
   const steps = new Map<string, RunStep>();
-  const previous = work.apart ? undefined : last.get(session.id);
+  const before = work.apart ? undefined : last.get(session.id);
+  const previous = work.noFile && before?.sources.length ? undefined : before;
   const input: TaskInput = {
     request: run.request,
     ui: run.locale,
@@ -131,6 +137,8 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
   check(run);
   if (!result || !holdsWords(result.outcome)) return null;
   const { task, outcome } = result;
+  // Only an answer drawn from the text says that the text is silent: « your letter did not mention the fee » may open a letter.
+  if (work.orWithout && task.kind === "docqa" && outcome.kind === "answer" && foundNothing(outcome.text)) return viaHarness(run, { ...work, sources: [], noFile: true, orWithout: false });
   // « Shorter », after an answer written the simple way: the conversation holds the text.
   if (outcome.kind === "answer" && outcome.empty && history(run).length) return null;
   last.delete(session.id);

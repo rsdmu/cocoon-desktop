@@ -3,10 +3,11 @@ import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { CitationFilter } from "./citing.js";
 import { fence, numberSources, rank, type Source } from "./context.js";
-import { goesOn, standsAlone } from "./filesBefore.js";
+import { isApart, isBesideDraft, lastWords, mayDoWithout } from "./beside.js";
+import { goesOn } from "./filesBefore.js";
 import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
-import { docSource, gather, given } from "./material.js";
+import { gather, given } from "./material.js";
 import { waitForYes } from "./outbound.js";
 import { lookBefore } from "./past.js";
 import { LineProtocol, parseArgs, type Directive } from "./protocol.js";
@@ -56,30 +57,20 @@ function withSelection(run: Run, sources: Source[]): Source[] {
   return [...sources, { name, passages: [{ text: clip(text, 3000), citation: { sourcePath: run.doc ? `doc:${run.doc.id}` : "selection", fileName: name, location: "", excerpt: clip(text, 300) } }] }];
 }
 
-/** The last question of the conversation and its answer. */
-const lastWords = (run: Run): string => history(run).slice(-2).map((turn) => turn.content).join("\n");
-
-/** A question of its own is answered as if nothing was open and nothing was said. */
-function isApart(run: Run): boolean {
-  const { shortcut, attachments, selection } = run.input;
-  if (shortcut || attachments?.length || selection?.text.trim()) return false;
-  const open = run.doc ? docSource(run.doc, run.locale).passages.map((passage) => passage.text) : [];
-  return standsAlone(run.request, [...open, lastWords(run)].join("\n"));
-}
-
 export async function answer(run: Run): Promise<void> {
   const before = lookBefore(run);
   if (typeof before === "string") return run.live.note(before);
   // What was said elsewhere is answered from there: not from what is open here.
   const apart = before !== null || isApart(run);
-  const about = run.doc !== null && !apart;
+  const beside = !apart && isBesideDraft(run);
+  const about = run.doc !== null && !apart && !beside;
   const material = before ? given(run, before) : await gather(run, { doc: about, folders: run.input.shortcut === "documents" && !about && run.device.kind !== "phone" });
   if (!material.sources.length && material.problems.length) return run.live.note(material.problems.join(" "));
 
   const tools = toolsFor(run);
   if (!wantsTool(run, tools) || material.sources.length) {
     const sources = withSelection(run, material.sources);
-    const outcome = await viaHarness(run, { sources, apart: apart || !goesOn(run.request, lastWords(run)) });
+    const outcome = await viaHarness(run, { sources, apart: apart || !goesOn(run.request, lastWords(run)), noFile: beside, orWithout: about && sources.length === 1 && mayDoWithout(run) });
     if (outcome) {
       giveAnswer(run, outcome, sources);
       if (!run.live.message.text.trim()) sayNothing(run);
