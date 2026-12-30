@@ -171,15 +171,16 @@ describe("a sheet that calculates and says nothing", () => {
   it("the two figures of an order find their places again, others are asked for, and a blank sheet stays blank", () => {
     const cloths = make("J’achète 6 nappes à 24 $ chacune avec un rabais de 20 %.", "Élément|Quantité|Prix unitaire|Calcul", ["Sous-total|||=B*C", "Rabais (20 %)|||=B2*C2*20%", "Montant à payer|||=B2*C2-(B2*C2*20%)"], "fr");
     assert.deepEqual([column(cloths, 3), left(cloths)], [[144, 28.8, 115.2], [[], []]]);
-    const two = make("6 cloths at 24 dollars and 3 lamps at 15 dollars", "Item|Qty|Price|Amount", ["Cloths|||=B*C", "Lamps|||=B*C"]);
-    assert.deepEqual([column(two, 3), left(two)[0]], [["", ""], ["B2", "C2", "B3", "C3"]], "no 0 is shown");
+    const two = (...names) => make("6 cloths at 24 dollars and 3 lamps at 15 dollars", "Item|Qty|Price|Amount", names.map((name) => `${name}|||=B*C`));
+    assert.deepEqual([column(two("Cloths", "Lamps"), 3), left(two("Cloths", "Lamps"))[0]], [[144, 45], []]);
+    assert.deepEqual([column(two("Fabric", "Lights"), 3), left(two("Fabric", "Lights"))[0]], [["", ""], ["B2", "C2", "B3", "C3"]], "no 0 is shown");
     const blank = make("a sheet for the dues of our 12 members, 2 columns", "Name|Due|Paid|Left", ["|||=B-C", "|||=B-C"]);
     assert.deepEqual([formulas(blank, 3), left(blank)[0]], [["=B2-C2", "=B3-C3"], []]);
   });
 });
 
 it("cells that the model left without anything are told, and the model is asked nothing more", async () => {
-  const model = saying("# Order\n| Item | Qty | Price | Amount |\n|---|---|---|---|\n| Cloths |  |  | =B*C |\n| Lamps |  |  | =B*C |");
+  const model = saying("# Order\n| Item | Qty | Price | Amount |\n|---|---|---|---|\n| Fabric |  |  | =B*C |\n| Lights |  |  | =B*C |");
   const box = setup({ model });
   const { docId, text } = await box.ask("Make a spreadsheet: 6 cloths at 24 dollars and 3 lamps at 15 dollars");
   assert.equal(model.calls.length, 1);
