@@ -7,7 +7,7 @@ export const TIER_IDS: readonly TierId[] = ["large", "medium", "small"];
 export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
   small: {
     id: "small",
-    targetRamGb: 8,
+    targetRamGb: 12,
     modelFamily: "gemma-4-e4b",
     adapterId: "gemma-4-e4b",
     quantization: "QAT Q4_0",
@@ -47,9 +47,9 @@ export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
 };
 
 /** The memory Cocoon asks for, as it is said and sold. */
-export const LEAST_GB = 8;
+export const LEAST_GB = 12;
 /** What such a computer tells of it at least: its own parts keep some. The engine refuses under the same figure. */
-export const LEAST_REPORTED_GB = 7.5;
+export const LEAST_REPORTED_GB = 11.4;
 
 export const BOUNDED_RUNTIME_LIMITS = {
   maxLoadedModels: 1,

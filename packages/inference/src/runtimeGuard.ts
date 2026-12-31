@@ -129,11 +129,8 @@ export function computePromptCacheMib(totalRamGb: number): number {
  * never starve the operating system or desktop UI.
  */
 export function computeRamSafeContextCap(tier: TierId, totalRamGb: number): number {
-  if (totalRamGb < LEAST_REPORTED_GB) {
-    return 4096;
-  }
   if (totalRamGb < 12) {
-    return tier === "small" ? 8192 : 4096;
+    return tier === "small" && totalRamGb >= LEAST_REPORTED_GB ? 8192 : 4096;
   }
   if (totalRamGb < 24) {
     return tier === "large" ? 8192 : 12288;

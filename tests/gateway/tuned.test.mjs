@@ -120,9 +120,9 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     assert.deepEqual(on(await cocoon.back()), [true, "off", true, false], "one way back, however often it was put on");
   });
 
-  it("on Cocoon Leaf too, on a computer with 8 GB: in, off, on again, and kept over a restart", async (t) => {
+  it("on Cocoon Leaf too, on a computer with 12 GB: in, off, on again, and kept over a restart", async (t) => {
     const { totalmem } = os;
-    os.totalmem = () => 7.75 * 2 ** 30;
+    os.totalmem = () => 11.6 * 2 ** 30;
     t.after(() => { os.totalmem = totalmem; });
     plan("learned-1.gguf", { base: "gemma-4-E4B-plain.gguf", size: "small" });
     const leaf = "gemma-4-E4B-plain.gguf";

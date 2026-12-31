@@ -38,10 +38,10 @@ function buildFixtureManifest(a) {
     tiers: {
       small: {
         id: "small", labelEn: "Cocoon Leaf", labelFr: "Cocoon Leaf",
-        minSystemRamGb: 8, recommendedRamGb: 8, modelFamily: "gemma-4-e4b", adapterId: "gemma-4-e4b",
+        minSystemRamGb: 12, recommendedRamGb: 12, modelFamily: "gemma-4-e4b", adapterId: "gemma-4-e4b",
         license: "Apache-2.0", baseModel: "google/gemma-4-E4B-it", defaultVariantId: "qat_q4_0",
         defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true,
-        variants: [{ id: "qat_q4_0", quantization: "QAT Q4_0", precisionRank: 1, minSystemRamGb: 8, estimatedRuntimeRamGb: 5.8, repo: "xbill9/gemma-4-E4B-it-qat-q4_0-exact-gguf", revision: "testrev0005", files: [fileSpec(a.leaf)] }],
+        variants: [{ id: "qat_q4_0", quantization: "QAT Q4_0", precisionRank: 1, minSystemRamGb: 12, estimatedRuntimeRamGb: 7.3, repo: "xbill9/gemma-4-E4B-it-qat-q4_0-exact-gguf", revision: "testrev0005", files: [fileSpec(a.leaf)] }],
       },
       medium: {
         id: "medium", labelEn: "Cocoon Silk", labelFr: "Cocoon Silk",
@@ -234,7 +234,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
     );
   });
 
-  it("Test 4b: a computer with 8 GB installs Cocoon Leaf and runs it, and keeps it when it has more", async () => {
+  it("Test 4b: a computer with 12 GB installs Cocoon Leaf and runs it, and keeps it when it has more", async () => {
     const dataDir = path.join(tmpRoot, "eight");
     const binDir = path.join(dataDir, "bin");
     fs.mkdirSync(binDir, { recursive: true });
@@ -243,10 +243,10 @@ describe("The models of a computer: installed, bettered, put back", () => {
       dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
       hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { freeDiskGb: 50 } }, skipHostProbes: true,
     });
-    assert.deepEqual([on(7.75).getStatus().recommendedTier, on(7.75).getStatus().ready], ["small", false]);
-    const done = await on(7.75).prepareLocalModel();
+    assert.deepEqual([on(11.6).getStatus().recommendedTier, on(11.6).getStatus().ready], ["small", false]);
+    const done = await on(11.6).prepareLocalModel();
     assert.deepEqual([done.ready, done.activeTier, done.activeVariantId], [true, "small", "qat_q4_0"]);
-    const runs = resolveRuntimeModel({ env: {}, manifestPath, stateDir: dataDir, hardwareOverrides: { totalRamGb: 7.75 } });
+    const runs = resolveRuntimeModel({ env: {}, manifestPath, stateDir: dataDir, hardwareOverrides: { totalRamGb: 11.6 } });
     assert.deepEqual([runs.tier, runs.adapterId], ["small", "gemma-4-e4b"]);
     // More memory: Cocoon is offered, and until then the one that is there answers.
     assert.deepEqual([on(16).getStatus().recommendedTier, on(16).getStatus().activeTier, on(16).getStatus().ready], ["medium", "small", true]);

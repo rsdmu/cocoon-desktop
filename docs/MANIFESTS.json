@@ -70,7 +70,7 @@
   "models": [
     {
       "tier": "small",
-      "targetRamGb": 8,
+      "targetRamGb": 12,
       "modelFamily": "gemma-4-e4b",
       "adapterId": "gemma-4-e4b",
       "variantId": "qat_q4_0",

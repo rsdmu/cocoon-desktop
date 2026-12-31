@@ -176,9 +176,9 @@ describe("Which size a computer gets, with the real manifests/models.v1.json", (
     assert.equal(at(16), manifest.tiers.medium.defaultVariantId, "it needs more memory than there is");
   });
 
-  it("a computer sold with 8 or 16 GB tells of a little less, and is taken", () => {
+  it("a computer sold with 12 or 16 GB tells of a little less, and is taken", () => {
     const at = (totalRamGb) => selectTierAndVariant(makeSimulatedHardware({ totalRamGb, cpuModel: "Apple M2" }), REAL_MANIFEST);
-    assert.deepEqual([7.75, LEAST_REPORTED_GB, LEAST_REPORTED_GB - 0.1].map((ram) => [at(ram).tier, at(ram).memoryCheck.fits]), [["small", true], ["small", true], ["small", false]]);
+    assert.deepEqual([11.6, LEAST_REPORTED_GB, LEAST_REPORTED_GB - 0.1].map((ram) => [at(ram).tier, at(ram).memoryCheck.fits]), [["small", true], ["small", true], ["small", false]]);
     assert.deepEqual([15.1, 15.2, 15.61].map((ram) => at(ram).tier), ["small", "medium", "medium"]);
   });
 
@@ -188,7 +188,7 @@ describe("Which size a computer gets, with the real manifests/models.v1.json", (
         const { tier, memoryCheck } = selectTierAndVariant(makeSimulatedHardware({ platformId, cpuModel, totalRamGb }), REAL_MANIFEST);
         return `${totalRamGb} ${tier} ${memoryCheck.fits}`;
       });
-      assert.deepEqual(got, ["7 small false", "8 small true", "12 small true", "15.6 medium true", "16 medium true", `24 ${at24} true`]);
+      assert.deepEqual(got, ["7 small false", "8 small false", "12 small true", "15.6 medium true", "16 medium true", `24 ${at24} true`]);
     });
   }
 
