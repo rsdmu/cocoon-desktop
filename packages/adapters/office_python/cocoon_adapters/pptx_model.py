@@ -19,6 +19,7 @@ from cocoon_adapters.pptx_adapter import (
     _scan_unsupported_ooxml_features,
 )
 from cocoon_adapters.pptx_copy import copy_slide
+from cocoon_adapters.pptx_order import follow_order, follow_properties, take_out, titles_of
 from cocoon_adapters.pptx_words import cell_words, set_columns, set_rows, set_words, words_of
 from cocoon_policy.paths import PathPolicy
 
@@ -373,7 +374,7 @@ def pptx_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPoli
     source = spec.get("sourcePath")
     deck = Presentation(str(policy.resolve_and_check(source, write=False))) if source else _wide_deck()
     wide, high = deck.slide_width / 914400, deck.slide_height / 914400
-    originals = list(deck.slides)
+    originals, titles = list(deck.slides), titles_of(deck)
     id_list = deck.slides._sldIdLst
     entries = list(id_list)
     wanted = spec.get("slides") or []
@@ -403,11 +404,12 @@ def pptx_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPoli
             for shape in list(slide.placeholders):  # no « Click to add text » left behind
                 if shape.has_text_frame and not shape.text_frame.text.strip():
                     shape._element.getparent().remove(shape._element)
+    take_out(deck, [entry for entry in id_list if not any(entry is one for one in order)])
     for entry in list(id_list):
-        if not any(entry is one for one in order):
-            deck.part.drop_rel(entry.rId)
         id_list.remove(entry)
     for entry in order:
         id_list.append(entry)
+    follow_order(deck)
+    follow_properties(deck, titles)
     deck.save(str(target))
     return {"path": str(target), "notes": sorted(notes)}
