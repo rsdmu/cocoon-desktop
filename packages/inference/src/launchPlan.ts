@@ -2,6 +2,7 @@ import path from "node:path";
 import {
   checkMemoryFit,
   detectHardware,
+  lookForCard,
   type HardwareProfile,
   type MemoryCheckResult,
 } from "@cocoon/hardware";
@@ -85,6 +86,15 @@ export function ensureSafeServerArgs(args: string[], ctx: ModelLaunchContext): s
   return finalArgs;
 }
 
+const engineFor = ({ binaryPath, resourcesPath, env }: RuntimeStartOptions): ResolvedLlamaServerBinary =>
+  resolveLlamaServerBinary({ explicitPath: binaryPath, resourcesPath, env });
+
+/** To await before the plan: the engine says which card there is. */
+export async function askForCard(options: RuntimeStartOptions): Promise<void> {
+  if (options.forceCpu || options.skipHardwareHostProbes) return;
+  await lookForCard(engineFor(options).path, options.env);
+}
+
 /**
  * Resolves binary, model, adapter, hardware pre-flight check, and exact `llama-server` CLI args
  * without spawning a process. Useful for dry-run inspection, diagnostics, and unit tests.
@@ -98,11 +108,7 @@ export function buildLlamaServerLaunchPlan(
   const host = assertLoopbackHost(options.host ?? "127.0.0.1");
   const port = portOverride ?? options.port ?? 8080;
 
-  const binary = resolveLlamaServerBinary({
-    explicitPath: options.binaryPath,
-    resourcesPath: options.resourcesPath,
-    env,
-  });
+  const binary = engineFor(options);
 
   const model = resolveRuntimeModel({
     tier: options.tier,
@@ -181,6 +187,7 @@ export function buildLlamaServerLaunchPlan(
     maxOutputTokens,
     threads,
     executionMode,
+    device: hardware.gpu.device,
     gpuLayers,
     reasoningEffort: options.reasoningEffort,
     host,

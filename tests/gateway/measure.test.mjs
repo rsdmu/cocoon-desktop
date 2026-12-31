@@ -184,6 +184,7 @@ describe("the command", { timeout: 400_000 }, () => {
   // A computer under 15.2 GB is refused, by the engine's own rule: some of the CI have 7.
   it("measures the engine, without and with a trained file, and says which size is not there", { skip: process.platform === "win32" || os.totalmem() < 15.2 * 2 ** 30 }, () => {
     const engine = write("bin/llama-server", `#!/usr/bin/env node
+if (process.argv.includes("--list-devices")) process.exit(); // No card here.
 const value = (name) => process.argv[process.argv.indexOf(name) + 1];
 require("node:fs").appendFileSync(__filename + ".log", require("node:fs").realpathSync(value("-m")) + "\\n");
 setTimeout(() => process.exit(), 60_000);

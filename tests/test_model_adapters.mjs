@@ -51,7 +51,17 @@ describe("Cocoon Model Adapters — Muse Glimmer 1.5, Cocoon Wing", () => {
     assert.equal(getFlagValue(args, "--reasoning-effort"), "low");
     assert.equal(getFlagValue(args, "--reasoning-budget"), "2048");
     assert.equal(getFlagValue(args, "-ngl"), "99");
-    assert.equal(getFlagValue(glimmerAdapter.buildServerArgs(makeBaseContext({ executionMode: "cpu" })), "-ngl"), "0");
+  });
+
+  it("leaves a card alone on the processor, and names the one card it uses", () => {
+    const flags = (more) => {
+      const args = glimmerAdapter.buildServerArgs(makeBaseContext(more));
+      return [getFlagValue(args, "-ngl"), getFlagValue(args, "--device")];
+    };
+    assert.deepEqual(flags({ executionMode: "cpu", device: "Vulkan0" }), ["0", "none"]);
+    // How much of the model a card holds is for the engine to say: a number here would forbid it.
+    assert.deepEqual(flags({ device: "Vulkan0" }), [undefined, "Vulkan0"]);
+    assert.deepEqual(flags({}), ["99", undefined]);
   });
 
   it("always says an effort, and never « off »: its template refuses it", () => {

@@ -22,6 +22,7 @@ function make(over = {}) {
   let finish;
   const lifecycle = {
     getStatus: () => ({ ready: calls.disposed > 0, canRollback: false, reading: ++calls.read }),
+    lookForCard: async () => false,
     prepareLocalModel: ({ onProgress }) =>
       new Promise((resolve, reject) => {
         onProgress(progress("downloading"));
@@ -55,6 +56,20 @@ describe("system: the assistant on this computer", () => {
     kit = make();
     heard = [];
     kit.system.onModel((status, step) => heard.push({ status, step }));
+  });
+
+  it("looks for a graphics card once, and tells the pages when there is one", async () => {
+    let looks = 0;
+    for (const found of [true, false]) {
+      const { system, calls } = make({ lifecycle: { lookForCard: async () => (looks++, found) } });
+      const told = [];
+      system.onModel((status) => told.push(status.reading));
+      system.model();
+      system.model();
+      await settled();
+      assert.deepEqual([told, calls.read], found ? [[2], 2] : [[], 1]);
+    }
+    assert.equal(looks, 2);
   });
 
   it("reads the computer once for close calls", () => {

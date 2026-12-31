@@ -67,7 +67,8 @@ export {
   type LlamaServerLaunchPlan,
 } from "./launchPlan.js";
 
-export { buildLlamaServerSpawnEnv, findEphemeralLoopbackPort, readProcessRssMb, terminateProcess } from "./serverProcess.js";
+export { buildLlamaServerSpawnEnv } from "@cocoon/hardware";
+export { findEphemeralLoopbackPort, readProcessRssMb, terminateProcess } from "./serverProcess.js";
 
 export { endLeftServer, strikeOut, writeDown } from "./leftServer.js";
 

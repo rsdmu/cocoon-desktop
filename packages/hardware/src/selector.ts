@@ -51,23 +51,9 @@ function evaluateExecutionMode(
       );
       return "cpu";
     }
-    return "gpu";
   }
 
-  const minDiscreteOffloadGb = Math.max(2, activeWeightsGb * 0.6);
-  if (gpu.vramGb < minDiscreteOffloadGb) {
-    warnings.push(
-      `Discrete GPU VRAM (${gpu.vramGb} GB on ${gpu.name}) is insufficient to offload ${variant.quantization} (~${activeWeightsGb} GB active weights); falling back to CPU execution mode.`,
-    );
-    return "cpu";
-  }
-
-  if (gpu.vramGb < activeWeightsGb * 1.05) {
-    warnings.push(
-      `Discrete GPU VRAM (${gpu.vramGb} GB on ${gpu.name}) is smaller than full active weights (~${activeWeightsGb} GB); partial GPU/CPU layer offload will be used.`,
-    );
-  }
-
+  // A card: the engine puts on it what it holds, and leaves the rest to the processor.
   return "gpu";
 }
 

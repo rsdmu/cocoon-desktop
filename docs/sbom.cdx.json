@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:3ddd2dda-6b5c-5530-9f6b-4306fe9beef4",
+  "serialNumber": "urn:uuid:48c91c79-8e47-5578-a8a2-03136c992246",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -50,7 +50,7 @@
     },
     {
       "type": "application",
-      "name": "llama-b13755-bin-win-cpu-x64.zip",
+      "name": "llama-b13755-bin-win-vulkan-x64.zip",
       "version": "b13755",
       "licenses": [
         {
@@ -63,7 +63,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8ef46ae03336652efd4066b942d3ceae539f1eafda8c587bbe2179be04cb2489"
+          "content": "f8d3d694fb2a95afaac9b78187067f25798e3c23b6709a84774f7ab8599efc78"
         }
       ],
       "properties": [
@@ -108,7 +108,7 @@
     },
     {
       "type": "application",
-      "name": "llama-b13755-bin-ubuntu-x64.tar.gz",
+      "name": "llama-b13755-bin-ubuntu-vulkan-x64.tar.gz",
       "version": "b13755",
       "licenses": [
         {
@@ -121,7 +121,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "933075d95c12d31442211819f5a253c9f632c3c3e09b6c02cf5f9df551cf4113"
+          "content": "9e6e8780e25fb3de06ed596064d386f99080d20deee96f1a4c229021a8118f88"
         }
       ],
       "properties": [
@@ -1309,6 +1309,42 @@
         {
           "license": {
             "id": "Unlicense"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Shaderc",
+      "version": "b64fd42c4a2a",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SPIRV-Tools",
+      "version": "ef96ed763b43",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
           }
         }
       ],
@@ -4969,6 +5005,42 @@
         }
       ],
       "copyright": "Copyright 2023 The Wuffs Authors",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "glslang",
+      "version": "e1b562a8bed2",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0 AND AML-glslang AND MIT-Khronos-old AND GPL-3.0-or-later WITH Bison-exception-2.2"
+        }
+      ],
+      "copyright": "Copyright (C) 2015-2018 Google, Inc.; Copyright 2020 The Khronos Group Inc; Copyright (c) 2002, NVIDIA Corporation.; Copyright (c) 2014-2016 The Khronos Group Inc.",
+      "properties": [
+        {
+          "name": "cocoon:component",
+          "value": "inside llama.cpp or its own page, which Cocoon never opens"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SPIRV-Headers",
+      "version": "04fd3caa1e82",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2024 The Khronos Group Inc.",
       "properties": [
         {
           "name": "cocoon:component",

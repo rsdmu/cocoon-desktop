@@ -19,9 +19,11 @@ export {
   detectHardware,
   parseLinuxCpuInfo,
   parseMacVmStatFreeBytes,
-  parseNvidiaSmiOutput,
   resolvePlatformId,
 } from "./detector.js";
+
+export { cardIn, lookForCard } from "./cards.js";
+export { buildLlamaServerSpawnEnv } from "./engineEnv.js";
 
 export {
   checkMemoryFit,

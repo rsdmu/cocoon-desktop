@@ -30,6 +30,8 @@ export interface ModelLaunchContext {
   threads: number;
   /** Target execution backend (`"gpu"` or `"cpu"`). */
   executionMode: AdapterExecutionMode;
+  /** The one card to use, by the name the engine gives it. The engine then decides how much of the model it holds. */
+  device?: string;
   /** Number of layers to offload when `executionMode === "gpu"` (forced to `0` on `"cpu"`). */
   gpuLayers: number;
   /** Optional default reasoning effort level (`"off" | "low" | "high" | "xhigh"`). */

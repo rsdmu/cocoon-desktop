@@ -11,6 +11,8 @@ What Cocoon needs, and how fast it answers. **Measured** was run and written dow
 
 Download is the size of the model file. Disk is an estimate that adds the application. Cocoon chooses the size: Cocoon Wing only on such a Mac, Cocoon Silk on everything else. Without a graphics part that Cocoon can use, it works and says that it will be slow.
 
+**A graphics card in a PC** (Windows or Linux, x64): Cocoon uses it when it has 6 GB or more of its own, from NVIDIA, AMD (Radeon RX or Pro) or Intel (Arc A or B). The engine puts on the card what it holds and leaves the rest to the processor. When the card fails, the processor does the work. A graphics part that shares the memory of the computer is left alone. Not measured yet with a card in a PC.
+
 On a Mac, Apple chip only: nobody makes the engine for Intel any more. There, and under 16 GB, it says so and offers no download. When the disk is too full, it says what the download takes and what is left, and does not start.
 
 ## How fast it answers (measured)
@@ -23,7 +25,7 @@ One short letter, the model alone, nothing else asked of the computer.
 | Cocoon Silk | Linux, 4 processors, 16 GB, rented server | 74 s | 1.8 | 11.5 GiB |
 | Cocoon Silk | Linux, 4 older processors, rented server | 28 s | 3.4 to 4.1 | 12.0 GiB |
 | Cocoon Wing | The same server | Not noted | 1.0 | 12.2 GiB |
-| Cocoon Silk | Linux with an NVIDIA L4 card, which the published Cocoon does not use yet | Not noted | 56 | Not noted |
+| Cocoon Silk | Linux with an NVIDIA L4 card, with another build of the engine (CUDA) than the one Cocoon comes with | Not noted | 56 | Not noted |
 | Cocoon Wing | The same card | Not noted | 20 | Not noted |
 
 A word is a little more than one token. On the slowest line, a letter of 150 words would take about three to four minutes (computed from the figures above, not timed).

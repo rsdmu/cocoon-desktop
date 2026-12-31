@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  cardIn,
   checkMemoryFit,
   detectHardware,
+  lookForCard,
   parseLinuxCpuInfo,
   parseMacVmStatFreeBytes,
-  parseNvidiaSmiOutput,
   resolvePlatformId,
   selectTierAndVariant,
 } from "../packages/hardware/dist/index.js";
@@ -83,7 +86,7 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
         totalRamGb: 24,
         gpu: {
           available: true,
-          backend: "cuda",
+          backend: "vulkan",
           name: "NVIDIA RTX 4080",
           vramGb: 16,
           unifiedMemory: false,
@@ -97,12 +100,12 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
     assert.equal(simulated.osName, "Windows");
     assert.equal(simulated.arch, "x64");
     assert.equal(simulated.totalRamGb, 24);
-    assert.equal(simulated.gpu.backend, "cuda");
+    assert.equal(simulated.gpu.backend, "vulkan");
     assert.equal(simulated.gpu.vramGb, 16);
     assert.equal(simulated.storage.freeDiskGb, 200);
   });
 
-  it("maps the 5 supported platforms and a Mac with Intel, and parses Linux /proc/cpuinfo, macOS vm_stat, and nvidia-smi", () => {
+  it("maps the 5 supported platforms and a Mac with Intel, and parses Linux /proc/cpuinfo and macOS vm_stat", () => {
     assert.equal(resolvePlatformId("darwin", "arm64"), "macos-arm64");
     assert.equal(resolvePlatformId("darwin", "x64"), "macos-x64");
     assert.equal(resolvePlatformId("win32", "x64"), "windows-x64");
@@ -134,20 +137,52 @@ describe("Hardware detection — real host probe & cross-platform parsers", () =
       ].join("\n"),
     );
     assert.equal(vmStatBytes, 4000 * 16384);
+  });
+});
 
-    const cudaGpu = parseNvidiaSmiOutput(
-      "NVIDIA GeForce RTX 3060, 12288\nNVIDIA GeForce RTX 4090, 24576\n",
-    );
-    assert.ok(cudaGpu);
-    assert.equal(cudaGpu.backend, "cuda");
-    assert.equal(cudaGpu.name, "NVIDIA GeForce RTX 4090");
-    assert.equal(cudaGpu.vramGb, 24);
-    assert.equal(cudaGpu.unifiedMemory, false);
+describe("The graphics card of a PC", () => {
+  const listing = (...cards) => ["Available devices:", ...cards.map(([name, mib], i) => `  Vulkan${i}: ${name} (${mib} MiB, ${mib - 700} MiB free)`)].join("\n");
+  const found = (...cards) => cardIn(listing(...cards));
+
+  it("is the one with the most memory of its own, by the name the engine gives it", () => {
+    const card = found(["Intel(R) UHD Graphics 770", 16229], ["NVIDIA GeForce RTX 3060", 12288], ["NVIDIA GeForce RTX 4090", 24564]);
+    assert.deepEqual([card.available, card.device, card.name, card.vramGb], [true, "Vulkan2", "NVIDIA GeForce RTX 4090", 23.99]);
+    for (const [name, mib] of [
+      ["NVIDIA GeForce RTX 4060 Laptop GPU", 8188], ["NVIDIA GeForce GTX 1660 Ti", 6144], ["NVIDIA RTX A2000 12GB", 12282], ["Quadro RTX 4000", 8192], ["Tesla T4", 15360],
+      ["AMD Radeon RX 7800 XT", 16368], ["AMD Radeon RX 6600 (RADV NAVI23)", 8176], ["AMD Radeon(TM) RX 6800M", 12272], ["AMD Radeon PRO W7600", 8176],
+      ["Intel(R) Arc(TM) A770 Graphics", 16288], ["Intel(R) Arc(TM) B580 Graphics (BMG G21)", 12216],
+    ]) assert.equal(found([name, mib]).available, true, name);
+  });
+
+  it("is none where the graphics part takes the memory of the computer, is unknown, or has too little", () => {
+    for (const [name, mib] of [
+      ["Intel(R) Iris(R) Xe Graphics", 16229], ["Intel(R) Arc(TM) Graphics", 18000], ["Intel(R) Arc(TM) 140V GPU (16GB)", 16288], ["AMD Radeon(TM) Graphics", 16000], ["AMD Radeon 780M Graphics (RADV PHOENIX)", 24000],
+      ["AMD Radeon(TM) 8060S Graphics", 65000], ["llvmpipe (LLVM 17.0.6, 256 bits)", 31000], ["Apple M2 Max", 25559], ["NVIDIA GeForce GTX 1650", 4096], ["AMD Radeon RX 6400", 4080],
+    ]) assert.equal(found([name, mib]).available, false, name);
+    assert.equal(cardIn("Available devices:\n").available, false);
+    assert.equal(cardIn("").available, false);
+  });
+
+  // Windows cannot start a script as if it were a program.
+  it("is asked of the engine once, and a Mac asks nothing", { skip: process.platform === "win32" }, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cocoon-card-"));
+    try {
+      const engine = path.join(dir, "llama-server");
+      fs.writeFileSync(engine, `#!/bin/sh\necho "$@" >> "${dir}/asked"\necho "$LLAMA_OFFLINE" >> "${dir}/with"\necho '  Vulkan0: NVIDIA GeForce RTX 4070 (12282 MiB, 11000 MiB free)'\n`, { mode: 0o755 });
+      const seen = [await lookForCard(engine, process.env, "linux"), await lookForCard(engine, process.env, "linux")];
+      assert.deepEqual(seen.map((card) => card.device), ["Vulkan0", "Vulkan0"]);
+      assert.equal(fs.readFileSync(path.join(dir, "asked"), "utf8"), "--list-devices\n");
+      assert.equal(fs.readFileSync(path.join(dir, "with"), "utf8"), "1\n", "asked with what it is started with");
+      const { platformId, gpu } = detectHardware();
+      assert.equal(gpu.device, platformId.startsWith("macos-") ? undefined : "Vulkan0");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
 describe("Which size a computer gets, with the real manifests/models.v1.json", () => {
-  const nvidia = { available: true, backend: "cuda", name: "NVIDIA GeForce RTX 4090", vramGb: 24, unifiedMemory: false };
+  const nvidia = { available: true, backend: "vulkan", device: "Vulkan0", name: "NVIDIA GeForce RTX 4090", vramGb: 24, unifiedMemory: false };
   for (const [what, host, tier] of [
     ["a Mac with a plain chip", { totalRamGb: 16, cpuModel: "Apple M2" }, "medium"],
     ["a Mac with a plain chip and much memory", { totalRamGb: 32, cpuModel: "Apple M4" }, "medium"],
@@ -155,7 +190,7 @@ describe("Which size a computer gets, with the real manifests/models.v1.json", (
     ["a Mac with a Pro chip and 24 GB", { totalRamGb: 24, cpuModel: "Apple M4 Pro" }, "large"],
     ["a Mac with a Max chip", { totalRamGb: 64, cpuModel: "Apple M2 Max" }, "large"],
     ["a Mac with an Ultra chip", { totalRamGb: 192, cpuModel: "Apple M3 Ultra" }, "large"],
-    // Its card is not used yet: Max would take minutes for its first word.
+    // Its card is used, and no figure says yet which card is enough for Max.
     ["a PC with a strong card", { platformId: "windows-x64", totalRamGb: 64, cpuModel: "AMD Ryzen 9", gpu: nvidia }, "medium"],
     ["a PC whose processor is called Pro", { platformId: "windows-x64", totalRamGb: 64, cpuModel: "AMD Ryzen 7 PRO 7840U" }, "medium"],
   ]) {
@@ -203,7 +238,7 @@ describe("Safety checks — disk, memory and CPU fallback", () => {
     assert.match(noDiskRec.memoryCheck.blockingReason ?? "", /Insufficient free disk space/i);
   });
 
-  it("falls back to CPU execution mode when GPU is unavailable or discrete VRAM is insufficient", () => {
+  it("falls back to CPU execution mode without a graphics part, and uses a card", () => {
     const cpuOnlyHost = makeSimulatedHardware({
       platformId: "linux-x64",
       totalRamGb: 16,
@@ -221,35 +256,20 @@ describe("Safety checks — disk, memory and CPU fallback", () => {
     assert.equal(cpuRec.memoryCheck.recommendedExecutionMode, "cpu");
     assert.ok(cpuRec.memoryCheck.warnings.some((w) => /CPU execution mode/i.test(w)));
 
-    const lowVramHost = makeSimulatedHardware({
-      platformId: "windows-x64",
-      totalRamGb: 24,
-      gpu: {
-        available: true,
-        backend: "cuda",
-        name: "NVIDIA GTX 1650",
-        vramGb: 4,
-        unifiedMemory: false,
-      },
-    });
-    const lowVramRec = selectTierAndVariant(lowVramHost, REAL_MANIFEST);
-    assert.equal(lowVramRec.tier, "medium");
-    assert.equal(lowVramRec.executionMode, "cpu");
-    assert.ok(lowVramRec.memoryCheck.warnings.some((w) => /VRAM/i.test(w)));
-
-    const strongCudaHost = makeSimulatedHardware({
+    const cardHost = makeSimulatedHardware({
       platformId: "linux-x64",
       totalRamGb: 32,
       gpu: {
         available: true,
-        backend: "cuda",
-        name: "NVIDIA RTX 4090",
-        vramGb: 24,
+        backend: "vulkan",
+        device: "Vulkan0",
+        name: "NVIDIA GeForce RTX 4060",
+        vramGb: 8,
         unifiedMemory: false,
       },
     });
-    const strongCudaRec = selectTierAndVariant(strongCudaHost, REAL_MANIFEST);
-    assert.equal(strongCudaRec.tier, "medium");
-    assert.equal(strongCudaRec.executionMode, "gpu");
+    const cardRec = selectTierAndVariant(cardHost, REAL_MANIFEST);
+    assert.equal(cardRec.tier, "medium");
+    assert.equal(cardRec.executionMode, "gpu");
   });
 });
