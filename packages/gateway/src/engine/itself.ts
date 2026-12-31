@@ -5,6 +5,7 @@ import { fold, keywords } from "./language.js";
 import { replaceRange } from "./markdown.js";
 import { PLEASE, sentence, sentencesOf } from "./orders.js";
 import type { Edit } from "./sheets.js";
+import { signatureAt, signatureOf } from "./signature.js";
 
 /**
  * « Add that the pool is closed », « the big rooms now cost $62 », « sign it from Ana Roy »: the request holds the
@@ -167,15 +168,20 @@ const startsClosing = (text: string): boolean => {
 
 /** What is added to a letter stands above « Regards, », unless it goes with the name. */
 export function aboveTheClosing(blocks: Block[], asked: string): number {
-  let at = UNDER_IT.test(asked.replace(WHAT_IS_SAID, "")) ? -1 : blocks.findLastIndex((block) => isClosing(blockText(block)) || startsClosing(blockText(block)));
+  if (UNDER_IT.test(asked.replace(WHAT_IS_SAID, ""))) return blocks.length - 1;
+  let at = blocks.findLastIndex((block) => isClosing(blockText(block)) || startsClosing(blockText(block)));
   while (at > 1 && isClosing(blockText(blocks[at - 1]!))) at -= 1;
-  return at > 0 && blocks.length - at <= 6 ? at - 1 : blocks.length - 1;
+  if (at > 0 && blocks.length - at <= 6) return at - 1;
+  // « Bye, », « Amitiés », or the name alone.
+  const signed = signatureOf(blocks);
+  return signed > 0 ? signed - 1 : blocks.length - 1;
 }
 
 /** A letter can be one paragraph, « Hi, … Thanks. » in it: where its last words start. Null when they do not stand there, or when nothing stands over them. */
 function lastWordsIn(text: string): number | null {
   const lines = text.split("\n");
-  const at = lines.findLastIndex((line, i) => i >= lines.length - 5 && isClosing(line));
+  const known = lines.findLastIndex((line, i) => i >= lines.length - 5 && isClosing(line));
+  const at = known >= 0 ? known : signatureAt(lines);
   return at > 0 && lines.slice(0, at).some((line) => line.trim() && !isGreeting(line)) ? lines.slice(0, at).join("\n").length + 1 : null;
 }
 
