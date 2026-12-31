@@ -6,7 +6,7 @@ Cocoon is free software from Cocoon Lab, in Québec, Canada. This page says what
 
 Cocoon is under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). You may use, copy, change and share it under that licence. The models and other parts it uses have their own licences, listed in Settings, under About. Your documents, and what you write with Cocoon, stay yours as far as the law allows. Cocoon Lab claims no right in them.
 
-The assistant uses the model Inkling-2-Mini, by Thinking Machines Lab, for Cocoon Silk, or Muse Glimmer 1.5, by Meta, for Cocoon Wing. If you install or use one of them, you must follow its maker’s policy: [Inkling-2-Mini](https://thinkingmachines.ai/model-acceptable-use-policy/), [Muse Glimmer](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md). Both forbid, among other things, illegal acts, fraud, harassment, and presenting AI text as written by a person.
+The assistant uses the model Gemma 4 E4B, by Google, for Cocoon Leaf, Inkling-2-Mini, by Thinking Machines Lab, for Cocoon Silk, or Muse Glimmer 1.5, by Meta, for Cocoon Wing. If you install or use one of the last two, you must follow its maker’s policy: [Inkling-2-Mini](https://thinkingmachines.ai/model-acceptable-use-policy/), [Muse Glimmer](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md). Both forbid, among other things, illegal acts, fraud, harassment, and presenting AI text as written by a person.
 
 ## An AI assistant
 

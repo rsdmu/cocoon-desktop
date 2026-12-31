@@ -253,16 +253,16 @@ describe("Home", () => {
 
   it("offers no download when the memory is too small for any answer", async () => {
     await open({ model: { ...model, ready: false, totalRamGb: 7.7 } });
-    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 16 GB of memory.*has 8 GB/);
+    expect(screen.getByTestId("model-missing").textContent).toMatch(/needs 12 GB of memory.*has 8 GB/);
     expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
     cleanup();
-    // One sold with 16 GB says a little less.
-    await open({ model: { ...model, ready: false, totalRamGb: 15.3 } });
+    // One sold with 12 GB says a little less.
+    await open({ model: { ...model, ready: false, totalRamGb: 11.5 } });
     expect(screen.getByTestId("model-missing").textContent).not.toMatch(/memory/);
     cleanup();
     await open({ model: { ...model, ready: false, totalRamGb: 7.7 } }, { onboarded: false });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Cocoon cannot run on this computer");
-    expect(screen.getByTestId("onboarding").textContent).toMatch(/needs 16 GB of memory\. This computer has 8 GB\. Nothing was downloaded\./);
+    expect(screen.getByTestId("onboarding").textContent).toMatch(/needs 12 GB of memory\. This computer has 8 GB\. Nothing was downloaded\./);
     expect(screen.queryByRole("button", { name: "Install and start" })).toBeNull();
     press("Look around");
     await waitFor(() => expect(screen.queryByTestId("onboarding")).toBeNull());

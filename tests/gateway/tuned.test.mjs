@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { resolveRuntimeModel } from "../../packages/inference/dist/index.js";
+import { MODEL_TIERS } from "../../packages/shared/dist/index.js";
 import { load } from "./_dist.mjs";
 import { cocoonAt, open } from "./_installed.mjs";
 
@@ -28,7 +29,7 @@ require("node:http").createServer(async (req, res) => {
 `;
 
 /** The files on the site, by name. `sent` says which were asked for. */
-const FILES = { "Inkling-plain.gguf": "GGUF as published", "learned-1.gguf": "GGUF first training", "learned-2.gguf": "GGUF second training", "Inkling-finer.gguf": "GGUF as published, finer", "max.gguf": "GGUF for no computer here" };
+const FILES = { "Inkling-plain.gguf": "GGUF as published", "learned-1.gguf": "GGUF first training", "learned-2.gguf": "GGUF second training", "Inkling-finer.gguf": "GGUF as published, finer", "gemma-4-E4B-plain.gguf": "GGUF of the small size", "max.gguf": "GGUF for no computer here" };
 let served, sent;
 const site = http.createServer((req, res) => {
   const name = req.url.slice(1);
@@ -37,15 +38,15 @@ const site = http.createServer((req, res) => {
   if (served[name]) res.end(served[name]);
 });
 
-/** `base`: the model itself. `finer`: the files of a second version, finer. `heavy`: the training takes more room than any disk has. */
-function manifestWith(learned, { base = "Inkling-plain.gguf", finer = null, heavy = false } = {}) {
+/** `size`: the one that has these files. `base`: the model itself. `finer`: the files of a second version, finer. `heavy`: the training takes more room than any disk has. */
+function manifestWith(learned, { base = "Inkling-plain.gguf", finer = null, heavy = false, size = "medium" } = {}) {
   const file = (filename, role = "model") => ({
     role, filename, url: `http://127.0.0.1:${site.address().port}/${filename}`, sizeBytes: heavy && role === "tuning" ? 1e15 : FILES[filename].length,
     sha256: crypto.createHash("sha256").update(FILES[filename]).digest("hex"),
   });
   const variant = (id, precisionRank, minSystemRamGb, files) => ({ id, quantization: id, precisionRank, minSystemRamGb, estimatedRuntimeRamGb: 0.1, repo: "r", revision: "1", files });
   const tier = (id, minSystemRamGb, variants) => ({
-    id, labelEn: id, labelFr: id, minSystemRamGb, recommendedRamGb: minSystemRamGb, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini", license: "Apache-2.0", baseModel: "b",
+    id, labelEn: id, labelFr: id, minSystemRamGb, recommendedRamGb: minSystemRamGb, modelFamily: MODEL_TIERS[id].modelFamily, adapterId: MODEL_TIERS[id].adapterId, license: "Apache-2.0", baseModel: "b",
     defaultVariantId: "one", defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true,
     variants,
   });
@@ -56,8 +57,8 @@ function manifestWith(learned, { base = "Inkling-plain.gguf", finer = null, heav
   return JSON.stringify({
     schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-28T00:00:00Z",
     compatibility: { minAppVersion: "0.1.0", minLlamaCppBuild: "b1", supportedPlatforms: ["macos-arm64"] },
-    // No computer that runs the tests takes the large one.
-    tiers: { medium: tier("medium", 1, here), large: tier("large", 100_000, [variant("one", 1, 100_000, [file("max.gguf")])]) },
+    // No computer that runs the tests takes another size.
+    tiers: Object.fromEntries(["small", "medium", "large"].map((id) => [id, id === size ? tier(id, 1, here) : tier(id, 100_000, [variant("one", 1, 100_000, [file("max.gguf")])])])),
   });
 }
 
@@ -117,6 +118,25 @@ describe("what a model learned for Cocoon", { skip: process.platform === "win32"
     assert.deepEqual(on(await cocoon.status()), [true, "on", false, true]);
     assert.equal(await asked(cocoon), quoted("learned-1.gguf"));
     assert.deepEqual(on(await cocoon.back()), [true, "off", true, false], "one way back, however often it was put on");
+  });
+
+  it("on Cocoon Leaf too, on a computer with 12 GB: in, off, on again, and kept over a restart", async (t) => {
+    const { totalmem } = os;
+    os.totalmem = () => 11.6 * 2 ** 30;
+    t.after(() => { os.totalmem = totalmem; });
+    plan("learned-1.gguf", { base: "gemma-4-E4B-plain.gguf", size: "small" });
+    const leaf = "gemma-4-E4B-plain.gguf";
+    let cocoon = await cocoonAt(dataDir);
+    assert.deepEqual(on(await cocoon.prepare()), [true, "on", false, true]);
+    assert.equal((await cocoon.status()).activeTier, "small");
+    assert.equal(await asked(cocoon, leaf), quoted("learned-1.gguf"));
+    assert.deepEqual(on(await cocoon.back()), [true, "off", true, false]);
+    assert.equal(await asked(cocoon, leaf), null);
+    assert.deepEqual(on(await cocoon.prepare({ upgrade: true })), [true, "on", false, true]);
+    await cocoon.close();
+    cocoon = await cocoonAt(dataDir);
+    assert.equal(await asked(cocoon, leaf), quoted("learned-1.gguf"));
+    assert.deepEqual(sent, [leaf, "learned-1.gguf"]);
   });
 
   it("that was put beside the model by hand is used", async () => {

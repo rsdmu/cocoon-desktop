@@ -30,7 +30,7 @@ function createEmptyState(): ActiveModelState {
     schemaVersion: "1.0.0",
     updatedAt: new Date().toISOString(),
     activeByTier: {},
-    rollbackStack: { medium: [], large: [] },
+    rollbackStack: { small: [], medium: [], large: [] },
   };
 }
 

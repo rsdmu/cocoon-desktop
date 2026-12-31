@@ -4,7 +4,7 @@
 
 `manifests/models.v1.json` names every model that Cocoon can install, with the address, size and hash of each file. To use another copy of it, start Cocoon with `COCOON_MODELS_MANIFEST=/path/to/models.json`.
 
-Add a variant under `tiers.<medium|large>.variants` (with a valid 64-character `sha256`, exact `sizeBytes`, and permissive `license`):
+Add a variant under `tiers.<small|medium|large>.variants` (with a valid 64-character `sha256`, exact `sizeBytes`, and permissive `license`):
 
 ```json
 {

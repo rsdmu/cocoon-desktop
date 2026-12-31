@@ -1,4 +1,5 @@
 import { GENERIC_ADAPTER_ID, genericAdapter } from "./genericAdapter.js";
+import { GEMMA_ADAPTER_ID, gemmaAdapter } from "./gemmaAdapter.js";
 import { GLIMMER_ADAPTER_ID, glimmerAdapter } from "./glimmerAdapter.js";
 import { INKLING_ADAPTER_ID, inklingAdapter } from "./inklingAdapter.js";
 import type { ModelAdapter } from "./types.js";
@@ -9,6 +10,7 @@ export interface ModelAdapterRegistryOptions {
 }
 
 const FAMILY_PREFIX_HINTS: ReadonlyArray<readonly [string, string]> = [
+  ["gemma4e4b", GEMMA_ADAPTER_ID],
   ["inkling", INKLING_ADAPTER_ID],
   ["museglimmer", GLIMMER_ADAPTER_ID],
 ];
@@ -24,7 +26,7 @@ function canonicalToken(value: string): string {
 /**
  * Registry of {@link ModelAdapter} implementations keyed by `adapter.id`.
  *
- * Ships with the models of Cocoon Silk and Cocoon Wing and the `generic-gguf` fallback;
+ * Ships with the models of Cocoon Leaf, Cocoon Silk and Cocoon Wing and the `generic-gguf` fallback;
  * {@link register} adds one for another GGUF checkpoint.
  */
 export class ModelAdapterRegistry {
@@ -32,6 +34,7 @@ export class ModelAdapterRegistry {
 
   constructor(options: ModelAdapterRegistryOptions = {}) {
     if (options.includeBuiltins !== false) {
+      this.register(gemmaAdapter);
       this.register(inklingAdapter);
       this.register(glimmerAdapter);
       this.register(genericAdapter);

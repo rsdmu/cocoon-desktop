@@ -34,10 +34,11 @@ function manifest() {
     defaultVariantId: "one", defaultContextTokens: 32_768, maxOutputTokens: 512, cpuCapable: true,
     variants: [{ id: "one", quantization: "one", precisionRank: 1, minSystemRamGb, estimatedRuntimeRamGb: 0.1, repo: "r", revision: "1", files }],
   });
+  const forNone = [{ ...file("Inkling-chance.gguf"), filename: "for no computer.gguf" }];
   return JSON.stringify({
     schemaVersion: "1.0.0", manifestVersion: "1", releasedAt: "2026-12-29T00:00:00Z",
     compatibility: { minAppVersion: "0.1.0", minLlamaCppBuild: "b1", supportedPlatforms: ["macos-arm64"] },
-    tiers: { medium: tier("medium", 1, [file("Inkling-chance.gguf"), file("training.gguf", "tuning")]), large: tier("large", 100_000, [{ ...file("Inkling-chance.gguf"), filename: "for no computer.gguf" }]) },
+    tiers: { small: tier("small", 100_000, forNone), medium: tier("medium", 1, [file("Inkling-chance.gguf"), file("training.gguf", "tuning")]), large: tier("large", 100_000, forNone) },
   });
 }
 

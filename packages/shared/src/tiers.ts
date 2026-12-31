@@ -1,10 +1,23 @@
 import type { ModelTierSpec, TierId } from "./types.js";
 
-/** Cocoon Wing, then Cocoon Silk: where both would do, the larger one first. */
-export const TIER_IDS: readonly TierId[] = ["large", "medium"];
+/** Cocoon Wing, Cocoon Silk, then Cocoon Leaf: where several would do, the larger one first. */
+export const TIER_IDS: readonly TierId[] = ["large", "medium", "small"];
 
 /** The file of each size, as Cocoon downloads it the first time. All versions, with their more precise files: `manifests/models.v1.json`. */
 export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
+  small: {
+    id: "small",
+    targetRamGb: 12,
+    modelFamily: "gemma-4-e4b",
+    adapterId: "gemma-4-e4b",
+    quantization: "QAT Q4_0",
+    modelFilename: "gemma-4-E4B-it-q4_0-exact.gguf",
+    modelLicense: "Apache-2.0",
+    modelSha256: "5462cc102b7d22c4748f9b8e82091f2ae064e10a45525151af6f9a7d0da7caf9",
+    modelSizeBytes: 4_215_695_712,
+    defaultContextTokens: 8192,
+    maxOutputTokens: 2048,
+  },
   medium: {
     id: "medium",
     targetRamGb: 16,
@@ -34,9 +47,9 @@ export const MODEL_TIERS: Record<TierId, ModelTierSpec> = {
 };
 
 /** The memory Cocoon asks for, as it is said and sold. */
-export const LEAST_GB = 16;
+export const LEAST_GB = 12;
 /** What such a computer tells of it at least: its own parts keep some. The engine refuses under the same figure. */
-export const LEAST_REPORTED_GB = 15.2;
+export const LEAST_REPORTED_GB = 11.4;
 
 export const BOUNDED_RUNTIME_LIMITS = {
   maxLoadedModels: 1,

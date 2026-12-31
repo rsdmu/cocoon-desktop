@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:3ddd2dda-6b5c-5530-9f6b-4306fe9beef4",
+  "serialNumber": "urn:uuid:87e1cfe0-9f79-5dbb-9f79-15d83433abf4",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-24T00:00:00Z",
@@ -5651,6 +5651,46 @@
         {
           "alg": "SHA-512",
           "content": "10f0f9ab5b97c85c49a42acb9c27359c79eade039ae83641a1c008888d93692080ed5089d5424331a802cc891736c5187c3d5d68afff2d3110f318886eb1ed73"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "gemma-4-E4B-it-q4_0-exact.gguf",
+      "version": "8b7c081e6a50",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5462cc102b7d22c4748f9b8e82091f2ae064e10a45525151af6f9a7d0da7caf9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cocoon:tier",
+          "value": "small"
+        },
+        {
+          "name": "cocoon:variant",
+          "value": "qat_q4_0"
+        },
+        {
+          "name": "cocoon:role",
+          "value": "model"
+        },
+        {
+          "name": "cocoon:repo",
+          "value": "xbill9/gemma-4-E4B-it-qat-q4_0-exact-gguf"
+        },
+        {
+          "name": "cocoon:size_bytes",
+          "value": "4215695712"
         }
       ]
     },

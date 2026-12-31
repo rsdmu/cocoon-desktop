@@ -1,4 +1,4 @@
-import { TIER_IDS, type TierId } from "@cocoon/shared";
+import type { TierId } from "@cocoon/shared";
 import type {
   CatalogTierEntryLike,
   CatalogVariantLike,
@@ -15,7 +15,7 @@ const DEFAULT_MIN_OS_HEADROOM_GB = 1.5;
 const INSTALLED_RUNTIME_DISK_BUFFER_GB = 0.5;
 
 /**
- * Real 16/24/32 GB machines lose ~2-6% of physical RAM to BIOS/UEFI/kernel/iGPU
+ * Real 12/16/24/32 GB machines lose ~2-6% of physical RAM to BIOS/UEFI/kernel/iGPU
  * reservations (e.g., a 16 GiB VM reports 15.61 GiB, a 32 GiB VM reports 31.33 GiB). Apply a bounded firmware-reservation tolerance
  * (`min(1.0, max(0.5, nominalMinRamGb * 0.05))`) while still strictly enforcing
  * real OS headroom (`availableHeadroomGb >= minOsHeadroomGb`).
@@ -144,7 +144,8 @@ function resolveDefaultVariant(tierEntry: CatalogTierEntryLike): CatalogVariantL
 
 /**
  * The size for this computer, and its version. The first one installed is the one that was measured: a more precise
- * one is offered afterwards. Without room for either, it is Cocoon with the reason why not.
+ * one is offered afterwards. Cocoon Leaf is for a computer with less memory than Cocoon Silk asks for, and for
+ * no other unless it is asked for: a full disk never leads to it. When nothing fits, it is the last size tried, with the reason why not.
  */
 export function selectTierAndVariant(
   hardware: HardwareProfile,
@@ -162,7 +163,12 @@ export function selectTierAndVariant(
     memoryCheck,
   });
 
-  for (const tierId of (preferredTier ?? (holdsLarge(hardware) ? "large" : "medium")) === "large" ? TIER_IDS : ["medium" as const]) {
+  const little = hardware.totalRamGb < effectiveMinSystemRamGb(manifest.tiers.medium.minSystemRamGb);
+  const wanted = preferredTier ?? (little ? "small" : holdsLarge(hardware) ? "large" : "medium");
+  // Cocoon Wing that does not fit gives way to Cocoon Silk. No other size gives way.
+  const tiers: readonly TierId[] = wanted === "large" ? ["large", "medium"] : [wanted];
+
+  for (const tierId of tiers) {
     const tierEntry = manifest.tiers[tierId];
     const defaultVariant = resolveDefaultVariant(tierEntry);
     // What a model learned for Cocoon counts for more than its precision.
@@ -173,6 +179,7 @@ export function selectTierAndVariant(
     }
   }
 
-  const variant = resolveDefaultVariant(manifest.tiers.medium);
-  return recommend(manifest.tiers.medium, variant, checkMemoryFit(hardware, variant, options));
+  const last = manifest.tiers[tiers[tiers.length - 1]!];
+  const variant = resolveDefaultVariant(last);
+  return recommend(last, variant, checkMemoryFit(hardware, variant, options));
 }

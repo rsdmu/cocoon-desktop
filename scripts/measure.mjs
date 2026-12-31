@@ -3,7 +3,7 @@
  * Measures the whole of Cocoon on cases, size by size, with and without the trained file, and writes one table.
  *
  *   npm run measure -- --cases <file.jsonl> [--cases …] --out <folder>
- *       [--sizes medium,large] [--trained off,on] [--tasks email,sheet] [--limit <cases>] [--timeout <seconds>]
+ *       [--sizes small,medium,large] [--trained off,on] [--tasks email,sheet] [--limit <cases>] [--timeout <seconds>]
  *       [--models <folder>]   where the files of the models are, when they are not where this folder looks for them
  *
  * A case: { id, task, target: "en"|"fr", ui: "en"|"fr", turns: [requests] } and, when it needs them,
@@ -27,7 +27,7 @@ import { tableOf } from "./measure/table.mjs";
 /** As it is on the disk: links followed, and the capitals it really has. What is not there yet hangs from the folder that is. */
 const real = (file) => (fs.existsSync(file) ? fs.realpathSync.native(file) : path.join(real(path.dirname(file)), path.basename(file)));
 const REPO = real(path.resolve(import.meta.dirname, ".."));
-const SIZES = ["medium", "large"];
+const SIZES = ["small", "medium", "large"];
 
 const jsonl = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
 const json = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null);

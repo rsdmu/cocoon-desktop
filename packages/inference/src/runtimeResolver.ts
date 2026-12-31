@@ -162,9 +162,10 @@ function resolveExplicitModel(
     };
   }
 
-  const tier = options.tier ?? "medium";
-  const tierSpec = MODEL_TIERS[tier];
   const inferred = inferAdapterIdFromFilename(basename, options.modelFamily);
+  // The file of Cocoon Leaf, given by hand, gets the room of Cocoon Leaf.
+  const tier = options.tier ?? (inferred.adapterId === MODEL_TIERS.small.adapterId ? "small" : "medium");
+  const tierSpec = MODEL_TIERS[tier];
   const variant = buildSyntheticVariantForExplicitFile(resolvedPath, tier);
 
   return {
@@ -277,7 +278,8 @@ function resolveManifestModel(
     alreadyInstalledOnDisk: true,
   });
 
-  const tierOrder = !options.tier && recommendation.tier === "large" ? TIER_IDS : [options.tier ?? recommendation.tier];
+  // Without a size asked for, a smaller one that is installed is used rather than none.
+  const tierOrder = options.tier ? [options.tier] : TIER_IDS.slice(TIER_IDS.indexOf(recommendation.tier));
 
   for (const tierId of tierOrder) {
     const tierEntry = manifest.tiers[tierId];
