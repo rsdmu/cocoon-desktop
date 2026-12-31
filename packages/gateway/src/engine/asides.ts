@@ -220,6 +220,45 @@ export function mayBeOfElsewhere(request: string, isFile: boolean, held: (words:
   if (OF_AN_EVENT.test(text) && (isFile ? !(OF_ANY.test(text) || OF_ANY_ONE.test(text) || yearly || names.length > 0) : !general)) return false;
   return !isFile || (held(request) === 0 && !/\b(?:the|le|la|les|my|our|mon|ma|mes|notre|nos)\b|\bl'/.test(text));
 }
+const KIND_OF_THING = "(?:an?|une?) [^?.!]{2,60}";
+const KEEPS = "(?:keep|last|dry|boil|cook|bake|steep|simmer|roast|freeze|thaw|defrost|rise|hatch|live|good for|stay (?:fresh|good)|ripen|ferment|marinate|soak|chill)";
+const SE_GARDE = "(?:se (?:garde|conserve|cuit|cuisent)\\w*|gard(?:er|ent|e-t-\\w+)|conserver|sech\\w+|bouillir|cuire|cui(?:t|sent)|infuse\\w*|vi(?:t|vent|vre)|lever|(?:de)?congel\\w+|marin\\w+|tremp\\w+|muri\\w*)";
+/** « Explain in simple words what a mortgage is ». */
+const EXPLAINS = `(?:explain|tell me|(?:m'|nous )?expliquer|(?:me|nous) dire|explique[rz]?(?:[- ]moi)?|dis[- ]moi|dites[- ]moi)(?: (?:to me|me))?(?:,? (?:in|en) (?:[a-z]+ )?(?:words|terms|mots|termes)(?: simples)?,?| simply| simplement)? (?:what|ce qu'est|ce que sont) ${KIND_OF_THING}`;
+/** What a thing is, what a word means, a name for one's fish, how long milk keeps, the capital of a country: the same answer whatever is open. */
+const KNOWN_ANYWHERE = new RegExp(`^(?:${[
+  EXPLAINS,
+  "qu'est-ce que (?:l'|la |le )[\\w-]+[\\s?]*$",
+  "(?:comment s'appelle|what do (?:you|we) call) (?:l[ea]s? |un |une |an? )",
+  "(?:ca|cela) (?:veut dire|signifie) quoi\\b", "[^?]{2,40}, (?:ca|cela) (?:veut dire|signifie) quoi", "[^?]{2,40}, what does (?:that|it) mean", "what does it mean (?:when|if|to)\\b", "c'est quoi (?:le sens|la signification) d[eu']",
+  `(?:(?:i|we) need|(?:i'm|i am|we're) looking for|il (?:me |nous )?(?:faut|faudrait)|j'ai besoin d'?e?|je cherche|j'aimerais|i(?:'d| would) like) ?(?:an?|une?|some|des|\\d+|two|three|deux|trois) (?:[\\w'-]+ ){0,2}?${THINGS} (?:for|pour) `,
+  `how long (?:do|does|can|should|will|would|to|is|are)\\b[^?]*\\b${KEEPS}\\b`,
+  `(?:(?:pendant )?combien de temps|en combien de temps)\\b[^?]*\\b${SE_GARDE}(?![a-z])`, `[^?]*\\b${SE_GARDE} (?:pendant )?combien de temps`,
+  "(?:what(?:'s| is) |c'est quoi |quelle est )?(?:the |la )?capitale? (?:of|du|de|des|d')",
+  "(?:which|what|quel(?:le)?s?) (?:country|countries|planet|continent|ocean|river|mountain|language|currency|pays|planete|fleuve|montagne|langue|monnaie)\\b",
+].join("|")})`);
+/** « The fridge », « the sun »: the same for all. « The machine » is the one of the file, and « my goldfish » is in no file. */
+const THE_OWN = /\b(?:this|that(?! mean)|these|those|our|your|his|her|their|the (?!(?:fridge|freezer|oven|sun|moon|sea|dark|capital|most|\w+est)\b)|ce(?! qu)|cet|cette|ces|notre|nos|votre|vos|son|sa|ses|leurs?)\b/;
+const PAPERS_KEPT = /\b(?:receipts?|records?|documents?|papers?|copies|recus?|papiers?|dossiers?|factures?|preuves?|archives?)\b/;
+/**
+ * Beside a file: it is read first all the same, and asked again without it when it says nothing. Only for what nobody would
+ * look for in it: not one word of the question stands there.
+ */
+export function isKnownAnywhere(request: string, held: (words: string) => number): boolean {
+  const text = bareOf(request);
+  return KNOWN_ANYWHERE.test(text) && held(request) === 0 && !THE_OWN.test(text) && !PAPERS_KEPT.test(text) && !OF_A_TEXT.test(text.replace(/\b(?:words|mots)\b/g, " ")) && !OF_A_FACT.test(text.replace(/\b(?:the|la) capitale?\b/, " ")) && !ARRANGED.test(text.replace(/\blive\b/, " "));
+}
+
+/** « … what a mortgage is », « … ce qu'est une hypothèque », and nothing after it: « what a late payment leads to » is for the file. */
+const WHAT_IT_IS = /\bwhat an? (?:[\w'-]+ ){1,4}(?:is|means)[\s.?!]*$|\bce qu'est une? [\w'-]+(?: (?:de |d'|a |en )?[\w'-]+){0,2}[\s.?!]*$/;
+/** « … ce qu'est une pénalité ici », « … dans ce règlement »: the one of the file. */
+const IN_THIS_ONE = /\b(?:ici|la|here|there|dedans|dessus)[\s.?!]*$|\b(?:dans|selon|d'apres|in|under) /;
+/** « Explain what a mortgage is » is no question for the harness: it would explain the file. Nothing of it stands there, so the file is not read. */
+export function explainsAThing(request: string, held: (words: string) => number): boolean {
+  const text = bareOf(request);
+  return new RegExp(`^${EXPLAINS}`).test(text) && WHAT_IT_IS.test(text) && !IN_THIS_ONE.test(text) && isKnownAnywhere(request, held);
+}
+
 /** « Any typos? », « who signed? »: of what is written there. */
 export function isOnTheText(request: string): boolean {
   const text = bareOf(request).replace(/^(?:tell me|explain(?: to me)?|dis[- ]moi|dites[- ]moi|explique[rz]?(?:[- ]moi)?)\b/, "");

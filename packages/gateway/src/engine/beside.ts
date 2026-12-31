@@ -1,5 +1,5 @@
 import { writesToSomeone } from "@cocoon/harness";
-import { OF_BEFORE, bringsItsText, goesOnBeside, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, isYesOrNo, mayBeOfElsewhere } from "./asides.js";
+import { OF_BEFORE, bringsItsText, explainsAThing, goesOnBeside, isKnownAnywhere, isOfAnything, isOfWords, isOnTheText, isTextOfItsOwn, isYesOrNo, mayBeOfElsewhere } from "./asides.js";
 import { besidesEnsuring } from "./ensure.js";
 import { isRemark } from "./remark.js";
 import { heldBy, rootsOf, standsAlone } from "./filesBefore.js";
@@ -32,6 +32,9 @@ const POINTS_HERE = /\b(?:this|these|those|it|its|here|ce|cet|cette|ces|ca|cela|
 const isOfWhatWasTold = (run: Run, held: (words: string) => number): boolean =>
   Boolean(run.here?.size) && held(run.request) === 0 && !isYesOrNo(run.request) && !isOnTheText(run.request) && !POINTS_HERE.test(fold(run.request)) && !namesItsDays(run) && !asksAmountOf(run.request, openIn(run));
 
+/** Beside whatever is open, « explain what a mortgage is ». */
+export const isBesideAll = (run: Run): boolean => run.doc !== null && pointsNowhere(run) && explainsAThing(run.request, heldBy(openIn(run)));
+
 /** Beside a draft that Cocoon wrote, « give me three ideas for a team lunch » and « and for a birthday? »: the draft is not read for these. */
 export function isBesideDraft(run: Run): boolean {
   if (run.doc?.origin !== "draft" || !isText(run) || !pointsNowhere(run)) return false;
@@ -52,7 +55,7 @@ export function mayDoWithout(run: Run): boolean {
   if (namesItsDays(run)) return false;
   const held = heldBy(openIn(run));
   // « Which room did we choose? »: they said it here, ten messages ago.
-  return (Boolean(run.here?.size) && !isOnTheText(run.request)) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), held);
+  return (Boolean(run.here?.size) && !isOnTheText(run.request)) || mayBeOfElsewhere(run.request, run.doc.origin !== "draft" || !isText(run), held) || isKnownAnywhere(run.request, held);
 }
 
 /** « Can you do a quick message to … »: it is written, like any other. */

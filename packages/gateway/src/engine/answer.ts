@@ -3,7 +3,7 @@ import type { Plugin } from "@cocoon/shared";
 import { GatewayError } from "../ports.js";
 import { CitationFilter } from "./citing.js";
 import { fence, numberSources, rank, type Source } from "./context.js";
-import { isApart, isBesideDraft, lastWords, mayDoWithout } from "./beside.js";
+import { isApart, isBesideAll, isBesideDraft, lastWords, mayDoWithout } from "./beside.js";
 import { goesOn } from "./filesBefore.js";
 import { giveAnswer, viaHarness } from "./harness.js";
 import { clip, fold } from "./language.js";
@@ -62,7 +62,7 @@ export async function answer(run: Run): Promise<void> {
   if (typeof before === "string") return run.live.note(before);
   // What was said elsewhere is answered from there: not from what is open here.
   const apart = before !== null || isApart(run);
-  const beside = !apart && isBesideDraft(run);
+  const beside = !apart && (isBesideDraft(run) || isBesideAll(run));
   const about = run.doc !== null && !apart && !beside;
   const material = before ? given(run, before) : await gather(run, { doc: about, folders: run.input.shortcut === "documents" && !about && run.device.kind !== "phone" });
   if (!material.sources.length && material.problems.length) return run.live.note(material.problems.join(" "));

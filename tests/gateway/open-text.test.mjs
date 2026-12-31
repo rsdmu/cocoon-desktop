@@ -5,8 +5,8 @@ import { profileFor } from "../../packages/harness/dist/index.js";
 import { letter, p, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { foundNothing, isOfAnything, isOfWords, mayBeOfElsewhere } = await load("gateway/engine/asides.js");
-const { goesOn, heldBy } = await load("gateway/engine/filesBefore.js");
+const { explainsAThing, foundNothing, isKnownAnywhere, isOfAnything, isOfWords, mayBeOfElsewhere } = await load("gateway/engine/asides.js");
+const { goesOn, heldBy, standsAlone } = await load("gateway/engine/filesBefore.js");
 const { decideJob } = await load("gateway/engine/intent.js");
 
 const HEATING = "Dear Mr. Roy, the heating in our apartment has been broken since Monday. Please send somebody before Friday.";
@@ -46,6 +46,33 @@ describe("a question beside the open text", () => {
     assert.ok(mayBeOfElsewhere("How many cups are in a litre?", true, held));
     for (const nothing of ["The documents do not say.", "The provided passages do not answer the question. The closest thing is [1].", "Comment s’écrit « accueil » ? Les passages ne répondent pas à cette question.", "La salle n’est pas indiquée. [1] dit que la réunion est terminée.", "No. The passages do not mention it.", "It is Lima. The passages do not say so.", "Lima. The passages do not mention it [1].", "No. The passages do not mention [1] any accent."]) assert.ok(foundNothing(nothing), nothing);
     for (const answer of ["Four adults are needed [1]. The passages do not mention the printer.", "It was not repaired before Friday [1].", "No, the rent is due on Friday [1].", "Occupied."]) assert.ok(!foundNothing(answer), answer);
+  });
+  it("beside a file: what has the same answer everywhere is asked again when the file says nothing, and nothing else is", async () => {
+    const RULES = "House rules. Rent is due on the first, by transfer. A late payment costs $25. Dogs are welcome if they are quiet. Guests use the spaces marked V. Les chiens sont les bienvenus.";
+    const at = heldBy(RULES);
+    for (const request of [
+      "Explain what a mortgage is", "Can you explain in simple words what a black hole is?", "Three names for a goldfish", "I need a name for my goldfish", "How long does milk keep?", "How long do cooked eggs last in the fridge?", "What's the capital of Australia?", "What does it mean when someone says “break a leg”?", "“moot”, what does that mean?",
+      "Explique-moi en mots simples ce qu’est un vaccin", "Qu’est-ce que l’inflation ?", "Il me faut un nom pour mon poisson rouge", "Combien de temps se garde le lait ?", "Les œufs se gardent combien de temps ?", "C’est quoi la capitale du Pérou ?", "Ça veut dire quoi « caduc » ?",
+    ]) assert.ok(mayBeOfElsewhere(request, true, at) || isKnownAnywhere(request, at), request);
+    for (const request of [
+      "What's a late payment?", "What is the penalty?", "Explain the fine", "Explain what I must do before I get a kitten", "How long is the lease?", "How long does the contract last?", "How long should I keep the receipt?", "How long do our records keep?", "What does our capital of 2,000 cover?", "I need three points for this meeting",
+      "C’est quoi la pénalité ?", "Combien de temps dure le bail ?", "Combien de temps garder les reçus ?", "Combien de temps se garde notre dossier ?", "Qu’est-ce que le préavis demandé ?", "Explique ce qu’est ce montant",
+    ]) assert.ok(!isKnownAnywhere(request, at), request);
+    // Not read at all: only what a thing is, and nothing after it.
+    for (const request of ["Explain what a mortgage is", "Can you explain what a leap year is?", "Tell me what a black hole is", "Explique-moi ce qu’est une hypothèque", "Peux-tu m’expliquer ce qu’est un trou noir ?"]) assert.ok(explainsAThing(request, at), request);
+    for (const request of ["Explain what a broken window leads to", "Explain what a visitor has to do", "Explain what a tenant is allowed to do", "Tell me what a new key is worth and who pays", "Explique ce qu’est une bonne raison de partir avant la fin", "Explique ce qu’un locataire doit faire", "Explain what a quiet animal is", "Explique-moi ce qu’est une pénalité ici", "Explique ce qu’est une pénalité là", "Explique ce qu’est un préavis dans ce règlement", "Explain what a penalty is here"]) assert.ok(!explainsAThing(request, at), request);
+    // « V » is one letter, and it stands in the file.
+    assert.ok(!standsAlone("What does V mean?", RULES));
+    for (const [request, text, reads] of [["Explain what a mortgage is", /^Sixteen/, false], ["How long does milk keep?", /^Sixteen/, true], ["What is the penalty?", /do not answer/, true]]) {
+      const model = silk();
+      const file = "/ok/Letter.docx";
+      const box = setup({ model, opened: { [file]: NOTE } });
+      await box.docs.open(box.session.id, { path: file });
+      const said = await box.ask(request);
+      assert.match(said.text, text, request);
+      // It is read first, but for « explain », which would explain the file.
+      assert.equal(/heating in our/.test(model.asked[0]), reads, request);
+    }
   });
   it("that yes or no would answer reads the draft first, whatever words it takes", async () => {
     const PICNIC = "You are invited to our summer picnic on Saturday, from noon to 4 p.m. at Elm Park. Hot dogs and lemonade are on us. Please leave pets at home.";
