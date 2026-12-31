@@ -66,8 +66,6 @@ export interface GenerateRequest {
   seed?: number;
   /** Ask for the probabilities of the first tokens: the judge, the doubts. */
   topProbs?: number;
-  /** A text for the person, that no step checks after: it may say a sentence many times. Only an exact loop ends it. */
-  asItComes?: true;
   signal: AbortSignal;
   onDelta?(text: string): void;
 }

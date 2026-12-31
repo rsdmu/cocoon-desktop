@@ -56,7 +56,7 @@ function partsOf(lines: Line[]): Line[][] {
 
 const modelOf = (run: Run): Promise<LocalModel | null> => orStop(run.signal, run.deps.model.local?.(run.signal) ?? Promise.resolve(null));
 
-/** Both models think first here: so it was tried. A tuned file too, like sheets and slides, until it is measured both ways. */
+/** Both models think first here: so it was tried. */
 async function ask(run: Run, locale: LocaleCode, lines: Line[]): Promise<string> {
   const system = [...FIRST_LINES[locale], ...(locale === "fr" ? ["Vouvoyez la personne."] : [])].join("\n");
   const content = `${NOTES[locale]}\n\n${fence("meeting", lines.map(({ n, text }) => `${n} ${text}`).join("\n"))}`;

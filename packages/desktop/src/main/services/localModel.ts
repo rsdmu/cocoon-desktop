@@ -2,16 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { createLlamaModel, loopbackTransport, profileFor, withoutMarks, type LocalModel } from "@cocoon/harness";
 import type { AdapterBridge } from "../adapterBridge.js";
-import { diskFull, ENGINE_ERRORS, GatewayError, type Making, type ModelPort } from "@cocoon/gateway";
+import { diskFull, ENGINE_ERRORS, GatewayError, type ModelPort } from "@cocoon/gateway";
 
 /** A small computer writes slowly: a long letter takes its time, as long as something comes. */
 const SILENCE_MS = 5 * 60_000;
-
-/**
- * What a file tuned for Cocoon writes at once, without thinking first, as it was trained. The one place that says so.
- * Sheets and slides think until a tuned file is measured both ways: without it, they came whole and wrong.
- */
-const AT_ONCE: ReadonlySet<Making> = new Set<Making>(["text"]);
 
 /** A file that Cocoon knows: one of a size that is gone stays on the disk, and does not make the assistant ready. */
 function hasModelFile(folder: string, depth = 2): boolean {
@@ -177,14 +171,6 @@ export function createLocalModel({ bridge }: { bridge: AdapterBridge }): ModelPo
       };
       try {
         const messages = [{ role: "system" as const, content: input.system }, ...input.messages];
-        if (session.runtime.isTuned() && AT_ONCE.has(input.making ?? "text")) {
-          // By the way of the steps: a low effort alone does not stop every model from thinking, and there its answer is opened for it.
-          const model = await modelOf(session.runtime);
-          if (!model) throw new GatewayError("model_failed", ENGINE_ERRORS.model_failed);
-          const { finish } = await model.generate({ messages, kind: "write", asItComes: true, maxTokens: session.maxOutputTokens, signal: AbortSignal.any([signal, session.signal]), onDelta: give });
-          if (finish !== "stop") input.onCut?.();
-          return text.trim();
-        }
         const done = await session.runtime.streamChatCompletion({
           messages: messages.map((one) => ({ ...one, content: withoutMarks(one.content) })),
           maxTokens: session.maxOutputTokens,

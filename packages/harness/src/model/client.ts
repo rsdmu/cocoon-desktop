@@ -1,6 +1,6 @@
 /** A model behind llama-server. The transport is given: node:http, fetch, or a script in a test. */
 import type { Finish, GenerateRequest, GenerateResult, LocalModel, Message, ModelProfile, Sampling } from "../types.js";
-import { createGuard, createTextGuard } from "./guard.js";
+import { createGuard } from "./guard.js";
 import { withoutMarks } from "./marks.js";
 import { createSpeed } from "./speed.js";
 
@@ -98,7 +98,7 @@ export function createLlamaModel({ transport, profile, silenceMs = SILENCE_MS }:
 
   async function stream(request: GenerateRequest): Promise<GenerateResult> {
     const stopper = new AbortController();
-    const guard = request.asItComes ? createTextGuard(request.messages.map((one) => one.content)) : createGuard();
+    const guard = createGuard();
     const probs: Probs = [];
     const opening = (!thinks(request, profile) && profile.thinking.opening) || [];
     const clean = withoutOpening(opening.join(""));
