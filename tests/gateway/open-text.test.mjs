@@ -5,7 +5,7 @@ import { profileFor } from "../../packages/harness/dist/index.js";
 import { letter, p, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { foundNothing, isKnownAnywhere, isOfAnything, isOfWords, mayBeOfElsewhere } = await load("gateway/engine/asides.js");
+const { explainsAThing, foundNothing, isKnownAnywhere, isOfAnything, isOfWords, mayBeOfElsewhere } = await load("gateway/engine/asides.js");
 const { goesOn, heldBy, standsAlone } = await load("gateway/engine/filesBefore.js");
 const { decideJob } = await load("gateway/engine/intent.js");
 
@@ -58,6 +58,9 @@ describe("a question beside the open text", () => {
       "What's a late payment?", "What is the penalty?", "Explain the fine", "Explain what I must do before I get a kitten", "How long is the lease?", "How long does the contract last?", "How long should I keep the receipt?", "How long do our records keep?", "What does our capital of 2,000 cover?", "I need three points for this meeting",
       "C’est quoi la pénalité ?", "Combien de temps dure le bail ?", "Combien de temps garder les reçus ?", "Combien de temps se garde notre dossier ?", "Qu’est-ce que le préavis demandé ?", "Explique ce qu’est ce montant",
     ]) assert.ok(!isKnownAnywhere(request, at), request);
+    // Not read at all: only what a thing is, and nothing after it.
+    for (const request of ["Explain what a mortgage is", "Can you explain what a leap year is?", "Tell me what a black hole is", "Explique-moi ce qu’est une hypothèque", "Peux-tu m’expliquer ce qu’est un trou noir ?"]) assert.ok(explainsAThing(request, at), request);
+    for (const request of ["Explain what a broken window leads to", "Explain what a visitor has to do", "Explain what a tenant is allowed to do", "Tell me what a new key is worth and who pays", "Explique ce qu’est une bonne raison de partir avant la fin", "Explique ce qu’un locataire doit faire", "Explain what a quiet animal is"]) assert.ok(!explainsAThing(request, at), request);
     // « V » is one letter, and it stands in the file.
     assert.ok(!standsAlone("What does V mean?", RULES));
     for (const [request, text, reads] of [["Explain what a mortgage is", /^Sixteen/, false], ["How long does milk keep?", /^Sixteen/, true], ["What is the penalty?", /do not answer/, true]]) {

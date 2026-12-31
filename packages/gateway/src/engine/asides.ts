@@ -224,7 +224,7 @@ const KIND_OF_THING = "(?:an?|une?) [^?.!]{2,60}";
 const KEEPS = "(?:keep|last|dry|boil|cook|bake|steep|simmer|roast|freeze|thaw|defrost|rise|hatch|live|good for|stay (?:fresh|good)|ripen|ferment|marinate|soak|chill)";
 const SE_GARDE = "(?:se (?:garde|conserve|cuit|cuisent)\\w*|gard(?:er|ent|e-t-\\w+)|conserver|sech\\w+|bouillir|cuire|cui(?:t|sent)|infuse\\w*|vi(?:t|vent|vre)|lever|(?:de)?congel\\w+|marin\\w+|tremp\\w+|muri\\w*)";
 /** « Explain in simple words what a mortgage is ». */
-const EXPLAINS = `(?:explain|tell me|explique[rz]?(?:[- ]moi)?|dis[- ]moi|dites[- ]moi)(?: (?:to me|me))?(?:,? (?:in|en) (?:[a-z]+ )?(?:words|terms|mots|termes)(?: simples)?,?| simply| simplement)? (?:what|ce qu'est|ce que sont) ${KIND_OF_THING}`;
+const EXPLAINS = `(?:explain|tell me|(?:m'|nous )?expliquer|(?:me|nous) dire|explique[rz]?(?:[- ]moi)?|dis[- ]moi|dites[- ]moi)(?: (?:to me|me))?(?:,? (?:in|en) (?:[a-z]+ )?(?:words|terms|mots|termes)(?: simples)?,?| simply| simplement)? (?:what|ce qu'est|ce que sont) ${KIND_OF_THING}`;
 /** What a thing is, what a word means, a name for one's fish, how long milk keeps, the capital of a country: the same answer whatever is open. */
 const KNOWN_ANYWHERE = new RegExp(`^(?:${[
   EXPLAINS,
@@ -249,8 +249,10 @@ export function isKnownAnywhere(request: string, held: (words: string) => number
   return KNOWN_ANYWHERE.test(text) && held(request) === 0 && !THE_OWN.test(text) && !PAPERS_KEPT.test(text) && !OF_A_TEXT.test(text.replace(/\b(?:words|mots)\b/g, " ")) && !OF_A_FACT.test(text.replace(/\b(?:the|la) capitale?\b/, " ")) && !ARRANGED.test(text.replace(/\blive\b/, " "));
 }
 
+/** « … what a mortgage is », « … ce qu'est une hypothèque », and nothing after it: « what a late payment leads to » is for the file. */
+const WHAT_IT_IS = /\bwhat an? (?:[\w'-]+ ){1,4}(?:is|means)[\s.?!]*$|\bce qu'est une? [\w'-]+(?: (?:de |d'|a |en )?[\w'-]+){0,2}[\s.?!]*$/;
 /** « Explain what a mortgage is » is no question for the harness: it would explain the file. Nothing of it stands there, so the file is not read. */
-export const explainsAThing = (request: string, held: (words: string) => number): boolean => new RegExp(`^${EXPLAINS}`).test(bareOf(request)) && isKnownAnywhere(request, held);
+export const explainsAThing = (request: string, held: (words: string) => number): boolean => new RegExp(`^${EXPLAINS}`).test(bareOf(request)) && WHAT_IT_IS.test(bareOf(request)) && isKnownAnywhere(request, held);
 
 /** « Any typos? », « who signed? »: of what is written there. */
 export function isOnTheText(request: string): boolean {
