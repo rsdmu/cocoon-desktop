@@ -6,12 +6,13 @@ What Cocoon needs, and how fast it answers. **Measured** was run and written dow
 
 | Size | Memory (target) | Smallest computer it ran on (measured) | Download | Disk |
 |---|---|---|---|---|
+| Cocoon Leaf | 8 GB; a Mac has an Apple chip | None yet: a Mac with 32 GB only | 4.2 GB | 4.9 GB |
 | Cocoon Silk | 16 GB; a Mac has an Apple chip | 15.6 GiB, Linux | 9.8 GB | 10.5 GB |
 | Cocoon Wing | 24 GB, on a Mac with a Pro, Max or Ultra chip | None yet: a rented server only | 12.6 GB | 13.3 GB |
 
-Download is the size of the model file. Disk is an estimate that adds the application. Cocoon chooses the size: Cocoon Wing only on such a Mac, Cocoon Silk on everything else. Without a graphics part that Cocoon can use, it works and says that it will be slow.
+Download is the size of the model file. Disk is an estimate that adds the application. Cocoon chooses the size: Cocoon Wing only on such a Mac, Cocoon Leaf only under 16 GB, Cocoon Silk on everything else. Without a graphics part that Cocoon can use, it works and says that it will be slow.
 
-On a Mac, Apple chip only: nobody makes the engine for Intel any more. There, and under 16 GB, it says so and offers no download. When the disk is too full, it says what the download takes and what is left, and does not start.
+On a Mac, Apple chip only: nobody makes the engine for Intel any more. There, and under 8 GB, it says so and offers no download. When the disk is too full, it says what the download takes and what is left, and does not start.
 
 ## How fast it answers (measured)
 
@@ -36,10 +37,11 @@ Sources: [MODEL_EVALUATION.md](MODEL_EVALUATION.md), [VM_TEST_REPORT.md](VM_TEST
 
 ## Never measured
 
+- Cocoon Leaf on a computer with 8 GB, or with Word open beside it.
 - Cocoon Wing on a Mac, or on any computer of a person.
-- Long use with either size.
+- Long use with any size.
 - Any laptop with 16 GB. A recent one should be faster than the rented servers; nobody has timed it.
-- Windows with either size. Windows or Linux on ARM.
+- Windows with any size. Windows or Linux on ARM.
 - A Mac with less than 32 GB.
 - A graphics card of AMD or Intel, or one of NVIDIA in a PC.
 - The whole of today's Cocoon, with its window open, on any computer but the Mac above.

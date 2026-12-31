@@ -35,7 +35,7 @@ export type {
  * Decouples Cocoon UI, desktop main process, and task orchestration from engine internals.
  */
 export interface RuntimeStartOptions {
-  /** Preferred Cocoon tier (`medium`, `large`). Auto-detected when omitted. */
+  /** Preferred Cocoon tier (`small`, `medium`, `large`). Auto-detected when omitted. */
   tier?: TierId;
   /** Optional variant id inside `manifests/models.v1.json` (e.g. `"q4_k_m"`, `"gsq_rco_q2_k_xl"`). */
   variantId?: string;

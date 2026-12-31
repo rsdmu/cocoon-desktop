@@ -176,12 +176,34 @@ describe("Which size a computer gets, with the real manifests/models.v1.json", (
     assert.equal(at(16), manifest.tiers.medium.defaultVariantId, "it needs more memory than there is");
   });
 
-  it("a computer sold with 16 GB tells of a little less, and is taken", () => {
-    const fits = (totalRamGb) => selectTierAndVariant(makeSimulatedHardware({ totalRamGb, cpuModel: "Apple M2" }), REAL_MANIFEST).memoryCheck.fits;
-    assert.equal(fits(15.61), true);
-    assert.equal(fits(LEAST_REPORTED_GB), true);
-    assert.equal(fits(LEAST_REPORTED_GB - 0.1), false);
-    assert.equal(fits(8), false);
+  it("a computer sold with 8 or 16 GB tells of a little less, and is taken", () => {
+    const at = (totalRamGb) => selectTierAndVariant(makeSimulatedHardware({ totalRamGb, cpuModel: "Apple M2" }), REAL_MANIFEST);
+    assert.deepEqual([7.75, LEAST_REPORTED_GB, LEAST_REPORTED_GB - 0.1].map((ram) => [at(ram).tier, at(ram).memoryCheck.fits]), [["small", true], ["small", true], ["small", false]]);
+    assert.deepEqual([15.1, 15.2, 15.61].map((ram) => at(ram).tier), ["small", "medium", "medium"]);
+  });
+
+  for (const [platformId, cpuModel, at24] of [["macos-arm64", "Apple M4", "medium"], ["macos-arm64", "Apple M4 Pro", "large"], ["windows-x64", "AMD Ryzen 7", "medium"], ["linux-x64", "AMD Ryzen 7", "medium"]]) {
+    it(`${platformId}, ${cpuModel}: the size follows the memory from 7 to 24 GB`, () => {
+      const got = [7, 8, 12, 15.6, 16, 24].map((totalRamGb) => {
+        const { tier, memoryCheck } = selectTierAndVariant(makeSimulatedHardware({ platformId, cpuModel, totalRamGb }), REAL_MANIFEST);
+        return `${totalRamGb} ${tier} ${memoryCheck.fits}`;
+      });
+      assert.deepEqual(got, ["7 small false", "8 small true", "12 small true", "15.6 medium true", "16 medium true", `24 ${at24} true`]);
+    });
+  }
+
+  it("a full disk never leads to Cocoon Leaf", () => {
+    for (const host of [{ totalRamGb: 16 }, { totalRamGb: 32, cpuModel: "Apple M4 Pro" }]) {
+      // Room for Cocoon Leaf, none for Cocoon Silk.
+      const { tier, memoryCheck } = selectTierAndVariant(makeSimulatedHardware({ ...host, freeDiskGb: 6 }), REAL_MANIFEST);
+      assert.deepEqual([tier, memoryCheck.fits], ["medium", false]);
+      assert.match(memoryCheck.blockingReason, /Insufficient free disk space/);
+    }
+  });
+
+  it("a size that is asked for is the one that is given", () => {
+    const at = (totalRamGb, preferred) => selectTierAndVariant(makeSimulatedHardware({ totalRamGb, cpuModel: "Apple M4 Pro" }), REAL_MANIFEST, preferred).tier;
+    assert.deepEqual([at(64, "small"), at(8, "medium"), at(8, "large"), at(16, "large")], ["small", "medium", "medium", "medium"]);
   });
 });
 
@@ -192,9 +214,9 @@ describe("Safety checks — disk, memory and CPU fallback", () => {
     assert.equal(rec.memoryCheck.fits, true);
   });
 
-  it("is Cocoon, with the reason, when neither memory nor disk is enough", () => {
+  it("gives a size and the reason, when the memory or the disk is not enough", () => {
     const lowRamRec = selectTierAndVariant(makeSimulatedHardware({ totalRamGb: 4, freeDiskGb: 100 }), REAL_MANIFEST);
-    assert.equal(lowRamRec.tier, "medium");
+    assert.equal(lowRamRec.tier, "small");
     assert.equal(lowRamRec.memoryCheck.fits, false);
     assert.match(lowRamRec.memoryCheck.blockingReason ?? "", /Insufficient system RAM/i);
 

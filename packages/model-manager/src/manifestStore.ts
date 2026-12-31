@@ -296,9 +296,10 @@ export function validateModelManifest(raw: unknown): VersionedModelManifest {
   const compatibility = validateCompatibility(raw.compatibility);
 
   if (!isPlainObject(raw.tiers)) {
-    throw new ManifestValidationError("tiers must be an object containing medium and large.");
+    throw new ManifestValidationError("tiers must be an object containing small, medium, and large.");
   }
   const tiers: Record<TierId, ModelTierEntry> = {
+    small: validateTierEntry(raw.tiers.small, "small"),
     medium: validateTierEntry(raw.tiers.medium, "medium"),
     large: validateTierEntry(raw.tiers.large, "large"),
   };

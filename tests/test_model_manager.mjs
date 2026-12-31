@@ -111,7 +111,7 @@ describe("Manifest loading, validation, and independent manifest overrides", () 
 
     assert.equal(manifestDefault.manifestVersion, manifestExplicit.manifestVersion);
     assert.equal(manifestExplicit.schemaVersion, "1.0.0");
-    assert.deepEqual(Object.keys(manifestExplicit.tiers), ["medium", "large"]);
+    assert.deepEqual(Object.keys(manifestExplicit.tiers), ["small", "medium", "large"]);
     for (const [id, tier] of Object.entries(manifestExplicit.tiers)) {
       const first = tier.variants.find((v) => v.id === tier.defaultVariantId);
       // What the app says before the download is what it downloads.
@@ -529,6 +529,9 @@ describe("ModelRegistryStore — atomic activation, and verified rollback", () =
     }));
     const registry = new ModelRegistryStore(dir);
     assert.equal(registry.getActiveModel("medium")?.adapterId, "inkling-2-mini");
+    // The small size is back with another model: the one of before is not taken for it.
+    assert.equal(registry.getActiveModel("small"), null);
+    assert.deepEqual(registry.getRollbackStack("small"), []);
     assert.equal(registry.getRollbackStack("medium").length, 1);
     assert.equal(registry.getActiveModel("large"), null);
     assert.deepEqual(registry.getRollbackStack("large"), []);

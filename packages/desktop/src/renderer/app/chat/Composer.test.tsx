@@ -110,7 +110,7 @@ describe("sending", () => {
     await start({ model: { ready: false, totalRamGb: 3.8 } as AppState["model"] });
     render(<Composer sessionId={null} place="alone" />);
     type("Write a letter");
-    expect(screen.getByText("The assistant cannot run: Cocoon needs 16 GB of memory.")).toBeTruthy();
+    expect(screen.getByText("The assistant cannot run: Cocoon needs 8 GB of memory.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Install" })).toBeNull();
     cleanup();
     await start({ model: { ready: false, totalRamGb: 64, otherChip: true } as AppState["model"] });

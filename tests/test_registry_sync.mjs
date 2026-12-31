@@ -36,6 +36,13 @@ function buildFixtureManifest(a) {
       supportedPlatforms: ["macos-arm64", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64"],
     },
     tiers: {
+      small: {
+        id: "small", labelEn: "Cocoon Leaf", labelFr: "Cocoon Leaf",
+        minSystemRamGb: 8, recommendedRamGb: 8, modelFamily: "gemma-4-e4b", adapterId: "gemma-4-e4b",
+        license: "Apache-2.0", baseModel: "google/gemma-4-E4B-it", defaultVariantId: "qat_q4_0",
+        defaultContextTokens: 8192, maxOutputTokens: 2048, cpuCapable: true,
+        variants: [{ id: "qat_q4_0", quantization: "QAT Q4_0", precisionRank: 1, minSystemRamGb: 8, estimatedRuntimeRamGb: 5.8, repo: "xbill9/gemma-4-E4B-it-qat-q4_0-exact-gguf", revision: "testrev0005", files: [fileSpec(a.leaf)] }],
+      },
       medium: {
         id: "medium", labelEn: "Cocoon Silk", labelFr: "Cocoon Silk",
         minSystemRamGb: 16, recommendedRamGb: 16, modelFamily: "inkling-2-mini", adapterId: "inkling-2-mini",
@@ -71,6 +78,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
       plain: writeFixtureFile(fixturesDir, "Inkling-plain.gguf", "GGUF-DUMMY-PLAIN-PAYLOAD\n".repeat(64)),
       finer: writeFixtureFile(fixturesDir, "Inkling-finer.gguf", "GGUF-DUMMY-FINER-PAYLOAD!!\n".repeat(96)),
       large: writeFixtureFile(fixturesDir, "Muse-Glimmer.gguf", "GGUF-DUMMY-LARGE\n".repeat(32)),
+      leaf: writeFixtureFile(fixturesDir, "gemma-4-E4B-leaf.gguf", "GGUF-DUMMY-LEAF\n".repeat(16)),
     };
     manifestPath = path.join(fixturesDir, "models.fixture.json");
     fs.writeFileSync(manifestPath, JSON.stringify(buildFixtureManifest(artifacts), null, 2), "utf-8");
@@ -213,7 +221,7 @@ describe("The models of a computer: installed, bettered, put back", () => {
       dataDir: path.join(tmpRoot, name), modelsDir: path.join(tmpRoot, name, "models"), manifestPath, binDir: tmpRoot, cocoonRoot: tmpRoot,
       hardwareOverrides: { storage: { freeDiskGb: 50 }, ...hardwareOverrides }, skipHostProbes: true,
     });
-    const little = at("little-memory", { totalRamGb: 15.1 });
+    const little = at("little-memory", { totalRamGb: 6 });
     await assert.rejects(little.prepareLocalModel(), /not have enough memory/);
     assert.deepEqual([little.getStatus().installedModelPresent, fs.existsSync(path.join(tmpRoot, "little-memory", "models"))], [false, false]);
     const intel = at("intel", { totalRamGb: 64, platformId: "macos-x64", cpuModel: "Intel Core i9" });
@@ -224,6 +232,30 @@ describe("The models of a computer: installed, bettered, put back", () => {
       [slow("macos-arm64", "Apple M4 Max"), slow("macos-arm64", "Apple M4"), slow("windows-x64", "13th Gen Intel(R) Core(TM) i9"), slow("linux-x64", "AMD Ryzen 9 PRO")].map((s) => [s.recommendedTier, s.slow, s.otherChip]),
       [["large", undefined, undefined], ["medium", undefined, undefined], ["medium", true, undefined], ["medium", true, undefined]],
     );
+  });
+
+  it("Test 4b: a computer with 8 GB installs Cocoon Leaf and runs it, and keeps it when it has more", async () => {
+    const dataDir = path.join(tmpRoot, "eight");
+    const binDir = path.join(dataDir, "bin");
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(path.join(binDir, process.platform === "win32" ? "llama-server.exe" : "llama-server"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const on = (totalRamGb) => new ModelLifecycleService({
+      dataDir, modelsDir: path.join(dataDir, "models"), manifestPath, binDir, cocoonRoot: tmpRoot,
+      hardwareOverrides: { totalRamGb, freeRamGb: 2, storage: { freeDiskGb: 50 } }, skipHostProbes: true,
+    });
+    assert.deepEqual([on(7.75).getStatus().recommendedTier, on(7.75).getStatus().ready], ["small", false]);
+    const done = await on(7.75).prepareLocalModel();
+    assert.deepEqual([done.ready, done.activeTier, done.activeVariantId], [true, "small", "qat_q4_0"]);
+    const runs = resolveRuntimeModel({ env: {}, manifestPath, stateDir: dataDir, hardwareOverrides: { totalRamGb: 7.75 } });
+    assert.deepEqual([runs.tier, runs.adapterId], ["small", "gemma-4-e4b"]);
+    // More memory: Cocoon is offered, and until then the one that is there answers.
+    assert.deepEqual([on(16).getStatus().recommendedTier, on(16).getStatus().activeTier, on(16).getStatus().ready], ["medium", "small", true]);
+    // The same file without a record, and one given by hand.
+    const found = resolveRuntimeModel({ env: {}, manifestPath, modelsDir: path.join(dataDir, "models"), hardwareOverrides: { totalRamGb: 16 } });
+    assert.equal(found.tier, "small");
+    const own = path.join(dataDir, "my-own-gemma-4-e4b.gguf");
+    fs.copyFileSync(artifacts.leaf.filePath, own);
+    assert.equal(resolveRuntimeModel({ env: {}, modelPath: own, manifestPath }).tier, "small");
   });
 
   /** A model that comes from `url`, of the size that is said, on a computer with this much free. */

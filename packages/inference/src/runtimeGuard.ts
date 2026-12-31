@@ -1,4 +1,4 @@
-import { BOUNDED_RUNTIME_LIMITS, type TierId } from "@cocoon/shared";
+import { LEAST_REPORTED_GB, BOUNDED_RUNTIME_LIMITS, type TierId } from "@cocoon/shared";
 
 const MAX_LOADED_CONVERSATIONAL_MODELS = BOUNDED_RUNTIME_LIMITS.maxLoadedModels;
 export const MIN_CONTEXT_TOKENS = 2048;
@@ -129,8 +129,11 @@ export function computePromptCacheMib(totalRamGb: number): number {
  * never starve the operating system or desktop UI.
  */
 export function computeRamSafeContextCap(tier: TierId, totalRamGb: number): number {
-  if (totalRamGb < 12) {
+  if (totalRamGb < LEAST_REPORTED_GB) {
     return 4096;
+  }
+  if (totalRamGb < 12) {
+    return tier === "small" ? 8192 : 4096;
   }
   if (totalRamGb < 24) {
     return tier === "large" ? 8192 : 12288;

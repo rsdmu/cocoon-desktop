@@ -33,6 +33,8 @@ export {
   normalizeOpenAiCompletionResponse,
 } from "./completionResponse.js";
 
+export { GEMMA_ADAPTER_ID, gemmaAdapter } from "./gemmaAdapter.js";
+
 export {
   INKLING_ADAPTER_ID,
   INKLING_MAX_CONTEXT_TOKENS,

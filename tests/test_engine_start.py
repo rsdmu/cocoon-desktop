@@ -168,7 +168,7 @@ console.log(JSON.stringify({{
         assert res["diag"]["runtimeEngine"] == "llama.cpp (local)"
         assert res["diag"]["telemetryEnabled"] is False
         assert res["diag"]["offlineMode"] is True
-        assert res["diag"]["tier"] in {"medium", "large"}
+        assert res["diag"]["tier"] in {"small", "medium", "large"}
         assert res["diag"]["executionMode"] in {"cpu", "auto_gpu"}
         assert res["diag"]["approvedFolderCount"] == 3
 

@@ -69,6 +69,23 @@
   },
   "models": [
     {
+      "tier": "small",
+      "targetRamGb": 8,
+      "modelFamily": "gemma-4-e4b",
+      "adapterId": "gemma-4-e4b",
+      "variantId": "qat_q4_0",
+      "quantization": "QAT Q4_0",
+      "repo": "xbill9/gemma-4-E4B-it-qat-q4_0-exact-gguf",
+      "baseModel": "google/gemma-4-E4B-it",
+      "revision": "8b7c081e6a50e5a3d3060ce723d7917f20153a0e",
+      "filename": "gemma-4-E4B-it-q4_0-exact.gguf",
+      "sizeBytes": 4215695712,
+      "sha256": "5462cc102b7d22c4748f9b8e82091f2ae064e10a45525151af6f9a7d0da7caf9",
+      "license": "Apache-2.0",
+      "cpuCapable": true,
+      "status": "default"
+    },
+    {
       "tier": "medium",
       "targetRamGb": 16,
       "modelFamily": "inkling-2-mini",

@@ -127,6 +127,9 @@ export function inferAdapterIdFromFilename(filename: string, fallbackFamily?: st
   modelFamily: string;
 } {
   const lower = filename.toLowerCase();
+  if (/gemma-?4-e4b/.test(lower)) {
+    return { adapterId: "gemma-4-e4b", modelFamily: "gemma-4-e4b" };
+  }
   if (lower.includes("inkling")) {
     return { adapterId: "inkling-2-mini", modelFamily: "inkling-2-mini" };
   }

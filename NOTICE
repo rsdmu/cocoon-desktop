@@ -7,6 +7,10 @@ Cocoon contains or downloads the works below. Each stays under its own licence.
 ========================================================================
 MODELS
 ========================================================================
+- google/gemma-4-E4B-it — Apache-2.0
+  Source: https://huggingface.co/google/gemma-4-E4B-it
+  Converted files, unchanged by Cocoon: https://huggingface.co/xbill9/gemma-4-E4B-it-qat-q4_0-exact-gguf @ 8b7c081e6a50e5a3d3060ce723d7917f20153a0e
+
 - thinkingmachines/Inkling-2-Mini — Apache-2.0
   Source: https://huggingface.co/thinkingmachines/Inkling-2-Mini
   Converted files, unchanged by Cocoon: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF @ f0da1097633dd7c2f5733e4077cff861be122245

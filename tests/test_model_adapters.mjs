@@ -422,7 +422,7 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
     const registry = createDefaultModelAdapterRegistry();
     const listedIds = registry.list().map((adapter) => adapter.id);
 
-    assert.deepEqual(listedIds, ["inkling-2-mini", "muse-glimmer-1.5", "generic-gguf"]);
+    assert.deepEqual(listedIds, ["gemma-4-e4b", "inkling-2-mini", "muse-glimmer-1.5", "generic-gguf"]);
 
     // Verify every official tier in manifests/models.v1.json resolves to its exact adapter.
     const manifestPath = path.join(REPO_ROOT, "manifests", "models.v1.json");
@@ -454,7 +454,7 @@ describe("Cocoon Model Adapters — Generic GGUF fallback & ModelAdapterRegistry
     assert.equal(customRegistry.has("cocoon-legal-fr-7b"), true);
     assert.equal(customRegistry.resolveForFamily("cocoon-legal-fr").id, "cocoon-legal-fr-7b");
     assert.equal(customRegistry.resolveForFamily("cocoon-legal-fr-v2").id, "cocoon-legal-fr-7b");
-    assert.equal(customRegistry.list().length, 4);
+    assert.equal(customRegistry.list().length, 5);
 
     // Invalid adapter registration is rejected cleanly.
     assert.throws(() => customRegistry.register({ ...customAdapter, id: "" }), /non-empty/);

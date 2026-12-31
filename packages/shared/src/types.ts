@@ -5,8 +5,8 @@
 
 export type LocaleCode = "en" | "fr";
 
-/** « Cocoon Silk » is medium, « Cocoon Wing » is large. */
-export type TierId = "medium" | "large";
+/** « Cocoon Leaf » is small, « Cocoon Silk » is medium, « Cocoon Wing » is large. */
+export type TierId = "small" | "medium" | "large";
 
 export type PlatformId =
   | "macos-arm64"

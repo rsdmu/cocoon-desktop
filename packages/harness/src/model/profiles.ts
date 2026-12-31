@@ -10,7 +10,7 @@ const SAMPLING: Record<StepKind, Sampling> = {
   write: { temperature: 0.5, topP: 0.9, minP: 0.05 },
 };
 
-/** Cocoon: Inkling-2-Mini. */
+/** Cocoon Silk: Inkling-2-Mini. */
 const COCOON: ModelProfile = {
   id: "inkling-2-mini",
   family: "inkling",
@@ -37,7 +37,19 @@ const MAX: ModelProfile = {
   thinking: { off: { reasoning_effort: "low" }, on: { reasoning_effort: "low" }, budgetTokens: 768, opening: [" to", "=user", "<|message|>"], stop: "<|start|>" },
   wordsPerPiece: 250,
 };
-const KNOWN: Array<[RegExp, ModelProfile]> = [[/inkling/i, COCOON], [/glimmer/i, MAX]];
+/** Cocoon Leaf: Gemma 4 E4B. The room for a request and its answer is that of Cocoon Silk, in a smaller whole. */
+const LEAF: ModelProfile = {
+  ...COCOON,
+  id: "gemma-4-e4b",
+  family: "gemma",
+  contextTokens: 8192,
+  thinking: { off: { chat_template_kwargs: { enable_thinking: false } }, on: { chat_template_kwargs: { enable_thinking: true } }, budgetTokens: 512 },
+};
+const KNOWN: Array<[RegExp, ModelProfile]> = [
+  [/inkling/i, COCOON],
+  [/glimmer/i, MAX],
+  [/gemma-?4-e4b/i, LEAF],
+];
 /** A model nobody knows gets what Cocoon gets, but for the tokens of its own template. */
 const ANY: ModelProfile = { ...COCOON, family: "unknown", thinking: { off: { chat_template_kwargs: { enable_thinking: false } } } };
 
