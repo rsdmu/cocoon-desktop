@@ -2,6 +2,7 @@ import type { LocalModel, Outcome, Passage as Read, Task, TaskInput, TaskKind } 
 import { createChecks, createEvidence, createHarness, OPEN_TEXT, otherLanguage, recipes } from "@cocoon/harness";
 import { newId, runsOf, type Bilingual, type Block, type RunStep } from "@cocoon/shared";
 import { foundNothing } from "./asides.js";
+import { notSaidAgain } from "./saidAgain.js";
 import { CitationFilter } from "./citing.js";
 import type { Passage, Source } from "./context.js";
 import { cite, check, history, orStop, type Run } from "./run.js";
@@ -139,6 +140,7 @@ export async function viaHarness(run: Run, work: Work): Promise<Outcome | null> 
   const { task, outcome } = result;
   // Only an answer drawn from the text says that the text is silent: « your letter did not mention the fee » may open a letter.
   if (work.orWithout && task.kind === "docqa" && outcome.kind === "answer" && foundNothing(outcome.text)) return viaHarness(run, { ...work, sources: [], noFile: true, orWithout: false });
+  if (task.kind === "docqa" && outcome.kind === "answer") outcome.text = notSaidAgain(outcome.text, history(run).findLast(({ role }) => role === "assistant")?.content ?? "", run.request);
   // « Shorter », after an answer written the simple way: the conversation holds the text.
   if (outcome.kind === "answer" && outcome.empty && history(run).length) return null;
   last.delete(session.id);

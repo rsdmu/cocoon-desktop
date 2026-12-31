@@ -77,21 +77,24 @@ it("the place shown is the paragraph quoted, though short ones are read together
   giveAnswer({ ...run(), live }, { kind: "answer", text: "They cost 6 dollars [1].", citations: [{ n: 1, passage, quote: passage.text }], findings: [], notes: [] }, given);
   assert.equal(message.citations[0].location, "paragraph 2");
 });
-it("a second question keeps the sources of the first, and its citations", async () => {
-  const text = "The rink fee is 28 dollars. Skates are a separate 6 dollar charge.";
-  const sources = [{ name: "rink.txt", passages: [{ text, citation: { fileName: "rink.txt", location: "paragraph 1", excerpt: text } }] }];
-  const asks = async (request, given) => {
-    const one = run(async () => ({ ...model, generate: async () => ({ text: "Skates are a separate 6 dollar charge [1].", finish: "stop", usage: { prompt: 9, output: 9 } }) }));
-    const message = { text: "", citations: [] };
-    Object.assign(one, { request, session: { id: "two-questions" } });
+it("a second question keeps the sources of the first, and its citations; the first answer, said again, goes with its own source", async () => {
+  const [fee, skates] = ["The rink fee is 28 dollars.", "Skates are a separate 6 dollar charge."];
+  const sources = [{ name: "rink.txt", passages: [fee, skates].map((text, i) => ({ text, citation: { fileName: "rink.txt", location: `paragraph ${i + 1}`, excerpt: text } })) }];
+  const messages = [];
+  const asks = async (request, given, text) => {
+    const one = run(async () => ({ ...model, generate: async () => ({ text, finish: "stop", usage: { prompt: 9, output: 9 } }) }));
+    const message = { id: `answer ${messages.length}`, role: "assistant", text: "", citations: [], status: "complete" };
+    messages.push({ id: `question ${messages.length}`, role: "user", text: request, attachments: [] }, message);
+    Object.assign(one, { request, session: { id: "two-questions", messages }, device: { scope: {} } });
     Object.assign(one.live, { message, say: (words) => void (message.text += words), note: () => {}, flush: () => {}, save: () => {} });
     giveAnswer(one, await viaHarness(one, { sources: given }), given);
     return message;
   };
-  assert.equal((await asks("What does the fee cover?", sources)).citations.length, 1);
-  const second = await asks("Are skates in it? Cite the notes.", []);
-  assert.match(second.text, /\[1\]/);
-  assert.equal(second.citations[0]?.fileName, "rink.txt");
+  const first = await asks("What does the fee cover?", sources, "The rink fee is 28 dollars [1].");
+  assert.deepEqual(first.citations.map(({ location }) => location), ["paragraph 1"]);
+  const second = await asks("Are skates in it? Cite the notes.", [], "The rink fee is 28 dollars [1]. Skates are a separate 6 dollar charge [2].");
+  assert.match(second.text, /^Skates are a separate 6 dollar charge \[\d\]/);
+  assert.deepEqual(second.citations.map(({ fileName, location }) => [fileName, location]), [["rink.txt", "paragraph 2"]]);
 });
 it("a title that opens the work is said once in the conversation", () => {
   const said = (pieces) => {
