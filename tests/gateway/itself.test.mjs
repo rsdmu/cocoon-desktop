@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { p, saying, setup } from "./_box.mjs";
 import { load } from "./_dist.mjs";
 
-const { aboveLastWords, ofItself } = await load("gateway/engine/itself.js");
+const { aboveLastWords, aboveTheClosing, ofItself } = await load("gateway/engine/itself.js");
 const B = (...texts) => texts.map((text, i) => p(`b${i + 1}`, text));
 const wordsOf = (block) => block.runs.map((run) => run.text).join("");
 const seen = (blocks, request) => ofItself(blocks, request)?.map(({ op }) => [op.blockId ?? `after ${op.afterId}`, wordsOf(op.block)]) ?? null;
@@ -26,6 +26,40 @@ describe("words that the request holds", () => {
       ["Précise qu’il y a deux toilettes", "Il y a deux toilettes."],
       ["Ajoutez aussi une phrase pour dire que la salle est chauffée", "La salle est chauffée."],
     ]) assert.deepEqual(seen(lettre, request), [["after b3", line]], request);
+  });
+  it("« Bye », « Amitiés » and a name alone are the end of a letter too", () => {
+    const body = ["The barbecue is on Sunday.", "Come any time after noon."];
+    const added = (texts, request = "Add that the pool is open") => seen(B(...texts), request)[0][0];
+    const above = (end, start = "Hi Remy,") => assert.equal(added([start, ...body, ...end]), "after b3", end.join(" / "));
+    for (const end of [["Bye,", "Alex"], ["Bye!", "Alex"], ["See you Sunday!", "Alex"], ["Take care,", "Alex", "514 555-0100"], ["Cheers"], ["All the best,", "Ana Roy", "Treasurer"], ["Love,\nMom"], ["Alex"], ["— Ana & Ben"], ["Ana Roy"], ["Thanks again!", "Alex"]]) above(end);
+    for (const end of [["À bientôt,", "Alex"], ["Amitiés,", "Zoé"], ["Bises", "Mamie"], ["Bonne fin de semaine !", "Zoé et Hugo"], ["À dimanche !"], ["Zoé Roy"]]) above(end, "Salut Rémi,");
+    above(["Alex"], "Hi Remy!");
+    // One paragraph for all of it.
+    assert.deepEqual(seen(B("Hi Remy,\nThe barbecue is on Sunday.\nBye,\nAlex"), "Add that the pool is open"), [["b1", "Hi Remy,\nThe barbecue is on Sunday.\nThe pool is open.\nBye,\nAlex"]]);
+  });
+  it("a short line that leads to the name belongs to it, whatever its words", () => {
+    const body = ["The barbecue is on Sunday.", "Come any time after noon."];
+    const at = (texts) => aboveTheClosing(B(...texts), "add a line on the oven");
+    for (const end of [["With all my thanks to you,", "Paul"], ["Your friend from the choir,", "Ana Roy"], ["Hope to see you there!", "Alex"], ["Many hugs to all of you,", "your old neighbour,", "Zoé"], ["Alex", "P.S. Bring your boots."], ["Bye,", "Alex", "P.S. Bring your boots."]]) assert.equal(at(["Hi Remy,", ...body, ...end]), 2, end.join(" / "));
+    // The letter itself is short, and ends like that.
+    assert.equal(at(["Hi Remy,", "Come on Sunday!", "Alex"]), 1);
+    // Longer, it is a sentence of the letter.
+    assert.equal(at(["Hi Remy,", ...body, "Bring your boots, your hat and a chair for your mother!", "Alex"]), 3);
+    // « … is held in / Gatineau » is one sentence.
+    assert.equal(at(["Hi Remy,", "The party this year is held in", "Gatineau"]), 2);
+  });
+  it("what only looks like an end stays where it is, and what goes with the name goes under it", () => {
+    const last = (texts, request = "Add that the pool is open") => assert.deepEqual(seen(B(...texts), request)[0][0], `after b${texts.length}`, texts.join(" / "));
+    last(["Hi Remy,", "She only said:", "Bye", "Then she left, and nobody saw her again."]);
+    last(["Hi Remy,", "These people come:", "Ana Roy", "Ben Cole"]);
+    last(["Hi Remy,", "The winner is:", "Ana Roy"]);
+    last(["The hall is closed.", "The pool is closed too."]);
+    // Nobody is greeted: a title, a place.
+    last(["The hall is closed on Monday.", "Montreal"]);
+    last(["Hi Remy,", "The barbecue is on Sunday.", "Bring your boots."]);
+    const open = B("Hi Remy,", "The barbecue is on Sunday.", "Bye,", "Alex");
+    assert.equal(aboveTheClosing(open, "add a p.s. on the oven"), 3);
+    assert.equal(aboveTheClosing(open, "add a line on the oven"), 1);
   });
   it("« add that »: a model finds the words when they are not all there", () => {
     for (const request of [
