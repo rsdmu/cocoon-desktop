@@ -1,6 +1,6 @@
 import { toA1, type Cell } from "@cocoon/shared";
 import { fold } from "./language.js";
-import { LESS, MORE, SUB } from "./sheetProof.js";
+import { LESS, MORE } from "./sheetProof.js";
 import { saysTotal } from "./sheetRows.js";
 import { isEmpty, numbersIn } from "./sheets.js";
 
@@ -114,36 +114,3 @@ const outside = (rows: Cell[][], columns: number, formula: string): boolean =>
   readBy(formula.replace(/(\$?[A-Z]\$?\d{1,3}):\$?[A-Z]\$?\d{1,3}/g, "$1")).some(({ row, col }) => col >= columns || row >= rows.length);
 export const readsNothing = (table: Cell[][], columns: number): string[] =>
   table.flatMap((row, r) => row.slice(0, columns).flatMap((cell, c) => (cell.formula && outside(table, columns, cell.formula) ? [toA1(r, c)] : [])));
-
-const RUN = /^=\s*SUM\(([A-Z])(\d{1,3}):\1(\d{1,3})\)$/;
-const TOTAL = /^\W*(?:grand total|totals?|totaux|total general)\W*$/;
-const ASIDE = /\b(?:left|rest|remain\w*|balance|paid|deposit|refund|change|before|after|reste\w*|solde|acompte|depot|paye\w*|verse\w*|rembours\w*|avant|apres|dont|including|of which|goals?|targets?|limits?|budget|last|previous|credits?|gift|bank|objectifs?|plafond|cible|limite|derniere?|passee?|precedente?|cadeau|banque)\b|%/;
-/** Words that say nothing of a figure: « 45 for the taxi », « 45 $ de taxi ». */
-const SMALL = new Set("a an the for on of to at in with and dollars dollar euros euro cad usd le la les l un une des du de d pour en au aux et avec".split(" "));
-/** The figures stand in one list of the request: « hotel 300, meals 120 and taxi 45 ». « My goal is 500 » after them says something more, and stands apart. */
-function inOneList(rows: Cell[][], lines: number[], c: number, words: string): boolean {
-  const labels = lines.map((r) => new Set(labelOf(rows, r).split(/[^\p{L}\d]+/u)));
-  return fold(words).split(/[.!?;\n](?!\d)/).some((sentence) => {
-    const parts = sentence.split(/,(?!\d)|\s(?:and|et|plus|puis|then)\s/);
-    // Two lines may have the same figure: each is then known by its name.
-    const places = lines.map((r, i) => {
-      const found = parts.filter((part) => numbersIn(part).has(rows[r]![c]!.value as number));
-      return found.length > 1 ? found.filter((part) => part.split(/[^\p{L}\d]+/u).some((word) => word.length > 2 && labels[i]!.has(word))) : found;
-    });
-    if (places.some((found) => found.length !== 1) || new Set(places.map(([part]) => part)).size < lines.length) return false;
-    const more = places.map(([part], i) => part!.split(/[^\p{L}]+/u).filter((word) => word && !SMALL.has(word) && !labels[i]!.has(word)));
-    const others = new Set(more.slice(0, -1).flat());
-    return more.at(-1)!.every((word) => others.has(word));
-  });
-}
-
-/** « Total =SUM(B2:B3) » under three lines of figures that the request gives as one list: the last of them was not counted. */
-export function lastLineToo(rows: Cell[][], words: string): void {
-  rows.forEach((row, r) => row.forEach((cell, c) => {
-    const [, col, first, last] = RUN.exec(cell.formula ?? "") ?? [];
-    if (!c || !col || col !== toA1(0, c)[0] || Number(first) !== 2 || Number(last) !== r - 1 || !TOTAL.test(labelOf(rows, r))) return;
-    const lines = Array.from({ length: r - 1 }, (_, i) => i + 1);
-    const plain = lines.every((l) => typeof rows[l]![c]?.value === "number" && !rows[l]![c]!.formula && rows[l]![c]!.format === rows[1]![c]!.format && !SUB.test(labelOf(rows, l)) && !saysTotal(labelOf(rows, l), true) && !ASIDE.test(labelOf(rows, l)));
-    if (plain && inOneList(rows, lines, c, words)) rows[r]![c] = { ...cell, formula: `=SUM(${col}2:${col}${r})` };
-  }));
-}

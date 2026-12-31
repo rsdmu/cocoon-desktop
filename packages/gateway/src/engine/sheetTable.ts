@@ -8,7 +8,7 @@ import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
 import { apartIn, asSaid } from "./sheetSaid.js";
-import { lastLineToo, ofAllOfThem, onTheirOwnRow, readsNothing, underTitles, unknownShare } from "./sheetSlips.js";
+import { ofAllOfThem, onTheirOwnRow, readsNothing, underTitles, unknownShare } from "./sheetSlips.js";
 import { apartFromWhole, forgotten } from "./sheetWholes.js";
 import { figuresAlone, plainFormula, signsBack } from "./sheetTyped.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
@@ -283,7 +283,6 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   const width = grid[0]!.length;
   unknownShare(rows, width, said);
   sumTotals(rows, width, totals);
-  lastLineToo(rows, said);
   ofAllOfThem(rows, width, said);
   pointed(rows);
   const unfilled = forgotten(rows, width, said);
