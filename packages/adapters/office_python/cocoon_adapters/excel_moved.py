@@ -36,11 +36,12 @@ Rows = list[list[dict[str, Any] | None]]
 
 def follow_page(
     workbook: openpyxl.Workbook, sheets: list[tuple[Worksheet, Told, tuple[int, int], Rows]], *, french: bool
-) -> tuple[dict[Worksheet, tuple[int, int]], set[str]]:
+) -> tuple[dict[Worksheet, tuple[int, int]], set[str], dict[str, Moves]]:
     """Puts everything where the page has its row and its column now.
 
     `sheets`: each sheet of the file that is still there, its cells as they were shown, how far they go, and the
-    rows of the page. Gives how far they go now, for the sheets where something moved, and codes for what could not be kept.
+    rows of the page. Gives how far they go now, for the sheets where something moved, codes for what could not be kept,
+    and where the rows and columns of each sheet went.
     """
     notes: set[str] = set()
     maps: dict[str, Moves] = {}
@@ -71,7 +72,7 @@ def follow_page(
         moves = maps.get(ws.title.lower())
         if moves:
             edges[ws] = (moves.rows.span(1, edge[0]) or (0, 0))[1], (moves.cols.span(1, edge[1]) or (0, 0))[1]
-    return edges, notes
+    return edges, notes, maps
 
 
 def _wanted(rows: Rows, row: int, col: int) -> dict[str, Any]:
@@ -381,7 +382,7 @@ def _rules(ws: Worksheet, maps: dict[str, Moves]) -> None:
     moves = maps.get(ws.title.lower())
     kept = []
     for rule in ws.data_validations.dataValidation:
-        ranges, seat = _seat(rule.sqref, moves)
+        ranges, seat = seat_of(rule.sqref, moves)
         if ranges:
             rule.sqref = MultiCellRange(ranges)
             for name in ("formula1", "formula2"):
@@ -393,7 +394,7 @@ def _rules(ws: Worksheet, maps: dict[str, Moves]) -> None:
     ws.data_validations.dataValidation = kept
     colours = ConditionalFormattingList()
     for group in ws.conditional_formatting:
-        ranges, seat = _seat(group.sqref, moves)
+        ranges, seat = seat_of(group.sqref, moves)
         for rule in group.rules if ranges else ():
             scales = [scale for scale in (rule.colorScale, rule.dataBar, rule.iconSet) if scale]
             points = [point for scale in scales for point in scale.cfvo if point.type == "formula" and point.val]
@@ -405,7 +406,7 @@ def _rules(ws: Worksheet, maps: dict[str, Moves]) -> None:
     ws.conditional_formatting = colours
 
 
-def _seat(cells: MultiCellRange, moves: Moves | None) -> tuple[list[str], Seat | None]:
+def seat_of(cells: MultiCellRange, moves: Moves | None) -> tuple[list[str], Seat | None]:
     areas = [(r.min_row, r.min_col, r.max_row, r.max_col) for r in cells.ranges]
     if moves is None or not areas:
         return [r.coord for r in cells.ranges], None

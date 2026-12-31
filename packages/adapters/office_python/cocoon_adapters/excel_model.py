@@ -13,6 +13,7 @@ from typing import Any
 
 import openpyxl
 from openpyxl.cell.cell import MergedCell
+from openpyxl.cell.rich_text import CellRichText
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
 from openpyxl.styles import PatternFill
 from openpyxl.styles.numbers import is_date_format
@@ -33,7 +34,9 @@ from cocoon_adapters.excel_adapter import (
     cells_in,
     excel_evaluate_formulas,
 )
+from cocoon_adapters.excel_extras import lost_on_save, put_back
 from cocoon_adapters.excel_moved import follow_page
+from cocoon_adapters.excel_names import follow_names, rename_in_charts, rename_in_formula
 from cocoon_policy.paths import PathPolicy
 
 
@@ -98,6 +101,8 @@ def _percent_format(value: Any) -> str:
 
 
 def _model_value(value: Any) -> Any:
+    if isinstance(value, CellRichText):
+        return str(value)  # Words partly in bold: the page shows the words, the file keeps the rest.
     if isinstance(value, dt.timedelta) or (isinstance(value, dt.time) and value.tzinfo is None):
         return _hours(value)
     if isinstance(value, dt.datetime):
@@ -275,12 +280,7 @@ def excel_read_model(path: str | Path, *, policy: PathPolicy) -> dict[str, Any]:
     if formulas.chartsheets:
         notes.add("charts")
     with zipfile.ZipFile(canonical) as archive:
-        names = archive.namelist()
-        drawings = [n for n in names if n.startswith("xl/drawings/drawing")]
-        if any(b"<xdr:sp>" in archive.read(n) or b"<xdr:sp " in archive.read(n) for n in drawings):
-            notes.add("shapes")
-        if any(n.startswith(("xl/slicers/", "xl/externalLinks/", "xl/embeddings/")) for n in names):
-            notes.add("shapes")
+        notes |= lost_on_save(archive)
     return {"sheets": sheets, "notes": sorted(notes)}
 
 
@@ -342,25 +342,6 @@ def _write_model_cell(
         cell.fill = PatternFill("solid", fgColor=_FILLS[colour]) if colour else PatternFill()
 
 
-def _rename_in_formula(formula: str, renamed: dict[str, str]) -> str:
-    for old, new in renamed.items():
-        quoted = "'" + new.replace("'", "''") + "'!"
-        formula = formula.replace("'" + old.replace("'", "''") + "'!", quoted)
-        formula = re.sub(rf"(?<![\w'.\]]){re.escape(old)}!", lambda _m: quoted, formula)
-    return formula
-
-
-def _rename_in_charts(workbook: openpyxl.Workbook, renamed: dict[str, str]) -> None:
-    for ws in workbook.worksheets:
-        for chart in ws._charts:
-            for ser in chart.series:
-                holders = [ser.tx and ser.tx.strRef, ser.val and ser.val.numRef]
-                holders += [ser.cat.strRef, ser.cat.numRef] if ser.cat else []
-                for ref in holders:
-                    if ref is not None and ref.f:
-                        ref.f = _rename_in_formula(ref.f, renamed)
-
-
 def _write_model_charts(ws: Worksheet, workbook: openpyxl.Workbook, charts: list[dict[str, Any]]) -> None:
     kept = [c for c in ws._charts if _model_chart(c, ws.title) is None]
     old = [c for c in ws._charts if _model_chart(c, ws.title) is not None]
@@ -402,7 +383,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
     handle = load_excel_mcp()
     source = spec.get("sourcePath")
     workbook = (
-        openpyxl.load_workbook(policy.resolve_and_check(source, write=False))
+        openpyxl.load_workbook(policy.resolve_and_check(source, write=False), rich_text=True)
         if source
         else openpyxl.Workbook()
     )
@@ -425,7 +406,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
             workbook.remove(ws)
     known = [(ws, _told(ws), item.get("rows") or []) for item, ws in zip(specs, chosen) if item.get("sourceName") in originals]
     edges = {ws: _content_edge(cells) for ws, cells, _ in known}
-    moved, notes = follow_page(workbook, [(ws, cells, edges[ws], rows) for ws, cells, rows in known], french=spec.get("locale") == "fr")
+    moved, notes, maps = follow_page(workbook, [(ws, cells, edges[ws], rows) for ws, cells, rows in known], french=spec.get("locale") == "fr")
     edges.update(moved)
     for index, ws in enumerate(chosen):
         if ws.title != specs[index]["name"]:
@@ -440,8 +421,11 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
     }
     # A name taken over by another sheet of the workspace is not a leftover of the old one.
     renamed = {old: new for old, new in renamed.items() if old not in {s["name"] for s in specs}}
+    gone = {name for name in originals if name not in wanted}
     if renamed:
-        _rename_in_charts(workbook, renamed)
+        rename_in_charts(workbook, renamed)
+    if renamed or gone:
+        follow_names(workbook, [ws for ws in chosen if ws in edges], renamed, gone)
     others = [s for s in workbook._sheets if s not in chosen]
     workbook._sheets = [*chosen, *others]
     if all(ws.sheet_state != "visible" for ws in chosen):
@@ -462,7 +446,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
             if (r_idx, c_idx) not in there and (not want or want == {"value": None}):
                 continue  # Nothing there and nothing wanted: a cell made for it would only take time.
             if renamed and want and want.get("formula"):
-                want = {**want, "formula": _rename_in_formula(want["formula"], renamed)}
+                want = {**want, "formula": rename_in_formula(want["formula"], renamed)}
             if want is None and (r_idx > told[0] or c_idx > told[1]):
                 continue  # Never shown to the person, so nothing they did: its colour stays.
             _write_model_cell(ws, r_idx, c_idx, want, names, handle, currency)
@@ -478,4 +462,7 @@ def excel_write_model(path: str | Path, spec: dict[str, Any], *, policy: PathPol
         _write_model_charts(ws, workbook, item.get("charts") or [])
     workbook.calculation.fullCalcOnLoad = True
     workbook.save(target)
+    if source:
+        kept = {s["sourceName"]: str(s["name"]) for s in specs if s.get("sourceName") in originals}
+        put_back(policy.resolve_and_check(source, write=False), target, kept, maps, renamed)
     return {"path": str(target), "notes": sorted(notes)}
