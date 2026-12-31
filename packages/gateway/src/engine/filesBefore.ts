@@ -87,6 +87,8 @@ const GENERAL = new RegExp(
 );
 /** « Who painted the Mona Lisa? », « Qui a écrit Les Misérables ? »: a known work has a capital, a fence that somebody painted has none. */
 const A_WORK = /(?:^|\s)(?:[Ww]ho (?:wrote|painted|composed)|[Qq]ui a (?:écrit|peint|composé)) (?:(?:[Tt]he|[Aa]n?|[Ll][ea]s?|[Uu]ne?) |[Ll]['’])?\p{Lu}(?!.*['’]s\b)\D*$/u;
+/** A letter alone, and no word: not « I », « A » or « À ». */
+const A_MARK = /(?<![\p{L}\d'’])(?![IAÀ])\p{Lu}(?![\p{L}\d'’])/gu;
 /** Done with an office, a club or a shop, or said in a letter: a file may well say how. */
 const WITH_SOMEONE = /\b(?:apply|register|enrol\w*|sign|join|cancel|renew|book|reserve|pay|claim|file|submit|request|report|contact|reach|return|get|obtain|receive|access|enter|complain\w*|complaint|refund|appeal|vote|refer|qualify|inscri\w*|annul\w*|renouvel\w*|reserv\w*|pay\w*|reclam\w*|demand\w*|signal\w*|contact\w*|joindre|retourn\w*|rembours\w*|obten\w*|avoir|recevoir|plainte|adher\w*|resili\w*|permi[st]|permits?|licen[cs]es?|licences?|keys?|cles?|cards?|cartes?|forms?|formulaires?|appointments?|rendez-vous|deposits?|depots?|transfers?|virements?|cop(?:y|ies?)|motions?|offers?|offres?|propos\w*|changes?|changements?|modifications?|exceptions?|donations?|dons?)\b/;
 
@@ -105,6 +107,8 @@ export function heldBy(known: string): (words: string) => number {
  */
 export function standsAlone(request: string, known: string): boolean {
   const held = heldBy(known);
+  // « What does V mean? », of the spaces marked V.
+  if ((request.match(A_MARK) ?? []).some((mark) => known.match(A_MARK)?.includes(mark))) return false;
   if (isOfWords(request, (words) => held(words) > 0)) return true;
   const text = fold(request).trim().replace(LEAD, "");
   if (!(GENERAL.test(text) || A_WORK.test(request.trim())) || WITH_SOMEONE.test(text) || QUOTED.test(text) || REFERS.test(text.replace("does it take", "")) || SOMEONE.test(text)) return false;
