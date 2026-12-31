@@ -113,11 +113,6 @@ export class LlamaServerRuntime implements InferenceRuntime {
     return this.activeAdapter;
   }
 
-  /** Whether what the model learned in training is loaded beside it. */
-  public isTuned(): boolean {
-    return Boolean(this.activePlan?.launchContext.tuningPath);
-  }
-
   public getStderrTail(): string {
     return this.stderrTail.join("");
   }
