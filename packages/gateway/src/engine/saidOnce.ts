@@ -22,19 +22,30 @@ function sentencesOf(text: string): Sentence[] {
     .filter(({ text }) => words(text).length > 0);
 }
 
-/** What a sentence says, in order: its figures, and its words but the smallest. */
-const sayingOf = (text: string): string[] => words(text).flatMap((word) => (/\d/.test(word) ? [word] : keywords(word)));
-const NOT = /\b(?:not?|never|cannot|without|ne|pas|plus|jamais|aucune?|sans)\b|n't\b|\bn'/;
 const LABEL = /^[^:.!?]{1,30}:\s+(?=\S)/;
-/** « See you there. » is too little to know a sentence by. */
+/** « See you there. » is too little to know a sentence by: so many words that carry meaning. */
 const LEAST = 4;
+/** What is put beside a thing and leaves it as it was. « Coats or boots », « the youth choir », « if it snows » say something else. */
+const BESIDE = /^(?:and|et|as well as|along with|together with|ainsi que|de meme que) \S/;
+const LESS = /\b(?:not?|never|cannot|without|only|just|except|unless|if|when|but|or|instead|ne|n|pas|jamais|aucune?|sans|seule?s?|seulement|uniquement|sauf|si|quand|mais|ou|plutot)\b/;
 
-/** Whether all that the old sentence says is in the new one, in the same order: nothing is lost with it. */
+/**
+ * Whether the new sentence is the old one with something put beside what it says: each old word is there, in its place,
+ * and all that is new comes after « and ». « The youth choir sings on Friday » holds « the choir sings on Friday » and
+ * speaks of others: the old sentence must stay.
+ */
 function holds(now: string, old: string): boolean {
-  const [said, fresh] = [sayingOf(old), sayingOf(now)];
+  const said = words(old);
+  const news: string[][] = [[]];
   let at = 0;
-  for (const word of fresh) if (word === said[at]) at += 1;
-  return said.length >= LEAST && at === said.length && fresh.length > said.length && NOT.test(fold(now)) === NOT.test(fold(old));
+  for (const word of words(now)) {
+    if (word === said[at]) {
+      at += 1;
+      if (news.at(-1)!.length) news.push([]);
+    } else news.at(-1)!.push(word);
+  }
+  const added = news.filter(({ length }) => length > 0).map((some) => some.join(" "));
+  return keywords(old).length >= LEAST && at === said.length && added.length > 0 && added.every((some) => BESIDE.test(some) && !LESS.test(some));
 }
 
 const ENDED = /[.!?…][»"”)]*$/;

@@ -28,6 +28,11 @@ describe("a sentence said again with more in it", () => {
     ]) assert.deepEqual((await add(content, request, answer)).ops, [["replace_block", "b2", now]], answer);
   });
 
+  it("is added when it may not take that place", async () => {
+    const bus = letter("Hello,", "The bus leaves from the school at 8.");
+    assert.equal((await add(bus, "Mention what happens if it snows", "If it snows, the bus leaves from the church and the school at 8:30.")).ops[0][0], "insert_block");
+  });
+
   it("on the small size too", async () => {
     const now = "We collect clean winter coats and snow suits until November 12.";
     assert.deepEqual((await add(boxes, "Mention the snow suits too", now, undefined, "gemma")).ops, [["replace_block", "b2", `${now} Leave them in the bin by the office.`]]);
@@ -48,6 +53,15 @@ describe("a sentence said again with more in it", () => {
       // The other way round, it says something else.
       [gym, "Mention the holidays", "The gym is not open from 9 to 5 on Mondays and Tuesdays in December."],
       [boxes, "Mention the boots", "Boots are welcome in the bin."],
+      // All the old words, and it speaks of somebody else, or of another case.
+      [letter("Hello,", "The choir sings in the church on Friday at 7."), "Mention the youth choir too", "The youth choir sings in the church on Friday at 7."],
+      [letter("Hello,", "The bins go out on Monday morning before 7 am."), "Mention the recycling", "The recycling bins go out on Monday morning before 7 am."],
+      [letter("Bonjour,", "Les membres paient 40 $ pour la saison d’hiver."), "Mentionne aussi les enfants des membres", "Les enfants des membres paient 40 $ pour la saison d’hiver."],
+      [letter("Hello,", "Your payment arrived on May 3 in full."), "Mention the second payment", "Your second payment arrived on May 3 in full."],
+      [letter("Hello,", "The children’s group meets on Tuesday in the library."), "Mention the other group", "The older children’s group also meets on Tuesday in the library."],
+      [letter("Hello,", "The bus leaves from the school at 8 every morning."), "Mention the snow", "If it snows, the bus leaves from the church and the school at 8 every morning."],
+      [boxes, "Mention the boots", "We collect clean winter coats or boots until November 12."],
+      [boxes, "Mention the boots", "We collect clean winter coats and only new boots until November 12."],
       // Asked for twice, or in a place of its own.
       [boxes, "Add a reminder of the date", "As a reminder, we collect clean winter coats only until November 12."],
       [boxes, "Add a P.S. on the date", "P.S. We collect clean winter coats until November 12 at noon."],
