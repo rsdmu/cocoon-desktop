@@ -283,7 +283,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   const width = grid[0]!.length;
   unknownShare(rows, width, said);
   sumTotals(rows, width, totals);
-  lastLineToo(rows);
+  lastLineToo(rows, said);
   ofAllOfThem(rows, width, said);
   pointed(rows);
   const unfilled = forgotten(rows, width, said);

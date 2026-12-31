@@ -29,9 +29,14 @@ export function underTitles(grid: string[][]): string[][] {
   return fits ? grid.map((line, row) => line.map((cell) => (row && cell.trim().startsWith("=") ? down(cell, 1) : cell))) : grid;
 }
 
-/** « =B3*C3 », « =B4*C4 » in rows 2 and 3: every line of the column reads the one after it, or the one before. Each has its own figures. */
+/**
+ * « =B3*C3 », « =B4*C4 » in rows 2 and 3: every line of the column reads the one after it, or the one before. Each has its own figures.
+ * Where one line has no formula, the first or the last, the line beside is meant: « interest on the balance of the month before ».
+ */
 export function onTheirOwnRow(grid: string[][]): string[][] {
   const out = grid.map((line) => [...line]);
+  const end = grid.findIndex((line, row) => row > 0 && saysTotal(line[0] ?? "", true));
+  const all = grid.map((_, row) => row).slice(1, end < 0 ? undefined : end);
   grid[0]!.forEach((_, col) => {
     const lines = grid.flatMap((line, row) => {
       const cell = (line[col] ?? "").trim();
@@ -39,7 +44,7 @@ export function onTheirOwnRow(grid: string[][]): string[][] {
       return reads.length > 1 && reads.every((at) => at.row === reads[0]!.row && at.col !== col && at.col > 0) ? [{ row, reads, off: row - reads[0]!.row }] : [];
     });
     const [first] = lines;
-    if (!first?.off || lines.length < 2 || lines.some(({ row, reads, off }) => off !== first.off || !reads.every((at) => FIGURE.test((grid[row]![at.col] ?? "").trim())))) return;
+    if (!first?.off || lines.length < 2 || all.some((row) => !lines.some((one) => one.row === row)) || lines.some(({ row, reads, off }) => off !== first.off || !reads.every((at) => FIGURE.test((grid[row]![at.col] ?? "").trim())))) return;
     for (const { row, off } of lines) out[row]![col] = down(grid[row]![col]!, off);
   });
   return out;
@@ -52,12 +57,18 @@ function peopleOf(rows: Cell[][]): number[] {
   return rows.map((_, r) => r).slice(1, end < 0 ? undefined : end).filter((r) => rows[r]!.some((cell) => !isEmpty(cell)));
 }
 
+/** « Each one's share of what Zoé did »: her figure is the one to divide by. */
+const PART_OF = /\b(?:shares?|parts?|percent\w*|pourcentages?|proportions?|fractions?|ratio)\b[^.;:,]{0,30}?\b(?:of|de|du|d')\b[^.;:,]{0,30}/g;
+const names = (text: string, label: string): boolean => label.split(/[^\p{L}\d]+/u).some((word) => word.length > 1 && new RegExp(`(?<![\\p{L}\\d])${word}(?![\\p{L}\\d])`, "u").test(text));
 const OVER = /\/\s*\$?([A-Z])\$?(\d{1,3})(?![\w(:])/g;
 /** « =1950*B2/$B$4 » where row 4 is the last person and row 5 the total: each has a share of all of them, and not of the last one. */
 export function ofAllOfThem(rows: Cell[][], columns: number, words: string): void {
   const [end, people] = [endOf(rows), peopleOf(rows)];
-  if (!SHARES.test(fold(words)) || people.length < 2 || end !== people.length + 1) return;
+  const said = fold(words).replace(/’/g, "'");
+  const last = labelOf(rows, end - 1);
+  if (!SHARES.test(said) || people.length < 2 || end !== people.length + 1 || (said.match(PART_OF) ?? []).some((part) => names(part, last))) return;
   for (let c = 1; c < columns; c += 1) {
+    if (names(fold(String(rows[0]?.[c]?.value ?? "")), last)) continue;
     const over = people.map((r) => [...(rows[r]![c]?.formula ?? "").matchAll(OVER)]);
     const letter = over[0]![0]?.[1];
     const from = letter ? letter.charCodeAt(0) - 65 : c;
@@ -65,7 +76,9 @@ export function ofAllOfThem(rows: Cell[][], columns: number, words: string): voi
     // The rest is one's own figure, times an amount.
     const own = (r: number): boolean => new RegExp(`^=\\s*(?:[\\d.]+\\s*\\*\\s*)?\\$?${letter}${r + 1}(?:\\s*\\*\\s*[\\d.]+)?$`).test(rows[r]![c]!.formula!.replace(OVER, ""));
     const total = rows[end]![from]?.formula?.replaceAll("$", "");
-    if (!people.every(own) || (total && total !== `=SUM(${letter}2:${letter}${end})`)) continue;
+    // « =B2/$B$4 » alone is a share when the shares are added up.
+    const amount = people.every((r) => /\d\s*\*|\*\s*[\d.]+$/.test(rows[r]![c]!.formula!)) || /^=\s*SUM\(/.test(rows[end]![c]?.formula ?? "");
+    if (!amount || !people.every(own) || (total && total !== `=SUM(${letter}2:${letter}${end})`)) continue;
     const all = total ? `$${letter}$${end + 1}` : `SUM($${letter}$2:$${letter}$${end})`;
     for (const r of people) rows[r]![c] = { ...rows[r]![c]!, formula: rows[r]![c]!.formula!.replace(OVER, () => `/${all}`) };
   }
@@ -104,14 +117,33 @@ export const readsNothing = (table: Cell[][], columns: number): string[] =>
 
 const RUN = /^=\s*SUM\(([A-Z])(\d{1,3}):\1(\d{1,3})\)$/;
 const TOTAL = /^\W*(?:grand total|totals?|totaux|total general)\W*$/;
-const ASIDE = /\b(?:left|rest|remain\w*|balance|paid|deposit|refund|change|before|after|reste\w*|solde|acompte|depot|paye\w*|verse\w*|rembours\w*|avant|apres|dont|including|of which)\b|%/;
-/** « Total =SUM(B2:B3) » under three lines of figures: the last of them was not counted. */
-export function lastLineToo(rows: Cell[][]): void {
+const ASIDE = /\b(?:left|rest|remain\w*|balance|paid|deposit|refund|change|before|after|reste\w*|solde|acompte|depot|paye\w*|verse\w*|rembours\w*|avant|apres|dont|including|of which|goals?|targets?|limits?|budget|last|previous|credits?|gift|bank|objectifs?|plafond|cible|limite|derniere?|passee?|precedente?|cadeau|banque)\b|%/;
+/** Words that say nothing of a figure: « 45 for the taxi », « 45 $ de taxi ». */
+const SMALL = new Set("a an the for on of to at in with and dollars dollar euros euro cad usd le la les l un une des du de d pour en au aux et avec".split(" "));
+/** The figures stand in one list of the request: « hotel 300, meals 120 and taxi 45 ». « My goal is 500 » after them says something more, and stands apart. */
+function inOneList(rows: Cell[][], lines: number[], c: number, words: string): boolean {
+  const labels = lines.map((r) => new Set(labelOf(rows, r).split(/[^\p{L}\d]+/u)));
+  return fold(words).split(/[.!?;\n](?!\d)/).some((sentence) => {
+    const parts = sentence.split(/,(?!\d)|\s(?:and|et|plus|puis|then)\s/);
+    // Two lines may have the same figure: each is then known by its name.
+    const places = lines.map((r, i) => {
+      const found = parts.filter((part) => numbersIn(part).has(rows[r]![c]!.value as number));
+      return found.length > 1 ? found.filter((part) => part.split(/[^\p{L}\d]+/u).some((word) => word.length > 2 && labels[i]!.has(word))) : found;
+    });
+    if (places.some((found) => found.length !== 1) || new Set(places.map(([part]) => part)).size < lines.length) return false;
+    const more = places.map(([part], i) => part!.split(/[^\p{L}]+/u).filter((word) => word && !SMALL.has(word) && !labels[i]!.has(word)));
+    const others = new Set(more.slice(0, -1).flat());
+    return more.at(-1)!.every((word) => others.has(word));
+  });
+}
+
+/** « Total =SUM(B2:B3) » under three lines of figures that the request gives as one list: the last of them was not counted. */
+export function lastLineToo(rows: Cell[][], words: string): void {
   rows.forEach((row, r) => row.forEach((cell, c) => {
     const [, col, first, last] = RUN.exec(cell.formula ?? "") ?? [];
     if (!c || !col || col !== toA1(0, c)[0] || Number(first) !== 2 || Number(last) !== r - 1 || !TOTAL.test(labelOf(rows, r))) return;
-    const lines = rows.slice(1, r);
-    const plain = lines.every((line, i) => typeof line[c]?.value === "number" && !line[c]!.formula && line[c]!.format === lines[0]![c]!.format && !SUB.test(labelOf(rows, i + 1)) && !saysTotal(labelOf(rows, i + 1), true) && !ASIDE.test(labelOf(rows, i + 1)));
-    if (plain) rows[r]![c] = { ...cell, formula: `=SUM(${col}2:${col}${r})` };
+    const lines = Array.from({ length: r - 1 }, (_, i) => i + 1);
+    const plain = lines.every((l) => typeof rows[l]![c]?.value === "number" && !rows[l]![c]!.formula && rows[l]![c]!.format === rows[1]![c]!.format && !SUB.test(labelOf(rows, l)) && !saysTotal(labelOf(rows, l), true) && !ASIDE.test(labelOf(rows, l)));
+    if (plain && inOneList(rows, lines, c, words)) rows[r]![c] = { ...cell, formula: `=SUM(${col}2:${col}${r})` };
   }));
 }

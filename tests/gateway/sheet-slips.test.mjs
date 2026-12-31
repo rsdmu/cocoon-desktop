@@ -60,6 +60,17 @@ describe("rows that a model counts wrong", () => {
     assert.deepEqual(formulas(made(said, list("=SUM(B2:B3)", "Deposit paid")), 1).at(-1), "=SUM(B2:B3)");
   });
 
+  it("what is meant that way stays: the line beside, a goal under the costs, the share of one person", () => {
+    const right = [
+      ["Interest of 2 % on the balance of the month before: 500 in January, 400 in February, 300 in March", [["Month", "Balance", "Rate", "Interest"], ["January", "500", "2%", ""], ["February", "400", "2%", "=B2*C2"], ["March", "300", "2%", "=B3*C3"], ["Total", "", "", "=SUM(D3:D4)"]], 3],
+      ["What I buy this week is for next week: 3 at 4 $, 5 at 6 $, 7 at 2 $", [["Week", "Qty", "Price", "To buy"], ["1", "3", "4", "=B3*C3"], ["2", "5", "6", "=B4*C4"], ["3", "7", "2", ""], ["Total", "", "", "=SUM(D2:D3)"]], 3],
+      ["Hotel 300, meals 120. My goal is 500.", [["Item", "Cost"], ["Hotel", "300"], ["Meals", "120"], ["Aim", "500"], ["Total", "=SUM(B2:B3)"]], 1],
+      ["Hôtel 300, repas 120, et j'ai 45 en banque.", [["Poste", "Montant"], ["Hôtel", "300"], ["Repas", "120"], ["En réserve", "45"], ["Total", "=SUM(B2:B3)"]], 1],
+      ["Sami did 9 hours, Hugo 11 and Zoé 19. Show each one's share of what Zoé did.", [["Name", "Hours", "Share"], ["Sami", "9", "=B2/$B$4"], ["Hugo", "11", "=B3/$B$4"], ["Zoé", "19", "=B4/$B$4"], ["Total", "=SUM(B2:B4)", "=SUM(C2:C4)"]], 2],
+    ];
+    for (const [said, rows, c] of right) assert.deepEqual(formulas(made(said, rows), c), rows.slice(1).map((row) => (row[c].startsWith("=") ? row[c] : "")), said);
+  });
+
   it("a right table stays as it is", () => {
     const right = [
       [DEPOSIT, deposit("=SUM(B3:B5)", "=B2-B6"), 1],
