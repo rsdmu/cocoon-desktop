@@ -37,6 +37,17 @@ describe("words that the request holds", () => {
     // One paragraph for all of it.
     assert.deepEqual(seen(B("Hi Remy,\nThe barbecue is on Sunday.\nBye,\nAlex"), "Add that the pool is open"), [["b1", "Hi Remy,\nThe barbecue is on Sunday.\nThe pool is open.\nBye,\nAlex"]]);
   });
+  it("a short line that leads to the name belongs to it, whatever its words", () => {
+    const body = ["The barbecue is on Sunday.", "Come any time after noon."];
+    const at = (texts) => aboveTheClosing(B(...texts), "add a line on the oven");
+    for (const end of [["With all my thanks to you,", "Paul"], ["Your friend from the choir,", "Ana Roy"], ["Hope to see you there!", "Alex"], ["Many hugs to all of you,", "your old neighbour,", "Zoé"], ["Alex", "P.S. Bring your boots."], ["Bye,", "Alex", "P.S. Bring your boots."]]) assert.equal(at(["Hi Remy,", ...body, ...end]), 2, end.join(" / "));
+    // The letter itself is short, and ends like that.
+    assert.equal(at(["Hi Remy,", "Come on Sunday!", "Alex"]), 1);
+    // Longer, it is a sentence of the letter.
+    assert.equal(at(["Hi Remy,", ...body, "Bring your boots, your hat and a chair for your mother!", "Alex"]), 3);
+    // « … is held in / Gatineau » is one sentence.
+    assert.equal(at(["Hi Remy,", "The party this year is held in", "Gatineau"]), 2);
+  });
   it("what only looks like an end stays where it is, and what goes with the name goes under it", () => {
     const last = (texts, request = "Add that the pool is open") => assert.deepEqual(seen(B(...texts), request)[0][0], `after b${texts.length}`, texts.join(" / "));
     last(["Hi Remy,", "She only said:", "Bye", "Then she left, and nobody saw her again."]);

@@ -21,23 +21,37 @@ const ONLY_NAMES = new RegExp(`^[-–—* ]*${PERSON}(?:(?:, | and | et | & )${P
 /** What stands under the last words: a name, a title, a phone number. A sentence does not. */
 const isUnder = (line: string): boolean => line.trim().length <= 60 && !/[!?:;…]\s*$|\p{L}{3}\.\s*$/u.test(line);
 
+const PS = /^\W*p\.? ?-?s\b/i;
+/** « your friend from the choir, », « Hope to see you there! »: right above a name, it belongs to it, whatever its words. */
+const leadsToName = (line: string): boolean => /[,!]\s*$/.test(line) && line.trim().split(/\s+/).length <= 6;
+/** « The party is held in / Gatineau » is one sentence: a name is alone when the line above it is ended. */
+const isEnded = (line: string): boolean => /[.!?…,)»”"]\s*$/.test(line);
+
 /**
  * The first line of the signature, or -1. Friendly last words count with short lines under them, and none but those: « Bye » in
  * the middle of a letter is no end. A name alone counts when the letter greets somebody, and when no other name stands above it, as in a list.
  */
 export function signatureAt(lines: string[]): number {
-  const end = lines.findLastIndex((line) => line.trim());
   const greeted = lines.slice(0, 3).findIndex((line) => isGreeting(`${line.trim().replace(/[\s!.,:]+$/, "")},`));
+  const filled = lines.flatMap((line, i) => (line.trim() ? [i] : []));
+  const ps = filled.findIndex((i) => i > greeted && PS.test(lines[i]!));
+  const own = ps > 0 ? filled.slice(0, ps) : filled;
+  const end = own.at(-1) ?? -1;
   let at = -1;
-  for (let i = end; i > Math.max(0, greeted) && i >= end - 4; i -= 1) {
+  for (const i of own.slice(-5).reverse()) {
+    if (i <= Math.max(0, greeted)) break;
     if (isLast(lines[i]!)) at = i;
     // « Hello Sam, » under them starts another letter.
-    else if (at >= 0 || (lines[i]!.trim() && (!isUnder(lines[i]!) || isGreeting(lines[i]!)))) break;
+    else if (at >= 0 || !isUnder(lines[i]!) || isGreeting(lines[i]!)) break;
   }
   if (at >= 0) return greeted >= 0 || at < end ? at : -1;
-  const above = lines.slice(0, Math.max(0, end)).findLastIndex((line) => line.trim());
-  const isAlone = end > greeted + 1 && ONLY_NAMES.test(lines[end]!.trim()) && !ONLY_NAMES.test(lines[above]!.trim()) && !/:\s*$/.test(lines[above]!);
-  return greeted >= 0 && isAlone ? end : -1;
+  const over = own.filter((i) => i > greeted && i < end);
+  const above = lines[over.at(-1) ?? -1] ?? "";
+  if (greeted < 0 || !ONLY_NAMES.test(lines[end]?.trim() ?? "") || !isEnded(above) || ONLY_NAMES.test(above.trim())) return -1;
+  at = end;
+  // One line at least is the letter itself.
+  while (over.length > 1 && leadsToName(lines[over.at(-1)!]!)) at = over.pop()!;
+  return at;
 }
 
 /** The same in the blocks of a letter; « Bye,\nAlex » may be one of them. A list is never a signature. */
