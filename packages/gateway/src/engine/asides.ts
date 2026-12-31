@@ -251,8 +251,13 @@ export function isKnownAnywhere(request: string, held: (words: string) => number
 
 /** « … what a mortgage is », « … ce qu'est une hypothèque », and nothing after it: « what a late payment leads to » is for the file. */
 const WHAT_IT_IS = /\bwhat an? (?:[\w'-]+ ){1,4}(?:is|means)[\s.?!]*$|\bce qu'est une? [\w'-]+(?: (?:de |d'|a |en )?[\w'-]+){0,2}[\s.?!]*$/;
+/** « … ce qu'est une pénalité ici », « … dans ce règlement »: the one of the file. */
+const IN_THIS_ONE = /\b(?:ici|la|here|there|dedans|dessus)[\s.?!]*$|\b(?:dans|selon|d'apres|in|under) /;
 /** « Explain what a mortgage is » is no question for the harness: it would explain the file. Nothing of it stands there, so the file is not read. */
-export const explainsAThing = (request: string, held: (words: string) => number): boolean => new RegExp(`^${EXPLAINS}`).test(bareOf(request)) && WHAT_IT_IS.test(bareOf(request)) && isKnownAnywhere(request, held);
+export function explainsAThing(request: string, held: (words: string) => number): boolean {
+  const text = bareOf(request);
+  return new RegExp(`^${EXPLAINS}`).test(text) && WHAT_IT_IS.test(text) && !IN_THIS_ONE.test(text) && isKnownAnywhere(request, held);
+}
 
 /** « Any typos? », « who signed? »: of what is written there. */
 export function isOnTheText(request: string): boolean {
