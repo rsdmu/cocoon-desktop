@@ -1,5 +1,6 @@
 import { asksOfReplying, orderAlone, understand, writesToSomeone, type TaskKind } from "@cocoon/harness";
 import type { Attachment, CanvasDoc, DocKind, Selection, TaskShortcut } from "@cocoon/shared";
+import { isRemark } from "./remark.js";
 import { besidesEnsuring } from "./ensure.js";
 import { fold } from "./language.js";
 import { isAbout, saidOf } from "./orders.js";
@@ -328,6 +329,7 @@ export function decideJob(input: IntentInput): Job {
   const job = decided(input);
   // « Make sure the hours are in it »: the open text is changed, unless the message asks for something else first.
   if (["text", "email"].includes(input.doc?.content.kind ?? "") && !input.shortcut) {
+    if (isRemark(input.text)) return "edit_text";
     const rest = besidesEnsuring(input.text);
     // « Sum it up. Make sure to keep the dates »: that is how to sum it up.
     if (rest !== null) return !rest || ["fact", "talk"].includes(saidOf(rest)) ? "edit_text" : decided({ ...input, text: rest });
