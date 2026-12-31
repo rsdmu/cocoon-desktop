@@ -64,5 +64,7 @@ describe("something is to be so in the open text", () => {
     ]) for (const content of [letter, mail]) assert.equal(job(request, content), "edit_text", request);
     for (const request of ["Is it too long?", "Too long?", "How long is too long for a letter?", "Trop long ?", "Do letters have to fit on one page?", "La réunion était trop longue, non ?", "Why doesn't it fit on one page?", "Ça dépasse une page ?"]) assert.equal(job(request, letter), "answer", request);
     assert.equal(job("One page at most", null), "answer");
+    // Of another paper, and not of the open text.
+    for (const request of ["The contract is more than one page", "Le bail dépasse une page", "My report must fit on one page", "My resume is longer than a page", "Mon CV fait plus d'une page", "The poster doesn't fit on a page", "Le rapport doit tenir sur une page"]) for (const content of [letter, mail]) assert.notEqual(job(request, content), "edit_text", request);
   });
 });
