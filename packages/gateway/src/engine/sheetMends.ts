@@ -3,6 +3,7 @@ import { worked } from "./deckMend.js";
 import { fold } from "./language.js";
 import { HALF_OF_OTHERS, percentsIn, REDUCED, SUB } from "./sheetProof.js";
 import { saysTotal } from "./sheetRows.js";
+import { SHARES } from "./sheetSlips.js";
 import { isEmpty, numbersIn } from "./sheets.js";
 import type { Wrong } from "./sheetWork.js";
 
@@ -23,7 +24,11 @@ export function apartFromBudget(rows: Cell[][]): void {
     const [from, spent, more] = termsOf(cell.formula ?? "");
     const sum = spent && !more && spent.sign === "-" ? cellAt(rows, spent.ref) : undefined;
     const [, col, first, last] = RUN.exec(sum?.formula ?? "") ?? [];
-    if (sum && from!.ref === `${col}${first}` && Number(last) > Number(first)) sum.formula = `=SUM(${col}${Number(first) + 1}:${col}${last})`;
+    if (!sum || from!.ref !== `${col}${first}` || Number(last) <= Number(first)) continue;
+    // « =SUM(B2:B4) » over the lines 3 to 5: it starts one too early, and ends one too early.
+    const next = `${col}${Number(last) + 1}`;
+    const early = spent!.ref === `${col}${Number(last) + 2}` && typeof cellAt(rows, next)?.value === "number";
+    sum.formula = `=SUM(${col}${Number(first) + 1}:${early ? next : `${col}${last}`})`;
   }
 }
 
@@ -93,7 +98,6 @@ export function ofTheAmount(rows: Cell[][], words: string): string[] {
   return unclear;
 }
 
-const SHARES = /\b(?:split\w*|divid\w*|shar(?:e|es|ed|ing)|partag\w*|repart\w*|divis\w*)\b/;
 const TIMES = /\b(?:(double|twice|deux fois)|(triple|three times|thrice|trois fois))\b/;
 /** The amount of « (96+10)/4*2 », before it is shared. */
 const SHARED = /^=\s*(\([^()]*\)|[\d.]+)\s*\/\s*[\d(]/;
