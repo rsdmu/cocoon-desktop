@@ -8,6 +8,7 @@ import { proven, type Claim } from "./sheetProof.js";
 import { pointed } from "./sheetRetyped.js";
 import { saysTotal, takenOnce } from "./sheetRows.js";
 import { apartIn, asSaid } from "./sheetSaid.js";
+import { lastLineToo, ofAllOfThem, onTheirOwnRow, readsNothing, underTitles, unknownShare } from "./sheetSlips.js";
 import { apartFromWhole, forgotten } from "./sheetWholes.js";
 import { figuresAlone, plainFormula, signsBack } from "./sheetTyped.js";
 import { isEmpty, isNumber, known, numbersIn, unknownIn } from "./sheets.js";
@@ -128,7 +129,7 @@ function gridOf(text: string): string[][] | null {
   const separator = /\t/.test(text) ? /\t/ : /;/.test(text) ? /;/ : /\s\|\s|,(?=\S)/;
   const grid = table?.type === "table" ? [table.headers, ...table.rows] : text.split("\n").filter((l) => separator.test(l) && !/^\s*```/.test(l)).map((l) => l.split(separator).map((c) => c.trim()));
   if (grid.length < 2 || grid[0]!.length < 2) return null;
-  return unsigned(recounted(grid.slice(0, 500).map((line) => fitted(signsBack(line, grid[0]!.length), grid[0]!.length).slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1")))));
+  return unsigned(onTheirOwnRow(underTitles(recounted(grid.slice(0, 500).map((line) => fitted(signsBack(line, grid[0]!.length), grid[0]!.length).slice(0, 50).map((cell) => cell.replace(/^`(.*)`$/, "$1")))))));
 }
 
 /** Ten empty cells for nine columns: one too many, and the total in the last one stands under its title again. */
@@ -279,9 +280,12 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
     }),
   );
   flatAmounts(rows, new Set(lost.map(({ ref }) => ref)));
-  sumTotals(rows, grid[0]!.length, totals);
-  pointed(rows);
   const width = grid[0]!.length;
+  unknownShare(rows, width, said);
+  sumTotals(rows, width, totals);
+  lastLineToo(rows);
+  ofAllOfThem(rows, width, said);
+  pointed(rows);
   const unfilled = forgotten(rows, width, said);
   const { readers, person } = notesOf(text, given);
   if (readers.length) rows.push([], ...readers.map((note): Cell[] => [{ value: workedOut(note, locale), author: "cocoon" }]));
@@ -306,7 +310,7 @@ export function sheetFromTable(text: string, name: string, given: Set<number>, l
   rows.forEach((row, r) => row.forEach((cell, c) => { if (cell.formula) rows[r]![c] = { ...cell, formula: takenOnce(first!.rows, cell.formula) }; }));
   const [tried] = recalculate([sheet]);
   const wrong = tried!.rows.flatMap((row, r) => row.flatMap((cell, c) => (cell.formula && cell.error && c < width ? [{ ref: toA1(r, c), formula: cell.formula, error: cell.error }] : [])));
-  const off = [...sharesOff(rows, said), ...unclear.map((ref) => ({ ref, formula: rows[parseA1(ref)!.startRow]![parseA1(ref)!.startCol]!.formula!, error: "%" }))].filter(({ ref }) => !wrong.some((w) => w.ref === ref));
+  const off = [...sharesOff(rows, said), ...[...readsNothing(rows.slice(0, grid.length), width).map((ref) => [ref, "#REF!"] as const), ...unclear.map((ref) => [ref, "%"] as const)].map(([ref, error]) => ({ ref, formula: rows[parseA1(ref)!.startRow]![parseA1(ref)!.startCol]!.formula!, error }))].filter(({ ref }) => !wrong.some((w) => w.ref === ref));
   wrong.push(...off);
   const bad = new Set(wrong.map((w) => w.ref));
   sheet.rows = rows.map((row, r) => row.map((cell, c) => (bad.has(toA1(r, c)) ? { value: null, author: "cocoon" } : cell)));

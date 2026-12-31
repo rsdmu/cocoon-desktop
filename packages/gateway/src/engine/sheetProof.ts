@@ -30,8 +30,8 @@ const FOURFOLD = /\b(?:four times|quarter|quart|quatre fois)\b/;
 export const SUB = /^\W*(?:sub-?total|sous-total)/;
 export const REDUCED = /\b(?:discount|rebate|rabais|remise|reduction|escompte)\b/;
 const EVENLY = /\b(?:equal\w*|evenly|egal\w*|parts egales)\b/;
-const LESS = /\b(?:less|fewer|moins)\b/;
-const MORE = /\b(?:more|extra|plus)\b/;
+export const LESS = /\b(?:less|fewer|moins)\b/;
+export const MORE = /\b(?:more|extra|plus)\b/;
 /** What the label of a line says of its figure: without it, a figure that only happens to fit would be taken. */
 const ADDS = /\b(?:total|gross|brut|sum|somme|spent|spending|expenses?|costs?|depenses?|depense|couts?|all|tout)\b/;
 const TAKES = /\b(?:left|left over|remain\w*|rest|reste\w*|balance|after|net|due|owe[ds]?|owing|solde|apres|profit|surplus|difference|payer|pay)\b/;
