@@ -138,7 +138,7 @@ function composeWork({ vault, bus, settings, files, grants }: Ground, examplePat
   const approvals = createApprovals({ sessions, bus });
   const docs = createDocs({ vault, bus, files, grants, sessions, settings, examplePath });
   lateDocs.set(docs);
-  return { sessions, approvals, docs, memory: createMemory({ vault, settings, sessions }) };
+  return { sessions, approvals, docs, memory: createMemory({ vault, bus, settings, sessions }) };
 }
 
 /** This computer: the assistant's files, facts, examples. */

@@ -21,6 +21,21 @@ const systems = ({ model }) => model.calls.map(({ system }) => system).join("\n"
 const onPhone = (sessionId, more = {}) => ({ id: "tel", kind: "phone", scope: { sessionId, docId: null, canEdit: true, canApprove: false, memory: true, ...more } });
 
 describe("what is told is remembered", () => {
+  it("outlives its conversation, whose title goes with it, also for one deleted before", async () => {
+    const work = box();
+    await work.ask("Remember that my landlord is Paul Roy.");
+    const other = work.sessions.create({ origin: "desktop" });
+    await work.talk(other.id)("Remember that my dentist is Lea Cyr.");
+    const titled = () => work.memory.list().map(({ text, session }) => [text, session?.id]);
+    assert.deepEqual(titled().sort(), [["My dentist is Lea Cyr", other.id], ["My landlord is Paul Roy", work.session.id]]);
+    const held = work.vault.read("app/memory");
+    work.sessions.remove(other.id);
+    assert.deepEqual(titled().sort(), [["My dentist is Lea Cyr", undefined], ["My landlord is Paul Roy", work.session.id]]);
+    // What an earlier version left: it goes when Cocoon starts.
+    work.vault.write("app/memory", held);
+    assert.deepEqual(work.remembers().list().map(({ session }) => session?.id).sort(), [work.session.id, undefined]);
+    assert.ok(!JSON.stringify(work.vault.read("app/memory")).includes(other.id));
+  });
   for (const [locale, said, line, request] of [
     ["en", "Remember that my landlord is Paul Roy.", "My landlord is Paul Roy", "Write a letter to my landlord about the heater"],
     ["fr", "Retiens que mon propriétaire est Paul Roy.", "Mon propriétaire est Paul Roy", "Écris une lettre à mon propriétaire au sujet du chauffage"],
