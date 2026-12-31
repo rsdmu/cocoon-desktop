@@ -18,6 +18,7 @@ import { LineProtocol, parseLine, type Directive } from "./protocol.js";
 import { check, generate, history, roomFor, saidByThem, sayNothing, system, wholeOnes, type Run } from "./run.js";
 import { dollarsIn, numbersIn, type Edit } from "./sheets.js";
 import { asksOfSound, isSameLetter, ofItsOwn } from "./sameLetter.js";
+import { saidOnce } from "./saidOnce.js";
 import { asksOnlySubject, subjectIn } from "./subject.js";
 import { withoutTopic } from "./topic.js";
 import { takeIn } from "./waiting.js";
@@ -55,7 +56,11 @@ function compared(run: Run, doc: CanvasDoc, blocks: Block[], found: Edit[], mate
   const translating = TRANSLATE.test(plain(run.request)) || voiceOf(run, "again").translates === true;
   const given = [doc.title, doc.content.kind === "email" ? doc.content.email.subject : "", letterhead.name, letterhead.signature, ...(run.told ?? []), ...history(run).map(({ content }) => content), ...material.sources.flatMap(({ passages }) => passages.map(({ text }) => text))];
   const asked = run.input.text || run.request;
-  const safe = kept(blocks, found, { request: asked, given, shape: editShape(asked), translating, locale: run.locale });
+  const keep = (edits: Edit[]): Kept => kept(blocks, edits, { request: asked, given, shape: editShape(asked), translating, locale: run.locale });
+  const once = selected(blocks, run.input.selection).length ? found : saidOnce(blocks, found, plain(asked));
+  const merged = keep(once);
+  // What may not take the place of a sentence may still be added.
+  const safe = once !== found && merged.refused.length ? keep(found) : merged;
   return { ...safe, edits: aboveLastWords(blocks, safe.edits, asked), notes: [...material.problems, ...safe.notes] };
 }
 
