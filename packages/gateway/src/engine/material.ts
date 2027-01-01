@@ -74,7 +74,7 @@ function holdsMore({ content, warnings }: CanvasDoc): boolean {
 
 export function docSource(doc: CanvasDoc, locale: LocaleCode, figures = false): Source {
   const passages = passagesOfContent(doc.content, { sourcePath: doc.sourcePath ?? `doc:${doc.id}`, fileName: doc.title }, locale, figures);
-  return { name: doc.title, passages, blank: !passages.length && !holdsMore(doc) };
+  return { name: doc.title, passages, blank: !passages.length && !holdsMore(doc), ...(doc.content.kind === "sheet" ? { table: true } : {}) };
 }
 
 /** The places given by the reader of the file when they cover it; else paragraphs counted here. */
@@ -99,13 +99,14 @@ async function read(run: Run, attachment: Attachment, figures: boolean): Promise
     case "file": {
       const real = grants.assert(attachment.path, "read");
       const base = { sourcePath: real, fileName: attachment.name };
-      if (figures && /\.(?:xlsx|xlsm|csv)$/i.test(real)) return [{ name: attachment.name, passages: passagesOfContent((await files.open(real)).content, base, run.locale, figures) }];
-      return [{ name: attachment.name, passages: fromExtract(await files.extract(real), base, run.locale) }];
+      const isTable = /\.(?:xlsx|xlsm|csv)$/i.test(real);
+      if (figures && isTable) return [{ name: attachment.name, passages: passagesOfContent((await files.open(real)).content, base, run.locale, figures), table: true }];
+      return [{ name: attachment.name, passages: fromExtract(await files.extract(real), base, run.locale), ...(isTable ? { table: true } : {}) }];
     }
     case "upload": {
       const { name, bytes } = docs.getUpload(attachment.uploadId, run.session.id);
       const opened = await files.openUpload(name, bytes);
-      return [{ name, passages: passagesOfContent(opened.content, { sourcePath: `upload:${attachment.uploadId}`, fileName: name }, run.locale, figures) }];
+      return [{ name, passages: passagesOfContent(opened.content, { sourcePath: `upload:${attachment.uploadId}`, fileName: name }, run.locale, figures), ...(opened.content.kind === "sheet" ? { table: true } : {}) }];
     }
     case "doc":
       // The open one with the changes that wait, as the rest of the request sees it.

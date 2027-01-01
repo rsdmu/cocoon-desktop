@@ -68,7 +68,8 @@ export async function answer(run: Run): Promise<void> {
   if (!material.sources.length && material.problems.length) return run.live.note(material.problems.join(" "));
 
   const tools = toolsFor(run);
-  if (!wantsTool(run, tools) || material.sources.length) {
+  const hasTable = material.sources.some((s) => s.table);
+  if (!hasTable && (!wantsTool(run, tools) || material.sources.length)) {
     const sources = withSelection(run, material.sources);
     const outcome = await viaHarness(run, { sources, apart: apart || !goesOn(run.request, lastWords(run)), noFile: beside, orWithout: about && sources.length === 1 && mayDoWithout(run) });
     if (outcome) {

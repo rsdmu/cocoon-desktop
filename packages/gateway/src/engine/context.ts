@@ -16,6 +16,8 @@ export interface Source {
   passages: Passage[];
   /** Nothing is written in it yet: no passage comes from it, and nothing went wrong. */
   blank?: boolean;
+  /** Spreadsheet or CSV rows: prose passage-picking (4 rows max) and literal-number checks would break sums and averages. */
+  table?: boolean;
 }
 
 /** BM25 over a handful of passages: enough to keep what the request is about. */
