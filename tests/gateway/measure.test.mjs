@@ -28,6 +28,38 @@ const snack = { id: "a", task: "docqa", target: "en", ui: "en", turns: ["When is
 describe("what code says of an answer", () => {
   it("reads figures alike in both languages", () => {
     assert.deepEqual(figures("March 4 at 2:30 p.m., $1,250.50"), figures("le 4 mars à 14 h 30, 1 250,50 $"));
+    assert.equal(figures("2026-04-11").has("d4-11"), true);
+    assert.equal(figures("Aug 1 and Jan 4").has("d8-1"), true);
+    assert.equal(figures("Aug 1 and Jan 4").has("d1-4"), true);
+    // Rejects impossible calendar dates and decimal hours parsed as French clock times.
+    assert.equal(figures("Janvier 70,5 et October 33.5%").has("d1-70"), false);
+    assert.equal(figures("Janvier 70,5 et October 33.5%").has("d10-33"), false);
+    assert.equal(figures("7.75 h and 34.25 h").has("t75:0"), false);
+    assert.equal(figures("7.75 h and 34.25 h").has("n7.75"), true);
+    assert.equal(figures("3:30 to 9 p.m.").has("t15:30"), true);
+    assert.equal(figures("10 to 1 p.m.").has("t10:0"), true);
+    assert.equal(figures("10 to 1 p.m.").has("t13:0"), true);
+    assert.equal(figures("Janvier 12 %").has("d1-12"), false);
+    assert.equal(figures("Mardi 9 au jeudi 11 juin 2026").has("d6-9"), true);
+    assert.equal(figures("2026-04-04,226,118,3501.50", { csv: true }).has("n226"), true);
+    assert.equal(figures("2026-04-04,226,118,3501.50", { csv: true }).has("n3501.5"), true);
+    assert.equal(figures("30,025 and 30,000").has("n30025"), true);
+    assert.equal(figures("4 to 10 janvier 2027").has("d1-4"), true);
+  });
+  it("strips meta-counts safely without loopholes, enforcing slide caps and per-turn validity", () => {
+    const slides = { passages: ["Budget 80%"], turns: ["Make slides"], checks: ["5 slides at most", "Shows 80% and 40% (one decimal is fine)"], target: "en", task: "slides" };
+    assert.equal(score(slides, "## Results\n- Notes from committee\n- 79.9% and 39.5% for you and the team.").ok, true);
+    // Rejects wrong monetary amounts, non-thousand scaling, and blown slide caps.
+    const money = { passages: ["Cost $7.80 and $2,500"], turns: ["Quote"], checks: ["$7.80 and $2,500"], target: "en", task: "email" };
+    assert.equal(score(money, "The cost for you and the team is $7.76 and 2.5 hours.").ok, false);
+    assert.equal(score(slides, "## 1\n## 2\n## 3\n## 4\n## 5\n## 6\n79.9% and 39.5% for you and the team.").ok, false);
+    // Preserves French thousands after 'so' and checks empty Turn 2.
+    const fr = { passages: ["3 850 $"], turns: ["Fais"], checks: ["so 3 850 $ short"], target: "fr", task: "slides" };
+    assert.equal(score(fr, "Le déficit pour vous et le groupe est de 3 850 $.").ok, true);
+    const qa = { passages: ["67,100 people"], turns: ["Q1", "Q2"], checks: ["67,100 people", "34 boxes"], target: "en", task: "sheet" };
+    const turn = (chat) => ({ chat, doc: null, status: "done" });
+    assert.equal(markOf(qa, [turn("First answer: 34 boxes."), turn("Second answer: 67.1 thousand people.")]).ok, true);
+    assert.equal(markOf(qa, [turn("First answer: 34 boxes and 67,100 people."), turn("")]).ok, false);
   });
   it("finds what was lost and what was invented, never what it cannot see", () => {
     const item = { passages: ["The hall has 60 seats."], turns: ["Tell them"], checks: ["Mentions 60 seats"], target: "en", task: "email" };
