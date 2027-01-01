@@ -188,4 +188,30 @@ describe("files attached before in the conversation", () => {
     assert.match(system(), /do not speak of files/);
     assert.equal(model.calls.at(-1).messages.at(-3).content, "When does the project begin?\n[Attached: plan.txt]", "the model knows where its answer came from");
   });
+
+  it("questions on an attached CSV skip the 4-row prose harness and keep the CSV on conversational follow-ups", async () => {
+    const csv = "Player,Boxes,Paid\nA,10,45\nB,12,0\nC,8,36\nD,6,0\nE,9,40.5";
+    let harnessCalls = 0;
+    const model = {
+      ...saying("B sold the most boxes."),
+      local: async () => ({
+        profile: profileFor("Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf"),
+        generate: async () => { harnessCalls += 1; throw new Error("should not call prose harness on CSV"); },
+        countTokens: async (text) => Math.ceil(text.length / 4),
+        estimateMs: () => 1,
+      }),
+    };
+    const box = setup({ model, texts: { "/ok/boxes.csv": csv } });
+    await box.ask("Who sold the most boxes?", { attachments: [file("boxes.csv")] });
+    assert.equal(harnessCalls, 0, "CSV question must bypass prose docqa harness");
+    assert.match(lastRead(model), /E,9,40\.5/);
+
+    const second = await box.ask("ok and who hasn't paid anything yet, how much is that together?");
+    assert.equal(harnessCalls, 0, "CSV follow-up must bypass prose docqa harness");
+    assert.equal(second.steps.some((one) => one.kind === "read"), true, "conversational follow-up must re-read attached CSV");
+    assert.match(lastRead(model), /E,9,40\.5/);
+
+    assert.equal(isAbout("Ok pis si j'ajoute le stationnement, je réclame combien en tout?", "kilometrage.csv\nDate | Motif | Km | Stationnement", null), true);
+    assert.equal(isAbout("ok, write an email to my sister", "kilometrage.csv\nDate | Motif | Km | Stationnement", null), false);
+  });
 });
